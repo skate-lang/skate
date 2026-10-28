@@ -1,0 +1,438 @@
+---
+source: crates/skate-syntax/tests/corpus.rs
+expression: "format!(\"{diagnostics}\\n----- tree -----\\n{}\", parse.debug_tree())"
+input_file: crates/skate-syntax/corpus/err/statement_habits.sk8
+---
+error[E0123]: a condition must be in parentheses
+  ╭▸ statement_habits.sk8:2:8
+  │
+2 │     if count > 1 {
+  │        ━━━━━━━━━ needs parentheses
+  │
+  ╰ note: Write `if (condition) { … }`.
+help: add parentheses (`skate fix` can apply this)
+  ╭╴
+2 │     if (count > 1) {
+  ╰╴       +         +
+
+error[E0124]: braces around a block are required
+  ╭▸ statement_habits.sk8:5:15
+  │
+5 │     if (done) return;
+  │               ━━━━━━━ needs `{ }`
+  │
+  ╰ note: Skate always uses braces, even for a single statement: `if (done) { return; }`.
+help: add braces (`skate fix` can apply this)
+  ╭╴
+5 │     if (done) { return; }
+  ╰╴              +         +
+
+error[E0125]: the loop variable needs `constant` or `mutable`
+  ╭▸ statement_habits.sk8:6:10
+  │
+6 │     for (item in items) {
+  │          ━━━━ add `constant` or `mutable`
+  │
+  ╰ note: Write `for (constant item in items)`, or `mutable` if the loop changes the variable.
+help: add `constant` (`skate fix` can apply this)
+  ╭╴
+6 │     for (constant item in items) {
+  ╰╴         ++++++++
+
+error[E0132]: Skate has no C-style `for` loop
+  ╭▸ statement_habits.sk8:9:9
+  │
+9 │     for (mutable i = 0; i < 10; i += 1) {
+  │         ━ `for (init; condition; step)` isn't Skate
+  │
+  ╰ note: Loop over a collection or range with `for (constant item in items) { … }`, or use `while (condition) { … }`.
+
+error[E0126]: Skate has no `++` operator
+   ╭▸ statement_habits.sk8:12:10
+   │
+12 │     count++;
+   │          ━━ use `+= 1`
+   │
+   ╰ note: Increment with compound assignment: `count += 1;`.
+help: write `+= 1` (`skate fix` can apply this)
+   ╭╴
+12 -     count++;
+12 +     count += 1;
+   ╰╴
+
+error[E0131]: Skate writes `else if`, not `elseif`
+   ╭▸ statement_habits.sk8:15:7
+   │
+15 │     } elseif (b) {
+   │       ━━━━━━ use `else if`
+   ╰╴
+help: write `else if` (`skate fix` can apply this)
+   ╭╴
+15 │     } else if (b) {
+   ╰╴          +
+
+error[E0134]: Skate fails with `fail`, not `throw`
+   ╭▸ statement_habits.sk8:18:5
+   │
+18 │     throw new NotFound({ id });
+   │     ━━━━━ use `fail`
+   │
+   ╰ note: Errors are values: `fail NotFound({ id });` returns a failed `Result` to the caller.
+help: write `fail` (`skate fix` can apply this)
+   ╭╴
+18 -     throw new NotFound({ id });
+18 +     fail NotFound({ id });
+   ╰╴
+
+error[E0135]: Skate has no `switch`; use `match`
+   ╭▸ statement_habits.sk8:19:5
+   │
+19 │     switch (x) { case 1: break; }
+   │     ━━━━━━ use `match`
+   │
+   ╰ note: `match (value) { 'a' => { … }, else => { … }, }` — arms are checked for exhaustiveness, and there's no fall-through.
+
+error[E0130]: Skate has no `try { } catch` blocks
+   ╭▸ statement_habits.sk8:20:5
+   │
+20 │     try { risky(); } catch (e) { log(e); }
+   │     ━━━ errors are values here
+   │
+   ╰ note: Functions return a `Result`. Pass a failure on with prefix `try` (`try loadUser(id)`), or handle it with `.catch((error) => …)`, `??`, or a `match` on the result.
+
+error[E0133]: a postfix `if` has no `else`
+   ╭▸ statement_habits.sk8:21:21
+   │
+21 │     return x if (y) else z;
+   │                     ━━━━ no `else` here
+   │
+   ╰ note: For a choice between two values use a ternary, `(condition) ? a : b`; for two actions use an `if` block with `else`.
+
+error[E0127]: a block statement doesn't end with `;`
+   ╭▸ statement_habits.sk8:24:6
+   │
+24 │     };
+   │      ━ remove this `;`
+   │
+   ╰ note: `if`, `for`, `while` and `match` statements end with their `}`. (A declaration whose value ends in `}` still needs its `;`.)
+help: remove the `;` (`skate fix` can apply this)
+   ╭╴
+24 -     };
+24 +     }
+   ╰╴
+
+
+----- tree -----
+SOURCE_FILE@0..472
+  BINDING_DECL@0..471
+    CONSTANT_KW@0..8 "constant"
+    WHITESPACE@8..9 " "
+    IDENT_PAT@9..10
+      NAME@9..10
+        IDENT@9..10 "f"
+    WHITESPACE@10..11 " "
+    EQ@11..12 "="
+    WHITESPACE@12..13 " "
+    LAMBDA_EXPR@13..470
+      PARAM_LIST@13..15
+        L_PAREN@13..14 "("
+        R_PAREN@14..15 ")"
+      WHITESPACE@15..16 " "
+      FAT_ARROW@16..18 "=>"
+      WHITESPACE@18..19 " "
+      BLOCK_EXPR@19..470
+        L_CURLY@19..20 "{"
+        WHITESPACE@20..25 "\n    "
+        IF_STMT@25..66
+          IF_KW@25..27 "if"
+          WHITESPACE@27..28 " "
+          CONDITION@28..37
+            BIN_EXPR@28..37
+              NAME_REF@28..33
+                IDENT@28..33 "count"
+              WHITESPACE@33..34 " "
+              GT@34..35 ">"
+              WHITESPACE@35..36 " "
+              LITERAL@36..37
+                INT_NUMBER@36..37 "1"
+          WHITESPACE@37..38 " "
+          BLOCK_EXPR@38..66
+            L_CURLY@38..39 "{"
+            WHITESPACE@39..48 "\n        "
+            EXPR_STMT@48..60
+              CALL_EXPR@48..59
+                NAME_REF@48..51
+                  IDENT@48..51 "log"
+                ARG_LIST@51..59
+                  L_PAREN@51..52 "("
+                  LITERAL@52..58
+                    STRING@52..58 "'many'"
+                  R_PAREN@58..59 ")"
+              SEMICOLON@59..60 ";"
+            WHITESPACE@60..65 "\n    "
+            R_CURLY@65..66 "}"
+        WHITESPACE@66..71 "\n    "
+        IF_STMT@71..88
+          IF_KW@71..73 "if"
+          WHITESPACE@73..74 " "
+          CONDITION@74..80
+            L_PAREN@74..75 "("
+            NAME_REF@75..79
+              IDENT@75..79 "done"
+            R_PAREN@79..80 ")"
+          WHITESPACE@80..81 " "
+          BLOCK_EXPR@81..88
+            EXPR_STMT@81..88
+              RETURN_EXPR@81..87
+                RETURN_KW@81..87 "return"
+              SEMICOLON@87..88 ";"
+        WHITESPACE@88..93 "\n    "
+        FOR_STMT@93..143
+          FOR_KW@93..96 "for"
+          WHITESPACE@96..97 " "
+          L_PAREN@97..98 "("
+          IDENT_PAT@98..102
+            NAME@98..102
+              IDENT@98..102 "item"
+          WHITESPACE@102..103 " "
+          IN_KW@103..105 "in"
+          WHITESPACE@105..106 " "
+          NAME_REF@106..111
+            IDENT@106..111 "items"
+          R_PAREN@111..112 ")"
+          WHITESPACE@112..113 " "
+          BLOCK_EXPR@113..143
+            L_CURLY@113..114 "{"
+            WHITESPACE@114..123 "\n        "
+            EXPR_STMT@123..137
+              CALL_EXPR@123..136
+                NAME_REF@123..130
+                  IDENT@123..130 "process"
+                ARG_LIST@130..136
+                  L_PAREN@130..131 "("
+                  NAME_REF@131..135
+                    IDENT@131..135 "item"
+                  R_PAREN@135..136 ")"
+              SEMICOLON@136..137 ";"
+            WHITESPACE@137..142 "\n    "
+            R_CURLY@142..143 "}"
+        WHITESPACE@143..148 "\n    "
+        FOR_STMT@148..211
+          FOR_KW@148..151 "for"
+          WHITESPACE@151..152 " "
+          ERROR@152..183
+            L_PAREN@152..153 "("
+            MUTABLE_KW@153..160 "mutable"
+            WHITESPACE@160..161 " "
+            IDENT@161..162 "i"
+            WHITESPACE@162..163 " "
+            EQ@163..164 "="
+            WHITESPACE@164..165 " "
+            INT_NUMBER@165..166 "0"
+            SEMICOLON@166..167 ";"
+            WHITESPACE@167..168 " "
+            IDENT@168..169 "i"
+            WHITESPACE@169..170 " "
+            LT@170..171 "<"
+            WHITESPACE@171..172 " "
+            INT_NUMBER@172..174 "10"
+            SEMICOLON@174..175 ";"
+            WHITESPACE@175..176 " "
+            IDENT@176..177 "i"
+            WHITESPACE@177..178 " "
+            PLUSEQ@178..180 "+="
+            WHITESPACE@180..181 " "
+            INT_NUMBER@181..182 "1"
+            R_PAREN@182..183 ")"
+          WHITESPACE@183..184 " "
+          BLOCK_EXPR@184..211
+            L_CURLY@184..185 "{"
+            WHITESPACE@185..194 "\n        "
+            EXPR_STMT@194..205
+              CALL_EXPR@194..204
+                NAME_REF@194..201
+                  IDENT@194..201 "process"
+                ARG_LIST@201..204
+                  L_PAREN@201..202 "("
+                  NAME_REF@202..203
+                    IDENT@202..203 "i"
+                  R_PAREN@203..204 ")"
+              SEMICOLON@204..205 ";"
+            WHITESPACE@205..210 "\n    "
+            R_CURLY@210..211 "}"
+        WHITESPACE@211..216 "\n    "
+        EXPR_STMT@216..224
+          NAME_REF@216..221
+            IDENT@216..221 "count"
+          ERROR@221..223
+            PLUS@221..222 "+"
+            PLUS@222..223 "+"
+          SEMICOLON@223..224 ";"
+        WHITESPACE@224..229 "\n    "
+        IF_STMT@229..288
+          IF_KW@229..231 "if"
+          WHITESPACE@231..232 " "
+          CONDITION@232..235
+            L_PAREN@232..233 "("
+            NAME_REF@233..234
+              IDENT@233..234 "a"
+            R_PAREN@234..235 ")"
+          WHITESPACE@235..236 " "
+          BLOCK_EXPR@236..256
+            L_CURLY@236..237 "{"
+            WHITESPACE@237..246 "\n        "
+            EXPR_STMT@246..250
+              CALL_EXPR@246..249
+                NAME_REF@246..247
+                  IDENT@246..247 "x"
+                ARG_LIST@247..249
+                  L_PAREN@247..248 "("
+                  R_PAREN@248..249 ")"
+              SEMICOLON@249..250 ";"
+            WHITESPACE@250..255 "\n    "
+            R_CURLY@255..256 "}"
+          WHITESPACE@256..257 " "
+          ELSE_BRANCH@257..288
+            IF_STMT@257..288
+              ELSEIF_KW@257..263 "elseif"
+              WHITESPACE@263..264 " "
+              CONDITION@264..267
+                L_PAREN@264..265 "("
+                NAME_REF@265..266
+                  IDENT@265..266 "b"
+                R_PAREN@266..267 ")"
+              WHITESPACE@267..268 " "
+              BLOCK_EXPR@268..288
+                L_CURLY@268..269 "{"
+                WHITESPACE@269..278 "\n        "
+                EXPR_STMT@278..282
+                  CALL_EXPR@278..281
+                    NAME_REF@278..279
+                      IDENT@278..279 "y"
+                    ARG_LIST@279..281
+                      L_PAREN@279..280 "("
+                      R_PAREN@280..281 ")"
+                  SEMICOLON@281..282 ";"
+                WHITESPACE@282..287 "\n    "
+                R_CURLY@287..288 "}"
+        WHITESPACE@288..293 "\n    "
+        EXPR_STMT@293..320
+          FAIL_EXPR@293..319
+            IDENT@293..298 "throw"
+            WHITESPACE@298..299 " "
+            NEW_KW@299..302 "new"
+            WHITESPACE@302..303 " "
+            CALL_EXPR@303..319
+              NAME_REF@303..311
+                IDENT@303..311 "NotFound"
+              ARG_LIST@311..319
+                L_PAREN@311..312 "("
+                OBJECT_EXPR@312..318
+                  L_CURLY@312..313 "{"
+                  WHITESPACE@313..314 " "
+                  OBJECT_FIELD@314..316
+                    NAME_REF@314..316
+                      IDENT@314..316 "id"
+                  WHITESPACE@316..317 " "
+                  R_CURLY@317..318 "}"
+                R_PAREN@318..319 ")"
+          SEMICOLON@319..320 ";"
+        WHITESPACE@320..325 "\n    "
+        ERROR@325..354
+          IDENT@325..331 "switch"
+          WHITESPACE@331..332 " "
+          L_PAREN@332..333 "("
+          IDENT@333..334 "x"
+          R_PAREN@334..335 ")"
+          WHITESPACE@335..336 " "
+          L_CURLY@336..337 "{"
+          WHITESPACE@337..338 " "
+          IDENT@338..342 "case"
+          WHITESPACE@342..343 " "
+          INT_NUMBER@343..344 "1"
+          COLON@344..345 ":"
+          WHITESPACE@345..346 " "
+          BREAK_KW@346..351 "break"
+          SEMICOLON@351..352 ";"
+          WHITESPACE@352..353 " "
+          R_CURLY@353..354 "}"
+        WHITESPACE@354..359 "\n    "
+        EXPR_STMT@359..397
+          ERROR@359..397
+            TRY_KW@359..362 "try"
+            WHITESPACE@362..363 " "
+            L_CURLY@363..364 "{"
+            WHITESPACE@364..365 " "
+            IDENT@365..370 "risky"
+            L_PAREN@370..371 "("
+            R_PAREN@371..372 ")"
+            SEMICOLON@372..373 ";"
+            WHITESPACE@373..374 " "
+            R_CURLY@374..375 "}"
+            WHITESPACE@375..376 " "
+            IDENT@376..381 "catch"
+            WHITESPACE@381..382 " "
+            L_PAREN@382..383 "("
+            IDENT@383..384 "e"
+            R_PAREN@384..385 ")"
+            WHITESPACE@385..386 " "
+            L_CURLY@386..387 "{"
+            WHITESPACE@387..388 " "
+            IDENT@388..391 "log"
+            L_PAREN@391..392 "("
+            IDENT@392..393 "e"
+            R_PAREN@393..394 ")"
+            SEMICOLON@394..395 ";"
+            WHITESPACE@395..396 " "
+            R_CURLY@396..397 "}"
+        WHITESPACE@397..402 "\n    "
+        EXPR_STMT@402..425
+          RETURN_EXPR@402..410
+            RETURN_KW@402..408 "return"
+            WHITESPACE@408..409 " "
+            NAME_REF@409..410
+              IDENT@409..410 "x"
+          WHITESPACE@410..411 " "
+          POSTFIX_IF@411..417
+            IF_KW@411..413 "if"
+            WHITESPACE@413..414 " "
+            CONDITION@414..417
+              L_PAREN@414..415 "("
+              NAME_REF@415..416
+                IDENT@415..416 "y"
+              R_PAREN@416..417 ")"
+          WHITESPACE@417..418 " "
+          ERROR@418..424
+            ELSE_KW@418..422 "else"
+            WHITESPACE@422..423 " "
+            IDENT@423..424 "z"
+          SEMICOLON@424..425 ";"
+        WHITESPACE@425..430 "\n    "
+        WHILE_STMT@430..467
+          WHILE_KW@430..435 "while"
+          WHITESPACE@435..436 " "
+          CONDITION@436..443
+            L_PAREN@436..437 "("
+            NAME_REF@437..442
+              IDENT@437..442 "going"
+            R_PAREN@442..443 ")"
+          WHITESPACE@443..444 " "
+          BLOCK_EXPR@444..467
+            L_CURLY@444..445 "{"
+            WHITESPACE@445..454 "\n        "
+            EXPR_STMT@454..461
+              CALL_EXPR@454..460
+                NAME_REF@454..458
+                  IDENT@454..458 "step"
+                ARG_LIST@458..460
+                  L_PAREN@458..459 "("
+                  R_PAREN@459..460 ")"
+              SEMICOLON@460..461 ";"
+            WHITESPACE@461..466 "\n    "
+            R_CURLY@466..467 "}"
+        ERROR@467..468
+          SEMICOLON@467..468 ";"
+        WHITESPACE@468..469 "\n"
+        R_CURLY@469..470 "}"
+    SEMICOLON@470..471 ";"
+  WHITESPACE@471..472 "\n"

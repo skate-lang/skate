@@ -94,9 +94,19 @@ fn is_logical(kind: SyntaxKind) -> bool {
 
 pub(super) fn expr_bp(p: &mut Parser<'_>, min_bp: u8) -> Option<Parsed> {
     let start = p.current_range().start;
-    let mut lhs = prefix_or_primary(p)?;
+    let lhs = prefix_or_primary(p)?;
+    Some(operator_loop(p, lhs, start, min_bp))
+}
+
+/// Applies infix operators (and the ternary) to `lhs` while they bind at
+/// least as tightly as `min_bp`. `start` is where `lhs` begins.
+fn operator_loop(p: &mut Parser<'_>, mut lhs: Parsed, start: usize, min_bp: u8) -> Parsed {
     loop {
         let op = p.current();
+        if matches!(op, PLUS | MINUS) && p.nth(1) == op && touching(p, 0, 1) {
+            increment_habit(p, op);
+            continue;
+        }
         if op == QUESTION && !ternary_follows(p) {
             postfix_question_habit(p, start);
             continue;
@@ -142,7 +152,104 @@ pub(super) fn expr_bp(p: &mut Parser<'_>, min_bp: u8) -> Option<Parsed> {
             top_op: Some(op),
         };
     }
-    Some(lhs)
+    lhs
+}
+
+/// `(condition)` after `if`, `while` or a postfix `if`, where an `is` test
+/// may bind a name.
+pub(super) fn condition(p: &mut Parser<'_>) {
+    let m = p.start();
+    let saved = (p.bindings_allowed, p.ternary_depth);
+    p.bindings_allowed = true;
+    p.ternary_depth = 0;
+    if p.at(L_PAREN) {
+        p.bump(L_PAREN);
+        if !expr(p) {
+            p.error_expected("a condition");
+        }
+        p.expect(R_PAREN, "`)`");
+    } else {
+        let start = p.current_range().start;
+        if expr(p) {
+            let end = p.after_previous().end;
+            let mut error = SyntaxError::new(
+                "E0123",
+                "a condition must be in parentheses",
+                start..end,
+                "needs parentheses",
+            )
+            .note("Write `if (condition) { … }`.");
+            error.fixes.push(Fix {
+                message: "add parentheses".to_string(),
+                edits: vec![(start..start, "(".to_string()), (end..end, ")".to_string())],
+                mechanical: true,
+            });
+            p.error(error);
+        } else {
+            p.error_expected("a condition in parentheses");
+        }
+    }
+    (p.bindings_allowed, p.ternary_depth) = saved;
+    m.complete(p, CONDITION);
+}
+
+/// A `match` at the start of a statement. It's the statement form (block
+/// arms, no `;`) unless its `}` is followed by `.` or `?.`, which makes it
+/// an expression that carries on (`match (env) { … }.info('x');`).
+/// Returns whether it turned out to be an expression (and so needs `;`).
+pub(super) fn match_at_statement_start(p: &mut Parser<'_>) -> bool {
+    let start = p.current_range().start;
+    let m = p.start();
+    let arms = match_body(p);
+    let marker = m.complete(p, MATCH_EXPR);
+    if p.at_any(&[DOT, QUESTION_DOT]) {
+        report_block_arms(p, &arms);
+        let lhs = postfix(p, marker);
+        operator_loop(
+            p,
+            Parsed {
+                marker: lhs,
+                top_op: None,
+            },
+            start,
+            0,
+        );
+        return true;
+    }
+    for arm in arms.iter().filter(|arm| !arm.block) {
+        let mut error = SyntaxError::new(
+            "E0129",
+            "the arms of a `match` statement are blocks",
+            arm.body.clone(),
+            "expected `{ … }`",
+        )
+        .note("A `match` standing on its own runs a block per arm. To produce a value, use the `match` as an expression: `constant label = match (x) { … };`.");
+        error.fixes.push(Fix {
+            message: "wrap the arm in a block".to_string(),
+            edits: vec![
+                (arm.body.start..arm.body.start, "{ ".to_string()),
+                (arm.body.end..arm.body.end, "; }".to_string()),
+            ],
+            mechanical: true,
+        });
+        p.error(error);
+    }
+    false
+}
+
+/// Reports block arms in a `match` used as an expression.
+fn report_block_arms(p: &mut Parser<'_>, arms: &[ArmBody]) {
+    for arm in arms.iter().filter(|arm| arm.block) {
+        p.error(
+            SyntaxError::new(
+                "E0128",
+                "a `match` expression's arms are expressions, not blocks",
+                arm.body.start..arm.body.start + 1,
+                "block arm",
+            )
+            .note("Each arm produces the value directly: `'paid' => 'Paid',`. For several steps, move them into a function, or use a `match` statement that assigns to a `mutable`."),
+        );
+    }
 }
 
 /// Whether tokens `a` and `b` ahead are adjacent (no space between).
@@ -183,6 +290,7 @@ fn check_operator_mix(p: &mut Parser<'_>, operand_op: Option<SyntaxKind>, op: Sy
 
 fn prefix_or_primary(p: &mut Parser<'_>) -> Option<Parsed> {
     let parsed = match p.current() {
+        TRY_KW if p.nth(1) == L_CURLY => try_catch_habit(p),
         MINUS | TRY_KW => {
             let m = p.start();
             p.bump_any();
@@ -277,7 +385,8 @@ fn primary(p: &mut Parser<'_>) -> Option<CompletedMarker> {
             ARRAY_EXPR
         }
         MATCH_KW => {
-            match_body(p);
+            let arms = match_body(p);
+            report_block_arms(p, &arms);
             MATCH_EXPR
         }
         TEMPLATE_START => {
@@ -377,13 +486,19 @@ fn lambda_expr(p: &mut Parser<'_>) -> CompletedMarker {
 /// `{ statements }`
 pub(super) fn block_expr(p: &mut Parser<'_>) -> CompletedMarker {
     let m = p.start();
+    let open = p.current_range();
     p.bump(L_CURLY);
     let saved = (p.bindings_allowed, p.ternary_depth);
     p.bindings_allowed = false;
     p.ternary_depth = 0;
     block_statements(p);
     (p.bindings_allowed, p.ternary_depth) = saved;
-    p.expect(R_CURLY, "`}`");
+    if !p.eat(R_CURLY) {
+        p.error(
+            SyntaxError::new("E0103", "this `{` is never closed", open, "opened here")
+                .note("Add the matching `}` where the block should end."),
+        );
+    }
     m.complete(p, BLOCK_EXPR)
 }
 
@@ -626,10 +741,16 @@ fn object_body(p: &mut Parser<'_>) {
     (p.bindings_allowed, p.ternary_depth) = saved;
 }
 
+/// Where an arm's result is, and whether it's a block.
+struct ArmBody {
+    block: bool,
+    body: std::ops::Range<usize>,
+}
+
 /// `match (value) { pattern => result, … }`. Arms may be blocks or
 /// expressions here; which is allowed depends on where the `match` stands
-/// (checked by the caller).
-fn match_body(p: &mut Parser<'_>) {
+/// (checked by the caller from the returned arm bodies).
+fn match_body(p: &mut Parser<'_>) -> Vec<ArmBody> {
     p.bump(MATCH_KW);
     if p.at(L_PAREN) {
         p.bump(L_PAREN);
@@ -649,27 +770,40 @@ fn match_body(p: &mut Parser<'_>) {
         );
         expr(p);
     }
+    let mut arms = Vec::new();
     if !p.at(L_CURLY) {
         p.error_expected("`{` and the arms");
-        return;
+        return arms;
     }
     let saved = (p.bindings_allowed, p.ternary_depth);
     p.bindings_allowed = false;
     p.ternary_depth = 0;
-    delimited(p, L_CURLY, R_CURLY, "arm", match_arm);
+    delimited(p, L_CURLY, R_CURLY, "arm", |p| match_arm(p, &mut arms));
     (p.bindings_allowed, p.ternary_depth) = saved;
+    arms
 }
 
-fn match_arm(p: &mut Parser<'_>) -> bool {
+fn match_arm(p: &mut Parser<'_>, arms: &mut Vec<ArmBody>) -> bool {
     let m = p.start();
     if !arm_pattern(p) {
         m.abandon(p);
         return false;
     }
     if p.expect(FAT_ARROW, "`=>`") {
-        if p.at(L_CURLY) {
+        let start = p.current_range().start;
+        let block = p.at(L_CURLY);
+        let parsed = if block {
             block_expr(p);
-        } else if !expr(p) {
+            true
+        } else {
+            expr(p)
+        };
+        if parsed {
+            arms.push(ArmBody {
+                block,
+                body: start..p.after_previous().end,
+            });
+        } else {
             p.error_expected("the arm's result after `=>`");
         }
     }
@@ -833,6 +967,58 @@ fn postfix_question_habit(p: &mut Parser<'_>, start: usize) {
     let m = p.start();
     p.bump(QUESTION);
     m.complete(p, ERROR);
+}
+
+/// `count++` / `count--`: Skate uses `+= 1` / `-= 1`.
+fn increment_habit(p: &mut Parser<'_>, op: SyntaxKind) {
+    let range = p.current_range().start..p.nth_range(1).end;
+    let replacement = if op == PLUS { " += 1" } else { " -= 1" };
+    p.error(
+        SyntaxError::new(
+            "E0126",
+            format!("Skate has no `{}` operator", p.text_at(range.clone())),
+            range.clone(),
+            format!("use `{}`", replacement.trim()),
+        )
+        .note("Increment with compound assignment: `count += 1;`.")
+        .fix(
+            format!("write `{}`", replacement.trim()),
+            range,
+            replacement,
+            true,
+        ),
+    );
+    let m = p.start();
+    p.bump(op);
+    p.bump(op);
+    m.complete(p, ERROR);
+}
+
+/// `try { … } catch (e) { … }`: Skate's errors are values.
+fn try_catch_habit(p: &mut Parser<'_>) -> CompletedMarker {
+    let range = p.current_range();
+    p.error(
+        SyntaxError::new(
+            "E0130",
+            "Skate has no `try { } catch` blocks",
+            range,
+            "errors are values here",
+        )
+        .note("Functions return a `Result`. Pass a failure on with prefix `try` (`try loadUser(id)`), or handle it with `.catch((error) => …)`, `??`, or a `match` on the result."),
+    );
+    let m = p.start();
+    p.bump(TRY_KW);
+    super::bump_group(p);
+    if p.at(IDENT) && p.nth_text(0) == "catch" {
+        p.bump(IDENT);
+        if p.at(L_PAREN) {
+            super::bump_group(p);
+        }
+        if p.at(L_CURLY) {
+            super::bump_group(p);
+        }
+    }
+    m.complete(p, ERROR)
 }
 
 /// `x as T` (TypeScript cast).

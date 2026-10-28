@@ -1,0 +1,46 @@
+export constant main = (request: Request, output: Output): void => {
+    constant route = routes.match(request) ?? return output.send(Response.notFound());
+    if (request.method == 'POST') {
+        handlePost(request);
+    } else if (request.method == 'GET') {
+        handleGet(request);
+    } else {
+        output.send(Response.status(405));
+    }
+    if (person is admin: Admin) {
+        grant(admin.permissions);
+    }
+    if (user.displayName is name: string && name.length() > 0) {
+        greet(name);
+    }
+    for (constant item in items) {
+        continue if (item.hidden);
+        process(item);
+    }
+    for (mutable total in totals) {
+        total += 1;
+    }
+    mutable count = 0;
+    while (count < 10) {
+        count += 1;
+        break if (count == 5);
+    }
+    count = count * 2;
+    count -= 1;
+    values[0] = 1;
+    user.email = 'new@example.com';
+    match (status) {
+        'paid' => {
+            ship(order);
+        },
+        else => {
+            wait();
+        },
+    }
+    match (environment) { 'prod' => prodLogger, else => devLogger, }.info('starting');
+    return output.send(Response.forbidden()) if (blocked);
+    fail NotFound({ id }) if (id < 1);
+    panic('unreachable') if (broken);
+    { id: 1, email: 'object literal statement' };
+    output.send(response);
+};

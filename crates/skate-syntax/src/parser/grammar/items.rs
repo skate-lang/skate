@@ -1,7 +1,8 @@
 //! The file, statements and declarations.
 
 use super::*;
-use crate::parser::grammar::expressions::expr;
+use crate::error::Fix;
+use crate::parser::grammar::expressions::{block_expr, condition, expr, match_at_statement_start};
 use crate::parser::grammar::patterns::pattern;
 use crate::parser::grammar::types::{opt_type_annotation, ty};
 
@@ -20,6 +21,33 @@ pub(super) fn statement(p: &mut Parser<'_>) {
         TYPE_KW => type_decl(p, None),
         CONSTANT_KW | MUTABLE_KW => binding_decl(p, None),
         EXPORT_KW => export(p),
+        IF_KW => if_stmt(p),
+        FOR_KW => for_stmt(p),
+        WHILE_KW => while_stmt(p),
+        MATCH_KW => match_stmt(p),
+        ELSE_KW => {
+            p.error(
+                SyntaxError::new(
+                    "E0100",
+                    "`else` without an `if` before it",
+                    p.current_range(),
+                    "no `if` to belong to",
+                )
+                .note("`else` follows the closing `}` of an `if` block: `if (a) { … } else { … }`. Check for a stray `;` or `}` before it."),
+            );
+            let m = p.start();
+            p.bump(ELSE_KW);
+            if p.at(IF_KW) {
+                p.bump(IF_KW);
+                if p.at(L_PAREN) {
+                    super::bump_group(p);
+                }
+            }
+            if p.at(L_CURLY) {
+                super::bump_group(p);
+            }
+            m.complete(p, ERROR);
+        }
         SEMICOLON => {
             let range = p.current_range();
             p.error(
@@ -37,6 +65,8 @@ pub(super) fn statement(p: &mut Parser<'_>) {
         }
         R_CURLY => p.err_and_bump("unmatched `}`"),
         IDENT if habit_declaration(p) => {}
+        IDENT if p.nth_text(0) == "throw" && p.nth(1) != EQ => throw_habit(p),
+        IDENT if p.nth_text(0) == "switch" && p.nth(1) == L_PAREN => switch_habit(p),
         _ if expressions::at_expr_start(p) => expr_stmt(p),
         _ => p.err_and_bump("expected a declaration or statement"),
     }
@@ -289,22 +319,291 @@ fn binding_decl_after_keyword(p: &mut Parser<'_>, m: crate::parser::Marker) {
     m.complete(p, BINDING_DECL);
 }
 
+/// An expression statement, an assignment, or a control-flow statement
+/// with an optional postfix `if`: `send(x);`, `count += 1;`,
+/// `return x if (done);`.
 fn expr_stmt(p: &mut Parser<'_>) {
     let errors_before = p.error_count();
     let m = p.start();
-    let block_like = p.at(MATCH_KW);
     if !expr(p) {
         // Always consume something, so the statement loop moves on.
         m.abandon(p);
         p.err_and_bump("expected a declaration or statement");
         return;
     }
-    if block_like && !p.at(SEMICOLON) {
+    if p.at_any(&[EQ, PLUSEQ, MINUSEQ, STAREQ, SLASHEQ, PERCENTEQ]) {
+        p.bump_any();
+        if !expr(p) {
+            p.error_expected("a value to assign");
+            super::skip_to_statement_end(p);
+        }
+        semicolon(p, errors_before);
+        m.complete(p, ASSIGN_STMT);
+        return;
+    }
+    opt_postfix_if(p);
+    semicolon(p, errors_before);
+    m.complete(p, EXPR_STMT);
+}
+
+/// `if (condition)` after a statement: `return x if (done);`.
+fn opt_postfix_if(p: &mut Parser<'_>) {
+    if !p.at(IF_KW) {
+        return;
+    }
+    let m = p.start();
+    p.bump(IF_KW);
+    condition(p);
+    m.complete(p, POSTFIX_IF);
+    if p.at(ELSE_KW) {
+        p.error(
+            SyntaxError::new(
+                "E0133",
+                "a postfix `if` has no `else`",
+                p.current_range(),
+                "no `else` here",
+            )
+            .note("For a choice between two values use a ternary, `(condition) ? a : b`; for two actions use an `if` block with `else`."),
+        );
+        let junk = p.start();
+        while !p.at_any(STMT_RECOVERY) && !p.at_eof() {
+            super::bump_group(p);
+        }
+        junk.complete(p, ERROR);
+    }
+}
+
+/// After a block statement (`if`, `for`, `while`, a `match` statement): a
+/// `;` is a mistake, removed by a mechanical fix.
+fn no_semicolon_after_block(p: &mut Parser<'_>) {
+    if !p.at(SEMICOLON) {
+        return;
+    }
+    let range = p.current_range();
+    p.error(
+        SyntaxError::new(
+            "E0127",
+            "a block statement doesn't end with `;`",
+            range.clone(),
+            "remove this `;`",
+        )
+        .note("`if`, `for`, `while` and `match` statements end with their `}`. (A declaration whose value ends in `}` still needs its `;`.)")
+        .fix("remove the `;`", range, "", true),
+    );
+    let m = p.start();
+    p.bump(SEMICOLON);
+    m.complete(p, ERROR);
+}
+
+/// A block body: `{ … }`, or (a habit) a single statement without braces,
+/// parsed as a block with an error.
+fn body(p: &mut Parser<'_>) {
+    if p.at(L_CURLY) {
+        block_expr(p);
+        return;
+    }
+    if p.at_eof() {
+        p.error_expected("`{` and a block");
+        return;
+    }
+    let start = p.current_range().start;
+    let m = p.start();
+    statement(p);
+    let end = p.after_previous().end;
+    m.complete(p, BLOCK_EXPR);
+    let mut error = SyntaxError::new(
+        "E0124",
+        "braces around a block are required",
+        start..end,
+        "needs `{ }`",
+    )
+    .note("Skate always uses braces, even for a single statement: `if (done) { return; }`.");
+    error.fixes.push(Fix {
+        message: "add braces".to_string(),
+        edits: vec![
+            (start..start, "{ ".to_string()),
+            (end..end, " }".to_string()),
+        ],
+        mechanical: true,
+    });
+    p.error(error);
+}
+
+fn if_stmt(p: &mut Parser<'_>) {
+    let m = p.start();
+    p.bump(IF_KW);
+    if_rest(p);
+    m.complete(p, IF_STMT);
+    no_semicolon_after_block(p);
+}
+
+/// Everything after `if`: condition, block, and any `else` branch.
+fn if_rest(p: &mut Parser<'_>) {
+    condition(p);
+    body(p);
+    match p.current() {
+        ELSE_KW => {
+            let branch = p.start();
+            p.bump(ELSE_KW);
+            if p.at(IF_KW) {
+                let nested = p.start();
+                p.bump(IF_KW);
+                if_rest(p);
+                nested.complete(p, IF_STMT);
+            } else {
+                body(p);
+            }
+            branch.complete(p, ELSE_BRANCH);
+        }
+        ELSEIF_KW | ELIF_KW => {
+            let range = p.current_range();
+            p.error(
+                SyntaxError::new(
+                    "E0131",
+                    format!("Skate writes `else if`, not `{}`", p.nth_text(0)),
+                    range.clone(),
+                    "use `else if`",
+                )
+                .fix("write `else if`", range, "else if", true),
+            );
+            let branch = p.start();
+            let nested = p.start();
+            p.bump_any();
+            if_rest(p);
+            nested.complete(p, IF_STMT);
+            branch.complete(p, ELSE_BRANCH);
+        }
+        _ => {}
+    }
+}
+
+fn for_stmt(p: &mut Parser<'_>) {
+    let m = p.start();
+    p.bump(FOR_KW);
+    if !p.at(L_PAREN) {
+        p.error_expected("`(` after `for`");
+    } else if is_c_style_for(p) {
+        p.error(
+            SyntaxError::new(
+                "E0132",
+                "Skate has no C-style `for` loop",
+                p.current_range(),
+                "`for (init; condition; step)` isn't Skate",
+            )
+            .note("Loop over a collection or range with `for (constant item in items) { … }`, or use `while (condition) { … }`."),
+        );
+        let junk = p.start();
+        super::bump_group(p);
+        junk.complete(p, ERROR);
+    } else {
+        p.bump(L_PAREN);
+        if !p.eat(CONSTANT_KW) && !p.eat(MUTABLE_KW) {
+            let at = p.current_range().start;
+            p.error(
+                SyntaxError::new(
+                    "E0125",
+                    "the loop variable needs `constant` or `mutable`",
+                    p.current_range(),
+                    "add `constant` or `mutable`",
+                )
+                .note("Write `for (constant item in items)`, or `mutable` if the loop changes the variable.")
+                .fix("add `constant`", at..at, "constant ", true),
+            );
+        }
+        if !super::patterns::pattern(p) {
+            p.error_expected("a name for the loop variable");
+        }
+        if p.expect(IN_KW, "`in`") && !expr(p) {
+            p.error_expected("what to loop over");
+        }
+        p.expect(R_PAREN, "`)`");
+    }
+    body(p);
+    m.complete(p, FOR_STMT);
+    no_semicolon_after_block(p);
+}
+
+/// `for (init; condition; step)`: a `;` inside the parentheses.
+fn is_c_style_for(p: &Parser<'_>) -> bool {
+    let Some(close) = p.matching_offset(0) else {
+        return false;
+    };
+    (1..close).any(|n| p.nth(n) == SEMICOLON)
+}
+
+fn while_stmt(p: &mut Parser<'_>) {
+    let m = p.start();
+    p.bump(WHILE_KW);
+    condition(p);
+    body(p);
+    m.complete(p, WHILE_STMT);
+    no_semicolon_after_block(p);
+}
+
+fn match_stmt(p: &mut Parser<'_>) {
+    let errors_before = p.error_count();
+    let m = p.start();
+    if match_at_statement_start(p) {
+        opt_postfix_if(p);
+        semicolon(p, errors_before);
         m.complete(p, EXPR_STMT);
         return;
     }
-    semicolon(p, errors_before);
     m.complete(p, EXPR_STMT);
+    no_semicolon_after_block(p);
+}
+
+/// `throw X;` / `throw new X();`: Skate's statement is `fail X;`.
+fn throw_habit(p: &mut Parser<'_>) {
+    let errors_before = p.error_count();
+    let throw = p.current_range();
+    let mut edits = vec![(throw.clone(), "fail".to_string())];
+    if p.nth(1) == NEW_KW {
+        let new_start = p.nth_range(1).start;
+        let next_start = p.nth_range(2).start;
+        edits.push((new_start..next_start, String::new()));
+    }
+    let mut error = SyntaxError::new(
+        "E0134",
+        "Skate fails with `fail`, not `throw`",
+        throw,
+        "use `fail`",
+    )
+    .note("Errors are values: `fail NotFound({ id });` returns a failed `Result` to the caller.");
+    error.fixes.push(Fix {
+        message: "write `fail`".to_string(),
+        edits,
+        mechanical: true,
+    });
+    p.error(error);
+    let m = p.start();
+    let fail = p.start();
+    p.bump(IDENT);
+    p.eat(NEW_KW);
+    expr(p);
+    fail.complete(p, FAIL_EXPR);
+    semicolon(p, errors_before + 1);
+    m.complete(p, EXPR_STMT);
+}
+
+/// `switch (x) { … }`: Skate uses `match`.
+fn switch_habit(p: &mut Parser<'_>) {
+    p.error(
+        SyntaxError::new(
+            "E0135",
+            "Skate has no `switch`; use `match`",
+            p.current_range(),
+            "use `match`",
+        )
+        .note("`match (value) { 'a' => { … }, else => { … }, }` — arms are checked for exhaustiveness, and there's no fall-through."),
+    );
+    let m = p.start();
+    p.bump(IDENT);
+    super::bump_group(p);
+    if p.at(L_CURLY) {
+        super::bump_group(p);
+    }
+    m.complete(p, ERROR);
 }
 
 /// A `{ … }` block of statements.

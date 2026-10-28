@@ -1,0 +1,210 @@
+---
+source: crates/skate-syntax/tests/corpus.rs
+expression: "format!(\"{diagnostics}\\n----- tree -----\\n{}\", parse.debug_tree())"
+input_file: crates/skate-syntax/corpus/err/independent_errors.sk8
+---
+error[E0101]: missing `;` at the end of the statement
+  ╭▸ independent_errors.sk8:1:19
+  │
+1 │ constant first = 1
+  │                   ━ expected `;` here
+  │
+  ╰ note: Every statement in Skate ends with `;`, including declarations whose value ends in `}`.
+help: add `;` (`skate fix` can apply this)
+  ╭╴
+1 │ constant first = 1;
+  ╰╴                  +
+
+error[E0100]: expected `,` between parameters
+  ╭▸ independent_errors.sk8:2:25
+  │
+2 │ constant f = (a: integer b: integer) => a;
+  │                         ━ expected `,`
+  ╰╴
+help: add `,` (`skate fix` can apply this)
+  ╭╴
+2 │ constant f = (a: integer, b: integer) => a;
+  ╰╴                        +
+
+error[E0101]: missing `;` at the end of the statement
+  ╭▸ independent_errors.sk8:5:12
+  │
+5 │         y()
+  │            ━ expected `;` here
+  │
+  ╰ note: Every statement in Skate ends with `;`, including declarations whose value ends in `}`.
+help: add `;` (`skate fix` can apply this)
+  ╭╴
+5 │         y();
+  ╰╴           +
+
+error[E0125]: the loop variable needs `constant` or `mutable`
+  ╭▸ independent_errors.sk8:7:10
+  │
+7 │     for (item in items) {
+  │          ━━━━ add `constant` or `mutable`
+  │
+  ╰ note: Write `for (constant item in items)`, or `mutable` if the loop changes the variable.
+help: add `constant` (`skate fix` can apply this)
+  ╭╴
+7 │     for (constant item in items) {
+  ╰╴         ++++++++
+
+error[E0005]: numbers can't start with `0` (`0755`)
+   ╭▸ independent_errors.sk8:11:17
+   │
+11 │ constant last = 0755;
+   │                 ━━━━ leading zero
+   │
+   ╰ note: In C and PHP a leading zero means octal, so `0755` is 493 there. Skate makes the base explicit.
+help: if you meant octal, write `0o755`
+   ╭╴
+11 │ constant last = 0o755;
+   ╰╴                 +
+help: if you meant decimal, write `755`
+   ╭╴
+11 - constant last = 0755;
+11 + constant last = 755;
+   ╰╴
+
+
+----- tree -----
+SOURCE_FILE@0..184
+  BINDING_DECL@0..18
+    CONSTANT_KW@0..8 "constant"
+    WHITESPACE@8..9 " "
+    IDENT_PAT@9..14
+      NAME@9..14
+        IDENT@9..14 "first"
+    WHITESPACE@14..15 " "
+    EQ@15..16 "="
+    WHITESPACE@16..17 " "
+    LITERAL@17..18
+      INT_NUMBER@17..18 "1"
+  WHITESPACE@18..19 "\n"
+  BINDING_DECL@19..61
+    CONSTANT_KW@19..27 "constant"
+    WHITESPACE@27..28 " "
+    IDENT_PAT@28..29
+      NAME@28..29
+        IDENT@28..29 "f"
+    WHITESPACE@29..30 " "
+    EQ@30..31 "="
+    WHITESPACE@31..32 " "
+    LAMBDA_EXPR@32..60
+      PARAM_LIST@32..55
+        L_PAREN@32..33 "("
+        PARAM@33..43
+          IDENT_PAT@33..34
+            NAME@33..34
+              IDENT@33..34 "a"
+          TYPE_ANNOTATION@34..43
+            COLON@34..35 ":"
+            WHITESPACE@35..36 " "
+            PATH_TYPE@36..43
+              NAME_REF@36..43
+                IDENT@36..43 "integer"
+        WHITESPACE@43..44 " "
+        PARAM@44..54
+          IDENT_PAT@44..45
+            NAME@44..45
+              IDENT@44..45 "b"
+          TYPE_ANNOTATION@45..54
+            COLON@45..46 ":"
+            WHITESPACE@46..47 " "
+            PATH_TYPE@47..54
+              NAME_REF@47..54
+                IDENT@47..54 "integer"
+        R_PAREN@54..55 ")"
+      WHITESPACE@55..56 " "
+      FAT_ARROW@56..58 "=>"
+      WHITESPACE@58..59 " "
+      NAME_REF@59..60
+        IDENT@59..60 "a"
+    SEMICOLON@60..61 ";"
+  WHITESPACE@61..62 "\n"
+  BINDING_DECL@62..161
+    CONSTANT_KW@62..70 "constant"
+    WHITESPACE@70..71 " "
+    IDENT_PAT@71..72
+      NAME@71..72
+        IDENT@71..72 "g"
+    WHITESPACE@72..73 " "
+    EQ@73..74 "="
+    WHITESPACE@74..75 " "
+    LAMBDA_EXPR@75..160
+      PARAM_LIST@75..77
+        L_PAREN@75..76 "("
+        R_PAREN@76..77 ")"
+      WHITESPACE@77..78 " "
+      FAT_ARROW@78..80 "=>"
+      WHITESPACE@80..81 " "
+      BLOCK_EXPR@81..160
+        L_CURLY@81..82 "{"
+        WHITESPACE@82..87 "\n    "
+        IF_STMT@87..113
+          IF_KW@87..89 "if"
+          WHITESPACE@89..90 " "
+          CONDITION@90..93
+            L_PAREN@90..91 "("
+            NAME_REF@91..92
+              IDENT@91..92 "x"
+            R_PAREN@92..93 ")"
+          WHITESPACE@93..94 " "
+          BLOCK_EXPR@94..113
+            L_CURLY@94..95 "{"
+            WHITESPACE@95..104 "\n        "
+            EXPR_STMT@104..107
+              CALL_EXPR@104..107
+                NAME_REF@104..105
+                  IDENT@104..105 "y"
+                ARG_LIST@105..107
+                  L_PAREN@105..106 "("
+                  R_PAREN@106..107 ")"
+            WHITESPACE@107..112 "\n    "
+            R_CURLY@112..113 "}"
+        WHITESPACE@113..118 "\n    "
+        FOR_STMT@118..158
+          FOR_KW@118..121 "for"
+          WHITESPACE@121..122 " "
+          L_PAREN@122..123 "("
+          IDENT_PAT@123..127
+            NAME@123..127
+              IDENT@123..127 "item"
+          WHITESPACE@127..128 " "
+          IN_KW@128..130 "in"
+          WHITESPACE@130..131 " "
+          NAME_REF@131..136
+            IDENT@131..136 "items"
+          R_PAREN@136..137 ")"
+          WHITESPACE@137..138 " "
+          BLOCK_EXPR@138..158
+            L_CURLY@138..139 "{"
+            WHITESPACE@139..148 "\n        "
+            EXPR_STMT@148..152
+              CALL_EXPR@148..151
+                NAME_REF@148..149
+                  IDENT@148..149 "z"
+                ARG_LIST@149..151
+                  L_PAREN@149..150 "("
+                  R_PAREN@150..151 ")"
+              SEMICOLON@151..152 ";"
+            WHITESPACE@152..157 "\n    "
+            R_CURLY@157..158 "}"
+        WHITESPACE@158..159 "\n"
+        R_CURLY@159..160 "}"
+    SEMICOLON@160..161 ";"
+  WHITESPACE@161..162 "\n"
+  BINDING_DECL@162..183
+    CONSTANT_KW@162..170 "constant"
+    WHITESPACE@170..171 " "
+    IDENT_PAT@171..175
+      NAME@171..175
+        IDENT@171..175 "last"
+    WHITESPACE@175..176 " "
+    EQ@176..177 "="
+    WHITESPACE@177..178 " "
+    LITERAL@178..182
+      INT_NUMBER@178..182 "0755"
+    SEMICOLON@182..183 ";"
+  WHITESPACE@183..184 "\n"

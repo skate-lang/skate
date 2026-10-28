@@ -1,0 +1,77 @@
+---
+source: crates/skate-syntax/tests/corpus.rs
+expression: "format!(\"{diagnostics}\\n----- tree -----\\n{}\", parse.debug_tree())"
+input_file: crates/skate-syntax/corpus/err/unclosed_block.sk8
+---
+error[E0103]: this `{` is never closed
+  ╭▸ unclosed_block.sk8:1:20
+  │
+1 │ constant f = () => {
+  │                    ━ opened here
+  │
+  ╰ note: Add the matching `}` where the block should end.
+
+error[E0103]: this `{` is never closed
+  ╭▸ unclosed_block.sk8:2:12
+  │
+2 │     if (x) {
+  │            ━ opened here
+  │
+  ╰ note: Add the matching `}` where the block should end.
+
+
+----- tree -----
+SOURCE_FILE@0..68
+  BINDING_DECL@0..67
+    CONSTANT_KW@0..8 "constant"
+    WHITESPACE@8..9 " "
+    IDENT_PAT@9..10
+      NAME@9..10
+        IDENT@9..10 "f"
+    WHITESPACE@10..11 " "
+    EQ@11..12 "="
+    WHITESPACE@12..13 " "
+    LAMBDA_EXPR@13..67
+      PARAM_LIST@13..15
+        L_PAREN@13..14 "("
+        R_PAREN@14..15 ")"
+      WHITESPACE@15..16 " "
+      FAT_ARROW@16..18 "=>"
+      WHITESPACE@18..19 " "
+      BLOCK_EXPR@19..67
+        L_CURLY@19..20 "{"
+        WHITESPACE@20..25 "\n    "
+        IF_STMT@25..67
+          IF_KW@25..27 "if"
+          WHITESPACE@27..28 " "
+          CONDITION@28..31
+            L_PAREN@28..29 "("
+            NAME_REF@29..30
+              IDENT@29..30 "x"
+            R_PAREN@30..31 ")"
+          WHITESPACE@31..32 " "
+          BLOCK_EXPR@32..67
+            L_CURLY@32..33 "{"
+            WHITESPACE@33..42 "\n        "
+            EXPR_STMT@42..46
+              CALL_EXPR@42..45
+                NAME_REF@42..43
+                  IDENT@42..43 "y"
+                ARG_LIST@43..45
+                  L_PAREN@43..44 "("
+                  R_PAREN@44..45 ")"
+              SEMICOLON@45..46 ";"
+            WHITESPACE@46..48 "\n\n"
+            BINDING_DECL@48..67
+              CONSTANT_KW@48..56 "constant"
+              WHITESPACE@56..57 " "
+              IDENT_PAT@57..62
+                NAME@57..62
+                  IDENT@57..62 "after"
+              WHITESPACE@62..63 " "
+              EQ@63..64 "="
+              WHITESPACE@64..65 " "
+              LITERAL@65..66
+                INT_NUMBER@65..66 "1"
+              SEMICOLON@66..67 ";"
+  WHITESPACE@67..68 "\n"
