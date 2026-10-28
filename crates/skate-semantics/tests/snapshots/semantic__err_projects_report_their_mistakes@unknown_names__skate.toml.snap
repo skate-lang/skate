@@ -100,3 +100,67 @@ help: remove `text` (`skate fix` can apply this)
 11 - constant spaced = text `hello`;
 11 + constant spaced = `hello`;
    ╰╴
+
+error[E0211]: `shout` is a `self` function and can only be called on a value
+   ╭▸ src/index.sk8:12:15
+   │
+12 │ constant s1 = shout(a, 'twice', );
+   │               ━━━━━ used as a plain name
+   │
+   ⸬  src/lib/helpers.sk8:5:17
+   │
+ 5 │ export constant shout = (self: Loud): string => 'hi';
+   │                 ───── declared with `self: Loud`
+   │
+   ╰ note: A function whose first parameter is `self` is called with a dot: `value.name(…)`.
+help: call it on the first argument: `a.shout('twice')` (`skate fix` can apply this)
+   ╭╴
+12 - constant s1 = shout(a, 'twice', );
+12 + constant s1 = a.shout('twice');
+   ╰╴
+
+error[E0211]: `shout` is a `self` function and can only be called on a value
+   ╭▸ src/index.sk8:13:15
+   │
+13 │ constant s2 = shout(a + b);
+   │               ━━━━━ used as a plain name
+   │
+   ⸬  src/lib/helpers.sk8:5:17
+   │
+ 5 │ export constant shout = (self: Loud): string => 'hi';
+   │                 ───── declared with `self: Loud`
+   │
+   ├ note: A function whose first parameter is `self` is called with a dot: `value.name(…)`.
+   ╰ help: call it on a `Loud`: `value.shout(…)`
+
+error[E0211]: `shout` is a `self` function and can only be called on a value
+   ╭▸ src/index.sk8:14:15
+   │
+14 │ constant s3 = shout;
+   │               ━━━━━ used as a plain name
+   │
+   ⸬  src/lib/helpers.sk8:5:17
+   │
+ 5 │ export constant shout = (self: Loud): string => 'hi';
+   │                 ───── declared with `self: Loud`
+   │
+   ├ note: A function whose first parameter is `self` is called with a dot: `value.name(…)`.
+   ╰ help: a `self` function isn't a value; wrap it in a lambda: `(value: Loud) => value.shout()`
+
+error[E0211]: `shout` is a `self` function and can only be called on a value
+   ╭▸ src/index.sk8:15:15
+   │
+15 │ constant s4 = shout(format('x').trim());
+   │               ━━━━━ used as a plain name
+   │
+   ⸬  src/lib/helpers.sk8:5:17
+   │
+ 5 │ export constant shout = (self: Loud): string => 'hi';
+   │                 ───── declared with `self: Loud`
+   │
+   ╰ note: A function whose first parameter is `self` is called with a dot: `value.name(…)`.
+help: call it on the first argument: `format('x').trim().shout()` (`skate fix` can apply this)
+   ╭╴
+15 - constant s4 = shout(format('x').trim());
+15 + constant s4 = format('x').trim().shout();
+   ╰╴

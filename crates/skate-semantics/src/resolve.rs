@@ -398,16 +398,35 @@ impl Resolver<'_> {
                 DefKind::SelfFunction { type_name } => type_name.clone(),
                 _ => String::new(),
             };
-            self.analysis.diagnostics.push(
-                Diagnostic::error(
-                    "E0211",
-                    format!("`{name}` is a `self` function and can only be called on a value"),
-                )
-                .primary(span(self.file, range), "used as a plain name")
-                .secondary(span(def.file, def.name_range), format!("declared with `self: {type_name}`"))
-                .note("A function whose first parameter is `self` is called with a dot: `value.name(…)`.")
-                .help(format!("call it on a `{type_name}`: `value.{name}(…)`")),
+            let mut diagnostic = Diagnostic::error(
+                "E0211",
+                format!("`{name}` is a `self` function and can only be called on a value"),
+            )
+            .primary(span(self.file, range), "used as a plain name")
+            .secondary(
+                span(def.file, def.name_range),
+                format!("declared with `self: {type_name}`"),
+            )
+            .note(
+                "A function whose first parameter is `self` is called with a dot: `value.name(…)`.",
             );
+            let call = node
+                .parent()
+                .filter(|p| p.kind() == CALL_EXPR && p.first_child().as_ref() == Some(node));
+            diagnostic = match (&call, call.as_ref().and_then(|c| self.method_call(c, name))) {
+                (Some(call), Some(rewritten)) => diagnostic.suggest(
+                    format!("call it on the first argument: `{rewritten}`"),
+                    [Edit::replace(span(self.file, trimmed_range(call)), rewritten)],
+                    Applicability::Mechanical,
+                ),
+                (Some(_), None) => {
+                    diagnostic.help(format!("call it on a `{type_name}`: `value.{name}(…)`"))
+                }
+                (None, _) => diagnostic.help(format!(
+                    "a `self` function isn't a value; wrap it in a lambda: `(value: {type_name}) => value.{name}()`"
+                )),
+            };
+            self.analysis.diagnostics.push(diagnostic);
             return;
         }
         let mut diagnostic = Diagnostic::error("E0206", format!("unknown name `{name}`"))
@@ -470,6 +489,41 @@ impl Resolver<'_> {
             diagnostic
                 .note("Every name in a file is declared in it, imported by name, or built in."),
         );
+    }
+
+    /// `area(c, rest…)` written as `c.area(rest…)`, when `c` is simple
+    /// enough that putting `.area(…)` after it can't change how it parses.
+    fn method_call(&self, call: &SyntaxNode, name: &str) -> Option<String> {
+        let args = call.children().find(|c| c.kind() == ARG_LIST)?;
+        let first = args.children().next()?;
+        let simple = match first.kind() {
+            NAME_REF | PAREN_EXPR | CALL_EXPR | FIELD_EXPR | INDEX_EXPR | ARRAY_EXPR => true,
+            // Not numbers: `1.area()` would read as a fraction.
+            LITERAL => first
+                .children_with_tokens()
+                .any(|element| element.kind() == STRING),
+            _ => false,
+        };
+        if !simple {
+            return None;
+        }
+        let text = &self.program.files.get(self.file).text;
+        let first_range = trimmed_range(&first);
+        let tokens: Vec<_> = args
+            .children_with_tokens()
+            .filter_map(|element| element.into_token())
+            .collect();
+        let close = tokens.iter().rev().find(|token| token.kind() == R_PAREN)?;
+        let comma = tokens.iter().find(|token| {
+            token.kind() == COMMA && usize::from(token.text_range().start()) >= first_range.end
+        });
+        let rest = comma.map_or("", |comma| {
+            text[usize::from(comma.text_range().end())..usize::from(close.text_range().start())]
+                .trim()
+                .trim_end_matches(',')
+                .trim_end()
+        });
+        Some(format!("{}.{name}({rest})", &text[first_range]))
     }
 
     /// For `` text`…` ``, the label and any space up to the backtick:
