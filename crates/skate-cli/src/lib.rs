@@ -106,6 +106,47 @@ pub fn report(
     }
 }
 
+/// The `.sk8` files named by command-line paths: a file is taken as given
+/// (whatever its extension); a directory is searched recursively for
+/// `.sk8` files, skipping hidden directories and `target`. Each path's
+/// files are sorted, so output is stable.
+pub fn sk8_files(paths: &[std::path::PathBuf]) -> Result<Vec<std::path::PathBuf>, String> {
+    use std::path::{Path, PathBuf};
+
+    fn collect(dir: &Path, found: &mut Vec<PathBuf>) -> Result<(), String> {
+        let entries = std::fs::read_dir(dir)
+            .map_err(|error| format!("couldn't read {}: {error}", dir.display()))?;
+        for entry in entries.flatten() {
+            let path = entry.path();
+            let name = entry.file_name();
+            let name = name.to_string_lossy();
+            if path.is_dir() {
+                if !name.starts_with('.') && name != "target" {
+                    collect(&path, found)?;
+                }
+            } else if path.extension().is_some_and(|extension| extension == "sk8") {
+                found.push(path);
+            }
+        }
+        Ok(())
+    }
+
+    let mut all = Vec::new();
+    for path in paths {
+        let metadata = std::fs::metadata(path)
+            .map_err(|error| format!("couldn't read {}: {error}", path.display()))?;
+        if metadata.is_file() {
+            all.push(path.clone());
+            continue;
+        }
+        let mut found = Vec::new();
+        collect(path, &mut found)?;
+        found.sort();
+        all.extend(found);
+    }
+    Ok(all)
+}
+
 /// What a stub program prints until its command is implemented.
 pub fn not_implemented(command: &str) -> ExitCode {
     eprintln!("skate {command}: not implemented yet");
