@@ -1,0 +1,13 @@
+---
+source: crates/skate-syntax/src/lexer/tests.rs
+expression: "dump(\"1. + .5\")"
+---
+FRACTION_NUMBER "1."
+WHITESPACE " "
+PLUS "+"
+WHITESPACE " "
+FRACTION_NUMBER ".5"
+error E0010 at 0..2: a number needs a digit after the decimal point
+  fix (mechanical): write `1.0` — 2..2 => "0"
+error E0010 at 5..7: a number needs a digit before the decimal point
+  fix (mechanical): write `0.5` — 5..5 => "0"

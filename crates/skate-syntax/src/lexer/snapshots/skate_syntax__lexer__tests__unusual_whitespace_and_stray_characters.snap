@@ -1,0 +1,25 @@
+---
+source: crates/skate-syntax/src/lexer/tests.rs
+expression: "dump(\"a\\u{a0}b & c ^ d \\\\ e\")"
+---
+IDENT "a"
+WHITESPACE "\u{a0}"
+IDENT "b"
+WHITESPACE " "
+ERROR "&"
+WHITESPACE " "
+IDENT "c"
+WHITESPACE " "
+ERROR "^"
+WHITESPACE " "
+IDENT "d"
+WHITESPACE " "
+ERROR "\\"
+WHITESPACE " "
+IDENT "e"
+error E0014 at 1..3: unusual whitespace character U+00A0
+  fix (mechanical): replace it with a normal space — 1..3 => " "
+error E0016 at 5..6: `&` on its own isn't an operator in Skate
+  fix (review): use `&&` for logical "and" — 5..6 => "&&"
+error E0016 at 9..10: `^` isn't an operator in Skate
+error E0001 at 13..14: unexpected character `\\`

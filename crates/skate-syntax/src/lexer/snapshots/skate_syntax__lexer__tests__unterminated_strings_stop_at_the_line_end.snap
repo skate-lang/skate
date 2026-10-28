@@ -1,0 +1,22 @@
+---
+source: crates/skate-syntax/src/lexer/tests.rs
+expression: "dump(\"constant a = 'oops;\\nconstant b = 2;\")"
+---
+CONSTANT_KW "constant"
+WHITESPACE " "
+IDENT "a"
+WHITESPACE " "
+EQ "="
+WHITESPACE " "
+STRING "'oops;"
+WHITESPACE "\n"
+CONSTANT_KW "constant"
+WHITESPACE " "
+IDENT "b"
+WHITESPACE " "
+EQ "="
+WHITESPACE " "
+INT_NUMBER "2"
+SEMICOLON ";"
+error E0002 at 13..19: this string is never closed
+  fix (review): close the string with `'` — 19..19 => "'"

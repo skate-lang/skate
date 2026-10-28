@@ -1,0 +1,16 @@
+---
+source: crates/skate-syntax/src/lexer/tests.rs
+expression: "dump(\"0755 0789 007.5\")"
+---
+INT_NUMBER "0755"
+WHITESPACE " "
+INT_NUMBER "0789"
+WHITESPACE " "
+FRACTION_NUMBER "007.5"
+error E0005 at 0..4: numbers can't start with `0` (`0755`)
+  fix (review): if you meant octal, write `0o755` — 0..4 => "0o755"
+  fix (review): if you meant decimal, write `755` — 0..4 => "755"
+error E0005 at 5..9: numbers can't start with `0` (`0789`)
+  fix (review): if you meant decimal, write `789` — 5..9 => "789"
+error E0005 at 10..15: numbers can't start with extra zeros (`007.5`)
+  fix (mechanical): write `7.5` — 10..15 => "7.5"

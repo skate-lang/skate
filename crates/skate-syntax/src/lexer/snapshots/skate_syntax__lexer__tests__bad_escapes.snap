@@ -1,0 +1,19 @@
+---
+source: crates/skate-syntax/src/lexer/tests.rs
+expression: "dump(r\"'\\q' '\\u{}' '\\u{D800}' '\\u{1234567}' '\\u12'\")"
+---
+STRING "'\\q'"
+WHITESPACE " "
+STRING "'\\u{}'"
+WHITESPACE " "
+STRING "'\\u{D800}'"
+WHITESPACE " "
+STRING "'\\u{1234567}'"
+WHITESPACE " "
+STRING "'\\u12'"
+error E0003 at 1..3: unknown escape sequence `\q`
+  fix (review): to write a backslash, double it — 1..2 => "\\\\"
+error E0004 at 6..10: invalid Unicode escape
+error E0004 at 13..21: invalid Unicode escape
+error E0004 at 24..35: invalid Unicode escape
+error E0004 at 38..40: invalid Unicode escape

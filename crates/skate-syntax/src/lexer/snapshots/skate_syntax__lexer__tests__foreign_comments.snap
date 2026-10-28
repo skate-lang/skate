@@ -1,0 +1,15 @@
+---
+source: crates/skate-syntax/src/lexer/tests.rs
+expression: "dump(\"/* block\\n   comment */ x # hash\\ny\")"
+---
+COMMENT "/* block\n   comment */"
+WHITESPACE " "
+IDENT "x"
+WHITESPACE " "
+COMMENT "# hash"
+WHITESPACE "\n"
+IDENT "y"
+error E0012 at 0..22: Skate only has `//` line comments
+  fix (review): turn it into line comments — 0..22 => "// block\n// comment"
+error E0013 at 25..31: Skate comments start with `//`, not `#`
+  fix (mechanical): use `//` — 25..26 => "//"

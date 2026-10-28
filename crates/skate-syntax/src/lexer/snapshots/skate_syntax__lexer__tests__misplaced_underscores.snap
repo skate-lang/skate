@@ -1,0 +1,19 @@
+---
+source: crates/skate-syntax/src/lexer/tests.rs
+expression: "dump(\"1__000 1_ 0x_1f 1_.5\")"
+---
+INT_NUMBER "1__000"
+WHITESPACE " "
+INT_NUMBER "1_"
+WHITESPACE " "
+INT_NUMBER "0x_1f"
+WHITESPACE " "
+FRACTION_NUMBER "1_.5"
+error E0006 at 1..2: `_` in a number must sit between two digits
+  fix (mechanical): write `1000` — 0..6 => "1000"
+error E0006 at 8..9: `_` in a number must sit between two digits
+  fix (mechanical): write `1` — 7..9 => "1"
+error E0006 at 12..13: `_` in a number must sit between two digits
+  fix (mechanical): write `0x1f` — 10..15 => "0x1f"
+error E0006 at 17..18: `_` in a number must sit between two digits
+  fix (mechanical): write `1.5` — 16..20 => "1.5"

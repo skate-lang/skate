@@ -1,0 +1,16 @@
+---
+source: crates/skate-syntax/src/lexer/tests.rs
+expression: "dump(\"0X1F 0b102 0x 0o8\")"
+---
+INT_NUMBER "0X1F"
+WHITESPACE " "
+INT_NUMBER "0b102"
+WHITESPACE " "
+INT_NUMBER "0x"
+WHITESPACE " "
+INT_NUMBER "0o8"
+error E0008 at 0..2: number prefixes are lowercase: `0x`, not `0X`
+  fix (mechanical): write `0x` — 1..2 => "x"
+error E0007 at 9..10: `2` isn't a valid binary digit
+error E0007 at 11..13: `0x` has no digits after its prefix
+error E0007 at 16..17: `8` isn't a valid octal digit
