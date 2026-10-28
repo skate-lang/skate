@@ -37,6 +37,7 @@ const STMT_RECOVERY: &[SyntaxKind] = &[
 /// Parses a name that declares something: a plain name, a hook name or a
 /// type variable. Reserved words are accepted with an error.
 fn name(p: &mut Parser<'_>) -> bool {
+    check_hook_name(p);
     if p.at_any(&[IDENT, HOOK_NAME, TYPE_VAR]) {
         let m = p.start();
         p.bump_any();
@@ -82,6 +83,84 @@ fn name_or_keyword(p: &mut Parser<'_>, kind: SyntaxKind) -> bool {
         return true;
     }
     false
+}
+
+/// The hooks the language calls: every other `@name` is a mistake.
+const HOOKS: &[&str] = &[
+    "@add",
+    "@subtract",
+    "@multiply",
+    "@divide",
+    "@remainder",
+    "@negate",
+    "@compare",
+    "@toString",
+    "@iterate",
+    "@get",
+    "@set",
+    "@encode",
+    "@decode",
+    "@validate",
+];
+
+/// Reports a hook name that isn't one of the language's hooks (`@from`,
+/// `@tostring`), where a hook is declared, required or imported.
+pub(super) fn check_hook_name(p: &mut Parser<'_>) {
+    if !p.at(HOOK_NAME) {
+        return;
+    }
+    let hook = p.nth_text(0).to_string();
+    if HOOKS.contains(&hook.as_str()) {
+        return;
+    }
+    let range = p.current_range();
+    let error = if hook == "@from" {
+        SyntaxError::new(
+            "E0164",
+            "Skate has no `@from` hook",
+            range,
+            "not a hook",
+        )
+        .note("`TypeName(value)` only builds a value that already has the type's shape. A conversion from anything else is a function with its own name.")
+        .note("Declare it with the target type: `export constant Fahrenheit.fromCelsius = (temperature: Celsius): Fahrenheit => …;`, called as `Fahrenheit.fromCelsius(reading)`.")
+    } else {
+        let mut error = SyntaxError::new(
+            "E0164",
+            format!("`{hook}` isn't a hook"),
+            range.clone(),
+            "unknown hook",
+        )
+        .note("Hooks are the functions the language calls for you: `@add`, `@subtract`, `@multiply`, `@divide`, `@remainder`, `@negate` and `@compare` for operators, and `@toString`, `@iterate`, `@get`, `@set`, `@encode`, `@decode` and `@validate`.");
+        if matches!(hook.as_str(), "@equals" | "@eq" | "@equal") {
+            error =
+                error.note("`==` compares values field by field and can't be changed by a hook.");
+        }
+        if let Some(meant) = intended_hook(&hook) {
+            error = error.fix(format!("use `{meant}`"), range, meant, false);
+        }
+        error
+    };
+    p.error(error);
+}
+
+/// The hook a misspelt or abbreviated hook name probably means.
+fn intended_hook(hook: &str) -> Option<&'static str> {
+    let lower = hook.to_lowercase();
+    if let Some(found) = HOOKS.iter().find(|h| h.to_lowercase() == lower) {
+        return Some(found);
+    }
+    Some(match lower.as_str() {
+        "@plus" | "@sum" => "@add",
+        "@sub" | "@minus" => "@subtract",
+        "@mul" | "@mult" | "@times" => "@multiply",
+        "@div" => "@divide",
+        "@mod" | "@modulo" | "@rem" => "@remainder",
+        "@neg" => "@negate",
+        "@cmp" | "@compareto" => "@compare",
+        "@str" | "@string" | "@tostr" => "@toString",
+        "@iter" | "@iterator" => "@iterate",
+        _ => return None,
+    })
 }
 
 /// What to say about a reserved word, wherever it turns up.

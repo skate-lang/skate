@@ -218,6 +218,7 @@ fn record_type_body(p: &mut Parser<'_>) {
             p.bump(IDENT);
             m.complete(p, ERROR);
         }
+        super::check_hook_name(p);
         if !name_or_keyword(p, NAME) {
             field.abandon(p);
             return false;

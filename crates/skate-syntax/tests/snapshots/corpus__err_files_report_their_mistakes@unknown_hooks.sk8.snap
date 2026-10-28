@@ -1,0 +1,251 @@
+---
+source: crates/skate-syntax/tests/corpus.rs
+expression: "format!(\"{diagnostics}\\n----- tree -----\\n{}\", parse.debug_tree())"
+input_file: corpus/err/unknown_hooks.sk8
+---
+error[E0164]: Skate has no `@from` hook
+  ╭▸ unknown_hooks.sk8:1:17
+  │
+1 │ export constant @from = (value: Celsius): Fahrenheit => Fahrenheit({ degrees: value.degrees });
+  │                 ━━━━━ not a hook
+  │
+  ├ note: `TypeName(value)` only builds a value that already has the type's shape. A conversion from anything else is a function with its own name.
+  ╰ note: Declare it with the target type: `export constant Fahrenheit.fromCelsius = (temperature: Celsius): Fahrenheit => …;`, called as `Fahrenheit.fromCelsius(reading)`.
+
+error[E0164]: `@tostring` isn't a hook
+  ╭▸ unknown_hooks.sk8:2:17
+  │
+2 │ export constant @tostring = (self: Money): string => 'money';
+  │                 ━━━━━━━━━ unknown hook
+  │
+  ╰ note: Hooks are the functions the language calls for you: `@add`, `@subtract`, `@multiply`, `@divide`, `@remainder`, `@negate` and `@compare` for operators, and `@toString`, `@iterate`, `@get`, `@set`, `@encode`, `@decode` and `@validate`.
+help: use `@toString`
+  ╭╴
+2 - export constant @tostring = (self: Money): string => 'money';
+2 + export constant @toString = (self: Money): string => 'money';
+  ╰╴
+
+error[E0164]: `@equals` isn't a hook
+  ╭▸ unknown_hooks.sk8:3:17
+  │
+3 │ export constant @equals = (left: Money, right: Money): boolean => true;
+  │                 ━━━━━━━ unknown hook
+  │
+  ├ note: Hooks are the functions the language calls for you: `@add`, `@subtract`, `@multiply`, `@divide`, `@remainder`, `@negate` and `@compare` for operators, and `@toString`, `@iterate`, `@get`, `@set`, `@encode`, `@decode` and `@validate`.
+  ╰ note: `==` compares values field by field and can't be changed by a hook.
+
+error[E0164]: `@sub` isn't a hook
+  ╭▸ unknown_hooks.sk8:4:24
+  │
+4 │ type Numeric = { @add, @sub };
+  │                        ━━━━ unknown hook
+  │
+  ╰ note: Hooks are the functions the language calls for you: `@add`, `@subtract`, `@multiply`, `@divide`, `@remainder`, `@negate` and `@compare` for operators, and `@toString`, `@iterate`, `@get`, `@set`, `@encode`, `@decode` and `@validate`.
+help: use `@subtract`
+  ╭╴
+4 │ type Numeric = { @add, @subtract };
+  ╰╴                           +++++
+
+error[E0164]: `@mod` isn't a hook
+  ╭▸ unknown_hooks.sk8:5:19
+  │
+5 │ import lib.money [@mod];
+  │                   ━━━━ unknown hook
+  │
+  ╰ note: Hooks are the functions the language calls for you: `@add`, `@subtract`, `@multiply`, `@divide`, `@remainder`, `@negate` and `@compare` for operators, and `@toString`, `@iterate`, `@get`, `@set`, `@encode`, `@decode` and `@validate`.
+help: use `@remainder`
+  ╭╴
+5 - import lib.money [@mod];
+5 + import lib.money [@remainder];
+  ╰╴
+
+
+----- tree -----
+SOURCE_FILE@0..286
+  BINDING_DECL@0..95
+    EXPORT_KW@0..6 "export"
+    WHITESPACE@6..7 " "
+    CONSTANT_KW@7..15 "constant"
+    WHITESPACE@15..16 " "
+    IDENT_PAT@16..21
+      NAME@16..21
+        HOOK_NAME@16..21 "@from"
+    WHITESPACE@21..22 " "
+    EQ@22..23 "="
+    WHITESPACE@23..24 " "
+    LAMBDA_EXPR@24..94
+      PARAM_LIST@24..40
+        L_PAREN@24..25 "("
+        PARAM@25..39
+          IDENT_PAT@25..30
+            NAME@25..30
+              IDENT@25..30 "value"
+          TYPE_ANNOTATION@30..39
+            COLON@30..31 ":"
+            WHITESPACE@31..32 " "
+            PATH_TYPE@32..39
+              NAME_REF@32..39
+                IDENT@32..39 "Celsius"
+        R_PAREN@39..40 ")"
+      RET_TYPE@40..52
+        COLON@40..41 ":"
+        WHITESPACE@41..42 " "
+        PATH_TYPE@42..52
+          NAME_REF@42..52
+            IDENT@42..52 "Fahrenheit"
+      WHITESPACE@52..53 " "
+      FAT_ARROW@53..55 "=>"
+      WHITESPACE@55..56 " "
+      CALL_EXPR@56..94
+        NAME_REF@56..66
+          IDENT@56..66 "Fahrenheit"
+        ARG_LIST@66..94
+          L_PAREN@66..67 "("
+          OBJECT_EXPR@67..93
+            L_CURLY@67..68 "{"
+            WHITESPACE@68..69 " "
+            OBJECT_FIELD@69..91
+              NAME_REF@69..76
+                IDENT@69..76 "degrees"
+              COLON@76..77 ":"
+              WHITESPACE@77..78 " "
+              FIELD_EXPR@78..91
+                NAME_REF@78..83
+                  IDENT@78..83 "value"
+                DOT@83..84 "."
+                NAME_REF@84..91
+                  IDENT@84..91 "degrees"
+            WHITESPACE@91..92 " "
+            R_CURLY@92..93 "}"
+          R_PAREN@93..94 ")"
+    SEMICOLON@94..95 ";"
+  WHITESPACE@95..96 "\n"
+  BINDING_DECL@96..157
+    EXPORT_KW@96..102 "export"
+    WHITESPACE@102..103 " "
+    CONSTANT_KW@103..111 "constant"
+    WHITESPACE@111..112 " "
+    IDENT_PAT@112..121
+      NAME@112..121
+        HOOK_NAME@112..121 "@tostring"
+    WHITESPACE@121..122 " "
+    EQ@122..123 "="
+    WHITESPACE@123..124 " "
+    LAMBDA_EXPR@124..156
+      PARAM_LIST@124..137
+        L_PAREN@124..125 "("
+        PARAM@125..136
+          IDENT_PAT@125..129
+            NAME@125..129
+              IDENT@125..129 "self"
+          TYPE_ANNOTATION@129..136
+            COLON@129..130 ":"
+            WHITESPACE@130..131 " "
+            PATH_TYPE@131..136
+              NAME_REF@131..136
+                IDENT@131..136 "Money"
+        R_PAREN@136..137 ")"
+      RET_TYPE@137..145
+        COLON@137..138 ":"
+        WHITESPACE@138..139 " "
+        PATH_TYPE@139..145
+          NAME_REF@139..145
+            IDENT@139..145 "string"
+      WHITESPACE@145..146 " "
+      FAT_ARROW@146..148 "=>"
+      WHITESPACE@148..149 " "
+      LITERAL@149..156
+        STRING@149..156 "'money'"
+    SEMICOLON@156..157 ";"
+  WHITESPACE@157..158 "\n"
+  BINDING_DECL@158..229
+    EXPORT_KW@158..164 "export"
+    WHITESPACE@164..165 " "
+    CONSTANT_KW@165..173 "constant"
+    WHITESPACE@173..174 " "
+    IDENT_PAT@174..181
+      NAME@174..181
+        HOOK_NAME@174..181 "@equals"
+    WHITESPACE@181..182 " "
+    EQ@182..183 "="
+    WHITESPACE@183..184 " "
+    LAMBDA_EXPR@184..228
+      PARAM_LIST@184..211
+        L_PAREN@184..185 "("
+        PARAM@185..196
+          IDENT_PAT@185..189
+            NAME@185..189
+              IDENT@185..189 "left"
+          TYPE_ANNOTATION@189..196
+            COLON@189..190 ":"
+            WHITESPACE@190..191 " "
+            PATH_TYPE@191..196
+              NAME_REF@191..196
+                IDENT@191..196 "Money"
+        COMMA@196..197 ","
+        WHITESPACE@197..198 " "
+        PARAM@198..210
+          IDENT_PAT@198..203
+            NAME@198..203
+              IDENT@198..203 "right"
+          TYPE_ANNOTATION@203..210
+            COLON@203..204 ":"
+            WHITESPACE@204..205 " "
+            PATH_TYPE@205..210
+              NAME_REF@205..210
+                IDENT@205..210 "Money"
+        R_PAREN@210..211 ")"
+      RET_TYPE@211..220
+        COLON@211..212 ":"
+        WHITESPACE@212..213 " "
+        PATH_TYPE@213..220
+          NAME_REF@213..220
+            IDENT@213..220 "boolean"
+      WHITESPACE@220..221 " "
+      FAT_ARROW@221..223 "=>"
+      WHITESPACE@223..224 " "
+      LITERAL@224..228
+        TRUE_KW@224..228 "true"
+    SEMICOLON@228..229 ";"
+  WHITESPACE@229..230 "\n"
+  TYPE_DECL@230..260
+    TYPE_KW@230..234 "type"
+    WHITESPACE@234..235 " "
+    NAME@235..242
+      IDENT@235..242 "Numeric"
+    WHITESPACE@242..243 " "
+    EQ@243..244 "="
+    WHITESPACE@244..245 " "
+    RECORD_TYPE@245..259
+      L_CURLY@245..246 "{"
+      WHITESPACE@246..247 " "
+      RECORD_TYPE_FIELD@247..251
+        NAME@247..251
+          HOOK_NAME@247..251 "@add"
+      COMMA@251..252 ","
+      WHITESPACE@252..253 " "
+      RECORD_TYPE_FIELD@253..257
+        NAME@253..257
+          HOOK_NAME@253..257 "@sub"
+      WHITESPACE@257..258 " "
+      R_CURLY@258..259 "}"
+    SEMICOLON@259..260 ";"
+  WHITESPACE@260..261 "\n"
+  IMPORT_DECL@261..285
+    IMPORT_KW@261..267 "import"
+    WHITESPACE@267..268 " "
+    IMPORT_PATH@268..277
+      NAME@268..271
+        IDENT@268..271 "lib"
+      DOT@271..272 "."
+      NAME@272..277
+        IDENT@272..277 "money"
+    WHITESPACE@277..278 " "
+    IMPORT_LIST@278..284
+      L_BRACK@278..279 "["
+      IMPORT_ITEM@279..283
+        NAME_REF@279..283
+          HOOK_NAME@279..283 "@mod"
+      R_BRACK@283..284 "]"
+    SEMICOLON@284..285 ";"
+  WHITESPACE@285..286 "\n"

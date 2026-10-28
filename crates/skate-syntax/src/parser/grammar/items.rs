@@ -620,6 +620,7 @@ fn import_list(p: &mut Parser<'_>, open: SyntaxKind, close: SyntaxKind) {
         if !p.at_any(&[IDENT, HOOK_NAME]) {
             return false;
         }
+        check_hook_name(p);
         let item = p.start();
         let name = p.start();
         p.bump_any();
