@@ -17,6 +17,7 @@
 mod builtins;
 mod collect;
 mod cycles;
+mod forms;
 mod program;
 mod resolve;
 pub mod types;
@@ -176,6 +177,7 @@ pub fn analyze(program: &Program) -> Analysis {
     let mut analysis = Analysis::default();
     let parsed = collect::parse_all(program);
     let tables = collect::collect(program, &parsed, &mut analysis);
+    forms::check(program, &parsed, &mut analysis);
     let calls = resolve::resolve(program, &parsed, &tables, &mut analysis);
     cycles::report(program, &tables, &calls, &mut analysis);
     resolve::report_unreachable(program, &tables, &mut analysis);
