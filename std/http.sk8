@@ -1,0 +1,23 @@
+// Requests and responses for web mode.
+
+import std.html [Html];
+
+export type Request = {
+    method: string,
+    path: string,
+    query: Map<string, string>,
+    headers: Map<string, string>,
+    body: string,
+};
+
+export type Response = { status: integer, headers: Map<string, string>, body: string };
+
+// A handle to the HTTP connection; only `main` and streaming code use it.
+export type Output = {};
+
+export constant Response.html = (body: Html<{}>): Response => native;
+export constant Response.json = (value: $Value): Response => native;
+export constant Response.status = (code: integer): Response => native;
+export constant Response.notFound = (): Response => native;
+
+export constant send = (self: Output, response: Response): void => native;
