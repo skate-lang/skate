@@ -119,6 +119,7 @@ pub(crate) fn collect(
                     declare(analysis, &mut scope, *file, id);
                 }
                 BINDING_DECL => {
+                    reject_mutable(analysis, *file, &item);
                     collect_binding(analysis, &mut tables, &mut scope, *file, info.is_std, &item)
                 }
                 IMPORT_DECL => {}
@@ -130,7 +131,7 @@ pub(crate) fn collect(
                             "only declarations can appear at the top level of a file",
                         )
                         .primary(span(*file, trimmed_range(&item)), "not a declaration")
-                        .note("A file's top level holds `import`, `type`, `constant` and `mutable` declarations; code runs inside functions. Only test files (`*.test.sk8`) may make top-level calls.")
+                        .note("A file's top level holds `import`, `type` and `constant` declarations; code runs inside functions. Only test files (`*.test.sk8`) may make top-level calls.")
                         .help("move this into a function, or into a `*.test.sk8` file if it's a test"),
                     );
                 }
@@ -153,6 +154,29 @@ pub(crate) fn collect(
         }
     }
     tables
+}
+
+/// A top-level binding must be `constant`: the top level is computed once
+/// per load and shared by every request.
+fn reject_mutable(analysis: &mut Analysis, file: FileId, item: &SyntaxNode) {
+    let Some(keyword) = item
+        .children_with_tokens()
+        .filter_map(|element| element.into_token())
+        .find(|token| token.kind() == MUTABLE_KW)
+    else {
+        return;
+    };
+    let range: Range<usize> = keyword.text_range().into();
+    analysis.diagnostics.push(
+        Diagnostic::error("E0212", "a file's top level can't declare `mutable` bindings")
+            .primary(span(file, range.clone()), "top-level `mutable`")
+            .note("Top-level values are computed once per load and shared by every request, so a `mutable` there would be state that leaks between requests.")
+            .suggest(
+                "make it a `constant`, or move it into the function that changes it",
+                [Edit::replace(span(file, range), "constant")],
+                Applicability::NeedsReview,
+            ),
+    );
 }
 
 fn has_token(node: &SyntaxNode, kind: skate_syntax::SyntaxKind) -> bool {

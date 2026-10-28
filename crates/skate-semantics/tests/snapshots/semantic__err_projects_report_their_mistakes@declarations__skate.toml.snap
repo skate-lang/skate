@@ -50,7 +50,7 @@ error[E0207]: only declarations can appear at the top level of a file
 10 │ log('hello');
    │ ━━━━━━━━━━━━━ not a declaration
    │
-   ├ note: A file's top level holds `import`, `type`, `constant` and `mutable` declarations; code runs inside functions. Only test files (`*.test.sk8`) may make top-level calls.
+   ├ note: A file's top level holds `import`, `type` and `constant` declarations; code runs inside functions. Only test files (`*.test.sk8`) may make top-level calls.
    ╰ help: move this into a function, or into a `*.test.sk8` file if it's a test
 
 error[E0206]: unknown name `log`
@@ -60,3 +60,16 @@ error[E0206]: unknown name `log`
    │ ━━━ not declared or imported
    │
    ╰ note: Every name in a file is declared in it, imported by name, or built in.
+
+error[E0212]: a file's top level can't declare `mutable` bindings
+   ╭▸ src/index.sk8:12:1
+   │
+12 │ mutable visits = 0;
+   │ ━━━━━━━ top-level `mutable`
+   │
+   ╰ note: Top-level values are computed once per load and shared by every request, so a `mutable` there would be state that leaks between requests.
+help: make it a `constant`, or move it into the function that changes it
+   ╭╴
+12 - mutable visits = 0;
+12 + constant visits = 0;
+   ╰╴
