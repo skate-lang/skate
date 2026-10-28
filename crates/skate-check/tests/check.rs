@@ -1,0 +1,116 @@
+//! Runs the `skate-check` binary on the shared corpus and on temporary
+//! files.
+
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output};
+
+fn corpus(part: &str) -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../corpus")
+        .join(part)
+}
+
+fn check(args: &[&std::ffi::OsStr]) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_skate-check"))
+        .args(args)
+        .env_remove("CI")
+        .env("NO_COLOR", "1")
+        .output()
+        .unwrap()
+}
+
+fn stderr(output: &Output) -> String {
+    String::from_utf8_lossy(&output.stderr).into_owned()
+}
+
+#[test]
+fn valid_corpus_passes() {
+    let output = check(&[corpus("ok").as_os_str()]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    assert!(stderr(&output).contains("no problems found"));
+}
+
+#[test]
+fn quiet_prints_nothing_on_success() {
+    let output = check(&["--quiet".as_ref(), corpus("ok").as_os_str()]);
+    assert!(output.status.success());
+    assert!(output.stdout.is_empty() && output.stderr.is_empty());
+}
+
+#[test]
+fn errors_fail_with_diagnostics() {
+    let file = corpus("err/missing_semicolon.sk8");
+    let output = check(&[file.as_os_str()]);
+    assert_eq!(output.status.code(), Some(1));
+    let text = stderr(&output);
+    assert!(text.contains("error[E0101]: missing `;`"), "{text}");
+    assert!(text.contains("checked 1 file: 3 errors"), "{text}");
+}
+
+#[test]
+fn quiet_failure_prints_only_diagnostics() {
+    let file = corpus("err/missing_semicolon.sk8");
+    let output = check(&["-q".as_ref(), file.as_os_str()]);
+    assert_eq!(output.status.code(), Some(1));
+    let text = stderr(&output);
+    assert!(text.contains("error[E0101]"));
+    assert!(!text.contains("checked"), "no summary with --quiet: {text}");
+}
+
+#[test]
+fn every_broken_corpus_file_has_errors() {
+    for entry in std::fs::read_dir(corpus("err")).unwrap() {
+        let path = entry.unwrap().path();
+        let output = check(&["-q".as_ref(), path.as_os_str()]);
+        assert_eq!(
+            output.status.code(),
+            Some(1),
+            "{} should fail",
+            path.display()
+        );
+    }
+}
+
+#[test]
+fn json_output_is_one_document() {
+    let file = corpus("err/missing_semicolon.sk8");
+    let output = check(&["--format=json".as_ref(), file.as_os_str()]);
+    assert_eq!(output.status.code(), Some(1));
+    let json: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(json["schemaVersion"], 1);
+    let first = &json["diagnostics"][0];
+    assert_eq!(first["code"], "E0101");
+    assert_eq!(first["help"][0]["applicability"], "mechanical");
+    assert!(output.stderr.is_empty(), "JSON mode keeps stderr clean");
+}
+
+#[test]
+fn json_output_on_success_is_an_empty_list() {
+    let output = check(&["--format=json".as_ref(), corpus("ok").as_os_str()]);
+    assert!(output.status.success());
+    let json: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(json["diagnostics"].as_array().unwrap().len(), 0);
+}
+
+#[test]
+fn directories_are_searched_for_sk8_files_only() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::create_dir_all(dir.path().join("src/lib")).unwrap();
+    std::fs::create_dir_all(dir.path().join(".hidden")).unwrap();
+    std::fs::write(dir.path().join("src/index.sk8"), "constant a = 1;\n").unwrap();
+    std::fs::write(dir.path().join("src/lib/bad.sk8"), "constant b = \n").unwrap();
+    std::fs::write(dir.path().join("src/notes.txt"), "constant = ;").unwrap();
+    std::fs::write(dir.path().join(".hidden/skip.sk8"), "constant = ;").unwrap();
+    let output = check(&[dir.path().as_os_str()]);
+    assert_eq!(output.status.code(), Some(1));
+    let text = stderr(&output);
+    assert!(text.contains("checked 2 files: 1 error"), "{text}");
+    assert!(text.contains("bad.sk8"), "{text}");
+}
+
+#[test]
+fn missing_path_is_reported() {
+    let output = check(&["does/not/exist".as_ref()]);
+    assert_eq!(output.status.code(), Some(1));
+    assert!(stderr(&output).contains("couldn't read does/not/exist"));
+}

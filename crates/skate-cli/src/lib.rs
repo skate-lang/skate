@@ -89,6 +89,23 @@ impl Output {
     }
 }
 
+/// Writes diagnostics the way the output settings ask: JSON on stdout for
+/// `--format=json` (always, even when empty, so tools get a document), or
+/// human-readable text on stderr, with colour when appropriate.
+pub fn report(
+    diagnostics: &[skate_diagnostics::Diagnostic],
+    files: &skate_diagnostics::Files,
+    output: &Output,
+) {
+    match output.format {
+        Format::Json => println!("{}", skate_diagnostics::render_json(diagnostics, files)),
+        Format::Human => eprint!(
+            "{}",
+            skate_diagnostics::render_human(diagnostics, files, output.color)
+        ),
+    }
+}
+
 /// What a stub program prints until its command is implemented.
 pub fn not_implemented(command: &str) -> ExitCode {
     eprintln!("skate {command}: not implemented yet");

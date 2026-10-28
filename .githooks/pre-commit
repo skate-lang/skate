@@ -15,3 +15,12 @@ cargo fmt --check >/dev/null 2>&1 ||
 cargo clippy --quiet --workspace --all-targets -- -D warnings ||
     fail "clippy reported the problems above." \
         "Fix them, stage the changes and commit again."
+
+# Staged .sk8 files, except the corpus of deliberately broken files.
+sk8_files=$(git diff --cached --name-only --diff-filter=ACM -- '*.sk8' ':!corpus/err/*')
+if [ -n "$sk8_files" ]; then
+    # shellcheck disable=SC2086 # the file list is meant to split
+    cargo run --quiet --bin skate-check -- --quiet $sk8_files ||
+        fail "skate check reported the problems above." \
+            "Fix them, stage the changes and commit again."
+fi
