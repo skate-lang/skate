@@ -260,9 +260,12 @@ constant input = try request.json(SignupInput);
 // src/index.sk8, the entrypoint
 export type Context = { request: Request, db: Database, logger: Logger };
 
+// checked once, at startup; nothing connects until the first query
+constant database = Database.configure('sqlite:./data.db') ?? panic('invalid database settings');
+
 export constant main = (request: Request, output: Output): void => {
     constant route = routes.match(request) ?? return output.send(Response.notFound());
-    constant context = Context({ request, db: sqlite.connect('./data.db'), logger: consoleLogger() });
+    constant context = Context({ request, db: database, logger: consoleLogger() });
     constant response = route.handle(context).catch((error) => ok(errorResponse(error)));
     output.send(response);
     // code here runs after the client has the response
@@ -273,7 +276,7 @@ export constant main = (request: Request, output: Output): void => {
 - The entrypoint exports **`main(request, output)`**, called once per request. Requests share nothing, and web mode is fully synchronous.
 - **`output`** is the connection: `output.send(response)` sends the response once (code after it keeps running), and `output.start`/`output.write` stream. Handlers return `Response` values.
 - **The context is a type the app declares.** Standard-library features take explicit arguments, never a particular context.
-- **Handles are lazy:** `sqlite.connect(…)` can't fail and connects on the first query; sessions load (and lock) on first access.
+- **Service handles are configured, then connect lazily.** `Type.configure(settings)` builds a handle without any I/O (it fails only on bad settings; a database URL's scheme picks the driver), and the connection is made on first use. `handle.connect()` connects now, for a route that wants every resource checked before it starts: `try parallel([() => context.db.connect(), () => context.mailer.connect()]);`. Sessions load (and lock) on first access.
 - **Workers:** a pool of OS threads, a bounded queue (503 when full), and per-request limits on time and memory.
 - **Production by default; `--dev` opts in** to development behaviour. In production, the server reloads on SIGHUP: requests in flight finish on the old code, and a failed reload keeps the old version.
 - **Errors to responses:** the standard abstract **`HttpError`** requires a `status`. The app's own `errorResponse(error)` maps an `HttpError` to its status and anything else to 500, with details and the error return trace only in `--dev`.
