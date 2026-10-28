@@ -227,7 +227,7 @@ constant response = route.handle(context).catch((error) => ok(errorResponse(erro
 - **`x[k]` is lenient** (it returns `$Value | null`); **`x.lookup(k)` is precise** (it returns `Result<$Value, MissingKey | IndexOutOfRange>`).
 - Records use `.field`, or `['field']` with a literal key. Maps use `[key]` and `.lookup(key)`.
 - **Null-safe access** with `?.` and `?.[`: `data['user']?.['address']?.['city'] ?? 'n/a'`.
-- Skate arrays have no keys. Map literals aren't designed yet; they'll come with the standard library's `Map`.
+- **Maps are built by conversion**, not with a literal of their own: `Map({ apple: 1.20, pear: 0.80 })` turns a record whose fields share a type into a `Map<string, decimal>`, and `Map([[1, 'one'], [2, 'two']])` builds one with any key type from pairs. Braces always mean a record; `Map(…)` converts it. Skate arrays have no keys.
 
 ## 11. Templates and embedded languages
 
@@ -351,4 +351,4 @@ Test files end in `.test.sk8`. Their top level may contain calls as well as decl
 
 **Provisional** (may change once real Skate code exists): errors as values; `try` for passing failures on; `fail`; `else if`; `string` as `Text<{}>`; what a hole does depending on its value's type; fractional literals defaulting to `decimal`; unions of a single primitive kind; operator hooks that can't fail; named arguments only on direct calls; automatic `Data`; no shadowing; nominal records with structural unions; the `tryMap` family; the concurrency model.
 
-**Not designed yet:** the request pipeline (handler shape, router, middleware, sessions); how tests get an isolated database; project initialisation; hooks for types you don't own; stored data that no longer decodes after a reload; WebSockets, server-sent events and background jobs; running a file as a script (`skate run`); map literals; compiled mode's memory model; calling native libraries; a pipeline operator.
+**Not designed yet:** the request pipeline (handler shape, router, middleware, sessions); how tests get an isolated database; project initialisation; hooks for types you don't own; stored data that no longer decodes after a reload; WebSockets, server-sent events and background jobs; running a file as a script (`skate run`); compiled mode's memory model; calling native libraries; a pipeline operator.
