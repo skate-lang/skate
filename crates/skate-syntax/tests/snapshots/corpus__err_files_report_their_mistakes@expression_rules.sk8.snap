@@ -93,9 +93,22 @@ error[E0111]: `??` can't be mixed with `||` without parentheses
    │
    ╰ note: `a ?? b || c` could mean `(a ?? b) || c` or `a ?? (b || c)`; Skate makes you say which.
 
+error[E0136]: `...` only goes inside `{ }` or `[ ]` patterns
+   ╭▸ expression_rules.sk8:12:18
+   │
+12 │ constant rest = (...args) => 1;
+   │                  ━━━ rest pattern on its own
+   │
+   ╰ note: A rest pattern collects the remaining fields or elements: `constant { id, ...others } = user;`. Skate has no rest parameters; take an array instead: `(items: string[]) => …`.
+help: remove the `...`
+   ╭╴
+12 - constant rest = (...args) => 1;
+12 + constant rest = (args) => 1;
+   ╰╴
+
 
 ----- tree -----
-SOURCE_FILE@0..307
+SOURCE_FILE@0..339
   BINDING_DECL@0..25
     CONSTANT_KW@0..8 "constant"
     WHITESPACE@8..9 " "
@@ -372,3 +385,28 @@ SOURCE_FILE@0..307
           IDENT@304..305 "c"
     SEMICOLON@305..306 ";"
   WHITESPACE@306..307 "\n"
+  BINDING_DECL@307..338
+    CONSTANT_KW@307..315 "constant"
+    WHITESPACE@315..316 " "
+    IDENT_PAT@316..320
+      NAME@316..320
+        IDENT@316..320 "rest"
+    WHITESPACE@320..321 " "
+    EQ@321..322 "="
+    WHITESPACE@322..323 " "
+    LAMBDA_EXPR@323..337
+      PARAM_LIST@323..332
+        L_PAREN@323..324 "("
+        PARAM@324..331
+          REST_PAT@324..331
+            DOT3@324..327 "..."
+            NAME@327..331
+              IDENT@327..331 "args"
+        R_PAREN@331..332 ")"
+      WHITESPACE@332..333 " "
+      FAT_ARROW@333..335 "=>"
+      WHITESPACE@335..336 " "
+      LITERAL@336..337
+        INT_NUMBER@336..337 "1"
+    SEMICOLON@337..338 ";"
+  WHITESPACE@338..339 "\n"

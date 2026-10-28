@@ -23,6 +23,26 @@ pub(super) fn pattern(p: &mut Parser<'_>) -> bool {
     true
 }
 
+/// What a declaration, parameter or loop variable binds. A rest pattern
+/// (`...rest`) only goes inside `{ }` or `[ ]`; on its own it's parsed
+/// and reported.
+pub(super) fn declaration_pattern(p: &mut Parser<'_>) -> bool {
+    if p.at(DOT3) {
+        let range = p.current_range();
+        p.error(
+            SyntaxError::new(
+                "E0136",
+                "`...` only goes inside `{ }` or `[ ]` patterns",
+                range.clone(),
+                "rest pattern on its own",
+            )
+            .note("A rest pattern collects the remaining fields or elements: `constant { id, ...others } = user;`. Skate has no rest parameters; take an array instead: `(items: string[]) => …`.")
+            .fix("remove the `...`", range, "", false),
+        );
+    }
+    pattern(p)
+}
+
 fn assoc_pat(p: &mut Parser<'_>) {
     let m = p.start();
     let type_name = p.start();

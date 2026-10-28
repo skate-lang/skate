@@ -4,7 +4,7 @@ use super::*;
 use crate::parser::CompletedMarker;
 use crate::parser::grammar::expressions::expr;
 use crate::parser::grammar::items::opt_rename;
-use crate::parser::grammar::patterns::pattern;
+use crate::parser::grammar::patterns::declaration_pattern;
 
 /// `: Type`, if present.
 pub(super) fn opt_type_annotation(p: &mut Parser<'_>) {
@@ -143,7 +143,7 @@ pub(super) fn param_list(p: &mut Parser<'_>) {
     let m = p.start();
     delimited(p, L_PAREN, R_PAREN, "parameter", |p| {
         let param = p.start();
-        if !pattern(p) {
+        if !declaration_pattern(p) {
             param.abandon(p);
             return false;
         }

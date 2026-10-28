@@ -5,7 +5,7 @@ use crate::error::Fix;
 use crate::parser::grammar::expressions::{
     block_expr, condition, expr, match_at_statement_start, postfix_condition,
 };
-use crate::parser::grammar::patterns::pattern;
+use crate::parser::grammar::patterns::declaration_pattern;
 use crate::parser::grammar::types::{opt_type_annotation, ty};
 
 pub(crate) fn source_file(p: &mut Parser<'_>) {
@@ -305,9 +305,7 @@ fn binding_decl(p: &mut Parser<'_>, export: Option<crate::parser::Marker>) {
 
 fn binding_decl_after_keyword(p: &mut Parser<'_>, m: crate::parser::Marker) {
     let errors_before = p.error_count();
-    if p.at_any(&[IDENT, HOOK_NAME, TYPE_VAR, L_CURLY, L_BRACK]) || p.current().is_reserved() {
-        pattern(p);
-    } else {
+    if !declaration_pattern(p) {
         p.error_expected("a name for the declaration");
     }
     opt_type_annotation(p);
@@ -512,7 +510,7 @@ fn for_stmt(p: &mut Parser<'_>) {
                 .fix("add `constant`", at..at, "constant ", true),
             );
         }
-        if !super::patterns::pattern(p) {
+        if !declaration_pattern(p) {
             p.error_expected("a name for the loop variable");
         }
         if p.expect(IN_KW, "`in`") && !expr(p) {
