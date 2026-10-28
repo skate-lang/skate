@@ -1,0 +1,10 @@
+#!/bin/sh
+# Runs the test suite before every push. Skip once with
+# `git push --no-verify`.
+
+cargo test --quiet --workspace || {
+    printf '\npre-push: tests failed (see above).\n' >&2
+    printf '  Fix them and push again.\n' >&2
+    printf '  (To push anyway, use `git push --no-verify`.)\n' >&2
+    exit 1
+}

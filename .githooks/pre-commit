@@ -1,0 +1,17 @@
+#!/bin/sh
+# Fast checks before every commit. Skip once with `git commit --no-verify`.
+
+fail() {
+    printf '\npre-commit: %s\n' "$1" >&2
+    printf '  %s\n' "$2" >&2
+    printf '  (To commit anyway, use `git commit --no-verify`.)\n' >&2
+    exit 1
+}
+
+cargo fmt --check >/dev/null 2>&1 ||
+    fail "some Rust files aren't formatted." \
+        "Run \`cargo fmt\`, stage the changes and commit again."
+
+cargo clippy --quiet --workspace --all-targets -- -D warnings ||
+    fail "clippy reported the problems above." \
+        "Fix them, stage the changes and commit again."

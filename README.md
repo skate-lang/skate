@@ -39,3 +39,9 @@ location with `PREFIX`:
 make install PREFIX=~/.local     # installs into ~/.local/bin
 make uninstall PREFIX=~/.local   # removes them again
 ```
+
+## Checks before committing
+
+There's no CI yet. Run `make hooks` once to enable the git hooks in
+`.githooks/`: `cargo fmt --check` and `cargo clippy` run before every
+commit, and `cargo test` before every push.
