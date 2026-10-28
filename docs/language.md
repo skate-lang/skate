@@ -1,0 +1,352 @@
+# The Skate language
+
+A description of Skate as currently designed. Skate is young: this document will change, and parts of it describe features that don't exist yet. The [status](#status) section at the end says which parts are settled.
+
+**Status markers.** Unmarked means decided. **(provisional)** means decided, but may be revised once there is real Skate code to judge it by. **(later)** means adopted in principle but not built yet.
+
+## 1. What Skate is
+
+- **A language for websites and JSON APIs**, aimed at PHP's niche: easy to deploy and run. A request comes in, code runs, a response goes out.
+- **Two modes of one language.** **Web mode** compiles to bytecode that runs on a VM written in Rust. **Compiled mode** (later) builds native binaries for general-purpose and systems programming, with a `main` entry point. Every language feature applies to both modes.
+- **One command, `skate`**: `serve`, `test`, `check`, `fmt`, `fix`, `lint`, `explain`, `doc`, `lsp` and more, with `build` and `run` later. `skate <command>` runs a separate program called `skate-<command>` (from `skate`'s own directory first, then `PATH`), so other tools can add commands, and any command can be replaced.
+- **Lessons from PHP built in:** dependencies are passed explicitly, SQL is only written through safe templates, HTML is escaped automatically, there's no truthiness, and errors are explicit and typed.
+- **Easy to read and generate:** one obvious way to write each thing, a formatter with no settings, and diagnostics that suggest a concrete fix.
+- Files use the `.sk8` extension and projects are configured by `skate.toml`. Skate is statically and strictly typed.
+
+## 2. Design principles
+
+1. **Explicit over implicit: no magic.** Behaviour is visible in the code in front of you. Implicit behaviour exists only where it can't change meaning (safe defaults), and can be overridden explicitly.
+2. **Compact everyday code through composition, not accumulation.** Common patterns should be short (PHP's `??` is the model), built from a small set of primitives that combine, not from special-case syntax.
+3. **Strict first, loosen later.** When in doubt, a rule starts strict. Loosening a rule never breaks existing code.
+4. **Least surprise: no grammar gotchas.** Code works the way a reader expects. A syntactic restriction must earn its place through meaning, safety or a genuine ambiguity, never parser convenience alone.
+5. **No rules whose only purpose is hygiene.** Strictness is for meaning and safety; good practice belongs in documentation.
+6. **Diagnostics are a feature.** Every error says what's wrong, where and why, and suggests a fix, with code where possible.
+7. **One way to do each thing**, enforced by the compiler where it matters and by the formatter otherwise.
+8. **Don't build it until it's needed, but don't rule it out**: reserve words and leave room in the grammar.
+9. **A small, fixed set of built-in names.** Adding a built-in later could break existing code, so new helpers live in importable standard-library files.
+10. **Familiar first, novel only with a reason.** PHP, TypeScript and Python are the main reference points.
+
+## 3. Syntax basics
+
+- **Every statement ends with `;`.** Block statements (`if`, `else if`, `for`, `while`, `match`) end with `}` and take no `;`. A declaration whose value ends in `}` still needs one: `constant f = (x) => { … };`.
+- **Braces are required** on every block, except an expression-lambda body and `else if` (a fixed two-word form, **provisional**). Blocks only follow a keyword or `=>`: there are no free-standing blocks, and a statement that starts with `{` is an object literal.
+- **Conditions are in parentheses:** `if (x > 0) { … }`.
+- **Comments:** `//` only. There are no block comments, so every line can be read on its own. Doc comments come later, probably as `///`.
+- **Strings:** `'…'` and `"…"` mean the same thing (no interpolation); `skate fmt` writes `'`. Backtick literals are templates (§11).
+- **Commas** separate list items, including `match` arms. Trailing commas are allowed everywhere; `skate fmt` adds them to multi-line lists and removes them from single-line ones.
+- **Numbers:** `_` may separate digits (`10_000_000`); base prefixes are `0x`, `0o` and `0b`. A literal's type comes from context (§5).
+- **Naming:** camelCase for values and functions, PascalCase for types, and acronyms written as words (`HttpError`). This is the standard library's convention; it isn't enforced.
+- **Keywords as names:** keywords and reserved words can be used where a name is always reached through `.`: field names and object keys (`{ class: 'card' }`, `routes.match`), associated declarations (`Routes.match`) and `self` functions (`constant match = (self: Routes, request: Request) => …`). Anywhere else, a keyword can't be a name.
+- **Reserved words**, each with a helpful error: `public`, `private`, `protected`, `final`, `discard`, `class`, `elseif`, `elif`, `new`, `async`, `await`, `typeof`, `where`. Habits from other languages (`const`, `let`, `function`, `throw`, `try { }`, `->`, `and`, …) aren't reserved, but the compiler recognises them and suggests the Skate form.
+
+### Operator precedence (highest first)
+
+| Level | Operators |
+|---|---|
+| Postfix | `()` call, `.`, `[ ]`, `?.`, `?.[` |
+| Prefix | `-`, `try` |
+| Multiplicative | `*` `/` `%` |
+| Additive | `+` `-` |
+| Fallback | `??` (right-associative, chainable) |
+| Relational | `<` `<=` `>` `>=` `is` (not chainable) |
+| Equality | `==` `!=` |
+| Logical | `&&`, then `\|\|` |
+| Ternary | `(c) ? a : b` (lowest; not nestable) |
+
+`??` can't be mixed with `&&`, `||`, comparisons or `==`/`!=` without parentheses: `(x ?? 0) > 5`. In PHP and JavaScript `??` binds less tightly than comparisons, so either reading would surprise someone. An `is` binding is in scope for the rest of an `&&` chain and the block the condition governs.
+
+## 4. Values and bindings
+
+- **Value semantics** for records, arrays and maps: assignment and argument passing copy (copy-on-write). Functions never modify their arguments; they return new values. There are no language-level references.
+- **Bindings:** `constant` (deeply immutable) and `mutable`. Every binding is initialised; there is no `undefined`.
+- **No shadowing**, including lambda parameters (**provisional**).
+- Parameters, `match` bindings and `is` bindings are constants; loop variables say `constant` or `mutable`.
+- **Closures** can read but not modify captured variables, and capture their values when created.
+- **A file's top level** holds `import`, `type` and `constant` declarations. Top-level values are computed once per load (at startup and on reload) and shared read-only by all requests. Their initialisers may do I/O and hold resource handles. The top level behaves like a function returning `Result<void, Error>`: `constant config = try loadConfig('config.json');`, where a failure stops that version from loading.
+- **Destructuring:** `constant { id, email } = user;`, renaming with `as` (`{ email as address }`), the rest of a record (`{ passwordHash, ...publicUser }`) and tuples (`constant [a, b] = pair;`). Arrays of unknown length destructure only in `match`.
+- **Object literals** have a shorthand, `{ id }` for `{ id: id }`. **Spread:** `{ ...user, email: newEmail }`, `[...a, ...b]`.
+
+## 5. Types
+
+### Primitives and numbers
+
+`boolean`, `string` (UTF-8; `.length()` counts code points), `void` (return type only), `never` (no values), sized integers `s8`–`s128` and `u8`–`u128`, `f32` and `f64`, the aliases `integer` (`s64`) and `float` (`f64`), and the exact **`decimal`**.
+
+- **Literals take the expected type.** Without one, a whole number is an `integer` and a fractional one is a `decimal` (**provisional**); floats come from an annotation (`constant pi: float = 3.14159;`).
+- `7 / 2` is `3.5`; `.quotient()` truncates. Overflow and division by zero panic. **No implicit conversions.**
+- **Conversions are written `TargetType(value)`**, through `@from` hooks: widening returns the type (`decimal(count)`), narrowing returns a `Result` (`try u8(count)`). Truncating and overflowing arithmetic are named: `u8.truncate(x)`, `a.wrappingAdd(b)`, `a.saturatingAdd(b)`, `a.checkedAdd(b)`.
+
+### Records
+
+```sk8
+type User = { id: Id<User>, email: string, displayName: string | null };
+type Admin extends User = { permissions: string[] };
+```
+
+- Named record types are **nominal** and carry a runtime type tag; anonymous records are structural.
+- **Construction:** `TypeName(value)` checks a value against the type and tags it: `NotFound({ id })`, `User(draft)`. An untyped literal is tagged where the expected type is a named record.
+- Optional fields are given explicitly: `displayName: null`.
+- `extends` adds fields and inherits requirements, from one parent or several. It's data only: no classes, methods or behaviour inheritance. Recursive types are allowed.
+- `type A = B` is an alias; a new nominal type needs a record body (or, later, a `where` condition).
+
+### Local types
+
+A `type` can be declared inside a function or any block. It behaves exactly like a top-level type, scoped to its block: it's nominal, and works with `is`, `match`, construction and `db.all(Row[], query)`. It can use the enclosing function's type variables. Its `self` functions, hooks and `Type.name` declarations are declared in the same block.
+
+```sk8
+constant listUsers = (db: Database): Result<Html, DatabaseError> => {
+    type Row = { id: integer, name: string };
+    constant rows = try db.all(Row[], sql`SELECT id, name FROM users`);
+    return ok(html`<ul>{rows.map((row) => html`<li>{row.name}</li>`)}</ul>`);
+};
+```
+
+### Unions and absence
+
+- A union is either literals of one primitive kind (`'pending' | 'paid'`) or **named types** (`Circle | Square`). `null` can join any union. Unions are structural; their members stay nominal. Unions of mixed primitive types aren't allowed (**provisional**).
+- **An optional value is `T | null`.** There's no `T?`.
+
+### Requirements and abstract types
+
+```sk8
+type Error = { constant message: (self: Self) => string };
+type NotFound extends Error, HttpError = { id: integer };
+export constant message = (self: NotFound): string => `not found: {self.id}`;
+```
+
+A type can list `self` functions and hooks that its subtypes must provide. A type that doesn't provide its own requirements is **abstract**: it has no literals, and a value of the type holds one of its subtypes. That covers what interfaces do elsewhere, with ordinary subtyping.
+
+### Constrained types (later)
+
+```sk8
+type Percent = integer where (value >= 0 && value <= 100);
+```
+
+A new nominal type over a primitive. The condition is ordinary Skate code, checked where values enter the type (`try Percent(x)`, decoding, literals); operations return the base type.
+
+### Type tests
+
+- `is` tests a value against any member of its union, and **never changes a variable's type**. To work with the narrowed value, bind a new name: `if (user.displayName is name: string) { greet(name); }`. Bindings are allowed only in `if` and `while` conditions (and their `&&` chains); elsewhere, use a `match` expression. On a `Result`, `is` and `match` test the success and error types.
+- There are no unchecked casts: `as` only renames.
+
+### Generics
+
+```sk8
+constant first = (items: $Item[]): $Item | null => …;           // $Item inferred
+export constant one = (self: Database, $Row: type, query: Sql<{}>): Result<$Row | null, DatabaseError> => native;
+constant user = try db.one(User, query);                          // a type passed as an argument
+type Page<$Item> = { items: $Item[], total: integer };
+```
+
+- Type variables start with `$`. They're declared by use when they appear in a parameter's type (and inferred from the arguments), and declared as `$Name: type` parameters when they only appear in the return type. Then the type is passed as an ordinary argument: a bare type, `T[]` or `T | null`. There are no `<…>` type arguments on calls.
+- Constraints use `extends`, with a type or a set of hooks (`$Item extends { @compare }`). Named types satisfy anonymous shape constraints structurally.
+- The type system is deliberately small: no conditional or mapped types, no `keyof`, no type-level functions.
+
+### Special types
+
+- **`Data`** means plain data that can be decoded and encoded automatically. **`Secret<$Value>`** can be decoded but is never encoded, and is redacted in logs. `==` is always structural, including the runtime type tag.
+- **Resource handles** (`Database`, `Logger`, …) are opaque standard-library types. Copying one shares the resource, and they're lazy (§13).
+
+## 6. Functions
+
+```sk8
+export constant createUser = (db: Database, email: string, role: Role = 'member'): Result<User, CreateUserError> => { … };
+createUser(db, 'ann@example.com', role = 'admin');
+constant emails = users.filter((user) => user.active).map((user) => user.email);
+```
+
+- **Arrow syntax only**, bound with `constant`. The return type follows `:`. Top-level functions are fully annotated. Returns are explicit, except in expression lambdas. Parameters are always in parentheses.
+- **Parameters** can have defaults (evaluated only when the argument is left out). Named arguments, `name = value`, come after positional ones, in any order, and only on direct calls to a declared function (**provisional**). Parameter names are part of an exported function's interface.
+- **Unused results:** ignoring a `Result` is an error; ignoring the result of a pure call is a lint warning.
+- **`self` functions** have `self` as their first parameter and are called with `.`: `circle.area()`. They're declared where their type is declared (the type's file, or the block of a local type), and come with the type wherever it goes. `x.f(args)` calls a `self` function if there is one, otherwise a function-typed field.
+- **Associated functions and constants** belong to a type: `export constant Circle.fromDiameter = (…) => …;`, called as `Circle.fromDiameter(4.0)`.
+- **Hooks** (`@name`) are functions the language calls for you: `@add` `@subtract` `@multiply` `@divide` `@remainder` `@negate` `@compare` for operators, `@toString` for text templates, `@iterate` for `for`, `@get`/`@set` for `[ ]`, `@encode`/`@decode` and `@validate` for data, and `@from` for conversions. **Hooks are never called by name**: write `a + b`, not `a.@add(b)`.
+
+## 7. Files and imports
+
+- A `.sk8` **file** is the unit of code. There are no packages, module objects or re-exports; directories are path segments.
+- `export` marks a top-level declaration as importable. `import lib.users [User, loadUser as load];` names the file by its dotted path from the source root, then lists the names it uses in brackets. There are no relative imports, wildcards, or default exports.
+- `import` and `export` appear only at the top level of a file.
+- **Built-in names** need no import: `Result`, `ok`, `failure`, `Map`, `Iterator`, `never`, `panic` and the built-in types. Every other bare name is declared in the file or imported.
+- A name is declared once per file (`self` functions once per type). Circular imports are allowed. Unused imports are a lint warning.
+
+## 8. Control flow
+
+```sk8
+if (user.active == false) {
+    return Response.forbidden();
+} else if (user.locked) {
+    return Response.locked();
+}
+return Response.notFound() if (post == null);                   // postfix if
+constant label = (count > 0) ? 'some' : 'none';                 // ternary
+constant badge = match (status) {                               // match as an expression
+    'paid' | 'refunded' => 'green',
+    'pending' => 'amber',
+    else => 'grey',
+};
+for (constant order in orders) {
+    continue if (order.cancelled);
+    total += order.amount;
+}
+```
+
+- **No truthiness.** Logic uses `&&` and `||`; there's no `!`: write `x == false`.
+- **Postfix `if`** guards a single `return`, `fail`, `continue`, `break` or call that never returns (such as `panic(…)`). It has no `else`, and can't guard an assignment.
+- **Ternary:** the condition is in parentheses, and ternaries don't nest.
+- **`match`** is exhaustive, with `else =>` as the catch-all and arms separated by commas. An arm can list alternatives with `|`; since literal types can form unions, `'paid' | 'refunded'` is simply the type holding either value. As a statement, its arms are blocks; as an expression, every arm is an expression. There's no `switch`.
+- **Loops:** `for (constant x in iterable)` (anything with an `@iterate` hook) and `while (condition)`. No C-style `for`, `do … while` or `loop`. Compound assignment `+=` `-=` `*=` `/=` `%=`; no `++` or `--`.
+
+## 9. Errors
+
+```sk8
+export constant loadUser = (db: Database, id: Id<User>): Result<User, NotFound | DatabaseError> => {
+    constant user = try db.one(User, sql`SELECT * FROM users WHERE id = {id}`);
+    return ok(user ?? fail NotFound({ id }));
+};
+constant user = try loadUser(db, id);                                     // pass the failure on
+constant name = user.nickname ?? user.email;                              // fall back
+constant config = loadConfig() ?? panic('config missing');                // a bug, not an error
+fail InvalidId({ id }) if (id < 1);                                       // an expected failure
+constant response = route.handle(context).catch((error) => ok(errorResponse(error)));
+```
+
+- **Errors are values** of type `Result<T, E>`; there are no exceptions (**provisional**). Error types extend the standard abstract `Error` (which requires `message`). Functions return unions of concrete error types.
+- `ok(value)` and `failure(error)` build `Result`s. Returning a bare value from a function that returns a `Result` is an error. **`fail e`** is short for `return failure(e)`. **`panic`** is a standard function returning `never`. `Result<T, never>` is just `T`.
+- **`try expr`** passes a failure on to the caller (its errors must fit the caller's error union). It applies only to the expression it prefixes: `(try loadUser(id)).email` (**provisional**).
+- **`??`** (chainable): when the left side is `null` or a failed `Result`, the right side is used. It can be a value, a `never` expression, or `return`/`fail`/`panic`/`continue`/`break`. On a `Result`, only control flow is allowed; recover with `.catch`.
+- **`.catch((error) => …)`** returns `ok(…)` to recover or `failure(…)` to fail differently.
+- **`tryMap`** (and later `tryFilter`, `tryReduce`, `tryFind`) takes a callback returning a `Result`, and stops at the first failure (**provisional**).
+- **Error return traces:** the runtime records each step a failure takes (`try`, `fail`, `??`, `.catch`) and shows them in `--dev` error pages, logs and test failures.
+
+## 10. Collections and lookup
+
+- Arrays `$Item[]`, tuples `[A, B]`, `Map<$Key, $Value>` and lazy `Iterator<$Item>`. `map`, `filter`, `reduce` and the rest are eager on arrays and lazy on iterators. Arrays grow with `push` and `insert`.
+- **`x[k]` is lenient** (it returns `$Value | null`); **`x.lookup(k)` is precise** (it returns `Result<$Value, MissingKey | IndexOutOfRange>`).
+- Records use `.field`, or `['field']` with a literal key. Maps use `[key]` and `.lookup(key)`.
+- **Null-safe access** with `?.` and `?.[`: `data['user']?.['address']?.['city'] ?? 'n/a'`.
+- Skate arrays have no keys. Map literals aren't designed yet; they'll come with the standard library's `Map`.
+
+## 11. Templates and embedded languages
+
+- **Backtick literals** are templates. A bare `` `…` `` is a text template. `` html`…` `` and `` sql`…` `` are labelled with a language imported like any name (`import std.html [html];`), and libraries may add languages later. A label may be separated from the backtick by a space, which `skate fmt` removes. The only escapes are `` \` ``, `\{` and `\\`; a `}` outside a hole is literal.
+- **Holes** `{expr}` are filled immediately; **placeholders** `{$name}` are filled later (`.render({ … })`, or values passed to `db.all(…)`). A template's placeholders are part of its type: `Text<{ name: string }>`. **`string` is `Text<{}>`** (**provisional**).
+- **What a hole does depends on the value's type:** a fragment of the same language is inserted as code or markup, and anything else is data, which is escaped or bound (**provisional**). Templates combine through holes, `+` and `join`.
+- **SQL:** a value in a hole becomes a bound parameter; `"{x}"` becomes a quoted identifier; `'{x}'` is an error; after an `ORDER BY` item only `ASC`/`DESC` fit.
+- **HTML is parsed**, with errors for broken structure (closing tags are required). Loops and conditions are ordinary expressions (`{users.map((user) => html`<li>{user.name}</li>`)}`). There are no components: reusable pieces are functions returning `Html`, called in a hole.
+- **Where an HTML hole sits matters:** element text and quoted attribute values are escaped, and unsafe URL schemes are blocked in URL attributes. Holes in unquoted attributes, tag or attribute names, and (for now) in `<script>`, `<style>`, `on…` and `style=` are errors; pass data through `data-*` attributes instead.
+
+## 12. Schemas and validation
+
+- **The type is the schema.** Decoding untrusted data (`request.json(SignupInput)`, `json.decode(T, text)`, `db.all(T, query)`) checks the shape against the type, then constrained fields, then the type's **`@validate`** hook for rules across fields. **`@decode`** maps the data's shape (renaming `created_at` to `createdAt`, defaults, transformations).
+- Failures are a standard **`ValidationError`**, listing issues by field path. It's an `HttpError` with status 422.
+
+```sk8
+export constant @validate = (self: SignupInput): Result<SignupInput, ValidationError> => {
+    return validate(self, [
+        check('email', isEmail(self.email), 'not a valid email address'),
+        check('age', self.age >= 13, 'must be 13 or older'),
+    ]);
+};
+constant input = try request.json(SignupInput);
+```
+
+## 13. Web runtime model
+
+```sk8
+// src/index.sk8, the entrypoint
+export type Context = { request: Request, db: Database, logger: Logger };
+
+export constant main = (request: Request, output: Output): void => {
+    constant route = routes.match(request) ?? return output.send(Response.notFound());
+    constant context = Context({ request, db: sqlite.connect('./data.db'), logger: consoleLogger() });
+    constant response = route.handle(context).catch((error) => ok(errorResponse(error)));
+    output.send(response);
+    // code here runs after the client has the response
+};
+```
+
+- **`skate serve [--dev] [path/to/skate.toml]`.** The source root defaults to `src/` next to `skate.toml`, and the entrypoint to `index.sk8` there. Every file the entrypoint can reach is compiled at startup.
+- The entrypoint exports **`main(request, output)`**, called once per request. Requests share nothing, and web mode is fully synchronous.
+- **`output`** is the connection: `output.send(response)` sends the response once (code after it keeps running), and `output.start`/`output.write` stream. Handlers return `Response` values.
+- **The context is a type the app declares.** Standard-library features take explicit arguments, never a particular context.
+- **Handles are lazy:** `sqlite.connect(…)` can't fail and connects on the first query; sessions load (and lock) on first access.
+- **Workers:** a pool of OS threads, a bounded queue (503 when full), and per-request limits on time and memory.
+- **Production by default; `--dev` opts in** to development behaviour. In production, the server reloads on SIGHUP: requests in flight finish on the old code, and a failed reload keeps the old version.
+- **Errors to responses:** the standard abstract **`HttpError`** requires a `status`. The app's own `errorResponse(error)` maps an `HttpError` to its status and anything else to 500, with details and the error return trace only in `--dev`.
+- **Routes** follow the URL Pattern API (`:id`, `*`, `{/:slug}?`). Route tables are static.
+
+## 14. Concurrency
+
+**No async functions.** I/O goes through handles, and the runtime behind a handle decides whether waiting blocks a thread or yields to a scheduler, so the same libraries serve both modes. Concurrency comes from standard functions that return ordinary values, `parallel([…])` and `race([…])`, whose group owns timeouts and cancellation (**provisional**).
+
+## 15. Tests
+
+```sk8
+import std.test [describe, it, assertEqual];
+
+describe('users', () => {
+    it('normalizes email', (context) => {
+        assertEqual(normalizeEmail(' Ann@Example.com '), 'ann@example.com');
+    });
+});
+```
+
+Test files end in `.test.sk8`. Their top level may contain calls as well as declarations. A failed assertion panics and fails that test, and `assert` shows the values of its sub-expressions.
+
+## 16. Tooling and diagnostics
+
+- `skate fmt` has no settings. `skate fix` applies only fixes that can't change what the code means. `skate lint` covers judgement calls, such as `${` in a template, which is valid text (`$19.99`) but often a JavaScript habit.
+- **Diagnostic levels:** **error** (the build fails), **warning** (from the linter, with reasoned per-line suppression) and **notice** (an informational hint that never fails a build).
+- Diagnostics have stable codes, labelled spans and suggested code, in human-readable and JSON form. `skate explain <code>` explains any code.
+
+## Quick reference
+
+### Keywords
+
+| Keyword | Meaning |
+|---|---|
+| `constant`, `mutable` | Immutable and mutable bindings |
+| `type` | Declares a type: a record, a union or an abstract type |
+| `extends` | Inherits fields and requirements; also a generic constraint |
+| `export`, `import` | Make a top-level declaration importable; import names from another file |
+| `as` | Renames, in imports, destructuring and parameters |
+| `if`, `else` | Conditionals; also postfix `if` on a single control-flow statement |
+| `match` | Exhaustive branching on values and types |
+| `for`, `in` | Loops over anything with an `@iterate` hook |
+| `while` | Loops while a condition holds |
+| `continue`, `break` | Loop control |
+| `return` | Returns from a function (always explicit, except in expression lambdas) |
+| `try` | Passes a failed `Result` on to the caller |
+| `fail` | Returns an expected error from a function that returns a `Result` |
+| `true`, `false`, `null` | Booleans and the single "no value" |
+| `is` | Tests a value's type; with a binding, `x is admin: Admin`, names the narrowed value |
+| `void`, `never` | No return value; no possible value |
+| `self`, `Self` | A `self` function's first parameter; in a type's requirements, the extending type |
+
+`panic`, `ok` and `failure` are built-in functions, not keywords. `sql` and `html` are ordinary imported names.
+
+### Operators
+
+| Operator | Meaning |
+|---|---|
+| `+ - * / %` | Arithmetic (types can define them with `@add`, `@subtract`, …) |
+| `== !=` | Structural equality (not overridable) |
+| `< <= > >=` | Comparison (types define it with one `@compare` hook) |
+| `&&` `\|\|` | Logical and/or, on booleans only (no `!`: write `x == false`) |
+| `(c) ? a : b` | Ternary |
+| `??` | Fallback for `null` or a failed `Result` |
+| `try` | Pass a failure on to the caller |
+| `?.` `?.[` | Null-safe access |
+| `=` and `+= -= *= /= %=` | Assignment and compound assignment, on `mutable` bindings |
+| `=>` | Lambda body; `match` arm |
+| `...` | Spread and rest |
+| `\|` | Union of types; alternatives in a `match` arm |
+| `$Name` | Type variable; `{$name}` is a template placeholder |
+| `@name` | Hook |
+
+## Status
+
+**Provisional** (may change once real Skate code exists): errors as values; `try` for passing failures on; `fail`; `else if`; `string` as `Text<{}>`; what a hole does depending on its value's type; fractional literals defaulting to `decimal`; unions of a single primitive kind; operator hooks that can't fail; named arguments only on direct calls; automatic `Data`; no shadowing; nominal records with structural unions; the `tryMap` family; the concurrency model.
+
+**Not designed yet:** the request pipeline (handler shape, router, middleware, sessions); how tests get an isolated database; project initialisation; hooks for types you don't own; stored data that no longer decodes after a reload; WebSockets, server-sent events and background jobs; running a file as a script (`skate run`); map literals; compiled mode's memory model; calling native libraries; a pipeline operator.

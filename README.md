@@ -1,7 +1,12 @@
 # Skate
 
 Skate is a programming language for serving web pages and JSON APIs, with
-strict static typing. It is at a very early stage: nothing works yet.
+strict static typing. It is at an early stage: you can write Skate, with
+`skate check`, `fmt`, `fix` and `explain`, a language server, and editor
+support for Zed and VS Code, but programs don't run yet.
+
+[`docs/language.md`](docs/language.md) describes the language as it's
+currently designed.
 
 ## Layout
 
@@ -31,14 +36,24 @@ cargo test
 
 ## Installing
 
-`make install` builds in release mode and installs `skate` and every
-`skate-*` program side by side into `/usr/local/bin`. Choose another
-location with `PREFIX`:
+`make` builds in release mode, and `make install` installs `skate` and
+every `skate-*` program side by side into `/usr/local/bin`:
+
+```sh
+make && sudo make install
+```
+
+Choose another location with `PREFIX`:
 
 ```sh
 make install PREFIX=~/.local     # installs into ~/.local/bin
 make uninstall PREFIX=~/.local   # removes them again
 ```
+
+## Editors
+
+`editors/` holds the tree-sitter grammar and the Zed and VS Code
+extensions; each directory's README explains how to install it.
 
 ## Checks before committing
 
