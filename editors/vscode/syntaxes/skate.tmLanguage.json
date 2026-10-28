@@ -1,0 +1,415 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "Skate",
+  "scopeName": "source.skate",
+  "fileTypes": ["sk8"],
+  "patterns": [{ "include": "#code" }],
+  "injections": {
+    "L:(meta.embedded.block.sql | meta.embedded.block.html) - (string.quoted.single.skate | string.quoted.double.skate | comment.line.double-slash.skate)": {
+      "comment": "Holes, placeholders and escapes count everywhere in sql and html templates, also inside SQL strings and HTML tags and attribute values, where the embedded grammar's own rules would otherwise hide them.",
+      "patterns": [{ "include": "#template-parts" }]
+    }
+  },
+  "repository": {
+    "code": {
+      "patterns": [
+        { "include": "#comment" },
+        { "include": "#template" },
+        { "include": "#string" },
+        { "include": "#number" },
+        { "include": "#function-declaration" },
+        { "include": "#value-declaration" },
+        { "include": "#type-declaration" },
+        { "include": "#import" },
+        { "include": "#keyword-property" },
+        { "include": "#spread" },
+        { "include": "#member" },
+        { "include": "#keyword" },
+        { "include": "#reserved-word" },
+        { "include": "#language-constant" },
+        { "include": "#type-variable" },
+        { "include": "#hook" },
+        { "include": "#builtin-type" },
+        { "include": "#builtin-function" },
+        { "include": "#call" },
+        { "include": "#type-name" },
+        { "include": "#identifier" },
+        { "include": "#operator" },
+        { "include": "#punctuation" }
+      ]
+    },
+
+    "comment": {
+      "match": "(//).*$",
+      "name": "comment.line.double-slash.skate",
+      "captures": { "1": { "name": "punctuation.definition.comment.skate" } }
+    },
+
+    "string": {
+      "patterns": [
+        {
+          "begin": "'",
+          "end": "'|(?=$)",
+          "name": "string.quoted.single.skate",
+          "beginCaptures": { "0": { "name": "punctuation.definition.string.begin.skate" } },
+          "endCaptures": { "0": { "name": "punctuation.definition.string.end.skate" } },
+          "patterns": [{ "include": "#string-escape" }]
+        },
+        {
+          "begin": "\"",
+          "end": "\"|(?=$)",
+          "name": "string.quoted.double.skate",
+          "beginCaptures": { "0": { "name": "punctuation.definition.string.begin.skate" } },
+          "endCaptures": { "0": { "name": "punctuation.definition.string.end.skate" } },
+          "patterns": [{ "include": "#string-escape" }]
+        }
+      ]
+    },
+
+    "string-escape": {
+      "patterns": [
+        {
+          "match": "\\\\(?:[\\\\'\"ntr]|u\\{[0-9a-fA-F]+\\})",
+          "name": "constant.character.escape.skate"
+        },
+        {
+          "match": "\\\\.?",
+          "name": "invalid.illegal.unknown-escape.skate"
+        }
+      ]
+    },
+
+    "number": {
+      "patterns": [
+        { "match": "\\b0x[0-9a-fA-F_]+\\b", "name": "constant.numeric.hex.skate" },
+        { "match": "\\b0o[0-7_]+\\b", "name": "constant.numeric.octal.skate" },
+        { "match": "\\b0b[01_]+\\b", "name": "constant.numeric.binary.skate" },
+        { "match": "\\b[0-9][0-9_]*(?:\\.[0-9][0-9_]*)?\\b", "name": "constant.numeric.decimal.skate" }
+      ]
+    },
+
+    "template": {
+      "comment": "Template literals: sql`…` and html`…` embed SQL and HTML, any other label (or none) is a text template. The label may be separated from the backtick by spaces.",
+      "patterns": [
+        {
+          "begin": "\\b(sql)\\s*(`)",
+          "end": "`",
+          "name": "meta.template.sql.skate",
+          "contentName": "meta.embedded.block.sql",
+          "beginCaptures": {
+            "1": { "name": "entity.name.function.tagged-template.skate" },
+            "2": { "name": "punctuation.definition.string.template.begin.skate" }
+          },
+          "endCaptures": { "0": { "name": "punctuation.definition.string.template.end.skate" } },
+          "patterns": [
+            { "include": "#template-parts" },
+            { "include": "#sql-overrides" },
+            { "include": "source.sql" }
+          ]
+        },
+        {
+          "begin": "\\b(html)\\s*(`)",
+          "end": "`",
+          "name": "meta.template.html.skate",
+          "contentName": "meta.embedded.block.html",
+          "beginCaptures": {
+            "1": { "name": "entity.name.function.tagged-template.skate" },
+            "2": { "name": "punctuation.definition.string.template.begin.skate" }
+          },
+          "endCaptures": { "0": { "name": "punctuation.definition.string.template.end.skate" } },
+          "patterns": [
+            { "include": "#template-parts" },
+            { "include": "#html-comment" },
+            { "include": "text.html.basic" }
+          ]
+        },
+        {
+          "begin": "\\b(?!(?:as|break|constant|continue|else|export|extends|fail|false|for|if|import|in|is|match|mutable|null|return|true|try|type|while|async|await|class|discard|elif|elseif|final|new|private|protected|public|typeof|where)\\b)([A-Za-z_][A-Za-z0-9_]*)\\s*(`)",
+          "end": "`",
+          "name": "string.template.skate",
+          "beginCaptures": {
+            "1": { "name": "entity.name.function.tagged-template.skate" },
+            "2": { "name": "punctuation.definition.string.template.begin.skate" }
+          },
+          "endCaptures": { "0": { "name": "punctuation.definition.string.template.end.skate" } },
+          "patterns": [{ "include": "#template-parts" }]
+        },
+        {
+          "begin": "`",
+          "end": "`",
+          "name": "string.template.skate",
+          "beginCaptures": { "0": { "name": "punctuation.definition.string.template.begin.skate" } },
+          "endCaptures": { "0": { "name": "punctuation.definition.string.template.end.skate" } },
+          "patterns": [{ "include": "#template-parts" }]
+        }
+      ]
+    },
+
+    "template-parts": {
+      "patterns": [
+        { "include": "#template-escape" },
+        { "include": "#template-placeholder" },
+        { "include": "#template-hole" }
+      ]
+    },
+
+    "sql-overrides": {
+      "comment": "SQL strings, quoted identifiers and comments, which may contain holes (`\"{column}\"` is an identifier hole) and end at the template's closing backtick. The SQL grammar's own rules would hide the holes or run past the backtick.",
+      "patterns": [
+        {
+          "begin": "'",
+          "end": "'|(?=`)",
+          "name": "string.quoted.single.sql",
+          "beginCaptures": { "0": { "name": "punctuation.definition.string.begin.sql" } },
+          "endCaptures": { "0": { "name": "punctuation.definition.string.end.sql" } },
+          "patterns": [{ "include": "#template-parts" }]
+        },
+        {
+          "begin": "\"",
+          "end": "\"|(?=`)",
+          "name": "string.quoted.double.sql",
+          "beginCaptures": { "0": { "name": "punctuation.definition.string.begin.sql" } },
+          "endCaptures": { "0": { "name": "punctuation.definition.string.end.sql" } },
+          "patterns": [{ "include": "#template-parts" }]
+        },
+        {
+          "begin": "--",
+          "end": "$|(?=`)",
+          "name": "comment.line.double-dash.sql",
+          "beginCaptures": { "0": { "name": "punctuation.definition.comment.sql" } },
+          "patterns": [{ "include": "#template-parts" }]
+        },
+        {
+          "begin": "/\\*",
+          "end": "\\*/|(?=`)",
+          "name": "comment.block.sql",
+          "captures": { "0": { "name": "punctuation.definition.comment.sql" } },
+          "patterns": [{ "include": "#template-parts" }]
+        }
+      ]
+    },
+
+    "html-comment": {
+      "comment": "An HTML comment ends at the template's closing backtick too.",
+      "begin": "<!--",
+      "end": "-->|(?=`)",
+      "name": "comment.block.html",
+      "captures": { "0": { "name": "punctuation.definition.comment.html" } },
+      "patterns": [{ "include": "#template-parts" }]
+    },
+
+    "template-escape": {
+      "comment": "Only \\`, \\{ and \\\\ are escapes in templates; other backslashes are text.",
+      "match": "\\\\[`{\\\\]",
+      "name": "constant.character.escape.skate"
+    },
+
+    "template-placeholder": {
+      "match": "(\\{\\$)([A-Za-z_][A-Za-z0-9_]*)(\\})",
+      "name": "meta.template.placeholder.skate",
+      "captures": {
+        "1": { "name": "punctuation.definition.template-placeholder.begin.skate" },
+        "2": { "name": "variable.other.placeholder.skate" },
+        "3": { "name": "punctuation.definition.template-placeholder.end.skate" }
+      }
+    },
+
+    "template-hole": {
+      "begin": "\\{",
+      "end": "\\}",
+      "name": "meta.template.expression.skate",
+      "contentName": "meta.embedded.line.skate",
+      "beginCaptures": { "0": { "name": "punctuation.definition.template-expression.begin.skate" } },
+      "endCaptures": { "0": { "name": "punctuation.definition.template-expression.end.skate" } },
+      "patterns": [{ "include": "#braces" }, { "include": "#code" }]
+    },
+
+    "braces": {
+      "comment": "Nested braces inside a hole, so that the hole ends at its own closing brace.",
+      "begin": "\\{",
+      "end": "\\}",
+      "beginCaptures": { "0": { "name": "punctuation.bracket.curly.skate" } },
+      "endCaptures": { "0": { "name": "punctuation.bracket.curly.skate" } },
+      "patterns": [{ "include": "#braces" }, { "include": "#code" }]
+    },
+
+    "function-declaration": {
+      "comment": "`constant name = (…) => …`, and `constant Type.name = …` for associated functions.",
+      "match": "\\b(constant|mutable)\\s+(?:([A-Za-z_][A-Za-z0-9_]*)\\s*(\\.)\\s*)?(?!(?:as|break|constant|continue|else|export|extends|fail|false|for|if|import|in|is|match|mutable|null|return|true|try|type|while|async|await|class|discard|elif|elseif|final|new|private|protected|public|typeof|where)\\b)([A-Za-z_][A-Za-z0-9_]*)(?=\\s*(?::[^=;]*)?=(?![=>])\\s*(?:\\((?:[^()]|\\([^()]*\\))*\\)\\s*(?::[^;]*?)?=>|\\(\\s*$))",
+      "captures": {
+        "1": { "name": "storage.type.skate" },
+        "2": { "name": "entity.name.type.skate" },
+        "3": { "name": "punctuation.accessor.skate" },
+        "4": { "name": "entity.name.function.skate" }
+      }
+    },
+
+    "value-declaration": {
+      "patterns": [
+        {
+          "match": "\\b(constant)\\s+(?:([A-Za-z_][A-Za-z0-9_]*)\\s*(\\.)\\s*)?(?!(?:as|break|constant|continue|else|export|extends|fail|false|for|if|import|in|is|match|mutable|null|return|true|try|type|while|async|await|class|discard|elif|elseif|final|new|private|protected|public|typeof|where)\\b)([A-Za-z_][A-Za-z0-9_]*)\\b",
+          "captures": {
+            "1": { "name": "storage.type.skate" },
+            "2": { "name": "entity.name.type.skate" },
+            "3": { "name": "punctuation.accessor.skate" },
+            "4": { "name": "variable.other.constant.skate" }
+          }
+        },
+        {
+          "match": "\\b(mutable)\\s+(?!(?:as|break|constant|continue|else|export|extends|fail|false|for|if|import|in|is|match|mutable|null|return|true|try|type|while|async|await|class|discard|elif|elseif|final|new|private|protected|public|typeof|where)\\b)([A-Za-z_][A-Za-z0-9_]*)\\b",
+          "captures": {
+            "1": { "name": "storage.type.skate" },
+            "2": { "name": "variable.other.readwrite.skate" }
+          }
+        }
+      ]
+    },
+
+    "type-declaration": {
+      "match": "\\b(type)\\s+(?!extends\\b)([A-Za-z_][A-Za-z0-9_]*)\\b",
+      "captures": {
+        "1": { "name": "storage.type.type.skate" },
+        "2": { "name": "entity.name.type.skate" }
+      }
+    },
+
+    "import": {
+      "match": "\\b(import)\\s+([A-Za-z_][A-Za-z0-9_]*(?:\\s*\\.\\s*[A-Za-z_][A-Za-z0-9_]*)*)",
+      "captures": {
+        "1": { "name": "keyword.control.import.skate" },
+        "2": { "name": "entity.name.namespace.skate" }
+      }
+    },
+
+    "keyword-property": {
+      "comment": "Keywords and reserved words used as field names: `{ class: 'card' }`, `{ match: boolean }`.",
+      "match": "\\b(?:as|break|constant|continue|else|export|extends|fail|for|if|import|in|is|match|mutable|return|try|type|while|async|await|class|discard|elif|elseif|final|new|private|protected|public|typeof|where)\\b(?=\\s*:)",
+      "name": "variable.other.property.skate"
+    },
+
+    "spread": {
+      "match": "\\.\\.\\.",
+      "name": "keyword.operator.spread.skate"
+    },
+
+    "member": {
+      "comment": "A name after `.` or `?.`; it may be a keyword (`routes.match(request)`).",
+      "patterns": [
+        {
+          "match": "(?:(\\?\\.)|(\\.))\\s*([A-Za-z_][A-Za-z0-9_]*)(?=\\s*\\()",
+          "captures": {
+            "1": { "name": "punctuation.accessor.optional.skate" },
+            "2": { "name": "punctuation.accessor.skate" },
+            "3": { "name": "entity.name.function.method.skate" }
+          }
+        },
+        {
+          "match": "(?:(\\?\\.)|(\\.))\\s*([A-Za-z_][A-Za-z0-9_]*)",
+          "captures": {
+            "1": { "name": "punctuation.accessor.optional.skate" },
+            "2": { "name": "punctuation.accessor.skate" },
+            "3": { "name": "variable.other.property.skate" }
+          }
+        }
+      ]
+    },
+
+    "keyword": {
+      "patterns": [
+        { "match": "\\b(?:if|else|match)\\b", "name": "keyword.control.conditional.skate" },
+        { "match": "\\b(?:for|while)\\b", "name": "keyword.control.loop.skate" },
+        { "match": "\\b(?:return|fail|break|continue|try)\\b", "name": "keyword.control.flow.skate" },
+        { "match": "\\bimport\\b", "name": "keyword.control.import.skate" },
+        { "match": "\\bexport\\b", "name": "storage.modifier.skate" },
+        { "match": "\\b(?:constant|mutable)\\b", "name": "storage.type.skate" },
+        { "match": "\\btype\\b", "name": "storage.type.type.skate" },
+        { "match": "\\b(?:is|in)\\b", "name": "keyword.operator.expression.skate" },
+        { "match": "\\b(?:as|extends)\\b", "name": "keyword.other.skate" }
+      ]
+    },
+
+    "reserved-word": {
+      "comment": "Reserved for possible later use: not usable as names.",
+      "match": "\\b(?:async|await|class|discard|elif|elseif|final|new|private|protected|public|typeof|where)\\b",
+      "name": "keyword.other.reserved.skate"
+    },
+
+    "language-constant": {
+      "patterns": [
+        { "match": "\\btrue\\b", "name": "constant.language.boolean.true.skate" },
+        { "match": "\\bfalse\\b", "name": "constant.language.boolean.false.skate" },
+        { "match": "\\bnull\\b", "name": "constant.language.null.skate" }
+      ]
+    },
+
+    "type-variable": {
+      "match": "\\$[A-Za-z_][A-Za-z0-9_]*\\b",
+      "name": "entity.name.type.parameter.skate"
+    },
+
+    "hook": {
+      "match": "@[A-Za-z_][A-Za-z0-9_]*\\b",
+      "name": "entity.name.function.hook.skate"
+    },
+
+    "builtin-type": {
+      "patterns": [
+        {
+          "match": "\\b(?:string|integer|float|decimal|boolean|void|never|s8|s16|s32|s64|s128|u8|u16|u32|u64|u128|f32|f64)\\b",
+          "name": "support.type.primitive.skate"
+        },
+        {
+          "match": "\\b(?:Result|Map|Iterator|Self)\\b",
+          "name": "support.type.builtin.skate"
+        }
+      ]
+    },
+
+    "builtin-function": {
+      "match": "\\b(?:ok|failure|panic)\\b(?=\\s*\\()",
+      "name": "support.function.builtin.skate"
+    },
+
+    "call": {
+      "match": "\\b[a-z_][A-Za-z0-9_]*(?=\\s*\\()",
+      "name": "entity.name.function.call.skate"
+    },
+
+    "type-name": {
+      "comment": "Capitalised names are types by convention, including construction (`User({ … })`).",
+      "match": "\\b[A-Z][A-Za-z0-9_]*\\b",
+      "name": "entity.name.type.skate"
+    },
+
+    "identifier": {
+      "match": "\\b[A-Za-z_][A-Za-z0-9_]*\\b",
+      "name": "variable.other.readwrite.skate"
+    },
+
+    "operator": {
+      "patterns": [
+        { "match": "=>", "name": "storage.type.function.arrow.skate" },
+        { "match": "\\?\\?", "name": "keyword.operator.coalescing.skate" },
+        { "match": "\\?\\.", "name": "punctuation.accessor.optional.skate" },
+        { "match": "==|!=|<=|>=|<|>", "name": "keyword.operator.comparison.skate" },
+        { "match": "&&|\\|\\||!", "name": "keyword.operator.logical.skate" },
+        { "match": "[-+*/%]?=", "name": "keyword.operator.assignment.skate" },
+        { "match": "[-+*/%]", "name": "keyword.operator.arithmetic.skate" },
+        { "match": "\\|", "name": "keyword.operator.union.skate" },
+        { "match": "\\?", "name": "keyword.operator.ternary.skate" }
+      ]
+    },
+
+    "punctuation": {
+      "patterns": [
+        { "match": ";", "name": "punctuation.terminator.statement.skate" },
+        { "match": ",", "name": "punctuation.separator.comma.skate" },
+        { "match": ":", "name": "punctuation.separator.colon.skate" },
+        { "match": "\\.", "name": "punctuation.accessor.skate" },
+        { "match": "[()]", "name": "punctuation.bracket.round.skate" },
+        { "match": "[\\[\\]]", "name": "punctuation.bracket.square.skate" },
+        { "match": "[{}]", "name": "punctuation.bracket.curly.skate" }
+      ]
+    }
+  }
+}

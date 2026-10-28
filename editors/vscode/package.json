@@ -1,0 +1,106 @@
+{
+  "name": "skate",
+  "displayName": "Skate",
+  "description": "Skate language support: syntax highlighting and the Skate language server.",
+  "version": "0.1.0",
+  "publisher": "octoth0rpe",
+  "license": "UNLICENSED",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/octoth0rpe/skate",
+    "directory": "editors/vscode"
+  },
+  "engines": {
+    "vscode": "^1.91.0"
+  },
+  "categories": [
+    "Programming Languages",
+    "Linters",
+    "Formatters"
+  ],
+  "keywords": [
+    "skate",
+    "sk8"
+  ],
+  "main": "./out/extension.js",
+  "activationEvents": [],
+  "contributes": {
+    "languages": [
+      {
+        "id": "skate",
+        "aliases": [
+          "Skate",
+          "skate"
+        ],
+        "extensions": [
+          ".sk8"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "skate",
+        "scopeName": "source.skate",
+        "path": "./syntaxes/skate.tmLanguage.json",
+        "embeddedLanguages": {
+          "meta.embedded.block.sql": "sql",
+          "meta.embedded.block.html": "html",
+          "meta.embedded.line.skate": "skate"
+        },
+        "tokenTypes": {
+          "meta.template.expression": "other",
+          "meta.template.expression string": "string",
+          "meta.template.expression comment": "comment"
+        }
+      }
+    ],
+    "configuration": {
+      "title": "Skate",
+      "properties": {
+        "skate.path": {
+          "type": "string",
+          "default": "skate",
+          "scope": "machine-overridable",
+          "markdownDescription": "The `skate` program used to run `skate lsp`. The default finds `skate` on your `PATH`; set an absolute path to use another one."
+        },
+        "skate.trace.server": {
+          "type": "string",
+          "enum": [
+            "off",
+            "messages",
+            "verbose"
+          ],
+          "default": "off",
+          "description": "Traces the communication between VS Code and the Skate language server, in the \"Skate\" output channel."
+        }
+      }
+    },
+    "configurationDefaults": {
+      "[skate]": {
+        "editor.tabSize": 4,
+        "editor.insertSpaces": true
+      }
+    }
+  },
+  "scripts": {
+    "check": "tsc -p ./",
+    "compile": "npm run check && esbuild src/extension.ts --bundle --outfile=out/extension.js --external:vscode --format=cjs --platform=node --target=node20 --minify",
+    "test": "npm run check && npm run test-grammar",
+    "test-grammar": "vscode-tmgrammar-test -g node_modules/tm-grammars/grammars/sql.json -g node_modules/tm-grammars/grammars/html.json -g node_modules/tm-grammars/grammars/css.json -g node_modules/tm-grammars/grammars/javascript.json \"test/grammar/*.sk8test\"",
+    "package": "vsce package --no-dependencies",
+    "vscode:prepublish": "npm run compile"
+  },
+  "devDependencies": {
+    "@types/node": "20.19.43",
+    "@types/vscode": "1.91.0",
+    "@vscode/vsce": "4.0.0",
+    "esbuild": "0.28.2",
+    "tm-grammars": "1.32.22",
+    "typescript": "5.9.3",
+    "vscode-tmgrammar-test": "0.1.3"
+  },
+  "dependencies": {
+    "vscode-languageclient": "11.0.0"
+  }
+}
