@@ -1661,9 +1661,6 @@ impl AstNode for RecordTypeField {
 }
 
 impl RecordTypeField {
-    pub fn constant_token(&self) -> Option<SyntaxToken> {
-        support::token(&self.syntax, CONSTANT_KW)
-    }
     pub fn name(&self) -> Option<Name> {
         support::child(&self.syntax)
     }

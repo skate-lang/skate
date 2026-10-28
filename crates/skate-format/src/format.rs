@@ -501,7 +501,7 @@ impl Formatter {
         self.annotation(node)
     }
 
-    /// `name: value`, `name = value`, `constant name: Type`, a shorthand
+    /// `name: value`, `name = value`, `name: Type`, a shorthand
     /// field or a spread. Quoted keys that are valid names lose their
     /// quotes.
     fn field(&mut self, node: &SyntaxNode) -> Doc {
@@ -514,10 +514,6 @@ impl Formatter {
                 }
                 EQ => {
                     docs.push(text(" "));
-                    docs.push(self.element(&element));
-                    docs.push(text(" "));
-                }
-                CONSTANT_KW => {
                     docs.push(self.element(&element));
                     docs.push(text(" "));
                 }

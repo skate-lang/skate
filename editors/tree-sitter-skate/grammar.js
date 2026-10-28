@@ -36,7 +36,6 @@ module.exports = grammar({
   conflicts: ($) => [
     [$.binding_pattern, $._primary_type],
     [$.shorthand_property_pattern, $.field_declaration],
-    [$.field_declaration, $._property_name],
     [$.binding_pattern, $.union_type],
     [$.block, $.object],
     [$._pattern, $.type_variable_type],
@@ -244,7 +243,6 @@ module.exports = grammar({
 
     field_declaration: ($) =>
       seq(
-        optional('constant'),
         field('name', choice(alias($._property_name, $.property_identifier), $.hook_name)),
         optional($.type_annotation),
       ),

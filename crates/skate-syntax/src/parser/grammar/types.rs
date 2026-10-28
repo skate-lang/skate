@@ -143,7 +143,34 @@ fn is_function_type(p: &Parser<'_>) -> bool {
 fn record_type_body(p: &mut Parser<'_>) {
     delimited(p, L_CURLY, R_CURLY, "record field", |p| {
         let field = p.start();
-        p.eat(CONSTANT_KW);
+        // `constant id: integer`: a field can change exactly when the value
+        // holding it can.
+        if p.at(CONSTANT_KW) || p.at(MUTABLE_KW) {
+            let keyword = p.nth_text(0).to_string();
+            let range = p.current_range().start..p.nth_range(1).start;
+            let requirement = p.nth(2) == COLON
+                && p.nth(3) == L_PAREN
+                && p.nth(4) == IDENT
+                && p.nth_text(4) == "self";
+            let note = if requirement {
+                "A member whose function type takes `self` is already a requirement: each subtype's file provides it as a `self` function."
+            } else {
+                "Whether a field can change is decided by the binding that holds the value: the fields of a `mutable` value can change, those of a `constant` one can't."
+            };
+            p.error(
+                SyntaxError::new(
+                    "E0162",
+                    format!("a field can't be `{keyword}`"),
+                    p.current_range(),
+                    format!("remove `{keyword}`"),
+                )
+                .note(note)
+                .fix(format!("remove `{keyword}`"), range, "", true),
+            );
+            let m = p.start();
+            p.bump_any();
+            m.complete(p, ERROR);
+        }
         // TypeScript's `readonly id: integer`.
         if p.at(IDENT) && p.nth_text(0) == "readonly" && matches!(p.nth(1), IDENT | QUESTION) {
             let range = p.current_range().start..p.nth_range(1).start;
