@@ -1,4 +1,4 @@
-//! Parses every file in `corpus/`: files in `ok/` must parse without
+//! Parses every file in the shared `corpus/` at the repository root: files in `ok/` must parse without
 //! errors, files in `err/` have their trees and diagnostics snapshotted
 //! (each intended mistake should produce exactly one diagnostic).
 
@@ -7,7 +7,7 @@ use skate_syntax::parse;
 
 #[test]
 fn ok_files_parse_cleanly() {
-    insta::glob!("../corpus/ok", "*.sk8", |path| {
+    insta::glob!("../../../corpus/ok", "*.sk8", |path| {
         let text = std::fs::read_to_string(path).unwrap();
         let parse = parse(&text);
         let mut files = Files::new();
@@ -24,7 +24,7 @@ fn ok_files_parse_cleanly() {
 
 #[test]
 fn err_files_report_their_mistakes() {
-    insta::glob!("../corpus/err", "*.sk8", |path| {
+    insta::glob!("../../../corpus/err", "*.sk8", |path| {
         let text = std::fs::read_to_string(path).unwrap();
         eprintln!("parsing {}", path.display());
         let parse = parse(&text);
