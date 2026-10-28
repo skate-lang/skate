@@ -25,7 +25,7 @@
   (#any-of? @type.builtin
     "string" "integer" "float" "decimal" "boolean" "void" "never"
     "s8" "s16" "s32" "s64" "s128" "u8" "u16" "u32" "u64" "u128" "f32" "f64"
-    "Result" "Map" "Iterator" "Self"))
+    "Result" "Map" "Set" "Iterator" "Self"))
 
 ; Declarations and names
 (binding_declaration pattern: (identifier) @function value: (lambda_expression))

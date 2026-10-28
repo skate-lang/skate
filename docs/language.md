@@ -169,7 +169,7 @@ constant emails = users.filter((user) => user.active).map((user) => user.email);
 - **Packages** are imported by namespace and name, both after a single `@`, then an optional path to a file inside the package: `import @acme.billing [Invoice];`, `import @acme.billing.stripe [StripeClient];`. A namespace is an identity, such as an organisation or a user. Your own files never start with `@`, so a package can't collide with them.
 - **The standard library is the `@skate` packages**, which ship with Skate and are always available: `import @skate.http [Request, Response];`, `@skate.sql`, `@skate.html`, `@skate.test`. Official packages that don't ship with Skate (a Postgres driver, say) will live under `@skate` too. Other packages will be listed in `skate.toml`; where they're stored never affects imports.
 - `import` and `export` appear only at the top level of a file.
-- **Built-in names** need no import: `Result`, `ok`, `failure`, `Map`, `Iterator`, `never`, `panic` and the built-in types. Every other bare name is declared in the file or imported.
+- **Built-in names** need no import: `Result`, `ok`, `failure`, `Map`, `Set`, `Iterator`, `never`, `panic` and the built-in types. Every other bare name is declared in the file or imported.
 - A name is declared once per file (`self` functions once per type). Circular imports are allowed. Unused imports are a lint warning.
 
 ## 8. Control flow
@@ -223,11 +223,12 @@ constant response = route.handle(context).catch((error) => ok(errorResponse(erro
 
 ## 10. Collections and lookup
 
-- Arrays `$Item[]`, tuples `[A, B]`, `Map<$Key, $Value>` and lazy `Iterator<$Item>`. `map`, `filter`, `reduce` and the rest are eager on arrays and lazy on iterators. Arrays grow with `push` and `insert`.
+- Arrays `$Item[]`, tuples `[A, B]`, `Map<$Key, $Value>`, `Set<$Item>` and lazy `Iterator<$Item>`. Maps and sets keep insertion order, and both work with `for` (`for (constant [key, value] in prices)`) and as lazy iterators. `map`, `filter`, `reduce` and the rest are eager on arrays and lazy on iterators. Arrays grow with `push` and `insert`.
 - **`x[k]` is lenient** (it returns `$Value | null`); **`x.lookup(k)` is precise** (it returns `Result<$Value, MissingKey | IndexOutOfRange>`).
 - Records use `.field`, or `['field']` with a literal key. Maps use `[key]` and `.lookup(key)`.
 - **Null-safe access** with `?.` and `?.[`: `data['user']?.['address']?.['city'] ?? 'n/a'`.
 - **Maps are built by conversion**, not with a literal of their own: `Map({ apple: 1.20, pear: 0.80 })` turns a record whose fields share a type into a `Map<string, decimal>`, and `Map([[1, 'one'], [2, 'two']])` builds one with any key type from pairs. Braces always mean a record; `Map(…)` converts it. Skate arrays have no keys.
+- **Sets are built the same way**, from an array: `Set([1, 2, 3])`, with duplicates dropped.
 
 ## 11. Templates and embedded languages
 
