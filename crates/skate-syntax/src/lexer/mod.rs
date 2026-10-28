@@ -405,23 +405,30 @@ impl<'a> Lexer<'a> {
             None | Some('\n' | '\r') => {} // reported as an unclosed string
             Some(c) => {
                 self.bump();
-                self.error(
-                    SyntaxError::new(
-                        "E0003",
-                        format!("unknown escape sequence `\\{}`", c.escape_debug()),
-                        start..self.pos,
-                        "not a valid escape",
-                    )
-                    .note(
-                        "Strings support `\\\\`, `\\'`, `\\\"`, `\\n`, `\\t`, `\\r` and `\\u{…}`.",
-                    )
-                    .fix(
-                        "to write a backslash, double it",
+                let mut error = SyntaxError::new(
+                    "E0003",
+                    format!("unknown escape sequence `\\{}`", printable(c)),
+                    start..self.pos,
+                    "not a valid escape",
+                )
+                .note("Strings support `\\\\`, `\\'`, `\\\"`, `\\n`, `\\t`, `\\r` and `\\u{…}`.");
+                // `\$` and `\{` are habits from PHP and template strings:
+                // punctuation never needs escaping in a plain string.
+                if c == ' ' || c.is_ascii_punctuation() {
+                    error = error.fix(
+                        format!("remove the backslash; `{c}` needs no escape in a plain string"),
                         start..start + 1,
-                        "\\\\",
+                        "",
                         false,
-                    ),
+                    );
+                }
+                error = error.fix(
+                    "to write a backslash, double it",
+                    start..start + 1,
+                    "\\\\",
+                    false,
                 );
+                self.error(error);
             }
         }
     }

@@ -141,7 +141,9 @@ fn strings() {
 
 #[test]
 fn bad_escapes() {
-    insta::assert_snapshot!(dump(r"'\q' '\u{}' '\u{D800}' '\u{1234567}' '\u12'"));
+    insta::assert_snapshot!(dump(
+        r"'\q' '\$x' '\{' '\u{}' '\u{D800}' '\u{1234567}' '\u12'"
+    ));
 }
 
 #[test]

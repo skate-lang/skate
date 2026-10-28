@@ -71,9 +71,26 @@ help: write `0x` (`skate fix` can apply this)
 7 + constant hex = 0xFF;
   ╰╴
 
+error[E0003]: unknown escape sequence `\$`
+  ╭▸ lexer_habits.sk8:8:19
+  │
+8 │ constant price = '\$5';
+  │                   ━━ not a valid escape
+  │
+  ╰ note: Strings support `\\`, `\'`, `\"`, `\n`, `\t`, `\r` and `\u{…}`.
+help: remove the backslash; `$` needs no escape in a plain string
+  ╭╴
+8 - constant price = '\$5';
+8 + constant price = '$5';
+  ╰╴
+help: to write a backslash, double it
+  ╭╴
+8 │ constant price = '\\$5';
+  ╰╴                   +
+
 
 ----- tree -----
-SOURCE_FILE@0..156
+SOURCE_FILE@0..180
   BINDING_DECL@0..36
     COMMENT@0..16 "# a hash comment"
     WHITESPACE@16..17 "\n"
@@ -169,3 +186,16 @@ SOURCE_FILE@0..156
       INT_NUMBER@150..154 "0XFF"
     SEMICOLON@154..155 ";"
   WHITESPACE@155..156 "\n"
+  BINDING_DECL@156..179
+    CONSTANT_KW@156..164 "constant"
+    WHITESPACE@164..165 " "
+    IDENT_PAT@165..170
+      NAME@165..170
+        IDENT@165..170 "price"
+    WHITESPACE@170..171 " "
+    EQ@171..172 "="
+    WHITESPACE@172..173 " "
+    LITERAL@173..178
+      STRING@173..178 "'\\$5'"
+    SEMICOLON@178..179 ";"
+  WHITESPACE@179..180 "\n"
