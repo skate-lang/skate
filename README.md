@@ -1,0 +1,30 @@
+# Skate
+
+Skate is a programming language for serving web pages and JSON APIs, with
+strict static typing. It is at a very early stage: nothing works yet.
+
+## Layout
+
+The code is a Cargo workspace. Library crates hold the implementation;
+each command is a small separate program over them.
+
+| Crate | Responsibility |
+|---|---|
+| `skate-diagnostics` | Diagnostic type shared by every stage and tool |
+| `skate-syntax` | Lexer, parser and lossless syntax tree |
+| `skate-checker` | Name resolution and type checking |
+| `skate-compile` | Compiles checked syntax trees to bytecode |
+| `skate-vm` | Bytecode interpreter |
+| `skate-runtime` | Web runtime and native standard library |
+| `skate` | The `skate` command, which dispatches to the programs below |
+| `skate-check`, `skate-fmt`, `skate-fix`, `skate-explain`, `skate-lsp` | One program per command |
+
+`skate <command>` runs the program named `skate-<command>`, so new commands
+can be added as separate programs.
+
+## Building
+
+```sh
+cargo build
+cargo test
+```
