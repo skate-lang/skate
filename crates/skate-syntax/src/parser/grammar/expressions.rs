@@ -109,7 +109,7 @@ fn operator_loop(p: &mut Parser<'_>, mut lhs: Parsed, start: usize, min_bp: u8) 
             increment_habit(p, op);
             continue;
         }
-        if op == QUESTION && !ternary_follows(p) {
+        if op == QUESTION && !ternary_follows(p) && ends_expression(p.nth(1)) {
             postfix_question_habit(p, start);
             continue;
         }
@@ -176,11 +176,11 @@ fn condition_with(p: &mut Parser<'_>, bindings: bool) {
     p.bindings_allowed = bindings;
     p.ternary_depth = 0;
     if p.at(L_PAREN) {
-        p.bump(L_PAREN);
+        let close = open_paren(p);
         if !expr(p) {
             p.error_expected("a condition");
         }
-        p.expect(R_PAREN, "`)`");
+        close_paren(p, close);
     } else {
         let start = p.current_range().start;
         if expr(p) {
@@ -506,6 +506,16 @@ fn empty_index(p: &mut Parser<'_>, name: Option<&str>) {
         )
         .note(note),
     );
+}
+
+/// Whether `kind` can follow a complete expression without an operator
+/// between: after `f()?`, it tells Rust's postfix `?` from a ternary
+/// missing its `:` (`(a) ? b;`).
+fn ends_expression(kind: SyntaxKind) -> bool {
+    matches!(
+        kind,
+        SEMICOLON | R_PAREN | R_BRACK | R_CURLY | COMMA | DOT | QUESTION_DOT | HOLE_END | EOF
+    )
 }
 
 /// `(params): ReturnType => body`

@@ -53,6 +53,30 @@ fn rewrites_habits() {
 }
 
 #[test]
+fn leaves_code_it_cant_safely_fix_alone() {
+    // Each of these once got a "missing `;`" or "missing `,`" fix that
+    // split the code.
+    for text in [
+        "constant a = items.map(x => x + 1);\n",
+        "constant b = 'it's fine';\n",
+        "constant c = (a) ? b;\n",
+        "constant f = () => {\n    echo 'hi';\n};\n",
+        "constant d = { id = 1 };\n",
+        "constant g = f(1, 2",
+    ] {
+        assert_eq!(fixed(text), text);
+    }
+}
+
+#[test]
+fn rewrites_loop_habits() {
+    assert_eq!(
+        fixed("constant f = () => {\n    for (const item of items) {}\n};\n"),
+        "constant f = () => {\n    for (constant item in items) {}\n};\n"
+    );
+}
+
+#[test]
 fn removes_semicolons_after_blocks() {
     assert_eq!(
         fixed("constant f = () => {\n    if (x) {\n        y();\n    };\n};\n"),

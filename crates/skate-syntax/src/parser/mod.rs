@@ -40,6 +40,9 @@ pub(crate) struct Parser<'t> {
     /// Whether an `is` test may bind a name here (`x is name: Type`):
     /// only inside an `if` or `while` condition.
     pub(crate) bindings_allowed: bool,
+    /// Whether the last statement had an error: a `;` right after it is
+    /// that statement's, not a stray one.
+    pub(crate) previous_statement_failed: bool,
     /// How many ternary then-branches enclose the current position; there
     /// a `:` after `is Type` belongs to the ternary.
     pub(crate) ternary_depth: u32,
@@ -59,6 +62,7 @@ impl<'t> Parser<'t> {
             error_starts: HashSet::new(),
             steps: Cell::new(0),
             bindings_allowed: false,
+            previous_statement_failed: false,
             ternary_depth: 0,
         }
     }
@@ -124,6 +128,15 @@ impl<'t> Parser<'t> {
 
     pub(crate) fn current_range(&self) -> Range<usize> {
         self.nth_range(0)
+    }
+
+    /// Whether a lexer error runs up to `offset` (an unclosed string or
+    /// template that swallowed what should have come next).
+    pub(crate) fn lexer_error_reaches(&self, offset: usize) -> bool {
+        self.lexed
+            .errors()
+            .iter()
+            .any(|error| error.range.start < offset && error.range.end >= offset)
     }
 
     /// The text of the previous token, or `""` at the start.

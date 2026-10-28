@@ -1,0 +1,268 @@
+---
+source: crates/skate-syntax/tests/corpus.rs
+expression: "format!(\"{diagnostics}\\n----- tree -----\\n{}\", parse.debug_tree())"
+input_file: corpus/err/recovery.sk8
+---
+error[E0100]: expected `,` or `)`, found `=>`
+  ╭▸ recovery.sk8:1:26
+  │
+1 │ constant a = items.map(x => x + 1);
+  ╰╴                         ━━ unexpected here
+
+error[E0100]: expected `:` and the other branch, found `;`
+  ╭▸ recovery.sk8:2:21
+  │
+2 │ constant c = (a) ? b;
+  ╰╴                    ━ expected `:` and the other branch
+
+error[E0100]: expected `,` or `}`, found `=`
+  ╭▸ recovery.sk8:3:19
+  │
+3 │ constant d = { id = 1 };
+  ╰╴                  ━ unexpected here
+
+error[E0101]: expected `;` or an operator before a string
+  ╭▸ recovery.sk8:5:10
+  │
+5 │     echo 'hi';
+  │          ━━━━ can't follow what comes before it
+  │
+  ╰ note: Two things on one line need an operator between them, or a `;` if they're separate statements.
+
+error[E0100]: expected `)`, found the name `a`
+  ╭▸ recovery.sk8:6:13
+  │
+6 │     if (not a) {
+  ╰╴            ━ expected `)`
+
+error[E0125]: the loop variable needs `constant` or `mutable`
+  ╭▸ recovery.sk8:9:10
+  │
+9 │     for (const item of items) {
+  │          ━━━━━ `const` isn't a Skate keyword
+  │
+  ╰ note: Write `for (constant item in items)`, or `mutable` if the loop changes the variable.
+help: use `constant` (`skate fix` can apply this)
+  ╭╴
+9 │     for (constant item of items) {
+  ╰╴              +++
+
+error[E0125]: Skate loops use `in`, not `of`
+  ╭▸ recovery.sk8:9:21
+  │
+9 │     for (const item of items) {
+  │                     ━━ use `in`
+  │
+  ╰ note: `for (constant item in items)` goes through the items, like JavaScript's `for … of`.
+help: use `in` (`skate fix` can apply this)
+  ╭╴
+9 -     for (const item of items) {
+9 +     for (const item in items) {
+  ╰╴
+
+error[E0100]: expected `)`, found `=`
+   ╭▸ recovery.sk8:12:14
+   │
+12 │     while (a = 1) {
+   ╰╴             ━ expected `)`
+
+
+----- tree -----
+SOURCE_FILE@0..254
+  BINDING_DECL@0..35
+    CONSTANT_KW@0..8 "constant"
+    WHITESPACE@8..9 " "
+    IDENT_PAT@9..10
+      NAME@9..10
+        IDENT@9..10 "a"
+    WHITESPACE@10..11 " "
+    EQ@11..12 "="
+    WHITESPACE@12..13 " "
+    CALL_EXPR@13..34
+      FIELD_EXPR@13..22
+        NAME_REF@13..18
+          IDENT@13..18 "items"
+        DOT@18..19 "."
+        NAME_REF@19..22
+          IDENT@19..22 "map"
+      ARG_LIST@22..34
+        L_PAREN@22..23 "("
+        NAME_REF@23..24
+          IDENT@23..24 "x"
+        WHITESPACE@24..25 " "
+        ERROR@25..33
+          FAT_ARROW@25..27 "=>"
+          WHITESPACE@27..28 " "
+          IDENT@28..29 "x"
+          WHITESPACE@29..30 " "
+          PLUS@30..31 "+"
+          WHITESPACE@31..32 " "
+          INT_NUMBER@32..33 "1"
+        R_PAREN@33..34 ")"
+    SEMICOLON@34..35 ";"
+  WHITESPACE@35..36 "\n"
+  BINDING_DECL@36..57
+    CONSTANT_KW@36..44 "constant"
+    WHITESPACE@44..45 " "
+    IDENT_PAT@45..46
+      NAME@45..46
+        IDENT@45..46 "c"
+    WHITESPACE@46..47 " "
+    EQ@47..48 "="
+    WHITESPACE@48..49 " "
+    TERNARY_EXPR@49..56
+      PAREN_EXPR@49..52
+        L_PAREN@49..50 "("
+        NAME_REF@50..51
+          IDENT@50..51 "a"
+        R_PAREN@51..52 ")"
+      WHITESPACE@52..53 " "
+      QUESTION@53..54 "?"
+      WHITESPACE@54..55 " "
+      NAME_REF@55..56
+        IDENT@55..56 "b"
+    SEMICOLON@56..57 ";"
+  WHITESPACE@57..58 "\n"
+  BINDING_DECL@58..82
+    CONSTANT_KW@58..66 "constant"
+    WHITESPACE@66..67 " "
+    IDENT_PAT@67..68
+      NAME@67..68
+        IDENT@67..68 "d"
+    WHITESPACE@68..69 " "
+    EQ@69..70 "="
+    WHITESPACE@70..71 " "
+    OBJECT_EXPR@71..81
+      L_CURLY@71..72 "{"
+      WHITESPACE@72..73 " "
+      OBJECT_FIELD@73..75
+        NAME_REF@73..75
+          IDENT@73..75 "id"
+      WHITESPACE@75..76 " "
+      ERROR@76..79
+        EQ@76..77 "="
+        WHITESPACE@77..78 " "
+        INT_NUMBER@78..79 "1"
+      WHITESPACE@79..80 " "
+      R_CURLY@80..81 "}"
+    SEMICOLON@81..82 ";"
+  WHITESPACE@82..83 "\n"
+  BINDING_DECL@83..253
+    CONSTANT_KW@83..91 "constant"
+    WHITESPACE@91..92 " "
+    IDENT_PAT@92..93
+      NAME@92..93
+        IDENT@92..93 "f"
+    WHITESPACE@93..94 " "
+    EQ@94..95 "="
+    WHITESPACE@95..96 " "
+    LAMBDA_EXPR@96..252
+      PARAM_LIST@96..98
+        L_PAREN@96..97 "("
+        R_PAREN@97..98 ")"
+      WHITESPACE@98..99 " "
+      FAT_ARROW@99..101 "=>"
+      WHITESPACE@101..102 " "
+      BLOCK_EXPR@102..252
+        L_CURLY@102..103 "{"
+        WHITESPACE@103..108 "\n    "
+        EXPR_STMT@108..112
+          NAME_REF@108..112
+            IDENT@108..112 "echo"
+        WHITESPACE@112..113 " "
+        EXPR_STMT@113..118
+          LITERAL@113..117
+            STRING@113..117 "'hi'"
+          SEMICOLON@117..118 ";"
+        WHITESPACE@118..123 "\n    "
+        IF_STMT@123..154
+          IF_KW@123..125 "if"
+          WHITESPACE@125..126 " "
+          CONDITION@126..133
+            L_PAREN@126..127 "("
+            NAME_REF@127..130
+              IDENT@127..130 "not"
+            WHITESPACE@130..131 " "
+            ERROR@131..132
+              IDENT@131..132 "a"
+            R_PAREN@132..133 ")"
+          WHITESPACE@133..134 " "
+          BLOCK_EXPR@134..154
+            L_CURLY@134..135 "{"
+            WHITESPACE@135..144 "\n        "
+            EXPR_STMT@144..148
+              CALL_EXPR@144..147
+                NAME_REF@144..145
+                  IDENT@144..145 "x"
+                ARG_LIST@145..147
+                  L_PAREN@145..146 "("
+                  R_PAREN@146..147 ")"
+              SEMICOLON@147..148 ";"
+            WHITESPACE@148..153 "\n    "
+            R_CURLY@153..154 "}"
+        WHITESPACE@154..159 "\n    "
+        FOR_STMT@159..211
+          FOR_KW@159..162 "for"
+          WHITESPACE@162..163 " "
+          L_PAREN@163..164 "("
+          ERROR@164..169
+            IDENT@164..169 "const"
+          WHITESPACE@169..170 " "
+          IDENT_PAT@170..174
+            NAME@170..174
+              IDENT@170..174 "item"
+          WHITESPACE@174..175 " "
+          ERROR@175..177
+            IDENT@175..177 "of"
+          WHITESPACE@177..178 " "
+          NAME_REF@178..183
+            IDENT@178..183 "items"
+          R_PAREN@183..184 ")"
+          WHITESPACE@184..185 " "
+          BLOCK_EXPR@185..211
+            L_CURLY@185..186 "{"
+            WHITESPACE@186..195 "\n        "
+            EXPR_STMT@195..205
+              CALL_EXPR@195..204
+                NAME_REF@195..198
+                  IDENT@195..198 "use"
+                ARG_LIST@198..204
+                  L_PAREN@198..199 "("
+                  NAME_REF@199..203
+                    IDENT@199..203 "item"
+                  R_PAREN@203..204 ")"
+              SEMICOLON@204..205 ";"
+            WHITESPACE@205..210 "\n    "
+            R_CURLY@210..211 "}"
+        WHITESPACE@211..216 "\n    "
+        WHILE_STMT@216..250
+          WHILE_KW@216..221 "while"
+          WHITESPACE@221..222 " "
+          CONDITION@222..229
+            L_PAREN@222..223 "("
+            NAME_REF@223..224
+              IDENT@223..224 "a"
+            WHITESPACE@224..225 " "
+            ERROR@225..228
+              EQ@225..226 "="
+              WHITESPACE@226..227 " "
+              INT_NUMBER@227..228 "1"
+            R_PAREN@228..229 ")"
+          WHITESPACE@229..230 " "
+          BLOCK_EXPR@230..250
+            L_CURLY@230..231 "{"
+            WHITESPACE@231..240 "\n        "
+            EXPR_STMT@240..244
+              CALL_EXPR@240..243
+                NAME_REF@240..241
+                  IDENT@240..241 "x"
+                ARG_LIST@241..243
+                  L_PAREN@241..242 "("
+                  R_PAREN@242..243 ")"
+              SEMICOLON@243..244 ";"
+            WHITESPACE@244..249 "\n    "
+            R_CURLY@249..250 "}"
+        WHITESPACE@250..251 "\n"
+        R_CURLY@251..252 "}"
+    SEMICOLON@252..253 ";"
+  WHITESPACE@253..254 "\n"

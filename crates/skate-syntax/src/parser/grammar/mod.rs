@@ -135,6 +135,27 @@ fn semicolon(p: &mut Parser<'_>, errors_before: usize) {
         return;
     }
     let at = p.after_previous();
+    // An unclosed string or template swallowed the `;`; its own error
+    // says so, and adding a `;` would only be swallowed too.
+    if p.lexer_error_reaches(at.start) {
+        return;
+    }
+    // Something on the same line that can't continue the statement isn't
+    // a forgotten `;` (`echo 'hi'`, `'it's fine'`): adding one would
+    // split the line, so say what's there instead.
+    let same_line = !p.text_at(at.end..p.current_range().start).contains('\n');
+    if same_line && !p.at_any(&[R_CURLY, EOF]) && !p.at_any(STATEMENT_KEYWORDS) {
+        p.error(
+            SyntaxError::new(
+                "E0101",
+                format!("expected `;` or an operator before {}", p.describe_current()),
+                p.current_range(),
+                "can't follow what comes before it",
+            )
+            .note("Two things on one line need an operator between them, or a `;` if they're separate statements."),
+        );
+        return;
+    }
     p.error(
         SyntaxError::new(
             "E0101",
@@ -146,6 +167,75 @@ fn semicolon(p: &mut Parser<'_>, errors_before: usize) {
         .fix("add `;`", at, ";", true),
     );
 }
+
+/// Keywords that start a statement: after one of them on the same line,
+/// a missing `;` is still the likely mistake.
+const STATEMENT_KEYWORDS: &[SyntaxKind] = &[
+    CONSTANT_KW,
+    MUTABLE_KW,
+    TYPE_KW,
+    IMPORT_KW,
+    EXPORT_KW,
+    RETURN_KW,
+    FAIL_KW,
+    IF_KW,
+    FOR_KW,
+    WHILE_KW,
+    BREAK_KW,
+    CONTINUE_KW,
+];
+
+/// Consumes the `(` of a parenthesised header (a condition, a `for`
+/// loop), returning the position of its partner for [`close_paren`].
+fn open_paren(p: &mut Parser<'_>) -> Option<usize> {
+    let close = p.matching_offset(0).map(|offset| p.position() + offset);
+    p.bump(L_PAREN);
+    close
+}
+
+/// Expects the `)` that closes a parenthesised header. After an error
+/// inside, everything up to the `(`'s partner is skipped, so the error
+/// doesn't spread to the block that follows.
+fn close_paren(p: &mut Parser<'_>, close: Option<usize>) {
+    if p.eat(R_PAREN) {
+        return;
+    }
+    p.expect(R_PAREN, "`)`");
+    let Some(close) = close else {
+        return;
+    };
+    if p.position() > close {
+        return;
+    }
+    let junk = p.start();
+    while p.position() < close && !p.at_eof() {
+        p.bump_any();
+    }
+    junk.complete(p, ERROR);
+    p.eat(R_PAREN);
+}
+
+/// Tokens that can start an element of a comma-separated list: before
+/// one of them, a missing comma is the likely mistake.
+const ELEMENT_START: &[SyntaxKind] = &[
+    IDENT,
+    TYPE_VAR,
+    HOOK_NAME,
+    STRING,
+    INT_NUMBER,
+    FRACTION_NUMBER,
+    TRUE_KW,
+    FALSE_KW,
+    NULL_KW,
+    TEMPLATE_START,
+    L_PAREN,
+    L_BRACK,
+    L_CURLY,
+    DOT3,
+    MINUS,
+    TRY_KW,
+    MATCH_KW,
+];
 
 /// A comma-separated list between `open` and `close`. `element` returns
 /// whether it parsed something. A trailing comma is fine; a missing comma
@@ -173,8 +263,35 @@ fn delimited(
             break;
         }
         if !p.eat(COMMA) {
-            if p.at_any(STMT_RECOVERY) || p.at_any(&[R_PAREN, R_BRACK, R_CURLY]) {
+            if p.at_any(STMT_RECOVERY) || p.at_any(&[R_PAREN, R_BRACK, R_CURLY, EOF]) {
                 break;
+            }
+            // The lexer already reported this token.
+            if p.at(ERROR) {
+                p.bump_any();
+                continue;
+            }
+            if !p.at_any(ELEMENT_START) {
+                // Not the start of another element, so not a missing
+                // comma (`items.map(x => x)`, `{ id = 1 }`).
+                let close_text = close.fixed_text().unwrap_or("");
+                p.error(SyntaxError::new(
+                    "E0100",
+                    format!(
+                        "expected `,` or `{close_text}`, found {}",
+                        p.describe_current()
+                    ),
+                    p.current_range(),
+                    "unexpected here",
+                ));
+                // Skip the rest of this element, so one mistake is one
+                // error.
+                let junk = p.start();
+                while !p.at_any(&[COMMA, close, EOF]) && !p.at_any(STMT_RECOVERY) {
+                    bump_group(p);
+                }
+                junk.complete(p, ERROR);
+                continue;
             }
             let at = p.after_previous();
             p.error(

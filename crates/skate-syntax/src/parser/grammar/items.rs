@@ -18,6 +18,12 @@ pub(crate) fn source_file(p: &mut Parser<'_>) {
 
 /// One statement or declaration.
 pub(super) fn statement(p: &mut Parser<'_>) {
+    let errors_before = p.error_count();
+    statement_kind(p);
+    p.previous_statement_failed = p.error_count() > errors_before;
+}
+
+fn statement_kind(p: &mut Parser<'_>) {
     match p.current() {
         IMPORT_KW => import_decl(p),
         TYPE_KW => type_decl(p, None),
@@ -48,6 +54,13 @@ pub(super) fn statement(p: &mut Parser<'_>) {
             if p.at(L_CURLY) {
                 super::bump_group(p);
             }
+            m.complete(p, ERROR);
+        }
+        // The `;` of a statement that failed before reaching it: the
+        // statement's error already covers it.
+        SEMICOLON if p.previous_statement_failed => {
+            let m = p.start();
+            p.bump(SEMICOLON);
             m.complete(p, ERROR);
         }
         SEMICOLON => {
@@ -477,6 +490,39 @@ fn if_rest(p: &mut Parser<'_>) {
     }
 }
 
+/// A loop variable without `constant` or `mutable`, possibly with
+/// another language's keyword (`const`, `let`, `var`).
+fn loop_keyword_habit(p: &mut Parser<'_>) {
+    let range = p.current_range();
+    let replacement = match p.nth_text(0) {
+        "const" if p.at(IDENT) => Some("constant"),
+        "let" | "var" if p.at(IDENT) => Some("mutable"),
+        _ => None,
+    };
+    let mut error = SyntaxError::new(
+        "E0125",
+        "the loop variable needs `constant` or `mutable`",
+        range.clone(),
+        "add `constant` or `mutable`",
+    )
+    .note("Write `for (constant item in items)`, or `mutable` if the loop changes the variable.");
+    match replacement {
+        Some(keyword) => {
+            let found = p.nth_text(0);
+            error.label = format!("`{found}` isn't a Skate keyword");
+            error = error.fix(format!("use `{keyword}`"), range, keyword, true);
+            p.error(error);
+            let m = p.start();
+            p.bump(IDENT);
+            m.complete(p, ERROR);
+        }
+        None => {
+            let at = range.start;
+            p.error(error.fix("add `constant`", at..at, "constant ", true));
+        }
+    }
+}
+
 fn for_stmt(p: &mut Parser<'_>) {
     let m = p.start();
     p.bump(FOR_KW);
@@ -496,27 +542,35 @@ fn for_stmt(p: &mut Parser<'_>) {
         super::bump_group(p);
         junk.complete(p, ERROR);
     } else {
-        p.bump(L_PAREN);
+        let close = open_paren(p);
         if !p.eat(CONSTANT_KW) && !p.eat(MUTABLE_KW) {
-            let at = p.current_range().start;
-            p.error(
-                SyntaxError::new(
-                    "E0125",
-                    "the loop variable needs `constant` or `mutable`",
-                    p.current_range(),
-                    "add `constant` or `mutable`",
-                )
-                .note("Write `for (constant item in items)`, or `mutable` if the loop changes the variable.")
-                .fix("add `constant`", at..at, "constant ", true),
-            );
+            loop_keyword_habit(p);
         }
         if !declaration_pattern(p) {
             p.error_expected("a name for the loop variable");
         }
-        if p.expect(IN_KW, "`in`") && !expr(p) {
+        if p.at(IDENT) && p.nth_text(0) == "of" {
+            let range = p.current_range();
+            p.error(
+                SyntaxError::new(
+                    "E0125",
+                    "Skate loops use `in`, not `of`",
+                    range.clone(),
+                    "use `in`",
+                )
+                .note("`for (constant item in items)` goes through the items, like JavaScript's `for … of`.")
+                .fix("use `in`", range, "in", true),
+            );
+            let m = p.start();
+            p.bump(IDENT);
+            m.complete(p, ERROR);
+            if !expr(p) {
+                p.error_expected("what to loop over");
+            }
+        } else if p.expect(IN_KW, "`in`") && !expr(p) {
             p.error_expected("what to loop over");
         }
-        p.expect(R_PAREN, "`)`");
+        close_paren(p, close);
     }
     body(p);
     m.complete(p, FOR_STMT);
