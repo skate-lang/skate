@@ -1,0 +1,18 @@
+; PHP-FPM for the benchmarks. The runner fills in the placeholders
+; and starts php-fpm with this file in the foreground, as the current
+; user; it never touches a system php-fpm.
+
+[global]
+pid = @WORK@/php-fpm.pid
+error_log = @WORK@/php-fpm-error.log
+daemonize = no
+
+[bench]
+listen = @SOCKET@
+; A fixed number of workers, as in production.
+pm = static
+pm.max_children = @WORKERS@
+; Keep the workers for the whole run.
+pm.max_requests = 0
+clear_env = yes
+env[BENCH_DB] = @DB@
