@@ -57,9 +57,17 @@ pub fn foreign(name: &str) -> Option<Foreign> {
             "Array types are written `Item[]`, such as `string[]`.",
             None,
         ),
-        "dict" | "Dict" | "object" | "Object" | "Record" => (
+        "object" | "Object" | "Record" => (
             "Use a record type such as `{ name: string }`, or `Map<Key, Value>`.",
             None,
+        ),
+        "dict" | "Dict" | "HashMap" | "Dictionary" => (
+            "Skate's map type is `Map`: build one from a record, `Map({ apple: 1.20 })`, or from pairs, `Map([[1, 'one']])`.",
+            Some(("Map", false)),
+        ),
+        "set" | "HashSet" => (
+            "Skate's set type is `Set`: build one from an array, `Set([1, 2, 3])`.",
+            Some(("Set", false)),
         ),
         "Promise" => (
             "Skate has no async functions: a function returns its value's type directly.",

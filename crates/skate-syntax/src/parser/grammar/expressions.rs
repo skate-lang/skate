@@ -474,6 +474,12 @@ fn primary(p: &mut Parser<'_>) -> Option<CompletedMarker> {
             p.expect(R_PAREN, "`)`");
             PAREN_EXPR
         }
+        // Python's `{1, 2, 3}` and `{1: 'a'}`: a value where a record
+        // has a field name.
+        L_CURLY if value_keyed_braces(p).is_some() => {
+            value_keyed_braces_habit(p);
+            ERROR
+        }
         L_CURLY => {
             object_body(p);
             OBJECT_EXPR
@@ -717,6 +723,60 @@ fn looks_like_object(p: &Parser<'_>) -> bool {
         STRING => p.nth(2) == COLON,
         _ => false,
     }
+}
+
+/// What follows the `{` here, when its first element is a value rather
+/// than a field name: `COMMA`/`R_CURLY` for a set (`{1, 2}`, `{'a'}`),
+/// `COLON` for a map keyed by numbers or booleans (`{1: 'a'}`). A quoted
+/// key with `:` is an ordinary record field.
+fn value_keyed_braces(p: &Parser<'_>) -> Option<SyntaxKind> {
+    let value = matches!(
+        p.nth(1),
+        INT_NUMBER | FRACTION_NUMBER | STRING | TRUE_KW | FALSE_KW
+    );
+    match p.nth(2) {
+        COMMA | R_CURLY if value => Some(p.nth(2)),
+        COLON if value && p.nth(1) != STRING => Some(COLON),
+        _ => None,
+    }
+}
+
+/// `{1, 2, 3}` (a set) or `{1: 'a'}` (a map with value keys): Skate
+/// builds both from arrays. Reported and skipped whole.
+fn value_keyed_braces_habit(p: &mut Parser<'_>) {
+    let open = p.current_range();
+    let close = p.matching_offset(0);
+    let error = if value_keyed_braces(p) == Some(COLON) {
+        SyntaxError::new(
+            "E0161",
+            "record fields are named: a map with other keys is built from pairs",
+            open.clone(),
+            "keys that aren't names",
+        )
+        .note("Write `Map([[1, 'one'], [2, 'two']])`; for text keys, `Map({ one: 1 })` converts a record.")
+    } else {
+        let mut error = SyntaxError::new(
+            "E0160",
+            "Skate has no set literal: build a set from an array",
+            open.clone(),
+            "set literal",
+        )
+        .note("Write `Set([1, 2, 3])`. Braces always hold a record's named fields.");
+        if let Some(close) = close {
+            let close = p.nth_range(close);
+            error.fixes.push(Fix {
+                message: "use `Set([…])`".to_string(),
+                edits: vec![
+                    (open.clone(), "Set([".to_string()),
+                    (close, "])".to_string()),
+                ],
+                mechanical: true,
+            });
+        }
+        error
+    };
+    p.error(error);
+    super::bump_group(p);
 }
 
 /// `(x) => { id: x }`: `=> {` starts a block, so an object literal needs

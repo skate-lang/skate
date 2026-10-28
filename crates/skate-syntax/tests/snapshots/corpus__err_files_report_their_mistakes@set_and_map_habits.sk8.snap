@@ -1,0 +1,145 @@
+---
+source: crates/skate-syntax/tests/corpus.rs
+expression: "format!(\"{diagnostics}\\n----- tree -----\\n{}\", parse.debug_tree())"
+input_file: corpus/err/set_and_map_habits.sk8
+---
+error[E0160]: Skate has no set literal: build a set from an array
+  ╭▸ set_and_map_habits.sk8:1:14
+  │
+1 │ constant c = {1, 2, 3};
+  │              ━ set literal
+  │
+  ╰ note: Write `Set([1, 2, 3])`. Braces always hold a record's named fields.
+help: use `Set([…])` (`skate fix` can apply this)
+  ╭╴
+1 - constant c = {1, 2, 3};
+1 + constant c = Set([1, 2, 3]);
+  ╰╴
+
+error[E0160]: Skate has no set literal: build a set from an array
+  ╭▸ set_and_map_habits.sk8:2:14
+  │
+2 │ constant d = {'a', 'b'};
+  │              ━ set literal
+  │
+  ╰ note: Write `Set([1, 2, 3])`. Braces always hold a record's named fields.
+help: use `Set([…])` (`skate fix` can apply this)
+  ╭╴
+2 - constant d = {'a', 'b'};
+2 + constant d = Set(['a', 'b']);
+  ╰╴
+
+error[E0161]: record fields are named: a map with other keys is built from pairs
+  ╭▸ set_and_map_habits.sk8:3:14
+  │
+3 │ constant e = {1: 'a', 2: 'b'};
+  │              ━ keys that aren't names
+  │
+  ╰ note: Write `Map([[1, 'one'], [2, 'two']])`; for text keys, `Map({ one: 1 })` converts a record.
+
+
+----- tree -----
+SOURCE_FILE@0..124
+  BINDING_DECL@0..23
+    CONSTANT_KW@0..8 "constant"
+    WHITESPACE@8..9 " "
+    IDENT_PAT@9..10
+      NAME@9..10
+        IDENT@9..10 "c"
+    WHITESPACE@10..11 " "
+    EQ@11..12 "="
+    WHITESPACE@12..13 " "
+    ERROR@13..22
+      L_CURLY@13..14 "{"
+      INT_NUMBER@14..15 "1"
+      COMMA@15..16 ","
+      WHITESPACE@16..17 " "
+      INT_NUMBER@17..18 "2"
+      COMMA@18..19 ","
+      WHITESPACE@19..20 " "
+      INT_NUMBER@20..21 "3"
+      R_CURLY@21..22 "}"
+    SEMICOLON@22..23 ";"
+  WHITESPACE@23..24 "\n"
+  BINDING_DECL@24..48
+    CONSTANT_KW@24..32 "constant"
+    WHITESPACE@32..33 " "
+    IDENT_PAT@33..34
+      NAME@33..34
+        IDENT@33..34 "d"
+    WHITESPACE@34..35 " "
+    EQ@35..36 "="
+    WHITESPACE@36..37 " "
+    ERROR@37..47
+      L_CURLY@37..38 "{"
+      STRING@38..41 "'a'"
+      COMMA@41..42 ","
+      WHITESPACE@42..43 " "
+      STRING@43..46 "'b'"
+      R_CURLY@46..47 "}"
+    SEMICOLON@47..48 ";"
+  WHITESPACE@48..49 "\n"
+  BINDING_DECL@49..79
+    CONSTANT_KW@49..57 "constant"
+    WHITESPACE@57..58 " "
+    IDENT_PAT@58..59
+      NAME@58..59
+        IDENT@58..59 "e"
+    WHITESPACE@59..60 " "
+    EQ@60..61 "="
+    WHITESPACE@61..62 " "
+    ERROR@62..78
+      L_CURLY@62..63 "{"
+      INT_NUMBER@63..64 "1"
+      COLON@64..65 ":"
+      WHITESPACE@65..66 " "
+      STRING@66..69 "'a'"
+      COMMA@69..70 ","
+      WHITESPACE@70..71 " "
+      INT_NUMBER@71..72 "2"
+      COLON@72..73 ":"
+      WHITESPACE@73..74 " "
+      STRING@74..77 "'b'"
+      R_CURLY@77..78 "}"
+    SEMICOLON@78..79 ";"
+  WHITESPACE@79..80 "\n"
+  BINDING_DECL@80..102
+    CONSTANT_KW@80..88 "constant"
+    WHITESPACE@88..89 " "
+    IDENT_PAT@89..90
+      NAME@89..90
+        IDENT@89..90 "f"
+    WHITESPACE@90..91 " "
+    EQ@91..92 "="
+    WHITESPACE@92..93 " "
+    OBJECT_EXPR@93..101
+      L_CURLY@93..94 "{"
+      OBJECT_FIELD@94..100
+        LITERAL@94..97
+          STRING@94..97 "'a'"
+        COLON@97..98 ":"
+        WHITESPACE@98..99 " "
+        LITERAL@99..100
+          INT_NUMBER@99..100 "1"
+      R_CURLY@100..101 "}"
+    SEMICOLON@101..102 ";"
+  WHITESPACE@102..103 "\n"
+  BINDING_DECL@103..123
+    CONSTANT_KW@103..111 "constant"
+    WHITESPACE@111..112 " "
+    IDENT_PAT@112..113
+      NAME@112..113
+        IDENT@112..113 "g"
+    WHITESPACE@113..114 " "
+    EQ@114..115 "="
+    WHITESPACE@115..116 " "
+    OBJECT_EXPR@116..122
+      L_CURLY@116..117 "{"
+      WHITESPACE@117..118 " "
+      OBJECT_FIELD@118..120
+        NAME_REF@118..120
+          IDENT@118..120 "id"
+      WHITESPACE@120..121 " "
+      R_CURLY@121..122 "}"
+    SEMICOLON@122..123 ";"
+  WHITESPACE@123..124 "\n"

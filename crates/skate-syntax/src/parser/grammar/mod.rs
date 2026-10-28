@@ -368,7 +368,7 @@ fn delimited(
                         p.current_range(),
                         "key `=>` value",
                     )
-                    .note("For a fixed set of named fields use a record, `{ name: 'Ada', age: 36 }`; for keys known only at run time, use a `Map`."),
+                    .note("For a fixed set of named fields use a record, `{ name: 'Ada', age: 36 }`; for keys known only at run time, convert a record to a `Map`: `Map({ ada: 36, grace: 45 })`."),
                     );
                 }
                 let junk = p.start();
