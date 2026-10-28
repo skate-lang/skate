@@ -116,7 +116,7 @@ pub(crate) fn collect(
                     declare(analysis, &mut scope, *file, id);
                 }
                 BINDING_DECL => {
-                    reject_mutable(analysis, *file, &item);
+                    reject_mutable(analysis, *file, info.is_test, &item);
                     collect_binding(analysis, &mut tables, &mut scope, *file, info.is_std, &item)
                 }
                 IMPORT_DECL => {}
@@ -200,8 +200,8 @@ pub(crate) fn collect(
 }
 
 /// A top-level binding must be `constant`: the top level is computed once
-/// per load and shared by every request.
-fn reject_mutable(analysis: &mut Analysis, file: FileId, item: &SyntaxNode) {
+/// per load and shared by every request (or every test).
+fn reject_mutable(analysis: &mut Analysis, file: FileId, is_test: bool, item: &SyntaxNode) {
     let Some(keyword) = item
         .children_with_tokens()
         .filter_map(|element| element.into_token())
@@ -213,7 +213,11 @@ fn reject_mutable(analysis: &mut Analysis, file: FileId, item: &SyntaxNode) {
     analysis.diagnostics.push(
         Diagnostic::error("E0212", "a file's top level can't declare `mutable` bindings")
             .primary(span(file, range.clone()), "top-level `mutable`")
-            .note("Top-level values are computed once per load and shared by every request, so a `mutable` there would be state that leaks between requests.")
+            .note(if is_test {
+                "Top-level values are computed once and shared by every test, so a `mutable` there would be state that leaks between tests."
+            } else {
+                "Top-level values are computed once per load and shared by every request, so a `mutable` there would be state that leaks between requests."
+            })
             .suggest(
                 "make it a `constant`, or move it into the function that changes it",
                 [Edit::replace(span(file, range), "constant")],

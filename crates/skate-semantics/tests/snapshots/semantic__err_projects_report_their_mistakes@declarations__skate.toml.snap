@@ -3,6 +3,19 @@ source: crates/skate-semantics/tests/semantic.rs
 expression: "render_human(&analysis.diagnostics, &program.files, false)"
 input_file: corpus/semantic/err/declarations/skate.toml
 ---
+error[E0212]: a file's top level can't declare `mutable` bindings
+  ╭▸ src/counter.test.sk8:1:1
+  │
+1 │ mutable runs = 0;
+  │ ━━━━━━━ top-level `mutable`
+  │
+  ╰ note: Top-level values are computed once and shared by every test, so a `mutable` there would be state that leaks between tests.
+help: make it a `constant`, or move it into the function that changes it
+  ╭╴
+1 - mutable runs = 0;
+1 + constant runs = 0;
+  ╰╴
+
 error[E0203]: `twice` is declared more than once in this file
   ╭▸ src/index.sk8:4:10
   │
