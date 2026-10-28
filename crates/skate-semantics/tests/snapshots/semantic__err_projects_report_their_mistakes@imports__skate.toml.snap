@@ -61,3 +61,50 @@ error[E0200]: test files can't be imported (`checks.test`)
   │        ━━━━━━━━━━━ a test file
   │
   ╰ help: move shared helpers into an ordinary file and import that
+
+error[E0200]: there's no file `src.lib.other` to import
+  ╭▸ src/index.sk8:6:8
+  │
+6 │ import src.lib.other [helper as h1];
+  │        ━━━━━━━━━━━━━ no such file
+  │
+  ╰ note: Import paths are dotted, start at the source root and leave out `.sk8`.
+help: import `lib.other` (`skate fix` can apply this)
+  ╭╴
+6 - import src.lib.other [helper as h1];
+6 + import lib.other [helper as h1];
+  ╰╴
+
+error[E0200]: there's no file `lib.other.sk8` to import
+  ╭▸ src/index.sk8:7:8
+  │
+7 │ import lib.other.sk8 [helper as h2];
+  │        ━━━━━━━━━━━━━ no such file
+  │
+  ╰ note: Import paths are dotted, start at the source root and leave out `.sk8`.
+help: import `lib.other` (`skate fix` can apply this)
+  ╭╴
+7 - import lib.other.sk8 [helper as h2];
+7 + import lib.other [helper as h2];
+  ╰╴
+
+error[E0200]: there's no file `src.lib.other.sk8` to import
+  ╭▸ src/index.sk8:8:8
+  │
+8 │ import src.lib.other.sk8 [helper as h3];
+  │        ━━━━━━━━━━━━━━━━━ no such file
+  │
+  ╰ note: Import paths are dotted, start at the source root and leave out `.sk8`.
+help: import `lib.other` (`skate fix` can apply this)
+  ╭╴
+8 - import src.lib.other.sk8 [helper as h3];
+8 + import lib.other [helper as h3];
+  ╰╴
+
+error[E0200]: there's no file `src.missing` to import
+  ╭▸ src/index.sk8:9:8
+  │
+9 │ import src.missing [thing2];
+  │        ━━━━━━━━━━━ no such file
+  │
+  ╰ note: Import paths start at the source root: `src.missing` would be `src/missing.sk8` there. Standard-library files start with `std.`.

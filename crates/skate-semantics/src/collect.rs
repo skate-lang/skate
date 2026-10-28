@@ -487,9 +487,23 @@ fn resolve_import(
             .keys()
             .filter(|m| close_enough(m, &module))
             .collect();
-        let mut diagnostic = Diagnostic::error("E0200", format!("there's no file `{module}` to import"))
-            .primary(span(file, path_range), "no such file")
-            .note(format!(
+        let diagnostic =
+            Diagnostic::error("E0200", format!("there's no file `{module}` to import"))
+                .primary(span(file, path_range.clone()), "no such file");
+        if let Some(corrected) = path_habit(program, tables, file, &path) {
+            analysis.diagnostics.push(
+                diagnostic
+                    .note("Import paths are dotted, start at the source root and leave out `.sk8`.")
+                    .suggest(
+                        format!("import `{corrected}`"),
+                        [Edit::replace(span(file, path_range), corrected)],
+                        Applicability::Mechanical,
+                    ),
+            );
+            poison_import(tables, file, item);
+            return;
+        }
+        let mut diagnostic = diagnostic.note(format!(
                 "Import paths start at the source root: `{module}` would be `{}.sk8` there. Standard-library files start with `std.`.",
                 module.replace('.', "/")
             ));
@@ -639,6 +653,39 @@ fn resolve_import(
         }
         scope.names.insert(local_name, (id, local_range));
     }
+}
+
+/// An import path written with the source directory in front
+/// (`src.lib.users`) or the extension at the end (`lib.users.sk8`): the
+/// path as it should be, when that file exists.
+fn path_habit(program: &Program, tables: &Tables, file: FileId, path: &[String]) -> Option<String> {
+    let mut path = path;
+    if let [first, rest @ ..] = path
+        && !rest.is_empty()
+        && source_dir(program, file).as_deref() == Some(first.as_str())
+    {
+        path = rest;
+    }
+    if let [rest @ .., last] = path
+        && !rest.is_empty()
+        && last == "sk8"
+    {
+        path = rest;
+    }
+    let corrected = path.join(".");
+    let target = tables.module_files.get(&corrected)?;
+    (!program.info(*target).is_test).then_some(corrected)
+}
+
+/// The name of the directory imports start from (`src`), worked out from
+/// where `file` is and its import path.
+fn source_dir(program: &Program, file: FileId) -> Option<String> {
+    let info = program.info(file);
+    let shown = program.files.get(file).name.replace('\\', "/");
+    let own = format!("{}.sk8", info.module.replace('.', "/"));
+    let root = shown.strip_suffix(&own)?.trim_end_matches('/');
+    let name = root.rsplit('/').next()?;
+    (!name.is_empty()).then(|| name.to_string())
 }
 
 /// What deleting one imported name removes: the name and a comma next
