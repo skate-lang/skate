@@ -215,6 +215,25 @@ fn close_paren(p: &mut Parser<'_>, close: Option<usize>) {
     p.eat(R_PAREN);
 }
 
+/// Reports PHP's `$name` at the current `TYPE_VAR` token: in Skate, `$`
+/// marks a type variable. Dropping the `$` is safe for lowercase names;
+/// `$Item` may be a misplaced type variable, so it needs a decision.
+fn dollar_name_habit(p: &mut Parser<'_>) {
+    let range = p.current_range();
+    let name = &p.nth_text(0)[1..];
+    let lowercase = name.starts_with(|c: char| c.is_ascii_lowercase());
+    p.error(
+        SyntaxError::new(
+            "E0139",
+            format!("Skate names don't start with `$`: write `{name}`"),
+            range.clone(),
+            "drop the `$`",
+        )
+        .note("`$` marks a type variable, like `$Item` in `(items: $Item[]): $Item`; values and functions have plain names.")
+        .fix("drop the `$`", range.start..range.start + 1, "", lowercase),
+    );
+}
+
 /// Tokens that can start an element of a comma-separated list: before
 /// one of them, a missing comma is the likely mistake.
 const ELEMENT_START: &[SyntaxKind] = &[

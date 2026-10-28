@@ -67,9 +67,48 @@ help: use `+=` (`skate fix` can apply this)
 9 +     s += 'b';
   ╰╴
 
+error[E0139]: Skate names don't start with `$`: write `y`
+   ╭▸ php_habits.sk8:11:10
+   │
+11 │ constant $y = 1;
+   │          ━━ drop the `$`
+   │
+   ╰ note: `$` marks a type variable, like `$Item` in `(items: $Item[]): $Item`; values and functions have plain names.
+help: drop the `$` (`skate fix` can apply this)
+   ╭╴
+11 - constant $y = 1;
+11 + constant y = 1;
+   ╰╴
+
+error[E0139]: Skate names don't start with `$`: write `z`
+   ╭▸ php_habits.sk8:13:5
+   │
+13 │     $z = 2;
+   │     ━━ drop the `$`
+   │
+   ╰ note: `$` marks a type variable, like `$Item` in `(items: $Item[]): $Item`; values and functions have plain names.
+help: drop the `$` (`skate fix` can apply this)
+   ╭╴
+13 -     $z = 2;
+13 +     z = 2;
+   ╰╴
+
+error[E0139]: Skate names don't start with `$`: write `z`
+   ╭▸ php_habits.sk8:14:12
+   │
+14 │     return $z + 1;
+   │            ━━ drop the `$`
+   │
+   ╰ note: `$` marks a type variable, like `$Item` in `(items: $Item[]): $Item`; values and functions have plain names.
+help: drop the `$` (`skate fix` can apply this)
+   ╭╴
+14 -     return $z + 1;
+14 +     return z + 1;
+   ╰╴
+
 
 ----- tree -----
-SOURCE_FILE@0..184
+SOURCE_FILE@0..256
   BINDING_DECL@0..46
     CONSTANT_KW@0..8 "constant"
     WHITESPACE@8..9 " "
@@ -216,3 +255,62 @@ SOURCE_FILE@0..184
         R_CURLY@181..182 "}"
     SEMICOLON@182..183 ";"
   WHITESPACE@183..184 "\n"
+  BINDING_DECL@184..200
+    CONSTANT_KW@184..192 "constant"
+    WHITESPACE@192..193 " "
+    IDENT_PAT@193..195
+      NAME@193..195
+        TYPE_VAR@193..195 "$y"
+    WHITESPACE@195..196 " "
+    EQ@196..197 "="
+    WHITESPACE@197..198 " "
+    LITERAL@198..199
+      INT_NUMBER@198..199 "1"
+    SEMICOLON@199..200 ";"
+  WHITESPACE@200..201 "\n"
+  BINDING_DECL@201..255
+    CONSTANT_KW@201..209 "constant"
+    WHITESPACE@209..210 " "
+    IDENT_PAT@210..211
+      NAME@210..211
+        IDENT@210..211 "h"
+    WHITESPACE@211..212 " "
+    EQ@212..213 "="
+    WHITESPACE@213..214 " "
+    LAMBDA_EXPR@214..254
+      PARAM_LIST@214..216
+        L_PAREN@214..215 "("
+        R_PAREN@215..216 ")"
+      WHITESPACE@216..217 " "
+      FAT_ARROW@217..219 "=>"
+      WHITESPACE@219..220 " "
+      BLOCK_EXPR@220..254
+        L_CURLY@220..221 "{"
+        WHITESPACE@221..226 "\n    "
+        ASSIGN_STMT@226..233
+          ERROR@226..228
+            TYPE_VAR@226..228 "$z"
+          WHITESPACE@228..229 " "
+          EQ@229..230 "="
+          WHITESPACE@230..231 " "
+          LITERAL@231..232
+            INT_NUMBER@231..232 "2"
+          SEMICOLON@232..233 ";"
+        WHITESPACE@233..238 "\n    "
+        EXPR_STMT@238..252
+          RETURN_EXPR@238..251
+            RETURN_KW@238..244 "return"
+            WHITESPACE@244..245 " "
+            BIN_EXPR@245..251
+              ERROR@245..247
+                TYPE_VAR@245..247 "$z"
+              WHITESPACE@247..248 " "
+              PLUS@248..249 "+"
+              WHITESPACE@249..250 " "
+              LITERAL@250..251
+                INT_NUMBER@250..251 "1"
+          SEMICOLON@251..252 ";"
+        WHITESPACE@252..253 "\n"
+        R_CURLY@253..254 "}"
+    SEMICOLON@254..255 ";"
+  WHITESPACE@255..256 "\n"

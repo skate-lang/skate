@@ -27,6 +27,10 @@ pub(super) fn pattern(p: &mut Parser<'_>) -> bool {
 /// (`...rest`) only goes inside `{ }` or `[ ]`; on its own it's parsed
 /// and reported.
 pub(super) fn declaration_pattern(p: &mut Parser<'_>) -> bool {
+    // `$Row: type` declares a type parameter; any other `$name` is PHP's.
+    if p.at(TYPE_VAR) && !(p.nth(1) == COLON && p.nth(2) == TYPE_KW) {
+        dollar_name_habit(p);
+    }
     if p.at(DOT3) {
         let range = p.current_range();
         p.error(

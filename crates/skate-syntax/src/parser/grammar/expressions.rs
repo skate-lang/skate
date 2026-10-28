@@ -391,10 +391,12 @@ fn primary(p: &mut Parser<'_>) -> Option<CompletedMarker> {
             }
             return Some(name);
         }
+        // Type variables only stand for values as arguments (handled
+        // there); anywhere else this is PHP's `$name`.
         TYPE_VAR => {
-            // A type variable passed as a type argument: `emptyList($Item)`.
-            m.abandon(p);
-            return type_arg_expr(p);
+            dollar_name_habit(p);
+            p.bump(TYPE_VAR);
+            ERROR
         }
         L_PAREN if is_lambda(p) => {
             m.abandon(p);
@@ -728,7 +730,9 @@ fn argument(p: &mut Parser<'_>) -> bool {
         );
         return true;
     }
-    if is_type_argument(p) {
+    // A type variable passed on its own: `emptyList($Item)`.
+    let lone_type_var = p.at(TYPE_VAR) && matches!(p.nth(1), COMMA | R_PAREN);
+    if lone_type_var || is_type_argument(p) {
         return type_arg_expr(p).is_some();
     }
     expr(p)
