@@ -101,9 +101,39 @@ help: to write a backslash, double it
 9 │ constant folder = 'C:\new\\users';
   ╰╴                          +
 
+error[E0101]: expected `;` or an operator before the name `s`
+   ╭▸ lexer_habits.sk8:10:24
+   │
+10 │ constant message = 'it's fine';
+   │                        ━ can't follow what comes before it
+   │
+   ╰ note: Two things on one line need an operator between them, or a `;` if they're separate statements.
+
+error[E0101]: expected `;` or an operator before the name `fine`
+   ╭▸ lexer_habits.sk8:10:26
+   │
+10 │ constant message = 'it's fine';
+   │                          ━━━━ can't follow what comes before it
+   │
+   ╰ note: Two things on one line need an operator between them, or a `;` if they're separate statements.
+
+error[E0002]: this string is never closed
+   ╭▸ lexer_habits.sk8:10:30
+   │
+10 │ constant message = 'it's fine';
+   │                       ┬      ━━ no closing `'` before the end of the line
+   │                       │
+   │                       this apostrophe ends the string before it
+   │
+   ╰ note: An apostrophe inside `'…'` is written `\'`, or use double quotes: `"it's fine"`.
+help: escape the apostrophe
+   ╭╴
+10 │ constant message = 'it\'s fine';
+   ╰╴                      +
+
 
 ----- tree -----
-SOURCE_FILE@0..214
+SOURCE_FILE@0..246
   BINDING_DECL@0..36
     COMMENT@0..16 "# a hash comment"
     WHITESPACE@16..17 "\n"
@@ -225,3 +255,25 @@ SOURCE_FILE@0..214
       STRING@198..212 "'C:\\new\\users'"
     SEMICOLON@212..213 ";"
   WHITESPACE@213..214 "\n"
+  BINDING_DECL@214..237
+    CONSTANT_KW@214..222 "constant"
+    WHITESPACE@222..223 " "
+    IDENT_PAT@223..230
+      NAME@223..230
+        IDENT@223..230 "message"
+    WHITESPACE@230..231 " "
+    EQ@231..232 "="
+    WHITESPACE@232..233 " "
+    LITERAL@233..237
+      STRING@233..237 "'it'"
+  EXPR_STMT@237..238
+    NAME_REF@237..238
+      IDENT@237..238 "s"
+  WHITESPACE@238..239 " "
+  EXPR_STMT@239..243
+    NAME_REF@239..243
+      IDENT@239..243 "fine"
+  EXPR_STMT@243..245
+    LITERAL@243..245
+      STRING@243..245 "';"
+  WHITESPACE@245..246 "\n"

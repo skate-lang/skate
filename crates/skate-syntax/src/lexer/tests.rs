@@ -152,6 +152,11 @@ fn unterminated_strings_stop_at_the_line_end() {
 }
 
 #[test]
+fn an_apostrophe_that_ends_a_string_early() {
+    insta::assert_snapshot!(dump("'x';\nf('a', 'don't', 'b');"));
+}
+
+#[test]
 fn comments() {
     insta::assert_snapshot!(dump("a; // trailing\n// own line\nb;"));
 }

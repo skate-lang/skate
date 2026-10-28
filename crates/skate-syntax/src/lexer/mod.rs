@@ -364,21 +364,27 @@ impl<'a> Lexer<'a> {
         loop {
             match self.peek() {
                 None | Some('\n') | Some('\r') => {
-                    self.error(
-                        SyntaxError::new(
-                            "E0002",
-                            "this string is never closed",
-                            start..self.pos,
-                            format!("no closing `{quote}` before the end of the line"),
-                        )
-                        .note("Plain strings can't span lines. For text over several lines, use a template literal: `...`.")
-                        .fix(
-                            format!("close the string with `{quote}`"),
-                            self.pos..self.pos,
-                            quote.to_string(),
-                            false,
-                        ),
+                    let error = SyntaxError::new(
+                        "E0002",
+                        "this string is never closed",
+                        start..self.pos,
+                        format!("no closing `{quote}` before the end of the line"),
                     );
+                    let error = match self.early_apostrophe(start, quote) {
+                        Some(apostrophe) => error
+                            .secondary(apostrophe..apostrophe + 1, "this apostrophe ends the string before it")
+                            .note("An apostrophe inside `'…'` is written `\\'`, or use double quotes: `\"it's fine\"`.")
+                            .fix("escape the apostrophe", apostrophe..apostrophe, "\\", false),
+                        None => error
+                            .note("Plain strings can't span lines. For text over several lines, use a template literal: `...`.")
+                            .fix(
+                                format!("close the string with `{quote}`"),
+                                self.pos..self.pos,
+                                quote.to_string(),
+                                false,
+                            ),
+                    };
+                    self.error(error);
                     break;
                 }
                 Some(c) if c == quote => {
@@ -392,6 +398,25 @@ impl<'a> Lexer<'a> {
             }
         }
         self.push(STRING, start);
+    }
+
+    /// For an unclosed `'…` string starting at `start`, the apostrophe that
+    /// probably split an earlier string on the same line in two: in
+    /// `'it's fine'`, the string `'it'` ends right before a letter and the
+    /// last `'` is left without a partner.
+    fn early_apostrophe(&self, start: usize, quote: char) -> Option<usize> {
+        if quote != '\'' {
+            return None;
+        }
+        let line_start = self.text[..start].rfind('\n').map_or(0, |i| i + 1);
+        let first = self.starts.iter().position(|&s| s >= line_start)?;
+        (first..self.kinds.len()).find_map(|index| {
+            let end = self.starts.get(index + 1).copied().unwrap_or(start);
+            let text = &self.text[self.starts[index]..end];
+            let closed = text.len() > 1 && text.starts_with('\'') && text.ends_with('\'');
+            let before_word = self.text[end..].starts_with(is_wordlike);
+            (self.kinds[index] == STRING && closed && before_word).then_some(end - 1)
+        })
     }
 
     fn escape(&mut self) {
