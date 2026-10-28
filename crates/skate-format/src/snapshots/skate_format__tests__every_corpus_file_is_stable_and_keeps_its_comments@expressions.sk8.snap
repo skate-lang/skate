@@ -12,7 +12,10 @@ constant control = lookup(id) ?? return Response.notFound();
 constant failing = load(id) ?? fail NotFound({ id });
 constant precise = x ?? return y + 1;
 constant label = (count > 1) ? 'items' : 'item';
-constant typed = (person is admin: Admin) ? admin.name : 'guest';
+constant typed = match (person) {
+    admin: Admin => admin.name,
+    else => 'guest',
+};
 constant isStaff = (loggedIn) ? person is Admin : false;
 constant test = value is string;
 constant call = createUser(db, 'ann@example.com', locale = 'fr', role = 'admin');

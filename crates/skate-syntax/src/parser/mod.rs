@@ -35,7 +35,7 @@ pub(crate) struct Parser<'t> {
     errors: Vec<SyntaxError>,
     steps: Cell<u32>,
     /// Whether an `is` test may bind a name here (`x is name: Type`):
-    /// only inside a condition.
+    /// only inside an `if` or `while` condition.
     pub(crate) bindings_allowed: bool,
     /// How many ternary then-branches enclose the current position; there
     /// a `:` after `is Type` belongs to the ternary.

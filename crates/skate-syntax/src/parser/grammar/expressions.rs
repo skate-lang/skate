@@ -374,9 +374,7 @@ fn primary(p: &mut Parser<'_>) -> Option<CompletedMarker> {
         L_PAREN => {
             p.bump(L_PAREN);
             let saved = p.bindings_allowed;
-            // A parenthesised expression right before `?` is a ternary's
-            // condition, where `is` may bind a name.
-            p.bindings_allowed = paren_is_ternary_condition(p);
+            p.bindings_allowed = false;
             let saved_depth = std::mem::replace(&mut p.ternary_depth, 0);
             if !expr(p) {
                 p.error_expected("an expression");
@@ -524,7 +522,7 @@ fn is_rhs(p: &mut Parser<'_>) {
                     p.current_range(),
                     "this name has nothing to be used in",
                 )
-                .note("A binding (`x is name: Type`) creates a constant for the block or expression it governs, so it's allowed only in the condition of `if`, `while` or a ternary. A postfix `if` can't bind: its statement comes before the condition. To just test the type, drop the name: `x is Type`; to use the bound value, write an `if` block."),
+                .note("A binding (`x is name: Type`) creates a constant for the block or expression it governs, so it's allowed only in the condition of `if` or `while`. A postfix `if` can't bind (its statement comes before the condition), and neither can a ternary; use a `match` expression to narrow: `match (x) { admin: Admin => …, else => … }`. To just test the type, drop the name: `x is Type`; to use the bound value, write an `if` block."),
             );
         }
         let m = p.start();
@@ -553,22 +551,6 @@ fn ternary_follows(p: &Parser<'_>) -> bool {
             R_PAREN | R_BRACK | R_CURLY | HOLE_END | COMMA if depth == 0 => return false,
             R_PAREN | R_BRACK | R_CURLY | HOLE_END => depth -= 1,
             COLON if depth == 0 => return true,
-            _ => {}
-        }
-        n += 1;
-    }
-}
-
-fn paren_is_ternary_condition(p: &Parser<'_>) -> bool {
-    // Called just after the `(`: find the matching `)` from the token before.
-    let mut depth = 0usize;
-    let mut n = 0;
-    loop {
-        match p.nth(n) {
-            EOF => return false,
-            L_PAREN | L_BRACK | L_CURLY => depth += 1,
-            R_PAREN if depth == 0 => return p.nth(n + 1) == QUESTION,
-            R_PAREN | R_BRACK | R_CURLY => depth = depth.saturating_sub(1),
             _ => {}
         }
         n += 1;
