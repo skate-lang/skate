@@ -507,11 +507,12 @@ fn postfix(p: &mut Parser<'_>, mut lhs: CompletedMarker) -> CompletedMarker {
             // PHP's `'a' . 'b'` and `greeting . name`: a value after the
             // `.`, or spaces on both sides (a member read never has them;
             // a chain broken across lines has the `.` touching the name).
-            DOT if matches!(
-                p.nth(1),
-                STRING | INT_NUMBER | FRACTION_NUMBER | TEMPLATE_START | L_PAREN | L_BRACK
-            ) || (p.after_previous().end < p.current_range().start
-                && !touching(p, 0, 1)) =>
+            // (`point.5`, all touching, is a mistyped field read instead.)
+            DOT if (matches!(p.nth(1), STRING | TEMPLATE_START | L_PAREN | L_BRACK)
+                || (matches!(p.nth(1), INT_NUMBER | FRACTION_NUMBER)
+                    && !(p.after_previous().end == p.current_range().start
+                        && touching(p, 0, 1))))
+                || (p.after_previous().end < p.current_range().start && !touching(p, 0, 1)) =>
             {
                 concat_habit(p, lhs)
             }

@@ -446,6 +446,12 @@ fn import_decl(p: &mut Parser<'_>) {
         m.complete(p, ERROR);
         return;
     }
+    if file_path_import(p) {
+        import_names(p);
+        semicolon(p, errors_before);
+        m.complete(p, IMPORT_DECL);
+        return;
+    }
 
     let path = p.start();
     if !super::name_or_keyword(p, NAME) {
@@ -459,7 +465,60 @@ fn import_decl(p: &mut Parser<'_>) {
         }
     }
     path.complete(p, IMPORT_PATH);
+    import_names(p);
+    semicolon(p, errors_before);
+    m.complete(p, IMPORT_DECL);
+}
 
+/// An import path written as a file path or a string: `lib/users`,
+/// `./lib/users`, `'lib.users'`. Reported and skipped up to the names;
+/// returns whether it was one.
+fn file_path_import(p: &mut Parser<'_>) -> bool {
+    let mut n = 0;
+    let mut file_like = matches!(p.current(), DOT | SLASH | STRING);
+    while !matches!(p.nth(n), L_BRACK | L_CURLY | SEMICOLON | EOF) {
+        if matches!(p.nth(n), SLASH | STRING) {
+            file_like = true;
+        }
+        n += 1;
+    }
+    if !file_like || n == 0 {
+        return false;
+    }
+    let range = p.current_range().start..p.nth_range(n - 1).end;
+    let written = p.text_at(range.clone());
+    let unquoted = written.trim_matches(|c| c == '\'' || c == '"');
+    let relative = unquoted.strip_prefix("./").unwrap_or(unquoted);
+    let relative = relative.strip_suffix(".sk8").unwrap_or(relative);
+    let dotted = relative.replace('/', ".");
+    let is_dotted = !dotted.is_empty()
+        && dotted.split('.').all(|part| {
+            part.starts_with(|c: char| c.is_ascii_alphabetic() || c == '_')
+                && part.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+        });
+    let mut error = SyntaxError::new(
+        "E0143",
+        "import paths are dotted names from the source root, not file paths",
+        range.clone(),
+        "file path",
+    )
+    .note("`lib.users` imports `src/lib/users.sk8`, wherever the importing file is.");
+    if is_dotted {
+        // A relative path may not start at the source root.
+        let safe = !unquoted.starts_with("./");
+        error = error.fix(format!("write `{dotted}`"), range, dotted, safe);
+    }
+    p.error(error);
+    let junk = p.start();
+    for _ in 0..n {
+        p.bump_any();
+    }
+    junk.complete(p, ERROR);
+    true
+}
+
+/// The `[names]` after an import's path.
+fn import_names(p: &mut Parser<'_>) {
     match p.current() {
         L_BRACK => import_list(p, L_BRACK, R_BRACK),
         L_CURLY => {
@@ -502,13 +561,26 @@ fn import_decl(p: &mut Parser<'_>) {
             );
         }
     }
-    semicolon(p, errors_before);
-    m.complete(p, IMPORT_DECL);
 }
 
 fn import_list(p: &mut Parser<'_>, open: SyntaxKind, close: SyntaxKind) {
     let m = p.start();
     delimited(p, open, close, "imported name", |p| {
+        if p.at(STAR) {
+            p.error(
+                SyntaxError::new(
+                    "E0143",
+                    "Skate has no wildcard imports: list the names you use",
+                    p.current_range(),
+                    "wildcard",
+                )
+                .note("Every name a file uses is visible where it's imported: `import lib.users [User, findUser];`."),
+            );
+            let m = p.start();
+            p.bump(STAR);
+            m.complete(p, ERROR);
+            return true;
+        }
         if !p.at_any(&[IDENT, HOOK_NAME]) {
             return false;
         }

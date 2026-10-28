@@ -106,9 +106,28 @@ help: drop the `$` (`skate fix` can apply this)
 14 +     return z + 1;
    ╰╴
 
+error[E0100]: expected a field or function name, found the number `5`
+   ╭▸ php_habits.sk8:16:20
+   │
+16 │ constant a = point.5;
+   ╰╴                   ━ expected a field or function name
+
+error[E0138]: Skate joins strings with `+`, not `.`
+   ╭▸ php_habits.sk8:17:18
+   │
+17 │ constant b = 'a' . 5;
+   │                  ━ use `+`
+   │
+   ╰ note: `.` reads a field. To join strings write `first + second`, or put the values in a template: `` `{first}{second}` ``.
+help: use `+`
+   ╭╴
+17 - constant b = 'a' . 5;
+17 + constant b = 'a' + 5;
+   ╰╴
+
 
 ----- tree -----
-SOURCE_FILE@0..256
+SOURCE_FILE@0..300
   BINDING_DECL@0..46
     CONSTANT_KW@0..8 "constant"
     WHITESPACE@8..9 " "
@@ -314,3 +333,40 @@ SOURCE_FILE@0..256
         R_CURLY@253..254 "}"
     SEMICOLON@254..255 ";"
   WHITESPACE@255..256 "\n"
+  BINDING_DECL@256..277
+    CONSTANT_KW@256..264 "constant"
+    WHITESPACE@264..265 " "
+    IDENT_PAT@265..266
+      NAME@265..266
+        IDENT@265..266 "a"
+    WHITESPACE@266..267 " "
+    EQ@267..268 "="
+    WHITESPACE@268..269 " "
+    FIELD_EXPR@269..275
+      NAME_REF@269..274
+        IDENT@269..274 "point"
+      DOT@274..275 "."
+    ERROR@275..276
+      INT_NUMBER@275..276 "5"
+    SEMICOLON@276..277 ";"
+  WHITESPACE@277..278 "\n"
+  BINDING_DECL@278..299
+    CONSTANT_KW@278..286 "constant"
+    WHITESPACE@286..287 " "
+    IDENT_PAT@287..288
+      NAME@287..288
+        IDENT@287..288 "b"
+    WHITESPACE@288..289 " "
+    EQ@289..290 "="
+    WHITESPACE@290..291 " "
+    BIN_EXPR@291..298
+      LITERAL@291..294
+        STRING@291..294 "'a'"
+      WHITESPACE@294..295 " "
+      ERROR@295..296
+        DOT@295..296 "."
+      WHITESPACE@296..297 " "
+      LITERAL@297..298
+        INT_NUMBER@297..298 "5"
+    SEMICOLON@298..299 ";"
+  WHITESPACE@299..300 "\n"

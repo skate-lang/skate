@@ -169,18 +169,11 @@ help: use a template literal
 13 + constant doc = `A docstring.`;
    ╰╴
 
-error[E0138]: Skate joins strings with `+`, not `.`
-   ╭▸ lexer_habits.sk8:14:19
+error[E0100]: expected a field or function name, found the number `5`
+   ╭▸ lexer_habits.sk8:14:20
    │
 14 │ constant y = point.5;
-   │                   ━ use `+`
-   │
-   ╰ note: `.` reads a field. To join strings write `first + second`, or put the values in a template: `` `{first}{second}` ``.
-help: use `+`
-   ╭╴
-14 - constant y = point.5;
-14 + constant y = point+5;
-   ╰╴
+   ╰╴                   ━ expected a field or function name
 
 error[E0012]: Skate only has `//` line comments
    ╭▸ lexer_habits.sk8:15:1
@@ -381,13 +374,12 @@ SOURCE_FILE@0..402
     WHITESPACE@345..346 " "
     EQ@346..347 "="
     WHITESPACE@347..348 " "
-    BIN_EXPR@348..355
+    FIELD_EXPR@348..354
       NAME_REF@348..353
         IDENT@348..353 "point"
-      ERROR@353..354
-        DOT@353..354 "."
-      LITERAL@354..355
-        INT_NUMBER@354..355 "5"
+      DOT@353..354 "."
+    ERROR@354..355
+      INT_NUMBER@354..355 "5"
     SEMICOLON@355..356 ";"
   WHITESPACE@356..357 "\n"
   BINDING_DECL@357..401

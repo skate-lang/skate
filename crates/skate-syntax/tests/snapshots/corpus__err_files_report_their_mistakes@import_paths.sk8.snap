@@ -1,0 +1,138 @@
+---
+source: crates/skate-syntax/tests/corpus.rs
+expression: "format!(\"{diagnostics}\\n----- tree -----\\n{}\", parse.debug_tree())"
+input_file: corpus/err/import_paths.sk8
+---
+error[E0143]: import paths are dotted names from the source root, not file paths
+  ╭▸ import_paths.sk8:1:8
+  │
+1 │ import lib/users [User];
+  │        ━━━━━━━━━ file path
+  │
+  ╰ note: `lib.users` imports `src/lib/users.sk8`, wherever the importing file is.
+help: write `lib.users` (`skate fix` can apply this)
+  ╭╴
+1 - import lib/users [User];
+1 + import lib.users [User];
+  ╰╴
+
+error[E0143]: import paths are dotted names from the source root, not file paths
+  ╭▸ import_paths.sk8:2:8
+  │
+2 │ import ./lib/orders [Order];
+  │        ━━━━━━━━━━━━ file path
+  │
+  ╰ note: `lib.users` imports `src/lib/users.sk8`, wherever the importing file is.
+help: write `lib.orders`
+  ╭╴
+2 - import ./lib/orders [Order];
+2 + import lib.orders [Order];
+  ╰╴
+
+error[E0143]: import paths are dotted names from the source root, not file paths
+  ╭▸ import_paths.sk8:3:8
+  │
+3 │ import 'lib.items' [Item];
+  │        ━━━━━━━━━━━ file path
+  │
+  ╰ note: `lib.users` imports `src/lib/users.sk8`, wherever the importing file is.
+help: write `lib.items` (`skate fix` can apply this)
+  ╭╴
+3 - import 'lib.items' [Item];
+3 + import lib.items [Item];
+  ╰╴
+
+error[E0143]: Skate has no wildcard imports: list the names you use
+  ╭▸ import_paths.sk8:4:17
+  │
+4 │ import lib.all [*];
+  │                 ━ wildcard
+  │
+  ╰ note: Every name a file uses is visible where it's imported: `import lib.users [User, findUser];`.
+
+
+----- tree -----
+SOURCE_FILE@0..125
+  IMPORT_DECL@0..24
+    IMPORT_KW@0..6 "import"
+    WHITESPACE@6..7 " "
+    ERROR@7..16
+      IDENT@7..10 "lib"
+      SLASH@10..11 "/"
+      IDENT@11..16 "users"
+    WHITESPACE@16..17 " "
+    IMPORT_LIST@17..23
+      L_BRACK@17..18 "["
+      IMPORT_ITEM@18..22
+        NAME_REF@18..22
+          IDENT@18..22 "User"
+      R_BRACK@22..23 "]"
+    SEMICOLON@23..24 ";"
+  WHITESPACE@24..25 "\n"
+  IMPORT_DECL@25..53
+    IMPORT_KW@25..31 "import"
+    WHITESPACE@31..32 " "
+    ERROR@32..44
+      DOT@32..33 "."
+      SLASH@33..34 "/"
+      IDENT@34..37 "lib"
+      SLASH@37..38 "/"
+      IDENT@38..44 "orders"
+    WHITESPACE@44..45 " "
+    IMPORT_LIST@45..52
+      L_BRACK@45..46 "["
+      IMPORT_ITEM@46..51
+        NAME_REF@46..51
+          IDENT@46..51 "Order"
+      R_BRACK@51..52 "]"
+    SEMICOLON@52..53 ";"
+  WHITESPACE@53..54 "\n"
+  IMPORT_DECL@54..80
+    IMPORT_KW@54..60 "import"
+    WHITESPACE@60..61 " "
+    ERROR@61..72
+      STRING@61..72 "'lib.items'"
+    WHITESPACE@72..73 " "
+    IMPORT_LIST@73..79
+      L_BRACK@73..74 "["
+      IMPORT_ITEM@74..78
+        NAME_REF@74..78
+          IDENT@74..78 "Item"
+      R_BRACK@78..79 "]"
+    SEMICOLON@79..80 ";"
+  WHITESPACE@80..81 "\n"
+  IMPORT_DECL@81..100
+    IMPORT_KW@81..87 "import"
+    WHITESPACE@87..88 " "
+    IMPORT_PATH@88..95
+      NAME@88..91
+        IDENT@88..91 "lib"
+      DOT@91..92 "."
+      NAME@92..95
+        IDENT@92..95 "all"
+    WHITESPACE@95..96 " "
+    IMPORT_LIST@96..99
+      L_BRACK@96..97 "["
+      ERROR@97..98
+        STAR@97..98 "*"
+      R_BRACK@98..99 "]"
+    SEMICOLON@99..100 ";"
+  WHITESPACE@100..101 "\n"
+  IMPORT_DECL@101..124
+    IMPORT_KW@101..107 "import"
+    WHITESPACE@107..108 " "
+    IMPORT_PATH@108..116
+      NAME@108..111
+        IDENT@108..111 "lib"
+      DOT@111..112 "."
+      NAME@112..116
+        IDENT@112..116 "fine"
+    WHITESPACE@116..117 " "
+    IMPORT_LIST@117..123
+      L_BRACK@117..118 "["
+      IMPORT_ITEM@118..122
+        NAME_REF@118..122
+          IDENT@118..122 "Fine"
+      R_BRACK@122..123 "]"
+    SEMICOLON@123..124 ";"
+  WHITESPACE@124..125 "\n"
