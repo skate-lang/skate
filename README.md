@@ -12,7 +12,7 @@ each command is a small separate program over them.
 |---|---|
 | `skate-diagnostics` | Diagnostic type shared by every stage and tool |
 | `skate-syntax` | Lexer, parser and lossless syntax tree |
-| `skate-checker` | Name resolution and type checking |
+| `skate-semantics` | Name resolution and type checking |
 | `skate-compile` | Compiles checked syntax trees to bytecode |
 | `skate-vm` | Bytecode interpreter |
 | `skate-runtime` | Web runtime and native standard library |

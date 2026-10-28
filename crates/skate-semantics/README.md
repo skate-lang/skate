@@ -1,3 +1,3 @@
-# skate-checker
+# skate-semantics
 
 Name resolution and type checking.
