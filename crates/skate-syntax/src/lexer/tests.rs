@@ -167,6 +167,13 @@ fn foreign_comments() {
 }
 
 #[test]
+fn triple_quoted_strings() {
+    insta::assert_snapshot!(dump(
+        "\"\"\"Two\nlines.\"\"\" '''one''' x = '' + \"\";\n\"\"\"never closed\ny"
+    ));
+}
+
+#[test]
 fn shebang_only_on_the_first_line() {
     insta::assert_snapshot!(dump("#!/usr/bin/env skate\nx;\n#!again"));
 }

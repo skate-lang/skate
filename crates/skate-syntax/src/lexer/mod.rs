@@ -376,6 +376,11 @@ impl<'a> Lexer<'a> {
 
     /// A plain string: single-line, escapes checked but kept raw.
     fn string(&mut self, start: usize, quote: char) {
+        let triple = quote.to_string().repeat(3);
+        if self.rest().starts_with(&triple) {
+            self.triple_quoted(start, &triple);
+            return;
+        }
         self.bump();
         loop {
             match self.peek() {
@@ -413,6 +418,38 @@ impl<'a> Lexer<'a> {
                 }
             }
         }
+        self.push(STRING, start);
+    }
+
+    /// `"""…"""` or `'''…'''`, from Python: one string token up to the
+    /// closing triple, which may be on a later line. Without one, only
+    /// the rest of the line.
+    fn triple_quoted(&mut self, start: usize, triple: &str) {
+        self.pos += triple.len();
+        let opener = start..self.pos;
+        let close = self.rest().find(triple).map(|i| self.pos + i);
+        let mut error = SyntaxError::new(
+            "E0025",
+            "Skate has no triple-quoted strings; use a template literal",
+            opener.clone(),
+            "triple quote",
+        )
+        .note("Text over several lines is a template literal: `` `…` ``. For documentation, use `//` comments.");
+        match close {
+            Some(close) => {
+                self.pos = close + triple.len();
+                error.fixes.push(Fix {
+                    message: "use a template literal".to_string(),
+                    edits: vec![
+                        (opener, "`".to_string()),
+                        (close..self.pos, "`".to_string()),
+                    ],
+                    mechanical: false,
+                });
+            }
+            None => self.eat_while(|c| !matches!(c, '\n' | '\r')),
+        }
+        self.error(error);
         self.push(STRING, start);
     }
 

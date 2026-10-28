@@ -1,0 +1,29 @@
+---
+source: crates/skate-syntax/src/lexer/tests.rs
+expression: "dump(\"\\\"\\\"\\\"Two\\nlines.\\\"\\\"\\\" '''one''' x = '' + \\\"\\\";\\n\\\"\\\"\\\"never closed\\ny\")"
+---
+STRING "\"\"\"Two\nlines.\"\"\""
+WHITESPACE " "
+STRING "'''one'''"
+WHITESPACE " "
+IDENT "x"
+WHITESPACE " "
+EQ "="
+WHITESPACE " "
+STRING "''"
+WHITESPACE " "
+PLUS "+"
+WHITESPACE " "
+STRING "\"\""
+SEMICOLON ";"
+WHITESPACE "\n"
+STRING "\"\"\"never closed"
+WHITESPACE "\n"
+IDENT "y"
+error E0025 at 0..3: Skate has no triple-quoted strings; use a template literal
+  fix (review): use a template literal — 0..3 => "`"
+  fix (review): use a template literal — 13..16 => "`"
+error E0025 at 17..20: Skate has no triple-quoted strings; use a template literal
+  fix (review): use a template literal — 17..20 => "`"
+  fix (review): use a template literal — 23..26 => "`"
+error E0025 at 40..43: Skate has no triple-quoted strings; use a template literal

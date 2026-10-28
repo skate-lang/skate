@@ -156,9 +156,22 @@ help: use straight quotes: `"…"` (`skate fix` can apply this)
 12 + constant greeting = "hello";
    ╰╴
 
+error[E0025]: Skate has no triple-quoted strings; use a template literal
+   ╭▸ lexer_habits.sk8:13:16
+   │
+13 │ constant doc = """A docstring.""";
+   │                ━━━ triple quote
+   │
+   ╰ note: Text over several lines is a template literal: `` `…` ``. For documentation, use `//` comments.
+help: use a template literal
+   ╭╴
+13 - constant doc = """A docstring.""";
+13 + constant doc = `A docstring.`;
+   ╰╴
+
 
 ----- tree -----
-SOURCE_FILE@0..300
+SOURCE_FILE@0..335
   BINDING_DECL@0..57
     COMMENT@0..20 "#!/usr/bin/env skate"
     WHITESPACE@20..21 "\n"
@@ -317,3 +330,16 @@ SOURCE_FILE@0..300
       STRING@287..298 "“hello”"
     SEMICOLON@298..299 ";"
   WHITESPACE@299..300 "\n"
+  BINDING_DECL@300..334
+    CONSTANT_KW@300..308 "constant"
+    WHITESPACE@308..309 " "
+    IDENT_PAT@309..312
+      NAME@309..312
+        IDENT@309..312 "doc"
+    WHITESPACE@312..313 " "
+    EQ@313..314 "="
+    WHITESPACE@314..315 " "
+    LITERAL@315..333
+      STRING@315..333 "\"\"\"A docstring.\"\"\""
+    SEMICOLON@333..334 ";"
+  WHITESPACE@334..335 "\n"
