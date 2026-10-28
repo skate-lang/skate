@@ -120,7 +120,6 @@ pub(crate) fn collect(
                     collect_binding(analysis, &mut tables, &mut scope, *file, info.is_std, &item)
                 }
                 IMPORT_DECL => {}
-                _ if info.is_test || info.is_std => {}
                 // `x = 5;`: a value declared the Python or PHP way.
                 ASSIGN_STMT
                     if item.children().next().is_some_and(|t| t.kind() == NAME_REF)
@@ -141,24 +140,36 @@ pub(crate) fn collect(
                         ),
                     );
                 }
-                // `return 1;` or `fail …;` with no function around it.
+                // `return 1;` or `fail …;` with no function around it (in
+                // test files too).
                 EXPR_STMT
                     if let Some(keyword) = item
                         .first_child()
                         .and_then(|expr| expr.first_token())
-                        .filter(|token| matches!(token.kind(), RETURN_KW | FAIL_KW)) =>
+                        .filter(|token| {
+                            matches!(token.kind(), RETURN_KW | FAIL_KW | BREAK_KW | CONTINUE_KW)
+                        }) =>
                 {
                     let keyword = keyword.text().to_string();
                     analysis.diagnostics.push(
                         Diagnostic::error(
                             "E0207",
-                            format!("`{keyword}` can only appear inside a function"),
+                            if matches!(keyword.as_str(), "break" | "continue") {
+                                format!("`{keyword}` can only appear inside a loop")
+                            } else {
+                                format!("`{keyword}` can only appear inside a function")
+                            },
                         )
                         .primary(span(*file, trimmed_range(&item)), "not inside a function")
-                        .note(format!("`{keyword}` ends the function it's in. A file's top level holds `import`, `type` and `constant` declarations, and isn't a function."))
+                        .note(if matches!(keyword.as_str(), "break" | "continue") {
+                            format!("`{keyword}` belongs to a loop, and a file's top level isn't inside one.")
+                        } else {
+                            format!("`{keyword}` ends the function it's in. A file's top level holds `import`, `type` and `constant` declarations, and isn't a function.")
+                        })
                         .help("move this into the function it belongs to"),
                     );
                 }
+                _ if info.is_test || info.is_std => {}
                 _ => {
                     let label = if item
                         .first_child()

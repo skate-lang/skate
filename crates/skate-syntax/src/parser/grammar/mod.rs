@@ -329,6 +329,7 @@ fn delimited(
     mut element: impl FnMut(&mut Parser<'_>) -> bool,
 ) {
     p.bump(open);
+    let mut keys_reported = false;
     while !p.at(close) && !p.at_eof() {
         let before = p.position();
         // An element that claims success without consuming anything would
@@ -355,6 +356,29 @@ fn delimited(
                 p.bump_any();
                 continue;
             }
+            // PHP's `['a' => 1]` / `array('a' => 1)`: a key and a value.
+            if p.at(FAT_ARROW) && matches!(close, R_BRACK | R_PAREN) {
+                // Once per list: the other pairs are the same mistake.
+                if !keys_reported {
+                    keys_reported = true;
+                    p.error(
+                    SyntaxError::new(
+                        "E0158",
+                        "Skate arrays have no keys",
+                        p.current_range(),
+                        "key `=>` value",
+                    )
+                    .note("For a fixed set of named fields use a record, `{ name: 'Ada', age: 36 }`; for keys known only at run time, use a `Map`."),
+                    );
+                }
+                let junk = p.start();
+                while !p.at_any(&[COMMA, close, EOF]) && !p.at_any(STMT_RECOVERY) {
+                    bump_group(p);
+                }
+                junk.complete(p, ERROR);
+                p.eat(COMMA);
+                continue;
+            }
             // A token touching the element continues it (`step()` in an
             // object literal that was meant as a block): not a new one.
             let touching = p.after_previous().end == p.current_range().start;
@@ -378,6 +402,7 @@ fn delimited(
                     bump_group(p);
                 }
                 junk.complete(p, ERROR);
+                p.eat(COMMA);
                 continue;
             }
             let at = p.after_previous();
