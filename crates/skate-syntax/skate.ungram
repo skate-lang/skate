@@ -1,0 +1,334 @@
+// The shape of Skate's syntax tree.
+//
+// This describes what nodes contain, not how they're parsed: it ignores
+// precedence and may allow more than the language does (the parser and
+// later checks reject the rest). `tests/sourcegen.rs` turns it into
+// `src/generated/kinds.rs` (node kinds) and `src/generated/ast.rs` (typed
+// accessors). Token names in quotes are either fixed text ('constant',
+// '=>') or a token kind in lowercase ('ident', 'int_number').
+//
+// Names: a `Name` declares something; a `NameRef` refers to something. In
+// member, key and field positions either may hold a keyword token too
+// (`routes.match`, `{ class: 'card' }`).
+
+SourceFile =
+  Stmt*
+
+Name =
+  'ident' | 'hook_name' | 'type_var'
+
+NameRef =
+  'ident' | 'hook_name'
+
+//*************************//
+//       Statements        //
+//*************************//
+
+Stmt =
+  ImportDecl
+| TypeDecl
+| BindingDecl
+| ExprStmt
+| AssignStmt
+| IfStmt
+| ForStmt
+| WhileStmt
+
+ImportDecl =
+  'import' ImportPath ImportList ';'
+
+ImportPath =
+  Name ('.' Name)*
+
+ImportList =
+  '[' (ImportItem (',' ImportItem)* ','?)? ']'
+
+ImportItem =
+  NameRef Rename?
+
+Rename =
+  'as' Name
+
+TypeDecl =
+  'export'? 'type' Name GenericParamList? ExtendsClause? '=' Type ';'
+
+GenericParamList =
+  '<' (GenericParam (',' GenericParam)* ','?)? '>'
+
+GenericParam =
+  'type_var'
+
+ExtendsClause =
+  'extends' Type (',' Type)*
+
+BindingDecl =
+  'export'? ('constant' | 'mutable') Pattern TypeAnnotation? '=' Expr ';'
+
+TypeAnnotation =
+  ':' Type
+
+ExprStmt =
+  Expr PostfixIf? ';'?
+
+PostfixIf =
+  'if' Condition
+
+AssignStmt =
+  target:Expr op:('=' | '+=' | '-=' | '*=' | '/=' | '%=') value:Expr ';'
+
+IfStmt =
+  'if' Condition BlockExpr ElseBranch?
+
+ElseBranch =
+  'else' (IfStmt | BlockExpr)
+
+Condition =
+  '(' Expr ')'
+
+ForStmt =
+  'for' '(' ('constant' | 'mutable') Pattern 'in' Expr ')' BlockExpr
+
+WhileStmt =
+  'while' Condition BlockExpr
+
+//*************************//
+//        Patterns         //
+//*************************//
+
+Pattern =
+  IdentPat
+| AssocPat
+| RecordPat
+| ArrayPat
+| RestPat
+| LiteralPat
+| BindingPat
+| TypePat
+| ElsePat
+
+// `user`, `@add`, `$Row` (a type parameter)
+IdentPat =
+  Name
+
+// `Circle.fromDiameter` in an associated declaration
+AssocPat =
+  NameRef '.' Name
+
+RecordPat =
+  '{' (RecordPatField (',' RecordPatField)* ','?)? '}'
+
+RecordPatField =
+  NameRef Rename?
+| RestPat
+
+RestPat =
+  '...' Name
+
+ArrayPat =
+  '[' (Pattern (',' Pattern)* ','?)? ']'
+
+LiteralPat =
+  Literal
+
+// `admin: Admin` in a `match` arm or after `is`
+BindingPat =
+  Name ':' Type
+
+// `Admin` in a `match` arm: a test without a name
+TypePat =
+  Type
+
+ElsePat =
+  'else'
+
+//*************************//
+//          Types          //
+//*************************//
+
+Type =
+  PathType
+| RecordType
+| ArrayType
+| UnionType
+| FunctionType
+| LiteralType
+| ParenType
+| TypeVarType
+| MetaType
+
+PathType =
+  NameRef GenericArgList?
+
+GenericArgList =
+  '<' (Type (',' Type)* ','?)? '>'
+
+// Fields and requirements: `name: string`, `constant area: (self: Self) => float`,
+// `@add` (a hook requirement without a type)
+RecordType =
+  '{' (RecordTypeField (',' RecordTypeField)* ','?)? '}'
+
+RecordTypeField =
+  'constant'? Name TypeAnnotation?
+
+ArrayType =
+  Type '[' ']'
+
+UnionType =
+  Type ('|' Type)*
+
+FunctionType =
+  ParamList '=>' Type
+
+LiteralType =
+  Literal
+
+ParenType =
+  '(' Type ')'
+
+// `$Item`, or `$Shape extends Shape` on first use
+TypeVarType =
+  'type_var' ('extends' Type)?
+
+// The type of a type parameter: `$Row: type extends Data`
+MetaType =
+  'type' ('extends' Type)?
+
+//*************************//
+//       Expressions       //
+//*************************//
+
+Expr =
+  Literal
+| NameRef
+| ParenExpr
+| PrefixExpr
+| BinExpr
+| IsExpr
+| TernaryExpr
+| CallExpr
+| NamedArg
+| FieldExpr
+| IndexExpr
+| LambdaExpr
+| MatchExpr
+| ObjectExpr
+| ArrayExpr
+| SpreadExpr
+| TemplateLiteral
+| BlockExpr
+| ReturnExpr
+| FailExpr
+| BreakExpr
+| ContinueExpr
+| TypeArgExpr
+
+Literal =
+  'int_number' | 'fraction_number' | 'string' | 'true' | 'false' | 'null'
+
+ParenExpr =
+  '(' Expr ')'
+
+PrefixExpr =
+  op:('-' | 'try' | '!') Expr
+
+BinExpr =
+  lhs:Expr
+  op:('+' | '-' | '*' | '/' | '%' | '==' | '!=' | '<' | '<=' | '>' | '>=' | '&&' | '||' | '??')
+  rhs:Expr
+
+IsExpr =
+  Expr 'is' (BindingPat | Type)
+
+TernaryExpr =
+  condition:Expr '?' then_branch:Expr ':' else_branch:Expr
+
+CallExpr =
+  Expr ArgList
+
+ArgList =
+  '(' (Expr (',' Expr)* ','?)? ')'
+
+// `name = value` inside an argument list
+NamedArg =
+  NameRef '=' Expr
+
+FieldExpr =
+  Expr ('.' | '?.') NameRef
+
+IndexExpr =
+  base:Expr '?.'? '[' index:Expr ']'
+
+LambdaExpr =
+  ParamList RetType? '=>' body:Expr
+
+ParamList =
+  '(' (Param (',' Param)* ','?)? ')'
+
+// `id: integer`, `role as userRole: Role = 'member'`, `$Row: type`
+Param =
+  Pattern Rename? TypeAnnotation? Default?
+
+Default =
+  '=' Expr
+
+RetType =
+  ':' Type
+
+MatchExpr =
+  'match' '(' Expr ')' '{' (MatchArm (',' MatchArm)* ','?)? '}'
+
+MatchArm =
+  Pattern '=>' Expr
+
+ObjectExpr =
+  '{' (ObjectField (',' ObjectField)* ','?)? '}'
+
+ObjectField =
+  ObjectKey (':' Expr)?
+| SpreadExpr
+
+ObjectKey =
+  NameRef | Literal
+
+ArrayExpr =
+  '[' (Expr (',' Expr)* ','?)? ']'
+
+SpreadExpr =
+  '...' Expr
+
+BlockExpr =
+  '{' Stmt* '}'
+
+ReturnExpr =
+  'return' Expr?
+
+FailExpr =
+  'fail' Expr?
+
+BreakExpr =
+  'break'
+
+ContinueExpr =
+  'continue'
+
+// A type passed as an argument where it can't be read as an expression:
+// `db.all(User[], q)`, `emptyList(string | null)`
+TypeArgExpr =
+  Type
+
+TemplateLiteral =
+  'template_start' TemplatePart* 'template_end'?
+
+TemplatePart =
+  TemplateFragment
+| TemplateHole
+| TemplatePlaceholder
+
+TemplateFragment =
+  'template_text'
+
+TemplateHole =
+  'hole_start' Expr 'hole_end'?
+
+TemplatePlaceholder =
+  'placeholder'

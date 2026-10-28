@@ -1,14 +1,15 @@
-//! The kinds of tokens (and, later, syntax nodes) in a Skate syntax tree.
+//! The kinds of tokens and syntax nodes in a Skate syntax tree.
 //!
-//! Token kinds are listed by hand for now; node kinds join them when the
-//! parser arrives.
+//! The list itself is generated (`generated/kinds.rs`) from the token table
+//! in `tests/sourcegen.rs` and the node names in `skate.ungram`.
 
 macro_rules! syntax_kinds {
     (
         punctuation { $($punct:ident => $punct_text:literal,)* }
         keywords { $($kw:ident => $kw_text:literal,)* }
         reserved { $($res:ident => $res_text:literal,)* }
-        other { $($(#[doc = $doc:literal])* $other:ident,)* }
+        tokens { $($(#[doc = $doc:literal])* $token:ident,)* }
+        nodes { $($node:ident,)* }
     ) => {
         /// The kind of a token or node.
         #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -18,7 +19,8 @@ macro_rules! syntax_kinds {
             $($punct,)*
             $($kw,)*
             $($res,)*
-            $($(#[doc = $doc])* $other,)*
+            $($(#[doc = $doc])* $token,)*
+            $($node,)*
         }
 
         impl SyntaxKind {
@@ -42,6 +44,20 @@ macro_rules! syntax_kinds {
             /// compiler can explain the Skate equivalent (`class`, `new`, …).
             pub fn is_reserved(self) -> bool {
                 matches!(self, $(SyntaxKind::$res)|*)
+            }
+
+            /// The kind for a raw value produced by `kind as u16`.
+            pub fn from_raw(raw: u16) -> SyntaxKind {
+                const ALL: &[SyntaxKind] = &[
+                    $(SyntaxKind::$punct,)* $(SyntaxKind::$kw,)* $(SyntaxKind::$res,)*
+                    $(SyntaxKind::$token,)* $(SyntaxKind::$node,)*
+                ];
+                ALL[raw as usize]
+            }
+
+            /// A syntax node rather than a token.
+            pub fn is_node(self) -> bool {
+                false $(|| matches!(self, SyntaxKind::$node))*
             }
 
             /// The keyword or reserved-word kind for `text`, if it is one.
@@ -75,121 +91,7 @@ macro_rules! syntax_kinds {
     };
 }
 
-syntax_kinds! {
-    punctuation {
-        L_PAREN => "(",
-        R_PAREN => ")",
-        L_BRACK => "[",
-        R_BRACK => "]",
-        L_CURLY => "{",
-        R_CURLY => "}",
-        COMMA => ",",
-        SEMICOLON => ";",
-        COLON => ":",
-        DOT => ".",
-        QUESTION_DOT => "?.",
-        QUESTION => "?",
-        QUESTION2 => "??",
-        FAT_ARROW => "=>",
-        DOT3 => "...",
-        EQ => "=",
-        EQ2 => "==",
-        NEQ => "!=",
-        LT => "<",
-        LTEQ => "<=",
-        GT => ">",
-        GTEQ => ">=",
-        PLUS => "+",
-        MINUS => "-",
-        STAR => "*",
-        SLASH => "/",
-        PERCENT => "%",
-        PLUSEQ => "+=",
-        MINUSEQ => "-=",
-        STAREQ => "*=",
-        SLASHEQ => "/=",
-        PERCENTEQ => "%=",
-        AMP2 => "&&",
-        PIPE2 => "||",
-        PIPE => "|",
-        // Not Skate syntax, but lexed so the parser can explain the
-        // alternative (`== false`).
-        BANG => "!",
-    }
-    keywords {
-        AS_KW => "as",
-        BREAK_KW => "break",
-        CONSTANT_KW => "constant",
-        CONTINUE_KW => "continue",
-        ELSE_KW => "else",
-        EXPORT_KW => "export",
-        EXTENDS_KW => "extends",
-        FAIL_KW => "fail",
-        FALSE_KW => "false",
-        FOR_KW => "for",
-        IF_KW => "if",
-        IMPORT_KW => "import",
-        IN_KW => "in",
-        IS_KW => "is",
-        MATCH_KW => "match",
-        MUTABLE_KW => "mutable",
-        NULL_KW => "null",
-        RETURN_KW => "return",
-        TRUE_KW => "true",
-        TRY_KW => "try",
-        TYPE_KW => "type",
-        WHILE_KW => "while",
-    }
-    reserved {
-        ASYNC_KW => "async",
-        AWAIT_KW => "await",
-        CLASS_KW => "class",
-        DISCARD_KW => "discard",
-        ELIF_KW => "elif",
-        ELSEIF_KW => "elseif",
-        FINAL_KW => "final",
-        NEW_KW => "new",
-        PRIVATE_KW => "private",
-        PROTECTED_KW => "protected",
-        PUBLIC_KW => "public",
-        TYPEOF_KW => "typeof",
-        WHERE_KW => "where",
-    }
-    other {
-        /// A name: `user`, `Circle`, `panic`, `self`.
-        IDENT,
-        /// A type variable: `$Item`.
-        TYPE_VAR,
-        /// A hook name: `@add`.
-        HOOK_NAME,
-        /// A whole number: `42`, `1_000`, `0x1f`.
-        INT_NUMBER,
-        /// A number with a fractional part: `3.14`.
-        FRACTION_NUMBER,
-        /// A plain string: `'text'` or `"text"`, escapes kept raw.
-        STRING,
-        /// Spaces, tabs and line breaks.
-        WHITESPACE,
-        /// A `//` comment, up to (not including) the line break.
-        COMMENT,
-        /// The start of a template literal: an optional label and the
-        /// backtick (`` sql` ``, `` ` ``).
-        TEMPLATE_START,
-        /// Literal text inside a template; escapes kept raw.
-        TEMPLATE_TEXT,
-        /// The `{` opening a hole in a template.
-        HOLE_START,
-        /// The `}` closing a hole in a template.
-        HOLE_END,
-        /// A deferred placeholder: `{$name}`.
-        PLACEHOLDER,
-        /// The closing backtick of a template literal.
-        TEMPLATE_END,
-        /// Text the lexer couldn't make sense of; always comes with an
-        /// error.
-        ERROR,
-    }
-}
+include!("generated/kinds.rs");
 
 impl SyntaxKind {
     /// Whitespace and comments: kept in the tree, skipped by the parser.
