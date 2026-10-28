@@ -66,9 +66,16 @@ language as currently designed; this file lists what comes after it.
   annotations get tedious.
 - **`not`** as a word for boolean negation, if `== false` reads badly in
   practice. (`!` won't be added: it's too easy to miss when reading.)
-- **Visibility beyond `export`** (`public` and `private` are reserved), for
-  example types that can only be built through a validating function
-  (`Email.parse`).
+- **Constant fields.** `type User = { constant id: integer, name: string };`,
+  where `id` is set only when the value is built, even in a `mutable`
+  binding (as Swift's `let` fields). Replacing the whole value would still
+  work, and a type with a constant field couldn't fit a shape whose field
+  can be changed. Fields can't be marked today, so adding this breaks
+  nothing.
+- **Visibility beyond `export`** (`public` and `private` are reserved):
+  private fields read and written only through functions of the type's
+  own file (getters and setters), and types that can only be built through
+  a validating function (`Email.parse`).
 - **Type operators** such as `typeof`, `Pick` and `Omit` (`typeof` is
   reserved), if public and private variants of a type become tedious.
 - **Components in HTML templates** (`<UserCard user={user} />`). PascalCase

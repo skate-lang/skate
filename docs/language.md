@@ -109,12 +109,12 @@ constant listUsers = (db: Database): Result<Html, DatabaseError> => {
 ### Requirements and abstract types
 
 ```sk8
-type Error = { constant message: (self: Self) => string };
+type Error = { message: (self: Self) => string };
 type NotFound extends Error, HttpError = { id: integer };
 export constant message = (self: NotFound): string => `not found: {self.id}`;
 ```
 
-A type can list `self` functions and hooks that its subtypes must provide. A type that doesn't provide its own requirements is **abstract**: it has no literals, and a value of the type holds one of its subtypes. That covers what interfaces do elsewhere, with ordinary subtyping.
+A type can list `self` functions and hooks that its subtypes must provide: a member whose function type starts with `self` is such a requirement. Fields have no `constant` or `mutable` of their own: a field can change when the value is held in a `mutable` binding. A type that doesn't provide its own requirements is **abstract**: it has no literals, and a value of the type holds one of its subtypes. That covers what interfaces do elsewhere, with ordinary subtyping.
 
 ### Constrained types (later)
 
@@ -313,7 +313,7 @@ Test files end in `.test.sk8`. Their top level may contain calls as well as decl
 | `type` | Declares a type: a record, a union or an abstract type |
 | `extends` | Inherits fields and requirements; also a generic constraint |
 | `export`, `import` | Make a top-level declaration importable; import names from another file |
-| `as` | Renames, in imports, destructuring and parameters |
+| `as` | Renames, in imports and destructuring |
 | `if`, `else` | Conditionals; also postfix `if` on a single control-flow statement |
 | `match` | Exhaustive branching on values and types |
 | `for`, `in` | Loops over anything with an `@iterate` hook |
