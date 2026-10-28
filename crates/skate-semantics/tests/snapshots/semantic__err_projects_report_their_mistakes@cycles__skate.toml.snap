@@ -29,13 +29,13 @@ error[E0209]: these top-level values depend on each other: `settings`, `loadDefa
   ├ note: Top-level values are computed once, in the order they depend on each other; values that need each other have no order.
   ╰ help: if one of them only needs the other later, move that use into a function, which runs only when it's called
 
-error[E0209]: these top-level values depend on each other: `selfish`
+error[E0209]: `selfish` is defined in terms of itself
   ╭▸ src/index.sk8:7:10
   │
 7 │ constant selfish = selfish;
-  │          ┯━━━━━━   ─────── `selfish` reads `selfish` here
+  │          ┯━━━━━━   ─────── `selfish` reads itself here
   │          │
   │          computing this needs itself
   │
-  ├ note: Top-level values are computed once, in the order they depend on each other; values that need each other have no order.
-  ╰ help: if one of them only needs the other later, move that use into a function, which runs only when it's called
+  ├ note: A top-level value is computed once, and can't be read until it has been computed.
+  ╰ help: give it a value that doesn't mention `selfish`, or make it a function

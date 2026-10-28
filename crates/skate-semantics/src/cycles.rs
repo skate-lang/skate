@@ -58,6 +58,10 @@ pub(crate) fn report(
             .iter()
             .map(|id| format!("`{}`", analysis.def(*id).name))
             .collect();
+        if self_loop {
+            report_self_loop(analysis, first, &edges[&first]);
+            continue;
+        }
         let first_def = analysis.def(first).clone();
         let mut diagnostic = Diagnostic::error(
             "E0209",
@@ -93,6 +97,32 @@ pub(crate) fn report(
                 .help("if one of them only needs the other later, move that use into a function, which runs only when it's called"),
         );
     }
+}
+
+/// A value that reads itself: `constant loop = loop;`.
+fn report_self_loop(analysis: &mut Analysis, id: DefId, uses: &[(DefId, Range<usize>)]) {
+    let def = analysis.def(id).clone();
+    let name = &def.name;
+    let mut diagnostic =
+        Diagnostic::error("E0209", format!("`{name}` is defined in terms of itself")).primary(
+            span(def.file, def.name_range.clone()),
+            "computing this needs itself",
+        );
+    for (_, at) in uses.iter().filter(|(target, _)| *target == id) {
+        diagnostic = diagnostic.secondary(
+            span(def.file, at.clone()),
+            format!("`{name}` reads itself here"),
+        );
+    }
+    analysis.diagnostics.push(
+        diagnostic
+            .note(
+                "A top-level value is computed once, and can't be read until it has been computed.",
+            )
+            .help(format!(
+                "give it a value that doesn't mention `{name}`, or make it a function"
+            )),
+    );
 }
 
 /// Tarjan's algorithm: the strongly connected components of the graph.
