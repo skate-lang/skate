@@ -9,6 +9,8 @@
 #   make uninstall [PREFIX=...]      removes exactly those programs
 #   make hooks                       runs fmt/clippy on commit, tests on push
 #   make zed-dev                     builds a Zed dev extension in target/zed-extension
+#   make bench [STACKS=php] [DURATION=10s] ...
+#                                    runs the web benchmarks (see bench/README.md)
 
 PREFIX ?= /usr/local
 # Expand a leading ~ here: shells don't always expand it in PREFIX=~/...
@@ -17,7 +19,7 @@ BINDIR := $(patsubst ~%,$(HOME)%,$(PREFIX))/bin
 # Every crate with a src/main.rs is a program to install.
 PROGRAMS := $(patsubst crates/%/src/main.rs,%,$(wildcard crates/*/src/main.rs))
 
-.PHONY: build install uninstall hooks zed-dev
+.PHONY: build install uninstall hooks zed-dev bench
 
 build:
 	cargo build --release
@@ -44,3 +46,9 @@ hooks:
 zed-dev:
 	editors/zed/assemble.sh target/zed-extension "file://$(CURDIR)" "$$(git rev-parse HEAD)"
 	@echo "In Zed, run \`zed: install dev extension\` and pick target/zed-extension."
+
+# The runner reads STACKS, SCENARIOS, DURATION, REQUESTS, CONCURRENCY,
+# WARMUP and WORKERS from the environment, and make exports variables set
+# on its command line, so `make bench STACKS=php` works.
+bench:
+	python3 bench/run.py
