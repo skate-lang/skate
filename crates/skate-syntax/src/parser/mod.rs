@@ -14,6 +14,7 @@ pub(crate) mod event;
 pub(crate) mod grammar;
 
 use std::cell::Cell;
+use std::collections::HashSet;
 use std::ops::Range;
 
 pub(crate) use event::Event;
@@ -33,6 +34,8 @@ pub(crate) struct Parser<'t> {
     pos: usize,
     events: Vec<Event>,
     errors: Vec<SyntaxError>,
+    /// Where the recorded errors start: one error per position.
+    error_starts: HashSet<usize>,
     steps: Cell<u32>,
     /// Whether an `is` test may bind a name here (`x is name: Type`):
     /// only inside an `if` or `while` condition.
@@ -53,6 +56,7 @@ impl<'t> Parser<'t> {
             pos: 0,
             events: Vec::new(),
             errors: Vec::new(),
+            error_starts: HashSet::new(),
             steps: Cell::new(0),
             bindings_allowed: false,
             ternary_depth: 0,
@@ -213,14 +217,9 @@ impl<'t> Parser<'t> {
     /// Records an error, unless one was already recorded at the same
     /// position.
     pub(crate) fn error(&mut self, error: SyntaxError) {
-        if self
-            .errors
-            .last()
-            .is_some_and(|last| last.range.start == error.range.start)
-        {
-            return;
+        if self.error_starts.insert(error.range.start) {
+            self.errors.push(error);
         }
-        self.errors.push(error);
     }
 
     pub(crate) fn error_count(&self) -> usize {
