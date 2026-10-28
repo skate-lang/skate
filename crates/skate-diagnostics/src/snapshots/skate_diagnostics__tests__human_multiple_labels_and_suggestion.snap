@@ -1,0 +1,19 @@
+---
+source: crates/skate-diagnostics/src/tests.rs
+expression: "render_human(&[diagnostic], &files, false)"
+---
+error[E0042]: `total` is already declared in this scope
+  ╭▸ src/cart.sk8:2:13
+  │
+1 │ export constant total = (items: Item[]): integer => {
+  │                 ───── first declared here
+2 │     mutable total = 0;
+  │             ━━━━━ declared again here
+  │
+  ├ note: Skate doesn't allow shadowing: each name means one thing within its scope.
+  ╰ help: rename one of them
+help: rename the inner variable
+  ╭╴
+2 -     mutable total = 0;
+2 +     mutable sum = 0;
+  ╰╴
