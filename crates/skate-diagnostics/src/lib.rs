@@ -25,6 +25,7 @@
 //! assert!(text.contains("error[E0001]: missing `;` after the declaration"));
 //! ```
 
+pub mod catalogue;
 mod human;
 mod json;
 mod source;
