@@ -16,6 +16,9 @@ fn dump(text: &str) -> String {
             error.code, error.range, error.message
         )
         .unwrap();
+        for (range, label) in &error.secondary {
+            writeln!(out, "  also at {range:?}: {label}").unwrap();
+        }
         for fix in &error.fixes {
             let kind = if fix.mechanical {
                 "mechanical"
@@ -212,4 +215,124 @@ fn round_trips_generated_inputs() {
         assert_round_trip(&text);
         state = state.wrapping_add(1);
     }
+}
+
+#[test]
+fn bare_template_with_a_hole() {
+    insta::assert_snapshot!(dump("`Hello, {user.name}!`"));
+}
+
+#[test]
+fn labelled_template_with_hole_and_placeholder() {
+    insta::assert_snapshot!(dump(
+        "sql`SELECT * FROM users WHERE id = {id} AND created > {$since}`"
+    ));
+}
+
+#[test]
+fn nested_templates_in_holes() {
+    insta::assert_snapshot!(dump(
+        "html`<ul>{users.map((u) => html`<li>{u.name}</li>`)}</ul>`"
+    ));
+}
+
+#[test]
+fn braces_inside_holes_balance() {
+    insta::assert_snapshot!(dump("`{ { a: 1 }.a } and {'}'}`"));
+}
+
+#[test]
+fn closing_brace_outside_a_hole_is_text() {
+    insta::assert_snapshot!(dump("`a } b`"));
+}
+
+#[test]
+fn template_escapes_and_lone_backslashes() {
+    insta::assert_snapshot!(dump(r"`tick \` brace \{ slash \\ newline \n {x}`"));
+}
+
+#[test]
+fn dollar_before_a_hole_is_text() {
+    insta::assert_snapshot!(dump("`Price: ${price}`"));
+}
+
+#[test]
+fn keywords_never_label_templates() {
+    insta::assert_snapshot!(dump("return`hi`;"));
+}
+
+#[test]
+fn a_label_must_touch_the_backtick() {
+    insta::assert_snapshot!(dump("sql `SELECT 1`"));
+}
+
+#[test]
+fn malformed_placeholders() {
+    insta::assert_snapshot!(dump("`{$ name} {$1} {$a.b}`"));
+}
+
+#[test]
+fn unterminated_template() {
+    insta::assert_snapshot!(dump(
+        "constant greeting = `Hello, {name}!\nconstant other = 1;\n"
+    ));
+}
+
+#[test]
+fn unterminated_hole() {
+    insta::assert_snapshot!(dump("constant greeting = `Hello, {name!`;\n"));
+}
+
+#[test]
+fn unterminated_nested_template_reports_once() {
+    insta::assert_snapshot!(dump("html`<ul>{items.map((i) => html`<li>{i}`"));
+}
+
+#[test]
+fn bracket_matching() {
+    let text = "f(a[0], { b: `x{c}` })";
+    let lexed = LexedStr::new(text);
+    let pairs: Vec<(String, String)> = (0..lexed.len())
+        .filter_map(|i| {
+            let j = lexed.matching(i)?;
+            (i < j).then(|| (lexed.text(i).to_string(), lexed.text(j).to_string()))
+        })
+        .collect();
+    let expected = [("(", ")"), ("[", "]"), ("{", "}"), ("{", "}")];
+    assert_eq!(
+        pairs,
+        expected
+            .iter()
+            .map(|(a, b)| (a.to_string(), b.to_string()))
+            .collect::<Vec<_>>()
+    );
+    // The hole's braces are hole tokens, paired with each other.
+    let hole = (0..lexed.len())
+        .find(|&i| lexed.kind(i) == HOLE_START)
+        .unwrap();
+    assert_eq!(lexed.kind(lexed.matching(hole).unwrap()), HOLE_END);
+}
+
+#[test]
+fn mismatched_brackets_stay_unpaired() {
+    let lexed = LexedStr::new("( [ )");
+    let open_paren = 0;
+    let open_brack = 2;
+    let close_paren = 4;
+    assert_eq!(lexed.matching(open_paren), Some(close_paren));
+    assert_eq!(lexed.matching(open_brack), None);
+}
+
+#[test]
+fn rendered_error_with_secondary_label() {
+    use skate_diagnostics::{Files, render_human};
+    let text = "constant greeting = `Hello, {name!`;\n";
+    let mut files = Files::new();
+    let file = files.add("src/index.sk8", text);
+    let diagnostics: Vec<_> = LexedStr::new(text)
+        .errors()
+        .iter()
+        .map(|error| error.to_diagnostic(file))
+        .collect();
+    insta::assert_snapshot!(render_human(&diagnostics, &files, false));
 }

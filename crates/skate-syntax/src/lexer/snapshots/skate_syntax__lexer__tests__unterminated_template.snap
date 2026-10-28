@@ -1,0 +1,17 @@
+---
+source: crates/skate-syntax/src/lexer/tests.rs
+expression: "dump(\"constant greeting = `Hello, {name}!\\nconstant other = 1;\\n\")"
+---
+CONSTANT_KW "constant"
+WHITESPACE " "
+IDENT "greeting"
+WHITESPACE " "
+EQ "="
+WHITESPACE " "
+TEMPLATE_START "`"
+TEMPLATE_TEXT "Hello, "
+HOLE_START "{"
+IDENT "name"
+HOLE_END "}"
+TEMPLATE_TEXT "!\nconstant other = 1;\n"
+error E0020 at 20..21: this template literal is never closed

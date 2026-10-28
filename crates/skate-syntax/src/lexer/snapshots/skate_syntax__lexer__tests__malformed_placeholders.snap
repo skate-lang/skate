@@ -1,0 +1,26 @@
+---
+source: crates/skate-syntax/src/lexer/tests.rs
+expression: "dump(\"`{$ name} {$1} {$a.b}`\")"
+---
+TEMPLATE_START "`"
+HOLE_START "{"
+ERROR "$"
+WHITESPACE " "
+IDENT "name"
+HOLE_END "}"
+TEMPLATE_TEXT " "
+HOLE_START "{"
+ERROR "$"
+INT_NUMBER "1"
+HOLE_END "}"
+TEMPLATE_TEXT " "
+HOLE_START "{"
+ERROR "$"
+IDENT "a"
+DOT "."
+IDENT "b"
+HOLE_END "}"
+TEMPLATE_END "`"
+error E0022 at 1..9: malformed placeholder
+error E0022 at 10..14: malformed placeholder
+error E0022 at 15..21: malformed placeholder

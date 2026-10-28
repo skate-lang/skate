@@ -172,6 +172,19 @@ syntax_kinds! {
         WHITESPACE,
         /// A `//` comment, up to (not including) the line break.
         COMMENT,
+        /// The start of a template literal: an optional label and the
+        /// backtick (`` sql` ``, `` ` ``).
+        TEMPLATE_START,
+        /// Literal text inside a template; escapes kept raw.
+        TEMPLATE_TEXT,
+        /// The `{` opening a hole in a template.
+        HOLE_START,
+        /// The `}` closing a hole in a template.
+        HOLE_END,
+        /// A deferred placeholder: `{$name}`.
+        PLACEHOLDER,
+        /// The closing backtick of a template literal.
+        TEMPLATE_END,
         /// Text the lexer couldn't make sense of; always comes with an
         /// error.
         ERROR,

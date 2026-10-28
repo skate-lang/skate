@@ -8,12 +8,18 @@
 //! The lexer has no context: keywords are always keyword tokens, and the
 //! parser accepts them where a member name or object key is expected
 //! (`routes.match(…)`, `{ class: 'card' }`).
+//!
+//! The one exception is template literals, which need a stack of modes:
+//! inside a template the lexer reads text up to the next hole or closing
+//! backtick; inside a hole it reads ordinary code again, counting braces so
+//! the right `}` closes the hole. Holes may contain further templates.
 
 use std::ops::Range;
 
 use crate::SyntaxKind::{self, *};
 use crate::error::SyntaxError;
 
+mod brackets;
 #[cfg(test)]
 mod tests;
 
@@ -25,6 +31,9 @@ pub struct LexedStr<'a> {
     /// Start offset of each token, plus one final entry: the text length.
     starts: Vec<usize>,
     errors: Vec<SyntaxError>,
+    /// For each bracket token, the index of its partner (`None` when
+    /// unbalanced or not a bracket).
+    matching: Vec<Option<usize>>,
 }
 
 impl<'a> LexedStr<'a> {
@@ -35,17 +44,35 @@ impl<'a> LexedStr<'a> {
             kinds: Vec::new(),
             starts: Vec::new(),
             errors: Vec::new(),
+            modes: vec![Mode::Code {
+                hole: None,
+                depth: 0,
+            }],
         };
         while lexer.pos < text.len() {
-            lexer.token();
+            if lexer.in_template() {
+                lexer.template_token();
+            } else {
+                lexer.token();
+            }
         }
+        lexer.report_unclosed();
         lexer.starts.push(text.len());
+        let matching = brackets::match_brackets(&lexer.kinds);
         LexedStr {
             text,
             kinds: lexer.kinds,
             starts: lexer.starts,
             errors: lexer.errors,
+            matching,
         }
+    }
+
+    /// The index of the bracket that pairs with the bracket at `index`:
+    /// `(`/`)`, `[`/`]`, `{`/`}` and hole `{`/`}`. `None` for anything
+    /// else, or a bracket without a partner.
+    pub fn matching(&self, index: usize) -> Option<usize> {
+        self.matching[index]
     }
 
     pub fn len(&self) -> usize {
@@ -84,6 +111,17 @@ struct Lexer<'a> {
     kinds: Vec<SyntaxKind>,
     starts: Vec<usize>,
     errors: Vec<SyntaxError>,
+    /// Never empty; the bottom entry is the file's top-level code.
+    modes: Vec<Mode>,
+}
+
+#[derive(Debug, Clone, Copy)]
+enum Mode {
+    /// Ordinary code: the top level, or inside a hole (`hole` is the
+    /// offset of the hole's `{`). `depth` counts unclosed `{` within it.
+    Code { hole: Option<usize>, depth: u32 },
+    /// Template text; `start` is the offset of the template's first byte.
+    Template { start: usize },
 }
 
 fn is_ident_start(c: char) -> bool {
@@ -155,7 +193,8 @@ impl<'a> Lexer<'a> {
                 self.leading_dot_number(start)
             }
             '$' | '@' => self.sigil_name(start, c),
-            '`' => self.template_placeholder(start),
+            '`' => self.template_start(start),
+            '{' | '}' => self.brace(start, c),
             c if is_ident_start(c) || c.is_alphabetic() => self.word(start),
             c if c.is_whitespace() => self.unusual_whitespace(start, c),
             _ => self.punctuation(start, c),
@@ -216,6 +255,13 @@ impl<'a> Lexer<'a> {
             return;
         }
         let kind = SyntaxKind::from_word(text).unwrap_or(IDENT);
+        // A name directly followed by a backtick labels a template
+        // (`` sql`…` ``). Keywords never do: `return`…`` is `return`
+        // followed by a template.
+        if kind == IDENT && self.peek() == Some('`') {
+            self.template_start(start);
+            return;
+        }
         self.push(kind, start);
     }
 
@@ -633,16 +679,177 @@ impl<'a> Lexer<'a> {
         }
     }
 
-    /// Template literals arrive with the template lexer; until then a
-    /// backtick is an error token.
-    fn template_placeholder(&mut self, start: usize) {
+    fn in_template(&self) -> bool {
+        matches!(self.modes.last(), Some(Mode::Template { .. }))
+    }
+
+    /// The backtick (and any label already consumed from `start`) that
+    /// opens a template.
+    fn template_start(&mut self, start: usize) {
+        self.bump(); // `
+        self.push(TEMPLATE_START, start);
+        self.modes.push(Mode::Template { start });
+    }
+
+    /// `{` and `}` in code: inside a hole, the `}` that balances the hole's
+    /// `{` closes it.
+    fn brace(&mut self, start: usize, c: char) {
         self.bump();
-        self.error(SyntaxError::new(
-            "E0001",
-            "template literals aren't supported yet",
-            start..self.pos,
-            "",
-        ));
-        self.push(ERROR, start);
+        let Some(Mode::Code { hole, depth }) = self.modes.last_mut() else {
+            unreachable!("braces are lexed in code mode");
+        };
+        match c {
+            '{' => {
+                *depth += 1;
+                self.push(L_CURLY, start);
+            }
+            _ if *depth > 0 => {
+                *depth -= 1;
+                self.push(R_CURLY, start);
+            }
+            _ if hole.is_some() => {
+                self.modes.pop();
+                self.push(HOLE_END, start);
+            }
+            _ => self.push(R_CURLY, start),
+        }
+    }
+
+    /// One token inside template text: text, a hole start, a placeholder,
+    /// or the closing backtick.
+    fn template_token(&mut self) {
+        let start = self.pos;
+        match self.peek().expect("not at end") {
+            '`' => {
+                self.bump();
+                self.modes.pop();
+                self.push(TEMPLATE_END, start);
+            }
+            '{' if self.peek_at(1) == Some('$') => self.placeholder(start),
+            '{' => {
+                self.bump();
+                self.push(HOLE_START, start);
+                self.modes.push(Mode::Code {
+                    hole: Some(start),
+                    depth: 0,
+                });
+            }
+            _ => {
+                while let Some(c) = self.peek() {
+                    match c {
+                        '`' | '{' => break,
+                        // The escapes `\``, `\{` and `\\` keep the next
+                        // character as text; any other backslash is itself.
+                        '\\' if matches!(self.peek_at(1), Some('`' | '{' | '\\')) => {
+                            self.bump();
+                            self.bump();
+                        }
+                        _ => {
+                            self.bump();
+                        }
+                    }
+                }
+                self.push(TEMPLATE_TEXT, start);
+            }
+        }
+    }
+
+    /// `{$name}` is one token. Anything else starting with `{$` is lexed as
+    /// a hole, with an error explaining the placeholder form.
+    fn placeholder(&mut self, start: usize) {
+        let rest = &self.rest()[2..];
+        let name_len = rest
+            .find(|c: char| !is_ident_continue(c))
+            .unwrap_or(rest.len());
+        let name = &rest[..name_len];
+        let well_formed = name.starts_with(is_ident_start) && rest[name_len..].starts_with('}');
+        if well_formed {
+            self.pos += 2 + name_len + 1;
+            self.push(PLACEHOLDER, start);
+            return;
+        }
+        let end = self
+            .rest()
+            .find(['}', '`', '\n'])
+            .map_or(self.text.len(), |i| {
+                self.pos + i + usize::from(self.rest()[i..].starts_with('}'))
+            });
+        self.error(
+            SyntaxError::new(
+                "E0022",
+                "malformed placeholder",
+                start..end,
+                "expected `{$name}`",
+            )
+            .note("A placeholder is `{`, `$`, a name and `}`, with no spaces: `{$dueDate}`. Its value is supplied later. For a value from the code, use a hole without `$`: `{dueDate}`."),
+        );
+        // Carry on as a hole, so the rest of the template still lexes. The
+        // `$` becomes an error token without a second diagnostic.
+        self.bump();
+        self.push(HOLE_START, start);
+        self.modes.push(Mode::Code {
+            hole: Some(start),
+            depth: 0,
+        });
+        let dollar = self.pos;
+        self.bump();
+        self.push(ERROR, dollar);
+    }
+
+    /// At the end of the file, reports the innermost template or hole that
+    /// was never closed (one error, however deep the nesting).
+    fn report_unclosed(&mut self) {
+        let unclosed: Vec<(usize, bool)> = self
+            .modes
+            .iter()
+            .filter_map(|mode| match *mode {
+                Mode::Template { start } => Some((start, true)),
+                Mode::Code {
+                    hole: Some(start), ..
+                } => Some((start, false)),
+                Mode::Code { hole: None, .. } => None,
+            })
+            .collect();
+        let Some(&innermost) = unclosed.last() else {
+            return;
+        };
+        // A template opened directly inside an unclosed hole usually means
+        // the hole's `}` is missing and the backtick meant to close the
+        // outer template opened a new one instead: blame the hole.
+        let stray_backtick = match unclosed.as_slice() {
+            [.., (_, false), (backtick, true)] => Some(*backtick),
+            _ => None,
+        };
+        let innermost = match (stray_backtick, unclosed.len()) {
+            (Some(_), n) if n >= 2 => unclosed[n - 2],
+            _ => innermost,
+        };
+        let error = match innermost {
+            (start, true) => {
+                let opener_end = self.text[start..].find('`').map_or(start + 1, |i| start + i + 1);
+                SyntaxError::new(
+                    "E0020",
+                    "this template literal is never closed",
+                    start..opener_end,
+                    "opened here",
+                )
+                .note("Everything after it up to the end of the file was read as template text. Add the closing backtick where the template should end.")
+            }
+            (start, false) => SyntaxError::new(
+                "E0021",
+                "this hole in a template literal is never closed",
+                start..start + 1,
+                "opened here",
+            )
+            .note("A hole `{…}` holds code and ends at the matching `}`. To write a literal `{` in a template, use `\\{`."),
+        };
+        let error = match stray_backtick {
+            Some(backtick) => error.secondary(
+                backtick..backtick + 1,
+                "this backtick is inside the hole, so it starts a new template instead of closing the outer one",
+            ),
+            None => error,
+        };
+        self.error(error);
     }
 }

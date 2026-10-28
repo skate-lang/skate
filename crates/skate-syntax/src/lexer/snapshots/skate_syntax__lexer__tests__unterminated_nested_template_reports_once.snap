@@ -1,0 +1,24 @@
+---
+source: crates/skate-syntax/src/lexer/tests.rs
+expression: "dump(\"html`<ul>{items.map((i) => html`<li>{i}`\")"
+---
+TEMPLATE_START "html`"
+TEMPLATE_TEXT "<ul>"
+HOLE_START "{"
+IDENT "items"
+DOT "."
+IDENT "map"
+L_PAREN "("
+L_PAREN "("
+IDENT "i"
+R_PAREN ")"
+WHITESPACE " "
+FAT_ARROW "=>"
+WHITESPACE " "
+TEMPLATE_START "html`"
+TEMPLATE_TEXT "<li>"
+HOLE_START "{"
+IDENT "i"
+HOLE_END "}"
+TEMPLATE_END "`"
+error E0021 at 9..10: this hole in a template literal is never closed

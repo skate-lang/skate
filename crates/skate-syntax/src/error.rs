@@ -14,6 +14,8 @@ pub struct SyntaxError {
     pub range: Range<usize>,
     /// Short text shown at the range.
     pub label: String,
+    /// Other places that explain the error, each with its own label.
+    pub secondary: Vec<(Range<usize>, String)>,
     pub notes: Vec<String>,
     pub fixes: Vec<Fix>,
 }
@@ -40,9 +42,15 @@ impl SyntaxError {
             message: message.into(),
             range,
             label: label.into(),
+            secondary: Vec::new(),
             notes: Vec::new(),
             fixes: Vec::new(),
         }
+    }
+
+    pub fn secondary(mut self, range: Range<usize>, label: impl Into<String>) -> Self {
+        self.secondary.push((range, label.into()));
+        self
     }
 
     pub fn note(mut self, note: impl Into<String>) -> Self {
@@ -74,6 +82,9 @@ impl SyntaxError {
         };
         let mut diagnostic =
             Diagnostic::error(self.code, &self.message).primary(span(&self.range), &self.label);
+        for (range, label) in &self.secondary {
+            diagnostic = diagnostic.secondary(span(range), label);
+        }
         for note in &self.notes {
             diagnostic = diagnostic.note(note);
         }
