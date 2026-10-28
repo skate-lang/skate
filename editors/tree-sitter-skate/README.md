@@ -24,3 +24,8 @@ comments.
 `queries/highlights.scm` and `queries/injections.scm` follow the common
 capture names; SQL and HTML are injected into `sql` and `html` templates,
 with holes left as Skate.
+
+`queries/zed/` holds Zed's own queries: its injections (Zed needs a
+different shape, see the comment in the file), brackets, indents, the
+outline, scope overrides and text objects. The Zed extension in
+`editors/zed` combines them with `queries/highlights.scm`.
