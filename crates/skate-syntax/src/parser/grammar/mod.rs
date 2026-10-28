@@ -234,6 +234,36 @@ fn dollar_name_habit(p: &mut Parser<'_>) {
     );
 }
 
+/// `{ id: integer; name: string }`, `{ 1 => a; else => b; }`: `;` used
+/// as the separator of a record type or `match` arms (TypeScript's
+/// interfaces, Rust's arms). Reports and consumes it when another element
+/// or the closer follows; returns whether it did.
+fn semicolon_separates(p: &mut Parser<'_>, what: &str, close: SyntaxKind) -> bool {
+    let separated = match what {
+        "record field" => "record fields",
+        "arm" => "`match` arms",
+        _ => return false,
+    };
+    let next = p.nth(1);
+    if next != close && !ELEMENT_START.contains(&next) && next != ELSE_KW {
+        return false;
+    }
+    let range = p.current_range();
+    p.error(
+        SyntaxError::new(
+            "E0140",
+            format!("{separated} are separated by `,`, not `;`"),
+            range.clone(),
+            "use `,`",
+        )
+        .fix("use `,`", range, ",", true),
+    );
+    let m = p.start();
+    p.bump(SEMICOLON);
+    m.complete(p, ERROR);
+    true
+}
+
 /// Tokens that can start an element of a comma-separated list: before
 /// one of them, a missing comma is the likely mistake.
 const ELEMENT_START: &[SyntaxKind] = &[
@@ -282,6 +312,9 @@ fn delimited(
             break;
         }
         if !p.eat(COMMA) {
+            if p.at(SEMICOLON) && semicolon_separates(p, what, close) {
+                continue;
+            }
             if p.at_any(STMT_RECOVERY) || p.at_any(&[R_PAREN, R_BRACK, R_CURLY, EOF]) {
                 break;
             }

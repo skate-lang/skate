@@ -1,0 +1,139 @@
+---
+source: crates/skate-syntax/tests/corpus.rs
+expression: "format!(\"{diagnostics}\\n----- tree -----\\n{}\", parse.debug_tree())"
+input_file: corpus/err/separators.sk8
+---
+error[E0140]: record fields are separated by `,`, not `;`
+  ╭▸ separators.sk8:2:16
+  │
+2 │     id: integer;
+  │                ━ use `,`
+  ╰╴
+help: use `,` (`skate fix` can apply this)
+  ╭╴
+2 -     id: integer;
+2 +     id: integer,
+  ╰╴
+
+error[E0140]: record fields are separated by `,`, not `;`
+  ╭▸ separators.sk8:3:17
+  │
+3 │     name: string;
+  │                 ━ use `,`
+  ╰╴
+help: use `,` (`skate fix` can apply this)
+  ╭╴
+3 -     name: string;
+3 +     name: string,
+  ╰╴
+
+error[E0140]: `match` arms are separated by `,`, not `;`
+  ╭▸ separators.sk8:5:32
+  │
+5 │ constant y = match (x) { 1 => 1; else => 2; };
+  │                                ━ use `,`
+  ╰╴
+help: use `,` (`skate fix` can apply this)
+  ╭╴
+5 - constant y = match (x) { 1 => 1; else => 2; };
+5 + constant y = match (x) { 1 => 1, else => 2; };
+  ╰╴
+
+error[E0140]: `match` arms are separated by `,`, not `;`
+  ╭▸ separators.sk8:5:43
+  │
+5 │ constant y = match (x) { 1 => 1; else => 2; };
+  │                                           ━ use `,`
+  ╰╴
+help: use `,` (`skate fix` can apply this)
+  ╭╴
+5 - constant y = match (x) { 1 => 1; else => 2; };
+5 + constant y = match (x) { 1 => 1; else => 2, };
+  ╰╴
+
+
+----- tree -----
+SOURCE_FILE@0..99
+  TYPE_DECL@0..51
+    TYPE_KW@0..4 "type"
+    WHITESPACE@4..5 " "
+    NAME@5..9
+      IDENT@5..9 "User"
+    WHITESPACE@9..10 " "
+    EQ@10..11 "="
+    WHITESPACE@11..12 " "
+    RECORD_TYPE@12..50
+      L_CURLY@12..13 "{"
+      WHITESPACE@13..18 "\n    "
+      RECORD_TYPE_FIELD@18..29
+        NAME@18..20
+          IDENT@18..20 "id"
+        TYPE_ANNOTATION@20..29
+          COLON@20..21 ":"
+          WHITESPACE@21..22 " "
+          PATH_TYPE@22..29
+            NAME_REF@22..29
+              IDENT@22..29 "integer"
+      ERROR@29..30
+        SEMICOLON@29..30 ";"
+      WHITESPACE@30..35 "\n    "
+      RECORD_TYPE_FIELD@35..47
+        NAME@35..39
+          IDENT@35..39 "name"
+        TYPE_ANNOTATION@39..47
+          COLON@39..40 ":"
+          WHITESPACE@40..41 " "
+          PATH_TYPE@41..47
+            NAME_REF@41..47
+              IDENT@41..47 "string"
+      ERROR@47..48
+        SEMICOLON@47..48 ";"
+      WHITESPACE@48..49 "\n"
+      R_CURLY@49..50 "}"
+    SEMICOLON@50..51 ";"
+  WHITESPACE@51..52 "\n"
+  BINDING_DECL@52..98
+    CONSTANT_KW@52..60 "constant"
+    WHITESPACE@60..61 " "
+    IDENT_PAT@61..62
+      NAME@61..62
+        IDENT@61..62 "y"
+    WHITESPACE@62..63 " "
+    EQ@63..64 "="
+    WHITESPACE@64..65 " "
+    MATCH_EXPR@65..97
+      MATCH_KW@65..70 "match"
+      WHITESPACE@70..71 " "
+      L_PAREN@71..72 "("
+      NAME_REF@72..73
+        IDENT@72..73 "x"
+      R_PAREN@73..74 ")"
+      WHITESPACE@74..75 " "
+      L_CURLY@75..76 "{"
+      WHITESPACE@76..77 " "
+      MATCH_ARM@77..83
+        LITERAL_PAT@77..78
+          LITERAL@77..78
+            INT_NUMBER@77..78 "1"
+        WHITESPACE@78..79 " "
+        FAT_ARROW@79..81 "=>"
+        WHITESPACE@81..82 " "
+        LITERAL@82..83
+          INT_NUMBER@82..83 "1"
+      ERROR@83..84
+        SEMICOLON@83..84 ";"
+      WHITESPACE@84..85 " "
+      MATCH_ARM@85..94
+        ELSE_PAT@85..89
+          ELSE_KW@85..89 "else"
+        WHITESPACE@89..90 " "
+        FAT_ARROW@90..92 "=>"
+        WHITESPACE@92..93 " "
+        LITERAL@93..94
+          INT_NUMBER@93..94 "2"
+      ERROR@94..95
+        SEMICOLON@94..95 ";"
+      WHITESPACE@95..96 " "
+      R_CURLY@96..97 "}"
+    SEMICOLON@97..98 ";"
+  WHITESPACE@98..99 "\n"

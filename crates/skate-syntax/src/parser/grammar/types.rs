@@ -125,7 +125,7 @@ fn is_function_type(p: &Parser<'_>) -> bool {
 }
 
 fn record_type_body(p: &mut Parser<'_>) {
-    delimited(p, L_CURLY, R_CURLY, "field", |p| {
+    delimited(p, L_CURLY, R_CURLY, "record field", |p| {
         let field = p.start();
         p.eat(CONSTANT_KW);
         if !name_or_keyword(p, NAME) {
