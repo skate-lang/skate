@@ -1,8 +1,9 @@
 #!/bin/sh
-# Runs the test suite before every push. Skip once with
-# `git push --no-verify`.
+# Runs the test suite before every push, printing its output only when
+# something fails. Skip once with `git push --no-verify`.
 
-cargo test --quiet --workspace || {
+output=$(cargo test --quiet --workspace 2>&1) || {
+    printf '%s\n' "$output" >&2
     printf '\npre-push: tests failed (see above).\n' >&2
     printf '  Fix them and push again.\n' >&2
     printf '  (To push anyway, use `git push --no-verify`.)\n' >&2
