@@ -193,10 +193,22 @@ impl Formatter {
         concat(vec![leading, trailing])
     }
 
-    /// A node exactly as written (used for template literals): its text
-    /// from the first to the last token, with its comments counted.
-    fn verbatim(&mut self, node: &SyntaxNode) -> Doc {
-        let tokens: Vec<SyntaxToken> = significant_tokens(node).collect();
+    /// A template literal: its label touching the backtick
+    /// (`` sql`…` ``), and the template itself exactly as written.
+    fn template(&mut self, node: &SyntaxNode) -> Doc {
+        match node.children().find(|child| child.kind() == NAME_REF) {
+            Some(label) => {
+                let label = self.node(&label);
+                concat(vec![label, self.verbatim(node, 1)])
+            }
+            None => self.verbatim(node, 0),
+        }
+    }
+
+    /// A node exactly as written, without its first `skip` tokens: its
+    /// text from the first to the last token, with its comments counted.
+    fn verbatim(&mut self, node: &SyntaxNode, skip: usize) -> Doc {
+        let tokens: Vec<SyntaxToken> = significant_tokens(node).skip(skip).collect();
         let (Some(first), Some(last)) = (tokens.first(), tokens.last()) else {
             return concat(vec![]);
         };
@@ -267,7 +279,7 @@ impl Formatter {
             BLOCK_EXPR => self.block(node),
             RETURN_EXPR => self.return_expr(node),
             FAIL_EXPR => self.spaced(node),
-            TEMPLATE_LITERAL => self.verbatim(node),
+            TEMPLATE_LITERAL => self.template(node),
             // Names, paths, calls, fields, indexing, spreads, simple
             // patterns and types: their parts sit next to each other.
             _ => self.tight(node),

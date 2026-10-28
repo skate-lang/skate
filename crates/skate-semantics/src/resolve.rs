@@ -482,10 +482,6 @@ impl Resolver<'_> {
                     self.walk(&child);
                 }
             }
-            TEMPLATE_LITERAL => {
-                self.template_label(node);
-                self.walk_children(node);
-            }
             RECORD_TYPE_FIELD | GENERIC_PARAM_LIST => {
                 for child in node.children().filter(|c| c.kind() != NAME) {
                     self.walk(&child);
@@ -526,23 +522,6 @@ impl Resolver<'_> {
         }
         self.pop();
         self.depth -= 1;
-    }
-
-    /// A template's label (`sql` in `sql`…``) is an ordinary name.
-    fn template_label(&mut self, node: &SyntaxNode) {
-        let Some(start) = node
-            .children_with_tokens()
-            .filter_map(|e| e.into_token())
-            .find(|t| t.kind() == TEMPLATE_START)
-        else {
-            return;
-        };
-        let label = start.text().trim_end_matches('`');
-        if label.is_empty() {
-            return;
-        }
-        let offset: usize = start.text_range().start().into();
-        self.resolve_name(label, offset..offset + label.len(), false);
     }
 }
 

@@ -136,4 +136,8 @@ fn rewrites() {
         "constant o = { id: 1, 'content-type': 'x', class: 'card' };\n"
     );
     assert_eq!(fmt("constant a = [1, 2, 3,];"), "constant a = [1, 2, 3];\n");
+    assert_eq!(
+        fmt("constant q = sql   `SELECT {id}`;"),
+        "constant q = sql`SELECT {id}`;\n"
+    );
 }

@@ -84,21 +84,9 @@ error[E0112]: a ternary's condition must be in parentheses
   │
   ╰ note: Write `(condition) ? a : b`.
 
-error[E0118]: a template label must touch the backtick
-  ╭▸ expression_habits.sk8:8:17
-  │
-8 │ constant h = sql `SELECT 1`;
-  │                 ━ remove this space
-  │
-  ╰ note: `sql`…`` is a SQL template; with a space, the name and the template are two separate things.
-help: remove the space (`skate fix` can apply this)
-  ╭╴
-8 │ constant h = sql`SELECT 1`;
-  ╰╴
-
 
 ----- tree -----
-SOURCE_FILE@0..239
+SOURCE_FILE@0..210
   BINDING_DECL@0..27
     CONSTANT_KW@0..8 "constant"
     WHITESPACE@8..9 " "
@@ -268,23 +256,3 @@ SOURCE_FILE@0..239
         STRING@203..208 "'one'"
     SEMICOLON@208..209 ";"
   WHITESPACE@209..210 "\n"
-  BINDING_DECL@210..238
-    CONSTANT_KW@210..218 "constant"
-    WHITESPACE@218..219 " "
-    IDENT_PAT@219..220
-      NAME@219..220
-        IDENT@219..220 "h"
-    WHITESPACE@220..221 " "
-    EQ@221..222 "="
-    WHITESPACE@222..223 " "
-    ERROR@223..237
-      NAME_REF@223..226
-        IDENT@223..226 "sql"
-      WHITESPACE@226..227 " "
-      TEMPLATE_LITERAL@227..237
-        TEMPLATE_START@227..228 "`"
-        TEMPLATE_FRAGMENT@228..236
-          TEMPLATE_TEXT@228..236 "SELECT 1"
-        TEMPLATE_END@236..237 "`"
-    SEMICOLON@237..238 ";"
-  WHITESPACE@238..239 "\n"

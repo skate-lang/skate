@@ -357,8 +357,12 @@ fn primary(p: &mut Parser<'_>) -> Option<CompletedMarker> {
         IDENT => {
             p.bump(IDENT);
             let name = m.complete(p, NAME_REF);
-            if p.at(TEMPLATE_START) && p.nth_text(0) == "`" {
-                return Some(detached_label(p, name));
+            // A name followed by a template labels it (`` sql`…` ``, also
+            // with a space): nothing else can follow a name that way.
+            if p.at(TEMPLATE_START) {
+                let template = name.precede(p);
+                template_body(p);
+                return Some(template.complete(p, TEMPLATE_LITERAL));
             }
             return Some(name);
         }
@@ -917,27 +921,6 @@ fn template_hole(p: &mut Parser<'_>) {
 // Habits from other languages: each parses as the likely intended form
 // and explains the Skate way.
 // ---------------------------------------------------------------------
-
-/// `sql `…``: a label separated from its backtick.
-fn detached_label(p: &mut Parser<'_>, name: CompletedMarker) -> CompletedMarker {
-    let gap = p.after_previous().end..p.current_range().start;
-    let m = name.precede(p);
-    let mut error = SyntaxError::new(
-        "E0118",
-        "a template label must touch the backtick",
-        gap.clone(),
-        "remove this space",
-    )
-    .note("`sql`…`` is a SQL template; with a space, the name and the template are two separate things.");
-    if !gap.is_empty() {
-        error = error.fix("remove the space", gap, "", true);
-    }
-    p.error(error);
-    let template = p.start();
-    template_body(p);
-    template.complete(p, TEMPLATE_LITERAL);
-    m.complete(p, ERROR)
-}
 
 /// `f()?` (Rust) where Skate uses prefix `try`. `start` is where the
 /// expression the `?` applies to begins.

@@ -2200,6 +2200,9 @@ impl AstNode for TemplateLiteral {
 }
 
 impl TemplateLiteral {
+    pub fn name_ref(&self) -> Option<NameRef> {
+        support::child(&self.syntax)
+    }
     pub fn template_start_token(&self) -> Option<SyntaxToken> {
         support::token(&self.syntax, TEMPLATE_START)
     }

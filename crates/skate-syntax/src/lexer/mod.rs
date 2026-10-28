@@ -265,13 +265,6 @@ impl<'a> Lexer<'a> {
             return;
         }
         let kind = SyntaxKind::from_word(text).unwrap_or(IDENT);
-        // A name directly followed by a backtick labels a template
-        // (`` sql`…` ``). Keywords never do: `return`…`` is `return`
-        // followed by a template.
-        if kind == IDENT && self.peek() == Some('`') {
-            self.template_start(start);
-            return;
-        }
         self.push(kind, start);
     }
 
@@ -693,8 +686,8 @@ impl<'a> Lexer<'a> {
         matches!(self.modes.last(), Some(Mode::Template { .. }))
     }
 
-    /// The backtick (and any label already consumed from `start`) that
-    /// opens a template.
+    /// The backtick that opens a template. A label (`sql` in
+    /// `` sql`…` ``) is a separate name token.
     fn template_start(&mut self, start: usize) {
         self.bump(); // `
         self.push(TEMPLATE_START, start);
