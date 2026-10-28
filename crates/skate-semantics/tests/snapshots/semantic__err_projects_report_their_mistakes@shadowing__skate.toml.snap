@@ -55,3 +55,41 @@ error[E0208]: `value` is already declared, and Skate doesn't allow shadowing
    │
    ├ note: Each name means one thing wherever it's visible, so a name can't be declared again inside its scope, including as a lambda parameter.
    ╰ help: choose another name, such as a more specific one than `value`
+
+error[E0208]: `total` is declared twice in this block
+   ╭▸ src/index.sk8:23:14
+   │
+22 │     constant total = 1;
+   │              ───── first declared here
+23 │     constant total: integer = 2;
+   │              ━━━━━ declared again here
+   │
+   ├ note: Each name means one thing within its scope, so it's declared only once there.
+   ╰ help: choose another name for one of them
+help: if the value changes, declare it once as `mutable` and assign to it
+   ╭╴
+22 ±     mutable total = 1;
+23 ±     total = 2;
+   ╰╴
+
+error[E0208]: `a` is declared twice in this parameter list
+   ╭▸ src/index.sk8:27:27
+   │
+27 │ constant l = (a: integer, a: integer): integer => 0;
+   │               ┬           ━ declared again here
+   │               │
+   │               first declared here
+   │
+   ├ note: Each name means one thing within its scope, so it's declared only once there.
+   ╰ help: choose another name for one of them
+
+error[E0208]: `first` is declared twice
+   ╭▸ src/index.sk8:30:22
+   │
+30 │     constant [first, first] = pairs;
+   │               ┬────  ━━━━━ declared again here
+   │               │
+   │               first declared here
+   │
+   ├ note: Each name means one thing within its scope, so it's declared only once there.
+   ╰ help: choose another name for one of them

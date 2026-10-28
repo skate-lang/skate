@@ -179,7 +179,14 @@ impl Resolver<'_> {
         }
         let range = name_range(name_node);
         let existing = self.lookup(&name);
-        if existing == Some(Resolution::Builtin) && builtins::is_builtin(&name) {
+        let same_scope = self
+            .stack
+            .last()
+            .and_then(|scope| scope.get(&name))
+            .cloned();
+        if let Some(first) = same_scope {
+            self.declared_twice(name_node, &name, first);
+        } else if existing == Some(Resolution::Builtin) && builtins::is_builtin(&name) {
             self.analysis
                 .diagnostics
                 .push(shadows_builtin(self.file, &name, range.clone()));
@@ -212,6 +219,63 @@ impl Resolver<'_> {
         if let Some(scope) = self.stack.last_mut() {
             scope.insert(name, range);
         }
+    }
+
+    /// A name declared again in the scope that declared it: not
+    /// shadowing, just a second declaration.
+    fn declared_twice(&mut self, second: &SyntaxNode, name: &str, first: Range<usize>) {
+        let first = second
+            .ancestors()
+            .last()
+            .and_then(|root| {
+                root.descendants()
+                    .find(|node| node.kind() == NAME && name_range(node) == first)
+            })
+            .expect("a local's declaration is in its file");
+        let in_params = |node: &SyntaxNode| node.ancestors().any(|a| a.kind() == PARAM);
+        let first_binding = simple_binding(&first);
+        let second_binding = simple_binding(second);
+        let place = if in_params(&first) && in_params(second) {
+            " in this parameter list"
+        } else if first_binding.is_some() && second_binding.is_some() {
+            " in this block"
+        } else {
+            ""
+        };
+        let mut diagnostic =
+            Diagnostic::error("E0208", format!("`{name}` is declared twice{place}"))
+                .primary(span(self.file, name_range(second)), "declared again here")
+                .secondary(span(self.file, name_range(&first)), "first declared here")
+                .note(
+                    "Each name means one thing within its scope, so it's declared only once there.",
+                )
+                .help("choose another name for one of them");
+        if let (Some((_, first_keyword)), Some((binding, second_keyword))) =
+            (first_binding, second_binding)
+        {
+            // `constant x = 1; constant x = 2;` → `mutable x = 1; x = 2;`
+            let mut edits = Vec::new();
+            if first_keyword.kind() == CONSTANT_KW {
+                edits.push(Edit::replace(
+                    span(self.file, first_keyword.text_range().into()),
+                    "mutable",
+                ));
+            }
+            let declared_end = binding
+                .children()
+                .filter(|c| c.kind().is_declaration_pattern() || c.kind() == TYPE_ANNOTATION)
+                .map(|c| trimmed_range(&c).end)
+                .max()
+                .unwrap_or(name_range(second).end);
+            let start: usize = second_keyword.text_range().start().into();
+            edits.push(Edit::replace(span(self.file, start..declared_end), name));
+            diagnostic = diagnostic.suggest(
+                "if the value changes, declare it once as `mutable` and assign to it",
+                edits,
+                Applicability::NeedsReview,
+            );
+        }
+        self.analysis.diagnostics.push(diagnostic);
     }
 
     /// Declares a local pattern's names. `Type.name` only declares
@@ -628,6 +692,23 @@ impl Resolver<'_> {
         self.pop();
         self.depth -= 1;
     }
+}
+
+/// For the name in `constant x = …` / `mutable x = …` (a plain name,
+/// not a pattern), the declaration and its keyword.
+fn simple_binding(name: &SyntaxNode) -> Option<(SyntaxNode, skate_syntax::SyntaxToken)> {
+    let pattern = name.parent().filter(|p| p.kind() == IDENT_PAT)?;
+    let binding = pattern.parent().filter(|p| p.kind() == BINDING_DECL)?;
+    let tokens = || {
+        binding
+            .children_with_tokens()
+            .filter_map(|element| element.into_token())
+    };
+    if !tokens().any(|token| token.kind() == EQ) {
+        return None;
+    }
+    let keyword = tokens().find(|token| matches!(token.kind(), CONSTANT_KW | MUTABLE_KW))?;
+    Some((binding, keyword))
 }
 
 /// Notes project files the entrypoint never imports (directly or not).
