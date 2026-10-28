@@ -212,8 +212,11 @@ impl<'a> Lexer<'a> {
             '0'..='9' => self.number(start),
             // Right after a name or a closing bracket, `x.5` is a field
             // access gone wrong, not a number.
+            // `.5`, but not after something a `.` could follow
+            // (`point.5`, `point .5`): that's a member access gone wrong.
             '.' if self.peek_at(1).is_some_and(|c| c.is_ascii_digit())
                 && !self.text[..start]
+                    .trim_end_matches([' ', '\t'])
                     .ends_with(|c: char| is_wordlike(c) || c == ')' || c == ']') =>
             {
                 self.leading_dot_number(start)

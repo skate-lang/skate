@@ -512,11 +512,13 @@ fn resolve_import(
     let module = path.join(".");
     let path_range = trimmed_range(&path_node);
     let Some(&target) = tables.module_files.get(&module) else {
-        let similar: Vec<&String> = tables
+        let mut similar: Vec<&String> = tables
             .module_files
             .keys()
             .filter(|m| close_enough(m, &module))
             .collect();
+        // The map has no order; suggest the same file every time.
+        similar.sort();
         let diagnostic =
             Diagnostic::error("E0200", format!("there's no file `{module}` to import"))
                 .primary(span(file, path_range.clone()), "no such file");

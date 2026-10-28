@@ -125,9 +125,22 @@ help: use `+`
 17 + constant b = 'a' + 5;
    ╰╴
 
+error[E0138]: Skate joins strings with `+`, not `.`
+   ╭▸ php_habits.sk8:18:21
+   │
+18 │ constant spaced = x .5;
+   │                     ━ use `+`
+   │
+   ╰ note: `.` reads a field. To join strings write `first + second`, or put the values in a template: `` `{first}{second}` ``.
+help: use `+`
+   ╭╴
+18 - constant spaced = x .5;
+18 + constant spaced = x +5;
+   ╰╴
+
 
 ----- tree -----
-SOURCE_FILE@0..300
+SOURCE_FILE@0..324
   BINDING_DECL@0..46
     CONSTANT_KW@0..8 "constant"
     WHITESPACE@8..9 " "
@@ -370,3 +383,22 @@ SOURCE_FILE@0..300
         INT_NUMBER@297..298 "5"
     SEMICOLON@298..299 ";"
   WHITESPACE@299..300 "\n"
+  BINDING_DECL@300..323
+    CONSTANT_KW@300..308 "constant"
+    WHITESPACE@308..309 " "
+    IDENT_PAT@309..315
+      NAME@309..315
+        IDENT@309..315 "spaced"
+    WHITESPACE@315..316 " "
+    EQ@316..317 "="
+    WHITESPACE@317..318 " "
+    BIN_EXPR@318..322
+      NAME_REF@318..319
+        IDENT@318..319 "x"
+      WHITESPACE@319..320 " "
+      ERROR@320..321
+        DOT@320..321 "."
+      LITERAL@321..322
+        INT_NUMBER@321..322 "5"
+    SEMICOLON@322..323 ";"
+  WHITESPACE@323..324 "\n"
