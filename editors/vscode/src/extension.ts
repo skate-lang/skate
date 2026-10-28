@@ -8,7 +8,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
-import { LanguageClient, LanguageClientOptions, ServerOptions, TransportKind } from 'vscode-languageclient/node';
+import { LanguageClient, LanguageClientOptions, ServerOptions } from 'vscode-languageclient/node';
 
 let client: LanguageClient | undefined;
 
@@ -38,8 +38,10 @@ async function startServer(): Promise<void> {
 
     const serverOptions: ServerOptions = {
         command,
+        // No `transport`: with `TransportKind.stdio` the client appends
+        // `--stdio` to the arguments, which `skate lsp` doesn't take. A
+        // plain command already talks over stdin and stdout.
         args: ['lsp'],
-        transport: TransportKind.stdio,
         options: { env: process.env },
     };
     const clientOptions: LanguageClientOptions = {
