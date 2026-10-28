@@ -658,20 +658,25 @@ impl<'a> Lexer<'a> {
                 "leading zero",
             )
             .note("In C and PHP a leading zero means octal, so `0755` is 493 there. Skate makes the base explicit.");
-            if plain.chars().all(|c| c.is_digit(8) || c == '_') {
+            if plain == "0" {
+                // Zero is zero in every base: nothing to choose between.
+                error = error.fix("write `0`", start..end, "0", true);
+            } else {
+                if plain.chars().all(|c| c.is_digit(8) || c == '_') {
+                    error = error.fix(
+                        format!("if you meant octal, write `0o{plain}`"),
+                        start..end,
+                        format!("0o{plain}"),
+                        false,
+                    );
+                }
                 error = error.fix(
-                    format!("if you meant octal, write `0o{plain}`"),
+                    format!("if you meant decimal, write `{plain}`"),
                     start..end,
-                    format!("0o{plain}"),
+                    plain.to_string(),
                     false,
                 );
             }
-            error = error.fix(
-                format!("if you meant decimal, write `{plain}`"),
-                start..end,
-                plain.to_string(),
-                false,
-            );
             self.error(error);
         } else if base.is_none() && kind == FRACTION_NUMBER && text.starts_with("0") {
             let int_part = text.split('.').next().unwrap_or("");

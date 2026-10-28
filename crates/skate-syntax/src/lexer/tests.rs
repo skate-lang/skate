@@ -109,7 +109,7 @@ fn member_access_on_integer() {
 
 #[test]
 fn leading_zeros() {
-    insta::assert_snapshot!(dump("0755 0789 007.5"));
+    insta::assert_snapshot!(dump("0755 0789 007.5 00 0_0"));
 }
 
 #[test]
