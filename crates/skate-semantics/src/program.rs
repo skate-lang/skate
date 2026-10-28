@@ -76,13 +76,27 @@ impl Program {
 
     /// Loads every `.sk8` file under a project's source root.
     pub fn load(project: &Project) -> Result<Program, String> {
+        Program::load_with_overlays(project, &std::collections::HashMap::new())
+    }
+
+    /// Like [`Program::load`], but files in `overlays` (keyed by
+    /// canonical path) use the given text instead of what's on disk: an
+    /// editor's unsaved buffers.
+    pub fn load_with_overlays(
+        project: &Project,
+        overlays: &std::collections::HashMap<PathBuf, String>,
+    ) -> Result<Program, String> {
         let mut program = Program::new();
         let mut paths = Vec::new();
         collect(&project.source_root, &mut paths)?;
         paths.sort();
         for path in paths {
-            let text = std::fs::read_to_string(&path)
-                .map_err(|error| format!("couldn't read {}: {error}", path.display()))?;
+            let canonical = path.canonicalize().unwrap_or_else(|_| path.clone());
+            let text = match overlays.get(&canonical) {
+                Some(text) => text.clone(),
+                None => std::fs::read_to_string(&path)
+                    .map_err(|error| format!("couldn't read {}: {error}", path.display()))?,
+            };
             let module = module_path(&project.source_root, &path);
             let display = path.strip_prefix(&project.root).unwrap_or(&path);
             let id = program.add_file(&module, &display.display().to_string(), text);

@@ -1,8 +1,35 @@
 //! The `skate lsp` program: the Skate language server.
+//!
+//! Editors start it as `skate lsp` and talk to it over stdin and stdout.
+//! It keeps the open documents, re-analyses on every change (the whole
+//! project, with unsaved buffers in place of the files on disk), and
+//! answers: diagnostics, formatting, go to definition, references and the
+//! document outline. Logs go to stderr, since stdout is the protocol.
 
+mod convert;
+
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use clap::Parser;
+use lsp_server::{Connection, Message, Notification, Request, Response};
+use lsp_types::notification::{
+    DidChangeTextDocument, DidCloseTextDocument, DidOpenTextDocument, Notification as _,
+    PublishDiagnostics,
+};
+use lsp_types::request::{
+    DocumentSymbolRequest, Formatting, GotoDefinition, References, Request as _,
+};
+use lsp_types::{
+    DocumentSymbol, DocumentSymbolResponse, GotoDefinitionResponse, InitializeParams, Location,
+    OneOf, PublishDiagnosticsParams, ServerCapabilities, SymbolKind, TextDocumentSyncCapability,
+    TextDocumentSyncKind, TextEdit, Uri,
+};
+use skate_diagnostics::{Diagnostic, FileId, Files};
+use skate_semantics::{Analysis, DefKind, Program, Project};
+
+use crate::convert::LineIndex;
 
 /// Run the Skate language server over stdin and stdout
 ///
@@ -13,5 +40,340 @@ struct Args {}
 
 fn main() -> ExitCode {
     let _args = Args::parse();
-    skate_cli::not_implemented("lsp")
+    let (connection, io_threads) = Connection::stdio();
+    let result = run(&connection);
+    drop(connection);
+    let joined = io_threads.join();
+    let error = match (result, joined) {
+        (Ok(()), Ok(())) => return ExitCode::SUCCESS,
+        (Err(error), _) => error.to_string(),
+        (_, Err(error)) => error.to_string(),
+    };
+    eprintln!("skate lsp: {error}");
+    ExitCode::FAILURE
+}
+
+fn capabilities() -> ServerCapabilities {
+    ServerCapabilities {
+        text_document_sync: Some(TextDocumentSyncCapability::Kind(TextDocumentSyncKind::FULL)),
+        document_formatting_provider: Some(OneOf::Left(true)),
+        definition_provider: Some(OneOf::Left(true)),
+        references_provider: Some(OneOf::Left(true)),
+        document_symbol_provider: Some(OneOf::Left(true)),
+        ..ServerCapabilities::default()
+    }
+}
+
+fn run(connection: &Connection) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+    let capabilities = serde_json::to_value(capabilities())?;
+    let params = connection.initialize(capabilities)?;
+    let _params: InitializeParams = serde_json::from_value(params)?;
+    let mut server = Server {
+        documents: HashMap::new(),
+    };
+    for message in &connection.receiver {
+        match message {
+            Message::Request(request) => {
+                if connection.handle_shutdown(&request)? {
+                    return Ok(());
+                }
+                let response = server.request(request);
+                connection.sender.send(Message::Response(response))?;
+            }
+            Message::Notification(notification) => {
+                for message in server.notification(notification) {
+                    connection.sender.send(message)?;
+                }
+            }
+            Message::Response(_) => {}
+        }
+    }
+    Ok(())
+}
+
+struct Server {
+    /// Open documents: canonical path → text.
+    documents: HashMap<PathBuf, String>,
+}
+
+/// One analysis of the project (or lone file) a document belongs to.
+struct Snapshot {
+    files: Files,
+    /// Where each file in `files` lives on disk (std files have none).
+    paths: HashMap<FileId, PathBuf>,
+    /// The analysed document's file.
+    file: FileId,
+    analysis: Analysis,
+    diagnostics: Vec<Diagnostic>,
+}
+
+impl Server {
+    fn snapshot(&self, path: &Path) -> Option<Snapshot> {
+        let text = self
+            .documents
+            .get(path)
+            .cloned()
+            .or_else(|| std::fs::read_to_string(path).ok())?;
+        let project = Project::discover(path).ok().flatten();
+        let program = match &project {
+            Some(project) => Program::load_with_overlays(project, &self.documents).ok()?,
+            None => {
+                let mut program = Program::new();
+                program.add_file("index", &path.display().to_string(), text.clone());
+                program
+            }
+        };
+        let mut paths = HashMap::new();
+        let mut file = None;
+        for info in program.infos.iter().filter(|info| !info.is_std) {
+            let name = &program.files.get(info.id).name;
+            let on_disk = match &project {
+                Some(project) => project.root.join(name),
+                None => PathBuf::from(name),
+            };
+            let on_disk = on_disk.canonicalize().unwrap_or(on_disk);
+            if on_disk == path {
+                file = Some(info.id);
+            }
+            paths.insert(info.id, on_disk);
+        }
+        let file = file?;
+        let analysis = skate_semantics::analyze(&program);
+        let mut diagnostics =
+            skate_syntax::parse(&program.files.get(file).text).to_diagnostics(file);
+        if project.is_some() {
+            diagnostics.extend(
+                analysis
+                    .diagnostics
+                    .iter()
+                    .filter(|d| d.primary_span().is_some_and(|span| span.file == file))
+                    .cloned(),
+            );
+        }
+        Some(Snapshot {
+            files: program.files,
+            paths,
+            file,
+            analysis,
+            diagnostics,
+        })
+    }
+
+    fn notification(&mut self, notification: Notification) -> Vec<Message> {
+        let path = match notification.method.as_str() {
+            DidOpenTextDocument::METHOD => {
+                let Ok(params) = serde_json::from_value::<lsp_types::DidOpenTextDocumentParams>(
+                    notification.params,
+                ) else {
+                    return Vec::new();
+                };
+                let Some(path) = convert::path(&params.text_document.uri) else {
+                    return Vec::new();
+                };
+                self.documents
+                    .insert(path.clone(), params.text_document.text);
+                path
+            }
+            DidChangeTextDocument::METHOD => {
+                let Ok(params) = serde_json::from_value::<lsp_types::DidChangeTextDocumentParams>(
+                    notification.params,
+                ) else {
+                    return Vec::new();
+                };
+                let Some(path) = convert::path(&params.text_document.uri) else {
+                    return Vec::new();
+                };
+                // Full sync: the last change holds the whole text.
+                if let Some(change) = params.content_changes.into_iter().last() {
+                    self.documents.insert(path.clone(), change.text);
+                }
+                path
+            }
+            DidCloseTextDocument::METHOD => {
+                if let Ok(params) = serde_json::from_value::<lsp_types::DidCloseTextDocumentParams>(
+                    notification.params,
+                ) && let Some(path) = convert::path(&params.text_document.uri)
+                {
+                    self.documents.remove(&path);
+                }
+                return Vec::new();
+            }
+            _ => return Vec::new(),
+        };
+        // Re-publish diagnostics for every open document: a change in one
+        // file can affect names in another.
+        let mut messages = Vec::new();
+        let mut open: Vec<PathBuf> = self.documents.keys().cloned().collect();
+        open.sort();
+        if !open.contains(&path) {
+            open.push(path);
+        }
+        for path in open {
+            if let Some(message) = self.publish(&path) {
+                messages.push(message);
+            }
+        }
+        messages
+    }
+
+    fn publish(&self, path: &Path) -> Option<Message> {
+        let snapshot = self.snapshot(path)?;
+        let source = snapshot.files.get(snapshot.file);
+        let index = LineIndex::new(&source.text);
+        let diagnostics = snapshot
+            .diagnostics
+            .iter()
+            .map(|diagnostic| {
+                convert::diagnostic(diagnostic, &index, &snapshot.files, &snapshot.paths)
+            })
+            .collect();
+        let params = PublishDiagnosticsParams {
+            uri: convert::uri(path)?,
+            diagnostics,
+            version: None,
+        };
+        Some(Message::Notification(Notification::new(
+            PublishDiagnostics::METHOD.to_string(),
+            params,
+        )))
+    }
+
+    fn request(&mut self, request: Request) -> Response {
+        let id = request.id.clone();
+        let result = match request.method.as_str() {
+            Formatting::METHOD => self.formatting(request.params),
+            GotoDefinition::METHOD => self.definition(request.params),
+            References::METHOD => self.references(request.params),
+            DocumentSymbolRequest::METHOD => self.symbols(request.params),
+            _ => {
+                return Response::new_err(
+                    id,
+                    lsp_server::ErrorCode::MethodNotFound as i32,
+                    format!("unsupported request {}", request.method),
+                );
+            }
+        };
+        Response::new_ok(id, result)
+    }
+
+    fn formatting(&self, params: serde_json::Value) -> serde_json::Value {
+        let Ok(params) = serde_json::from_value::<lsp_types::DocumentFormattingParams>(params)
+        else {
+            return serde_json::Value::Null;
+        };
+        let Some(path) = convert::path(&params.text_document.uri) else {
+            return serde_json::Value::Null;
+        };
+        let Some(text) = self.documents.get(&path) else {
+            return serde_json::Value::Null;
+        };
+        // Files with syntax errors aren't formatted.
+        let Ok(formatted) = skate_format::format(text) else {
+            return serde_json::Value::Null;
+        };
+        if formatted == *text {
+            return serde_json::json!([]);
+        }
+        let index = LineIndex::new(text);
+        let edit = TextEdit {
+            range: index.range(0..text.len()),
+            new_text: formatted,
+        };
+        serde_json::to_value(vec![edit]).unwrap_or_default()
+    }
+
+    /// The snapshot and byte offset for a position in a document.
+    fn locate(&self, uri: &Uri, position: lsp_types::Position) -> Option<(Snapshot, usize)> {
+        let path = convert::path(uri)?;
+        let snapshot = self.snapshot(&path)?;
+        let index = LineIndex::new(&snapshot.files.get(snapshot.file).text);
+        let offset = index.offset(position);
+        Some((snapshot, offset))
+    }
+
+    fn location(
+        snapshot: &Snapshot,
+        file: FileId,
+        range: std::ops::Range<usize>,
+    ) -> Option<Location> {
+        let path = snapshot.paths.get(&file)?;
+        let index = LineIndex::new(&snapshot.files.get(file).text);
+        Some(Location {
+            uri: convert::uri(path)?,
+            range: index.range(range),
+        })
+    }
+
+    fn definition(&self, params: serde_json::Value) -> serde_json::Value {
+        let Ok(params) = serde_json::from_value::<lsp_types::GotoDefinitionParams>(params) else {
+            return serde_json::Value::Null;
+        };
+        let position = params.text_document_position_params;
+        let Some((snapshot, offset)) = self.locate(&position.text_document.uri, position.position)
+        else {
+            return serde_json::Value::Null;
+        };
+        snapshot
+            .analysis
+            .definition_at(snapshot.file, offset)
+            .and_then(|(file, range)| Self::location(&snapshot, file, range))
+            .map(GotoDefinitionResponse::Scalar)
+            .and_then(|response| serde_json::to_value(response).ok())
+            .unwrap_or_default()
+    }
+
+    fn references(&self, params: serde_json::Value) -> serde_json::Value {
+        let Ok(params) = serde_json::from_value::<lsp_types::ReferenceParams>(params) else {
+            return serde_json::Value::Null;
+        };
+        let position = params.text_document_position;
+        let Some((snapshot, offset)) = self.locate(&position.text_document.uri, position.position)
+        else {
+            return serde_json::Value::Null;
+        };
+        let locations: Vec<Location> = snapshot
+            .analysis
+            .references(snapshot.file, offset)
+            .into_iter()
+            .filter_map(|(file, range)| Self::location(&snapshot, file, range))
+            .collect();
+        serde_json::to_value(locations).unwrap_or_default()
+    }
+
+    fn symbols(&self, params: serde_json::Value) -> serde_json::Value {
+        let Ok(params) = serde_json::from_value::<lsp_types::DocumentSymbolParams>(params) else {
+            return serde_json::Value::Null;
+        };
+        let Some(path) = convert::path(&params.text_document.uri) else {
+            return serde_json::Value::Null;
+        };
+        let Some(snapshot) = self.snapshot(&path) else {
+            return serde_json::Value::Null;
+        };
+        let index = LineIndex::new(&snapshot.files.get(snapshot.file).text);
+        #[allow(deprecated)] // `deprecated` is a required field in lsp-types
+        let symbols: Vec<DocumentSymbol> = snapshot
+            .analysis
+            .symbols(snapshot.file)
+            .into_iter()
+            .map(|def| DocumentSymbol {
+                name: def.name.clone(),
+                detail: None,
+                kind: match def.kind {
+                    DefKind::Function => SymbolKind::FUNCTION,
+                    DefKind::Value => SymbolKind::CONSTANT,
+                    DefKind::Type => SymbolKind::STRUCT,
+                    DefKind::SelfFunction { .. } => SymbolKind::METHOD,
+                    DefKind::Associated { .. } => SymbolKind::FUNCTION,
+                    DefKind::Hook => SymbolKind::OPERATOR,
+                },
+                tags: None,
+                deprecated: None,
+                range: index.range(def.range.clone()),
+                selection_range: index.range(def.name_range.clone()),
+                children: None,
+            })
+            .collect();
+        serde_json::to_value(DocumentSymbolResponse::Nested(symbols)).unwrap_or_default()
+    }
 }
