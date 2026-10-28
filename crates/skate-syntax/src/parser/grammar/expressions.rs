@@ -11,11 +11,13 @@
 //! | `&&`                        | 6    | 7     |                         |
 //! | `==` `!=`                   | 8    | 9     |                         |
 //! | `<` `<=` `>` `>=` `is`      | 10   | 11    | not chainable           |
-//! | `??`                        | 13   | 12    | right-associative       |
+//! | `??`                        | 13   | 12    | right-associative; not mixed with `&&` `\|\|` or comparisons |
 //! | `+` `-`                     | 14   | 15    |                         |
 //! | `*` `/` `%`                 | 16   | 17    |                         |
 //! | prefix `-` `try`            |      | 18    |                         |
 //! | postfix `()` `.` `[]` `?.`  | 19   |       |                         |
+
+use std::ops::Range;
 
 use super::*;
 use crate::error::Fix;
@@ -125,7 +127,8 @@ fn operator_loop(p: &mut Parser<'_>, mut lhs: Parsed, start: usize, min_bp: u8) 
             lhs = ternary(p, lhs, right_bp);
             continue;
         }
-        check_operator_mix(p, lhs.top_op, op);
+        let op_range = p.current_range();
+        check_operator_mix(p, lhs.top_op, op, &op_range);
         let m = lhs.marker.precede(p);
         let triple = matches!(op, EQ2 | NEQ) && p.nth(1) == EQ && touching(p, 0, 1);
         p.bump(op);
@@ -141,7 +144,7 @@ fn operator_loop(p: &mut Parser<'_>, mut lhs: Parsed, start: usize, min_bp: u8) 
             continue;
         }
         match expr_bp(p, right_bp) {
-            Some(rhs) => check_operator_mix(p, rhs.top_op, op),
+            Some(rhs) => check_operator_mix(p, rhs.top_op, op, &op_range),
             None => p.error_expected(&format!(
                 "an expression after `{}`",
                 op.fixed_text().unwrap_or("")
@@ -267,35 +270,57 @@ fn touching(p: &Parser<'_>, a: usize, b: usize) -> bool {
     p.nth_range(a).end == p.nth_range(b).start
 }
 
-/// Reports `??` mixed with `&&`/`||`, and chained comparisons, without
-/// parentheses.
-fn check_operator_mix(p: &mut Parser<'_>, operand_op: Option<SyntaxKind>, op: SyntaxKind) {
+/// Reports `??` mixed with `&&`/`||` or a comparison, and chained
+/// comparisons, without parentheses. `op_range` is where `op` is.
+fn check_operator_mix(
+    p: &mut Parser<'_>,
+    operand_op: Option<SyntaxKind>,
+    op: SyntaxKind,
+    op_range: &Range<usize>,
+) {
     let Some(inner) = operand_op else {
         return;
     };
-    let mixed_coalesce =
-        (op == QUESTION2 && is_logical(inner)) || (is_logical(op) && inner == QUESTION2);
-    if mixed_coalesce {
-        p.error(
-            SyntaxError::new(
-                "E0111",
-                "`??` can't be mixed with `&&` or `||` without parentheses",
-                p.current_range(),
-                "add parentheses to show which goes first",
-            )
-            .note("`a ?? b || c` could mean `(a ?? b) || c` or `a ?? (b || c)`; Skate makes you say which."),
-        );
-    } else if is_relational(op) && is_relational(inner) {
-        p.error(
-            SyntaxError::new(
-                "E0113",
-                "comparisons can't be chained",
-                p.current_range(),
-                "second comparison",
-            )
-            .note("`a < b < c` would compare a boolean with `c`. Write `a < b && b < c`."),
-        );
-    }
+    let other = match (op, inner) {
+        (QUESTION2, other) | (other, QUESTION2) => other,
+        _ => {
+            if is_relational(op) && is_relational(inner) {
+                p.error(
+                    SyntaxError::new(
+                        "E0113",
+                        "comparisons can't be chained",
+                        op_range.clone(),
+                        "second comparison",
+                    )
+                    .note("`a < b < c` would compare a boolean with `c`. Write `a < b && b < c`."),
+                );
+            }
+            return;
+        }
+    };
+    let text = other.fixed_text().unwrap_or("");
+    let note = if other == IS_KW {
+        "`a ?? b is User` could mean `(a ?? b) is User` or `a ?? (b is User)`; Skate makes you say which.".to_string()
+    } else if is_logical(other) {
+        format!(
+            "`a ?? b {text} c` could mean `(a ?? b) {text} c` or `a ?? (b {text} c)`; Skate makes you say which."
+        )
+    } else if is_relational(other) || matches!(other, EQ2 | NEQ) {
+        format!(
+            "`x ?? 0 {text} 5` means `(x ?? 0) {text} 5` in Skate, but `x ?? (0 {text} 5)` in PHP and JavaScript; Skate makes you say which."
+        )
+    } else {
+        return;
+    };
+    p.error(
+        SyntaxError::new(
+            "E0111",
+            format!("`??` can't be mixed with `{text}` without parentheses"),
+            op_range.clone(),
+            "add parentheses to show which goes first",
+        )
+        .note(note),
+    );
 }
 
 fn prefix_or_primary(p: &mut Parser<'_>) -> Option<Parsed> {

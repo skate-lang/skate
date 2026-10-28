@@ -3,7 +3,7 @@ source: crates/skate-syntax/tests/corpus.rs
 expression: "format!(\"{diagnostics}\\n----- tree -----\\n{}\", parse.debug_tree())"
 input_file: corpus/err/expression_rules.sk8
 ---
-error[E0111]: `??` can't be mixed with `&&` or `||` without parentheses
+error[E0111]: `??` can't be mixed with `||` without parentheses
   ╭▸ expression_rules.sk8:1:21
   │
 1 │ constant a = x ?? y || z;
@@ -69,9 +69,33 @@ help: write `else` (`skate fix` can apply this)
 8 + constant h = match (x) { else => 1, };
   ╰╴
 
+error[E0111]: `??` can't be mixed with `>` without parentheses
+  ╭▸ expression_rules.sk8:9:21
+  │
+9 │ constant i = x ?? 0 > 5;
+  │                     ━ add parentheses to show which goes first
+  │
+  ╰ note: `x ?? 0 > 5` means `(x ?? 0) > 5` in Skate, but `x ?? (0 > 5)` in PHP and JavaScript; Skate makes you say which.
+
+error[E0111]: `??` can't be mixed with `==` without parentheses
+   ╭▸ expression_rules.sk8:10:19
+   │
+10 │ constant j = flag == y ?? true;
+   │                   ━━ add parentheses to show which goes first
+   │
+   ╰ note: `x ?? 0 == 5` means `(x ?? 0) == 5` in Skate, but `x ?? (0 == 5)` in PHP and JavaScript; Skate makes you say which.
+
+error[E0111]: `??` can't be mixed with `||` without parentheses
+   ╭▸ expression_rules.sk8:11:16
+   │
+11 │ constant k = a || b ?? c;
+   │                ━━ add parentheses to show which goes first
+   │
+   ╰ note: `a ?? b || c` could mean `(a ?? b) || c` or `a ?? (b || c)`; Skate makes you say which.
+
 
 ----- tree -----
-SOURCE_FILE@0..224
+SOURCE_FILE@0..307
   BINDING_DECL@0..25
     CONSTANT_KW@0..8 "constant"
     WHITESPACE@8..9 " "
@@ -273,3 +297,78 @@ SOURCE_FILE@0..224
       R_CURLY@221..222 "}"
     SEMICOLON@222..223 ";"
   WHITESPACE@223..224 "\n"
+  BINDING_DECL@224..248
+    CONSTANT_KW@224..232 "constant"
+    WHITESPACE@232..233 " "
+    IDENT_PAT@233..234
+      NAME@233..234
+        IDENT@233..234 "i"
+    WHITESPACE@234..235 " "
+    EQ@235..236 "="
+    WHITESPACE@236..237 " "
+    BIN_EXPR@237..247
+      BIN_EXPR@237..243
+        NAME_REF@237..238
+          IDENT@237..238 "x"
+        WHITESPACE@238..239 " "
+        QUESTION2@239..241 "??"
+        WHITESPACE@241..242 " "
+        LITERAL@242..243
+          INT_NUMBER@242..243 "0"
+      WHITESPACE@243..244 " "
+      GT@244..245 ">"
+      WHITESPACE@245..246 " "
+      LITERAL@246..247
+        INT_NUMBER@246..247 "5"
+    SEMICOLON@247..248 ";"
+  WHITESPACE@248..249 "\n"
+  BINDING_DECL@249..280
+    CONSTANT_KW@249..257 "constant"
+    WHITESPACE@257..258 " "
+    IDENT_PAT@258..259
+      NAME@258..259
+        IDENT@258..259 "j"
+    WHITESPACE@259..260 " "
+    EQ@260..261 "="
+    WHITESPACE@261..262 " "
+    BIN_EXPR@262..279
+      NAME_REF@262..266
+        IDENT@262..266 "flag"
+      WHITESPACE@266..267 " "
+      EQ2@267..269 "=="
+      WHITESPACE@269..270 " "
+      BIN_EXPR@270..279
+        NAME_REF@270..271
+          IDENT@270..271 "y"
+        WHITESPACE@271..272 " "
+        QUESTION2@272..274 "??"
+        WHITESPACE@274..275 " "
+        LITERAL@275..279
+          TRUE_KW@275..279 "true"
+    SEMICOLON@279..280 ";"
+  WHITESPACE@280..281 "\n"
+  BINDING_DECL@281..306
+    CONSTANT_KW@281..289 "constant"
+    WHITESPACE@289..290 " "
+    IDENT_PAT@290..291
+      NAME@290..291
+        IDENT@290..291 "k"
+    WHITESPACE@291..292 " "
+    EQ@292..293 "="
+    WHITESPACE@293..294 " "
+    BIN_EXPR@294..305
+      NAME_REF@294..295
+        IDENT@294..295 "a"
+      WHITESPACE@295..296 " "
+      PIPE2@296..298 "||"
+      WHITESPACE@298..299 " "
+      BIN_EXPR@299..305
+        NAME_REF@299..300
+          IDENT@299..300 "b"
+        WHITESPACE@300..301 " "
+        QUESTION2@301..303 "??"
+        WHITESPACE@303..304 " "
+        NAME_REF@304..305
+          IDENT@304..305 "c"
+    SEMICOLON@305..306 ";"
+  WHITESPACE@306..307 "\n"
