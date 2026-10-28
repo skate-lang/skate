@@ -1,0 +1,287 @@
+---
+source: crates/skate-syntax/tests/corpus.rs
+expression: "format!(\"{diagnostics}\\n----- tree -----\\n{}\", parse.debug_tree())"
+input_file: corpus/err/lambda_habits.sk8
+---
+error[E0141]: a lambda's parameters go in parentheses
+  ╭▸ lambda_habits.sk8:1:24
+  │
+1 │ constant a = items.map(x => x * 2);
+  │                        ━ parameter without parentheses
+  │
+  ╰ note: Skate lambdas always write `(x) => …`, even with one parameter.
+help: add parentheses (`skate fix` can apply this)
+  ╭╴
+1 │ constant a = items.map((x) => x * 2);
+  ╰╴                       + +
+
+error[E0141]: a lambda needs `=>` before its body
+  ╭▸ lambda_habits.sk8:2:18
+  │
+2 │ constant b = (x) { return x; };
+  │                  ━ `=>` goes before this
+  │
+  ╰ note: Write `(x) => { … }`.
+help: add `=>` (`skate fix` can apply this)
+  ╭╴
+2 │ constant b = (x) => { return x; };
+  ╰╴                 ++
+
+error[E0141]: `=> {` starts a block, not an object literal
+  ╭▸ lambda_habits.sk8:3:21
+  │
+3 │ constant c = (x) => { id: x };
+  │                     ━ a block starts here
+  │
+  ╰ note: To return an object literal, put it in parentheses: `(x) => ({ id: x })`.
+help: add parentheses (`skate fix` can apply this)
+  ╭╴
+3 │ constant c = (x) => ({ id: x });
+  ╰╴                    +         +
+
+error[E0141]: `=> {` starts a block, not an object literal
+  ╭▸ lambda_habits.sk8:4:21
+  │
+4 │ constant d = (x) => { id, name };
+  │                     ━ a block starts here
+  │
+  ╰ note: To return an object literal, put it in parentheses: `(x) => ({ id: x })`.
+help: add parentheses (`skate fix` can apply this)
+  ╭╴
+4 │ constant d = (x) => ({ id, name });
+  ╰╴                    +            +
+
+error[E0141]: Skate has no `function` keyword: write a lambda
+  ╭▸ lambda_habits.sk8:5:24
+  │
+5 │ constant e = items.map(function (x) { return x; });
+  │                        ━━━━━━━━ not Skate
+  │
+  ╰ note: Write `(x) => { … }`.
+help: write a lambda
+  ╭╴
+5 - constant e = items.map(function (x) { return x; });
+5 + constant e = items.map((x) => { return x; });
+  ╰╴
+
+
+----- tree -----
+SOURCE_FILE@0..220
+  BINDING_DECL@0..35
+    CONSTANT_KW@0..8 "constant"
+    WHITESPACE@8..9 " "
+    IDENT_PAT@9..10
+      NAME@9..10
+        IDENT@9..10 "a"
+    WHITESPACE@10..11 " "
+    EQ@11..12 "="
+    WHITESPACE@12..13 " "
+    CALL_EXPR@13..34
+      FIELD_EXPR@13..22
+        NAME_REF@13..18
+          IDENT@13..18 "items"
+        DOT@18..19 "."
+        NAME_REF@19..22
+          IDENT@19..22 "map"
+      ARG_LIST@22..34
+        L_PAREN@22..23 "("
+        LAMBDA_EXPR@23..33
+          PARAM_LIST@23..24
+            PARAM@23..24
+              IDENT_PAT@23..24
+                NAME@23..24
+                  IDENT@23..24 "x"
+          WHITESPACE@24..25 " "
+          FAT_ARROW@25..27 "=>"
+          WHITESPACE@27..28 " "
+          BIN_EXPR@28..33
+            NAME_REF@28..29
+              IDENT@28..29 "x"
+            WHITESPACE@29..30 " "
+            STAR@30..31 "*"
+            WHITESPACE@31..32 " "
+            LITERAL@32..33
+              INT_NUMBER@32..33 "2"
+        R_PAREN@33..34 ")"
+    SEMICOLON@34..35 ";"
+  WHITESPACE@35..36 "\n"
+  BINDING_DECL@36..67
+    CONSTANT_KW@36..44 "constant"
+    WHITESPACE@44..45 " "
+    IDENT_PAT@45..46
+      NAME@45..46
+        IDENT@45..46 "b"
+    WHITESPACE@46..47 " "
+    EQ@47..48 "="
+    WHITESPACE@48..49 " "
+    LAMBDA_EXPR@49..66
+      PARAM_LIST@49..52
+        L_PAREN@49..50 "("
+        PARAM@50..51
+          IDENT_PAT@50..51
+            NAME@50..51
+              IDENT@50..51 "x"
+        R_PAREN@51..52 ")"
+      WHITESPACE@52..53 " "
+      BLOCK_EXPR@53..66
+        L_CURLY@53..54 "{"
+        WHITESPACE@54..55 " "
+        EXPR_STMT@55..64
+          RETURN_EXPR@55..63
+            RETURN_KW@55..61 "return"
+            WHITESPACE@61..62 " "
+            NAME_REF@62..63
+              IDENT@62..63 "x"
+          SEMICOLON@63..64 ";"
+        WHITESPACE@64..65 " "
+        R_CURLY@65..66 "}"
+    SEMICOLON@66..67 ";"
+  WHITESPACE@67..68 "\n"
+  BINDING_DECL@68..98
+    CONSTANT_KW@68..76 "constant"
+    WHITESPACE@76..77 " "
+    IDENT_PAT@77..78
+      NAME@77..78
+        IDENT@77..78 "c"
+    WHITESPACE@78..79 " "
+    EQ@79..80 "="
+    WHITESPACE@80..81 " "
+    LAMBDA_EXPR@81..97
+      PARAM_LIST@81..84
+        L_PAREN@81..82 "("
+        PARAM@82..83
+          IDENT_PAT@82..83
+            NAME@82..83
+              IDENT@82..83 "x"
+        R_PAREN@83..84 ")"
+      WHITESPACE@84..85 " "
+      FAT_ARROW@85..87 "=>"
+      WHITESPACE@87..88 " "
+      OBJECT_EXPR@88..97
+        L_CURLY@88..89 "{"
+        WHITESPACE@89..90 " "
+        OBJECT_FIELD@90..95
+          NAME_REF@90..92
+            IDENT@90..92 "id"
+          COLON@92..93 ":"
+          WHITESPACE@93..94 " "
+          NAME_REF@94..95
+            IDENT@94..95 "x"
+        WHITESPACE@95..96 " "
+        R_CURLY@96..97 "}"
+    SEMICOLON@97..98 ";"
+  WHITESPACE@98..99 "\n"
+  BINDING_DECL@99..132
+    CONSTANT_KW@99..107 "constant"
+    WHITESPACE@107..108 " "
+    IDENT_PAT@108..109
+      NAME@108..109
+        IDENT@108..109 "d"
+    WHITESPACE@109..110 " "
+    EQ@110..111 "="
+    WHITESPACE@111..112 " "
+    LAMBDA_EXPR@112..131
+      PARAM_LIST@112..115
+        L_PAREN@112..113 "("
+        PARAM@113..114
+          IDENT_PAT@113..114
+            NAME@113..114
+              IDENT@113..114 "x"
+        R_PAREN@114..115 ")"
+      WHITESPACE@115..116 " "
+      FAT_ARROW@116..118 "=>"
+      WHITESPACE@118..119 " "
+      OBJECT_EXPR@119..131
+        L_CURLY@119..120 "{"
+        WHITESPACE@120..121 " "
+        OBJECT_FIELD@121..123
+          NAME_REF@121..123
+            IDENT@121..123 "id"
+        COMMA@123..124 ","
+        WHITESPACE@124..125 " "
+        OBJECT_FIELD@125..129
+          NAME_REF@125..129
+            IDENT@125..129 "name"
+        WHITESPACE@129..130 " "
+        R_CURLY@130..131 "}"
+    SEMICOLON@131..132 ";"
+  WHITESPACE@132..133 "\n"
+  BINDING_DECL@133..184
+    CONSTANT_KW@133..141 "constant"
+    WHITESPACE@141..142 " "
+    IDENT_PAT@142..143
+      NAME@142..143
+        IDENT@142..143 "e"
+    WHITESPACE@143..144 " "
+    EQ@144..145 "="
+    WHITESPACE@145..146 " "
+    CALL_EXPR@146..183
+      FIELD_EXPR@146..155
+        NAME_REF@146..151
+          IDENT@146..151 "items"
+        DOT@151..152 "."
+        NAME_REF@152..155
+          IDENT@152..155 "map"
+      ARG_LIST@155..183
+        L_PAREN@155..156 "("
+        ERROR@156..164
+          IDENT@156..164 "function"
+        WHITESPACE@164..165 " "
+        LAMBDA_EXPR@165..182
+          PARAM_LIST@165..168
+            L_PAREN@165..166 "("
+            PARAM@166..167
+              IDENT_PAT@166..167
+                NAME@166..167
+                  IDENT@166..167 "x"
+            R_PAREN@167..168 ")"
+          WHITESPACE@168..169 " "
+          BLOCK_EXPR@169..182
+            L_CURLY@169..170 "{"
+            WHITESPACE@170..171 " "
+            EXPR_STMT@171..180
+              RETURN_EXPR@171..179
+                RETURN_KW@171..177 "return"
+                WHITESPACE@177..178 " "
+                NAME_REF@178..179
+                  IDENT@178..179 "x"
+              SEMICOLON@179..180 ";"
+            WHITESPACE@180..181 " "
+            R_CURLY@181..182 "}"
+        R_PAREN@182..183 ")"
+    SEMICOLON@183..184 ";"
+  WHITESPACE@184..185 "\n"
+  BINDING_DECL@185..219
+    CONSTANT_KW@185..193 "constant"
+    WHITESPACE@193..194 " "
+    IDENT_PAT@194..195
+      NAME@194..195
+        IDENT@194..195 "f"
+    WHITESPACE@195..196 " "
+    EQ@196..197 "="
+    WHITESPACE@197..198 " "
+    LAMBDA_EXPR@198..218
+      PARAM_LIST@198..201
+        L_PAREN@198..199 "("
+        PARAM@199..200
+          IDENT_PAT@199..200
+            NAME@199..200
+              IDENT@199..200 "x"
+        R_PAREN@200..201 ")"
+      WHITESPACE@201..202 " "
+      FAT_ARROW@202..204 "=>"
+      WHITESPACE@204..205 " "
+      BLOCK_EXPR@205..218
+        L_CURLY@205..206 "{"
+        WHITESPACE@206..207 " "
+        EXPR_STMT@207..216
+          RETURN_EXPR@207..215
+            RETURN_KW@207..213 "return"
+            WHITESPACE@213..214 " "
+            NAME_REF@214..215
+              IDENT@214..215 "x"
+          SEMICOLON@215..216 ";"
+        WHITESPACE@216..217 " "
+        R_CURLY@217..218 "}"
+    SEMICOLON@218..219 ";"
+  WHITESPACE@219..220 "\n"

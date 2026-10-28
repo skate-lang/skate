@@ -21,10 +21,10 @@ use std::ops::Range;
 
 use super::*;
 use crate::error::Fix;
-use crate::parser::CompletedMarker;
 use crate::parser::grammar::items::block_statements;
 use crate::parser::grammar::patterns::pattern;
 use crate::parser::grammar::types::{param_list, ty};
+use crate::parser::{CompletedMarker, Marker};
 
 /// Tokens that can start an expression.
 const EXPR_FIRST: &[SyntaxKind] = &[
@@ -385,6 +385,13 @@ fn primary(p: &mut Parser<'_>) -> Option<CompletedMarker> {
             p.bump_any();
             LITERAL
         }
+        // `x => x + 1`: a parameter without parentheses.
+        IDENT if p.nth(1) == FAT_ARROW => return Some(bare_parameter_habit(p, m)),
+        // `function (x) { … }`: an anonymous JavaScript function.
+        IDENT if p.nth_text(0) == "function" && p.nth(1) == L_PAREN => {
+            m.abandon(p);
+            return Some(function_expression_habit(p));
+        }
         IDENT => {
             p.bump(IDENT);
             let name = m.complete(p, NAME_REF);
@@ -406,7 +413,7 @@ fn primary(p: &mut Parser<'_>) -> Option<CompletedMarker> {
         }
         L_PAREN if is_lambda(p) => {
             m.abandon(p);
-            return Some(lambda_expr(p));
+            return Some(lambda_expr(p, false));
         }
         L_PAREN => {
             p.bump(L_PAREN);
@@ -546,12 +553,16 @@ fn ends_expression(kind: SyntaxKind) -> bool {
 }
 
 /// `(params): ReturnType => body`
+/// `(…) =>`, `(…): T =>`, or `(…) {` (a lambda missing its `=>`: a group
+/// followed by a block is never anything else).
 fn is_lambda(p: &Parser<'_>) -> bool {
     p.matching_offset(0)
-        .is_some_and(|close| matches!(p.nth(close + 1), FAT_ARROW | COLON))
+        .is_some_and(|close| matches!(p.nth(close + 1), FAT_ARROW | COLON | L_CURLY))
 }
 
-fn lambda_expr(p: &mut Parser<'_>) -> CompletedMarker {
+/// `(params): ReturnType => body`. `arrow_explained` when a habit already
+/// reported the missing `=>` (`function (x) { … }`).
+fn lambda_expr(p: &mut Parser<'_>, arrow_explained: bool) -> CompletedMarker {
     let m = p.start();
     param_list(p);
     if p.at(COLON) {
@@ -562,19 +573,145 @@ fn lambda_expr(p: &mut Parser<'_>) -> CompletedMarker {
         }
         ret.complete(p, RET_TYPE);
     }
-    if p.expect(FAT_ARROW, "`=>`") {
-        // A lambda body starts a fresh context.
-        let saved = (p.bindings_allowed, p.ternary_depth);
-        p.bindings_allowed = false;
-        p.ternary_depth = 0;
-        if p.at(L_CURLY) {
-            block_expr(p);
-        } else if !expr(p) {
-            p.error_expected("the function body after `=>`");
+    if p.at(L_CURLY) {
+        if !arrow_explained {
+            let at = p.after_previous().end;
+            p.error(
+                SyntaxError::new(
+                    "E0141",
+                    "a lambda needs `=>` before its body",
+                    p.current_range(),
+                    "`=>` goes before this",
+                )
+                .note("Write `(x) => { … }`.")
+                .fix("add `=>`", at..at, " =>", true),
+            );
         }
-        (p.bindings_allowed, p.ternary_depth) = saved;
+        lambda_body(p);
+    } else if p.expect(FAT_ARROW, "`=>`") {
+        lambda_body(p);
     }
     m.complete(p, LAMBDA_EXPR)
+}
+
+/// What follows a lambda's `=>`: a block or an expression.
+fn lambda_body(p: &mut Parser<'_>) {
+    // A lambda body starts a fresh context.
+    let saved = (p.bindings_allowed, p.ternary_depth);
+    p.bindings_allowed = false;
+    p.ternary_depth = 0;
+    if p.at(L_CURLY) && looks_like_object(p) {
+        object_body_habit(p);
+    } else if p.at(L_CURLY) {
+        block_expr(p);
+    } else if !expr(p) {
+        p.error_expected("the function body after `=>`");
+    }
+    (p.bindings_allowed, p.ternary_depth) = saved;
+}
+
+/// Whether the `{` here opens what can only be an object literal:
+/// `{ id: 1 }`, `{ 'id': 1 }`, `{ id, name }`, `{ id }`. A block never
+/// starts with a name followed by `:` or `,`.
+fn looks_like_object(p: &Parser<'_>) -> bool {
+    match p.nth(1) {
+        IDENT => matches!(p.nth(2), COLON | COMMA | R_CURLY),
+        STRING => p.nth(2) == COLON,
+        _ => false,
+    }
+}
+
+/// `(x) => { id: x }`: `=> {` starts a block, so an object literal needs
+/// parentheses. Parsed as the object.
+fn object_body_habit(p: &mut Parser<'_>) {
+    let open = p.current_range();
+    let mut error = SyntaxError::new(
+        "E0141",
+        "`=> {` starts a block, not an object literal",
+        open.clone(),
+        "a block starts here",
+    )
+    .note("To return an object literal, put it in parentheses: `(x) => ({ id: x })`.");
+    if let Some(close) = p.matching_offset(0) {
+        let end = p.nth_range(close).end;
+        error.fixes.push(Fix {
+            message: "add parentheses".to_string(),
+            edits: vec![
+                (open.start..open.start, "(".to_string()),
+                (end..end, ")".to_string()),
+            ],
+            mechanical: true,
+        });
+    }
+    p.error(error);
+    let m = p.start();
+    object_body(p);
+    m.complete(p, OBJECT_EXPR);
+}
+
+/// `x => x + 1`: Skate always puts parameters in parentheses. `m` is the
+/// primary's marker, at the parameter.
+fn bare_parameter_habit(p: &mut Parser<'_>, m: Marker) -> CompletedMarker {
+    let range = p.current_range();
+    let mut error = SyntaxError::new(
+        "E0141",
+        "a lambda's parameters go in parentheses",
+        range.clone(),
+        "parameter without parentheses",
+    )
+    .note("Skate lambdas always write `(x) => …`, even with one parameter.");
+    error.fixes.push(Fix {
+        message: "add parentheses".to_string(),
+        edits: vec![
+            (range.start..range.start, "(".to_string()),
+            (range.end..range.end, ")".to_string()),
+        ],
+        mechanical: true,
+    });
+    p.error(error);
+    let list = p.start();
+    let param = p.start();
+    let pattern = p.start();
+    let name = p.start();
+    p.bump(IDENT);
+    name.complete(p, NAME);
+    pattern.complete(p, IDENT_PAT);
+    param.complete(p, PARAM);
+    list.complete(p, PARAM_LIST);
+    p.bump(FAT_ARROW);
+    lambda_body(p);
+    m.complete(p, LAMBDA_EXPR)
+}
+
+/// `function (x) { … }`: an anonymous JavaScript function, parsed as the
+/// lambda it would be.
+fn function_expression_habit(p: &mut Parser<'_>) -> CompletedMarker {
+    let keyword = p.current_range();
+    let mut error = SyntaxError::new(
+        "E0141",
+        "Skate has no `function` keyword: write a lambda",
+        keyword.clone(),
+        "not Skate",
+    )
+    .note("Write `(x) => { … }`.");
+    if let Some(close) = p.matching_offset(1)
+        && p.nth(close + 1) == L_CURLY
+    {
+        let at = p.nth_range(close).end;
+        error.fixes.push(Fix {
+            message: "write a lambda".to_string(),
+            edits: vec![
+                (keyword.start..p.nth_range(1).start, String::new()),
+                (at..at, " =>".to_string()),
+            ],
+            mechanical: false,
+        });
+    }
+    p.error(error);
+    let junk = p.start();
+    p.bump(IDENT);
+    junk.complete(p, ERROR);
+    lambda_expr(p, true)
 }
 
 /// `{ statements }`

@@ -57,7 +57,6 @@ fn leaves_code_it_cant_safely_fix_alone() {
     // Each of these once got a "missing `;`" or "missing `,`" fix that
     // split the code.
     for text in [
-        "constant a = items.map(x => x + 1);\n",
         "constant b = 'it's fine';\n",
         "constant c = (a) ? b;\n",
         "constant f = () => {\n    echo 'hi';\n};\n",
@@ -66,6 +65,18 @@ fn leaves_code_it_cant_safely_fix_alone() {
     ] {
         assert_eq!(fixed(text), text);
     }
+}
+
+#[test]
+fn rewrites_lambda_habits() {
+    assert_eq!(
+        fixed("constant a = items.map(x => x + 1);\n"),
+        "constant a = items.map((x) => x + 1);\n"
+    );
+    assert_eq!(
+        fixed("constant c = (x) => { id: x };\n"),
+        "constant c = (x) => ({ id: x });\n"
+    );
 }
 
 #[test]

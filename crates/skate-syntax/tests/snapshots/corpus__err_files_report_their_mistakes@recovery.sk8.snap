@@ -3,11 +3,17 @@ source: crates/skate-syntax/tests/corpus.rs
 expression: "format!(\"{diagnostics}\\n----- tree -----\\n{}\", parse.debug_tree())"
 input_file: corpus/err/recovery.sk8
 ---
-error[E0100]: expected `,` or `)`, found `=>`
-  ╭▸ recovery.sk8:1:26
+error[E0141]: a lambda's parameters go in parentheses
+  ╭▸ recovery.sk8:1:24
   │
 1 │ constant a = items.map(x => x + 1);
-  ╰╴                         ━━ unexpected here
+  │                        ━ parameter without parentheses
+  │
+  ╰ note: Skate lambdas always write `(x) => …`, even with one parameter.
+help: add parentheses (`skate fix` can apply this)
+  ╭╴
+1 │ constant a = items.map((x) => x + 1);
+  ╰╴                       + +
 
 error[E0100]: expected `:` and the other branch, found `;`
   ╭▸ recovery.sk8:2:21
@@ -87,17 +93,23 @@ SOURCE_FILE@0..254
           IDENT@19..22 "map"
       ARG_LIST@22..34
         L_PAREN@22..23 "("
-        NAME_REF@23..24
-          IDENT@23..24 "x"
-        WHITESPACE@24..25 " "
-        ERROR@25..33
+        LAMBDA_EXPR@23..33
+          PARAM_LIST@23..24
+            PARAM@23..24
+              IDENT_PAT@23..24
+                NAME@23..24
+                  IDENT@23..24 "x"
+          WHITESPACE@24..25 " "
           FAT_ARROW@25..27 "=>"
           WHITESPACE@27..28 " "
-          IDENT@28..29 "x"
-          WHITESPACE@29..30 " "
-          PLUS@30..31 "+"
-          WHITESPACE@31..32 " "
-          INT_NUMBER@32..33 "1"
+          BIN_EXPR@28..33
+            NAME_REF@28..29
+              IDENT@28..29 "x"
+            WHITESPACE@29..30 " "
+            PLUS@30..31 "+"
+            WHITESPACE@31..32 " "
+            LITERAL@32..33
+              INT_NUMBER@32..33 "1"
         R_PAREN@33..34 ")"
     SEMICOLON@34..35 ";"
   WHITESPACE@35..36 "\n"
