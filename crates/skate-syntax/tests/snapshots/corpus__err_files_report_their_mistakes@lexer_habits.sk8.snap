@@ -169,9 +169,22 @@ help: use a template literal
 13 + constant doc = `A docstring.`;
    ╰╴
 
+error[E0138]: Skate joins strings with `+`, not `.`
+   ╭▸ lexer_habits.sk8:14:19
+   │
+14 │ constant y = point.5;
+   │                   ━ use `+`
+   │
+   ╰ note: `.` reads a field. To join strings write `first + second`, or put the values in a template: `` `{first}{second}` ``.
+help: use `+`
+   ╭╴
+14 - constant y = point.5;
+14 + constant y = point+5;
+   ╰╴
+
 
 ----- tree -----
-SOURCE_FILE@0..335
+SOURCE_FILE@0..357
   BINDING_DECL@0..57
     COMMENT@0..20 "#!/usr/bin/env skate"
     WHITESPACE@20..21 "\n"
@@ -343,3 +356,21 @@ SOURCE_FILE@0..335
       STRING@315..333 "\"\"\"A docstring.\"\"\""
     SEMICOLON@333..334 ";"
   WHITESPACE@334..335 "\n"
+  BINDING_DECL@335..356
+    CONSTANT_KW@335..343 "constant"
+    WHITESPACE@343..344 " "
+    IDENT_PAT@344..345
+      NAME@344..345
+        IDENT@344..345 "y"
+    WHITESPACE@345..346 " "
+    EQ@346..347 "="
+    WHITESPACE@347..348 " "
+    BIN_EXPR@348..355
+      NAME_REF@348..353
+        IDENT@348..353 "point"
+      ERROR@353..354
+        DOT@353..354 "."
+      LITERAL@354..355
+        INT_NUMBER@354..355 "5"
+    SEMICOLON@355..356 ";"
+  WHITESPACE@356..357 "\n"

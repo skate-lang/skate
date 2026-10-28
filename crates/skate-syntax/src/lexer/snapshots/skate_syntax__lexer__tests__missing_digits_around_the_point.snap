@@ -1,12 +1,29 @@
 ---
 source: crates/skate-syntax/src/lexer/tests.rs
-expression: "dump(\"1. + .5\")"
+expression: "dump(\"1. + .5 x.5 f().5 a[0].5\")"
 ---
 FRACTION_NUMBER "1."
 WHITESPACE " "
 PLUS "+"
 WHITESPACE " "
 FRACTION_NUMBER ".5"
+WHITESPACE " "
+IDENT "x"
+DOT "."
+INT_NUMBER "5"
+WHITESPACE " "
+IDENT "f"
+L_PAREN "("
+R_PAREN ")"
+DOT "."
+INT_NUMBER "5"
+WHITESPACE " "
+IDENT "a"
+L_BRACK "["
+INT_NUMBER "0"
+R_BRACK "]"
+DOT "."
+INT_NUMBER "5"
 error E0010 at 0..2: a number needs a digit after the decimal point
   fix (mechanical): write `1.0` — 2..2 => "0"
 error E0010 at 5..7: a number needs a digit before the decimal point

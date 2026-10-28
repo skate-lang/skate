@@ -114,7 +114,7 @@ fn leading_zeros() {
 
 #[test]
 fn missing_digits_around_the_point() {
-    insta::assert_snapshot!(dump("1. + .5"));
+    insta::assert_snapshot!(dump("1. + .5 x.5 f().5 a[0].5"));
 }
 
 #[test]

@@ -210,7 +210,12 @@ impl<'a> Lexer<'a> {
             '\'' | '"' => self.string(start, c),
             '‘' | '’' | '“' | '”' | '«' | '»' => self.curly_string(start, c),
             '0'..='9' => self.number(start),
-            '.' if self.peek_at(1).is_some_and(|c| c.is_ascii_digit()) => {
+            // Right after a name or a closing bracket, `x.5` is a field
+            // access gone wrong, not a number.
+            '.' if self.peek_at(1).is_some_and(|c| c.is_ascii_digit())
+                && !self.text[..start]
+                    .ends_with(|c: char| is_wordlike(c) || c == ')' || c == ']') =>
+            {
                 self.leading_dot_number(start)
             }
             '$' | '@' => self.sigil_name(start, c),
