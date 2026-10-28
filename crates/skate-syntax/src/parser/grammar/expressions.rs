@@ -192,6 +192,8 @@ pub(super) fn postfix_condition(p: &mut Parser<'_>) {
 }
 
 fn condition_with(p: &mut Parser<'_>, bindings: bool) {
+    // `if` or `while`, for the messages.
+    let keyword = p.previous_text();
     let m = p.start();
     let saved = (p.bindings_allowed, p.ternary_depth);
     p.bindings_allowed = bindings;
@@ -212,7 +214,11 @@ fn condition_with(p: &mut Parser<'_>, bindings: bool) {
                 start..end,
                 "needs parentheses",
             )
-            .note("Write `if (condition) { … }`.");
+            .note(if bindings {
+                format!("Write `{keyword} (condition) {{ … }}`.")
+            } else {
+                "Write `return x if (condition);`.".to_string()
+            });
             error.fixes.push(Fix {
                 message: "add parentheses".to_string(),
                 edits: vec![(start..start, "(".to_string()), (end..end, ")".to_string())],
@@ -1504,8 +1510,9 @@ fn cast_habit(p: &mut Parser<'_>, lhs: CompletedMarker) {
             "E0119",
             "Skate has no casts",
             range,
-            "`as` only renames (imports, destructuring, parameters)",
+            "cast",
         )
+        .note("`as` only renames: imported names, destructured fields and parameters.")
         .note("To check a value's type and use it as that type, bind it in a condition: `if (x is admin: Admin) { … }`."),
     );
     let m = lhs.precede(p);

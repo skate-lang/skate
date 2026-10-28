@@ -650,6 +650,19 @@ fn expr_stmt(p: &mut Parser<'_>) {
             p.error_expected("a value to assign");
             super::skip_to_statement_end(p);
         }
+        if p.at(IF_KW) {
+            let start = p.current_range().start;
+            opt_postfix_if(p);
+            p.error(
+                SyntaxError::new(
+                    "E0145",
+                    "a postfix `if` can't guard an assignment",
+                    start..p.after_previous().end,
+                    "postfix `if`",
+                )
+                .note("A postfix `if` guards `return`, `fail`, `break` or `continue`: `return x if (done);`. To assign conditionally, use an `if` block: `if (ready) { count += 1; }`."),
+            );
+        }
         semicolon(p, errors_before);
         m.complete(p, ASSIGN_STMT);
         return;
@@ -862,7 +875,9 @@ fn for_stmt(p: &mut Parser<'_>) {
             SyntaxError::new(
                 "E0132",
                 "Skate has no C-style `for` loop",
-                p.current_range(),
+                p.matching_offset(0).map_or(p.current_range(), |close| {
+                    p.current_range().start..p.nth_range(close).end
+                }),
                 "`for (init; condition; step)` isn't Skate",
             )
             .note("Loop over a collection or range with `for (constant item in items) { … }`, or use `while (condition) { … }`."),
