@@ -142,6 +142,16 @@ fn is_ident_continue(c: char) -> bool {
     c.is_ascii_alphanumeric() || c == '_'
 }
 
+/// A character as it should appear in a message: itself when it's
+/// visible, escaped otherwise.
+fn printable(c: char) -> String {
+    if c.is_control() {
+        c.escape_debug().to_string()
+    } else {
+        c.to_string()
+    }
+}
+
 /// Characters that look like part of a name, including non-ASCII letters
 /// (which are an error, but should stay inside one token).
 fn is_wordlike(c: char) -> bool {
@@ -227,7 +237,7 @@ impl<'a> Lexer<'a> {
                 "E0016",
                 "`&` on its own isn't an operator in Skate",
                 range.clone(),
-                "",
+                "bitwise operator",
             )
             .note("Skate has no bitwise operators; logical \"and\" is `&&`.")
             .fix("use `&&` for logical \"and\"", range, "&&", false),
@@ -235,12 +245,12 @@ impl<'a> Lexer<'a> {
                 "E0016",
                 format!("`{c}` isn't an operator in Skate"),
                 range,
-                "",
+                "bitwise operator",
             )
             .note("Skate has no bitwise operators."),
             _ => SyntaxError::new(
                 "E0001",
-                format!("unexpected character `{}`", c.escape_debug()),
+                format!("unexpected character `{}`", printable(c)),
                 range,
                 "not part of any Skate token",
             ),
@@ -341,7 +351,7 @@ impl<'a> Lexer<'a> {
                 "E0013",
                 "Skate comments start with `//`, not `#`",
                 start..self.pos,
-                "",
+                "`#` comment",
             )
             .fix("use `//`", start..start + 1, "//", true),
         );
@@ -459,7 +469,7 @@ impl<'a> Lexer<'a> {
                 "E0010",
                 "a number needs a digit before the decimal point",
                 start..self.pos,
-                "",
+                "missing digit",
             )
             .fix(format!("write `0{text}`"), start..start, "0", true),
         );
@@ -478,7 +488,7 @@ impl<'a> Lexer<'a> {
                             "E0008",
                             format!("number prefixes are lowercase: `0{lower}`, not `0{prefix}`"),
                             start..self.pos,
-                            "",
+                            "uppercase prefix",
                         )
                         .fix(
                             format!("write `0{lower}`"),
@@ -527,7 +537,7 @@ impl<'a> Lexer<'a> {
                     "E0010",
                     "a number needs a digit after the decimal point",
                     start..self.pos,
-                    "",
+                    "missing digit",
                 )
                 .fix(format!("write `{text}0`"), self.pos..self.pos, "0", true),
             );

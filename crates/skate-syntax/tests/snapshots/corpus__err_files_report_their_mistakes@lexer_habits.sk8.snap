@@ -1,0 +1,171 @@
+---
+source: crates/skate-syntax/tests/corpus.rs
+expression: "format!(\"{diagnostics}\\n----- tree -----\\n{}\", parse.debug_tree())"
+input_file: corpus/err/lexer_habits.sk8
+---
+error[E0013]: Skate comments start with `//`, not `#`
+  ╭▸ lexer_habits.sk8:1:1
+  │
+1 │ # a hash comment
+  │ ━━━━━━━━━━━━━━━━ `#` comment
+  ╰╴
+help: use `//` (`skate fix` can apply this)
+  ╭╴
+1 - # a hash comment
+1 + // a hash comment
+  ╰╴
+
+error[E0010]: a number needs a digit before the decimal point
+  ╭▸ lexer_habits.sk8:2:17
+  │
+2 │ constant half = .5;
+  │                 ━━ missing digit
+  ╰╴
+help: write `0.5` (`skate fix` can apply this)
+  ╭╴
+2 │ constant half = 0.5;
+  ╰╴                +
+
+error[E0010]: a number needs a digit after the decimal point
+  ╭▸ lexer_habits.sk8:3:18
+  │
+3 │ constant whole = 1.;
+  │                  ━━ missing digit
+  ╰╴
+help: write `1.0` (`skate fix` can apply this)
+  ╭╴
+3 │ constant whole = 1.0;
+  ╰╴                   +
+
+error[E0016]: `^` isn't an operator in Skate
+  ╭▸ lexer_habits.sk8:4:23
+  │
+4 │ constant mask = flags ^ 1;
+  │                       ━ bitwise operator
+  │
+  ╰ note: Skate has no bitwise operators.
+
+error[E0016]: `~` isn't an operator in Skate
+  ╭▸ lexer_habits.sk8:5:20
+  │
+5 │ constant flipped = ~flags;
+  │                    ━ bitwise operator
+  │
+  ╰ note: Skate has no bitwise operators.
+
+error[E0001]: unexpected character `\`
+  ╭▸ lexer_habits.sk8:6:19
+  │
+6 │ constant path = a \ b;
+  ╰╴                  ━ not part of any Skate token
+
+error[E0008]: number prefixes are lowercase: `0x`, not `0X`
+  ╭▸ lexer_habits.sk8:7:16
+  │
+7 │ constant hex = 0XFF;
+  │                ━━ uppercase prefix
+  ╰╴
+help: write `0x` (`skate fix` can apply this)
+  ╭╴
+7 - constant hex = 0XFF;
+7 + constant hex = 0xFF;
+  ╰╴
+
+
+----- tree -----
+SOURCE_FILE@0..156
+  BINDING_DECL@0..36
+    COMMENT@0..16 "# a hash comment"
+    WHITESPACE@16..17 "\n"
+    CONSTANT_KW@17..25 "constant"
+    WHITESPACE@25..26 " "
+    IDENT_PAT@26..30
+      NAME@26..30
+        IDENT@26..30 "half"
+    WHITESPACE@30..31 " "
+    EQ@31..32 "="
+    WHITESPACE@32..33 " "
+    LITERAL@33..35
+      FRACTION_NUMBER@33..35 ".5"
+    SEMICOLON@35..36 ";"
+  WHITESPACE@36..37 "\n"
+  BINDING_DECL@37..57
+    CONSTANT_KW@37..45 "constant"
+    WHITESPACE@45..46 " "
+    IDENT_PAT@46..51
+      NAME@46..51
+        IDENT@46..51 "whole"
+    WHITESPACE@51..52 " "
+    EQ@52..53 "="
+    WHITESPACE@53..54 " "
+    LITERAL@54..56
+      FRACTION_NUMBER@54..56 "1."
+    SEMICOLON@56..57 ";"
+  WHITESPACE@57..58 "\n"
+  BINDING_DECL@58..79
+    CONSTANT_KW@58..66 "constant"
+    WHITESPACE@66..67 " "
+    IDENT_PAT@67..71
+      NAME@67..71
+        IDENT@67..71 "mask"
+    WHITESPACE@71..72 " "
+    EQ@72..73 "="
+    WHITESPACE@73..74 " "
+    NAME_REF@74..79
+      IDENT@74..79 "flags"
+  WHITESPACE@79..80 " "
+  ERROR@80..81
+    ERROR@80..81 "^"
+  WHITESPACE@81..82 " "
+  EXPR_STMT@82..84
+    LITERAL@82..83
+      INT_NUMBER@82..83 "1"
+    SEMICOLON@83..84 ";"
+  WHITESPACE@84..85 "\n"
+  BINDING_DECL@85..111
+    CONSTANT_KW@85..93 "constant"
+    WHITESPACE@93..94 " "
+    IDENT_PAT@94..101
+      NAME@94..101
+        IDENT@94..101 "flipped"
+    WHITESPACE@101..102 " "
+    EQ@102..103 "="
+    WHITESPACE@103..104 " "
+    ERROR@104..110
+      ERROR@104..105 "~"
+      IDENT@105..110 "flags"
+    SEMICOLON@110..111 ";"
+  WHITESPACE@111..112 "\n"
+  BINDING_DECL@112..129
+    CONSTANT_KW@112..120 "constant"
+    WHITESPACE@120..121 " "
+    IDENT_PAT@121..125
+      NAME@121..125
+        IDENT@121..125 "path"
+    WHITESPACE@125..126 " "
+    EQ@126..127 "="
+    WHITESPACE@127..128 " "
+    NAME_REF@128..129
+      IDENT@128..129 "a"
+  WHITESPACE@129..130 " "
+  ERROR@130..131
+    ERROR@130..131 "\\"
+  WHITESPACE@131..132 " "
+  EXPR_STMT@132..134
+    NAME_REF@132..133
+      IDENT@132..133 "b"
+    SEMICOLON@133..134 ";"
+  WHITESPACE@134..135 "\n"
+  BINDING_DECL@135..155
+    CONSTANT_KW@135..143 "constant"
+    WHITESPACE@143..144 " "
+    IDENT_PAT@144..147
+      NAME@144..147
+        IDENT@144..147 "hex"
+    WHITESPACE@147..148 " "
+    EQ@148..149 "="
+    WHITESPACE@149..150 " "
+    LITERAL@150..154
+      INT_NUMBER@150..154 "0XFF"
+    SEMICOLON@154..155 ";"
+  WHITESPACE@155..156 "\n"
