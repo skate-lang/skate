@@ -446,10 +446,17 @@ module.exports = grammar({
     // whitespace and `//` inside it aren't taken as extras.
     // ---------------------------------------------------------------
 
+    // The label may be separated from the backtick (`sql `…``): nothing
+    // else can follow a name that way.
     template_literal: ($) =>
-      seq(field('start', $.template_start), optional($.template_content), '`'),
+      seq(
+        optional(field('label', $.identifier)),
+        field('start', $.template_start),
+        optional($.template_content),
+        '`',
+      ),
 
-    template_start: (_) => token(seq(optional(/[A-Za-z_][A-Za-z0-9_]*/), '`')),
+    template_start: (_) => '`',
 
     template_content: ($) =>
       repeat1(

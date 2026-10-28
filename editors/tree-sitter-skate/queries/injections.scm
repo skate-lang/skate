@@ -4,13 +4,13 @@
 ; (Zed needs a different shape; see queries/zed/injections.scm.)
 
 ((template_literal
-   start: (template_start) @_start
+   label: (identifier) @_label
    (template_content) @injection.content)
- (#match? @_start "^sql`")
+ (#eq? @_label "sql")
  (#set! injection.language "sql"))
 
 ((template_literal
-   start: (template_start) @_start
+   label: (identifier) @_label
    (template_content) @injection.content)
- (#match? @_start "^html`")
+ (#eq? @_label "html")
  (#set! injection.language "html"))

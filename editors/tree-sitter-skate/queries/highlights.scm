@@ -12,6 +12,7 @@
 
 ; Templates: the label and backticks, text, and holes
 (template_start) @string.special
+(template_literal label: (identifier) @string.special)
 (template_literal "`" @string.special)
 (template_fragment) @string
 (template_placeholder) @string.special.symbol

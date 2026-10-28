@@ -29,6 +29,7 @@ constant q = sql`SELECT * FROM users WHERE id = {id} AND created > {$since}`;
   (binding_declaration
     (identifier)
     (template_literal
+      (identifier)
       (template_start)
       (template_content
         (template_fragment)
@@ -49,6 +50,7 @@ constant h = html`<ul>{items.map((i) => html`<li>{i}</li>`)}</ul>`;
   (binding_declaration
     (identifier)
     (template_literal
+      (identifier)
       (template_start)
       (template_content
         (template_fragment)
@@ -64,6 +66,7 @@ constant h = html`<ul>{items.map((i) => html`<li>{i}</li>`)}</ul>`;
                   (parameter
                     (identifier)))
                 (template_literal
+                  (identifier)
                   (template_start)
                   (template_content
                     (template_fragment)
@@ -84,6 +87,7 @@ constant l = html`<a href="http://example.com"> {name} // text</a>`;
   (binding_declaration
     (identifier)
     (template_literal
+      (identifier)
       (template_start)
       (template_content
         (template_fragment)
@@ -112,4 +116,21 @@ constant e = `tick \` brace \{ slash \\ path C:\new`;
         (template_fragment)
         (escape_sequence)
         (template_fragment)
+        (template_fragment)))))
+
+================================================================================
+label separated from the backtick
+================================================================================
+
+constant q = sql `SELECT 1`;
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (binding_declaration
+    pattern: (identifier)
+    value: (template_literal
+      label: (identifier)
+      start: (template_start)
+      (template_content
         (template_fragment)))))
