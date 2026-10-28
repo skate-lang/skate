@@ -571,15 +571,16 @@ fn is_rhs(p: &mut Parser<'_>) {
 /// Whether the `?` at the current position starts a ternary: a `:`
 /// follows before the end of the expression.
 fn ternary_follows(p: &Parser<'_>) -> bool {
-    let mut depth = 0usize;
     let mut n = 1;
     loop {
         match p.nth(n) {
-            EOF | SEMICOLON => return false,
-            L_PAREN | L_BRACK | L_CURLY | HOLE_START => depth += 1,
-            R_PAREN | R_BRACK | R_CURLY | HOLE_END | COMMA if depth == 0 => return false,
-            R_PAREN | R_BRACK | R_CURLY | HOLE_END => depth -= 1,
-            COLON if depth == 0 => return true,
+            EOF | SEMICOLON | R_PAREN | R_BRACK | R_CURLY | HOLE_END | COMMA => return false,
+            // Skip a whole group; an unclosed one ends the expression.
+            L_PAREN | L_BRACK | L_CURLY | HOLE_START => match p.matching_offset(n) {
+                Some(close) => n = close,
+                None => return false,
+            },
+            COLON => return true,
             _ => {}
         }
         n += 1;
@@ -687,19 +688,20 @@ fn argument(p: &mut Parser<'_>) -> bool {
 /// Whether the argument starting here is a type rather than a value:
 /// `User[]`, `string | null`, `'a' | 'b'`.
 fn is_type_argument(p: &Parser<'_>) -> bool {
-    let mut depth = 0usize;
     let mut n = 0;
     loop {
         let kind = p.nth(n);
-        if depth == 0 && n > 0 && kind == L_BRACK && p.nth(n + 1) == R_BRACK {
+        if n > 0 && kind == L_BRACK && p.nth(n + 1) == R_BRACK {
             return true;
         }
         match kind {
-            EOF => return false,
-            L_PAREN | L_BRACK | L_CURLY => depth += 1,
-            R_PAREN | COMMA if depth == 0 => return false,
-            R_PAREN | R_BRACK | R_CURLY => depth = depth.saturating_sub(1),
-            PIPE if depth == 0 => return true,
+            EOF | R_PAREN | COMMA => return false,
+            // Skip a whole group; an unclosed one ends the argument.
+            L_PAREN | L_BRACK | L_CURLY => match p.matching_offset(n) {
+                Some(close) => n = close,
+                None => return false,
+            },
+            PIPE => return true,
             _ => {}
         }
         n += 1;
