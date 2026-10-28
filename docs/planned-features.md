@@ -1,0 +1,78 @@
+# Planned features
+
+What Skate doesn't have yet. [`language.md`](language.md) describes the
+language as currently designed; this file lists what comes after it.
+
+- **Planned** features are part of Skate's direction: they will be
+  designed and built, though the details may not be settled yet.
+- **Possible** features have been considered but not committed to. Each
+  one waits for real Skate code to show whether it's needed. Following
+  "strict first, loosen later", adding any of them would only make more
+  code valid.
+
+## Planned
+
+- **Compiled mode.** Native binaries for general-purpose and systems
+  programming, built by `skate build` from a `main` entry point, most
+  likely through Cranelift. Still to design: the memory model.
+- **Running a file as a script.** `skate run file.sk8` runs a file once on
+  the web-mode interpreter, for migrations, scheduled jobs and admin
+  commands (PHP's command-line role).
+- **The request pipeline.** Routing with static route tables and
+  `:name` patterns checked against the handler's parameters, typed
+  middleware (for example, authentication producing a context with a
+  `user`), and sessions (the current direction: read-only unless a route
+  declares that it writes them).
+- **Constrained types.** `type Percent = integer where (value >= 0 && value <= 100);`
+  (see [`language.md`](language.md#constrained-types-later)).
+- **Long-lived connections and background jobs.** WebSockets and
+  server-sent events on top of streaming output, and jobs run by a worker
+  from a database-backed queue.
+- **Isolated test databases.** A way for tests to get their own database,
+  both for handlers called with a test context and for running `main` end
+  to end.
+- **Project initialisation.** How a new project is created: directory
+  layout, a starter entry point, configuration.
+- **Doc comments**, probably `///`.
+
+## Possible
+
+- **External parameter labels.** A parameter with one name for callers and
+  another for the body: `(piece: Piece, from as start: Square, to as end: Square) => …`,
+  called as `move(piece, from = a2, to = a4)`. Since named arguments make
+  parameter names part of a function's interface, labels would also let
+  you rename the local name without breaking callers. Precedent: Swift,
+  Gleam.
+- **Field defaults in type declarations.**
+  `type Settings = { theme: string = 'light', pageSize: integer = 20 };`,
+  so that `Settings({ pageSize: 50 })` fills in the missing fields.
+- **A pipeline operator** (`|>`, as in Elixir, F# and PHP 8.5) for
+  left-to-right chaining of free functions: `count |> s16 |> format`.
+- **Narrowing constants and parameters.** Since they can't be reassigned,
+  `if (payment is Card) { payment.lastFour }` would be sound (Kotlin's
+  smart casts). Today a test binds a new name:
+  `if (payment is card: Card) { card.lastFour }`.
+- **`is` bindings in ternaries:** `(person is admin: Admin) ? admin.name : 'guest'`.
+- **A shorthand for `Result`**, probably errors first:
+  `(NotFound | DatabaseError)!User` (as in Zig).
+- **Distinct types.** `type UserId = distinct integer;` would be a new
+  nominal type that keeps `integer`'s operations but doesn't mix with
+  other integers, without a `.value` field (as in Odin).
+- **Conversions for your own types through `TypeName(value)`**, with a
+  conversion hook. Today `TypeName(value)` only constructs, and
+  conversions are named functions such as `Fahrenheit.fromCelsius(c)`.
+- **Automatic lossless widening** between number types (`s32` to `s64`).
+- **Type suffixes on number literals** (`0xFFu8`, `3.14f32`), if
+  annotations get tedious.
+- **`not`** as a word for boolean negation, if `== false` reads badly in
+  practice. (`!` won't be added: it's too easy to miss when reading.)
+- **Visibility beyond `export`** (`public` and `private` are reserved), for
+  example types that can only be built through a validating function
+  (`Email.parse`).
+- **Type operators** such as `typeof`, `Pick` and `Omit` (`typeof` is
+  reserved), if public and private variants of a type become tedious.
+- **Components in HTML templates** (`<UserCard user={user} />`). PascalCase
+  tags are reserved; today templates compose by calling functions that
+  return `Html`.
+- **Schemas as values** (`Schema<$T>`), for functions that take a schema
+  rather than a type.

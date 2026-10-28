@@ -6,7 +6,8 @@ strict static typing. It is at an early stage: you can write Skate, with
 support for Zed and VS Code, but programs don't run yet.
 
 [`docs/language.md`](docs/language.md) describes the language as it's
-currently designed.
+currently designed, and [`docs/planned-features.md`](docs/planned-features.md)
+lists what's planned or being considered.
 
 ## Layout
 
