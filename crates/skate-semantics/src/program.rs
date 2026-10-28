@@ -11,7 +11,7 @@ include!(concat!(env!("OUT_DIR"), "/std_files.rs"));
 #[derive(Debug, Clone)]
 pub struct FileInfo {
     pub id: FileId,
-    /// The dotted path other files import it by: `lib.users`, `std.http`.
+    /// The dotted path other files import it by: `lib.users`, `@skate.http`.
     pub module: String,
     pub is_std: bool,
     /// A `*.test.sk8` file: may contain top-level calls; can't be imported.

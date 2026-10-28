@@ -46,8 +46,8 @@ fn rewrites_habits() {
         "constant u = try loadUser(id);\n"
     );
     assert_eq!(
-        fixed("import std.html { html };\n"),
-        "import std.html [ html ];\n"
+        fixed("import @skate.html { html };\n"),
+        "import @skate.html [ html ];\n"
     );
     assert_eq!(fixed("constant x = .5;\n"), "constant x = 0.5;\n");
 }

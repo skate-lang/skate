@@ -4,16 +4,16 @@ expression: "format!(\"{diagnostics}\\n----- tree -----\\n{}\", parse.debug_tree
 input_file: corpus/err/import_braces.sk8
 ---
 error[E0102]: imported names go in square brackets
-  ╭▸ import_braces.sk8:1:17
+  ╭▸ import_braces.sk8:1:20
   │
-1 │ import std.http { Request, Response };
-  │                 ━ use `[` here
+1 │ import @skate.http { Request, Response };
+  │                    ━ use `[` here
   │
   ╰ note: Skate writes the names after the path in square brackets: `import lib.users [User, findUser];`.
 help: use square brackets (`skate fix` can apply this)
   ╭╴
-1 - import std.http { Request, Response };
-1 + import std.http [ Request, Response ];
+1 - import @skate.http { Request, Response };
+1 + import @skate.http [ Request, Response ];
   ╰╴
 
 error[E0148]: expected the imported names in `[ ]`, found `;`
@@ -26,40 +26,40 @@ error[E0148]: expected the imported names in `[ ]`, found `;`
 
 
 ----- tree -----
-SOURCE_FILE@0..57
-  IMPORT_DECL@0..38
+SOURCE_FILE@0..60
+  IMPORT_DECL@0..41
     IMPORT_KW@0..6 "import"
     WHITESPACE@6..7 " "
-    IMPORT_PATH@7..15
-      NAME@7..10
-        IDENT@7..10 "std"
-      DOT@10..11 "."
-      NAME@11..15
-        IDENT@11..15 "http"
-    WHITESPACE@15..16 " "
-    IMPORT_LIST@16..37
-      L_CURLY@16..17 "{"
-      WHITESPACE@17..18 " "
-      IMPORT_ITEM@18..25
-        NAME_REF@18..25
-          IDENT@18..25 "Request"
-      COMMA@25..26 ","
-      WHITESPACE@26..27 " "
-      IMPORT_ITEM@27..35
-        NAME_REF@27..35
-          IDENT@27..35 "Response"
-      WHITESPACE@35..36 " "
-      R_CURLY@36..37 "}"
-    SEMICOLON@37..38 ";"
-  WHITESPACE@38..39 "\n"
-  IMPORT_DECL@39..56
-    IMPORT_KW@39..45 "import"
-    WHITESPACE@45..46 " "
-    IMPORT_PATH@46..55
-      NAME@46..49
-        IDENT@46..49 "lib"
-      DOT@49..50 "."
-      NAME@50..55
-        IDENT@50..55 "users"
-    SEMICOLON@55..56 ";"
-  WHITESPACE@56..57 "\n"
+    IMPORT_PATH@7..18
+      NAME@7..13
+        HOOK_NAME@7..13 "@skate"
+      DOT@13..14 "."
+      NAME@14..18
+        IDENT@14..18 "http"
+    WHITESPACE@18..19 " "
+    IMPORT_LIST@19..40
+      L_CURLY@19..20 "{"
+      WHITESPACE@20..21 " "
+      IMPORT_ITEM@21..28
+        NAME_REF@21..28
+          IDENT@21..28 "Request"
+      COMMA@28..29 ","
+      WHITESPACE@29..30 " "
+      IMPORT_ITEM@30..38
+        NAME_REF@30..38
+          IDENT@30..38 "Response"
+      WHITESPACE@38..39 " "
+      R_CURLY@39..40 "}"
+    SEMICOLON@40..41 ";"
+  WHITESPACE@41..42 "\n"
+  IMPORT_DECL@42..59
+    IMPORT_KW@42..48 "import"
+    WHITESPACE@48..49 " "
+    IMPORT_PATH@49..58
+      NAME@49..52
+        IDENT@49..52 "lib"
+      DOT@52..53 "."
+      NAME@53..58
+        IDENT@53..58 "users"
+    SEMICOLON@58..59 ";"
+  WHITESPACE@59..60 "\n"

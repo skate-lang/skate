@@ -1,5 +1,6 @@
 //! Embeds the standard library's declaration files (`std/*.sk8` at the
-//! repository root) so `std.` imports resolve without files on disk.
+//! repository root) as the `@skate` packages, so `@skate.…` imports
+//! resolve without files on disk.
 
 use std::fmt::Write;
 use std::path::Path;
@@ -27,7 +28,7 @@ fn main() {
         println!("cargo::rerun-if-changed={}", path.display());
         writeln!(
             code,
-            "    (\"std.{name}\", include_str!({:?})),",
+            "    (\"@skate.{name}\", include_str!({:?})),",
             path.canonicalize().expect("path").display().to_string()
         )
         .unwrap();

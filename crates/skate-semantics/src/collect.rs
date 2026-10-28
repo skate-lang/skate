@@ -520,6 +520,14 @@ fn resolve_import(
         .filter(|c| c.kind() == NAME)
         .map(|n| name_text(&n))
         .collect();
+    // A malformed package path (`@skate`, `lib.@x`) was reported by the
+    // parser; looking it up would only add a second error.
+    let malformed = (path.len() == 1 && path[0].starts_with('@'))
+        || path.iter().skip(1).any(|segment| segment.starts_with('@'));
+    if malformed {
+        poison_import(tables, file, item);
+        return;
+    }
     let module = path.join(".");
     let path_range = trimmed_range(&path_node);
     let Some(&target) = tables.module_files.get(&module) else {
@@ -530,9 +538,22 @@ fn resolve_import(
             .collect();
         // The map has no order; suggest the same file every time.
         similar.sort();
-        let diagnostic =
-            Diagnostic::error("E0200", format!("there's no file `{module}` to import"))
-                .primary(span(file, path_range.clone()), "no such file");
+        let diagnostic = Diagnostic::error(
+            "E0200",
+            if module.starts_with('@') {
+                format!("there's no package `{module}` to import")
+            } else {
+                format!("there's no file `{module}` to import")
+            },
+        )
+        .primary(
+            span(file, path_range.clone()),
+            if module.starts_with('@') {
+                "no such package"
+            } else {
+                "no such file"
+            },
+        );
         if let Some(corrected) = path_habit(program, tables, file, &path) {
             analysis.diagnostics.push(
                 diagnostic
@@ -546,10 +567,51 @@ fn resolve_import(
             poison_import(tables, file, item);
             return;
         }
-        let mut diagnostic = diagnostic.note(format!(
-                "Import paths start at the source root: `{module}` would be `{}.sk8` there. Standard-library files start with `std.`.",
+        // `std.http`: how many languages name their standard library.
+        if let [first, rest @ ..] = path.as_slice()
+            && first == "std"
+            && !rest.is_empty()
+        {
+            let corrected = format!("@skate.{}", rest.join("."));
+            if tables.module_files.contains_key(&corrected) {
+                analysis.diagnostics.push(
+                    diagnostic
+                        .note("The standard library is the `@skate` packages: `@skate.http`, `@skate.sql`, `@skate.html`, `@skate.test`.")
+                        .suggest(
+                            format!("import `{corrected}`"),
+                            [Edit::replace(span(file, path_range), corrected)],
+                            Applicability::Mechanical,
+                        ),
+                );
+                poison_import(tables, file, item);
+                return;
+            }
+        }
+        let note = if module.starts_with("@skate.") {
+            let mut packages: Vec<&str> = tables
+                .module_files
+                .keys()
+                .filter(|m| m.starts_with("@skate."))
+                .map(String::as_str)
+                .collect();
+            packages.sort();
+            format!(
+                "The standard library's packages are {}.",
+                packages
+                    .iter()
+                    .map(|p| format!("`{p}`"))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            )
+        } else if module.starts_with('@') {
+            "Only the standard library's `@skate` packages can be imported for now; other packages will be listed in `skate.toml`.".to_string()
+        } else {
+            format!(
+                "Import paths start at the source root: `{module}` would be `{}.sk8` there. Packages start with `@`, as in `@skate.http`.",
                 module.replace('.', "/")
-            ));
+            )
+        };
+        let mut diagnostic = diagnostic.note(note);
         if let Some(first) = similar.first() {
             diagnostic = diagnostic.help(format!("did you mean `{first}`?"));
         }

@@ -457,15 +457,45 @@ fn import_decl(p: &mut Parser<'_>) {
     }
 
     let path = p.start();
-    if !super::name_or_keyword(p, NAME) {
+    // `@acme.billing…`: a package, which needs a namespace and a name.
+    let package = p.at(HOOK_NAME).then(|| p.current_range());
+    let mut segments = 0;
+    if super::name_or_keyword(p, NAME) {
+        segments += 1;
+    } else {
         p.error_expected("a file path, like `lib.users`");
     }
     while p.at(DOT) {
         p.bump(DOT);
+        if p.at(HOOK_NAME) {
+            p.error(
+                SyntaxError::new(
+                    "E0159",
+                    "only the first part of an import path starts with `@`",
+                    p.current_range(),
+                    "`@` in the middle of a path",
+                )
+                .note("`@` marks the namespace a package belongs to, at the start: `@acme.billing.stripe`."),
+            );
+        }
         if !super::name_or_keyword(p, NAME) {
             p.error_expected("a name after `.`");
             break;
         }
+        segments += 1;
+    }
+    if let Some(namespace) = package
+        && segments == 1
+    {
+        p.error(
+            SyntaxError::new(
+                "E0159",
+                "a package import names a namespace and a package",
+                namespace,
+                "only a namespace",
+            )
+            .note("Write the package after the namespace, as in `import @skate.http [Request];`."),
+        );
     }
     path.complete(p, IMPORT_PATH);
     import_names(p);

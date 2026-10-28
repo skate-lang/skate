@@ -1,0 +1,33 @@
+---
+source: crates/skate-semantics/tests/semantic.rs
+expression: "render_human(&analysis.diagnostics, &program.files, false)"
+input_file: corpus/semantic/err/packages/skate.toml
+---
+error[E0200]: there's no file `std.sql` to import
+  ╭▸ src/index.sk8:2:8
+  │
+2 │ import std.sql [sql];
+  │        ━━━━━━━ no such file
+  │
+  ╰ note: The standard library is the `@skate` packages: `@skate.http`, `@skate.sql`, `@skate.html`, `@skate.test`.
+help: import `@skate.sql` (`skate fix` can apply this)
+  ╭╴
+2 - import std.sql [sql];
+2 + import @skate.sql [sql];
+  ╰╴
+
+error[E0200]: there's no package `@skate.mail` to import
+  ╭▸ src/index.sk8:3:8
+  │
+3 │ import @skate.mail [send];
+  │        ━━━━━━━━━━━ no such package
+  │
+  ╰ note: The standard library's packages are `@skate.html`, `@skate.http`, `@skate.sql`, `@skate.test`.
+
+error[E0200]: there's no package `@acme.billing` to import
+  ╭▸ src/index.sk8:4:8
+  │
+4 │ import @acme.billing [Invoice];
+  │        ━━━━━━━━━━━━━ no such package
+  │
+  ╰ note: Only the standard library's `@skate` packages can be imported for now; other packages will be listed in `skate.toml`.

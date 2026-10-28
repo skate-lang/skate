@@ -166,6 +166,8 @@ constant emails = users.filter((user) => user.active).map((user) => user.email);
 
 - A `.sk8` **file** is the unit of code. There are no packages, module objects or re-exports; directories are path segments.
 - `export` marks a top-level declaration as importable. `import lib.users [User, loadUser as load];` names the file by its dotted path from the source root, then lists the names it uses in brackets. There are no relative imports, wildcards, or default exports.
+- **Packages** are imported by namespace and name, both after a single `@`, then an optional path to a file inside the package: `import @acme.billing [Invoice];`, `import @acme.billing.stripe [StripeClient];`. A namespace is an identity, such as an organisation or a user. Your own files never start with `@`, so a package can't collide with them.
+- **The standard library is the `@skate` packages**, which ship with Skate and are always available: `import @skate.http [Request, Response];`, `@skate.sql`, `@skate.html`, `@skate.test`. Other packages will be listed in `skate.toml`; where they're stored never affects imports.
 - `import` and `export` appear only at the top level of a file.
 - **Built-in names** need no import: `Result`, `ok`, `failure`, `Map`, `Iterator`, `never`, `panic` and the built-in types. Every other bare name is declared in the file or imported.
 - A name is declared once per file (`self` functions once per type). Circular imports are allowed. Unused imports are a lint warning.
@@ -229,7 +231,7 @@ constant response = route.handle(context).catch((error) => ok(errorResponse(erro
 
 ## 11. Templates and embedded languages
 
-- **Backtick literals** are templates. A bare `` `…` `` is a text template. `` html`…` `` and `` sql`…` `` are labelled with a language imported like any name (`import std.html [html];`), and libraries may add languages later. A label may be separated from the backtick by a space, which `skate fmt` removes. The only escapes are `` \` ``, `\{` and `\\`; a `}` outside a hole is literal.
+- **Backtick literals** are templates. A bare `` `…` `` is a text template. `` html`…` `` and `` sql`…` `` are labelled with a language imported like any name (`import @skate.html [html];`), and libraries may add languages later. A label may be separated from the backtick by a space, which `skate fmt` removes. The only escapes are `` \` ``, `\{` and `\\`; a `}` outside a hole is literal.
 - **Holes** `{expr}` are filled immediately; **placeholders** `{$name}` are filled later (`.render({ … })`, or values passed to `db.all(…)`). A template's placeholders are part of its type: `Text<{ name: string }>`. **`string` is `Text<{}>`** (**provisional**).
 - **What a hole does depends on the value's type:** a fragment of the same language is inserted as code or markup, and anything else is data, which is escaped or bound (**provisional**). Templates combine through holes, `+` and `join`.
 - **SQL:** a value in a hole becomes a bound parameter; `"{x}"` becomes a quoted identifier; `'{x}'` is an error; after an `ORDER BY` item only `ASC`/`DESC` fit.
@@ -283,7 +285,7 @@ export constant main = (request: Request, output: Output): void => {
 ## 15. Tests
 
 ```sk8
-import std.test [describe, it, assertEqual];
+import @skate.test [describe, it, assertEqual];
 
 describe('users', () => {
     it('normalizes email', (context) => {
@@ -343,7 +345,7 @@ Test files end in `.test.sk8`. Their top level may contain calls as well as decl
 | `...` | Spread and rest |
 | `\|` | Union of types; alternatives in a `match` arm |
 | `$Name` | Type variable; `{$name}` is a template placeholder |
-| `@name` | Hook |
+| `@name` | Hook; at the start of an import path, a package namespace (`@skate.http`) |
 
 ## Status
 
