@@ -12,8 +12,12 @@ and go-to-definition from `skate lsp`.
 3. Run `make zed-dev`. It assembles the extension in `target/zed-extension`,
    with the grammar pointing at this checkout's current commit.
 4. In Zed, run `zed: install dev extension` and pick
-   `target/zed-extension`. Zed compiles the extension to WebAssembly (it
-   needs Rust installed through rustup) and builds the grammar.
+   `target/zed-extension`. Zed compiles the extension to WebAssembly and
+   builds the grammar. It adds the `wasm32-wasip2` target through rustup
+   but builds with whichever `cargo` is first on your `PATH`, so that must
+   be rustup's: with Homebrew, a standalone `rust` formula ahead of
+   rustup's tools fails with "can't find crate for `core`". Put
+   `$(brew --prefix rustup)/bin` first on `PATH` and restart Zed.
 
 After changing the grammar, the queries or the extension, repeat steps 2–4
 (`zed: rebuild dev extension` isn't enough when the grammar's commit
