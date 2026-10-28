@@ -325,7 +325,7 @@ impl Formatter {
         let mut docs = Vec::new();
         for element in children(node) {
             docs.push(self.element(&element));
-            if element.kind() == COLON {
+            if matches!(element.kind(), COLON | MUTABLE_KW) {
                 docs.push(text(" "));
             }
         }

@@ -259,7 +259,7 @@ module.exports = grammar({
 
     meta_type: ($) => prec.right(seq('type', optional(seq('extends', $._type)))),
 
-    type_annotation: ($) => seq(':', $._type),
+    type_annotation: ($) => seq(':', optional('mutable'), $._type),
 
     // ---------------------------------------------------------------
     // Expressions

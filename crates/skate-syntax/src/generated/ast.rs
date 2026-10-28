@@ -793,6 +793,9 @@ impl TypeAnnotation {
     pub fn colon_token(&self) -> Option<SyntaxToken> {
         support::token(&self.syntax, COLON)
     }
+    pub fn mutable_token(&self) -> Option<SyntaxToken> {
+        support::token(&self.syntax, MUTABLE_KW)
+    }
     pub fn ty(&self) -> Option<Type> {
         support::child(&self.syntax)
     }

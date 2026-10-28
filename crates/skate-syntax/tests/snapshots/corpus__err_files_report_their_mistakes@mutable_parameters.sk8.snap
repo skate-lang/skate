@@ -1,0 +1,72 @@
+---
+source: crates/skate-syntax/tests/corpus.rs
+expression: "format!(\"{diagnostics}\\n----- tree -----\\n{}\", parse.debug_tree())"
+input_file: corpus/err/mutable_parameters.sk8
+---
+error[E0163]: only `self` can be `mutable`
+  ╭▸ mutable_parameters.sk8:1:26
+  │
+1 │ constant rename = (user: mutable User, name: string): User => user;
+  │                          ━━━━━━━ a parameter other than `self`
+  │
+  ├ note: A `self` function marked `mutable` changes the value it's called on: `items.push(x)` changes `items`. Other parameters are copies, so changing one would change nothing the caller can see.
+  ╰ note: To give the caller a changed value, return it: `constant withName = (user: User, name: string): User => { ...user, name };`.
+help: remove `mutable`
+  ╭╴
+1 - constant rename = (user: mutable User, name: string): User => user;
+1 + constant rename = (user: User, name: string): User => user;
+  ╰╴
+
+
+----- tree -----
+SOURCE_FILE@0..68
+  BINDING_DECL@0..67
+    CONSTANT_KW@0..8 "constant"
+    WHITESPACE@8..9 " "
+    IDENT_PAT@9..15
+      NAME@9..15
+        IDENT@9..15 "rename"
+    WHITESPACE@15..16 " "
+    EQ@16..17 "="
+    WHITESPACE@17..18 " "
+    LAMBDA_EXPR@18..66
+      PARAM_LIST@18..52
+        L_PAREN@18..19 "("
+        PARAM@19..37
+          IDENT_PAT@19..23
+            NAME@19..23
+              IDENT@19..23 "user"
+          TYPE_ANNOTATION@23..37
+            COLON@23..24 ":"
+            WHITESPACE@24..25 " "
+            MUTABLE_KW@25..32 "mutable"
+            WHITESPACE@32..33 " "
+            PATH_TYPE@33..37
+              NAME_REF@33..37
+                IDENT@33..37 "User"
+        COMMA@37..38 ","
+        WHITESPACE@38..39 " "
+        PARAM@39..51
+          IDENT_PAT@39..43
+            NAME@39..43
+              IDENT@39..43 "name"
+          TYPE_ANNOTATION@43..51
+            COLON@43..44 ":"
+            WHITESPACE@44..45 " "
+            PATH_TYPE@45..51
+              NAME_REF@45..51
+                IDENT@45..51 "string"
+        R_PAREN@51..52 ")"
+      RET_TYPE@52..58
+        COLON@52..53 ":"
+        WHITESPACE@53..54 " "
+        PATH_TYPE@54..58
+          NAME_REF@54..58
+            IDENT@54..58 "User"
+      WHITESPACE@58..59 " "
+      FAT_ARROW@59..61 "=>"
+      WHITESPACE@61..62 " "
+      NAME_REF@62..66
+        IDENT@62..66 "user"
+    SEMICOLON@66..67 ";"
+  WHITESPACE@67..68 "\n"

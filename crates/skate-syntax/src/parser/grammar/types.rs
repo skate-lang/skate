@@ -19,6 +19,36 @@ pub(super) fn opt_type_annotation(p: &mut Parser<'_>) {
     m.complete(p, TYPE_ANNOTATION);
 }
 
+/// A parameter's `: Type`, where `self` may be `mutable`: a function
+/// that changes the value it's called on (`self: mutable $Item[]`).
+fn param_type_annotation(p: &mut Parser<'_>, is_self: bool) {
+    if !(p.at(COLON) && p.nth(1) == MUTABLE_KW) {
+        opt_type_annotation(p);
+        return;
+    }
+    let m = p.start();
+    p.bump(COLON);
+    if !is_self {
+        let range = p.current_range().start..p.nth_range(1).start;
+        p.error(
+            SyntaxError::new(
+                "E0163",
+                "only `self` can be `mutable`",
+                p.current_range(),
+                "a parameter other than `self`",
+            )
+            .note("A `self` function marked `mutable` changes the value it's called on: `items.push(x)` changes `items`. Other parameters are copies, so changing one would change nothing the caller can see.")
+            .note("To give the caller a changed value, return it: `constant withName = (user: User, name: string): User => { ...user, name };`.")
+            .fix("remove `mutable`", range, "", false),
+        );
+    }
+    p.bump(MUTABLE_KW);
+    if !ty(p) {
+        p.error_expected("a type after `mutable`");
+    }
+    m.complete(p, TYPE_ANNOTATION);
+}
+
 /// A type, including unions: `User | null`.
 pub(super) fn ty(p: &mut Parser<'_>) -> bool {
     let Some(first) = postfix_type(p) else {
@@ -226,12 +256,13 @@ pub(super) fn param_list(p: &mut Parser<'_>) {
     let m = p.start();
     delimited(p, L_PAREN, R_PAREN, "parameter", |p| {
         let param = p.start();
+        let is_self = p.at(IDENT) && p.nth_text(0) == "self";
         if !declaration_pattern(p) {
             param.abandon(p);
             return false;
         }
         opt_rename(p);
-        opt_type_annotation(p);
+        param_type_annotation(p, is_self);
         if p.at(EQ) {
             let default = p.start();
             p.bump(EQ);
