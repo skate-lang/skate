@@ -1,0 +1,65 @@
+---
+source: crates/skate-syntax/tests/corpus.rs
+expression: "format!(\"{diagnostics}\\n----- tree -----\\n{}\", parse.debug_tree())"
+input_file: crates/skate-syntax/corpus/err/import_braces.sk8
+---
+error[E0102]: imported names go in square brackets
+  ╭▸ import_braces.sk8:1:17
+  │
+1 │ import std.http { Request, Response };
+  │                 ━ use `[` here
+  │
+  ╰ note: Skate writes the names after the path in square brackets: `import lib.users [User, findUser];`.
+help: use square brackets (`skate fix` can apply this)
+  ╭╴
+1 - import std.http { Request, Response };
+1 + import std.http [ Request, Response ];
+  ╰╴
+
+error[E0100]: expected the imported names in `[ ]`, found `;`
+  ╭▸ import_braces.sk8:2:17
+  │
+2 │ import lib.users;
+  │                 ━ expected `[`
+  │
+  ╰ note: Every import lists the names it uses, even just one: `import lib.users [User];`. There are no wildcard imports.
+
+
+----- tree -----
+SOURCE_FILE@0..57
+  IMPORT_DECL@0..38
+    IMPORT_KW@0..6 "import"
+    WHITESPACE@6..7 " "
+    IMPORT_PATH@7..15
+      NAME@7..10
+        IDENT@7..10 "std"
+      DOT@10..11 "."
+      NAME@11..15
+        IDENT@11..15 "http"
+    WHITESPACE@15..16 " "
+    IMPORT_LIST@16..37
+      L_CURLY@16..17 "{"
+      WHITESPACE@17..18 " "
+      IMPORT_ITEM@18..25
+        NAME_REF@18..25
+          IDENT@18..25 "Request"
+      COMMA@25..26 ","
+      WHITESPACE@26..27 " "
+      IMPORT_ITEM@27..35
+        NAME_REF@27..35
+          IDENT@27..35 "Response"
+      WHITESPACE@35..36 " "
+      R_CURLY@36..37 "}"
+    SEMICOLON@37..38 ";"
+  WHITESPACE@38..39 "\n"
+  IMPORT_DECL@39..56
+    IMPORT_KW@39..45 "import"
+    WHITESPACE@45..46 " "
+    IMPORT_PATH@46..55
+      NAME@46..49
+        IDENT@46..49 "lib"
+      DOT@49..50 "."
+      NAME@50..55
+        IDENT@50..55 "users"
+    SEMICOLON@55..56 ";"
+  WHITESPACE@56..57 "\n"

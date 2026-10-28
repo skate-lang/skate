@@ -79,6 +79,11 @@ impl<'a> LexedStr<'a> {
         self.kinds.len()
     }
 
+    /// The length of the source text in bytes.
+    pub fn text_len(&self) -> usize {
+        self.text.len()
+    }
+
     pub fn is_empty(&self) -> bool {
         self.kinds.is_empty()
     }

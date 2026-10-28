@@ -119,6 +119,10 @@ const TOKENS: &[(&str, &str)] = &[
         "ERROR",
         "Text that couldn't be lexed or parsed; always comes with an error.",
     ),
+    (
+        "EOF",
+        "The end of the input, as seen by the parser; never in a tree.",
+    ),
 ];
 
 fn keyword_kind(word: &str) -> String {

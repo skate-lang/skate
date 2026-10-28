@@ -1,0 +1,57 @@
+---
+source: crates/skate-syntax/tests/corpus.rs
+expression: "format!(\"{diagnostics}\\n----- tree -----\\n{}\", parse.debug_tree())"
+input_file: crates/skate-syntax/corpus/err/stray_tokens.sk8
+---
+error[E0106]: unexpected `;`
+  ╭▸ stray_tokens.sk8:1:16
+  │
+1 │ constant a = 1;;
+  │                ━ nothing to end here
+  ╰╴
+help: remove it (`skate fix` can apply this)
+  ╭╴
+1 - constant a = 1;;
+1 + constant a = 1;
+  ╰╴
+
+error[E0100]: unmatched `}`, found `}`
+  ╭▸ stray_tokens.sk8:2:1
+  │
+2 │ }
+  ╰╴━ unexpected here
+
+
+----- tree -----
+SOURCE_FILE@0..35
+  BINDING_DECL@0..15
+    CONSTANT_KW@0..8 "constant"
+    WHITESPACE@8..9 " "
+    IDENT_PAT@9..10
+      NAME@9..10
+        IDENT@9..10 "a"
+    WHITESPACE@10..11 " "
+    EQ@11..12 "="
+    WHITESPACE@12..13 " "
+    LITERAL@13..14
+      INT_NUMBER@13..14 "1"
+    SEMICOLON@14..15 ";"
+  ERROR@15..16
+    SEMICOLON@15..16 ";"
+  WHITESPACE@16..17 "\n"
+  ERROR@17..18
+    R_CURLY@17..18 "}"
+  WHITESPACE@18..19 "\n"
+  BINDING_DECL@19..34
+    CONSTANT_KW@19..27 "constant"
+    WHITESPACE@27..28 " "
+    IDENT_PAT@28..29
+      NAME@28..29
+        IDENT@28..29 "b"
+    WHITESPACE@29..30 " "
+    EQ@30..31 "="
+    WHITESPACE@31..32 " "
+    LITERAL@32..33
+      INT_NUMBER@32..33 "2"
+    SEMICOLON@33..34 ";"
+  WHITESPACE@34..35 "\n"

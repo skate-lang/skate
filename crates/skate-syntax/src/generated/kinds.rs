@@ -110,6 +110,8 @@ syntax_kinds! {
         TEMPLATE_END,
         #[doc = " Text that couldn't be lexed or parsed; always comes with an error."]
         ERROR,
+        #[doc = " The end of the input, as seen by the parser; never in a tree."]
+        EOF,
     }
     nodes {
         SOURCE_FILE,

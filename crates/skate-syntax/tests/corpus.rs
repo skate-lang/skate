@@ -1,0 +1,106 @@
+//! Parses every file in `corpus/`: files in `ok/` must parse without
+//! errors, files in `err/` have their trees and diagnostics snapshotted
+//! (each intended mistake should produce exactly one diagnostic).
+
+use skate_diagnostics::{Files, render_human};
+use skate_syntax::parse;
+
+#[test]
+fn ok_files_parse_cleanly() {
+    insta::glob!("../corpus/ok", "*.sk8", |path| {
+        let text = std::fs::read_to_string(path).unwrap();
+        let parse = parse(&text);
+        let mut files = Files::new();
+        let file = files.add(path.file_name().unwrap().to_string_lossy(), text.as_str());
+        assert!(
+            parse.errors().is_empty(),
+            "{} should parse cleanly:\n{}",
+            path.display(),
+            render_human(&parse.to_diagnostics(file), &files, false)
+        );
+        insta::assert_snapshot!(parse.debug_tree());
+    });
+}
+
+#[test]
+fn err_files_report_their_mistakes() {
+    insta::glob!("../corpus/err", "*.sk8", |path| {
+        let text = std::fs::read_to_string(path).unwrap();
+        eprintln!("parsing {}", path.display());
+        let parse = parse(&text);
+        let mut files = Files::new();
+        let name = format!("{}", path.file_name().unwrap().to_string_lossy());
+        let file = files.add(name, text.as_str());
+        let diagnostics = render_human(&parse.to_diagnostics(file), &files, false);
+        insta::assert_snapshot!(format!(
+            "{diagnostics}\n----- tree -----\n{}",
+            parse.debug_tree()
+        ));
+    });
+}
+
+/// Parses thousands of generated jumbles of Skate fragments: the parser
+/// must never get stuck or panic, and the tree must reproduce the input
+/// (checked inside `parse` in debug builds).
+#[test]
+fn never_gets_stuck_on_garbage() {
+    const PIECES: &[&str] = &[
+        "constant ",
+        "mutable ",
+        "type ",
+        "import ",
+        "export ",
+        "x",
+        "User",
+        "$T",
+        "@add",
+        " = ",
+        ": ",
+        ";",
+        ",",
+        "(",
+        ")",
+        "{",
+        "}",
+        "[",
+        "]",
+        "<",
+        ">",
+        "|",
+        "=>",
+        ".",
+        "...",
+        "as ",
+        "extends ",
+        "'s'",
+        "1",
+        "`t{",
+        "}`",
+        "`",
+        "{$p}",
+        "return ",
+        "class ",
+        "const ",
+        "function ",
+        "\n",
+        "// c\n",
+        "null",
+        "?",
+        "!",
+    ];
+    let mut state: u64 = 0xc0ffee;
+    for _ in 0..3_000 {
+        let mut text = String::new();
+        state = state
+            .wrapping_mul(6_364_136_223_846_793_005)
+            .wrapping_add(1);
+        for _ in 0..(state >> 59) + 1 {
+            state = state
+                .wrapping_mul(6_364_136_223_846_793_005)
+                .wrapping_add(1_442_695_040_888_963_407);
+            text.push_str(PIECES[(state >> 33) as usize % PIECES.len()]);
+        }
+        let parsed = parse(&text);
+        assert_eq!(parsed.syntax_node().to_string(), text);
+    }
+}

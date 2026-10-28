@@ -1,0 +1,277 @@
+//! The parser: turns tokens into a stream of events that the builder turns
+//! into a tree.
+//!
+//! The parser only sees tokens that aren't whitespace or comments, so no
+//! grammar rule ever has to skip them; the builder puts them back. Grammar
+//! rules open a [`Marker`] where a node starts and complete it with the
+//! node's kind once they know it; [`CompletedMarker::precede`] wraps an
+//! already-parsed node in a new parent (how `a + b` wraps `a`).
+//!
+//! Errors go to a side list, never into the tree. At most one error is
+//! kept per position, so one mistake gives one diagnostic.
+
+pub(crate) mod event;
+pub(crate) mod grammar;
+
+use std::cell::Cell;
+use std::ops::Range;
+
+pub(crate) use event::Event;
+
+use crate::SyntaxKind::{self, *};
+use crate::error::SyntaxError;
+use crate::lexer::LexedStr;
+
+/// Steps without consuming a token before the parser is considered stuck
+/// (a bug in a grammar rule).
+const STEP_LIMIT: u32 = 10_000;
+
+pub(crate) struct Parser<'t> {
+    lexed: &'t LexedStr<'t>,
+    /// Lexer indices of the tokens the parser sees (not trivia).
+    tokens: Vec<usize>,
+    pos: usize,
+    events: Vec<Event>,
+    errors: Vec<SyntaxError>,
+    steps: Cell<u32>,
+}
+
+impl<'t> Parser<'t> {
+    pub(crate) fn new(lexed: &'t LexedStr<'t>) -> Self {
+        let tokens = (0..lexed.len())
+            .filter(|&index| !lexed.kind(index).is_trivia())
+            .collect();
+        Parser {
+            lexed,
+            tokens,
+            pos: 0,
+            events: Vec::new(),
+            errors: Vec::new(),
+            steps: Cell::new(0),
+        }
+    }
+
+    pub(crate) fn finish(self) -> (Vec<Event>, Vec<SyntaxError>) {
+        (self.events, self.errors)
+    }
+
+    /// The kind of the token `n` places ahead (`EOF` past the end).
+    pub(crate) fn nth(&self, n: usize) -> SyntaxKind {
+        let steps = self.steps.get();
+        assert!(steps < STEP_LIMIT, "the parser is stuck");
+        self.steps.set(steps + 1);
+        self.tokens
+            .get(self.pos + n)
+            .map_or(EOF, |&index| self.lexed.kind(index))
+    }
+
+    pub(crate) fn current(&self) -> SyntaxKind {
+        self.nth(0)
+    }
+
+    pub(crate) fn at(&self, kind: SyntaxKind) -> bool {
+        self.current() == kind
+    }
+
+    pub(crate) fn at_any(&self, kinds: &[SyntaxKind]) -> bool {
+        kinds.contains(&self.current())
+    }
+
+    pub(crate) fn at_eof(&self) -> bool {
+        self.at(EOF)
+    }
+
+    /// The text of the token `n` places ahead (empty past the end).
+    pub(crate) fn nth_text(&self, n: usize) -> &'t str {
+        self.tokens
+            .get(self.pos + n)
+            .map_or("", |&index| self.lexed.text(index))
+    }
+
+    /// The byte range of the token `n` places ahead (an empty range at the
+    /// end of the text past the end).
+    pub(crate) fn nth_range(&self, n: usize) -> Range<usize> {
+        match self.tokens.get(self.pos + n) {
+            Some(&index) => self.lexed.range(index),
+            None => {
+                let end = self.lexed.text_len();
+                end..end
+            }
+        }
+    }
+
+    pub(crate) fn current_range(&self) -> Range<usize> {
+        self.nth_range(0)
+    }
+
+    /// An empty range just after the previous token: where a missing token
+    /// should go.
+    pub(crate) fn after_previous(&self) -> Range<usize> {
+        let end = match self.pos.checked_sub(1).and_then(|i| self.tokens.get(i)) {
+            Some(&index) => self.lexed.range(index).end,
+            None => 0,
+        };
+        end..end
+    }
+
+    /// Index into the bracket table: the partner of the token `n` ahead,
+    /// as a number of tokens ahead of the current one.
+    pub(crate) fn matching_offset(&self, n: usize) -> Option<usize> {
+        let index = *self.tokens.get(self.pos + n)?;
+        let partner = self.lexed.matching(index)?;
+        let partner_pos = self.tokens.binary_search(&partner).ok()?;
+        partner_pos.checked_sub(self.pos)
+    }
+
+    /// Consumes the current token, which must be `kind`.
+    pub(crate) fn bump(&mut self, kind: SyntaxKind) {
+        assert!(
+            self.eat(kind),
+            "expected {kind:?}, found {:?}",
+            self.current()
+        );
+    }
+
+    /// Consumes the current token, whatever it is.
+    pub(crate) fn bump_any(&mut self) {
+        if self.at_eof() {
+            return;
+        }
+        self.pos += 1;
+        self.steps.set(0);
+        self.events.push(Event::Token);
+    }
+
+    /// Consumes the current token if it's `kind`.
+    pub(crate) fn eat(&mut self, kind: SyntaxKind) -> bool {
+        if !self.at(kind) {
+            return false;
+        }
+        self.bump_any();
+        true
+    }
+
+    /// Consumes `kind` or reports what was expected (consuming nothing).
+    pub(crate) fn expect(&mut self, kind: SyntaxKind, what: &str) -> bool {
+        if self.eat(kind) {
+            return true;
+        }
+        self.error_expected(what);
+        false
+    }
+
+    /// "expected X, found Y" at the current token (or just after the
+    /// previous one at the end of the file or a line).
+    pub(crate) fn error_expected(&mut self, what: &str) {
+        let found = self.describe_current();
+        let range = if self.at_eof() {
+            self.after_previous()
+        } else {
+            self.current_range()
+        };
+        self.error(SyntaxError::new(
+            "E0100",
+            format!("expected {what}, found {found}"),
+            range,
+            format!("expected {what}"),
+        ));
+    }
+
+    /// A short description of the current token for messages.
+    pub(crate) fn describe_current(&self) -> String {
+        match self.current() {
+            EOF => "the end of the file".to_string(),
+            kind if kind.is_keyword() || kind.is_reserved() => {
+                format!("the keyword `{}`", self.nth_text(0))
+            }
+            IDENT => format!("the name `{}`", self.nth_text(0)),
+            STRING => "a string".to_string(),
+            INT_NUMBER | FRACTION_NUMBER => format!("the number `{}`", self.nth_text(0)),
+            TEMPLATE_START => "a template literal".to_string(),
+            _ => format!("`{}`", self.nth_text(0)),
+        }
+    }
+
+    /// Records an error, unless one was already recorded at the same
+    /// position.
+    pub(crate) fn error(&mut self, error: SyntaxError) {
+        if self
+            .errors
+            .last()
+            .is_some_and(|last| last.range.start == error.range.start)
+        {
+            return;
+        }
+        self.errors.push(error);
+    }
+
+    pub(crate) fn error_count(&self) -> usize {
+        self.errors.len()
+    }
+
+    /// Wraps the current token in an `ERROR` node, reporting `message`
+    /// unless the token is already an error token from the lexer (which
+    /// reported it).
+    pub(crate) fn err_and_bump(&mut self, message: &str) {
+        let m = self.start();
+        if !self.at(ERROR) {
+            let found = self.describe_current();
+            self.error(SyntaxError::new(
+                "E0100",
+                format!("{message}, found {found}"),
+                self.current_range(),
+                "unexpected here",
+            ));
+        }
+        self.bump_any();
+        m.complete(self, ERROR);
+    }
+
+    pub(crate) fn start(&mut self) -> Marker {
+        let pos = self.events.len();
+        self.events.push(Event::tombstone());
+        Marker { pos }
+    }
+}
+
+/// The start of a node whose kind isn't known yet.
+pub(crate) struct Marker {
+    pos: usize,
+}
+
+impl Marker {
+    pub(crate) fn complete(self, p: &mut Parser<'_>, kind: SyntaxKind) -> CompletedMarker {
+        match &mut p.events[self.pos] {
+            Event::Start { kind: slot, .. } => *slot = kind,
+            _ => unreachable!("a marker always points at a start event"),
+        }
+        p.events.push(Event::Finish);
+        CompletedMarker { pos: self.pos }
+    }
+
+    /// Drops the marker without creating a node.
+    pub(crate) fn abandon(self, p: &mut Parser<'_>) {
+        if self.pos == p.events.len() - 1 {
+            p.events.pop();
+        }
+        // Otherwise the tombstone stays and the builder skips it.
+    }
+}
+
+/// A node that has been parsed and can still get a new parent.
+#[derive(Clone, Copy)]
+pub(crate) struct CompletedMarker {
+    pos: usize,
+}
+
+impl CompletedMarker {
+    /// Starts a new node that will contain this one.
+    pub(crate) fn precede(self, p: &mut Parser<'_>) -> Marker {
+        let new = p.start();
+        match &mut p.events[self.pos] {
+            Event::Start { forward_parent, .. } => *forward_parent = Some(new.pos - self.pos),
+            _ => unreachable!(),
+        }
+        new
+    }
+}

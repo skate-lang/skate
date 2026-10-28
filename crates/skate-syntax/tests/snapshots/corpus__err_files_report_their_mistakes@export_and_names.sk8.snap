@@ -1,0 +1,69 @@
+---
+source: crates/skate-syntax/tests/corpus.rs
+expression: "format!(\"{diagnostics}\\n----- tree -----\\n{}\", parse.debug_tree())"
+input_file: crates/skate-syntax/corpus/err/export_and_names.sk8
+---
+error[E0107]: `export` must be followed by a declaration, found the keyword `import`
+  ╭▸ export_and_names.sk8:1:8
+  │
+1 │ export import std.http [Request];
+  │        ━━━━━━ expected `constant`, `mutable` or `type`
+  │
+  ╰ note: Only `constant`, `mutable` and `type` declarations can be exported.
+
+error[E0100]: expected a name for the declaration, found `=`
+  ╭▸ export_and_names.sk8:2:10
+  │
+2 │ constant = 5;
+  ╰╴         ━ expected a name for the declaration
+
+error[E0100]: expected `=` and a value, found the number `5`
+  ╭▸ export_and_names.sk8:3:12
+  │
+3 │ constant x 5;
+  ╰╴           ━ expected `=` and a value
+
+
+----- tree -----
+SOURCE_FILE@0..62
+  ERROR@0..6
+    EXPORT_KW@0..6 "export"
+  WHITESPACE@6..7 " "
+  IMPORT_DECL@7..33
+    IMPORT_KW@7..13 "import"
+    WHITESPACE@13..14 " "
+    IMPORT_PATH@14..22
+      NAME@14..17
+        IDENT@14..17 "std"
+      DOT@17..18 "."
+      NAME@18..22
+        IDENT@18..22 "http"
+    WHITESPACE@22..23 " "
+    IMPORT_LIST@23..32
+      L_BRACK@23..24 "["
+      IMPORT_ITEM@24..31
+        NAME_REF@24..31
+          IDENT@24..31 "Request"
+      R_BRACK@31..32 "]"
+    SEMICOLON@32..33 ";"
+  WHITESPACE@33..34 "\n"
+  BINDING_DECL@34..47
+    CONSTANT_KW@34..42 "constant"
+    WHITESPACE@42..43 " "
+    EQ@43..44 "="
+    WHITESPACE@44..45 " "
+    LITERAL@45..46
+      INT_NUMBER@45..46 "5"
+    SEMICOLON@46..47 ";"
+  WHITESPACE@47..48 "\n"
+  BINDING_DECL@48..61
+    CONSTANT_KW@48..56 "constant"
+    WHITESPACE@56..57 " "
+    IDENT_PAT@57..58
+      NAME@57..58
+        IDENT@57..58 "x"
+    WHITESPACE@58..59 " "
+    ERROR@59..60
+      INT_NUMBER@59..60 "5"
+    SEMICOLON@60..61 ";"
+  WHITESPACE@61..62 "\n"

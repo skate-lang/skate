@@ -1,0 +1,114 @@
+---
+source: crates/skate-syntax/tests/corpus.rs
+expression: "format!(\"{diagnostics}\\n----- tree -----\\n{}\", parse.debug_tree())"
+input_file: crates/skate-syntax/corpus/err/missing_semicolon.sk8
+---
+error[E0101]: missing `;` at the end of the statement
+  ╭▸ missing_semicolon.sk8:1:15
+  │
+1 │ constant a = 1
+  │               ━ expected `;` here
+  │
+  ╰ note: Every statement in Skate ends with `;`, including declarations whose value ends in `}`.
+help: add `;` (`skate fix` can apply this)
+  ╭╴
+1 │ constant a = 1;
+  ╰╴              +
+
+error[E0101]: missing `;` at the end of the statement
+  ╭▸ missing_semicolon.sk8:5:2
+  │
+5 │ }
+  │  ━ expected `;` here
+  │
+  ╰ note: Every statement in Skate ends with `;`, including declarations whose value ends in `}`.
+help: add `;` (`skate fix` can apply this)
+  ╭╴
+5 │ };
+  ╰╴ +
+
+error[E0101]: missing `;` at the end of the statement
+  ╭▸ missing_semicolon.sk8:6:17
+  │
+6 │ type T = integer
+  │                 ━ expected `;` here
+  │
+  ╰ note: Every statement in Skate ends with `;`, including declarations whose value ends in `}`.
+help: add `;` (`skate fix` can apply this)
+  ╭╴
+6 │ type T = integer;
+  ╰╴                +
+
+
+----- tree -----
+SOURCE_FILE@0..86
+  BINDING_DECL@0..14
+    CONSTANT_KW@0..8 "constant"
+    WHITESPACE@8..9 " "
+    IDENT_PAT@9..10
+      NAME@9..10
+        IDENT@9..10 "a"
+    WHITESPACE@10..11 " "
+    EQ@11..12 "="
+    WHITESPACE@12..13 " "
+    LITERAL@13..14
+      INT_NUMBER@13..14 "1"
+  WHITESPACE@14..15 "\n"
+  BINDING_DECL@15..30
+    CONSTANT_KW@15..23 "constant"
+    WHITESPACE@23..24 " "
+    IDENT_PAT@24..25
+      NAME@24..25
+        IDENT@24..25 "b"
+    WHITESPACE@25..26 " "
+    EQ@26..27 "="
+    WHITESPACE@27..28 " "
+    LITERAL@28..29
+      INT_NUMBER@28..29 "2"
+    SEMICOLON@29..30 ";"
+  WHITESPACE@30..31 "\n"
+  BINDING_DECL@31..68
+    CONSTANT_KW@31..39 "constant"
+    WHITESPACE@39..40 " "
+    IDENT_PAT@40..41
+      NAME@40..41
+        IDENT@40..41 "f"
+    WHITESPACE@41..42 " "
+    EQ@42..43 "="
+    WHITESPACE@43..44 " "
+    LAMBDA_EXPR@44..68
+      PARAM_LIST@44..47
+        L_PAREN@44..45 "("
+        PARAM@45..46
+          IDENT_PAT@45..46
+            NAME@45..46
+              IDENT@45..46 "x"
+        R_PAREN@46..47 ")"
+      WHITESPACE@47..48 " "
+      FAT_ARROW@48..50 "=>"
+      WHITESPACE@50..51 " "
+      BLOCK_EXPR@51..68
+        L_CURLY@51..52 "{"
+        WHITESPACE@52..57 "\n    "
+        EXPR_STMT@57..66
+          RETURN_EXPR@57..65
+            RETURN_KW@57..63 "return"
+            WHITESPACE@63..64 " "
+            NAME_REF@64..65
+              IDENT@64..65 "x"
+          SEMICOLON@65..66 ";"
+        WHITESPACE@66..67 "\n"
+        R_CURLY@67..68 "}"
+  WHITESPACE@68..69 "\n"
+  TYPE_DECL@69..85
+    TYPE_KW@69..73 "type"
+    WHITESPACE@73..74 " "
+    NAME@74..75
+      IDENT@74..75 "T"
+    WHITESPACE@75..76 " "
+    EQ@76..77 "="
+    WHITESPACE@77..78 " "
+    PATH_TYPE@78..85
+      NAME_REF@78..85
+        IDENT@78..85 "integer"
+  WHITESPACE@85..86 "\n"

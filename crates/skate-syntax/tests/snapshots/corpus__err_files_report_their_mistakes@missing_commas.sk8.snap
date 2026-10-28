@@ -1,0 +1,105 @@
+---
+source: crates/skate-syntax/tests/corpus.rs
+expression: "format!(\"{diagnostics}\\n----- tree -----\\n{}\", parse.debug_tree())"
+input_file: crates/skate-syntax/corpus/err/missing_commas.sk8
+---
+error[E0100]: expected `,` between fields
+  ╭▸ missing_commas.sk8:1:26
+  │
+1 │ type User = { id: integer email: string };
+  │                          ━ expected `,`
+  ╰╴
+help: add `,` (`skate fix` can apply this)
+  ╭╴
+1 │ type User = { id: integer, email: string };
+  ╰╴                         +
+
+error[E0100]: expected `,` between parameters
+  ╭▸ missing_commas.sk8:2:25
+  │
+2 │ constant f = (a: integer b: string) => a;
+  │                         ━ expected `,`
+  ╰╴
+help: add `,` (`skate fix` can apply this)
+  ╭╴
+2 │ constant f = (a: integer, b: string) => a;
+  ╰╴                        +
+
+
+----- tree -----
+SOURCE_FILE@0..85
+  TYPE_DECL@0..42
+    TYPE_KW@0..4 "type"
+    WHITESPACE@4..5 " "
+    NAME@5..9
+      IDENT@5..9 "User"
+    WHITESPACE@9..10 " "
+    EQ@10..11 "="
+    WHITESPACE@11..12 " "
+    RECORD_TYPE@12..41
+      L_CURLY@12..13 "{"
+      WHITESPACE@13..14 " "
+      RECORD_TYPE_FIELD@14..25
+        NAME@14..16
+          IDENT@14..16 "id"
+        TYPE_ANNOTATION@16..25
+          COLON@16..17 ":"
+          WHITESPACE@17..18 " "
+          PATH_TYPE@18..25
+            NAME_REF@18..25
+              IDENT@18..25 "integer"
+      WHITESPACE@25..26 " "
+      RECORD_TYPE_FIELD@26..39
+        NAME@26..31
+          IDENT@26..31 "email"
+        TYPE_ANNOTATION@31..39
+          COLON@31..32 ":"
+          WHITESPACE@32..33 " "
+          PATH_TYPE@33..39
+            NAME_REF@33..39
+              IDENT@33..39 "string"
+      WHITESPACE@39..40 " "
+      R_CURLY@40..41 "}"
+    SEMICOLON@41..42 ";"
+  WHITESPACE@42..43 "\n"
+  BINDING_DECL@43..84
+    CONSTANT_KW@43..51 "constant"
+    WHITESPACE@51..52 " "
+    IDENT_PAT@52..53
+      NAME@52..53
+        IDENT@52..53 "f"
+    WHITESPACE@53..54 " "
+    EQ@54..55 "="
+    WHITESPACE@55..56 " "
+    LAMBDA_EXPR@56..83
+      PARAM_LIST@56..78
+        L_PAREN@56..57 "("
+        PARAM@57..67
+          IDENT_PAT@57..58
+            NAME@57..58
+              IDENT@57..58 "a"
+          TYPE_ANNOTATION@58..67
+            COLON@58..59 ":"
+            WHITESPACE@59..60 " "
+            PATH_TYPE@60..67
+              NAME_REF@60..67
+                IDENT@60..67 "integer"
+        WHITESPACE@67..68 " "
+        PARAM@68..77
+          IDENT_PAT@68..69
+            NAME@68..69
+              IDENT@68..69 "b"
+          TYPE_ANNOTATION@69..77
+            COLON@69..70 ":"
+            WHITESPACE@70..71 " "
+            PATH_TYPE@71..77
+              NAME_REF@71..77
+                IDENT@71..77 "string"
+        R_PAREN@77..78 ")"
+      WHITESPACE@78..79 " "
+      FAT_ARROW@79..81 "=>"
+      WHITESPACE@81..82 " "
+      NAME_REF@82..83
+        IDENT@82..83 "a"
+    SEMICOLON@83..84 ";"
+  WHITESPACE@84..85 "\n"
