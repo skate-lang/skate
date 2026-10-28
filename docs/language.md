@@ -169,7 +169,7 @@ constant emails = users.filter((user) => user.active).map((user) => user.email);
 - **Packages** are imported by namespace and name, both after a single `@`, then an optional path to a file inside the package: `import @acme.billing [Invoice];`, `import @acme.billing.stripe [StripeClient];`. A namespace is an identity, such as an organisation or a user. Your own files never start with `@`, so a package can't collide with them.
 - **The standard library is the `@skate` packages**, which ship with Skate and are always available: `import @skate.http [Request, Response];`, `@skate.sql`, `@skate.html`, `@skate.test`. Official packages that don't ship with Skate (a Postgres driver, say) will live under `@skate` too. Other packages will be listed in `skate.toml`; where they're stored never affects imports.
 - `import` and `export` appear only at the top level of a file.
-- **Built-in names** need no import: `Result`, `ok`, `failure`, `Map`, `Set`, `Iterator`, `never`, `panic` and the built-in types. Every other bare name is declared in the file or imported.
+- **Built-in names** need no import: `Result`, `ok`, `failure`, `Map`, `Set`, `Iterator`, `Text`, `never`, `panic` and the built-in types. Every other bare name is declared in the file or imported.
 - A name is declared once per file (`self` functions once per type). Circular imports are allowed. Unused imports are a lint warning.
 
 ## 8. Control flow
