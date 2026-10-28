@@ -16,7 +16,7 @@ use skate_syntax::{Parse, SyntaxNode, trimmed_range};
 
 use crate::collect::{
     FileScope, SHADOWING_NOTE, Tables, close_enough, declaration_key, name_range, name_text,
-    pattern_names, shadows_builtin, span,
+    pattern_names, self_type, shadows_builtin, span,
 };
 use crate::{Analysis, DefId, DefKind, Program, Resolution, builtins};
 
@@ -47,6 +47,8 @@ pub(crate) fn resolve(
             import_at: import_position(&program.files.get(*file).text, parse),
             scope: &tables.scopes[file],
             stack: Vec::new(),
+            local_types: Vec::new(),
+            local_self_functions: HashMap::new(),
             in_type_decl: false,
             current: Vec::new(),
             depth: 0,
@@ -85,6 +87,11 @@ struct Resolver<'a> {
     scope: &'a FileScope,
     /// Local scopes, innermost last: name → where it was declared.
     stack: Vec<HashMap<String, Range<usize>>>,
+    /// The types declared in each local scope, innermost last.
+    local_types: Vec<HashSet<String>>,
+    /// Local `self` functions, by where their name is declared: the
+    /// type they belong to.
+    local_self_functions: HashMap<usize, String>,
     in_type_decl: bool,
     /// The top-level definitions whose code is being walked, and the
     /// lambda depth at which their code runs when they're computed or
@@ -293,14 +300,21 @@ impl Resolver<'_> {
     }
 
     fn local_assoc(&mut self, assoc: &SyntaxNode) {
+        // `Row.make` in the block that declares the local type `Row`.
+        if let Some(type_ref) = assoc.children().find(|c| c.kind() == NAME_REF)
+            && self.is_local_type_here(&name_text(&type_ref))
+        {
+            self.name_ref(&type_ref, false);
+            return;
+        }
         let range = trimmed_range(assoc);
         let text = assoc.text().to_string();
         let mut diagnostic = Diagnostic::error(
             "E0213",
-            format!("`{text}` can only be declared at the top level of a file"),
+            format!("`{text}` can only be declared where its type is declared"),
         )
-        .primary(span(self.file, range.clone()), "not at the top level")
-        .note("`Type.name` adds an associated function or constant to a type, so it's declared at the top level of the file that declares the type.");
+        .primary(span(self.file, range.clone()), "not where the type is declared")
+        .note("`Type.name` adds an associated function or constant to a type, so it's declared next to the type: at the top level of the type's file, or in the block that declares a local type.");
         if let Some(name) = assoc.children().find(|c| c.kind() == NAME) {
             let name = name_text(&name);
             diagnostic = diagnostic.suggest(
@@ -314,10 +328,66 @@ impl Resolver<'_> {
 
     fn push(&mut self) {
         self.stack.push(HashMap::new());
+        self.local_types.push(HashSet::new());
     }
 
     fn pop(&mut self) {
         self.stack.pop();
+        self.local_types.pop();
+    }
+
+    /// Whether `name` is a type declared in the innermost local scope.
+    fn is_local_type_here(&self, name: &str) -> bool {
+        self.local_types
+            .last()
+            .is_some_and(|types| types.contains(name))
+    }
+
+    /// A `type` declared in a block: a local name, scoped like any other.
+    fn local_type(&mut self, node: &SyntaxNode) {
+        let Some(name) = node.children().find(|c| c.kind() == NAME) else {
+            return;
+        };
+        // Declared before its body, so the type can refer to itself.
+        self.declare(&name);
+        if let Some(types) = self.local_types.last_mut() {
+            types.insert(name_text(&name));
+        }
+        let saved = std::mem::replace(&mut self.in_type_decl, true);
+        for child in node.children().filter(|c| c.kind() != NAME) {
+            self.walk(&child);
+        }
+        self.in_type_decl = saved;
+    }
+
+    /// A local `constant name = (self: Type, …) => …`: like a top-level
+    /// `self` function, it belongs where its type is declared.
+    fn local_self_function(&mut self, node: &SyntaxNode, type_name: &str) {
+        let Some(name) = node
+            .children()
+            .find(|c| c.kind() == IDENT_PAT)
+            .and_then(|pattern| pattern.children().find(|c| c.kind() == NAME))
+        else {
+            return;
+        };
+        if self.is_local_type_here(type_name) {
+            self.local_self_functions
+                .insert(name_range(&name).start, type_name.to_string());
+            return;
+        }
+        // An unknown type is reported where the annotation names it.
+        if self.lookup(type_name).is_none() {
+            return;
+        }
+        self.analysis.diagnostics.push(
+            Diagnostic::error(
+                "E0204",
+                format!("a self function for `{type_name}` must be declared where `{type_name}` is declared"),
+            )
+            .primary(span(self.file, name_range(&name)), "declared in a block")
+            .note("A `self` function belongs to its type, so it's declared next to the type: at the top level of the type's file, or in the block that declares a local type.")
+            .help(format!("move it next to `{type_name}`, or make it an ordinary function that takes a `{type_name}` parameter")),
+        );
     }
 
     fn record(&mut self, range: Range<usize>, resolution: Resolution) {
@@ -331,6 +401,23 @@ impl Resolver<'_> {
         let name = name_text(node);
         let range = name_range(node);
         match self.lookup(&name) {
+            // A local `self` function, like a top-level one, is only
+            // called on a value.
+            Some(Resolution::Local {
+                range: declared, ..
+            }) if self.local_self_functions.contains_key(&declared.start) => {
+                let type_name = self.local_self_functions[&declared.start].clone();
+                self.analysis.diagnostics.push(
+                    Diagnostic::error(
+                        "E0211",
+                        format!("`{name}` is a `self` function and can only be called on a value"),
+                    )
+                    .primary(span(self.file, range), "used as a plain name")
+                    .secondary(span(self.file, declared), format!("declared with `self: {type_name}`"))
+                    .note("A function whose first parameter is `self` is called with a dot: `value.name(…)`.")
+                    .help(format!("call it on a `{type_name}`: `value.{name}(…)`")),
+                );
+            }
             Some(resolution) => {
                 if let Resolution::Def(id) = resolution {
                     self.note_read(id, range.clone(), called);
@@ -594,7 +681,15 @@ impl Resolver<'_> {
                 self.walk_children(node);
                 self.pop();
             }
+            TYPE_DECL => self.local_type(node),
             BINDING_DECL => {
+                if let Some(type_name) = node
+                    .children()
+                    .find(|c| c.kind() == LAMBDA_EXPR)
+                    .and_then(|value| self_type(&value))
+                {
+                    self.local_self_function(node, &type_name);
+                }
                 // A local declaration: its value can't see its own names.
                 let patterns: Vec<SyntaxNode> = node
                     .children()

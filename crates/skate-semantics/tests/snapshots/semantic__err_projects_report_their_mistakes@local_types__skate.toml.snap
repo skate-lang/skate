@@ -1,0 +1,63 @@
+---
+source: crates/skate-semantics/tests/semantic.rs
+expression: "render_human(&analysis.diagnostics, &program.files, false)"
+input_file: corpus/semantic/err/local_types/skate.toml
+---
+error[E0211]: `label` is a `self` function and can only be called on a value
+   ╭▸ src/index.sk8:11:22
+   │
+ 8 │     constant label = (self: Row): string => 'row';
+   │              ───── declared with `self: Row`
+   ‡
+11 │     constant wrong = label(first);
+   │                      ━━━━━ used as a plain name
+   │
+   ├ note: A function whose first parameter is `self` is called with a dot: `value.name(…)`.
+   ╰ help: call it on a `Row`: `value.label(…)`
+
+error[E0213]: `Circle.unit` can only be declared where its type is declared
+   ╭▸ src/index.sk8:12:14
+   │
+12 │     constant Circle.unit = 1;
+   │              ━━━━━━━━━━━ not where the type is declared
+   │
+   ╰ note: `Type.name` adds an associated function or constant to a type, so it's declared next to the type: at the top level of the type's file, or in the block that declares a local type.
+help: use a plain name for a local value: `unit`
+   ╭╴
+12 -     constant Circle.unit = 1;
+12 +     constant unit = 1;
+   ╰╴
+
+error[E0204]: a self function for `Circle` must be declared where `Circle` is declared
+   ╭▸ src/index.sk8:13:14
+   │
+13 │     constant area = (self: Circle): float => 0.0;
+   │              ━━━━ declared in a block
+   │
+   ├ note: A `self` function belongs to its type, so it's declared next to the type: at the top level of the type's file, or in the block that declares a local type.
+   ╰ help: move it next to `Circle`, or make it an ordinary function that takes a `Circle` parameter
+
+error[E0208]: `Row` is declared twice
+   ╭▸ src/index.sk8:14:10
+   │
+ 6 │     type Row = { id: integer, next: Row | null };
+   │          ─── first declared here
+   ‡
+14 │     type Row = { id: integer };
+   │          ━━━ declared again here
+   │
+   ├ note: Each name means one thing within its scope, so it's declared only once there.
+   ╰ help: choose another name for one of them
+
+error[E0213]: `Row.other` can only be declared where its type is declared
+   ╭▸ src/index.sk8:16:18
+   │
+16 │         constant Row.other = 1;
+   │                  ━━━━━━━━━ not where the type is declared
+   │
+   ╰ note: `Type.name` adds an associated function or constant to a type, so it's declared next to the type: at the top level of the type's file, or in the block that declares a local type.
+help: use a plain name for a local value: `other`
+   ╭╴
+16 -         constant Row.other = 1;
+16 +         constant other = 1;
+   ╰╴

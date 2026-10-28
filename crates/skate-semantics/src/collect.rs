@@ -393,7 +393,7 @@ fn collect_binding(
 }
 
 /// For a lambda whose first parameter is `self: Type`, the type's name.
-fn self_type(value: &SyntaxNode) -> Option<String> {
+pub(crate) fn self_type(value: &SyntaxNode) -> Option<String> {
     if value.kind() != LAMBDA_EXPR {
         return None;
     }
