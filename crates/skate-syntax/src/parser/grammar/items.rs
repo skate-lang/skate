@@ -79,6 +79,7 @@ fn statement_kind(p: &mut Parser<'_>) {
             m.complete(p, ERROR);
         }
         R_CURLY => p.err_and_bump("unmatched `}`"),
+        IDENT if p.nth_text(0) == "from" && p.nth(1) == IDENT => python_import(p),
         IDENT if habit_declaration(p, &mut None) => {}
         IDENT if foreign_statement(p) => {}
         kind if kind.is_reserved() && foreign_statement(p) => {}
@@ -305,10 +306,136 @@ fn foreign_statement(p: &mut Parser<'_>) -> bool {
     true
 }
 
+/// JavaScript's import forms, after `import`: `{ A, B } from 'path'`,
+/// `name from 'path'` and `* as name from 'path'`. Reports and skips
+/// the statement; returns whether it was one of them.
+fn foreign_import(p: &mut Parser<'_>) -> bool {
+    let statement_start = p.after_previous().start - "import".len();
+    let (names, from_at) = match p.current() {
+        L_CURLY => {
+            let Some(close) = p.matching_offset(0) else {
+                return false;
+            };
+            let inside = p.current_range().end..p.nth_range(close).start;
+            (Some(p.text_at(inside).trim().to_string()), close + 1)
+        }
+        IDENT if p.nth_text(1) == "from" => (Some(p.nth_text(0).to_string()), 1),
+        STAR => (None, 3),
+        _ => return false,
+    };
+    if !(p.nth(from_at) == IDENT && p.nth_text(from_at) == "from") {
+        return false;
+    }
+    let (message, note) = match p.current() {
+        L_CURLY => (
+            "Skate imports are written `import path [names];`",
+            "The path is dotted from the source root (`lib.users` is `src/lib/users.sk8`), and the names go in square brackets.",
+        ),
+        IDENT => (
+            "Skate has no default imports: name what you import",
+            "Every import lists the names it uses: `import lib.users [User, findUser];`.",
+        ),
+        _ => (
+            "Skate has no wildcard or namespace imports: list the names you use",
+            "Every import lists the names it uses: `import lib.users [User, findUser];`.",
+        ),
+    };
+    let source = (p.nth(from_at + 1) == STRING).then(|| p.nth_text(from_at + 1));
+    let end = p.nth_range(from_at + 1).end;
+    let mut error =
+        SyntaxError::new("E0143", message, statement_start..end, "not a Skate import").note(note);
+    if let (Some(names), Some((path, safe))) = (names, source.and_then(import_path)) {
+        let replacement = format!("import {path} [{names}]");
+        error = error.fix(
+            format!("write `{replacement};`"),
+            statement_start..end,
+            replacement,
+            safe && p.at(L_CURLY),
+        );
+    }
+    p.error(error);
+    super::skip_to_statement_end(p);
+    p.eat(SEMICOLON);
+    true
+}
+
+/// A quoted JavaScript module path as a Skate import path, and whether
+/// the conversion is certain (it was already a dotted path).
+fn import_path(quoted: &str) -> Option<(String, bool)> {
+    let path = quoted.get(1..quoted.len().checked_sub(1)?)?;
+    let dotted = |s: &str| {
+        !s.is_empty()
+            && s.split('.').all(|part| {
+                part.starts_with(|c: char| c.is_ascii_alphabetic() || c == '_')
+                    && part.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+            })
+    };
+    if dotted(path) {
+        return Some((path.to_string(), true));
+    }
+    let relative = path.strip_prefix("./").unwrap_or(path);
+    let relative = relative.strip_suffix(".sk8").unwrap_or(relative);
+    let converted = relative.replace('/', ".");
+    dotted(&converted).then_some((converted, false))
+}
+
+/// Python's `from lib.users import User, find`, on one line.
+fn python_import(p: &mut Parser<'_>) {
+    let start = p.current_range().start;
+    let m = p.start();
+    let mut path = String::new();
+    let mut names = String::new();
+    let mut in_names = false;
+    let mut end = start;
+    // The statement runs to the end of the line (or a `;`).
+    loop {
+        p.bump_any();
+        end = p.after_previous().end.max(end);
+        let next_line = p.text_at(end..p.current_range().start).contains('\n');
+        if p.at_eof() || p.at(SEMICOLON) || next_line {
+            break;
+        }
+        if !in_names && p.at(IMPORT_KW) {
+            in_names = true;
+        } else if in_names {
+            names.push_str(p.text_at(p.after_previous().end..p.current_range().end));
+        } else {
+            path.push_str(p.nth_text(0));
+        }
+    }
+    let names = names.trim();
+    let mut error = SyntaxError::new(
+        "E0143",
+        "Skate imports are written `import path [names];`",
+        start..end,
+        "not a Skate import",
+    )
+    .note("The path is dotted from the source root (`lib.users` is `src/lib/users.sk8`), and the names go in square brackets.");
+    if in_names
+        && !names.is_empty()
+        && import_path(&format!("'{path}'")).is_some_and(|(_, dotted)| dotted)
+    {
+        let replacement = format!("import {path} [{names}];");
+        let range = start..if p.at(SEMICOLON) {
+            p.current_range().end
+        } else {
+            end
+        };
+        error = error.fix(format!("write `{replacement}`"), range, replacement, true);
+    }
+    p.error(error);
+    p.eat(SEMICOLON);
+    m.complete(p, ERROR);
+}
+
 fn import_decl(p: &mut Parser<'_>) {
     let errors_before = p.error_count();
     let m = p.start();
     p.bump(IMPORT_KW);
+    if foreign_import(p) {
+        m.complete(p, ERROR);
+        return;
+    }
 
     let path = p.start();
     if !super::name_or_keyword(p, NAME) {

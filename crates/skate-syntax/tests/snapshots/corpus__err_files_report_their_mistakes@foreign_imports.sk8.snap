@@ -1,0 +1,172 @@
+---
+source: crates/skate-syntax/tests/corpus.rs
+expression: "format!(\"{diagnostics}\\n----- tree -----\\n{}\", parse.debug_tree())"
+input_file: corpus/err/foreign_imports.sk8
+---
+error[E0143]: Skate imports are written `import path [names];`
+  ╭▸ foreign_imports.sk8:1:1
+  │
+1 │ import { User, findUser } from 'lib.users';
+  │ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ not a Skate import
+  │
+  ╰ note: The path is dotted from the source root (`lib.users` is `src/lib/users.sk8`), and the names go in square brackets.
+help: write `import lib.users [User, findUser];` (`skate fix` can apply this)
+  ╭╴
+1 - import { User, findUser } from 'lib.users';
+1 + import lib.users [User, findUser];
+  ╰╴
+
+error[E0143]: Skate imports are written `import path [names];`
+  ╭▸ foreign_imports.sk8:2:1
+  │
+2 │ import { Order } from './lib/orders';
+  │ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ not a Skate import
+  │
+  ╰ note: The path is dotted from the source root (`lib.users` is `src/lib/users.sk8`), and the names go in square brackets.
+help: write `import lib.orders [Order];`
+  ╭╴
+2 - import { Order } from './lib/orders';
+2 + import lib.orders [Order];
+  ╰╴
+
+error[E0143]: Skate has no default imports: name what you import
+  ╭▸ foreign_imports.sk8:3:1
+  │
+3 │ import users from './users';
+  │ ━━━━━━━━━━━━━━━━━━━━━━━━━━━ not a Skate import
+  │
+  ╰ note: Every import lists the names it uses: `import lib.users [User, findUser];`.
+help: write `import users [users];`
+  ╭╴
+3 - import users from './users';
+3 + import users [users];
+  ╰╴
+
+error[E0143]: Skate has no wildcard or namespace imports: list the names you use
+  ╭▸ foreign_imports.sk8:4:1
+  │
+4 │ import * as http from 'std.http';
+  │ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ not a Skate import
+  │
+  ╰ note: Every import lists the names it uses: `import lib.users [User, findUser];`.
+
+error[E0143]: Skate imports are written `import path [names];`
+  ╭▸ foreign_imports.sk8:5:1
+  │
+5 │ from lib.users import User, findUser
+  │ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ not a Skate import
+  │
+  ╰ note: The path is dotted from the source root (`lib.users` is `src/lib/users.sk8`), and the names go in square brackets.
+help: write `import lib.users [User, findUser];` (`skate fix` can apply this)
+  ╭╴
+5 - from lib.users import User, findUser
+5 + import lib.users [User, findUser];
+  ╰╴
+
+
+----- tree -----
+SOURCE_FILE@0..220
+  ERROR@0..43
+    IMPORT_KW@0..6 "import"
+    WHITESPACE@6..7 " "
+    ERROR@7..42
+      L_CURLY@7..8 "{"
+      WHITESPACE@8..9 " "
+      IDENT@9..13 "User"
+      COMMA@13..14 ","
+      WHITESPACE@14..15 " "
+      IDENT@15..23 "findUser"
+      WHITESPACE@23..24 " "
+      R_CURLY@24..25 "}"
+      WHITESPACE@25..26 " "
+      IDENT@26..30 "from"
+      WHITESPACE@30..31 " "
+      STRING@31..42 "'lib.users'"
+    SEMICOLON@42..43 ";"
+  WHITESPACE@43..44 "\n"
+  ERROR@44..81
+    IMPORT_KW@44..50 "import"
+    WHITESPACE@50..51 " "
+    ERROR@51..80
+      L_CURLY@51..52 "{"
+      WHITESPACE@52..53 " "
+      IDENT@53..58 "Order"
+      WHITESPACE@58..59 " "
+      R_CURLY@59..60 "}"
+      WHITESPACE@60..61 " "
+      IDENT@61..65 "from"
+      WHITESPACE@65..66 " "
+      STRING@66..80 "'./lib/orders'"
+    SEMICOLON@80..81 ";"
+  WHITESPACE@81..82 "\n"
+  ERROR@82..110
+    IMPORT_KW@82..88 "import"
+    WHITESPACE@88..89 " "
+    ERROR@89..109
+      IDENT@89..94 "users"
+      WHITESPACE@94..95 " "
+      IDENT@95..99 "from"
+      WHITESPACE@99..100 " "
+      STRING@100..109 "'./users'"
+    SEMICOLON@109..110 ";"
+  WHITESPACE@110..111 "\n"
+  ERROR@111..144
+    IMPORT_KW@111..117 "import"
+    WHITESPACE@117..118 " "
+    ERROR@118..143
+      STAR@118..119 "*"
+      WHITESPACE@119..120 " "
+      AS_KW@120..122 "as"
+      WHITESPACE@122..123 " "
+      IDENT@123..127 "http"
+      WHITESPACE@127..128 " "
+      IDENT@128..132 "from"
+      WHITESPACE@132..133 " "
+      STRING@133..143 "'std.http'"
+    SEMICOLON@143..144 ";"
+  WHITESPACE@144..145 "\n"
+  ERROR@145..181
+    IDENT@145..149 "from"
+    WHITESPACE@149..150 " "
+    IDENT@150..153 "lib"
+    DOT@153..154 "."
+    IDENT@154..159 "users"
+    WHITESPACE@159..160 " "
+    IMPORT_KW@160..166 "import"
+    WHITESPACE@166..167 " "
+    IDENT@167..171 "User"
+    COMMA@171..172 ","
+    WHITESPACE@172..173 " "
+    IDENT@173..181 "findUser"
+  WHITESPACE@181..182 "\n"
+  IMPORT_DECL@182..203
+    IMPORT_KW@182..188 "import"
+    WHITESPACE@188..189 " "
+    IMPORT_PATH@189..195
+      NAME@189..192
+        IDENT@189..192 "lib"
+      DOT@192..193 "."
+      NAME@193..195
+        IDENT@193..195 "ok"
+    WHITESPACE@195..196 " "
+    IMPORT_LIST@196..202
+      L_BRACK@196..197 "["
+      IMPORT_ITEM@197..201
+        NAME_REF@197..201
+          IDENT@197..201 "Fine"
+      R_BRACK@201..202 "]"
+    SEMICOLON@202..203 ";"
+  WHITESPACE@203..204 "\n"
+  BINDING_DECL@204..219
+    CONSTANT_KW@204..212 "constant"
+    WHITESPACE@212..213 " "
+    IDENT_PAT@213..214
+      NAME@213..214
+        IDENT@213..214 "x"
+    WHITESPACE@214..215 " "
+    EQ@215..216 "="
+    WHITESPACE@216..217 " "
+    LITERAL@217..218
+      INT_NUMBER@217..218 "1"
+    SEMICOLON@218..219 ";"
+  WHITESPACE@219..220 "\n"
