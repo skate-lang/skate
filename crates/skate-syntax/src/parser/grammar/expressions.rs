@@ -155,12 +155,22 @@ fn operator_loop(p: &mut Parser<'_>, mut lhs: Parsed, start: usize, min_bp: u8) 
     lhs
 }
 
-/// `(condition)` after `if`, `while` or a postfix `if`, where an `is` test
-/// may bind a name.
+/// `(condition)` after `if` or `while`, where an `is` test may bind a name.
 pub(super) fn condition(p: &mut Parser<'_>) {
+    condition_with(p, true);
+}
+
+/// `(condition)` after a postfix `if`. A binding there would be used
+/// before it appears (`return user.email if (x is user: User);`), so it
+/// isn't allowed.
+pub(super) fn postfix_condition(p: &mut Parser<'_>) {
+    condition_with(p, false);
+}
+
+fn condition_with(p: &mut Parser<'_>, bindings: bool) {
     let m = p.start();
     let saved = (p.bindings_allowed, p.ternary_depth);
-    p.bindings_allowed = true;
+    p.bindings_allowed = bindings;
     p.ternary_depth = 0;
     if p.at(L_PAREN) {
         p.bump(L_PAREN);
@@ -514,7 +524,7 @@ fn is_rhs(p: &mut Parser<'_>) {
                     p.current_range(),
                     "this name has nothing to be used in",
                 )
-                .note("A binding (`x is name: Type`) creates a constant for the block or expression it governs, so it's allowed only in the condition of `if`, `while`, a postfix `if` or a ternary. To just test the type, drop the name: `x is Type`."),
+                .note("A binding (`x is name: Type`) creates a constant for the block or expression it governs, so it's allowed only in the condition of `if`, `while` or a ternary. A postfix `if` can't bind: its statement comes before the condition. To just test the type, drop the name: `x is Type`; to use the bound value, write an `if` block."),
             );
         }
         let m = p.start();

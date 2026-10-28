@@ -2,7 +2,9 @@
 
 use super::*;
 use crate::error::Fix;
-use crate::parser::grammar::expressions::{block_expr, condition, expr, match_at_statement_start};
+use crate::parser::grammar::expressions::{
+    block_expr, condition, expr, match_at_statement_start, postfix_condition,
+};
 use crate::parser::grammar::patterns::pattern;
 use crate::parser::grammar::types::{opt_type_annotation, ty};
 
@@ -353,7 +355,7 @@ fn opt_postfix_if(p: &mut Parser<'_>) {
     }
     let m = p.start();
     p.bump(IF_KW);
-    condition(p);
+    postfix_condition(p);
     m.complete(p, POSTFIX_IF);
     if p.at(ELSE_KW) {
         p.error(
