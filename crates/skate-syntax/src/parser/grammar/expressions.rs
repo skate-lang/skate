@@ -137,7 +137,7 @@ fn operator_loop(p: &mut Parser<'_>, mut lhs: Parsed, start: usize, min_bp: u8) 
             foreign_operator_habit(p, foreign);
         }
         if op == QUESTION {
-            lhs = ternary(p, lhs, right_bp);
+            lhs = ternary(p, lhs, start, right_bp);
             continue;
         }
         let op_range = p.current_range();
@@ -580,8 +580,50 @@ fn ends_expression(kind: SyntaxKind) -> bool {
 /// `(…) =>`, `(…): T =>`, or `(…) {` (a lambda missing its `=>`: a group
 /// followed by a block is never anything else).
 fn is_lambda(p: &Parser<'_>) -> bool {
-    p.matching_offset(0)
-        .is_some_and(|close| matches!(p.nth(close + 1), FAT_ARROW | COLON | L_CURLY))
+    let Some(close) = p.matching_offset(0) else {
+        return false;
+    };
+    match p.nth(close + 1) {
+        FAT_ARROW | L_CURLY => true,
+        // `(…): T =>`, unless the `:` is a ternary's: `(c) ? (a) : b`.
+        COLON => return_type_follows(p, close + 2),
+        _ => false,
+    }
+}
+
+/// Whether the tokens from `n` on are a return type followed by `=>` (or
+/// by a block, outside a ternary's then-branch, where `: {` could start
+/// an object literal).
+fn return_type_follows(p: &Parser<'_>, mut n: usize) -> bool {
+    // Type arguments, `Result<User, Error>`, aren't in the bracket table.
+    let mut angles = 0usize;
+    loop {
+        match p.nth(n) {
+            LT => angles += 1,
+            GT if angles > 0 => angles -= 1,
+            COMMA if angles > 0 => {}
+            FAT_ARROW => return true,
+            L_CURLY => {
+                let Some(close) = p.matching_offset(n) else {
+                    return false;
+                };
+                // A record return type, `(x): { id: integer } => …`.
+                if p.nth(close + 1) == FAT_ARROW {
+                    return true;
+                }
+                return p.ternary_depth == 0;
+            }
+            L_PAREN | L_BRACK => match p.matching_offset(n) {
+                Some(close) => n = close,
+                None => return false,
+            },
+            EOF | SEMICOLON | COMMA | COLON | QUESTION | R_PAREN | R_BRACK | R_CURLY | HOLE_END => {
+                return false;
+            }
+            _ => {}
+        }
+        n += 1;
+    }
 }
 
 /// `(params): ReturnType => body`. `arrow_explained` when a habit already
@@ -806,19 +848,27 @@ fn ternary_follows(p: &Parser<'_>) -> bool {
 }
 
 /// `(condition) ? then : else`
-fn ternary(p: &mut Parser<'_>, condition: Parsed, right_bp: u8) -> Parsed {
+/// `(condition) ? a : b`. `start` is where the condition begins.
+fn ternary(p: &mut Parser<'_>, condition: Parsed, start: usize, right_bp: u8) -> Parsed {
+    let question = p.current_range();
     if condition.marker.kind(p) == TERNARY_EXPR {
-        nested_ternary_check(p, condition);
+        let first = p.last_ternary.clone();
+        nested_ternary_check(p, condition, first, question.clone());
     } else if condition.marker.kind(p) != PAREN_EXPR {
-        p.error(
-            SyntaxError::new(
-                "E0112",
-                "a ternary's condition must be in parentheses",
-                p.current_range(),
-                "condition before this `?` needs parentheses",
-            )
-            .note("Write `(condition) ? a : b`."),
-        );
+        let end = p.after_previous().end;
+        let mut error = SyntaxError::new(
+            "E0112",
+            "a ternary's condition must be in parentheses",
+            question.clone(),
+            "condition before this `?` needs parentheses",
+        )
+        .note("Write `(condition) ? a : b`.");
+        error.fixes.push(Fix {
+            message: "add parentheses".to_string(),
+            edits: vec![(start..start, "(".to_string()), (end..end, ")".to_string())],
+            mechanical: true,
+        });
+        p.error(error);
     }
     let m = condition.marker.precede(p);
     p.bump(QUESTION);
@@ -827,18 +877,23 @@ fn ternary(p: &mut Parser<'_>, condition: Parsed, right_bp: u8) -> Parsed {
     p.bindings_allowed = false;
     let then_branch = expr_bp(p, right_bp);
     p.ternary_depth -= 1;
+    if let Some(then_branch) = then_branch {
+        let second = p.last_ternary.clone();
+        nested_ternary_check(p, then_branch, question.clone(), second);
+    }
     if then_branch.is_none() {
         p.error_expected("an expression after `?`");
     }
     if p.expect(COLON, "`:` and the other branch") {
         match expr_bp(p, right_bp) {
             None => p.error_expected("an expression after `:`"),
-            Some(else_branch) => nested_ternary_check(p, else_branch),
+            Some(else_branch) => {
+                let second = p.last_ternary.clone();
+                nested_ternary_check(p, else_branch, question.clone(), second);
+            }
         }
     }
-    if let Some(then_branch) = then_branch {
-        nested_ternary_check(p, then_branch);
-    }
+    p.last_ternary = question;
     p.bindings_allowed = saved;
     Parsed {
         marker: m.complete(p, TERNARY_EXPR),
@@ -846,15 +901,23 @@ fn ternary(p: &mut Parser<'_>, condition: Parsed, right_bp: u8) -> Parsed {
     }
 }
 
-fn nested_ternary_check(p: &mut Parser<'_>, branch: Parsed) {
-    if branch.marker.kind(p) == TERNARY_EXPR {
+/// Reports `part` (a condition or branch) if it's a ternary. `first` and
+/// `second` are the two ternaries' `?`s, in source order.
+fn nested_ternary_check(
+    p: &mut Parser<'_>,
+    part: Parsed,
+    first: Range<usize>,
+    second: Range<usize>,
+) {
+    if part.marker.kind(p) == TERNARY_EXPR {
         p.error(
             SyntaxError::new(
                 "E0115",
                 "ternaries can't be nested",
-                p.after_previous(),
-                "a ternary inside a ternary",
+                second,
+                "second ternary starts here",
             )
+            .secondary(first, "first ternary")
             .note("Nested ternaries are hard to read. Use a `match` expression, or an `if` with a `mutable`."),
         );
     }
@@ -1002,16 +1065,23 @@ fn match_body(p: &mut Parser<'_>) -> Vec<ArmBody> {
         }
         p.expect(R_PAREN, "`)`");
     } else {
-        p.error(
-            SyntaxError::new(
-                "E0100",
-                "the value after `match` must be in parentheses",
-                p.current_range(),
-                "expected `(`",
-            )
-            .note("Write `match (value) { … }`."),
-        );
-        expr(p);
+        let start = p.current_range().start;
+        let mut error = SyntaxError::new(
+            "E0100",
+            "the value after `match` must be in parentheses",
+            p.current_range(),
+            "expected `(`",
+        )
+        .note("Write `match (value) { … }`.");
+        if expr(p) {
+            let end = p.after_previous().end;
+            error.fixes.push(Fix {
+                message: "add parentheses".to_string(),
+                edits: vec![(start..start, "(".to_string()), (end..end, ")".to_string())],
+                mechanical: true,
+            });
+        }
+        p.error(error);
     }
     let mut arms = Vec::new();
     if !p.at(L_CURLY) {

@@ -588,13 +588,23 @@ fn type_decl(p: &mut Parser<'_>, export: Option<crate::parser::Marker>) {
         }
         clause.complete(p, EXTENDS_CLAUSE);
     }
-    if p.expect(EQ, "`=`") {
-        if !ty(p) {
-            p.error_expected("a type after `=`");
-        }
-    } else if p.at(L_CURLY) {
-        // `type User { … }`: parse the body anyway.
+    if p.at(L_CURLY) {
+        // `type User { … }` (TypeScript's interface shape): insert the `=`
+        // and parse the body anyway.
+        let at = p.after_previous().end;
+        p.error(
+            SyntaxError::new(
+                "E0100",
+                "expected `=` before the type",
+                p.current_range(),
+                "expected `=` before this",
+            )
+            .note("A type declaration is `type User = { … };`.")
+            .fix("add `=`", at..at, " =", true),
+        );
         ty(p);
+    } else if p.expect(EQ, "`=`") && !ty(p) {
+        p.error_expected("a type after `=`");
     }
     semicolon(p, errors_before);
     m.complete(p, TYPE_DECL);

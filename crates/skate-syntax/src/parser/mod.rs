@@ -46,6 +46,9 @@ pub(crate) struct Parser<'t> {
     /// How many ternary then-branches enclose the current position; there
     /// a `:` after `is Type` belongs to the ternary.
     pub(crate) ternary_depth: u32,
+    /// The `?` of the ternary completed last, to point at when it turns
+    /// out to be nested in another.
+    pub(crate) last_ternary: Range<usize>,
 }
 
 impl<'t> Parser<'t> {
@@ -64,6 +67,7 @@ impl<'t> Parser<'t> {
             bindings_allowed: false,
             previous_statement_failed: false,
             ternary_depth: 0,
+            last_ternary: 0..0,
         }
     }
 

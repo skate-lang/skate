@@ -1,0 +1,187 @@
+---
+source: crates/skate-syntax/tests/corpus.rs
+expression: "format!(\"{diagnostics}\\n----- tree -----\\n{}\", parse.debug_tree())"
+input_file: corpus/err/missing_fixes.sk8
+---
+error[E0112]: a ternary's condition must be in parentheses
+  ╭▸ missing_fixes.sk8:1:20
+  │
+1 │ constant a = x > 1 ? 'many' : 'one';
+  │                    ━ condition before this `?` needs parentheses
+  │
+  ╰ note: Write `(condition) ? a : b`.
+help: add parentheses (`skate fix` can apply this)
+  ╭╴
+1 │ constant a = (x > 1) ? 'many' : 'one';
+  ╰╴             +     +
+
+error[E0115]: ternaries can't be nested
+  ╭▸ missing_fixes.sk8:2:28
+  │
+2 │ constant b = (x) ? 1 : (y) ? 2 : 3;
+  │                  ┬         ━ second ternary starts here
+  │                  │
+  │                  first ternary
+  │
+  ╰ note: Nested ternaries are hard to read. Use a `match` expression, or an `if` with a `mutable`.
+
+error[E0100]: the value after `match` must be in parentheses
+  ╭▸ missing_fixes.sk8:3:20
+  │
+3 │ constant c = match x { 1 => 'one', else => 'other' };
+  │                    ━ expected `(`
+  │
+  ╰ note: Write `match (value) { … }`.
+help: add parentheses (`skate fix` can apply this)
+  ╭╴
+3 │ constant c = match (x) { 1 => 'one', else => 'other' };
+  ╰╴                   + +
+
+error[E0100]: expected `=` before the type
+  ╭▸ missing_fixes.sk8:4:11
+  │
+4 │ type User { id: integer };
+  │           ━ expected `=` before this
+  │
+  ╰ note: A type declaration is `type User = { … };`.
+help: add `=` (`skate fix` can apply this)
+  ╭╴
+4 │ type User = { id: integer };
+  ╰╴          +
+
+
+----- tree -----
+SOURCE_FILE@0..154
+  BINDING_DECL@0..36
+    CONSTANT_KW@0..8 "constant"
+    WHITESPACE@8..9 " "
+    IDENT_PAT@9..10
+      NAME@9..10
+        IDENT@9..10 "a"
+    WHITESPACE@10..11 " "
+    EQ@11..12 "="
+    WHITESPACE@12..13 " "
+    TERNARY_EXPR@13..35
+      BIN_EXPR@13..18
+        NAME_REF@13..14
+          IDENT@13..14 "x"
+        WHITESPACE@14..15 " "
+        GT@15..16 ">"
+        WHITESPACE@16..17 " "
+        LITERAL@17..18
+          INT_NUMBER@17..18 "1"
+      WHITESPACE@18..19 " "
+      QUESTION@19..20 "?"
+      WHITESPACE@20..21 " "
+      LITERAL@21..27
+        STRING@21..27 "'many'"
+      WHITESPACE@27..28 " "
+      COLON@28..29 ":"
+      WHITESPACE@29..30 " "
+      LITERAL@30..35
+        STRING@30..35 "'one'"
+    SEMICOLON@35..36 ";"
+  WHITESPACE@36..37 "\n"
+  BINDING_DECL@37..72
+    CONSTANT_KW@37..45 "constant"
+    WHITESPACE@45..46 " "
+    IDENT_PAT@46..47
+      NAME@46..47
+        IDENT@46..47 "b"
+    WHITESPACE@47..48 " "
+    EQ@48..49 "="
+    WHITESPACE@49..50 " "
+    TERNARY_EXPR@50..71
+      TERNARY_EXPR@50..63
+        PAREN_EXPR@50..53
+          L_PAREN@50..51 "("
+          NAME_REF@51..52
+            IDENT@51..52 "x"
+          R_PAREN@52..53 ")"
+        WHITESPACE@53..54 " "
+        QUESTION@54..55 "?"
+        WHITESPACE@55..56 " "
+        LITERAL@56..57
+          INT_NUMBER@56..57 "1"
+        WHITESPACE@57..58 " "
+        COLON@58..59 ":"
+        WHITESPACE@59..60 " "
+        PAREN_EXPR@60..63
+          L_PAREN@60..61 "("
+          NAME_REF@61..62
+            IDENT@61..62 "y"
+          R_PAREN@62..63 ")"
+      WHITESPACE@63..64 " "
+      QUESTION@64..65 "?"
+      WHITESPACE@65..66 " "
+      LITERAL@66..67
+        INT_NUMBER@66..67 "2"
+      WHITESPACE@67..68 " "
+      COLON@68..69 ":"
+      WHITESPACE@69..70 " "
+      LITERAL@70..71
+        INT_NUMBER@70..71 "3"
+    SEMICOLON@71..72 ";"
+  WHITESPACE@72..73 "\n"
+  BINDING_DECL@73..126
+    CONSTANT_KW@73..81 "constant"
+    WHITESPACE@81..82 " "
+    IDENT_PAT@82..83
+      NAME@82..83
+        IDENT@82..83 "c"
+    WHITESPACE@83..84 " "
+    EQ@84..85 "="
+    WHITESPACE@85..86 " "
+    MATCH_EXPR@86..125
+      MATCH_KW@86..91 "match"
+      WHITESPACE@91..92 " "
+      NAME_REF@92..93
+        IDENT@92..93 "x"
+      WHITESPACE@93..94 " "
+      L_CURLY@94..95 "{"
+      WHITESPACE@95..96 " "
+      MATCH_ARM@96..106
+        LITERAL_PAT@96..97
+          LITERAL@96..97
+            INT_NUMBER@96..97 "1"
+        WHITESPACE@97..98 " "
+        FAT_ARROW@98..100 "=>"
+        WHITESPACE@100..101 " "
+        LITERAL@101..106
+          STRING@101..106 "'one'"
+      COMMA@106..107 ","
+      WHITESPACE@107..108 " "
+      MATCH_ARM@108..123
+        ELSE_PAT@108..112
+          ELSE_KW@108..112 "else"
+        WHITESPACE@112..113 " "
+        FAT_ARROW@113..115 "=>"
+        WHITESPACE@115..116 " "
+        LITERAL@116..123
+          STRING@116..123 "'other'"
+      WHITESPACE@123..124 " "
+      R_CURLY@124..125 "}"
+    SEMICOLON@125..126 ";"
+  WHITESPACE@126..127 "\n"
+  TYPE_DECL@127..153
+    TYPE_KW@127..131 "type"
+    WHITESPACE@131..132 " "
+    NAME@132..136
+      IDENT@132..136 "User"
+    WHITESPACE@136..137 " "
+    RECORD_TYPE@137..152
+      L_CURLY@137..138 "{"
+      WHITESPACE@138..139 " "
+      RECORD_TYPE_FIELD@139..150
+        NAME@139..141
+          IDENT@139..141 "id"
+        TYPE_ANNOTATION@141..150
+          COLON@141..142 ":"
+          WHITESPACE@142..143 " "
+          PATH_TYPE@143..150
+            NAME_REF@143..150
+              IDENT@143..150 "integer"
+      WHITESPACE@150..151 " "
+      R_CURLY@151..152 "}"
+    SEMICOLON@152..153 ";"
+  WHITESPACE@153..154 "\n"
