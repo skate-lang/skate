@@ -29,6 +29,8 @@ struct TokenComments {
     trailing: Option<String>,
     /// A blank line before the token (or its first leading comment).
     blank_before: bool,
+    /// A blank line between the last leading comment and the token.
+    blank_after_leading: bool,
 }
 
 pub(crate) struct Formatter {
@@ -109,6 +111,7 @@ impl Formatter {
                         Some(first) => first.blank_before,
                         None => newlines_before >= 2,
                     };
+                    entry.blank_after_leading = !pending.is_empty() && newlines_before >= 2;
                     entry.leading = std::mem::take(&mut pending);
                     previous = Some(token);
                     newline_since_previous = false;
@@ -134,6 +137,7 @@ impl Formatter {
             return concat(vec![]);
         };
         let leading = std::mem::take(&mut entry.leading);
+        let blank_after = std::mem::take(&mut entry.blank_after_leading);
         self.emitted += leading.len();
         let mut docs = Vec::new();
         for (i, comment) in leading.into_iter().enumerate() {
@@ -141,6 +145,9 @@ impl Formatter {
                 docs.push(Doc::HardLine);
             }
             docs.push(text(comment.text));
+            docs.push(Doc::HardLine);
+        }
+        if blank_after {
             docs.push(Doc::HardLine);
         }
         concat(docs)

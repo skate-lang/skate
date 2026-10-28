@@ -13,6 +13,12 @@ fn strings_use_single_quotes() {
 }
 
 #[test]
+fn a_blank_line_after_comments_is_kept() {
+    let text = "// About this file.\n\nimport std.html [Html];\n";
+    assert_eq!(fmt(text), text);
+}
+
+#[test]
 fn files_with_errors_are_refused() {
     assert!(format("constant a = ;").is_err());
 }
