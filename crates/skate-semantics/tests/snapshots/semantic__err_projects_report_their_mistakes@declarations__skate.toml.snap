@@ -73,3 +73,16 @@ help: make it a `constant`, or move it into the function that changes it
 12 - mutable visits = 0;
 12 + constant visits = 0;
    ╰╴
+
+error[E0213]: `Circle.zero` can only be declared at the top level of a file
+   ╭▸ src/index.sk8:15:14
+   │
+15 │     constant Circle.zero = 0;
+   │              ━━━━━━━━━━━ not at the top level
+   │
+   ╰ note: `Type.name` adds an associated function or constant to a type, so it's declared at the top level of the file that declares the type.
+help: use a plain name for a local value: `zero`
+   ╭╴
+15 -     constant Circle.zero = 0;
+15 +     constant zero = 0;
+   ╰╴

@@ -98,6 +98,17 @@ impl SyntaxKind {
     pub fn is_trivia(self) -> bool {
         matches!(self, SyntaxKind::WHITESPACE | SyntaxKind::COMMENT)
     }
+
+    /// The patterns a binding declaration, parameter or `for` loop can
+    /// declare with. `Type.name` (`ASSOC_PAT`) is only valid at the top
+    /// level of a file; later checks report it elsewhere.
+    pub fn is_declaration_pattern(self) -> bool {
+        use SyntaxKind::*;
+        matches!(
+            self,
+            IDENT_PAT | ASSOC_PAT | RECORD_PAT | ARRAY_PAT | REST_PAT
+        )
+    }
 }
 
 #[cfg(test)]

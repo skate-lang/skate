@@ -98,10 +98,7 @@ impl Resolver<'_> {
                 self.current = defs;
                 self.depth = 0;
                 for child in item.children() {
-                    if !matches!(
-                        child.kind(),
-                        IDENT_PAT | ASSOC_PAT | RECORD_PAT | ARRAY_PAT | REST_PAT
-                    ) {
+                    if !child.kind().is_declaration_pattern() {
                         self.walk(&child);
                     }
                 }
@@ -197,10 +194,38 @@ impl Resolver<'_> {
         }
     }
 
+    /// Declares a local pattern's names. `Type.name` only declares
+    /// something at the top level of a file.
     fn declare_pattern(&mut self, pattern: &SyntaxNode) {
+        for assoc in pattern
+            .descendants()
+            .filter(|node| node.kind() == ASSOC_PAT)
+        {
+            self.local_assoc(&assoc);
+        }
         for name in pattern_names(pattern) {
             self.declare(&name);
         }
+    }
+
+    fn local_assoc(&mut self, assoc: &SyntaxNode) {
+        let range = trimmed_range(assoc);
+        let text = assoc.text().to_string();
+        let mut diagnostic = Diagnostic::error(
+            "E0213",
+            format!("`{text}` can only be declared at the top level of a file"),
+        )
+        .primary(span(self.file, range.clone()), "not at the top level")
+        .note("`Type.name` adds an associated function or constant to a type, so it's declared at the top level of the file that declares the type.");
+        if let Some(name) = assoc.children().find(|c| c.kind() == NAME) {
+            let name = name_text(&name);
+            diagnostic = diagnostic.suggest(
+                format!("use a plain name for a local value: `{name}`"),
+                [Edit::replace(span(self.file, range), name)],
+                Applicability::NeedsReview,
+            );
+        }
+        self.analysis.diagnostics.push(diagnostic);
     }
 
     fn push(&mut self) {
@@ -372,7 +397,7 @@ impl Resolver<'_> {
                 // A local declaration: its value can't see its own names.
                 let patterns: Vec<SyntaxNode> = node
                     .children()
-                    .filter(|c| matches!(c.kind(), IDENT_PAT | RECORD_PAT | ARRAY_PAT | REST_PAT))
+                    .filter(|c| c.kind().is_declaration_pattern())
                     .collect();
                 for child in node.children() {
                     if !patterns.contains(&child) {
@@ -395,9 +420,7 @@ impl Resolver<'_> {
                 }
             }
             FOR_STMT => {
-                let pattern = node
-                    .children()
-                    .find(|c| matches!(c.kind(), IDENT_PAT | RECORD_PAT | ARRAY_PAT));
+                let pattern = node.children().find(|c| c.kind().is_declaration_pattern());
                 for child in node
                     .children()
                     .filter(|c| c.kind() != BLOCK_EXPR && Some(c) != pattern.as_ref())
@@ -509,9 +532,8 @@ impl Resolver<'_> {
                 }
                 let renamed = param.children().any(|c| c.kind() == RENAME);
                 if !renamed
-                    && let Some(pattern) = param
-                        .children()
-                        .find(|c| matches!(c.kind(), IDENT_PAT | RECORD_PAT | ARRAY_PAT | REST_PAT))
+                    && let Some(pattern) =
+                        param.children().find(|c| c.kind().is_declaration_pattern())
                 {
                     self.declare_pattern(&pattern);
                 }

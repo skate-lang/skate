@@ -212,22 +212,12 @@ fn collect_binding(
     item: &SyntaxNode,
 ) {
     let exported = has_token(item, EXPORT_KW);
-    let Some(pattern) = item.children().find(|c| {
-        matches!(
-            c.kind(),
-            IDENT_PAT | ASSOC_PAT | RECORD_PAT | ARRAY_PAT | REST_PAT
-        )
-    }) else {
+    let Some(pattern) = item.children().find(|c| c.kind().is_declaration_pattern()) else {
         return;
     };
     let value = item
         .children()
-        .filter(|c| {
-            !matches!(
-                c.kind(),
-                IDENT_PAT | ASSOC_PAT | RECORD_PAT | ARRAY_PAT | REST_PAT | TYPE_ANNOTATION
-            )
-        })
+        .filter(|c| !c.kind().is_declaration_pattern() && c.kind() != TYPE_ANNOTATION)
         .last();
     let is_lambda = value.as_ref().is_some_and(|v| v.kind() == LAMBDA_EXPR);
     let range = trimmed_range(item);
