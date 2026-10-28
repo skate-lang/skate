@@ -261,18 +261,14 @@ impl Resolver<'_> {
     fn name_ref(&mut self, node: &SyntaxNode, called: bool) {
         let name = name_text(node);
         let range = name_range(node);
-        self.resolve_name(&name, range, called);
-    }
-
-    fn resolve_name(&mut self, name: &str, range: Range<usize>, called: bool) {
-        match self.lookup(name) {
+        match self.lookup(&name) {
             Some(resolution) => {
                 if let Resolution::Def(id) = resolution {
                     self.note_read(id, range.clone(), called);
                 }
                 self.record(range, resolution);
             }
-            None => self.unknown(name, range),
+            None => self.unknown(node, &name, range),
         }
     }
 
@@ -320,7 +316,7 @@ impl Resolver<'_> {
         self.analysis.diagnostics.push(diagnostic);
     }
 
-    fn unknown(&mut self, name: &str, range: Range<usize>) {
+    fn unknown(&mut self, node: &SyntaxNode, name: &str, range: Range<usize>) {
         let self_function = self.scope.self_functions.get(name).copied().or_else(|| {
             self.analysis
                 .defs_named(name)
@@ -347,6 +343,18 @@ impl Resolver<'_> {
         }
         let mut diagnostic = Diagnostic::error("E0206", format!("unknown name `{name}`"))
             .primary(span(self.file, range.clone()), "not declared or imported");
+        if let Some(label) = self.text_label(node, name) {
+            self.analysis.diagnostics.push(
+                diagnostic
+                    .note("Bare backticks are the text template; there is no `text` label.")
+                    .suggest(
+                        "remove `text`",
+                        [Edit::delete(span(self.file, label))],
+                        Applicability::Mechanical,
+                    ),
+            );
+            return;
+        }
         let candidates = self.exporters(name);
         match candidates.as_slice() {
             [module] => {
@@ -393,6 +401,22 @@ impl Resolver<'_> {
             diagnostic
                 .note("Every name in a file is declared in it, imported by name, or built in."),
         );
+    }
+
+    /// For `` text`…` ``, the label and any space up to the backtick:
+    /// what removing the label deletes.
+    fn text_label(&self, node: &SyntaxNode, name: &str) -> Option<Range<usize>> {
+        let template = node.parent().filter(|p| p.kind() == TEMPLATE_LITERAL)?;
+        if name != "text" {
+            return None;
+        }
+        let start = template
+            .children_with_tokens()
+            .filter_map(|element| element.into_token())
+            .find(|token| token.kind() == TEMPLATE_START)?;
+        let range = name_range(node).start..usize::from(start.text_range().start());
+        let between = &self.program.files.get(self.file).text[name_range(node).end..range.end];
+        between.trim().is_empty().then_some(range)
     }
 
     /// Modules (other than this file) that export `name`.

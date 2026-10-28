@@ -74,3 +74,29 @@ error[E0206]: unknown name `g`
   │
   ├ note: Every name in a file is declared in it, imported by name, or built in.
   ╰ help: did you mean `G`?
+
+error[E0206]: unknown name `text`
+   ╭▸ src/index.sk8:10:21
+   │
+10 │ constant greeting = text`hello`;
+   │                     ━━━━ not declared or imported
+   │
+   ╰ note: Bare backticks are the text template; there is no `text` label.
+help: remove `text` (`skate fix` can apply this)
+   ╭╴
+10 - constant greeting = text`hello`;
+10 + constant greeting = `hello`;
+   ╰╴
+
+error[E0206]: unknown name `text`
+   ╭▸ src/index.sk8:11:19
+   │
+11 │ constant spaced = text `hello`;
+   │                   ━━━━ not declared or imported
+   │
+   ╰ note: Bare backticks are the text template; there is no `text` label.
+help: remove `text` (`skate fix` can apply this)
+   ╭╴
+11 - constant spaced = text `hello`;
+11 + constant spaced = `hello`;
+   ╰╴
