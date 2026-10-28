@@ -74,7 +74,7 @@ A description of Skate as currently designed. Skate is young: this document will
 
 - **Literals take the expected type.** Without one, a whole number is an `integer` and a fractional one is a `decimal` (**provisional**); floats come from an annotation (`constant pi: float = 3.14159;`).
 - `7 / 2` is `3.5`; `.quotient()` truncates. Overflow and division by zero panic. **No implicit conversions.**
-- **Conversions are written `TargetType(value)`**, through `@from` hooks: widening returns the type (`decimal(count)`), narrowing returns a `Result` (`try u8(count)`). Truncating and overflowing arithmetic are named: `u8.truncate(x)`, `a.wrappingAdd(b)`, `a.saturatingAdd(b)`, `a.checkedAdd(b)`.
+- **Conversions between built-in types are written `TargetType(value)`**: widening returns the type (`decimal(count)`), narrowing returns a `Result` (`try u8(count)`). Conversions involving your own types are named functions, usually associated functions on the target type: `Fahrenheit.fromCelsius(reading)`. Truncating and overflowing arithmetic are named: `u8.truncate(x)`, `a.wrappingAdd(b)`, `a.saturatingAdd(b)`, `a.checkedAdd(b)`.
 
 ### Records
 
@@ -84,7 +84,7 @@ type Admin extends User = { permissions: string[] };
 ```
 
 - Named record types are **nominal** and carry a runtime type tag; anonymous records are structural.
-- **Construction:** `TypeName(value)` checks a value against the type and tags it: `NotFound({ id })`, `User(draft)`. An untyped literal is tagged where the expected type is a named record.
+- **Construction:** `TypeName(value)` checks a value against the type and tags it: `NotFound({ id })`, `User(draft)`. An untyped literal is tagged where the expected type is a named record. For your own types, `TypeName(value)` only constructs: the value must already have the type's shape (there's no conversion hook), and passing a value that already is the type (`User(admin)`) is an error.
 - Optional fields are given explicitly: `displayName: null`.
 - `extends` adds fields and inherits requirements, from one parent or several. It's data only: no classes, methods or behaviour inheritance. Recursive types are allowed.
 - `type A = B` is an alias; a new nominal type needs a record body (or, later, a `where` condition).
@@ -160,7 +160,7 @@ constant emails = users.filter((user) => user.active).map((user) => user.email);
 - **Unused results:** ignoring a `Result` is an error; ignoring the result of a pure call is a lint warning.
 - **`self` functions** have `self` as their first parameter and are called with `.`: `circle.area()`. They're declared where their type is declared (the type's file, or the block of a local type), and come with the type wherever it goes. `x.f(args)` calls a `self` function if there is one, otherwise a function-typed field.
 - **Associated functions and constants** belong to a type: `export constant Circle.fromDiameter = (…) => …;`, called as `Circle.fromDiameter(4.0)`.
-- **Hooks** (`@name`) are functions the language calls for you: `@add` `@subtract` `@multiply` `@divide` `@remainder` `@negate` `@compare` for operators, `@toString` for text templates, `@iterate` for `for`, `@get`/`@set` for `[ ]`, `@encode`/`@decode` and `@validate` for data, and `@from` for conversions. **Hooks are never called by name**: write `a + b`, not `a.@add(b)`.
+- **Hooks** (`@name`) are functions the language calls for you: `@add` `@subtract` `@multiply` `@divide` `@remainder` `@negate` `@compare` for operators, `@toString` for text templates, `@iterate` for `for`, `@get`/`@set` for `[ ]`, and `@encode`/`@decode` and `@validate` for data. **Hooks are never called by name**: write `a + b`, not `a.@add(b)`.
 
 ## 7. Files and imports
 

@@ -1482,7 +1482,6 @@ fn hook_note(hook: &str) -> String {
             "@toString" => "`@toString` runs when the value is put in a text template.".to_string(),
             "@iterate" => "`@iterate` runs when the value is looped over with `for`.".to_string(),
             "@get" | "@set" => format!("`{hook}` runs when you write `value[key]`."),
-            "@from" => "`@from` runs when you write `TargetType(value)`.".to_string(),
             _ => format!("`{hook}` is called by the language, not by name."),
         },
     }
