@@ -1,0 +1,45 @@
+import std.http [Request, Response, Output];
+import std.html [html];
+import lib.users [User, findUser as lookUp];
+
+// Handlers can read the route table: mentioning a function adds no
+// dependency, so this isn't a cycle.
+constant routes = [home, about];
+
+export constant main = (request: Request, output: Output): void => {
+    constant user = lookUp(request.path) ?? return output.send(Response.notFound());
+    output.send(Response.html(page(user)));
+};
+
+constant home = (request: Request): integer => routes.length();
+
+constant about = (request: Request): integer => home(request);
+
+constant page = (user: User): integer => {
+    if (user is admin: Admin) {
+        return admin.name.length();
+    } else if (user is guest: Guest) {
+        return guest.visits;
+    }
+    for (constant item in items) {
+        continue if (item.hidden);
+    }
+    constant { id, email as address } = user;
+    constant label = match (user) {
+        admin: Admin => admin.name,
+        Guest => 'guest',
+        else => address,
+    };
+    return id;
+};
+
+constant title = html`<h1>{greeting}</h1>`;
+constant greeting = 'Hello';
+
+constant isEven = (n: integer): boolean => (n == 0) ? true : isOdd(n - 1);
+constant isOdd = (n: integer): boolean => (n == 0) ? false : isEven(n - 1);
+
+constant items = [];
+
+type Admin extends User = { name: string };
+type Guest = { visits: integer };

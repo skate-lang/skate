@@ -1,0 +1,62 @@
+---
+source: crates/skate-semantics/tests/semantic.rs
+expression: "render_human(&analysis.diagnostics, &program.files, false)"
+input_file: corpus/semantic/err/imports/skate.toml
+---
+error[E0200]: there's no file `lib.missing` to import
+  ╭▸ src/index.sk8:1:8
+  │
+1 │ import lib.missing [thing];
+  │        ━━━━━━━━━━━ no such file
+  │
+  ╰ note: Import paths start at the source root: `lib.missing` would be `lib/missing.sk8` there. Standard-library files start with `std.`.
+
+error[E0201]: `secret` isn't exported from `lib.helpers`
+  ╭▸ src/index.sk8:2:21
+  │
+2 │ import lib.helpers [secret, nothing, publshed];
+  │                     ━━━━━━ not exported
+  │
+  ⸬  src/lib/helpers.sk8:3:10
+  │
+3 │ constant secret = 3;
+  │          ────── declared here without `export`
+  │
+  ╰ note: Only declarations marked `export` can be imported; everything else is private to its file.
+help: export `secret` from `lib.helpers`
+  ╭▸ src/lib/helpers.sk8:3:1
+  │
+3 │ export constant secret = 3;
+  ╰╴++++++
+
+error[E0202]: `lib.helpers` has no `nothing` to import
+  ╭▸ src/index.sk8:2:29
+  │
+2 │ import lib.helpers [secret, nothing, publshed];
+  ╰╴                            ━━━━━━━ not found
+
+error[E0202]: `lib.helpers` has no `publshed` to import
+  ╭▸ src/index.sk8:2:38
+  │
+2 │ import lib.helpers [secret, nothing, publshed];
+  │                                      ━━━━━━━━ not found
+  │
+  ╰ help: did you mean `published`?
+
+error[E0203]: `helper` is declared more than once in this file
+  ╭▸ src/index.sk8:4:19
+  │
+3 │ import lib.helpers [helper];
+  │                     ────── also declared here
+4 │ import lib.other [helper];
+  │                   ━━━━━━ imported here
+  │
+  ╰ help: rename the import: `import lib.other [helper as otherHelper]`
+
+error[E0200]: test files can't be imported (`checks.test`)
+  ╭▸ src/index.sk8:5:8
+  │
+5 │ import checks.test [x];
+  │        ━━━━━━━━━━━ a test file
+  │
+  ╰ help: move shared helpers into an ordinary file and import that

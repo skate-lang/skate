@@ -1,0 +1,12 @@
+---
+source: crates/skate-semantics/tests/semantic.rs
+expression: "render_human(&analysis.diagnostics, &program.files, false)"
+input_file: corpus/semantic/err/unreachable/skate.toml
+---
+notice[N0200]: `lib.forgotten` isn't used: nothing imports it from the entrypoint
+  ╭▸ src/lib/forgotten.sk8:1:1
+  │
+1 │ export constant unused = 1;
+  │ ━ not reachable
+  │
+  ╰ note: Only files imported (directly or indirectly) from the entrypoint `src/index.sk8` are loaded by `skate serve`.

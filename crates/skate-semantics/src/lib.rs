@@ -1,1 +1,167 @@
 //! Name resolution and type checking.
+//!
+//! [`analyze`] takes a [`Program`] (a project's files plus the standard
+//! library) and produces an [`Analysis`]: the semantic diagnostics, every
+//! definition, and what each name refers to (for go-to-definition and
+//! references in the language server).
+//!
+//! The design (see the type-checker research) keeps stable ids in every
+//! output — [`DefId`]s for definitions, file ids and byte ranges for
+//! names — and never stores syntax nodes, so results can be cached and
+//! shared.
+//!
+//! For now this covers names: definitions, imports, scopes with no
+//! shadowing, unknown names, cycles between top-level values. Types come
+//! next.
+
+mod builtins;
+mod collect;
+mod cycles;
+mod program;
+mod resolve;
+pub mod types;
+
+use std::collections::HashMap;
+use std::ops::Range;
+
+pub use program::{FileInfo, Program, Project, STD_FILES};
+use skate_diagnostics::{Diagnostic, FileId};
+
+/// Identifies a definition within one analysis.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct DefId(pub u32);
+
+/// What a top-level definition is.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum DefKind {
+    /// A constant whose value is a lambda.
+    Function,
+    /// Any other constant (or a name from destructuring).
+    Value,
+    Type,
+    /// A function whose first parameter is `self`, for the named type: only
+    /// callable as `value.name()`.
+    SelfFunction {
+        type_name: String,
+    },
+    /// `Type.name`, declared in the type's file.
+    Associated {
+        type_name: String,
+    },
+    /// `@add` and friends: called by the language, never by name.
+    Hook,
+}
+
+#[derive(Debug, Clone)]
+pub struct Def {
+    pub name: String,
+    pub kind: DefKind,
+    pub file: FileId,
+    /// The range of the name in its declaration.
+    pub name_range: Range<usize>,
+    /// The range of the whole declaration (for outlines).
+    pub range: Range<usize>,
+    pub exported: bool,
+}
+
+/// What a name refers to.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Resolution {
+    /// A top-level definition (possibly in another file).
+    Def(DefId),
+    /// A parameter, local constant or binding: where it was declared.
+    Local { file: FileId, range: Range<usize> },
+    /// A built-in name or type (`ok`, `panic`, `string`, …).
+    Builtin,
+}
+
+/// The result of analysing a program.
+#[derive(Debug, Default)]
+pub struct Analysis {
+    pub diagnostics: Vec<Diagnostic>,
+    pub defs: Vec<Def>,
+    /// Every resolved name: (file, start offset) → (name range, target).
+    resolutions: HashMap<(FileId, usize), (Range<usize>, Resolution)>,
+}
+
+impl Analysis {
+    pub fn def(&self, id: DefId) -> &Def {
+        &self.defs[id.0 as usize]
+    }
+
+    /// The name at `offset` in `file` and what it refers to.
+    fn name_at(&self, file: FileId, offset: usize) -> Option<(&Range<usize>, &Resolution)> {
+        self.resolutions
+            .iter()
+            .filter(|((f, _), (range, _))| *f == file && range.contains(&offset))
+            .map(|(_, (range, resolution))| (range, resolution))
+            .next()
+    }
+
+    /// Where the name at `offset` is defined: a file and the range of the
+    /// declared name. Also works on the declaration itself.
+    pub fn definition_at(&self, file: FileId, offset: usize) -> Option<(FileId, Range<usize>)> {
+        if let Some((_, resolution)) = self.name_at(file, offset) {
+            return match resolution {
+                Resolution::Def(id) => {
+                    let def = self.def(*id);
+                    Some((def.file, def.name_range.clone()))
+                }
+                Resolution::Local { file, range } => Some((*file, range.clone())),
+                Resolution::Builtin => None,
+            };
+        }
+        self.defs
+            .iter()
+            .find(|def| def.file == file && def.name_range.contains(&offset))
+            .map(|def| (def.file, def.name_range.clone()))
+    }
+
+    /// Every use of the definition (or local) found at `offset`, and its
+    /// declaration.
+    pub fn references(&self, file: FileId, offset: usize) -> Vec<(FileId, Range<usize>)> {
+        let Some(target) = self.definition_at(file, offset) else {
+            return Vec::new();
+        };
+        let mut found: Vec<(FileId, Range<usize>)> = self
+            .resolutions
+            .iter()
+            .filter(|(_, (_, resolution))| match resolution {
+                Resolution::Def(id) => {
+                    let def = self.def(*id);
+                    (def.file, def.name_range.clone()) == target
+                }
+                Resolution::Local { file, range } => (*file, range.clone()) == target,
+                Resolution::Builtin => false,
+            })
+            .map(|((file, _), (range, _))| (*file, range.clone()))
+            .collect();
+        found.push(target);
+        found.sort_by_key(|(file, range)| (*file, range.start));
+        found.dedup();
+        found
+    }
+
+    /// The top-level definitions of a file, in order (for outlines).
+    pub fn symbols(&self, file: FileId) -> Vec<&Def> {
+        let mut symbols: Vec<&Def> = self.defs.iter().filter(|def| def.file == file).collect();
+        symbols.sort_by_key(|def| def.range.start);
+        symbols
+    }
+}
+
+/// Analyses a whole program.
+pub fn analyze(program: &Program) -> Analysis {
+    let mut analysis = Analysis::default();
+    let parsed = collect::parse_all(program);
+    let tables = collect::collect(program, &parsed, &mut analysis);
+    let calls = resolve::resolve(program, &parsed, &tables, &mut analysis);
+    cycles::report(program, &tables, &calls, &mut analysis);
+    resolve::report_unreachable(program, &tables, &mut analysis);
+    analysis.diagnostics.sort_by_key(|diagnostic| {
+        diagnostic
+            .primary_span()
+            .map(|span| (span.file, span.start))
+    });
+    analysis
+}

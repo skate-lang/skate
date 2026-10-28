@@ -1,0 +1,577 @@
+//! Resolves every name in every body: walks the code with a stack of
+//! scopes (parameters, blocks, loop variables, `is` bindings, `match`
+//! arms), applies the no-shadowing rule, and records what each name refers
+//! to.
+//!
+//! While resolving a top-level value or function it also notes which
+//! top-level values it reads and which top-level functions it calls, for
+//! the cycle check.
+
+use std::collections::{HashMap, HashSet};
+use std::ops::Range;
+
+use skate_diagnostics::{Applicability, Diagnostic, Edit, FileId};
+use skate_syntax::SyntaxKind::*;
+use skate_syntax::{Parse, SyntaxNode, trimmed_range};
+
+use crate::collect::{FileScope, Tables, close_enough, name_range, name_text, pattern_names, span};
+use crate::{Analysis, DefId, DefKind, Program, Resolution, builtins};
+
+/// What a top-level definition's code needs while it's being computed.
+#[derive(Debug, Default)]
+pub(crate) struct Needs {
+    /// Top-level values it reads, with where.
+    pub reads: Vec<(DefId, Range<usize>)>,
+    /// Top-level functions it calls, with where.
+    pub calls: Vec<(DefId, Range<usize>)>,
+}
+
+pub(crate) fn resolve(
+    program: &Program,
+    parsed: &[(FileId, Parse)],
+    tables: &Tables,
+    analysis: &mut Analysis,
+) -> HashMap<DefId, Needs> {
+    let mut needs: HashMap<DefId, Needs> = HashMap::new();
+    for (file, parse) in parsed {
+        let info = program.info(*file);
+        let mut resolver = Resolver {
+            program,
+            tables,
+            analysis,
+            file: *file,
+            is_std: info.is_std,
+            scope: &tables.scopes[file],
+            stack: Vec::new(),
+            in_type_decl: false,
+            current: Vec::new(),
+            depth: 0,
+            needs: &mut needs,
+        };
+        for item in parse.syntax_node().children() {
+            resolver.item(&item);
+        }
+    }
+    needs
+}
+
+struct Resolver<'a> {
+    program: &'a Program,
+    tables: &'a Tables,
+    analysis: &'a mut Analysis,
+    file: FileId,
+    is_std: bool,
+    scope: &'a FileScope,
+    /// Local scopes, innermost last: name → where it was declared.
+    stack: Vec<HashMap<String, Range<usize>>>,
+    in_type_decl: bool,
+    /// The top-level definitions whose code is being walked, and the
+    /// lambda depth at which their code runs when they're computed or
+    /// called (0 for values, 1 for functions).
+    current: Vec<DefId>,
+    depth: u32,
+    needs: &'a mut HashMap<DefId, Needs>,
+}
+
+impl Resolver<'_> {
+    fn item(&mut self, item: &SyntaxNode) {
+        match item.kind() {
+            IMPORT_DECL => {}
+            TYPE_DECL => {
+                self.in_type_decl = true;
+                for child in item.children().filter(|c| c.kind() != NAME) {
+                    self.walk(&child);
+                }
+                self.in_type_decl = false;
+            }
+            BINDING_DECL => {
+                let defs: Vec<DefId> = self
+                    .tables
+                    .initialisers
+                    .iter()
+                    .filter(|(id, value)| {
+                        self.analysis.def(**id).file == self.file
+                            && item.text_range().contains_range(value.text_range())
+                    })
+                    .map(|(id, _)| *id)
+                    .collect();
+                self.current = defs;
+                self.depth = 0;
+                for child in item.children() {
+                    if !matches!(
+                        child.kind(),
+                        IDENT_PAT | ASSOC_PAT | RECORD_PAT | ARRAY_PAT | REST_PAT
+                    ) {
+                        self.walk(&child);
+                    }
+                }
+                self.current.clear();
+            }
+            _ => self.walk(item),
+        }
+    }
+
+    /// The lambda depth at which the current definition's code runs.
+    fn running_depth(&self) -> Option<u32> {
+        let id = *self.current.first()?;
+        match self.analysis.def(id).kind {
+            DefKind::Value => Some(0),
+            DefKind::Function => Some(1),
+            _ => None,
+        }
+    }
+
+    fn note_read(&mut self, target: DefId, range: Range<usize>, called: bool) {
+        if self.running_depth() != Some(self.depth) {
+            return;
+        }
+        let kind = self.analysis.def(target).kind.clone();
+        for id in self.current.clone() {
+            let entry = self.needs.entry(id).or_default();
+            match (&kind, called) {
+                (DefKind::Value, _) => entry.reads.push((target, range.clone())),
+                (DefKind::Function, true) => entry.calls.push((target, range.clone())),
+                _ => {}
+            }
+        }
+    }
+
+    fn lookup(&self, name: &str) -> Option<Resolution> {
+        for scope in self.stack.iter().rev() {
+            if let Some(range) = scope.get(name) {
+                return Some(Resolution::Local {
+                    file: self.file,
+                    range: range.clone(),
+                });
+            }
+        }
+        if let Some((id, _)) = self.scope.names.get(name) {
+            return Some(Resolution::Def(*id));
+        }
+        if builtins::is_builtin(name)
+            || self.scope.poisoned.contains(name)
+            || (self.in_type_decl && name == "Self")
+            || (self.is_std && name == "native")
+        {
+            return Some(Resolution::Builtin);
+        }
+        None
+    }
+
+    /// Declares a local name, reporting it if it shadows anything visible.
+    fn declare(&mut self, name_node: &SyntaxNode) {
+        let name = name_text(name_node);
+        if name.starts_with('$') || name.is_empty() {
+            return;
+        }
+        let range = name_range(name_node);
+        if let Some(existing) = self.lookup(&name) {
+            let mut diagnostic = Diagnostic::error(
+                "E0208",
+                format!("`{name}` is already declared, and Skate doesn't allow shadowing"),
+            )
+            .primary(span(self.file, range.clone()), "declared again here");
+            diagnostic = match existing {
+                Resolution::Local { file, range } => {
+                    diagnostic.secondary(span(file, range), "first declared here")
+                }
+                Resolution::Def(id) => {
+                    let def = self.analysis.def(id);
+                    diagnostic.secondary(
+                        span(def.file, def.name_range.clone()),
+                        "already declared here",
+                    )
+                }
+                Resolution::Builtin => diagnostic.note(format!(
+                    "`{name}` is a built-in name, available in every file."
+                )),
+            };
+            self.analysis.diagnostics.push(
+                diagnostic
+                    .note("Each name means one thing wherever it's visible, so a name can't be declared again inside its scope, including as a lambda parameter.")
+                    .help(format!("choose another name, such as a more specific one than `{name}`")),
+            );
+        }
+        if let Some(scope) = self.stack.last_mut() {
+            scope.insert(name, range);
+        }
+    }
+
+    fn declare_pattern(&mut self, pattern: &SyntaxNode) {
+        for name in pattern_names(pattern) {
+            self.declare(&name);
+        }
+    }
+
+    fn push(&mut self) {
+        self.stack.push(HashMap::new());
+    }
+
+    fn pop(&mut self) {
+        self.stack.pop();
+    }
+
+    fn record(&mut self, range: Range<usize>, resolution: Resolution) {
+        self.analysis
+            .resolutions
+            .insert((self.file, range.start), (range, resolution));
+    }
+
+    /// Resolves a name reference; `called` when it's the callee of a call.
+    fn name_ref(&mut self, node: &SyntaxNode, called: bool) {
+        let name = name_text(node);
+        let range = name_range(node);
+        self.resolve_name(&name, range, called);
+    }
+
+    fn resolve_name(&mut self, name: &str, range: Range<usize>, called: bool) {
+        match self.lookup(name) {
+            Some(resolution) => {
+                if let Resolution::Def(id) = resolution {
+                    self.note_read(id, range.clone(), called);
+                }
+                self.record(range, resolution);
+            }
+            None => self.unknown(name, range),
+        }
+    }
+
+    fn unknown(&mut self, name: &str, range: Range<usize>) {
+        let self_function = self.scope.self_functions.get(name).copied().or_else(|| {
+            self.analysis
+                .defs
+                .iter()
+                .position(|def| {
+                    def.name == name && matches!(def.kind, DefKind::SelfFunction { .. })
+                })
+                .map(|index| DefId(index as u32))
+        });
+        if let Some(id) = self_function {
+            let def = self.analysis.def(id).clone();
+            let type_name = match &def.kind {
+                DefKind::SelfFunction { type_name } => type_name.clone(),
+                _ => String::new(),
+            };
+            self.analysis.diagnostics.push(
+                Diagnostic::error(
+                    "E0211",
+                    format!("`{name}` is a `self` function and can only be called on a value"),
+                )
+                .primary(span(self.file, range), "used as a plain name")
+                .secondary(span(def.file, def.name_range), format!("declared with `self: {type_name}`"))
+                .note("A function whose first parameter is `self` is called with a dot: `value.name(…)`.")
+                .help(format!("call it on a `{type_name}`: `value.{name}(…)`")),
+            );
+            return;
+        }
+        let mut diagnostic = Diagnostic::error("E0206", format!("unknown name `{name}`"))
+            .primary(span(self.file, range), "not declared or imported");
+        let candidates = self.exporters(name);
+        match candidates.as_slice() {
+            [module] => {
+                let at = self.import_position();
+                diagnostic = diagnostic.suggest(
+                    format!("import it from `{module}`"),
+                    [Edit::insert(
+                        span(self.file, at..at),
+                        format!("import {module} [{name}];\n"),
+                    )],
+                    Applicability::Mechanical,
+                );
+            }
+            [] => {
+                if let Some(similar) = self.similar(name) {
+                    diagnostic = diagnostic.help(format!("did you mean `{similar}`?"));
+                }
+            }
+            many => {
+                diagnostic = diagnostic.help(format!(
+                    "`{name}` is exported by several files; import it from one of: {}",
+                    many.iter()
+                        .map(|m| format!("`{m}`"))
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                ));
+            }
+        }
+        self.analysis.diagnostics.push(
+            diagnostic
+                .note("Every name in a file is declared in it, imported by name, or built in."),
+        );
+    }
+
+    /// Modules (other than this file) that export `name`.
+    fn exporters(&self, name: &str) -> Vec<String> {
+        let mut modules: Vec<String> = self
+            .analysis
+            .defs
+            .iter()
+            .filter(|def| def.name == name && def.file != self.file)
+            .filter(|def| def.exported || self.program.info(def.file).is_std)
+            .filter(|def| {
+                !matches!(
+                    def.kind,
+                    DefKind::SelfFunction { .. } | DefKind::Associated { .. }
+                )
+            })
+            .map(|def| self.program.info(def.file).module.clone())
+            .collect();
+        modules.sort();
+        modules.dedup();
+        modules
+    }
+
+    /// Where a new import goes: after the last import, or at the top.
+    fn import_position(&self) -> usize {
+        let text = &self.program.files.get(self.file).text;
+        let parse = skate_syntax::parse(text);
+        parse
+            .syntax_node()
+            .children()
+            .filter(|c| c.kind() == IMPORT_DECL)
+            .last()
+            .map_or(0, |last| {
+                let end = trimmed_range(&last).end;
+                text[end..]
+                    .find('\n')
+                    .map_or(end, |newline| end + newline + 1)
+            })
+    }
+
+    fn similar(&self, name: &str) -> Option<String> {
+        let mut visible: Vec<String> = self.stack.iter().flat_map(|s| s.keys().cloned()).collect();
+        visible.extend(self.scope.names.keys().cloned());
+        visible.extend(
+            builtins::TYPES
+                .iter()
+                .chain(builtins::VALUES)
+                .map(|s| s.to_string()),
+        );
+        visible.sort();
+        visible
+            .into_iter()
+            .find(|candidate| close_enough(candidate, name))
+    }
+
+    fn walk_children(&mut self, node: &SyntaxNode) {
+        for child in node.children() {
+            self.walk(&child);
+        }
+    }
+
+    fn walk(&mut self, node: &SyntaxNode) {
+        match node.kind() {
+            NAME_REF => self.name_ref(node, false),
+            LAMBDA_EXPR => self.lambda(node),
+            BLOCK_EXPR => {
+                self.push();
+                self.walk_children(node);
+                self.pop();
+            }
+            BINDING_DECL => {
+                // A local declaration: its value can't see its own names.
+                let patterns: Vec<SyntaxNode> = node
+                    .children()
+                    .filter(|c| matches!(c.kind(), IDENT_PAT | RECORD_PAT | ARRAY_PAT | REST_PAT))
+                    .collect();
+                for child in node.children() {
+                    if !patterns.contains(&child) {
+                        self.walk(&child);
+                    }
+                }
+                for pattern in patterns {
+                    self.declare_pattern(&pattern);
+                }
+            }
+            IF_STMT | WHILE_STMT => {
+                // An `is` binding in the condition is visible in the block.
+                self.push();
+                for child in node.children().filter(|c| c.kind() != ELSE_BRANCH) {
+                    self.walk(&child);
+                }
+                self.pop();
+                if let Some(branch) = node.children().find(|c| c.kind() == ELSE_BRANCH) {
+                    self.walk(&branch);
+                }
+            }
+            FOR_STMT => {
+                let pattern = node
+                    .children()
+                    .find(|c| matches!(c.kind(), IDENT_PAT | RECORD_PAT | ARRAY_PAT));
+                for child in node
+                    .children()
+                    .filter(|c| c.kind() != BLOCK_EXPR && Some(c) != pattern.as_ref())
+                {
+                    self.walk(&child);
+                }
+                self.push();
+                if let Some(pattern) = pattern {
+                    self.declare_pattern(&pattern);
+                }
+                if let Some(block) = node.children().find(|c| c.kind() == BLOCK_EXPR) {
+                    self.walk(&block);
+                }
+                self.pop();
+            }
+            TERNARY_EXPR => {
+                let parts: Vec<SyntaxNode> = node.children().collect();
+                self.push();
+                for part in parts.iter().take(2) {
+                    self.walk(part);
+                }
+                self.pop();
+                for part in parts.iter().skip(2) {
+                    self.walk(part);
+                }
+            }
+            MATCH_EXPR => {
+                for child in node.children() {
+                    if child.kind() == MATCH_ARM {
+                        self.push();
+                        self.walk_children(&child);
+                        self.pop();
+                    } else {
+                        self.walk(&child);
+                    }
+                }
+            }
+            BINDING_PAT => {
+                for child in node.children().filter(|c| c.kind() != NAME) {
+                    self.walk(&child);
+                }
+                if let Some(name) = node.children().find(|c| c.kind() == NAME) {
+                    self.declare(&name);
+                }
+            }
+            ARRAY_PAT | IDENT_PAT | REST_PAT
+                if node.parent().is_some_and(|p| p.kind() == MATCH_ARM) =>
+            {
+                self.declare_pattern(node);
+            }
+            CALL_EXPR => {
+                let mut children = node.children();
+                if let Some(callee) = children.next() {
+                    if callee.kind() == NAME_REF {
+                        self.name_ref(&callee, true);
+                    } else {
+                        self.walk(&callee);
+                    }
+                }
+                for child in children {
+                    self.walk(&child);
+                }
+            }
+            FIELD_EXPR => {
+                // Only the object; the field name needs types.
+                if let Some(object) = node.children().next() {
+                    self.walk(&object);
+                }
+            }
+            NAMED_ARG => {
+                for child in node.children().skip(1) {
+                    self.walk(&child);
+                }
+            }
+            OBJECT_FIELD => {
+                let has_value = node.children_with_tokens().any(|e| e.kind() == COLON);
+                let mut children = node.children();
+                if has_value {
+                    children.next(); // the key
+                }
+                for child in children {
+                    self.walk(&child);
+                }
+            }
+            TEMPLATE_LITERAL => {
+                self.template_label(node);
+                self.walk_children(node);
+            }
+            RECORD_TYPE_FIELD | GENERIC_PARAM_LIST => {
+                for child in node.children().filter(|c| c.kind() != NAME) {
+                    self.walk(&child);
+                }
+            }
+            _ => self.walk_children(node),
+        }
+    }
+
+    fn lambda(&mut self, node: &SyntaxNode) {
+        self.depth += 1;
+        self.push();
+        if let Some(params) = node.children().find(|c| c.kind() == PARAM_LIST) {
+            for param in params.children().filter(|c| c.kind() == PARAM) {
+                for child in param.children() {
+                    match child.kind() {
+                        TYPE_ANNOTATION | DEFAULT => self.walk(&child),
+                        RENAME => {
+                            if let Some(name) = child.children().find(|c| c.kind() == NAME) {
+                                self.declare(&name);
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+                let renamed = param.children().any(|c| c.kind() == RENAME);
+                if !renamed
+                    && let Some(pattern) = param
+                        .children()
+                        .find(|c| matches!(c.kind(), IDENT_PAT | RECORD_PAT | ARRAY_PAT | REST_PAT))
+                {
+                    self.declare_pattern(&pattern);
+                }
+            }
+        }
+        for child in node.children().filter(|c| c.kind() != PARAM_LIST) {
+            self.walk(&child);
+        }
+        self.pop();
+        self.depth -= 1;
+    }
+
+    /// A template's label (`sql` in `sql`…``) is an ordinary name.
+    fn template_label(&mut self, node: &SyntaxNode) {
+        let Some(start) = node
+            .children_with_tokens()
+            .filter_map(|e| e.into_token())
+            .find(|t| t.kind() == TEMPLATE_START)
+        else {
+            return;
+        };
+        let label = start.text().trim_end_matches('`');
+        if label.is_empty() {
+            return;
+        }
+        let offset: usize = start.text_range().start().into();
+        self.resolve_name(label, offset..offset + label.len(), false);
+    }
+}
+
+/// Notes project files the entrypoint never imports (directly or not).
+pub(crate) fn report_unreachable(program: &Program, tables: &Tables, analysis: &mut Analysis) {
+    let Some(entry) = program.entrypoint else {
+        return;
+    };
+    let mut reached: HashSet<FileId> = HashSet::new();
+    let mut queue = vec![entry];
+    while let Some(file) = queue.pop() {
+        if reached.insert(file) {
+            queue.extend(tables.imports.get(&file).into_iter().flatten().copied());
+        }
+    }
+    for info in &program.infos {
+        if info.is_std || info.is_test || reached.contains(&info.id) {
+            continue;
+        }
+        let entry_name = program.files.get(entry).name.clone();
+        analysis.diagnostics.push(
+            Diagnostic::notice(
+                "N0200",
+                format!("`{}` isn't used: nothing imports it from the entrypoint", info.module),
+            )
+            .primary(span(info.id, 0..0), "not reachable")
+            .note(format!(
+                "Only files imported (directly or indirectly) from the entrypoint `{entry_name}` are loaded by `skate serve`."
+            )),
+        );
+    }
+}

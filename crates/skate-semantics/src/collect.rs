@@ -1,0 +1,573 @@
+//! Collects every file's top-level definitions and resolves imports,
+//! building the scope each file's code starts from.
+
+use std::collections::HashMap;
+use std::ops::Range;
+
+use skate_diagnostics::{Applicability, Diagnostic, Edit, FileId, Span};
+use skate_syntax::SyntaxKind::*;
+use skate_syntax::{Parse, SyntaxNode, trimmed_range};
+
+use crate::{Analysis, Def, DefId, DefKind, Program};
+
+pub(crate) fn span(file: FileId, range: Range<usize>) -> Span {
+    Span {
+        file,
+        start: range.start,
+        end: range.end,
+    }
+}
+
+pub(crate) fn parse_all(program: &Program) -> Vec<(FileId, Parse)> {
+    program
+        .infos
+        .iter()
+        .map(|info| {
+            (
+                info.id,
+                skate_syntax::parse(&program.files.get(info.id).text),
+            )
+        })
+        .collect()
+}
+
+/// What a file's code can refer to at the top level.
+#[derive(Debug, Default)]
+pub(crate) struct FileScope {
+    /// Top-level plain names declared in the file and imported names,
+    /// with the range where the name is introduced.
+    pub names: HashMap<String, (DefId, Range<usize>)>,
+    /// Self functions declared in the file, by name (not usable bare).
+    pub self_functions: HashMap<String, DefId>,
+    /// Names from imports that failed: already reported, so uses of them
+    /// resolve silently (one mistake, one message).
+    pub poisoned: std::collections::HashSet<String>,
+}
+
+#[derive(Debug, Default)]
+pub(crate) struct Tables {
+    pub scopes: HashMap<FileId, FileScope>,
+    pub module_files: HashMap<String, FileId>,
+    /// Modules each file imports (for reachability).
+    pub imports: HashMap<FileId, Vec<FileId>>,
+    /// For each top-level value or function, its initialiser's node.
+    pub initialisers: HashMap<DefId, SyntaxNode>,
+    /// Self functions and associated declarations whose type must be
+    /// declared in the same file, checked once every type is known.
+    own_type_checks: Vec<OwnTypeCheck>,
+}
+
+#[derive(Debug)]
+struct OwnTypeCheck {
+    file: FileId,
+    type_name: String,
+    at: Range<usize>,
+    what: &'static str,
+}
+
+/// The text of a name token inside a `NAME` / `NAME_REF` node.
+pub(crate) fn name_text(node: &SyntaxNode) -> String {
+    node.children_with_tokens()
+        .filter_map(|element| element.into_token())
+        .find(|token| !token.kind().is_trivia())
+        .map(|token| token.text().to_string())
+        .unwrap_or_default()
+}
+
+pub(crate) fn name_range(node: &SyntaxNode) -> Range<usize> {
+    trimmed_range(node)
+}
+
+fn add_def(analysis: &mut Analysis, def: Def) -> DefId {
+    let id = DefId(u32::try_from(analysis.defs.len()).expect("fewer than 2^32 definitions"));
+    analysis.defs.push(def);
+    id
+}
+
+pub(crate) fn collect(
+    program: &Program,
+    parsed: &[(FileId, Parse)],
+    analysis: &mut Analysis,
+) -> Tables {
+    let mut tables = Tables::default();
+    for info in &program.infos {
+        tables.module_files.insert(info.module.clone(), info.id);
+    }
+
+    // Pass 1: every file's own top-level definitions.
+    for (file, parse) in parsed {
+        let mut scope = FileScope::default();
+        let info = program.info(*file);
+        for item in parse.syntax_node().children() {
+            match item.kind() {
+                TYPE_DECL => {
+                    let Some(name) = item.children().find(|c| c.kind() == NAME) else {
+                        continue;
+                    };
+                    let exported = has_token(&item, EXPORT_KW);
+                    let id = add_def(
+                        analysis,
+                        Def {
+                            name: name_text(&name),
+                            kind: DefKind::Type,
+                            file: *file,
+                            name_range: name_range(&name),
+                            range: trimmed_range(&item),
+                            exported,
+                        },
+                    );
+                    declare(analysis, &mut scope, *file, id);
+                }
+                BINDING_DECL => {
+                    collect_binding(analysis, &mut tables, &mut scope, *file, info.is_std, &item)
+                }
+                IMPORT_DECL => {}
+                _ if info.is_test || info.is_std => {}
+                _ => {
+                    analysis.diagnostics.push(
+                        Diagnostic::error(
+                            "E0207",
+                            "only declarations can appear at the top level of a file",
+                        )
+                        .primary(span(*file, trimmed_range(&item)), "not a declaration")
+                        .note("A file's top level holds `import`, `type`, `constant` and `mutable` declarations; code runs inside functions. Only test files (`*.test.sk8`) may make top-level calls.")
+                        .help("move this into a function, or into a `*.test.sk8` file if it's a test"),
+                    );
+                }
+            }
+        }
+        tables.scopes.insert(*file, scope);
+    }
+    for check in std::mem::take(&mut tables.own_type_checks) {
+        check_own_type(analysis, check);
+    }
+
+    // Pass 2: imports, now that every file's exports are known.
+    for (file, parse) in parsed {
+        for item in parse
+            .syntax_node()
+            .children()
+            .filter(|c| c.kind() == IMPORT_DECL)
+        {
+            resolve_import(program, analysis, &mut tables, *file, &item);
+        }
+    }
+    tables
+}
+
+fn has_token(node: &SyntaxNode, kind: skate_syntax::SyntaxKind) -> bool {
+    node.children_with_tokens()
+        .any(|element| element.kind() == kind)
+}
+
+/// Adds a definition to the file scope, reporting duplicates.
+fn declare(analysis: &mut Analysis, scope: &mut FileScope, file: FileId, id: DefId) {
+    let def = analysis.def(id).clone();
+    if let Some((_, first)) = scope.names.get(&def.name) {
+        analysis.diagnostics.push(
+            Diagnostic::error(
+                "E0203",
+                format!("`{}` is declared more than once in this file", def.name),
+            )
+            .primary(span(file, def.name_range.clone()), "declared again here")
+            .secondary(span(file, first.clone()), "first declared here")
+            .note("Each name means one thing within a file: types, constants and functions share one set of names (only `self` functions may share a name, if their types differ).")
+            .help("rename one of them; an imported name can be renamed with `as`"),
+        );
+        return;
+    }
+    scope.names.insert(def.name.clone(), (id, def.name_range));
+}
+
+fn collect_binding(
+    analysis: &mut Analysis,
+    tables: &mut Tables,
+    scope: &mut FileScope,
+    file: FileId,
+    in_std: bool,
+    item: &SyntaxNode,
+) {
+    let exported = has_token(item, EXPORT_KW);
+    let Some(pattern) = item.children().find(|c| {
+        matches!(
+            c.kind(),
+            IDENT_PAT | ASSOC_PAT | RECORD_PAT | ARRAY_PAT | REST_PAT
+        )
+    }) else {
+        return;
+    };
+    let value = item
+        .children()
+        .filter(|c| {
+            !matches!(
+                c.kind(),
+                IDENT_PAT | ASSOC_PAT | RECORD_PAT | ARRAY_PAT | REST_PAT | TYPE_ANNOTATION
+            )
+        })
+        .last();
+    let is_lambda = value.as_ref().is_some_and(|v| v.kind() == LAMBDA_EXPR);
+    let range = trimmed_range(item);
+    match pattern.kind() {
+        IDENT_PAT => {
+            let Some(name_node) = pattern.children().find(|c| c.kind() == NAME) else {
+                return;
+            };
+            let name = name_text(&name_node);
+            let kind = if name.starts_with('@') {
+                DefKind::Hook
+            } else if let Some(type_name) = value.as_ref().and_then(self_type) {
+                DefKind::SelfFunction { type_name }
+            } else if is_lambda {
+                DefKind::Function
+            } else {
+                DefKind::Value
+            };
+            let id = add_def(
+                analysis,
+                Def {
+                    name: name.clone(),
+                    kind: kind.clone(),
+                    file,
+                    name_range: name_range(&name_node),
+                    range,
+                    exported,
+                },
+            );
+            if let Some(value) = value {
+                tables.initialisers.insert(id, value);
+            }
+            match kind {
+                DefKind::Hook => {}
+                DefKind::SelfFunction { type_name } => {
+                    if !in_std {
+                        tables.own_type_checks.push(OwnTypeCheck {
+                            file,
+                            type_name: type_name.clone(),
+                            at: name_range(&name_node),
+                            what: "self function",
+                        });
+                    }
+                    scope.self_functions.insert(name, id);
+                }
+                _ => declare(analysis, scope, file, id),
+            }
+        }
+        ASSOC_PAT => {
+            let type_ref = pattern.children().find(|c| c.kind() == NAME_REF);
+            let name_node = pattern.children().find(|c| c.kind() == NAME);
+            let (Some(type_ref), Some(name_node)) = (type_ref, name_node) else {
+                return;
+            };
+            let type_name = name_text(&type_ref);
+            if !in_std {
+                tables.own_type_checks.push(OwnTypeCheck {
+                    file,
+                    type_name: type_name.clone(),
+                    at: name_range(&type_ref),
+                    what: "associated declaration",
+                });
+            }
+            let id = add_def(
+                analysis,
+                Def {
+                    name: format!("{type_name}.{}", name_text(&name_node)),
+                    kind: DefKind::Associated { type_name },
+                    file,
+                    name_range: name_range(&name_node),
+                    range,
+                    exported,
+                },
+            );
+            if let Some(value) = value {
+                tables.initialisers.insert(id, value);
+            }
+        }
+        _ => {
+            // Destructuring: every bound name is a value.
+            for name_node in pattern_names(&pattern) {
+                let id = add_def(
+                    analysis,
+                    Def {
+                        name: name_text(&name_node),
+                        kind: DefKind::Value,
+                        file,
+                        name_range: name_range(&name_node),
+                        range: range.clone(),
+                        exported,
+                    },
+                );
+                if let Some(value) = &value {
+                    tables.initialisers.insert(id, value.clone());
+                }
+                declare(analysis, scope, file, id);
+            }
+        }
+    }
+}
+
+/// For a lambda whose first parameter is `self: Type`, the type's name.
+fn self_type(value: &SyntaxNode) -> Option<String> {
+    if value.kind() != LAMBDA_EXPR {
+        return None;
+    }
+    let params = value.children().find(|c| c.kind() == PARAM_LIST)?;
+    let first = params.children().find(|c| c.kind() == PARAM)?;
+    let pattern = first.children().find(|c| c.kind() == IDENT_PAT)?;
+    let name = pattern.children().find(|c| c.kind() == NAME)?;
+    if name_text(&name) != "self" {
+        return None;
+    }
+    let annotation = first.children().find(|c| c.kind() == TYPE_ANNOTATION)?;
+    let path = annotation.descendants().find(|c| c.kind() == PATH_TYPE)?;
+    let type_name = path.children().find(|c| c.kind() == NAME_REF)?;
+    Some(name_text(&type_name))
+}
+
+/// Self functions and associated declarations belong in their type's own
+/// file. (Built-in types' functions live in the standard library.)
+fn check_own_type(analysis: &mut Analysis, check: OwnTypeCheck) {
+    let OwnTypeCheck {
+        file,
+        type_name,
+        at,
+        what,
+    } = check;
+    let declared_here = analysis
+        .defs
+        .iter()
+        .any(|def| def.file == file && def.kind == DefKind::Type && def.name == type_name);
+    if declared_here {
+        return;
+    }
+    let (code, article) = if what == "self function" {
+        ("E0204", "a")
+    } else {
+        ("E0205", "an")
+    };
+    analysis.diagnostics.push(
+        Diagnostic::error(
+            code,
+            format!("{article} {what} for `{type_name}` must be declared in `{type_name}`'s own file"),
+        )
+        .primary(span(file, at), format!("`{type_name}` isn't declared in this file"))
+        .note(format!("Functions tied to a type (`self` functions and `{type_name}.name` declarations) live in the file that declares the type, so any value of the type can use them without imports."))
+        .help(format!("move this declaration into the file that declares `{type_name}`, or make it an ordinary function that takes a `{type_name}` parameter")),
+    );
+}
+
+/// The `NAME` nodes a destructuring pattern binds.
+pub(crate) fn pattern_names(pattern: &SyntaxNode) -> Vec<SyntaxNode> {
+    let mut names = Vec::new();
+    match pattern.kind() {
+        IDENT_PAT | REST_PAT => names.extend(pattern.children().filter(|c| c.kind() == NAME)),
+        RECORD_PAT => {
+            for field in pattern.children().filter(|c| c.kind() == RECORD_PAT_FIELD) {
+                if let Some(rename) = field.children().find(|c| c.kind() == RENAME) {
+                    names.extend(rename.children().filter(|c| c.kind() == NAME));
+                } else if let Some(rest) = field.children().find(|c| c.kind() == REST_PAT) {
+                    names.extend(pattern_names(&rest));
+                } else if let Some(key) = field.children().find(|c| c.kind() == NAME_REF) {
+                    // `{ id }` binds `id`: the key is also the name.
+                    names.push(key);
+                }
+            }
+        }
+        ARRAY_PAT => {
+            for child in pattern.children() {
+                names.extend(pattern_names(&child));
+            }
+        }
+        _ => {}
+    }
+    names
+}
+
+fn resolve_import(
+    program: &Program,
+    analysis: &mut Analysis,
+    tables: &mut Tables,
+    file: FileId,
+    item: &SyntaxNode,
+) {
+    let Some(path_node) = item.children().find(|c| c.kind() == IMPORT_PATH) else {
+        return;
+    };
+    let path: Vec<String> = path_node
+        .children()
+        .filter(|c| c.kind() == NAME)
+        .map(|n| name_text(&n))
+        .collect();
+    let module = path.join(".");
+    let path_range = trimmed_range(&path_node);
+    let Some(&target) = tables.module_files.get(&module) else {
+        let similar: Vec<&String> = tables
+            .module_files
+            .keys()
+            .filter(|m| close_enough(m, &module))
+            .collect();
+        let mut diagnostic = Diagnostic::error("E0200", format!("there's no file `{module}` to import"))
+            .primary(span(file, path_range), "no such file")
+            .note(format!(
+                "Import paths start at the source root: `{module}` would be `{}.sk8` there. Standard-library files start with `std.`.",
+                module.replace('.', "/")
+            ));
+        if let Some(first) = similar.first() {
+            diagnostic = diagnostic.help(format!("did you mean `{first}`?"));
+        }
+        analysis.diagnostics.push(diagnostic);
+        poison_import(tables, file, item);
+        return;
+    };
+    if program.info(target).is_test {
+        analysis.diagnostics.push(
+            Diagnostic::error(
+                "E0200",
+                format!("test files can't be imported (`{module}`)"),
+            )
+            .primary(span(file, path_range), "a test file")
+            .help("move shared helpers into an ordinary file and import that"),
+        );
+        poison_import(tables, file, item);
+        return;
+    }
+    tables.imports.entry(file).or_default().push(target);
+
+    let Some(list) = item.children().find(|c| c.kind() == IMPORT_LIST) else {
+        return;
+    };
+    for import in list.children().filter(|c| c.kind() == IMPORT_ITEM) {
+        let Some(name_ref) = import.children().find(|c| c.kind() == NAME_REF) else {
+            continue;
+        };
+        let name = name_text(&name_ref);
+        let local = import
+            .children()
+            .find(|c| c.kind() == RENAME)
+            .and_then(|rename| rename.children().find(|c| c.kind() == NAME));
+        let local_name = local.as_ref().map_or(name.clone(), name_text);
+        let local_range = local.as_ref().map_or(name_range(&name_ref), name_range);
+        let target_scope = &tables.scopes[&target];
+        let found = target_scope
+            .names
+            .get(&name)
+            .map(|(id, _)| *id)
+            .filter(|id| {
+                // Imported names in the target file aren't re-exported.
+                analysis.def(*id).file == target
+            });
+        let hook = analysis
+            .defs
+            .iter()
+            .position(|def| def.file == target && def.kind == DefKind::Hook && def.name == name)
+            .map(|index| DefId(index as u32));
+        let poison = |tables: &mut Tables| {
+            tables
+                .scopes
+                .get_mut(&file)
+                .expect("scope for every file")
+                .poisoned
+                .insert(local_name.clone());
+        };
+        let Some(id) = found.or(hook) else {
+            let mut diagnostic =
+                Diagnostic::error("E0202", format!("`{module}` has no `{name}` to import"))
+                    .primary(span(file, name_range(&name_ref)), "not found");
+            if target_scope.self_functions.contains_key(&name) {
+                diagnostic = diagnostic.note(format!(
+                    "`{name}` is a `self` function: it comes with its type, so any value of the type can call it as `value.{name}()` without importing it."
+                ));
+            } else if let Some(similar) = target_scope
+                .names
+                .keys()
+                .find(|candidate| close_enough(candidate, &name))
+            {
+                diagnostic = diagnostic.help(format!("did you mean `{similar}`?"));
+            }
+            analysis.diagnostics.push(diagnostic);
+            poison(tables);
+            continue;
+        };
+        let def = analysis.def(id).clone();
+        if !def.exported && !program.info(target).is_std {
+            analysis.diagnostics.push(
+                Diagnostic::error(
+                    "E0201",
+                    format!("`{name}` isn't exported from `{module}`"),
+                )
+                .primary(span(file, name_range(&name_ref)), "not exported")
+                .secondary(span(def.file, def.name_range.clone()), "declared here without `export`")
+                .note("Only declarations marked `export` can be imported; everything else is private to its file.")
+                .suggest(
+                    format!("export `{name}` from `{module}`"),
+                    [Edit::insert(span(def.file, def.range.start..def.range.start), "export ")],
+                    Applicability::NeedsReview,
+                ),
+            );
+            poison(tables);
+            continue;
+        }
+        if def.kind == DefKind::Hook {
+            continue;
+        }
+        let scope = tables.scopes.get_mut(&file).expect("scope for every file");
+        if let Some((_, first)) = scope.names.get(&local_name) {
+            analysis.diagnostics.push(
+                Diagnostic::error(
+                    "E0203",
+                    format!("`{local_name}` is declared more than once in this file"),
+                )
+                .primary(span(file, local_range), "imported here")
+                .secondary(span(file, first.clone()), "also declared here")
+                .help(format!(
+                    "rename the import: `import {module} [{name} as other{}]`",
+                    capitalised(&name)
+                )),
+            );
+            continue;
+        }
+        scope.names.insert(local_name, (id, local_range));
+    }
+}
+
+/// Marks every name an import would have introduced as poisoned.
+fn poison_import(tables: &mut Tables, file: FileId, item: &SyntaxNode) {
+    let scope = tables.scopes.get_mut(&file).expect("scope for every file");
+    for import in item.descendants().filter(|c| c.kind() == IMPORT_ITEM) {
+        let local = import
+            .children()
+            .find(|c| c.kind() == RENAME)
+            .and_then(|rename| rename.children().find(|c| c.kind() == NAME))
+            .or_else(|| import.children().find(|c| c.kind() == NAME_REF));
+        if let Some(local) = local {
+            scope.poisoned.insert(name_text(&local));
+        }
+    }
+}
+
+fn capitalised(name: &str) -> String {
+    let mut chars = name.chars();
+    match chars.next() {
+        Some(first) => first.to_uppercase().chain(chars).collect(),
+        None => String::new(),
+    }
+}
+
+/// Whether two names are near misses of each other.
+pub(crate) fn close_enough(a: &str, b: &str) -> bool {
+    let limit = if b.chars().count() <= 4 { 1 } else { 2 };
+    a != b && edit_distance(a, b) <= limit
+}
+
+fn edit_distance(a: &str, b: &str) -> usize {
+    let b: Vec<char> = b.chars().collect();
+    let mut previous: Vec<usize> = (0..=b.len()).collect();
+    for (i, ca) in a.chars().enumerate() {
+        let mut current = vec![i + 1];
+        for (j, cb) in b.iter().enumerate() {
+            let substitution = previous[j] + usize::from(ca != *cb);
+            current.push(substitution.min(previous[j + 1] + 1).min(current[j] + 1));
+        }
+        previous = current;
+    }
+    previous[b.len()]
+}

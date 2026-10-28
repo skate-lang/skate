@@ -1,0 +1,59 @@
+---
+source: crates/skate-semantics/tests/semantic.rs
+expression: "render_human(&analysis.diagnostics, &program.files, false)"
+input_file: corpus/semantic/err/unknown_names/skate.toml
+---
+error[E0206]: unknown name `undeclared`
+  ╭▸ src/index.sk8:3:14
+  │
+3 │ constant a = undeclared + 1;
+  │              ━━━━━━━━━━ not declared or imported
+  │
+  ╰ note: Every name in a file is declared in it, imported by name, or built in.
+
+error[E0206]: unknown name `formt`
+  ╭▸ src/index.sk8:4:14
+  │
+4 │ constant b = formt('x');
+  │              ━━━━━ not declared or imported
+  │
+  ├ note: Every name in a file is declared in it, imported by name, or built in.
+  ╰ help: did you mean `format`?
+
+error[E0211]: `shout` is a `self` function and can only be called on a value
+  ╭▸ src/index.sk8:5:14
+  │
+5 │ constant c = shout();
+  │              ━━━━━ used as a plain name
+  │
+  ⸬  src/lib/helpers.sk8:5:17
+  │
+5 │ export constant shout = (self: Loud): string => 'hi';
+  │                 ───── declared with `self: Loud`
+  │
+  ├ note: A function whose first parameter is `self` is called with a dot: `value.name(…)`.
+  ╰ help: call it on a `Loud`: `value.shout(…)`
+
+error[E0206]: unknown name `sql`
+  ╭▸ src/index.sk8:6:14
+  │
+6 │ constant d = sql`SELECT 1`;
+  │              ━━━ not declared or imported
+  │
+  ╰ note: Every name in a file is declared in it, imported by name, or built in.
+help: import it from `std.sql` (`skate fix` can apply this)
+  ╭╴
+2 + import std.sql [sql];
+  ╰╴
+
+error[E0206]: unknown name `helper`
+  ╭▸ src/index.sk8:7:14
+  │
+7 │ constant e = helper();
+  │              ━━━━━━ not declared or imported
+  │
+  ╰ note: Every name in a file is declared in it, imported by name, or built in.
+help: import it from `lib.helpers` (`skate fix` can apply this)
+  ╭╴
+2 + import lib.helpers [helper];
+  ╰╴

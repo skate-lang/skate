@@ -1,0 +1,62 @@
+---
+source: crates/skate-semantics/tests/semantic.rs
+expression: "render_human(&analysis.diagnostics, &program.files, false)"
+input_file: corpus/semantic/err/declarations/skate.toml
+---
+error[E0203]: `twice` is declared more than once in this file
+  ╭▸ src/index.sk8:4:10
+  │
+3 │ constant twice = 1;
+  │          ───── first declared here
+4 │ constant twice = 2;
+  │          ━━━━━ declared again here
+  │
+  ├ note: Each name means one thing within a file: types, constants and functions share one set of names (only `self` functions may share a name, if their types differ).
+  ╰ help: rename one of them; an imported name can be renamed with `as`
+
+error[E0203]: `twice` is declared more than once in this file
+  ╭▸ src/index.sk8:5:6
+  │
+3 │ constant twice = 1;
+  │          ───── first declared here
+4 │ constant twice = 2;
+5 │ type twice = integer;
+  │      ━━━━━ declared again here
+  │
+  ├ note: Each name means one thing within a file: types, constants and functions share one set of names (only `self` functions may share a name, if their types differ).
+  ╰ help: rename one of them; an imported name can be renamed with `as`
+
+error[E0204]: a self function for `Circle` must be declared in `Circle`'s own file
+  ╭▸ src/index.sk8:7:17
+  │
+7 │ export constant area = (self: Circle): float => 0.0;
+  │                 ━━━━ `Circle` isn't declared in this file
+  │
+  ├ note: Functions tied to a type (`self` functions and `Circle.name` declarations) live in the file that declares the type, so any value of the type can use them without imports.
+  ╰ help: move this declaration into the file that declares `Circle`, or make it an ordinary function that takes a `Circle` parameter
+
+error[E0205]: an associated declaration for `Circle` must be declared in `Circle`'s own file
+  ╭▸ src/index.sk8:8:17
+  │
+8 │ export constant Circle.unit = (): Circle => Circle({ radius: 1.0 });
+  │                 ━━━━━━ `Circle` isn't declared in this file
+  │
+  ├ note: Functions tied to a type (`self` functions and `Circle.name` declarations) live in the file that declares the type, so any value of the type can use them without imports.
+  ╰ help: move this declaration into the file that declares `Circle`, or make it an ordinary function that takes a `Circle` parameter
+
+error[E0207]: only declarations can appear at the top level of a file
+   ╭▸ src/index.sk8:10:1
+   │
+10 │ log('hello');
+   │ ━━━━━━━━━━━━━ not a declaration
+   │
+   ├ note: A file's top level holds `import`, `type`, `constant` and `mutable` declarations; code runs inside functions. Only test files (`*.test.sk8`) may make top-level calls.
+   ╰ help: move this into a function, or into a `*.test.sk8` file if it's a test
+
+error[E0206]: unknown name `log`
+   ╭▸ src/index.sk8:10:1
+   │
+10 │ log('hello');
+   │ ━━━ not declared or imported
+   │
+   ╰ note: Every name in a file is declared in it, imported by name, or built in.
