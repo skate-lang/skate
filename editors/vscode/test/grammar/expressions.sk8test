@@ -1,0 +1,80 @@
+// SYNTAX TEST "source.skate" "statements, expressions and operators"
+
+export constant main = (request: Request, output: Output): void => {
+//              ^^^^ entity.name.function.skate
+//                                                         ^^^^ support.type.primitive.skate
+    constant route = routes.match(request) ?? return output.send(Response.notFound());
+//                          ^^^^^ entity.name.function.method.skate
+//                                         ^^ keyword.operator.coalescing.skate
+//                                            ^^^^^^ keyword.control.flow.skate
+//                                                          ^^^^ entity.name.function.method.skate
+//                                                               ^^^^^^^^ entity.name.type.skate
+    if (request.method == 'POST') {
+//  ^^ keyword.control.conditional.skate
+//              ^^^^^^ variable.other.property.skate
+//                     ^^ keyword.operator.comparison.skate
+    } else if (person is admin: Admin) {
+//    ^^^^ keyword.control.conditional.skate
+//                    ^^ keyword.operator.expression.skate
+//                              ^^^^^ entity.name.type.skate
+    }
+    for (constant item in items) {
+//  ^^^ keyword.control.loop.skate
+//                ^^^^ variable.other.constant.skate
+//                     ^^ keyword.operator.expression.skate
+        continue if (item.hidden);
+//      ^^^^^^^^ keyword.control.flow.skate
+//               ^^ keyword.control.conditional.skate
+    }
+    while (count < 10) {
+//  ^^^^^ keyword.control.loop.skate
+//               ^ keyword.operator.comparison.skate
+        count += 1;
+//            ^^ keyword.operator.assignment.skate
+        break if (count == 5);
+//      ^^^^^ keyword.control.flow.skate
+    }
+    match (status) {
+//  ^^^^^ keyword.control.conditional.skate
+        'paid' => {
+//             ^^ storage.type.function.arrow.skate
+        },
+        else => {
+//      ^^^^ keyword.control.conditional.skate
+        },
+    }
+    fail NotFound({ id }) if (id < 1);
+//  ^^^^ keyword.control.flow.skate
+//       ^^^^^^^^ entity.name.type.skate
+    panic('unreachable') if (broken);
+//  ^^^^^ support.function.builtin.skate
+    return ok(Response.html(userPage(user)));
+//         ^^ support.function.builtin.skate
+//                     ^^^^ entity.name.function.method.skate
+//                          ^^^^^^^^ entity.name.function.call.skate
+};
+
+constant tried = try loadUser(db, id);
+//               ^^^ keyword.control.flow.skate
+//                   ^^^^^^^^ entity.name.function.call.skate
+constant safe = data?.user?.['city'] ?? 'n/a';
+//                  ^^ punctuation.accessor.optional.skate
+//                    ^^^^ variable.other.property.skate
+//                        ^^ punctuation.accessor.optional.skate
+constant label = (count > 1) ? 'items' : 'item';
+//                           ^ keyword.operator.ternary.skate
+//                                     ^ punctuation.separator.colon.skate
+constant both = a && !b || c;
+//                ^^ keyword.operator.logical.skate
+//                   ^ keyword.operator.logical.skate
+//                      ^^ keyword.operator.logical.skate
+constant call = createUser(db, 'ann@example.com', locale = 'fr');
+//              ^^^^^^^^^^ entity.name.function.call.skate
+constant generic = emptyList($Item);
+//                           ^^^^^ entity.name.type.parameter.skate
+constant keywordField = element.class;
+//                              ^^^^^ variable.other.property.skate
+constant object = { id, 'content-type': 'text/html', class: 'card', ...defaults };
+//                                                   ^^^^^ variable.other.property.skate
+//                                                                  ^^^ keyword.operator.spread.skate
+//                                                                     ^^^^^^^^ variable.other.readwrite.skate

@@ -1,0 +1,47 @@
+// SYNTAX TEST "source.skate" "comments, strings and numbers"
+
+// The answer to everything.
+// <-- comment.line.double-slash.skate punctuation.definition.comment.skate
+constant answer = 42; // a trailing comment
+//                ^^ constant.numeric.decimal.skate
+//                    ^^ comment.line.double-slash.skate punctuation.definition.comment.skate
+//                       ^^^^^^^^^^^^^^^^^^ comment.line.double-slash.skate
+/// Not a doc comment yet, just a comment.
+// <--- comment.line.double-slash.skate
+
+constant single = 'it\'s\n\u{1F600}';
+//                ^ string.quoted.single.skate punctuation.definition.string.begin.skate
+//                 ^^ string.quoted.single.skate
+//                   ^^ string.quoted.single.skate constant.character.escape.skate
+//                      ^^ string.quoted.single.skate constant.character.escape.skate
+//                        ^^^^^^^^^ string.quoted.single.skate constant.character.escape.skate
+//                                 ^ string.quoted.single.skate punctuation.definition.string.end.skate
+constant double = "say \"hi\" {not a hole} \q";
+//                 ^^^ string.quoted.double.skate
+//                     ^^ string.quoted.double.skate constant.character.escape.skate
+//                            ^^^^^^^^^^^^ string.quoted.double.skate - meta.template.expression.skate
+//                                         ^^ string.quoted.double.skate invalid.illegal.unknown-escape.skate
+constant comment = '// not a comment';
+//                  ^^^^^^ string.quoted.single.skate - comment.line.double-slash.skate
+
+// Plain strings are single-line: an unterminated one ends at the line end.
+constant broken = 'unterminated
+constant next = 1;
+// <-------- storage.type.skate - string.quoted.single.skate
+
+constant numbers = [0, 10_000_000, 1_000.50, 3.14159, 0xFF_FF, 0o755, 0b1010_0101];
+//                  ^ constant.numeric.decimal.skate
+//                     ^^^^^^^^^^ constant.numeric.decimal.skate
+//                                 ^^^^^^^^ constant.numeric.decimal.skate
+//                                           ^^^^^^^ constant.numeric.decimal.skate
+//                                                    ^^^^^^^ constant.numeric.hex.skate
+//                                                             ^^^^^ constant.numeric.octal.skate
+//                                                                    ^^^^^^^^^^^ constant.numeric.binary.skate
+constant negative = -count + -1.5;
+//                  ^ keyword.operator.arithmetic.skate
+//                            ^^^ constant.numeric.decimal.skate
+
+constant flags = [true, false, null];
+//                ^^^^ constant.language.boolean.true.skate
+//                      ^^^^^ constant.language.boolean.false.skate
+//                             ^^^^ constant.language.null.skate

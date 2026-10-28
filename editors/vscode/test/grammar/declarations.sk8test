@@ -1,0 +1,74 @@
+// SYNTAX TEST "source.skate" "imports, declarations, types and keywords"
+
+import std.http [Request, Response];
+// <------ keyword.control.import.skate
+//     ^^^^^^^^ entity.name.namespace.skate
+//               ^^^^^^^ entity.name.type.skate
+import std.time [format as formatDate];
+//                      ^^ keyword.other.skate
+import glue.money [@multiply];
+//                 ^^^^^^^^^ entity.name.function.hook.skate
+
+constant answer = 42;
+// <-------- storage.type.skate
+//       ^^^^^^ variable.other.constant.skate
+mutable count: integer = 0;
+// <------- storage.type.skate
+//      ^^^^^ variable.other.readwrite.skate
+//             ^^^^^^^ support.type.primitive.skate
+export constant name = 'Skate';
+// <------ storage.modifier.skate
+//     ^^^^^^^^ storage.type.skate
+//              ^^^^ variable.other.constant.skate
+constant { id, email as address, ...rest } = user;
+//                   ^^ keyword.other.skate
+//                               ^^^ keyword.operator.spread.skate
+
+export constant area = (self: Circle): float => self;
+//              ^^^^ entity.name.function.skate
+//                            ^^^^^^ entity.name.type.skate
+//                                     ^^^^^ support.type.primitive.skate
+//                                           ^^ storage.type.function.arrow.skate
+export constant Circle.fromDiameter = (diameter: float): Circle => diameter;
+//              ^^^^^^ entity.name.type.skate
+//                     ^^^^^^^^^^^^ entity.name.function.skate
+export constant @add = (left: Money, right: Money): Money => left;
+//              ^^^^ entity.name.function.hook.skate
+constant createUser = (
+//       ^^^^^^^^^^ entity.name.function.skate
+    role as userRole: Role = 'member',
+//       ^^ keyword.other.skate
+//                    ^^^^ entity.name.type.skate
+): Result<User, DatabaseError> => {
+// ^^^^^^ support.type.builtin.skate
+//              ^^^^^^^^^^^^^ entity.name.type.skate
+};
+constant grouped = (1 + 2) * 3;
+//       ^^^^^^^ variable.other.constant.skate
+
+type UserId = integer;
+// <---- storage.type.type.skate
+//   ^^^^^^ entity.name.type.skate
+type OrderStatus = 'pending' | 'paid' | 'shipped';
+//                           ^ keyword.operator.union.skate
+type Admin extends User = { permissions: string[] };
+//   ^^^^^ entity.name.type.skate
+//         ^^^^^^^ keyword.other.skate
+type Page<$Item> = { items: $Item[], total: integer };
+//        ^^^^^ entity.name.type.parameter.skate
+type Shape = { name: string, constant area: (self: Self) => float };
+//                                                 ^^^^ support.type.builtin.skate
+type Numeric = { @add, @subtract, @multiply, @compare };
+//                     ^^^^^^^^^ entity.name.function.hook.skate
+type Settings = { class: string, match: boolean };
+//                ^^^^^ variable.other.property.skate
+//                               ^^^^^ variable.other.property.skate
+//                                      ^^^^^^^ support.type.primitive.skate
+export constant one = (self: Database, $Row: type extends Data): $Row | null => self;
+//                                           ^^^^ storage.type.type.skate
+//                                                ^^^^^^^ keyword.other.skate
+//                           ^^^^ entity.name.type.skate
+
+// Reserved words are highlighted as keywords.
+constant class = 1;
+//       ^^^^^ keyword.other.reserved.skate
