@@ -1,0 +1,256 @@
+---
+source: crates/skate-syntax/tests/corpus.rs
+expression: "format!(\"{diagnostics}\\n----- tree -----\\n{}\", parse.debug_tree())"
+input_file: corpus/err/foreign_operators.sk8
+---
+error[E0142]: Skate has no `and` operator: use `&&`
+  ╭▸ foreign_operators.sk8:1:16
+  │
+1 │ constant a = x and y or z;
+  │                ━━━ use `&&`
+  │
+  ╰ note: Skate's logical operators are `&&` and `||`.
+help: use `&&` (`skate fix` can apply this)
+  ╭╴
+1 - constant a = x and y or z;
+1 + constant a = x && y or z;
+  ╰╴
+
+error[E0142]: Skate has no `or` operator: use `||`
+  ╭▸ foreign_operators.sk8:1:22
+  │
+1 │ constant a = x and y or z;
+  │                      ━━ use `||`
+  │
+  ╰ note: Skate's logical operators are `&&` and `||`.
+help: use `||` (`skate fix` can apply this)
+  ╭╴
+1 - constant a = x and y or z;
+1 + constant a = x and y || z;
+  ╰╴
+
+error[E0142]: Skate has no `instanceof` operator: use `is`
+  ╭▸ foreign_operators.sk8:2:20
+  │
+2 │ constant b = shape instanceof Circle;
+  │                    ━━━━━━━━━━ use `is`
+  │
+  ╰ note: Test a value's type with `is`: `if (shape is Circle) { … }`.
+help: use `is` (`skate fix` can apply this)
+  ╭╴
+2 - constant b = shape instanceof Circle;
+2 + constant b = shape is Circle;
+  ╰╴
+
+error[E0142]: Skate has no `<>` operator: use `!=`
+  ╭▸ foreign_operators.sk8:3:16
+  │
+3 │ constant c = x <> y;
+  │                ━━ use `!=`
+  │
+  ╰ note: Skate writes "not equal" as `!=`.
+help: use `!=` (`skate fix` can apply this)
+  ╭╴
+3 - constant c = x <> y;
+3 + constant c = x != y;
+  ╰╴
+
+error[E0142]: Skate has no `?:` operator: use `??`
+  ╭▸ foreign_operators.sk8:4:19
+  │
+4 │ constant d = name ?: 'anonymous';
+  │                   ━━ use `??`
+  │
+  ╰ note: Use `??` for a fallback when a value is `null`: `name ?? 'anonymous'`. Skate has no falsy values, so there's nothing else to fall back from.
+help: use `??`
+  ╭╴
+4 - constant d = name ?: 'anonymous';
+4 + constant d = name ?? 'anonymous';
+  ╰╴
+
+error[E0142]: Skate has no `|` operator: use `||`
+  ╭▸ foreign_operators.sk8:5:16
+  │
+5 │ constant e = a | b;
+  │                ━ use `||`
+  │
+  ╰ note: `|` joins the members of a union type (`string | null`); logical "or" is `||`.
+help: use `||`
+  ╭╴
+5 │ constant e = a || b;
+  ╰╴                +
+
+error[E0117]: Skate has no `not` operator
+  ╭▸ foreign_operators.sk8:7:9
+  │
+7 │     if (not done) {
+  │         ━━━ invert with `== false`
+  │
+  ╰ note: Write the comparison out: `if (user.active == false) { … }`.
+help: compare with `false` (`skate fix` can apply this)
+  ╭╴
+7 -     if (not done) {
+7 +     if (done == false) {
+  ╰╴
+
+
+----- tree -----
+SOURCE_FILE@0..204
+  BINDING_DECL@0..26
+    CONSTANT_KW@0..8 "constant"
+    WHITESPACE@8..9 " "
+    IDENT_PAT@9..10
+      NAME@9..10
+        IDENT@9..10 "a"
+    WHITESPACE@10..11 " "
+    EQ@11..12 "="
+    WHITESPACE@12..13 " "
+    BIN_EXPR@13..25
+      BIN_EXPR@13..20
+        NAME_REF@13..14
+          IDENT@13..14 "x"
+        WHITESPACE@14..15 " "
+        ERROR@15..18
+          IDENT@15..18 "and"
+        WHITESPACE@18..19 " "
+        NAME_REF@19..20
+          IDENT@19..20 "y"
+      WHITESPACE@20..21 " "
+      ERROR@21..23
+        IDENT@21..23 "or"
+      WHITESPACE@23..24 " "
+      NAME_REF@24..25
+        IDENT@24..25 "z"
+    SEMICOLON@25..26 ";"
+  WHITESPACE@26..27 "\n"
+  BINDING_DECL@27..64
+    CONSTANT_KW@27..35 "constant"
+    WHITESPACE@35..36 " "
+    IDENT_PAT@36..37
+      NAME@36..37
+        IDENT@36..37 "b"
+    WHITESPACE@37..38 " "
+    EQ@38..39 "="
+    WHITESPACE@39..40 " "
+    IS_EXPR@40..63
+      NAME_REF@40..45
+        IDENT@40..45 "shape"
+      WHITESPACE@45..46 " "
+      ERROR@46..56
+        IDENT@46..56 "instanceof"
+      WHITESPACE@56..57 " "
+      PATH_TYPE@57..63
+        NAME_REF@57..63
+          IDENT@57..63 "Circle"
+    SEMICOLON@63..64 ";"
+  WHITESPACE@64..65 "\n"
+  BINDING_DECL@65..85
+    CONSTANT_KW@65..73 "constant"
+    WHITESPACE@73..74 " "
+    IDENT_PAT@74..75
+      NAME@74..75
+        IDENT@74..75 "c"
+    WHITESPACE@75..76 " "
+    EQ@76..77 "="
+    WHITESPACE@77..78 " "
+    BIN_EXPR@78..84
+      NAME_REF@78..79
+        IDENT@78..79 "x"
+      WHITESPACE@79..80 " "
+      ERROR@80..82
+        LT@80..81 "<"
+        GT@81..82 ">"
+      WHITESPACE@82..83 " "
+      NAME_REF@83..84
+        IDENT@83..84 "y"
+    SEMICOLON@84..85 ";"
+  WHITESPACE@85..86 "\n"
+  BINDING_DECL@86..119
+    CONSTANT_KW@86..94 "constant"
+    WHITESPACE@94..95 " "
+    IDENT_PAT@95..96
+      NAME@95..96
+        IDENT@95..96 "d"
+    WHITESPACE@96..97 " "
+    EQ@97..98 "="
+    WHITESPACE@98..99 " "
+    BIN_EXPR@99..118
+      NAME_REF@99..103
+        IDENT@99..103 "name"
+      WHITESPACE@103..104 " "
+      ERROR@104..106
+        QUESTION@104..105 "?"
+        COLON@105..106 ":"
+      WHITESPACE@106..107 " "
+      LITERAL@107..118
+        STRING@107..118 "'anonymous'"
+    SEMICOLON@118..119 ";"
+  WHITESPACE@119..120 "\n"
+  BINDING_DECL@120..139
+    CONSTANT_KW@120..128 "constant"
+    WHITESPACE@128..129 " "
+    IDENT_PAT@129..130
+      NAME@129..130
+        IDENT@129..130 "e"
+    WHITESPACE@130..131 " "
+    EQ@131..132 "="
+    WHITESPACE@132..133 " "
+    BIN_EXPR@133..138
+      NAME_REF@133..134
+        IDENT@133..134 "a"
+      WHITESPACE@134..135 " "
+      ERROR@135..136
+        PIPE@135..136 "|"
+      WHITESPACE@136..137 " "
+      NAME_REF@137..138
+        IDENT@137..138 "b"
+    SEMICOLON@138..139 ";"
+  WHITESPACE@139..140 "\n"
+  BINDING_DECL@140..203
+    CONSTANT_KW@140..148 "constant"
+    WHITESPACE@148..149 " "
+    IDENT_PAT@149..150
+      NAME@149..150
+        IDENT@149..150 "f"
+    WHITESPACE@150..151 " "
+    EQ@151..152 "="
+    WHITESPACE@152..153 " "
+    LAMBDA_EXPR@153..202
+      PARAM_LIST@153..155
+        L_PAREN@153..154 "("
+        R_PAREN@154..155 ")"
+      WHITESPACE@155..156 " "
+      FAT_ARROW@156..158 "=>"
+      WHITESPACE@158..159 " "
+      BLOCK_EXPR@159..202
+        L_CURLY@159..160 "{"
+        WHITESPACE@160..165 "\n    "
+        IF_STMT@165..200
+          IF_KW@165..167 "if"
+          WHITESPACE@167..168 " "
+          CONDITION@168..178
+            L_PAREN@168..169 "("
+            PREFIX_EXPR@169..177
+              IDENT@169..172 "not"
+              WHITESPACE@172..173 " "
+              NAME_REF@173..177
+                IDENT@173..177 "done"
+            R_PAREN@177..178 ")"
+          WHITESPACE@178..179 " "
+          BLOCK_EXPR@179..200
+            L_CURLY@179..180 "{"
+            WHITESPACE@180..189 "\n        "
+            EXPR_STMT@189..194
+              CALL_EXPR@189..193
+                NAME_REF@189..191
+                  IDENT@189..191 "go"
+                ARG_LIST@191..193
+                  L_PAREN@191..192 "("
+                  R_PAREN@192..193 ")"
+              SEMICOLON@193..194 ";"
+            WHITESPACE@194..199 "\n    "
+            R_CURLY@199..200 "}"
+        WHITESPACE@200..201 "\n"
+        R_CURLY@201..202 "}"
+    SEMICOLON@202..203 ";"
+  WHITESPACE@203..204 "\n"

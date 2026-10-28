@@ -123,11 +123,18 @@ fn operator_loop(p: &mut Parser<'_>, mut lhs: Parsed, start: usize, min_bp: u8) 
             cast_habit(p, lhs.marker);
             continue;
         }
+        // An operator from another language (`and`, `<>`, `?:`, …) stands
+        // in for the Skate operator it would be.
+        let foreign = foreign_operator(p);
+        let op = foreign.map_or(op, |foreign| foreign.skate);
         let Some((left_bp, right_bp)) = infix_bp(op) else {
             break;
         };
         if left_bp < min_bp {
             break;
+        }
+        if let Some(foreign) = foreign {
+            foreign_operator_habit(p, foreign);
         }
         if op == QUESTION {
             lhs = ternary(p, lhs, right_bp);
@@ -137,7 +144,15 @@ fn operator_loop(p: &mut Parser<'_>, mut lhs: Parsed, start: usize, min_bp: u8) 
         check_operator_mix(p, lhs.top_op, op, &op_range);
         let m = lhs.marker.precede(p);
         let triple = matches!(op, EQ2 | NEQ) && p.nth(1) == EQ && touching(p, 0, 1);
-        p.bump(op);
+        if let Some(foreign) = foreign {
+            let junk = p.start();
+            for _ in 0..foreign.tokens {
+                p.bump_any();
+            }
+            junk.complete(p, ERROR);
+        } else {
+            p.bump(op);
+        }
         if triple {
             triple_equals_habit(p, op);
         }
@@ -341,6 +356,7 @@ fn prefix_or_primary(p: &mut Parser<'_>) -> Option<Parsed> {
             m.complete(p, PREFIX_EXPR)
         }
         BANG => not_habit(p),
+        IDENT if p.nth_text(0) == "not" && at_expr_start_after(p) => not_habit(p),
         NEW_KW => new_habit(p),
         RETURN_KW | FAIL_KW => {
             let kind = if p.at(RETURN_KW) {
@@ -1167,6 +1183,84 @@ fn postfix_question_habit(p: &mut Parser<'_>, start: usize) {
     m.complete(p, ERROR);
 }
 
+/// An infix operator from another language, and the Skate operator it
+/// is parsed as.
+#[derive(Clone, Copy)]
+struct ForeignOperator {
+    /// How many tokens it takes (`<>` is two).
+    tokens: usize,
+    skate: SyntaxKind,
+    /// Whether replacing it can't change the meaning.
+    mechanical: bool,
+    note: &'static str,
+}
+
+fn foreign_operator(p: &Parser<'_>) -> Option<ForeignOperator> {
+    let joined = |kind| p.nth(1) == kind && touching(p, 0, 1);
+    let (tokens, skate, mechanical, note) = match p.current() {
+        IDENT => match p.nth_text(0) {
+            "and" => (
+                1,
+                AMP2,
+                true,
+                "Skate's logical operators are `&&` and `||`.",
+            ),
+            "or" => (
+                1,
+                PIPE2,
+                true,
+                "Skate's logical operators are `&&` and `||`.",
+            ),
+            "instanceof" => (
+                1,
+                IS_KW,
+                true,
+                "Test a value's type with `is`: `if (shape is Circle) { … }`.",
+            ),
+            _ => return None,
+        },
+        LT if joined(GT) => (2, NEQ, true, "Skate writes \"not equal\" as `!=`."),
+        // `a ?: b` (PHP's and Kotlin's "Elvis"): `??` only replaces
+        // `null`, where `?:` also replaces other falsy values.
+        QUESTION if joined(COLON) => (
+            2,
+            QUESTION2,
+            false,
+            "Use `??` for a fallback when a value is `null`: `name ?? 'anonymous'`. Skate has no falsy values, so there's nothing else to fall back from.",
+        ),
+        // `a | b` outside a type argument: Skate has no bitwise operators.
+        PIPE => (
+            1,
+            PIPE2,
+            false,
+            "`|` joins the members of a union type (`string | null`); logical \"or\" is `||`.",
+        ),
+        _ => return None,
+    };
+    Some(ForeignOperator {
+        tokens,
+        skate,
+        mechanical,
+        note,
+    })
+}
+
+fn foreign_operator_habit(p: &mut Parser<'_>, foreign: ForeignOperator) {
+    let range = p.current_range().start..p.nth_range(foreign.tokens - 1).end;
+    let written = p.text_at(range.clone());
+    let skate = foreign.skate.fixed_text().unwrap_or("");
+    p.error(
+        SyntaxError::new(
+            "E0142",
+            format!("Skate has no `{written}` operator: use `{skate}`"),
+            range.clone(),
+            format!("use `{skate}`"),
+        )
+        .note(foreign.note)
+        .fix(format!("use `{skate}`"), range, skate, foreign.mechanical),
+    );
+}
+
 /// `user->name`, `User::create()`: Skate uses `.` for both.
 fn member_operator_habit(p: &mut Parser<'_>, lhs: CompletedMarker) -> CompletedMarker {
     let range = p.current_range().start..p.nth_range(1).end;
@@ -1335,13 +1429,16 @@ fn triple_equals_habit(p: &mut Parser<'_>, op: SyntaxKind) {
 /// `!x`: Skate has no unary `!`.
 fn not_habit(p: &mut Parser<'_>) -> CompletedMarker {
     let range = p.current_range();
+    let word = p.nth_text(0);
+    // `not a` (Python): the space after `not` goes too.
+    let removed = range.start..p.nth_range(1).start;
     let m = p.start();
-    p.bump(BANG);
+    p.bump_any();
     let operand = expr_bp(p, PREFIX_BP);
     let mut error = SyntaxError::new(
         "E0117",
-        "Skate has no `!` operator",
-        range.clone(),
+        format!("Skate has no `{word}` operator"),
+        range,
         "invert with `== false`",
     )
     .note("Write the comparison out: `if (user.active == false) { … }`.");
@@ -1349,7 +1446,10 @@ fn not_habit(p: &mut Parser<'_>) -> CompletedMarker {
         let end = p.after_previous().end;
         error.fixes.push(Fix {
             message: "compare with `false`".to_string(),
-            edits: vec![(range, String::new()), (end..end, " == false".to_string())],
+            edits: vec![
+                (removed, String::new()),
+                (end..end, " == false".to_string()),
+            ],
             mechanical: true,
         });
     }

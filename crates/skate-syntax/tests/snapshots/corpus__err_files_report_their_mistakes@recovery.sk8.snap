@@ -35,11 +35,18 @@ error[E0104]: Skate has no `echo`
   │
   ╰ note: A web handler returns a `Response` (`Response.html(…)`, `Response.json(…)`) instead of printing.
 
-error[E0100]: expected `)`, found the name `a`
-  ╭▸ recovery.sk8:6:13
+error[E0117]: Skate has no `not` operator
+  ╭▸ recovery.sk8:6:9
   │
 6 │     if (not a) {
-  ╰╴            ━ expected `)`
+  │         ━━━ invert with `== false`
+  │
+  ╰ note: Write the comparison out: `if (user.active == false) { … }`.
+help: compare with `false` (`skate fix` can apply this)
+  ╭╴
+6 -     if (not a) {
+6 +     if (a == false) {
+  ╰╴
 
 error[E0125]: the loop variable needs `constant` or `mutable`
   ╭▸ recovery.sk8:9:10
@@ -189,11 +196,11 @@ SOURCE_FILE@0..254
           WHITESPACE@125..126 " "
           CONDITION@126..133
             L_PAREN@126..127 "("
-            NAME_REF@127..130
+            PREFIX_EXPR@127..132
               IDENT@127..130 "not"
-            WHITESPACE@130..131 " "
-            ERROR@131..132
-              IDENT@131..132 "a"
+              WHITESPACE@130..131 " "
+              NAME_REF@131..132
+                IDENT@131..132 "a"
             R_PAREN@132..133 ")"
           WHITESPACE@133..134 " "
           BLOCK_EXPR@134..154
