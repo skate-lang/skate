@@ -597,22 +597,81 @@ fn resolve_import(
                 .push(shadows_builtin(file, &local_name, local_range.clone()));
         }
         let scope = tables.scopes.get_mut(&file).expect("scope for every file");
-        if let Some((_, first)) = scope.names.get(&local_name) {
-            analysis.diagnostics.push(
+        if let Some((first_id, first)) = scope.names.get(&local_name) {
+            let first = span(file, first.clone());
+            let rename = format!(
+                "`import {module} [{name} as other{}]`",
+                capitalised(&local_name)
+            );
+            let diagnostic = if *first_id == id {
+                let text = &program.files.get(file).text;
+                Diagnostic::error("E0203", format!("`{local_name}` is imported twice"))
+                    .primary(span(file, local_range), "imported again here")
+                    .secondary(first, "first imported here")
+                    .suggest(
+                        "remove the second import",
+                        [Edit::delete(span(file, import_removal(text, &import)))],
+                        Applicability::Mechanical,
+                    )
+            } else if analysis.def(*first_id).file == file {
                 Diagnostic::error(
                     "E0203",
-                    format!("`{local_name}` is declared more than once in this file"),
+                    format!("`{local_name}` is both imported and declared in this file"),
                 )
                 .primary(span(file, local_range), "imported here")
-                .secondary(span(file, first.clone()), "also declared here")
+                .secondary(first, "declared here")
+                .note("Each name means one thing within a file, so an imported name can't also be declared.")
                 .help(format!(
-                    "rename the import: `import {module} [{name} as other{}]`",
-                    capitalised(&name)
-                )),
-            );
+                    "rename the import with `as`: {rename}, or rename the declaration"
+                ))
+            } else {
+                Diagnostic::error(
+                    "E0203",
+                    format!("two imports in this file are called `{local_name}`"),
+                )
+                .primary(span(file, local_range), "imported here")
+                .secondary(first, "also imported here")
+                .note("Each name means one thing within a file, so two imports can't bring in the same name.")
+                .help(format!("rename one of the imports with `as`: {rename}"))
+            };
+            analysis.diagnostics.push(diagnostic);
             continue;
         }
         scope.names.insert(local_name, (id, local_range));
+    }
+}
+
+/// What deleting one imported name removes: the name and a comma next
+/// to it, or the whole `import` line when it's the only name.
+fn import_removal(text: &str, import: &SyntaxNode) -> Range<usize> {
+    let items: Vec<SyntaxNode> = import
+        .parent()
+        .into_iter()
+        .flat_map(|list| list.children().filter(|c| c.kind() == IMPORT_ITEM))
+        .collect();
+    let index = items.iter().position(|item| item == import);
+    let own = trimmed_range(import);
+    match index {
+        Some(index) if index > 0 => trimmed_range(&items[index - 1]).end..own.end,
+        Some(0) if items.len() > 1 => own.start..trimmed_range(&items[1]).start,
+        _ => {
+            let declaration = import
+                .ancestors()
+                .find(|a| a.kind() == IMPORT_DECL)
+                .map_or(own, |decl| trimmed_range(&decl));
+            let line_start = text[..declaration.start].rfind('\n').map_or(0, |at| at + 1);
+            let rest = &text[declaration.end..];
+            let line_end = rest.find('\n').map(|at| declaration.end + at + 1);
+            match line_end {
+                Some(end)
+                    if text[line_start..declaration.start].trim().is_empty()
+                        && text[declaration.end..end].trim().is_empty() =>
+                {
+                    line_start..end
+                }
+                _ => declaration,
+            }
+        }
     }
 }
 

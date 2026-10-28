@@ -43,15 +43,16 @@ error[E0202]: `lib.helpers` has no `publshed` to import
   │
   ╰ help: did you mean `published`?
 
-error[E0203]: `helper` is declared more than once in this file
+error[E0203]: two imports in this file are called `helper`
   ╭▸ src/index.sk8:4:19
   │
 3 │ import lib.helpers [helper];
-  │                     ────── also declared here
+  │                     ────── also imported here
 4 │ import lib.other [helper];
   │                   ━━━━━━ imported here
   │
-  ╰ help: rename the import: `import lib.other [helper as otherHelper]`
+  ├ note: Each name means one thing within a file, so two imports can't bring in the same name.
+  ╰ help: rename one of the imports with `as`: `import lib.other [helper as otherHelper]`
 
 error[E0200]: test files can't be imported (`checks.test`)
   ╭▸ src/index.sk8:5:8
