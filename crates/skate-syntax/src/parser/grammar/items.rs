@@ -25,6 +25,8 @@ pub(super) fn statement(p: &mut Parser<'_>) {
 
 fn statement_kind(p: &mut Parser<'_>) {
     match p.current() {
+        IMPORT_KW if p.in_block => nested_import_or_export(p),
+        EXPORT_KW if p.in_block => nested_import_or_export(p),
         IMPORT_KW => import_decl(p),
         TYPE_KW => type_decl(p, None),
         CONSTANT_KW | MUTABLE_KW => binding_decl(p, None),
@@ -468,6 +470,9 @@ fn import_decl(p: &mut Parser<'_>) {
     import_names(p);
     semicolon(p, errors_before);
     m.complete(p, IMPORT_DECL);
+    if !p.in_block {
+        p.last_import_end = Some(p.after_previous().end);
+    }
 }
 
 /// An import path written as a file path or a string: `lib/users`,
@@ -690,7 +695,19 @@ fn binding_decl(p: &mut Parser<'_>, export: Option<crate::parser::Marker>) {
 
 fn binding_decl_after_keyword(p: &mut Parser<'_>, m: crate::parser::Marker) {
     let errors_before = p.error_count();
-    if !declaration_pattern(p) {
+    // A `self` function may be named with a keyword (`constant match =
+    // (self: Routes, …) => …`): it's only ever used after `.`.
+    let self_function = p.current().is_keyword()
+        && p.nth(1) == EQ
+        && p.nth(2) == L_PAREN
+        && p.nth_text(3) == "self";
+    if self_function {
+        let pattern = p.start();
+        let name = p.start();
+        p.bump_any();
+        name.complete(p, NAME);
+        pattern.complete(p, IDENT_PAT);
+    } else if !declaration_pattern(p) {
         p.error_expected("a name for the declaration");
     }
     opt_type_annotation(p);
@@ -1078,7 +1095,73 @@ fn switch_habit(p: &mut Parser<'_>) {
 
 /// A `{ … }` block of statements.
 pub(super) fn block_statements(p: &mut Parser<'_>) {
+    let saved = std::mem::replace(&mut p.in_block, true);
     while !p.at(R_CURLY) && !p.at_eof() {
         statement(p);
     }
+    p.in_block = saved;
+}
+
+/// `import` or `export` inside a block: both belong to the file. An
+/// import can move to the top unchanged; `export` is dropped.
+fn nested_import_or_export(p: &mut Parser<'_>) {
+    let keyword = p.current_range();
+    let is_import = p.at(IMPORT_KW);
+    let start = keyword.start;
+    let errors = p.error_count();
+    let saved = std::mem::replace(&mut p.in_block, false);
+    let last_import_end = p.last_import_end;
+    if is_import {
+        import_decl(p);
+    } else {
+        export(p);
+    }
+    p.in_block = saved;
+    // This import isn't one of the file's: keep the place to move it to.
+    p.last_import_end = last_import_end;
+    let end = p.after_previous().end;
+    let mut error = SyntaxError::new(
+        "E0155",
+        if is_import {
+            "`import` goes at the top level of a file"
+        } else {
+            "`export` goes at the top level of a file"
+        },
+        keyword.clone(),
+        "inside a block",
+    );
+    if is_import {
+        error = error.note("Imports belong to the whole file, so they're listed at its top.");
+        if p.error_count() == errors {
+            let statement = p.text_at(start..end).to_string();
+            // Remove the whole line when the import is alone on it.
+            let source = p.text_at(0..p.text_len());
+            let line_start = source[..start].rfind('\n').map_or(0, |i| i + 1);
+            let line_end = source[end..].find('\n').map_or(end, |i| end + i + 1);
+            let removed = if source[line_start..start].trim().is_empty()
+                && source[end..line_end].trim().is_empty()
+            {
+                line_start..line_end
+            } else {
+                start..end
+            };
+            // After the file's last import, or at the very top.
+            let insert = match p.last_import_end {
+                Some(at) => (at..at, format!("\n{statement}")),
+                None => (0..0, format!("{statement}\n")),
+            };
+            error.fixes.push(Fix {
+                message: "move it to the top of the file".to_string(),
+                edits: vec![(removed, String::new()), insert],
+                mechanical: true,
+            });
+        }
+    } else {
+        let after = keyword.end + p.text_at(keyword.end..end).len()
+            - p.text_at(keyword.end..end).trim_start().len();
+        error = error
+            .note("Only top-level declarations can be imported by other files; a declaration in a block is local to it.")
+            .fix("remove `export`", start..after, "", true);
+    }
+    p.error(error);
 }

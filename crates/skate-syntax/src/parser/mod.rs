@@ -49,6 +49,11 @@ pub(crate) struct Parser<'t> {
     /// The `?` of the ternary completed last, to point at when it turns
     /// out to be nested in another.
     pub(crate) last_ternary: Range<usize>,
+    /// Whether the statements being parsed are inside a block, not at a
+    /// file's top level.
+    pub(crate) in_block: bool,
+    /// Where the last top-level import ends, for moving another there.
+    pub(crate) last_import_end: Option<usize>,
 }
 
 impl<'t> Parser<'t> {
@@ -68,6 +73,8 @@ impl<'t> Parser<'t> {
             previous_statement_failed: false,
             ternary_depth: 0,
             last_ternary: 0..0,
+            in_block: false,
+            last_import_end: None,
         }
     }
 
@@ -145,6 +152,11 @@ impl<'t> Parser<'t> {
             error.range.start < offset
                 && (error.range.end >= offset || error.range.start >= line_start)
         })
+    }
+
+    /// The length of the whole source text.
+    pub(crate) fn text_len(&self) -> usize {
+        self.lexed.text_len()
     }
 
     /// The kind of the previous token, or `EOF` at the start.

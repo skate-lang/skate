@@ -244,7 +244,7 @@ pub(super) fn match_at_statement_start(p: &mut Parser<'_>) -> bool {
     let marker = m.complete(p, MATCH_EXPR);
     if p.at_any(&[DOT, QUESTION_DOT]) {
         report_block_arms(p, &arms);
-        let lhs = postfix(p, marker);
+        let lhs = postfix(p, marker, start);
         operator_loop(
             p,
             Parsed {
@@ -398,8 +398,9 @@ fn prefix_or_primary(p: &mut Parser<'_>) -> Option<Parsed> {
             m.complete(p, kind)
         }
         _ => {
+            let start = p.current_range().start;
             let primary = primary(p)?;
-            postfix(p, primary)
+            postfix(p, primary, start)
         }
     };
     Some(Parsed {
@@ -433,6 +434,21 @@ fn primary(p: &mut Parser<'_>) -> Option<CompletedMarker> {
                 return Some(template.complete(p, TEMPLATE_LITERAL));
             }
             return Some(name);
+        }
+        // `constant f = @add;`: hooks aren't values.
+        HOOK_NAME => {
+            p.error(
+                SyntaxError::new(
+                    "E0156",
+                    "hooks can't be used as values",
+                    p.current_range(),
+                    "hook",
+                )
+                .note(hook_note(p.nth_text(0)))
+                .note("The language calls hooks for you; they're never called or passed by name."),
+            );
+            p.bump(HOOK_NAME);
+            ERROR
         }
         // Type variables only stand for values as arguments (handled
         // there); anywhere else this is PHP's `$name`.
@@ -484,9 +500,18 @@ fn primary(p: &mut Parser<'_>) -> Option<CompletedMarker> {
 }
 
 /// Calls, field access, indexing and null-safe access, applied to `lhs`.
-fn postfix(p: &mut Parser<'_>, mut lhs: CompletedMarker) -> CompletedMarker {
+/// Calls, member reads and indexing after `lhs`, which starts at `start`.
+fn postfix(p: &mut Parser<'_>, mut lhs: CompletedMarker, start: usize) -> CompletedMarker {
     loop {
         lhs = match p.current() {
+            // `a.@add(b)`: hooks aren't called by name.
+            DOT if p.nth(1) == HOOK_NAME => {
+                hook_call_habit(p, start);
+                let m = lhs.precede(p);
+                p.bump(DOT);
+                p.bump(HOOK_NAME);
+                m.complete(p, FIELD_EXPR)
+            }
             L_PAREN => {
                 let m = lhs.precede(p);
                 arg_list(p);
@@ -1140,6 +1165,14 @@ fn arm_pattern(p: &mut Parser<'_>) -> bool {
             p.bump(ELSE_KW);
             ELSE_PAT
         }
+        // `'paid' | 'refunded' =>`: alternatives are a union of literal
+        // types.
+        INT_NUMBER | FRACTION_NUMBER | STRING | TRUE_KW | FALSE_KW | NULL_KW
+            if p.nth(1) == PIPE =>
+        {
+            ty(p);
+            TYPE_PAT
+        }
         INT_NUMBER | FRACTION_NUMBER | STRING | TRUE_KW | FALSE_KW | NULL_KW => {
             let literal = p.start();
             p.bump_any();
@@ -1375,6 +1408,70 @@ fn async_habit(p: &mut Parser<'_>) {
     let m = p.start();
     p.bump_any();
     m.complete(p, ERROR);
+}
+
+/// What the language uses a hook for.
+fn hook_note(hook: &str) -> String {
+    match operator_of_hook(hook) {
+        Some(operator) => format!("`{hook}` runs when you write `a {operator} b`."),
+        None => match hook {
+            "@negate" => "`@negate` runs when you write `-a`.".to_string(),
+            "@compare" => {
+                "`@compare` runs when you write `a < b` (or `<=`, `>`, `>=`).".to_string()
+            }
+            "@toString" => "`@toString` runs when the value is put in a text template.".to_string(),
+            "@iterate" => "`@iterate` runs when the value is looped over with `for`.".to_string(),
+            "@get" | "@set" => format!("`{hook}` runs when you write `value[key]`."),
+            "@from" => "`@from` runs when you write `TargetType(value)`.".to_string(),
+            _ => format!("`{hook}` is called by the language, not by name."),
+        },
+    }
+}
+
+/// The binary operator an operator hook implements.
+fn operator_of_hook(hook: &str) -> Option<&'static str> {
+    Some(match hook {
+        "@add" => "+",
+        "@subtract" => "-",
+        "@multiply" => "*",
+        "@divide" => "/",
+        "@remainder" => "%",
+        _ => return None,
+    })
+}
+
+/// `a.@add(b)`: a hook called by name. The value it's called on starts
+/// at `start`; for a binary operator hook with one argument, the fix
+/// writes the operator, in parentheses so the meaning can't change.
+fn hook_call_habit(p: &mut Parser<'_>, start: usize) {
+    let hook = p.nth_text(1);
+    let range = p.current_range().start..p.nth_range(1).end;
+    let mut error = SyntaxError::new(
+        "E0156",
+        format!("hooks aren't called by name: use what `{hook}` implements"),
+        range,
+        "hook called by name",
+    )
+    .note(hook_note(hook));
+    let call = (p.nth(2) == L_PAREN)
+        .then(|| p.matching_offset(2))
+        .flatten();
+    if let (Some(operator), Some(close)) = (operator_of_hook(hook), call) {
+        let argument = p
+            .text_at(p.nth_range(2).end..p.nth_range(close).start)
+            .trim();
+        let commas = (3..close).filter(|&n| p.nth(n) == COMMA).count();
+        if !argument.is_empty() && commas == 0 {
+            let value = p.text_at(start..p.current_range().start);
+            error = error.fix(
+                format!("use `{operator}`"),
+                start..p.nth_range(close).end,
+                format!("({value} {operator} {argument})"),
+                true,
+            );
+        }
+    }
+    p.error(error);
 }
 
 /// `user->name`, `User::create()`: Skate uses `.` for both.
