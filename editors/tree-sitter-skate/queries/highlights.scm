@@ -31,6 +31,7 @@
 (binding_declaration pattern: (identifier) @function value: (lambda_expression))
 (binding_declaration pattern: (identifier) @variable)
 (associated_name (property_identifier) @function)
+(import_path namespace: (hook_name) @module)
 (hook_name) @function.special
 (parameter (identifier) @variable.parameter)
 (property_identifier) @property

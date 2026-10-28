@@ -105,7 +105,12 @@ module.exports = grammar({
     import_declaration: ($) =>
       seq('import', field('path', $.import_path), $.import_list, ';'),
 
-    import_path: ($) => seq($.identifier, repeat(seq('.', $.identifier))),
+    // `lib.users`, or a package: `@skate.http`, `@acme.billing.stripe`
+    import_path: ($) =>
+      seq(
+        choice(field('namespace', $.hook_name), $.identifier),
+        repeat(seq('.', $.identifier)),
+      ),
 
     import_list: ($) => seq('[', commaSep($.import_item), ']'),
 
