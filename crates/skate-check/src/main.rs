@@ -1,13 +1,19 @@
 //! The `skate check` program: reports errors in .sk8 files.
 
+use std::collections::HashSet;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
 use clap::Parser;
 use skate_cli::{CommonArgs, Format, Output, exit};
 use skate_diagnostics::{Diagnostic, Files, Level};
+use skate_semantics::{Program, Project};
 
 /// Report errors in .sk8 files
+///
+/// Inside a project (a directory with a `skate.toml`), the whole project
+/// is analysed and names are checked across files. Files outside any
+/// project only get a syntax check.
 #[derive(Parser)]
 #[command(name = "skate check", bin_name = "skate check", version)]
 struct Args {
@@ -23,51 +29,126 @@ struct Args {
 fn main() -> ExitCode {
     let args = Args::parse();
     let output = Output::detect(&args.common);
-
-    let paths = match skate_cli::sk8_files(&args.paths) {
-        Ok(paths) => paths,
+    let result = match find_project(&args.paths) {
+        Ok(Some(project)) => check_project(&project, &args.paths),
+        Ok(None) => check_files(&args.paths),
+        Err(message) => Err(message),
+    };
+    let checked = match result {
+        Ok(checked) => checked,
         Err(message) => {
             eprintln!("error: {message}");
             return ExitCode::from(exit::FAILURE);
         }
     };
 
-    let mut files = Files::new();
-    let mut diagnostics: Vec<Diagnostic> = Vec::new();
-    for path in &paths {
-        let text = match std::fs::read_to_string(path) {
-            Ok(text) => text,
-            Err(error) => {
-                eprintln!("error: couldn't read {}: {error}", path.display());
-                return ExitCode::from(exit::FAILURE);
-            }
-        };
-        let parse = skate_syntax::parse(&text);
-        let file = files.add(path.display().to_string(), text);
-        diagnostics.extend(parse.to_diagnostics(file));
-    }
+    let count = |level: Level| {
+        checked
+            .diagnostics
+            .iter()
+            .filter(|diagnostic| diagnostic.level == level)
+            .count()
+    };
+    let (errors, warnings) = (count(Level::Error), count(Level::Warning));
 
-    let errors = diagnostics
-        .iter()
-        .filter(|diagnostic| diagnostic.level == Level::Error)
-        .count();
-    let warnings = diagnostics
-        .iter()
-        .filter(|diagnostic| diagnostic.level == Level::Warning)
-        .count();
-
-    if output.format == Format::Json || !diagnostics.is_empty() {
-        skate_cli::report(&diagnostics, &files, &output);
+    if output.format == Format::Json || !checked.diagnostics.is_empty() {
+        skate_cli::report(&checked.diagnostics, &checked.files, &output);
     }
     if output.format == Format::Human && !output.quiet {
-        eprintln!("{}", summary(paths.len(), errors, warnings));
+        let mut line = summary(checked.file_count, errors, warnings);
+        if !checked.names_checked {
+            line.push_str(" (syntax only: no skate.toml found, so names weren't checked)");
+        }
+        eprintln!("{line}");
     }
-
     if errors > 0 {
         ExitCode::from(exit::FAILURE)
     } else {
         ExitCode::from(exit::SUCCESS)
     }
+}
+
+struct Checked {
+    files: Files,
+    diagnostics: Vec<Diagnostic>,
+    file_count: usize,
+    names_checked: bool,
+}
+
+/// The project the paths belong to, if any. All paths must belong to the
+/// same project (or none).
+fn find_project(paths: &[PathBuf]) -> Result<Option<Project>, String> {
+    let mut found: Option<Project> = None;
+    for (i, path) in paths.iter().enumerate() {
+        let project = Project::discover(path)?;
+        let same = match (&found, &project) {
+            (Some(a), Some(b)) => a.root == b.root,
+            (None, None) => true,
+            _ => false,
+        };
+        if i > 0 && !same {
+            return Err(
+                "these paths belong to different projects; check each project separately".into(),
+            );
+        }
+        found = project;
+    }
+    Ok(found)
+}
+
+/// Analyses the whole project, reporting problems in the requested files.
+fn check_project(project: &Project, paths: &[PathBuf]) -> Result<Checked, String> {
+    let requested: HashSet<PathBuf> = skate_cli::sk8_files(paths)?
+        .into_iter()
+        .filter_map(|path| path.canonicalize().ok())
+        .collect();
+    let program = Program::load(project)?;
+    let analysis = skate_semantics::analyze(&program);
+    let mut diagnostics = Vec::new();
+    let mut file_count = 0;
+    let mut wanted = HashSet::new();
+    for info in program.infos.iter().filter(|info| !info.is_std) {
+        let path = project.root.join(&program.files.get(info.id).name);
+        if !requested.contains(&path.canonicalize().unwrap_or(path)) {
+            continue;
+        }
+        file_count += 1;
+        wanted.insert(info.id);
+        let parse = skate_syntax::parse(&program.files.get(info.id).text);
+        diagnostics.extend(parse.to_diagnostics(info.id));
+    }
+    diagnostics.extend(analysis.diagnostics.into_iter().filter(|diagnostic| {
+        diagnostic
+            .primary_span()
+            .is_some_and(|span| wanted.contains(&span.file))
+    }));
+    diagnostics.sort_by_key(|diagnostic| diagnostic.primary_span().map(|s| (s.file, s.start)));
+    Ok(Checked {
+        files: program.files,
+        diagnostics,
+        file_count,
+        names_checked: true,
+    })
+}
+
+/// Files outside any project: syntax only.
+fn check_files(paths: &[PathBuf]) -> Result<Checked, String> {
+    let paths = skate_cli::sk8_files(paths)?;
+    let mut files = Files::new();
+    let mut diagnostics = Vec::new();
+    for path in &paths {
+        let text = std::fs::read_to_string(path)
+            .map_err(|error| format!("couldn't read {}: {error}", path.display()))?;
+        let parse = skate_syntax::parse(&text);
+        let file = files.add(path.display().to_string(), text);
+        diagnostics.extend(parse.to_diagnostics(file));
+    }
+    Ok(Checked {
+        files,
+        diagnostics,
+        file_count: paths.len(),
+        names_checked: false,
+    })
 }
 
 fn summary(files: usize, errors: usize, warnings: usize) -> String {

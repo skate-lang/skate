@@ -114,3 +114,48 @@ fn missing_path_is_reported() {
     assert_eq!(output.status.code(), Some(1));
     assert!(stderr(&output).contains("couldn't read does/not/exist"));
 }
+
+#[test]
+fn projects_get_names_checked() {
+    let output = check(&[corpus("semantic/ok/app").as_os_str()]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    let text = stderr(&output);
+    assert!(
+        text.contains("checked 3 files: no problems found"),
+        "{text}"
+    );
+    assert!(!text.contains("syntax only"), "{text}");
+}
+
+#[test]
+fn every_broken_project_has_errors() {
+    for entry in std::fs::read_dir(corpus("semantic/err")).unwrap() {
+        let path = entry.unwrap().path();
+        if path.file_name().unwrap() == "unreachable" {
+            continue; // only a notice
+        }
+        let output = check(&["-q".as_ref(), path.as_os_str()]);
+        assert_eq!(
+            output.status.code(),
+            Some(1),
+            "{} should fail",
+            path.display()
+        );
+    }
+}
+
+#[test]
+fn a_single_file_in_a_project_is_checked_with_its_project() {
+    let file = corpus("semantic/err/unknown_names/src/index.sk8");
+    let output = check(&[file.as_os_str()]);
+    assert_eq!(output.status.code(), Some(1));
+    let text = stderr(&output);
+    assert!(text.contains("unknown name `undeclared`"), "{text}");
+    assert!(text.contains("checked 1 file"), "{text}");
+}
+
+#[test]
+fn files_outside_projects_get_a_syntax_check() {
+    let output = check(&[corpus("ok").as_os_str()]);
+    assert!(stderr(&output).contains("syntax only"));
+}
