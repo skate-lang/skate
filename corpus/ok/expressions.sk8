@@ -22,7 +22,13 @@ constant rows = try db.all(User, query);
 constant arrays = try db.all(User[], query);
 constant optional = emptyList(string | null);
 constant generic = emptyList($Item);
-constant object = { id, email: user.email, 'content-type': 'text/html', class: 'card', ...defaults };
+constant object = {
+    id,
+    email: user.email,
+    'content-type': 'text/html',
+    class: 'card',
+    ...defaults,
+};
 constant array = [1, 2, ...more];
 constant nested = { user: { name: 'Ann', tags: ['a', 'b'] } };
 constant badge = match (status) {
@@ -35,13 +41,23 @@ constant describe = (payment: Payment): string => match (payment) {
     BankTransfer => 'Bank transfer',
     else => 'Other',
 };
-constant sign = match (n) { -1 => 'negative', 0 => 'zero', else => 'positive', };
-constant lists = match (items) { [] => 'empty', [first, ...rest] => first, };
+constant sign = match (n) {
+    -1 => 'negative',
+    0 => 'zero',
+    else => 'positive',
+};
+constant lists = match (items) {
+    [] => 'empty',
+    [first, ...rest] => first,
+};
 constant construct = User({ id: 1, email: 'a@b.c' });
 constant converted = Fahrenheit(celsius);
 constant assoc = Circle.fromDiameter(4.0);
 constant page = html`<ul>{users.map((user) => html`<li>{user.name}</li>`)}</ul>`;
-constant shout = match (status) { 'paid' => 'Paid', else => 'Other', }.toUpperCase();
+constant shout = match (status) {
+    'paid' => 'Paid',
+    else => 'Other',
+}.toUpperCase();
 constant handler = (context: Context): Result<Response, Error> => {
     constant user = try loadUser(context.db, context.request.id);
     return ok(Response.html(userPage(user)));

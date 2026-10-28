@@ -130,3 +130,23 @@ fn never_gets_stuck_on_garbage() {
         }
     }
 }
+
+/// Valid code that the formatter would rewrite (so it can't live in the
+/// formatted corpus) still parses without errors.
+#[test]
+fn valid_unformatted_forms_parse() {
+    for text in [
+        "import lib.users [User, sendWelcome,];",
+        "constant a = [1, 2, 3,];",
+        "constant o = { 'id': 1, \"class\": \"card\", };",
+        "constant f = (x) => { return x; };",
+        "constant g = (x) => { return failure(NotFound({ id: x })); };",
+        "constant   spaced   =   1 ;",
+        "type T = { a: integer, b: string, };",
+        "constant h = f(a, b,);",
+        "constant m = match (x) { 'a' => 1, else => 2 };",
+    ] {
+        let parsed = parse(text);
+        assert!(parsed.errors().is_empty(), "{text}: {:#?}", parsed.errors());
+    }
+}

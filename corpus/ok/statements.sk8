@@ -37,7 +37,10 @@ export constant main = (request: Request, output: Output): void => {
             wait();
         },
     }
-    match (environment) { 'prod' => prodLogger, else => devLogger, }.info('starting');
+    match (environment) {
+        'prod' => prodLogger,
+        else => devLogger,
+    }.info('starting');
     return output.send(Response.forbidden()) if (blocked);
     fail NotFound({ id }) if (id < 1);
     panic('unreachable') if (broken);

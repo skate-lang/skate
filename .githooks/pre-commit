@@ -23,4 +23,8 @@ if [ -n "$sk8_files" ]; then
     cargo run --quiet --bin skate-check -- --quiet $sk8_files ||
         fail "skate check reported the problems above." \
             "Fix them, stage the changes and commit again."
+    # shellcheck disable=SC2086
+    cargo run --quiet --bin skate-fmt -- --check --quiet $sk8_files ||
+        fail "some .sk8 files aren't formatted." \
+            "Run \`skate fmt\` on them, stage the changes and commit again."
 fi
