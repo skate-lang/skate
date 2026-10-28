@@ -1,0 +1,31 @@
+---
+source: crates/skate-syntax/src/lexer/tests.rs
+expression: "dump(\"  /**\\n   * Doc comment.\\n   *\\n   * More.\\n   */\\n  /* one line */\\n/**/\\nx = /* inline */ 1;\\n/* never closed\")"
+---
+WHITESPACE "  "
+COMMENT "/**\n   * Doc comment.\n   *\n   * More.\n   */"
+WHITESPACE "\n  "
+COMMENT "/* one line */"
+WHITESPACE "\n"
+COMMENT "/**/"
+WHITESPACE "\n"
+IDENT "x"
+WHITESPACE " "
+EQ "="
+WHITESPACE " "
+COMMENT "/* inline */"
+WHITESPACE " "
+INT_NUMBER "1"
+SEMICOLON ";"
+WHITESPACE "\n"
+COMMENT "/* never closed"
+error E0012 at 2..45: Skate only has `//` line comments
+  fix (mechanical): turn it into line comments — 2..45 => "// Doc comment.\n  //\n  // More."
+error E0012 at 48..62: Skate only has `//` line comments
+  fix (mechanical): turn it into line comments — 48..62 => "// one line"
+error E0012 at 63..67: Skate only has `//` line comments
+  fix (mechanical): turn it into line comments — 63..67 => "//"
+error E0012 at 72..84: Skate only has `//` line comments
+  fix (review): turn it into line comments — 72..84 => "// inline"
+error E0012 at 88..103: Skate only has `//` line comments
+  fix (review): turn it into line comments — 88..103 => "// never closed"

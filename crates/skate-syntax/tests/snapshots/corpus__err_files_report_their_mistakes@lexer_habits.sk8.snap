@@ -182,9 +182,25 @@ help: use `+`
 14 + constant y = point+5;
    ╰╴
 
+error[E0012]: Skate only has `//` line comments
+   ╭▸ lexer_habits.sk8:15:1
+   │
+15 │ ┏ /**
+16 │ ┃  * The answer.
+17 │ ┃  */
+   │ ┗━━━┛ block comment
+   ╰╴
+help: turn it into line comments (`skate fix` can apply this)
+   ╭╴
+15 - /**
+16 -  * The answer.
+17 -  */
+15 + // The answer.
+   ╰╴
+
 
 ----- tree -----
-SOURCE_FILE@0..357
+SOURCE_FILE@0..402
   BINDING_DECL@0..57
     COMMENT@0..20 "#!/usr/bin/env skate"
     WHITESPACE@20..21 "\n"
@@ -374,3 +390,18 @@ SOURCE_FILE@0..357
         INT_NUMBER@354..355 "5"
     SEMICOLON@355..356 ";"
   WHITESPACE@356..357 "\n"
+  BINDING_DECL@357..401
+    COMMENT@357..379 "/**\n * The answer.\n */"
+    WHITESPACE@379..380 "\n"
+    CONSTANT_KW@380..388 "constant"
+    WHITESPACE@388..389 " "
+    IDENT_PAT@389..395
+      NAME@389..395
+        IDENT@389..395 "answer"
+    WHITESPACE@395..396 " "
+    EQ@396..397 "="
+    WHITESPACE@397..398 " "
+    LITERAL@398..400
+      INT_NUMBER@398..400 "42"
+    SEMICOLON@400..401 ";"
+  WHITESPACE@401..402 "\n"

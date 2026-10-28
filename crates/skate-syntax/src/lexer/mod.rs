@@ -326,18 +326,54 @@ impl<'a> Lexer<'a> {
     }
 
     fn block_comment(&mut self, start: usize) {
-        let end = self.rest()[2..]
-            .find("*/")
-            .map_or(self.text.len(), |i| self.pos + 2 + i + 2);
-        let body = &self.text[start..end];
+        let close = self.rest()[2..].find("*/").map(|i| self.pos + 2 + i);
+        let end = close.map_or(self.text.len(), |close| close + 2);
         self.pos = end;
-        let replacement = body
-            .trim_start_matches("/*")
-            .trim_end_matches("*/")
-            .lines()
-            .map(|line| format!("// {}", line.trim()).trim_end().to_string())
-            .collect::<Vec<_>>()
-            .join("\n");
+        let inner = &self.text[start + 2..close.unwrap_or(end)];
+
+        let line_start = self.text[..start].rfind('\n').map_or(0, |i| i + 1);
+        let before = &self.text[line_start..start];
+        let after = &self.text[end..];
+        let after = &after[..after.find('\n').unwrap_or(after.len())];
+        // Alone on its lines, the comment can become line comments without
+        // pulling code into a comment or out of one.
+        let alone = close.is_some() && before.trim().is_empty() && after.trim().is_empty();
+        let indent = if before.trim().is_empty() { before } else { "" };
+        let newline = if inner.contains("\r\n") { "\r\n" } else { "\n" };
+
+        let lines: Vec<&str> = inner.lines().collect();
+        let last = lines.len().saturating_sub(1);
+        let mut comments: Vec<String> = lines
+            .iter()
+            .enumerate()
+            .map(|(i, line)| {
+                // The `*` of `/**` and the ` * ` down the left edge are
+                // decoration, not text.
+                let line = line.trim();
+                let line = if i == 0 {
+                    line.trim_start_matches('*')
+                } else {
+                    line.strip_prefix('*').unwrap_or(line)
+                };
+                let line = if i == last {
+                    line.trim_end_matches('*')
+                } else {
+                    line
+                };
+                format!("// {}", line.trim()).trim_end().to_string()
+            })
+            .collect();
+        if comments.is_empty() {
+            comments.push("//".to_string());
+        }
+        // The lines holding only `/*` or `*/` add nothing.
+        if comments.len() > 1 && comments[0] == "//" {
+            comments.remove(0);
+        }
+        if comments.len() > 1 && comments.last().is_some_and(|line| line == "//") {
+            comments.pop();
+        }
+        let replacement = comments.join(&format!("{newline}{indent}"));
         self.error(
             SyntaxError::new(
                 "E0012",
@@ -345,7 +381,7 @@ impl<'a> Lexer<'a> {
                 start..end,
                 "block comment",
             )
-            .fix("turn it into line comments", start..end, replacement, false),
+            .fix("turn it into line comments", start..end, replacement, alone),
         );
         self.push(COMMENT, start);
     }

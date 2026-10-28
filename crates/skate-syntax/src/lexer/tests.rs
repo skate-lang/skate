@@ -167,6 +167,13 @@ fn foreign_comments() {
 }
 
 #[test]
+fn block_comments_alone_on_their_lines() {
+    insta::assert_snapshot!(dump(
+        "  /**\n   * Doc comment.\n   *\n   * More.\n   */\n  /* one line */\n/**/\nx = /* inline */ 1;\n/* never closed"
+    ));
+}
+
+#[test]
 fn triple_quoted_strings() {
     insta::assert_snapshot!(dump(
         "\"\"\"Two\nlines.\"\"\" '''one''' x = '' + \"\";\n\"\"\"never closed\ny"
