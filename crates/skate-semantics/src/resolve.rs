@@ -41,6 +41,7 @@ pub(crate) fn resolve(
             analysis,
             file: *file,
             is_std: info.is_std,
+            import_at: import_position(&program.files.get(*file).text, parse),
             scope: &tables.scopes[file],
             stack: Vec::new(),
             in_type_decl: false,
@@ -55,12 +56,29 @@ pub(crate) fn resolve(
     needs
 }
 
+/// Where a new import goes: after the last import, or at the top.
+fn import_position(text: &str, parse: &Parse) -> usize {
+    parse
+        .syntax_node()
+        .children()
+        .filter(|c| c.kind() == IMPORT_DECL)
+        .last()
+        .map_or(0, |last| {
+            let end = trimmed_range(&last).end;
+            text[end..]
+                .find('\n')
+                .map_or(end, |newline| end + newline + 1)
+        })
+}
+
 struct Resolver<'a> {
     program: &'a Program,
     tables: &'a Tables,
     analysis: &'a mut Analysis,
     file: FileId,
     is_std: bool,
+    /// Where a new import goes in this file.
+    import_at: usize,
     scope: &'a FileScope,
     /// Local scopes, innermost last: name → where it was declared.
     stack: Vec<HashMap<String, Range<usize>>>,
@@ -294,7 +312,7 @@ impl Resolver<'_> {
         let candidates = self.exporters(name);
         match candidates.as_slice() {
             [module] => {
-                let at = self.import_position();
+                let at = self.import_at;
                 diagnostic = diagnostic.suggest(
                     format!("import it from `{module}`"),
                     [Edit::insert(
@@ -344,23 +362,6 @@ impl Resolver<'_> {
         modules.sort();
         modules.dedup();
         modules
-    }
-
-    /// Where a new import goes: after the last import, or at the top.
-    fn import_position(&self) -> usize {
-        let text = &self.program.files.get(self.file).text;
-        let parse = skate_syntax::parse(text);
-        parse
-            .syntax_node()
-            .children()
-            .filter(|c| c.kind() == IMPORT_DECL)
-            .last()
-            .map_or(0, |last| {
-                let end = trimmed_range(&last).end;
-                text[end..]
-                    .find('\n')
-                    .map_or(end, |newline| end + newline + 1)
-            })
     }
 
     fn similar(&self, name: &str) -> Option<String> {
