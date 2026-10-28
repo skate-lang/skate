@@ -167,6 +167,11 @@ fn foreign_comments() {
 }
 
 #[test]
+fn shebang_only_on_the_first_line() {
+    insta::assert_snapshot!(dump("#!/usr/bin/env skate\nx;\n#!again"));
+}
+
+#[test]
 fn unusual_whitespace_and_stray_characters() {
     insta::assert_snapshot!(dump("a\u{a0}b & c ^ d \\ e"));
 }

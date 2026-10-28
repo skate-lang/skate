@@ -347,6 +347,21 @@ impl<'a> Lexer<'a> {
 
     fn hash_comment(&mut self, start: usize) {
         self.eat_while(|c| c != '\n');
+        if start == 0 && self.text.starts_with("#!") {
+            let line_end = self.pos + usize::from(self.peek() == Some('\n'));
+            self.error(
+                SyntaxError::new(
+                    "E0024",
+                    "Skate files don't start with a `#!` line",
+                    start..self.pos,
+                    "shebang line",
+                )
+                .note("A `.sk8` file isn't run as a script: `skate` reads it directly, so a `#!` line has no use.")
+                .fix("remove the line", start..line_end, "", false),
+            );
+            self.push(COMMENT, start);
+            return;
+        }
         self.error(
             SyntaxError::new(
                 "E0013",

@@ -1,0 +1,14 @@
+---
+source: crates/skate-syntax/src/lexer/tests.rs
+expression: "dump(\"#!/usr/bin/env skate\\nx;\\n#!again\")"
+---
+COMMENT "#!/usr/bin/env skate"
+WHITESPACE "\n"
+IDENT "x"
+SEMICOLON ";"
+WHITESPACE "\n"
+COMMENT "#!again"
+error E0024 at 0..20: Skate files don't start with a `#!` line
+  fix (review): remove the line — 0..21 => ""
+error E0013 at 24..31: Skate comments start with `//`, not `#`
+  fix (mechanical): use `//` — 24..25 => "//"
