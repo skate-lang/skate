@@ -1,0 +1,48 @@
+constant arithmetic = 1 + 2 * 3 - 4 / 2 % 5;
+constant grouped = (1 + 2) * 3;
+constant negative = -count + -1.5;
+constant comparisons = a < b && c >= d || e == f && g != h;
+constant fallback = user.displayName ?? user.email ?? 'anonymous';
+constant control = lookup(id) ?? return Response.notFound();
+constant failing = load(id) ?? fail NotFound({ id });
+constant precise = x ?? return y + 1;
+constant label = (count > 1) ? 'items' : 'item';
+constant typed = (person is admin: Admin) ? admin.name : 'guest';
+constant isStaff = (loggedIn) ? person is Admin : false;
+constant test = value is string;
+constant call = createUser(db, 'ann@example.com', locale = 'fr', role = 'admin');
+constant chained = users.filter((user) => user.active).map((user) => user.email);
+constant member = routes.match(request);
+constant keywordField = element.class;
+constant safe = data?.user?.address?.['city'] ?? 'n/a';
+constant indexed = items[0] + table['key'];
+constant tried = try loadUser(db, id);
+constant reach = (try loadUser(db, id)).email;
+constant rows = try db.all(User, query);
+constant arrays = try db.all(User[], query);
+constant optional = emptyList(string | null);
+constant generic = emptyList($Item);
+constant object = { id, email: user.email, 'content-type': 'text/html', class: 'card', ...defaults };
+constant array = [1, 2, ...more];
+constant nested = { user: { name: 'Ann', tags: ['a', 'b'] } };
+constant badge = match (status) {
+    'paid' => 'Paid',
+    'pending' => 'Waiting',
+    else => 'Unknown',
+};
+constant describe = (payment: Payment): string => match (payment) {
+    card: Card => `Card ending {card.lastFour}`,
+    BankTransfer => 'Bank transfer',
+    else => 'Other',
+};
+constant sign = match (n) { -1 => 'negative', 0 => 'zero', else => 'positive', };
+constant lists = match (items) { [] => 'empty', [first, ...rest] => first, };
+constant construct = User({ id: 1, email: 'a@b.c' });
+constant converted = Fahrenheit(celsius);
+constant assoc = Circle.fromDiameter(4.0);
+constant page = html`<ul>{users.map((user) => html`<li>{user.name}</li>`)}</ul>`;
+constant shout = match (status) { 'paid' => 'Paid', else => 'Other', }.toUpperCase();
+constant handler = (context: Context): Result<Response, Error> => {
+    constant user = try loadUser(context.db, context.request.id);
+    return ok(Response.html(userPage(user)));
+};

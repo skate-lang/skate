@@ -21,12 +21,6 @@ error[E0105]: `new` is a reserved word and can't be used as a name
   ├ note: Construct values with the type name: `User(…)`, not `new User(…)`.
   ╰ note: Reserved words may still be used after `.` and as object keys.
 
-error[E0100]: expected a value after `=`, found `{`
-  ╭▸ reserved_names.sk8:3:15
-  │
-3 │ constant ok = { class: 'fine as a key' };
-  ╰╴              ━ expected a value after `=`
-
 
 ----- tree -----
 SOURCE_FILE@0..87
@@ -65,13 +59,16 @@ SOURCE_FILE@0..87
     WHITESPACE@56..57 " "
     EQ@57..58 "="
     WHITESPACE@58..59 " "
-    ERROR@59..85
+    OBJECT_EXPR@59..85
       L_CURLY@59..60 "{"
       WHITESPACE@60..61 " "
-      CLASS_KW@61..66 "class"
-      COLON@66..67 ":"
-      WHITESPACE@67..68 " "
-      STRING@68..83 "'fine as a key'"
+      OBJECT_FIELD@61..83
+        NAME_REF@61..66
+          CLASS_KW@61..66 "class"
+        COLON@66..67 ":"
+        WHITESPACE@67..68 " "
+        LITERAL@68..83
+          STRING@68..83 "'fine as a key'"
       WHITESPACE@83..84 " "
       R_CURLY@84..85 "}"
     SEMICOLON@85..86 ";"

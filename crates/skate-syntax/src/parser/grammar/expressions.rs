@@ -1,12 +1,27 @@
-//! Expressions.
+//! Expressions: a Pratt parser over the decided precedence table, plus
+//! the primary forms (literals, names, lambdas, objects, arrays, `match`,
+//! templates, control flow).
 //!
-//! For now this parses only what declarations need: literals, names,
-//! lambdas, template literals, parenthesised expressions and the
-//! control-flow forms used in lambda bodies. Operators, calls and the rest
-//! arrive with the full expression parser.
+//! Binding powers, tighter last:
+//!
+//! | operators                   | left | right |                         |
+//! |-----------------------------|------|-------|-------------------------|
+//! | ternary `(c) ? a : b`       | 2    | 3     | condition in parentheses |
+//! | `\|\|`                      | 4    | 5     |                         |
+//! | `&&`                        | 6    | 7     |                         |
+//! | `==` `!=`                   | 8    | 9     |                         |
+//! | `<` `<=` `>` `>=` `is`      | 10   | 11    | not chainable           |
+//! | `??`                        | 13   | 12    | right-associative       |
+//! | `+` `-`                     | 14   | 15    |                         |
+//! | `*` `/` `%`                 | 16   | 17    |                         |
+//! | prefix `-` `try`            |      | 18    |                         |
+//! | postfix `()` `.` `[]` `?.`  | 19   |       |                         |
 
 use super::*;
+use crate::error::Fix;
+use crate::parser::CompletedMarker;
 use crate::parser::grammar::items::block_statements;
+use crate::parser::grammar::patterns::pattern;
 use crate::parser::grammar::types::{param_list, ty};
 
 /// Tokens that can start an expression.
@@ -18,6 +33,7 @@ const EXPR_FIRST: &[SyntaxKind] = &[
     FALSE_KW,
     NULL_KW,
     IDENT,
+    TYPE_VAR,
     L_PAREN,
     L_BRACK,
     L_CURLY,
@@ -30,37 +46,153 @@ const EXPR_FIRST: &[SyntaxKind] = &[
     FAIL_KW,
     BREAK_KW,
     CONTINUE_KW,
+    NEW_KW,
 ];
+
+const PREFIX_BP: u8 = 18;
 
 pub(super) fn at_expr_start(p: &Parser<'_>) -> bool {
     p.at_any(EXPR_FIRST)
 }
 
+/// The result of parsing an expression: its node and, if its top level is
+/// an unparenthesised binary operator, that operator (for the rules about
+/// mixing operators).
+#[derive(Clone, Copy)]
+pub(super) struct Parsed {
+    pub(super) marker: CompletedMarker,
+    top_op: Option<SyntaxKind>,
+}
+
 /// Parses an expression; returns `false` (consuming nothing) if the
 /// current token can't start one.
 pub(super) fn expr(p: &mut Parser<'_>) -> bool {
-    match p.current() {
-        INT_NUMBER | FRACTION_NUMBER | STRING | TRUE_KW | FALSE_KW | NULL_KW => {
+    expr_bp(p, 0).is_some()
+}
+
+fn infix_bp(kind: SyntaxKind) -> Option<(u8, u8)> {
+    Some(match kind {
+        QUESTION => (2, 3),
+        PIPE2 => (4, 5),
+        AMP2 => (6, 7),
+        EQ2 | NEQ => (8, 9),
+        LT | LTEQ | GT | GTEQ | IS_KW => (10, 11),
+        QUESTION2 => (13, 12),
+        PLUS | MINUS => (14, 15),
+        STAR | SLASH | PERCENT => (16, 17),
+        _ => return None,
+    })
+}
+
+fn is_relational(kind: SyntaxKind) -> bool {
+    matches!(kind, LT | LTEQ | GT | GTEQ | IS_KW)
+}
+
+fn is_logical(kind: SyntaxKind) -> bool {
+    matches!(kind, AMP2 | PIPE2)
+}
+
+pub(super) fn expr_bp(p: &mut Parser<'_>, min_bp: u8) -> Option<Parsed> {
+    let start = p.current_range().start;
+    let mut lhs = prefix_or_primary(p)?;
+    loop {
+        let op = p.current();
+        if op == QUESTION && !ternary_follows(p) {
+            postfix_question_habit(p, start);
+            continue;
+        }
+        if op == AS_KW {
+            cast_habit(p, lhs.marker);
+            continue;
+        }
+        let Some((left_bp, right_bp)) = infix_bp(op) else {
+            break;
+        };
+        if left_bp < min_bp {
+            break;
+        }
+        if op == QUESTION {
+            lhs = ternary(p, lhs, right_bp);
+            continue;
+        }
+        check_operator_mix(p, lhs.top_op, op);
+        let m = lhs.marker.precede(p);
+        let triple = matches!(op, EQ2 | NEQ) && p.nth(1) == EQ && touching(p, 0, 1);
+        p.bump(op);
+        if triple {
+            triple_equals_habit(p, op);
+        }
+        if op == IS_KW {
+            is_rhs(p);
+            lhs = Parsed {
+                marker: m.complete(p, IS_EXPR),
+                top_op: Some(op),
+            };
+            continue;
+        }
+        match expr_bp(p, right_bp) {
+            Some(rhs) => check_operator_mix(p, rhs.top_op, op),
+            None => p.error_expected(&format!(
+                "an expression after `{}`",
+                op.fixed_text().unwrap_or("")
+            )),
+        }
+        lhs = Parsed {
+            marker: m.complete(p, BIN_EXPR),
+            top_op: Some(op),
+        };
+    }
+    Some(lhs)
+}
+
+/// Whether tokens `a` and `b` ahead are adjacent (no space between).
+fn touching(p: &Parser<'_>, a: usize, b: usize) -> bool {
+    p.nth_range(a).end == p.nth_range(b).start
+}
+
+/// Reports `??` mixed with `&&`/`||`, and chained comparisons, without
+/// parentheses.
+fn check_operator_mix(p: &mut Parser<'_>, operand_op: Option<SyntaxKind>, op: SyntaxKind) {
+    let Some(inner) = operand_op else {
+        return;
+    };
+    let mixed_coalesce =
+        (op == QUESTION2 && is_logical(inner)) || (is_logical(op) && inner == QUESTION2);
+    if mixed_coalesce {
+        p.error(
+            SyntaxError::new(
+                "E0111",
+                "`??` can't be mixed with `&&` or `||` without parentheses",
+                p.current_range(),
+                "add parentheses to show which goes first",
+            )
+            .note("`a ?? b || c` could mean `(a ?? b) || c` or `a ?? (b || c)`; Skate makes you say which."),
+        );
+    } else if is_relational(op) && is_relational(inner) {
+        p.error(
+            SyntaxError::new(
+                "E0113",
+                "comparisons can't be chained",
+                p.current_range(),
+                "second comparison",
+            )
+            .note("`a < b < c` would compare a boolean with `c`. Write `a < b && b < c`."),
+        );
+    }
+}
+
+fn prefix_or_primary(p: &mut Parser<'_>) -> Option<Parsed> {
+    let parsed = match p.current() {
+        MINUS | TRY_KW => {
             let m = p.start();
             p.bump_any();
-            m.complete(p, LITERAL);
-        }
-        IDENT => {
-            let m = p.start();
-            p.bump(IDENT);
-            m.complete(p, NAME_REF);
-        }
-        L_PAREN if is_lambda(p) => lambda_expr(p),
-        L_PAREN => {
-            let m = p.start();
-            p.bump(L_PAREN);
-            if !expr(p) {
+            if expr_bp(p, PREFIX_BP).is_none() {
                 p.error_expected("an expression");
             }
-            p.expect(R_PAREN, "`)`");
-            m.complete(p, PAREN_EXPR);
+            m.complete(p, PREFIX_EXPR)
         }
-        TEMPLATE_START => template_literal(p),
+        BANG => not_habit(p),
+        NEW_KW => new_habit(p),
         RETURN_KW | FAIL_KW => {
             let kind = if p.at(RETURN_KW) {
                 RETURN_EXPR
@@ -69,10 +201,12 @@ pub(super) fn expr(p: &mut Parser<'_>) -> bool {
             };
             let m = p.start();
             p.bump_any();
+            // The operand takes everything to its right:
+            // `x ?? return y + 1` returns `y + 1`.
             if at_expr_start(p) {
-                expr(p);
+                expr_bp(p, 0);
             }
-            m.complete(p, kind);
+            m.complete(p, kind)
         }
         BREAK_KW | CONTINUE_KW => {
             let kind = if p.at(BREAK_KW) {
@@ -82,22 +216,139 @@ pub(super) fn expr(p: &mut Parser<'_>) -> bool {
             };
             let m = p.start();
             p.bump_any();
-            m.complete(p, kind);
+            m.complete(p, kind)
         }
-        _ => return false,
-    }
-    true
+        _ => {
+            let primary = primary(p)?;
+            postfix(p, primary)
+        }
+    };
+    Some(Parsed {
+        marker: parsed,
+        top_op: None,
+    })
 }
 
-/// `(` starts a lambda when its matching `)` is followed by `=>` (or by
-/// `:` and a return type).
+fn primary(p: &mut Parser<'_>) -> Option<CompletedMarker> {
+    let m = p.start();
+    let kind = match p.current() {
+        INT_NUMBER | FRACTION_NUMBER | STRING | TRUE_KW | FALSE_KW | NULL_KW => {
+            p.bump_any();
+            LITERAL
+        }
+        IDENT => {
+            p.bump(IDENT);
+            let name = m.complete(p, NAME_REF);
+            if p.at(TEMPLATE_START) && p.nth_text(0) == "`" {
+                return Some(detached_label(p, name));
+            }
+            return Some(name);
+        }
+        TYPE_VAR => {
+            // A type variable passed as a type argument: `emptyList($Item)`.
+            m.abandon(p);
+            return type_arg_expr(p);
+        }
+        L_PAREN if is_lambda(p) => {
+            m.abandon(p);
+            return Some(lambda_expr(p));
+        }
+        L_PAREN => {
+            p.bump(L_PAREN);
+            let saved = p.bindings_allowed;
+            // A parenthesised expression right before `?` is a ternary's
+            // condition, where `is` may bind a name.
+            p.bindings_allowed = paren_is_ternary_condition(p);
+            let saved_depth = std::mem::replace(&mut p.ternary_depth, 0);
+            if !expr(p) {
+                p.error_expected("an expression");
+            }
+            p.bindings_allowed = saved;
+            p.ternary_depth = saved_depth;
+            p.expect(R_PAREN, "`)`");
+            PAREN_EXPR
+        }
+        L_CURLY => {
+            object_body(p);
+            OBJECT_EXPR
+        }
+        L_BRACK => {
+            delimited(p, L_BRACK, R_BRACK, "element", element);
+            ARRAY_EXPR
+        }
+        MATCH_KW => {
+            match_body(p);
+            MATCH_EXPR
+        }
+        TEMPLATE_START => {
+            template_body(p);
+            TEMPLATE_LITERAL
+        }
+        _ => {
+            m.abandon(p);
+            return None;
+        }
+    };
+    Some(m.complete(p, kind))
+}
+
+/// Calls, field access, indexing and null-safe access, applied to `lhs`.
+fn postfix(p: &mut Parser<'_>, mut lhs: CompletedMarker) -> CompletedMarker {
+    loop {
+        lhs = match p.current() {
+            L_PAREN => {
+                let m = lhs.precede(p);
+                arg_list(p);
+                m.complete(p, CALL_EXPR)
+            }
+            LT if looks_like_type_arguments(p) => type_arguments_habit(p, lhs),
+            DOT | QUESTION_DOT if p.current() == QUESTION_DOT && p.nth(1) == L_BRACK => {
+                index_expr(p, lhs, true)
+            }
+            DOT | QUESTION_DOT => {
+                let m = lhs.precede(p);
+                p.bump_any();
+                if !name_or_keyword(p, NAME_REF) {
+                    p.error_expected("a field or function name");
+                }
+                m.complete(p, FIELD_EXPR)
+            }
+            L_BRACK => index_expr(p, lhs, false),
+            _ => return lhs,
+        };
+    }
+}
+
+fn index_expr(p: &mut Parser<'_>, lhs: CompletedMarker, null_safe: bool) -> CompletedMarker {
+    let m = lhs.precede(p);
+    if null_safe {
+        p.bump(QUESTION_DOT);
+    }
+    p.bump(L_BRACK);
+    if p.at(R_BRACK) {
+        p.error(
+            SyntaxError::new(
+                "E0100",
+                "expected an index or key inside `[ ]`",
+                p.current_range(),
+                "nothing to index with",
+            )
+            .note("To pass an array type as an argument, write it in the argument list: `db.all(User[], query)`."),
+        );
+    } else if !expr(p) {
+        p.error_expected("an index or key");
+    }
+    p.expect(R_BRACK, "`]`");
+    m.complete(p, INDEX_EXPR)
+}
+
+/// `(params): ReturnType => body`
 fn is_lambda(p: &Parser<'_>) -> bool {
     p.matching_offset(0)
         .is_some_and(|close| matches!(p.nth(close + 1), FAT_ARROW | COLON))
 }
 
-/// `(params): ReturnType => body`
-fn lambda_expr(p: &mut Parser<'_>) {
+fn lambda_expr(p: &mut Parser<'_>) -> CompletedMarker {
     let m = p.start();
     param_list(p);
     if p.at(COLON) {
@@ -109,26 +360,382 @@ fn lambda_expr(p: &mut Parser<'_>) {
         ret.complete(p, RET_TYPE);
     }
     if p.expect(FAT_ARROW, "`=>`") {
+        // A lambda body starts a fresh context.
+        let saved = (p.bindings_allowed, p.ternary_depth);
+        p.bindings_allowed = false;
+        p.ternary_depth = 0;
         if p.at(L_CURLY) {
             block_expr(p);
         } else if !expr(p) {
             p.error_expected("the function body after `=>`");
         }
+        (p.bindings_allowed, p.ternary_depth) = saved;
     }
-    m.complete(p, LAMBDA_EXPR);
+    m.complete(p, LAMBDA_EXPR)
 }
 
 /// `{ statements }`
-pub(super) fn block_expr(p: &mut Parser<'_>) {
+pub(super) fn block_expr(p: &mut Parser<'_>) -> CompletedMarker {
     let m = p.start();
     p.bump(L_CURLY);
+    let saved = (p.bindings_allowed, p.ternary_depth);
+    p.bindings_allowed = false;
+    p.ternary_depth = 0;
     block_statements(p);
+    (p.bindings_allowed, p.ternary_depth) = saved;
     p.expect(R_CURLY, "`}`");
-    m.complete(p, BLOCK_EXPR);
+    m.complete(p, BLOCK_EXPR)
 }
 
-fn template_literal(p: &mut Parser<'_>) {
+/// After `is`: a binding (`admin: Admin`) where allowed, otherwise a type.
+fn is_rhs(p: &mut Parser<'_>) {
+    let binding_shape = p.at(IDENT) && p.nth(1) == COLON;
+    if binding_shape && p.ternary_depth == 0 {
+        if !p.bindings_allowed {
+            p.error(
+                SyntaxError::new(
+                    "E0114",
+                    "an `is` test can only bind a name inside a condition",
+                    p.current_range(),
+                    "this name has nothing to be used in",
+                )
+                .note("A binding (`x is name: Type`) creates a constant for the block or expression it governs, so it's allowed only in the condition of `if`, `while`, a postfix `if` or a ternary. To just test the type, drop the name: `x is Type`."),
+            );
+        }
+        let m = p.start();
+        name(p);
+        p.bump(COLON);
+        if !ty(p) {
+            p.error_expected("a type after `:`");
+        }
+        m.complete(p, BINDING_PAT);
+        return;
+    }
+    if !ty(p) {
+        p.error_expected("a type after `is`");
+    }
+}
+
+/// Whether the `?` at the current position starts a ternary: a `:`
+/// follows before the end of the expression.
+fn ternary_follows(p: &Parser<'_>) -> bool {
+    let mut depth = 0usize;
+    let mut n = 1;
+    loop {
+        match p.nth(n) {
+            EOF | SEMICOLON => return false,
+            L_PAREN | L_BRACK | L_CURLY | HOLE_START => depth += 1,
+            R_PAREN | R_BRACK | R_CURLY | HOLE_END | COMMA if depth == 0 => return false,
+            R_PAREN | R_BRACK | R_CURLY | HOLE_END => depth -= 1,
+            COLON if depth == 0 => return true,
+            _ => {}
+        }
+        n += 1;
+    }
+}
+
+fn paren_is_ternary_condition(p: &Parser<'_>) -> bool {
+    // Called just after the `(`: find the matching `)` from the token before.
+    let mut depth = 0usize;
+    let mut n = 0;
+    loop {
+        match p.nth(n) {
+            EOF => return false,
+            L_PAREN | L_BRACK | L_CURLY => depth += 1,
+            R_PAREN if depth == 0 => return p.nth(n + 1) == QUESTION,
+            R_PAREN | R_BRACK | R_CURLY => depth = depth.saturating_sub(1),
+            _ => {}
+        }
+        n += 1;
+    }
+}
+
+/// `(condition) ? then : else`
+fn ternary(p: &mut Parser<'_>, condition: Parsed, right_bp: u8) -> Parsed {
+    if condition.marker.kind(p) == TERNARY_EXPR {
+        nested_ternary_check(p, condition);
+    } else if condition.marker.kind(p) != PAREN_EXPR {
+        p.error(
+            SyntaxError::new(
+                "E0112",
+                "a ternary's condition must be in parentheses",
+                p.current_range(),
+                "condition before this `?` needs parentheses",
+            )
+            .note("Write `(condition) ? a : b`."),
+        );
+    }
+    let m = condition.marker.precede(p);
+    p.bump(QUESTION);
+    p.ternary_depth += 1;
+    let saved = p.bindings_allowed;
+    p.bindings_allowed = false;
+    let then_branch = expr_bp(p, right_bp);
+    p.ternary_depth -= 1;
+    if then_branch.is_none() {
+        p.error_expected("an expression after `?`");
+    }
+    if p.expect(COLON, "`:` and the other branch") {
+        match expr_bp(p, right_bp) {
+            None => p.error_expected("an expression after `:`"),
+            Some(else_branch) => nested_ternary_check(p, else_branch),
+        }
+    }
+    if let Some(then_branch) = then_branch {
+        nested_ternary_check(p, then_branch);
+    }
+    p.bindings_allowed = saved;
+    Parsed {
+        marker: m.complete(p, TERNARY_EXPR),
+        top_op: None,
+    }
+}
+
+fn nested_ternary_check(p: &mut Parser<'_>, branch: Parsed) {
+    if branch.marker.kind(p) == TERNARY_EXPR {
+        p.error(
+            SyntaxError::new(
+                "E0115",
+                "ternaries can't be nested",
+                p.after_previous(),
+                "a ternary inside a ternary",
+            )
+            .note("Nested ternaries are hard to read. Use a `match` expression, or an `if` with a `mutable`."),
+        );
+    }
+}
+
+fn arg_list(p: &mut Parser<'_>) {
     let m = p.start();
+    let saved = (p.bindings_allowed, p.ternary_depth);
+    p.bindings_allowed = false;
+    p.ternary_depth = 0;
+    delimited(p, L_PAREN, R_PAREN, "argument", argument);
+    (p.bindings_allowed, p.ternary_depth) = saved;
+    m.complete(p, ARG_LIST);
+}
+
+fn argument(p: &mut Parser<'_>) -> bool {
+    if p.at(IDENT) && p.nth(1) == EQ {
+        let m = p.start();
+        let name = p.start();
+        p.bump(IDENT);
+        name.complete(p, NAME_REF);
+        p.bump(EQ);
+        if !expr(p) {
+            p.error_expected("a value after `=`");
+        }
+        m.complete(p, NAMED_ARG);
+        return true;
+    }
+    if p.at(DOT3) {
+        let start = p.current_range().start;
+        spread(p);
+        p.error(
+            SyntaxError::new(
+                "E0116",
+                "arguments can't be spread",
+                start..start + 3,
+                "spread in an argument list",
+            )
+            .note("Pass the values one by one, or pass the array or record itself."),
+        );
+        return true;
+    }
+    if is_type_argument(p) {
+        return type_arg_expr(p).is_some();
+    }
+    expr(p)
+}
+
+/// Whether the argument starting here is a type rather than a value:
+/// `User[]`, `string | null`, `'a' | 'b'`.
+fn is_type_argument(p: &Parser<'_>) -> bool {
+    let mut depth = 0usize;
+    let mut n = 0;
+    loop {
+        let kind = p.nth(n);
+        if depth == 0 && n > 0 && kind == L_BRACK && p.nth(n + 1) == R_BRACK {
+            return true;
+        }
+        match kind {
+            EOF => return false,
+            L_PAREN | L_BRACK | L_CURLY => depth += 1,
+            R_PAREN | COMMA if depth == 0 => return false,
+            R_PAREN | R_BRACK | R_CURLY => depth = depth.saturating_sub(1),
+            PIPE if depth == 0 => return true,
+            _ => {}
+        }
+        n += 1;
+    }
+}
+
+fn type_arg_expr(p: &mut Parser<'_>) -> Option<CompletedMarker> {
+    let m = p.start();
+    if !ty(p) {
+        m.abandon(p);
+        return None;
+    }
+    Some(m.complete(p, TYPE_ARG_EXPR))
+}
+
+fn spread(p: &mut Parser<'_>) {
+    let m = p.start();
+    p.bump(DOT3);
+    if !expr(p) {
+        p.error_expected("an expression after `...`");
+    }
+    m.complete(p, SPREAD_EXPR);
+}
+
+fn element(p: &mut Parser<'_>) -> bool {
+    if p.at(DOT3) {
+        spread(p);
+        return true;
+    }
+    expr(p)
+}
+
+fn object_body(p: &mut Parser<'_>) {
+    let saved = (p.bindings_allowed, p.ternary_depth);
+    p.bindings_allowed = false;
+    p.ternary_depth = 0;
+    delimited(p, L_CURLY, R_CURLY, "field", |p| {
+        let field = p.start();
+        if p.at(DOT3) {
+            spread(p);
+        } else if p.at(STRING) {
+            let key = p.start();
+            p.bump(STRING);
+            key.complete(p, LITERAL);
+            p.expect(COLON, "`:` and a value");
+            if !expr(p) {
+                p.error_expected("a value");
+            }
+        } else if name_or_keyword(p, NAME_REF) {
+            if p.eat(COLON) && !expr(p) {
+                p.error_expected("a value after `:`");
+            }
+        } else {
+            field.abandon(p);
+            return false;
+        }
+        field.complete(p, OBJECT_FIELD);
+        true
+    });
+    (p.bindings_allowed, p.ternary_depth) = saved;
+}
+
+/// `match (value) { pattern => result, … }`. Arms may be blocks or
+/// expressions here; which is allowed depends on where the `match` stands
+/// (checked by the caller).
+fn match_body(p: &mut Parser<'_>) {
+    p.bump(MATCH_KW);
+    if p.at(L_PAREN) {
+        p.bump(L_PAREN);
+        if !expr(p) {
+            p.error_expected("the value to match on");
+        }
+        p.expect(R_PAREN, "`)`");
+    } else {
+        p.error(
+            SyntaxError::new(
+                "E0100",
+                "the value after `match` must be in parentheses",
+                p.current_range(),
+                "expected `(`",
+            )
+            .note("Write `match (value) { … }`."),
+        );
+        expr(p);
+    }
+    if !p.at(L_CURLY) {
+        p.error_expected("`{` and the arms");
+        return;
+    }
+    let saved = (p.bindings_allowed, p.ternary_depth);
+    p.bindings_allowed = false;
+    p.ternary_depth = 0;
+    delimited(p, L_CURLY, R_CURLY, "arm", match_arm);
+    (p.bindings_allowed, p.ternary_depth) = saved;
+}
+
+fn match_arm(p: &mut Parser<'_>) -> bool {
+    let m = p.start();
+    if !arm_pattern(p) {
+        m.abandon(p);
+        return false;
+    }
+    if p.expect(FAT_ARROW, "`=>`") {
+        if p.at(L_CURLY) {
+            block_expr(p);
+        } else if !expr(p) {
+            p.error_expected("the arm's result after `=>`");
+        }
+    }
+    m.complete(p, MATCH_ARM);
+    true
+}
+
+/// `'paid'`, `-1`, `null`, `else`, `admin: Admin`, `Admin`, `[]`,
+/// `[first, ...rest]`.
+fn arm_pattern(p: &mut Parser<'_>) -> bool {
+    let m = p.start();
+    let kind = match p.current() {
+        ELSE_KW => {
+            p.bump(ELSE_KW);
+            ELSE_PAT
+        }
+        INT_NUMBER | FRACTION_NUMBER | STRING | TRUE_KW | FALSE_KW | NULL_KW => {
+            let literal = p.start();
+            p.bump_any();
+            literal.complete(p, LITERAL);
+            LITERAL_PAT
+        }
+        MINUS if matches!(p.nth(1), INT_NUMBER | FRACTION_NUMBER) => {
+            let literal = p.start();
+            p.bump(MINUS);
+            p.bump_any();
+            literal.complete(p, LITERAL);
+            LITERAL_PAT
+        }
+        IDENT if p.nth(1) == COLON => {
+            name(p);
+            p.bump(COLON);
+            if !ty(p) {
+                p.error_expected("a type after `:`");
+            }
+            BINDING_PAT
+        }
+        L_BRACK => {
+            m.abandon(p);
+            return pattern(p);
+        }
+        IDENT if p.nth_text(0) == "_" || p.nth_text(0) == "default" => {
+            let range = p.current_range();
+            p.error(
+                SyntaxError::new(
+                    "E0100",
+                    format!("the catch-all arm is `else`, not `{}`", p.nth_text(0)),
+                    range.clone(),
+                    "use `else`",
+                )
+                .fix("write `else`", range, "else", true),
+            );
+            p.bump(IDENT);
+            ELSE_PAT
+        }
+        _ if ty(p) => TYPE_PAT,
+        _ => {
+            m.abandon(p);
+            return false;
+        }
+    };
+    m.complete(p, kind);
+    true
+}
+
+fn template_body(p: &mut Parser<'_>) {
     p.bump(TEMPLATE_START);
     loop {
         match p.current() {
@@ -151,13 +758,16 @@ fn template_literal(p: &mut Parser<'_>) {
             _ => break,
         }
     }
-    m.complete(p, TEMPLATE_LITERAL);
 }
 
 fn template_hole(p: &mut Parser<'_>) {
     let m = p.start();
     p.bump(HOLE_START);
+    let saved = (p.bindings_allowed, p.ternary_depth);
+    p.bindings_allowed = false;
+    p.ternary_depth = 0;
     let had_expr = expr(p);
+    (p.bindings_allowed, p.ternary_depth) = saved;
     if !had_expr && !p.at(ERROR) {
         p.error_expected("an expression in the hole");
     }
@@ -175,4 +785,204 @@ fn template_hole(p: &mut Parser<'_>) {
     }
     p.eat(HOLE_END);
     m.complete(p, TEMPLATE_HOLE);
+}
+
+// ---------------------------------------------------------------------
+// Habits from other languages: each parses as the likely intended form
+// and explains the Skate way.
+// ---------------------------------------------------------------------
+
+/// `sql `…``: a label separated from its backtick.
+fn detached_label(p: &mut Parser<'_>, name: CompletedMarker) -> CompletedMarker {
+    let gap = p.after_previous().end..p.current_range().start;
+    let m = name.precede(p);
+    let mut error = SyntaxError::new(
+        "E0118",
+        "a template label must touch the backtick",
+        gap.clone(),
+        "remove this space",
+    )
+    .note("`sql`…`` is a SQL template; with a space, the name and the template are two separate things.");
+    if !gap.is_empty() {
+        error = error.fix("remove the space", gap, "", true);
+    }
+    p.error(error);
+    let template = p.start();
+    template_body(p);
+    template.complete(p, TEMPLATE_LITERAL);
+    m.complete(p, ERROR)
+}
+
+/// `f()?` (Rust) where Skate uses prefix `try`. `start` is where the
+/// expression the `?` applies to begins.
+fn postfix_question_habit(p: &mut Parser<'_>, start: usize) {
+    let range = p.current_range();
+    let mut error = SyntaxError::new(
+        "E0110",
+        "Skate propagates failures with prefix `try`, not postfix `?`",
+        range.clone(),
+        "remove this `?`",
+    )
+    .note("Write `try loadUser(id)`: `try` goes before the expression whose failure should be passed to the caller.");
+    error.fixes.push(Fix {
+        message: "use `try`".to_string(),
+        edits: vec![(start..start, "try ".to_string()), (range, String::new())],
+        mechanical: true,
+    });
+    p.error(error);
+    let m = p.start();
+    p.bump(QUESTION);
+    m.complete(p, ERROR);
+}
+
+/// `x as T` (TypeScript cast).
+fn cast_habit(p: &mut Parser<'_>, lhs: CompletedMarker) {
+    let range = p.current_range();
+    p.error(
+        SyntaxError::new(
+            "E0119",
+            "Skate has no casts",
+            range,
+            "`as` only renames (imports, destructuring, parameters)",
+        )
+        .note("To check a value's type and use it as that type, bind it in a condition: `if (x is admin: Admin) { … }`."),
+    );
+    let m = lhs.precede(p);
+    p.bump(AS_KW);
+    ty(p);
+    m.complete(p, ERROR);
+}
+
+/// `===` / `!==` (JavaScript): called after the `==`/`!=`, with the extra
+/// `=` as the current token, which it consumes.
+fn triple_equals_habit(p: &mut Parser<'_>, op: SyntaxKind) {
+    let extra = p.current_range();
+    let range = extra.start - 2..extra.end;
+    let skate = if op == EQ2 { "==" } else { "!=" };
+    p.error(
+        SyntaxError::new(
+            "E0121",
+            "Skate's equality operators are `==` and `!=`",
+            range.clone(),
+            format!("use `{skate}`"),
+        )
+        .note("`==` always compares values structurally; there's no separate strict equality.")
+        .fix(format!("write `{skate}`"), range, skate, true),
+    );
+    let m = p.start();
+    p.bump(EQ);
+    m.complete(p, ERROR);
+}
+
+/// `!x`: Skate has no unary `!`.
+fn not_habit(p: &mut Parser<'_>) -> CompletedMarker {
+    let range = p.current_range();
+    let m = p.start();
+    p.bump(BANG);
+    let operand = expr_bp(p, PREFIX_BP);
+    let mut error = SyntaxError::new(
+        "E0117",
+        "Skate has no `!` operator",
+        range.clone(),
+        "invert with `== false`",
+    )
+    .note("Write the comparison out: `if (user.active == false) { … }`.");
+    if operand.is_some() {
+        let end = p.after_previous().end;
+        error.fixes.push(Fix {
+            message: "compare with `false`".to_string(),
+            edits: vec![(range, String::new()), (end..end, " == false".to_string())],
+            mechanical: true,
+        });
+    }
+    p.error(error);
+    m.complete(p, PREFIX_EXPR)
+}
+
+/// `new User(…)`: construction is just `User(…)`.
+fn new_habit(p: &mut Parser<'_>) -> CompletedMarker {
+    let start = p.current_range().start;
+    let end = p.nth_range(1).start;
+    p.error(
+        SyntaxError::new(
+            "E0120",
+            "Skate has no `new`",
+            start..start + 3,
+            "remove `new`",
+        )
+        .note("Construct a value by calling its type: `User({ … })`.")
+        .fix("remove `new`", start..end, "", true),
+    );
+    let m = p.start();
+    p.bump(NEW_KW);
+    if expr_bp(p, PREFIX_BP).is_none() {
+        p.error_expected("an expression");
+    }
+    m.complete(p, ERROR)
+}
+
+/// Whether the `<` here opens a TypeScript-style type-argument list on a
+/// call: `<` types `>` followed by `(`.
+fn looks_like_type_arguments(p: &Parser<'_>) -> bool {
+    if p.current() != LT {
+        return false;
+    }
+    let mut n = 1;
+    loop {
+        match p.nth(n) {
+            IDENT | TYPE_VAR | NULL_KW | PIPE | COMMA | L_BRACK | R_BRACK | DOT => n += 1,
+            GT => return p.nth(n + 1) == L_PAREN,
+            _ => return false,
+        }
+    }
+}
+
+/// `db.one<User>(q)`: type arguments are passed as ordinary arguments.
+fn type_arguments_habit(p: &mut Parser<'_>, callee: CompletedMarker) -> CompletedMarker {
+    let open = p.current_range();
+    let m = callee.precede(p);
+    let args = p.start();
+    let mut types = Vec::new();
+    p.bump(LT);
+    while !p.at(GT) && !p.at_eof() {
+        let start = p.current_range().start;
+        if !ty(p) {
+            p.bump_any();
+            continue;
+        }
+        types.push(start..p.after_previous().end);
+        if !p.eat(COMMA) {
+            break;
+        }
+    }
+    let close = p.current_range();
+    p.expect(GT, "`>`");
+    args.complete(p, GENERIC_ARG_LIST);
+
+    // The fix moves the types to the front of the argument list.
+    let types_text: Vec<&str> = types.iter().map(|r| p.text_at(r.clone())).collect();
+    let after_paren = p.current_range().end;
+    let empty_args = p.nth(1) == R_PAREN;
+    let insertion = if empty_args {
+        types_text.join(", ")
+    } else {
+        format!("{}, ", types_text.join(", "))
+    };
+    let mut error = SyntaxError::new(
+        "E0122",
+        "type arguments are passed as ordinary arguments",
+        open.start..close.end,
+        "no `<…>` on calls",
+    )
+    .note("Skate passes types like values: `db.one(User, query)`, `emptyList(string)`.");
+    error.fixes.push(Fix {
+        message: "pass the type as the first argument".to_string(),
+        edits: vec![
+            (open.start..close.end, String::new()),
+            (after_paren..after_paren, insertion),
+        ],
+        mechanical: true,
+    });
+    p.error(error);
+    m.complete(p, ERROR)
 }

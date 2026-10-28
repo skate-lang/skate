@@ -34,6 +34,12 @@ pub(crate) struct Parser<'t> {
     events: Vec<Event>,
     errors: Vec<SyntaxError>,
     steps: Cell<u32>,
+    /// Whether an `is` test may bind a name here (`x is name: Type`):
+    /// only inside a condition.
+    pub(crate) bindings_allowed: bool,
+    /// How many ternary then-branches enclose the current position; there
+    /// a `:` after `is Type` belongs to the ternary.
+    pub(crate) ternary_depth: u32,
 }
 
 impl<'t> Parser<'t> {
@@ -48,6 +54,8 @@ impl<'t> Parser<'t> {
             events: Vec::new(),
             errors: Vec::new(),
             steps: Cell::new(0),
+            bindings_allowed: false,
+            ternary_depth: 0,
         }
     }
 
@@ -63,6 +71,11 @@ impl<'t> Parser<'t> {
         self.tokens
             .get(self.pos + n)
             .map_or(EOF, |&index| self.lexed.kind(index))
+    }
+
+    /// How many tokens have been consumed (for progress checks).
+    pub(crate) fn position(&self) -> usize {
+        self.pos
     }
 
     pub(crate) fn current(&self) -> SyntaxKind {
@@ -98,6 +111,11 @@ impl<'t> Parser<'t> {
                 end..end
             }
         }
+    }
+
+    /// The source text in `range`.
+    pub(crate) fn text_at(&self, range: Range<usize>) -> &'t str {
+        &self.lexed.source()[range]
     }
 
     pub(crate) fn current_range(&self) -> Range<usize> {
@@ -273,5 +291,12 @@ impl CompletedMarker {
             _ => unreachable!(),
         }
         new
+    }
+
+    pub(crate) fn kind(self, p: &Parser<'_>) -> SyntaxKind {
+        match p.events[self.pos] {
+            Event::Start { kind, .. } => kind,
+            _ => unreachable!(),
+        }
     }
 }

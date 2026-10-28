@@ -159,7 +159,10 @@ fn delimited(
 ) {
     p.bump(open);
     while !p.at(close) && !p.at_eof() {
-        if !element(p) {
+        let before = p.position();
+        // An element that claims success without consuming anything would
+        // loop forever; treat it as no element.
+        if !element(p) || p.position() == before {
             if p.at_any(STMT_RECOVERY) || p.at_any(&[R_PAREN, R_BRACK, R_CURLY]) {
                 break;
             }

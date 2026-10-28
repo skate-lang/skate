@@ -1,0 +1,290 @@
+---
+source: crates/skate-syntax/tests/corpus.rs
+expression: "format!(\"{diagnostics}\\n----- tree -----\\n{}\", parse.debug_tree())"
+input_file: crates/skate-syntax/corpus/err/expression_habits.sk8
+---
+error[E0110]: Skate propagates failures with prefix `try`, not postfix `?`
+  ╭▸ expression_habits.sk8:1:26
+  │
+1 │ constant a = loadUser(id)?;
+  │                          ━ remove this `?`
+  │
+  ╰ note: Write `try loadUser(id)`: `try` goes before the expression whose failure should be passed to the caller.
+help: use `try` (`skate fix` can apply this)
+  ╭╴
+1 - constant a = loadUser(id)?;
+1 + constant a = try loadUser(id);
+  ╰╴
+
+error[E0119]: Skate has no casts
+  ╭▸ expression_habits.sk8:2:20
+  │
+2 │ constant b = value as Admin;
+  │                    ━━ `as` only renames (imports, destructuring, parameters)
+  │
+  ╰ note: To check a value's type and use it as that type, bind it in a condition: `if (x is admin: Admin) { … }`.
+
+error[E0120]: Skate has no `new`
+  ╭▸ expression_habits.sk8:3:14
+  │
+3 │ constant c = new User({ id: 1 });
+  │              ━━━ remove `new`
+  │
+  ╰ note: Construct a value by calling its type: `User({ … })`.
+help: remove `new` (`skate fix` can apply this)
+  ╭╴
+3 - constant c = new User({ id: 1 });
+3 + constant c = User({ id: 1 });
+  ╰╴
+
+error[E0117]: Skate has no `!` operator
+  ╭▸ expression_habits.sk8:4:14
+  │
+4 │ constant d = !active;
+  │              ━ invert with `== false`
+  │
+  ╰ note: Write the comparison out: `if (user.active == false) { … }`.
+help: compare with `false` (`skate fix` can apply this)
+  ╭╴
+4 - constant d = !active;
+4 + constant d = active == false;
+  ╰╴
+
+error[E0121]: Skate's equality operators are `==` and `!=`
+  ╭▸ expression_habits.sk8:5:16
+  │
+5 │ constant e = x === y;
+  │                ━━━ use `==`
+  │
+  ╰ note: `==` always compares values structurally; there's no separate strict equality.
+help: write `==` (`skate fix` can apply this)
+  ╭╴
+5 - constant e = x === y;
+5 + constant e = x == y;
+  ╰╴
+
+error[E0122]: type arguments are passed as ordinary arguments
+  ╭▸ expression_habits.sk8:6:20
+  │
+6 │ constant f = db.one<User>(query);
+  │                    ━━━━━━ no `<…>` on calls
+  │
+  ╰ note: Skate passes types like values: `db.one(User, query)`, `emptyList(string)`.
+help: pass the type as the first argument (`skate fix` can apply this)
+  ╭╴
+6 - constant f = db.one<User>(query);
+6 + constant f = db.one(User, query);
+  ╰╴
+
+error[E0112]: a ternary's condition must be in parentheses
+  ╭▸ expression_habits.sk8:7:24
+  │
+7 │ constant g = count > 1 ? 'many' : 'one';
+  │                        ━ condition before this `?` needs parentheses
+  │
+  ╰ note: Write `(condition) ? a : b`.
+
+error[E0118]: a template label must touch the backtick
+  ╭▸ expression_habits.sk8:8:17
+  │
+8 │ constant h = sql `SELECT 1`;
+  │                 ━ remove this space
+  │
+  ╰ note: `sql`…`` is a SQL template; with a space, the name and the template are two separate things.
+help: remove the space (`skate fix` can apply this)
+  ╭╴
+8 │ constant h = sql`SELECT 1`;
+  ╰╴
+
+
+----- tree -----
+SOURCE_FILE@0..239
+  BINDING_DECL@0..27
+    CONSTANT_KW@0..8 "constant"
+    WHITESPACE@8..9 " "
+    IDENT_PAT@9..10
+      NAME@9..10
+        IDENT@9..10 "a"
+    WHITESPACE@10..11 " "
+    EQ@11..12 "="
+    WHITESPACE@12..13 " "
+    CALL_EXPR@13..25
+      NAME_REF@13..21
+        IDENT@13..21 "loadUser"
+      ARG_LIST@21..25
+        L_PAREN@21..22 "("
+        NAME_REF@22..24
+          IDENT@22..24 "id"
+        R_PAREN@24..25 ")"
+    ERROR@25..26
+      QUESTION@25..26 "?"
+    SEMICOLON@26..27 ";"
+  WHITESPACE@27..28 "\n"
+  BINDING_DECL@28..56
+    CONSTANT_KW@28..36 "constant"
+    WHITESPACE@36..37 " "
+    IDENT_PAT@37..38
+      NAME@37..38
+        IDENT@37..38 "b"
+    WHITESPACE@38..39 " "
+    EQ@39..40 "="
+    WHITESPACE@40..41 " "
+    ERROR@41..55
+      NAME_REF@41..46
+        IDENT@41..46 "value"
+      WHITESPACE@46..47 " "
+      AS_KW@47..49 "as"
+      WHITESPACE@49..50 " "
+      PATH_TYPE@50..55
+        NAME_REF@50..55
+          IDENT@50..55 "Admin"
+    SEMICOLON@55..56 ";"
+  WHITESPACE@56..57 "\n"
+  BINDING_DECL@57..90
+    CONSTANT_KW@57..65 "constant"
+    WHITESPACE@65..66 " "
+    IDENT_PAT@66..67
+      NAME@66..67
+        IDENT@66..67 "c"
+    WHITESPACE@67..68 " "
+    EQ@68..69 "="
+    WHITESPACE@69..70 " "
+    ERROR@70..89
+      NEW_KW@70..73 "new"
+      WHITESPACE@73..74 " "
+      CALL_EXPR@74..89
+        NAME_REF@74..78
+          IDENT@74..78 "User"
+        ARG_LIST@78..89
+          L_PAREN@78..79 "("
+          OBJECT_EXPR@79..88
+            L_CURLY@79..80 "{"
+            WHITESPACE@80..81 " "
+            OBJECT_FIELD@81..86
+              NAME_REF@81..83
+                IDENT@81..83 "id"
+              COLON@83..84 ":"
+              WHITESPACE@84..85 " "
+              LITERAL@85..86
+                INT_NUMBER@85..86 "1"
+            WHITESPACE@86..87 " "
+            R_CURLY@87..88 "}"
+          R_PAREN@88..89 ")"
+    SEMICOLON@89..90 ";"
+  WHITESPACE@90..91 "\n"
+  BINDING_DECL@91..112
+    CONSTANT_KW@91..99 "constant"
+    WHITESPACE@99..100 " "
+    IDENT_PAT@100..101
+      NAME@100..101
+        IDENT@100..101 "d"
+    WHITESPACE@101..102 " "
+    EQ@102..103 "="
+    WHITESPACE@103..104 " "
+    PREFIX_EXPR@104..111
+      BANG@104..105 "!"
+      NAME_REF@105..111
+        IDENT@105..111 "active"
+    SEMICOLON@111..112 ";"
+  WHITESPACE@112..113 "\n"
+  BINDING_DECL@113..134
+    CONSTANT_KW@113..121 "constant"
+    WHITESPACE@121..122 " "
+    IDENT_PAT@122..123
+      NAME@122..123
+        IDENT@122..123 "e"
+    WHITESPACE@123..124 " "
+    EQ@124..125 "="
+    WHITESPACE@125..126 " "
+    BIN_EXPR@126..133
+      NAME_REF@126..127
+        IDENT@126..127 "x"
+      WHITESPACE@127..128 " "
+      EQ2@128..130 "=="
+      ERROR@130..131
+        EQ@130..131 "="
+      WHITESPACE@131..132 " "
+      NAME_REF@132..133
+        IDENT@132..133 "y"
+    SEMICOLON@133..134 ";"
+  WHITESPACE@134..135 "\n"
+  BINDING_DECL@135..168
+    CONSTANT_KW@135..143 "constant"
+    WHITESPACE@143..144 " "
+    IDENT_PAT@144..145
+      NAME@144..145
+        IDENT@144..145 "f"
+    WHITESPACE@145..146 " "
+    EQ@146..147 "="
+    WHITESPACE@147..148 " "
+    CALL_EXPR@148..167
+      ERROR@148..160
+        FIELD_EXPR@148..154
+          NAME_REF@148..150
+            IDENT@148..150 "db"
+          DOT@150..151 "."
+          NAME_REF@151..154
+            IDENT@151..154 "one"
+        GENERIC_ARG_LIST@154..160
+          LT@154..155 "<"
+          PATH_TYPE@155..159
+            NAME_REF@155..159
+              IDENT@155..159 "User"
+          GT@159..160 ">"
+      ARG_LIST@160..167
+        L_PAREN@160..161 "("
+        NAME_REF@161..166
+          IDENT@161..166 "query"
+        R_PAREN@166..167 ")"
+    SEMICOLON@167..168 ";"
+  WHITESPACE@168..169 "\n"
+  BINDING_DECL@169..209
+    CONSTANT_KW@169..177 "constant"
+    WHITESPACE@177..178 " "
+    IDENT_PAT@178..179
+      NAME@178..179
+        IDENT@178..179 "g"
+    WHITESPACE@179..180 " "
+    EQ@180..181 "="
+    WHITESPACE@181..182 " "
+    TERNARY_EXPR@182..208
+      BIN_EXPR@182..191
+        NAME_REF@182..187
+          IDENT@182..187 "count"
+        WHITESPACE@187..188 " "
+        GT@188..189 ">"
+        WHITESPACE@189..190 " "
+        LITERAL@190..191
+          INT_NUMBER@190..191 "1"
+      WHITESPACE@191..192 " "
+      QUESTION@192..193 "?"
+      WHITESPACE@193..194 " "
+      LITERAL@194..200
+        STRING@194..200 "'many'"
+      WHITESPACE@200..201 " "
+      COLON@201..202 ":"
+      WHITESPACE@202..203 " "
+      LITERAL@203..208
+        STRING@203..208 "'one'"
+    SEMICOLON@208..209 ";"
+  WHITESPACE@209..210 "\n"
+  BINDING_DECL@210..238
+    CONSTANT_KW@210..218 "constant"
+    WHITESPACE@218..219 " "
+    IDENT_PAT@219..220
+      NAME@219..220
+        IDENT@219..220 "h"
+    WHITESPACE@220..221 " "
+    EQ@221..222 "="
+    WHITESPACE@222..223 " "
+    ERROR@223..237
+      NAME_REF@223..226
+        IDENT@223..226 "sql"
+      WHITESPACE@226..227 " "
+      TEMPLATE_LITERAL@227..237
+        TEMPLATE_START@227..228 "`"
+        TEMPLATE_FRAGMENT@228..236
+          TEMPLATE_TEXT@228..236 "SELECT 1"
+        TEMPLATE_END@236..237 "`"
+    SEMICOLON@237..238 ";"
+  WHITESPACE@238..239 "\n"

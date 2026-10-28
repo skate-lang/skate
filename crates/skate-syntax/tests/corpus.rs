@@ -87,9 +87,32 @@ fn never_gets_stuck_on_garbage() {
         "null",
         "?",
         "!",
+        "??",
+        " is ",
+        "match ",
+        "?.",
+        "?.[",
+        "new ",
+        "===",
+        "else",
+        "=> ",
+        "try ",
+        "-",
+        "+",
+        "*",
+        "&&",
+        "||",
+        "==",
+        "x.y",
+        "f(",
+        "a = ",
+        "{x: 1}",
+        "[]",
+        "else =>",
+        "'a' |",
     ];
     let mut state: u64 = 0xc0ffee;
-    for _ in 0..3_000 {
+    for _ in 0..20_000 {
         let mut text = String::new();
         state = state
             .wrapping_mul(6_364_136_223_846_793_005)
@@ -100,7 +123,10 @@ fn never_gets_stuck_on_garbage() {
                 .wrapping_add(1_442_695_040_888_963_407);
             text.push_str(PIECES[(state >> 33) as usize % PIECES.len()]);
         }
-        let parsed = parse(&text);
-        assert_eq!(parsed.syntax_node().to_string(), text);
+        let result = std::panic::catch_unwind(|| parse(&text));
+        match result {
+            Ok(parsed) => assert_eq!(parsed.syntax_node().to_string(), text),
+            Err(_) => panic!("parsing panicked on {text:?}"),
+        }
     }
 }
