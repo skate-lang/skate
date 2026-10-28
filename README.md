@@ -28,3 +28,14 @@ can be added as separate programs.
 cargo build
 cargo test
 ```
+
+## Installing
+
+`make install` builds in release mode and installs `skate` and every
+`skate-*` program side by side into `/usr/local/bin`. Choose another
+location with `PREFIX`:
+
+```sh
+make install PREFIX=~/.local     # installs into ~/.local/bin
+make uninstall PREFIX=~/.local   # removes them again
+```
