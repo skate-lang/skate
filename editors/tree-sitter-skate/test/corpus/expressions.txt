@@ -1,0 +1,201 @@
+================================================================================
+precedence
+================================================================================
+
+constant x = 1 + 2 * 3 ?? y || z && w;
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (binding_declaration
+    (identifier)
+    (binary_expression
+      (binary_expression
+        (binary_expression
+          (number)
+          (binary_expression
+            (number)
+            (number)))
+        (identifier))
+      (binary_expression
+        (identifier)
+        (identifier)))))
+
+================================================================================
+ternary and is
+================================================================================
+
+constant t = (person is admin: Admin) ? admin.name : 'guest';
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (binding_declaration
+    (identifier)
+    (ternary_expression
+      (parenthesized_expression
+        (is_expression
+          (identifier)
+          (binding_pattern
+            (identifier)
+            (type_identifier))))
+      (member_expression
+        (identifier)
+        (property_identifier
+          (identifier)))
+      (string))))
+
+================================================================================
+calls, members and keywords as names
+================================================================================
+
+constant r = routes.match(request, locale = 'fr', User[], string | null);
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (binding_declaration
+    (identifier)
+    (call_expression
+      (member_expression
+        (identifier)
+        (property_identifier
+          (identifier)))
+      (arguments
+        (identifier)
+        (named_argument
+          (identifier)
+          (string))
+        (index_expression
+          (identifier))
+        (binary_expression
+          (identifier)
+          (null))))))
+
+================================================================================
+null-safe access
+================================================================================
+
+constant c = data?.user?.['city'] ?? 'n/a';
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (binding_declaration
+    (identifier)
+    (binary_expression
+      (index_expression
+        (member_expression
+          (identifier)
+          (property_identifier
+            (identifier)))
+        (string))
+      (string))))
+
+================================================================================
+object and array literals
+================================================================================
+
+constant o = { id, class: 'card', 'content-type': 'x', ...rest };
+constant a = [1, ...more];
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (binding_declaration
+    (identifier)
+    (object
+      (shorthand_property
+        (property_identifier
+          (identifier)))
+      (pair
+        (property_identifier
+          (identifier))
+        (string))
+      (pair
+        (string)
+        (string))
+      (spread_element
+        (identifier))))
+  (binding_declaration
+    (identifier)
+    (array
+      (number)
+      (spread_element
+        (identifier)))))
+
+================================================================================
+lambda with block body
+================================================================================
+
+constant f = (x) => { return x; };
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (binding_declaration
+    (identifier)
+    (lambda_expression
+      (parameter_list
+        (parameter
+          (identifier)))
+      (block
+        (expression_statement
+          (return_expression
+            (identifier)))))))
+
+================================================================================
+lambda returning an object
+================================================================================
+
+constant g = (x) => ({ id: x });
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (binding_declaration
+    (identifier)
+    (lambda_expression
+      (parameter_list
+        (parameter
+          (identifier)))
+      (parenthesized_expression
+        (object
+          (pair
+            (property_identifier
+              (identifier))
+            (identifier)))))))
+
+================================================================================
+match expression
+================================================================================
+
+constant m = match (n) { -1 => 'neg', card: Card => card.lastFour, Admin => 'admin', [] => 'empty', else => 'other' };
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (binding_declaration
+    (identifier)
+    (match_expression
+      (identifier)
+      (match_arm
+        (number)
+        (string))
+      (match_arm
+        (binding_pattern
+          (identifier)
+          (type_identifier))
+        (member_expression
+          (identifier)
+          (property_identifier
+            (identifier))))
+      (match_arm
+        (type_identifier)
+        (string))
+      (match_arm
+        (array_pattern)
+        (string))
+      (match_arm
+        (else_pattern)
+        (string)))))

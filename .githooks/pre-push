@@ -9,3 +9,24 @@ output=$(cargo test --quiet --workspace 2>&1) || {
     printf '  (To push anyway, use `git push --no-verify`.)\n' >&2
     exit 1
 }
+
+# The tree-sitter grammar, when its tools are installed
+# (`npm install` in editors/tree-sitter-skate): the generated parser must
+# be up to date, its tests must pass, and the shared corpus must parse
+# without errors.
+grammar=editors/tree-sitter-skate
+if [ -d "$grammar/node_modules" ]; then
+    (
+        cd "$grammar" &&
+            npx tree-sitter generate >/dev/null 2>&1 &&
+            git diff --quiet -- src &&
+            npx tree-sitter test >/dev/null 2>&1 &&
+            npx tree-sitter parse --quiet ../../corpus/ok/*.sk8 >/dev/null 2>&1
+    ) || {
+        printf '\npre-push: the tree-sitter grammar is out of date or failing.\n' >&2
+        printf '  In %s run `npx tree-sitter generate`, `npx tree-sitter test` and\n' "$grammar" >&2
+        printf '  `npm run parse-corpus`, fix what fails, commit and push again.\n' >&2
+        printf '  (To push anyway, use `git push --no-verify`.)\n' >&2
+        exit 1
+    }
+fi

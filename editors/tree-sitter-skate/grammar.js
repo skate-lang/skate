@@ -1,0 +1,468 @@
+/**
+ * Tree-sitter grammar for Skate, for editor highlighting and structure.
+ *
+ * It mirrors the hand-written parser in crates/skate-syntax but is
+ * deliberately more permissive: the real parser reports mistakes, this one
+ * only has to find the structure of valid code (the shared corpus in
+ * corpus/ok must parse without errors).
+ */
+
+const PREC = {
+  ternary: 2,
+  or: 4,
+  and: 6,
+  equality: 8,
+  relational: 10,
+  coalesce: 12,
+  additive: 14,
+  multiplicative: 16,
+  unary: 18,
+  postfix: 19,
+  call: 20,
+};
+
+const commaSep = (rule) => optional(seq(rule, repeat(seq(',', rule)), optional(',')));
+const commaSep1 = (rule) => seq(rule, repeat(seq(',', rule)), optional(','));
+
+module.exports = grammar({
+  name: 'skate',
+
+  extras: ($) => [/\s/, $.comment],
+
+  externals: ($) => [$._template_chars],
+
+  word: ($) => $.identifier,
+
+  conflicts: ($) => [
+    [$.binding_pattern, $._primary_type],
+    [$.shorthand_property_pattern, $.field_declaration],
+    [$.field_declaration, $._property_name],
+    [$.binding_pattern, $.union_type],
+    [$.block, $.object],
+    [$._pattern, $.type_variable_type],
+    [$.rest_pattern, $._expression],
+    [$._pattern, $._expression],
+    [$._pattern, $._primary_type],
+    [$.object_pattern, $.object],
+    [$.object_pattern, $.record_type],
+    [$.array_pattern, $.array],
+    [$.shorthand_property_pattern, $.shorthand_property],
+    [$.match_statement, $._expression],
+  ],
+
+  rules: {
+    source_file: ($) => repeat($._statement),
+
+    comment: (_) => token(seq('//', /[^\n]*/)),
+
+    identifier: (_) => /[A-Za-z_][A-Za-z0-9_]*/,
+    type_variable: (_) => /\$[A-Za-z_][A-Za-z0-9_]*/,
+    hook_name: (_) => /@[A-Za-z_][A-Za-z0-9_]*/,
+
+    number: (_) =>
+      token(
+        choice(
+          /0x[0-9a-fA-F_]+/,
+          /0o[0-7_]+/,
+          /0b[01_]+/,
+          /[0-9][0-9_]*(\.[0-9][0-9_]*)?/,
+        ),
+      ),
+
+    string: ($) =>
+      choice(
+        seq("'", repeat(choice(token.immediate(prec(1, /[^'\\\n]+/)), $.escape_sequence)), "'"),
+        seq('"', repeat(choice(token.immediate(prec(1, /[^"\\\n]+/)), $.escape_sequence)), '"'),
+      ),
+
+    escape_sequence: (_) =>
+      token.immediate(seq('\\', choice(/[\\'"ntr]/, /u\{[0-9a-fA-F]+\}/))),
+
+    // In templates only \`, \{ and \\ are escapes; other backslashes are text.
+    template_escape: (_) => token.immediate(seq('\\', /[`{\\]/)),
+
+    true: (_) => 'true',
+    false: (_) => 'false',
+    null: (_) => 'null',
+
+    // ---------------------------------------------------------------
+    // Statements
+    // ---------------------------------------------------------------
+
+    _statement: ($) =>
+      choice(
+        $.import_declaration,
+        $.type_declaration,
+        $.binding_declaration,
+        $.expression_statement,
+        $.assignment_statement,
+        $.if_statement,
+        $.for_statement,
+        $.while_statement,
+        $.match_statement,
+      ),
+
+    import_declaration: ($) =>
+      seq('import', field('path', $.import_path), $.import_list, ';'),
+
+    import_path: ($) => seq($.identifier, repeat(seq('.', $.identifier))),
+
+    import_list: ($) => seq('[', commaSep($.import_item), ']'),
+
+    import_item: ($) => seq(choice($.identifier, $.hook_name), optional($.rename)),
+
+    rename: ($) => seq('as', $.identifier),
+
+    type_declaration: ($) =>
+      seq(
+        optional('export'),
+        'type',
+        field('name', alias($.identifier, $.type_identifier)),
+        optional($.type_parameters),
+        optional($.extends_clause),
+        '=',
+        field('value', $._type),
+        ';',
+      ),
+
+    type_parameters: ($) => seq('<', commaSep1($.type_variable), '>'),
+
+    extends_clause: ($) => seq('extends', $._type, repeat(seq(',', $._type))),
+
+    binding_declaration: ($) =>
+      seq(
+        optional('export'),
+        choice('constant', 'mutable'),
+        field('pattern', $._declaration_pattern),
+        optional($.type_annotation),
+        '=',
+        field('value', $._expression),
+        ';',
+      ),
+
+    _declaration_pattern: ($) => choice($._pattern, $.associated_name),
+
+    // `Circle.fromDiameter` in an associated declaration
+    associated_name: ($) =>
+      seq(alias($.identifier, $.type_identifier), '.', alias($.identifier, $.property_identifier)),
+
+    expression_statement: ($) => seq($._expression, optional($.postfix_if), ';'),
+
+    match_statement: ($) => $.match_expression,
+
+    postfix_if: ($) => seq('if', $.condition),
+
+    assignment_statement: ($) =>
+      seq(
+        field('target', $._expression),
+        field('operator', choice('=', '+=', '-=', '*=', '/=', '%=')),
+        field('value', $._expression),
+        ';',
+      ),
+
+    if_statement: ($) =>
+      prec.right(
+        seq(
+          'if',
+          $.condition,
+          $.block,
+          optional(seq('else', choice($.if_statement, $.block))),
+        ),
+      ),
+
+    condition: ($) => seq('(', $._expression, ')'),
+
+    for_statement: ($) =>
+      seq(
+        'for',
+        '(',
+        choice('constant', 'mutable'),
+        $._pattern,
+        'in',
+        $._expression,
+        ')',
+        $.block,
+      ),
+
+    while_statement: ($) => seq('while', $.condition, $.block),
+
+    block: ($) => seq('{', repeat($._statement), '}'),
+
+    // ---------------------------------------------------------------
+    // Patterns
+    // ---------------------------------------------------------------
+
+    _pattern: ($) =>
+      choice($.identifier, $.hook_name, $.type_variable, $.object_pattern, $.array_pattern),
+
+    object_pattern: ($) =>
+      seq('{', commaSep(choice($.shorthand_property_pattern, $.rest_pattern)), '}'),
+
+    shorthand_property_pattern: ($) =>
+      seq(alias($._property_name, $.property_identifier), optional($.rename)),
+
+    array_pattern: ($) => seq('[', commaSep(choice($._pattern, $.rest_pattern)), ']'),
+
+    rest_pattern: ($) => seq('...', $.identifier),
+
+    // `admin: Admin` in a match arm, a condition, or after `is`
+    binding_pattern: ($) => seq($.identifier, ':', $._type),
+
+    // ---------------------------------------------------------------
+    // Types
+    // ---------------------------------------------------------------
+
+    _type: ($) => choice($._primary_type, $.union_type),
+
+    _primary_type: ($) =>
+      choice(
+        alias($.identifier, $.type_identifier),
+        $.generic_type,
+        $.record_type,
+        $.array_type,
+        $.function_type,
+        $.parenthesized_type,
+        $.type_variable_type,
+        $.meta_type,
+        $.string,
+        $.number,
+        $.true,
+        $.false,
+        $.null,
+      ),
+
+    generic_type: ($) => prec(1, seq(alias($.identifier, $.type_identifier), $.type_arguments)),
+
+    type_arguments: ($) => seq('<', commaSep1($._type), '>'),
+
+    record_type: ($) => seq('{', commaSep($.field_declaration), '}'),
+
+    field_declaration: ($) =>
+      seq(
+        optional('constant'),
+        field('name', choice(alias($._property_name, $.property_identifier), $.hook_name)),
+        optional($.type_annotation),
+      ),
+
+    array_type: ($) => prec(PREC.postfix, seq($._primary_type, '[', ']')),
+
+    union_type: ($) => prec.left(seq($._type, '|', $._type)),
+
+    function_type: ($) => prec.right(seq($.parameter_list, '=>', $._type)),
+
+    parenthesized_type: ($) => seq('(', $._type, ')'),
+
+    type_variable_type: ($) => prec.right(seq($.type_variable, optional(seq('extends', $._type)))),
+
+    meta_type: ($) => prec.right(seq('type', optional(seq('extends', $._type)))),
+
+    type_annotation: ($) => seq(':', $._type),
+
+    // ---------------------------------------------------------------
+    // Expressions
+    // ---------------------------------------------------------------
+
+    _expression: ($) =>
+      choice(
+        $.identifier,
+        $.type_variable,
+        $.number,
+        $.string,
+        $.true,
+        $.false,
+        $.null,
+        $.template_literal,
+        $.parenthesized_expression,
+        $.lambda_expression,
+        $.object,
+        $.array,
+        $.match_expression,
+        $.unary_expression,
+        $.binary_expression,
+        $.is_expression,
+        $.ternary_expression,
+        $.call_expression,
+        $.member_expression,
+        $.index_expression,
+        $.return_expression,
+        $.fail_expression,
+        $.break_expression,
+        $.continue_expression,
+      ),
+
+    parenthesized_expression: ($) => seq('(', $._expression, ')'),
+
+    unary_expression: ($) =>
+      prec(PREC.unary, seq(field('operator', choice('-', 'try', '!')), field('operand', $._expression))),
+
+    binary_expression: ($) => {
+      const table = [
+        [PREC.or, '||', prec.left],
+        [PREC.and, '&&', prec.left],
+        [PREC.equality, choice('==', '!='), prec.left],
+        [PREC.relational, choice('<', '<=', '>', '>='), prec.left],
+        [PREC.coalesce, '??', prec.right],
+        [PREC.additive, choice('+', '-'), prec.left],
+        [PREC.multiplicative, choice('*', '/', '%'), prec.left],
+        // `string | null` passed as a type argument
+        [PREC.ternary, '|', prec.left],
+      ];
+      return choice(
+        ...table.map(([precedence, operator, assoc]) =>
+          assoc(
+            precedence,
+            seq(
+              field('left', $._expression),
+              field('operator', operator),
+              field('right', $._expression),
+            ),
+          ),
+        ),
+      );
+    },
+
+    is_expression: ($) =>
+      prec.left(
+        PREC.relational,
+        seq($._expression, 'is', choice($.binding_pattern, $._type)),
+      ),
+
+    ternary_expression: ($) =>
+      prec.right(
+        PREC.ternary,
+        seq(
+          field('condition', $._expression),
+          '?',
+          field('consequence', $._expression),
+          ':',
+          field('alternative', $._expression),
+        ),
+      ),
+
+    call_expression: ($) =>
+      prec(PREC.call, seq(field('function', $._expression), field('arguments', $.arguments))),
+
+    arguments: ($) =>
+      seq('(', commaSep(choice($._expression, $.named_argument, $.spread_element)), ')'),
+
+    named_argument: ($) => seq(field('name', $.identifier), '=', field('value', $._expression)),
+
+    member_expression: ($) =>
+      prec(
+        PREC.postfix,
+        seq(
+          field('object', $._expression),
+          choice('.', '?.'),
+          field('property', alias($._property_name, $.property_identifier)),
+        ),
+      ),
+
+    index_expression: ($) =>
+      prec(
+        PREC.postfix,
+        seq(
+          field('object', $._expression),
+          optional('?.'),
+          '[',
+          optional(field('index', $._expression)),
+          ']',
+        ),
+      ),
+
+    lambda_expression: ($) =>
+      prec.right(
+        seq(
+          field('parameters', $.parameter_list),
+          optional(seq(':', field('return_type', $._type))),
+          '=>',
+          field('body', choice(prec.dynamic(1, $.block), $._expression)),
+        ),
+      ),
+
+    parameter_list: ($) => seq('(', commaSep($.parameter), ')'),
+
+    parameter: ($) =>
+      seq(
+        $._pattern,
+        optional($.rename),
+        optional($.type_annotation),
+        optional(seq('=', field('default', $._expression))),
+      ),
+
+    match_expression: ($) =>
+      seq('match', '(', field('value', $._expression), ')', '{', commaSep($.match_arm), '}'),
+
+    match_arm: ($) =>
+      seq(field('pattern', $._match_pattern), '=>', field('body', choice(prec.dynamic(1, $.block), $._expression))),
+
+    _match_pattern: ($) =>
+      choice(
+        alias('else', $.else_pattern),
+        $.binding_pattern,
+        $.array_pattern,
+        seq('-', $.number),
+        $._type,
+      ),
+
+    object: ($) =>
+      seq('{', commaSep(choice($.pair, $.shorthand_property, $.spread_element)), '}'),
+
+    pair: ($) =>
+      seq(
+        field('key', choice(alias($._property_name, $.property_identifier), $.string)),
+        ':',
+        field('value', $._expression),
+      ),
+
+    shorthand_property: ($) => alias($._property_name, $.property_identifier),
+
+    array: ($) => seq('[', commaSep(choice($._expression, $.spread_element)), ']'),
+
+    spread_element: ($) => seq('...', $._expression),
+
+    return_expression: ($) => prec.right(seq('return', optional($._expression))),
+    fail_expression: ($) => prec.right(seq('fail', optional($._expression))),
+    break_expression: (_) => 'break',
+    continue_expression: (_) => 'continue',
+
+    // Field and member names may be keywords: `routes.match`, `{ class: … }`.
+    _property_name: ($) =>
+      choice(
+        $.identifier,
+        alias(
+          choice(
+            'match', 'type', 'is', 'in', 'as', 'if', 'else', 'for', 'while', 'return', 'fail',
+            'break', 'continue', 'import', 'export', 'constant', 'mutable', 'extends', 'try',
+            'true', 'false', 'null', 'class', 'new', 'public', 'private', 'protected', 'final',
+            'async', 'await', 'typeof', 'where', 'discard', 'elseif', 'elif',
+          ),
+          $.identifier,
+        ),
+      ),
+
+    // ---------------------------------------------------------------
+    // Template literals: `text`, sql`…`, html`…` with {holes} and
+    // {$placeholders}. Template text is scanned by src/scanner.c so that
+    // whitespace and `//` inside it aren't taken as extras.
+    // ---------------------------------------------------------------
+
+    template_literal: ($) =>
+      seq(field('start', $.template_start), optional($.template_content), '`'),
+
+    template_start: (_) => token(seq(optional(/[A-Za-z_][A-Za-z0-9_]*/), '`')),
+
+    template_content: ($) =>
+      repeat1(
+        choice(
+          alias($._template_chars, $.template_fragment),
+          alias($.template_escape, $.escape_sequence),
+          $.template_placeholder,
+          $.template_hole,
+        ),
+      ),
+
+    template_placeholder: (_) => token(seq('{$', /[A-Za-z_][A-Za-z0-9_]*/, '}')),
+
+    template_hole: ($) => seq('{', $._expression, '}'),
+  },
+});

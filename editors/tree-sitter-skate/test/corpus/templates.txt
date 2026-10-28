@@ -1,0 +1,115 @@
+================================================================================
+plain template with hole
+================================================================================
+
+constant g = `Hello, {name}!`;
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (binding_declaration
+    (identifier)
+    (template_literal
+      (template_start)
+      (template_content
+        (template_fragment)
+        (template_hole
+          (identifier))
+        (template_fragment)))))
+
+================================================================================
+sql with placeholder
+================================================================================
+
+constant q = sql`SELECT * FROM users WHERE id = {id} AND created > {$since}`;
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (binding_declaration
+    (identifier)
+    (template_literal
+      (template_start)
+      (template_content
+        (template_fragment)
+        (template_hole
+          (identifier))
+        (template_fragment)
+        (template_placeholder)))))
+
+================================================================================
+nested templates
+================================================================================
+
+constant h = html`<ul>{items.map((i) => html`<li>{i}</li>`)}</ul>`;
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (binding_declaration
+    (identifier)
+    (template_literal
+      (template_start)
+      (template_content
+        (template_fragment)
+        (template_hole
+          (call_expression
+            (member_expression
+              (identifier)
+              (property_identifier
+                (identifier)))
+            (arguments
+              (lambda_expression
+                (parameter_list
+                  (parameter
+                    (identifier)))
+                (template_literal
+                  (template_start)
+                  (template_content
+                    (template_fragment)
+                    (template_hole
+                      (identifier))
+                    (template_fragment)))))))
+        (template_fragment)))))
+
+================================================================================
+whitespace and slashes in template text
+================================================================================
+
+constant l = html`<a href="http://example.com"> {name} // text</a>`;
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (binding_declaration
+    (identifier)
+    (template_literal
+      (template_start)
+      (template_content
+        (template_fragment)
+        (template_hole
+          (identifier))
+        (template_fragment)))))
+
+================================================================================
+escapes
+================================================================================
+
+constant e = `tick \` brace \{ slash \\ path C:\new`;
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (binding_declaration
+    (identifier)
+    (template_literal
+      (template_start)
+      (template_content
+        (template_fragment)
+        (escape_sequence)
+        (template_fragment)
+        (escape_sequence)
+        (template_fragment)
+        (escape_sequence)
+        (template_fragment)
+        (template_fragment)))))

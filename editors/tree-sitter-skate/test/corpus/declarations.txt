@@ -1,0 +1,160 @@
+================================================================================
+imports
+================================================================================
+
+import std.http [Request, Response as Res];
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (import_declaration
+    (import_path
+      (identifier)
+      (identifier))
+    (import_list
+      (import_item
+        (identifier))
+      (import_item
+        (identifier)
+        (rename
+          (identifier))))))
+
+================================================================================
+type with extends and generics
+================================================================================
+
+type Page<$Item> extends Base = { items: $Item[], total: integer };
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (type_declaration
+    (type_identifier)
+    (type_parameters
+      (type_variable))
+    (extends_clause
+      (type_identifier))
+    (record_type
+      (field_declaration
+        (property_identifier
+          (identifier))
+        (type_annotation
+          (array_type
+            (type_variable_type
+              (type_variable)))))
+      (field_declaration
+        (property_identifier
+          (identifier))
+        (type_annotation
+          (type_identifier))))))
+
+================================================================================
+union and function types
+================================================================================
+
+type Handler = (context: Context) => Result<Response, NotFound | null>;
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (type_declaration
+    (type_identifier)
+    (function_type
+      (parameter_list
+        (parameter
+          (identifier)
+          (type_annotation
+            (type_identifier))))
+      (generic_type
+        (type_identifier)
+        (type_arguments
+          (type_identifier)
+          (union_type
+            (type_identifier)
+            (null)))))))
+
+================================================================================
+binding with destructuring
+================================================================================
+
+constant { id, email as address, ...rest } = user;
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (binding_declaration
+    (object_pattern
+      (shorthand_property_pattern
+        (property_identifier
+          (identifier)))
+      (shorthand_property_pattern
+        (property_identifier
+          (identifier))
+        (rename
+          (identifier)))
+      (rest_pattern
+        (identifier)))
+    (identifier)))
+
+================================================================================
+associated and hook declarations
+================================================================================
+
+export constant Circle.fromDiameter = (d: float): Circle => d;
+export constant @add = (left: Money, right: Money): Money => left;
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (binding_declaration
+    (associated_name
+      (type_identifier)
+      (property_identifier))
+    (lambda_expression
+      (parameter_list
+        (parameter
+          (identifier)
+          (type_annotation
+            (type_identifier))))
+      (type_identifier)
+      (identifier)))
+  (binding_declaration
+    (hook_name)
+    (lambda_expression
+      (parameter_list
+        (parameter
+          (identifier)
+          (type_annotation
+            (type_identifier)))
+        (parameter
+          (identifier)
+          (type_annotation
+            (type_identifier))))
+      (type_identifier)
+      (identifier))))
+
+================================================================================
+type parameters as arguments
+================================================================================
+
+export constant one = (self: Database, $Row: type extends Data): $Row => self;
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (binding_declaration
+    (identifier)
+    (lambda_expression
+      (parameter_list
+        (parameter
+          (identifier)
+          (type_annotation
+            (type_identifier)))
+        (parameter
+          (type_variable)
+          (type_annotation
+            (meta_type
+              (type_identifier)))))
+      (type_variable_type
+        (type_variable))
+      (identifier))))

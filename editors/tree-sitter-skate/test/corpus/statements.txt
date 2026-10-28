@@ -1,0 +1,179 @@
+================================================================================
+if, else if, else
+================================================================================
+
+constant f = () => { if (a) { x(); } else if (b) { y(); } else { z(); } };
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (binding_declaration
+    (identifier)
+    (lambda_expression
+      (parameter_list)
+      (block
+        (if_statement
+          (condition
+            (identifier))
+          (block
+            (expression_statement
+              (call_expression
+                (identifier)
+                (arguments))))
+          (if_statement
+            (condition
+              (identifier))
+            (block
+              (expression_statement
+                (call_expression
+                  (identifier)
+                  (arguments))))
+            (block
+              (expression_statement
+                (call_expression
+                  (identifier)
+                  (arguments))))))))))
+
+================================================================================
+loops
+================================================================================
+
+constant f = () => { for (constant item in items) { continue if (item.hidden); } while (going) { step(); } };
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (binding_declaration
+    (identifier)
+    (lambda_expression
+      (parameter_list)
+      (block
+        (for_statement
+          (identifier)
+          (identifier)
+          (block
+            (expression_statement
+              (continue_expression)
+              (postfix_if
+                (condition
+                  (member_expression
+                    (identifier)
+                    (property_identifier
+                      (identifier))))))))
+        (while_statement
+          (condition
+            (identifier))
+          (block
+            (expression_statement
+              (call_expression
+                (identifier)
+                (arguments)))))))))
+
+================================================================================
+assignment
+================================================================================
+
+constant f = () => { count += 1; user.email = 'x'; };
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (binding_declaration
+    (identifier)
+    (lambda_expression
+      (parameter_list)
+      (block
+        (assignment_statement
+          (identifier)
+          (number))
+        (assignment_statement
+          (member_expression
+            (identifier)
+            (property_identifier
+              (identifier)))
+          (string))))))
+
+================================================================================
+match statement and continuation
+================================================================================
+
+constant f = () => { match (s) { 'a' => { go(); }, else => { stop(); } } match (e) { 'p' => a, else => b }.info('x'); };
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (binding_declaration
+    (identifier)
+    (lambda_expression
+      (parameter_list)
+      (block
+        (match_statement
+          (match_expression
+            (identifier)
+            (match_arm
+              (string)
+              (block
+                (expression_statement
+                  (call_expression
+                    (identifier)
+                    (arguments)))))
+            (match_arm
+              (else_pattern)
+              (block
+                (expression_statement
+                  (call_expression
+                    (identifier)
+                    (arguments)))))))
+        (expression_statement
+          (call_expression
+            (member_expression
+              (match_expression
+                (identifier)
+                (match_arm
+                  (string)
+                  (identifier))
+                (match_arm
+                  (else_pattern)
+                  (identifier)))
+              (property_identifier
+                (identifier)))
+            (arguments
+              (string))))))))
+
+================================================================================
+postfix if and control flow
+================================================================================
+
+constant f = () => { return send(x) if (blocked); fail NotFound({ id }) if (id < 1); };
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (binding_declaration
+    (identifier)
+    (lambda_expression
+      (parameter_list)
+      (block
+        (expression_statement
+          (return_expression
+            (call_expression
+              (identifier)
+              (arguments
+                (identifier))))
+          (postfix_if
+            (condition
+              (identifier))))
+        (expression_statement
+          (fail_expression
+            (call_expression
+              (identifier)
+              (arguments
+                (object
+                  (shorthand_property
+                    (property_identifier
+                      (identifier)))))))
+          (postfix_if
+            (condition
+              (binary_expression
+                (identifier)
+                (number)))))))))
