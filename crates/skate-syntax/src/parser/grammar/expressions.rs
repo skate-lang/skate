@@ -466,26 +466,46 @@ fn postfix(p: &mut Parser<'_>, mut lhs: CompletedMarker) -> CompletedMarker {
 }
 
 fn index_expr(p: &mut Parser<'_>, lhs: CompletedMarker, null_safe: bool) -> CompletedMarker {
+    // `items` in `items[]`, when the indexed thing is a plain name.
+    let name = (lhs.kind(p) == NAME_REF && !null_safe).then(|| p.previous_text());
     let m = lhs.precede(p);
     if null_safe {
         p.bump(QUESTION_DOT);
     }
     p.bump(L_BRACK);
     if p.at(R_BRACK) {
-        p.error(
-            SyntaxError::new(
-                "E0100",
-                "expected an index or key inside `[ ]`",
-                p.current_range(),
-                "nothing to index with",
-            )
-            .note("To pass an array type as an argument, write it in the argument list: `db.all(User[], query)`."),
-        );
+        empty_index(p, name);
     } else if !expr(p) {
         p.error_expected("an index or key");
     }
     p.expect(R_BRACK, "`]`");
     m.complete(p, INDEX_EXPR)
+}
+
+/// `items[]`: explains it by what it most likely meant. `name` is the
+/// indexed name, if it's a plain name.
+fn empty_index(p: &mut Parser<'_>, name: Option<&str>) {
+    let label = name.unwrap_or("items");
+    let note = if p.nth(1) == EQ {
+        format!(
+            "`{label}[] = value` is PHP's way to append. Skate arrays are values, so build a new one: `{label} = [...{label}, value];`."
+        )
+    } else if name.is_some_and(|name| name.starts_with(|c: char| c.is_ascii_uppercase())) {
+        format!(
+            "`{label}[]` is a type. A type can stand in for a value only as an argument: `db.all({label}[], query)`."
+        )
+    } else {
+        format!("Put the index or key between the brackets: `{label}[0]`, `{label}['key']`.")
+    };
+    p.error(
+        SyntaxError::new(
+            "E0100",
+            "expected an index or key inside `[ ]`",
+            p.current_range(),
+            "nothing to index with",
+        )
+        .note(note),
+    );
 }
 
 /// `(params): ReturnType => body`

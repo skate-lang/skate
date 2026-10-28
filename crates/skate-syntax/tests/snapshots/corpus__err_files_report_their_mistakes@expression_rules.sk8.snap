@@ -49,7 +49,7 @@ error[E0100]: expected an index or key inside `[ ]`
 6 │ constant f = items[];
   │                    ━ nothing to index with
   │
-  ╰ note: To pass an array type as an argument, write it in the argument list: `db.all(User[], query)`.
+  ╰ note: Put the index or key between the brackets: `items[0]`, `items['key']`.
 
 error[E0100]: expected an expression after `+`, found `;`
   ╭▸ expression_rules.sk8:7:17
@@ -106,9 +106,25 @@ help: remove the `...`
 12 + constant rest = (args) => 1;
    ╰╴
 
+error[E0100]: expected an index or key inside `[ ]`
+   ╭▸ expression_rules.sk8:13:23
+   │
+13 │ constant typed = User[];
+   │                       ━ nothing to index with
+   │
+   ╰ note: `User[]` is a type. A type can stand in for a value only as an argument: `db.all(User[], query)`.
+
+error[E0100]: expected an index or key inside `[ ]`
+   ╭▸ expression_rules.sk8:16:10
+   │
+16 │     list[] = 2;
+   │          ━ nothing to index with
+   │
+   ╰ note: `list[] = value` is PHP's way to append. Skate arrays are values, so build a new one: `list = [...list, value];`.
+
 
 ----- tree -----
-SOURCE_FILE@0..339
+SOURCE_FILE@0..443
   BINDING_DECL@0..25
     CONSTANT_KW@0..8 "constant"
     WHITESPACE@8..9 " "
@@ -410,3 +426,72 @@ SOURCE_FILE@0..339
         INT_NUMBER@336..337 "1"
     SEMICOLON@337..338 ";"
   WHITESPACE@338..339 "\n"
+  BINDING_DECL@339..363
+    CONSTANT_KW@339..347 "constant"
+    WHITESPACE@347..348 " "
+    IDENT_PAT@348..353
+      NAME@348..353
+        IDENT@348..353 "typed"
+    WHITESPACE@353..354 " "
+    EQ@354..355 "="
+    WHITESPACE@355..356 " "
+    INDEX_EXPR@356..362
+      NAME_REF@356..360
+        IDENT@356..360 "User"
+      L_BRACK@360..361 "["
+      R_BRACK@361..362 "]"
+    SEMICOLON@362..363 ";"
+  WHITESPACE@363..364 "\n"
+  BINDING_DECL@364..442
+    EXPORT_KW@364..370 "export"
+    WHITESPACE@370..371 " "
+    CONSTANT_KW@371..379 "constant"
+    WHITESPACE@379..380 " "
+    IDENT_PAT@380..389
+      NAME@380..389
+        IDENT@380..389 "appending"
+    WHITESPACE@389..390 " "
+    EQ@390..391 "="
+    WHITESPACE@391..392 " "
+    LAMBDA_EXPR@392..441
+      PARAM_LIST@392..394
+        L_PAREN@392..393 "("
+        R_PAREN@393..394 ")"
+      WHITESPACE@394..395 " "
+      FAT_ARROW@395..397 "=>"
+      WHITESPACE@397..398 " "
+      BLOCK_EXPR@398..441
+        L_CURLY@398..399 "{"
+        WHITESPACE@399..404 "\n    "
+        BINDING_DECL@404..423
+          MUTABLE_KW@404..411 "mutable"
+          WHITESPACE@411..412 " "
+          IDENT_PAT@412..416
+            NAME@412..416
+              IDENT@412..416 "list"
+          WHITESPACE@416..417 " "
+          EQ@417..418 "="
+          WHITESPACE@418..419 " "
+          ARRAY_EXPR@419..422
+            L_BRACK@419..420 "["
+            LITERAL@420..421
+              INT_NUMBER@420..421 "1"
+            R_BRACK@421..422 "]"
+          SEMICOLON@422..423 ";"
+        WHITESPACE@423..428 "\n    "
+        ASSIGN_STMT@428..439
+          INDEX_EXPR@428..434
+            NAME_REF@428..432
+              IDENT@428..432 "list"
+            L_BRACK@432..433 "["
+            R_BRACK@433..434 "]"
+          WHITESPACE@434..435 " "
+          EQ@435..436 "="
+          WHITESPACE@436..437 " "
+          LITERAL@437..438
+            INT_NUMBER@437..438 "2"
+          SEMICOLON@438..439 ";"
+        WHITESPACE@439..440 "\n"
+        R_CURLY@440..441 "}"
+    SEMICOLON@441..442 ";"
+  WHITESPACE@442..443 "\n"

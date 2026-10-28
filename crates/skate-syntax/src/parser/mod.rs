@@ -126,6 +126,14 @@ impl<'t> Parser<'t> {
         self.nth_range(0)
     }
 
+    /// The text of the previous token, or `""` at the start.
+    pub(crate) fn previous_text(&self) -> &'t str {
+        match self.pos.checked_sub(1).and_then(|i| self.tokens.get(i)) {
+            Some(&index) => self.text_at(self.lexed.range(index)),
+            None => "",
+        }
+    }
+
     /// An empty range just after the previous token: where a missing token
     /// should go.
     pub(crate) fn after_previous(&self) -> Range<usize> {
