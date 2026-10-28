@@ -1,8 +1,11 @@
 # Build and install the skate programs side by side, so the skate
 # dispatcher finds the official skate-<command> programs next to itself.
 #
-#   make install                     installs into /usr/local/bin
-#   make install PREFIX=~/.local     installs into ~/.local/bin
+#   make                             builds the programs (as you)
+#   sudo make install                installs them into /usr/local/bin
+#   make install PREFIX=~/.local     installs them into ~/.local/bin
+#
+# `install` only copies what `make` built, so it never runs cargo as root.
 #   make uninstall [PREFIX=...]      removes exactly those programs
 #   make hooks                       runs fmt/clippy on commit, tests on push
 
@@ -18,7 +21,13 @@ PROGRAMS := $(patsubst crates/%/src/main.rs,%,$(wildcard crates/*/src/main.rs))
 build:
 	cargo build --release
 
-install: build
+install:
+	@for program in $(PROGRAMS); do \
+	    if [ ! -x "target/release/$$program" ]; then \
+	        echo "target/release/$$program is missing: run \`make\` first." >&2; \
+	        exit 1; \
+	    fi; \
+	done
 	install -d "$(BINDIR)"
 	install -m 755 $(addprefix target/release/,$(PROGRAMS)) "$(BINDIR)"
 
