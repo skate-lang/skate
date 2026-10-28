@@ -88,9 +88,22 @@ help: to write a backslash, double it
 8 │ constant price = '\\$5';
   ╰╴                   +
 
+error[E0004]: invalid Unicode escape
+  ╭▸ lexer_habits.sk8:9:26
+  │
+9 │ constant folder = 'C:\new\users';
+  │                          ━━ expected `\u{…}` with 1 to 6 hex digits
+  │
+  ├ note: Write a Unicode character by its code point in hex, e.g. `\u{e9}` for é or `\u{1F600}` for 😀. Surrogates (D800–DFFF) aren't characters.
+  ╰ note: If you meant a backslash followed by `u`, as in a Windows path, write `\\u`. Check the string's other backslashes too: `\n` and `\t` are escapes, so the `\n` in `'C:\new'` is a line break.
+help: to write a backslash, double it
+  ╭╴
+9 │ constant folder = 'C:\new\\users';
+  ╰╴                          +
+
 
 ----- tree -----
-SOURCE_FILE@0..180
+SOURCE_FILE@0..214
   BINDING_DECL@0..36
     COMMENT@0..16 "# a hash comment"
     WHITESPACE@16..17 "\n"
@@ -199,3 +212,16 @@ SOURCE_FILE@0..180
       STRING@173..178 "'\\$5'"
     SEMICOLON@178..179 ";"
   WHITESPACE@179..180 "\n"
+  BINDING_DECL@180..213
+    CONSTANT_KW@180..188 "constant"
+    WHITESPACE@188..189 " "
+    IDENT_PAT@189..195
+      NAME@189..195
+        IDENT@189..195 "folder"
+    WHITESPACE@195..196 " "
+    EQ@196..197 "="
+    WHITESPACE@197..198 " "
+    LITERAL@198..212
+      STRING@198..212 "'C:\\new\\users'"
+    SEMICOLON@212..213 ";"
+  WHITESPACE@213..214 "\n"

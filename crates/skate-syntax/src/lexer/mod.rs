@@ -435,7 +435,8 @@ impl<'a> Lexer<'a> {
 
     fn unicode_escape(&mut self, start: usize) {
         self.bump(); // u
-        let valid = if self.peek() == Some('{') {
+        let braced = self.peek() == Some('{');
+        let valid = if braced {
             self.bump();
             let digits_start = self.pos;
             self.eat_while(|c| c.is_ascii_hexdigit());
@@ -454,15 +455,25 @@ impl<'a> Lexer<'a> {
             false
         };
         if !valid {
-            self.error(
-                SyntaxError::new(
-                    "E0004",
-                    "invalid Unicode escape",
-                    start..self.pos,
-                    "expected `\\u{…}` with 1 to 6 hex digits",
-                )
-                .note("Write a Unicode character by its code point in hex, e.g. `\\u{e9}` for é or `\\u{1F600}` for 😀. Surrogates (D800–DFFF) aren't characters."),
-            );
+            let mut error = SyntaxError::new(
+                "E0004",
+                "invalid Unicode escape",
+                start..self.pos,
+                "expected `\\u{…}` with 1 to 6 hex digits",
+            )
+            .note("Write a Unicode character by its code point in hex, e.g. `\\u{e9}` for é or `\\u{1F600}` for 😀. Surrogates (D800–DFFF) aren't characters.");
+            // No `{`: most likely a Windows path such as `'C:\users'`.
+            if !braced {
+                error = error
+                    .note("If you meant a backslash followed by `u`, as in a Windows path, write `\\\\u`. Check the string's other backslashes too: `\\n` and `\\t` are escapes, so the `\\n` in `'C:\\new'` is a line break.")
+                    .fix(
+                        "to write a backslash, double it",
+                        start..start + 1,
+                        "\\\\",
+                        false,
+                    );
+            }
+            self.error(error);
         }
     }
 
