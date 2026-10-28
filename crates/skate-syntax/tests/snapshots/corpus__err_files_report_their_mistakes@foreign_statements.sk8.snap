@@ -1,0 +1,379 @@
+---
+source: crates/skate-syntax/tests/corpus.rs
+expression: "format!(\"{diagnostics}\\n----- tree -----\\n{}\", parse.debug_tree())"
+input_file: corpus/err/foreign_statements.sk8
+---
+error[E0104]: Skate has no classes
+  ╭▸ foreign_statements.sk8:1:1
+  │
+1 │ class User {
+  │ ━━━━━ not Skate
+  │
+  ╰ note: Declare the data with `type User = { … };` and the behaviour with functions taking it: `constant greet = (self: User): string => …;`.
+
+error[E0104]: Skate declares shapes with `type`
+  ╭▸ foreign_statements.sk8:4:1
+  │
+4 │ interface Point {
+  │ ━━━━━━━━━ not Skate
+  │
+  ╰ note: Write `type User = { id: integer, name: string };`: fields are separated by `,`, and the declaration ends with `;`.
+
+error[E0104]: Skate has no `enum`: use a union of literals
+  ╭▸ foreign_statements.sk8:7:1
+  │
+7 │ enum Role { Admin, Member }
+  │ ━━━━ not Skate
+  │
+  ╰ note: Write `type Role = 'admin' | 'member';`.
+
+error[E0104]: `def` isn't a Skate keyword
+  ╭▸ foreign_statements.sk8:8:1
+  │
+8 │ def greet(name) {
+  │ ━━━ use `constant`
+  │
+  ╰ note: Skate has no `function` keyword: functions are constants holding a lambda, `constant name = (params): ReturnType => { … };`.
+
+error[E0104]: Skate has no `public`
+   ╭▸ foreign_statements.sk8:11:1
+   │
+11 │ public constant a = 1;
+   │ ━━━━━━ visibility keyword
+   │
+   ╰ note: `export` makes a declaration importable from other files; everything else is private to its file.
+help: use `export` (`skate fix` can apply this)
+   ╭╴
+11 - public constant a = 1;
+11 + export constant a = 1;
+   ╰╴
+
+error[E0104]: Skate has no `private`
+   ╭▸ foreign_statements.sk8:12:1
+   │
+12 │ private constant b = 2;
+   │ ━━━━━━━ visibility keyword
+   │
+   ╰ note: `export` makes a declaration importable from other files; everything else is private to its file.
+help: remove it (`skate fix` can apply this)
+   ╭╴
+12 - private constant b = 2;
+12 + constant b = 2;
+   ╰╴
+
+error[E0104]: Skate has no `async` functions
+   ╭▸ foreign_statements.sk8:13:1
+   │
+13 │ async function load() {}
+   │ ━━━━━ remove `async`
+   │
+   ╰ note: Functions run to completion; I/O goes through handles, and work runs in parallel with `parallel`.
+help: remove `async` (`skate fix` can apply this)
+   ╭╴
+13 - async function load() {}
+13 + function load() {}
+   ╰╴
+
+error[E0104]: `function` isn't a Skate keyword
+   ╭▸ foreign_statements.sk8:13:7
+   │
+13 │ async function load() {}
+   │       ━━━━━━━━ use `constant`
+   │
+   ╰ note: Skate has no `function` keyword: functions are constants holding a lambda, `constant name = (params): ReturnType => { … };`.
+
+error[E0104]: Skate has no namespaces: a file is the unit
+   ╭▸ foreign_statements.sk8:14:1
+   │
+14 │ namespace App.Models;
+   │ ━━━━━━━━━ not Skate
+   │
+   ╰ note: A file's path from the source root is its name for imports: `src/lib/users.sk8` is `lib.users`.
+
+error[E0104]: `const` isn't a Skate keyword
+   ╭▸ foreign_statements.sk8:15:8
+   │
+15 │ export const c = 3;
+   │        ━━━━━ use `constant`
+   │
+   ╰ note: Skate spells out `constant` for values that never change.
+help: write `constant` (`skate fix` can apply this)
+   ╭╴
+15 │ export constant c = 3;
+   ╰╴            +++
+
+error[E0107]: Skate has no default exports
+   ╭▸ foreign_statements.sk8:16:8
+   │
+16 │ export default greet;
+   │        ━━━━━━━ expected `constant`, `mutable` or `type`
+   │
+   ╰ note: Export the declaration by name, and import it by name: `export constant greet = …;`, then `import lib.greetings [greet];`.
+
+error[E0107]: Skate exports declarations, not lists of names
+   ╭▸ foreign_statements.sk8:17:8
+   │
+17 │ export { a, b };
+   │        ━ expected `constant`, `mutable` or `type`
+   │
+   ╰ note: Put `export` in front of each declaration to export: `export constant greet = …;`.
+
+error[E0104]: Skate has no `echo`
+   ╭▸ foreign_statements.sk8:19:5
+   │
+19 │     echo 'hi';
+   │     ━━━━ not Skate
+   │
+   ╰ note: A web handler returns a `Response` (`Response.html(…)`, `Response.json(…)`) instead of printing.
+
+error[E0104]: Skate has no `do … while` loop
+   ╭▸ foreign_statements.sk8:20:5
+   │
+20 │     do {
+   │     ━━ not Skate
+   │
+   ╰ note: Write `while (condition) { … }`; if the body must run at least once, run it once before the loop.
+
+error[E0104]: Skate has no `foreach`
+   ╭▸ foreign_statements.sk8:23:5
+   │
+23 │     foreach ($items as $item) {
+   │     ━━━━━━━ not Skate
+   │
+   ╰ note: Loop with `for (constant item in items) { … }`.
+
+
+----- tree -----
+SOURCE_FILE@0..449
+  ERROR@0..32
+    CLASS_KW@0..5 "class"
+    WHITESPACE@5..6 " "
+    IDENT@6..10 "User"
+    WHITESPACE@10..11 " "
+    L_CURLY@11..12 "{"
+    WHITESPACE@12..17 "\n    "
+    IDENT@17..21 "name"
+    COLON@21..22 ":"
+    WHITESPACE@22..23 " "
+    IDENT@23..29 "string"
+    SEMICOLON@29..30 ";"
+    WHITESPACE@30..31 "\n"
+    R_CURLY@31..32 "}"
+  WHITESPACE@32..33 "\n"
+  ERROR@33..68
+    IDENT@33..42 "interface"
+    WHITESPACE@42..43 " "
+    IDENT@43..48 "Point"
+    WHITESPACE@48..49 " "
+    L_CURLY@49..50 "{"
+    WHITESPACE@50..55 "\n    "
+    IDENT@55..56 "x"
+    COLON@56..57 ":"
+    WHITESPACE@57..58 " "
+    IDENT@58..65 "integer"
+    SEMICOLON@65..66 ";"
+    WHITESPACE@66..67 "\n"
+    R_CURLY@67..68 "}"
+  WHITESPACE@68..69 "\n"
+  ERROR@69..96
+    IDENT@69..73 "enum"
+    WHITESPACE@73..74 " "
+    IDENT@74..78 "Role"
+    WHITESPACE@78..79 " "
+    L_CURLY@79..80 "{"
+    WHITESPACE@80..81 " "
+    IDENT@81..86 "Admin"
+    COMMA@86..87 ","
+    WHITESPACE@87..88 " "
+    IDENT@88..94 "Member"
+    WHITESPACE@94..95 " "
+    R_CURLY@95..96 "}"
+  WHITESPACE@96..97 "\n"
+  ERROR@97..133
+    IDENT@97..100 "def"
+    WHITESPACE@100..101 " "
+    IDENT@101..106 "greet"
+    L_PAREN@106..107 "("
+    IDENT@107..111 "name"
+    R_PAREN@111..112 ")"
+    WHITESPACE@112..113 " "
+    L_CURLY@113..114 "{"
+    WHITESPACE@114..119 "\n    "
+    RETURN_KW@119..125 "return"
+    WHITESPACE@125..126 " "
+    IDENT@126..130 "name"
+    SEMICOLON@130..131 ";"
+    WHITESPACE@131..132 "\n"
+    R_CURLY@132..133 "}"
+  WHITESPACE@133..134 "\n"
+  ERROR@134..140
+    PUBLIC_KW@134..140 "public"
+  WHITESPACE@140..141 " "
+  BINDING_DECL@141..156
+    CONSTANT_KW@141..149 "constant"
+    WHITESPACE@149..150 " "
+    IDENT_PAT@150..151
+      NAME@150..151
+        IDENT@150..151 "a"
+    WHITESPACE@151..152 " "
+    EQ@152..153 "="
+    WHITESPACE@153..154 " "
+    LITERAL@154..155
+      INT_NUMBER@154..155 "1"
+    SEMICOLON@155..156 ";"
+  WHITESPACE@156..157 "\n"
+  ERROR@157..164
+    PRIVATE_KW@157..164 "private"
+  WHITESPACE@164..165 " "
+  BINDING_DECL@165..180
+    CONSTANT_KW@165..173 "constant"
+    WHITESPACE@173..174 " "
+    IDENT_PAT@174..175
+      NAME@174..175
+        IDENT@174..175 "b"
+    WHITESPACE@175..176 " "
+    EQ@176..177 "="
+    WHITESPACE@177..178 " "
+    LITERAL@178..179
+      INT_NUMBER@178..179 "2"
+    SEMICOLON@179..180 ";"
+  WHITESPACE@180..181 "\n"
+  ERROR@181..186
+    ASYNC_KW@181..186 "async"
+  WHITESPACE@186..187 " "
+  ERROR@187..205
+    IDENT@187..195 "function"
+    WHITESPACE@195..196 " "
+    IDENT@196..200 "load"
+    L_PAREN@200..201 "("
+    R_PAREN@201..202 ")"
+    WHITESPACE@202..203 " "
+    L_CURLY@203..204 "{"
+    R_CURLY@204..205 "}"
+  WHITESPACE@205..206 "\n"
+  ERROR@206..227
+    IDENT@206..215 "namespace"
+    WHITESPACE@215..216 " "
+    IDENT@216..219 "App"
+    DOT@219..220 "."
+    IDENT@220..226 "Models"
+    SEMICOLON@226..227 ";"
+  WHITESPACE@227..228 "\n"
+  BINDING_DECL@228..247
+    EXPORT_KW@228..234 "export"
+    WHITESPACE@234..235 " "
+    IDENT@235..240 "const"
+    WHITESPACE@240..241 " "
+    IDENT_PAT@241..242
+      NAME@241..242
+        IDENT@241..242 "c"
+    WHITESPACE@242..243 " "
+    EQ@243..244 "="
+    WHITESPACE@244..245 " "
+    LITERAL@245..246
+      INT_NUMBER@245..246 "3"
+    SEMICOLON@246..247 ";"
+  WHITESPACE@247..248 "\n"
+  ERROR@248..269
+    EXPORT_KW@248..254 "export"
+    WHITESPACE@254..255 " "
+    IDENT@255..262 "default"
+    WHITESPACE@262..263 " "
+    ERROR@263..268
+      IDENT@263..268 "greet"
+    SEMICOLON@268..269 ";"
+  WHITESPACE@269..270 "\n"
+  ERROR@270..286
+    EXPORT_KW@270..276 "export"
+    WHITESPACE@276..277 " "
+    L_CURLY@277..278 "{"
+    WHITESPACE@278..279 " "
+    IDENT@279..280 "a"
+    COMMA@280..281 ","
+    WHITESPACE@281..282 " "
+    IDENT@282..283 "b"
+    WHITESPACE@283..284 " "
+    R_CURLY@284..285 "}"
+    SEMICOLON@285..286 ";"
+  WHITESPACE@286..287 "\n"
+  BINDING_DECL@287..429
+    CONSTANT_KW@287..295 "constant"
+    WHITESPACE@295..296 " "
+    IDENT_PAT@296..297
+      NAME@296..297
+        IDENT@296..297 "f"
+    WHITESPACE@297..298 " "
+    EQ@298..299 "="
+    WHITESPACE@299..300 " "
+    LAMBDA_EXPR@300..428
+      PARAM_LIST@300..302
+        L_PAREN@300..301 "("
+        R_PAREN@301..302 ")"
+      WHITESPACE@302..303 " "
+      FAT_ARROW@303..305 "=>"
+      WHITESPACE@305..306 " "
+      BLOCK_EXPR@306..428
+        L_CURLY@306..307 "{"
+        WHITESPACE@307..312 "\n    "
+        ERROR@312..322
+          IDENT@312..316 "echo"
+          WHITESPACE@316..317 " "
+          STRING@317..321 "'hi'"
+          SEMICOLON@321..322 ";"
+        WHITESPACE@322..327 "\n    "
+        ERROR@327..368
+          IDENT@327..329 "do"
+          WHITESPACE@329..330 " "
+          L_CURLY@330..331 "{"
+          WHITESPACE@331..340 "\n        "
+          IDENT@340..344 "step"
+          L_PAREN@344..345 "("
+          R_PAREN@345..346 ")"
+          SEMICOLON@346..347 ";"
+          WHITESPACE@347..352 "\n    "
+          R_CURLY@352..353 "}"
+          WHITESPACE@353..354 " "
+          WHILE_KW@354..359 "while"
+          WHITESPACE@359..360 " "
+          L_PAREN@360..361 "("
+          IDENT@361..366 "going"
+          R_PAREN@366..367 ")"
+          SEMICOLON@367..368 ";"
+        WHITESPACE@368..373 "\n    "
+        ERROR@373..426
+          IDENT@373..380 "foreach"
+          WHITESPACE@380..381 " "
+          L_PAREN@381..382 "("
+          TYPE_VAR@382..388 "$items"
+          WHITESPACE@388..389 " "
+          AS_KW@389..391 "as"
+          WHITESPACE@391..392 " "
+          TYPE_VAR@392..397 "$item"
+          R_PAREN@397..398 ")"
+          WHITESPACE@398..399 " "
+          L_CURLY@399..400 "{"
+          WHITESPACE@400..409 "\n        "
+          IDENT@409..412 "use"
+          L_PAREN@412..413 "("
+          TYPE_VAR@413..418 "$item"
+          R_PAREN@418..419 ")"
+          SEMICOLON@419..420 ";"
+          WHITESPACE@420..425 "\n    "
+          R_CURLY@425..426 "}"
+        WHITESPACE@426..427 "\n"
+        R_CURLY@427..428 "}"
+    SEMICOLON@428..429 ";"
+  WHITESPACE@429..430 "\n"
+  BINDING_DECL@430..448
+    CONSTANT_KW@430..438 "constant"
+    WHITESPACE@438..439 " "
+    IDENT_PAT@439..443
+      NAME@439..443
+        IDENT@439..443 "last"
+    WHITESPACE@443..444 " "
+    EQ@444..445 "="
+    WHITESPACE@445..446 " "
+    LITERAL@446..447
+      INT_NUMBER@446..447 "1"
+    SEMICOLON@447..448 ";"
+  WHITESPACE@448..449 "\n"

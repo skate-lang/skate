@@ -79,7 +79,9 @@ fn statement_kind(p: &mut Parser<'_>) {
             m.complete(p, ERROR);
         }
         R_CURLY => p.err_and_bump("unmatched `}`"),
-        IDENT if habit_declaration(p) => {}
+        IDENT if habit_declaration(p, &mut None) => {}
+        IDENT if foreign_statement(p) => {}
+        kind if kind.is_reserved() && foreign_statement(p) => {}
         IDENT if p.nth_text(0) == "throw" && p.nth(1) != EQ => throw_habit(p),
         IDENT if p.nth_text(0) == "switch" && p.nth(1) == L_PAREN => switch_habit(p),
         _ if expressions::at_expr_start(p) => expr_stmt(p),
@@ -90,22 +92,49 @@ fn statement_kind(p: &mut Parser<'_>) {
 fn export(p: &mut Parser<'_>) {
     let m = p.start();
     p.bump(EXPORT_KW);
+    let mut export = Some(m);
     match p.current() {
-        TYPE_KW => type_decl(p, Some(m)),
-        CONSTANT_KW | MUTABLE_KW => binding_decl(p, Some(m)),
+        TYPE_KW => type_decl(p, export),
+        CONSTANT_KW | MUTABLE_KW => binding_decl(p, export),
+        // `export const x = …`: the habit is explained, and the
+        // declaration stays exported.
+        IDENT if habit_declaration(p, &mut export) => {}
         _ => {
-            p.error(
-                SyntaxError::new(
-                    "E0107",
+            // `export default …` and `export { … }` are whole statements
+            // from JavaScript: skip them once explained.
+            let skip = (p.at(IDENT) && p.nth_text(0) == "default") || p.at(L_CURLY);
+            let (message, note) = match p.current() {
+                IDENT if p.nth_text(0) == "default" => (
+                    "Skate has no default exports".to_string(),
+                    "Export the declaration by name, and import it by name: `export constant greet = …;`, then `import lib.greetings [greet];`.",
+                ),
+                L_CURLY => (
+                    "Skate exports declarations, not lists of names".to_string(),
+                    "Put `export` in front of each declaration to export: `export constant greet = …;`.",
+                ),
+                _ => (
                     format!(
                         "`export` must be followed by a declaration, found {}",
                         p.describe_current()
                     ),
+                    "Only `constant`, `mutable` and `type` declarations can be exported.",
+                ),
+            };
+            p.error(
+                SyntaxError::new(
+                    "E0107",
+                    message,
                     p.current_range(),
                     "expected `constant`, `mutable` or `type`",
                 )
-                .note("Only `constant`, `mutable` and `type` declarations can be exported."),
+                .note(note),
             );
+            if skip {
+                super::bump_group(p);
+                super::skip_to_statement_end(p);
+                p.eat(SEMICOLON);
+            }
+            let m = export.take().expect("the export marker");
             m.complete(p, ERROR);
         }
     }
@@ -113,7 +142,9 @@ fn export(p: &mut Parser<'_>) {
 
 /// `const x = …`, `let x = …`, `var x = …`, `function f(…)`: habits from
 /// other languages, parsed as the Skate declaration with an explanation.
-fn habit_declaration(p: &mut Parser<'_>) -> bool {
+/// `export` is the marker of a preceding `export`, taken when the habit
+/// is recognised.
+fn habit_declaration(p: &mut Parser<'_>, export: &mut Option<crate::parser::Marker>) -> bool {
     let word = p.nth_text(0);
     let followed_by_name = matches!(p.nth(1), IDENT | L_CURLY | L_BRACK);
     let (replacement, mechanical, note) = match word {
@@ -127,7 +158,7 @@ fn habit_declaration(p: &mut Parser<'_>) -> bool {
             false,
             "Skate uses `mutable` for bindings that can be reassigned and `constant` for those that can't. Pick `constant` if the value never changes.",
         ),
-        "function" if p.nth(1) == IDENT => (
+        "function" | "def" | "fn" | "func" if p.nth(1) == IDENT => (
             "constant",
             false,
             "Skate has no `function` keyword: functions are constants holding a lambda, `constant name = (params): ReturnType => { … };`.",
@@ -142,11 +173,11 @@ fn habit_declaration(p: &mut Parser<'_>) -> bool {
         format!("use `{replacement}`"),
     )
     .note(note);
-    if word == "function" {
-        // Rewriting a JavaScript function needs a person: explain, then skip
-        // it whole (up to the end of its body).
+    if replacement == "constant" && !mechanical {
+        // Rewriting a function needs a person: explain, then skip it whole
+        // (up to the end of its body).
         p.error(error);
-        let m = p.start();
+        let m = export.take().unwrap_or_else(|| p.start());
         while !p.at_eof() && !p.at(L_CURLY) && !p.at_any(STMT_RECOVERY) {
             p.bump_any();
         }
@@ -164,9 +195,113 @@ fn habit_declaration(p: &mut Parser<'_>) -> bool {
     );
     p.error(error);
     // The habit word stands where `constant`/`mutable` would.
-    let m = p.start();
+    let m = export.take().unwrap_or_else(|| p.start());
     p.bump(IDENT);
     binding_decl_after_keyword(p, m);
+    true
+}
+
+/// Statements from other languages that have no Skate counterpart to
+/// parse instead (`class`, `interface`, `enum`, `do`, `foreach`, `echo`,
+/// visibility and `async` keywords, namespaces): explained, then skipped
+/// or, for a keyword that only qualifies a declaration, removed.
+fn foreign_statement(p: &mut Parser<'_>) -> bool {
+    let word = p.nth_text(0);
+    let next = p.nth(1);
+    let declaration_follows = matches!(next, CONSTANT_KW | MUTABLE_KW | TYPE_KW);
+    let range = p.current_range();
+    let (message, note) = match word {
+        "class" if next == IDENT => (
+            "Skate has no classes",
+            "Declare the data with `type User = { … };` and the behaviour with functions taking it: `constant greet = (self: User): string => …;`.",
+        ),
+        "interface" | "struct" if next == IDENT => (
+            "Skate declares shapes with `type`",
+            "Write `type User = { id: integer, name: string };`: fields are separated by `,`, and the declaration ends with `;`.",
+        ),
+        "enum" if next == IDENT => (
+            "Skate has no `enum`: use a union of literals",
+            "Write `type Role = 'admin' | 'member';`.",
+        ),
+        "do" if next == L_CURLY => (
+            "Skate has no `do … while` loop",
+            "Write `while (condition) { … }`; if the body must run at least once, run it once before the loop.",
+        ),
+        "foreach" if next == L_PAREN => (
+            "Skate has no `foreach`",
+            "Loop with `for (constant item in items) { … }`.",
+        ),
+        "namespace" | "package" | "module" if next == IDENT => (
+            "Skate has no namespaces: a file is the unit",
+            "A file's path from the source root is its name for imports: `src/lib/users.sk8` is `lib.users`.",
+        ),
+        "echo" | "print" if expressions::at_expr_start_after(p) => (
+            "Skate has no `echo`",
+            "A web handler returns a `Response` (`Response.html(…)`, `Response.json(…)`) instead of printing.",
+        ),
+        "public" | "private" | "protected" | "final" => {
+            let replacement = if word == "public" { "export " } else { "" };
+            let mut error = SyntaxError::new(
+                "E0104",
+                format!("Skate has no `{word}`"),
+                range.clone(),
+                "visibility keyword",
+            )
+            .note("`export` makes a declaration importable from other files; everything else is private to its file.");
+            if declaration_follows {
+                let end = p.nth_range(1).start;
+                let message = if word == "public" {
+                    "use `export`"
+                } else {
+                    "remove it"
+                };
+                error = error.fix(message, range.start..end, replacement, true);
+            }
+            p.error(error);
+            let m = p.start();
+            p.bump_any();
+            m.complete(p, ERROR);
+            statement_kind(p);
+            return true;
+        }
+        "async" if declaration_follows || matches!(next, L_PAREN | IDENT) => {
+            let end = p.nth_range(1).start;
+            p.error(
+                SyntaxError::new(
+                    "E0104",
+                    "Skate has no `async` functions",
+                    range.clone(),
+                    "remove `async`",
+                )
+                .note("Functions run to completion; I/O goes through handles, and work runs in parallel with `parallel`.")
+                .fix("remove `async`", range.start..end, "", true),
+            );
+            let m = p.start();
+            p.bump_any();
+            m.complete(p, ERROR);
+            statement_kind(p);
+            return true;
+        }
+        _ => return false,
+    };
+    p.error(SyntaxError::new("E0104", message, range, "not Skate").note(note));
+    // Skip the construct: up to and including its `{ … }` body (and a
+    // `do`'s trailing `while (…)`), or to the end of the statement.
+    let m = p.start();
+    while !p.at_eof() && !p.at_any(&[L_CURLY, SEMICOLON]) && !p.at_any(super::STMT_RECOVERY) {
+        super::bump_group(p);
+    }
+    if p.at(L_CURLY) {
+        super::bump_group(p);
+        if word == "do" && p.at(WHILE_KW) {
+            p.bump(WHILE_KW);
+            if p.at(L_PAREN) {
+                super::bump_group(p);
+            }
+        }
+    }
+    p.eat(SEMICOLON);
+    m.complete(p, ERROR);
     true
 }
 

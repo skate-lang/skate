@@ -57,6 +57,12 @@ pub(super) fn at_expr_start(p: &Parser<'_>) -> bool {
     p.at_any(EXPR_FIRST)
 }
 
+/// Whether the token after the current one starts an expression without
+/// making the current one a call (`echo 'hi'`, not `print('hi')`).
+pub(super) fn at_expr_start_after(p: &Parser<'_>) -> bool {
+    EXPR_FIRST.contains(&p.nth(1)) && p.nth(1) != L_PAREN
+}
+
 /// The result of parsing an expression: its node and, if its top level is
 /// an unparenthesised binary operator, that operator (for the rules about
 /// mixing operators).
