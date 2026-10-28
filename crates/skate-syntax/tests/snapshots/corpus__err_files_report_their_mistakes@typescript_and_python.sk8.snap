@@ -1,0 +1,365 @@
+---
+source: crates/skate-syntax/tests/corpus.rs
+expression: "format!(\"{diagnostics}\\n----- tree -----\\n{}\", parse.debug_tree())"
+input_file: corpus/err/typescript_and_python.sk8
+---
+error[E0144]: type variables start with `$`: write `$T`
+  ╭▸ typescript_and_python.sk8:1:11
+  │
+1 │ type Page<T> = { items: T[] };
+  │           ━ missing `$`
+  │
+  ╰ note: A type variable is written `$Item` where it's declared and wherever it's used.
+help: add `$`
+  ╭╴
+1 │ type Page<$T> = { items: T[] };
+  ╰╴          +
+
+error[E0144]: Skate fields have no `readonly`
+  ╭▸ typescript_and_python.sk8:3:5
+  │
+3 │     readonly id: integer,
+  │     ━━━━━━━━ remove `readonly`
+  │
+  ╰ note: Skate values never change in place behind your back: a binding that isn't `mutable` can't be changed at all.
+help: remove `readonly` (`skate fix` can apply this)
+  ╭╴
+3 -     readonly id: integer,
+3 +     id: integer,
+  ╰╴
+
+error[E0144]: optional fields are written `name: T | null`, not `name?: T`
+  ╭▸ typescript_and_python.sk8:4:13
+  │
+4 │     nickname?: string,
+  │             ━ use `| null`
+  │
+  ╰ note: The field is still always present: give it `null` when there's no value.
+help: use `| null` (`skate fix` can apply this)
+  ╭╴
+4 -     nickname?: string,
+4 +     nickname: string | null,
+  ╰╴
+
+error[E0144]: optional types are written `T | null`, not `T?`
+  ╭▸ typescript_and_python.sk8:5:18
+  │
+5 │     email: string?,
+  │                  ━ use `| null`
+  ╰╴
+help: use `| null` (`skate fix` can apply this)
+  ╭╴
+5 -     email: string?,
+5 +     email: string | null,
+  ╰╴
+
+error[E0105]: `type` is a keyword and can't be used as a name
+  ╭▸ typescript_and_python.sk8:7:10
+  │
+7 │ constant type = 1;
+  │          ━━━━ keyword
+  │
+  ╰ note: Keywords may still be used after `.` and as object keys: `routes.match`, `{ type: 'card' }`.
+
+error[E0105]: `match` is a keyword and can't be used as a name
+  ╭▸ typescript_and_python.sk8:8:15
+  │
+8 │ constant f = (match: string) => match;
+  │               ━━━━━ keyword
+  │
+  ╰ note: Keywords may still be used after `.` and as object keys: `routes.match`, `{ type: 'card' }`.
+
+error[E0100]: the value after `match` must be in parentheses
+  ╭▸ typescript_and_python.sk8:8:38
+  │
+8 │ constant f = (match: string) => match;
+  │                                      ━ expected `(`
+  │
+  ╰ note: Write `match (value) { … }`.
+
+error[E0104]: Skate has no `async`
+  ╭▸ typescript_and_python.sk8:9:14
+  │
+9 │ constant g = async () => {
+  │              ━━━━━ remove `async`
+  │
+  ╰ note: Functions run to completion and return their value directly; I/O goes through handles, and work runs in parallel with `parallel`.
+help: remove `async` (`skate fix` can apply this)
+  ╭╴
+9 - constant g = async () => {
+9 + constant g = () => {
+  ╰╴
+
+error[E0104]: Skate has no `await`
+   ╭▸ typescript_and_python.sk8:10:21
+   │
+10 │     constant user = await load();
+   │                     ━━━━━ remove `await`
+   │
+   ╰ note: Functions run to completion and return their value directly; I/O goes through handles, and work runs in parallel with `parallel`.
+help: remove `await` (`skate fix` can apply this)
+   ╭╴
+10 -     constant user = await load();
+10 +     constant user = load();
+   ╰╴
+
+error[E0132]: Skate's `for` loop is `for (constant item in items) { … }`
+   ╭▸ typescript_and_python.sk8:11:9
+   │
+11 │     for item in items:
+   │         ━━━━ needs `(constant …)`
+   │
+   ╰ note: The loop header goes in parentheses with `constant` or `mutable`, and the body in braces.
+
+error[E0101]: missing `;` at the end of the statement
+   ╭▸ typescript_and_python.sk8:12:18
+   │
+12 │         use(item)
+   │                  ━ expected `;` here
+   │
+   ╰ note: Every statement in Skate ends with `;`, including declarations whose value ends in `}`.
+help: add `;` (`skate fix` can apply this)
+   ╭╴
+12 │         use(item);
+   ╰╴                 +
+
+error[E0101]: expected `;` or an operator before the keyword `typeof`
+   ╭▸ typescript_and_python.sk8:13:12
+   │
+13 │     return typeof user;
+   │            ━━━━━━ can't follow what comes before it
+   │
+   ╰ note: `typeof` is reserved for a future type utility.
+
+error[E0100]: unmatched `}`
+   ╭▸ typescript_and_python.sk8:15:1
+   │
+15 │ }
+   ╰╴━ no `{` for this to close
+
+
+----- tree -----
+SOURCE_FILE@0..325
+  TYPE_DECL@0..30
+    TYPE_KW@0..4 "type"
+    WHITESPACE@4..5 " "
+    NAME@5..9
+      IDENT@5..9 "Page"
+    GENERIC_PARAM_LIST@9..12
+      LT@9..10 "<"
+      GENERIC_PARAM@10..11
+        IDENT@10..11 "T"
+      GT@11..12 ">"
+    WHITESPACE@12..13 " "
+    EQ@13..14 "="
+    WHITESPACE@14..15 " "
+    RECORD_TYPE@15..29
+      L_CURLY@15..16 "{"
+      WHITESPACE@16..17 " "
+      RECORD_TYPE_FIELD@17..27
+        NAME@17..22
+          IDENT@17..22 "items"
+        TYPE_ANNOTATION@22..27
+          COLON@22..23 ":"
+          WHITESPACE@23..24 " "
+          ARRAY_TYPE@24..27
+            PATH_TYPE@24..25
+              NAME_REF@24..25
+                IDENT@24..25 "T"
+            L_BRACK@25..26 "["
+            R_BRACK@26..27 "]"
+      WHITESPACE@27..28 " "
+      R_CURLY@28..29 "}"
+    SEMICOLON@29..30 ";"
+  WHITESPACE@30..31 "\n"
+  TYPE_DECL@31..116
+    TYPE_KW@31..35 "type"
+    WHITESPACE@35..36 " "
+    NAME@36..40
+      IDENT@36..40 "User"
+    WHITESPACE@40..41 " "
+    EQ@41..42 "="
+    WHITESPACE@42..43 " "
+    RECORD_TYPE@43..115
+      L_CURLY@43..44 "{"
+      WHITESPACE@44..49 "\n    "
+      RECORD_TYPE_FIELD@49..69
+        ERROR@49..57
+          IDENT@49..57 "readonly"
+        WHITESPACE@57..58 " "
+        NAME@58..60
+          IDENT@58..60 "id"
+        TYPE_ANNOTATION@60..69
+          COLON@60..61 ":"
+          WHITESPACE@61..62 " "
+          PATH_TYPE@62..69
+            NAME_REF@62..69
+              IDENT@62..69 "integer"
+      COMMA@69..70 ","
+      WHITESPACE@70..75 "\n    "
+      RECORD_TYPE_FIELD@75..92
+        NAME@75..83
+          IDENT@75..83 "nickname"
+        ERROR@83..84
+          QUESTION@83..84 "?"
+        TYPE_ANNOTATION@84..92
+          COLON@84..85 ":"
+          WHITESPACE@85..86 " "
+          PATH_TYPE@86..92
+            NAME_REF@86..92
+              IDENT@86..92 "string"
+      COMMA@92..93 ","
+      WHITESPACE@93..98 "\n    "
+      RECORD_TYPE_FIELD@98..112
+        NAME@98..103
+          IDENT@98..103 "email"
+        TYPE_ANNOTATION@103..112
+          COLON@103..104 ":"
+          WHITESPACE@104..105 " "
+          PATH_TYPE@105..111
+            NAME_REF@105..111
+              IDENT@105..111 "string"
+          ERROR@111..112
+            QUESTION@111..112 "?"
+      COMMA@112..113 ","
+      WHITESPACE@113..114 "\n"
+      R_CURLY@114..115 "}"
+    SEMICOLON@115..116 ";"
+  WHITESPACE@116..117 "\n"
+  BINDING_DECL@117..135
+    CONSTANT_KW@117..125 "constant"
+    WHITESPACE@125..126 " "
+    IDENT_PAT@126..130
+      NAME@126..130
+        TYPE_KW@126..130 "type"
+    WHITESPACE@130..131 " "
+    EQ@131..132 "="
+    WHITESPACE@132..133 " "
+    LITERAL@133..134
+      INT_NUMBER@133..134 "1"
+    SEMICOLON@134..135 ";"
+  WHITESPACE@135..136 "\n"
+  BINDING_DECL@136..174
+    CONSTANT_KW@136..144 "constant"
+    WHITESPACE@144..145 " "
+    IDENT_PAT@145..146
+      NAME@145..146
+        IDENT@145..146 "f"
+    WHITESPACE@146..147 " "
+    EQ@147..148 "="
+    WHITESPACE@148..149 " "
+    LAMBDA_EXPR@149..173
+      PARAM_LIST@149..164
+        L_PAREN@149..150 "("
+        PARAM@150..163
+          IDENT_PAT@150..155
+            NAME@150..155
+              MATCH_KW@150..155 "match"
+          TYPE_ANNOTATION@155..163
+            COLON@155..156 ":"
+            WHITESPACE@156..157 " "
+            PATH_TYPE@157..163
+              NAME_REF@157..163
+                IDENT@157..163 "string"
+        R_PAREN@163..164 ")"
+      WHITESPACE@164..165 " "
+      FAT_ARROW@165..167 "=>"
+      WHITESPACE@167..168 " "
+      MATCH_EXPR@168..173
+        MATCH_KW@168..173 "match"
+    SEMICOLON@173..174 ";"
+  WHITESPACE@174..175 "\n"
+  BINDING_DECL@175..303
+    CONSTANT_KW@175..183 "constant"
+    WHITESPACE@183..184 " "
+    IDENT_PAT@184..185
+      NAME@184..185
+        IDENT@184..185 "g"
+    WHITESPACE@185..186 " "
+    EQ@186..187 "="
+    WHITESPACE@187..188 " "
+    ERROR@188..193
+      ASYNC_KW@188..193 "async"
+    WHITESPACE@193..194 " "
+    LAMBDA_EXPR@194..302
+      PARAM_LIST@194..196
+        L_PAREN@194..195 "("
+        R_PAREN@195..196 ")"
+      WHITESPACE@196..197 " "
+      FAT_ARROW@197..199 "=>"
+      WHITESPACE@199..200 " "
+      BLOCK_EXPR@200..302
+        L_CURLY@200..201 "{"
+        WHITESPACE@201..206 "\n    "
+        BINDING_DECL@206..235
+          CONSTANT_KW@206..214 "constant"
+          WHITESPACE@214..215 " "
+          IDENT_PAT@215..219
+            NAME@215..219
+              IDENT@215..219 "user"
+          WHITESPACE@219..220 " "
+          EQ@220..221 "="
+          WHITESPACE@221..222 " "
+          ERROR@222..227
+            AWAIT_KW@222..227 "await"
+          WHITESPACE@227..228 " "
+          CALL_EXPR@228..234
+            NAME_REF@228..232
+              IDENT@228..232 "load"
+            ARG_LIST@232..234
+              L_PAREN@232..233 "("
+              R_PAREN@233..234 ")"
+          SEMICOLON@234..235 ";"
+        WHITESPACE@235..240 "\n    "
+        FOR_STMT@240..258
+          FOR_KW@240..243 "for"
+          WHITESPACE@243..244 " "
+          ERROR@244..258
+            IDENT@244..248 "item"
+            WHITESPACE@248..249 " "
+            IN_KW@249..251 "in"
+            WHITESPACE@251..252 " "
+            IDENT@252..257 "items"
+            COLON@257..258 ":"
+        WHITESPACE@258..267 "\n        "
+        EXPR_STMT@267..276
+          CALL_EXPR@267..276
+            NAME_REF@267..270
+              IDENT@267..270 "use"
+            ARG_LIST@270..276
+              L_PAREN@270..271 "("
+              NAME_REF@271..275
+                IDENT@271..275 "item"
+              R_PAREN@275..276 ")"
+        WHITESPACE@276..281 "\n    "
+        EXPR_STMT@281..287
+          RETURN_EXPR@281..287
+            RETURN_KW@281..287 "return"
+        WHITESPACE@287..288 " "
+        ERROR@288..294
+          TYPEOF_KW@288..294 "typeof"
+        WHITESPACE@294..295 " "
+        EXPR_STMT@295..300
+          NAME_REF@295..299
+            IDENT@295..299 "user"
+          SEMICOLON@299..300 ";"
+        WHITESPACE@300..301 "\n"
+        R_CURLY@301..302 "}"
+    SEMICOLON@302..303 ";"
+  WHITESPACE@303..304 "\n"
+  ERROR@304..305
+    R_CURLY@304..305 "}"
+  WHITESPACE@305..306 "\n"
+  BINDING_DECL@306..324
+    CONSTANT_KW@306..314 "constant"
+    WHITESPACE@314..315 " "
+    IDENT_PAT@315..319
+      NAME@315..319
+        IDENT@315..319 "last"
+    WHITESPACE@319..320 " "
+    EQ@320..321 "="
+    WHITESPACE@321..322 " "
+    LITERAL@322..323
+      INT_NUMBER@322..323 "1"
+    SEMICOLON@323..324 ";"
+  WHITESPACE@324..325 "\n"

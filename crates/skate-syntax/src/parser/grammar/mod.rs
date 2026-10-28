@@ -47,6 +47,25 @@ fn name(p: &mut Parser<'_>) -> bool {
         reserved_word_as_name(p, NAME);
         return true;
     }
+    // A keyword where a name is being declared (`constant type = 1;`,
+    // `(match: string)`): report it and carry on as if it were a name.
+    if p.current().is_keyword() && matches!(p.nth(1), EQ | COLON | COMMA | R_PAREN | IN_KW | AS_KW)
+    {
+        let word = p.nth_text(0);
+        p.error(
+            SyntaxError::new(
+                "E0105",
+                format!("`{word}` is a keyword and can't be used as a name"),
+                p.current_range(),
+                "keyword",
+            )
+            .note("Keywords may still be used after `.` and as object keys: `routes.match`, `{ type: 'card' }`."),
+        );
+        let m = p.start();
+        p.bump_any();
+        m.complete(p, NAME);
+        return true;
+    }
     false
 }
 
@@ -65,9 +84,9 @@ fn name_or_keyword(p: &mut Parser<'_>, kind: SyntaxKind) -> bool {
     false
 }
 
-fn reserved_word_as_name(p: &mut Parser<'_>, kind: SyntaxKind) {
-    let word = p.nth_text(0).to_string();
-    let advice = match word.as_str() {
+/// What to say about a reserved word, wherever it turns up.
+pub(crate) fn reserved_advice(word: &str) -> &'static str {
+    match word {
         "class" => "Skate has no classes: declare data with `type` and behaviour with functions.",
         "new" => "Construct values with the type name: `User(…)`, not `new User(…)`.",
         "public" | "private" | "protected" | "final" => {
@@ -78,7 +97,12 @@ fn reserved_word_as_name(p: &mut Parser<'_>, kind: SyntaxKind) {
         "where" => "`where` is reserved for constrained types.",
         "elseif" | "elif" => "Write `else if`.",
         _ => "Reserved words can't be used as names.",
-    };
+    }
+}
+
+fn reserved_word_as_name(p: &mut Parser<'_>, kind: SyntaxKind) {
+    let word = p.nth_text(0).to_string();
+    let advice = reserved_advice(&word);
     p.error(
         SyntaxError::new(
             "E0105",
@@ -145,15 +169,21 @@ fn semicolon(p: &mut Parser<'_>, errors_before: usize) {
     // split the line, so say what's there instead.
     let same_line = !p.text_at(at.end..p.current_range().start).contains('\n');
     if same_line && !p.at_any(&[R_CURLY, EOF]) && !p.at_any(STATEMENT_KEYWORDS) {
-        p.error(
-            SyntaxError::new(
-                "E0101",
-                format!("expected `;` or an operator before {}", p.describe_current()),
-                p.current_range(),
-                "can't follow what comes before it",
-            )
-            .note("Two things on one line need an operator between them, or a `;` if they're separate statements."),
+        let mut error = SyntaxError::new(
+            "E0101",
+            format!(
+                "expected `;` or an operator before {}",
+                p.describe_current()
+            ),
+            p.current_range(),
+            "can't follow what comes before it",
         );
+        error = if p.current().is_reserved() {
+            error.note(reserved_advice(p.nth_text(0)))
+        } else {
+            error.note("Two things on one line need an operator between them, or a `;` if they're separate statements.")
+        };
+        p.error(error);
         return;
     }
     p.error(

@@ -78,7 +78,17 @@ fn statement_kind(p: &mut Parser<'_>) {
             p.bump(SEMICOLON);
             m.complete(p, ERROR);
         }
-        R_CURLY => p.err_and_bump("unmatched `}`"),
+        R_CURLY => {
+            p.error(SyntaxError::new(
+                "E0100",
+                "unmatched `}`",
+                p.current_range(),
+                "no `{` for this to close",
+            ));
+            let m = p.start();
+            p.bump(R_CURLY);
+            m.complete(p, ERROR);
+        }
         IDENT if p.nth_text(0) == "from" && p.nth(1) == IDENT => python_import(p),
         IDENT if habit_declaration(p, &mut None) => {}
         IDENT if foreign_statement(p) => {}
@@ -536,6 +546,24 @@ fn type_decl(p: &mut Parser<'_>, export: Option<crate::parser::Marker>) {
     if p.at(LT) {
         let params = p.start();
         delimited(p, LT, GT, "type variable", |p| {
+            if p.at(IDENT) {
+                // TypeScript's `type Page<T>`.
+                let at = p.current_range().start;
+                p.error(
+                    SyntaxError::new(
+                        "E0144",
+                        format!("type variables start with `$`: write `${}`", p.nth_text(0)),
+                        p.current_range(),
+                        "missing `$`",
+                    )
+                    .note("A type variable is written `$Item` where it's declared and wherever it's used.")
+                    .fix("add `$`", at..at, "$", false),
+                );
+                let param = p.start();
+                p.bump(IDENT);
+                param.complete(p, GENERIC_PARAM);
+                return true;
+            }
             if !p.at(TYPE_VAR) {
                 return false;
             }
@@ -788,6 +816,35 @@ fn loop_keyword_habit(p: &mut Parser<'_>) {
 fn for_stmt(p: &mut Parser<'_>) {
     let m = p.start();
     p.bump(FOR_KW);
+    if p.at(IDENT) && p.nth(1) == IN_KW {
+        // Python's `for item in items:`.
+        p.error(
+            SyntaxError::new(
+                "E0132",
+                "Skate's `for` loop is `for (constant item in items) { … }`",
+                p.current_range(),
+                "needs `(constant …)`",
+            )
+            .note("The loop header goes in parentheses with `constant` or `mutable`, and the body in braces."),
+        );
+        // Skip the header: the rest of its line, or up to a `{`.
+        let junk = p.start();
+        loop {
+            super::bump_group(p);
+            let next_line = p
+                .text_at(p.after_previous().end..p.current_range().start)
+                .contains('\n');
+            if p.at_eof() || p.at(L_CURLY) || next_line {
+                break;
+            }
+        }
+        junk.complete(p, ERROR);
+        if p.at(L_CURLY) {
+            block_expr(p);
+        }
+        m.complete(p, FOR_STMT);
+        return;
+    }
     if !p.at(L_PAREN) {
         p.error_expected("`(` after `for`");
     } else if is_c_style_for(p) {

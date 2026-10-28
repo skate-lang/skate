@@ -24,6 +24,22 @@ pub(super) fn ty(p: &mut Parser<'_>) -> bool {
     let Some(first) = postfix_type(p) else {
         return false;
     };
+    // TypeScript's `string?`, touching the type.
+    if p.at(QUESTION) && p.after_previous().end == p.current_range().start {
+        let range = p.current_range();
+        p.error(
+            SyntaxError::new(
+                "E0144",
+                "optional types are written `T | null`, not `T?`",
+                range.clone(),
+                "use `| null`",
+            )
+            .fix("use `| null`", range, " | null", true),
+        );
+        let m = p.start();
+        p.bump(QUESTION);
+        m.complete(p, ERROR);
+    }
     if p.at(PIPE) {
         let m = first.precede(p);
         while p.eat(PIPE) {
@@ -128,11 +144,51 @@ fn record_type_body(p: &mut Parser<'_>) {
     delimited(p, L_CURLY, R_CURLY, "record field", |p| {
         let field = p.start();
         p.eat(CONSTANT_KW);
+        // TypeScript's `readonly id: integer`.
+        if p.at(IDENT) && p.nth_text(0) == "readonly" && matches!(p.nth(1), IDENT | QUESTION) {
+            let range = p.current_range().start..p.nth_range(1).start;
+            p.error(
+                SyntaxError::new(
+                    "E0144",
+                    "Skate fields have no `readonly`",
+                    p.current_range(),
+                    "remove `readonly`",
+                )
+                .note("Skate values never change in place behind your back: a binding that isn't `mutable` can't be changed at all.")
+                .fix("remove `readonly`", range, "", true),
+            );
+            let m = p.start();
+            p.bump(IDENT);
+            m.complete(p, ERROR);
+        }
         if !name_or_keyword(p, NAME) {
             field.abandon(p);
             return false;
         }
+        // TypeScript's `name?: string`.
+        let optional = (p.at(QUESTION) && p.nth(1) == COLON).then(|| p.current_range());
+        if optional.is_some() {
+            let m = p.start();
+            p.bump(QUESTION);
+            m.complete(p, ERROR);
+        }
         opt_type_annotation(p);
+        if let Some(question) = optional {
+            let end = p.after_previous().end;
+            let mut error = SyntaxError::new(
+                "E0144",
+                "optional fields are written `name: T | null`, not `name?: T`",
+                question.clone(),
+                "use `| null`",
+            )
+            .note("The field is still always present: give it `null` when there's no value.");
+            error.fixes.push(crate::error::Fix {
+                message: "use `| null`".to_string(),
+                edits: vec![(question, String::new()), (end..end, " | null".to_string())],
+                mechanical: true,
+            });
+            p.error(error);
+        }
         field.complete(p, RECORD_TYPE_FIELD);
         true
     });

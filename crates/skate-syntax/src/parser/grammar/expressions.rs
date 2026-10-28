@@ -356,6 +356,14 @@ fn prefix_or_primary(p: &mut Parser<'_>) -> Option<Parsed> {
             m.complete(p, PREFIX_EXPR)
         }
         BANG => not_habit(p),
+        // `await load()`, `async () => …`: dropped, with an explanation.
+        kind if kind.is_reserved()
+            && matches!(p.nth_text(0), "await" | "async")
+            && EXPR_FIRST.contains(&p.nth(1)) =>
+        {
+            async_habit(p);
+            return prefix_or_primary(p);
+        }
         IDENT if p.nth_text(0) == "not" && at_expr_start_after(p) => not_habit(p),
         NEW_KW => new_habit(p),
         RETURN_KW | FAIL_KW => {
@@ -1259,6 +1267,26 @@ fn foreign_operator_habit(p: &mut Parser<'_>, foreign: ForeignOperator) {
         .note(foreign.note)
         .fix(format!("use `{skate}`"), range, skate, foreign.mechanical),
     );
+}
+
+/// `await` or `async` before an expression: Skate has no async functions.
+fn async_habit(p: &mut Parser<'_>) {
+    let range = p.current_range();
+    let word = p.nth_text(0);
+    let removed = range.start..p.nth_range(1).start;
+    p.error(
+        SyntaxError::new(
+            "E0104",
+            format!("Skate has no `{word}`"),
+            range,
+            format!("remove `{word}`"),
+        )
+        .note("Functions run to completion and return their value directly; I/O goes through handles, and work runs in parallel with `parallel`.")
+        .fix(format!("remove `{word}`"), removed, "", true),
+    );
+    let m = p.start();
+    p.bump_any();
+    m.complete(p, ERROR);
 }
 
 /// `user->name`, `User::create()`: Skate uses `.` for both.

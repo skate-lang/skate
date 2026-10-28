@@ -212,12 +212,16 @@ impl<'t> Parser<'t> {
         } else {
             self.current_range()
         };
-        self.error(SyntaxError::new(
+        let mut error = SyntaxError::new(
             "E0100",
             format!("expected {what}, found {found}"),
             range,
             format!("expected {what}"),
-        ));
+        );
+        if self.current().is_reserved() {
+            error = error.note(grammar::reserved_advice(self.nth_text(0)));
+        }
+        self.error(error);
     }
 
     /// A short description of the current token for messages.
