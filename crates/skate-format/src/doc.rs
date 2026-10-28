@@ -1,0 +1,237 @@
+//! A small pretty-printing document language and its printer, in the
+//! style of Wadler's "prettier printer" (as used by Prettier, Ruff and
+//! Biome).
+//!
+//! A [`Doc`] describes text with optional line breaks. A [`Doc::Group`] is
+//! printed on one line if it fits in the remaining width, otherwise its
+//! line breaks become newlines. A hard line always breaks, and so forces
+//! every group around it to break too.
+
+/// Maximum line width the printer aims for.
+pub const WIDTH: usize = 100;
+
+/// Spaces per indentation level.
+pub const INDENT: usize = 4;
+
+#[derive(Debug, Clone)]
+pub enum Doc {
+    Text(String),
+    /// A space when the enclosing group is flat, a newline when it breaks.
+    Line,
+    /// Nothing when flat, a newline when broken.
+    SoftLine,
+    /// Always a newline.
+    HardLine,
+    /// Printed flat if it fits, broken otherwise.
+    Group(Vec<Doc>),
+    /// Contents indented one level (applies after line breaks inside).
+    Indent(Vec<Doc>),
+    /// Text that appears only when the enclosing group breaks (trailing
+    /// commas).
+    IfBreak(&'static str),
+    /// Text printed at the end of the current line, just before the next
+    /// newline: trailing comments. Forces the enclosing group to break, so
+    /// the comment really ends its line.
+    LineSuffix(String),
+    Concat(Vec<Doc>),
+}
+
+pub fn text(text: impl Into<String>) -> Doc {
+    Doc::Text(text.into())
+}
+
+pub fn group(docs: Vec<Doc>) -> Doc {
+    Doc::Group(docs)
+}
+
+pub fn indent(docs: Vec<Doc>) -> Doc {
+    Doc::Indent(docs)
+}
+
+pub fn concat(docs: Vec<Doc>) -> Doc {
+    Doc::Concat(docs)
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Mode {
+    Flat,
+    Break,
+}
+
+/// Prints a document to a string. Trailing spaces at line ends are
+/// removed.
+pub fn print(doc: &Doc) -> String {
+    let mut out = String::new();
+    let mut column = 0;
+    let mut suffixes: Vec<String> = Vec::new();
+    // A stack of (indent, mode, doc) still to print, last on top.
+    let mut stack: Vec<(usize, Mode, &Doc)> = vec![(0, Mode::Break, doc)];
+    while let Some((indent_level, mode, doc)) = stack.pop() {
+        match doc {
+            Doc::Text(text) => {
+                out.push_str(text);
+                column = match text.rfind('\n') {
+                    Some(newline) => text.len() - newline - 1,
+                    None => column + text.chars().count(),
+                };
+            }
+            Doc::Line | Doc::SoftLine if mode == Mode::Flat => {
+                if matches!(doc, Doc::Line) {
+                    out.push(' ');
+                    column += 1;
+                }
+            }
+            Doc::Line | Doc::SoftLine | Doc::HardLine => {
+                for suffix in suffixes.drain(..) {
+                    out.push_str(&suffix);
+                }
+                trim_trailing_spaces(&mut out);
+                out.push('\n');
+                out.push_str(&" ".repeat(indent_level));
+                column = indent_level;
+            }
+            Doc::IfBreak(text) => {
+                if mode == Mode::Break {
+                    out.push_str(text);
+                    column += text.chars().count();
+                }
+            }
+            Doc::LineSuffix(text) => suffixes.push(text.clone()),
+            Doc::Concat(docs) => {
+                for doc in docs.iter().rev() {
+                    stack.push((indent_level, mode, doc));
+                }
+            }
+            Doc::Indent(docs) => {
+                for doc in docs.iter().rev() {
+                    stack.push((indent_level + INDENT, mode, doc));
+                }
+            }
+            Doc::Group(docs) => {
+                let flat = mode == Mode::Flat || fits(docs, WIDTH.saturating_sub(column), &stack);
+                let mode = if flat { Mode::Flat } else { Mode::Break };
+                for doc in docs.iter().rev() {
+                    stack.push((indent_level, mode, doc));
+                }
+            }
+        }
+    }
+    for suffix in suffixes {
+        out.push_str(&suffix);
+    }
+    trim_trailing_spaces(&mut out);
+    out
+}
+
+fn trim_trailing_spaces(out: &mut String) {
+    let trimmed = out.trim_end_matches(' ').len();
+    out.truncate(trimmed);
+}
+
+/// Whether `docs`, printed flat, fit in `width` columns, followed by the
+/// rest of the current line from `rest` (in its own modes).
+fn fits(docs: &[Doc], width: usize, rest: &[(usize, Mode, &Doc)]) -> bool {
+    let mut remaining = width as isize;
+    // Entries carry whether they come from the rest of the line (after the
+    // group being measured): a trailing comment there doesn't force this
+    // group to break.
+    let mut stack: Vec<(Mode, &Doc, bool)> = docs
+        .iter()
+        .rev()
+        .map(|doc| (Mode::Flat, doc, false))
+        .collect();
+    let mut rest = rest.iter().rev();
+    loop {
+        let (mode, doc, in_rest) = match stack.pop() {
+            Some(entry) => entry,
+            None => match rest.next() {
+                // Only the rest of the current line matters.
+                Some(&(_, mode, doc)) => (mode, doc, true),
+                None => return true,
+            },
+        };
+        match doc {
+            Doc::Text(text) => {
+                if text.contains('\n') {
+                    return in_rest && remaining >= 0;
+                }
+                remaining -= text.chars().count() as isize;
+            }
+            Doc::Line if mode == Mode::Flat => remaining -= 1,
+            Doc::SoftLine if mode == Mode::Flat => {}
+            Doc::HardLine => return (in_rest || mode == Mode::Break) && remaining >= 0,
+            Doc::Line | Doc::SoftLine => return remaining >= 0,
+            Doc::IfBreak(text) => {
+                if mode == Mode::Break {
+                    remaining -= text.chars().count() as isize;
+                }
+            }
+            Doc::LineSuffix(_) => {
+                if !in_rest {
+                    return false;
+                }
+            }
+            Doc::Concat(docs) | Doc::Indent(docs) => {
+                for doc in docs.iter().rev() {
+                    stack.push((mode, doc, in_rest));
+                }
+            }
+            // A group still to be decided is measured flat.
+            Doc::Group(docs) => {
+                for doc in docs.iter().rev() {
+                    stack.push((Mode::Flat, doc, in_rest));
+                }
+            }
+        }
+        if remaining < 0 {
+            return false;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn list(items: &[&str]) -> Doc {
+        let mut inner = vec![Doc::SoftLine];
+        for (i, item) in items.iter().enumerate() {
+            if i > 0 {
+                inner.push(text(","));
+                inner.push(Doc::Line);
+            }
+            inner.push(text(*item));
+        }
+        inner.push(Doc::IfBreak(","));
+        group(vec![text("["), indent(inner), Doc::SoftLine, text("]")])
+    }
+
+    #[test]
+    fn short_group_stays_flat() {
+        assert_eq!(print(&list(&["a", "b", "c"])), "[a, b, c]");
+    }
+
+    #[test]
+    fn long_group_breaks_with_trailing_comma() {
+        let long = "x".repeat(60);
+        let printed = print(&list(&[&long, &long]));
+        assert_eq!(printed, format!("[\n    {long},\n    {long},\n]"));
+    }
+
+    #[test]
+    fn hard_line_forces_the_group_to_break() {
+        let doc = group(vec![
+            text("{"),
+            indent(vec![Doc::Line, text("a"), Doc::HardLine, text("b")]),
+            Doc::Line,
+            text("}"),
+        ]);
+        assert_eq!(print(&doc), "{\n    a\n    b\n}");
+    }
+
+    #[test]
+    fn trailing_spaces_are_trimmed() {
+        let doc = concat(vec![text("a "), Doc::HardLine, text("b")]);
+        assert_eq!(print(&doc), "a\nb");
+    }
+}

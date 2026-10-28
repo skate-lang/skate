@@ -1,0 +1,850 @@
+//! Turns a syntax tree into a document, one function per kind of node.
+//!
+//! Every token goes through [`Formatter::tok`] (or [`Formatter::skip`] for
+//! tokens the formatter rewrites or drops), which also emits the comments
+//! around it: comments on their own lines before the token, and a comment
+//! after it on the same line. That way every comment is printed exactly
+//! once, wherever it sits in the tree.
+
+use std::collections::HashMap;
+
+use skate_syntax::SyntaxKind::{self, *};
+use skate_syntax::{SyntaxNode, SyntaxToken};
+
+use crate::doc::{Doc, concat, group, indent, text};
+
+/// A comment and what's around it in the source.
+#[derive(Debug, Clone)]
+struct Comment {
+    text: String,
+    /// A blank line separates it from what comes before.
+    blank_before: bool,
+}
+
+#[derive(Default)]
+struct TokenComments {
+    /// Comments on their own lines before the token.
+    leading: Vec<Comment>,
+    /// A comment after the token on the same line.
+    trailing: Option<String>,
+    /// A blank line before the token (or its first leading comment).
+    blank_before: bool,
+}
+
+pub(crate) struct Formatter {
+    /// Comments by the start offset of the token they belong to.
+    comments: HashMap<u32, TokenComments>,
+    /// Comments after the last token of the file.
+    end_comments: Vec<Comment>,
+    /// How many comments have been printed (checked against the total).
+    emitted: usize,
+    total: usize,
+}
+
+fn start(token: &SyntaxToken) -> u32 {
+    token.text_range().start().into()
+}
+
+fn significant_tokens(node: &SyntaxNode) -> impl Iterator<Item = SyntaxToken> {
+    node.descendants_with_tokens()
+        .filter_map(|element| element.into_token())
+        .filter(|token| !token.kind().is_trivia())
+}
+
+/// The significant child elements (nodes and non-trivia tokens) of a node.
+fn children(node: &SyntaxNode) -> Vec<skate_syntax::SyntaxElement> {
+    node.children_with_tokens()
+        .filter(|element| !element.kind().is_trivia())
+        .collect()
+}
+
+fn child_token(node: &SyntaxNode, kind: SyntaxKind) -> Option<SyntaxToken> {
+    node.children_with_tokens()
+        .filter_map(|element| element.into_token())
+        .find(|token| token.kind() == kind)
+}
+
+fn child_nodes(node: &SyntaxNode) -> Vec<SyntaxNode> {
+    node.children().collect()
+}
+
+impl Formatter {
+    pub(crate) fn new(root: &SyntaxNode) -> Self {
+        let mut comments: HashMap<u32, TokenComments> = HashMap::new();
+        let mut pending: Vec<Comment> = Vec::new();
+        let mut previous: Option<SyntaxToken> = None;
+        let mut newline_since_previous = true;
+        let mut newlines_before = 0;
+        let mut total = 0;
+        for token in root
+            .descendants_with_tokens()
+            .filter_map(|element| element.into_token())
+        {
+            match token.kind() {
+                WHITESPACE => {
+                    let newlines = token.text().matches('\n').count();
+                    if newlines > 0 {
+                        newline_since_previous = true;
+                    }
+                    newlines_before += newlines;
+                }
+                COMMENT => {
+                    total += 1;
+                    let text = token.text().trim_end().to_string();
+                    match &previous {
+                        Some(prev) if !newline_since_previous && pending.is_empty() => {
+                            comments.entry(start(prev)).or_default().trailing = Some(text);
+                        }
+                        _ => pending.push(Comment {
+                            text,
+                            blank_before: newlines_before >= 2,
+                        }),
+                    }
+                    newlines_before = 0;
+                    newline_since_previous = false;
+                }
+                _ => {
+                    let entry = comments.entry(start(&token)).or_default();
+                    entry.blank_before = match pending.first() {
+                        Some(first) => first.blank_before,
+                        None => newlines_before >= 2,
+                    };
+                    entry.leading = std::mem::take(&mut pending);
+                    previous = Some(token);
+                    newline_since_previous = false;
+                    newlines_before = 0;
+                }
+            }
+        }
+        Formatter {
+            comments,
+            end_comments: pending,
+            emitted: 0,
+            total,
+        }
+    }
+
+    pub(crate) fn all_comments_emitted(&self) -> bool {
+        self.emitted == self.total
+    }
+
+    /// The comments that go before a token, as a document.
+    fn leading(&mut self, token: &SyntaxToken) -> Doc {
+        let Some(entry) = self.comments.get_mut(&start(token)) else {
+            return concat(vec![]);
+        };
+        let leading = std::mem::take(&mut entry.leading);
+        self.emitted += leading.len();
+        let mut docs = Vec::new();
+        for (i, comment) in leading.into_iter().enumerate() {
+            if i > 0 && comment.blank_before {
+                docs.push(Doc::HardLine);
+            }
+            docs.push(text(comment.text));
+            docs.push(Doc::HardLine);
+        }
+        concat(docs)
+    }
+
+    fn trailing(&mut self, token: &SyntaxToken) -> Doc {
+        match self
+            .comments
+            .get_mut(&start(token))
+            .and_then(|entry| entry.trailing.take())
+        {
+            Some(comment) => {
+                self.emitted += 1;
+                Doc::LineSuffix(format!(" {comment}"))
+            }
+            None => concat(vec![]),
+        }
+    }
+
+    /// Whether a blank line came before this token in the source.
+    fn blank_before(&self, token: &SyntaxToken) -> bool {
+        self.comments
+            .get(&start(token))
+            .is_some_and(|entry| entry.blank_before)
+    }
+
+    /// A token as written, with its comments.
+    fn tok(&mut self, token: &SyntaxToken) -> Doc {
+        self.tok_as(token, token.text().to_string())
+    }
+
+    /// A token printed as `replacement`, with its comments.
+    fn tok_as(&mut self, token: &SyntaxToken, replacement: String) -> Doc {
+        let leading = self.leading(token);
+        let trailing = self.trailing(token);
+        concat(vec![leading, text(replacement), trailing])
+    }
+
+    /// Only a token's comments (the token itself is dropped or rewritten).
+    fn skip(&mut self, token: &SyntaxToken) -> Doc {
+        let leading = self.leading(token);
+        let trailing = self.trailing(token);
+        concat(vec![leading, trailing])
+    }
+
+    /// A node exactly as written (used for template literals): its text
+    /// from the first to the last token, with its comments counted.
+    fn verbatim(&mut self, node: &SyntaxNode) -> Doc {
+        let tokens: Vec<SyntaxToken> = significant_tokens(node).collect();
+        let (Some(first), Some(last)) = (tokens.first(), tokens.last()) else {
+            return concat(vec![]);
+        };
+        let leading = self.leading(first);
+        let trailing = self.trailing(last);
+        let inner_comments = node
+            .descendants_with_tokens()
+            .filter_map(|element| element.into_token())
+            .filter(|token| {
+                token.kind() == COMMENT
+                    && token.text_range().start() > first.text_range().start()
+                    && token.text_range().end() <= last.text_range().start()
+            })
+            .count();
+        self.emitted += inner_comments;
+        for token in &tokens[1..] {
+            if let Some(entry) = self.comments.get_mut(&start(token)) {
+                entry.leading.clear();
+            }
+        }
+        for token in &tokens[..tokens.len() - 1] {
+            if let Some(entry) = self.comments.get_mut(&start(token)) {
+                entry.trailing = None;
+            }
+        }
+        let source = node.text().to_string();
+        let offset: usize = node.text_range().start().into();
+        let from = usize::from(first.text_range().start()) - offset;
+        let to = usize::from(last.text_range().end()) - offset;
+        concat(vec![leading, text(&source[from..to]), trailing])
+    }
+
+    /// Formats any node by its kind.
+    pub(crate) fn node(&mut self, node: &SyntaxNode) -> Doc {
+        match node.kind() {
+            SOURCE_FILE => self.source_file(node),
+            IMPORT_DECL => self.import_decl(node),
+            IMPORT_LIST => self.list(node, L_BRACK, R_BRACK, false),
+            IMPORT_ITEM | RECORD_PAT_FIELD => self.spaced(node),
+            RENAME => self.rename(node),
+            TYPE_DECL => self.type_decl(node),
+            GENERIC_PARAM_LIST | GENERIC_ARG_LIST => self.list(node, LT, GT, false),
+            EXTENDS_CLAUSE => self.extends_clause(node),
+            BINDING_DECL => self.binding_decl(node),
+            TYPE_ANNOTATION | RET_TYPE => self.annotation(node),
+            EXPR_STMT => self.expr_stmt(node),
+            POSTFIX_IF => self.spaced(node),
+            ASSIGN_STMT => self.assign_stmt(node),
+            IF_STMT | ELSE_BRANCH | WHILE_STMT => self.spaced(node),
+            FOR_STMT => self.for_stmt(node),
+            CONDITION | PAREN_EXPR | PAREN_TYPE => self.tight(node),
+            RECORD_PAT | RECORD_TYPE | OBJECT_EXPR => self.list(node, L_CURLY, R_CURLY, true),
+            ARRAY_PAT | ARRAY_EXPR => self.list(node, L_BRACK, R_BRACK, false),
+            BINDING_PAT => self.binding_pat(node),
+            RECORD_TYPE_FIELD | OBJECT_FIELD | NAMED_ARG => self.field(node),
+            UNION_TYPE => self.union_type(node),
+            FUNCTION_TYPE | MATCH_ARM | DEFAULT => self.spaced(node),
+            TYPE_VAR_TYPE | META_TYPE | IS_EXPR => self.spaced(node),
+            LITERAL => self.literal(node),
+            PREFIX_EXPR => self.prefix_expr(node),
+            BIN_EXPR => self.bin_expr(node),
+            TERNARY_EXPR => self.ternary(node),
+            ARG_LIST => self.arg_list(node),
+            PARAM_LIST => self.list(node, L_PAREN, R_PAREN, false),
+            PARAM => self.param(node),
+            LAMBDA_EXPR => self.lambda(node),
+            MATCH_EXPR => self.match_expr(node),
+            BLOCK_EXPR => self.block(node),
+            RETURN_EXPR => self.return_expr(node),
+            FAIL_EXPR => self.spaced(node),
+            TEMPLATE_LITERAL => self.verbatim(node),
+            // Names, paths, calls, fields, indexing, spreads, simple
+            // patterns and types: their parts sit next to each other.
+            _ => self.tight(node),
+        }
+    }
+
+    /// An element: a node formatted by kind, or a token as written.
+    fn element(&mut self, element: &skate_syntax::SyntaxElement) -> Doc {
+        match element {
+            rowan::NodeOrToken::Node(node) => self.node(node),
+            rowan::NodeOrToken::Token(token) => self.tok(token),
+        }
+    }
+
+    /// All parts directly next to each other: `a.b`, `f(x)`, `User[]`.
+    fn tight(&mut self, node: &SyntaxNode) -> Doc {
+        let docs = children(node)
+            .iter()
+            .map(|element| self.element(element))
+            .collect();
+        concat(docs)
+    }
+
+    /// All parts separated by single spaces, except before `;`, `,`, and
+    /// type annotations: `if (x) { … } else { … }`, `x is Type`.
+    fn spaced(&mut self, node: &SyntaxNode) -> Doc {
+        let mut docs = Vec::new();
+        for (i, element) in children(node).iter().enumerate() {
+            let no_space = matches!(
+                element.kind(),
+                SEMICOLON | COMMA | TYPE_ANNOTATION | RET_TYPE
+            );
+            if i > 0 && !no_space {
+                docs.push(text(" "));
+            }
+            docs.push(self.element(element));
+        }
+        concat(docs)
+    }
+
+    /// `: Type`
+    fn annotation(&mut self, node: &SyntaxNode) -> Doc {
+        let mut docs = Vec::new();
+        for element in children(node) {
+            docs.push(self.element(&element));
+            if element.kind() == COLON {
+                docs.push(text(" "));
+            }
+        }
+        concat(docs)
+    }
+
+    /// A comma-separated list between `open` and `close`. Flat lists have
+    /// no trailing comma (and, with `spaces`, spaces inside the brackets:
+    /// `{ a, b }`); broken lists put each item on its own line with a
+    /// trailing comma.
+    fn list(
+        &mut self,
+        node: &SyntaxNode,
+        open: SyntaxKind,
+        close: SyntaxKind,
+        spaces: bool,
+    ) -> Doc {
+        let mut open_doc = concat(vec![]);
+        let mut close_doc = concat(vec![]);
+        let mut items: Vec<(Doc, bool)> = Vec::new();
+        let mut separators = Vec::new();
+        for element in children(node) {
+            match element {
+                rowan::NodeOrToken::Token(ref token) if token.kind() == open => {
+                    open_doc = self.tok(token);
+                }
+                rowan::NodeOrToken::Token(ref token) if token.kind() == close => {
+                    close_doc = self.tok(token);
+                }
+                rowan::NodeOrToken::Token(ref token) if token.kind() == COMMA => {
+                    separators.push(self.skip(token));
+                }
+                other => {
+                    let blank = first_token(&other).is_some_and(|t| self.blank_before(&t));
+                    let doc = self.element(&other);
+                    items.push((doc, blank && !items.is_empty()));
+                }
+            }
+        }
+        if items.is_empty() {
+            return concat(vec![open_doc, concat(separators), close_doc]);
+        }
+        let edge = if spaces { Doc::Line } else { Doc::SoftLine };
+        let mut inner = vec![edge.clone()];
+        let count = items.len();
+        let mut separators = separators.into_iter();
+        for (i, (item, blank)) in items.into_iter().enumerate() {
+            if i > 0 {
+                inner.push(Doc::Line);
+                if blank {
+                    inner.push(Doc::SoftLine);
+                }
+            }
+            inner.push(item);
+            if i + 1 < count {
+                inner.push(text(","));
+                if let Some(separator) = separators.next() {
+                    inner.push(separator);
+                }
+            } else {
+                inner.push(Doc::IfBreak(","));
+                if let Some(separator) = separators.next() {
+                    inner.push(separator);
+                }
+            }
+        }
+        group(vec![open_doc, indent(inner), edge, close_doc])
+    }
+
+    /// Statements one per line, keeping at most one blank line between
+    /// them.
+    fn statements(&mut self, statements: &[SyntaxNode]) -> Doc {
+        let mut docs = Vec::new();
+        for (i, statement) in statements.iter().enumerate() {
+            if i > 0 {
+                docs.push(Doc::HardLine);
+                if first_token(&rowan::NodeOrToken::Node(statement.clone()))
+                    .is_some_and(|token| self.blank_before(&token))
+                {
+                    docs.push(Doc::HardLine);
+                }
+            }
+            docs.push(self.node(statement));
+        }
+        concat(docs)
+    }
+
+    fn source_file(&mut self, node: &SyntaxNode) -> Doc {
+        let statements = child_nodes(node);
+        let mut docs = vec![self.statements(&statements)];
+        let end = std::mem::take(&mut self.end_comments);
+        self.emitted += end.len();
+        for (i, comment) in end.into_iter().enumerate() {
+            if !statements.is_empty() || i > 0 {
+                docs.push(Doc::HardLine);
+                if comment.blank_before {
+                    docs.push(Doc::HardLine);
+                }
+            }
+            docs.push(text(comment.text));
+        }
+        concat(docs)
+    }
+
+    fn import_decl(&mut self, node: &SyntaxNode) -> Doc {
+        self.spaced(node)
+    }
+
+    fn rename(&mut self, node: &SyntaxNode) -> Doc {
+        self.spaced(node)
+    }
+
+    fn type_decl(&mut self, node: &SyntaxNode) -> Doc {
+        let mut docs = Vec::new();
+        for (i, element) in children(node).iter().enumerate() {
+            let attached = matches!(element.kind(), SEMICOLON | GENERIC_PARAM_LIST);
+            if i > 0 && !attached {
+                docs.push(text(" "));
+            }
+            docs.push(self.element(element));
+        }
+        concat(docs)
+    }
+
+    fn extends_clause(&mut self, node: &SyntaxNode) -> Doc {
+        let mut docs = Vec::new();
+        for element in children(node) {
+            match element.kind() {
+                COMMA => docs.push(text(", ")),
+                EXTENDS_KW => {
+                    docs.push(self.element(&element));
+                    docs.push(text(" "));
+                }
+                _ => docs.push(self.element(&element)),
+            }
+        }
+        concat(docs)
+    }
+
+    fn binding_decl(&mut self, node: &SyntaxNode) -> Doc {
+        self.spaced(node)
+    }
+
+    fn expr_stmt(&mut self, node: &SyntaxNode) -> Doc {
+        self.spaced(node)
+    }
+
+    fn assign_stmt(&mut self, node: &SyntaxNode) -> Doc {
+        self.spaced(node)
+    }
+
+    fn for_stmt(&mut self, node: &SyntaxNode) -> Doc {
+        // `for (constant item in items) { … }`
+        let mut docs = Vec::new();
+        let mut previous: Option<SyntaxKind> = None;
+        for element in children(node) {
+            let kind = element.kind();
+            let space = !matches!(
+                (previous, kind),
+                (None, _) | (Some(L_PAREN), _) | (_, R_PAREN)
+            );
+            if space {
+                docs.push(text(" "));
+            }
+            docs.push(self.element(&element));
+            previous = Some(kind);
+        }
+        concat(docs)
+    }
+
+    fn binding_pat(&mut self, node: &SyntaxNode) -> Doc {
+        // `name: Type`
+        self.annotation(node)
+    }
+
+    /// `name: value`, `name = value`, `constant name: Type`, a shorthand
+    /// field or a spread. Quoted keys that are valid names lose their
+    /// quotes.
+    fn field(&mut self, node: &SyntaxNode) -> Doc {
+        let mut docs = Vec::new();
+        for (i, element) in children(node).into_iter().enumerate() {
+            match element.kind() {
+                COLON => {
+                    docs.push(self.element(&element));
+                    docs.push(text(" "));
+                }
+                EQ => {
+                    docs.push(text(" "));
+                    docs.push(self.element(&element));
+                    docs.push(text(" "));
+                }
+                CONSTANT_KW => {
+                    docs.push(self.element(&element));
+                    docs.push(text(" "));
+                }
+                // Only the key (the field's first part) may lose its quotes.
+                LITERAL if node.kind() == OBJECT_FIELD && i == 0 => {
+                    let literal = element.as_node().expect("literal is a node").clone();
+                    docs.push(self.object_key(&literal));
+                }
+                _ => docs.push(self.element(&element)),
+            }
+        }
+        concat(docs)
+    }
+
+    /// A quoted object key, without quotes when it's a plain name.
+    fn object_key(&mut self, literal: &SyntaxNode) -> Doc {
+        let Some(token) = child_token(literal, STRING) else {
+            return self.literal(literal);
+        };
+        let raw = token.text();
+        let inner = &raw[1..raw.len().saturating_sub(1)];
+        let plain_name = !inner.is_empty()
+            && inner.starts_with(|c: char| c.is_ascii_alphabetic() || c == '_')
+            && inner.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
+        if plain_name {
+            self.tok_as(&token, inner.to_string())
+        } else {
+            self.literal(literal)
+        }
+    }
+
+    fn union_type(&mut self, node: &SyntaxNode) -> Doc {
+        let mut first = Vec::new();
+        let mut rest = Vec::new();
+        for element in children(node) {
+            if element.kind() == PIPE {
+                rest.push(Doc::Line);
+                rest.push(self.element(&element));
+                rest.push(text(" "));
+            } else if rest.is_empty() && first.is_empty() {
+                first.push(self.element(&element));
+            } else {
+                rest.push(self.element(&element));
+            }
+        }
+        group(vec![concat(first), indent(rest)])
+    }
+
+    /// Literals: strings use single quotes.
+    fn literal(&mut self, node: &SyntaxNode) -> Doc {
+        let Some(token) = node
+            .children_with_tokens()
+            .filter_map(|element| element.into_token())
+            .find(|token| !token.kind().is_trivia())
+        else {
+            return concat(vec![]);
+        };
+        if token.kind() == STRING && token.text().starts_with('"') {
+            let normalised = single_quoted(token.text());
+            return self.tok_as(&token, normalised);
+        }
+        // Numbers, keywords, and negative numbers in patterns (`-1`).
+        self.tight(node)
+    }
+
+    fn prefix_expr(&mut self, node: &SyntaxNode) -> Doc {
+        let mut docs = Vec::new();
+        for element in children(node) {
+            let is_try = element.kind() == TRY_KW;
+            docs.push(self.element(&element));
+            if is_try {
+                docs.push(text(" "));
+            }
+        }
+        concat(docs)
+    }
+
+    fn bin_expr(&mut self, node: &SyntaxNode) -> Doc {
+        let parts = children(node);
+        let mut docs = Vec::new();
+        let mut rest = Vec::new();
+        let mut seen_op = false;
+        for element in &parts {
+            if !seen_op && element.as_token().is_some() {
+                seen_op = true;
+                docs.push(text(" "));
+                docs.push(self.element(element));
+                rest.push(Doc::Line);
+            } else if seen_op {
+                rest.push(self.element(element));
+            } else {
+                docs.push(self.element(element));
+            }
+        }
+        docs.push(indent(rest));
+        group(docs)
+    }
+
+    fn ternary(&mut self, node: &SyntaxNode) -> Doc {
+        let mut docs = Vec::new();
+        let mut branches = Vec::new();
+        for element in children(node) {
+            match element.kind() {
+                QUESTION | COLON => {
+                    branches.push(Doc::Line);
+                    branches.push(self.element(&element));
+                    branches.push(text(" "));
+                }
+                _ if branches.is_empty() => docs.push(self.element(&element)),
+                _ => branches.push(self.element(&element)),
+            }
+        }
+        docs.push(indent(branches));
+        group(docs)
+    }
+
+    /// Arguments. A single lambda, object or array argument, or a block
+    /// lambda last after simple arguments, hugs the parentheses:
+    /// `items.map((item) => { … })`, `describe('x', () => { … })`.
+    fn arg_list(&mut self, node: &SyntaxNode) -> Doc {
+        let args = child_nodes(node);
+        let huggable =
+            |arg: &SyntaxNode| matches!(arg.kind(), LAMBDA_EXPR | OBJECT_EXPR | ARRAY_EXPR);
+        let block_lambda = |arg: &SyntaxNode| {
+            arg.kind() == LAMBDA_EXPR && arg.children().any(|child| child.kind() == BLOCK_EXPR)
+        };
+        let hug = match args.as_slice() {
+            [only] => huggable(only),
+            [before @ .., last] => block_lambda(last) && !before.iter().any(huggable),
+            [] => false,
+        };
+        if !hug {
+            return self.list(node, L_PAREN, R_PAREN, false);
+        }
+        let mut docs = Vec::new();
+        for element in children(node) {
+            match element.kind() {
+                COMMA => {
+                    let token = element.as_token().expect("comma token").clone();
+                    let comments = self.skip(&token);
+                    if !is_last_comma(node, &token) {
+                        docs.push(text(","));
+                        docs.push(comments);
+                        docs.push(text(" "));
+                    } else {
+                        docs.push(comments);
+                    }
+                }
+                _ => docs.push(self.element(&element)),
+            }
+        }
+        concat(docs)
+    }
+
+    fn param(&mut self, node: &SyntaxNode) -> Doc {
+        let mut docs = Vec::new();
+        for (i, element) in children(node).iter().enumerate() {
+            if i > 0 && matches!(element.kind(), RENAME | DEFAULT) {
+                docs.push(text(" "));
+            }
+            docs.push(self.element(element));
+        }
+        concat(docs)
+    }
+
+    /// `(params): Type => body`. A block whose only statement is
+    /// `return value;` becomes `=> value` (`=> ({ … })` for an object).
+    fn lambda(&mut self, node: &SyntaxNode) -> Doc {
+        let mut docs = Vec::new();
+        for element in children(node) {
+            match element.kind() {
+                FAT_ARROW => {
+                    docs.push(text(" "));
+                    docs.push(self.element(&element));
+                    docs.push(text(" "));
+                }
+                BLOCK_EXPR => {
+                    let block = element.as_node().expect("block is a node").clone();
+                    match lone_return_value(&block) {
+                        Some(value) => docs.push(self.lone_return(&block, &value)),
+                        None => docs.push(self.block(&block)),
+                    }
+                }
+                _ => docs.push(self.element(&element)),
+            }
+        }
+        concat(docs)
+    }
+
+    fn lone_return(&mut self, block: &SyntaxNode, value: &SyntaxNode) -> Doc {
+        // Tokens of the block other than the value's are dropped; they
+        // have no comments (checked by `lone_return_value`).
+        for token in significant_tokens(block) {
+            if !value.text_range().contains_range(token.text_range()) {
+                self.skip(&token);
+            }
+        }
+        let doc = self.node(value);
+        if value.kind() == OBJECT_EXPR {
+            concat(vec![text("("), doc, text(")")])
+        } else {
+            doc
+        }
+    }
+
+    fn match_expr(&mut self, node: &SyntaxNode) -> Doc {
+        // `match (value) {` then one arm per line, each with a comma.
+        let mut head = Vec::new();
+        let mut arms = Vec::new();
+        let mut close = concat(vec![]);
+        let mut in_arms = false;
+        for element in children(node) {
+            match element.kind() {
+                L_CURLY => {
+                    head.push(text(" "));
+                    head.push(self.element(&element));
+                    in_arms = true;
+                }
+                R_CURLY => close = self.element(&element),
+                COMMA => {
+                    let token = element.as_token().expect("comma token").clone();
+                    arms.push(self.skip(&token));
+                }
+                MATCH_ARM => {
+                    arms.push(Doc::HardLine);
+                    arms.push(self.element(&element));
+                    arms.push(text(","));
+                }
+                MATCH_KW => {
+                    head.push(self.element(&element));
+                    head.push(text(" "));
+                }
+                _ if !in_arms => head.push(self.element(&element)),
+                _ => arms.push(self.element(&element)),
+            }
+        }
+        concat(vec![concat(head), indent(arms), Doc::HardLine, close])
+    }
+
+    fn block(&mut self, node: &SyntaxNode) -> Doc {
+        let open = child_token(node, L_CURLY);
+        let close = child_token(node, R_CURLY);
+        let statements = child_nodes(node);
+        let open = open.map_or(concat(vec![]), |token| self.tok(&token));
+        let close = close.map_or(concat(vec![]), |token| self.tok(&token));
+        if statements.is_empty() {
+            return concat(vec![open, close]);
+        }
+        let body = self.statements(&statements);
+        concat(vec![
+            open,
+            indent(vec![Doc::HardLine, body]),
+            Doc::HardLine,
+            close,
+        ])
+    }
+
+    /// `return failure(x)` is written `fail x`.
+    fn return_expr(&mut self, node: &SyntaxNode) -> Doc {
+        if let Some(argument) = failure_argument(node) {
+            let return_token = child_token(node, RETURN_KW).expect("return keyword");
+            let call = child_nodes(node).remove(0);
+            let fail = self.tok_as(&return_token, "fail".to_string());
+            for token in significant_tokens(&call) {
+                if !argument.text_range().contains_range(token.text_range()) {
+                    self.skip(&token);
+                }
+            }
+            let value = self.node(&argument);
+            return concat(vec![fail, text(" "), value]);
+        }
+        self.spaced(node)
+    }
+}
+
+fn first_token(element: &skate_syntax::SyntaxElement) -> Option<SyntaxToken> {
+    match element {
+        rowan::NodeOrToken::Token(token) => Some(token.clone()),
+        rowan::NodeOrToken::Node(node) => significant_tokens(node).next(),
+    }
+}
+
+fn is_last_comma(node: &SyntaxNode, comma: &SyntaxToken) -> bool {
+    !node
+        .children()
+        .any(|child| child.text_range().start() > comma.text_range().start())
+}
+
+/// The value of a block that is exactly `{ return value; }` with no
+/// comments inside.
+pub(crate) fn lone_return_value(block: &SyntaxNode) -> Option<SyntaxNode> {
+    let has_comments = block
+        .descendants_with_tokens()
+        .any(|element| element.kind() == COMMENT);
+    if has_comments {
+        return None;
+    }
+    let [statement] = child_nodes(block).try_into().ok()?;
+    if statement.kind() != EXPR_STMT || statement.children().count() != 1 {
+        return None;
+    }
+    let return_expr = statement.children().next()?;
+    if return_expr.kind() != RETURN_EXPR {
+        return None;
+    }
+    let value = return_expr.children().next()?;
+    // `return failure(x)` stays a block so it can become `fail x`.
+    (failure_argument(&return_expr).is_none()).then_some(value)
+}
+
+/// For `return failure(x)` (one positional argument), the `x`.
+pub(crate) fn failure_argument(return_expr: &SyntaxNode) -> Option<SyntaxNode> {
+    let call = return_expr.children().next()?;
+    if call.kind() != CALL_EXPR {
+        return None;
+    }
+    let mut parts = call.children();
+    let callee = parts.next()?;
+    let args = parts.next()?;
+    if callee.kind() != NAME_REF || callee.text() != "failure" || args.kind() != ARG_LIST {
+        return None;
+    }
+    let [argument] = child_nodes(&args).try_into().ok()?;
+    (argument.kind() != NAMED_ARG).then_some(argument)
+}
+
+/// Rewrites a double-quoted string with single quotes: `"it's"` →
+/// `'it\'s'`, `"say \"hi\""` → `'say "hi"'`. Other escapes stay as written.
+pub(crate) fn single_quoted(raw: &str) -> String {
+    let inner = &raw[1..raw.len().saturating_sub(1)];
+    let mut out = String::from("'");
+    let mut chars = inner.chars();
+    while let Some(c) = chars.next() {
+        match c {
+            '\\' => match chars.next() {
+                Some('"') => out.push('"'),
+                Some(next) => {
+                    out.push('\\');
+                    out.push(next);
+                }
+                None => out.push('\\'),
+            },
+            '\'' => out.push_str("\\'"),
+            c => out.push(c),
+        }
+    }
+    out.push('\'');
+    out
+}
