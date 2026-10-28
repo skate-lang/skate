@@ -355,7 +355,10 @@ fn delimited(
                 p.bump_any();
                 continue;
             }
-            if !p.at_any(ELEMENT_START) {
+            // A token touching the element continues it (`step()` in an
+            // object literal that was meant as a block): not a new one.
+            let touching = p.after_previous().end == p.current_range().start;
+            if touching || !p.at_any(ELEMENT_START) {
                 // Not the start of another element, so not a missing
                 // comma (`items.map(x => x)`, `{ id = 1 }`).
                 let close_text = close.fixed_text().unwrap_or("");

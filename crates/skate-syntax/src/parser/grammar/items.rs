@@ -97,6 +97,7 @@ fn statement_kind(p: &mut Parser<'_>) {
         kind if kind.is_reserved() && foreign_statement(p) => {}
         IDENT if p.nth_text(0) == "throw" && p.nth(1) != EQ => throw_habit(p),
         IDENT if p.nth_text(0) == "switch" && p.nth(1) == L_PAREN => switch_habit(p),
+        L_CURLY if is_stray_block(p) => stray_block(p),
         _ if expressions::at_expr_start(p) => expr_stmt(p),
         _ => p.err_and_bump("expected a declaration or statement"),
     }
@@ -1100,6 +1101,48 @@ pub(super) fn block_statements(p: &mut Parser<'_>) {
         statement(p);
     }
     p.in_block = saved;
+}
+
+/// Whether the `{` here opens a group with a `;` at its top level: never
+/// an object literal, so a block in the wrong place.
+fn is_stray_block(p: &Parser<'_>) -> bool {
+    let Some(close) = p.matching_offset(0) else {
+        return false;
+    };
+    let mut n = 1;
+    while n < close {
+        match p.nth(n) {
+            SEMICOLON => return true,
+            L_PAREN | L_BRACK | L_CURLY | HOLE_START => match p.matching_offset(n) {
+                Some(partner) => n = partner,
+                None => return false,
+            },
+            _ => {}
+        }
+        n += 1;
+    }
+    false
+}
+
+/// A `{ … }` block at the start of a statement. Blocks only follow a
+/// keyword or `=>`; parsed as a block so its statements are checked.
+/// After a statement that already failed (`whle (x) {`), that error
+/// explains it.
+fn stray_block(p: &mut Parser<'_>) {
+    if !p.previous_statement_failed {
+        p.error(
+            SyntaxError::new(
+                "E0157",
+                "a block can't stand on its own",
+                p.current_range(),
+                "block without `if`, `for`, `while` or `=>`",
+            )
+            .note("Blocks only follow a keyword or `=>`. Names can't be shadowed, so a block wouldn't limit anything; if the code needs its own scope, move it into a function."),
+        );
+    }
+    let m = p.start();
+    block_expr(p);
+    m.complete(p, EXPR_STMT);
 }
 
 /// `import` or `export` inside a block: both belong to the file. An
