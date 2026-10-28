@@ -1,0 +1,159 @@
+//! Shared command-line conventions for every skate program: common flags,
+//! output settings and exit codes.
+//!
+//! Every `skate-<command>` program flattens [`CommonArgs`] into its own
+//! arguments and builds an [`Output`] from them, so `--quiet`, `--format`
+//! and the terminal/`CI`/`NO_COLOR` behaviour work the same everywhere.
+
+use std::ffi::OsString;
+use std::io::IsTerminal;
+use std::process::ExitCode;
+
+/// Exit codes shared by all skate programs.
+pub mod exit {
+    /// The command ran and found nothing wrong.
+    pub const SUCCESS: u8 = 0;
+    /// The command ran and found problems (errors, unformatted files, …),
+    /// or could not do its job.
+    pub const FAILURE: u8 = 1;
+    /// The command was called wrongly (unknown command, bad arguments).
+    /// Matches the exit code clap uses for argument errors.
+    pub const USAGE: u8 = 2;
+}
+
+/// Flags every skate program accepts.
+#[derive(clap::Args, Debug, Clone, Default)]
+pub struct CommonArgs {
+    /// Print nothing on success and only the problems on failure
+    #[arg(short, long, global = true)]
+    pub quiet: bool,
+
+    /// Output format: `human` for people, `json` for tools
+    #[arg(long, value_enum, default_value_t = Format::Human, global = true)]
+    pub format: Format,
+}
+
+/// How a program writes its results.
+#[derive(clap::ValueEnum, Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Format {
+    #[default]
+    Human,
+    Json,
+}
+
+/// Output settings resolved from the flags and the environment.
+///
+/// Only `quiet` and `format` change *what* is reported, and only because
+/// the user asked for it. The other fields adjust presentation and never
+/// change what a command does or reports.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Output {
+    pub quiet: bool,
+    pub format: Format,
+    /// Use colour in human-readable output.
+    pub color: bool,
+    /// Show progress indicators.
+    pub progress: bool,
+    /// Allowed to wait for input from the user.
+    pub interactive: bool,
+}
+
+impl Output {
+    /// Resolves the settings for this process, looking at whether stderr
+    /// is a terminal and at the `CI`, `NO_COLOR` and `TERM` variables.
+    pub fn detect(args: &CommonArgs) -> Self {
+        Self::resolve(args, std::io::stderr().is_terminal(), |name| {
+            std::env::var_os(name)
+        })
+    }
+
+    /// Resolves the settings from explicit inputs (used by `detect` and by
+    /// tests).
+    pub fn resolve(
+        args: &CommonArgs,
+        is_terminal: bool,
+        env: impl Fn(&str) -> Option<OsString>,
+    ) -> Self {
+        let set = |name: &str| env(name).is_some_and(|value| !value.is_empty());
+        let in_ci = set("CI");
+        let dumb_terminal = env("TERM").is_some_and(|term| term == "dumb");
+        let attended = is_terminal && !in_ci;
+
+        Output {
+            quiet: args.quiet,
+            format: args.format,
+            color: attended && !set("NO_COLOR") && !dumb_terminal,
+            progress: attended && !args.quiet,
+            interactive: attended,
+        }
+    }
+}
+
+/// What a stub program prints until its command is implemented.
+pub fn not_implemented(command: &str) -> ExitCode {
+    eprintln!("skate {command}: not implemented yet");
+    ExitCode::from(exit::FAILURE)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn resolve(args: &CommonArgs, is_terminal: bool, vars: &[(&str, &str)]) -> Output {
+        Output::resolve(args, is_terminal, |name| {
+            vars.iter()
+                .find(|(key, _)| *key == name)
+                .map(|(_, value)| OsString::from(value))
+        })
+    }
+
+    #[test]
+    fn terminal_gets_colour_progress_and_prompts() {
+        let output = resolve(&CommonArgs::default(), true, &[]);
+        assert!(output.color && output.progress && output.interactive);
+        assert!(!output.quiet);
+    }
+
+    #[test]
+    fn not_a_terminal_gets_plain_output() {
+        let output = resolve(&CommonArgs::default(), false, &[]);
+        assert!(!output.color && !output.progress && !output.interactive);
+    }
+
+    #[test]
+    fn ci_turns_off_presentation_but_not_verbosity() {
+        let output = resolve(&CommonArgs::default(), true, &[("CI", "true")]);
+        assert!(!output.color && !output.progress && !output.interactive);
+        assert!(!output.quiet, "CI must never imply --quiet");
+    }
+
+    #[test]
+    fn empty_ci_counts_as_unset() {
+        let output = resolve(&CommonArgs::default(), true, &[("CI", "")]);
+        assert!(output.color && output.interactive);
+    }
+
+    #[test]
+    fn no_color_only_turns_off_colour() {
+        let output = resolve(&CommonArgs::default(), true, &[("NO_COLOR", "1")]);
+        assert!(!output.color);
+        assert!(output.progress && output.interactive);
+    }
+
+    #[test]
+    fn dumb_terminal_gets_no_colour() {
+        let output = resolve(&CommonArgs::default(), true, &[("TERM", "dumb")]);
+        assert!(!output.color);
+    }
+
+    #[test]
+    fn quiet_hides_progress() {
+        let args = CommonArgs {
+            quiet: true,
+            ..CommonArgs::default()
+        };
+        let output = resolve(&args, true, &[]);
+        assert!(output.quiet && !output.progress);
+        assert!(output.color, "--quiet doesn't change presentation");
+    }
+}
