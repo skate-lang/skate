@@ -1139,6 +1139,9 @@ fn template_body(p: &mut Parser<'_>) {
 
 fn template_hole(p: &mut Parser<'_>) {
     let m = p.start();
+    // An unclosed hole was already reported by the lexer.
+    let closed = p.matching_offset(0).is_some();
+    let hole_start = p.current_range().start;
     p.bump(HOLE_START);
     let saved = (p.bindings_allowed, p.ternary_depth);
     p.bindings_allowed = false;
@@ -1151,8 +1154,16 @@ fn template_hole(p: &mut Parser<'_>) {
     if !p.at(HOLE_END) {
         // Skip the rest of the hole. Tokens the lexer flagged were already
         // reported; otherwise report once.
-        if had_expr && !p.at(ERROR) && !p.at_any(&[TEMPLATE_END, EOF]) {
-            p.error_expected("`}` to close the hole");
+        if closed && had_expr && !p.at(ERROR) && !p.at_any(&[TEMPLATE_END, EOF]) {
+            let error = SyntaxError::new(
+                "E0100",
+                format!("expected `}}` to close the hole, found {}", p.describe_current()),
+                p.current_range(),
+                "expected `}`",
+            )
+            .note("A `{` in a template starts a hole holding Skate code. For a literal `{` (CSS, JSON, Alpine or HTMX attributes), write `\\{`.")
+            .fix("make the `{` literal", hole_start..hole_start, "\\", false);
+            p.error(error);
         }
         let junk = p.start();
         while !p.at_any(&[HOLE_END, TEMPLATE_END, EOF]) {

@@ -161,7 +161,9 @@ fn semicolon(p: &mut Parser<'_>, errors_before: usize) {
     let at = p.after_previous();
     // An unclosed string or template swallowed the `;`; its own error
     // says so, and adding a `;` would only be swallowed too.
-    if p.lexer_error_reaches(at.start) {
+    // Likewise when the statement ends inside a template: a finished one
+    // ends with its backtick.
+    if p.lexer_error_reaches(at.start) || p.previous_kind() == TEMPLATE_TEXT {
         return;
     }
     // Something on the same line that can't continue the statement isn't

@@ -130,13 +130,25 @@ impl<'t> Parser<'t> {
         self.nth_range(0)
     }
 
-    /// Whether a lexer error runs up to `offset` (an unclosed string or
-    /// template that swallowed what should have come next).
+    /// Whether a lexer error lies on the line before `offset`, or runs up
+    /// to it: an unclosed string, template or hole there may have
+    /// swallowed what should have come next.
     pub(crate) fn lexer_error_reaches(&self, offset: usize) -> bool {
-        self.lexed
-            .errors()
-            .iter()
-            .any(|error| error.range.start < offset && error.range.end >= offset)
+        let line_start = self.lexed.source()[..offset]
+            .rfind('\n')
+            .map_or(0, |newline| newline + 1);
+        self.lexed.errors().iter().any(|error| {
+            error.range.start < offset
+                && (error.range.end >= offset || error.range.start >= line_start)
+        })
+    }
+
+    /// The kind of the previous token, or `EOF` at the start.
+    pub(crate) fn previous_kind(&self) -> SyntaxKind {
+        match self.pos.checked_sub(1).and_then(|i| self.tokens.get(i)) {
+            Some(&index) => self.lexed.kind(index),
+            None => EOF,
+        }
     }
 
     /// The text of the previous token, or `""` at the start.
