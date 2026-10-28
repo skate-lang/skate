@@ -75,26 +75,72 @@ fn every_entry_is_complete() {
     }
 }
 
+/// The diagnostic codes an example produces: syntax errors, plus (when
+/// `semantic`) the analysis of a small project. An example may hold several files,
+/// each starting with a `// file: src/path.sk8` line; otherwise it's one
+/// file, `src/index.sk8` (the entrypoint).
+fn codes_for(example: &str, semantic: bool) -> Vec<String> {
+    let mut files: Vec<(String, String)> = Vec::new();
+    for line in example.lines() {
+        if let Some(path) = line.strip_prefix("// file: ") {
+            files.push((path.to_string(), String::new()));
+            continue;
+        }
+        if files.is_empty() {
+            files.push(("src/index.sk8".to_string(), String::new()));
+        }
+        let text = &mut files.last_mut().unwrap().1;
+        text.push_str(line);
+        text.push('\n');
+    }
+    let mut codes: Vec<String> = Vec::new();
+    let mut program = skate_semantics::Program::new();
+    for (path, text) in &files {
+        codes.extend(
+            skate_syntax::parse(text)
+                .errors()
+                .iter()
+                .map(|error| error.code.to_string()),
+        );
+        let module = path
+            .trim_start_matches("src/")
+            .trim_end_matches(".sk8")
+            .replace('/', ".");
+        let id = program.add_file(&module, path, text.clone());
+        if module == "index" {
+            program.entrypoint = Some(id);
+        }
+    }
+    if !semantic {
+        return codes;
+    }
+    codes.extend(
+        skate_semantics::analyze(&program)
+            .diagnostics
+            .iter()
+            .map(|diagnostic| diagnostic.code.clone()),
+    );
+    codes
+}
+
 #[test]
 fn wrong_examples_produce_their_code_and_right_examples_nothing() {
     for (code, explanation) in CATALOGUE {
         let (wrong, right) = catalogue::examples(explanation);
         let wrong = wrong.unwrap_or_else(|| panic!("{code} has no wrong example"));
         let right = right.unwrap_or_else(|| panic!("{code} has no right example"));
-        let wrong_codes: Vec<&str> = skate_syntax::parse(wrong)
-            .errors()
-            .iter()
-            .map(|error| error.code)
-            .collect();
+        // Syntax codes (E00xx, E01xx) only need the parser; their examples
+        // needn't declare every name they use.
+        let semantic = !code.starts_with("E00") && !code.starts_with("E01");
+        let wrong_codes = codes_for(wrong, semantic);
         assert!(
-            wrong_codes.contains(code),
+            wrong_codes.iter().any(|c| c == code),
             "{code}'s wrong example should produce {code}, got {wrong_codes:?}:\n{wrong}"
         );
-        let right_errors = skate_syntax::parse(right).errors().to_vec();
+        let right_codes = codes_for(right, semantic);
         assert!(
-            right_errors.is_empty(),
-            "{code}'s right example should have no errors, got {:?}:\n{right}",
-            right_errors.iter().map(|e| e.code).collect::<Vec<_>>()
+            right_codes.is_empty(),
+            "{code}'s right example should produce nothing, got {right_codes:?}:\n{right}"
         );
     }
 }
