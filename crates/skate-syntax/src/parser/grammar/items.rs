@@ -36,7 +36,7 @@ fn statement_kind(p: &mut Parser<'_>) {
         ELSE_KW => {
             p.error(
                 SyntaxError::new(
-                    "E0100",
+                    "E0146",
                     "`else` without an `if` before it",
                     p.current_range(),
                     "no `if` to belong to",
@@ -80,7 +80,7 @@ fn statement_kind(p: &mut Parser<'_>) {
         }
         R_CURLY => {
             p.error(SyntaxError::new(
-                "E0100",
+                "E0147",
                 "unmatched `}`",
                 p.current_range(),
                 "no `{` for this to close",
@@ -545,7 +545,7 @@ fn import_names(p: &mut Parser<'_>) {
         _ => {
             p.error(
                 SyntaxError::new(
-                    "E0100",
+                    "E0148",
                     format!(
                         "expected the imported names in `[ ]`, found {}",
                         p.describe_current()
@@ -666,7 +666,7 @@ fn type_decl(p: &mut Parser<'_>, export: Option<crate::parser::Marker>) {
         let at = p.after_previous().end;
         p.error(
             SyntaxError::new(
-                "E0100",
+                "E0149",
                 "expected `=` before the type",
                 p.current_range(),
                 "expected `=` before this",

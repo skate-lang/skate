@@ -564,7 +564,7 @@ fn empty_index(p: &mut Parser<'_>, name: Option<&str>) {
     };
     p.error(
         SyntaxError::new(
-            "E0100",
+            "E0151",
             "expected an index or key inside `[ ]`",
             p.current_range(),
             "nothing to index with",
@@ -1074,7 +1074,7 @@ fn match_body(p: &mut Parser<'_>) -> Vec<ArmBody> {
     } else {
         let start = p.current_range().start;
         let mut error = SyntaxError::new(
-            "E0100",
+            "E0152",
             "the value after `match` must be in parentheses",
             p.current_range(),
             "expected `(`",
@@ -1169,7 +1169,7 @@ fn arm_pattern(p: &mut Parser<'_>) -> bool {
             let range = p.current_range();
             p.error(
                 SyntaxError::new(
-                    "E0100",
+                    "E0153",
                     format!("the catch-all arm is `else`, not `{}`", p.nth_text(0)),
                     range.clone(),
                     "use `else`",
@@ -1233,7 +1233,7 @@ fn template_hole(p: &mut Parser<'_>) {
         // reported; otherwise report once.
         if closed && had_expr && !p.at(ERROR) && !p.at_any(&[TEMPLATE_END, EOF]) {
             let error = SyntaxError::new(
-                "E0100",
+                "E0154",
                 format!("expected `}}` to close the hole, found {}", p.describe_current()),
                 p.current_range(),
                 "expected `}`",

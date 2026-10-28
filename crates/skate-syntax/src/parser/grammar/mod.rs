@@ -380,7 +380,7 @@ fn delimited(
             let at = p.after_previous();
             p.error(
                 SyntaxError::new(
-                    "E0100",
+                    "E0150",
                     format!("expected `,` between {what}s"),
                     at.clone(),
                     "expected `,`",
