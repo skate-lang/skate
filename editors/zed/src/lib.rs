@@ -25,7 +25,7 @@ impl zed::Extension for SkateExtension {
             .and_then(|binary| binary.path.clone())
             .or_else(|| worktree.which("skate"))
             .ok_or_else(|| {
-                "couldn't find `skate` on PATH: run `make install` in the Skate \
+                "couldn't find `skate` on PATH: run `make && sudo make install` in the Skate \
                  repository, or set `lsp.skate.binary.path` in Zed's settings"
                     .to_string()
             })?;

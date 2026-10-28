@@ -7,7 +7,8 @@ and go-to-definition from `skate lsp`.
 ## Installing for development
 
 1. Install the Skate programs, so Zed can find `skate` on your `PATH`:
-   `make install` in the repository root (or set the path, see below).
+   `make && sudo make install` in the repository root (or set the path,
+   see below).
 2. Commit any grammar changes: Zed builds the grammar from a commit.
 3. Run `make zed-dev`. It assembles the extension in `target/zed-extension`,
    with the grammar pointing at this checkout's current commit.
