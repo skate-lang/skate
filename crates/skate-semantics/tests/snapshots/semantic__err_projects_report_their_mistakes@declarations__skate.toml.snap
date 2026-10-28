@@ -48,7 +48,7 @@ error[E0207]: only declarations can appear at the top level of a file
    ╭▸ src/index.sk8:10:1
    │
 10 │ log('hello');
-   │ ━━━━━━━━━━━━━ not a declaration
+   │ ━━━━━━━━━━━━━ a call, not a declaration
    │
    ├ note: A file's top level holds `import`, `type` and `constant` declarations; code runs inside functions. Only test files (`*.test.sk8`) may make top-level calls.
    ╰ help: move this into a function, or into a `*.test.sk8` file if it's a test
@@ -86,3 +86,22 @@ help: use a plain name for a local value: `zero`
 15 -     constant Circle.zero = 0;
 15 +     constant zero = 0;
    ╰╴
+
+error[E0207]: `return` can only appear inside a function
+   ╭▸ src/index.sk8:18:1
+   │
+18 │ return twice;
+   │ ━━━━━━━━━━━━━ not inside a function
+   │
+   ├ note: `return` ends the function it's in. A file's top level holds `import`, `type` and `constant` declarations, and isn't a function.
+   ╰ help: move this into the function it belongs to
+
+error[E0207]: only declarations can appear at the top level of a file
+   ╭▸ src/index.sk8:20:1
+   │
+20 │ ┏ if (true) {
+21 │ ┃ }
+   │ ┗━┛ not a declaration
+   │
+   ├ note: A file's top level holds `import`, `type` and `constant` declarations; code runs inside functions. Only test files (`*.test.sk8`) may make top-level calls.
+   ╰ help: move this into a function, or into a `*.test.sk8` file if it's a test

@@ -141,13 +141,39 @@ pub(crate) fn collect(
                         ),
                     );
                 }
+                // `return 1;` or `fail …;` with no function around it.
+                EXPR_STMT
+                    if let Some(keyword) = item
+                        .first_child()
+                        .and_then(|expr| expr.first_token())
+                        .filter(|token| matches!(token.kind(), RETURN_KW | FAIL_KW)) =>
+                {
+                    let keyword = keyword.text().to_string();
+                    analysis.diagnostics.push(
+                        Diagnostic::error(
+                            "E0207",
+                            format!("`{keyword}` can only appear inside a function"),
+                        )
+                        .primary(span(*file, trimmed_range(&item)), "not inside a function")
+                        .note(format!("`{keyword}` ends the function it's in. A file's top level holds `import`, `type` and `constant` declarations, and isn't a function."))
+                        .help("move this into the function it belongs to"),
+                    );
+                }
                 _ => {
+                    let label = if item
+                        .first_child()
+                        .is_some_and(|expr| expr.kind() == CALL_EXPR)
+                    {
+                        "a call, not a declaration"
+                    } else {
+                        "not a declaration"
+                    };
                     analysis.diagnostics.push(
                         Diagnostic::error(
                             "E0207",
                             "only declarations can appear at the top level of a file",
                         )
-                        .primary(span(*file, trimmed_range(&item)), "not a declaration")
+                        .primary(span(*file, trimmed_range(&item)), label)
                         .note("A file's top level holds `import`, `type` and `constant` declarations; code runs inside functions. Only test files (`*.test.sk8`) may make top-level calls.")
                         .help("move this into a function, or into a `*.test.sk8` file if it's a test"),
                     );
