@@ -50,8 +50,9 @@ pub(crate) struct Tables {
     pub module_files: HashMap<String, FileId>,
     /// Modules each file imports (for reachability).
     pub imports: HashMap<FileId, Vec<FileId>>,
-    /// For each top-level value or function, its initialiser's node.
-    pub initialisers: HashMap<DefId, SyntaxNode>,
+    /// For each top-level binding declaration with a value (by file and
+    /// start offset), the definitions it declares.
+    pub declared: HashMap<(FileId, usize), Vec<DefId>>,
     /// Self functions and associated declarations whose type must be
     /// declared in the same file, checked once every type is known.
     own_type_checks: Vec<OwnTypeCheck>,
@@ -63,6 +64,11 @@ struct OwnTypeCheck {
     type_name: String,
     at: Range<usize>,
     what: &'static str,
+}
+
+/// The key of a top-level declaration in [`Tables::declared`].
+pub(crate) fn declaration_key(file: FileId, item: &SyntaxNode) -> (FileId, usize) {
+    (file, item.text_range().start().into())
 }
 
 /// The text of a name token inside a `NAME` / `NAME_REF` node.
@@ -235,8 +241,12 @@ fn collect_binding(
                 range,
                 exported,
             });
-            if let Some(value) = value {
-                tables.initialisers.insert(id, value);
+            if value.is_some() {
+                tables
+                    .declared
+                    .entry(declaration_key(file, item))
+                    .or_default()
+                    .push(id);
             }
             match kind {
                 DefKind::Hook => {}
@@ -277,8 +287,12 @@ fn collect_binding(
                 range,
                 exported,
             });
-            if let Some(value) = value {
-                tables.initialisers.insert(id, value);
+            if value.is_some() {
+                tables
+                    .declared
+                    .entry(declaration_key(file, item))
+                    .or_default()
+                    .push(id);
             }
         }
         _ => {
@@ -292,8 +306,12 @@ fn collect_binding(
                     range: range.clone(),
                     exported,
                 });
-                if let Some(value) = &value {
-                    tables.initialisers.insert(id, value.clone());
+                if value.is_some() {
+                    tables
+                        .declared
+                        .entry(declaration_key(file, item))
+                        .or_default()
+                        .push(id);
                 }
                 declare(analysis, scope, file, id);
             }

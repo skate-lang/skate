@@ -14,7 +14,9 @@ use skate_diagnostics::{Applicability, Diagnostic, Edit, FileId};
 use skate_syntax::SyntaxKind::*;
 use skate_syntax::{Parse, SyntaxNode, trimmed_range};
 
-use crate::collect::{FileScope, Tables, close_enough, name_range, name_text, pattern_names, span};
+use crate::collect::{
+    FileScope, Tables, close_enough, declaration_key, name_range, name_text, pattern_names, span,
+};
 use crate::{Analysis, DefId, DefKind, Program, Resolution, builtins};
 
 /// What a top-level definition's code needs while it's being computed.
@@ -103,17 +105,12 @@ impl Resolver<'_> {
                 self.in_type_decl = false;
             }
             BINDING_DECL => {
-                let defs: Vec<DefId> = self
+                self.current = self
                     .tables
-                    .initialisers
-                    .iter()
-                    .filter(|(id, value)| {
-                        self.analysis.def(**id).file == self.file
-                            && item.text_range().contains_range(value.text_range())
-                    })
-                    .map(|(id, _)| *id)
-                    .collect();
-                self.current = defs;
+                    .declared
+                    .get(&declaration_key(self.file, item))
+                    .cloned()
+                    .unwrap_or_default();
                 self.depth = 0;
                 for child in item.children() {
                     if !child.kind().is_declaration_pattern() {
