@@ -8,6 +8,7 @@
 # `install` only copies what `make` built, so it never runs cargo as root.
 #   make uninstall [PREFIX=...]      removes exactly those programs
 #   make hooks                       runs fmt/clippy on commit, tests on push
+#   make zed-dev                     builds a Zed dev extension in target/zed-extension
 
 PREFIX ?= /usr/local
 # Expand a leading ~ here: shells don't always expand it in PREFIX=~/...
@@ -16,7 +17,7 @@ BINDIR := $(patsubst ~%,$(HOME)%,$(PREFIX))/bin
 # Every crate with a src/main.rs is a program to install.
 PROGRAMS := $(patsubst crates/%/src/main.rs,%,$(wildcard crates/*/src/main.rs))
 
-.PHONY: build install uninstall hooks
+.PHONY: build install uninstall hooks zed-dev
 
 build:
 	cargo build --release
@@ -37,3 +38,9 @@ uninstall:
 hooks:
 	git config core.hooksPath .githooks
 	@echo "Git hooks enabled: fmt and clippy on commit, tests on push."
+
+# The grammar is fetched from this checkout at its current commit, so
+# commit grammar changes before running this.
+zed-dev:
+	editors/zed/assemble.sh target/zed-extension "file://$(CURDIR)" "$$(git rev-parse HEAD)"
+	@echo "In Zed, run \`zed: install dev extension\` and pick target/zed-extension."

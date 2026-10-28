@@ -12,8 +12,8 @@ output=$(cargo test --quiet --workspace 2>&1) || {
 
 # The tree-sitter grammar, when its tools are installed
 # (`npm install` in editors/tree-sitter-skate): the generated parser must
-# be up to date, its tests must pass, and the shared corpus must parse
-# without errors.
+# be up to date, its tests must pass, the shared corpus must parse
+# without errors, and every query must compile against the grammar.
 grammar=editors/tree-sitter-skate
 if [ -d "$grammar/node_modules" ]; then
     (
@@ -21,11 +21,15 @@ if [ -d "$grammar/node_modules" ]; then
             npx tree-sitter generate >/dev/null 2>&1 &&
             git diff --quiet -- src &&
             npx tree-sitter test >/dev/null 2>&1 &&
-            npx tree-sitter parse --quiet ../../corpus/ok/*.sk8 >/dev/null 2>&1
+            npx tree-sitter parse --quiet ../../corpus/ok/*.sk8 >/dev/null 2>&1 &&
+            for query in queries/*.scm queries/zed/*.scm; do
+                npx tree-sitter query "$query" ../../corpus/ok/types.sk8 >/dev/null 2>&1 || exit 1
+            done
     ) || {
         printf '\npre-push: the tree-sitter grammar is out of date or failing.\n' >&2
         printf '  In %s run `npx tree-sitter generate`, `npx tree-sitter test` and\n' "$grammar" >&2
-        printf '  `npm run parse-corpus`, fix what fails, commit and push again.\n' >&2
+        printf '  `npm run parse-corpus` (and `npx tree-sitter query` on each file in\n' >&2
+        printf '  queries/), fix what fails, commit and push again.\n' >&2
         printf '  (To push anyway, use `git push --no-verify`.)\n' >&2
         exit 1
     }
