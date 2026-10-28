@@ -12,3 +12,69 @@ pub const VALUES: &[&str] = &["ok", "failure", "panic"];
 pub fn is_builtin(name: &str) -> bool {
     TYPES.contains(&name) || VALUES.contains(&name)
 }
+
+/// A name from another language that Skate spells differently, or has no
+/// counterpart for: what to say about it, and the Skate spelling when
+/// there is one (with whether replacing it is safe without review).
+pub struct Foreign {
+    pub note: &'static str,
+    pub replacement: Option<(&'static str, bool)>,
+}
+
+/// Names that are unknown in Skate but common elsewhere. Only names
+/// whose Skate spelling (or absence) is decided belong here.
+pub fn foreign(name: &str) -> Option<Foreign> {
+    let (note, replacement) = match name {
+        "undefined" | "None" | "nil" | "NULL" => {
+            ("Skate's absent value is `null`.", Some(("null", true)))
+        }
+        "True" | "TRUE" => (
+            "Booleans are written `true` and `false`.",
+            Some(("true", true)),
+        ),
+        "False" | "FALSE" => (
+            "Booleans are written `true` and `false`.",
+            Some(("false", true)),
+        ),
+        "int" => (
+            "Skate's whole-number type is `integer`.",
+            Some(("integer", true)),
+        ),
+        "str" => ("Skate's text type is `string`.", Some(("string", true))),
+        "bool" => (
+            "Skate's truth-value type is `boolean`.",
+            Some(("boolean", true)),
+        ),
+        "double" => (
+            "Skate's floating-point type is `float`.",
+            Some(("float", true)),
+        ),
+        "number" => (
+            "Skate has no `number` type: use `integer` for whole numbers, and `float` or `decimal` for fractions.",
+            Some(("integer", false)),
+        ),
+        "Array" | "List" | "list" => (
+            "Array types are written `Item[]`, such as `string[]`.",
+            None,
+        ),
+        "dict" | "Dict" | "object" | "Object" | "Record" => (
+            "Use a record type such as `{ name: string }`, or `Map<Key, Value>`.",
+            None,
+        ),
+        "Promise" => (
+            "Skate has no async functions: a function returns its value's type directly.",
+            None,
+        ),
+        "this" => (
+            "Skate has no `this`: a function takes the value it works on as a parameter, named `self` in a `self` function.",
+            None,
+        ),
+        "console" | "print" | "println" | "printf" | "echo" | "var_dump" => (
+            "There is no console output: a web handler returns a `Response`.",
+            None,
+        ),
+        "require" | "include" => ("Import names with `import lib.users [User];`.", None),
+        _ => return None,
+    };
+    Some(Foreign { note, replacement })
+}

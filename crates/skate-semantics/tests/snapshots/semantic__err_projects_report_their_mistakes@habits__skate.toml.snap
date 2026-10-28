@@ -1,0 +1,136 @@
+---
+source: crates/skate-semantics/tests/semantic.rs
+expression: "render_human(&analysis.diagnostics, &program.files, false)"
+input_file: corpus/semantic/err/habits/skate.toml
+---
+error[E0207]: a file's top level declares values with `constant`
+  ╭▸ src/index.sk8:4:1
+  │
+4 │ x = 5;
+  │ ━━━━━━ assignment, not a declaration
+  │
+  ╰ note: Assigning doesn't declare a name in Skate. A top-level value is a `constant`, computed once when the program loads.
+help: declare it as a constant
+  ╭╴
+4 │ constant x = 5;
+  ╰╴++++++++
+
+error[E0206]: `total` isn't declared: assigning doesn't declare a name in Skate
+  ╭▸ src/index.sk8:7:5
+  │
+7 │     total = 0;
+  │     ━━━━━ assigned before it's declared
+  │
+  ╰ note: Declare a name with `mutable` before assigning to it, or with `constant` if it never changes.
+help: declare it here
+  ╭╴
+7 │     mutable total = 0;
+  ╰╴    +++++++
+
+error[E0206]: unknown name `undefined`
+  ╭▸ src/index.sk8:9:24
+  │
+9 │     constant missing = undefined;
+  │                        ━━━━━━━━━ not declared or imported
+  │
+  ├ note: Skate's absent value is `null`.
+  ╰ note: Every name in a file is declared in it, imported by name, or built in.
+help: write `null` (`skate fix` can apply this)
+  ╭╴
+9 -     constant missing = undefined;
+9 +     constant missing = null;
+  ╰╴
+
+error[E0206]: unknown name `True`
+   ╭▸ src/index.sk8:10:21
+   │
+10 │     constant flag = True;
+   │                     ━━━━ not declared or imported
+   │
+   ├ note: Booleans are written `true` and `false`.
+   ╰ note: Every name in a file is declared in it, imported by name, or built in.
+help: write `true` (`skate fix` can apply this)
+   ╭╴
+10 -     constant flag = True;
+10 +     constant flag = true;
+   ╰╴
+
+error[E0206]: unknown name `this`
+   ╭▸ src/index.sk8:11:19
+   │
+11 │     constant me = this;
+   │                   ━━━━ not declared or imported
+   │
+   ├ note: Skate has no `this`: a function takes the value it works on as a parameter, named `self` in a `self` function.
+   ╰ note: Every name in a file is declared in it, imported by name, or built in.
+
+error[E0206]: unknown name `console`
+   ╭▸ src/index.sk8:12:5
+   │
+12 │     console.log(total);
+   │     ━━━━━━━ not declared or imported
+   │
+   ├ note: There is no console output: a web handler returns a `Response`.
+   ╰ note: Every name in a file is declared in it, imported by name, or built in.
+
+error[E0204]: `string` is a built-in type, so it can't be given new self functions
+   ╭▸ src/index.sk8:14:10
+   │
+14 │ constant shout = (self: string): string => self;
+   │          ━━━━━ `string` isn't declared in this project
+   │
+   ├ note: Functions tied to a type live in the file that declares the type; the built-in and standard-library types can't be extended.
+   ╰ help: write an ordinary function that takes a `string` parameter instead, called as `name(value)`
+
+error[E0204]: a self function for `Circle` must be declared in `Circle`'s own file
+   ╭▸ src/index.sk8:15:10
+   │
+15 │ constant area = (self: Circle): float => 0.0;
+   │          ━━━━ `Circle` is declared in `src/lib/shapes.sk8`
+   │
+   ├ note: Functions tied to a type (`self` functions and `Circle.name` declarations) live in the file that declares the type, so any value of the type can use them without imports.
+   ╰ help: move this declaration into `src/lib/shapes.sk8`, or write an ordinary function that takes a `Circle` parameter instead, called as `name(value)`
+
+error[E0204]: `Request` is a standard-library type, so it can't be given new self functions
+   ╭▸ src/index.sk8:16:10
+   │
+16 │ constant make = (self: Request): integer => 1;
+   │          ━━━━ `Request` isn't declared in this project
+   │
+   ├ note: Functions tied to a type live in the file that declares the type; the built-in and standard-library types can't be extended.
+   ╰ help: write an ordinary function that takes a `Request` parameter instead, called as `name(value)`
+
+error[E0206]: unknown name `Shape`
+   ╭▸ src/index.sk8:17:25
+   │
+17 │ constant ghost = (self: Shape): integer => 1;
+   │                         ━━━━━ not declared or imported
+   │
+   ╰ note: Every name in a file is declared in it, imported by name, or built in.
+
+error[E0206]: unknown name `int`
+   ╭▸ src/index.sk8:18:21
+   │
+18 │ constant half = (n: int): number => n;
+   │                     ━━━ not declared or imported
+   │
+   ├ note: Skate's whole-number type is `integer`.
+   ╰ note: Every name in a file is declared in it, imported by name, or built in.
+help: write `integer` (`skate fix` can apply this)
+   ╭╴
+18 │ constant half = (n: integer): number => n;
+   ╰╴                       ++++
+
+error[E0206]: unknown name `number`
+   ╭▸ src/index.sk8:18:27
+   │
+18 │ constant half = (n: int): number => n;
+   │                           ━━━━━━ not declared or imported
+   │
+   ├ note: Skate has no `number` type: use `integer` for whole numbers, and `float` or `decimal` for fractions.
+   ╰ note: Every name in a file is declared in it, imported by name, or built in.
+help: write `integer`
+   ╭╴
+18 - constant half = (n: int): number => n;
+18 + constant half = (n: int): integer => n;
+   ╰╴

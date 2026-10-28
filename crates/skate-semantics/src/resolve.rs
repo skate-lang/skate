@@ -276,6 +276,50 @@ impl Resolver<'_> {
         }
     }
 
+    /// `total = 0;`: assigning to a name that was never declared (Python
+    /// and PHP declare by assigning) is reported once, as such, and the
+    /// name is then treated as declared so its other uses stay quiet.
+    fn assignment(&mut self, node: &SyntaxNode) {
+        let target = node
+            .children()
+            .next()
+            .filter(|target| target.kind() == NAME_REF);
+        let Some(target) = target else {
+            return self.walk_children(node);
+        };
+        let name = name_text(&target);
+        if self.lookup(&name).is_some() || self.scope.self_functions.contains_key(&name) {
+            return self.walk_children(node);
+        }
+        for child in node.children().skip(1) {
+            self.walk(&child);
+        }
+        // At the top level, the "only declarations" error covers it.
+        let Some(scope) = self.stack.last_mut() else {
+            return;
+        };
+        let range = name_range(&target);
+        scope.insert(name.clone(), range.clone());
+        let plain = node
+            .children_with_tokens()
+            .any(|element| element.kind() == EQ);
+        let mut diagnostic = Diagnostic::error(
+            "E0206",
+            format!("`{name}` isn't declared: assigning doesn't declare a name in Skate"),
+        )
+        .primary(span(self.file, range.clone()), "assigned before it's declared")
+        .note("Declare a name with `mutable` before assigning to it, or with `constant` if it never changes.");
+        if plain {
+            let at = trimmed_range(node).start;
+            diagnostic = diagnostic.suggest(
+                "declare it here",
+                [Edit::insert(span(self.file, at..at), "mutable ")],
+                Applicability::NeedsReview,
+            );
+        }
+        self.analysis.diagnostics.push(diagnostic);
+    }
+
     fn unknown(&mut self, name: &str, range: Range<usize>) {
         let self_function = self.scope.self_functions.get(name).copied().or_else(|| {
             self.analysis
@@ -302,7 +346,7 @@ impl Resolver<'_> {
             return;
         }
         let mut diagnostic = Diagnostic::error("E0206", format!("unknown name `{name}`"))
-            .primary(span(self.file, range), "not declared or imported");
+            .primary(span(self.file, range.clone()), "not declared or imported");
         let candidates = self.exporters(name);
         match candidates.as_slice() {
             [module] => {
@@ -317,7 +361,21 @@ impl Resolver<'_> {
                 );
             }
             [] => {
-                if let Some(similar) = self.similar(name) {
+                if let Some(foreign) = builtins::foreign(name) {
+                    diagnostic = diagnostic.note(foreign.note);
+                    if let Some((replacement, safe)) = foreign.replacement {
+                        let applicability = if safe {
+                            Applicability::Mechanical
+                        } else {
+                            Applicability::NeedsReview
+                        };
+                        diagnostic = diagnostic.suggest(
+                            format!("write `{replacement}`"),
+                            [Edit::replace(span(self.file, range.clone()), replacement)],
+                            applicability,
+                        );
+                    }
+                } else if let Some(similar) = self.similar(name) {
                     diagnostic = diagnostic.help(format!("did you mean `{similar}`?"));
                 }
             }
@@ -382,6 +440,7 @@ impl Resolver<'_> {
     fn walk(&mut self, node: &SyntaxNode) {
         match node.kind() {
             NAME_REF => self.name_ref(node, false),
+            ASSIGN_STMT => self.assignment(node),
             LAMBDA_EXPR => self.lambda(node),
             BLOCK_EXPR => {
                 self.push();

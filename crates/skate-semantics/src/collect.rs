@@ -8,7 +8,7 @@ use skate_diagnostics::{Applicability, Diagnostic, Edit, FileId, Span};
 use skate_syntax::SyntaxKind::*;
 use skate_syntax::{Parse, SyntaxNode, trimmed_range};
 
-use crate::{Analysis, Def, DefId, DefKind, Program};
+use crate::{Analysis, Def, DefId, DefKind, Program, builtins};
 
 pub(crate) fn span(file: FileId, range: Range<usize>) -> Span {
     Span {
@@ -121,6 +121,26 @@ pub(crate) fn collect(
                 }
                 IMPORT_DECL => {}
                 _ if info.is_test || info.is_std => {}
+                // `x = 5;`: a value declared the Python or PHP way.
+                ASSIGN_STMT
+                    if item.children().next().is_some_and(|t| t.kind() == NAME_REF)
+                        && item.children_with_tokens().any(|e| e.kind() == EQ) =>
+                {
+                    let at = trimmed_range(&item).start;
+                    analysis.diagnostics.push(
+                        Diagnostic::error(
+                            "E0207",
+                            "a file's top level declares values with `constant`",
+                        )
+                        .primary(span(*file, trimmed_range(&item)), "assignment, not a declaration")
+                        .note("Assigning doesn't declare a name in Skate. A top-level value is a `constant`, computed once when the program loads.")
+                        .suggest(
+                            "declare it as a constant",
+                            [Edit::insert(span(*file, at..at), "constant ")],
+                            Applicability::NeedsReview,
+                        ),
+                    );
+                }
                 _ => {
                     analysis.diagnostics.push(
                         Diagnostic::error(
@@ -137,7 +157,7 @@ pub(crate) fn collect(
         tables.scopes.insert(*file, scope);
     }
     for check in std::mem::take(&mut tables.own_type_checks) {
-        check_own_type(analysis, check);
+        check_own_type(program, analysis, check);
     }
 
     // Pass 2: imports, now that every file's exports are known.
@@ -339,17 +359,18 @@ fn self_type(value: &SyntaxNode) -> Option<String> {
 
 /// Self functions and associated declarations belong in their type's own
 /// file. (Built-in types' functions live in the standard library.)
-fn check_own_type(analysis: &mut Analysis, check: OwnTypeCheck) {
+fn check_own_type(program: &Program, analysis: &mut Analysis, check: OwnTypeCheck) {
     let OwnTypeCheck {
         file,
         type_name,
         at,
         what,
     } = check;
-    let declared_here = analysis
+    let declaring_file = analysis
         .defs_named(&type_name)
-        .any(|(_, def)| def.file == file && def.kind == DefKind::Type);
-    if declared_here {
+        .find(|(_, def)| def.kind == DefKind::Type)
+        .map(|(_, def)| def.file);
+    if declaring_file == Some(file) {
         return;
     }
     let (code, article) = if what == "self function" {
@@ -357,15 +378,40 @@ fn check_own_type(analysis: &mut Analysis, check: OwnTypeCheck) {
     } else {
         ("E0205", "an")
     };
-    analysis.diagnostics.push(
-        Diagnostic::error(
-            code,
-            format!("{article} {what} for `{type_name}` must be declared in `{type_name}`'s own file"),
-        )
-        .primary(span(file, at), format!("`{type_name}` isn't declared in this file"))
-        .note(format!("Functions tied to a type (`self` functions and `{type_name}.name` declarations) live in the file that declares the type, so any value of the type can use them without imports."))
-        .help(format!("move this declaration into the file that declares `{type_name}`, or make it an ordinary function that takes a `{type_name}` parameter")),
+    let ordinary = format!(
+        "write an ordinary function that takes a `{type_name}` parameter instead, called as `name(value)`"
     );
+    let diagnostic = match declaring_file {
+        // An unknown type: the unknown-name error on the annotation says
+        // what's wrong.
+        None if !builtins::is_builtin(&type_name) => return,
+        Some(declaring) if !program.info(declaring).is_std => {
+            let path = &program.files.get(declaring).name;
+            Diagnostic::error(
+                code,
+                format!("{article} {what} for `{type_name}` must be declared in `{type_name}`'s own file"),
+            )
+            .primary(span(file, at), format!("`{type_name}` is declared in `{path}`"))
+            .note(format!("Functions tied to a type (`self` functions and `{type_name}.name` declarations) live in the file that declares the type, so any value of the type can use them without imports."))
+            .help(format!("move this declaration into `{path}`, or {ordinary}"))
+        }
+        // A built-in or standard-library type.
+        _ => {
+            let kind = if builtins::is_builtin(&type_name) {
+                "a built-in type"
+            } else {
+                "a standard-library type"
+            };
+            Diagnostic::error(
+                code,
+                format!("`{type_name}` is {kind}, so it can't be given new {what}s"),
+            )
+            .primary(span(file, at), format!("`{type_name}` isn't declared in this project"))
+            .note("Functions tied to a type live in the file that declares the type; the built-in and standard-library types can't be extended.")
+            .help(ordinary)
+        }
+    };
+    analysis.diagnostics.push(diagnostic);
 }
 
 /// The `NAME` nodes a destructuring pattern binds.
