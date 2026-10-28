@@ -282,12 +282,9 @@ impl Resolver<'_> {
     fn unknown(&mut self, name: &str, range: Range<usize>) {
         let self_function = self.scope.self_functions.get(name).copied().or_else(|| {
             self.analysis
-                .defs
-                .iter()
-                .position(|def| {
-                    def.name == name && matches!(def.kind, DefKind::SelfFunction { .. })
-                })
-                .map(|index| DefId(index as u32))
+                .defs_named(name)
+                .find(|(_, def)| matches!(def.kind, DefKind::SelfFunction { .. }))
+                .map(|(id, _)| id)
         });
         if let Some(id) = self_function {
             let def = self.analysis.def(id).clone();
@@ -347,9 +344,9 @@ impl Resolver<'_> {
     fn exporters(&self, name: &str) -> Vec<String> {
         let mut modules: Vec<String> = self
             .analysis
-            .defs
-            .iter()
-            .filter(|def| def.name == name && def.file != self.file)
+            .defs_named(name)
+            .map(|(_, def)| def)
+            .filter(|def| def.file != self.file)
             .filter(|def| def.exported || self.program.info(def.file).is_std)
             .filter(|def| {
                 !matches!(

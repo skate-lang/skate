@@ -80,6 +80,8 @@ pub enum Resolution {
 pub struct Analysis {
     pub diagnostics: Vec<Diagnostic>,
     pub defs: Vec<Def>,
+    /// Definitions by name, in declaration order.
+    by_name: HashMap<String, Vec<DefId>>,
     /// Every resolved name: (file, start offset) → (name range, target).
     resolutions: HashMap<(FileId, usize), (Range<usize>, Resolution)>,
 }
@@ -87,6 +89,25 @@ pub struct Analysis {
 impl Analysis {
     pub fn def(&self, id: DefId) -> &Def {
         &self.defs[id.0 as usize]
+    }
+
+    pub(crate) fn add_def(&mut self, def: Def) -> DefId {
+        let id = DefId(u32::try_from(self.defs.len()).expect("fewer than 2^32 definitions"));
+        self.by_name.entry(def.name.clone()).or_default().push(id);
+        self.defs.push(def);
+        id
+    }
+
+    /// The definitions called `name`, with their ids.
+    pub(crate) fn defs_named<'a>(
+        &'a self,
+        name: &str,
+    ) -> impl Iterator<Item = (DefId, &'a Def)> + 'a {
+        self.by_name
+            .get(name)
+            .into_iter()
+            .flatten()
+            .map(|id| (*id, self.def(*id)))
     }
 
     /// The name at `offset` in `file` and what it refers to.

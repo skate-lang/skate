@@ -78,12 +78,6 @@ pub(crate) fn name_range(node: &SyntaxNode) -> Range<usize> {
     trimmed_range(node)
 }
 
-fn add_def(analysis: &mut Analysis, def: Def) -> DefId {
-    let id = DefId(u32::try_from(analysis.defs.len()).expect("fewer than 2^32 definitions"));
-    analysis.defs.push(def);
-    id
-}
-
 pub(crate) fn collect(
     program: &Program,
     parsed: &[(FileId, Parse)],
@@ -105,17 +99,14 @@ pub(crate) fn collect(
                         continue;
                     };
                     let exported = has_token(&item, EXPORT_KW);
-                    let id = add_def(
-                        analysis,
-                        Def {
-                            name: name_text(&name),
-                            kind: DefKind::Type,
-                            file: *file,
-                            name_range: name_range(&name),
-                            range: trimmed_range(&item),
-                            exported,
-                        },
-                    );
+                    let id = analysis.add_def(Def {
+                        name: name_text(&name),
+                        kind: DefKind::Type,
+                        file: *file,
+                        name_range: name_range(&name),
+                        range: trimmed_range(&item),
+                        exported,
+                    });
                     declare(analysis, &mut scope, *file, id);
                 }
                 BINDING_DECL => {
@@ -236,17 +227,14 @@ fn collect_binding(
             } else {
                 DefKind::Value
             };
-            let id = add_def(
-                analysis,
-                Def {
-                    name: name.clone(),
-                    kind: kind.clone(),
-                    file,
-                    name_range: name_range(&name_node),
-                    range,
-                    exported,
-                },
-            );
+            let id = analysis.add_def(Def {
+                name: name.clone(),
+                kind: kind.clone(),
+                file,
+                name_range: name_range(&name_node),
+                range,
+                exported,
+            });
             if let Some(value) = value {
                 tables.initialisers.insert(id, value);
             }
@@ -281,17 +269,14 @@ fn collect_binding(
                     what: "associated declaration",
                 });
             }
-            let id = add_def(
-                analysis,
-                Def {
-                    name: format!("{type_name}.{}", name_text(&name_node)),
-                    kind: DefKind::Associated { type_name },
-                    file,
-                    name_range: name_range(&name_node),
-                    range,
-                    exported,
-                },
-            );
+            let id = analysis.add_def(Def {
+                name: format!("{type_name}.{}", name_text(&name_node)),
+                kind: DefKind::Associated { type_name },
+                file,
+                name_range: name_range(&name_node),
+                range,
+                exported,
+            });
             if let Some(value) = value {
                 tables.initialisers.insert(id, value);
             }
@@ -299,17 +284,14 @@ fn collect_binding(
         _ => {
             // Destructuring: every bound name is a value.
             for name_node in pattern_names(&pattern) {
-                let id = add_def(
-                    analysis,
-                    Def {
-                        name: name_text(&name_node),
-                        kind: DefKind::Value,
-                        file,
-                        name_range: name_range(&name_node),
-                        range: range.clone(),
-                        exported,
-                    },
-                );
+                let id = analysis.add_def(Def {
+                    name: name_text(&name_node),
+                    kind: DefKind::Value,
+                    file,
+                    name_range: name_range(&name_node),
+                    range: range.clone(),
+                    exported,
+                });
                 if let Some(value) = &value {
                     tables.initialisers.insert(id, value.clone());
                 }
@@ -347,9 +329,8 @@ fn check_own_type(analysis: &mut Analysis, check: OwnTypeCheck) {
         what,
     } = check;
     let declared_here = analysis
-        .defs
-        .iter()
-        .any(|def| def.file == file && def.kind == DefKind::Type && def.name == type_name);
+        .defs_named(&type_name)
+        .any(|(_, def)| def.file == file && def.kind == DefKind::Type);
     if declared_here {
         return;
     }
@@ -470,10 +451,9 @@ fn resolve_import(
                 analysis.def(*id).file == target
             });
         let hook = analysis
-            .defs
-            .iter()
-            .position(|def| def.file == target && def.kind == DefKind::Hook && def.name == name)
-            .map(|index| DefId(index as u32));
+            .defs_named(&name)
+            .find(|(_, def)| def.file == target && def.kind == DefKind::Hook)
+            .map(|(id, _)| id);
         let poison = |tables: &mut Tables| {
             tables
                 .scopes
