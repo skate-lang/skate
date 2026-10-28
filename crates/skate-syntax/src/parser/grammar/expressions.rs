@@ -451,6 +451,25 @@ fn postfix(p: &mut Parser<'_>, mut lhs: CompletedMarker) -> CompletedMarker {
             DOT | QUESTION_DOT if p.current() == QUESTION_DOT && p.nth(1) == L_BRACK => {
                 index_expr(p, lhs, true)
             }
+            // PHP's `user->name` and `User::create()`.
+            MINUS if p.nth(1) == GT && touching(p, 0, 1) => member_operator_habit(p, lhs),
+            COLON if p.nth(1) == COLON && touching(p, 0, 1) => member_operator_habit(p, lhs),
+            // PHP's `s .= 'b'`: the `=` is left for the assignment.
+            DOT if p.nth(1) == EQ && touching(p, 0, 1) => {
+                append_habit(p);
+                return lhs;
+            }
+            // PHP's `'a' . 'b'` and `greeting . name`: a value after the
+            // `.`, or spaces on both sides (a member read never has them;
+            // a chain broken across lines has the `.` touching the name).
+            DOT if matches!(
+                p.nth(1),
+                STRING | INT_NUMBER | FRACTION_NUMBER | TEMPLATE_START | L_PAREN | L_BRACK
+            ) || (p.after_previous().end < p.current_range().start
+                && !touching(p, 0, 1)) =>
+            {
+                concat_habit(p, lhs)
+            }
             DOT | QUESTION_DOT => {
                 let m = lhs.precede(p);
                 p.bump_any();
@@ -999,6 +1018,80 @@ fn postfix_question_habit(p: &mut Parser<'_>, start: usize) {
     let m = p.start();
     p.bump(QUESTION);
     m.complete(p, ERROR);
+}
+
+/// `user->name`, `User::create()`: Skate uses `.` for both.
+fn member_operator_habit(p: &mut Parser<'_>, lhs: CompletedMarker) -> CompletedMarker {
+    let range = p.current_range().start..p.nth_range(1).end;
+    let operator = p.text_at(range.clone());
+    let note = if operator == "->" {
+        "`user.name` reads a field and `user.greet()` calls a function: Skate has no separate operator for objects."
+    } else {
+        "Functions and constants that belong to a type are reached with `.` too: `User.create()`."
+    };
+    p.error(
+        SyntaxError::new(
+            "E0137",
+            format!("Skate uses `.`, not `{operator}`"),
+            range.clone(),
+            "use `.`",
+        )
+        .note(note)
+        .fix("use `.`", range, ".", true),
+    );
+    let m = lhs.precede(p);
+    let junk = p.start();
+    p.bump_any();
+    p.bump_any();
+    junk.complete(p, ERROR);
+    if !name_or_keyword(p, NAME_REF) {
+        p.error_expected("a field or function name");
+    }
+    m.complete(p, FIELD_EXPR)
+}
+
+/// `s .= 'b'`: Skate appends with `+=`.
+fn append_habit(p: &mut Parser<'_>) {
+    let range = p.current_range().start..p.nth_range(1).end;
+    p.error(
+        SyntaxError::new(
+            "E0138",
+            "Skate joins strings with `+`, so append with `+=`, not `.=`",
+            range.clone(),
+            "use `+=`",
+        )
+        .fix("use `+=`", range, "+=", true),
+    );
+    let m = p.start();
+    p.bump(DOT);
+    m.complete(p, ERROR);
+}
+
+/// `'a' . 'b'`: Skate joins strings with `+` (or a template).
+fn concat_habit(p: &mut Parser<'_>, lhs: CompletedMarker) -> CompletedMarker {
+    let range = p.current_range();
+    // Safe to rewrite only when both sides are certainly strings.
+    let both_strings =
+        lhs.kind(p) == LITERAL && p.previous_text().starts_with(['\'', '"']) && p.nth(1) == STRING;
+    p.error(
+        SyntaxError::new(
+            "E0138",
+            "Skate joins strings with `+`, not `.`",
+            range.clone(),
+            "use `+`",
+        )
+        .note("`.` reads a field. To join strings write `first + second`, or put the values in a template: `` `{first}{second}` ``.")
+        .fix("use `+`", range, "+", both_strings),
+    );
+    let m = lhs.precede(p);
+    let junk = p.start();
+    p.bump(DOT);
+    junk.complete(p, ERROR);
+    let (_, right_bp) = infix_bp(PLUS).expect("`+` is an operator");
+    if expr_bp(p, right_bp).is_none() {
+        p.error_expected("an expression after `.`");
+    }
+    m.complete(p, BIN_EXPR)
 }
 
 /// `count++` / `count--`: Skate uses `+= 1` / `-= 1`.

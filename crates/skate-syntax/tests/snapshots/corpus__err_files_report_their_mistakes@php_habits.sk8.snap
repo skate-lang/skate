@@ -1,0 +1,218 @@
+---
+source: crates/skate-syntax/tests/corpus.rs
+expression: "format!(\"{diagnostics}\\n----- tree -----\\n{}\", parse.debug_tree())"
+input_file: corpus/err/php_habits.sk8
+---
+error[E0137]: Skate uses `.`, not `->`
+  ╭▸ php_habits.sk8:2:16
+  │
+2 │     return user->name;
+  │                ━━ use `.`
+  │
+  ╰ note: `user.name` reads a field and `user.greet()` calls a function: Skate has no separate operator for objects.
+help: use `.` (`skate fix` can apply this)
+  ╭╴
+2 -     return user->name;
+2 +     return user.name;
+  ╰╴
+
+error[E0137]: Skate uses `.`, not `::`
+  ╭▸ php_habits.sk8:4:18
+  │
+4 │ constant x = User::create();
+  │                  ━━ use `.`
+  │
+  ╰ note: Functions and constants that belong to a type are reached with `.` too: `User.create()`.
+help: use `.` (`skate fix` can apply this)
+  ╭╴
+4 - constant x = User::create();
+4 + constant x = User.create();
+  ╰╴
+
+error[E0138]: Skate joins strings with `+`, not `.`
+  ╭▸ php_habits.sk8:5:18
+  │
+5 │ constant s = 'a' . 'b';
+  │                  ━ use `+`
+  │
+  ╰ note: `.` reads a field. To join strings write `first + second`, or put the values in a template: `` `{first}{second}` ``.
+help: use `+` (`skate fix` can apply this)
+  ╭╴
+5 - constant s = 'a' . 'b';
+5 + constant s = 'a' + 'b';
+  ╰╴
+
+error[E0138]: Skate joins strings with `+`, not `.`
+  ╭▸ php_habits.sk8:6:19
+  │
+6 │ constant t = name . 'b';
+  │                   ━ use `+`
+  │
+  ╰ note: `.` reads a field. To join strings write `first + second`, or put the values in a template: `` `{first}{second}` ``.
+help: use `+`
+  ╭╴
+6 - constant t = name . 'b';
+6 + constant t = name + 'b';
+  ╰╴
+
+error[E0138]: Skate joins strings with `+`, so append with `+=`, not `.=`
+  ╭▸ php_habits.sk8:9:7
+  │
+9 │     s .= 'b';
+  │       ━━ use `+=`
+  ╰╴
+help: use `+=` (`skate fix` can apply this)
+  ╭╴
+9 -     s .= 'b';
+9 +     s += 'b';
+  ╰╴
+
+
+----- tree -----
+SOURCE_FILE@0..184
+  BINDING_DECL@0..46
+    CONSTANT_KW@0..8 "constant"
+    WHITESPACE@8..9 " "
+    IDENT_PAT@9..10
+      NAME@9..10
+        IDENT@9..10 "f"
+    WHITESPACE@10..11 " "
+    EQ@11..12 "="
+    WHITESPACE@12..13 " "
+    LAMBDA_EXPR@13..45
+      PARAM_LIST@13..15
+        L_PAREN@13..14 "("
+        R_PAREN@14..15 ")"
+      WHITESPACE@15..16 " "
+      FAT_ARROW@16..18 "=>"
+      WHITESPACE@18..19 " "
+      BLOCK_EXPR@19..45
+        L_CURLY@19..20 "{"
+        WHITESPACE@20..25 "\n    "
+        EXPR_STMT@25..43
+          RETURN_EXPR@25..42
+            RETURN_KW@25..31 "return"
+            WHITESPACE@31..32 " "
+            FIELD_EXPR@32..42
+              NAME_REF@32..36
+                IDENT@32..36 "user"
+              ERROR@36..38
+                MINUS@36..37 "-"
+                GT@37..38 ">"
+              NAME_REF@38..42
+                IDENT@38..42 "name"
+          SEMICOLON@42..43 ";"
+        WHITESPACE@43..44 "\n"
+        R_CURLY@44..45 "}"
+    SEMICOLON@45..46 ";"
+  WHITESPACE@46..47 "\n"
+  BINDING_DECL@47..75
+    CONSTANT_KW@47..55 "constant"
+    WHITESPACE@55..56 " "
+    IDENT_PAT@56..57
+      NAME@56..57
+        IDENT@56..57 "x"
+    WHITESPACE@57..58 " "
+    EQ@58..59 "="
+    WHITESPACE@59..60 " "
+    CALL_EXPR@60..74
+      FIELD_EXPR@60..72
+        NAME_REF@60..64
+          IDENT@60..64 "User"
+        ERROR@64..66
+          COLON@64..65 ":"
+          COLON@65..66 ":"
+        NAME_REF@66..72
+          IDENT@66..72 "create"
+      ARG_LIST@72..74
+        L_PAREN@72..73 "("
+        R_PAREN@73..74 ")"
+    SEMICOLON@74..75 ";"
+  WHITESPACE@75..76 "\n"
+  BINDING_DECL@76..99
+    CONSTANT_KW@76..84 "constant"
+    WHITESPACE@84..85 " "
+    IDENT_PAT@85..86
+      NAME@85..86
+        IDENT@85..86 "s"
+    WHITESPACE@86..87 " "
+    EQ@87..88 "="
+    WHITESPACE@88..89 " "
+    BIN_EXPR@89..98
+      LITERAL@89..92
+        STRING@89..92 "'a'"
+      WHITESPACE@92..93 " "
+      ERROR@93..94
+        DOT@93..94 "."
+      WHITESPACE@94..95 " "
+      LITERAL@95..98
+        STRING@95..98 "'b'"
+    SEMICOLON@98..99 ";"
+  WHITESPACE@99..100 "\n"
+  BINDING_DECL@100..124
+    CONSTANT_KW@100..108 "constant"
+    WHITESPACE@108..109 " "
+    IDENT_PAT@109..110
+      NAME@109..110
+        IDENT@109..110 "t"
+    WHITESPACE@110..111 " "
+    EQ@111..112 "="
+    WHITESPACE@112..113 " "
+    BIN_EXPR@113..123
+      NAME_REF@113..117
+        IDENT@113..117 "name"
+      WHITESPACE@117..118 " "
+      ERROR@118..119
+        DOT@118..119 "."
+      WHITESPACE@119..120 " "
+      LITERAL@120..123
+        STRING@120..123 "'b'"
+    SEMICOLON@123..124 ";"
+  WHITESPACE@124..125 "\n"
+  BINDING_DECL@125..183
+    CONSTANT_KW@125..133 "constant"
+    WHITESPACE@133..134 " "
+    IDENT_PAT@134..135
+      NAME@134..135
+        IDENT@134..135 "g"
+    WHITESPACE@135..136 " "
+    EQ@136..137 "="
+    WHITESPACE@137..138 " "
+    LAMBDA_EXPR@138..182
+      PARAM_LIST@138..140
+        L_PAREN@138..139 "("
+        R_PAREN@139..140 ")"
+      WHITESPACE@140..141 " "
+      FAT_ARROW@141..143 "=>"
+      WHITESPACE@143..144 " "
+      BLOCK_EXPR@144..182
+        L_CURLY@144..145 "{"
+        WHITESPACE@145..150 "\n    "
+        BINDING_DECL@150..166
+          MUTABLE_KW@150..157 "mutable"
+          WHITESPACE@157..158 " "
+          IDENT_PAT@158..159
+            NAME@158..159
+              IDENT@158..159 "s"
+          WHITESPACE@159..160 " "
+          EQ@160..161 "="
+          WHITESPACE@161..162 " "
+          LITERAL@162..165
+            STRING@162..165 "'a'"
+          SEMICOLON@165..166 ";"
+        WHITESPACE@166..171 "\n    "
+        ASSIGN_STMT@171..180
+          NAME_REF@171..172
+            IDENT@171..172 "s"
+          WHITESPACE@172..173 " "
+          ERROR@173..174
+            DOT@173..174 "."
+          EQ@174..175 "="
+          WHITESPACE@175..176 " "
+          LITERAL@176..179
+            STRING@176..179 "'b'"
+          SEMICOLON@179..180 ";"
+        WHITESPACE@180..181 "\n"
+        R_CURLY@181..182 "}"
+    SEMICOLON@182..183 ";"
+  WHITESPACE@183..184 "\n"
