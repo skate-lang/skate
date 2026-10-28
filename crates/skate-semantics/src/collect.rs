@@ -610,9 +610,15 @@ fn capitalised(name: &str) -> String {
     }
 }
 
-/// Whether two names are near misses of each other.
+/// Whether `a` is a near miss for the unknown name `b`. Any one- or
+/// two-letter name is one edit from many others, so a short name only
+/// matches when it differs in case alone.
 pub(crate) fn close_enough(a: &str, b: &str) -> bool {
-    let limit = if b.chars().count() <= 4 { 1 } else { 2 };
+    let length = b.chars().count();
+    if length < 3 {
+        return a != b && a.to_lowercase() == b.to_lowercase();
+    }
+    let limit = if length <= 4 { 1 } else { 2 };
     a != b && edit_distance(a, b) <= limit
 }
 
