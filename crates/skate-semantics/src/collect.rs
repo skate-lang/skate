@@ -201,9 +201,32 @@ fn has_token(node: &SyntaxNode, kind: skate_syntax::SyntaxKind) -> bool {
         .any(|element| element.kind() == kind)
 }
 
+/// The no-shadowing error for a declaration of a built-in name.
+pub(crate) fn shadows_builtin(file: FileId, name: &str, range: Range<usize>) -> Diagnostic {
+    Diagnostic::error(
+        "E0208",
+        format!("`{name}` is already declared, and Skate doesn't allow shadowing"),
+    )
+    .primary(span(file, range), "declared again here")
+    .note(format!(
+        "`{name}` is a built-in name, available in every file."
+    ))
+    .note(SHADOWING_NOTE)
+    .help(format!(
+        "choose another name, such as a more specific one than `{name}`"
+    ))
+}
+
+pub(crate) const SHADOWING_NOTE: &str = "Each name means one thing wherever it's visible, so a name can't be declared again inside its scope, including as a lambda parameter.";
+
 /// Adds a definition to the file scope, reporting duplicates.
 fn declare(analysis: &mut Analysis, scope: &mut FileScope, file: FileId, id: DefId) {
     let def = analysis.def(id).clone();
+    if builtins::is_builtin(&def.name) {
+        analysis
+            .diagnostics
+            .push(shadows_builtin(file, &def.name, def.name_range.clone()));
+    }
     if let Some((_, first)) = scope.names.get(&def.name) {
         analysis.diagnostics.push(
             Diagnostic::error(
@@ -566,6 +589,12 @@ fn resolve_import(
         }
         if def.kind == DefKind::Hook {
             continue;
+        }
+        // Without `as`, the declaration itself was already reported.
+        if local.is_some() && builtins::is_builtin(&local_name) {
+            analysis
+                .diagnostics
+                .push(shadows_builtin(file, &local_name, local_range.clone()));
         }
         let scope = tables.scopes.get_mut(&file).expect("scope for every file");
         if let Some((_, first)) = scope.names.get(&local_name) {

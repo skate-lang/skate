@@ -1,0 +1,54 @@
+---
+source: crates/skate-semantics/tests/semantic.rs
+expression: "render_human(&analysis.diagnostics, &program.files, false)"
+input_file: corpus/semantic/err/builtin_names/skate.toml
+---
+error[E0208]: `boolean` is already declared, and Skate doesn't allow shadowing
+  ╭▸ src/index.sk8:1:29
+  │
+1 │ import lib.checks [check as boolean];
+  │                             ━━━━━━━ declared again here
+  │
+  ├ note: `boolean` is a built-in name, available in every file.
+  ├ note: Each name means one thing wherever it's visible, so a name can't be declared again inside its scope, including as a lambda parameter.
+  ╰ help: choose another name, such as a more specific one than `boolean`
+
+error[E0208]: `ok` is already declared, and Skate doesn't allow shadowing
+  ╭▸ src/index.sk8:3:10
+  │
+3 │ constant ok = 1;
+  │          ━━ declared again here
+  │
+  ├ note: `ok` is a built-in name, available in every file.
+  ├ note: Each name means one thing wherever it's visible, so a name can't be declared again inside its scope, including as a lambda parameter.
+  ╰ help: choose another name, such as a more specific one than `ok`
+
+error[E0208]: `panic` is already declared, and Skate doesn't allow shadowing
+  ╭▸ src/index.sk8:4:10
+  │
+4 │ constant panic = (): void => {};
+  │          ━━━━━ declared again here
+  │
+  ├ note: `panic` is a built-in name, available in every file.
+  ├ note: Each name means one thing wherever it's visible, so a name can't be declared again inside its scope, including as a lambda parameter.
+  ╰ help: choose another name, such as a more specific one than `panic`
+
+error[E0208]: `string` is already declared, and Skate doesn't allow shadowing
+  ╭▸ src/index.sk8:5:6
+  │
+5 │ type string = { text: integer };
+  │      ━━━━━━ declared again here
+  │
+  ├ note: `string` is a built-in name, available in every file.
+  ├ note: Each name means one thing wherever it's visible, so a name can't be declared again inside its scope, including as a lambda parameter.
+  ╰ help: choose another name, such as a more specific one than `string`
+
+error[E0208]: `failure` is already declared, and Skate doesn't allow shadowing
+  ╭▸ src/index.sk8:6:12
+  │
+6 │ constant { failure } = { failure: 2 };
+  │            ━━━━━━━ declared again here
+  │
+  ├ note: `failure` is a built-in name, available in every file.
+  ├ note: Each name means one thing wherever it's visible, so a name can't be declared again inside its scope, including as a lambda parameter.
+  ╰ help: choose another name, such as a more specific one than `failure`

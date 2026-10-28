@@ -15,7 +15,8 @@ use skate_syntax::SyntaxKind::*;
 use skate_syntax::{Parse, SyntaxNode, trimmed_range};
 
 use crate::collect::{
-    FileScope, Tables, close_enough, declaration_key, name_range, name_text, pattern_names, span,
+    FileScope, SHADOWING_NOTE, Tables, close_enough, declaration_key, name_range, name_text,
+    pattern_names, shadows_builtin, span,
 };
 use crate::{Analysis, DefId, DefKind, Program, Resolution, builtins};
 
@@ -177,7 +178,12 @@ impl Resolver<'_> {
             return;
         }
         let range = name_range(name_node);
-        if let Some(existing) = self.lookup(&name) {
+        let existing = self.lookup(&name);
+        if existing == Some(Resolution::Builtin) && builtins::is_builtin(&name) {
+            self.analysis
+                .diagnostics
+                .push(shadows_builtin(self.file, &name, range.clone()));
+        } else if let Some(existing) = existing {
             let mut diagnostic = Diagnostic::error(
                 "E0208",
                 format!("`{name}` is already declared, and Skate doesn't allow shadowing"),
@@ -194,15 +200,14 @@ impl Resolver<'_> {
                         "already declared here",
                     )
                 }
-                Resolution::Builtin => diagnostic.note(format!(
-                    "`{name}` is a built-in name, available in every file."
-                )),
+                // A name from a failed import, or `Self` in a type.
+                Resolution::Builtin => diagnostic,
             };
-            self.analysis.diagnostics.push(
-                diagnostic
-                    .note("Each name means one thing wherever it's visible, so a name can't be declared again inside its scope, including as a lambda parameter.")
-                    .help(format!("choose another name, such as a more specific one than `{name}`")),
-            );
+            self.analysis
+                .diagnostics
+                .push(diagnostic.note(SHADOWING_NOTE).help(format!(
+                    "choose another name, such as a more specific one than `{name}`"
+                )));
         }
         if let Some(scope) = self.stack.last_mut() {
             scope.insert(name, range);
