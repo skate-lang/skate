@@ -17,7 +17,7 @@
 use std::ops::Range;
 
 use crate::SyntaxKind::{self, *};
-use crate::error::SyntaxError;
+use crate::error::{Fix, SyntaxError};
 
 mod brackets;
 #[cfg(test)]
@@ -208,6 +208,7 @@ impl<'a> Lexer<'a> {
             '/' if self.rest().starts_with("/*") => self.block_comment(start),
             '#' => self.hash_comment(start),
             '\'' | '"' => self.string(start, c),
+            '‘' | '’' | '“' | '”' | '«' | '»' => self.curly_string(start, c),
             '0'..='9' => self.number(start),
             '.' if self.peek_at(1).is_some_and(|c| c.is_ascii_digit()) => {
                 self.leading_dot_number(start)
@@ -397,6 +398,65 @@ impl<'a> Lexer<'a> {
                 }
             }
         }
+        self.push(STRING, start);
+    }
+
+    /// `“hello”` pasted from a word processor or chat app. Up to the
+    /// matching curly quote on the same line is one string, so the text
+    /// inside doesn't produce errors of its own.
+    fn curly_string(&mut self, start: usize, open: char) {
+        self.bump();
+        let double = matches!(open, '“' | '”' | '«' | '»');
+        let (straight, closers): (char, &[char]) = if double {
+            ('"', &['“', '”', '«', '»'])
+        } else {
+            ('\'', &['‘', '’'])
+        };
+        let line_end = self
+            .rest()
+            .find(['\n', '\r'])
+            .map_or(self.text.len(), |i| self.pos + i);
+        // A `’` directly before a letter is an apostrophe (`‘it’s’`).
+        let close = self.text[self.pos..line_end]
+            .char_indices()
+            .map(|(i, c)| (self.pos + i, c))
+            .find(|&(at, c)| {
+                closers.contains(&c)
+                    && (double || !self.text[at + c.len_utf8()..].starts_with(is_wordlike))
+            });
+        let mut error = SyntaxError::new(
+            "E0023",
+            format!("curly quote `{open}` isn't a string delimiter"),
+            start..self.pos,
+            format!("use `{straight}`"),
+        )
+        .note("Curly quotes usually come from a word processor or chat app. Skate strings use straight quotes: `'…'` or `\"…\"`.");
+        let Some((close, close_char)) = close else {
+            error = error.fix(
+                format!("replace it with `{straight}`"),
+                start..self.pos,
+                straight.to_string(),
+                false,
+            );
+            self.error(error);
+            self.push(ERROR, start);
+            return;
+        };
+        let inner = &self.text[self.pos..close];
+        // With no quote or backslash inside, straight quotes keep the
+        // text exactly as written.
+        let mechanical = !inner.contains([straight, '\\']);
+        let open_range = start..self.pos;
+        self.pos = close + close_char.len_utf8();
+        error.fixes.push(Fix {
+            message: format!("use straight quotes: `{straight}…{straight}`"),
+            edits: vec![
+                (open_range, straight.to_string()),
+                (close..self.pos, straight.to_string()),
+            ],
+            mechanical,
+        });
+        self.error(error);
         self.push(STRING, start);
     }
 

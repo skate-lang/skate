@@ -172,6 +172,11 @@ fn unusual_whitespace_and_stray_characters() {
 }
 
 #[test]
+fn curly_quotes() {
+    insta::assert_snapshot!(dump("“hi” ‘it’s’ «x» ”a\"b” ‘c:\\’ “open\n"));
+}
+
+#[test]
 fn round_trips_hand_written_inputs() {
     for text in [
         "",
@@ -194,6 +199,8 @@ fn round_trips_hand_written_inputs() {
         "é",
         "\u{a0}",
         "😀",
+        "“",
+        "‘it’s",
         "1_",
         "0_0",
         "constant x = 'a\\'b' + \"c\"; // done",
@@ -208,7 +215,7 @@ fn round_trips_generated_inputs() {
     const PIECES: &[&str] = &[
         "constant", " ", "\n", "x", "_", "1", "0", "0x", "0o", "0b", "9", ".", "_", "e", "'", "\"",
         "\\", "u", "{", "}", "/", "*", "#", "$", "@", "`", "?", "=", ">", "<", "!", "&", "|", "é",
-        "\u{a0}", "😀", ";", "(", ")",
+        "\u{a0}", "😀", ";", "(", ")", "“", "”", "’",
     ];
     let mut state: u64 = 0x5eed;
     for _ in 0..2_000 {

@@ -131,9 +131,22 @@ help: escape the apostrophe
 10 │ constant message = 'it\'s fine';
    ╰╴                      +
 
+error[E0023]: curly quote `“` isn't a string delimiter
+   ╭▸ lexer_habits.sk8:11:21
+   │
+11 │ constant greeting = “hello”;
+   │                     ━ use `"`
+   │
+   ╰ note: Curly quotes usually come from a word processor or chat app. Skate strings use straight quotes: `'…'` or `"…"`.
+help: use straight quotes: `"…"` (`skate fix` can apply this)
+   ╭╴
+11 - constant greeting = “hello”;
+11 + constant greeting = "hello";
+   ╰╴
+
 
 ----- tree -----
-SOURCE_FILE@0..246
+SOURCE_FILE@0..279
   BINDING_DECL@0..36
     COMMENT@0..16 "# a hash comment"
     WHITESPACE@16..17 "\n"
@@ -277,3 +290,16 @@ SOURCE_FILE@0..246
     LITERAL@243..245
       STRING@243..245 "';"
   WHITESPACE@245..246 "\n"
+  BINDING_DECL@246..278
+    CONSTANT_KW@246..254 "constant"
+    WHITESPACE@254..255 " "
+    IDENT_PAT@255..263
+      NAME@255..263
+        IDENT@255..263 "greeting"
+    WHITESPACE@263..264 " "
+    EQ@264..265 "="
+    WHITESPACE@265..266 " "
+    LITERAL@266..277
+      STRING@266..277 "“hello”"
+    SEMICOLON@277..278 ";"
+  WHITESPACE@278..279 "\n"
