@@ -58,6 +58,7 @@ fn capabilities() -> ServerCapabilities {
         text_document_sync: Some(TextDocumentSyncCapability::Kind(TextDocumentSyncKind::FULL)),
         document_formatting_provider: Some(OneOf::Left(true)),
         definition_provider: Some(OneOf::Left(true)),
+        hover_provider: Some(lsp_types::HoverProviderCapability::Simple(true)),
         references_provider: Some(OneOf::Left(true)),
         document_symbol_provider: Some(OneOf::Left(true)),
         ..ServerCapabilities::default()
@@ -243,6 +244,7 @@ impl Server {
         let result = match request.method.as_str() {
             Formatting::METHOD => self.formatting(request.params),
             GotoDefinition::METHOD => self.definition(request.params),
+            lsp_types::request::HoverRequest::METHOD => self.hover(request.params),
             References::METHOD => self.references(request.params),
             DocumentSymbolRequest::METHOD => self.symbols(request.params),
             _ => {
@@ -320,6 +322,30 @@ impl Server {
             .map(GotoDefinitionResponse::Scalar)
             .and_then(|response| serde_json::to_value(response).ok())
             .unwrap_or_default()
+    }
+
+    /// The type of the expression or name under the cursor.
+    fn hover(&self, params: serde_json::Value) -> serde_json::Value {
+        let Ok(params) = serde_json::from_value::<lsp_types::HoverParams>(params) else {
+            return serde_json::Value::Null;
+        };
+        let position = params.text_document_position_params;
+        let Some((snapshot, offset)) = self.locate(&position.text_document.uri, position.position)
+        else {
+            return serde_json::Value::Null;
+        };
+        let Some((range, ty)) = snapshot.analysis.type_at(snapshot.file, offset) else {
+            return serde_json::Value::Null;
+        };
+        let index = LineIndex::new(&snapshot.files.get(snapshot.file).text);
+        let hover = lsp_types::Hover {
+            contents: lsp_types::HoverContents::Markup(lsp_types::MarkupContent {
+                kind: lsp_types::MarkupKind::Markdown,
+                value: format!("```skate\n{ty}\n```"),
+            }),
+            range: Some(index.range(range)),
+        };
+        serde_json::to_value(hover).unwrap_or_default()
     }
 
     fn references(&self, params: serde_json::Value) -> serde_json::Value {

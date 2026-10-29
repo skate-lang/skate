@@ -218,6 +218,8 @@ impl Checker<'_> {
         }
         let signature = self.sig.functions[&id].clone();
         let function = self.function_type(id);
+        self.expr_types
+            .push((def.file, def.name_range.clone(), signature.ty));
         // Top-level functions are fully annotated.
         let file = def.file;
         if let Some(list) = lambda.children().find(|c| c.kind() == PARAM_LIST) {
@@ -306,7 +308,7 @@ impl Checker<'_> {
             match (pattern, name) {
                 (Some(pattern), Some(name)) if pattern.kind() == IDENT_PAT => {
                     let local = self.new_local(&name_text(&name), ty, mutable);
-                    self.frame().by_decl.insert(name_range(&name).start, local);
+                    self.bind_name(&name, local);
                     params.push(local);
                 }
                 (Some(pattern), _) => {
@@ -427,6 +429,7 @@ impl Checker<'_> {
             native: false,
             poisoned: frame.poisoned,
         });
+        self.expr_types.push((def.file, def.name_range.clone(), ty));
         let gid = GlobalId(self.module.globals.len() as u32);
         self.module.globals.push(Global {
             name: def.name.clone(),
@@ -483,6 +486,16 @@ impl Checker<'_> {
             mutable,
         });
         id
+    }
+
+    /// Makes `name` refer to `local`, and records its type for hover.
+    fn bind_name(&mut self, name: &SyntaxNode, local: LocalId) {
+        let range = name_range(name);
+        let file = self.file();
+        let frame = self.frame();
+        frame.by_decl.insert(range.start, local);
+        let ty = frame.locals[local.0 as usize].ty;
+        self.expr_types.push((file, range, ty));
     }
 
     /// The local declared at `decl` in the current function, capturing it
@@ -632,7 +645,7 @@ impl Checker<'_> {
         if pattern.kind() == IDENT_PAT {
             if let Some(name) = pattern.children().find(|c| c.kind() == NAME) {
                 let local = self.new_local(&name_text(&name), ty, mutable);
-                self.frame().by_decl.insert(name_range(&name).start, local);
+                self.bind_name(&name, local);
                 out.push(Stmt::Let(local, lowered));
             }
             return;
@@ -699,7 +712,7 @@ impl Checker<'_> {
                         };
                         if let Some(name) = rest.children().find(|c| c.kind() == NAME) {
                             let local = self.new_local(&name_text(&name), rest_ty, mutable);
-                            self.frame().by_decl.insert(name_range(&name).start, local);
+                            self.bind_name(&name, local);
                             out.push(Stmt::Let(
                                 local,
                                 Expr {
@@ -772,7 +785,7 @@ impl Checker<'_> {
                         .and_then(|items| items.get(i).copied())
                         .unwrap_or(self.sig.types.error);
                     let local = self.new_local(&name_text(&name), part_ty, mutable);
-                    self.frame().by_decl.insert(name_range(&name).start, local);
+                    self.bind_name(&name, local);
                     // Tuple elements by position.
                     out.push(Stmt::Let(
                         local,
@@ -1098,7 +1111,7 @@ impl Checker<'_> {
                 && pattern.kind() == IDENT_PAT
             {
                 let local = self.new_local(&name_text(&name), item, false);
-                self.frame().by_decl.insert(name_range(&name).start, local);
+                self.bind_name(&name, local);
             } else {
                 let file = self.file();
                 let span = self.span(file, trimmed_range(&pattern));
@@ -1871,7 +1884,7 @@ impl Checker<'_> {
                 .map(|t| self.lower_type(&t))
                 .unwrap_or(self.sig.types.error);
             let local = self.new_local(&name_text(&name), ty, false);
-            self.frame().by_decl.insert(name_range(&name).start, local);
+            self.bind_name(&name, local);
         }
         self.poison();
         let boolean = self.sig.types.boolean;
@@ -2832,7 +2845,7 @@ impl Checker<'_> {
                 .and_then(|p| p.children().find(|c| c.kind() == NAME));
             let local = self.new_local(&function.params[i].name, function.params[i].ty, false);
             if let Some(name) = name {
-                self.frame().by_decl.insert(name_range(&name).start, local);
+                self.bind_name(&name, local);
             }
             ids.push(local);
         }

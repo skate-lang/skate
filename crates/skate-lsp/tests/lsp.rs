@@ -167,6 +167,19 @@ fn diagnostics_formatting_definition_and_symbols() {
         json!({ "line": 0, "character": 16 })
     );
 
+    // Hover shows the type of the expression under the cursor, and of a
+    // declared name.
+    let hover = client.request(
+        "textDocument/hover",
+        json!({ "textDocument": { "uri": uri }, "position": { "line": 2, "character": 16 } }),
+    );
+    assert_eq!(hover["contents"]["value"], "```skate\ninteger\n```");
+    let hover = client.request(
+        "textDocument/hover",
+        json!({ "textDocument": { "uri": uri }, "position": { "line": 2, "character": 11 } }),
+    );
+    assert_eq!(hover["contents"]["value"], "```skate\ninteger\n```");
+
     // The outline lists the declaration.
     let symbols = client.request(
         "textDocument/documentSymbol",

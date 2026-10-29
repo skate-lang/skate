@@ -179,6 +179,17 @@ impl Analysis {
         found
     }
 
+    /// The innermost expression or declared name at `offset` and its
+    /// type, as written in messages (for hover).
+    pub fn type_at(&self, file: FileId, offset: usize) -> Option<(Range<usize>, String)> {
+        self.expr_types
+            .iter()
+            .filter(|(f, range, _)| *f == file && range.start <= offset && offset < range.end)
+            .min_by_key(|(_, range, _)| range.len())
+            .filter(|(_, _, ty)| !self.types.is_error(*ty))
+            .map(|(_, range, ty)| (range.clone(), self.types.display(*ty)))
+    }
+
     /// The top-level definitions of a file, in order (for outlines).
     pub fn symbols(&self, file: FileId) -> Vec<&Def> {
         let mut symbols: Vec<&Def> = self.defs.iter().filter(|def| def.file == file).collect();
