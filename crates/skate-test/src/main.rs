@@ -44,6 +44,17 @@ fn main() -> ExitCode {
     } else {
         args.project.clone()
     };
+    match skate_config::read(&config) {
+        Ok(read) if !read.diagnostics.is_empty() => {
+            skate_cli::report(&read.diagnostics, &read.files, &output);
+            return ExitCode::from(exit::FAILURE);
+        }
+        Ok(_) => {}
+        Err(message) => {
+            eprintln!("error: {message}");
+            return ExitCode::from(exit::FAILURE);
+        }
+    }
     let project = match Project::from_config(&config) {
         Ok(project) => project,
         Err(message) => {

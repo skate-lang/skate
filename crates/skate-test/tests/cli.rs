@@ -59,3 +59,22 @@ fn a_project_with_errors_stops_before_running() {
     let (_, code) = run(dir.path(), &[]);
     assert_eq!(code, 1);
 }
+
+#[test]
+fn a_mistake_in_the_settings_stops_before_running() {
+    let dir = tempfile::tempdir().expect("a directory");
+    std::fs::write(dir.path().join("skate.toml"), "[project]\nsorce = 'src'\n").unwrap();
+    std::fs::create_dir(dir.path().join("src")).unwrap();
+    std::fs::write(
+        dir.path().join("src/index.test.sk8"),
+        "import @skate.test [it];\nit('x', () => {});\n",
+    )
+    .unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_skate-test"))
+        .arg(dir.path())
+        .output()
+        .expect("skate-test runs");
+    let stderr = String::from_utf8(output.stderr).expect("UTF-8");
+    assert_eq!(output.status.code(), Some(1));
+    assert!(stderr.contains("error[E0701]"), "{stderr}");
+}
