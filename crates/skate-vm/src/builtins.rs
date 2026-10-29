@@ -2,7 +2,7 @@
 //! and building maps and sets by conversion.
 
 use crate::trap::{Trap, TrapKind};
-use crate::value::{IterSource, Key, Piece, Template, Value, unshare};
+use crate::value::{IterSource, Key, Piece, Query, Template, Value, unshare};
 use crate::vm::{Args, NativeTable, Vm, iterator, new_map, new_set};
 
 pub(crate) fn register(table: &mut NativeTable) {
@@ -13,6 +13,28 @@ pub(crate) fn register(table: &mut NativeTable) {
     table.register("map_from_pairs", map_from_pairs);
     table.register("set_from", set_from);
     table.register("template_join", template_join);
+    table.register("sql_join", sql_join);
+}
+
+/// `queries.join(separator)`: one query, the separator (itself a query,
+/// so never data) between each two.
+fn sql_join(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let Value::Sql(separator) = vm.arg(args, 1).clone() else {
+        return Err(wrong("joined queries with a separator that isn't a query"));
+    };
+    let Value::Array(items) = vm.take_arg(args, 0) else {
+        return Err(wrong("joined a value that isn't an array"));
+    };
+    let mut joined = Query::default();
+    for (i, item) in items.iter().enumerate() {
+        if i > 0 {
+            joined.append(&separator);
+        }
+        if let Value::Sql(query) = item {
+            joined.append(query);
+        }
+    }
+    Ok(Value::sql(joined))
 }
 
 /// `templates.join(separator)`: one template, its placeholders all of

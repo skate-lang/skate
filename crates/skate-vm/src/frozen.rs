@@ -9,7 +9,7 @@ use indexmap::{IndexMap, IndexSet};
 use skate_bytecode::TypeDesc;
 
 use crate::trap::{Trap, TrapKind};
-use crate::value::{Dec, Key, Template, Value};
+use crate::value::{Dec, Key, Query, SqlPiece, Template, Value};
 
 #[derive(Debug, Clone)]
 pub enum FrozenValue {
@@ -38,6 +38,15 @@ pub enum FrozenValue {
     Ok(Box<FrozenValue>),
     Type(TypeDesc),
     Template(Template),
+    Sql(Vec<FrozenSqlPiece>),
+}
+
+#[derive(Debug, Clone)]
+pub enum FrozenSqlPiece {
+    Text(String),
+    Bind(FrozenValue),
+    Placeholder(String),
+    Invalid(String),
 }
 
 impl FrozenValue {
@@ -75,6 +84,24 @@ impl FrozenValue {
             Value::Ok(inner) => FrozenValue::Ok(Box::new(FrozenValue::freeze(inner)?)),
             Value::Type(ty) => FrozenValue::Type((**ty).clone()),
             Value::Template(template) => FrozenValue::Template((***template).clone()),
+            Value::Sql(query) => FrozenValue::Sql(
+                query
+                    .pieces
+                    .iter()
+                    .map(|piece| {
+                        Ok(match piece {
+                            SqlPiece::Text(text) => FrozenSqlPiece::Text(text.clone()),
+                            SqlPiece::Bind(value) => {
+                                FrozenSqlPiece::Bind(FrozenValue::freeze(value)?)
+                            }
+                            SqlPiece::Placeholder(name) => {
+                                FrozenSqlPiece::Placeholder(name.clone())
+                            }
+                            SqlPiece::Invalid(message) => FrozenSqlPiece::Invalid(message.clone()),
+                        })
+                    })
+                    .collect::<Result<_, Trap>>()?,
+            ),
             Value::Iterator(_) => {
                 return Err(Trap::new(
                     TrapKind::CantFreeze,
@@ -116,6 +143,17 @@ impl FrozenValue {
             FrozenValue::Ok(inner) => Value::ok(inner.thaw()),
             FrozenValue::Type(ty) => Value::Type(Rc::new(ty.clone())),
             FrozenValue::Template(template) => Value::template(template.clone()),
+            FrozenValue::Sql(pieces) => Value::sql(Query {
+                pieces: pieces
+                    .iter()
+                    .map(|piece| match piece {
+                        FrozenSqlPiece::Text(text) => SqlPiece::Text(text.clone()),
+                        FrozenSqlPiece::Bind(value) => SqlPiece::Bind(value.thaw()),
+                        FrozenSqlPiece::Placeholder(name) => SqlPiece::Placeholder(name.clone()),
+                        FrozenSqlPiece::Invalid(message) => SqlPiece::Invalid(message.clone()),
+                    })
+                    .collect(),
+            }),
         }
     }
 }

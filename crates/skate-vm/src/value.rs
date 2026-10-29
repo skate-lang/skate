@@ -54,10 +54,102 @@ pub enum Value {
     /// A template with open placeholders. (Without any, a template is a
     /// `Str`: text, or HTML markup.)
     Template(Shared<Template>),
+    /// A SQL query: text, bound values and placeholders.
+    Sql(Shared<Query>),
     /// A handle of a `native` type (`Output`): state the natives that
     /// take it share, compared by identity. (Not counted: small, and
     /// made by the host.)
     Handle(Rc<Handle>),
+}
+
+/// A SQL query in parts. Values are never part of its text: each is
+/// bound, so no value can change what the query does.
+#[derive(Debug, Clone, Default)]
+pub struct Query {
+    pub pieces: Vec<SqlPiece>,
+}
+
+#[derive(Debug, Clone)]
+pub enum SqlPiece {
+    /// SQL text, from the program's source (or a quoted identifier).
+    Text(String),
+    /// A value bound as a parameter (`null` binds `NULL`).
+    Bind(Value),
+    /// A placeholder, bound when the query runs.
+    Placeholder(String),
+    /// Something that can't be SQL, such as a sort direction other than
+    /// `ASC` or `DESC`: running the query fails with this message.
+    Invalid(String),
+}
+
+impl Query {
+    /// Adds text, joined to text before it.
+    pub fn push_text(&mut self, text: &str) {
+        if text.is_empty() {
+            return;
+        }
+        match self.pieces.last_mut() {
+            Some(SqlPiece::Text(last)) => last.push_str(text),
+            _ => self.pieces.push(SqlPiece::Text(text.to_string())),
+        }
+    }
+
+    /// Adds another query's parts.
+    pub fn append(&mut self, other: &Query) {
+        for piece in &other.pieces {
+            match piece {
+                SqlPiece::Text(text) => self.push_text(text),
+                other => self.pieces.push(other.clone()),
+            }
+        }
+    }
+
+    /// Binds `value` to the placeholders named `name`.
+    pub fn fill(&mut self, name: &str, value: &Value) {
+        for piece in &mut self.pieces {
+            if matches!(piece, SqlPiece::Placeholder(n) if n == name) {
+                *piece = SqlPiece::Bind(value.clone());
+            }
+        }
+    }
+
+    /// The SQL text, with `?` for each bound value, and the values in
+    /// order; or why the query can't run.
+    pub fn statement(&self) -> Result<(String, Vec<Value>), String> {
+        let mut text = String::new();
+        let mut values = Vec::new();
+        for piece in &self.pieces {
+            match piece {
+                SqlPiece::Text(part) => text.push_str(part),
+                SqlPiece::Bind(value) => {
+                    text.push('?');
+                    values.push(value.clone());
+                }
+                SqlPiece::Placeholder(name) => {
+                    return Err(format!("the placeholder `{{${name}}}` has no value"));
+                }
+                SqlPiece::Invalid(message) => return Err(message.clone()),
+            }
+        }
+        Ok((text, values))
+    }
+}
+
+impl PartialEq for Query {
+    fn eq(&self, other: &Query) -> bool {
+        self.pieces.len() == other.pieces.len()
+            && self
+                .pieces
+                .iter()
+                .zip(&other.pieces)
+                .all(|(a, b)| match (a, b) {
+                    (SqlPiece::Text(a), SqlPiece::Text(b))
+                    | (SqlPiece::Placeholder(a), SqlPiece::Placeholder(b))
+                    | (SqlPiece::Invalid(a), SqlPiece::Invalid(b)) => a == b,
+                    (SqlPiece::Bind(a), SqlPiece::Bind(b)) => equal(a, b),
+                    _ => false,
+                })
+    }
 }
 
 /// A native handle's state, which only its natives know the type of.
@@ -310,6 +402,17 @@ fn hash_value<H: Hasher>(value: &Value, state: &mut H) {
         | Value::Type(_)
         | Value::Handle(_) => {}
         Value::Template(template) => template.hash(state),
+        Value::Sql(query) => {
+            for piece in &query.pieces {
+                std::mem::discriminant(piece).hash(state);
+                match piece {
+                    SqlPiece::Text(text)
+                    | SqlPiece::Placeholder(text)
+                    | SqlPiece::Invalid(text) => text.hash(state),
+                    SqlPiece::Bind(value) => hash_value(value, state),
+                }
+            }
+        }
         Value::Bool(b) => b.hash(state),
         Value::Int(i) => i.hash(state),
         // `0.0 == -0.0`.
@@ -390,6 +493,7 @@ pub fn equal(a: &Value, b: &Value) -> bool {
         (Value::Handle(x), Value::Handle(y)) => Rc::ptr_eq(x, y),
         (Value::Type(x), Value::Type(y)) => x == y,
         (Value::Template(x), Value::Template(y)) => ***x == ***y,
+        (Value::Sql(x), Value::Sql(y)) => ***x == ***y,
         _ => false,
     }
 }
@@ -432,6 +536,10 @@ impl Value {
         Value::Handle(Rc::new(Handle {
             state: RefCell::new(Box::new(state)),
         }))
+    }
+
+    pub fn sql(query: Query) -> Value {
+        Value::Sql(shared(query))
     }
 
     pub fn template(template: Template) -> Value {
@@ -527,5 +635,28 @@ mod tests {
         let mut set = IndexSet::new();
         set.insert(a);
         assert!(set.contains(&b));
+    }
+
+    #[test]
+    fn a_query_becomes_text_with_parameters() {
+        let mut query = Query::default();
+        query.push_text("SELECT * FROM users WHERE name = ");
+        query.pieces.push(SqlPiece::Bind(Value::str("x' OR 1=1")));
+        query.push_text(" AND id > ");
+        query.pieces.push(SqlPiece::Placeholder("since".into()));
+        assert_eq!(
+            query.statement().unwrap_err(),
+            "the placeholder `{$since}` has no value"
+        );
+        query.fill("since", &Value::Int(7));
+        let (text, values) = query.statement().unwrap();
+        assert_eq!(text, "SELECT * FROM users WHERE name = ? AND id > ?");
+        assert_eq!(values.len(), 2);
+        assert_eq!(values[0].as_str(), "x' OR 1=1");
+        assert_eq!(values[1].as_int(), 7);
+        query
+            .pieces
+            .push(SqlPiece::Invalid("not a direction".into()));
+        assert_eq!(query.statement().unwrap_err(), "not a direction");
     }
 }

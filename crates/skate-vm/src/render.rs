@@ -114,6 +114,30 @@ fn write(code: &Code, value: &Value, out: &mut String) {
         Value::Iterator(_) => out.push_str("<iterator>"),
         Value::Handle(_) => out.push_str("<handle>"),
         Value::Type(_) => out.push_str("<type>"),
+        Value::Sql(query) => {
+            out.push_str("sql`");
+            for piece in &query.pieces {
+                match piece {
+                    crate::value::SqlPiece::Text(text) => out.push_str(text),
+                    crate::value::SqlPiece::Bind(value) => {
+                        out.push('{');
+                        write(code, value, out);
+                        out.push('}');
+                    }
+                    crate::value::SqlPiece::Placeholder(name) => {
+                        out.push_str("{$");
+                        out.push_str(name);
+                        out.push('}');
+                    }
+                    crate::value::SqlPiece::Invalid(message) => {
+                        out.push_str("{invalid: ");
+                        out.push_str(message);
+                        out.push('}');
+                    }
+                }
+            }
+            out.push('`');
+        }
         Value::Template(template) => {
             out.push('`');
             for piece in &template.pieces {

@@ -22,7 +22,7 @@ use std::rc::Rc;
 
 use indexmap::{IndexMap, IndexSet};
 
-use crate::value::{Closure, Failure, Key, Piece, Record, Template, Value};
+use crate::value::{Closure, Failure, Key, Piece, Query, Record, SqlPiece, Template, Value};
 
 thread_local! {
     static USED: Cell<usize> = const { Cell::new(0) };
@@ -147,6 +147,30 @@ impl Footprint for Template {
                     Piece::Text(text) | Piece::Placeholder(text, _) => text.capacity(),
                 })
                 .sum::<usize>()
+    }
+}
+
+impl Footprint for Query {
+    fn buffers(&self) -> usize {
+        self.pieces.capacity() * size_of::<SqlPiece>()
+            + self
+                .pieces
+                .iter()
+                .map(|piece| match piece {
+                    SqlPiece::Text(text)
+                    | SqlPiece::Placeholder(text)
+                    | SqlPiece::Invalid(text) => text.capacity(),
+                    SqlPiece::Bind(_) => 0,
+                })
+                .sum::<usize>()
+    }
+
+    fn take_children(&mut self, out: &mut Vec<Value>) {
+        for piece in &mut self.pieces {
+            if let SqlPiece::Bind(value) = piece {
+                defer(std::mem::take(value), out);
+            }
+        }
     }
 }
 

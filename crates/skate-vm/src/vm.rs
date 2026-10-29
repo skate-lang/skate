@@ -20,7 +20,9 @@ use skate_html::Fill;
 use crate::frozen::FrozenValue;
 use crate::heap;
 use crate::trap::{FailureReport, Location, Trap, TrapKind};
-use crate::value::{Closure, Dec, Failure, IterSource, Key, Piece, Shared, Template, Value, equal};
+use crate::value::{
+    Closure, Dec, Failure, IterSource, Key, Piece, Query, Shared, SqlPiece, Template, Value, equal,
+};
 
 /// A function implemented in Rust: the standard library's `native`
 /// declarations and the language's own operations.
@@ -1108,6 +1110,26 @@ impl<'c> Vm<'c> {
                     }
                     self.check_memory()?;
                 }
+                Op::SqlNew { d } => reg!(d) = Value::sql(Query::default()),
+                Op::SqlText { d, k } | Op::SqlSlot { d, k } => {
+                    let text = self.constant((f.consts.start + u32::from(k.0)) as usize);
+                    let slot = matches!(op, Op::SqlSlot { .. });
+                    sql_add(&mut reg!(d), text.as_str(), slot);
+                }
+                Op::SqlBind { d, a } | Op::SqlAppend { d, a } => {
+                    let part = reg!(a).clone();
+                    sql_add_value(&mut reg!(d), part, matches!(op, Op::SqlAppend { .. }));
+                    self.check_memory()?;
+                }
+                Op::SqlIdentifier { d, a } | Op::SqlDirection { d, a } => {
+                    let part = reg!(a).clone();
+                    sql_add_word(
+                        &mut reg!(d),
+                        part.as_str(),
+                        matches!(op, Op::SqlDirection { .. }),
+                    );
+                    self.check_memory()?;
+                }
                 Op::Escape { d, a, s } => {
                     let (escaped, blocked) = escape(self.code, &reg!(a), s);
                     reg!(d) = escaped;
@@ -1345,6 +1367,51 @@ fn template_append(target: &mut Value, part: &Value) {
     }
 }
 
+// SQL queries' instructions, out of the loop for the same reason.
+
+#[inline(never)]
+fn sql_add(target: &mut Value, text: &str, placeholder: bool) {
+    if let Value::Sql(query) = target {
+        let mut query = heap::edit(query);
+        if placeholder {
+            query.pieces.push(SqlPiece::Placeholder(text.to_string()));
+        } else {
+            query.push_text(text);
+        }
+    }
+}
+
+#[inline(never)]
+fn sql_add_value(target: &mut Value, part: Value, fragment: bool) {
+    let Value::Sql(query) = target else {
+        return;
+    };
+    let mut query = heap::edit(query);
+    match part {
+        Value::Sql(other) if fragment => query.append(&other),
+        value => query.pieces.push(SqlPiece::Bind(value)),
+    }
+}
+
+/// An identifier, quoted, or a sort direction.
+#[inline(never)]
+fn sql_add_word(target: &mut Value, text: &str, direction: bool) {
+    let Value::Sql(query) = target else {
+        return;
+    };
+    let mut query = heap::edit(query);
+    if !direction {
+        query.push_text(&format!("\"{}\"", text.replace('"', "\"\"")));
+    } else if text.eq_ignore_ascii_case("asc") || text.eq_ignore_ascii_case("desc") {
+        query.push_text(&text.to_ascii_uppercase());
+    } else {
+        let shown: String = text.chars().take(64).collect();
+        query.pieces.push(SqlPiece::Invalid(format!(
+            "{shown:?} isn't a sort direction: only `ASC` and `DESC` can follow an `ORDER BY` item"
+        )));
+    }
+}
+
 /// Fills a template's placeholders; returns the URLs it blocked, by
 /// slot.
 #[inline(never)]
@@ -1356,6 +1423,10 @@ fn template_fill(
     markup: bool,
 ) -> Vec<(SlotId, String)> {
     let mut blocked = Vec::new();
+    if let Value::Sql(query) = target {
+        heap::edit(query).fill(name, value);
+        return blocked;
+    }
     if let Value::Template(template) = target {
         heap::edit(template).fill(name, |slot, out| {
             if markup || slot == SlotId::NONE {

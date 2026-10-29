@@ -369,6 +369,23 @@ define_ops! {
     /// A template whose placeholders are all filled, as a `string`.
     TemplateFinish { d: Reg, a: Reg }
 
+    // ---- SQL queries ----
+    /// An empty query, to build up part by part.
+    SqlNew { d: Reg }
+    /// Adds the constant SQL text `k`.
+    SqlText { d: Reg, k: Konst }
+    /// Binds the value in `a` as a parameter.
+    SqlBind { d: Reg, a: Reg }
+    /// Adds the query in `a`: its text, values and placeholders.
+    SqlAppend { d: Reg, a: Reg }
+    /// Adds the `string` in `a` as a quoted identifier (`"` doubled).
+    SqlIdentifier { d: Reg, a: Reg }
+    /// Adds the `string` in `a` as a sort direction: `ASC` or `DESC`
+    /// in any case; anything else makes the query fail when it runs.
+    SqlDirection { d: Reg, a: Reg }
+    /// Adds a placeholder named by the constant `k`.
+    SqlSlot { d: Reg, k: Konst }
+
     // ---- results and panics ----
     MakeOk { d: Reg, a: Reg }
     MakeFailure { d: Reg, a: Reg, site: Site }
