@@ -45,6 +45,12 @@ export constant connect = (self: Database): Result<void, ConnectError> => native
 // empty one. Calling it when not connected does nothing.
 export constant disconnect = (self: Database): void => native;
 
+// Whether this request (or test) holds a connection: after a query or
+// `connect`, until `disconnect` or the request ends. It does no I/O, so
+// it doesn't notice a database that has gone away; `connect` or a query
+// does.
+export property connected = (self: Database): boolean => native;
+
 // Runs a query for what it changes: `INSERT`, `UPDATE`, `CREATE TABLE`.
 // Any rows it returns are dropped.
 export constant execute = (self: Database, query: Sql): Result<Executed, DatabaseError> => native;

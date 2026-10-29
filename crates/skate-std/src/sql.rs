@@ -27,6 +27,7 @@ pub(crate) const NATIVES: Natives = &[
     ("@skate.sql.Database.configure", configure),
     ("@skate.sql.Database.connect", connect),
     ("@skate.sql.Database.disconnect", disconnect),
+    ("@skate.sql.Database.connected", connected),
     ("@skate.sql.Database.execute", execute),
     ("@skate.sql.Database.all", all),
     ("@skate.sql.Database.one", one),
@@ -220,6 +221,12 @@ fn disconnect(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
         give_back(open);
     }
     Ok(Value::Null)
+}
+
+fn connected(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let resource = resource(vm, args)?;
+    let open = OPEN.with(|open| open.borrow().contains_key(&resource.id));
+    Ok(Value::Bool(open))
 }
 
 /// The query's text and bound values, or a failed `QueryError`.
