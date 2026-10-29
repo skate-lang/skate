@@ -1,0 +1,227 @@
+//! The worker pool: OS threads that take fully read requests from one
+//! bounded queue and run them.
+
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
+use std::thread::JoinHandle;
+use std::time::{Duration, Instant};
+
+use crossbeam_channel::{Receiver, RecvTimeoutError, Sender};
+use tokio::sync::oneshot;
+
+use crate::{Current, Request, Response};
+
+/// Each worker's stack: the VM's interpreter loop nests for natives that
+/// call back into Skate.
+const STACK: usize = 16 * 1024 * 1024;
+
+/// How long a worker above the minimum may wait for work before it
+/// stops.
+const IDLE: Duration = Duration::from_secs(10);
+
+/// A request waiting for a worker.
+pub(crate) struct Job {
+    pub request: Request,
+    pub queued: Instant,
+    pub reply: oneshot::Sender<Response>,
+    /// Set when the I/O side gave up waiting for the reply: the worker
+    /// running it was replaced, and stops once it finishes.
+    pub abandoned: Arc<AtomicBool>,
+}
+
+pub(crate) struct Pool {
+    /// Taken at shutdown, so the workers finish the queue and stop.
+    sender: Mutex<Option<Sender<Job>>>,
+    receiver: Receiver<Job>,
+    current: Arc<Current>,
+    wait: Duration,
+    minimum: usize,
+    maximum: usize,
+    alive: AtomicUsize,
+    busy: AtomicUsize,
+    /// Workers replaced while stuck in a request, still finishing it.
+    stuck: AtomicUsize,
+    threads: Mutex<Vec<JoinHandle<()>>>,
+    next: AtomicUsize,
+}
+
+impl Pool {
+    pub fn start(
+        server: &skate_config::ServerSettings,
+        current: Arc<Current>,
+    ) -> std::io::Result<Arc<Pool>> {
+        let (sender, receiver) = crossbeam_channel::bounded(server.queue.capacity);
+        let pool = Arc::new(Pool {
+            sender: Mutex::new(Some(sender)),
+            receiver,
+            current,
+            wait: server.queue.wait,
+            minimum: server.workers.minimum(),
+            maximum: server.workers.maximum(),
+            alive: AtomicUsize::new(0),
+            busy: AtomicUsize::new(0),
+            stuck: AtomicUsize::new(0),
+            threads: Mutex::new(Vec::new()),
+            next: AtomicUsize::new(0),
+        });
+        for _ in 0..pool.minimum {
+            pool.alive.fetch_add(1, Ordering::SeqCst);
+            pool.spawn()?;
+        }
+        Ok(pool)
+    }
+
+    /// Queues a job. Returns `false` when the queue is full or closed.
+    pub fn submit(self: &Arc<Self>, job: Job) -> bool {
+        let sender = self.sender.lock().expect("pool lock").clone();
+        let queued = sender.is_some_and(|sender| sender.try_send(job).is_ok());
+        if queued {
+            self.grow();
+        }
+        queued
+    }
+
+    /// Adds a worker when more requests wait than workers are idle, and
+    /// the maximum allows.
+    fn grow(self: &Arc<Self>) {
+        let idle = self
+            .alive
+            .load(Ordering::SeqCst)
+            .saturating_sub(self.busy.load(Ordering::SeqCst));
+        if self.receiver.len() <= idle {
+            return;
+        }
+        let added = change(&self.alive, |alive| {
+            (alive < self.maximum).then_some(alive + 1)
+        });
+        if added && self.spawn().is_err() {
+            self.alive.fetch_sub(1, Ordering::SeqCst);
+        }
+    }
+
+    /// Replaces a worker stuck in a request past its limits, unless as
+    /// many are stuck as the pool may have workers.
+    pub fn replace_stuck(self: &Arc<Self>) {
+        let replaced = change(&self.stuck, |stuck| {
+            (stuck < self.maximum).then_some(stuck + 1)
+        });
+        if !replaced {
+            eprintln!(
+                "skate serve: {} workers are stuck; not replacing more",
+                self.maximum
+            );
+            return;
+        }
+        self.alive.fetch_add(1, Ordering::SeqCst);
+        if self.spawn().is_err() {
+            self.alive.fetch_sub(1, Ordering::SeqCst);
+        }
+    }
+
+    fn spawn(self: &Arc<Self>) -> std::io::Result<()> {
+        let pool = Arc::clone(self);
+        let number = self.next.fetch_add(1, Ordering::SeqCst);
+        let handle = std::thread::Builder::new()
+            .name(format!("skate-worker-{number}"))
+            .stack_size(STACK)
+            .spawn(move || pool.work())?;
+        let mut threads = self.threads.lock().expect("pool lock");
+        threads.retain(|thread| !thread.is_finished());
+        threads.push(handle);
+        Ok(())
+    }
+
+    fn work(self: &Arc<Self>) {
+        loop {
+            let job = match self.receiver.recv_timeout(IDLE) {
+                Ok(job) => job,
+                Err(RecvTimeoutError::Disconnected) => break,
+                Err(RecvTimeoutError::Timeout) => {
+                    let stop = change(&self.alive, |alive| {
+                        (alive > self.minimum).then(|| alive - 1)
+                    });
+                    if stop {
+                        return;
+                    }
+                    continue;
+                }
+            };
+            self.busy.fetch_add(1, Ordering::SeqCst);
+            self.grow();
+            let abandoned = Arc::clone(&job.abandoned);
+            self.run(job);
+            self.busy.fetch_sub(1, Ordering::SeqCst);
+            if abandoned.load(Ordering::SeqCst) {
+                // Replaced while running: the replacement took this
+                // worker's place.
+                self.stuck.fetch_sub(1, Ordering::SeqCst);
+                break;
+            }
+        }
+        self.alive.fetch_sub(1, Ordering::SeqCst);
+    }
+
+    fn run(&self, job: Job) {
+        // The client went away while the request waited.
+        if job.reply.is_closed() {
+            return;
+        }
+        if job.queued.elapsed() > self.wait {
+            let _ = job.reply.send(busy());
+            return;
+        }
+        let handler = self.current.get();
+        let request = job.request;
+        let response =
+            std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| handler.handle(request)))
+                .unwrap_or_else(|_| {
+                    eprintln!("skate serve: a bug in Skate stopped a request");
+                    Response::text(500, "Internal Server Error\n")
+                });
+        let _ = job.reply.send(response);
+    }
+
+    /// Stops taking requests, lets the workers finish the queue, and
+    /// waits for them until `deadline`. Returns whether they all stopped.
+    pub fn shutdown(&self, deadline: Instant) -> bool {
+        self.sender.lock().expect("pool lock").take();
+        loop {
+            let threads = std::mem::take(&mut *self.threads.lock().expect("pool lock"));
+            let (done, running): (Vec<_>, Vec<_>) =
+                threads.into_iter().partition(|thread| thread.is_finished());
+            for thread in done {
+                let _ = thread.join();
+            }
+            if running.is_empty() {
+                return true;
+            }
+            self.threads.lock().expect("pool lock").extend(running);
+            if Instant::now() >= deadline {
+                return false;
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+    }
+}
+
+/// Changes `counter` as `f` says, unless `f` says no. Returns whether
+/// it changed.
+fn change(counter: &AtomicUsize, f: impl Fn(usize) -> Option<usize>) -> bool {
+    let mut current = counter.load(Ordering::SeqCst);
+    while let Some(next) = f(current) {
+        match counter.compare_exchange(current, next, Ordering::SeqCst, Ordering::SeqCst) {
+            Ok(_) => return true,
+            Err(actual) => current = actual,
+        }
+    }
+    false
+}
+
+/// The answer when no worker can take a request in time.
+pub(crate) fn busy() -> Response {
+    let mut response = Response::text(503, "Service Unavailable: the server is busy\n");
+    response
+        .headers
+        .push(("retry-after".to_string(), "1".to_string()));
+    response
+}

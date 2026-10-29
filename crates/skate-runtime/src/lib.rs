@@ -1,1 +1,95 @@
-//! Web runtime: HTTP serving, worker pool and native standard library.
+//! The web runtime: serves HTTP and runs each request on a worker thread.
+//!
+//! Two I/O threads (tokio and hyper) own every socket: they parse
+//! requests, read each body in full, handle keep-alive and slow clients,
+//! and write responses. A pool of OS threads owns the work: each takes a
+//! fully read request from one bounded queue and gives it to the
+//! [`Handler`] (which runs it on a VM). Nothing of a request's values
+//! crosses threads but the request and the response themselves.
+//!
+//! When the queue is full a request gets 503 at once; one that waited
+//! longer than the queue's `wait` gets 503 without running; one whose
+//! client went away is skipped.
+
+mod listen;
+mod pool;
+
+use std::sync::Arc;
+use std::time::Duration;
+
+use arc_swap::ArcSwap;
+
+pub use listen::{Bound, ServeError, serve};
+
+/// A request, read in full.
+#[derive(Debug, Clone)]
+pub struct Request {
+    pub method: String,
+    /// The path and the query string, as sent: `/users?page=2`.
+    pub target: String,
+    pub headers: Vec<(String, String)>,
+    /// The body as text (a body that isn't UTF-8 is refused with 400).
+    pub body: String,
+}
+
+/// A response to send.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Response {
+    pub status: u16,
+    pub headers: Vec<(String, String)>,
+    pub body: Vec<u8>,
+}
+
+impl Response {
+    /// A plain-text response.
+    pub fn text(status: u16, body: impl Into<String>) -> Response {
+        Response {
+            status,
+            headers: vec![(
+                "content-type".to_string(),
+                "text/plain; charset=utf-8".to_string(),
+            )],
+            body: body.into().into_bytes(),
+        }
+    }
+}
+
+/// Runs requests. `handle` is called on a worker thread, once per
+/// request; it may take as long as the request's limits allow.
+pub trait Handler: Send + Sync + 'static {
+    fn handle(&self, request: Request) -> Response;
+}
+
+/// What the runtime needs from `skate.toml`, and the handler.
+pub struct Settings {
+    pub server: skate_config::ServerSettings,
+    /// The request time limit: a handler running longer than this plus
+    /// [`GRACE`] is given up on (500), and its worker replaced.
+    pub time: Duration,
+    /// The largest body accepted (413 above it).
+    pub body: u64,
+}
+
+/// How long past its time limit a request may run (in a native that
+/// doesn't return) before its worker is replaced.
+pub const GRACE: Duration = Duration::from_secs(5);
+
+/// The handler requests run on, replaceable while serving: a worker
+/// takes the current one when it starts a request, so a request runs on
+/// one program from start to end.
+pub struct Current(ArcSwap<Box<dyn Handler>>);
+
+impl Current {
+    pub fn new(handler: Box<dyn Handler>) -> Arc<Current> {
+        Arc::new(Current(ArcSwap::from_pointee(handler)))
+    }
+
+    /// Requests started from now on run on `handler`.
+    pub fn replace(&self, handler: Box<dyn Handler>) {
+        self.0.store(Arc::new(handler));
+    }
+
+    fn get(&self) -> Arc<Box<dyn Handler>> {
+        self.0.load_full()
+    }
+}
