@@ -50,6 +50,9 @@ fn it(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     full.push(name);
     let depth = vm.depth();
     let mut failure = vm.call_value_as_run(&body, Vec::new()).err();
+    // Each test starts with no connections: an in-memory database is
+    // empty again.
+    crate::sql::release();
     // The trace from the test's body inwards: the runner's own calls
     // (the file's top level, `describe`) say nothing about the failure.
     if let Some(trap) = &mut failure {

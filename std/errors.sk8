@@ -21,3 +21,17 @@ export constant message = (self: IndexOutOfRange): string => native;
 // Text that isn't the number it was read as: `'12a'.toInteger()`.
 export type InvalidNumber extends Error = { text: string, target: string };
 export constant message = (self: InvalidNumber): string => native;
+
+// A service's settings can't work, found by `Type.configure(…)`:
+// `Database.configure('postgress://…')`.
+export type ConfigurationError extends Error = { description: string };
+export constant message = (self: ConfigurationError): string => native;
+
+// Connecting to a service failed: by `.connect()`, or on first use.
+export type ConnectError extends Error = { target: string, reason: string };
+export constant message = (self: ConnectError): string => native;
+
+// Data didn't fit the type it was read as: `path` says where (a
+// column), `expected` the type, `found` what was there.
+export type DecodeError extends Error = { path: string, expected: string, found: string };
+export constant message = (self: DecodeError): string => native;

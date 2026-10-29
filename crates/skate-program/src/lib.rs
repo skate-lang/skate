@@ -225,6 +225,14 @@ pub struct Session<'l> {
     broken: Option<Trap>,
 }
 
+/// The request's (or test file's) database connections are released
+/// when its session ends.
+impl Drop for Session<'_> {
+    fn drop(&mut self) {
+        skate_std::sql::release();
+    }
+}
+
 impl Session<'_> {
     /// Runs a function. A Rust panic inside (a bug in a native or in the
     /// VM) comes back as an `Internal` trap rather than unwinding into

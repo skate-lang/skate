@@ -1,0 +1,136 @@
+import @skate.sql [sql, Database, DatabaseError, QueryError];
+import @skate.errors [ConfigurationError, ConnectError, DecodeError];
+import @skate.test [describe, it, assert, assertEqual];
+import index [Product, setUp, cheaperThan];
+
+constant memory = (): Database => Database.configure('sqlite::memory:') ?? panic('settings');
+
+// What a result says: its value, or its error's message.
+constant said = (
+    result: Result<string, ConfigurationError | ConnectError | QueryError | DecodeError>,
+): string => result.catch((error) => ok(
+    match (error) {
+        e: ConfigurationError => e.message(),
+        e: ConnectError => e.message(),
+        e: QueryError => e.message(),
+        e: DecodeError => e.message(),
+    },
+));
+
+constant configured = (url: string): Result<string, ConfigurationError> => {
+    constant db = try Database.configure(url);
+    return ok('configured');
+};
+
+constant connected = (db: Database): Result<string, ConnectError> => {
+    try db.connect();
+    return ok('connected');
+};
+
+constant counted = (db: Database): Result<string, DatabaseError | DecodeError> => {
+    constant count = try db.one(integer, sql`SELECT count(*) FROM products`);
+    return ok(`{count ?? 0} products`);
+};
+
+describe('configure', () => {
+    it('takes a SQLite URL', () => {
+        assertEqual(said(configured('sqlite:./data.db')), 'configured');
+    });
+    it('fails on an unknown driver', () => {
+        assertEqual(
+            said(configured('postgress://localhost/app')),
+            'unknown database driver \'postgress\'; supported: sqlite',
+        );
+    });
+    it('fails without a scheme', () => {
+        assert(said(configured('data.db')).startsWith('`data.db` isn\'t a database URL'));
+    });
+});
+
+describe('connecting', () => {
+    constant missing = Database.configure('sqlite:/no/such/directory/app.db') ?? panic('settings');
+    it('reports a bad path from connect', () => {
+        assertEqual(
+            said(connected(missing)),
+            'couldn\'t connect to sqlite:/no/such/directory/app.db: unable to open database file',
+        );
+    });
+    it('reports the same ConnectError from the first query', () => {
+        assertEqual(
+            said(counted(missing)),
+            'couldn\'t connect to sqlite:/no/such/directory/app.db: unable to open database file',
+        );
+    });
+    it('connects to memory', () => {
+        assertEqual(said(connected(memory())), 'connected');
+    });
+});
+
+describe('queries', () => {
+    it('decodes rows into records', () => {
+        constant db = memory();
+        setUp(db) ?? panic('set up');
+        constant products = cheaperThan(db, 3.00) ?? panic('query');
+        assertEqual(products, [Product({ id: 1, name: 'Tea', price: 2.50, note: null })]);
+        assertEqual(said(counted(db)), '2 products');
+    });
+    it('decodes into local types', () => {
+        constant db = memory();
+        setUp(db) ?? panic('set up');
+        type Name = { name: string };
+        constant names = db.all(Name, sql`SELECT name FROM products ORDER BY name`) ??
+            panic('query');
+        assertEqual(names, [Name({ name: 'Cake' }), Name({ name: 'Tea' })]);
+    });
+    it('reports what execute changed', () => {
+        constant db = memory();
+        setUp(db) ?? panic('set up');
+        constant done = db.execute(sql`UPDATE products SET note = {'sold out'}`) ?? panic('update');
+        assertEqual(done.affectedRows, 2);
+        assertEqual(done.lastInsertId, 2);
+    });
+    it('starts each test with an empty memory database', () => {
+        constant db = memory();
+        constant tables = db.one(integer, sql`SELECT count(*) FROM sqlite_master`) ??
+            panic('query');
+        assertEqual(tables, 0);
+    });
+    it('keeps injection attempts as values', () => {
+        constant db = memory();
+        setUp(db) ?? panic('set up');
+        constant name = 'x\' OR 1=1 --';
+        constant found = db.all(Product, sql`SELECT * FROM products WHERE name = {name}`) ??
+            panic('query');
+        assertEqual(found, []);
+    });
+});
+
+describe('mismatches', () => {
+    constant decoding = (db: Database): Result<string, DatabaseError | DecodeError> => {
+        type Wrong = { id: integer, name: integer };
+        constant rows = try db.all(Wrong, sql`SELECT id, name FROM products`);
+        return ok('decoded');
+    };
+    constant missingColumn = (db: Database): Result<string, DatabaseError | DecodeError> => {
+        constant rows = try db.all(Product, sql`SELECT id, name FROM products`);
+        return ok('decoded');
+    };
+    constant tooMany = (db: Database): Result<string, DatabaseError | DecodeError> => {
+        constant row = try db.one(Product, sql`SELECT * FROM products`);
+        return ok('one');
+    };
+    it('names the column and the types', () => {
+        constant db = memory();
+        setUp(db) ?? panic('set up');
+        assertEqual(said(decoding(db)), '`name` should be `integer`, but it\'s the text "Tea"');
+        assertEqual(
+            said(missingColumn(db)),
+            '`price` should be `decimal`, but it\'s no such column',
+        );
+        assertEqual(said(tooMany(db)), '`one` expects at most one row; the query returned 2');
+    });
+    it('reports SQL the database refuses', () => {
+        constant db = memory();
+        assertEqual(said(counted(db)), 'no such table: products');
+    });
+});
