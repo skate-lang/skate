@@ -892,6 +892,7 @@ pub(crate) fn collect(parsed: &[(FileId, Parse)], analysis: &mut Analysis) -> Si
         .into_iter()
         .map(|k| ("Html", k))
         .chain(keys(analysis, "Sql").into_iter().map(|k| ("Sql", k)))
+        .chain(keys(analysis, "Json").into_iter().map(|k| ("Json", k)))
         .collect();
     for (name, key) in languages {
         if let Some(TypeEntry::Decl(decl)) = signatures.entry(analysis, key)
@@ -899,6 +900,7 @@ pub(crate) fn collect(parsed: &[(FileId, Parse)], analysis: &mut Analysis) -> Si
         {
             match name {
                 "Html" => signatures.html_decl = Some(decl),
+                "Json" => signatures.types.json_decl = Some(decl),
                 _ => signatures.sql_decl = Some(decl),
             }
         }

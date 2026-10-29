@@ -241,6 +241,8 @@ pub struct Types {
     pub decimal: TypeId,
     pub string: TypeId,
     pub empty_record: TypeId,
+    /// `@skate.json`'s `Json`: a `native` type that is plain data.
+    pub json_decl: Option<TypeDeclId>,
 }
 
 impl Default for Types {
@@ -268,6 +270,7 @@ impl Types {
             decimal: TypeId(0),
             string: TypeId(0),
             empty_record: TypeId(0),
+            json_decl: None,
         };
         types.error = types.raw(TypeKind::Error);
         types.never = types.raw(TypeKind::Never);

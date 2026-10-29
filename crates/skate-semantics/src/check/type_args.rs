@@ -243,6 +243,7 @@ impl Checker<'_> {
                     }
                 }
             }
+            TypeKind::Named(decl, _) if Some(decl) == self.sig.types.json_decl => None,
             TypeKind::Record(_) | TypeKind::Named(..) => {
                 let prefix = match self.sig.types.kind(ty) {
                     TypeKind::Named(decl, _) => {

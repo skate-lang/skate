@@ -421,6 +421,7 @@ impl<'a> Compiler<'a> {
                 Box::new(self.type_desc(value, substitution)),
             ),
             TypeKind::Set(item) => TypeDesc::Set(Box::new(self.type_desc(item, substitution))),
+            TypeKind::Named(decl, _) if Some(decl) == self.types.json_decl => TypeDesc::Json,
             TypeKind::Named(decl, args) => TypeDesc::Record {
                 tag: tag(decl),
                 args: args

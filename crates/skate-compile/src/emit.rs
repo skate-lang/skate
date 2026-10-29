@@ -624,6 +624,12 @@ impl Emitter<'_, '_> {
                     self.push(Op::UnwrapOk { d: side, a });
                 }
                 let op = match test {
+                    // `Json` is a native type: its values aren't records.
+                    Test::Tag(decl) if Some(*decl) == self.c.types.json_decl => Op::IsKind {
+                        d,
+                        a: side,
+                        kind: Kind::Json,
+                    },
                     Test::Tag(decl) => Op::IsTag {
                         d,
                         a: side,
@@ -674,6 +680,12 @@ impl Emitter<'_, '_> {
             ExprKind::TypeTest(value, test) => {
                 let a = self.operand(value);
                 let op = match test {
+                    // `Json` is a native type: its values aren't records.
+                    Test::Tag(decl) if Some(*decl) == self.c.types.json_decl => Op::IsKind {
+                        d,
+                        a,
+                        kind: Kind::Json,
+                    },
                     Test::Tag(decl) => Op::IsTag {
                         d,
                         a,
