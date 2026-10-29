@@ -3407,11 +3407,14 @@ impl Checker<'_> {
                         return self.conversion(node, &name, &args, expected);
                     }
                     for arg in &args {
-                        let value = arg
-                            .children()
-                            .filter(|c| is_expr(c.kind()))
-                            .last()
-                            .unwrap_or(arg.clone());
+                        let value = match arg.kind() {
+                            NAMED_ARG => arg
+                                .children()
+                                .filter(|c| is_expr(c.kind()))
+                                .last()
+                                .unwrap_or(arg.clone()),
+                            _ => arg.clone(),
+                        };
                         if value.kind() != TYPE_ARG_EXPR {
                             let _ = self.infer(&value);
                         }

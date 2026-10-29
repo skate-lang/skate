@@ -843,11 +843,15 @@ impl Checker<'_> {
     /// mistakes inside them are still found.
     pub(super) fn check_args_loosely(&mut self, args: &[SyntaxNode]) {
         for arg in args {
-            let value = arg
-                .children()
-                .filter(|c| is_expr(c.kind()))
-                .last()
-                .unwrap_or(arg.clone());
+            // A named argument's value; any other argument is the value.
+            let value = match arg.kind() {
+                NAMED_ARG => arg
+                    .children()
+                    .filter(|c| is_expr(c.kind()))
+                    .last()
+                    .unwrap_or(arg.clone()),
+                _ => arg.clone(),
+            };
             if !matches!(value.kind(), TYPE_ARG_EXPR | LAMBDA_EXPR) {
                 let _ = self.infer(&value);
             }
