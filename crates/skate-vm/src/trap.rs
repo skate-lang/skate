@@ -16,6 +16,8 @@ pub enum TrapKind {
     Timeout,
     /// The run's values took more memory than its limit.
     MemoryLimit,
+    /// A Rust panic: a bug in a native or in the VM.
+    Internal,
     NativeDepth,
     /// A native the program needs isn't available.
     MissingNative,

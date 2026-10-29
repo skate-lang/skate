@@ -59,3 +59,29 @@ fn limits_stop_loads_and_runs() {
         }
     });
 }
+
+#[test]
+fn a_bug_in_a_native_stops_only_its_session() {
+    fn broken(
+        _: &mut skate_vm::Vm<'_>,
+        _: skate_vm::Args,
+    ) -> Result<skate_vm::Value, skate_vm::Trap> {
+        panic!("broken native");
+    }
+    let config = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../corpus/vm/ok/collections/skate.toml");
+    let project = Project::from_config(&config).unwrap();
+    let mut natives = NativeTable::new();
+    natives.register("map_from_record", broken);
+    let loaded = skate_program::load_with(&project, natives, Limits::default()).unwrap();
+    let main = loaded.entry_function("main").unwrap();
+    let mut session = loaded.session(Limits::default());
+    let trap = session.call(main, Vec::new()).unwrap_err();
+    assert_eq!(trap.kind, skate_vm::TrapKind::Internal);
+    assert_eq!(
+        trap.message,
+        "a bug in Skate stopped the run: broken native"
+    );
+    // The session's state can't be trusted any more: it stays stopped.
+    assert_eq!(session.call(main, Vec::new()).unwrap_err(), trap);
+}

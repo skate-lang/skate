@@ -8,7 +8,7 @@
 use skate_bytecode::Code;
 use skate_diagnostics::{Diagnostic, Files, Level};
 use skate_semantics::{Program, Project};
-use skate_vm::{FrozenValue, Limits, NativeTable, Trap, Value, Vm};
+use skate_vm::{FrozenValue, Limits, NativeTable, Trap, TrapKind, Value, Vm};
 
 /// A program ready to run.
 pub struct Loaded {
@@ -18,6 +18,12 @@ pub struct Loaded {
     pub globals: Vec<FrozenValue>,
     pub natives: NativeTable,
 }
+
+// One loaded program serves every worker thread.
+const _: () = {
+    const fn shared<T: Send + Sync>() {}
+    shared::<Loaded>();
+};
 
 #[derive(Debug)]
 pub enum LoadError {
@@ -134,6 +140,7 @@ impl Loaded {
         Session {
             vm: Vm::session(&self.code, &self.natives, &self.globals, limits),
             code: &self.code,
+            broken: None,
         }
     }
 }
@@ -141,11 +148,35 @@ impl Loaded {
 pub struct Session<'l> {
     vm: Vm<'l>,
     code: &'l Code,
+    /// A bug stopped a call: the VM's state can't be trusted after it.
+    broken: Option<Trap>,
 }
 
 impl Session<'_> {
+    /// Runs a function. A Rust panic inside (a bug in a native or in the
+    /// VM) comes back as an `Internal` trap rather than unwinding into
+    /// the caller, and every later call returns it too.
     pub fn call(&mut self, function: u32, args: Vec<Value>) -> Result<Value, Trap> {
-        self.vm.call(function, args)
+        if let Some(trap) = &self.broken {
+            return Err(trap.clone());
+        }
+        let vm = &mut self.vm;
+        match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| vm.call(function, args))) {
+            Ok(result) => result,
+            Err(payload) => {
+                let message = payload
+                    .downcast_ref::<&str>()
+                    .map(|s| s.to_string())
+                    .or_else(|| payload.downcast_ref::<String>().cloned())
+                    .unwrap_or_else(|| "no message".to_string());
+                let trap = Trap::new(
+                    TrapKind::Internal,
+                    format!("a bug in Skate stopped the run: {message}"),
+                );
+                self.broken = Some(trap.clone());
+                Err(trap)
+            }
+        }
     }
 
     /// A value as Skate would write it.
