@@ -87,3 +87,16 @@ constant useNothing = (): void => {
 };
 
 constant unannotated = (a) => a;
+
+type NotFound extends Error = { id: integer };
+constant message = (self: NotFound): string => 'not found';
+constant find = (id: integer): Result<integer, NotFound> => ok(id);
+constant maybe = (ready: boolean): string => (ready) ? 'a' : null;
+constant nickname = (user: User): string => user.nickname;
+constant unwrapped = (): integer => find(1);
+constant status = (text: string): 'open' | 'closed' => text;
+constant counted = (text: string): integer => text;
+constant apply = (step: (n: integer) => integer): integer => step(1);
+constant applied = apply((a: integer, b: integer): integer => a + b);
+constant shout = (word: string): string => word;
+constant shouted = shout(3);

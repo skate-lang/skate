@@ -80,6 +80,27 @@ struct Frame {
     def: Option<DefId>,
     poisoned: bool,
     lambdas: u32,
+    /// Where the declared return type is written, for a mismatch.
+    ret_at: Option<Range<usize>>,
+    /// The type being checked against and where it comes from, while a
+    /// value is checked against it.
+    expecting: Option<(TypeId, Origin)>,
+}
+
+/// Where an expected type comes from, for a mismatch.
+#[derive(Clone)]
+enum Origin {
+    /// The function's return type, written at this range when declared.
+    Return(Option<Range<usize>>),
+    /// A parameter of `function`, declared at `declared` when it's in
+    /// the project.
+    Argument {
+        function: String,
+        param: String,
+        declared: Option<(FileId, Range<usize>)>,
+    },
+    /// A binding's type annotation, written at this range.
+    Annotation(Range<usize>),
 }
 
 struct Checker<'a> {
@@ -307,6 +328,7 @@ impl Checker<'_> {
             vars.names.insert(self.sig.types.display(ty), var);
         }
         let ret = function.as_ref().map(|f| f.ret);
+        let ret_at = ret_type_range(&lambda);
         self.frames.push(Frame {
             file,
             name: def.name.clone(),
@@ -322,6 +344,8 @@ impl Checker<'_> {
             def: Some(id),
             poisoned: false,
             lambdas: 0,
+            ret_at,
+            expecting: None,
         });
         let params = self.declare_params(&lambda, function.as_ref().map(|f| &f.params[..]));
         let body = match body {
@@ -409,7 +433,7 @@ impl Checker<'_> {
                 block.stmts.push(Stmt::Expr(value));
                 return block;
             }
-            Some(ret) => self.check(body, ret),
+            Some(ret) => self.check_returned(body, ret),
             None => {
                 let value = self.infer(body);
                 self.frame().returned.push(value.ty);
@@ -471,6 +495,8 @@ impl Checker<'_> {
             def: None,
             poisoned: false,
             lambdas: 0,
+            ret_at: None,
+            expecting: None,
         });
         let mut stmts = Vec::new();
         for item in root.children() {
@@ -519,10 +545,12 @@ impl Checker<'_> {
             def: Some(id),
             poisoned: false,
             lambdas: 0,
+            ret_at: None,
+            expecting: None,
         });
         let annotation = self.annotation(&decl);
         let lowered = match annotation {
-            Some(ty) => self.check(&value, ty),
+            Some(ty) => self.check_annotated(&decl, &value, ty),
             None => self.infer(&value),
         };
         let ty = match annotation {
@@ -753,7 +781,7 @@ impl Checker<'_> {
             return;
         };
         let lowered = match annotation {
-            Some(ty) => self.check(&value, ty),
+            Some(ty) => self.check_annotated(decl, &value, ty),
             None => self.infer(&value),
         };
         let ty = match annotation {
@@ -1059,7 +1087,7 @@ impl Checker<'_> {
                 }
                 Stmt::Return(Some(lowered))
             }
-            (Some(value), Some(ret)) => Stmt::Return(Some(self.check(&value, ret))),
+            (Some(value), Some(ret)) => Stmt::Return(Some(self.check_returned(&value, ret))),
             (Some(value), None) => {
                 let lowered = self.infer(&value);
                 self.frame().returned.push(lowered.ty);
@@ -1535,6 +1563,34 @@ impl Checker<'_> {
         self.expr(node, None)
     }
 
+    /// Runs `f` while `expected` is known to come from `origin`, so a
+    /// mismatch can say where.
+    fn expecting<T>(
+        &mut self,
+        expected: TypeId,
+        origin: Origin,
+        f: impl FnOnce(&mut Self) -> T,
+    ) -> T {
+        let saved = self.frame().expecting.replace((expected, origin));
+        let result = f(self);
+        self.frame().expecting = saved;
+        result
+    }
+
+    /// A returned value, checked against the declared return type.
+    fn check_returned(&mut self, node: &SyntaxNode, ret: TypeId) -> Expr {
+        let at = self.frames.last().and_then(|f| f.ret_at.clone());
+        self.expecting(ret, Origin::Return(at), |c| c.check(node, ret))
+    }
+
+    /// A binding's value, checked against its annotation.
+    fn check_annotated(&mut self, decl: &SyntaxNode, value: &SyntaxNode, ty: TypeId) -> Expr {
+        match annotation_range(decl) {
+            Some(at) => self.expecting(ty, Origin::Annotation(at), |c| c.check(value, ty)),
+            None => self.check(value, ty),
+        }
+    }
+
     fn coerce(&mut self, value: Expr, expected: TypeId, node: &SyntaxNode) -> Expr {
         if value.ty == expected {
             return value;
@@ -1603,9 +1659,146 @@ impl Checker<'_> {
             errors::anonymous_for_named(file, at, &name, node.text().to_string().trim())
         } else {
             let because = self.because(found, expected);
-            errors::mismatch(file, at, &expected_text, &found_text, because)
+            let expectation = self.expectation(expected);
+            let shape = self.shape(node, found, expected);
+            errors::mismatch(
+                file,
+                at,
+                &expected_text,
+                &found_text,
+                because,
+                &expectation,
+                shape,
+            )
         };
         self.analysis.diagnostics.push(diagnostic);
+    }
+
+    /// Where `expected` comes from, when the value being checked is
+    /// checked against it, as a mismatch shows it.
+    fn expectation(&mut self, expected: TypeId) -> errors::Expectation {
+        let file = self.file();
+        let origin = self
+            .frames
+            .last()
+            .and_then(|f| f.expecting.clone())
+            .filter(|(ty, _)| *ty == expected)
+            .map(|(_, origin)| origin);
+        let shown = self.sig.types.display(expected);
+        match origin {
+            Some(Origin::Return(at)) => errors::Expectation {
+                change: at.as_ref().map(|_| String::from("the return type")),
+                origin: at.map(|at| (file, at, format!("the return type is `{shown}`"))),
+                verb: "return",
+            },
+            Some(Origin::Argument {
+                function,
+                param,
+                declared,
+            }) => errors::Expectation {
+                change: declared
+                    .as_ref()
+                    .map(|_| format!("the type of `{function}`'s parameter `{param}`")),
+                origin: declared.map(|(declared_file, at)| {
+                    (
+                        declared_file,
+                        at,
+                        format!("`{function}` takes `{param}: {shown}` here"),
+                    )
+                }),
+                verb: "pass",
+            },
+            Some(Origin::Annotation(at)) => errors::Expectation {
+                origin: Some((file, at, format!("declared as `{shown}` here"))),
+                verb: "make this",
+                change: Some(String::from("the annotation")),
+            },
+            None => errors::Expectation::default(),
+        }
+    }
+
+    /// What a mismatch can say from the shapes of the two types.
+    fn shape(&mut self, node: &SyntaxNode, found: TypeId, expected: TypeId) -> errors::Shape {
+        let text = short_text(node);
+        let types = &mut self.sig.types;
+        let null = types.null;
+        let members = types.members(found);
+        if members.contains(&null) {
+            let rest: Vec<TypeId> = members.iter().copied().filter(|&m| m != null).collect();
+            let only_null = rest.is_empty();
+            let rest = types.union(rest);
+            if only_null || types.fits(rest, expected) {
+                let widen = match self.frames.last().and_then(|f| f.expecting.clone()) {
+                    Some((ty, Origin::Return(Some(at)))) if ty == expected => {
+                        Some((self.file(), at))
+                    }
+                    _ => None,
+                };
+                return errors::Shape::Nullable {
+                    text,
+                    only_null,
+                    widen,
+                };
+            }
+        }
+        let types = &mut self.sig.types;
+        match (types.kind(found).clone(), types.kind(expected).clone()) {
+            (TypeKind::Result(value, _), _) if types.fits(value, expected) => {
+                errors::Shape::Result { text }
+            }
+            (TypeKind::Function(have), TypeKind::Function(want))
+                if have.params.len() != want.params.len() =>
+            {
+                errors::Shape::Params {
+                    found: have.params.len(),
+                    expected: want.params.len(),
+                }
+            }
+            (TypeKind::Int(_) | TypeKind::Float(_) | TypeKind::Decimal, _)
+                if expected == types.string =>
+            {
+                errors::Shape::ToText {
+                    text,
+                    literal: is_number_literal(node),
+                }
+            }
+            _ if found == types.string => {
+                let cases: Vec<String> = types
+                    .members(expected)
+                    .into_iter()
+                    .filter(|&m| matches!(types.kind(m), TypeKind::Literal(Lit::String(_))))
+                    .map(|m| types.display(m))
+                    .collect();
+                if !cases.is_empty() && cases.len() == types.members(expected).len() {
+                    return errors::Shape::Literals { text, cases };
+                }
+                match types.kind(expected) {
+                    TypeKind::Int(_) => errors::Shape::ToNumber {
+                        text,
+                        method: "toInteger",
+                    },
+                    TypeKind::Decimal => errors::Shape::ToNumber {
+                        text,
+                        method: "toDecimal",
+                    },
+                    _ => errors::Shape::Other,
+                }
+            }
+            _ => errors::Shape::Other,
+        }
+    }
+
+    /// Where a declared function's parameter is written, when it's in
+    /// the project (a std function's isn't worth showing).
+    fn param_range(&self, def: &crate::Def, index: usize) -> Option<(FileId, Range<usize>)> {
+        if self.program.info(def.file).is_std {
+            return None;
+        }
+        let decl = self.decl(def)?;
+        let lambda = decl.children().find(|c| c.kind() == LAMBDA_EXPR)?;
+        let list = lambda.children().find(|c| c.kind() == PARAM_LIST)?;
+        let param = list.children().filter(|c| c.kind() == PARAM).nth(index)?;
+        Some((def.file, trimmed_range(&param)))
     }
 
     /// The anonymous shape of a named type's fields.
@@ -2645,6 +2838,7 @@ impl Checker<'_> {
             .find(|c| c.kind() == RET_TYPE)
             .and_then(|r| r.children().find(|c| c.kind().is_type()))
             .map(|t| self.lower_type(&t));
+        let ret_at = declared_ret.and(ret_type_range(node));
         let ret = declared_ret.or(expected_fn
             .as_ref()
             .map(|f| f.ret)
@@ -2676,6 +2870,8 @@ impl Checker<'_> {
             def: None,
             poisoned: false,
             lambdas: 0,
+            ret_at,
+            expecting: None,
         });
         let param_ids = self.declare_params(node, Some(&params));
         let body = node.children().filter(|c| is_expr(c.kind())).last();
@@ -3256,8 +3452,13 @@ impl Checker<'_> {
                     return self.error_expr(node);
                 }
                 let wanted = self.sig.types.substitute(param_ty, &bound);
+                let origin = Origin::Argument {
+                    function: name.clone(),
+                    param: function.params[i].name.clone(),
+                    declared: self.param_range(&callee_def, i),
+                };
                 let value = if vars.is_empty() || !self.mentions_vars(wanted, &vars) {
-                    self.check(arg, wanted)
+                    self.expecting(wanted, origin, |c| c.check(arg, wanted))
                 } else {
                     // Variables not yet known can't guide an argument's
                     // own inference (`[1, 2]` for `$Item[]`); a lambda
@@ -3274,7 +3475,7 @@ impl Checker<'_> {
                     let actual = self.sig.types.widen(value.ty);
                     self.bind(wanted, actual, &mut bound);
                     let wanted = self.sig.types.substitute(param_ty, &bound);
-                    self.coerce(value, wanted, arg)
+                    self.expecting(wanted, origin, |c| c.coerce(value, wanted, arg))
                 };
                 values[i] = Some(value);
             }
@@ -3442,6 +3643,8 @@ impl Checker<'_> {
             def: None,
             poisoned: false,
             lambdas: 0,
+            ret_at: None,
+            expecting: None,
         });
         let mut ids = Vec::new();
         for (i, param) in params.iter().take(index).enumerate() {
@@ -3823,6 +4026,37 @@ impl Iteration {
             | Iteration::Iterator(item)
             | Iteration::Hook(_, item) => item,
         }
+    }
+}
+
+/// Where a lambda's declared return type is written.
+fn ret_type_range(lambda: &SyntaxNode) -> Option<Range<usize>> {
+    let ty = lambda
+        .children()
+        .find(|c| c.kind() == RET_TYPE)?
+        .children()
+        .find(|c| c.kind().is_type())?;
+    Some(trimmed_range(&ty))
+}
+
+/// Where a binding's type annotation is written.
+fn annotation_range(decl: &SyntaxNode) -> Option<Range<usize>> {
+    let ty = decl
+        .children()
+        .find(|c| c.kind() == TYPE_ANNOTATION)?
+        .children()
+        .find(|c| c.kind().is_type())?;
+    Some(trimmed_range(&ty))
+}
+
+/// A value's text for a fix, or `value` when it's long or spans lines.
+fn short_text(node: &SyntaxNode) -> String {
+    let text = node.text().to_string();
+    let text = text.trim();
+    if text.chars().count() <= 30 && !text.contains('\n') {
+        text.to_string()
+    } else {
+        String::from("value")
     }
 }
 

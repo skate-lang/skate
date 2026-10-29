@@ -484,6 +484,8 @@ impl Checker<'_> {
                         "`.catch` gives a value in place of the failure, or another `Result`."
                             .into(),
                     ),
+                    &errors::Expectation::default(),
+                    errors::Shape::Other,
                 ));
                 return self.error_expr(node);
             }

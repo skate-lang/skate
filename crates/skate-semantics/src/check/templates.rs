@@ -276,12 +276,24 @@ impl Checker<'_> {
                     self.sig.types.display(wanted),
                     self.sig.types.display(field.ty),
                 );
+                // The field's value, when the record is written out.
+                let at = arg
+                    .children()
+                    .filter(|c| c.kind() == OBJECT_FIELD)
+                    .find(|f| {
+                        f.children()
+                            .any(|c| c.kind() == NAME_REF && c.text() == field.name.as_str())
+                    })
+                    .and_then(|f| f.children().filter(|c| super::is_expr(c.kind())).last())
+                    .unwrap_or(arg.clone());
                 self.analysis.diagnostics.push(errors::mismatch(
                     file,
-                    trimmed_range(arg),
+                    trimmed_range(&at),
                     &wanted,
                     &found,
-                    Some(format!("`{{${}}}` is declared as `{wanted}`", field.name)),
+                    Some(format!("`{{${}}}` is declared as `{wanted}`.", field.name)),
+                    &errors::Expectation::default(),
+                    errors::Shape::Other,
                 ));
                 failed = true;
                 continue;

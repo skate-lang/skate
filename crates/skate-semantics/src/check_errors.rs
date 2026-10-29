@@ -16,6 +16,76 @@ pub(crate) fn article(name: &str) -> &'static str {
     }
 }
 
+/// "a `string`" for a plain type name, "a value of `'a' | 'b'`" for
+/// anything an article reads badly before.
+pub(crate) fn a_value(ty: &str) -> String {
+    let plain = ty.chars().next().is_some_and(char::is_alphabetic) && !ty.contains(" | ");
+    if plain {
+        format!("{} `{ty}`", article(ty))
+    } else {
+        format!("a value of `{ty}`")
+    }
+}
+
+/// Where an expected type comes from, for E0304.
+pub(crate) struct Expectation {
+    /// A label where the type is written.
+    pub origin: Option<(FileId, Range<usize>, String)>,
+    /// How the fix gives a value: "return", "pass" or "make this".
+    pub verb: &'static str,
+    /// What else could change: "the return type".
+    pub change: Option<String>,
+}
+
+impl Default for Expectation {
+    fn default() -> Expectation {
+        Expectation {
+            origin: None,
+            verb: "make this",
+            change: Some(String::from("the type that's expected")),
+        }
+    }
+}
+
+/// What E0304 can say from the shapes of the two types; `text` is the
+/// value as written, for the fix.
+pub(crate) enum Shape {
+    /// `null`, or `T | null` where a `T` is expected; `widen` is the
+    /// return type to let `null` through, when that's where the
+    /// expectation comes from.
+    Nullable {
+        text: String,
+        only_null: bool,
+        widen: Option<(FileId, Range<usize>)>,
+    },
+    /// A `Result<T, E>` where a `T` is expected.
+    Result {
+        text: String,
+    },
+    /// A `string` where some literals are expected.
+    Literals {
+        text: String,
+        cases: Vec<String>,
+    },
+    /// A function with another number of parameters.
+    Params {
+        found: usize,
+        expected: usize,
+    },
+    /// A `string` where a number is expected: `toInteger` or `toDecimal`.
+    ToNumber {
+        text: String,
+        method: &'static str,
+    },
+    /// A number where a `string` is expected; `literal` when it's
+    /// written as a number literal.
+    ToText {
+        text: String,
+        literal: bool,
+    },
+    Other,
+}
+
 /// E0304: a value of the wrong type.
 pub(crate) fn mismatch(
     file: FileId,
@@ -23,18 +93,88 @@ pub(crate) fn mismatch(
     expected: &str,
     found: &str,
     because: Option<String>,
+    expectation: &Expectation,
+    shape: Shape,
 ) -> Diagnostic {
     let mut diagnostic =
         Diagnostic::error("E0304", format!("expected `{expected}`, found `{found}`"))
             .primary(span(file, at), format!("this is `{found}`"));
+    if let Some((origin_file, origin, label)) = &expectation.origin {
+        diagnostic = diagnostic.secondary(span(*origin_file, origin.clone()), label.clone());
+    }
     if let Some(because) = because {
         diagnostic = diagnostic.note(because);
     }
-    diagnostic
-        .note("Skate never converts values implicitly: a value is used where its type fits.")
-        .help(format!(
-            "pass a `{expected}` here, or change the type that's expected"
-        ))
+    let verb = expectation.verb;
+    let wanted = a_value(expected);
+    // "make this a `string`", "return a `string` here".
+    let give = if verb == "make this" {
+        format!("{verb} {wanted}")
+    } else {
+        format!("{verb} {wanted} here")
+    };
+    let default = match &expectation.change {
+        Some(change) => format!("{give}, or change {change}"),
+        None => give.clone(),
+    };
+    let implicit = "Skate never converts values implicitly: a value is used where its type fits.";
+    match shape {
+        Shape::Nullable {
+            text,
+            only_null,
+            widen,
+        } => {
+            diagnostic = if only_null {
+                diagnostic.help(give)
+            } else {
+                diagnostic.help(format!(
+                    "handle `null` first: `{text} ?? …`, or test it: `if ({text} != null) {{ … }}`"
+                ))
+            };
+            if let Some((widen_file, widen)) = widen {
+                diagnostic = diagnostic.suggest(
+                    format!("or let the function return `null`: `: {expected} | null`"),
+                    [Edit::replace(
+                        span(widen_file, widen),
+                        format!("{expected} | null"),
+                    )],
+                    Applicability::NeedsReview,
+                );
+            }
+            diagnostic
+        }
+        Shape::Result { text } => diagnostic
+            .note("A function that can fail returns a `Result`, and its value is only there when it succeeded.")
+            .help(format!(
+                "take the value with `try {text}`, or decide what a failure does: `{text} ?? return …`"
+            )),
+        Shape::Literals { text, cases } => {
+            let arms: Vec<String> = cases.iter().map(|c| format!("{c} => …")).collect();
+            diagnostic.help(format!(
+                "`{found}` can be any text; check it with `match ({text}) {{ {}, else => … }}`",
+                arms.join(", ")
+            ))
+        }
+        Shape::Params {
+            found: have,
+            expected: wanted_count,
+        } => diagnostic
+            .note(format!(
+                "It takes {have} parameter{} where {wanted_count} {} expected.",
+                if have == 1 { "" } else { "s" },
+                if wanted_count == 1 { "is" } else { "are" }
+            ))
+            .help(default),
+        Shape::ToNumber { text, method } => diagnostic.note(implicit).help(format!(
+            "convert it: `{text}.{method}()`, which returns a `Result`, since the text may not be a number"
+        )),
+        Shape::ToText { text, literal } => diagnostic.note(implicit).help(if literal {
+            format!("write it as text: `'{text}'`")
+        } else {
+            format!("put it in a template: `` `{{{text}}}` ``")
+        }),
+        Shape::Other => diagnostic.help(default),
+    }
 }
 
 /// E0304 with the numeric hint: two number types never mix.
