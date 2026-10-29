@@ -1,0 +1,346 @@
+//! Runtime values.
+//!
+//! A `Value` is 16 bytes (asserted): scalars and decimals inline, heap
+//! values behind a non-atomic `Rc`. Values are copied by sharing and
+//! changed through `Rc::make_mut`, which changes a unique value in place
+//! and copies a shared one first: Skate's value semantics with no copy
+//! until one is needed. Data is a tree, so reference counting is all the
+//! memory management there is.
+
+use std::cell::RefCell;
+use std::hash::{Hash, Hasher};
+use std::rc::Rc;
+
+use indexmap::{IndexMap, IndexSet};
+use rust_decimal::Decimal;
+use skate_bytecode::TypeDesc;
+
+#[derive(Debug, Clone, Default)]
+pub enum Value {
+    #[default]
+    Null,
+    Bool(bool),
+    /// Every integer type up to 64 bits, as bits: the instruction knows
+    /// the width.
+    Int(i64),
+    /// `float`, and `f32` widened.
+    Float(f64),
+    Decimal(Dec),
+    /// `s128` and `u128`.
+    Wide(Rc<i128>),
+    Str(Rc<String>),
+    /// Arrays and tuples.
+    Array(Rc<Vec<Value>>),
+    Record(Rc<Record>),
+    Map(Rc<IndexMap<Key, Value>>),
+    Set(Rc<IndexSet<Key>>),
+    Closure(Rc<Closure>),
+    /// A failed `Result`. A successful one is its value itself, except:
+    Failure(Rc<Failure>),
+    /// a successful `Result` whose value is itself a `Result`.
+    Ok(Rc<Value>),
+    /// A lazy sequence: state that `iterator_next` advances.
+    Iterator(Rc<RefCell<Iter>>),
+    /// A type passed as an argument, for natives that decode into it.
+    Type(Rc<TypeDesc>),
+}
+
+const _: () = assert!(std::mem::size_of::<Value>() == 16);
+
+#[derive(Debug, Clone)]
+pub struct Record {
+    /// The layout: a named record type or an anonymous shape.
+    pub tag: u16,
+    /// In the layout's order.
+    pub fields: Vec<Value>,
+}
+
+#[derive(Debug, Clone)]
+pub struct Closure {
+    pub function: u32,
+    pub captures: Vec<Value>,
+}
+
+#[derive(Debug, Clone)]
+pub struct Failure {
+    pub error: Value,
+    /// The error return trace: indexes into the program's trace sites,
+    /// where it was made first.
+    pub trace: Vec<u32>,
+}
+
+#[derive(Debug, Clone)]
+pub struct Iter {
+    pub source: IterSource,
+    pub index: usize,
+}
+
+#[derive(Debug, Clone)]
+pub enum IterSource {
+    Array(Rc<Vec<Value>>),
+    /// Entries, as `[key, value]` tuples.
+    Map(Rc<IndexMap<Key, Value>>),
+    Set(Rc<IndexSet<Key>>),
+}
+
+impl Iter {
+    pub fn done(&self) -> bool {
+        self.index
+            >= match &self.source {
+                IterSource::Array(items) => items.len(),
+                IterSource::Map(map) => map.len(),
+                IterSource::Set(set) => set.len(),
+            }
+    }
+
+    pub fn next(&mut self) -> Option<Value> {
+        let item = match &self.source {
+            IterSource::Array(items) => items.get(self.index).cloned(),
+            IterSource::Map(map) => map
+                .get_index(self.index)
+                .map(|(k, v)| Value::Array(Rc::new(vec![k.0.clone(), v.clone()]))),
+            IterSource::Set(set) => set.get_index(self.index).map(|k| k.0.clone()),
+        };
+        self.index += 1;
+        item
+    }
+}
+
+/// A `decimal`, inline: a 96-bit coefficient, a scale (0 to 28) and a
+/// sign. The scale is an enum so its unused values leave room for
+/// `Value`'s tag, keeping `Value` at 16 bytes.
+#[repr(C)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Dec {
+    lo: u32,
+    mid: u32,
+    hi: u32,
+    scale: Scale,
+    negative: bool,
+}
+
+macro_rules! scales {
+    ($($name:ident = $n:literal),*) => {
+        #[repr(u8)]
+        #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+        enum Scale { $($name = $n),* }
+        impl Scale {
+            fn new(n: u32) -> Scale {
+                match n { $($n => Scale::$name,)* _ => panic!("decimal scale {n} out of range") }
+            }
+        }
+    };
+}
+
+scales!(
+    S0 = 0,
+    S1 = 1,
+    S2 = 2,
+    S3 = 3,
+    S4 = 4,
+    S5 = 5,
+    S6 = 6,
+    S7 = 7,
+    S8 = 8,
+    S9 = 9,
+    S10 = 10,
+    S11 = 11,
+    S12 = 12,
+    S13 = 13,
+    S14 = 14,
+    S15 = 15,
+    S16 = 16,
+    S17 = 17,
+    S18 = 18,
+    S19 = 19,
+    S20 = 20,
+    S21 = 21,
+    S22 = 22,
+    S23 = 23,
+    S24 = 24,
+    S25 = 25,
+    S26 = 26,
+    S27 = 27,
+    S28 = 28
+);
+
+impl Dec {
+    pub fn from_decimal(value: Decimal) -> Dec {
+        let unpacked = value.unpack();
+        Dec {
+            lo: unpacked.lo,
+            mid: unpacked.mid,
+            hi: unpacked.hi,
+            scale: Scale::new(unpacked.scale),
+            negative: unpacked.negative,
+        }
+    }
+
+    pub fn decimal(self) -> Decimal {
+        Decimal::from_parts(self.lo, self.mid, self.hi, self.negative, self.scale as u32)
+    }
+
+    pub fn from_bits(bits: skate_bytecode::DecimalBits) -> Dec {
+        Dec {
+            lo: bits.lo,
+            mid: bits.mid,
+            hi: bits.hi,
+            scale: Scale::new(u32::from(bits.scale)),
+            negative: bits.negative,
+        }
+    }
+}
+
+/// A value as a `Map` key or `Set` item: hashed and compared like `==`.
+#[derive(Debug, Clone)]
+pub struct Key(pub Value);
+
+impl PartialEq for Key {
+    fn eq(&self, other: &Key) -> bool {
+        equal(&self.0, &other.0)
+    }
+}
+
+impl Eq for Key {}
+
+impl Hash for Key {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        hash_value(&self.0, state);
+    }
+}
+
+fn hash_value<H: Hasher>(value: &Value, state: &mut H) {
+    std::mem::discriminant(value).hash(state);
+    match value {
+        Value::Null | Value::Closure(_) | Value::Iterator(_) | Value::Type(_) => {}
+        Value::Bool(b) => b.hash(state),
+        Value::Int(i) => i.hash(state),
+        // `0.0 == -0.0`.
+        Value::Float(f) => (if *f == 0.0 { 0.0f64 } else { *f }).to_bits().hash(state),
+        // `1.0 == 1.00`.
+        Value::Decimal(d) => d.decimal().normalize().hash(state),
+        Value::Wide(w) => w.hash(state),
+        Value::Str(s) => s.hash(state),
+        Value::Array(items) => {
+            for item in items.iter() {
+                hash_value(item, state);
+            }
+        }
+        Value::Record(record) => {
+            record.tag.hash(state);
+            for field in &record.fields {
+                hash_value(field, state);
+            }
+        }
+        // Order doesn't count: combine the entries' hashes commutatively.
+        Value::Map(map) => {
+            let mut sum: u64 = 0;
+            for (k, v) in map.iter() {
+                let mut h = std::collections::hash_map::DefaultHasher::new();
+                hash_value(&k.0, &mut h);
+                hash_value(v, &mut h);
+                sum = sum.wrapping_add(h.finish());
+            }
+            sum.hash(state);
+        }
+        Value::Set(set) => {
+            let mut sum: u64 = 0;
+            for k in set.iter() {
+                let mut h = std::collections::hash_map::DefaultHasher::new();
+                hash_value(&k.0, &mut h);
+                sum = sum.wrapping_add(h.finish());
+            }
+            sum.hash(state);
+        }
+        Value::Failure(failure) => hash_value(&failure.error, state),
+        Value::Ok(inner) => hash_value(inner, state),
+    }
+}
+
+/// `==`: structural, records' tags included; maps and sets compare
+/// their entries regardless of order; failures their errors, not their
+/// traces. The checker never lets functions, iterators or types be
+/// compared, so those compare as the same value only.
+pub fn equal(a: &Value, b: &Value) -> bool {
+    match (a, b) {
+        (Value::Null, Value::Null) => true,
+        (Value::Bool(x), Value::Bool(y)) => x == y,
+        (Value::Int(x), Value::Int(y)) => x == y,
+        (Value::Float(x), Value::Float(y)) => x == y,
+        (Value::Decimal(x), Value::Decimal(y)) => x.decimal() == y.decimal(),
+        (Value::Wide(x), Value::Wide(y)) => x == y,
+        (Value::Str(x), Value::Str(y)) => x == y,
+        (Value::Array(x), Value::Array(y)) => {
+            Rc::ptr_eq(x, y)
+                || (x.len() == y.len() && x.iter().zip(y.iter()).all(|(a, b)| equal(a, b)))
+        }
+        (Value::Record(x), Value::Record(y)) => {
+            Rc::ptr_eq(x, y)
+                || (x.tag == y.tag
+                    && x.fields.len() == y.fields.len()
+                    && x.fields.iter().zip(&y.fields).all(|(a, b)| equal(a, b)))
+        }
+        (Value::Map(x), Value::Map(y)) => {
+            x.len() == y.len()
+                && x.iter()
+                    .all(|(k, v)| y.get(k).is_some_and(|other| equal(v, other)))
+        }
+        (Value::Set(x), Value::Set(y)) => x.len() == y.len() && x.iter().all(|k| y.contains(k)),
+        (Value::Failure(x), Value::Failure(y)) => equal(&x.error, &y.error),
+        (Value::Ok(x), Value::Ok(y)) => equal(x, y),
+        (Value::Closure(x), Value::Closure(y)) => Rc::ptr_eq(x, y),
+        (Value::Iterator(x), Value::Iterator(y)) => Rc::ptr_eq(x, y),
+        (Value::Type(x), Value::Type(y)) => x == y,
+        _ => false,
+    }
+}
+
+impl Value {
+    pub fn str(text: impl Into<String>) -> Value {
+        Value::Str(Rc::new(text.into()))
+    }
+
+    /// `ok(value)`: the value itself, wrapped only when it's a `Result`
+    /// already, so `Result<Result<…>>` keeps its layers.
+    pub fn ok(value: Value) -> Value {
+        match value {
+            Value::Failure(_) | Value::Ok(_) => Value::Ok(Rc::new(value)),
+            other => other,
+        }
+    }
+
+    /// The value of a successful `Result`: one wrapper removed.
+    pub fn unwrap_ok(self) -> Value {
+        match self {
+            Value::Ok(inner) => Rc::unwrap_or_clone(inner),
+            other => other,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn decimals_round_trip_inline() {
+        for text in ["3.5", "-0.001", "79228162514264337593543950335", "1.20"] {
+            let value: Decimal = text.parse().unwrap();
+            assert_eq!(Dec::from_decimal(value).decimal().to_string(), text);
+        }
+        let half = Decimal::from(7) / Decimal::from(2);
+        assert_eq!(
+            Dec::from_decimal(half).decimal().to_string(),
+            half.to_string()
+        );
+    }
+
+    #[test]
+    fn equal_decimals_hash_alike() {
+        let a = Key(Value::Decimal(Dec::from_decimal("1.0".parse().unwrap())));
+        let b = Key(Value::Decimal(Dec::from_decimal("1.00".parse().unwrap())));
+        let mut set = IndexSet::new();
+        set.insert(a);
+        assert!(set.contains(&b));
+    }
+}

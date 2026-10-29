@@ -1,0 +1,1389 @@
+//! The interpreter: runs functions of a compiled program.
+//!
+//! Registers live in one `Vec`; each call pushes a frame (function, pc,
+//! base) on an explicit stack, so deep recursion is a trap, never a
+//! crashed thread. A call's arguments are in a window of the caller's
+//! registers, which becomes the start of the callee's frame; the result
+//! is left at the window's start.
+
+use std::collections::HashMap;
+use std::rc::Rc;
+
+use indexmap::{IndexMap, IndexSet};
+use rust_decimal::Decimal;
+use rust_decimal::prelude::ToPrimitive;
+use skate_bytecode::{CmpOp, Code, Constant, Kind, Op, Reg, Width};
+
+use crate::frozen::FrozenValue;
+use crate::trap::{Location, Trap, TrapKind};
+use crate::value::{Closure, Dec, Failure, Iter, IterSource, Key, Record, Value, equal};
+
+/// A function implemented in Rust: the standard library's `native`
+/// declarations and the language's own operations.
+pub type NativeFn = fn(&mut Vm<'_>, Args) -> Result<Value, Trap>;
+
+/// Where a native's arguments are: a window of registers.
+#[derive(Debug, Clone, Copy)]
+pub struct Args {
+    base: usize,
+    count: usize,
+}
+
+impl Args {
+    pub fn len(&self) -> usize {
+        self.count
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.count == 0
+    }
+}
+
+/// The natives a program can call, by symbol.
+#[derive(Clone, Default)]
+pub struct NativeTable {
+    by_name: HashMap<String, NativeFn>,
+}
+
+impl NativeTable {
+    /// The language's own natives (iteration, building maps and sets).
+    pub fn new() -> NativeTable {
+        let mut table = NativeTable::default();
+        crate::builtins::register(&mut table);
+        table
+    }
+
+    pub fn register(&mut self, name: &str, native: NativeFn) {
+        self.by_name.insert(name.to_string(), native);
+    }
+
+    pub fn get(&self, name: &str) -> Option<NativeFn> {
+        self.by_name.get(name).copied()
+    }
+}
+
+/// How deep calls may go.
+#[derive(Debug, Clone, Copy)]
+pub struct Limits {
+    pub max_frames: usize,
+    pub max_native_depth: u32,
+}
+
+impl Default for Limits {
+    fn default() -> Self {
+        Limits {
+            max_frames: 10_000,
+            max_native_depth: 64,
+        }
+    }
+}
+
+enum Slot<'c> {
+    NotComputed,
+    Computing,
+    Frozen(&'c FrozenValue),
+    Done(Value),
+}
+
+/// Where a returning frame's value goes.
+enum Ret {
+    /// The caller's window.
+    Window,
+    /// Out of `run`, to Rust.
+    Exit,
+    /// A top-level constant computed on demand while loading, and the
+    /// register that asked for it.
+    Global { g: u32, dest: usize },
+}
+
+struct Frame {
+    function: u32,
+    pc: usize,
+    base: usize,
+    /// Where the registers in use end: this frame's, or its caller's
+    /// when the call window sits low in the caller's frame.
+    end: usize,
+    closure: Option<Rc<Closure>>,
+    ret: Ret,
+}
+
+pub struct Vm<'c> {
+    code: &'c Code,
+    natives: Vec<Option<NativeFn>>,
+    regs: Vec<Value>,
+    frames: Vec<Frame>,
+    /// The constant pool, made into values on first use.
+    constants: Vec<Option<Value>>,
+    globals: Vec<Slot<'c>>,
+    /// Constants being computed while loading, outermost first.
+    computing: Vec<u32>,
+    native_depth: u32,
+    limits: Limits,
+}
+
+impl<'c> Vm<'c> {
+    /// A VM for loading: top-level constants are computed when read.
+    pub fn loading(code: &'c Code, natives: &NativeTable, limits: Limits) -> Vm<'c> {
+        let globals = code.globals.iter().map(|_| Slot::NotComputed).collect();
+        Vm::new(code, natives, globals, limits)
+    }
+
+    /// A VM over a loaded program: top-level constants are the frozen
+    /// values, made into values on first use.
+    pub fn session(
+        code: &'c Code,
+        natives: &NativeTable,
+        globals: &'c [FrozenValue],
+        limits: Limits,
+    ) -> Vm<'c> {
+        let globals = globals.iter().map(Slot::Frozen).collect();
+        Vm::new(code, natives, globals, limits)
+    }
+
+    fn new(
+        code: &'c Code,
+        natives: &NativeTable,
+        globals: Vec<Slot<'c>>,
+        limits: Limits,
+    ) -> Vm<'c> {
+        Vm {
+            code,
+            natives: code.natives.iter().map(|name| natives.get(name)).collect(),
+            regs: Vec::new(),
+            frames: Vec::new(),
+            constants: vec![None; code.constants.len()],
+            globals,
+            computing: Vec::new(),
+            native_depth: 0,
+            limits,
+        }
+    }
+
+    pub fn code(&self) -> &'c Code {
+        self.code
+    }
+
+    // ---- entry points ----
+
+    /// Runs a function with these arguments.
+    pub fn call(&mut self, function: u32, args: Vec<Value>) -> Result<Value, Trap> {
+        self.call_with(function, args, None)
+    }
+
+    /// Calls a function value (a closure) from a native.
+    pub fn call_value(&mut self, callee: &Value, args: Vec<Value>) -> Result<Value, Trap> {
+        let Value::Closure(closure) = callee else {
+            return Err(Trap::new(
+                TrapKind::Unreachable,
+                "called a value that isn't a function",
+            ));
+        };
+        if self.native_depth >= self.limits.max_native_depth {
+            return Err(Trap::new(
+                TrapKind::NativeDepth,
+                "functions calling back into Skate are nested too deeply",
+            ));
+        }
+        self.native_depth += 1;
+        let result = self.call_with(closure.function, args, Some(closure.clone()));
+        self.native_depth -= 1;
+        result
+    }
+
+    fn call_with(
+        &mut self,
+        function: u32,
+        args: Vec<Value>,
+        closure: Option<Rc<Closure>>,
+    ) -> Result<Value, Trap> {
+        let base = self.regs.len();
+        let count = args.len();
+        self.regs.extend(args);
+        let depth = self.frames.len();
+        if let Err(trap) = self.enter(function, base, count, closure, Ret::Exit) {
+            self.regs.truncate(base);
+            return Err(self.traced(trap));
+        }
+        // A native ran to completion, leaving its result.
+        if self.frames.len() == depth {
+            let value = std::mem::take(&mut self.regs[base]);
+            self.regs.truncate(base);
+            return Ok(value);
+        }
+        self.run(depth)
+    }
+
+    /// Computes every top-level constant, in order (reading one not
+    /// computed yet computes it first).
+    pub fn compute_globals(&mut self) -> Result<Vec<Value>, Trap> {
+        for g in 0..self.globals.len() {
+            if matches!(self.globals[g], Slot::NotComputed) {
+                self.globals[g] = Slot::Computing;
+                self.computing.push(g as u32);
+                let init = self.code.globals[g].init.0;
+                let value = self.call(init, Vec::new())?;
+                let value = self.finish_global(g as u32, value)?;
+                self.computing.pop();
+                self.globals[g] = Slot::Done(value);
+            }
+        }
+        Ok(self
+            .globals
+            .iter()
+            .map(|slot| match slot {
+                Slot::Done(value) => value.clone(),
+                _ => Value::Null,
+            })
+            .collect())
+    }
+
+    /// A computed constant: a failure stops the load unless the
+    /// constant's type is a `Result`.
+    fn finish_global(&mut self, g: u32, value: Value) -> Result<Value, Trap> {
+        let global = &self.code.globals[g as usize];
+        if let Value::Failure(failure) = &value
+            && !global.result
+        {
+            let error = crate::render::render(self.code, &failure.error);
+            let mut trap = Trap::new(
+                TrapKind::TopLevelFailure,
+                format!(
+                    "computing the top-level constant `{}` failed: {error}",
+                    global.name
+                ),
+            );
+            trap.stack = failure
+                .trace
+                .iter()
+                .map(|&site| self.site_location(site))
+                .collect();
+            return Err(trap);
+        }
+        Ok(value)
+    }
+
+    // ---- arguments for natives ----
+
+    pub fn arg(&self, args: Args, i: usize) -> &Value {
+        &self.regs[args.base + i]
+    }
+
+    /// Moves an argument out, so a unique value stays unique.
+    pub fn take_arg(&mut self, args: Args, i: usize) -> Value {
+        std::mem::take(&mut self.regs[args.base + i])
+    }
+
+    // ---- frames ----
+
+    fn enter(
+        &mut self,
+        function: u32,
+        base: usize,
+        count: usize,
+        closure: Option<Rc<Closure>>,
+        ret: Ret,
+    ) -> Result<(), Trap> {
+        let f = &self.code.functions[function as usize];
+        if let Some(native) = f.native {
+            let Some(native_fn) = self.natives[usize::from(native)] else {
+                let name = &self.code.natives[usize::from(native)];
+                return Err(Trap::new(
+                    TrapKind::MissingNative,
+                    format!("`{name}` isn't available yet"),
+                ));
+            };
+            let result = native_fn(self, Args { base, count })?;
+            if self.regs.len() <= base {
+                self.regs.resize(base + 1, Value::Null);
+            }
+            self.regs[base] = result;
+            return Ok(());
+        }
+        if f.not_compiled {
+            return Err(Trap::new(
+                TrapKind::Unreachable,
+                format!("`{}` uses something the compiler can't run yet", f.name),
+            ));
+        }
+        if self.frames.len() >= self.limits.max_frames {
+            return Err(Trap::new(
+                TrapKind::StackOverflow,
+                format!("calls are nested more than {} deep", self.limits.max_frames),
+            ));
+        }
+        let end = base + usize::from(f.frame_size);
+        // Registers above the arguments start empty.
+        let clear_to = end.min(self.regs.len());
+        for reg in &mut self.regs[(base + count).min(clear_to)..clear_to] {
+            *reg = Value::Null;
+        }
+        if self.regs.len() < end {
+            self.regs.resize(end, Value::Null);
+        }
+        self.frames.push(Frame {
+            function,
+            pc: 0,
+            base,
+            end: self.regs.len(),
+            closure,
+            ret,
+        });
+        Ok(())
+    }
+
+    /// Pops the current frame with its result; the value when it was the
+    /// frame `run` was called for.
+    fn leave(&mut self, value: Value) -> Result<Option<Value>, Trap> {
+        let frame = self.frames.pop().expect("a frame to return from");
+        let f = &self.code.functions[frame.function as usize];
+        let final_self = f
+            .mutable_self
+            .then(|| std::mem::take(&mut self.regs[frame.base]));
+        match frame.ret {
+            Ret::Exit => {
+                self.regs.truncate(frame.base);
+                Ok(Some(value))
+            }
+            Ret::Window => {
+                self.truncate_to_caller();
+                self.regs[frame.base] = value;
+                if let Some(final_self) = final_self {
+                    self.regs[frame.base + 1] = final_self;
+                }
+                Ok(None)
+            }
+            Ret::Global { g, dest } => {
+                self.truncate_to_caller();
+                let value = self.finish_global(g, value)?;
+                self.computing.pop();
+                self.globals[g as usize] = Slot::Done(value.clone());
+                self.regs[dest] = value;
+                Ok(None)
+            }
+        }
+    }
+
+    fn truncate_to_caller(&mut self) {
+        if let Some(caller) = self.frames.last() {
+            self.regs.truncate(caller.end);
+        }
+    }
+
+    /// Runs until the frame at `depth` returns.
+    fn run(&mut self, depth: usize) -> Result<Value, Trap> {
+        match self.run_loop() {
+            Ok(value) => Ok(value),
+            Err(trap) => {
+                let trap = self.traced(trap);
+                // Drop the frames of this run.
+                if let Some(frame) = self.frames.get(depth) {
+                    let base = frame.base;
+                    self.regs.truncate(base);
+                }
+                self.frames.truncate(depth);
+                Err(trap)
+            }
+        }
+    }
+
+    /// The trap with the stack it happened in, if it has none yet.
+    fn traced(&self, mut trap: Trap) -> Trap {
+        if trap.stack.is_empty() {
+            trap.stack = self
+                .frames
+                .iter()
+                .rev()
+                .map(|frame| self.location(frame.function, frame.pc.saturating_sub(1)))
+                .collect();
+        }
+        trap
+    }
+
+    fn location(&self, function: u32, pc: usize) -> Location {
+        let f = &self.code.functions[function as usize];
+        let entry = f
+            .source_map
+            .iter()
+            .take_while(|(at, _)| *at as usize <= pc)
+            .last()
+            .map(|(_, location)| location);
+        match entry {
+            Some(location) => self.located(location),
+            None => Location {
+                file: self.file_name(f.file),
+                line: 0,
+                column: 0,
+                function: f.name.clone(),
+            },
+        }
+    }
+
+    fn site_location(&self, site: u32) -> Location {
+        self.located(&self.code.sites[site as usize])
+    }
+
+    fn located(&self, location: &skate_bytecode::Location) -> Location {
+        Location {
+            file: self.file_name(location.file),
+            line: location.line,
+            column: location.column,
+            function: location.function.clone(),
+        }
+    }
+
+    fn file_name(&self, file: u32) -> String {
+        self.code
+            .files
+            .get(file as usize)
+            .cloned()
+            .unwrap_or_default()
+    }
+
+    // ---- the loop ----
+
+    fn run_loop(&mut self) -> Result<Value, Trap> {
+        let code = self.code;
+        loop {
+            let frame = self.frames.last_mut().expect("a running frame");
+            let f = &code.functions[frame.function as usize];
+            let op = f.ops[frame.pc];
+            frame.pc += 1;
+            let base = frame.base;
+            macro_rules! reg {
+                ($r:expr) => {
+                    self.regs[base + usize::from($r.0)]
+                };
+            }
+            match op {
+                Op::LoadNull { d } => reg!(d) = Value::Null,
+                Op::LoadBool { d, value } => reg!(d) = Value::Bool(value),
+                Op::LoadInt { d, value } => reg!(d) = Value::Int(i64::from(value)),
+                Op::LoadConst { d, k } => {
+                    let index = (f.consts.start + u32::from(k.0)) as usize;
+                    reg!(d) = self.constant(index);
+                }
+                Op::LoadGlobal { d, g } => {
+                    if let Some(value) = self.global(g.0, base + usize::from(d.0))? {
+                        reg!(d) = value;
+                    }
+                }
+                Op::Copy { d, a } => reg!(d) = reg!(a).clone(),
+                Op::Move { d, a } => reg!(d) = std::mem::take(&mut reg!(a)),
+                Op::GetCapture { d, c } => {
+                    let value = self
+                        .frames
+                        .last()
+                        .and_then(|frame| frame.closure.as_ref())
+                        .map(|closure| closure.captures[usize::from(c.0)].clone());
+                    reg!(d) = value.unwrap_or_default();
+                }
+
+                Op::AddS64 { d, a, b } => reg!(d) = s64(&reg!(a), &reg!(b), i64::checked_add)?,
+                Op::SubS64 { d, a, b } => reg!(d) = s64(&reg!(a), &reg!(b), i64::checked_sub)?,
+                Op::MulS64 { d, a, b } => reg!(d) = s64(&reg!(a), &reg!(b), i64::checked_mul)?,
+                Op::RemS64 { d, a, b } => {
+                    nonzero_int(&reg!(b))?;
+                    reg!(d) = s64(&reg!(a), &reg!(b), i64::checked_rem)?;
+                }
+                Op::DivS64 { d, a, b } => {
+                    let (x, y) = (int(&reg!(a)), int(&reg!(b)));
+                    reg!(d) = divide_ints(i128::from(x), i128::from(y))?;
+                }
+                Op::NegS64 { d, a } => {
+                    reg!(d) = Value::Int(int(&reg!(a)).checked_neg().ok_or_else(overflow)?)
+                }
+                Op::AddF64 { d, a, b } => reg!(d) = Value::Float(float(&reg!(a)) + float(&reg!(b))),
+                Op::SubF64 { d, a, b } => reg!(d) = Value::Float(float(&reg!(a)) - float(&reg!(b))),
+                Op::MulF64 { d, a, b } => reg!(d) = Value::Float(float(&reg!(a)) * float(&reg!(b))),
+                Op::DivF64 { d, a, b } => {
+                    let y = float(&reg!(b));
+                    if y == 0.0 {
+                        return Err(division_by_zero());
+                    }
+                    reg!(d) = Value::Float(float(&reg!(a)) / y);
+                }
+                Op::RemF64 { d, a, b } => {
+                    let y = float(&reg!(b));
+                    if y == 0.0 {
+                        return Err(division_by_zero());
+                    }
+                    reg!(d) = Value::Float(float(&reg!(a)) % y);
+                }
+                Op::NegF64 { d, a } => reg!(d) = Value::Float(-float(&reg!(a))),
+                Op::AddDec { d, a, b } => reg!(d) = dec(&reg!(a), &reg!(b), Decimal::checked_add)?,
+                Op::SubDec { d, a, b } => reg!(d) = dec(&reg!(a), &reg!(b), Decimal::checked_sub)?,
+                Op::MulDec { d, a, b } => reg!(d) = dec(&reg!(a), &reg!(b), Decimal::checked_mul)?,
+                Op::DivDec { d, a, b } => {
+                    if decimal(&reg!(b)).is_zero() {
+                        return Err(division_by_zero());
+                    }
+                    reg!(d) = dec(&reg!(a), &reg!(b), Decimal::checked_div)?;
+                }
+                Op::RemDec { d, a, b } => {
+                    if decimal(&reg!(b)).is_zero() {
+                        return Err(division_by_zero());
+                    }
+                    reg!(d) = dec(&reg!(a), &reg!(b), Decimal::checked_rem)?;
+                }
+                Op::NegDec { d, a } => {
+                    reg!(d) = Value::Decimal(Dec::from_decimal(-decimal(&reg!(a))))
+                }
+                Op::AddW { d, a, b, w } => reg!(d) = sized(&reg!(a), &reg!(b), w, Arith::Add)?,
+                Op::SubW { d, a, b, w } => reg!(d) = sized(&reg!(a), &reg!(b), w, Arith::Sub)?,
+                Op::MulW { d, a, b, w } => reg!(d) = sized(&reg!(a), &reg!(b), w, Arith::Mul)?,
+                Op::DivW { d, a, b, w } => reg!(d) = sized(&reg!(a), &reg!(b), w, Arith::Div)?,
+                Op::RemW { d, a, b, w } => reg!(d) = sized(&reg!(a), &reg!(b), w, Arith::Rem)?,
+                Op::NegW { d, a, w } => reg!(d) = sized(&Value::Int(0), &reg!(a), w, Arith::Sub)?,
+                Op::Convert { d, a, from, to } => {
+                    reg!(d) = match convert(&reg!(a), from, to) {
+                        Some(value) => value,
+                        None => self.out_of_range(&reg!(a), to),
+                    };
+                }
+
+                Op::CmpS64 { d, a, b, op } => {
+                    reg!(d) = Value::Bool(ordered(op, int(&reg!(a)).cmp(&int(&reg!(b)))))
+                }
+                Op::CmpF64 { d, a, b, op } => {
+                    let (x, y) = (float(&reg!(a)), float(&reg!(b)));
+                    reg!(d) = Value::Bool(match op {
+                        CmpOp::Lt => x < y,
+                        CmpOp::Le => x <= y,
+                        CmpOp::Gt => x > y,
+                        CmpOp::Ge => x >= y,
+                    });
+                }
+                Op::CmpDec { d, a, b, op } => {
+                    reg!(d) = Value::Bool(ordered(op, decimal(&reg!(a)).cmp(&decimal(&reg!(b)))))
+                }
+                Op::CmpStr { d, a, b, op } => {
+                    reg!(d) = Value::Bool(ordered(op, text(&reg!(a)).cmp(text(&reg!(b)))))
+                }
+                Op::LtW { d, a, b, w } => {
+                    reg!(d) = Value::Bool(compare_sized(&reg!(a), &reg!(b), w, CmpOp::Lt))
+                }
+                Op::LeW { d, a, b, w } => {
+                    reg!(d) = Value::Bool(compare_sized(&reg!(a), &reg!(b), w, CmpOp::Le))
+                }
+                Op::GtW { d, a, b, w } => {
+                    reg!(d) = Value::Bool(compare_sized(&reg!(a), &reg!(b), w, CmpOp::Gt))
+                }
+                Op::GeW { d, a, b, w } => {
+                    reg!(d) = Value::Bool(compare_sized(&reg!(a), &reg!(b), w, CmpOp::Ge))
+                }
+                Op::Eq { d, a, b } => reg!(d) = Value::Bool(equal(&reg!(a), &reg!(b))),
+                Op::Ne { d, a, b } => reg!(d) = Value::Bool(!equal(&reg!(a), &reg!(b))),
+                Op::EqConst { d, a, k } => {
+                    let constant = self.constant((f.consts.start + u32::from(k.0)) as usize);
+                    reg!(d) = Value::Bool(equal(&reg!(a), &constant));
+                }
+                Op::Not { d, a } => reg!(d) = Value::Bool(!truth(&reg!(a))),
+                Op::ConcatStr { d, a, b } => {
+                    let joined = format!("{}{}", text(&reg!(a)), text(&reg!(b)));
+                    reg!(d) = Value::str(joined);
+                }
+
+                Op::Jump { off } => self.jump(off.0),
+                Op::JumpIfFalse { r, off } => {
+                    if !truth(&reg!(r)) {
+                        self.jump(off.0);
+                    }
+                }
+                Op::JumpIfTrue { r, off } => {
+                    if truth(&reg!(r)) {
+                        self.jump(off.0);
+                    }
+                }
+                Op::Return { r } => {
+                    let value = std::mem::take(&mut reg!(r));
+                    if let Some(value) = self.leave(value)? {
+                        return Ok(value);
+                    }
+                }
+                Op::ReturnNull {} => {
+                    if let Some(value) = self.leave(Value::Null)? {
+                        return Ok(value);
+                    }
+                }
+                Op::Unreachable {} => {
+                    return Err(Trap::new(
+                        TrapKind::Unreachable,
+                        "reached code that should never run (a compiler bug)",
+                    ));
+                }
+
+                Op::MakeRecord { d, t, base: window } => {
+                    let count = code.layouts[usize::from(t.0)].fields.len();
+                    let fields = self.take_window(base, window, count);
+                    reg!(d) = Value::Record(Rc::new(Record { tag: t.0, fields }));
+                }
+                Op::GetField { d, a, f: field, h } => {
+                    let value = match &reg!(a) {
+                        Value::Record(record) => {
+                            let index = self.field_index(record.tag, field.0, h.0);
+                            record.fields[index].clone()
+                        }
+                        _ => return Err(internal("a field read from a value that isn't a record")),
+                    };
+                    reg!(d) = value;
+                }
+                Op::SetField { a, f: field, h, v } => {
+                    let value = std::mem::take(&mut reg!(v));
+                    let tag = record_tag(&reg!(a))?;
+                    let index = self.field_index(tag, field.0, h.0);
+                    if let Value::Record(record) = &mut reg!(a) {
+                        Rc::make_mut(record).fields[index] = value;
+                    }
+                }
+                Op::TakeField { d, a, f: field, h } => {
+                    let tag = record_tag(&reg!(a))?;
+                    let index = self.field_index(tag, field.0, h.0);
+                    let value = match &mut reg!(a) {
+                        Value::Record(record) => {
+                            std::mem::take(&mut Rc::make_mut(record).fields[index])
+                        }
+                        _ => Value::Null,
+                    };
+                    reg!(d) = value;
+                }
+                Op::IsTag { d, a, t } => {
+                    let is = match &reg!(a) {
+                        Value::Record(record) => {
+                            code.layouts[usize::from(record.tag)].ancestors.contains(&t)
+                        }
+                        _ => false,
+                    };
+                    reg!(d) = Value::Bool(is);
+                }
+                Op::IsNull { d, a } => reg!(d) = Value::Bool(matches!(reg!(a), Value::Null)),
+                Op::IsKind { d, a, kind } => reg!(d) = Value::Bool(is_kind(&reg!(a), kind)),
+
+                Op::MakeArray {
+                    d,
+                    base: window,
+                    count,
+                } => {
+                    let items = self.take_window(base, window, usize::from(count.0));
+                    reg!(d) = Value::Array(Rc::new(items));
+                }
+                Op::ArrayLen { d, a } => {
+                    let len = match &reg!(a) {
+                        Value::Array(items) => items.len(),
+                        _ => 0,
+                    };
+                    reg!(d) = Value::Int(len as i64);
+                }
+                Op::ArrayElement { d, a, i } => {
+                    let index = int(&reg!(i));
+                    let value = match &reg!(a) {
+                        Value::Array(items) => usize::try_from(index)
+                            .ok()
+                            .and_then(|i| items.get(i).cloned()),
+                        _ => None,
+                    };
+                    reg!(d) = value.ok_or_else(|| {
+                        Trap::new(
+                            TrapKind::IndexOutOfRange,
+                            format!("index {index} is out of range"),
+                        )
+                    })?;
+                }
+                Op::IndexGet { d, a, k } => {
+                    let found = match &reg!(a) {
+                        Value::Array(items) => usize::try_from(int(&reg!(k)))
+                            .ok()
+                            .and_then(|i| items.get(i).cloned()),
+                        Value::Map(map) => map.get(&Key(reg!(k).clone())).cloned(),
+                        _ => None,
+                    };
+                    reg!(d) = match found {
+                        Some(value) => Value::ok(value),
+                        None => self.absent(&reg!(a), &reg!(k)),
+                    };
+                }
+                Op::IndexSet { a, k, v } => {
+                    let value = std::mem::take(&mut reg!(v));
+                    let key = reg!(k).clone();
+                    set_index(&mut reg!(a), key, value)?;
+                }
+                Op::IndexTake { d, a, k } => {
+                    let key = reg!(k).clone();
+                    let value = match &mut reg!(a) {
+                        Value::Array(items) => usize::try_from(int(&key))
+                            .ok()
+                            .and_then(|i| Rc::make_mut(items).get_mut(i))
+                            .map(std::mem::take),
+                        Value::Map(map) => Rc::make_mut(map).get_mut(&Key(key)).map(std::mem::take),
+                        _ => None,
+                    };
+                    reg!(d) = value.ok_or_else(|| {
+                        Trap::new(
+                            TrapKind::SetFailed,
+                            "there's no entry to update at this key",
+                        )
+                    })?;
+                }
+
+                Op::MakeClosure {
+                    base: window,
+                    f: function,
+                } => {
+                    let count = usize::from(code.functions[function.0 as usize].captures);
+                    let start = base + usize::from(window.0) + 1;
+                    let captures = self.regs[start..start + count]
+                        .iter_mut()
+                        .map(std::mem::take)
+                        .collect();
+                    reg!(window) = Value::Closure(Rc::new(Closure {
+                        function: function.0,
+                        captures,
+                    }));
+                }
+                Op::Call {
+                    base: window,
+                    f: function,
+                } => {
+                    let count = usize::from(code.functions[function.0 as usize].params);
+                    self.enter(
+                        function.0,
+                        base + usize::from(window.0),
+                        count,
+                        None,
+                        Ret::Window,
+                    )?;
+                }
+                Op::CallNative {
+                    base: window,
+                    n,
+                    count,
+                } => {
+                    let Some(native) = self.natives[usize::from(n.0)] else {
+                        return Err(Trap::new(
+                            TrapKind::MissingNative,
+                            format!("`{}` isn't available yet", code.natives[usize::from(n.0)]),
+                        ));
+                    };
+                    let at = base + usize::from(window.0);
+                    let result = native(
+                        self,
+                        Args {
+                            base: at,
+                            count: usize::from(count.0),
+                        },
+                    )?;
+                    self.regs[at] = result;
+                }
+                Op::CallClosure {
+                    c,
+                    base: window,
+                    count,
+                } => {
+                    let Value::Closure(closure) = reg!(c).clone() else {
+                        return Err(internal("called a value that isn't a function"));
+                    };
+                    self.enter(
+                        closure.function,
+                        base + usize::from(window.0),
+                        usize::from(count.0),
+                        Some(closure),
+                        Ret::Window,
+                    )?;
+                }
+                Op::CallRequired {
+                    base: window,
+                    req,
+                    count,
+                } => {
+                    let tag = record_tag(&reg!(window))?;
+                    let function = code.requirements[usize::from(req.0)]
+                        .table
+                        .iter()
+                        .find(|(t, _)| t.0 == tag)
+                        .map(|(_, f)| f.0)
+                        .ok_or_else(|| {
+                            internal("no function provides this requirement for the value's type")
+                        })?;
+                    self.enter(
+                        function,
+                        base + usize::from(window.0),
+                        usize::from(count.0),
+                        None,
+                        Ret::Window,
+                    )?;
+                }
+                Op::CallHook {
+                    base: window,
+                    hook,
+                    count,
+                } => {
+                    let at = base + usize::from(window.0);
+                    let table = &code.hooks[usize::from(hook.0)];
+                    let tag = match &self.regs[at] {
+                        Value::Record(record) => Some(record.tag),
+                        _ => None,
+                    };
+                    match tag {
+                        Some(tag) => {
+                            let ancestors = &code.layouts[usize::from(tag)].ancestors;
+                            let function = ancestors
+                                .iter()
+                                .find_map(|a| {
+                                    table.table.iter().find(|(t, _)| t == a).map(|(_, f)| f.0)
+                                })
+                                .ok_or_else(|| internal("no hook for the value's type"))?;
+                            self.enter(function, at, usize::from(count.0), None, Ret::Window)?;
+                        }
+                        None => {
+                            let args: Vec<Value> =
+                                self.regs[at..at + usize::from(count.0)].to_vec();
+                            self.regs[at] = builtin_hook(&table.name, &args)?;
+                        }
+                    }
+                }
+
+                Op::MakeOk { d, a } => reg!(d) = Value::ok(reg!(a).clone()),
+                Op::MakeFailure { d, a, site } => {
+                    let error = reg!(a).clone();
+                    reg!(d) = Value::Failure(Rc::new(Failure {
+                        error,
+                        trace: vec![f.sites.start + u32::from(site.0)],
+                    }));
+                }
+                Op::IsFailure { d, a } => {
+                    reg!(d) = Value::Bool(matches!(reg!(a), Value::Failure(_)))
+                }
+                Op::UnwrapOk { d, a } => reg!(d) = reg!(a).clone().unwrap_ok(),
+                Op::UnwrapFailure { d, a } => {
+                    let error = match &reg!(a) {
+                        Value::Failure(failure) => failure.error.clone(),
+                        _ => return Err(internal("unwrapped the error of a successful result")),
+                    };
+                    reg!(d) = error;
+                }
+                Op::AppendTrace { r, site } => {
+                    if let Value::Failure(failure) = &mut reg!(r) {
+                        Rc::make_mut(failure)
+                            .trace
+                            .push(f.sites.start + u32::from(site.0));
+                    }
+                }
+                Op::Panic { r } => {
+                    return Err(Trap::new(TrapKind::Panic, text(&reg!(r)).to_string()));
+                }
+            }
+        }
+    }
+
+    fn jump(&mut self, off: i32) {
+        let frame = self.frames.last_mut().expect("a running frame");
+        frame.pc = (frame.pc as i64 + i64::from(off)) as usize;
+    }
+
+    fn take_window(&mut self, base: usize, window: Reg, count: usize) -> Vec<Value> {
+        let start = base + usize::from(window.0);
+        self.regs[start..start + count]
+            .iter_mut()
+            .map(std::mem::take)
+            .collect()
+    }
+
+    fn field_index(&self, tag: u16, field: u16, hint: u8) -> usize {
+        let fields = &self.code.layouts[usize::from(tag)].fields;
+        let hint = usize::from(hint);
+        if fields.get(hint).is_some_and(|f| f.0 == field) {
+            return hint;
+        }
+        cold_field_index(fields, field)
+    }
+
+    fn constant(&mut self, index: usize) -> Value {
+        if let Some(value) = &self.constants[index] {
+            return value.clone();
+        }
+        let value = match &self.code.constants[index] {
+            Constant::Int(i) => Value::Int(*i),
+            Constant::Wide(w) => Value::Wide(Rc::new(*w)),
+            Constant::Float(f) => Value::Float(*f),
+            Constant::Decimal(bits) => Value::Decimal(Dec::from_bits(*bits)),
+            Constant::Str(s) => Value::str(s.clone()),
+            Constant::Type(ty) => Value::Type(Rc::new(ty.clone())),
+        };
+        self.constants[index] = Some(value.clone());
+        value
+    }
+
+    /// A top-level constant: its value, or `None` when it has to be
+    /// computed first (its initialiser's frame is pushed and will write
+    /// `dest`).
+    fn global(&mut self, g: u32, dest: usize) -> Result<Option<Value>, Trap> {
+        match &self.globals[g as usize] {
+            Slot::Done(value) => Ok(Some(value.clone())),
+            Slot::Frozen(frozen) => {
+                let value = frozen.thaw();
+                self.globals[g as usize] = Slot::Done(value.clone());
+                Ok(Some(value))
+            }
+            Slot::Computing => {
+                let start = self.computing.iter().position(|&c| c == g).unwrap_or(0);
+                let mut constants: Vec<String> = self.computing[start..]
+                    .iter()
+                    .map(|&c| self.code.globals[c as usize].name.clone())
+                    .collect();
+                constants.push(self.code.globals[g as usize].name.clone());
+                let message = format!(
+                    "the top-level constants {} depend on each other, so none can be computed first",
+                    constants
+                        .iter()
+                        .map(|c| format!("`{c}`"))
+                        .collect::<Vec<_>>()
+                        .join(" → ")
+                );
+                Err(Trap::new(TrapKind::LoadCycle { constants }, message))
+            }
+            Slot::NotComputed => {
+                self.globals[g as usize] = Slot::Computing;
+                self.computing.push(g);
+                let init = self.code.globals[g as usize].init.0;
+                let base = self.regs.len();
+                self.enter(init, base, 0, None, Ret::Global { g, dest })?;
+                Ok(None)
+            }
+        }
+    }
+
+    /// The failure of `@get` on a missing key or index.
+    fn absent(&self, collection: &Value, key: &Value) -> Value {
+        let errors = self.code.errors;
+        let error = match collection {
+            Value::Array(items) => self.error_record(
+                errors.index_out_of_range,
+                &[
+                    ("index", key.clone()),
+                    ("length", Value::Int(items.len() as i64)),
+                ],
+            ),
+            _ => {
+                let shown = match key {
+                    Value::Str(text) => text.to_string(),
+                    other => crate::render::render(self.code, other),
+                };
+                self.error_record(errors.missing_key, &[("key", Value::str(shown))])
+            }
+        };
+        Value::Failure(Rc::new(Failure {
+            error,
+            trace: Vec::new(),
+        }))
+    }
+
+    fn out_of_range(&self, value: &Value, to: Width) -> Value {
+        let error = self.error_record(
+            self.code.errors.out_of_range,
+            &[
+                ("value", Value::str(crate::render::render(self.code, value))),
+                ("target", Value::str(to.name())),
+            ],
+        );
+        Value::Failure(Rc::new(Failure {
+            error,
+            trace: Vec::new(),
+        }))
+    }
+
+    /// A record of a standard error type, its fields by name.
+    fn error_record(&self, tag: Option<skate_bytecode::Tag>, values: &[(&str, Value)]) -> Value {
+        let Some(tag) = tag else {
+            return Value::Null;
+        };
+        let layout = &self.code.layouts[usize::from(tag.0)];
+        let fields = layout
+            .fields
+            .iter()
+            .map(|f| {
+                let name = &self.code.fields[usize::from(f.0)];
+                values
+                    .iter()
+                    .find(|(n, _)| n == name)
+                    .map(|(_, v)| v.clone())
+                    .unwrap_or_default()
+            })
+            .collect();
+        Value::Record(Rc::new(Record { tag: tag.0, fields }))
+    }
+}
+
+#[cold]
+fn cold_field_index(fields: &[skate_bytecode::FieldId], field: u16) -> usize {
+    fields.iter().position(|f| f.0 == field).unwrap_or(0)
+}
+
+#[cold]
+fn internal(message: &str) -> Trap {
+    Trap::new(TrapKind::Unreachable, format!("{message} (a compiler bug)"))
+}
+
+#[cold]
+fn overflow() -> Trap {
+    Trap::new(
+        TrapKind::IntegerOverflow,
+        "the result doesn't fit its number type",
+    )
+}
+
+#[cold]
+fn division_by_zero() -> Trap {
+    Trap::new(TrapKind::DivisionByZero, "division by zero")
+}
+
+fn record_tag(value: &Value) -> Result<u16, Trap> {
+    match value {
+        Value::Record(record) => Ok(record.tag),
+        _ => Err(internal("expected a record")),
+    }
+}
+
+fn truth(value: &Value) -> bool {
+    matches!(value, Value::Bool(true))
+}
+
+pub(crate) fn int(value: &Value) -> i64 {
+    match value {
+        Value::Int(i) => *i,
+        _ => 0,
+    }
+}
+
+fn float(value: &Value) -> f64 {
+    match value {
+        Value::Float(f) => *f,
+        _ => 0.0,
+    }
+}
+
+fn decimal(value: &Value) -> Decimal {
+    match value {
+        Value::Decimal(d) => d.decimal(),
+        _ => Decimal::ZERO,
+    }
+}
+
+pub(crate) fn text(value: &Value) -> &str {
+    match value {
+        Value::Str(s) => s.as_str(),
+        _ => "",
+    }
+}
+
+fn nonzero_int(value: &Value) -> Result<(), Trap> {
+    if int(value) == 0 {
+        return Err(division_by_zero());
+    }
+    Ok(())
+}
+
+fn s64(a: &Value, b: &Value, op: fn(i64, i64) -> Option<i64>) -> Result<Value, Trap> {
+    op(int(a), int(b)).map(Value::Int).ok_or_else(overflow)
+}
+
+fn dec(a: &Value, b: &Value, op: fn(Decimal, Decimal) -> Option<Decimal>) -> Result<Value, Trap> {
+    op(decimal(a), decimal(b))
+        .map(|d| Value::Decimal(Dec::from_decimal(d)))
+        .ok_or_else(overflow)
+}
+
+fn divide_ints(x: i128, y: i128) -> Result<Value, Trap> {
+    if y == 0 {
+        return Err(division_by_zero());
+    }
+    let x = Decimal::try_from_i128_with_scale(x, 0).map_err(|_| overflow())?;
+    let y = Decimal::try_from_i128_with_scale(y, 0).map_err(|_| overflow())?;
+    // Whole numbers have no scale to keep: `7 / 2` is `3.5`.
+    x.checked_div(y)
+        .map(|d| Value::Decimal(Dec::from_decimal(d.normalize())))
+        .ok_or_else(overflow)
+}
+
+fn ordered(op: CmpOp, ordering: std::cmp::Ordering) -> bool {
+    use std::cmp::Ordering::*;
+    match op {
+        CmpOp::Lt => ordering == Less,
+        CmpOp::Le => ordering != Greater,
+        CmpOp::Gt => ordering == Greater,
+        CmpOp::Ge => ordering != Less,
+    }
+}
+
+fn is_kind(value: &Value, kind: Kind) -> bool {
+    match kind {
+        Kind::Bool => matches!(value, Value::Bool(_)),
+        Kind::Int => matches!(value, Value::Int(_) | Value::Wide(_)),
+        Kind::Float => matches!(value, Value::Float(_)),
+        Kind::Decimal => matches!(value, Value::Decimal(_)),
+        Kind::String => matches!(value, Value::Str(_)),
+        Kind::Array => matches!(value, Value::Array(_)),
+        Kind::Map => matches!(value, Value::Map(_)),
+        Kind::Set => matches!(value, Value::Set(_)),
+        Kind::Function => matches!(value, Value::Closure(_)),
+    }
+}
+
+fn set_index(target: &mut Value, key: Value, value: Value) -> Result<(), Trap> {
+    match target {
+        Value::Array(items) => {
+            let index = int(&key);
+            let items = Rc::make_mut(items);
+            match usize::try_from(index).ok().filter(|&i| i < items.len()) {
+                Some(i) => items[i] = value,
+                None => {
+                    return Err(Trap::new(
+                        TrapKind::SetFailed,
+                        format!(
+                            "index {index} is past the end of an array of {}",
+                            items.len()
+                        ),
+                    ));
+                }
+            }
+        }
+        Value::Map(map) => {
+            Rc::make_mut(map).insert(Key(key), value);
+        }
+        _ => return Err(internal("wrote by key into a value that has no keys")),
+    }
+    Ok(())
+}
+
+// ---- numbers of other widths ----
+
+#[derive(Clone, Copy)]
+enum Arith {
+    Add,
+    Sub,
+    Mul,
+    Div,
+    Rem,
+}
+
+/// A whole number of width `w`, widened.
+fn wide(value: &Value, w: Width) -> i128 {
+    match value {
+        Value::Int(i) if w == Width::U64 => i128::from(*i as u64),
+        Value::Int(i) => i128::from(*i),
+        Value::Wide(x) => **x,
+        _ => 0,
+    }
+}
+
+fn int_range(w: Width) -> Option<(i128, i128)> {
+    Some(match w {
+        Width::S8 => (i8::MIN.into(), i8::MAX.into()),
+        Width::S16 => (i16::MIN.into(), i16::MAX.into()),
+        Width::S32 => (i32::MIN.into(), i32::MAX.into()),
+        Width::S64 => (i64::MIN.into(), i64::MAX.into()),
+        Width::S128 => (i128::MIN, i128::MAX),
+        Width::U8 => (0, u8::MAX.into()),
+        Width::U16 => (0, u16::MAX.into()),
+        Width::U32 => (0, u32::MAX.into()),
+        Width::U64 => (0, u64::MAX.into()),
+        // u128 values past i128::MAX aren't representable yet.
+        Width::U128 => (0, i128::MAX),
+        _ => return None,
+    })
+}
+
+/// A whole number as a value of width `w`, if it fits.
+fn narrow(x: i128, w: Width) -> Option<Value> {
+    let (min, max) = int_range(w)?;
+    if x < min || x > max {
+        return None;
+    }
+    Some(match w {
+        Width::S128 | Width::U128 => Value::Wide(Rc::new(x)),
+        Width::U64 => Value::Int(x as u64 as i64),
+        _ => Value::Int(x as i64),
+    })
+}
+
+fn sized(a: &Value, b: &Value, w: Width, op: Arith) -> Result<Value, Trap> {
+    match w {
+        Width::F32 | Width::F64 => {
+            let (x, y) = (float(a), float(b));
+            if matches!(op, Arith::Div | Arith::Rem) && y == 0.0 {
+                return Err(division_by_zero());
+            }
+            let r = match op {
+                Arith::Add => x + y,
+                Arith::Sub => x - y,
+                Arith::Mul => x * y,
+                Arith::Div => x / y,
+                Arith::Rem => x % y,
+            };
+            Ok(Value::Float(if w == Width::F32 {
+                f64::from(r as f32)
+            } else {
+                r
+            }))
+        }
+        Width::Decimal => match op {
+            Arith::Add => dec(a, b, Decimal::checked_add),
+            Arith::Sub => dec(a, b, Decimal::checked_sub),
+            Arith::Mul => dec(a, b, Decimal::checked_mul),
+            Arith::Div | Arith::Rem if decimal(b).is_zero() => Err(division_by_zero()),
+            Arith::Div => dec(a, b, Decimal::checked_div),
+            Arith::Rem => dec(a, b, Decimal::checked_rem),
+        },
+        _ => {
+            let (x, y) = (wide(a, w), wide(b, w));
+            let r = match op {
+                Arith::Add => x.checked_add(y),
+                Arith::Sub => x.checked_sub(y),
+                Arith::Mul => x.checked_mul(y),
+                Arith::Div => return divide_ints(x, y),
+                Arith::Rem => {
+                    if y == 0 {
+                        return Err(division_by_zero());
+                    }
+                    x.checked_rem(y)
+                }
+            };
+            r.and_then(|r| narrow(r, w)).ok_or_else(overflow)
+        }
+    }
+}
+
+fn compare_sized(a: &Value, b: &Value, w: Width, op: CmpOp) -> bool {
+    match w {
+        Width::F32 | Width::F64 => {
+            let (x, y) = (float(a), float(b));
+            match op {
+                CmpOp::Lt => x < y,
+                CmpOp::Le => x <= y,
+                CmpOp::Gt => x > y,
+                CmpOp::Ge => x >= y,
+            }
+        }
+        Width::Decimal => ordered(op, decimal(a).cmp(&decimal(b))),
+        _ => ordered(op, wide(a, w).cmp(&wide(b, w))),
+    }
+}
+
+/// A number converted exactly to width `to`, or `None` when it isn't
+/// exactly a value of that type.
+fn convert(value: &Value, from: Width, to: Width) -> Option<Value> {
+    enum N {
+        I(i128),
+        F(f64),
+        D(Decimal),
+    }
+    let n = match from {
+        Width::F32 | Width::F64 => N::F(float(value)),
+        Width::Decimal => N::D(decimal(value)),
+        _ => N::I(wide(value, from)),
+    };
+    match (n, to) {
+        (N::I(x), Width::F32 | Width::F64) => {
+            let f = x as f64;
+            let f = if to == Width::F32 {
+                f64::from(f as f32)
+            } else {
+                f
+            };
+            (f as i128 == x
+                && f.abs()
+                    <= if to == Width::F32 {
+                        16_777_216.0
+                    } else {
+                        9_007_199_254_740_992.0
+                    })
+            .then_some(Value::Float(f))
+        }
+        (N::I(x), Width::Decimal) => Decimal::try_from_i128_with_scale(x, 0)
+            .ok()
+            .map(|d| Value::Decimal(Dec::from_decimal(d))),
+        (N::I(x), _) => narrow(x, to),
+        (N::F(f), Width::F64) => Some(Value::Float(f)),
+        (N::F(f), Width::F32) => (f64::from(f as f32) == f).then_some(Value::Float(f)),
+        (N::F(f), Width::Decimal) => Decimal::try_from(f)
+            .ok()
+            .filter(|d| d.to_f64() == Some(f))
+            .map(|d| Value::Decimal(Dec::from_decimal(d))),
+        (N::F(f), _) => (f.fract() == 0.0 && f.is_finite() && f.abs() < 1.7e38)
+            .then(|| narrow(f as i128, to))
+            .flatten(),
+        (N::D(d), Width::Decimal) => Some(Value::Decimal(Dec::from_decimal(d))),
+        (N::D(d), Width::F32 | Width::F64) => {
+            let f = d.to_f64()?;
+            let f = if to == Width::F32 {
+                f64::from(f as f32)
+            } else {
+                f
+            };
+            (Decimal::try_from(f).ok() == Some(d)).then_some(Value::Float(f))
+        }
+        (N::D(d), _) => d
+            .fract()
+            .is_zero()
+            .then(|| d.to_i128().and_then(|x| narrow(x, to)))
+            .flatten(),
+    }
+}
+
+/// An operator hook on values of a built-in type, for `CallHook` in a
+/// generic body.
+fn builtin_hook(name: &str, args: &[Value]) -> Result<Value, Trap> {
+    let (a, b) = (&args[0], args.get(1).unwrap_or(&Value::Null));
+    let arith = |op: Arith| -> Result<Value, Trap> {
+        match a {
+            Value::Int(_) => sized(a, b, Width::S64, op),
+            Value::Float(_) => sized(a, b, Width::F64, op),
+            Value::Decimal(_) => sized(a, b, Width::Decimal, op),
+            _ => Err(internal("an operator hook on a value without one")),
+        }
+    };
+    match name {
+        "@add" => match (a, b) {
+            (Value::Str(x), Value::Str(y)) => Ok(Value::str(format!("{x}{y}"))),
+            _ => arith(Arith::Add),
+        },
+        "@subtract" => arith(Arith::Sub),
+        "@multiply" => arith(Arith::Mul),
+        "@divide" => arith(Arith::Div),
+        "@remainder" => arith(Arith::Rem),
+        "@negate" => match a {
+            Value::Int(_) => sized(&Value::Int(0), a, Width::S64, Arith::Sub),
+            Value::Float(f) => Ok(Value::Float(-f)),
+            Value::Decimal(d) => Ok(Value::Decimal(Dec::from_decimal(-d.decimal()))),
+            _ => Err(internal("`-` on a value without `@negate`")),
+        },
+        "@compare" => {
+            let ordering = match (a, b) {
+                (Value::Int(x), Value::Int(y)) => x.cmp(y),
+                (Value::Float(x), Value::Float(y)) => {
+                    x.partial_cmp(y).unwrap_or(std::cmp::Ordering::Equal)
+                }
+                (Value::Decimal(x), Value::Decimal(y)) => x.decimal().cmp(&y.decimal()),
+                (Value::Str(x), Value::Str(y)) => x.cmp(y),
+                _ => return Err(internal("`@compare` on values without one")),
+            };
+            Ok(Value::str(match ordering {
+                std::cmp::Ordering::Less => "less",
+                std::cmp::Ordering::Equal => "equal",
+                std::cmp::Ordering::Greater => "greater",
+            }))
+        }
+        _ => Err(internal("an unknown hook")),
+    }
+}
+
+// Re-exported for the language's natives.
+pub(crate) fn new_map() -> IndexMap<Key, Value> {
+    IndexMap::new()
+}
+
+pub(crate) fn new_set() -> IndexSet<Key> {
+    IndexSet::new()
+}
+
+pub(crate) fn iterator(source: IterSource) -> Value {
+    Value::Iterator(Rc::new(std::cell::RefCell::new(Iter { source, index: 0 })))
+}
