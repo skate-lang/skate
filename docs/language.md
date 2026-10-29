@@ -274,7 +274,7 @@ export constant main = (request: Request, output: Output): void => {
 
 - **`skate serve [--dev] [path/to/skate.toml]`.** The source root defaults to `src/` next to `skate.toml`, and the entrypoint to `index.sk8` there. Every file the entrypoint can reach is compiled at startup.
 - The entrypoint exports **`main(request, output)`**, called once per request. Requests share nothing, and web mode is fully synchronous.
-- **`output`** is the connection: `output.send(response)` sends the response once (code after it keeps running), and `output.start`/`output.write` stream. Handlers return `Response` values.
+- **`output`** is the connection: `output.send(response)` sends the response once (code after it keeps running), and `output.start`/`output.write` stream. A write waits while the client is slow, and fails with an `OutputError` if the client has gone, so streaming code writes `try output.write(…)`. Handlers return `Response` values.
 - **The context is a type the app declares.** Standard-library features take explicit arguments, never a particular context.
 - **Service handles are configured, then connect lazily.** `Type.configure(settings)` builds a handle without any I/O (it fails only on bad settings; a database URL's scheme picks the driver), and the connection is made on first use. `handle.connect()` connects now, for a route that wants every resource checked before it starts: `try parallel([() => context.db.connect(), () => context.mailer.connect()]);`. Sessions load (and lock) on first access.
 - **Workers:** a pool of OS threads, a bounded queue (503 when full), and per-request limits on time and memory.
