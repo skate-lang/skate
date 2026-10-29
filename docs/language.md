@@ -74,7 +74,7 @@ A description of Skate as currently designed. Skate is young: this document will
 
 - **Literals take the expected type.** Without one, a whole number is an `integer` and a fractional one is a `decimal` (**provisional**); floats come from an annotation (`constant pi: float = 3.14159;`).
 - `7 / 2` is `3.5`; `.quotient()` truncates. Overflow and division by zero panic. **No implicit conversions.**
-- **Conversions between built-in types are written `TargetType(value)`**: widening returns the type (`decimal(count)`), narrowing returns a `Result` (`try u8(count)`). Conversions involving your own types are named functions, usually associated functions on the target type: `Fahrenheit.fromCelsius(reading)`. Truncating and overflowing arithmetic are named: `u8.truncate(x)`, `a.wrappingAdd(b)`, `a.saturatingAdd(b)`, `a.checkedAdd(b)`.
+- **Conversions between built-in types are written `TargetType(value)`**: widening returns the type (`decimal(count)`), narrowing returns a `Result` that fails with `OutOfRange` (`try u8(count)`). A conversion widens only when every value of the source is exactly a value of the target, so `float(count)` from an `integer` is narrowing (a `float` holds whole numbers exactly only up to 2⁵³). A number literal is written as the target type directly: `u8(200)` is a `u8`. Conversions involving your own types are named functions, usually associated functions on the target type: `Fahrenheit.fromCelsius(reading)`. Truncating and overflowing arithmetic are named: `u8.truncate(x)`, `a.wrappingAdd(b)`, `a.saturatingAdd(b)`, `a.checkedAdd(b)`.
 
 ### Records
 
@@ -139,7 +139,7 @@ type Page<$Item> = { items: $Item[], total: integer };
 ```
 
 - Type variables start with `$`. They're declared by use when they appear in a parameter's type (and inferred from the arguments), and declared as `$Name: type` parameters when they only appear in the return type. Then the type is passed as an ordinary argument: a bare type, `T[]` or `T | null`. There are no `<…>` type arguments on calls.
-- Constraints use `extends`, with a type or a set of hooks (`$Item extends { @compare }`). Named types satisfy anonymous shape constraints structurally.
+- Constraints use `extends`, with a type or a set of hooks (`$Item extends { @compare }`), written where the variable first appears. A type can bundle hooks for reuse: `type Ordered = { @compare };`. Named types satisfy anonymous shape constraints and hook bundles structurally; built-in types have their operators' hooks (an integer has no generic `@divide`, because `7 / 2` is a `decimal`). Inside the function, values of the variable support the operators its hooks name, on two values of the variable's type.
 - The type system is deliberately small: no conditional or mapped types, no `keyof`, no type-level functions.
 
 ### Special types
@@ -160,7 +160,7 @@ constant emails = users.filter((user) => user.active).map((user) => user.email);
 - **Unused results:** ignoring a `Result` is an error; ignoring the result of a pure call is a lint warning.
 - **`self` functions** have `self` as their first parameter and are called with `.`: `circle.area()`. They're declared where their type is declared (the type's file, or the block of a local type), and come with the type wherever it goes. `x.f(args)` calls a `self` function if there is one, otherwise a function-typed field.
 - **Associated functions and constants** belong to a type: `export constant Circle.fromDiameter = (…) => …;`, called as `Circle.fromDiameter(4.0)`.
-- **Hooks** (`@name`) are functions the language calls for you: `@add` `@subtract` `@multiply` `@divide` `@remainder` `@negate` `@compare` for operators, `@toString` for text templates, `@iterate` for `for`, `@get`/`@set` for `[ ]`, and `@encode`/`@decode` and `@validate` for data. **Hooks are never called by name**: write `a + b`, not `a.@add(b)`.
+- **Hooks** (`@name`) are functions the language calls for you: `@add` `@subtract` `@multiply` `@divide` `@remainder` `@negate` `@compare` for operators, `@toString` for text templates, `@iterate` for `for`, `@get`/`@set` for `[ ]`, and `@encode`/`@decode` and `@validate` for data. **Hooks are never called by name**: write `a + b`, not `a.@add(b)`. Their shapes are fixed: an operator hook takes its operands (`@compare` returns `'less' | 'equal' | 'greater'`, and none returns a `Result`); `@toString` is `(self: T): string`, `@iterate` `(self: T): Iterator<Item>`, `@get` `(self: T, key: K): Result<V, MissingKey | IndexOutOfRange>` and `@set` `(self: mutable T, key: K, value: V): void`. A type's own hooks apply wherever its values are, whether or not they're exported; an operator hook declared outside both operand types' files is glue, applying only in files that import it (`import lib.rates [@multiply];`).
 
 ## 7. Files and imports
 
@@ -224,11 +224,12 @@ constant response = route.handle(context).catch((error) => ok(errorResponse(erro
 ## 10. Collections and lookup
 
 - Arrays `$Item[]`, tuples `[A, B]`, `Map<$Key, $Value>`, `Set<$Item>` and lazy `Iterator<$Item>`. Maps and sets keep insertion order, and both work with `for` (`for (constant [key, value] in prices)`) and as lazy iterators. `map`, `filter`, `reduce` and the rest are eager on arrays and lazy on iterators. Arrays grow with `push` and `insert`.
-- **`x[k]` is lenient** (it returns `$Value | null`); **`x.lookup(k)` is precise** (it returns `Result<$Value, MissingKey | IndexOutOfRange>`).
+- **`x[k]` is lenient** (it returns `$Value | null`); **`x.lookup(k)` is precise** (it returns a `Result`: `Result<$Value, IndexOutOfRange>` for an array, `Result<$Value, MissingKey>` for a map, and what its `@get` declares for your own type). `x[k] = v` needs `x` to be `mutable`; writing past an array's end panics, as does `x[k] += v` when there's no entry to update.
 - Records use `.field`, or `['field']` with a literal key. Maps use `[key]` and `.lookup(key)`.
 - **Null-safe access** with `?.` and `?.[`: `data['user']?.['address']?.['city'] ?? 'n/a'`.
 - **Maps are built by conversion**, not with a literal of their own: `Map({ apple: 1.20, pear: 0.80 })` turns a record whose fields share a type into a `Map<string, decimal>`, and `Map([[1, 'one'], [2, 'two']])` builds one with any key type from pairs. Braces always mean a record; `Map(…)` converts it. Skate arrays have no keys.
-- **Sets are built the same way**, from an array: `Set([1, 2, 3])`, with duplicates dropped.
+- **Sets are built the same way**, from an array or any other iterable: `Set([1, 2, 3])`, with duplicates dropped.
+- `Map` keys and `Set` items must be comparable with `==`: nothing inside them is a function or an iterator. The same goes for `==` and `!=` themselves.
 
 ## 11. Templates and embedded languages
 
