@@ -1,6 +1,14 @@
 // Writing tests in `*.test.sk8` files.
 
+import @skate.http [Output, Response];
+
 export constant describe = (name: string, body: () => void): void => native;
 export constant it = (name: string, body: () => void): void => native;
 export constant assert = (condition: boolean): void => native;
 export constant assertEqual = (actual: $Value, expected: $Value): void => native;
+
+// An `Output` with no connection, for calling `main` in a test; what it
+// was sent is `sentResponse(output)`.
+export constant mockOutput = (): Output => native;
+// The response sent through `output`, or `null` if none was.
+export constant sentResponse = (output: Output): Response | null => native;

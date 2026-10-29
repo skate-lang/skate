@@ -9,6 +9,7 @@ pub mod testing;
 
 use skate_bytecode::Code;
 use skate_diagnostics::{Diagnostic, Files, Level};
+use skate_semantics::types::TypeKind;
 use skate_semantics::{Program, Project};
 use skate_vm::{FrozenValue, Limits, NativeTable, Trap, TrapKind, Value, Vm};
 
@@ -19,6 +20,8 @@ pub struct Loaded {
     /// The top-level constants, computed and frozen.
     pub globals: Vec<FrozenValue>,
     pub natives: NativeTable,
+    /// The entrypoint's `main` as a server calls it, or why it can't be.
+    pub web_main: Result<u32, String>,
 }
 
 // One loaded program serves every worker thread.
@@ -99,6 +102,7 @@ pub fn load_with_options(
         });
     }
     let code = skate_compile::compile(&program, &analysis, options);
+    let web_main = web_main(&program, &analysis, &code);
     skate_bytecode::verify(&code).map_err(LoadError::Compiler)?;
     let values = Vm::loading(&code, &natives, limits)
         .compute_globals()
@@ -113,7 +117,73 @@ pub fn load_with_options(
         code,
         globals,
         natives,
+        web_main,
     })
+}
+
+/// The signature the server calls `main` with.
+const MAIN: &str = "export constant main = (request: Request, output: Output): void => { … };";
+
+/// The entrypoint's exported `main`, if it takes a `Request` and an
+/// `Output` (from `@skate.http`) and returns nothing: its function.
+fn web_main(
+    program: &Program,
+    analysis: &skate_semantics::Analysis,
+    code: &Code,
+) -> Result<u32, String> {
+    let entry = program.entrypoint.ok_or("the project has no entrypoint")?;
+    let entry_name = program.files.get(entry).name.clone();
+    let missing =
+        || format!("{entry_name} doesn't export a `main` for the server to call; add `{MAIN}`");
+    let function = analysis
+        .module
+        .functions
+        .iter()
+        .find(|f| {
+            f.file == entry
+                && f.def
+                    .map(|d| analysis.def(d))
+                    .is_some_and(|d| d.name == "main" && d.exported)
+        })
+        .ok_or_else(missing)?;
+    let types = &analysis.types;
+    let is_http = |ty, name: &str| match types.kind(ty) {
+        TypeKind::Named(decl, _) => {
+            let decl = types.decl(*decl);
+            decl.name == name && program.info(decl.file).module == "@skate.http"
+        }
+        _ => false,
+    };
+    let params: Vec<_> = function
+        .params
+        .iter()
+        .map(|&p| function.locals[p.0 as usize].ty)
+        .collect();
+    let fits = params.len() == 2
+        && is_http(params[0], "Request")
+        && is_http(params[1], "Output")
+        && function.ret == types.void;
+    if !fits {
+        let shown: Vec<String> = function
+            .params
+            .iter()
+            .map(|&p| {
+                let local = &function.locals[p.0 as usize];
+                format!("{}: {}", local.name, types.display(local.ty))
+            })
+            .collect();
+        return Err(format!(
+            "the server calls `main` with a `Request` and an `Output`, but {entry_name}'s `main` is `({}): {}`; write `{MAIN}`",
+            shown.join(", "),
+            types.display(function.ret)
+        ));
+    }
+    let file_index = code.files.iter().position(|f| *f == entry_name);
+    code.functions
+        .iter()
+        .position(|f| Some(f.file as usize) == file_index && f.name == "main")
+        .map(|i| i as u32)
+        .ok_or_else(missing)
 }
 
 impl Loaded {
@@ -179,6 +249,11 @@ impl Session<'_> {
                 Err(trap)
             }
         }
+    }
+
+    /// The VM, for building values to call with.
+    pub fn vm(&self) -> &Vm<'_> {
+        &self.vm
     }
 
     /// Gives the natives the host's state, such as a test runner's.

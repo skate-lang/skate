@@ -55,9 +55,32 @@ impl Response {
 }
 
 /// Runs requests. `handle` is called on a worker thread, once per
-/// request; it may take as long as the request's limits allow.
+/// request; it may take as long as the request's limits allow, and may
+/// keep running after it replies.
 pub trait Handler: Send + Sync + 'static {
-    fn handle(&self, request: Request) -> Response;
+    fn handle(&self, request: Request, reply: Reply);
+}
+
+/// Where a request's response goes: to the client at once. A request
+/// whose `Reply` is dropped unused gets 500.
+pub struct Reply(Option<tokio::sync::oneshot::Sender<Response>>);
+
+impl Reply {
+    pub(crate) fn new(sender: tokio::sync::oneshot::Sender<Response>) -> Reply {
+        Reply(Some(sender))
+    }
+
+    /// Sends the response; only the first one counts.
+    pub fn send(&mut self, response: Response) {
+        if let Some(sender) = self.0.take() {
+            let _ = sender.send(response);
+        }
+    }
+
+    /// Whether a response was sent.
+    pub fn sent(&self) -> bool {
+        self.0.is_none()
+    }
 }
 
 /// What the runtime needs from `skate.toml`, and the handler.

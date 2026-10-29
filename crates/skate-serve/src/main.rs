@@ -1,15 +1,18 @@
 //! The `skate serve` program: runs a project as a web server.
 
+use std::cell::RefCell;
 use std::path::PathBuf;
 use std::process::ExitCode;
+use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
 
 use clap::Parser;
 use skate_cli::{CommonArgs, Output, exit};
 use skate_program::{LoadError, Loaded};
-use skate_runtime::{Current, Handler, Request, Response, Settings};
+use skate_runtime::{Current, Handler, Reply, Request, Response, Settings};
 use skate_semantics::Project;
+use skate_std::http::Sent;
 use skate_vm::Limits;
 
 #[global_allocator]
@@ -90,7 +93,16 @@ fn main() -> ExitCode {
         }
     };
 
+    let main = match &loaded.web_main {
+        Ok(main) => *main,
+        Err(problem) => {
+            eprintln!("error: {problem}");
+            eprintln!("skate serve: not starting: there's no `main` to call");
+            return ExitCode::from(exit::FAILURE);
+        }
+    };
     let handler = Program {
+        main,
         loaded: Arc::new(loaded),
         limits: Limits {
             time: Some(config.limits.time),
@@ -147,24 +159,44 @@ async fn stop() {
     eprintln!("skate serve: shutting down");
 }
 
-/// Runs requests on the loaded program.
+/// Runs requests on the loaded program: `main(request, output)` on a
+/// VM of the request's own.
 struct Program {
     loaded: Arc<Loaded>,
+    main: u32,
     /// Each request's limits.
     limits: Limits,
 }
 
 impl Handler for Program {
-    // Each request gets a VM of its own; until it calls the program's
-    // `main`, every request gets the same answer.
-    fn handle(&self, request: Request) -> Response {
-        let _session = self.loaded.session(self.limits);
-        Response::text(
-            200,
-            format!(
-                "skate serve is running; {} {} doesn't reach the program's `main` yet\n",
-                request.method, request.target
-            ),
-        )
+    fn handle(&self, request: Request, reply: Reply) {
+        let mut session = self.loaded.session(self.limits);
+        let value = skate_std::http::request(
+            session.vm(),
+            &request.method,
+            &request.target,
+            &request.headers,
+            &request.body,
+        );
+        // `output.send` replies at once; code after it keeps running.
+        let reply = Rc::new(RefCell::new(reply));
+        let sink = Rc::clone(&reply);
+        let output = skate_std::http::output(Some(Box::new(move |sent: Sent| {
+            sink.borrow_mut().send(Response {
+                status: sent.status,
+                headers: sent.headers,
+                body: sent.body.into_bytes(),
+            });
+        })));
+        let result = session.call(self.main, vec![value, output]);
+        let what = format!("{} {}", request.method, request.target);
+        if let Err(trap) = result {
+            eprintln!("skate serve: {what} stopped:\n{trap}");
+        } else if !reply.borrow().sent() {
+            eprintln!("skate serve: {what}: `main` returned without sending a response");
+        }
+        reply
+            .borrow_mut()
+            .send(Response::text(500, "Internal Server Error\n"));
     }
 }

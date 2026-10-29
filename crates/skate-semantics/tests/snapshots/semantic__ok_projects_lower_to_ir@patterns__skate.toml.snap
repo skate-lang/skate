@@ -5,21 +5,21 @@ input_file: corpus/semantic/ok/patterns/skate.toml
 ---
 dispatch r0 Error.message: SimpleError => f12, OutOfRange => f13, MissingKey => f14, IndexOutOfRange => f15, InvalidNumber => f16
 
-fn f62 route(path%0: string): integer {
+fn f64 route(path%0: string): integer {
     return {
         let matched%1: string = path%0
         if(equal(matched%1, "/"), 1: integer, if(equal(matched%1, "/about"), 2: integer, if(true, 0: integer, unreachable)))
     }
 }
 
-fn f63 settled(status%0: Status): boolean {
+fn f65 settled(status%0: Status): boolean {
     return {
         let matched%1: Status = status%0
         if(or(equal(matched%1, "paid"), equal(matched%1, "refunded")), true, if(equal(matched%1, "pending"), false, unreachable))
     }
 }
 
-fn f64 describe(payment%0: Payment): string {
+fn f66 describe(payment%0: Payment): string {
     return {
         let matched%1: Payment = payment%0
         if(test(matched%1 is Card), {
@@ -29,7 +29,7 @@ fn f64 describe(payment%0: Payment): string {
     }
 }
 
-fn f65 greet(person%0: Person | null): string {
+fn f67 greet(person%0: Person | null): string {
     if and({
         let tested%1: Person | null = person%0
         and(test(tested%1 is Admin), {
@@ -59,7 +59,7 @@ fn f65 greet(person%0: Person | null): string {
     return "someone"
 }
 
-fn f66 staff(person%0: Person): string {
+fn f68 staff(person%0: Person): string {
     return {
         let matched%1: Person = person%0
         if(or(test(matched%1 is Admin), test(matched%1 is Owner)), {
@@ -69,21 +69,21 @@ fn f66 staff(person%0: Person): string {
     }
 }
 
-fn f67 flag(on%0: boolean): string {
+fn f69 flag(on%0: boolean): string {
     return {
         let matched%1: boolean = on%0
         if(equal(matched%1, true), "on", if(equal(matched%1, false), "off", unreachable))
     }
 }
 
-fn f68 optional(name%0: string | null): string {
+fn f70 optional(name%0: string | null): string {
     return {
         let matched%1: string | null = name%0
         if(test(matched%1 is null), "anonymous", if(true, "named", unreachable))
     }
 }
 
-fn f69 pages(result%0: Page<Person> | Missing): integer {
+fn f71 pages(result%0: Page<Person> | Missing): integer {
     if {
         let tested%1: Page<Person> | Missing = result%0
         and(test(tested%1 is Page), {
@@ -96,14 +96,14 @@ fn f69 pages(result%0: Page<Person> | Missing): integer {
     return 0: integer
 }
 
-fn f70 kind(value%0: string | null): string {
+fn f72 kind(value%0: string | null): string {
     return if({
         let tested%1: string | null = value%0
         test(tested%1 is string)
     }, "text", "none")
 }
 
-fn f71 statements(status%0: Status): integer {
+fn f73 statements(status%0: Status): integer {
     let mutable total%1: integer = 0: integer
     let matched%2: Status = status%0
     if equal(matched%2, "paid") {
@@ -116,6 +116,6 @@ fn f71 statements(status%0: Status): integer {
     return total%1
 }
 
-fn f72 main(request%0: Request, output%1: Output): void {
-    let code%2: integer = call f62(request%0.path#1)
+fn f74 main(request%0: Request, output%1: Output): void {
+    let code%2: integer = call f64(request%0.path#1)
 }

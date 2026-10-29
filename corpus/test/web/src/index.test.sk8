@@ -1,0 +1,30 @@
+import @skate.http [Request, Response];
+import @skate.test [describe, it, assertEqual, mockOutput, sentResponse];
+import index [main];
+
+constant get = (path: string, query: Map<string, string>): Response | null => {
+    constant output = mockOutput();
+    main(Request({ method: 'GET', path, query, headers: Map({}), body: '' }), output);
+    return sentResponse(output);
+};
+
+describe('main', () => {
+    it('greets with an escaped name', () => {
+        constant response = get('/', Map({ name: '<b>' }));
+        assertEqual(response?.status, 200);
+        assertEqual(response?.body, '<h1>Hello &lt;b&gt;</h1>');
+        assertEqual(response?.headers?.['content-type'], 'text/html; charset=utf-8');
+    });
+    it('sends JSON', () => {
+        assertEqual(get('/user', Map({}))?.body, `\{"id":1,"name":"Ada","balance":12.50}`);
+    });
+    it('sends a status', () => {
+        assertEqual(get('/created', Map({}))?.status, 201);
+    });
+    it('sends 404 for anything else', () => {
+        assertEqual(get('/missing', Map({}))?.status, 404);
+    });
+    it('has sent nothing before main runs', () => {
+        assertEqual(sentResponse(mockOutput()), null);
+    });
+});

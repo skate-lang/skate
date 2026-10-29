@@ -9,7 +9,7 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use skate_config::{Address, QueueSettings, ServerSettings, Workers};
-use skate_runtime::{Bound, Current, Handler, Request, Response, Settings, serve};
+use skate_runtime::{Bound, Current, Handler, Reply, Request, Response, Settings, serve};
 
 /// Answers `METHOD target body` after `pause`.
 struct Echo {
@@ -17,12 +17,12 @@ struct Echo {
 }
 
 impl Handler for Echo {
-    fn handle(&self, request: Request) -> Response {
+    fn handle(&self, request: Request, mut reply: Reply) {
         std::thread::sleep(self.pause);
-        Response::text(
+        reply.send(Response::text(
             200,
             format!("{} {} {}", request.method, request.target, request.body),
-        )
+        ));
     }
 }
 
@@ -266,8 +266,8 @@ fn shutdown_lets_running_requests_finish() {
 fn a_replaced_handler_takes_new_requests() {
     struct Fixed(&'static str);
     impl Handler for Fixed {
-        fn handle(&self, _: Request) -> Response {
-            Response::text(200, self.0)
+        fn handle(&self, _: Request, mut reply: Reply) {
+            reply.send(Response::text(200, self.0));
         }
     }
     let running = server(
@@ -279,5 +279,48 @@ fn a_replaced_handler_takes_new_requests() {
     assert_eq!(send(&running.bound, "GET", "/", "").1, "GET / ");
     running.current.replace(Box::new(Fixed("replaced")));
     assert_eq!(send(&running.bound, "GET", "/", "").1, "replaced");
+    running.stop();
+}
+
+#[test]
+fn a_reply_reaches_the_client_while_the_handler_keeps_running() {
+    struct Early;
+    impl Handler for Early {
+        fn handle(&self, _: Request, mut reply: Reply) {
+            reply.send(Response::text(200, "early"));
+            std::thread::sleep(Duration::from_millis(800));
+        }
+    }
+    let running = server(
+        local(),
+        Workers::Fixed(1),
+        queue(4, Duration::from_secs(5)),
+        Duration::ZERO,
+    );
+    running.current.replace(Box::new(Early));
+    let start = Instant::now();
+    assert_eq!(send(&running.bound, "GET", "/", "").1, "early");
+    assert!(
+        start.elapsed() < Duration::from_millis(500),
+        "{:?}",
+        start.elapsed()
+    );
+    running.stop();
+}
+
+#[test]
+fn a_handler_that_never_replies_gives_500() {
+    struct Silent;
+    impl Handler for Silent {
+        fn handle(&self, _: Request, _: Reply) {}
+    }
+    let running = server(
+        local(),
+        Workers::Fixed(1),
+        queue(4, Duration::from_secs(5)),
+        Duration::ZERO,
+    );
+    running.current.replace(Box::new(Silent));
+    assert_eq!(send(&running.bound, "GET", "/", "").0, 500);
     running.stop();
 }

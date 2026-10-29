@@ -3,43 +3,43 @@ source: crates/skate-compile/tests/compile.rs
 expression: "skate_bytecode::disassemble_files(&code, &keep)"
 input_file: corpus/semantic/ok/members/skate.toml
 ---
-global g0 Circle.zero = f73
+global g0 Circle.zero = f75
 
-fn f62 total (src/index.sk8) params=2 captures=0 frame=11
+fn f64 total (src/index.sk8) params=2 captures=0 frame=11
     ; r0=shapes r1=first r2=one r3=named r4=unit r5=zero r6=made
     0  Copy r7, r1                          ; 7:20
     1  CallRequired r7, required area, 1
     2  Move r2, r7
     3  Move r7, r1                          ; 8:22
-    4  Call r7, f69 label
+    4  Call r7, f71 label
     5  Move r3, r7
-    6  Call r7, f68 Circle.unit             ; 9:21
+    6  Call r7, f70 Circle.unit             ; 9:21
     7  Move r4, r7
     8  LoadGlobal r5, g0 Circle.zero        ; 10:21
-    9  MakeClosure r6, f68 Circle.unit      ; 11:21
+    9  MakeClosure r6, f70 Circle.unit      ; 11:21
    10  Move r10, r4                         ; 12:18
-   11  Call r10, f67 area
+   11  Call r10, f69 area
    12  Move r9, r10
    13  AddF64 r8, r2, r9                    ; 12:12
    14  AddF64 r7, r8, r5
    15  Return r7
 
-fn f63 counting (src/index.sk8) params=0 captures=0 frame=10
+fn f65 counting (src/index.sk8) params=0 captures=0 frame=10
     ; r0=counter r1=arg0 r2=arg1 r3=boxes r4=arg0 r5=arg1
     0  LoadInt r6, 0                        ; 16:40
     1  MakeRecord r0, Counter, r6           ; 16:31
     2  Copy r1, r0                          ; 17:5
     3  Copy r7, r1
-    4  Call r7, f74 bump#default.by
+    4  Call r7, f76 bump#default.by
     5  Move r2, r7
     6  Move r8, r1
     7  Move r9, r2
-    8  Call r8, f70 bump
+    8  Call r8, f72 bump
     9  Move r0, r9
    10  Move r6, r8
    11  LoadInt r8, 5                        ; 18:23
    12  Move r7, r0                          ; 18:5
-   13  Call r7, f70 bump
+   13  Call r7, f72 bump
    14  Move r0, r8
    15  Move r6, r7
    16  LoadInt r7, 1                        ; 19:47
@@ -47,17 +47,17 @@ fn f63 counting (src/index.sk8) params=0 captures=0 frame=10
    18  MakeRecord r3, { inner: Counter }, r6 ; 19:21
    19  GetField r4, r3, .inner, #0          ; 20:5
    20  Copy r7, r4
-   21  Call r7, f74 bump#default.by
+   21  Call r7, f76 bump#default.by
    22  Move r5, r7
    23  Move r8, r4
    24  Move r9, r5
-   25  Call r8, f70 bump
+   25  Call r8, f72 bump
    26  SetField r3, .inner, #0, r9
    27  Move r6, r8
    28  GetField r6, r0, .count, #0          ; 21:12
    29  Return r6
 
-fn f64 handled (src/index.sk8) params=1 captures=0 frame=4
+fn f66 handled (src/index.sk8) params=1 captures=0 frame=4
     ; r0=handler
     0  GetField r2, r0, .run, #0            ; 24:51
     1  LoadInt r3, 3                        ; 24:63
@@ -65,11 +65,11 @@ fn f64 handled (src/index.sk8) params=1 captures=0 frame=4
     3  Move r1, r3
     4  Return r1
 
-fn f65 local (src/index.sk8) params=1 captures=0 frame=7
+fn f67 local (src/index.sk8) params=1 captures=0 frame=7
     ; r0=n r1=Row.make r2=double r3=row
-    0  MakeClosure r4, f75 local#1          ; 28:25
+    0  MakeClosure r4, f77 local#1          ; 28:25
     1  Move r1, r4
-    2  MakeClosure r4, f76 local#2          ; 29:23
+    2  MakeClosure r4, f78 local#2          ; 29:23
     3  Move r2, r4
     4  Move r4, r1                          ; 30:20
     5  Move r5, r0                          ; 30:29
@@ -81,7 +81,7 @@ fn f65 local (src/index.sk8) params=1 captures=0 frame=7
    11  Move r4, r6
    12  Return r4
 
-fn f66 main (src/index.sk8) params=2 captures=0 frame=9
+fn f68 main (src/index.sk8) params=2 captures=0 frame=9
     ; r0=request r1=output r2=c r3=s r4=sum
     0  LoadConst r5, "c"                    ; 35:33
     1  LoadConst r6, 2.0                    ; 35:46
@@ -93,11 +93,11 @@ fn f66 main (src/index.sk8) params=2 captures=0 frame=9
     7  Move r8, r3                          ; 37:30
     8  MakeArray r5, r7, 2                  ; 37:26
     9  Move r6, r2                          ; 37:34
-   10  Call r5, f62 total                   ; 37:20
+   10  Call r5, f64 total                   ; 37:20
    11  Move r4, r5
    12  ReturnNull
 
-fn f67 area (src/lib/shapes.sk8) params=1 captures=0 frame=6
+fn f69 area (src/lib/shapes.sk8) params=1 captures=0 frame=6
     ; r0=self
     0  LoadConst r3, 3.14                   ; 5:49
     1  GetField r4, r0, .radius, #1         ; 5:56
@@ -106,52 +106,52 @@ fn f67 area (src/lib/shapes.sk8) params=1 captures=0 frame=6
     4  MulF64 r1, r2, r5                    ; 5:49
     5  Return r1
 
-fn f68 Circle.unit (src/lib/shapes.sk8) params=0 captures=0 frame=3
+fn f70 Circle.unit (src/lib/shapes.sk8) params=0 captures=0 frame=3
     0  LoadConst r1, "unit"                 ; 6:60
     1  LoadConst r2, 1.0                    ; 6:76
     2  MakeRecord r0, Circle, r1            ; 6:52
     3  Return r0
 
-fn f69 label (src/lib/shapes.sk8) params=1 captures=0 frame=2
+fn f71 label (src/lib/shapes.sk8) params=1 captures=0 frame=2
     ; r0=self
     0  GetField r1, r0, .name, #0           ; 9:50
     1  Return r1
 
-fn f70 bump (src/lib/shapes.sk8) params=2 captures=0 frame=4 mutable_self
+fn f72 bump (src/lib/shapes.sk8) params=2 captures=0 frame=4 mutable_self
     ; r0=self r1=by
     0  GetField r3, r0, .count, #0          ; 13:18
     1  AddS64 r2, r3, r1
     2  SetField r0, .count, #0, r2
     3  ReturnNull
 
-fn f71 secret (src/lib/shapes.sk8) params=1 captures=0 frame=2
+fn f73 secret (src/lib/shapes.sk8) params=1 captures=0 frame=2
     ; r0=self
     0  GetField r1, r0, .side, #1           ; 16:44
     1  Return r1
 
-fn f72 area (src/lib/shapes.sk8) params=1 captures=0 frame=4
+fn f74 area (src/lib/shapes.sk8) params=1 captures=0 frame=4
     ; r0=self
     0  GetField r2, r0, .side, #1           ; 17:49
     1  GetField r3, r0, .side, #1           ; 17:61
     2  MulF64 r1, r2, r3                    ; 17:49
     3  Return r1
 
-fn f73 Circle.zero (src/lib/shapes.sk8) params=0 captures=0 frame=1
+fn f75 Circle.zero (src/lib/shapes.sk8) params=0 captures=0 frame=1
     0  LoadConst r0, 0.0                    ; 7:38
     1  Return r0
 
-fn f74 bump#default.by (src/lib/shapes.sk8) params=1 captures=0 frame=2
+fn f76 bump#default.by (src/lib/shapes.sk8) params=1 captures=0 frame=2
     ; r0=self
     0  LoadInt r1, 1                        ; 12:62
     1  Return r1
 
-fn f75 local#1 (src/index.sk8) params=1 captures=0 frame=3
+fn f77 local#1 (src/index.sk8) params=1 captures=0 frame=3
     ; r0=id
     0  Move r2, r0                          ; 28:53
     1  MakeRecord r1, Row, r2               ; 28:51
     2  Return r1
 
-fn f76 local#2 (src/index.sk8) params=1 captures=0 frame=4
+fn f78 local#2 (src/index.sk8) params=1 captures=0 frame=4
     ; r0=self
     0  GetField r2, r0, .id, #0             ; 29:47
     1  LoadInt r3, 2                        ; 29:57

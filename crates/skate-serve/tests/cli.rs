@@ -14,7 +14,13 @@ fn project(dir: &Path, config: &str, index: &str) {
     std::fs::write(dir.join("src/index.sk8"), index).unwrap();
 }
 
-const INDEX: &str = "export constant greeting = 'hello';\n";
+/// Answers with the request's path.
+const INDEX: &str = "import @skate.http [Request, Response, Output];
+
+export constant main = (request: Request, output: Output): void => {
+    output.send(Response.json(request.path));
+};
+";
 
 struct Server {
     child: Child,
@@ -56,6 +62,11 @@ fn start(dir: &Path) -> Server {
 }
 
 impl Server {
+    fn log(&self) -> String {
+        std::thread::sleep(Duration::from_millis(100));
+        self.log.lock().unwrap().clone()
+    }
+
     fn get(&self, target: &str) -> (u16, String) {
         let request = format!("GET {target} HTTP/1.1\r\nHost: test\r\nConnection: close\r\n\r\n");
         let mut response = String::new();
@@ -108,7 +119,7 @@ fn serves_concurrent_requests_on_tcp() {
     for (i, request) in requests.into_iter().enumerate() {
         let (status, body) = request.join().unwrap();
         assert_eq!(status, 200);
-        assert!(body.contains(&format!("GET /page/{i}")), "{body}");
+        assert_eq!(body, format!("\"/page/{i}\""));
     }
     let server = Arc::into_inner(server).unwrap();
     let log = server.stop();
@@ -176,4 +187,78 @@ fn refuses_to_start_with_errors_in_the_settings() {
     let stderr = refused("[server]\nadress = '127.0.0.1:0'\n", INDEX);
     assert!(stderr.contains("error[E0701]"), "{stderr}");
     assert!(stderr.contains("did you mean `address`?"), "{stderr}");
+}
+
+const ROUTES: &str = "import @skate.http [Request, Response, Output];
+import @skate.html [html];
+
+type User = { id: integer, name: string, balance: decimal };
+
+export constant main = (request: Request, output: Output): void => {
+    match (request.path) {
+        '/' => {
+            output.send(Response.html(html`<h1>Hello {request.query['name'] ?? 'you'}</h1>`));
+        },
+        '/user' => {
+            output.send(Response.json(User({ id: 1, name: 'Ada', balance: 12.50 })));
+        },
+        '/created' => {
+            output.send(Response.status(201));
+        },
+        '/silent' => {},
+        '/broken' => {
+            panic('the handler broke');
+        },
+        else => {
+            output.send(Response.notFound());
+        },
+    }
+};
+";
+
+#[test]
+fn main_answers_each_request() {
+    let dir = tempfile::tempdir().unwrap();
+    project(dir.path(), "[server]\naddress = '127.0.0.1:0'\n", ROUTES);
+    let server = start(dir.path());
+    assert_eq!(
+        server.get("/?name=%3Cb%3E+x"),
+        (200, "<h1>Hello &lt;b&gt; x</h1>".to_string())
+    );
+    assert_eq!(
+        server.get("/user"),
+        (200, r#"{"id":1,"name":"Ada","balance":12.50}"#.to_string())
+    );
+    assert_eq!(server.get("/created"), (201, String::new()));
+    assert_eq!(server.get("/missing"), (404, "Not Found\n".to_string()));
+
+    // Nothing sent, or stopped before sending: 500, and the log says why.
+    assert_eq!(server.get("/silent").0, 500);
+    assert_eq!(server.get("/broken").0, 500);
+    let log = server.log();
+    assert!(
+        log.contains("GET /silent: `main` returned without sending a response"),
+        "{log}"
+    );
+    assert!(log.contains("GET /broken stopped:"), "{log}");
+    assert!(log.contains("the handler broke"), "{log}");
+    assert!(log.contains("at main (src/index.sk8:"), "{log}");
+    server.stop();
+}
+
+#[test]
+fn refuses_to_start_without_a_main_to_call() {
+    let stderr = refused(
+        "[server]\naddress = '127.0.0.1:0'\n",
+        "export constant greeting = 'hello';\n",
+    );
+    assert!(stderr.contains("doesn't export a `main`"), "{stderr}");
+    let stderr = refused(
+        "[server]\naddress = '127.0.0.1:0'\n",
+        "export constant main = (path: string): string => path;\n",
+    );
+    assert!(
+        stderr.contains("`main` is `(path: string): string`"),
+        "{stderr}"
+    );
 }

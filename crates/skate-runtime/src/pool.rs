@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 use crossbeam_channel::{Receiver, RecvTimeoutError, Sender};
 use tokio::sync::oneshot;
 
-use crate::{Current, Request, Response};
+use crate::{Current, Reply, Request, Response};
 
 /// Each worker's stack: the VM's interpreter loop nests for natives that
 /// call back into Skate.
@@ -171,14 +171,12 @@ impl Pool {
             return;
         }
         let handler = self.current.get();
-        let request = job.request;
-        let response =
-            std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| handler.handle(request)))
-                .unwrap_or_else(|_| {
-                    eprintln!("skate serve: a bug in Skate stopped a request");
-                    Response::text(500, "Internal Server Error\n")
-                });
-        let _ = job.reply.send(response);
+        let reply = Reply::new(job.reply);
+        // A panic drops the reply unsent: the client gets 500.
+        let run = std::panic::AssertUnwindSafe(|| handler.handle(job.request, reply));
+        if std::panic::catch_unwind(run).is_err() {
+            eprintln!("skate serve: a bug in Skate stopped a request");
+        }
     }
 
     /// Stops taking requests, lets the workers finish the queue, and

@@ -3,28 +3,28 @@ source: crates/skate-compile/tests/compile.rs
 expression: "skate_bytecode::disassemble_files(&code, &keep)"
 input_file: corpus/semantic/ok/types/skate.toml
 ---
-global g0 limit = f75
-global g1 ratio = f76
-global g2 pi = f77
-global g3 names = f78
-global g4 empty = f79
-global g5 greeting = f80
-global g6 origin = f84
+global g0 limit = f77
+global g1 ratio = f78
+global g2 pi = f79
+global g3 names = f80
+global g4 empty = f81
+global g5 greeting = f82
+global g6 origin = f86
 
-fn f62 describe (src/index.sk8) params=1 captures=0 frame=2
+fn f64 describe (src/index.sk8) params=1 captures=0 frame=2
     ; r0=user
     0  GetField r1, r0, .name, #1           ; 15:45
     1  Return r1
 
-fn f63 label (src/index.sk8) params=3 captures=0 frame=5
+fn f65 label (src/index.sk8) params=3 captures=0 frame=5
     ; r0=user r1=prefix r2=suffix r3=base
     0  Move r4, r0                          ; 18:30
-    1  Call r4, f62 describe                ; 18:21
+    1  Call r4, f64 describe                ; 18:21
     2  Move r3, r4
     3  Move r4, r3                          ; 19:12
     4  Return r4
 
-fn f64 promote (src/index.sk8) params=2 captures=0 frame=8
+fn f66 promote (src/index.sk8) params=2 captures=0 frame=8
     ; r0=user r1=level
     0  GetField r3, r0, .id, #0             ; 25:25
     1  GetField r4, r0, .name, #1           ; 25:40
@@ -34,12 +34,12 @@ fn f64 promote (src/index.sk8) params=2 captures=0 frame=8
     5  MakeRecord r2, Admin, r3             ; 25:19
     6  Return r2
 
-fn f65 first (src/index.sk8) params=1 captures=0 frame=2
+fn f67 first (src/index.sk8) params=1 captures=0 frame=2
     ; r0=items
     0  LoadNull r1                          ; 27:52
     1  Return r1
 
-fn f66 apply (src/index.sk8) params=2 captures=0 frame=5
+fn f68 apply (src/index.sk8) params=2 captures=0 frame=5
     ; r0=value r1=step
     0  Move r3, r1                          ; 29:78
     1  Move r4, r0                          ; 29:83
@@ -47,7 +47,7 @@ fn f66 apply (src/index.sk8) params=2 captures=0 frame=5
     3  Move r2, r4
     4  Return r2
 
-fn f67 counter (src/index.sk8) params=1 captures=0 frame=8
+fn f69 counter (src/index.sk8) params=1 captures=0 frame=8
     ; r0=start r1=count
     0  Move r1, r0                          ; 32:21
     1  LoadInt r2, 1                        ; 33:14
@@ -78,7 +78,7 @@ fn f67 counter (src/index.sk8) params=1 captures=0 frame=8
    26  RemS64 r2, r1, r3                    ; 43:12
    27  Return r2
 
-fn f68 nicknameOrName (src/index.sk8) params=1 captures=0 frame=3
+fn f70 nicknameOrName (src/index.sk8) params=1 captures=0 frame=3
     ; r0=user
     0  GetField r1, r0, .nickname, #2       ; 46:51
     1  IsNull r2, r1
@@ -86,7 +86,7 @@ fn f68 nicknameOrName (src/index.sk8) params=1 captures=0 frame=3
     3  GetField r1, r0, .name, #1           ; 46:68
     4  Return r1
 
-fn f69 summary (src/index.sk8) params=1 captures=0 frame=19
+fn f71 summary (src/index.sk8) params=1 captures=0 frame=19
     ; r0=admin r1=user r2=value r3=id r4=fullName r5=big r6=arg0 r7=arg1 r8=arg2 r9=also r10=doubled r11=tripled r12=top r13=point r14=far
     0  Copy r1, r0                          ; 49:27
     1  Copy r2, r0                          ; 50:41
@@ -101,38 +101,38 @@ fn f69 summary (src/index.sk8) params=1 captures=0 frame=19
    10  LoadConst r5, "small"                ; 51:48
    11  Move r6, r1                          ; 52:27
    12  Copy r15, r6
-   13  Call r15, f81 label#default.prefix   ; 52:21
+   13  Call r15, f83 label#default.prefix   ; 52:21
    14  Move r7, r15
    15  LoadConst r8, "!"                    ; 52:42
    16  Move r16, r6                         ; 52:27
    17  Move r17, r7                         ; 52:21
    18  Move r18, r8                         ; 52:42
-   19  Call r16, f63 label                  ; 52:21
+   19  Call r16, f65 label                  ; 52:21
    20  Move r9, r16
    21  Move r15, r3                         ; 53:30
-   22  MakeClosure r17, f82 summary#1       ; 53:34
+   22  MakeClosure r17, f84 summary#1       ; 53:34
    23  Move r16, r17
-   24  Call r15, f66 apply                  ; 53:24
+   24  Call r15, f68 apply                  ; 53:24
    25  Move r10, r15
    26  LoadInt r15, 3                       ; 54:30
-   27  MakeClosure r17, f83 summary#2       ; 54:33
+   27  MakeClosure r17, f85 summary#2       ; 54:33
    28  Move r16, r17
-   29  Call r15, f66 apply                  ; 54:24
+   29  Call r15, f68 apply                  ; 54:24
    30  Move r11, r15
    31  LoadGlobal r15, g3 names             ; 55:26
-   32  Call r15, f65 first                  ; 55:20
+   32  Call r15, f67 first                  ; 55:20
    33  Move r12, r15
    34  LoadConst r15, 1.5                   ; 56:33
    35  LoadConst r16, 2.0                   ; 56:41
    36  MakeRecord r13, Point, r15           ; 56:28
    37  Move r15, r13                        ; 57:29
    38  LoadGlobal r16, g6 origin            ; 57:36
-   39  Call r15, f73 distance               ; 57:20
+   39  Call r15, f75 distance               ; 57:20
    40  Move r14, r15
    41  Move r15, r4                         ; 58:12
    42  Return r15
 
-fn f70 drafts (src/index.sk8) params=0 captures=0 frame=6
+fn f72 drafts (src/index.sk8) params=0 captures=0 frame=6
     ; r0=draft
     0  LoadInt r1, 1                        ; 62:28
     1  LoadConst r2, "ann"                  ; 62:37
@@ -145,7 +145,7 @@ fn f70 drafts (src/index.sk8) params=0 captures=0 frame=6
     8  MakeRecord r1, User, r2              ; 63:17
     9  Return r1
 
-fn f71 local (src/index.sk8) params=1 captures=0 frame=4
+fn f73 local (src/index.sk8) params=1 captures=0 frame=4
     ; r0=count r1=row
     0  Move r2, r0                          ; 68:30
     1  LoadNull r3                          ; 68:43
@@ -153,13 +153,13 @@ fn f71 local (src/index.sk8) params=1 captures=0 frame=4
     3  GetField r2, r1, .id, #0             ; 69:12
     4  Return r2
 
-fn f72 main (src/index.sk8) params=2 captures=0 frame=4
+fn f74 main (src/index.sk8) params=2 captures=0 frame=4
     ; r0=request r1=output r2=user
-    0  Call r3, f70 drafts                  ; 73:21
+    0  Call r3, f72 drafts                  ; 73:21
     1  Move r2, r3
     2  ReturnNull
 
-fn f73 distance (src/lib/shapes.sk8) params=2 captures=0 frame=7
+fn f75 distance (src/lib/shapes.sk8) params=2 captures=0 frame=7
     ; r0=a r1=b r2=dx r3=dy
     0  GetField r4, r0, .x, #0              ; 8:19
     1  GetField r5, r1, .x, #0              ; 8:25
@@ -172,7 +172,7 @@ fn f73 distance (src/lib/shapes.sk8) params=2 captures=0 frame=7
     8  AddF64 r4, r5, r6                    ; 10:12
     9  Return r4
 
-fn f74 scale (src/lib/shapes.sk8) params=2 captures=0 frame=7
+fn f76 scale (src/lib/shapes.sk8) params=2 captures=0 frame=7
     ; r0=circle r1=factor
     0  GetField r3, r0, .name, #0           ; 16:29
     1  GetField r4, r0, .center, #1         ; 16:50
@@ -181,52 +181,52 @@ fn f74 scale (src/lib/shapes.sk8) params=2 captures=0 frame=7
     4  MakeRecord r2, Circle, r3            ; 16:21
     5  Return r2
 
-fn f75 limit (src/index.sk8) params=0 captures=0 frame=1
+fn f77 limit (src/index.sk8) params=0 captures=0 frame=1
     0  LoadInt r0, 200                      ; 8:22
     1  Return r0
 
-fn f76 ratio (src/index.sk8) params=0 captures=0 frame=3
+fn f78 ratio (src/index.sk8) params=0 captures=0 frame=3
     0  LoadInt r1, 7                        ; 9:18
     1  LoadInt r2, 2                        ; 9:22
     2  DivS64 r0, r1, r2                    ; 9:18
     3  Return r0
 
-fn f77 pi (src/index.sk8) params=0 captures=0 frame=1
+fn f79 pi (src/index.sk8) params=0 captures=0 frame=1
     0  LoadConst r0, 3.14159                ; 10:22
     1  Return r0
 
-fn f78 names (src/index.sk8) params=0 captures=0 frame=3
+fn f80 names (src/index.sk8) params=0 captures=0 frame=3
     0  LoadConst r1, "ann"                  ; 11:19
     1  LoadConst r2, "bob"                  ; 11:26
     2  MakeArray r0, r1, 2                  ; 11:18
     3  Return r0
 
-fn f79 empty (src/index.sk8) params=0 captures=0 frame=2
+fn f81 empty (src/index.sk8) params=0 captures=0 frame=2
     0  MakeArray r0, r1, 0                  ; 12:28
     1  Return r0
 
-fn f80 greeting (src/index.sk8) params=0 captures=0 frame=1
+fn f82 greeting (src/index.sk8) params=0 captures=0 frame=1
     0  LoadConst r0, "hello"                ; 13:21
     1  Return r0
 
-fn f81 label#default.prefix (src/index.sk8) params=1 captures=0 frame=2
+fn f83 label#default.prefix (src/index.sk8) params=1 captures=0 frame=2
     ; r0=user
     0  LoadConst r1, "user"                 ; 17:48
     1  Return r1
 
-fn f82 summary#1 (src/index.sk8) params=1 captures=0 frame=3
+fn f84 summary#1 (src/index.sk8) params=1 captures=0 frame=3
     ; r0=n
     0  LoadInt r2, 2                        ; 53:45
     1  MulS64 r1, r0, r2                    ; 53:41
     2  Return r1
 
-fn f83 summary#2 (src/index.sk8) params=1 captures=0 frame=3
+fn f85 summary#2 (src/index.sk8) params=1 captures=0 frame=3
     ; r0=n
     0  LoadInt r2, 3                        ; 54:62
     1  MulS64 r1, r0, r2                    ; 54:58
     2  Return r1
 
-fn f84 origin (src/lib/shapes.sk8) params=0 captures=0 frame=3
+fn f86 origin (src/lib/shapes.sk8) params=0 captures=0 frame=3
     0  LoadConst r1, 0.0                    ; 5:37
     1  LoadConst r2, 0.0                    ; 5:45
     2  MakeRecord r0, Point, r1             ; 5:32
