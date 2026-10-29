@@ -57,9 +57,9 @@ impl std::fmt::Display for LoadError {
     }
 }
 
-/// Loads a project with the language's own natives.
+/// Loads a project with the standard library's natives.
 pub fn load(project: &Project) -> Result<Loaded, LoadError> {
-    load_with(project, NativeTable::new(), Limits::default())
+    load_with(project, skate_std::natives(), Limits::default())
 }
 
 /// Loads a project with these natives, computing the constants under

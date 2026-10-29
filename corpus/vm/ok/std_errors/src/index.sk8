@@ -1,0 +1,21 @@
+// What the standard errors' `message` says.
+
+import @skate.errors [SimpleError];
+
+constant describe = (result: Result<integer, Error>): string => match (result) {
+    error: Error => error.message(),
+    else => 'fine',
+};
+
+constant narrow = (n: integer): Result<integer, Error> => {
+    constant small = try u8(n);
+    return ok(integer(small));
+};
+
+export constant main = (): string[] => [
+    describe(failure(SimpleError({ description: 'something broke' }))),
+    describe(narrow(300)),
+    describe(Map({ a: 1 }).lookup('b')),
+    describe([1, 2].lookup(5)),
+    describe('x1'.toInteger()),
+];

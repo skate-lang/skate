@@ -1,0 +1,43 @@
+import @skate.errors [InvalidNumber];
+
+// `string`'s `self` functions, without imports.
+
+export constant main = (): {
+    length: integer,
+    bytes: integer,
+    empty: boolean,
+    trimmed: string,
+    upper: string,
+    lower: string,
+    contains: boolean,
+    starts: boolean,
+    ends: boolean,
+    parts: string[],
+    letters: string[],
+    replaced: string,
+    number: Result<integer, InvalidNumber>,
+    negative: Result<integer, InvalidNumber>,
+    notNumber: Result<integer, InvalidNumber>,
+    tooBig: Result<integer, InvalidNumber>,
+    price: Result<decimal, InvalidNumber>,
+    notPrice: Result<decimal, InvalidNumber>,
+} => ({
+    length: 'héllo'.length(),
+    bytes: 'héllo'.byteLength(),
+    empty: ''.isEmpty(),
+    trimmed: '  a b  '.trim(),
+    upper: 'Straße'.toUpperCase(),
+    lower: 'ÀB'.toLowerCase(),
+    contains: 'skateboard'.contains('board'),
+    starts: 'skateboard'.startsWith('skate'),
+    ends: 'skateboard'.endsWith('skate'),
+    parts: 'a,b,,c'.split(','),
+    letters: 'abc'.split(''),
+    replaced: 'a-b-c'.replace('-', ' + '),
+    number: '42'.toInteger(),
+    negative: '-7'.toInteger(),
+    notNumber: '4 2'.toInteger(),
+    tooBig: '99999999999999999999'.toInteger(),
+    price: '12.50'.toDecimal(),
+    notPrice: '12.'.toDecimal(),
+});

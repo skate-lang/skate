@@ -1,0 +1,50 @@
+// Arrays' `self` functions, without imports: the ones taking functions,
+// and `push` / `insert` changing a `mutable` binding in place.
+
+type NotEven extends Error = { value: integer };
+constant message = (self: NotEven): string => 'not even';
+
+constant half = (n: integer): Result<integer, NotEven> => {
+    fail NotEven({ value: n }) if (n % 2 != 0);
+    return ok(n.quotient(2));
+};
+
+export constant main = (): {
+    length: integer,
+    empty: boolean,
+    doubled: integer[],
+    evens: integer[],
+    sum: integer,
+    firstBig: integer | null,
+    noneBig: integer | null,
+    anyBig: boolean,
+    allPositive: boolean,
+    halves: Result<integer[], NotEven>,
+    notHalves: Result<integer[], NotEven>,
+    joined: string,
+    pushed: integer[],
+    copy: integer[],
+} => {
+    constant numbers = [1, 2, 3, 4];
+    mutable pushed = [1, 2];
+    constant copy = pushed;
+    pushed.push(3);
+    pushed.insert(0, 0);
+    pushed.insert(pushed.length(), 4);
+    return {
+        length: numbers.length(),
+        empty: numbers.isEmpty(),
+        doubled: numbers.map((n) => n * 2),
+        evens: numbers.filter((n) => n % 2 == 0),
+        sum: numbers.reduce(0, (total, n) => total + n),
+        firstBig: numbers.find((n) => n > 2),
+        noneBig: numbers.find((n) => n > 10),
+        anyBig: numbers.any((n) => n > 3),
+        allPositive: numbers.all((n) => n > 0),
+        halves: [2, 4, 6].tryMap(half),
+        notHalves: [2, 3, 4].tryMap(half),
+        joined: ['a', 'b', 'c'].join(', '),
+        pushed,
+        copy,
+    };
+};

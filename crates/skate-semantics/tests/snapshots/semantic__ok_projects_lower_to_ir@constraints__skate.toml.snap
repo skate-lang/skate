@@ -3,20 +3,20 @@ source: crates/skate-semantics/tests/semantic.rs
 expression: ir
 input_file: corpus/semantic/ok/constraints/skate.toml
 ---
-dispatch r0 Error.message: SimpleError => f0, OutOfRange => f1, MissingKey => f2, IndexOutOfRange => f3
+dispatch r0 Error.message: SimpleError => f12, OutOfRange => f13, MissingKey => f14, IndexOutOfRange => f15, InvalidNumber => f16
 
-fn f13 @add(left%0: Money, right%1: Money): Money {
+fn f62 @add(left%0: Money, right%1: Money): Money {
     return Money { add(left%0.cents#0, right%1.cents#0) }
 }
 
-fn f14 @compare(left%0: Money, right%1: Money): 'less' | 'equal' | 'greater' {
+fn f63 @compare(left%0: Money, right%1: Money): 'less' | 'equal' | 'greater' {
     if less(left%0.cents#0, right%1.cents#0) {
         return coerce("less" to 'less' | 'equal' | 'greater')
     }
     return if(equal(left%0.cents#0, right%1.cents#0), coerce("equal" to 'less' | 'equal' | 'greater'), coerce("greater" to 'less' | 'equal' | 'greater'))
 }
 
-fn f15 sum(items%0: $Number[], start%1: $Number): $Number {
+fn f64 sum(items%0: $Number[], start%1: $Number): $Number {
     let mutable total%2: $Number = start%1
     let items%3: $Number[] = items%0
     let mutable index%4: integer = 0: integer
@@ -31,11 +31,11 @@ fn f15 sum(items%0: $Number[], start%1: $Number): $Number {
     return total%2
 }
 
-fn f16 largest(a%0: $Item, b%1: $Item): $Item {
+fn f65 largest(a%0: $Item, b%1: $Item): $Item {
     return if(equal(call_hook @compare(a%0, b%1), "greater"), a%0, b%1)
 }
 
-fn f17 firstName(people%0: $Person[]): string {
+fn f66 firstName(people%0: $Person[]): string {
     return or_else({
         let value%2: $Person | null = {
             let entry%1: Result<$Person, IndexOutOfRange> = get(people%0, 0: integer)
@@ -45,10 +45,10 @@ fn f17 firstName(people%0: $Person[]): string {
     }, "")
 }
 
-fn f18 totals(): void {
-    let cents%0: integer = call f15([1: integer, 2: integer, 3: integer]: integer[], 0: integer)
-    let money%1: Money = call f15([Money { 1: integer }]: Money[], Money { 0: integer })
-    let word%2: string = call f15(["a", "b"]: string[], "")
-    let bigger%3: Money = call f16(Money { 1: integer }, Money { 2: integer })
-    let who%4: string = call f17([record { 36: integer, "Ada" }]: { age: integer, name: string }[])
+fn f67 totals(): void {
+    let cents%0: integer = call f64([1: integer, 2: integer, 3: integer]: integer[], 0: integer)
+    let money%1: Money = call f64([Money { 1: integer }]: Money[], Money { 0: integer })
+    let word%2: string = call f64(["a", "b"]: string[], "")
+    let bigger%3: Money = call f65(Money { 1: integer }, Money { 2: integer })
+    let who%4: string = call f66([record { 36: integer, "Ada" }]: { age: integer, name: string }[])
 }

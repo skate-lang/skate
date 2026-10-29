@@ -5,7 +5,7 @@
 use std::time::Duration;
 
 use skate_semantics::Project;
-use skate_vm::{Limits, NativeTable};
+use skate_vm::Limits;
 
 fn run(config: &std::path::Path) -> Result<String, String> {
     run_with(config, Limits::default())
@@ -13,7 +13,7 @@ fn run(config: &std::path::Path) -> Result<String, String> {
 
 fn run_with(config: &std::path::Path, limits: Limits) -> Result<String, String> {
     let project = Project::from_config(config).unwrap();
-    let loaded = skate_program::load_with(&project, NativeTable::new(), limits)
+    let loaded = skate_program::load_with(&project, skate_std::natives(), limits)
         .map_err(|error| error.to_string())?;
     let main = loaded
         .entry_function("main")
@@ -71,7 +71,7 @@ fn a_bug_in_a_native_stops_only_its_session() {
     let config = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../corpus/vm/ok/collections/skate.toml");
     let project = Project::from_config(&config).unwrap();
-    let mut natives = NativeTable::new();
+    let mut natives = skate_std::natives();
     natives.register("map_from_record", broken);
     let loaded = skate_program::load_with(&project, natives, Limits::default()).unwrap();
     let main = loaded.entry_function("main").unwrap();

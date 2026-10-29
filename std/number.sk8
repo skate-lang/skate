@@ -1,0 +1,21 @@
+// Numbers: the `self` functions of the number types. Built in: never
+// imported. Arithmetic and comparison are built into the language.
+
+import @skate.errors [OutOfRange];
+
+// Division rounded towards zero: `7.quotient(2)` is `3` (`7 / 2` is the
+// `decimal` `3.5`).
+export constant quotient = (self: integer, divisor: integer): integer => native;
+
+// Addition that wraps around at the type's limits.
+export constant wrappingAdd = (self: integer, other: integer): integer => native;
+// Addition that stops at the type's limits.
+export constant saturatingAdd = (self: integer, other: integer): integer => native;
+// Addition that fails when the result doesn't fit.
+export constant checkedAdd = (self: integer, other: integer): Result<integer, OutOfRange> => native;
+
+// Rounded to `places` decimal places (halves away from zero).
+export constant round = (self: decimal, places: integer): decimal => native;
+// Written with exactly `places` decimal places: `12.5.toFixed(2)` is
+// `'12.50'`.
+export constant toFixed = (self: decimal, places: integer): string => native;

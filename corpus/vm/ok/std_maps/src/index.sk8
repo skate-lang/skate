@@ -1,0 +1,53 @@
+// `Map` and `Set` `self` functions, without imports: a map round-trips
+// through `[k]`, `.lookup` and `for`; a set drops repeats and keeps
+// insertion order.
+
+import @skate.errors [MissingKey];
+
+export constant main = (): {
+    size: integer,
+    has: boolean,
+    apple: integer | null,
+    pear: Result<integer, MissingKey>,
+    looped: string,
+    keys: string[],
+    values: integer[],
+    counts: Map<string, integer>,
+    tags: string[],
+    tagCount: integer,
+    hasA: boolean,
+    union: Set<integer>,
+    common: Set<integer>,
+    only: Set<integer>,
+} => {
+    mutable counts = Map({ apple: 1, plum: 2 });
+    counts.set('pear', 3);
+    counts.set('apple', 10);
+    counts.remove('plum');
+    mutable looped = '';
+    for (constant [name, _count] in counts) {
+        looped = looped + name + ';';
+    }
+    mutable tags = Set(['b', 'a', 'b', 'c']);
+    tags.add('a');
+    tags.add('d');
+    tags.remove('c');
+    constant odd = Set([1, 3, 5]);
+    constant small = Set([1, 2, 3]);
+    return {
+        size: counts.size(),
+        has: counts.has('pear'),
+        apple: counts['apple'],
+        pear: counts.lookup('plum'),
+        looped,
+        keys: counts.keys().toArray(),
+        values: counts.values().toArray(),
+        counts,
+        tags: tags.values().toArray(),
+        tagCount: tags.size(),
+        hasA: tags.has('a'),
+        union: odd.union(small),
+        common: odd.intersection(small),
+        only: odd.difference(small),
+    };
+};

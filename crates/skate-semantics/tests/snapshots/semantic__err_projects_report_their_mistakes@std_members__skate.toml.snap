@@ -1,0 +1,50 @@
+---
+source: crates/skate-semantics/tests/semantic.rs
+expression: "render_human(&analysis.diagnostics, &program.files, false)"
+input_file: corpus/semantic/err/std_members/skate.toml
+---
+error[E0315]: `items` is a constant, so it can't be changed
+  ╭▸ src/index.sk8:6:5
+  │
+5 │     constant items = [1, 2];
+  │              ───── declared as a constant
+6 │     items.push(3);
+  │     ━━━━━ assigned here
+  │
+  ╰ note: Only a `mutable` binding, and the fields of a value it holds, can be assigned to.
+help: declare it `mutable`
+  ╭╴
+5 -     constant items = [1, 2];
+5 +     mutable items = [1, 2];
+  ╰╴
+
+error[E0325]: `string` has no `self` function or field `trimm`
+  ╭▸ src/index.sk8:8:29
+  │
+8 │     constant trimmed = name.trimm();
+  │                             ━━━━━ not found
+  │
+  ╰ note: What `string` has: `byteLength`, `contains`, `endsWith`, `isEmpty`, `length`, `replace`, `split`, `startsWith`, `toDecimal`, `toInteger`, `toLowerCase`, `toUpperCase`, `trim`.
+help: did you mean `trim`?
+  ╭╴
+8 -     constant trimmed = name.trimm();
+8 +     constant trimmed = name.trim();
+  ╰╴
+
+error[E0325]: `string` has no `self` function or field `shout`
+  ╭▸ src/index.sk8:9:27
+  │
+9 │     constant shout = name.shout();
+  │                           ━━━━━ not found
+  │
+  ├ note: What `string` has: `byteLength`, `contains`, `endsWith`, `isEmpty`, `length`, `replace`, `split`, `startsWith`, `toDecimal`, `toInteger`, `toLowerCase`, `toUpperCase`, `trim`.
+  ╰ help: call one of these, or pass the value to a function of your own: `shout(value)`
+
+error[E0325]: `integer[]` has no `self` function or field `size`
+   ╭▸ src/index.sk8:10:18
+   │
+10 │     return items.size();
+   │                  ━━━━ not found
+   │
+   ├ note: What `integer[]` has: `all`, `any`, `filter`, `find`, `insert`, `isEmpty`, `length`, `map`, `push`, `reduce`, `tryMap`.
+   ╰ help: call one of these, or pass the value to a function of your own: `size(value)`

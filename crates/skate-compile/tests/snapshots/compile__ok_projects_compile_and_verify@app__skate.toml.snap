@@ -3,52 +3,55 @@ source: crates/skate-compile/tests/compile.rs
 expression: "skate_bytecode::disassemble_files(&code, &keep)"
 input_file: corpus/semantic/ok/app/skate.toml
 ---
-global g0 routes = f22
-global g1 items = f23
-global g2 greeting = f24
-global g3 title = f25
-global g4 internal = f26
+global g0 routes = f71
+global g1 items = f72
+global g2 greeting = f73
+global g3 title = f74
+global g4 internal = f75
 
-fn f13 main (src/index.sk8) params=2 captures=0 frame=9
+fn f62 main (src/index.sk8) params=2 captures=0 frame=9
     ; r0=request r1=output r2=user
     0  GetField r3, r0, .path, #1           ; 10:28
-    1  Call r3, f19 findUser                ; 10:21
+    1  Call r3, f68 findUser                ; 10:21
     2  Move r2, r3
     3  IsNull r4, r2
     4  JumpIfFalse r4, -> 12
     5  Move r6, r1                          ; 10:52
-    6  Call r8, f7 Response.notFound        ; 10:64
+    6  Call r8, f20 Response.notFound       ; 10:64
     7  Move r7, r8
-    8  Call r6, f8 send                     ; 10:52
+    8  Call r6, f21 send                    ; 10:52
     9  Move r5, r6
    10  Return r5                            ; 10:45
    11  LoadNull r2
    12  Move r4, r1                          ; 11:5
    13  Move r7, r2                          ; 11:38
-   14  Call r7, f16 page                    ; 11:33
+   14  Call r7, f65 page                    ; 11:33
    15  Move r6, r7
-   16  Call r6, f6 Response.status          ; 11:17
+   16  Call r6, f19 Response.status         ; 11:17
    17  Move r5, r6
-   18  Call r4, f8 send                     ; 11:5
+   18  Call r4, f21 send                    ; 11:5
    19  Move r3, r4
    20  ReturnNull
 
-fn f14 home (src/index.sk8) params=1 captures=0 frame=1 not_compiled
+fn f63 home (src/index.sk8) params=1 captures=0 frame=3
     ; r0=request
-    0  Unreachable
-
-fn f15 about (src/index.sk8) params=1 captures=0 frame=3
-    ; r0=request
-    0  Move r2, r0                          ; 16:54
-    1  Call r2, f14 home                    ; 16:49
+    0  LoadGlobal r2, g0 routes             ; 14:48
+    1  Call r2, f0 length
     2  Move r1, r2
     3  Return r1
 
-fn f16 page (src/index.sk8) params=1 captures=0 frame=14 not_compiled
+fn f64 about (src/index.sk8) params=1 captures=0 frame=3
+    ; r0=request
+    0  Move r2, r0                          ; 16:54
+    1  Call r2, f63 home                    ; 16:49
+    2  Move r1, r2
+    3  Return r1
+
+fn f65 page (src/index.sk8) params=1 captures=0 frame=14 not_compiled
     ; r0=user r1=tested r2=admin r3=tested r4=guest r5=items r6=index r7=item r8=value r9=id r10=address r11=matched r12=admin r13=label
     0  Unreachable
 
-fn f17 isEven (src/index.sk8) params=1 captures=0 frame=6
+fn f66 isEven (src/index.sk8) params=1 captures=0 frame=6
     ; r0=n
     0  LoadInt r3, 0                        ; 39:50
     1  Eq r2, r0, r3                        ; 39:45
@@ -57,11 +60,11 @@ fn f17 isEven (src/index.sk8) params=1 captures=0 frame=6
     4  Jump -> 9                            ; 39:44
     5  LoadInt r5, 1                        ; 39:72
     6  SubS64 r4, r0, r5                    ; 39:68
-    7  Call r4, f18 isOdd                   ; 39:62
+    7  Call r4, f67 isOdd                   ; 39:62
     8  Move r1, r4
     9  Return r1
 
-fn f18 isOdd (src/index.sk8) params=1 captures=0 frame=6
+fn f67 isOdd (src/index.sk8) params=1 captures=0 frame=6
     ; r0=n
     0  LoadInt r3, 0                        ; 40:49
     1  Eq r2, r0, r3                        ; 40:44
@@ -70,43 +73,43 @@ fn f18 isOdd (src/index.sk8) params=1 captures=0 frame=6
     4  Jump -> 9                            ; 40:43
     5  LoadInt r5, 1                        ; 40:73
     6  SubS64 r4, r0, r5                    ; 40:69
-    7  Call r4, f17 isEven                  ; 40:62
+    7  Call r4, f66 isEven                  ; 40:62
     8  Move r1, r4
     9  Return r1
 
-fn f19 findUser (src/lib/users.sk8) params=1 captures=0 frame=2
+fn f68 findUser (src/lib/users.sk8) params=1 captures=0 frame=2
     ; r0=path
     0  LoadNull r1                          ; 3:59
     1  Return r1
 
-fn f20 describe (src/lib/users.sk8) params=1 captures=0 frame=2
+fn f69 describe (src/lib/users.sk8) params=1 captures=0 frame=2
     ; r0=self
     0  GetField r1, r0, .email, #1          ; 5:52
     1  Return r1
 
-fn f21 User.anonymous (src/lib/users.sk8) params=0 captures=0 frame=3
+fn f70 User.anonymous (src/lib/users.sk8) params=0 captures=0 frame=3
     0  LoadInt r1, 0                        ; 7:57
     1  LoadConst r2, ""                     ; 7:67
     2  MakeRecord r0, User, r1              ; 7:51
     3  Return r0
 
-fn f22 routes (src/index.sk8) params=0 captures=0 frame=3
-    0  MakeClosure r1, f14 home             ; 7:20
-    1  MakeClosure r2, f15 about            ; 7:26
+fn f71 routes (src/index.sk8) params=0 captures=0 frame=3
+    0  MakeClosure r1, f63 home             ; 7:20
+    1  MakeClosure r2, f64 about            ; 7:26
     2  MakeArray r0, r1, 2                  ; 7:19
     3  Return r0
 
-fn f23 items (src/index.sk8) params=0 captures=0 frame=2
+fn f72 items (src/index.sk8) params=0 captures=0 frame=2
     0  MakeArray r0, r1, 0                  ; 42:18
     1  Return r0
 
-fn f24 greeting (src/index.sk8) params=0 captures=0 frame=1
+fn f73 greeting (src/index.sk8) params=0 captures=0 frame=1
     0  LoadConst r0, "Hello"                ; 37:21
     1  Return r0
 
-fn f25 title (src/index.sk8) params=0 captures=0 frame=0 not_compiled
+fn f74 title (src/index.sk8) params=0 captures=0 frame=0 not_compiled
     0  Unreachable
 
-fn f26 internal (src/lib/users.sk8) params=0 captures=0 frame=1
+fn f75 internal (src/lib/users.sk8) params=0 captures=0 frame=1
     0  LoadInt r0, 1                        ; 9:21
     1  Return r0
