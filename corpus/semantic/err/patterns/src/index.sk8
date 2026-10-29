@@ -49,3 +49,10 @@ constant nameless = (payment: Payment): string => match (payment) {
     Cash => 'cash',
     Transfer => 'transfer',
 };
+
+// `==` with a literal the union doesn't have is never true either.
+type Role = 'admin' | 'member';
+constant misspelt = (role: Role): boolean => role == 'admn';
+constant reversed = (role: Role): boolean => 'owner' != role;
+constant overlapping = (role: Role, other: 'member' | 'guest'): boolean => role == other;
+constant plain = (role: Role, text: string): boolean => role == text;

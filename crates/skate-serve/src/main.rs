@@ -184,7 +184,13 @@ struct Program {
 }
 
 impl Handler for Program {
-    fn handle(&self, request: Request, reply: Reply) {
+    fn handle(&self, request: Request, mut reply: Reply) {
+        // Only methods `Method` names reach `main` (RFC 9110: 501 for
+        // a method the server doesn't recognise).
+        if !skate_std::http::METHODS.contains(&request.method.as_str()) {
+            reply.send(Response::text(501, "Not Implemented\n"));
+            return;
+        }
         let mut session = self.loaded.session(self.limits);
         let value = skate_std::http::request(
             session.vm(),

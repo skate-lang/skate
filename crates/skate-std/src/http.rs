@@ -8,6 +8,11 @@ use skate_vm::{Args, Key, Location, Trap, Value, Vm};
 
 use crate::{Natives, panic, wrong};
 
+/// The methods `Method` allows; the server answers any other with 501.
+pub const METHODS: &[&str] = &[
+    "GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "QUERY",
+];
+
 pub(crate) const NATIVES: Natives = &[
     ("@skate.http.Response.html", response_html),
     ("@skate.http.Response.json", response_json),

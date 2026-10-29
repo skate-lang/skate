@@ -2,8 +2,12 @@
 
 import @skate.html [Html];
 
+// The methods a request can have: `QUERY` (a `GET` with a body) is
+// still a draft. The server answers any other method with 501.
+export type Method = 'GET' | 'HEAD' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'OPTIONS' | 'QUERY';
+
 export type Request = {
-    method: string,
+    method: Method,
     path: string,
     query: Map<string, string>,
     headers: Map<string, string>,

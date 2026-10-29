@@ -2320,7 +2320,44 @@ impl Checker<'_> {
                 let incomparable = types
                     .incomparable_part(lt)
                     .or_else(|| types.incomparable_part(rt));
-                if let Some(part) = incomparable.filter(|_| related) {
+                // Two sets of literals with none in common (`role ==
+                // 'admn'` for `'admin' | 'member'`): related once widened
+                // to `string`, but never equal.
+                // A literal outside the other side's union is typed as
+                // its kind (`string`); its value is what's compared.
+                let literals = |types: &mut crate::types::Types,
+                                value: &Expr|
+                 -> Option<Vec<TypeId>> {
+                    if let ExprKind::Const(Const::String(text)) = &value.kind {
+                        return Some(vec![
+                            types.intern(TypeKind::Literal(Lit::String(text.clone()))),
+                        ]);
+                    }
+                    let members = types.members(value.ty);
+                    members
+                        .iter()
+                        .all(|&m| matches!(types.kind(m), TypeKind::Literal(_) | TypeKind::Null))
+                        .then_some(members)
+                };
+                let disjoint = match (literals(types, &left_value), literals(types, &right_value)) {
+                    (Some(l), Some(r)) => !l.iter().any(|m| r.contains(m)),
+                    _ => false,
+                };
+                if disjoint && related {
+                    // Point at the literal side: `'admn'` in `role == 'admn'`.
+                    let (narrow, wide, at) = if matches!(right_value.kind, ExprKind::Const(_)) {
+                        (&right, lt, trimmed_range(&right))
+                    } else {
+                        (&left, rt, trimmed_range(&left))
+                    };
+                    let (pattern, found) = (
+                        narrow.text().to_string().trim().to_string(),
+                        types.display(wide),
+                    );
+                    self.analysis
+                        .diagnostics
+                        .push(errors::impossible_test(file, at, &pattern, &found));
+                } else if let Some(part) = incomparable.filter(|_| related) {
                     let (whole, part) = (types.display(lt), types.display(part));
                     self.analysis.diagnostics.push(errors::not_comparable(
                         file,

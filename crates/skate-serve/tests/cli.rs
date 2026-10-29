@@ -78,8 +78,13 @@ impl Server {
 
     /// A GET with extra header lines (each ending in `\r\n`).
     fn get_with(&self, target: &str, headers: &str) -> (u16, String) {
-        let request =
-            format!("GET {target} HTTP/1.1\r\nHost: test\r\n{headers}Connection: close\r\n\r\n");
+        self.request("GET", target, headers)
+    }
+
+    fn request(&self, method: &str, target: &str, headers: &str) -> (u16, String) {
+        let request = format!(
+            "{method} {target} HTTP/1.1\r\nHost: test\r\n{headers}Connection: close\r\n\r\n"
+        );
         let mut response = String::new();
         if let Some(address) = self.address.strip_prefix("http://") {
             let mut stream = std::net::TcpStream::connect(address).unwrap();
@@ -242,6 +247,12 @@ fn main_answers_each_request() {
     );
     assert_eq!(server.get("/created"), (201, String::new()));
     assert_eq!(server.get("/missing"), (404, "Not Found\n".to_string()));
+    // A method `Method` doesn't name never reaches `main`.
+    assert_eq!(
+        server.request("TRACE", "/", ""),
+        (501, "Not Implemented\n".to_string())
+    );
+    assert_eq!(server.request("QUERY", "/created", "").0, 201);
 
     // Nothing sent, or stopped before sending: 500, and the log says why.
     assert_eq!(server.get("/silent").0, 500);
