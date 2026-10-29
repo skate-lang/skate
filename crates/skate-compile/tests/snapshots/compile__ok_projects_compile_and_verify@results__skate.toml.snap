@@ -3,19 +3,19 @@ source: crates/skate-compile/tests/compile.rs
 expression: "skate_bytecode::disassemble_files(&code, &keep)"
 input_file: corpus/semantic/ok/results/skate.toml
 ---
-global g0 settings = f91
+global g0 settings = f93
 
-fn f77 message (src/index.sk8) params=1 captures=0 frame=2
+fn f79 message (src/index.sk8) params=1 captures=0 frame=2
     ; r0=self
     0  LoadConst r1, "not found"            ; 4:48
     1  Return r1
 
-fn f78 message (src/index.sk8) params=1 captures=0 frame=2
+fn f80 message (src/index.sk8) params=1 captures=0 frame=2
     ; r0=self
     0  LoadConst r1, "invalid"              ; 6:47
     1  Return r1
 
-fn f79 find (src/index.sk8) params=1 captures=0 frame=7
+fn f81 find (src/index.sk8) params=1 captures=0 frame=7
     ; r0=id
     0  LoadInt r2, 0                        ; 10:36
     1  CmpS64 r1, r0, r2, <                 ; 10:31
@@ -31,7 +31,7 @@ fn f79 find (src/index.sk8) params=1 captures=0 frame=7
    11  MakeOk r1, r2                        ; 11:12
    12  Return r1
 
-fn f80 check (src/index.sk8) params=1 captures=0 frame=8
+fn f82 check (src/index.sk8) params=1 captures=0 frame=8
     ; r0=user
     0  GetField r2, r0, .name, #1           ; 15:9
     1  LoadConst r3, ""                     ; 15:22
@@ -45,10 +45,10 @@ fn f80 check (src/index.sk8) params=1 captures=0 frame=8
     9  MakeOk r1, r0                        ; 18:12
    10  Return r1
 
-fn f81 load (src/index.sk8) params=1 captures=0 frame=9
+fn f83 load (src/index.sk8) params=1 captures=0 frame=9
     ; r0=id r1=result r2=user r3=result r4=checked
     0  Move r5, r0                          ; 22:30
-    1  Call r5, f79 find                    ; 22:25
+    1  Call r5, f81 find                    ; 22:25
     2  Move r1, r5
     3  IsFailure r6, r1                     ; 22:21
     4  JumpIfFalse r6, -> 9
@@ -58,7 +58,7 @@ fn f81 load (src/index.sk8) params=1 captures=0 frame=9
     8  Return r7
     9  UnwrapOk r2, r1
    10  Move r5, r2                          ; 23:34
-   11  Call r5, f80 check                   ; 23:28
+   11  Call r5, f82 check                   ; 23:28
    12  Move r3, r5
    13  IsFailure r6, r3                     ; 23:24
    14  JumpIfFalse r6, -> 19
@@ -70,10 +70,10 @@ fn f81 load (src/index.sk8) params=1 captures=0 frame=9
    20  MakeOk r5, r4                        ; 24:12
    21  Return r5
 
-fn f82 name (src/index.sk8) params=1 captures=0 frame=6
+fn f84 name (src/index.sk8) params=1 captures=0 frame=6
     ; r0=id r1=result r2=user
     0  Move r3, r0                          ; 28:26
-    1  Call r3, f79 find                    ; 28:21
+    1  Call r3, f81 find                    ; 28:21
     2  Move r1, r3
     3  IsFailure r4, r1
     4  JumpIfFalse r4, -> 9
@@ -85,14 +85,14 @@ fn f82 name (src/index.sk8) params=1 captures=0 frame=6
    10  GetField r3, r2, .name, #1           ; 29:12
    11  Return r3
 
-fn f83 fallback (src/index.sk8) params=1 captures=0 frame=8
+fn f85 fallback (src/index.sk8) params=1 captures=0 frame=8
     ; r0=id r1=result
     0  Move r3, r0                          ; 34:17
-    1  Call r3, f79 find                    ; 34:12
+    1  Call r3, f81 find                    ; 34:12
     2  Move r1, r3
     3  IsFailure r4, r1
     4  JumpIfFalse r4, -> 11
-    5  MakeClosure r6, f89 fallback#1       ; 34:27
+    5  MakeClosure r6, f91 fallback#1       ; 34:27
     6  Move r5, r6
     7  UnwrapFailure r7, r1                 ; 34:12
     8  CallClosure r5, r7, 1
@@ -101,14 +101,14 @@ fn f83 fallback (src/index.sk8) params=1 captures=0 frame=8
    11  UnwrapOk r2, r1
    12  Return r2
 
-fn f84 translated (src/index.sk8) params=1 captures=0 frame=8
+fn f86 translated (src/index.sk8) params=1 captures=0 frame=8
     ; r0=id r1=result
     0  Move r3, r0                          ; 38:34
-    1  Call r3, f79 find                    ; 38:29
+    1  Call r3, f81 find                    ; 38:29
     2  Move r1, r3
     3  IsFailure r4, r1
     4  JumpIfFalse r4, -> 12
-    5  MakeClosure r6, f90 translated#1     ; 38:44
+    5  MakeClosure r6, f92 translated#1     ; 38:44
     6  Move r5, r6
     7  UnwrapFailure r7, r1                 ; 38:29
     8  CallClosure r5, r7, 1
@@ -118,10 +118,10 @@ fn f84 translated (src/index.sk8) params=1 captures=0 frame=8
    12  Move r2, r1
    13  Return r2
 
-fn f85 describe (src/index.sk8) params=1 captures=0 frame=13
+fn f87 describe (src/index.sk8) params=1 captures=0 frame=13
     ; r0=id r1=matched r2=user r3=missing
     0  Move r5, r0                          ; 40:58
-    1  Call r5, f79 find                    ; 40:53
+    1  Call r5, f81 find                    ; 40:53
     2  Move r1, r5
     3  IsFailure r7, r1                     ; 40:46
     4  LoadBool r6, false
@@ -140,20 +140,20 @@ fn f85 describe (src/index.sk8) params=1 captures=0 frame=13
    17  JumpIfFalse r9, -> 23
    18  UnwrapFailure r3, r1
    19  Move r12, r3                         ; 42:26
-   20  Call r12, f77 message
+   20  Call r12, f79 message
    21  Move r4, r12
    22  Jump -> 24                           ; 40:46
    23  Unreachable
    24  Return r4
 
-fn f86 loop (src/index.sk8) params=1 captures=0 frame=6
+fn f88 loop (src/index.sk8) params=1 captures=0 frame=6
     ; r0=ids r1=count r2=result r3=user
     0  LoadInt r1, 0                        ; 46:21
     1  LoadInt r5, 10                       ; 47:20
     2  CmpS64 r4, r1, r5, <                 ; 47:12
     3  JumpIfFalse r4, -> 16
     4  Copy r4, r1                          ; 48:30
-    5  Call r4, f79 find                    ; 48:25
+    5  Call r4, f81 find                    ; 48:25
     6  Move r2, r4
     7  IsFailure r5, r2
     8  JumpIfFalse r5, -> 12
@@ -167,10 +167,10 @@ fn f86 loop (src/index.sk8) params=1 captures=0 frame=6
    16  Move r4, r1                          ; 51:12
    17  Return r4
 
-fn f87 panicking (src/index.sk8) params=1 captures=0 frame=6
+fn f89 panicking (src/index.sk8) params=1 captures=0 frame=6
     ; r0=id r1=result
     0  Move r3, r0                          ; 54:50
-    1  Call r3, f79 find                    ; 54:45
+    1  Call r3, f81 find                    ; 54:45
     2  Move r1, r3
     3  IsFailure r4, r1
     4  JumpIfFalse r4, -> 8
@@ -180,30 +180,30 @@ fn f87 panicking (src/index.sk8) params=1 captures=0 frame=6
     8  UnwrapOk r2, r1
     9  Return r2
 
-fn f88 simple (src/index.sk8) params=0 captures=0 frame=3
+fn f90 simple (src/index.sk8) params=0 captures=0 frame=3
     0  LoadConst r2, "nope"                 ; 56:90
     1  MakeRecord r1, SimpleError, r2       ; 56:75
     2  MakeFailure r0, r1, site 56:55       ; 56:55
     3  Return r0
 
-fn f89 fallback#1 (src/index.sk8) params=1 captures=0 frame=4
+fn f91 fallback#1 (src/index.sk8) params=1 captures=0 frame=4
     ; r0=error
     0  LoadInt r2, 0                        ; 34:49
     1  LoadConst r3, "guest"                ; 34:58
     2  MakeRecord r1, User, r2              ; 34:43
     3  Return r1
 
-fn f90 translated#1 (src/index.sk8) params=1 captures=0 frame=4
+fn f92 translated#1 (src/index.sk8) params=1 captures=0 frame=4
     ; r0=error
     0  LoadConst r3, "id"                   ; 38:80
     1  MakeRecord r2, Invalid, r3           ; 38:71
     2  MakeFailure r1, r2, site 38:55       ; 38:55
     3  Return r1
 
-fn f91 settings (src/index.sk8) params=0 captures=0 frame=6
+fn f93 settings (src/index.sk8) params=0 captures=0 frame=6
     ; r0=result
     0  LoadInt r2, 1                        ; 58:30
-    1  Call r2, f79 find                    ; 58:25
+    1  Call r2, f81 find                    ; 58:25
     2  Move r0, r2
     3  IsFailure r3, r0                     ; 58:21
     4  JumpIfFalse r3, -> 9

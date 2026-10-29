@@ -1,4 +1,4 @@
-import @skate.sql [sql, Database, DatabaseError, QueryError];
+import @skate.sql [sql, Database, DatabaseError, QueryError, RowCountError];
 import @skate.errors [ConfigurationError, ConnectError, DecodeError];
 import @skate.test [describe, it, assert, assertEqual];
 import index [Product, setUp, cheaperThan];
@@ -7,12 +7,16 @@ constant memory = (): Database => Database.configure('sqlite::memory:') ?? panic
 
 // What a result says: its value, or its error's message.
 constant said = (
-    result: Result<string, ConfigurationError | ConnectError | QueryError | DecodeError>,
+    result: Result<
+        string,
+        ConfigurationError | ConnectError | QueryError | RowCountError | DecodeError,
+    >,
 ): string => result.catch((error) => ok(
     match (error) {
         e: ConfigurationError => e.message(),
         e: ConnectError => e.message(),
         e: QueryError => e.message(),
+        e: RowCountError => e.message(),
         e: DecodeError => e.message(),
     },
 ));
@@ -27,9 +31,9 @@ constant connected = (db: Database): Result<string, ConnectError> => {
     return ok('connected');
 };
 
-constant counted = (db: Database): Result<string, DatabaseError | DecodeError> => {
+constant counted = (db: Database): Result<string, DatabaseError | RowCountError | DecodeError> => {
     constant count = try db.one(integer, sql`SELECT count(*) FROM products`);
-    return ok(`{count ?? 0} products`);
+    return ok(`{count} products`);
 };
 
 describe('configure', () => {
@@ -87,7 +91,28 @@ describe('queries', () => {
         setUp(db) ?? panic('set up');
         constant done = db.execute(sql`UPDATE products SET note = {'sold out'}`) ?? panic('update');
         assertEqual(done.affectedRows, 2);
-        assertEqual(done.lastInsertId, 2);
+    });
+    it('reads back an inserted row with RETURNING', () => {
+        constant db = memory();
+        db.execute(
+            sql`CREATE TABLE users (
+                id TEXT PRIMARY KEY DEFAULT ('user-' || 1),
+                name TEXT NOT NULL,
+                role TEXT NOT NULL DEFAULT 'member'
+            )`,
+        ) ??
+            panic('create');
+        type User = { id: string, name: string, role: string };
+        constant user = db.one(User, sql`INSERT INTO users (name) VALUES ({'Ada'}) RETURNING *`) ??
+            panic('insert');
+        assertEqual(user, User({ id: 'user-1', name: 'Ada', role: 'member' }));
+    });
+    it('gives null from oneOrNull for no rows', () => {
+        constant db = memory();
+        setUp(db) ?? panic('set up');
+        constant found = db.oneOrNull(Product, sql`SELECT * FROM products WHERE id = {99}`) ??
+            panic('query');
+        assertEqual(found, null);
     });
     it('starts each test with an empty memory database', () => {
         constant db = memory();
@@ -115,8 +140,14 @@ describe('mismatches', () => {
         constant rows = try db.all(Product, sql`SELECT id, name FROM products`);
         return ok('decoded');
     };
-    constant tooMany = (db: Database): Result<string, DatabaseError | DecodeError> => {
-        constant row = try db.one(Product, sql`SELECT * FROM products`);
+    constant tooMany = (
+        db: Database,
+    ): Result<string, DatabaseError | RowCountError | DecodeError> => {
+        constant row = try db.oneOrNull(Product, sql`SELECT * FROM products`);
+        return ok('one');
+    };
+    constant none = (db: Database): Result<string, DatabaseError | RowCountError | DecodeError> => {
+        constant row = try db.one(Product, sql`SELECT * FROM products WHERE id = {99}`);
         return ok('one');
     };
     it('names the column and the types', () => {
@@ -127,7 +158,8 @@ describe('mismatches', () => {
             said(missingColumn(db)),
             '`price` should be `decimal`, but it\'s no such column',
         );
-        assertEqual(said(tooMany(db)), '`one` expects at most one row; the query returned 2');
+        assertEqual(said(tooMany(db)), 'expected at most one row; the query returned 2 rows');
+        assertEqual(said(none(db)), 'expected exactly one row; the query returned 0 rows');
     });
     it('reports SQL the database refuses', () => {
         constant db = memory();

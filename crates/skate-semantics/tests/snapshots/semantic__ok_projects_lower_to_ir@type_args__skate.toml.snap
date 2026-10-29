@@ -3,30 +3,30 @@ source: crates/skate-semantics/tests/semantic.rs
 expression: ir
 input_file: corpus/semantic/ok/type_args/skate.toml
 ---
-dispatch r0 Error.message: SimpleError => f19, OutOfRange => f20, MissingKey => f21, IndexOutOfRange => f22, InvalidNumber => f23, ConfigurationError => f24, ConnectError => f25, DecodeError => f26, QueryError => f53
+dispatch r0 Error.message: SimpleError => f19, OutOfRange => f20, MissingKey => f21, IndexOutOfRange => f22, InvalidNumber => f23, ConfigurationError => f24, ConnectError => f25, DecodeError => f26, QueryError => f53, RowCountError => f54
 
-fn f77 emptyList($Item%0: type): $Item[] {
+fn f79 emptyList($Item%0: type): $Item[] {
     return []: $Item[]
 }
 
-fn f78 firstRow(store%0: Store, $Row%1: type): $Row | null {
-    return call f80(store%0, type $Row, "first")
+fn f80 firstRow(store%0: Store, $Row%1: type): $Row | null {
+    return call f82(store%0, type $Row, "first")
 }
 
-fn f79 run(store%0: Store): void {
-    let names%1: string[] = call f77(type string)
-    let groups%2: string[][] = call f77(type string[])
-    let maybe%3: (User | null)[] = call f77(type User | null)
-    let user%4: User | null = call f80(store%0, type User, "ada")
-    let users%5: User[] = call f81(store%0, type User)
-    let rows%6: Row[] = call f81(store%0, type Row)
-    let first%7: User | null = call f78(store%0, type User)
+fn f81 run(store%0: Store): void {
+    let names%1: string[] = call f79(type string)
+    let groups%2: string[][] = call f79(type string[])
+    let maybe%3: (User | null)[] = call f79(type User | null)
+    let user%4: User | null = call f82(store%0, type User, "ada")
+    let users%5: User[] = call f83(store%0, type User)
+    let rows%6: Row[] = call f83(store%0, type Row)
+    let first%7: User | null = call f80(store%0, type User)
 }
 
-fn f80 one(self%0: Store, $Row%1: type, key%2: string): $Row | null {
+fn f82 one(self%0: Store, $Row%1: type, key%2: string): $Row | null {
     return coerce(null to $Row | null)
 }
 
-fn f81 all(self%0: Store, $Row%1: type): $Row[] {
+fn f83 all(self%0: Store, $Row%1: type): $Row[] {
     return []: $Row[]
 }

@@ -19,8 +19,15 @@ export constant message = (self: QueryError): string => native;
 // What running a query can fail with.
 export type DatabaseError = ConnectError | QueryError;
 
-// What `execute` changed.
-export type Executed = { affectedRows: integer, lastInsertId: integer };
+// `one` or `oneOrNull` got a number of rows it doesn't accept:
+// `expected` is "exactly one" or "at most one".
+export type RowCountError extends Error = { expected: string, actual: integer, query: string };
+export constant message = (self: RowCountError): string => native;
+
+// What `execute` changed. For generated values (an id, defaults), add
+// `RETURNING` and run the query with `one` or `all` instead:
+// `db.one(User, sql`INSERT INTO users (name) VALUES ({name}) RETURNING *`)`.
+export type Executed = { affectedRows: integer };
 
 // A database by URL, its scheme naming the driver: `'sqlite:./data.db'`,
 // or `'sqlite::memory:'` for a private database each request or test
@@ -30,7 +37,8 @@ export constant Database.configure = (url: string): Result<Database, Configurati
 // Connects now, rather than on the first query; again does nothing.
 export constant connect = (self: Database): Result<void, ConnectError> => native;
 
-// Runs a query that returns no rows: `INSERT`, `UPDATE`, `CREATE TABLE`.
+// Runs a query for what it changes: `INSERT`, `UPDATE`, `CREATE TABLE`.
+// Any rows it returns are dropped.
 export constant execute = (self: Database, query: Sql): Result<Executed, DatabaseError> => native;
 
 // Every row, each read as a `$Row`: a record type's fields from the
@@ -41,9 +49,18 @@ export constant all = (
     query: Sql,
 ): Result<$Row[], DatabaseError | DecodeError> => native;
 
-// The one row, or `null` for none; more than one is a `QueryError`.
+// The only row; none or more than one is a `RowCountError`. Reads back
+// what an `INSERT … RETURNING *` wrote, including defaults (`RETURNING`
+// doesn't see changes made by `AFTER` triggers).
 export constant one = (
     self: Database,
     $Row: type extends Data,
     query: Sql,
-): Result<$Row | null, DatabaseError | DecodeError> => native;
+): Result<$Row, DatabaseError | RowCountError | DecodeError> => native;
+
+// The only row, or `null` for none; more than one is a `RowCountError`.
+export constant oneOrNull = (
+    self: Database,
+    $Row: type extends Data,
+    query: Sql,
+): Result<$Row | null, DatabaseError | RowCountError | DecodeError> => native;

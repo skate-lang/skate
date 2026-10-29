@@ -28,7 +28,9 @@ pub(crate) const NATIVES: Natives = &[
     ("@skate.sql.Database.execute", execute),
     ("@skate.sql.Database.all", all),
     ("@skate.sql.Database.one", one),
+    ("@skate.sql.Database.oneOrNull", one_or_null),
     ("@skate.sql.QueryError.message", query_error_message),
+    ("@skate.sql.RowCountError.message", row_count_error_message),
 ];
 
 /// The drivers there are, for the error that names an unknown one.
@@ -260,20 +262,14 @@ fn execute(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
         Err(failure) => return Ok(failure),
     };
     let ran = with_connection(vm, &resource, |connection| {
-        connection
-            .execute(&text, rusqlite::params_from_iter(values.iter()))
-            .map(|affected| (affected, connection.last_insert_rowid()))
+        connection.execute(&text, rusqlite::params_from_iter(values.iter()))
     });
     match ran {
         Err(failure) => Ok(failure),
         Ok(Err(error)) => sqlite_failure(vm, error, &text),
-        Ok(Ok((affected, last))) => Ok(vm.std_record(
-            "Executed",
-            &[
-                ("affectedRows", Value::Int(affected as i64)),
-                ("lastInsertId", Value::Int(last)),
-            ],
-        )),
+        Ok(Ok(affected)) => {
+            Ok(vm.std_record("Executed", &[("affectedRows", Value::Int(affected as i64))]))
+        }
     }
 }
 
@@ -334,22 +330,40 @@ fn all(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
 }
 
 fn one(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    single(vm, args, false)
+}
+
+fn one_or_null(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    single(vm, args, true)
+}
+
+/// The query's only row; none is `null` if `none_is_null`, otherwise a
+/// failed `RowCountError`, as is more than one.
+fn single(vm: &Vm<'_>, args: Args, none_is_null: bool) -> Result<Value, Trap> {
     let (names, found, text) = match rows(vm, args)? {
         Ok(rows) => rows,
         Err(failure) => return Ok(failure),
     };
     let ty = row_type(vm, args)?;
     match found.as_slice() {
-        [] => Ok(Value::Null),
+        [] if none_is_null => Ok(Value::Null),
         [row] => Ok(decode_row(vm, &ty, &names, row).unwrap_or_else(|failure| failure)),
-        rows => Ok(query_error(
-            vm,
-            &format!(
-                "`one` expects at most one row; the query returned {}",
-                rows.len()
-            ),
-            &text,
-        )),
+        rows => {
+            let expected = if none_is_null {
+                "at most one"
+            } else {
+                "exactly one"
+            };
+            let error = vm.std_record(
+                "RowCountError",
+                &[
+                    ("expected", Value::str(expected)),
+                    ("actual", Value::Int(rows.len() as i64)),
+                    ("query", Value::str(text)),
+                ],
+            );
+            Ok(Value::failure(error, Vec::new()))
+        }
     }
 }
 
@@ -480,4 +494,14 @@ fn decode(ty: &TypeDesc, column: &SqlValue) -> Option<Value> {
 fn query_error_message(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let error = vm.arg(args, 0);
     Ok(Value::str(vm.field(error, "reason").as_str()))
+}
+
+fn row_count_error_message(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let error = vm.arg(args, 0);
+    let expected = vm.field(error, "expected").as_str().to_string();
+    let actual = vm.field(error, "actual").as_int();
+    let rows = if actual == 1 { "row" } else { "rows" };
+    Ok(Value::str(format!(
+        "expected {expected} row; the query returned {actual} {rows}"
+    )))
 }

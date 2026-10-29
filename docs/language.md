@@ -147,7 +147,7 @@ type Page<$Item> = { items: $Item[], total: integer };
 
 - **`Data`** means plain data that can be decoded and encoded automatically: numbers, strings, booleans, literal types, `null`, and arrays, tuples, unions and records of those. It's a property every such type has without declaring it, used as a constraint (`$Row: type extends Data`); a type with a function, `Map`, `Set`, `Iterator` or handle anywhere inside isn't `Data`. **`Secret<$Value>`** can be decoded but is never encoded, and is redacted in logs. `==` is always structural, including the runtime type tag.
 - **Resource handles** (`Database`, `Logger`, …) are opaque standard-library types. Copying one shares the resource, and they're lazy (§13).
-- **Databases:** `Database.configure('sqlite:./data.db')` does no I/O (an unknown driver is a `ConfigurationError`); the first query of a request connects (or `db.connect()` does it up front), and the connection is released when the request or test ends. `'sqlite::memory:'` is a private database that each request or test starts empty. `db.execute(query)` gives `{ affectedRows, lastInsertId }`; `db.all(Row, query)` and `db.one(Row, query)` read each row as a `Row`: a record type's fields from the columns of the same names (other columns are ignored), or the one column for a plain type (`db.one(integer, sql`SELECT count(*) …`)`). A column that doesn't fit is a `DecodeError` naming it; nothing is half-filled. A `decimal` is stored as text.
+- **Databases:** `Database.configure('sqlite:./data.db')` does no I/O (an unknown driver is a `ConfigurationError`); the first query of a request connects (or `db.connect()` does it up front), and the connection is released when the request or test ends. `'sqlite::memory:'` is a private database that each request or test starts empty. `db.execute(query)` gives `{ affectedRows }`; `db.all(Row, query)`, `db.one(Row, query)` and `db.oneOrNull(Row, query)` read each row as a `Row`: a record type's fields from the columns of the same names (other columns are ignored), or the one column for a plain type (`db.one(integer, sql`SELECT count(*) …`)`). `one` needs exactly one row and `oneOrNull` at most one (giving `null` for none); otherwise it's a `RowCountError`. Generated values come back through `RETURNING`, not a last-insert id: `db.one(User, sql`INSERT INTO users (name) VALUES ({name}) RETURNING *`)` gives the whole row, defaults included. A column that doesn't fit is a `DecodeError` naming it; nothing is half-filled. A `decimal` is stored as text.
 
 ## 6. Functions
 
@@ -206,7 +206,7 @@ for (constant order in orders) {
 
 ```sk8
 export constant loadUser = (db: Database, id: Id<User>): Result<User, NotFound | DatabaseError> => {
-    constant user = try db.one(User, sql`SELECT * FROM users WHERE id = {id}`);
+    constant user = try db.oneOrNull(User, sql`SELECT * FROM users WHERE id = {id}`);
     return ok(user ?? fail NotFound({ id }));
 };
 constant user = try loadUser(db, id);                                     // pass the failure on
