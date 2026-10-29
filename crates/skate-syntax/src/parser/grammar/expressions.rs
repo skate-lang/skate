@@ -584,11 +584,11 @@ fn empty_index(p: &mut Parser<'_>, name: Option<&str>) {
     let label = name.unwrap_or("items");
     let note = if p.nth(1) == EQ {
         format!(
-            "`{label}[] = value` is PHP's way to append. Skate arrays are values, so build a new one: `{label} = [...{label}, value];`."
+            "`{label}[] = value` is PHP's way to append. Skate's is `{label}.push(value);`, on a `mutable` binding."
         )
     } else if name.is_some_and(|name| name.starts_with(|c: char| c.is_ascii_uppercase())) {
         format!(
-            "`{label}[]` is a type. A type can stand in for a value only as an argument: `db.all({label}[], query)`."
+            "`{label}[]` is a type. A type can stand in for a value only as an argument to a function that takes one, such as `db.all({label}, query)`."
         )
     } else {
         format!("Put the index or key between the brackets: `{label}[0]`, `{label}['key']`.")
