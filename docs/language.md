@@ -292,13 +292,15 @@ export constant main = (request: Request, output: Output): void => {
 import @skate.test [describe, it, assertEqual];
 
 describe('users', () => {
-    it('normalizes email', (context) => {
+    it('normalizes email', () => {
         assertEqual(normalizeEmail(' Ann@Example.com '), 'ann@example.com');
     });
 });
 ```
 
 Test files end in `.test.sk8`. Their top level may contain calls as well as declarations. A failed assertion panics and fails that test, and `assert` shows the values of its sub-expressions.
+
+A test builds what it needs: there's no test context handed to it. For a database, `Database.configure('sqlite::memory:')` gives each test a fresh, private one, and shared setup (the schema, a context for calling handlers) lives in ordinary helper functions.
 
 ## 16. Tooling and diagnostics
 
@@ -355,4 +357,4 @@ Test files end in `.test.sk8`. Their top level may contain calls as well as decl
 
 **Provisional** (may change once real Skate code exists): errors as values; `try` for passing failures on; `fail`; `else if`; `string` as `Text<{}>`; what a hole does depending on its value's type; fractional literals defaulting to `decimal`; unions of a single primitive kind; operator hooks that can't fail; named arguments only on direct calls; automatic `Data`; no shadowing; nominal records with structural unions; the `tryMap` family; the concurrency model.
 
-**Not designed yet:** the request pipeline (handler shape, router, middleware, sessions); how tests get an isolated database; project initialisation; hooks for types you don't own; stored data that no longer decodes after a reload; WebSockets, server-sent events and background jobs; running a file as a script (`skate run`); compiled mode's memory model; calling native libraries. [`planned-features.md`](planned-features.md) lists what's planned and what's being considered.
+**Not designed yet:** the request pipeline (handler shape, router, middleware, sessions); project initialisation; hooks for types you don't own; stored data that no longer decodes after a reload; WebSockets, server-sent events and background jobs; running a file as a script (`skate run`); compiled mode's memory model; calling native libraries. [`planned-features.md`](planned-features.md) lists what's planned and what's being considered.
