@@ -125,7 +125,7 @@ fn diagnostics_formatting_definition_and_symbols() {
     client.notify("initialized", json!({}));
 
     // An unknown name, in an unsaved buffer.
-    let text = "import lib.helpers [helper];\n\nconstant   a = helper() + missing;\n";
+    let text = "import lib.helpers [helper];\n\nexport constant   a = helper() + missing;\n";
     client.notify(
         "textDocument/didOpen",
         json!({ "textDocument": { "uri": uri, "languageId": "skate", "version": 1, "text": text } }),
@@ -135,11 +135,11 @@ fn diagnostics_formatting_definition_and_symbols() {
     assert_eq!(diagnostics[0]["code"], "E0206");
     assert_eq!(
         diagnostics[0]["range"]["start"],
-        json!({ "line": 2, "character": 26 })
+        json!({ "line": 2, "character": 33 })
     );
 
     // Fixing it clears the diagnostics.
-    let fixed = "import lib.helpers [helper];\n\nconstant   a = helper() + 1;\n";
+    let fixed = "import lib.helpers [helper];\n\nexport constant   a = helper() + 1;\n";
     client.notify(
         "textDocument/didChange",
         json!({ "textDocument": { "uri": uri, "version": 2 }, "contentChanges": [{ "text": fixed }] }),
@@ -153,13 +153,13 @@ fn diagnostics_formatting_definition_and_symbols() {
     );
     assert_eq!(
         edits[0]["newText"],
-        "import lib.helpers [helper];\n\nconstant a = helper() + 1;\n"
+        "import lib.helpers [helper];\n\nexport constant a = helper() + 1;\n"
     );
 
     // Go to definition on `helper(` jumps to the other file.
     let definition = client.request(
         "textDocument/definition",
-        json!({ "textDocument": { "uri": uri }, "position": { "line": 2, "character": 16 } }),
+        json!({ "textDocument": { "uri": uri }, "position": { "line": 2, "character": 23 } }),
     );
     assert_eq!(definition["uri"], helpers_uri);
     assert_eq!(
@@ -171,14 +171,31 @@ fn diagnostics_formatting_definition_and_symbols() {
     // declared name.
     let hover = client.request(
         "textDocument/hover",
-        json!({ "textDocument": { "uri": uri }, "position": { "line": 2, "character": 16 } }),
+        json!({ "textDocument": { "uri": uri }, "position": { "line": 2, "character": 23 } }),
     );
     assert_eq!(hover["contents"]["value"], "```skate\ninteger\n```");
     let hover = client.request(
         "textDocument/hover",
-        json!({ "textDocument": { "uri": uri }, "position": { "line": 2, "character": 11 } }),
+        json!({ "textDocument": { "uri": uri }, "position": { "line": 2, "character": 18 } }),
     );
     assert_eq!(hover["contents"]["value"], "```skate\ninteger\n```");
+
+    // Lint warnings show too, once the file has no errors: an unused
+    // import.
+    let unused = "import lib.helpers [helper];\n\nexport constant a = 1;\n";
+    client.notify(
+        "textDocument/didChange",
+        json!({ "textDocument": { "uri": uri, "version": 3 }, "contentChanges": [{ "text": unused }] }),
+    );
+    let diagnostics = client.diagnostics_for(&uri);
+    assert_eq!(diagnostics.len(), 1, "{diagnostics:#?}");
+    assert_eq!(diagnostics[0]["code"], "L0001");
+    assert_eq!(diagnostics[0]["severity"], 2);
+    client.notify(
+        "textDocument/didChange",
+        json!({ "textDocument": { "uri": uri, "version": 4 }, "contentChanges": [{ "text": fixed }] }),
+    );
+    assert!(client.diagnostics_for(&uri).is_empty());
 
     // The outline lists the declaration.
     let symbols = client.request(
@@ -191,7 +208,7 @@ fn diagnostics_formatting_definition_and_symbols() {
     let html = "import @skate.html [html, Html];\n\nconstant b = (x: string): Html => html`<script>{x}</script>`;\n";
     client.notify(
         "textDocument/didChange",
-        json!({ "textDocument": { "uri": uri, "version": 3 }, "contentChanges": [{ "text": html }] }),
+        json!({ "textDocument": { "uri": uri, "version": 5 }, "contentChanges": [{ "text": html }] }),
     );
     let diagnostics = client.diagnostics_for(&uri);
     assert_eq!(diagnostics.len(), 1, "{diagnostics:#?}");

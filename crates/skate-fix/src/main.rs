@@ -102,7 +102,7 @@ fn main() -> ExitCode {
         );
         if remaining > 0 {
             line.push_str(&format!(
-                "; {} need a decision (run `skate check` to see them)",
+                "; {} need a decision (`skate check` and `skate lint` show them)",
                 plural(remaining, "problem")
             ));
         }
@@ -147,6 +147,16 @@ fn diagnostics(
         }
         program = reload(program, &by_file);
         let analysis = skate_semantics::analyze(&program);
+        // Lints read a valid program, as `skate lint` does.
+        let valid = !analysis.diagnostics.iter().any(|d| d.level == Level::Error)
+            && by_file
+                .values()
+                .all(|(_, text)| skate_syntax::parse(text).errors().is_empty());
+        let lints = if valid {
+            skate_lint::lint(&program, &analysis)
+        } else {
+            Vec::new()
+        };
         for (id, (path, text)) in &by_file {
             if !wanted.contains(&path.canonicalize().unwrap_or(path.clone())) {
                 continue;
@@ -157,6 +167,7 @@ fn diagnostics(
             for diagnostic in analysis
                 .diagnostics
                 .iter()
+                .chain(&lints)
                 .filter(|d| d.primary_span().is_some_and(|span| span.file == *id))
             {
                 found.push((path.clone(), diagnostic.clone()));

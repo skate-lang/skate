@@ -144,3 +144,27 @@ fn adds_an_import_when_one_file_offers_the_name() {
         "import lib.helpers [];\nimport lib.helpers [helper];\n\nconstant a = helper();\n"
     );
 }
+
+#[test]
+fn removes_unused_imports() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    std::fs::create_dir_all(root.join("src")).unwrap();
+    std::fs::write(root.join("skate.toml"), "[project]\n").unwrap();
+    let index = root.join("src/index.sk8");
+    std::fs::write(
+        &index,
+        "import @skate.http [Request, Status];\nimport @skate.errors [MissingKey];\n\nexport constant path = (request: Request): string => request.path;\n",
+    )
+    .unwrap();
+    let output = fix(&[index.as_os_str()]);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert_eq!(
+        std::fs::read_to_string(&index).unwrap(),
+        "import @skate.http [Request];\n\nexport constant path = (request: Request): string => request.path;\n"
+    );
+}

@@ -26,7 +26,7 @@ use lsp_types::{
     OneOf, PublishDiagnosticsParams, ServerCapabilities, SymbolKind, TextDocumentSyncCapability,
     TextDocumentSyncKind, TextEdit, Uri,
 };
-use skate_diagnostics::{Diagnostic, FileId, Files};
+use skate_diagnostics::{Diagnostic, FileId, Files, Level};
 use skate_semantics::{Analysis, DefKind, Program, Project};
 
 use crate::convert::LineIndex;
@@ -143,13 +143,17 @@ impl Server {
         let mut diagnostics =
             skate_syntax::parse(&program.files.get(file).text).to_diagnostics(file);
         if project.is_some() {
-            diagnostics.extend(
-                analysis
-                    .diagnostics
-                    .iter()
-                    .filter(|d| d.primary_span().is_some_and(|span| span.file == file))
-                    .cloned(),
-            );
+            let here = |d: &&Diagnostic| d.primary_span().is_some_and(|span| span.file == file);
+            diagnostics.extend(analysis.diagnostics.iter().filter(here).cloned());
+            // Lints read a valid program, as `skate lint` does.
+            let valid = !diagnostics
+                .iter()
+                .chain(&analysis.diagnostics)
+                .any(|d| d.level == Level::Error);
+            if valid {
+                let lints = skate_lint::lint(&program, &analysis);
+                diagnostics.extend(lints.iter().filter(here).cloned());
+            }
         }
         Some(Snapshot {
             files: program.files,
