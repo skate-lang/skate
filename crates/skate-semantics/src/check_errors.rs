@@ -1072,3 +1072,49 @@ pub(crate) fn no_conversion(
         .note("`TargetType(value)` converts between built-in types where the language defines how: between number types, and into a `Map` or a `Set` from a collection. Other conversions are named functions.")
         .help(help)
 }
+
+/// E0311 on a type variable: its constraint doesn't name the hook.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn unconstrained_operator(
+    file: FileId,
+    at: Range<usize>,
+    hook: &str,
+    symbol: &str,
+    left: &str,
+    right: &str,
+    var: &str,
+    same: bool,
+) -> Diagnostic {
+    let message = if hook == "@negate" {
+        format!("`-` can't be used with `{var}`")
+    } else {
+        format!("`{symbol}` can't be used with `{left}` and `{right}`")
+    };
+    let diagnostic = Diagnostic::error("E0311", message)
+        .primary(span(file, at), format!("`{var}` is a type variable"));
+    if same {
+        diagnostic
+            .note(format!("`{var}` can be any type its constraint allows, so `{symbol}` works on it only when the constraint names `{hook}`."))
+            .help(format!("constrain it where it's first written: `{var} extends {{ {hook} }}`"))
+    } else {
+        diagnostic
+            .note("A hook on a type variable works on two values of that type, giving one back; here the operands' types differ.")
+            .help("make both operands the type variable's type")
+    }
+}
+
+/// E0416: a type argument that doesn't satisfy its constraint.
+pub(crate) fn unsatisfied(
+    file: FileId,
+    at: Range<usize>,
+    actual: &str,
+    var: &str,
+    constraint: &str,
+    problem: &str,
+    function: &str,
+) -> Diagnostic {
+    Diagnostic::error("E0416", format!("`{actual}` can't be `{var}` in this call to `{function}`: it {problem}"))
+        .primary(span(file, at), format!("`{var}` is `{actual}` here"))
+        .note(format!("`{function}` declares `{var} extends {constraint}`, so it works on any type that has what the constraint lists, and only on those."))
+        .help(format!("pass values of a type that fits `{constraint}`, or give `{actual}` what it lacks (hooks go in the type's own file)"))
+}

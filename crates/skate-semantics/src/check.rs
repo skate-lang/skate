@@ -1742,6 +1742,16 @@ impl Checker<'_> {
                     None => self.infer(&operand),
                 };
                 let ty = value.ty;
+                if matches!(self.sig.types.kind(ty), TypeKind::Param(_)) {
+                    if let Some(call) =
+                        self.generic_operator(node, "@negate", vec![value.clone()], ty)
+                    {
+                        return call;
+                    }
+                    self.unconstrained_operator(node, "@negate", "-", ty, ty);
+                    let error = self.sig.types.error;
+                    return self.make(node, ExprKind::PrimOp(PrimOp::Negate, vec![value]), error);
+                }
                 if matches!(self.sig.types.kind(ty), TypeKind::Named(..)) {
                     if let Some(found) = self.operator_hook("@negate", &[ty]) {
                         return self.call_operator(node, &found, vec![value]);
@@ -1796,6 +1806,21 @@ impl Checker<'_> {
                 let named = |types: &crate::types::Types, t: TypeId| {
                     matches!(types.kind(t), TypeKind::Named(..))
                 };
+                let param = |types: &crate::types::Types, t: TypeId| {
+                    matches!(types.kind(t), TypeKind::Param(_))
+                };
+                if param(&self.sig.types, lt) || param(&self.sig.types, rt) {
+                    let operands = vec![left_value, right_value];
+                    let ordering = self.ordering_type();
+                    if let Some(call) =
+                        self.generic_operator(node, "@compare", operands.clone(), ordering)
+                    {
+                        return self.compare_ordering(node, op.kind(), call, false);
+                    }
+                    self.unconstrained_operator(node, "@compare", op.text(), lt, rt);
+                    let boolean = self.sig.types.boolean;
+                    return self.make(node, ExprKind::PrimOp(PrimOp::Less, operands), boolean);
+                }
                 if (named(&self.sig.types, lt) || named(&self.sig.types, rt))
                     && !self.sig.types.involves_error(lt)
                     && !self.sig.types.involves_error(rt)
@@ -1994,6 +2019,19 @@ impl Checker<'_> {
             SLASH => "/",
             _ => "%",
         };
+        // Values of a type variable: the hook its constraint names.
+        if matches!(types.kind(lt), TypeKind::Param(_))
+            || matches!(types.kind(rt), TypeKind::Param(_))
+        {
+            let name = operators::hook_name(op).unwrap_or("@add");
+            let operands = vec![left_value, right_value];
+            if let Some(call) = self.generic_operator(node, name, operands.clone(), lt) {
+                return call;
+            }
+            self.unconstrained_operator(node, name, symbol, lt, rt);
+            let error = self.sig.types.error;
+            return self.make(node, ExprKind::PrimOp(prim, operands), error);
+        }
         // Operators on user types go through their hooks.
         if matches!(types.kind(lt), TypeKind::Named(..))
             || matches!(types.kind(rt), TypeKind::Named(..))
@@ -3017,7 +3055,14 @@ impl Checker<'_> {
                 let value = if vars.is_empty() || !self.mentions_vars(wanted, &vars) {
                     self.check(arg, wanted)
                 } else {
-                    let value = self.expr(arg, Some(wanted));
+                    // Variables not yet known can't guide an argument's
+                    // own inference (`[1, 2]` for `$Item[]`); a lambda
+                    // still gets its parameter types from what's bound.
+                    let value = if phase {
+                        self.expr(arg, Some(wanted))
+                    } else {
+                        self.infer(arg)
+                    };
                     let actual = self.sig.types.widen(value.ty);
                     self.bind(wanted, actual, &mut bound);
                     let wanted = self.sig.types.substitute(param_ty, &bound);
@@ -3046,6 +3091,35 @@ impl Checker<'_> {
                     file,
                     trimmed_range(node),
                     &var_name,
+                    &name,
+                ));
+                return self.error_expr(node);
+            }
+        }
+        for &var in &vars {
+            let Some(&actual) = bound.get(&var) else {
+                continue;
+            };
+            if let Some(problem) = self.unsatisfied(var, actual) {
+                let param_ty = self.sig.types.intern(TypeKind::Param(var));
+                let (var_name, shown) = (
+                    self.sig.types.display(param_ty),
+                    self.sig.types.display(actual),
+                );
+                let constraint = self
+                    .sig
+                    .types
+                    .bounds
+                    .get(&var)
+                    .map(|&b| self.sig.types.display(b))
+                    .unwrap_or_default();
+                self.analysis.diagnostics.push(errors::unsatisfied(
+                    file,
+                    trimmed_range(node),
+                    &shown,
+                    &var_name,
+                    &constraint,
+                    &problem,
                     &name,
                 ));
                 return self.error_expr(node);

@@ -176,12 +176,14 @@ impl Signatures {
             ancestors: Vec::new(),
             local: node.parent().is_some_and(|p| p.kind() != SOURCE_FILE),
             requirements: Vec::new(),
+            hooks: Vec::new(),
         });
         self.types.decl_mut(id).ancestors.push(id);
         self.entries.insert(key, TypeEntry::Decl(id));
         let mut parents = Vec::new();
         let mut inherited: Vec<Field> = Vec::new();
         let mut requirements: Vec<Requirement> = Vec::new();
+        let mut hooks: Vec<String> = Vec::new();
         let mut ancestors = vec![id];
         if let Some(clause) = node.children().find(|c| c.kind() == EXTENDS_CLAUSE) {
             for parent in clause.children().filter(|c| c.kind().is_type()) {
@@ -218,6 +220,11 @@ impl Signatures {
                                 Some(_) => {}
                             }
                         }
+                        for hook in self.types.decl(parent_decl).hooks.clone() {
+                            if !hooks.contains(&hook) {
+                                hooks.push(hook);
+                            }
+                        }
                         for requirement in self.types.decl(parent_decl).requirements.clone() {
                             if !requirements.iter().any(|r: &Requirement| r.name == requirement.name) {
                                 requirements.push(requirement);
@@ -245,7 +252,13 @@ impl Signatures {
         if let Some(body) = &body {
             for field in body.children().filter(|c| c.kind() == RECORD_TYPE_FIELD) {
                 if let Some(lowered) = self.lower_field(analysis, file, &field, &mut vars) {
-                    fields.push(lowered);
+                    if lowered.is_hook() {
+                        if !hooks.contains(&lowered.name) {
+                            hooks.push(lowered.name);
+                        }
+                    } else {
+                        fields.push(lowered);
+                    }
                 } else if let Some((req_name, ty_node)) = requirement_parts(&field) {
                     let saved = self.current_self.replace(self_param);
                     let ty = self.lower(analysis, file, &ty_node, &mut vars);
@@ -278,6 +291,7 @@ impl Signatures {
         decl.fields = fields;
         decl.ancestors = ancestors;
         decl.requirements = requirements;
+        decl.hooks = hooks;
         TypeEntry::Decl(id)
     }
 
@@ -293,7 +307,11 @@ impl Signatures {
         let name = field.children().find(|c| c.kind() == NAME)?;
         let name = name_text(&name);
         if name.starts_with('@') {
-            return None;
+            // A hook requirement: a marker the constraint checks look for.
+            return Some(Field {
+                name,
+                ty: self.types.void,
+            });
         }
         let annotation = field.children().find(|c| c.kind() == TYPE_ANNOTATION)?;
         let ty_node = annotation.children().find(|c| c.kind().is_type())?;
@@ -347,8 +365,8 @@ impl Signatures {
             RECORD_TYPE => {
                 let mut fields = Vec::new();
                 for field in node.children().filter(|c| c.kind() == RECORD_TYPE_FIELD) {
-                    // A shape with requirements or hooks is a generic
-                    // constraint, which a later stage checks.
+                    // A shape with hooks (`{ @add }`) is a generic
+                    // constraint; a requirement is a later stage's.
                     match self.lower_field(analysis, file, &field, vars) {
                         Some(lowered) => fields.push(lowered),
                         None => return self.types.error,
@@ -387,6 +405,11 @@ impl Signatures {
                 }
                 let id = self.types.add_param(&text);
                 vars.names.insert(text, id);
+                // `$Number extends { @add }` on first use.
+                if let Some(bound) = node.children().find(|c| c.kind().is_type()) {
+                    let bound = self.lower(analysis, file, &bound, vars);
+                    self.types.bounds.insert(id, bound);
+                }
                 self.types.intern(TypeKind::Param(id))
             }
             // `$Row: type` parameters are a later stage's.

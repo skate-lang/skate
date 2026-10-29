@@ -194,8 +194,32 @@ impl Checker<'_> {
         operands: Vec<Expr>,
     ) -> Expr {
         let ordering = self.call_operator(node, found, operands);
+        self.compare_ordering(node, op, ordering, found.flipped)
+    }
+
+    /// `'less' | 'equal' | 'greater'`, what `@compare` returns.
+    pub(super) fn ordering_type(&mut self) -> TypeId {
+        let members: Vec<TypeId> = ["less", "equal", "greater"]
+            .iter()
+            .map(|o| {
+                self.sig
+                    .types
+                    .intern(TypeKind::Literal(Lit::String(o.to_string())))
+            })
+            .collect();
+        self.sig.types.union(members)
+    }
+
+    /// The answer to `a < b` and friends from `@compare`'s ordering.
+    pub(super) fn compare_ordering(
+        &mut self,
+        node: &SyntaxNode,
+        op: SyntaxKind,
+        ordering: Expr,
+        flipped: bool,
+    ) -> Expr {
         // A flipped hook answers for the operands the other way round.
-        let (less, greater) = if found.flipped {
+        let (less, greater) = if flipped {
             ("greater", "less")
         } else {
             ("less", "greater")
@@ -268,5 +292,164 @@ impl Checker<'_> {
             &owner,
             glue,
         ));
+    }
+}
+
+/// Hooks the built-in types provide natively.
+fn builtin_has_hook(kind: &TypeKind, hook: &str) -> bool {
+    match kind {
+        // Whole numbers divide into a `decimal`, not their own type, so
+        // a generic `@divide` (which returns its operands' type) isn't
+        // theirs.
+        TypeKind::Int(_) => hook != "@divide" && !matches!(hook, "@iterate" | "@get" | "@set"),
+        TypeKind::Float(_) | TypeKind::Decimal => !matches!(hook, "@iterate" | "@get" | "@set"),
+        TypeKind::Text(_) => matches!(hook, "@add" | "@compare" | "@toString"),
+        TypeKind::Bool => hook == "@toString",
+        TypeKind::Array(_) | TypeKind::Map(..) => matches!(hook, "@iterate" | "@get" | "@set"),
+        TypeKind::Set(_) | TypeKind::Iterator(_) => hook == "@iterate",
+        _ => false,
+    }
+}
+
+impl Checker<'_> {
+    /// The hooks a type variable's bound requires.
+    pub(super) fn bound_hooks(&self, param: TypeParamId) -> Vec<String> {
+        let Some(&bound) = self.sig.types.bounds.get(&param) else {
+            return Vec::new();
+        };
+        match self.sig.types.kind(bound) {
+            TypeKind::Record(fields) => fields
+                .iter()
+                .filter(|f| f.is_hook())
+                .map(|f| f.name.clone())
+                .collect(),
+            TypeKind::Named(decl, _) => self.sig.types.decl(*decl).hooks.clone(),
+            _ => Vec::new(),
+        }
+    }
+
+    /// Whether values of `ty` have the hook, as a constraint means it:
+    /// operators take two values of the type and give one back.
+    fn has_hook(&mut self, ty: TypeId, hook: &str) -> bool {
+        match self.sig.types.kind(ty).clone() {
+            TypeKind::Param(param) => self.bound_hooks(param).iter().any(|h| h == hook),
+            TypeKind::Named(..) => {
+                let operands: Vec<TypeId> = match hook {
+                    "@negate" => vec![ty],
+                    _ if crate::hooks::BINARY.iter().any(|(n, _)| *n == hook) => vec![ty, ty],
+                    _ => return self.own_hook(hook, ty).is_some(),
+                };
+                match self.operator_hook(hook, &operands) {
+                    Some(found) if hook == "@compare" => !found.flipped,
+                    Some(found) => self.sig.types.fits(found.ret, ty),
+                    None => false,
+                }
+            }
+            kind => builtin_has_hook(&kind, hook),
+        }
+    }
+
+    /// What `actual` lacks to satisfy `param`'s bound, if anything.
+    pub(super) fn unsatisfied(&mut self, param: TypeParamId, actual: TypeId) -> Option<String> {
+        let bound = *self.sig.types.bounds.get(&param)?;
+        if self.sig.types.involves_error(actual) || self.sig.types.involves_error(bound) {
+            return None;
+        }
+        let actual = self.sig.types.widen(actual);
+        let missing: Vec<String> = self
+            .bound_hooks(param)
+            .into_iter()
+            .filter(|hook| !self.has_hook(actual, hook))
+            .collect();
+        if !missing.is_empty() {
+            let list: Vec<String> = missing.iter().map(|h| format!("`{h}`")).collect();
+            return Some(format!("has no {}", list.join(" or ")));
+        }
+        let fields_ok = match self.sig.types.kind(bound).clone() {
+            TypeKind::Record(fields) => {
+                let wanted: Vec<_> = fields.into_iter().filter(|f| !f.is_hook()).collect();
+                wanted.is_empty() || {
+                    let shape = self.sig.types.intern(TypeKind::Record(wanted));
+                    self.sig.types.fits(actual, shape)
+                }
+            }
+            TypeKind::Named(decl, _)
+                if self.sig.types.decl(decl).fields.is_empty()
+                    && self.sig.types.decl(decl).requirements.is_empty() =>
+            {
+                // A bundle of hooks only: satisfied structurally.
+                true
+            }
+            _ => self.sig.types.fits(actual, bound),
+        };
+        (!fields_ok).then(|| format!("doesn't fit `{}`", self.sig.types.display(bound)))
+    }
+
+    /// `a + b` on values of a constrained type variable: the hook of the
+    /// type the variable stands for, found when the program runs.
+    pub(super) fn generic_operator(
+        &mut self,
+        node: &SyntaxNode,
+        hook: &str,
+        operands: Vec<Expr>,
+        ty: TypeId,
+    ) -> Option<Expr> {
+        let first = operands.first()?.ty;
+        let TypeKind::Param(param) = *self.sig.types.kind(first) else {
+            return None;
+        };
+        if operands.iter().any(|o| o.ty != first) {
+            return None;
+        }
+        if !self.bound_hooks(param).iter().any(|h| h == hook) {
+            return None;
+        }
+        Some(self.make(
+            node,
+            ExprKind::CallHook {
+                hook: hook.to_string(),
+                args: operands,
+            },
+            ty,
+        ))
+    }
+}
+
+impl Checker<'_> {
+    /// An operator on a type variable whose constraint lacks its hook.
+    pub(super) fn unconstrained_operator(
+        &mut self,
+        node: &SyntaxNode,
+        hook: &str,
+        symbol: &str,
+        left: TypeId,
+        right: TypeId,
+    ) {
+        let types = &self.sig.types;
+        if types.involves_error(left) || types.involves_error(right) {
+            return;
+        }
+        let var = [left, right]
+            .into_iter()
+            .find(|&t| matches!(types.kind(t), TypeKind::Param(_)))
+            .unwrap_or(left);
+        let (l, r, v) = (
+            types.display(left),
+            types.display(right),
+            types.display(var),
+        );
+        let file = self.file();
+        self.analysis
+            .diagnostics
+            .push(errors::unconstrained_operator(
+                file,
+                trimmed_range(node),
+                hook,
+                symbol,
+                &l,
+                &r,
+                &v,
+                left == right,
+            ));
     }
 }

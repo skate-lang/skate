@@ -267,6 +267,13 @@ pub enum ExprKind {
         requirement: RequirementId,
         args: Vec<Expr>,
     },
+    /// A hook called on values of a type variable (`a + b` where
+    /// `a: $Number extends { @add }`): the hook for the values' runtime
+    /// type, the language's own for built-in types.
+    CallHook {
+        hook: String,
+        args: Vec<Expr>,
+    },
     /// A call through a function value.
     CallValue {
         callee: Box<Expr>,
@@ -603,6 +610,11 @@ impl Printer<'_> {
             }
             ExprKind::CallRequired { requirement, args } => {
                 let _ = write!(self.out, "call_required r{}(", requirement.0);
+                self.list(args, depth);
+                self.out.push(')');
+            }
+            ExprKind::CallHook { hook, args } => {
+                let _ = write!(self.out, "call_hook {hook}(");
                 self.list(args, depth);
                 self.out.push(')');
             }

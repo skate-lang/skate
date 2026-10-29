@@ -108,6 +108,13 @@ pub struct Field {
     pub ty: TypeId,
 }
 
+impl Field {
+    /// A hook a shape requires, `{ @add }`, rather than a field.
+    pub fn is_hook(&self) -> bool {
+        self.name.starts_with('@')
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct FnParam {
     /// The parameter's name; function values carry none that matter.
@@ -183,6 +190,9 @@ pub struct TypeDecl {
     /// The `self` functions subtypes must provide (inherited ones first),
     /// with `Self` standing for the type being checked.
     pub requirements: Vec<Requirement>,
+    /// The hooks it requires, `type Numeric = { @add, @compare }`
+    /// (inherited ones first).
+    pub hooks: Vec<String>,
 }
 
 /// A required `self` function: `message: (self: Self) => string`.
@@ -204,6 +214,8 @@ pub struct Types {
     param_names: Vec<String>,
     /// Alias names, preferred when displaying a type.
     aliases: HashMap<TypeId, String>,
+    /// What each constrained type variable extends: `$N extends { @add }`.
+    pub bounds: HashMap<TypeParamId, TypeId>,
     pub error: TypeId,
     pub never: TypeId,
     pub void: TypeId,
@@ -230,6 +242,7 @@ impl Types {
             decls: Vec::new(),
             param_names: Vec::new(),
             aliases: HashMap::new(),
+            bounds: HashMap::new(),
             error: TypeId(0),
             never: TypeId(0),
             void: TypeId(0),
@@ -428,7 +441,12 @@ impl Types {
     /// arguments substituted.
     pub fn fields(&mut self, ty: TypeId) -> Option<Vec<Field>> {
         match self.kind(ty).clone() {
-            TypeKind::Record(fields) => Some(fields),
+            TypeKind::Record(fields) => Some(fields.into_iter().filter(|f| !f.is_hook()).collect()),
+            // A type variable has the fields of the shape it extends.
+            TypeKind::Param(param) => {
+                let bound = *self.bounds.get(&param)?;
+                self.fields(bound)
+            }
             TypeKind::Named(decl, args) => {
                 let decl = self.decl(decl).clone();
                 let map: HashMap<TypeParamId, TypeId> =
@@ -648,6 +666,10 @@ impl Types {
                     if i > 0 {
                         out.push_str(", ");
                     }
+                    if field.is_hook() {
+                        out.push_str(&field.name);
+                        continue;
+                    }
                     let _ = write!(out, "{}: ", field.name);
                     self.write(out, field.ty, false);
                 }
@@ -750,6 +772,7 @@ mod tests {
             ancestors: Vec::new(),
             local: false,
             requirements: Vec::new(),
+            hooks: Vec::new(),
         });
         types.decl_mut(id).ancestors.push(id);
         id

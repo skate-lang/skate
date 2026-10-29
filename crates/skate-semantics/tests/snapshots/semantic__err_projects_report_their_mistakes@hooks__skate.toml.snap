@@ -48,6 +48,18 @@ error[E0311]: `<` can't be used with `Rate` and `Rate`
    ├ note: An operator works on a record type through the type's `@compare` hook, and there's none for these operands.
    ╰ help: declare the hook in `Rate`'s file: `export constant @compare = (left: Rate, right: Rate): 'less' | 'equal' | 'greater' => …;`
 
+error[E0208]: `total` is already declared, and Skate doesn't allow shadowing
+   ╭▸ src/index.sk8:19:13
+   │
+19 │     mutable total = a;
+   │             ━━━━━ declared again here
+   ‡
+55 │ constant total = (items: ($Number extends { @add })[], start: $Number): $Number => start;
+   │          ───── already declared here
+   │
+   ├ note: Each name means one thing wherever it's visible, so a name can't be declared again inside its scope, including as a lambda parameter.
+   ╰ help: choose another name, such as a more specific one than `total`
+
 error[E0311]: `-` can't be used with `Money` and `Money`
    ╭▸ src/index.sk8:20:5
    │
@@ -208,6 +220,24 @@ error[E0328]: values of `(x: integer) => integer` can't be compared with `==`
    │
    ├ note: `==` and `!=` compare values part by part, and functions can't be compared: whether two do the same thing isn't something a program can tell.
    ╰ help: compare the parts that can be compared, such as an `id` field
+
+error[E0311]: `+` can't be used with `$T` and `$T`
+   ╭▸ src/index.sk8:53:48
+   │
+53 │ constant unconstrained = (a: $T, b: $T): $T => a + b;
+   │                                                ━━━━━ `$T` is a type variable
+   │
+   ├ note: `$T` can be any type its constraint allows, so `+` works on it only when the constraint names `@add`.
+   ╰ help: constrain it where it's first written: `$T extends { @add }`
+
+error[E0416]: `Rate` can't be `$Number` in this call to `total`: it has no `@add`
+   ╭▸ src/index.sk8:58:22
+   │
+58 │     constant rates = total([rate], rate);
+   │                      ━━━━━━━━━━━━━━━━━━━ `$Number` is `Rate` here
+   │
+   ├ note: `total` declares `$Number extends { @add }`, so it works on any type that has what the constraint lists, and only on those.
+   ╰ help: pass values of a type that fits `{ @add }`, or give `Rate` what it lacks (hooks go in the type's own file)
 
 notice[N0200]: `lib.glue` isn't used: nothing imports it from the entrypoint
   ╭▸ src/lib/glue.sk8:1:1
