@@ -14,7 +14,7 @@ use skate_bytecode::{
     Off, Op, Reg, RequirementId, Site, SlotId, Width,
 };
 use skate_semantics::ir::{
-    self, Block, Const, Expr, ExprKind, FieldRef, LocalId, Place, PrimOp, SpanId, Stmt,
+    self, Block, Const, Expr, ExprKind, FieldRef, LocalId, Place, PrimOp, SpanId, SqlPart, Stmt,
     TemplatePart, Test,
 };
 use skate_semantics::types::{Lit, TypeId, TypeKind};
@@ -758,6 +758,33 @@ impl Emitter<'_, '_> {
                     self.push(Op::Move { d, a: t });
                 }
             }
+            ExprKind::Sql(parts) => {
+                self.push(Op::SqlNew { d });
+                for part in parts {
+                    match part {
+                        SqlPart::Text(text) => {
+                            let k = self.constant(Constant::Str(text.clone()));
+                            self.push(Op::SqlText { d, k });
+                        }
+                        SqlPart::Placeholder(name) => {
+                            let k = self.constant(Constant::Str(name.clone()));
+                            self.push(Op::SqlSlot { d, k });
+                        }
+                        SqlPart::Bind(value)
+                        | SqlPart::Fragment(value)
+                        | SqlPart::Identifier(value)
+                        | SqlPart::Direction(value) => {
+                            let a = self.operand(value);
+                            self.push(match part {
+                                SqlPart::Bind(_) => Op::SqlBind { d, a },
+                                SqlPart::Fragment(_) => Op::SqlAppend { d, a },
+                                SqlPart::Identifier(_) => Op::SqlIdentifier { d, a },
+                                _ => Op::SqlDirection { d, a },
+                            });
+                        }
+                    }
+                }
+            }
             ExprKind::Escape(value, slot) => {
                 let a = self.operand(value);
                 let s = SlotId(self.c.slot(slot));
@@ -860,7 +887,8 @@ impl Emitter<'_, '_> {
             | PrimOp::MapFromRecord
             | PrimOp::MapFromPairs
             | PrimOp::SetFrom
-            | PrimOp::TemplateJoin => {
+            | PrimOp::TemplateJoin
+            | PrimOp::SqlJoin => {
                 let name = match op {
                     PrimOp::Iterate => "iterate",
                     PrimOp::IteratorDone => "iterator_done",
@@ -868,6 +896,7 @@ impl Emitter<'_, '_> {
                     PrimOp::MapFromRecord => "map_from_record",
                     PrimOp::MapFromPairs => "map_from_pairs",
                     PrimOp::TemplateJoin => "template_join",
+                    PrimOp::SqlJoin => "sql_join",
                     _ => "set_from",
                 };
                 let n = skate_bytecode::NativeId(self.c.native(name));

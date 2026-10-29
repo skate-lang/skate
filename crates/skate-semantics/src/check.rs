@@ -30,6 +30,7 @@ mod members;
 mod operators;
 mod patterns;
 mod results;
+mod sql;
 mod templates;
 mod type_args;
 use crate::collect::{close_enough, name_range, name_text};
@@ -2426,7 +2427,9 @@ impl Checker<'_> {
         if prim == PrimOp::Add
             && languages.0.is_some()
             && languages.0 == languages.1
-            && (self.open_placeholders(lt).is_some() || self.open_placeholders(rt).is_some())
+            && (languages.0 == Some(templates::Language::Sql)
+                || self.open_placeholders(lt).is_some()
+                || self.open_placeholders(rt).is_some())
         {
             return self.join_templates(node, left_value, right_value, right);
         }
@@ -2672,8 +2675,11 @@ impl Checker<'_> {
         if self.is_html_label(&label) {
             return self.html_template(node);
         }
-        // The `sql` language is a later stage's; the holes' expressions
-        // are still checked.
+        if self.is_sql_label(&label) {
+            return self.sql_template(node);
+        }
+        // Another name as a label: the resolver reported it; the holes'
+        // expressions are still checked.
         for hole in node.children().filter(|c| c.kind() == TEMPLATE_HOLE) {
             if let Some(value) = hole.children().find(|c| is_expr(c.kind())) {
                 let _ = self.infer(&value);
@@ -3757,6 +3763,7 @@ impl Checker<'_> {
             TypeKind::Param(p) | TypeKind::TypeArg(p) => *p == param,
             TypeKind::Text(t)
             | TypeKind::Html(t)
+            | TypeKind::Sql(t)
             | TypeKind::Array(t)
             | TypeKind::Set(t)
             | TypeKind::Iterator(t) => self.mentions_param(*t, param),
@@ -3836,7 +3843,8 @@ impl Checker<'_> {
             | (TypeKind::Set(p), TypeKind::Set(a))
             | (TypeKind::Iterator(p), TypeKind::Iterator(a))
             | (TypeKind::Text(p), TypeKind::Text(a))
-            | (TypeKind::Html(p), TypeKind::Html(a)) => self.bind(p, a, bound),
+            | (TypeKind::Html(p), TypeKind::Html(a))
+            | (TypeKind::Sql(p), TypeKind::Sql(a)) => self.bind(p, a, bound),
             (TypeKind::Map(pk, pv), TypeKind::Map(ak, av))
             | (TypeKind::Result(pk, pv), TypeKind::Result(ak, av)) => {
                 self.bind(pk, ak, bound);

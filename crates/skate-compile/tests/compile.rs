@@ -89,6 +89,7 @@ fn the_corpus_covers_every_ir_node() {
             ExprKind::Template(_) => "Template",
             ExprKind::Render(..) => "Render",
             ExprKind::Escape(..) => "Escape",
+            ExprKind::Sql(..) => "Sql",
             ExprKind::Unreachable => "Unreachable",
             ExprKind::Error => "Error",
         };

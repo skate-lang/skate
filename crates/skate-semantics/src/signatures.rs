@@ -70,6 +70,8 @@ pub(crate) struct Signatures {
     pub error_decl: Option<TypeDeclId>,
     /// `@skate.html`'s `Html`, which is `TypeKind::Html`.
     html_decl: Option<TypeDeclId>,
+    /// `@skate.sql`'s `Sql`, which is `TypeKind::Sql`.
+    sql_decl: Option<TypeDeclId>,
 }
 
 impl Signatures {
@@ -539,6 +541,10 @@ impl Signatures {
                 let params = args.first().copied().unwrap_or(self.types.empty_record);
                 self.types.intern(TypeKind::Html(params))
             }
+            Some(TypeEntry::Decl(decl)) if Some(decl) == self.sql_decl && args.len() <= 1 => {
+                let params = args.first().copied().unwrap_or(self.types.empty_record);
+                self.types.intern(TypeKind::Sql(params))
+            }
             Some(TypeEntry::Decl(decl)) => {
                 let params = self.types.decl(decl).params.clone();
                 if args.len() != params.len() {
@@ -837,6 +843,7 @@ pub(crate) fn collect(parsed: &[(FileId, Parse)], analysis: &mut Analysis) -> Si
         current_self: None,
         error_decl: None,
         html_decl: None,
+        sql_decl: None,
     };
     for (id, def) in analysis.defs.iter().enumerate() {
         if def.kind == DefKind::Type {
@@ -872,19 +879,30 @@ pub(crate) fn collect(parsed: &[(FileId, Parse)], analysis: &mut Analysis) -> Si
     }
     // `Html` next, for the same reason. Only the standard library can
     // declare a `native` type.
-    let html_keys: Vec<DeclKey> = analysis
-        .defs
-        .iter()
-        .filter(|d| d.name == "Html" && d.kind == DefKind::Type)
-        .map(|d| (d.file, d.name_range.start))
+    let keys = |analysis: &Analysis, name: &str| -> Vec<DeclKey> {
+        analysis
+            .defs
+            .iter()
+            .filter(|d| d.name == name && d.kind == DefKind::Type)
+            .map(|d| (d.file, d.name_range.start))
+            .collect()
+    };
+    let languages: Vec<(&str, DeclKey)> = keys(analysis, "Html")
+        .into_iter()
+        .map(|k| ("Html", k))
+        .chain(keys(analysis, "Sql").into_iter().map(|k| ("Sql", k)))
         .collect();
-    for key in html_keys {
+    for (name, key) in languages {
         if let Some(TypeEntry::Decl(decl)) = signatures.entry(analysis, key)
             && signatures.types.decl(decl).native
         {
-            signatures.html_decl = Some(decl);
+            match name {
+                "Html" => signatures.html_decl = Some(decl),
+                _ => signatures.sql_decl = Some(decl),
+            }
         }
     }
+
     for key in top_level {
         signatures.entry(analysis, key);
     }

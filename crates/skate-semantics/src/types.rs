@@ -151,6 +151,9 @@ pub enum TypeKind {
     /// An HTML template with open placeholders `P` (an anonymous record),
     /// from `@skate.html`. `Html` alone is `Html<{}>`.
     Html(TypeId),
+    /// A SQL query with open placeholders `P`, from `@skate.sql`. `Sql`
+    /// alone is `Sql<{}>`.
+    Sql(TypeId),
     Array(TypeId),
     Tuple(Vec<TypeId>),
     /// An anonymous record; fields sorted by name.
@@ -398,6 +401,7 @@ impl Types {
             TypeKind::Error => true,
             TypeKind::Text(inner)
             | TypeKind::Html(inner)
+            | TypeKind::Sql(inner)
             | TypeKind::Array(inner)
             | TypeKind::Set(inner)
             | TypeKind::Iterator(inner) => self.involves_error(*inner),
@@ -428,6 +432,7 @@ impl Types {
             TypeKind::Function(_) | TypeKind::Iterator(_) => Some(ty),
             TypeKind::Text(inner)
             | TypeKind::Html(inner)
+            | TypeKind::Sql(inner)
             | TypeKind::Array(inner)
             | TypeKind::Set(inner) => self.incomparable(inner, seen),
             TypeKind::Map(key, value) | TypeKind::Result(key, value) => self
@@ -489,6 +494,7 @@ impl Types {
             TypeKind::Param(param) => return map.get(&param).copied().unwrap_or(ty),
             TypeKind::Text(inner) => TypeKind::Text(self.substitute(inner, map)),
             TypeKind::Html(inner) => TypeKind::Html(self.substitute(inner, map)),
+            TypeKind::Sql(inner) => TypeKind::Sql(self.substitute(inner, map)),
             TypeKind::Array(inner) => TypeKind::Array(self.substitute(inner, map)),
             TypeKind::Set(inner) => TypeKind::Set(self.substitute(inner, map)),
             TypeKind::Iterator(inner) => TypeKind::Iterator(self.substitute(inner, map)),
@@ -561,7 +567,9 @@ impl Types {
             // The same placeholders, each accepting what the wanted one
             // is given: `Text<{ name: { @toString } }>` fits
             // `Text<{ name: string }>`.
-            (TypeKind::Text(a), TypeKind::Text(b)) | (TypeKind::Html(a), TypeKind::Html(b)) => {
+            (TypeKind::Text(a), TypeKind::Text(b))
+            | (TypeKind::Html(a), TypeKind::Html(b))
+            | (TypeKind::Sql(a), TypeKind::Sql(b)) => {
                 let (Some(have), Some(wanted)) = (self.fields(*a), self.fields(*b)) else {
                     return false;
                 };
@@ -673,6 +681,12 @@ impl Types {
                 out.push('>');
             }
             TypeKind::Html(params) if *params == self.empty_record => out.push_str("Html"),
+            TypeKind::Sql(params) if *params == self.empty_record => out.push_str("Sql"),
+            TypeKind::Sql(params) => {
+                out.push_str("Sql<");
+                self.write(out, *params, false);
+                out.push('>');
+            }
             TypeKind::Html(params) => {
                 out.push_str("Html<");
                 self.write(out, *params, false);

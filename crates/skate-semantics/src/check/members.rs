@@ -536,11 +536,11 @@ impl Checker<'_> {
             if self.open_placeholders(receiver_ty).is_some() {
                 return self.render_call(node, &name, receiver, args);
             }
-            let html = self
-                .sig
-                .types
-                .intern(TypeKind::Html(self.sig.types.empty_record));
-            if receiver_ty == self.sig.types.string || receiver_ty == html {
+            let finished = matches!(
+                self.sig.types.kind(receiver_ty),
+                TypeKind::Html(p) | TypeKind::Sql(p) if *p == self.sig.types.empty_record
+            );
+            if receiver_ty == self.sig.types.string || finished {
                 self.check_args_loosely(args);
                 let call = trimmed_range(node);
                 let start = name_range(&name_node).start.saturating_sub(1);
@@ -549,6 +549,41 @@ impl Checker<'_> {
                     .push(errors::already_text(file, start..call.end, &name));
                 return self.error_expr(node);
             }
+        }
+        // Queries join with a query between them: never with text, which
+        // could be data.
+        if name == "join"
+            && let TypeKind::Array(item) = *self.sig.types.kind(receiver_ty)
+            && let TypeKind::Sql(_) = self.sig.types.kind(item)
+            && let [separator] = args
+        {
+            let sql = self
+                .sig
+                .types
+                .intern(TypeKind::Sql(self.sig.types.empty_record));
+            let separator_node = separator;
+            let separator = self.infer(separator_node);
+            if separator.ty != sql && !self.sig.types.involves_error(separator.ty) {
+                let shown = self.sig.types.display(separator.ty);
+                let literal = (separator_node.kind() == LITERAL)
+                    .then(|| match &separator.kind {
+                        ExprKind::Const(Const::String(text)) => Some(text.clone()),
+                        _ => None,
+                    })
+                    .flatten();
+                self.analysis.diagnostics.push(errors::sql_separator(
+                    file,
+                    trimmed_range(separator_node),
+                    &shown,
+                    literal.as_deref(),
+                ));
+                return self.error_expr(node);
+            }
+            return self.make(
+                node,
+                ExprKind::PrimOp(PrimOp::SqlJoin, vec![receiver, separator]),
+                item,
+            );
         }
         if name == "join"
             && let TypeKind::Array(item) = *self.sig.types.kind(receiver_ty)

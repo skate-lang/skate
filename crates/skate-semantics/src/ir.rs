@@ -217,6 +217,9 @@ pub enum PrimOp {
     /// `templates.join(separator)` on text templates with open
     /// placeholders: one template, the separator between them.
     TemplateJoin,
+    /// `queries.join(separator)`: one query, the separator (a query too)
+    /// between them.
+    SqlJoin,
 }
 
 impl PrimOp {
@@ -248,6 +251,7 @@ impl PrimOp {
             PrimOp::IteratorNext => "iterator_next",
             PrimOp::ToText => "to_text",
             PrimOp::TemplateJoin => "template_join",
+            PrimOp::SqlJoin => "sql_join",
         }
     }
 }
@@ -354,6 +358,8 @@ pub enum ExprKind {
     /// filled. A `string` (or `Html`) when none are left open, otherwise
     /// the template with the rest.
     Render(Box<Expr>, Vec<Filling>),
+    /// A SQL query, part by part.
+    Sql(Vec<SqlPart>),
     /// A value written in an HTML template's slot, escaped for where the
     /// slot is: a `string`, or for a whole attribute a `boolean` or
     /// `null`. Gives the HTML text.
@@ -375,6 +381,22 @@ pub enum TemplatePart {
     Value(Expr),
     /// A placeholder; in an HTML template, with where it is.
     Placeholder(String, Option<Slot>),
+}
+
+/// A part of a SQL query.
+#[derive(Debug, Clone)]
+pub enum SqlPart {
+    /// SQL text from the template.
+    Text(String),
+    /// A value, bound as a parameter.
+    Bind(Expr),
+    /// A query, spliced in with its values and placeholders.
+    Fragment(Expr),
+    /// A `string`, as a quoted identifier.
+    Identifier(Expr),
+    /// A `string`, as a sort direction (`ASC` or `DESC`).
+    Direction(Expr),
+    Placeholder(String),
 }
 
 /// A placeholder's value in `render`/`fill`: shown as text (a `string`;
@@ -821,6 +843,31 @@ impl Printer<'_> {
                     let markup = if filling.markup { " markup" } else { "" };
                     let _ = write!(self.out, ", {}:{markup} ", filling.name);
                     self.expr(&filling.value, depth);
+                }
+                self.out.push(')');
+            }
+            ExprKind::Sql(parts) => {
+                self.out.push_str("sql(");
+                for (i, part) in parts.iter().enumerate() {
+                    if i > 0 {
+                        self.out.push_str(", ");
+                    }
+                    let (name, value) = match part {
+                        SqlPart::Text(text) => {
+                            let _ = write!(self.out, "{text:?}");
+                            continue;
+                        }
+                        SqlPart::Placeholder(name) => {
+                            let _ = write!(self.out, "${name}");
+                            continue;
+                        }
+                        SqlPart::Bind(value) => ("bind", value),
+                        SqlPart::Fragment(value) => ("fragment", value),
+                        SqlPart::Identifier(value) => ("identifier", value),
+                        SqlPart::Direction(value) => ("direction", value),
+                    };
+                    let _ = write!(self.out, "{name} ");
+                    self.expr(value, depth);
                 }
                 self.out.push(')');
             }

@@ -1898,6 +1898,63 @@ pub(crate) fn markup_in_text_only(file: FileId, at: Range<usize>, element: &str)
         .help("pass a `string` with the text you need")
 }
 
+/// E0662: a value in a SQL hole that can't be bound.
+pub(crate) fn not_bindable(file: FileId, at: Range<usize>, ty: &str, hint: &str) -> Diagnostic {
+    Diagnostic::error("E0662", format!("`{ty}` can't be bound in a SQL query"))
+        .primary(span(file, at), format!("this is `{ty}`"))
+        .note("A SQL hole binds a value as a parameter: text, a number, a `decimal`, a `boolean` or `null`. A query (`Sql`) is spliced in instead.")
+        .help(hint.to_string())
+}
+
+/// E0666: a sort-direction hole that isn't `ASC` or `DESC`.
+pub(crate) fn not_a_direction(
+    file: FileId,
+    at: Range<usize>,
+    ty: &str,
+    literal: Option<&str>,
+) -> Diagnostic {
+    let label = match literal {
+        Some(text) => format!("`'{text}'` isn't `ASC` or `DESC`"),
+        None => format!("this is `{ty}`"),
+    };
+    Diagnostic::error("E0666", "a hole after an `ORDER BY` item is a sort direction")
+        .primary(span(file, at), label)
+        .note("Only `ASC` or `DESC` can follow an `ORDER BY` item. A `string` is checked when the query is built (anything else makes the query fail when it runs); a type of `'ASC' | 'DESC'` is checked now.")
+        .help("give the hole `'ASC' | 'DESC'`, such as `constant direction: 'ASC' | 'DESC' = (newestFirst) ? 'DESC' : 'ASC';`, or end the `ORDER BY` item first with a `,`")
+}
+
+/// E0670: queries joined with something other than a query.
+pub(crate) fn sql_separator(
+    file: FileId,
+    at: Range<usize>,
+    ty: &str,
+    literal: Option<&str>,
+) -> Diagnostic {
+    let diagnostic = Diagnostic::error("E0670", "queries are joined with a query")
+        .primary(span(file, at.clone()), format!("this is `{ty}`"))
+        .note("The separator goes into the SQL as it is, so it must be SQL written in the code, never text that could hold data.");
+    match literal {
+        Some(text) if !text.contains(['`', '{', '\\']) => diagnostic.suggest(
+            "write it as a `sql` template",
+            [Edit::replace(span(file, at), format!("sql`{text}`"))],
+            // The file may not import `sql`.
+            Applicability::NeedsReview,
+        ),
+        _ => diagnostic.help("join with a `sql` template: `parts.join(sql` AND `)`"),
+    }
+}
+
+/// E0669: an identifier hole whose value isn't text.
+pub(crate) fn identifier_not_text(file: FileId, at: Range<usize>, ty: &str) -> Diagnostic {
+    Diagnostic::error(
+        "E0669",
+        format!("a `\"{{…}}\"` identifier is text, not `{ty}`"),
+    )
+    .primary(span(file, at), format!("this is `{ty}`"))
+    .note("`\"{name}\"` writes a name (a table or a column) quoted, with any `\"` in it doubled.")
+    .help("put a `string` in the hole, such as `\"{column.name}\"`")
+}
+
 /// E0605: `render` or `fill` on text that has no placeholders.
 pub(crate) fn already_text(file: FileId, at: Range<usize>, function: &str) -> Diagnostic {
     Diagnostic::error("E0605", "this has no placeholders to fill: it's already text")

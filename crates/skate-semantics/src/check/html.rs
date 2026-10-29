@@ -6,24 +6,11 @@
 //! markup; anything else is shown as text and escaped for its place
 //! (`Escape`). The parser's errors are mapped back into the file.
 
-use super::templates::Language;
+use super::templates::{Language, Source, place, sources};
 use super::*;
 use crate::ir::{TemplatePart, Test};
 use skate_diagnostics::{Applicability, Diagnostic, Edit};
 use skate_html::{Context, HtmlError, Item, Loc, Segment};
-
-/// A part of the template and where it is in the file.
-enum Source {
-    /// Fragment text without Skate's escapes; where it starts, and the
-    /// offsets (in the unescaped text) where an escape dropped a `\`.
-    Text {
-        text: String,
-        start: usize,
-        escapes: Vec<usize>,
-    },
-    Hole(SyntaxNode),
-    Placeholder(SyntaxNode, String),
-}
 
 impl Checker<'_> {
     /// Whether a template's label is `@skate.html`'s `html`.
@@ -358,7 +345,7 @@ impl Checker<'_> {
     /// A parser error as a diagnostic in the file.
     fn html_error(&self, sources: &[Source], error: &HtmlError) -> Diagnostic {
         let file = self.file();
-        let at = |loc: &Loc| crate::collect::span(file, place(sources, loc));
+        let at = |loc: &Loc| crate::collect::span(file, place(sources, loc.segment, &loc.range));
         let mut diagnostic = Diagnostic::error(error.code, error.message.clone())
             .primary(at(&error.primary), error.label.clone());
         for (loc, label) in &error.secondary {
@@ -385,89 +372,5 @@ impl Checker<'_> {
             diagnostic = diagnostic.suggest(fix.message.clone(), edits, applicability);
         }
         diagnostic
-    }
-}
-
-/// A labelled template's parts, with an empty text between two holes and
-/// at either end so each hole has text on both sides.
-fn sources(node: &SyntaxNode) -> Vec<Source> {
-    let mut sources = Vec::new();
-    let mut end = usize::from(node.text_range().start());
-    let gap = |sources: &mut Vec<Source>, at: usize| {
-        if !matches!(sources.last(), Some(Source::Text { .. })) {
-            sources.push(Source::Text {
-                text: String::new(),
-                start: at,
-                escapes: Vec::new(),
-            });
-        }
-    };
-    for child in node.children() {
-        let range = child.text_range();
-        let (start, child_end) = (usize::from(range.start()), usize::from(range.end()));
-        match child.kind() {
-            TEMPLATE_FRAGMENT => {
-                let (text, escapes) = unescape_mapped(&child.text().to_string());
-                sources.push(Source::Text {
-                    text,
-                    start,
-                    escapes,
-                });
-            }
-            TEMPLATE_HOLE => {
-                gap(&mut sources, start);
-                sources.push(Source::Hole(child.clone()));
-            }
-            TEMPLATE_PLACEHOLDER => {
-                gap(&mut sources, start);
-                let name = child.text().to_string();
-                let name = name
-                    .trim_start_matches("{$")
-                    .trim_end_matches('}')
-                    .to_string();
-                sources.push(Source::Placeholder(child.clone(), name));
-            }
-            _ => continue,
-        }
-        end = child_end;
-    }
-    if sources.is_empty() {
-        // No text at all: the empty template sits after the backtick.
-        end = usize::from(node.text_range().end()).saturating_sub(1);
-    }
-    gap(&mut sources, end);
-    sources
-}
-
-/// A fragment's text without Skate's escapes (`` \` ``, `\{`, `\\`), and
-/// where in it each escape dropped its `\`.
-fn unescape_mapped(raw: &str) -> (String, Vec<usize>) {
-    let mut out = String::with_capacity(raw.len());
-    let mut escapes = Vec::new();
-    let mut chars = raw.chars().peekable();
-    while let Some(c) = chars.next() {
-        if c == '\\'
-            && let Some(&next) = chars.peek()
-            && matches!(next, '`' | '{' | '\\')
-        {
-            escapes.push(out.len());
-            out.push(next);
-            chars.next();
-            continue;
-        }
-        out.push(c);
-    }
-    (out, escapes)
-}
-
-/// A place in the template as a range in the file.
-fn place(sources: &[Source], loc: &Loc) -> Range<usize> {
-    match &sources[loc.segment] {
-        Source::Text { start, escapes, .. } => {
-            let at =
-                |offset: usize| start + offset + escapes.iter().filter(|&&e| e < offset).count();
-            at(loc.range.start)..at(loc.range.end)
-        }
-        Source::Hole(node) | Source::Placeholder(node, _) => trimmed_range(node),
     }
 }

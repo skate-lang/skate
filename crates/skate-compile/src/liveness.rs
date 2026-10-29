@@ -13,7 +13,7 @@
 use std::collections::{BTreeSet, HashSet};
 
 use skate_semantics::ir::{
-    Block, Expr, ExprKind, Function, LocalId, Place, PrimOp, Stmt, TemplatePart,
+    Block, Expr, ExprKind, Function, LocalId, Place, PrimOp, SqlPart, Stmt, TemplatePart,
 };
 
 type Live = BTreeSet<LocalId>;
@@ -234,6 +234,16 @@ pub(crate) fn children(expr: &Expr) -> Vec<&Expr> {
             .iter()
             .filter_map(|part| match part {
                 TemplatePart::Value(value) => Some(value),
+                _ => None,
+            })
+            .collect(),
+        ExprKind::Sql(parts) => parts
+            .iter()
+            .filter_map(|part| match part {
+                SqlPart::Bind(value)
+                | SqlPart::Fragment(value)
+                | SqlPart::Identifier(value)
+                | SqlPart::Direction(value) => Some(value),
                 _ => None,
             })
             .collect(),

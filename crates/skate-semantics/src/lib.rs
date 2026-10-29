@@ -25,6 +25,7 @@ pub mod ir;
 mod program;
 mod resolve;
 mod signatures;
+mod sql;
 pub mod types;
 
 use std::collections::HashMap;
