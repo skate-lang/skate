@@ -1,20 +1,41 @@
-// A guestbook: `GET /` lists the entries, `POST /entries` signs it with
-// JSON (`{"name": "Ada", "message": "Hello!"}`).
+// A guestbook, as a tour of Skate's web mode.
+//
+// - `GET /` shows every entry, newest first, as an HTML page.
+// - `POST /entries` signs the guestbook with a JSON body:
+//   `curl -d '{"name": "Ada", "message": "Hello!"}' -H 'content-type: application/json' localhost:8080/entries`
+//
+// Run it with `skate serve --dev examples/v0.2/skate.toml`, and its tests
+// (`index.test.sk8`) with `skate test examples/v0.2/skate.toml`.
 
+// Everything from the standard library is imported by name, so every
+// name in a file is either declared in it, imported or built in.
 import @skate.http [Request, Response, Output, Status, HttpError, UnsupportedMediaType];
 import @skate.html [html, Html];
 import @skate.json [InvalidJson];
 import @skate.sql [sql, Database, DatabaseError, RowCountError];
 import @skate.errors [DecodeError];
 
-// The database, next to `skate.toml`. Configuring does
-// no I/O: each request connects on its first query.
+// A top-level constant is computed once, when the server loads the
+// program, and shared by every request. `Database.configure` only
+// checks the URL and does no I/O: each request connects on its first
+// query and gives the connection back when it ends. A relative path is
+// relative to `skate.toml`, so the file is `examples/v0.2/guestbook.sqlite`.
+//
+// `try` passes a failure on: if the URL were wrong, the program wouldn't
+// load, and `skate serve` would say why.
 constant guestbook = try Database.configure('sqlite:guestbook.sqlite');
 
+// Record types. Their fields are the columns a query reads and the
+// members a JSON body has: the type is the schema. `export` makes
+// `Entry` visible to other files (the tests use it); `NewEntry` is only
+// used here.
 export type Entry = { id: integer, name: string, message: string };
 type NewEntry = { name: string, message: string };
 
-// What handling a request can fail with.
+// A union: everything that can go wrong while handling a request. Errors
+// are values in Skate, so a function says what it can fail with in its
+// return type (`Result<Response, Failure>`), and a `Result` has to be
+// unwrapped (with `try`, `??` or `.catch`) before its value can be used.
 type Failure = DatabaseError
     | RowCountError
     | DecodeError
@@ -22,17 +43,26 @@ type Failure = DatabaseError
     | UnsupportedMediaType
     | EmptyField;
 
-// A required field was blank.
+// Our own error. `extends Error, HttpError` means it must provide what
+// those require: a `message` and an HTTP `status`. They're provided by
+// the two `self` functions below, which are called with a dot:
+// `failure.message()`.
 type EmptyField extends Error, HttpError = { field: string };
 constant message = (self: EmptyField): string => `\`{self.field}\` can't be empty`;
 constant status = (self: EmptyField): integer => Status.unprocessableContent;
 
+// The server calls `main` once per request. It sends exactly one
+// response through `output`; sending a second would panic.
 export constant main = (request: Request, output: Output): void => {
     output.send(respond(guestbook, request));
 };
 
-// The response to `request`, using `db`: tests pass an in-memory one.
+// The response to `request`. The database is a parameter rather than
+// the `guestbook` constant, so tests can pass a private in-memory one.
 export constant respond = (db: Database, request: Request): Response => {
+    // `match` is an expression: each arm gives a value, and `else`
+    // catches the paths the other arms don't. `ok(…)` wraps a value as a
+    // successful `Result`, so every arm has the same type.
     constant handled: Result<Response, Failure> = match (request.path) {
         '/' => home(db),
         '/entries' => (request.method == 'POST')
@@ -40,9 +70,13 @@ export constant respond = (db: Database, request: Request): Response => {
             : ok(Response.status(Status.methodNotAllowed)),
         else => ok(Response.status(Status.notFound)),
     };
+    // `.catch` turns a failure into a value: here, every failure becomes
+    // an error response, so `respond` itself can't fail.
     return handled.catch((error) => ok(errorResponse(error)));
 };
 
+// Creates the table the first time. `sql` templates never put values
+// into the SQL text: a hole `{…}` is always a bound parameter.
 constant setUp = (db: Database): Result<void, DatabaseError> => {
     try db.execute(
         sql`CREATE TABLE IF NOT EXISTS entries (
@@ -53,6 +87,8 @@ constant setUp = (db: Database): Result<void, DatabaseError> => {
     );
 };
 
+// `GET /`: every entry, read into `Entry` records. A column that didn't
+// fit its field would be a `DecodeError`; nothing is half-filled.
 constant home = (db: Database): Result<Response, Failure> => {
     try setUp(db);
     constant entries = try db.all(
@@ -62,11 +98,19 @@ constant home = (db: Database): Result<Response, Failure> => {
     return ok(Response.html(page(entries)));
 };
 
+// `POST /entries`: sign the guestbook.
 constant sign = (db: Database, request: Request): Result<Response, Failure> => {
+    // Reads the body as a `NewEntry`. It fails with `UnsupportedMediaType`
+    // unless the request says it's JSON, with `InvalidJson` for text that
+    // isn't JSON, and with `DecodeError` for JSON of the wrong shape.
     constant entry = try request.json(NewEntry);
+    // `fail` returns a failure; a trailing `if (…)` makes any one
+    // control-flow statement conditional.
     fail EmptyField({ field: 'name' }) if (entry.name.trim().length == 0);
     fail EmptyField({ field: 'message' }) if (entry.message.trim().length == 0);
     try setUp(db);
+    // `RETURNING` gives back the row as stored, with its new `id`; `one`
+    // fails unless the query returns exactly one row.
     constant signed = try db.one(
         Entry,
         sql`INSERT INTO entries (name, message) VALUES ({entry.name.trim()}, {entry.message}) RETURNING id, name, message`,
@@ -74,6 +118,11 @@ constant sign = (db: Database, request: Request): Result<Response, Failure> => {
     return ok(Response.json(signed, Status.created));
 };
 
+// The page. `html` templates are parsed when the program is checked, so
+// a missing closing tag is a compile error, and every hole is escaped
+// for where it is: a name like `<b>Ada</b>` shows as text, not markup.
+// There are no special loop or `if` tags: holes hold ordinary
+// expressions, and an `Html` value in a hole is inserted as markup.
 constant page = (entries: Entry[]): Html => html`<!DOCTYPE html>
 <html lang="en">
 <head><meta charset="utf-8"><title>Guestbook</title></head>
@@ -83,12 +132,15 @@ constant page = (entries: Entry[]): Html => html`<!DOCTYPE html>
 </body>
 </html>`;
 
+// One entry. Reusable pieces of a page are plain functions returning
+// `Html`; `entries.map(item)` above calls it for each entry.
 constant item = (
     entry: Entry,
 ): Html => html`<li><strong>{entry.name}</strong>: {entry.message}</li>`;
 
 // A client's mistake gets its status and the message; anything else is
-// the server's, and gets a 500 without the details.
+// the server's, and gets a bare 500, so no details leak. `e: InvalidJson
+// =>` matches by type and names the value with that type in the arm.
 constant errorResponse = (failed: Failure): Response => match (failed) {
     e: InvalidJson => plainText(e.status(), e.message()),
     e: UnsupportedMediaType => plainText(e.status(), e.message()),
@@ -96,6 +148,8 @@ constant errorResponse = (failed: Failure): Response => match (failed) {
     else => Response.status(Status.internalServerError),
 };
 
+// A response is a plain record: any status, headers and body.
+// `{ status, … }` is short for `{ status: status, … }`.
 constant plainText = (
     status: integer,
     message: string,

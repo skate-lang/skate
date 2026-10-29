@@ -1,11 +1,21 @@
+// Tests for the guestbook. `skate test examples/v0.2/skate.toml` runs
+// every `*.test.sk8` file; top-level `describe` and `it` calls declare
+// the tests, and only test files may have top-level calls.
+//
+// The tests call `respond` directly with requests they build, so no
+// server or network is involved.
+
 import @skate.http [Request, Response, Method];
 import @skate.sql [Database];
 import @skate.test [describe, it, assert, assertEqual, mockOutput, sentResponse];
 import index [main, respond];
 
-// A private, empty database for each test.
+// A private, empty database. Connections are released after each `it`,
+// so every test starts with an empty in-memory database. `?? panic(…)`
+// unwraps the `Result`: the test stops if the settings were wrong.
 constant memory = (): Database => Database.configure('sqlite::memory:') ?? panic('settings');
 
+// A request as the server would build it. `Request` is a plain record.
 constant request = (
     method: Method,
     path: string,
@@ -26,6 +36,8 @@ constant post = (
     body: string,
 ): Response => respond(db, request('POST', '/entries', 'application/json', body));
 
+// `assertEqual(actual, expected)` compares with `==`, and on failure
+// shows both values.
 describe('the guestbook page', () => {
     it('says when nobody has signed', () => {
         constant page = get(memory(), '/');
@@ -57,6 +69,9 @@ describe('signing', () => {
         assertEqual(refused.status, 422);
         assertEqual(refused.body, '`message` can\'t be empty');
     });
+    // A `DecodeError` is shared with database rows, where a mismatch is
+    // the server's fault, so it isn't an `HttpError` and `errorResponse`
+    // answers 500. (A `ValidationError` with 422 is planned.)
     it('refuses JSON of the wrong shape as a server error', () => {
         assertEqual(post(memory(), '{"name": "Ada"}').status, 500);
     });
@@ -74,6 +89,8 @@ describe('signing', () => {
     });
 });
 
+// `main` sends its response through an `Output`. `mockOutput()` is one
+// with no connection, and `sentResponse` reads back what was sent.
 describe('main', () => {
     it('sends 404 for an unknown page', () => {
         constant output = mockOutput();
