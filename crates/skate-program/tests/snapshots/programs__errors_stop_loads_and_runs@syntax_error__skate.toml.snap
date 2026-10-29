@@ -1,0 +1,16 @@
+---
+source: crates/skate-program/tests/programs.rs
+expression: error
+input_file: corpus/vm/err/syntax_error/skate.toml
+---
+error[E0125]: the loop variable needs `constant` or `mutable`
+  ╭▸ src/index.sk8:4:10
+  │
+4 │     for (i in [1, 2]) {
+  │          ━ add `constant` or `mutable`
+  │
+  ╰ note: Write `for (constant item in items)`, or `mutable` if the loop changes the variable.
+help: add `constant` (`skate fix` can apply this)
+  ╭╴
+4 │     for (constant i in [1, 2]) {
+  ╰╴         ++++++++

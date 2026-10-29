@@ -76,11 +76,13 @@ pub fn load_with_options(
 ) -> Result<Loaded, LoadError> {
     let program = Program::load(project).map_err(LoadError::Io)?;
     let analysis = skate_semantics::analyze(&program);
-    let errors: Vec<Diagnostic> = analysis
-        .diagnostics
-        .iter()
+    // The analysis leaves syntax errors to the parser's own diagnostics.
+    let syntax = program.infos.iter().flat_map(|info| {
+        skate_syntax::parse(&program.files.get(info.id).text).to_diagnostics(info.id)
+    });
+    let errors: Vec<Diagnostic> = syntax
+        .chain(analysis.diagnostics.iter().cloned())
         .filter(|d| d.level == Level::Error)
-        .cloned()
         .collect();
     if !errors.is_empty() {
         return Err(LoadError::Diagnostics {
