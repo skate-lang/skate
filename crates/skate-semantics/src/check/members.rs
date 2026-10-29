@@ -654,15 +654,17 @@ impl Checker<'_> {
         let offset = usize::from(receiver.is_some());
         if args.len() + offset != function.params.len() {
             let name = callee.text().to_string();
-            let params = self.param_list(&function.params[offset.min(function.params.len())..]);
+            let signature = self.signature(
+                name.trim(),
+                &function.params[offset.min(function.params.len())..],
+                node,
+            );
             self.analysis.diagnostics.push(errors::arity(
                 file,
                 trimmed_range(node),
-                name.trim(),
-                &params,
-                function.params.len().saturating_sub(offset),
+                &signature,
                 args.len(),
-                None,
+                &[],
             ));
             return self.error_expr(node);
         }
@@ -857,15 +859,17 @@ impl Checker<'_> {
         };
         if args.len() + 1 != function.params.len() || args.iter().any(|a| a.kind() == NAMED_ARG) {
             let name = requirement.name.clone();
-            let params = self.param_list(&function.params[1.min(function.params.len())..]);
+            let signature = self.signature(
+                &name,
+                &function.params[1.min(function.params.len())..],
+                node,
+            );
             self.analysis.diagnostics.push(errors::arity(
                 file,
                 trimmed_range(node),
-                &name,
-                &params,
-                function.params.len().saturating_sub(1),
+                &signature,
                 args.len(),
-                None,
+                &[],
             ));
             return self.error_expr(node);
         }

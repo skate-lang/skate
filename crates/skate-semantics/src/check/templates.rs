@@ -222,11 +222,10 @@ impl Checker<'_> {
             self.analysis.diagnostics.push(errors::arity(
                 file,
                 trimmed_range(node),
-                function,
-                &[(String::from("values"), format!("{{ {shape} }}"))],
-                1,
+                &errors::Signature::new(function, &[("", &format!("{{ {shape} }}"))])
+                    .called_as(super::callee_text(node, function)),
                 args.len(),
-                None,
+                &[],
             ));
             return self.error_expr(node);
         };

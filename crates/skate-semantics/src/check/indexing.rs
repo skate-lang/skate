@@ -453,11 +453,10 @@ impl Checker<'_> {
             self.analysis.diagnostics.push(errors::arity(
                 file,
                 trimmed_range(node),
-                "lookup",
-                &[(String::from("key"), key)],
-                1,
+                &errors::Signature::new("lookup", &[("key", &key)])
+                    .called_as(super::callee_text(node, "lookup")),
                 args.len(),
-                None,
+                &[],
             ));
             self.check_args_loosely(args);
             return Some(self.error_expr(node));

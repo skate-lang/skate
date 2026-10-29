@@ -60,11 +60,9 @@ impl Checker<'_> {
             self.analysis.diagnostics.push(errors::arity(
                 file,
                 trimmed_range(node),
-                "ok",
-                &[(String::from("value"), String::from(""))],
-                1,
+                &errors::Signature::new("ok", &[("value", "")]),
                 args.len(),
-                None,
+                &[],
             ));
             return self.error_expr(node);
         };
@@ -106,11 +104,9 @@ impl Checker<'_> {
             self.analysis.diagnostics.push(errors::arity(
                 file,
                 trimmed_range(node),
-                "failure",
-                &[(String::from("error"), String::from(""))],
-                1,
+                &errors::Signature::new("failure", &[("error", "")]),
                 args.len(),
-                None,
+                &[],
             ));
             return self.error_expr(node);
         };
@@ -445,11 +441,10 @@ impl Checker<'_> {
             self.analysis.diagnostics.push(errors::arity(
                 file,
                 trimmed_range(node),
-                "catch",
-                &[(String::from("handler"), String::from("(error) => …"))],
-                1,
+                &errors::Signature::new("catch", &[("handler", "(error) => …")])
+                    .called_as(super::callee_text(node, "catch")),
                 args.len(),
-                None,
+                &[],
             ));
             return self.error_expr(node);
         };

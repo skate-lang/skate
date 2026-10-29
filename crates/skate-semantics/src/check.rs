@@ -3150,11 +3150,16 @@ impl Checker<'_> {
         let callee_def = self.analysis.def(def).clone();
         let declared = Some((callee_def.file, callee_def.name_range.clone()));
         let name = callee_def.name.clone();
+        let offset = usize::from(receiver.is_some());
+        let signature = errors::Signature {
+            named: true,
+            declared: declared.clone(),
+            ..self.signature(&name, &function.params[offset..], node)
+        };
         // Match arguments to parameters: positional first, then by name.
         let mut slots: Vec<Option<SyntaxNode>> = vec![None; function.params.len()];
         let mut given_at: Vec<Option<Range<usize>>> = vec![None; function.params.len()];
         let mut ok = true;
-        let offset = usize::from(receiver.is_some());
         let mut positional = offset;
         if let Some((_, receiver_node, _)) = &receiver {
             given_at[0] = Some(trimmed_range(receiver_node));
@@ -3199,15 +3204,12 @@ impl Checker<'_> {
                 continue;
             }
             if positional >= function.params.len() {
-                let params = self.param_list(&function.params[offset..]);
                 self.analysis.diagnostics.push(errors::arity(
                     file,
                     trimmed_range(arg),
-                    &name,
-                    &params,
-                    function.params.len() - offset,
+                    &signature,
                     args.iter().filter(|a| a.kind() != NAMED_ARG).count(),
-                    declared.clone(),
+                    &[],
                 ));
                 ok = false;
                 break;
@@ -3224,17 +3226,21 @@ impl Checker<'_> {
             }
             return self.error_expr(node);
         }
-        for (i, param) in function.params.iter().enumerate() {
-            if slots[i].is_none() && !param.has_default && given_at[i].is_none() {
-                self.analysis.diagnostics.push(errors::missing_argument(
-                    file,
-                    trimmed_range(node),
-                    &name,
-                    &param.name,
-                    declared.clone(),
-                ));
-                ok = false;
-            }
+        let missing: Vec<usize> = (offset..function.params.len())
+            .filter(|&i| {
+                slots[i].is_none() && !function.params[i].has_default && given_at[i].is_none()
+            })
+            .map(|i| i - offset)
+            .collect();
+        if !missing.is_empty() {
+            self.analysis.diagnostics.push(errors::arity(
+                file,
+                trimmed_range(node),
+                &signature,
+                args.iter().filter(|a| a.kind() != NAMED_ARG).count(),
+                &missing,
+            ));
+            ok = false;
         }
         if !ok {
             for slot in slots.iter().flatten() {
@@ -3566,12 +3572,25 @@ impl Checker<'_> {
             .intern(TypeKind::Function(FnType { ret, ..function }))
     }
 
-    /// Parameters as an arity error shows them: names and types.
-    pub(super) fn param_list(&self, params: &[FnParam]) -> Vec<(String, String)> {
-        params
-            .iter()
-            .map(|p| (p.name.clone(), self.sig.types.display(p.ty)))
-            .collect()
+    /// A function as an arity error shows it: its parameters (after any
+    /// `self`) with their types and defaults, and the callee as `call`
+    /// writes it.
+    pub(super) fn signature(
+        &self,
+        name: &str,
+        params: &[FnParam],
+        call: &SyntaxNode,
+    ) -> errors::Signature {
+        errors::Signature {
+            name: name.to_string(),
+            callee: callee_text(call, name),
+            params: params
+                .iter()
+                .map(|p| (p.name.clone(), self.sig.types.display(p.ty), p.has_default))
+                .collect(),
+            named: false,
+            declared: None,
+        }
     }
 
     /// Binds the type variables in `pattern` from the matching parts of
@@ -3656,11 +3675,9 @@ impl Checker<'_> {
             self.analysis.diagnostics.push(errors::arity(
                 file,
                 trimmed_range(node),
-                &type_name,
-                &[(String::from("fields"), String::from("{ … }"))],
-                1,
+                &errors::Signature::new(&type_name, &[("fields", "{ … }")]),
                 args.len(),
-                None,
+                &[],
             ));
             return self.error_expr(node);
         }
@@ -3840,6 +3857,24 @@ impl Iteration {
             | Iteration::Hook(_, item) => item,
         }
     }
+}
+
+/// The callee of `call` as it's written (`items.map`), for a fix that
+/// rewrites the call; a long or multi-line receiver is shortened to `…`,
+/// and anything else falls back to `name`.
+pub(super) fn callee_text(call: &SyntaxNode, name: &str) -> String {
+    let Some(callee) = call.children().find(|c| is_expr(c.kind())) else {
+        return name.to_string();
+    };
+    let text = callee.text().to_string();
+    let text = text.trim();
+    if text.chars().count() <= 40 && !text.contains('\n') {
+        return text.to_string();
+    }
+    if callee.kind() == FIELD_EXPR {
+        return format!("….{name}");
+    }
+    name.to_string()
 }
 
 fn is_expr(kind: SyntaxKind) -> bool {

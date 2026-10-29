@@ -67,11 +67,9 @@ impl Checker<'_> {
             self.analysis.diagnostics.push(errors::arity(
                 file,
                 trimmed_range(node),
-                name,
-                &[(String::from("value"), String::new())],
-                1,
+                &errors::Signature::new(name, &[("value", "")]),
                 args.len(),
-                None,
+                &[],
             ));
             self.check_args_loosely(args);
             return self.error_expr(node);

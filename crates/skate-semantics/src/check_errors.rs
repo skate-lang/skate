@@ -401,36 +401,81 @@ pub(crate) fn needs_annotation(
         )
 }
 
-/// E0401: the wrong number of arguments.
-/// `params` are the parameters' names and types (a type left empty when
-/// there's nothing useful to show), to say what the function takes.
+/// A function as an arity error describes it.
+pub(crate) struct Signature {
+    /// The function's name, for the message.
+    pub name: String,
+    /// The callee as the call writes it (`items.map`), for the fix.
+    pub callee: String,
+    /// The parameters after any `self`: name and type (either left empty
+    /// when there's nothing useful to show), and whether it has a default.
+    pub params: Vec<(String, String, bool)>,
+    /// Whether arguments can be given by name.
+    pub named: bool,
+    pub declared: Option<(FileId, Range<usize>)>,
+}
+
+impl Signature {
+    /// A function called as `name(…)`, whose arguments go by position.
+    pub(crate) fn new(name: &str, params: &[(&str, &str)]) -> Signature {
+        Signature {
+            name: name.to_string(),
+            callee: name.to_string(),
+            params: params
+                .iter()
+                .map(|(param, ty)| (param.to_string(), ty.to_string(), false))
+                .collect(),
+            named: false,
+            declared: None,
+        }
+    }
+
+    /// The same function, called as the call writes it (`items.map`).
+    pub(crate) fn called_as(mut self, callee: String) -> Signature {
+        self.callee = callee;
+        self
+    }
+}
+
+/// `a`, `b` and `c`.
+fn listed(names: &[String]) -> String {
+    let quoted: Vec<String> = names.iter().map(|n| format!("`{n}`")).collect();
+    match quoted.split_last() {
+        Some((last, rest)) if !rest.is_empty() => format!("{} and {last}", rest.join(", ")),
+        _ => quoted.join(""),
+    }
+}
+
+/// E0401: the wrong number of arguments. `missing` are the indexes of
+/// the parameters with no argument; when it's empty and fewer than
+/// all were `found`, it's the ones after them.
 pub(crate) fn arity(
     file: FileId,
     at: Range<usize>,
-    name: &str,
-    params: &[(String, String)],
-    expected: usize,
+    signature: &Signature,
     found: usize,
-    declared: Option<(FileId, Range<usize>)>,
+    missing: &[usize],
 ) -> Diagnostic {
-    let mut diagnostic = Diagnostic::error(
-        "E0401",
-        format!(
-            "`{name}` takes {expected} argument{}, but {found} {} given",
-            if expected == 1 { "" } else { "s" },
-            if found == 1 { "was" } else { "were" }
-        ),
-    )
-    .primary(span(file, at), format!("{found} given"));
-    if let Some((declared_file, declared)) = declared {
-        diagnostic = diagnostic.secondary(span(declared_file, declared), "declared here");
-    }
+    let params = &signature.params;
+    let name = &signature.name;
+    let missing: Vec<usize> = if missing.is_empty() && found < params.len() {
+        (found..params.len()).collect()
+    } else {
+        missing.to_vec()
+    };
     let shown: Vec<String> = params
         .iter()
-        .map(|(param, ty)| match (param.is_empty(), ty.is_empty()) {
-            (false, false) => format!("{param}: {ty}"),
-            (true, false) => ty.clone(),
-            _ => param.clone(),
+        .map(|(param, ty, default)| {
+            let shown = match (param.is_empty(), ty.is_empty()) {
+                (false, false) => format!("{param}: {ty}"),
+                (true, false) => ty.clone(),
+                _ => param.clone(),
+            };
+            if *default {
+                format!("{shown} = …")
+            } else {
+                shown
+            }
         })
         .collect();
     let note = if params.is_empty() {
@@ -438,49 +483,87 @@ pub(crate) fn arity(
     } else {
         format!("`{name}` takes `({})`.", shown.join(", "))
     };
-    let names: Vec<&str> = params
-        .iter()
-        .map(|(param, ty)| {
-            if param.is_empty() {
-                ty.as_str()
-            } else {
-                param.as_str()
-            }
-        })
-        .collect();
-    let help = if found > expected {
-        let extra = found - expected;
-        format!(
-            "remove the extra argument{}: `{name}({})`",
-            if extra == 1 { "" } else { "s" },
-            names.join(", ")
-        )
-    } else {
-        format!(
-            "pass an argument for each parameter: `{name}({})`",
-            names.join(", ")
-        )
+    // How an argument is written in the fix: its name, or its type when
+    // the name means nothing (`{ name: … }`).
+    let written = |(param, ty, _): &(String, String, bool)| {
+        if param.is_empty() {
+            ty.clone()
+        } else {
+            param.clone()
+        }
     };
-    diagnostic.note(note).help(help)
-}
-
-/// E0401 for a required parameter with no argument.
-pub(crate) fn missing_argument(
-    file: FileId,
-    at: Range<usize>,
-    name: &str,
-    param: &str,
-    declared: Option<(FileId, Range<usize>)>,
-) -> Diagnostic {
-    let mut diagnostic =
-        Diagnostic::error("E0401", format!("`{name}` needs an argument for `{param}`"))
-            .primary(span(file, at), format!("no `{param}` given"));
-    if let Some((declared_file, declared)) = declared {
-        diagnostic = diagnostic.secondary(span(declared_file, declared), "declared here");
+    let callee = &signature.callee;
+    let mut diagnostic = if missing.is_empty() {
+        let expected = params.len();
+        let extra = found.saturating_sub(expected);
+        let all: Vec<String> = params.iter().map(written).collect();
+        Diagnostic::error(
+            "E0401",
+            format!(
+                "`{name}` takes {}{expected} argument{}, but {found} {} given",
+                if params.iter().any(|p| p.2) {
+                    "at most "
+                } else {
+                    ""
+                },
+                if expected == 1 { "" } else { "s" },
+                if found == 1 { "was" } else { "were" }
+            ),
+        )
+        .primary(span(file, at), format!("{found} given"))
+        .help(format!(
+            "remove the extra argument{}: `{callee}({})`",
+            if extra == 1 { "" } else { "s" },
+            all.join(", ")
+        ))
+    } else {
+        let names: Vec<String> = missing.iter().map(|&i| params[i].0.clone()).collect();
+        let message = if names.iter().any(String::is_empty) {
+            let expected = params.iter().filter(|p| !p.2).count();
+            format!(
+                "`{name}` takes {expected} argument{}, but {found} {} given",
+                if expected == 1 { "" } else { "s" },
+                if found == 1 { "was" } else { "were" }
+            )
+        } else {
+            format!(
+                "`{name}` needs {} for {}",
+                if names.len() == 1 {
+                    "an argument"
+                } else {
+                    "arguments"
+                },
+                listed(&names)
+            )
+        };
+        let label = if names.iter().any(String::is_empty) {
+            format!("{found} given")
+        } else {
+            format!("needs {}", listed(&names))
+        };
+        let required: Vec<String> = params
+            .iter()
+            .enumerate()
+            .filter(|(i, p)| !p.2 || missing.contains(i))
+            .map(|(_, p)| written(p))
+            .collect();
+        Diagnostic::error("E0401", message)
+            .primary(span(file, at), label)
+            .help(format!(
+                "pass {}{}: `{callee}({})`",
+                if missing.len() == 1 { "it" } else { "them" },
+                if signature.named && params.len() > 1 {
+                    " by position or by name"
+                } else {
+                    ""
+                },
+                required.join(", ")
+            ))
+    };
+    if let Some((declared_file, declared)) = &signature.declared {
+        diagnostic = diagnostic.secondary(span(*declared_file, declared.clone()), "declared here");
     }
-    diagnostic
-        .note("A parameter without a default always needs an argument.")
-        .help(format!("pass it, by position or as `{param} = …`"))
+    diagnostic.note(note)
 }
 
 /// E0402: a named argument the function has no parameter for.
