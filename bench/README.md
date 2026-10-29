@@ -184,3 +184,12 @@ tools are installed by the suite.
 
 See `scenarios/products/skate/README.md`: it describes what the Skate app
 must do and how to fill in `SkateStack` in `run.py`.
+
+## The checker
+
+`make bench-checker [FILES=300] [RUNS=10]` generates a project of valid
+Skate in `bench/.work/checker/` and times `skate check` on it. The time
+includes starting the program and parsing, so it's an upper bound on
+what the language server spends re-analysing a project after an edit.
+Run it after changes to the checker; the language server should stay
+well under about 100 ms per re-analysis.

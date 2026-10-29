@@ -11,6 +11,7 @@
 #   make zed-dev                     builds a Zed dev extension in target/zed-extension
 #   make bench [STACKS=php] [DURATION=10s] ...
 #                                    runs the web benchmarks (see bench/README.md)
+#   make bench-checker [FILES=300]   times skate check on a generated project
 
 PREFIX ?= /usr/local
 # Expand a leading ~ here: shells don't always expand it in PREFIX=~/...
@@ -19,7 +20,7 @@ BINDIR := $(patsubst ~%,$(HOME)%,$(PREFIX))/bin
 # Every crate with a src/main.rs is a program to install.
 PROGRAMS := $(patsubst crates/%/src/main.rs,%,$(wildcard crates/*/src/main.rs))
 
-.PHONY: build install uninstall hooks zed-dev bench
+.PHONY: build install uninstall hooks zed-dev bench bench-checker
 
 build:
 	cargo build --release
@@ -52,3 +53,7 @@ zed-dev:
 # on its command line, so `make bench STACKS=php` works.
 bench:
 	python3 bench/run.py
+
+# Reads FILES and RUNS from the environment (see bench/checker.py).
+bench-checker:
+	python3 bench/checker.py
