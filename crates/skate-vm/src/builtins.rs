@@ -1,10 +1,8 @@
 //! The language's own natives: iteration over maps, sets and iterators,
 //! and building maps and sets by conversion.
 
-use std::rc::Rc;
-
 use crate::trap::{Trap, TrapKind};
-use crate::value::{IterSource, Key, Value};
+use crate::value::{IterSource, Key, Value, unshare};
 use crate::vm::{Args, NativeTable, Vm, iterator, new_map, new_set};
 
 pub(crate) fn register(table: &mut NativeTable) {
@@ -61,12 +59,12 @@ fn map_from_record(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let code = vm.code();
     let layout = &code.layouts[usize::from(record.tag)];
     let mut map = new_map();
-    let record = Rc::unwrap_or_clone(record);
+    let record = unshare(record);
     for (field, value) in layout.fields.iter().zip(record.fields) {
         let name = &code.fields[usize::from(field.0)];
         map.insert(Key(Value::str(name.clone())), value);
     }
-    Ok(Value::Map(Rc::new(map)))
+    Ok(Value::map(map))
 }
 
 /// `Map([[1, 'one']])`: a later pair replaces an earlier one.
@@ -77,28 +75,28 @@ fn map_from_pairs(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
         ));
     };
     let mut map = new_map();
-    for pair in Rc::unwrap_or_clone(pairs) {
+    for pair in unshare(pairs) {
         let Value::Array(pair) = pair else {
             return Err(wrong("a pair that isn't a tuple"));
         };
-        let mut pair = Rc::unwrap_or_clone(pair).into_iter();
+        let mut pair = unshare(pair).into_iter();
         let (Some(key), Some(value)) = (pair.next(), pair.next()) else {
             return Err(wrong("a pair without two items"));
         };
         map.insert(Key(key), value);
     }
-    Ok(Value::Map(Rc::new(map)))
+    Ok(Value::map(map))
 }
 
 /// `Set(items)` from any iterable, dropping repeats.
 fn set_from(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let mut set = new_set();
     match vm.take_arg(args, 0) {
-        Value::Array(items) => set.extend(Rc::unwrap_or_clone(items).into_iter().map(Key)),
+        Value::Array(items) => set.extend(unshare(items).into_iter().map(Key)),
         Value::Set(items) => return Ok(Value::Set(items)),
         Value::Map(map) => set.extend(
             map.iter()
-                .map(|(k, v)| Key(Value::Array(Rc::new(vec![k.0.clone(), v.clone()])))),
+                .map(|(k, v)| Key(Value::array(vec![k.0.clone(), v.clone()]))),
         ),
         Value::Iterator(iter) => {
             let mut iter = iter.borrow_mut();
@@ -111,5 +109,5 @@ fn set_from(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
         }
         _ => return Err(wrong("made a set from a value that isn't a collection")),
     }
-    Ok(Value::Set(Rc::new(set)))
+    Ok(Value::set(set))
 }

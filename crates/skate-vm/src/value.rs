@@ -2,10 +2,11 @@
 //!
 //! A `Value` is 16 bytes (asserted): scalars and decimals inline, heap
 //! values behind a non-atomic `Rc`. Values are copied by sharing and
-//! changed through `Rc::make_mut`, which changes a unique value in place
-//! and copies a shared one first: Skate's value semantics with no copy
-//! until one is needed. Data is a tree, so reference counting is all the
-//! memory management there is.
+//! changed through [`heap::edit`] (`Rc::make_mut`), which changes a
+//! unique value in place and copies a shared one first: Skate's value
+//! semantics with no copy until one is needed. Data is a tree, so
+//! reference counting is all the memory management there is. Each heap
+//! payload is [`Counted`], for the memory limit.
 
 use std::cell::RefCell;
 use std::hash::{Hash, Hasher};
@@ -14,6 +15,11 @@ use std::rc::Rc;
 use indexmap::{IndexMap, IndexSet};
 use rust_decimal::Decimal;
 use skate_bytecode::TypeDesc;
+
+use crate::heap::{self, Counted};
+
+/// A heap payload: shared, copied when changed while shared, counted.
+pub type Shared<T> = Rc<Counted<T>>;
 
 #[derive(Debug, Clone, Default)]
 pub enum Value {
@@ -27,27 +33,29 @@ pub enum Value {
     Float(f64),
     Decimal(Dec),
     /// `s128` and `u128`.
-    Wide(Rc<i128>),
-    Str(Rc<String>),
+    Wide(Shared<i128>),
+    Str(Shared<String>),
     /// Arrays and tuples.
-    Array(Rc<Vec<Value>>),
-    Record(Rc<Record>),
-    Map(Rc<IndexMap<Key, Value>>),
-    Set(Rc<IndexSet<Key>>),
-    Closure(Rc<Closure>),
+    Array(Shared<Vec<Value>>),
+    Record(Shared<Record>),
+    Map(Shared<IndexMap<Key, Value>>),
+    Set(Shared<IndexSet<Key>>),
+    Closure(Shared<Closure>),
     /// A failed `Result`. A successful one is its value itself, except:
-    Failure(Rc<Failure>),
+    Failure(Shared<Failure>),
     /// a successful `Result` whose value is itself a `Result`.
-    Ok(Rc<Value>),
-    /// A lazy sequence: state that `iterator_next` advances.
+    Ok(Shared<Value>),
+    /// A lazy sequence: state that `iterator_next` advances. (Not
+    /// counted: small, and its items are the counted source's.)
     Iterator(Rc<RefCell<Iter>>),
     /// A type passed as an argument, for natives that decode into it.
+    /// (Not counted: from the program's constants.)
     Type(Rc<TypeDesc>),
 }
 
 const _: () = assert!(std::mem::size_of::<Value>() == 16);
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct Record {
     /// The layout: a named record type or an anonymous shape.
     pub tag: u16,
@@ -55,13 +63,13 @@ pub struct Record {
     pub fields: Vec<Value>,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct Closure {
     pub function: u32,
     pub captures: Vec<Value>,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct Failure {
     pub error: Value,
     /// The error return trace: indexes into the program's trace sites,
@@ -77,10 +85,10 @@ pub struct Iter {
 
 #[derive(Debug, Clone)]
 pub enum IterSource {
-    Array(Rc<Vec<Value>>),
+    Array(Shared<Vec<Value>>),
     /// Entries, as `[key, value]` tuples.
-    Map(Rc<IndexMap<Key, Value>>),
-    Set(Rc<IndexSet<Key>>),
+    Map(Shared<IndexMap<Key, Value>>),
+    Set(Shared<IndexSet<Key>>),
 }
 
 impl Iter {
@@ -98,7 +106,7 @@ impl Iter {
             IterSource::Array(items) => items.get(self.index).cloned(),
             IterSource::Map(map) => map
                 .get_index(self.index)
-                .map(|(k, v)| Value::Array(Rc::new(vec![k.0.clone(), v.clone()]))),
+                .map(|(k, v)| Value::array(vec![k.0.clone(), v.clone()])),
             IterSource::Set(set) => set.get_index(self.index).map(|k| k.0.clone()),
         };
         self.index += 1;
@@ -268,8 +276,8 @@ pub fn equal(a: &Value, b: &Value) -> bool {
         (Value::Int(x), Value::Int(y)) => x == y,
         (Value::Float(x), Value::Float(y)) => x == y,
         (Value::Decimal(x), Value::Decimal(y)) => x.decimal() == y.decimal(),
-        (Value::Wide(x), Value::Wide(y)) => x == y,
-        (Value::Str(x), Value::Str(y)) => x == y,
+        (Value::Wide(x), Value::Wide(y)) => ***x == ***y,
+        (Value::Str(x), Value::Str(y)) => x.as_str() == y.as_str(),
         (Value::Array(x), Value::Array(y)) => {
             Rc::ptr_eq(x, y)
                 || (x.len() == y.len() && x.iter().zip(y.iter()).all(|(a, b)| equal(a, b)))
@@ -295,16 +303,48 @@ pub fn equal(a: &Value, b: &Value) -> bool {
     }
 }
 
+fn shared<T: heap::Footprint>(value: T) -> Shared<T> {
+    Rc::new(Counted::new(value))
+}
+
 impl Value {
     pub fn str(text: impl Into<String>) -> Value {
-        Value::Str(Rc::new(text.into()))
+        Value::Str(shared(text.into()))
+    }
+
+    pub fn wide(x: i128) -> Value {
+        Value::Wide(shared(x))
+    }
+
+    pub fn array(items: Vec<Value>) -> Value {
+        Value::Array(shared(items))
+    }
+
+    pub fn record(tag: u16, fields: Vec<Value>) -> Value {
+        Value::Record(shared(Record { tag, fields }))
+    }
+
+    pub fn map(map: IndexMap<Key, Value>) -> Value {
+        Value::Map(shared(map))
+    }
+
+    pub fn set(set: IndexSet<Key>) -> Value {
+        Value::Set(shared(set))
+    }
+
+    pub fn closure(function: u32, captures: Vec<Value>) -> Value {
+        Value::Closure(shared(Closure { function, captures }))
+    }
+
+    pub fn failure(error: Value, trace: Vec<u32>) -> Value {
+        Value::Failure(shared(Failure { error, trace }))
     }
 
     /// `ok(value)`: the value itself, wrapped only when it's a `Result`
     /// already, so `Result<Result<…>>` keeps its layers.
     pub fn ok(value: Value) -> Value {
         match value {
-            Value::Failure(_) | Value::Ok(_) => Value::Ok(Rc::new(value)),
+            Value::Failure(_) | Value::Ok(_) => Value::Ok(shared(value)),
             other => other,
         }
     }
@@ -312,10 +352,16 @@ impl Value {
     /// The value of a successful `Result`: one wrapper removed.
     pub fn unwrap_ok(self) -> Value {
         match self {
-            Value::Ok(inner) => Rc::unwrap_or_clone(inner),
+            Value::Ok(inner) => unshare(inner),
             other => other,
         }
     }
+}
+
+/// A shared payload's value: moved out if this was its only use, copied
+/// otherwise.
+pub fn unshare<T: heap::Footprint + Clone + Default>(shared: Shared<T>) -> T {
+    Rc::unwrap_or_clone(shared).into_inner()
 }
 
 #[cfg(test)]

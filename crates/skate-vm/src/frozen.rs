@@ -9,7 +9,7 @@ use indexmap::{IndexMap, IndexSet};
 use skate_bytecode::TypeDesc;
 
 use crate::trap::{Trap, TrapKind};
-use crate::value::{Closure, Dec, Failure, Key, Record, Value};
+use crate::value::{Dec, Key, Value};
 
 #[derive(Debug, Clone)]
 pub enum FrozenValue {
@@ -50,7 +50,7 @@ impl FrozenValue {
             Value::Int(i) => FrozenValue::Int(*i),
             Value::Float(f) => FrozenValue::Float(*f),
             Value::Decimal(d) => FrozenValue::Decimal(*d),
-            Value::Wide(w) => FrozenValue::Wide(**w),
+            Value::Wide(w) => FrozenValue::Wide(***w),
             Value::Str(s) => FrozenValue::Str(s.to_string()),
             Value::Array(items) => FrozenValue::Array(all(&mut items.iter())?),
             Value::Record(record) => FrozenValue::Record {
@@ -90,31 +90,22 @@ impl FrozenValue {
             FrozenValue::Int(i) => Value::Int(*i),
             FrozenValue::Float(f) => Value::Float(*f),
             FrozenValue::Decimal(d) => Value::Decimal(*d),
-            FrozenValue::Wide(w) => Value::Wide(Rc::new(*w)),
+            FrozenValue::Wide(w) => Value::wide(*w),
             FrozenValue::Str(s) => Value::str(s.clone()),
-            FrozenValue::Array(items) => Value::Array(Rc::new(all(items))),
-            FrozenValue::Record { tag, fields } => Value::Record(Rc::new(Record {
-                tag: *tag,
-                fields: all(fields),
-            })),
-            FrozenValue::Map(entries) => Value::Map(Rc::new(
+            FrozenValue::Array(items) => Value::array(all(items)),
+            FrozenValue::Record { tag, fields } => Value::record(*tag, all(fields)),
+            FrozenValue::Map(entries) => Value::map(
                 entries
                     .iter()
                     .map(|(k, v)| (Key(k.thaw()), v.thaw()))
                     .collect::<IndexMap<_, _>>(),
-            )),
-            FrozenValue::Set(items) => Value::Set(Rc::new(
-                items.iter().map(|k| Key(k.thaw())).collect::<IndexSet<_>>(),
-            )),
-            FrozenValue::Closure { function, captures } => Value::Closure(Rc::new(Closure {
-                function: *function,
-                captures: all(captures),
-            })),
-            FrozenValue::Failure { error, trace } => Value::Failure(Rc::new(Failure {
-                error: error.thaw(),
-                trace: trace.clone(),
-            })),
-            FrozenValue::Ok(inner) => Value::Ok(Rc::new(inner.thaw())),
+            ),
+            FrozenValue::Set(items) => {
+                Value::set(items.iter().map(|k| Key(k.thaw())).collect::<IndexSet<_>>())
+            }
+            FrozenValue::Closure { function, captures } => Value::closure(*function, all(captures)),
+            FrozenValue::Failure { error, trace } => Value::failure(error.thaw(), trace.clone()),
+            FrozenValue::Ok(inner) => Value::ok(inner.thaw()),
             FrozenValue::Type(ty) => Value::Type(Rc::new(ty.clone())),
         }
     }

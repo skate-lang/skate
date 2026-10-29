@@ -1,0 +1,17 @@
+// A list that keeps growing stops at the run's memory limit; the values
+// it drops along the way don't count.
+
+type Node = { value: integer, next: Node | null };
+
+constant build = (): Node | null => {
+    mutable list: Node | null = null;
+    mutable n = 0;
+    while (true) {
+        constant scratch = { value: n, next: null };
+        list = Node({ value: scratch.value, next: list });
+        n += 1;
+    }
+    return list;
+};
+
+export constant main = (): Node | null => build();

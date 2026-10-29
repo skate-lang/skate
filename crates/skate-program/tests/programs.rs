@@ -49,6 +49,7 @@ fn errors_stop_loads_and_runs() {
 fn limits_stop_loads_and_runs() {
     let limits = Limits {
         time: Some(Duration::from_millis(50)),
+        memory: Some(1024 * 1024),
         ..Limits::default()
     };
     insta::glob!("../../../corpus/vm/limits", "*/skate.toml", |config| {

@@ -7,6 +7,14 @@ use skate_program::Loaded;
 use skate_semantics::Project;
 use skate_vm::Limits;
 
+/// Limits as a server would set them, so their checks are measured.
+const LIMITS: Limits = Limits {
+    max_frames: 10_000,
+    max_native_depth: 64,
+    time: Some(std::time::Duration::from_secs(60)),
+    memory: Some(128 * 1024 * 1024),
+};
+
 fn main() {
     divan::main();
 }
@@ -31,7 +39,7 @@ fn run(bencher: divan::Bencher, name: &str, moves: bool) {
     let loaded = load(name, moves);
     let main = loaded.entry_function("main").expect("a main");
     bencher.bench_local(|| {
-        let mut session = loaded.session(Limits::default());
+        let mut session = loaded.session(LIMITS);
         session.call(main, Vec::new()).expect("runs")
     });
 }

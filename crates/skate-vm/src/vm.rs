@@ -16,8 +16,9 @@ use rust_decimal::prelude::ToPrimitive;
 use skate_bytecode::{CmpOp, Code, Constant, Kind, Op, Reg, Width};
 
 use crate::frozen::FrozenValue;
+use crate::heap;
 use crate::trap::{FailureReport, Location, Trap, TrapKind};
-use crate::value::{Closure, Dec, Failure, Iter, IterSource, Key, Record, Value, equal};
+use crate::value::{Closure, Dec, Failure, Iter, IterSource, Key, Shared, Value, equal};
 
 /// A function implemented in Rust: the standard library's `native`
 /// declarations and the language's own operations.
@@ -63,7 +64,8 @@ impl NativeTable {
     }
 }
 
-/// What a run may use: how deep calls may go and how long it may take.
+/// What a run may use: how deep calls may go, how long it may take and
+/// how much memory its values may take.
 /// A run is one outermost [`Vm::call`] (a request, a test, a script)
 /// or one [`Vm::compute_globals`].
 #[derive(Debug, Clone, Copy)]
@@ -72,6 +74,9 @@ pub struct Limits {
     pub max_native_depth: u32,
     /// Wall-clock time; none means no limit.
     pub time: Option<Duration>,
+    /// Bytes of Skate values made during the run and still alive (see
+    /// [`crate::heap`]): not the process's memory. None means no limit.
+    pub memory: Option<usize>,
 }
 
 impl Default for Limits {
@@ -80,6 +85,7 @@ impl Default for Limits {
             max_frames: 10_000,
             max_native_depth: 64,
             time: None,
+            memory: None,
         }
     }
 }
@@ -114,7 +120,7 @@ struct Frame {
     /// Where the registers in use end: this frame's, or its caller's
     /// when the call window sits low in the caller's frame.
     end: usize,
-    closure: Option<Rc<Closure>>,
+    closure: Option<Shared<Closure>>,
     ret: Ret,
 }
 
@@ -133,6 +139,8 @@ pub struct Vm<'c> {
     /// Runs in progress: entries from Rust, nested by natives.
     runs: u32,
     deadline: Option<Instant>,
+    /// The thread's count of value bytes when the run started.
+    baseline: usize,
     /// Calls and backward jumps left until the clock is read.
     countdown: u32,
 }
@@ -174,6 +182,7 @@ impl<'c> Vm<'c> {
             limits,
             runs: 0,
             deadline: None,
+            baseline: 0,
             countdown: CLOCK_EVERY,
         }
     }
@@ -194,6 +203,7 @@ impl<'c> Vm<'c> {
     fn in_run<T>(&mut self, f: impl FnOnce(&mut Self) -> Result<T, Trap>) -> Result<T, Trap> {
         if self.runs == 0 {
             self.deadline = self.limits.time.map(|time| Instant::now() + time);
+            self.baseline = heap::used();
             self.countdown = CLOCK_EVERY;
         }
         self.runs += 1;
@@ -202,24 +212,49 @@ impl<'c> Vm<'c> {
         result
     }
 
-    /// Stops a native's long loop when the run is out of time.
+    /// Stops a native's long loop when the run is out of time or
+    /// memory.
     pub fn check_limits(&self) -> Result<(), Trap> {
+        self.check_memory()?;
         match self.deadline {
             Some(deadline) if Instant::now() >= deadline => Err(self.timeout()),
             _ => Ok(()),
         }
     }
 
-    /// Counts a call or a backward jump, reading the clock every
-    /// `CLOCK_EVERY`.
+    /// Counts a call or a backward jump: checks the memory limit, and
+    /// reads the clock every `CLOCK_EVERY`.
     #[inline]
     fn tick(&mut self) -> Result<(), Trap> {
+        self.check_memory()?;
         self.countdown -= 1;
         if self.countdown == 0 {
             self.countdown = CLOCK_EVERY;
             return self.check_limits();
         }
         Ok(())
+    }
+
+    #[inline]
+    fn check_memory(&self) -> Result<(), Trap> {
+        if let Some(limit) = self.limits.memory
+            && heap::used().wrapping_sub(self.baseline) as isize > limit as isize
+        {
+            return Err(self.out_of_memory(limit));
+        }
+        Ok(())
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn out_of_memory(&self, limit: usize) -> Trap {
+        Trap::new(
+            TrapKind::MemoryLimit,
+            format!(
+                "stopped when its values took more than {}, the memory limit for a run",
+                bytes_text(limit)
+            ),
+        )
     }
 
     #[cold]
@@ -259,7 +294,7 @@ impl<'c> Vm<'c> {
         &mut self,
         function: u32,
         args: Vec<Value>,
-        closure: Option<Rc<Closure>>,
+        closure: Option<Shared<Closure>>,
     ) -> Result<Value, Trap> {
         let base = self.regs.len();
         let count = args.len();
@@ -341,7 +376,7 @@ impl<'c> Vm<'c> {
         function: u32,
         base: usize,
         count: usize,
-        closure: Option<Rc<Closure>>,
+        closure: Option<Shared<Closure>>,
         ret: Ret,
     ) -> Result<(), Trap> {
         self.tick()?;
@@ -355,6 +390,7 @@ impl<'c> Vm<'c> {
                 ));
             };
             let result = native_fn(self, Args { base, count })?;
+            self.check_memory()?;
             if self.regs.len() <= base {
                 self.regs.resize(base + 1, Value::Null);
             }
@@ -653,6 +689,7 @@ impl<'c> Vm<'c> {
                 Op::ConcatStr { d, a, b } => {
                     let joined = format!("{}{}", text(&reg!(a)), text(&reg!(b)));
                     reg!(d) = Value::str(joined);
+                    self.check_memory()?;
                 }
 
                 Op::Jump { off } => self.jump(off.0)?,
@@ -687,7 +724,7 @@ impl<'c> Vm<'c> {
                 Op::MakeRecord { d, t, base: window } => {
                     let count = code.layouts[usize::from(t.0)].fields.len();
                     let fields = self.take_window(base, window, count);
-                    reg!(d) = Value::Record(Rc::new(Record { tag: t.0, fields }));
+                    reg!(d) = Value::record(t.0, fields);
                 }
                 Op::GetField { d, a, f: field, h } => {
                     let value = match &reg!(a) {
@@ -704,7 +741,7 @@ impl<'c> Vm<'c> {
                     let tag = record_tag(&reg!(a))?;
                     let index = self.field_index(tag, field.0, h.0);
                     if let Value::Record(record) = &mut reg!(a) {
-                        Rc::make_mut(record).fields[index] = value;
+                        heap::edit(record).fields[index] = value;
                     }
                 }
                 Op::TakeField { d, a, f: field, h } => {
@@ -712,7 +749,7 @@ impl<'c> Vm<'c> {
                     let index = self.field_index(tag, field.0, h.0);
                     let value = match &mut reg!(a) {
                         Value::Record(record) => {
-                            std::mem::take(&mut Rc::make_mut(record).fields[index])
+                            std::mem::take(&mut heap::edit(record).fields[index])
                         }
                         _ => Value::Null,
                     };
@@ -736,7 +773,7 @@ impl<'c> Vm<'c> {
                     count,
                 } => {
                     let items = self.take_window(base, window, usize::from(count.0));
-                    reg!(d) = Value::Array(Rc::new(items));
+                    reg!(d) = Value::array(items);
                 }
                 Op::ArrayLen { d, a } => {
                     let len = match &reg!(a) {
@@ -783,9 +820,8 @@ impl<'c> Vm<'c> {
                     let value = match &mut reg!(a) {
                         Value::Array(items) => usize::try_from(int(&key))
                             .ok()
-                            .and_then(|i| Rc::make_mut(items).get_mut(i))
-                            .map(std::mem::take),
-                        Value::Map(map) => Rc::make_mut(map).get_mut(&Key(key)).map(std::mem::take),
+                            .and_then(|i| heap::edit(items).get_mut(i).map(std::mem::take)),
+                        Value::Map(map) => heap::edit(map).get_mut(&Key(key)).map(std::mem::take),
                         _ => None,
                     };
                     reg!(d) = value.ok_or_else(|| {
@@ -806,10 +842,7 @@ impl<'c> Vm<'c> {
                         .iter_mut()
                         .map(std::mem::take)
                         .collect();
-                    reg!(window) = Value::Closure(Rc::new(Closure {
-                        function: function.0,
-                        captures,
-                    }));
+                    reg!(window) = Value::closure(function.0, captures);
                 }
                 Op::Call {
                     base: window,
@@ -843,6 +876,7 @@ impl<'c> Vm<'c> {
                             count: usize::from(count.0),
                         },
                     )?;
+                    self.check_memory()?;
                     self.regs[at] = result;
                 }
                 Op::CallClosure {
@@ -916,10 +950,7 @@ impl<'c> Vm<'c> {
                 Op::MakeOk { d, a } => reg!(d) = Value::ok(reg!(a).clone()),
                 Op::MakeFailure { d, a, site } => {
                     let error = reg!(a).clone();
-                    reg!(d) = Value::Failure(Rc::new(Failure {
-                        error,
-                        trace: vec![f.sites.start + u32::from(site.0)],
-                    }));
+                    reg!(d) = Value::failure(error, vec![f.sites.start + u32::from(site.0)]);
                 }
                 Op::IsFailure { d, a } => {
                     reg!(d) = Value::Bool(matches!(reg!(a), Value::Failure(_)))
@@ -934,7 +965,7 @@ impl<'c> Vm<'c> {
                 }
                 Op::AppendTrace { r, site } => {
                     if let Value::Failure(failure) = &mut reg!(r) {
-                        Rc::make_mut(failure)
+                        heap::edit(failure)
                             .trace
                             .push(f.sites.start + u32::from(site.0));
                     }
@@ -943,8 +974,7 @@ impl<'c> Vm<'c> {
                     if let (Value::Failure(handled), Value::Failure(_)) = (&reg!(from), &reg!(r)) {
                         let earlier = handled.trace.clone();
                         if let Value::Failure(failure) = &mut reg!(r) {
-                            let failure = Rc::make_mut(failure);
-                            failure.trace.splice(0..0, earlier);
+                            heap::edit(failure).trace.splice(0..0, earlier);
                         }
                     }
                 }
@@ -996,7 +1026,7 @@ impl<'c> Vm<'c> {
         }
         let value = match &self.code.constants[index] {
             Constant::Int(i) => Value::Int(*i),
-            Constant::Wide(w) => Value::Wide(Rc::new(*w)),
+            Constant::Wide(w) => Value::wide(*w),
             Constant::Float(f) => Value::Float(*f),
             Constant::Decimal(bits) => Value::Decimal(Dec::from_bits(*bits)),
             Constant::Str(s) => Value::str(s.clone()),
@@ -1064,10 +1094,7 @@ impl<'c> Vm<'c> {
                 self.error_record(errors.missing_key, &[("key", Value::str(shown))])
             }
         };
-        Value::Failure(Rc::new(Failure {
-            error,
-            trace: Vec::new(),
-        }))
+        Value::failure(error, Vec::new())
     }
 
     fn out_of_range(&self, value: &Value, to: Width) -> Value {
@@ -1078,10 +1105,7 @@ impl<'c> Vm<'c> {
                 ("target", Value::str(to.name())),
             ],
         );
-        Value::Failure(Rc::new(Failure {
-            error,
-            trace: Vec::new(),
-        }))
+        Value::failure(error, Vec::new())
     }
 
     /// A record of a standard error type, its fields by name.
@@ -1102,7 +1126,7 @@ impl<'c> Vm<'c> {
                     .unwrap_or_default()
             })
             .collect();
-        Value::Record(Rc::new(Record { tag: tag.0, fields }))
+        Value::record(tag.0, fields)
     }
 }
 
@@ -1114,6 +1138,25 @@ fn cold_field_index(fields: &[skate_bytecode::FieldId], field: u16) -> usize {
 #[cold]
 fn internal(message: &str) -> Trap {
     Trap::new(TrapKind::Unreachable, format!("{message} (a compiler bug)"))
+}
+
+/// A size as a person would say it: `512 bytes`, `64 KB`, `1.5 MB`.
+fn bytes_text(bytes: usize) -> String {
+    const UNITS: [&str; 3] = ["KB", "MB", "GB"];
+    if bytes < 1024 {
+        return format!("{bytes} bytes");
+    }
+    let mut size = bytes as f64 / 1024.0;
+    let mut unit = 0;
+    while size >= 1024.0 && unit < UNITS.len() - 1 {
+        size /= 1024.0;
+        unit += 1;
+    }
+    if size.fract() == 0.0 {
+        format!("{size} {}", UNITS[unit])
+    } else {
+        format!("{size:.1} {}", UNITS[unit])
+    }
 }
 
 /// A duration as a person would say it: `250 ms`, `30 s`, `1.5 s`.
@@ -1290,7 +1333,7 @@ fn set_index(target: &mut Value, key: Value, value: Value) -> Result<(), Trap> {
     match target {
         Value::Array(items) => {
             let index = int(&key);
-            let items = Rc::make_mut(items);
+            let mut items = heap::edit(items);
             match usize::try_from(index).ok().filter(|&i| i < items.len()) {
                 Some(i) => items[i] = value,
                 None => {
@@ -1305,7 +1348,7 @@ fn set_index(target: &mut Value, key: Value, value: Value) -> Result<(), Trap> {
             }
         }
         Value::Map(map) => {
-            Rc::make_mut(map).insert(Key(key), value);
+            heap::edit(map).insert(Key(key), value);
         }
         _ => return Err(internal("wrote by key into a value that has no keys")),
     }
@@ -1343,7 +1386,7 @@ fn wide(value: &Value, w: Width) -> i128 {
     match value {
         Value::Int(i) if w == Width::U64 => i128::from(*i as u64),
         Value::Int(i) => i128::from(*i),
-        Value::Wide(x) => **x,
+        Value::Wide(x) => ***x,
         _ => 0,
     }
 }
@@ -1372,7 +1415,7 @@ fn narrow(x: i128, w: Width) -> Option<Value> {
         return None;
     }
     Some(match w {
-        Width::S128 | Width::U128 => Value::Wide(Rc::new(x)),
+        Width::S128 | Width::U128 => Value::wide(x),
         Width::U64 => Value::Int(x as u64 as i64),
         _ => Value::Int(x as i64),
     })
@@ -1509,7 +1552,9 @@ fn builtin_hook(name: &str, args: &[Value]) -> Result<Value, Trap> {
     };
     match name {
         "@add" => match (a, b) {
-            (Value::Str(x), Value::Str(y)) => Ok(Value::str(format!("{x}{y}"))),
+            (Value::Str(x), Value::Str(y)) => {
+                Ok(Value::str(format!("{}{}", x.as_str(), y.as_str())))
+            }
             _ => arith(Arith::Add),
         },
         "@subtract" => arith(Arith::Sub),
@@ -1626,11 +1671,7 @@ mod tests {
         let cases = [
             (Width::S64, Value::Int(7), zero_int.clone()),
             (Width::U8, Value::Int(7), zero_int.clone()),
-            (
-                Width::S128,
-                Value::Wide(Rc::new(7)),
-                Value::Wide(Rc::new(0)),
-            ),
+            (Width::S128, Value::wide(7), Value::wide(0)),
             (Width::F64, Value::Float(7.0), Value::Float(0.0)),
             (
                 Width::Decimal,

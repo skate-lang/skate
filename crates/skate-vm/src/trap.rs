@@ -14,6 +14,8 @@ pub enum TrapKind {
     StackOverflow,
     /// The run took longer than its time limit.
     Timeout,
+    /// The run's values took more memory than its limit.
+    MemoryLimit,
     NativeDepth,
     /// A native the program needs isn't available.
     MissingNative,

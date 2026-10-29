@@ -8,6 +8,7 @@
 
 mod builtins;
 mod frozen;
+pub mod heap;
 mod render;
 mod trap;
 mod value;
