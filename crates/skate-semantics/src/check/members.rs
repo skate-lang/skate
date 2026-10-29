@@ -142,6 +142,9 @@ impl Checker<'_> {
             self.check_args_loosely(args);
             return self.error_expr(node);
         }
+        if name == "catch" && matches!(self.sig.types.kind(receiver_ty), TypeKind::Result(..)) {
+            return self.catch_call(node, receiver, args);
+        }
         if let TypeKind::Named(decl, _) = *self.sig.types.kind(receiver_ty)
             && let Some(start) = self.local_members.get(&(decl, name.clone())).copied()
             && let Some((local, ty, _)) = self.local(start)

@@ -1,0 +1,58 @@
+import @skate.errors [SimpleError];
+
+type NotFound extends Error = { id: integer };
+constant message = (self: NotFound): string => 'not found';
+type Invalid extends Error = { field: string };
+constant message = (self: Invalid): string => 'invalid';
+type User = { id: integer, name: string };
+
+constant find = (id: integer): Result<User, NotFound> => {
+    fail NotFound({ id }) if (id < 0);
+    return ok(User({ id, name: 'ann' }));
+};
+
+constant check = (user: User): Result<User, Invalid> => {
+    if (user.name == '') {
+        fail Invalid({ field: 'name' });
+    }
+    return ok(user);
+};
+
+constant load = (id: integer): Result<User, NotFound | Invalid> => {
+    constant user = try find(id);
+    constant checked = try check(user);
+    return ok(checked);
+};
+
+constant name = (id: integer): string => {
+    constant user = find(id) ?? return 'nobody';
+    return user.name;
+};
+
+constant fallback = (
+    id: integer,
+): User => find(id).catch((error) => User({ id: 0, name: 'guest' }));
+
+constant translated = (
+    id: integer,
+): Result<User, Invalid> => find(id).catch((error) => failure(Invalid({ field: 'id' })));
+
+constant describe = (id: integer): string => match (find(id)) {
+    user: User => user.name,
+    missing: NotFound => missing.message(),
+};
+
+constant loop = (ids: integer[]): integer => {
+    mutable count = 0;
+    while (count < 10) {
+        constant user = find(count) ?? break;
+        count += 1;
+    }
+    return count;
+};
+
+constant panicking = (id: integer): User => find(id) ?? panic('missing user');
+
+constant simple = (): Result<integer, SimpleError> => failure(SimpleError({ description: 'nope' }));
+
+constant settings = try find(1);

@@ -1,0 +1,35 @@
+type NotFound extends Error = { id: integer };
+constant message = (self: NotFound): string => 'not found';
+type Invalid extends Error = { field: string };
+constant message = (self: Invalid): string => 'invalid';
+type Plain = { id: integer };
+
+constant bad: Result<integer, Plain> = ok(1);
+
+constant find = (id: integer): Result<integer, NotFound> => id;
+
+constant narrow = (id: integer): Result<integer, NotFound> => {
+    constant valid = try validate(id);
+    return ok(valid);
+};
+
+constant validate = (id: integer): Result<integer, Invalid> => ok(id);
+
+constant plain = (id: integer): integer => {
+    constant found = try find(id);
+    fail NotFound({ id });
+};
+
+constant pointless = (id: integer): integer => try id;
+
+constant valueFallback = (id: integer): integer => find(id) ?? 0;
+
+constant ignored = (id: integer): void => {
+    find(id);
+};
+
+constant unknown = (): void => {
+    mutable result = ok(5);
+};
+
+constant failsWith = (id: integer): Result<integer, NotFound> => failure(Plain({ id }));

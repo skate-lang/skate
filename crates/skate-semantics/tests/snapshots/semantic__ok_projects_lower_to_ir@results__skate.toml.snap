@@ -1,0 +1,138 @@
+---
+source: crates/skate-semantics/tests/semantic.rs
+expression: ir
+input_file: corpus/semantic/ok/results/skate.toml
+---
+global g0 settings: User = f27
+
+fn f13 message(self%0: NotFound): string {
+    return "not found"
+}
+
+fn f14 message(self%0: Invalid): string {
+    return "invalid"
+}
+
+fn f15 find(id%0: integer): Result<User, NotFound> {
+    if less(id%0, 0: integer) {
+        {
+            return failure(NotFound { id%0 }) @s4
+            null
+        }
+    }
+    return ok(User { id%0, "ann" })
+}
+
+fn f16 check(user%0: User): Result<User, Invalid> {
+    if equal(user%0.name#1, "") {
+        {
+            return failure(Invalid { "name" }) @s20
+            null
+        }
+    }
+    return ok(user%0)
+}
+
+fn f17 load(id%0: integer): Result<User, NotFound | Invalid> {
+    let user%2: User = {
+        let result%1: Result<User, NotFound> = call f15(id%0)
+        if is_failure(result%1) {
+            return propagate(result%1) @s27
+        }
+        unwrap_ok(result%1)
+    }
+    let checked%4: User = {
+        let result%3: Result<User, Invalid> = call f16(user%2)
+        if is_failure(result%3) {
+            return propagate(result%3) @s31
+        }
+        unwrap_ok(result%3)
+    }
+    return ok(checked%4)
+}
+
+fn f18 name(id%0: integer): string {
+    let user%2: User = {
+        let result%1: Result<User, NotFound> = call f15(id%0)
+        if(is_failure(result%1), {
+            return "nobody"
+            null
+        }, unwrap_ok(result%1))
+    }
+    return user%2.name#1
+}
+
+fn f19 fallback(id%0: integer): User {
+    return {
+        let result%1: Result<User, NotFound> = call f15(id%0)
+        if(is_failure(result%1), call_value closure f25 [](unwrap_failure(result%1)), unwrap_ok(result%1))
+    }
+}
+
+fn f20 translated(id%0: integer): Result<User, Invalid> {
+    return {
+        let result%1: Result<User, NotFound> = call f15(id%0)
+        if(is_failure(result%1), coerce(call_value closure f26 [](unwrap_failure(result%1)) to Result<User, Invalid>), coerce(result%1 to Result<User, Invalid>))
+    }
+}
+
+fn f21 describe(id%0: integer): string {
+    return {
+        let matched%1: Result<User, NotFound> = call f15(id%0)
+        if(test(matched%1 is User), {
+            let user%2: User = downcast(matched%1 to User)
+            user%2.name#1
+        }, if(test(matched%1 is NotFound), {
+            let missing%3: NotFound = downcast(matched%1 to NotFound)
+            call f13(missing%3)
+        }, unreachable))
+    }
+}
+
+fn f22 loop(ids%0: integer[]): integer {
+    let mutable count%1: integer = 0: integer
+    loop {
+        if less(count%1, 10: integer) {
+        } else {
+            break
+        }
+        let user%3: User = {
+            let result%2: Result<User, NotFound> = call f15(count%1)
+            if(is_failure(result%2), {
+                break
+                null
+            }, unwrap_ok(result%2))
+        }
+        count%1 = add(count%1, 1: integer)
+    }
+    return count%1
+}
+
+fn f23 panicking(id%0: integer): User {
+    return {
+        let result%1: Result<User, NotFound> = call f15(id%0)
+        if(is_failure(result%1), panic("missing user"), unwrap_ok(result%1))
+    }
+}
+
+fn f24 simple(): Result<integer, SimpleError> {
+    return failure(SimpleError { "nope" }) @s88
+}
+
+fn f25 fallback#1(error%0: NotFound): User {
+    return User { 0: integer, "guest" }
+}
+
+fn f26 translated#1(error%0: NotFound): Result<never, Invalid> {
+    return failure(Invalid { "id" }) @s54
+}
+
+fn f27 settings(): User {
+    return {
+        let result%0: Result<User, NotFound> = call f15(1: integer)
+        if is_failure(result%0) {
+            return propagate(result%0) @s94
+        }
+        unwrap_ok(result%0)
+    }
+}

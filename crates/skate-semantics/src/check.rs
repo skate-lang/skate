@@ -24,6 +24,7 @@ use crate::check_errors as errors;
 
 mod members;
 mod patterns;
+mod results;
 use crate::collect::{close_enough, name_range, name_text};
 use crate::ir::{
     Block, Const, Expr, ExprKind, FieldRef, Function, FunctionId, Global, GlobalId, Local, LocalId,
@@ -65,6 +66,12 @@ struct Frame {
     vars: TypeVars,
     /// Statements destructuring the parameters, run before the body.
     prelude: Vec<Stmt>,
+    /// Error types an unannotated lambda can fail with (`fail`, `try`).
+    errors: Vec<TypeId>,
+    /// A top-level value's initialiser: it may fail with any error.
+    top_level: bool,
+    /// The top-level definition being checked.
+    def: Option<DefId>,
     poisoned: bool,
     lambdas: u32,
 }
@@ -272,6 +279,9 @@ impl Checker<'_> {
             returned: Vec::new(),
             vars,
             prelude: Vec::new(),
+            errors: Vec::new(),
+            top_level: false,
+            def: Some(id),
             poisoned: false,
             lambdas: 0,
         });
@@ -407,6 +417,9 @@ impl Checker<'_> {
             returned: Vec::new(),
             vars: TypeVars::default(),
             prelude: Vec::new(),
+            errors: Vec::new(),
+            top_level: true,
+            def: Some(id),
             poisoned: false,
             lambdas: 0,
         });
@@ -910,6 +923,7 @@ impl Checker<'_> {
             CONTINUE_EXPR => Stmt::Continue,
             _ => {
                 let lowered = self.infer(value);
+                self.check_unused(value, lowered.ty);
                 Stmt::Expr(lowered)
             }
         }
@@ -1256,7 +1270,9 @@ impl Checker<'_> {
                 span,
             };
         }
-        self.report_mismatch(node, value.ty, expected);
+        if !self.bare_value(node, value.ty, expected) {
+            self.report_mismatch(node, value.ty, expected);
+        }
         Expr {
             ty: self.sig.types.error,
             ..value
@@ -1352,11 +1368,7 @@ impl Checker<'_> {
             CONTINUE_EXPR => self.diverge(node, Stmt::Continue),
             // `fail`, `match`, indexing and types as arguments are later
             // stages'.
-            FAIL_EXPR => {
-                let mut e = self.error_expr(node);
-                e.ty = self.sig.types.never;
-                e
-            }
+            FAIL_EXPR => self.fail_expr(node),
             _ => self.error_expr(node),
         }
     }
@@ -1561,7 +1573,7 @@ impl Checker<'_> {
                 }
                 self.make(node, ExprKind::PrimOp(PrimOp::Negate, vec![value]), ty)
             }
-            // `try` is a later stage's.
+            Some(TRY_KW) => self.try_expr(node, &operand),
             _ => {
                 let _ = self.infer(&operand);
                 self.error_expr(node)
@@ -1809,6 +1821,9 @@ impl Checker<'_> {
         expected: Option<TypeId>,
     ) -> Expr {
         let value = self.infer(left);
+        if matches!(self.sig.types.kind(value.ty), TypeKind::Result(..)) {
+            return self.result_or_else(node, value, right);
+        }
         let file = self.file();
         let types = &mut self.sig.types;
         if types.involves_error(value.ty) {
@@ -2170,7 +2185,10 @@ impl Checker<'_> {
             .find(|c| c.kind() == RET_TYPE)
             .and_then(|r| r.children().find(|c| c.kind().is_type()))
             .map(|t| self.lower_type(&t));
-        let ret = declared_ret.or(expected_fn.as_ref().map(|f| f.ret));
+        let ret = declared_ret.or(expected_fn
+            .as_ref()
+            .map(|f| f.ret)
+            .filter(|&r| !matches!(self.sig.types.kind(r), TypeKind::Infer(_))));
         let index = {
             let frame = self.frame();
             frame.lambdas += 1;
@@ -2193,6 +2211,9 @@ impl Checker<'_> {
             returned: Vec::new(),
             vars: outer_vars,
             prelude: Vec::new(),
+            errors: Vec::new(),
+            top_level: false,
+            def: None,
             poisoned: false,
             lambdas: 0,
         });
@@ -2216,7 +2237,16 @@ impl Checker<'_> {
                         },
                     });
                 }
-                ty.unwrap_or(self.sig.types.void)
+                let value = ty.unwrap_or(self.sig.types.void);
+                if frame.errors.is_empty() {
+                    value
+                } else {
+                    // `fail` and `try` make it a `Result`; its returns
+                    // aren't wrapped in `ok` in the IR yet.
+                    let error = self.sig.types.union(frame.errors.clone());
+                    self.poison();
+                    self.sig.types.intern(TypeKind::Result(value, error))
+                }
             }
         };
         let captures: Vec<Expr> = frame
@@ -2561,6 +2591,12 @@ impl Checker<'_> {
                 }
                 Some(Resolution::Builtin) => {
                     let name = name_text(&callee);
+                    if name == "ok" {
+                        return self.ok_call(node, &args, expected);
+                    }
+                    if name == "failure" {
+                        return self.failure_call(node, &args, expected);
+                    }
                     if name == "panic" && args.len() == 1 && args[0].kind() != NAMED_ARG {
                         let string = self.sig.types.string;
                         let message = self.check(&args[0], string);
@@ -2862,6 +2898,9 @@ impl Checker<'_> {
             returned: Vec::new(),
             vars,
             prelude: Vec::new(),
+            errors: Vec::new(),
+            top_level: false,
+            def: None,
             poisoned: false,
             lambdas: 0,
         });

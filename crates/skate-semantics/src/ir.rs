@@ -254,6 +254,20 @@ pub enum ExprKind {
     /// A value known (by a passed test) to have the expression's type,
     /// which is narrower than the value's.
     Downcast(Box<Expr>),
+    /// A successful `Result` holding the value.
+    MakeOk(Box<Expr>),
+    /// A failed `Result` holding the error; the span is its first step
+    /// in the error return trace.
+    MakeFailure(Box<Expr>, SpanId),
+    /// Whether a `Result` failed. Always `boolean`.
+    IsFailure(Box<Expr>),
+    /// The value of a `Result` known to have succeeded.
+    UnwrapOk(Box<Expr>),
+    /// The error of a `Result` known to have failed.
+    UnwrapFailure(Box<Expr>),
+    /// A failed `Result` passed on (by `try`), with the span added to its
+    /// error return trace.
+    Propagate(Box<Expr>, SpanId),
     /// A place control never reaches: the fallback of an exhaustive
     /// `match`.
     Unreachable,
@@ -462,6 +476,12 @@ impl Printer<'_> {
         }
     }
 
+    fn wrap(&mut self, name: &str, value: &Expr, depth: usize) {
+        let _ = write!(self.out, "{name}(");
+        self.expr(value, depth);
+        self.out.push(')');
+    }
+
     fn list(&mut self, items: &[Expr], depth: usize) {
         for (i, item) in items.iter().enumerate() {
             if i > 0 {
@@ -618,6 +638,20 @@ impl Printer<'_> {
                 let _ = write!(self.out, " to {})", self.types.display(expr.ty));
             }
             ExprKind::Unreachable => self.out.push_str("unreachable"),
+            ExprKind::MakeOk(value) => self.wrap("ok", value, depth),
+            ExprKind::MakeFailure(value, site) => {
+                self.out.push_str("failure(");
+                self.expr(value, depth);
+                let _ = write!(self.out, ") @s{}", site.0);
+            }
+            ExprKind::IsFailure(value) => self.wrap("is_failure", value, depth),
+            ExprKind::UnwrapOk(value) => self.wrap("unwrap_ok", value, depth),
+            ExprKind::UnwrapFailure(value) => self.wrap("unwrap_failure", value, depth),
+            ExprKind::Propagate(value, site) => {
+                self.out.push_str("propagate(");
+                self.expr(value, depth);
+                let _ = write!(self.out, ") @s{}", site.0);
+            }
             ExprKind::Error => self.out.push_str("<error>"),
         }
     }

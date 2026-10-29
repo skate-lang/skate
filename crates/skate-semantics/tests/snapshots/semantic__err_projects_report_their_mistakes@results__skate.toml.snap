@@ -1,0 +1,114 @@
+---
+source: crates/skate-semantics/tests/semantic.rs
+expression: "render_human(&analysis.diagnostics, &program.files, false)"
+input_file: corpus/semantic/err/results/skate.toml
+---
+error[E0326]: `Plain` isn't an error type
+  ╭▸ src/index.sk8:7:15
+  │
+7 │ constant bad: Result<integer, Plain> = ok(1);
+  │               ━━━━━━━━━━━━━━━━━━━━━━ `Plain` doesn't extend `Error`
+  │
+  ├ note: A `Result`'s failure is a value of an error type: one that extends the built-in `Error`, so it has a `message`.
+  ╰ help: declare it as an error type, `type Plain extends Error = { … };` with a `message` `self` function, or use `SimpleError` from `@skate.errors`
+
+error[E0517]: expected `Result<integer, NotFound>`, found a value that isn't wrapped
+  ╭▸ src/index.sk8:9:61
+  │
+9 │ constant find = (id: integer): Result<integer, NotFound> => id;
+  │                                                             ━━ a plain value
+  │
+  ╰ note: A `Result` is built explicitly: `ok(value)` for success, `fail error` or `failure(error)` for failure. Nothing is wrapped implicitly.
+help: wrap it in `ok(…)` (`skate fix` can apply this)
+  ╭╴
+9 - constant find = (id: integer): Result<integer, NotFound> => id;
+9 + constant find = (id: integer): Result<integer, NotFound> => ok(id);
+  ╰╴
+
+error[E0514]: `try` would pass on `Invalid`, which this function can't return
+   ╭▸ src/index.sk8:12:22
+   │
+12 │     constant valid = try validate(id);
+   │                      ━━━━━━━━━━━━━━━━ can fail with `Invalid`
+   │
+   ├ note: `try` passes a failure up only when the function's error type includes it; this one's is `NotFound`.
+   ╰ help: or handle them here: `value.catch((error) => …)`
+help: add them to the return type
+   ╭╴
+11 │ constant narrow = (id: integer): Result<integer, NotFound | Invalid> => {
+   ╰╴                                                          +++++++++
+
+error[E0513]: `try` needs a function that returns a `Result`
+   ╭▸ src/index.sk8:19:22
+   │
+19 │     constant found = try find(id);
+   │                      ━━━━━━━━━━━━ this function returns `integer`
+   │
+   ╰ note: `try` passes a failure to the caller, so the function's return type says it can fail: `Result<integer, …>`.
+help: make the function return a `Result`
+   ╭╴
+18 - constant plain = (id: integer): integer => {
+18 + constant plain = (id: integer): Result<integer, …> => {
+   ╰╴
+
+error[E0513]: `fail` needs a function that returns a `Result`
+   ╭▸ src/index.sk8:20:5
+   │
+20 │     fail NotFound({ id });
+   │     ━━━━━━━━━━━━━━━━━━━━━ this function returns `integer`
+   │
+   ╰ note: `fail` passes a failure to the caller, so the function's return type says it can fail: `Result<integer, …>`.
+help: make the function return a `Result`
+   ╭╴
+18 - constant plain = (id: integer): integer => {
+18 + constant plain = (id: integer): Result<integer, …> => {
+   ╰╴
+
+error[E0515]: `try` needs a `Result`, found `integer`
+   ╭▸ src/index.sk8:23:52
+   │
+23 │ constant pointless = (id: integer): integer => try id;
+   │                                                    ━━ this is `integer`, which can't fail
+   │
+   ╰ note: `try` takes the value of a `Result` that succeeded, and passes a failure on; a value that isn't a `Result` has nothing to pass on.
+help: remove `try` (`skate fix` can apply this)
+   ╭╴
+23 - constant pointless = (id: integer): integer => try id;
+23 + constant pointless = (id: integer): integer => id;
+   ╰╴
+
+error[E0516]: a failed `Result` can't fall back to a value with `??`
+   ╭▸ src/index.sk8:25:64
+   │
+25 │ constant valueFallback = (id: integer): integer => find(id) ?? 0;
+   │                                                                ━ a value
+   │
+   ├ note: On a `Result`, the right of `??` decides what happens to a failure: `return`, `fail`, `continue`, `break`, or a call that never returns. Replacing a failure with a value drops the error silently, so it's written out with `.catch`.
+   ╰ help: write `find(id).catch((error) => ok(…))`, or `?? return …`
+
+error[E0518]: this `Result<integer, NotFound>` is ignored, so a failure would go unnoticed
+   ╭▸ src/index.sk8:28:5
+   │
+28 │     find(id);
+   │     ━━━━━━━━ result not used
+   │
+   ├ note: A function that can fail returns a `Result`, and its failure is handled or passed on, never dropped.
+   ╰ help: pass the failure on with `try find(id)`, handle it with `.catch((error) => …)`, or decide with `?? return …`
+
+error[E0511]: can't tell what error type this `Result` has
+   ╭▸ src/index.sk8:32:22
+   │
+32 │     mutable result = ok(5);
+   │                      ━━━━━ `ok(…)` with no error type
+   │
+   ├ note: `ok(value)` takes its error type from where it goes: a return type, a parameter, an annotation. Here nothing says which errors this `Result` can hold.
+   ╰ help: annotate where it's stored: `mutable result: Result<integer, SomeError> = ok(…);`
+
+error[E0304]: expected `NotFound`, found `Plain`
+   ╭▸ src/index.sk8:35:74
+   │
+35 │ constant failsWith = (id: integer): Result<integer, NotFound> => failure(Plain({ id }));
+   │                                                                          ━━━━━━━━━━━━━ this is `Plain`
+   │
+   ├ note: Skate never converts values implicitly: a value is used where its type fits.
+   ╰ help: pass a `NotFound` here, or change the type that's expected

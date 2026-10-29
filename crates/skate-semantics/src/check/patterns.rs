@@ -42,7 +42,7 @@ impl Checker<'_> {
     /// The alternatives a value of type `scrutinee` can be told apart by.
     fn items(&mut self, scrutinee: TypeId) -> Vec<Item> {
         let mut items = Vec::new();
-        for member in self.sig.types.members(scrutinee) {
+        for member in self.testable(scrutinee) {
             if member == self.sig.types.boolean {
                 items.push(Item::Bool(true));
                 items.push(Item::Bool(false));
@@ -92,7 +92,7 @@ impl Checker<'_> {
                         ));
                         return self.sig.types.error;
                     }
-                    let member = self.sig.types.members(scrutinee).into_iter().find(|&m| {
+                    let member = self.testable(scrutinee).into_iter().find(|&m| {
                         matches!(self.sig.types.kind(m), TypeKind::Named(d, _) if self.sig.types.decl(*d).ancestors.contains(&decl))
                     });
                     return match member {
@@ -146,11 +146,11 @@ impl Checker<'_> {
     /// Whether a value of type `scrutinee` can ever match `pattern`: some
     /// member fits it, or it fits some member (a subtype test).
     fn related(&mut self, pattern: TypeId, scrutinee: TypeId) -> bool {
+        let members = self.testable(scrutinee);
         let types = &mut self.sig.types;
         if types.involves_error(pattern) || types.involves_error(scrutinee) {
             return true;
         }
-        let members = types.members(scrutinee);
         types.members(pattern).into_iter().all(|p| {
             members.iter().any(|&m| {
                 // A literal matches an equal literal, or its primitive

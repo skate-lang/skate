@@ -774,3 +774,114 @@ pub(crate) fn not_on_a_place(
     .note("A `mutable self` function writes its result back to where the value came from: a `mutable` binding, or a field of one.")
     .help(format!("store it first: `mutable value = {value}; value.{name}(…);`"))
 }
+
+/// E0511: `ok(…)` with nothing saying what error type it has.
+pub(crate) fn ok_needs_type(file: FileId, at: Range<usize>, value: &str) -> Diagnostic {
+    Diagnostic::error("E0511", "can't tell what error type this `Result` has")
+        .primary(span(file, at), "`ok(…)` with no error type")
+        .note("`ok(value)` takes its error type from where it goes: a return type, a parameter, an annotation. Here nothing says which errors this `Result` can hold.")
+        .help(format!("annotate where it's stored: `mutable result: Result<{value}, SomeError> = ok(…);`"))
+}
+
+/// E0513: `fail` or `try` in a function that doesn't return a `Result`.
+pub(crate) fn cannot_fail(
+    file: FileId,
+    at: Range<usize>,
+    what: &str,
+    returns: &str,
+    ret: Option<Range<usize>>,
+) -> Diagnostic {
+    let diagnostic = Diagnostic::error(
+        "E0513",
+        format!("`{what}` needs a function that returns a `Result`"),
+    )
+    .primary(span(file, at), format!("this function returns `{returns}`"))
+    .note(format!("`{what}` passes a failure to the caller, so the function's return type says it can fail: `Result<{returns}, …>`."));
+    match ret {
+        Some(range) => diagnostic.suggest(
+            "make the function return a `Result`",
+            [Edit::replace(
+                span(file, range),
+                format!("Result<{returns}, …>"),
+            )],
+            Applicability::NeedsReview,
+        ),
+        None => diagnostic
+            .help("handle the failure here instead, with `.catch((error) => …)` or `?? return …`"),
+    }
+}
+
+/// E0514: `try` passing on errors the function doesn't declare.
+pub(crate) fn errors_not_covered(
+    file: FileId,
+    at: Range<usize>,
+    missing: &[String],
+    declared: &str,
+    fix: Option<(Range<usize>, String)>,
+) -> Diagnostic {
+    let list = missing
+        .iter()
+        .map(|m| format!("`{m}`"))
+        .collect::<Vec<_>>()
+        .join(", ");
+    let diagnostic = Diagnostic::error(
+        "E0514",
+        format!("`try` would pass on {list}, which this function can't return"),
+    )
+    .primary(span(file, at), format!("can fail with {list}"))
+    .note(format!("`try` passes a failure up only when the function's error type includes it; this one's is `{declared}`."));
+    match fix {
+        Some((range, text)) => diagnostic.suggest(
+            "add them to the return type",
+            [Edit::replace(span(file, range), text)],
+            Applicability::NeedsReview,
+        ),
+        None => diagnostic.help("add them to the return type"),
+    }
+    .help("or handle them here: `value.catch((error) => …)`")
+}
+
+/// E0515: `try` on a value that isn't a `Result`.
+pub(crate) fn not_a_result(
+    file: FileId,
+    at: Range<usize>,
+    found: &str,
+    keyword: Range<usize>,
+) -> Diagnostic {
+    Diagnostic::error("E0515", format!("`try` needs a `Result`, found `{found}`"))
+        .primary(span(file, at), format!("this is `{found}`, which can't fail"))
+        .note("`try` takes the value of a `Result` that succeeded, and passes a failure on; a value that isn't a `Result` has nothing to pass on.")
+        .suggest(
+            "remove `try`",
+            [Edit::delete(span(file, keyword))],
+            Applicability::Mechanical,
+        )
+}
+
+/// E0516: a value fallback for a failed `Result`.
+pub(crate) fn value_fallback(file: FileId, at: Range<usize>, left: &str) -> Diagnostic {
+    Diagnostic::error("E0516", "a failed `Result` can't fall back to a value with `??`")
+        .primary(span(file, at), "a value")
+        .note("On a `Result`, the right of `??` decides what happens to a failure: `return`, `fail`, `continue`, `break`, or a call that never returns. Replacing a failure with a value drops the error silently, so it's written out with `.catch`.")
+        .help(format!("write `{left}.catch((error) => ok(…))`, or `?? return …`"))
+}
+
+/// E0517: a bare value returned from a `Result` function.
+pub(crate) fn bare_value(file: FileId, at: Range<usize>, expected: &str, text: &str) -> Diagnostic {
+    Diagnostic::error("E0517", format!("expected `{expected}`, found a value that isn't wrapped"))
+        .primary(span(file, at.clone()), "a plain value")
+        .note("A `Result` is built explicitly: `ok(value)` for success, `fail error` or `failure(error)` for failure. Nothing is wrapped implicitly.")
+        .suggest(
+            "wrap it in `ok(…)`",
+            [Edit::replace(span(file, at), format!("ok({text})"))],
+            Applicability::Mechanical,
+        )
+}
+
+/// E0518: a `Result` that nothing looks at.
+pub(crate) fn unused_result(file: FileId, at: Range<usize>, ty: &str, text: &str) -> Diagnostic {
+    Diagnostic::error("E0518", format!("this `{ty}` is ignored, so a failure would go unnoticed"))
+        .primary(span(file, at), "result not used")
+        .note("A function that can fail returns a `Result`, and its failure is handled or passed on, never dropped.")
+        .help(format!("pass the failure on with `try {text}`, handle it with `.catch((error) => …)`, or decide with `?? return …`"))
+}
