@@ -413,8 +413,7 @@ impl Checker<'_> {
                             &shown,
                             &name,
                             &known,
-                            false,
-                            true,
+                            errors::Lookup::Field,
                         ));
                         Some(None)
                     }

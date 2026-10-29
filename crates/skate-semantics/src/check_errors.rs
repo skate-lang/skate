@@ -940,17 +940,27 @@ pub(crate) fn requirement_mismatch(
     .help(format!("make `{name}` a `{wanted}`"))
 }
 
-/// E0325: no field, property or function by that name. `fields_only`
-/// is for a pattern, which can only take fields apart.
+/// What E0325 looked for.
+pub(crate) enum Lookup {
+    /// A member of a declared record type.
+    Record,
+    /// A member of a built-in or standard-library type, with what
+    /// the name means in other languages when it's a known habit.
+    BuiltIn(Option<crate::builtins::ForeignMember>),
+    /// A field, which is all a pattern or a literal key can name.
+    Field,
+}
+
+/// E0325: no field, property or function by that name.
 pub(crate) fn unknown_member(
     file: FileId,
     at: Range<usize>,
     type_name: &str,
     name: &str,
     known: &[String],
-    built_in: bool,
-    fields_only: bool,
+    lookup: Lookup,
 ) -> Diagnostic {
+    let fields_only = matches!(lookup, Lookup::Field);
     let (message, label) = if fields_only {
         (
             format!("`{type_name}` has no field `{name}`"),
@@ -984,25 +994,47 @@ pub(crate) fn unknown_member(
                 .join(", ")
         ))
     };
-    if let Some(close) = known.iter().find(|k| crate::collect::close_enough(k, name)) {
+    if let Lookup::BuiltIn(Some(habit)) = &lookup {
+        let diagnostic = diagnostic.note(habit.note);
+        return match habit.replacement {
+            Some(replacement) => diagnostic.suggest(
+                format!("use `{replacement}`"),
+                [Edit::replace(span(file, at), replacement)],
+                Applicability::NeedsReview,
+            ),
+            None => diagnostic.help(habit.help),
+        };
+    }
+    if let Some(close) = known.iter().find(|k| close_member(k, name)) {
         return diagnostic.suggest(
             format!("did you mean `{close}`?"),
             [Edit::replace(span(file, at), close.clone())],
             Applicability::NeedsReview,
         );
     }
-    if fields_only {
-        return diagnostic
-            .help("use one of its fields, or add the field to the type's declaration");
-    }
-    if built_in {
-        return diagnostic.help(format!(
+    match lookup {
+        Lookup::Field => {
+            diagnostic.help("use one of its fields, or add the field to the type's declaration")
+        }
+        Lookup::BuiltIn(_) => diagnostic.help(format!(
             "use one of these, or pass the value to a function of your own: `{name}(value)`"
-        ));
+        )),
+        Lookup::Record => diagnostic.help(format!(
+            "declare `{name}` in `{type_name}`'s file, or use a member that exists"
+        )),
     }
-    diagnostic.help(format!(
-        "declare `{name}` in `{type_name}`'s file, or use a member that exists"
-    ))
+}
+
+/// Whether the member `known` is a near miss for the unknown `name`: a
+/// close spelling, or a longer name it starts (`toUpper` for
+/// `toUpperCase`), but never its opposite (`get` for `set`).
+fn close_member(known: &str, name: &str) -> bool {
+    const OPPOSITES: &[(&str, &str)] = &[("get", "set"), ("set", "get")];
+    if OPPOSITES.contains(&(name, known)) {
+        return false;
+    }
+    crate::collect::close_enough(known, name)
+        || (name.chars().count() >= 4 && known.starts_with(name) && known != name)
 }
 
 /// E0326: a type used for a failure that isn't an error type. `named`

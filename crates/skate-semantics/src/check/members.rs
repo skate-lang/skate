@@ -2,10 +2,11 @@
 //! constants, requirements of abstract types and their dispatch.
 
 use super::*;
+use crate::builtins::{Collection, foreign_member};
 use crate::check_errors::{
-    abstract_construction, not_exported, not_on_a_place, property_called, property_changes_self,
-    property_fails, property_parameters, redefined_self_function, requirement_mismatch,
-    unknown_member,
+    Lookup, abstract_construction, not_exported, not_on_a_place, property_called,
+    property_changes_self, property_fails, property_parameters, redefined_self_function,
+    requirement_mismatch, unknown_member,
 };
 use crate::ir::{Dispatch, RequirementId};
 use crate::types::TypeDeclId;
@@ -152,15 +153,37 @@ impl Checker<'_> {
             known.extend(self.self_functions_of(receiver));
         }
         let type_name = self.sig.types.display(receiver);
+        let lookup = if fields_only {
+            Lookup::Field
+        } else if built_in {
+            Lookup::BuiltIn(
+                self.collection(receiver)
+                    .and_then(|c| foreign_member(c, name)),
+            )
+        } else {
+            Lookup::Record
+        };
         self.analysis.diagnostics.push(unknown_member(
             file,
             name_range(name_node),
             &type_name,
             name,
             &known,
-            built_in,
-            fields_only,
+            lookup,
         ));
+    }
+
+    /// Which built-in collection a value is, for member habits.
+    fn collection(&self, ty: TypeId) -> Option<Collection> {
+        if ty == self.sig.types.string {
+            return Some(Collection::Text);
+        }
+        match self.sig.types.kind(ty) {
+            TypeKind::Array(_) => Some(Collection::Array),
+            TypeKind::Map(..) => Some(Collection::Map),
+            TypeKind::Set(_) => Some(Collection::Set),
+            _ => None,
+        }
     }
 
     /// `value.name` for a property: a call of its `self` function, or
@@ -841,8 +864,11 @@ impl Checker<'_> {
             &type_name,
             name,
             &known,
-            built_in,
-            false,
+            if built_in {
+                Lookup::BuiltIn(None)
+            } else {
+                Lookup::Record
+            },
         ));
     }
 

@@ -110,3 +110,87 @@ pub fn foreign(name: &str) -> Option<Foreign> {
     };
     Some(Foreign { note, replacement })
 }
+
+/// A built-in collection, for the member habits of other languages.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Collection {
+    Text,
+    Array,
+    Map,
+    Set,
+}
+
+/// A member name from another language that a built-in type spells
+/// differently: what to say about it, and the Skate member when there's
+/// one, or what to write instead when there isn't.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ForeignMember {
+    pub note: &'static str,
+    pub replacement: Option<&'static str>,
+    pub help: &'static str,
+}
+
+/// Members that are unknown on a built-in type but common elsewhere.
+pub fn foreign_member(collection: Collection, name: &str) -> Option<ForeignMember> {
+    use Collection::*;
+    let renamed = |note, replacement| ForeignMember {
+        note,
+        replacement: Some(replacement),
+        help: "",
+    };
+    let instead = |note, help| ForeignMember {
+        note,
+        replacement: None,
+        help,
+    };
+    Some(match (collection, name) {
+        (Text | Array, "len" | "size" | "count") => renamed(
+            "Text and arrays have a `length` property; `Map`s and `Set`s have `size`.",
+            "length",
+        ),
+        (Map | Set, "len" | "length" | "count") => renamed(
+            "`Map`s and `Set`s have a `size` property; text and arrays have `length`.",
+            "size",
+        ),
+        (Text, "toUpper" | "upper" | "upcase" | "toUppercase") => {
+            renamed("Text is upper-cased with `toUpperCase`.", "toUpperCase")
+        }
+        (Text, "toLower" | "lower" | "downcase" | "toLowercase") => {
+            renamed("Text is lower-cased with `toLowerCase`.", "toLowerCase")
+        }
+        (Text, "strip") => renamed("Whitespace is trimmed with `trim`.", "trim"),
+        (Text, "includes") => renamed("Text is searched with `contains`.", "contains"),
+        (Text, "toInt" | "parseInt") => renamed(
+            "Text is read as a number with `toInteger`, which returns a `Result`.",
+            "toInteger",
+        ),
+        (Map | Set, "contains" | "includes" | "containsKey" | "hasKey") => {
+            renamed("`Map`s and `Set`s are searched with `has`.", "has")
+        }
+        (Map | Set, "delete") => renamed("Entries are removed with `remove`.", "remove"),
+        (Map, "put") => renamed("A `Map`'s entries are set with `set`.", "set"),
+        (Set, "insert" | "push" | "append") => {
+            renamed("A `Set`'s items are added with `add`.", "add")
+        }
+        (Array, "append" | "add") => {
+            renamed("An array's items are added at the end with `push`.", "push")
+        }
+        (Map, "get") => instead(
+            "A `Map` has no `get`: a key is read with indexing.",
+            "read the key with `map[key]`, or with `map.lookup(key)` for a `Result` when it may be missing",
+        ),
+        (Array, "get") => instead(
+            "An array has no `get`: an item is read with indexing.",
+            "read the item with `items[index]`, or with `items.lookup(index)` for a `Result` when it may be missing",
+        ),
+        (Array, "contains" | "includes") => instead(
+            "An array is searched with `some`, which takes a test for each item.",
+            "test the items: `items.some((item) => item == value)`",
+        ),
+        (Array | Map | Set, "forEach" | "each") => instead(
+            "Skate goes through a collection with a `for` loop.",
+            "loop over it: `for (constant item in items) { … }`",
+        ),
+        _ => return None,
+    })
+}

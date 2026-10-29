@@ -108,4 +108,59 @@ error[E0325]: `integer[]` has no field, property or function `size`
    │                  ━━━━ not a member of `integer[]`
    │
    ├ note: What `integer[]` has: `every`, `filter`, `find`, `insert`, `isEmpty`, `length`, `map`, `push`, `reduce`, `some`, `tryMap`.
-   ╰ help: use one of these, or pass the value to a function of your own: `size(value)`
+   ╰ note: Text and arrays have a `length` property; `Map`s and `Set`s have `size`.
+help: use `length`
+   ╭╴
+20 -     return items.size;
+20 +     return items.length;
+   ╰╴
+
+error[E0325]: `Map<string, integer>` has no field, property or function `get`
+   ╭▸ src/index.sk8:24:29
+   │
+24 │     constant price = prices.get('apple');
+   │                             ━━━ not a member of `Map<string, integer>`
+   │
+   ├ note: What `Map<string, integer>` has: `has`, `isEmpty`, `keys`, `remove`, `set`, `size`, `values`.
+   ├ note: A `Map` has no `get`: a key is read with indexing.
+   ╰ help: read the key with `map[key]`, or with `map.lookup(key)` for a `Result` when it may be missing
+
+error[E0325]: `Map<string, integer>` has no field, property or function `contains`
+   ╭▸ src/index.sk8:25:29
+   │
+25 │     constant known = prices.contains('apple');
+   │                             ━━━━━━━━ not a member of `Map<string, integer>`
+   │
+   ├ note: What `Map<string, integer>` has: `has`, `isEmpty`, `keys`, `remove`, `set`, `size`, `values`.
+   ╰ note: `Map`s and `Set`s are searched with `has`.
+help: use `has`
+   ╭╴
+25 -     constant known = prices.contains('apple');
+25 +     constant known = prices.has('apple');
+   ╰╴
+
+error[E0325]: `string` has no field, property or function `len`
+   ╭▸ src/index.sk8:26:29
+   │
+26 │     constant letters = name.len;
+   │                             ━━━ not a member of `string`
+   │
+   ├ note: What `string` has: `byteLength`, `contains`, `endsWith`, `isEmpty`, `length`, `replace`, `split`, `startsWith`, `toDecimal`, `toInteger`, `toLowerCase`, `toUpperCase`, `trim`.
+   ╰ note: Text and arrays have a `length` property; `Map`s and `Set`s have `size`.
+help: use `length`
+   ╭╴
+26 │     constant letters = name.length;
+   ╰╴                               +++
+
+error[E0325]: `string` has no field, property or function `toUpper`
+   ╭▸ src/index.sk8:27:26
+   │
+27 │     constant loud = name.toUpper();
+   │                          ━━━━━━━ not a member of `string`
+   │
+   ├ note: What `string` has: `byteLength`, `contains`, `endsWith`, `isEmpty`, `length`, `replace`, `split`, `startsWith`, `toDecimal`, `toInteger`, `toLowerCase`, `toUpperCase`, `trim`.
+   ╰ note: Text is upper-cased with `toUpperCase`.
+help: use `toUpperCase`
+   ╭╴
+27 │     constant loud = name.toUpperCase();
+   ╰╴                                ++++
