@@ -447,7 +447,8 @@ fn delimited(
                         p.current_range(),
                         "key `=>` value",
                     )
-                    .note("For a fixed set of named fields use a record, `{ name: 'Ada', age: 36 }`; for keys known only at run time, convert a record to a `Map`: `Map({ ada: 36, grace: 45 })`."),
+                    .note("An array is a list of values in order, with no keys.")
+                    .help("for a fixed set of named fields use a record, `{ name: 'Ada', age: 36 }`; for keys known only at run time, convert a record to a `Map`: `Map({ ada: 36, grace: 45 })`"),
                     );
                 }
                 let junk = p.start();

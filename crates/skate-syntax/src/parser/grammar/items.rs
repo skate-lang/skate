@@ -192,14 +192,33 @@ fn habit_declaration(p: &mut Parser<'_>, export: &mut Option<crate::parser::Mark
     if replacement == "constant" && !mechanical {
         // Rewriting a function needs a person: explain, then skip it whole
         // (up to the end of its body).
-        p.error(error);
+        // Where the name ends; the parameters' spacing is the formatter's.
+        let name_end = p.nth_range(1).end;
         let m = export.take().unwrap_or_else(|| p.start());
         while !p.at_eof() && !p.at(L_CURLY) && !p.at_any(STMT_RECOVERY) {
             p.bump_any();
         }
         if p.at(L_CURLY) {
+            // `function greet(name) { … }` becomes
+            // `constant greet = (name) => { … };`.
+            let body = p.current_range().start;
             super::bump_group(p);
+            let end = p.after_previous().end;
+            let mut edits = vec![
+                (range.clone(), String::from("constant")),
+                (name_end..name_end, String::from(" = ")),
+                (body..body, String::from("=> ")),
+            ];
+            if !p.at(SEMICOLON) {
+                edits.push((end..end, String::from(";")));
+            }
+            error.fixes.push(crate::error::Fix {
+                message: String::from("write it as a constant holding a lambda"),
+                edits,
+                mechanical: false,
+            });
         }
+        p.error(error);
         m.complete(p, ERROR);
         return true;
     }
@@ -226,34 +245,34 @@ fn foreign_statement(p: &mut Parser<'_>) -> bool {
     let next = p.nth(1);
     let declaration_follows = matches!(next, CONSTANT_KW | MUTABLE_KW | TYPE_KW);
     let range = p.current_range();
-    let (message, note) = match word {
+    let (message, help) = match word {
         "class" if next == IDENT => (
             "Skate has no classes",
-            "Declare the data with `type User = { … };` and the behaviour with functions taking it: `constant greet = (self: User): string => …;`.",
+            "declare the data with `type User = { … };` and the behaviour with functions taking it: `constant greet = (self: User): string => …;`",
         ),
         "interface" | "struct" if next == IDENT => (
             "Skate declares shapes with `type`",
-            "Write `type User = { id: integer, name: string };`: fields are separated by `,`, and the declaration ends with `;`.",
+            "write `type User = { id: integer, name: string };`: fields are separated by `,`, and the declaration ends with `;`",
         ),
         "enum" if next == IDENT => (
             "Skate has no `enum`: use a union of literals",
-            "Write `type Role = 'admin' | 'member';`.",
+            "write `type Role = 'admin' | 'member';`",
         ),
         "do" if next == L_CURLY => (
             "Skate has no `do … while` loop",
-            "Write `while (condition) { … }`; if the body must run at least once, run it once before the loop.",
+            "write `while (condition) { … }`; if the body must run at least once, run it once before the loop",
         ),
         "foreach" if next == L_PAREN => (
             "Skate has no `foreach`",
-            "Loop with `for (constant item in items) { … }`.",
+            "loop with `for (constant item in items) { … }`",
         ),
         "namespace" | "package" | "module" if next == IDENT => (
             "Skate has no namespaces: a file is the unit",
-            "A file's path from the source root is its name for imports: `src/lib/users.sk8` is `lib.users`.",
+            "remove it: a file's path from the source root is its name for imports, so `src/lib/users.sk8` is `lib.users`",
         ),
         "echo" | "print" if expressions::at_expr_start_after(p) => (
             "Skate has no `echo`",
-            "A web handler returns a `Response` (`Response.html(…)`, `Response.json(…)`) instead of printing.",
+            "return a `Response` from the handler (`Response.html(…)`, `Response.json(…)`) instead of printing",
         ),
         "public" | "private" | "protected" | "final" => {
             let replacement = if word == "public" { "export " } else { "" };
@@ -300,7 +319,7 @@ fn foreign_statement(p: &mut Parser<'_>) -> bool {
         }
         _ => return false,
     };
-    p.error(SyntaxError::new("E0104", message, range, "not Skate").note(note));
+    p.error(SyntaxError::new("E0104", message, range, "not Skate").help(help));
     // Skip the construct: up to and including its `{ … }` body (and a
     // `do`'s trailing `while (…)`), or to the end of the statement.
     let m = p.start();

@@ -9,7 +9,7 @@ error[E0104]: Skate has no classes
 1 │ class User {
   │ ━━━━━ not Skate
   │
-  ╰ note: Declare the data with `type User = { … };` and the behaviour with functions taking it: `constant greet = (self: User): string => …;`.
+  ╰ help: declare the data with `type User = { … };` and the behaviour with functions taking it: `constant greet = (self: User): string => …;`
 
 error[E0104]: Skate declares shapes with `type`
   ╭▸ foreign_statements.sk8:4:1
@@ -17,7 +17,7 @@ error[E0104]: Skate declares shapes with `type`
 4 │ interface Point {
   │ ━━━━━━━━━ not Skate
   │
-  ╰ note: Write `type User = { id: integer, name: string };`: fields are separated by `,`, and the declaration ends with `;`.
+  ╰ help: write `type User = { id: integer, name: string };`: fields are separated by `,`, and the declaration ends with `;`
 
 error[E0104]: Skate has no `enum`: use a union of literals
   ╭▸ foreign_statements.sk8:7:1
@@ -25,15 +25,21 @@ error[E0104]: Skate has no `enum`: use a union of literals
 7 │ enum Role { Admin, Member }
   │ ━━━━ not Skate
   │
-  ╰ note: Write `type Role = 'admin' | 'member';`.
+  ╰ help: write `type Role = 'admin' | 'member';`
 
 error[E0104]: `def` isn't a Skate keyword
-  ╭▸ foreign_statements.sk8:8:1
-  │
-8 │ def greet(name) {
-  │ ━━━ use `constant`
-  │
-  ╰ note: Skate has no `function` keyword: functions are constants holding a lambda, `constant name = (params): ReturnType => { … };`.
+   ╭▸ foreign_statements.sk8:8:1
+   │
+ 8 │ def greet(name) {
+   │ ━━━ use `constant`
+   │
+   ╰ note: Skate has no `function` keyword: functions are constants holding a lambda, `constant name = (params): ReturnType => { … };`.
+help: write it as a constant holding a lambda
+   ╭╴
+ 8 ± constant greet = (name) => {
+ 9 │     return name;
+10 ± };
+   ╰╴
 
 error[E0104]: Skate has no `public`
    ╭▸ foreign_statements.sk8:11:1
@@ -81,6 +87,11 @@ error[E0104]: `function` isn't a Skate keyword
    │       ━━━━━━━━ use `constant`
    │
    ╰ note: Skate has no `function` keyword: functions are constants holding a lambda, `constant name = (params): ReturnType => { … };`.
+help: write it as a constant holding a lambda
+   ╭╴
+13 - async function load() {}
+13 + async constant load = () => {};
+   ╰╴
 
 error[E0104]: Skate has no namespaces: a file is the unit
    ╭▸ foreign_statements.sk8:14:1
@@ -88,7 +99,7 @@ error[E0104]: Skate has no namespaces: a file is the unit
 14 │ namespace App.Models;
    │ ━━━━━━━━━ not Skate
    │
-   ╰ note: A file's path from the source root is its name for imports: `src/lib/users.sk8` is `lib.users`.
+   ╰ help: remove it: a file's path from the source root is its name for imports, so `src/lib/users.sk8` is `lib.users`
 
 error[E0104]: `const` isn't a Skate keyword
    ╭▸ foreign_statements.sk8:15:8
@@ -124,7 +135,7 @@ error[E0104]: Skate has no `echo`
 19 │     echo 'hi';
    │     ━━━━ not Skate
    │
-   ╰ note: A web handler returns a `Response` (`Response.html(…)`, `Response.json(…)`) instead of printing.
+   ╰ help: return a `Response` from the handler (`Response.html(…)`, `Response.json(…)`) instead of printing
 
 error[E0104]: Skate has no `do … while` loop
    ╭▸ foreign_statements.sk8:20:5
@@ -132,7 +143,7 @@ error[E0104]: Skate has no `do … while` loop
 20 │     do {
    │     ━━ not Skate
    │
-   ╰ note: Write `while (condition) { … }`; if the body must run at least once, run it once before the loop.
+   ╰ help: write `while (condition) { … }`; if the body must run at least once, run it once before the loop
 
 error[E0104]: Skate has no `foreach`
    ╭▸ foreign_statements.sk8:23:5
@@ -140,7 +151,7 @@ error[E0104]: Skate has no `foreach`
 23 │     foreach ($items as $item) {
    │     ━━━━━━━ not Skate
    │
-   ╰ note: Loop with `for (constant item in items) { … }`.
+   ╰ help: loop with `for (constant item in items) { … }`
 
 
 ----- tree -----

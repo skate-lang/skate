@@ -17,6 +17,8 @@ pub struct SyntaxError {
     /// Other places that explain the error, each with its own label.
     pub secondary: Vec<(Range<usize>, String)>,
     pub notes: Vec<String>,
+    /// How to fix it, when that's said in words rather than as edits.
+    pub helps: Vec<String>,
     pub fixes: Vec<Fix>,
 }
 
@@ -44,6 +46,7 @@ impl SyntaxError {
             label: label.into(),
             secondary: Vec::new(),
             notes: Vec::new(),
+            helps: Vec::new(),
             fixes: Vec::new(),
         }
     }
@@ -55,6 +58,11 @@ impl SyntaxError {
 
     pub fn note(mut self, note: impl Into<String>) -> Self {
         self.notes.push(note.into());
+        self
+    }
+
+    pub fn help(mut self, help: impl Into<String>) -> Self {
+        self.helps.push(help.into());
         self
     }
 
@@ -87,6 +95,9 @@ impl SyntaxError {
         }
         for note in &self.notes {
             diagnostic = diagnostic.note(note);
+        }
+        for help in &self.helps {
+            diagnostic = diagnostic.help(help);
         }
         for fix in &self.fixes {
             let edits = fix

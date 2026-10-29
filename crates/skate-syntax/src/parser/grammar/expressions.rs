@@ -70,6 +70,8 @@ pub(super) fn at_expr_start_after(p: &Parser<'_>) -> bool {
 pub(super) struct Parsed {
     pub(super) marker: CompletedMarker,
     top_op: Option<SyntaxKind>,
+    /// Where that operator ends, so its right operand can be found.
+    top_op_end: usize,
 }
 
 /// Parses an expression; returns `false` (consuming nothing) if the
@@ -141,7 +143,7 @@ fn operator_loop(p: &mut Parser<'_>, mut lhs: Parsed, start: usize, min_bp: u8) 
             continue;
         }
         let op_range = p.current_range();
-        check_operator_mix(p, lhs.top_op, op, &op_range);
+        check_operator_mix(p, lhs.top_op, Some(lhs.top_op_end), op, &op_range);
         let m = lhs.marker.precede(p);
         let triple = matches!(op, EQ2 | NEQ) && p.nth(1) == EQ && touching(p, 0, 1);
         if let Some(foreign) = foreign {
@@ -161,11 +163,12 @@ fn operator_loop(p: &mut Parser<'_>, mut lhs: Parsed, start: usize, min_bp: u8) 
             lhs = Parsed {
                 marker: m.complete(p, IS_EXPR),
                 top_op: Some(op),
+                top_op_end: op_range.end,
             };
             continue;
         }
         match expr_bp(p, right_bp) {
-            Some(rhs) => check_operator_mix(p, rhs.top_op, op, &op_range),
+            Some(rhs) => check_operator_mix(p, rhs.top_op, None, op, &op_range),
             None => p.error_expected(&format!(
                 "an expression after `{}`",
                 op.fixed_text().unwrap_or("")
@@ -174,6 +177,7 @@ fn operator_loop(p: &mut Parser<'_>, mut lhs: Parsed, start: usize, min_bp: u8) 
         lhs = Parsed {
             marker: m.complete(p, BIN_EXPR),
             top_op: Some(op),
+            top_op_end: op_range.end,
         };
     }
     lhs
@@ -250,6 +254,7 @@ pub(super) fn match_at_statement_start(p: &mut Parser<'_>) -> bool {
             Parsed {
                 marker: lhs,
                 top_op: None,
+                top_op_end: 0,
             },
             start,
             0,
@@ -287,7 +292,8 @@ fn report_block_arms(p: &mut Parser<'_>, arms: &[ArmBody]) {
                 arm.body.start..arm.body.start + 1,
                 "block arm",
             )
-            .note("Each arm produces the value directly: `'paid' => 'Paid',`. For several steps, move them into a function, or use a `match` statement that assigns to a `mutable`."),
+            .note("Each arm produces the value directly: `'paid' => 'Paid',`.")
+            .help("for several steps, move them into a function, or use a `match` statement that assigns to a `mutable`"),
         );
     }
 }
@@ -298,10 +304,12 @@ fn touching(p: &Parser<'_>, a: usize, b: usize) -> bool {
 }
 
 /// Reports `??` mixed with `&&`/`||` or a comparison, and chained
-/// comparisons, without parentheses. `op_range` is where `op` is.
+/// comparisons, without parentheses. `op_range` is where `op` is, and
+/// `operand_op_end` where the left operand's own operator ends.
 fn check_operator_mix(
     p: &mut Parser<'_>,
     operand_op: Option<SyntaxKind>,
+    operand_op_end: Option<usize>,
     op: SyntaxKind,
     op_range: &Range<usize>,
 ) {
@@ -312,15 +320,27 @@ fn check_operator_mix(
         (QUESTION2, other) | (other, QUESTION2) => other,
         _ => {
             if is_relational(op) && is_relational(inner) {
-                p.error(
-                    SyntaxError::new(
-                        "E0113",
-                        "comparisons can't be chained",
-                        op_range.clone(),
-                        "second comparison",
-                    )
-                    .note("`a < b < c` would compare a boolean with `c`. Write `a < b && b < c`."),
-                );
+                let mut error = SyntaxError::new(
+                    "E0113",
+                    "comparisons can't be chained",
+                    op_range.clone(),
+                    "second comparison",
+                )
+                .note("`a < b < c` would compare a boolean with `c`.");
+                // `a < b < c` becomes `a < b && b < c`.
+                let middle = operand_op_end
+                    .map(|end| p.text_at(end..op_range.start).trim())
+                    .filter(|middle| !middle.is_empty() && !middle.contains('\n'));
+                error = match middle {
+                    Some(middle) => error.fix(
+                        "compare each pair, joined with `&&`",
+                        op_range.start..op_range.start,
+                        format!("&& {middle} "),
+                        false,
+                    ),
+                    None => error.help("compare each pair, joined with `&&`: `a < b && b < c`"),
+                };
+                p.error(error);
             }
             return;
         }
@@ -406,6 +426,7 @@ fn prefix_or_primary(p: &mut Parser<'_>) -> Option<Parsed> {
     Some(Parsed {
         marker: parsed,
         top_op: None,
+        top_op_end: 0,
     })
 }
 
@@ -582,16 +603,23 @@ fn index_expr(p: &mut Parser<'_>, lhs: CompletedMarker, null_safe: bool) -> Comp
 /// indexed name, if it's a plain name.
 fn empty_index(p: &mut Parser<'_>, name: Option<&str>) {
     let label = name.unwrap_or("items");
-    let note = if p.nth(1) == EQ {
-        format!(
-            "`{label}[] = value` is PHP's way to append. Skate's is `{label}.push(value);`, on a `mutable` binding."
+    let (note, help) = if p.nth(1) == EQ {
+        (
+            format!("`{label}[] = value` is PHP's way to append."),
+            format!("append with `{label}.push(value);`, on a `mutable` binding"),
         )
     } else if name.is_some_and(|name| name.starts_with(|c: char| c.is_ascii_uppercase())) {
-        format!(
-            "`{label}[]` is a type. A type can stand in for a value only as an argument to a function that takes one, such as `db.all({label}, query)`."
+        (
+            format!(
+                "`{label}[]` is a type. A type can stand in for a value only as an argument to a function that takes one."
+            ),
+            format!("pass the type to a function that takes one, such as `db.all({label}, query)`"),
         )
     } else {
-        format!("Put the index or key between the brackets: `{label}[0]`, `{label}['key']`.")
+        (
+            String::from("Indexing reads one item, so it needs the index or key to read."),
+            format!("put the index or key between the brackets: `{label}[0]`, `{label}['key']`"),
+        )
     };
     p.error(
         SyntaxError::new(
@@ -600,7 +628,8 @@ fn empty_index(p: &mut Parser<'_>, name: Option<&str>) {
             p.current_range(),
             "nothing to index with",
         )
-        .note(note),
+        .note(note)
+        .help(help),
     );
 }
 
@@ -990,6 +1019,7 @@ fn ternary(p: &mut Parser<'_>, condition: Parsed, start: usize, right_bp: u8) ->
     Parsed {
         marker: m.complete(p, TERNARY_EXPR),
         top_op: None,
+        top_op_end: 0,
     }
 }
 
@@ -1048,7 +1078,8 @@ fn argument(p: &mut Parser<'_>) -> bool {
                 start..start + 3,
                 "spread in an argument list",
             )
-            .note("Pass the values one by one, or pass the array or record itself."),
+            .note("Each argument goes to one parameter, so the arguments are written out.")
+            .help("pass the values one by one, or pass the array or record itself"),
         );
         return true;
     }
@@ -1670,7 +1701,7 @@ fn cast_habit(p: &mut Parser<'_>, lhs: CompletedMarker) {
             "cast",
         )
         .note("`as` only renames: imported names, destructured fields and parameters.")
-        .note("To check a value's type and use it as that type, bind it in a condition: `if (x is admin: Admin) { … }`."),
+        .help("to check a value's type and use it as that type, bind it in a condition: `if (x is admin: Admin) { … }`"),
     );
     let m = lhs.precede(p);
     p.bump(AS_KW);

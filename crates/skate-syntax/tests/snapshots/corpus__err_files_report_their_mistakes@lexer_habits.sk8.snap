@@ -55,7 +55,8 @@ error[E0016]: `^` isn't an operator in Skate
 5 │ constant mask = flags ^ 1;
   │                       ━ bitwise operator
   │
-  ╰ note: Skate has no bitwise operators.
+  ├ note: Skate has no bitwise operators.
+  ╰ help: for "one or the other, not both" on booleans, write `a != b`; for a power, multiply
 
 error[E0016]: `~` isn't an operator in Skate
   ╭▸ lexer_habits.sk8:6:20
@@ -63,13 +64,16 @@ error[E0016]: `~` isn't an operator in Skate
 6 │ constant flipped = ~flags;
   │                    ━ bitwise operator
   │
-  ╰ note: Skate has no bitwise operators.
+  ├ note: Skate has no bitwise operators.
+  ╰ help: for "not" on a boolean, compare with `false`: `value == false`
 
 error[E0001]: unexpected character `\`
   ╭▸ lexer_habits.sk8:7:19
   │
 7 │ constant path = a \ b;
-  ╰╴                  ━ not part of any Skate token
+  │                   ━ not part of any Skate token
+  │
+  ╰ help: remove it; in a string, write a backslash as `\\`
 
 error[E0008]: number prefixes are lowercase: `0x`, not `0X`
   ╭▸ lexer_habits.sk8:8:16

@@ -256,13 +256,23 @@ impl<'a> Lexer<'a> {
                 range,
                 "bitwise operator",
             )
-            .note("Skate has no bitwise operators."),
+            .note("Skate has no bitwise operators.")
+            .help(if c == '^' {
+                "for \"one or the other, not both\" on booleans, write `a != b`; for a power, multiply"
+            } else {
+                "for \"not\" on a boolean, compare with `false`: `value == false`"
+            }),
             _ => SyntaxError::new(
                 "E0001",
                 format!("unexpected character `{}`", printable(c)),
                 range,
                 "not part of any Skate token",
-            ),
+            )
+            .help(if c == '\\' {
+                "remove it; in a string, write a backslash as `\\\\`"
+            } else {
+                "remove it, or put it in a string if it's meant as text"
+            }),
         };
         self.error(error);
         self.push(ERROR, start);

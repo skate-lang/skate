@@ -17,7 +17,11 @@ error[E0113]: comparisons can't be chained
 2 │ constant b = a < b < c;
   │                    ━ second comparison
   │
-  ╰ note: `a < b < c` would compare a boolean with `c`. Write `a < b && b < c`.
+  ╰ note: `a < b < c` would compare a boolean with `c`.
+help: compare each pair, joined with `&&`
+  ╭╴
+2 │ constant b = a < b && b < c;
+  ╰╴                   ++++
 
 error[E0115]: ternaries can't be nested
   ╭▸ expression_rules.sk8:3:28
@@ -43,7 +47,8 @@ error[E0116]: arguments can't be spread
 5 │ constant e = f(...args);
   │                ━━━ spread in an argument list
   │
-  ╰ note: Pass the values one by one, or pass the array or record itself.
+  ├ note: Each argument goes to one parameter, so the arguments are written out.
+  ╰ help: pass the values one by one, or pass the array or record itself
 
 error[E0151]: expected an index or key inside `[ ]`
   ╭▸ expression_rules.sk8:6:20
@@ -51,7 +56,8 @@ error[E0151]: expected an index or key inside `[ ]`
 6 │ constant f = items[];
   │                    ━ nothing to index with
   │
-  ╰ note: Put the index or key between the brackets: `items[0]`, `items['key']`.
+  ├ note: Indexing reads one item, so it needs the index or key to read.
+  ╰ help: put the index or key between the brackets: `items[0]`, `items['key']`
 
 error[E0100]: expected an expression after `+`, found `;`
   ╭▸ expression_rules.sk8:7:17
@@ -114,7 +120,8 @@ error[E0151]: expected an index or key inside `[ ]`
 13 │ constant typed = User[];
    │                       ━ nothing to index with
    │
-   ╰ note: `User[]` is a type. A type can stand in for a value only as an argument to a function that takes one, such as `db.all(User, query)`.
+   ├ note: `User[]` is a type. A type can stand in for a value only as an argument to a function that takes one.
+   ╰ help: pass the type to a function that takes one, such as `db.all(User, query)`
 
 error[E0151]: expected an index or key inside `[ ]`
    ╭▸ expression_rules.sk8:16:10
@@ -122,7 +129,8 @@ error[E0151]: expected an index or key inside `[ ]`
 16 │     list[] = 2;
    │          ━ nothing to index with
    │
-   ╰ note: `list[] = value` is PHP's way to append. Skate's is `list.push(value);`, on a `mutable` binding.
+   ├ note: `list[] = value` is PHP's way to append.
+   ╰ help: append with `list.push(value);`, on a `mutable` binding
 
 
 ----- tree -----
