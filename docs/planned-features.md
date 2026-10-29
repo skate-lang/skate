@@ -34,9 +34,15 @@ language as currently designed; this file lists what comes after it.
 - **Project initialisation.** How a new project is created: directory
   layout, a starter entry point, configuration.
 - **Doc comments**, probably `///`.
+- **Database transactions** (next database feature): `db.beginTransaction()`,
+  `db.commit()` and `db.rollback()`.
 
 ## Possible
 
+- **Bulk queries.** A database function that runs one query with open
+  placeholders once per set of values (`Sql<$Params>` with `$Params[]`),
+  preparing it once. Its name, and whether the rows run in one
+  transaction, are open. Precedent: Python's `executemany`, JDBC batches.
 - **External parameter labels.** A parameter with one name for callers and
   another for the body: `(piece: Piece, from as start: Square, to as end: Square) => …`,
   called as `move(piece, from = a2, to = a4)`. Since named arguments make

@@ -1856,7 +1856,9 @@ pub(crate) fn unrendered(file: FileId, at: Range<usize>, names: &[String]) -> Di
             span(file, at.clone()),
             format!("{placeholders} not filled yet"),
         )
-        .note("A template with open placeholders becomes text once `render` gives each a value.")
+        .note(
+            "A template with open placeholders is unfinished: text that isn't whole, or a query that can't run. `render` gives each placeholder a value.",
+        )
         .suggest(
             "fill them with `render`",
             [Edit::insert(
