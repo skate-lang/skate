@@ -3,7 +3,7 @@
 use rust_decimal::Decimal;
 use skate_vm::{Args, Trap, Value, Vm};
 
-use crate::Natives;
+use crate::{Natives, panic};
 
 pub(crate) const NATIVES: Natives = &[
     ("@skate.string.string.compare", crate::compare_values),
@@ -17,6 +17,8 @@ pub(crate) const NATIVES: Natives = &[
     ("@skate.string.string.endsWith", ends_with),
     ("@skate.string.string.split", split),
     ("@skate.string.string.replace", replace),
+    ("@skate.string.string.padStart", pad_start),
+    ("@skate.string.string.padEnd", pad_end),
     ("@skate.string.string.toInteger", to_integer),
     ("@skate.string.string.toDecimal", to_decimal),
 ];
@@ -61,24 +63,81 @@ fn ends_with(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     Ok(Value::Bool(this(vm, args).ends_with(other(vm, args, 1))))
 }
 
-/// An empty separator splits into characters.
+/// A `limit` argument: `None` for no limit; below 1 panics.
+fn limit(vm: &Vm<'_>, args: Args, i: usize, function: &str) -> Result<Option<usize>, Trap> {
+    match vm.arg(args, i) {
+        Value::Null => Ok(None),
+        value => match usize::try_from(value.as_int()) {
+            Ok(n) if n >= 1 => Ok(Some(n)),
+            _ => Err(panic(format!(
+                "`{function}`'s limit must be at least 1, not {}: pass `null` (or leave it out) for no limit",
+                value.as_int()
+            ))),
+        },
+    }
+}
+
+/// An empty separator splits into characters. With a limit, the last
+/// part holds the rest of the text.
 fn split(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let limit = limit(vm, args, 2, "split")?.unwrap_or(usize::MAX);
     let (text, separator) = (this(vm, args), other(vm, args, 1));
     let parts: Vec<Value> = if separator.is_empty() {
-        text.chars().map(|c| Value::str(c.to_string())).collect()
+        let mut parts: Vec<Value> = Vec::new();
+        for (i, (at, c)) in text.char_indices().enumerate() {
+            if i + 1 == limit {
+                parts.push(Value::str(&text[at..]));
+                break;
+            }
+            parts.push(Value::str(c.to_string()));
+        }
+        parts
     } else {
-        text.split(separator).map(Value::str).collect()
+        text.splitn(limit, separator).map(Value::str).collect()
     };
     Ok(Value::array(parts))
 }
 
-/// An empty `from` matches nothing: the text comes back unchanged.
+/// An empty `from` matches nothing: the text comes back unchanged. With
+/// a limit, only that many occurrences change, from the start.
 fn replace(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let limit = limit(vm, args, 3, "replace")?;
     let (text, from, to) = (this(vm, args), other(vm, args, 1), other(vm, args, 2));
     if from.is_empty() {
         return Ok(Value::str(text));
     }
-    Ok(Value::str(text.replace(from, to)))
+    Ok(Value::str(match limit {
+        Some(n) => text.replacen(from, to, n),
+        None => text.replace(from, to),
+    }))
+}
+
+fn pad_start(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    pad(vm, args, "padStart", true)
+}
+
+fn pad_end(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    pad(vm, args, "padEnd", false)
+}
+
+/// The text made `length` characters long with `filler`, repeated and
+/// cut to fit; text that long already comes back unchanged.
+fn pad(vm: &Vm<'_>, args: Args, function: &str, start: bool) -> Result<Value, Trap> {
+    let (text, length, filler) = (this(vm, args), vm.arg(args, 1).as_int(), other(vm, args, 2));
+    if filler.is_empty() {
+        return Err(panic(format!(
+            "`{function}` can't pad with empty text: pass at least one character, such as `' '`"
+        )));
+    }
+    let missing = usize::try_from(length)
+        .unwrap_or(0)
+        .saturating_sub(text.chars().count());
+    let padding: String = filler.chars().cycle().take(missing).collect();
+    Ok(Value::str(if start {
+        padding + text
+    } else {
+        format!("{text}{padding}")
+    }))
 }
 
 fn to_integer(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {

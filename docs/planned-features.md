@@ -37,6 +37,11 @@ language as currently designed; this file lists what comes after it.
 - **Database transactions** (next database feature): `db.beginTransaction()`,
   `db.commit()` and `db.rollback()`.
 
+- **Regular expressions** (a `@skate.regex` package), and on top of them
+  `isEmail` (HTML's `<input type="email">` rule, the practical standard)
+  and checking that text holds only allowed characters (phone numbers:
+  `^[0-9 +()-]+$`).
+
 ## Possible
 
 - **Bulk queries.** A database function that runs one query with open

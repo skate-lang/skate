@@ -3,31 +3,31 @@ source: crates/skate-semantics/tests/semantic.rs
 expression: ir
 input_file: corpus/semantic/ok/app/skate.toml
 ---
-global g0 routes: ((request: Request) => integer)[] = f95
-global g1 items: { hidden: boolean }[] = f96
-global g2 greeting: string = f97
-global g3 title: Html = f98
-global g4 internal: integer = f99
+global g0 routes: ((request: Request) => integer)[] = f97
+global g1 items: { hidden: boolean }[] = f98
+global g2 greeting: string = f99
+global g3 title: Html = f100
+global g4 internal: integer = f101
 
 dispatch r0 Error.message: SimpleError => f20, OutOfRange => f21, MissingKey => f22, IndexOutOfRange => f23, InvalidNumber => f24, ConfigurationError => f25, ConnectError => f26, DecodeError => f27, QueryError => f57, RowCountError => f58
 
-fn f86 main(request%0: Request, output%1: Output): void {
-    let user%2: User = or_else(call f92(request%0.path#1), {
+fn f88 main(request%0: Request, output%1: Output): void {
+    let user%2: User = or_else(call f94(request%0.path#1), {
         return call f32(output%1, call f31())
         null
     })
-    call f32(output%1, call f30(call f89(user%2)))
+    call f32(output%1, call f30(call f91(user%2)))
 }
 
-fn f87 home(request%0: Request): integer {
+fn f89 home(request%0: Request): integer {
     return call f0(g0)
 }
 
-fn f88 about(request%0: Request): integer {
-    return call f87(request%0)
+fn f90 about(request%0: Request): integer {
+    return call f89(request%0)
 }
 
-fn f89 page(user%0: User): integer {
+fn f91 page(user%0: User): integer {
     if {
         let tested%1: User = user%0
         and(test(tested%1 is Admin), {
@@ -72,54 +72,54 @@ fn f89 page(user%0: User): integer {
     return id%9
 }
 
-fn f90 isEven(n%0: integer): boolean {
-    return if(equal(n%0, 0: integer), true, call f91(subtract(n%0, 1: integer)))
+fn f92 isEven(n%0: integer): boolean {
+    return if(equal(n%0, 0: integer), true, call f93(subtract(n%0, 1: integer)))
 }
 
-fn f91 isOdd(n%0: integer): boolean {
-    return if(equal(n%0, 0: integer), false, call f90(subtract(n%0, 1: integer)))
+fn f93 isOdd(n%0: integer): boolean {
+    return if(equal(n%0, 0: integer), false, call f92(subtract(n%0, 1: integer)))
 }
 
-fn f92 findUser(path%0: string): User | null {
+fn f94 findUser(path%0: string): User | null {
     return coerce(null to User | null)
 }
 
-fn f93 describe(self%0: User): string {
+fn f95 describe(self%0: User): string {
     return self%0.email#1
 }
 
-fn f94 User.anonymous(): User {
+fn f96 User.anonymous(): User {
     return User { 0: integer, "" }
 }
 
-fn f95 routes(): ((request: Request) => integer)[] {
-    return [f87, f88]: ((request: Request) => integer)[]
+fn f97 routes(): ((request: Request) => integer)[] {
+    return [f89, f90]: ((request: Request) => integer)[]
 }
 
-fn f96 items(): { hidden: boolean }[] {
+fn f98 items(): { hidden: boolean }[] {
     return []: { hidden: boolean }[]
 }
 
-fn f97 greeting(): string {
+fn f99 greeting(): string {
     return "Hello"
 }
 
-fn f98 title(): Html {
+fn f100 title(): Html {
     return add(add("<h1>", escape(g2 @text)), "</h1>")
 }
 
-fn f99 internal(): integer {
+fn f101 internal(): integer {
     return 1: integer
 }
 
-fn f100 top level#1#1(): void {
-    call f83(call f92("/"), coerce(null to User | null))
+fn f102 top level#1#1(): void {
+    call f85(call f94("/"), coerce(null to User | null))
 }
 
-fn f101 top level#1(): void {
-    call f81("finds nobody yet", closure f100 [])
+fn f103 top level#1(): void {
+    call f83("finds nobody yet", closure f102 [])
 }
 
-fn f102 top level(): void {
-    call f80("findUser", closure f101 [])
+fn f104 top level(): void {
+    call f82("findUser", closure f103 [])
 }

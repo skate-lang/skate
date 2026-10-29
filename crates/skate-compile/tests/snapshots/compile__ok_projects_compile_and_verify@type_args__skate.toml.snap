@@ -3,71 +3,71 @@ source: crates/skate-compile/tests/compile.rs
 expression: "skate_bytecode::disassemble_files(&code, &keep)"
 input_file: corpus/semantic/ok/type_args/skate.toml
 ---
-fn f86 run (src/index.sk8) params=1 captures=0 frame=11
+fn f88 run (src/index.sk8) params=1 captures=0 frame=11
     ; r0=store r1=names r2=groups r3=maybe r4=user r5=users r6=rows r7=first
     0  LoadConst r8, type string            ; 14:32
-    1  Call r8, f87 emptyList<string>       ; 14:22
+    1  Call r8, f89 emptyList<string>       ; 14:22
     2  Move r1, r8
     3  LoadConst r8, type string[]          ; 15:33
-    4  Call r8, f88 emptyList<string[]>     ; 15:23
+    4  Call r8, f90 emptyList<string[]>     ; 15:23
     5  Move r2, r8
     6  LoadConst r8, type null | User       ; 16:32
-    7  Call r8, f89 emptyList<null | User>  ; 16:22
+    7  Call r8, f91 emptyList<null | User>  ; 16:22
     8  Move r3, r8
     9  Copy r8, r0                          ; 17:21
    10  LoadConst r9, type User              ; 17:31
    11  LoadConst r10, "ada"                 ; 17:37
-   12  Call r8, f90 one<User>               ; 17:21
+   12  Call r8, f92 one<User>               ; 17:21
    13  Move r4, r8
    14  Copy r8, r0                          ; 18:22
    15  LoadConst r9, type User              ; 18:32
-   16  Call r8, f91 all<User>               ; 18:22
+   16  Call r8, f93 all<User>               ; 18:22
    17  Move r5, r8
    18  Copy r8, r0                          ; 20:21
    19  LoadConst r9, type Row               ; 20:31
-   20  Call r8, f92 all<Row>                ; 20:21
+   20  Call r8, f94 all<Row>                ; 20:21
    21  Move r6, r8
    22  Move r8, r0                          ; 21:31
    23  LoadConst r9, type User              ; 21:38
-   24  Call r8, f93 firstRow<User>          ; 21:22
+   24  Call r8, f95 firstRow<User>          ; 21:22
    25  Move r7, r8
    26  ReturnNull
 
-fn f87 emptyList<string> (src/index.sk8) params=1 captures=0 frame=3
+fn f89 emptyList<string> (src/index.sk8) params=1 captures=0 frame=3
     ; r0=$Item
     0  MakeArray r1, r2, 0                  ; 5:55
     1  Return r1
 
-fn f88 emptyList<string[]> (src/index.sk8) params=1 captures=0 frame=3
+fn f90 emptyList<string[]> (src/index.sk8) params=1 captures=0 frame=3
     ; r0=$Item
     0  MakeArray r1, r2, 0                  ; 5:55
     1  Return r1
 
-fn f89 emptyList<null | User> (src/index.sk8) params=1 captures=0 frame=3
+fn f91 emptyList<null | User> (src/index.sk8) params=1 captures=0 frame=3
     ; r0=$Item
     0  MakeArray r1, r2, 0                  ; 5:55
     1  Return r1
 
-fn f90 one<User> (src/lib/store.sk8) params=3 captures=0 frame=4
+fn f92 one<User> (src/lib/store.sk8) params=3 captures=0 frame=4
     ; r0=self r1=$Row r2=key
     0  LoadNull r3                          ; 5:91
     1  Return r3
 
-fn f91 all<User> (src/lib/store.sk8) params=2 captures=0 frame=4
+fn f93 all<User> (src/lib/store.sk8) params=2 captures=0 frame=4
     ; r0=self r1=$Row
     0  MakeArray r2, r3, 0                  ; 7:73
     1  Return r2
 
-fn f92 all<Row> (src/lib/store.sk8) params=2 captures=0 frame=4
+fn f94 all<Row> (src/lib/store.sk8) params=2 captures=0 frame=4
     ; r0=self r1=$Row
     0  MakeArray r2, r3, 0                  ; 7:73
     1  Return r2
 
-fn f93 firstRow<User> (src/index.sk8) params=2 captures=0 frame=6
+fn f95 firstRow<User> (src/index.sk8) params=2 captures=0 frame=6
     ; r0=store r1=$Row
     0  Move r3, r0                          ; 11:19
     1  LoadConst r4, type User              ; 11:29
     2  LoadConst r5, "first"                ; 11:35
-    3  Call r3, f90 one<User>               ; 11:19
+    3  Call r3, f92 one<User>               ; 11:19
     4  Move r2, r3
     5  Return r2

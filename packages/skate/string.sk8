@@ -15,10 +15,29 @@ export constant toLowerCase = (self: string): string => native;
 export constant contains = (self: string, part: string): boolean => native;
 export constant startsWith = (self: string, prefix: string): boolean => native;
 export constant endsWith = (self: string, suffix: string): boolean => native;
-// The parts between each `separator`.
-export constant split = (self: string, separator: string): string[] => native;
-// Every occurrence of `from` replaced by `to`.
-export constant replace = (self: string, from: string, to: string): string => native;
+// The parts between each `separator`. With a `limit`, at most that many
+// parts, the last holding the rest: `'a=b=c'.split('=', 2)` is
+// `['a', 'b=c']`.
+export constant split = (
+    self: string,
+    separator: string,
+    limit: integer | null = null,
+): string[] => native;
+// Every occurrence of `from` replaced by `to`; with a `limit`, only the
+// first that many.
+export constant replace = (
+    self: string,
+    from: string,
+    to: string,
+    limit: integer | null = null,
+): string => native;
+
+// Made `length` characters long by adding `filler` at the start,
+// repeated as needed: `'7'.padStart(3, '0')` is `'007'`. Text that long
+// already comes back unchanged.
+export constant padStart = (self: string, length: integer, filler: string = ' '): string => native;
+// Made `length` characters long by adding `filler` at the end.
+export constant padEnd = (self: string, length: integer, filler: string = ' '): string => native;
 
 // A whole number written in decimal digits, with an optional `-`.
 export constant toInteger = (self: string): Result<integer, InvalidNumber> => native;
