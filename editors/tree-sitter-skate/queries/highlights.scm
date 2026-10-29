@@ -46,7 +46,7 @@
 
 ; Keywords
 [
-  "import" "export" "type" "constant" "mutable" "extends" "as"
+  "import" "export" "type" "constant" "mutable" "property" "extends" "as"
   "if" "else" "for" "in" "while" "match" "is" "try"
   "return" "fail"
 ] @keyword

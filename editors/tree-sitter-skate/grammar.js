@@ -136,7 +136,8 @@ module.exports = grammar({
     binding_declaration: ($) =>
       seq(
         optional('export'),
-        choice('constant', 'mutable'),
+        // `property` is a keyword only here; elsewhere it's a name.
+        choice('constant', 'mutable', 'property'),
         field('pattern', $._declaration_pattern),
         optional($.type_annotation),
         '=',
