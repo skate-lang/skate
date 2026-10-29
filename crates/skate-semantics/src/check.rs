@@ -22,6 +22,7 @@ use skate_syntax::{Parse, SyntaxNode, SyntaxToken, trimmed_range};
 
 use crate::check_errors as errors;
 
+mod members;
 mod patterns;
 use crate::collect::{close_enough, name_range, name_text};
 use crate::ir::{
@@ -82,6 +83,9 @@ struct Checker<'a> {
     defaults: HashMap<(DefId, usize), FunctionId>,
     frames: Vec<Frame>,
     expr_types: Vec<(FileId, Range<usize>, TypeId)>,
+    /// `self` functions and associated declarations of local types: where
+    /// the local holding each is declared.
+    local_members: HashMap<(crate::types::TypeDeclId, String), usize>,
 }
 
 pub(crate) fn check(
@@ -101,6 +105,7 @@ pub(crate) fn check(
         defaults: HashMap::new(),
         frames: Vec::new(),
         expr_types: Vec::new(),
+        local_members: HashMap::new(),
     };
     for (file, parse) in parsed {
         for decl in parse
@@ -138,18 +143,20 @@ pub(crate) fn check(
                 poisoned: false,
             });
             checker.functions.insert(*id, fid);
-        } else if def.kind == DefKind::Value {
+        } else if matches!(def.kind, DefKind::Value | DefKind::Associated { .. }) {
             checker.global_states.insert(*id, GlobalState::Pending);
         }
     }
+    checker.check_self_functions();
     for (id, def) in &defs {
         let std = program.info(def.file).is_std;
         if checker.functions.contains_key(id) {
             checker.check_function(*id, def, std);
-        } else if def.kind == DefKind::Value && !std {
+        } else if matches!(def.kind, DefKind::Value | DefKind::Associated { .. }) && !std {
             checker.global_type(*id);
         }
     }
+    checker.fill_dispatch();
     // Globals are created once their initialiser is checked, after the
     // values it reads: creation order is evaluation order.
     Checked {
@@ -388,7 +395,7 @@ impl Checker<'_> {
             .find(|c| c.kind().is_declaration_pattern())?;
         let value = decl.children().filter(|c| is_expr(c.kind())).last()?;
         // Destructuring at the top level is lowered later.
-        let simple = pattern.kind() == IDENT_PAT;
+        let simple = matches!(pattern.kind(), IDENT_PAT | ASSOC_PAT);
         let saved = std::mem::take(&mut self.frames);
         self.frames.push(Frame {
             file: def.file,
@@ -522,7 +529,11 @@ impl Checker<'_> {
             id = inner;
         }
         let local = &self.frames[depth - 1].locals[id.0 as usize];
-        let captured = found + 1 < depth;
+        // Captured just now, or by an earlier use in this lambda.
+        let captured = self.frames[depth - 1]
+            .captures
+            .iter()
+            .any(|&(_, d)| d == decl);
         Some((id, local.ty, captured))
     }
 
@@ -649,6 +660,34 @@ impl Checker<'_> {
                 let local = self.new_local(&name_text(&name), ty, mutable);
                 self.bind_name(&name, local);
                 out.push(Stmt::Let(local, lowered));
+                // A local type's `self` function.
+                if let TypeKind::Function(function) = self.sig.types.kind(ty).clone()
+                    && crate::collect::self_type(&value).is_some()
+                    && let Some(first) = function.params.first()
+                    && let TypeKind::Named(decl, _) = *self.sig.types.kind(first.ty)
+                    && self.sig.types.decl(decl).local
+                {
+                    self.local_members
+                        .insert((decl, name_text(&name)), name_range(&name).start);
+                }
+            }
+            return;
+        }
+        if pattern.kind() == ASSOC_PAT {
+            // `constant Row.empty = …` for a local type.
+            let type_ref = pattern.children().find(|c| c.kind() == NAME_REF);
+            let name = pattern.children().find(|c| c.kind() == NAME);
+            if let (Some(type_ref), Some(name)) = (type_ref, name) {
+                let owner = self.lower_type_name(&type_ref);
+                let member = name_text(&name);
+                let local =
+                    self.new_local(&format!("{}.{member}", name_text(&type_ref)), ty, false);
+                self.bind_name(&name, local);
+                out.push(Stmt::Let(local, lowered));
+                if let TypeKind::Named(decl, _) = *self.sig.types.kind(owner) {
+                    self.local_members
+                        .insert((decl, member), name_range(&name).start);
+                }
             }
             return;
         }
@@ -1929,9 +1968,9 @@ impl Checker<'_> {
         else {
             return self.error_expr(node);
         };
-        // `Type.name` is an associated declaration: a later stage's.
         if self.is_type_name(&base) {
-            return self.error_expr(node);
+            let name = name_text(&name_node);
+            return self.associated_field(node, &base, &name);
         }
         let null_safe = node
             .children_with_tokens()
@@ -2415,6 +2454,9 @@ impl Checker<'_> {
             TypeKind::Named(decl, _) => Some(*decl),
             _ => None,
         };
+        if !self.check_concrete(node, target) {
+            return self.error_expr(node);
+        }
         self.make(
             node,
             ExprKind::MakeRecord {
@@ -2541,109 +2583,32 @@ impl Checker<'_> {
                 _ => {}
             }
         }
-        if callee.kind() == FIELD_EXPR && !self.is_function_field(&callee) {
-            // `self` functions and associated functions are a later
-            // stage's; their arguments are still checked.
-            if let Some(base) = callee.children().next()
-                && !self.is_type_name(&base)
-            {
-                let _ = self.infer(&base);
-            }
-            for arg in &args {
-                let value = arg
-                    .children()
-                    .filter(|c| is_expr(c.kind()))
-                    .last()
-                    .unwrap_or(arg.clone());
-                if !matches!(value.kind(), TYPE_ARG_EXPR | LAMBDA_EXPR) {
-                    let _ = self.infer(&value);
-                }
-            }
-            return self.error_expr(node);
+        if callee.kind() == FIELD_EXPR {
+            return self.member_call(node, &callee, &args, expected);
         }
         // A call through a function value.
         let callee_value = self.infer(&callee);
-        let function = match self.sig.types.kind(callee_value.ty).clone() {
-            TypeKind::Function(f) => f,
-            TypeKind::Error => {
-                for arg in &args {
-                    if arg.kind() != LAMBDA_EXPR {
-                        let _ = self.infer(arg);
-                    }
-                }
-                return self.error_expr(node);
-            }
-            _ => {
-                let found = self.sig.types.display(callee_value.ty);
-                self.analysis.diagnostics.push(errors::not_callable(
-                    file,
-                    trimmed_range(&callee),
-                    &found,
-                ));
-                return self.error_expr(node);
-            }
-        };
-        if let Some(named) = args.iter().find(|a| a.kind() == NAMED_ARG) {
-            self.analysis
-                .diagnostics
-                .push(errors::named_on_value(file, trimmed_range(named)));
-            return self.error_expr(node);
-        }
-        if args.len() != function.params.len() {
-            let name = callee.text().to_string();
-            self.analysis.diagnostics.push(errors::arity(
-                file,
-                trimmed_range(node),
-                name.trim(),
-                function.params.len(),
-                args.len(),
-                None,
-            ));
-            return self.error_expr(node);
-        }
-        let values: Vec<Expr> = args
-            .iter()
-            .zip(&function.params)
-            .map(|(arg, param)| self.check(arg, param.ty))
-            .collect();
-        self.make(
-            node,
-            ExprKind::CallValue {
-                callee: Box::new(callee_value),
-                args: values,
-            },
-            function.ret,
-        )
-    }
-
-    /// Whether `x.f` names a function-typed field (called without a
-    /// receiver) rather than a `self` function.
-    fn is_function_field(&mut self, callee: &SyntaxNode) -> bool {
-        let Some(base) = callee.children().next() else {
-            return false;
-        };
-        if self.is_type_name(&base) {
-            return false;
-        }
-        let Some(name) = callee.children().filter(|c| c.kind() == NAME_REF).last() else {
-            return false;
-        };
-        let ty = match self.peek_type(&base) {
-            Some(ty) => ty,
-            None => return false,
-        };
-        let name = name_text(&name);
-        self.sig
-            .types
-            .fields(ty)
-            .and_then(|fields| fields.into_iter().find(|f| f.name == name))
-            .is_some_and(|f| matches!(self.sig.types.kind(f.ty), TypeKind::Function(_)))
+        self.call_value(node, &callee, callee_value, &args)
     }
 
     fn direct_call(
         &mut self,
         node: &SyntaxNode,
         def: DefId,
+        args: &[SyntaxNode],
+        expected: Option<TypeId>,
+    ) -> Expr {
+        self.call_with(node, def, None, args, expected)
+    }
+
+    /// A call to a declared function; `receiver` is the value a `self`
+    /// function is called on (its first argument), with its node and, for
+    /// a `mutable self` function, the place it's written back to.
+    fn call_with(
+        &mut self,
+        node: &SyntaxNode,
+        def: DefId,
+        receiver: Option<(Expr, SyntaxNode, Option<Place>)>,
         args: &[SyntaxNode],
         expected: Option<TypeId>,
     ) -> Expr {
@@ -2658,7 +2623,11 @@ impl Checker<'_> {
         let mut slots: Vec<Option<SyntaxNode>> = vec![None; function.params.len()];
         let mut given_at: Vec<Option<Range<usize>>> = vec![None; function.params.len()];
         let mut ok = true;
-        let mut positional = 0;
+        let offset = usize::from(receiver.is_some());
+        let mut positional = offset;
+        if let Some((_, receiver_node, _)) = &receiver {
+            given_at[0] = Some(trimmed_range(receiver_node));
+        }
         for arg in args {
             if arg.kind() == NAMED_ARG {
                 let Some(key) = arg.children().find(|c| c.kind() == NAME_REF) else {
@@ -2703,7 +2672,7 @@ impl Checker<'_> {
                     file,
                     trimmed_range(arg),
                     &name,
-                    function.params.len(),
+                    function.params.len() - offset,
                     args.iter().filter(|a| a.kind() != NAMED_ARG).count(),
                     declared.clone(),
                 ));
@@ -2739,6 +2708,17 @@ impl Checker<'_> {
         let vars = self.sig.functions[&def].vars.clone();
         let mut bound: HashMap<TypeParamId, TypeId> = HashMap::new();
         let mut values: Vec<Option<Expr>> = vec![None; slots.len()];
+        let mut mutating = None;
+        if let Some((value, receiver_node, place)) = receiver {
+            let param_ty = function.params[0].ty;
+            if self.mentions_vars(param_ty, &vars) {
+                let actual = self.sig.types.widen(value.ty);
+                self.bind(param_ty, actual, &mut bound);
+            }
+            let wanted = self.sig.types.substitute(param_ty, &bound);
+            values[0] = Some(self.coerce(value, wanted, &receiver_node));
+            mutating = place;
+        }
         for phase in [false, true] {
             for (i, slot) in slots.iter().enumerate() {
                 let Some(arg) = slot else { continue };
@@ -2826,14 +2806,18 @@ impl Checker<'_> {
             }
         }
         let fid = self.functions[&def];
-        let call = self.make(
-            node,
-            ExprKind::Call {
+        let kind = match mutating {
+            Some(place) => ExprKind::CallMutating {
+                callee: fid,
+                place,
+                args: final_args,
+            },
+            None => ExprKind::Call {
                 callee: fid,
                 args: final_args,
             },
-            ret,
-        );
+        };
+        let call = self.make(node, kind, ret);
         if temps.is_empty() {
             return call;
         }
@@ -3044,6 +3028,9 @@ impl Checker<'_> {
         };
         if arg.kind() == OBJECT_EXPR {
             return self.check(arg, ty);
+        }
+        if !self.check_concrete(node, ty) {
+            return self.error_expr(node);
         }
         let value = self.infer(arg);
         if self.sig.types.involves_error(value.ty) {

@@ -307,6 +307,9 @@ pub(crate) fn not_assignable(
     }
     diagnostic = diagnostic
         .note("Only a `mutable` binding, and the fields of a value it holds, can be assigned to.");
+    if name == "self" {
+        return diagnostic.help("to change the value a `self` function is called on, declare the parameter `self: mutable …`; it's then only callable on a `mutable` binding");
+    }
     match keyword {
         Some((keyword_file, keyword)) => diagnostic.suggest(
             "declare it `mutable`",
@@ -648,4 +651,126 @@ pub(crate) fn unchecked_arguments(file: FileId, at: Range<usize>, type_name: &st
     .primary(span(file, at), "tests a type argument")
     .note(format!("A value carries the type it was built as, `{type_name}`, but not the types its type variables stood for, so a test can tell `{type_name}` from other types, not one `{type_name}<…>` from another."))
     .help(format!("test for `{type_name}` without arguments where the value's type says which `{type_name}` it is"))
+}
+
+/// E0322: a literal or construction of an abstract type.
+pub(crate) fn abstract_construction(
+    file: FileId,
+    at: Range<usize>,
+    type_name: &str,
+    missing: &[String],
+) -> Diagnostic {
+    let list = missing
+        .iter()
+        .map(|m| format!("`{m}`"))
+        .collect::<Vec<_>>()
+        .join(", ");
+    Diagnostic::error(
+        "E0322",
+        format!("`{type_name}` is abstract, so a value can't be built from it directly"),
+    )
+    .primary(span(file, at), format!("{} `{type_name}`", article(type_name)))
+    .note(format!("`{type_name}` requires {list}, which no `self` function provides for `{type_name}` itself. A value of an abstract type is always one of its subtypes, which provide what it requires."))
+    .help(format!("build a type that extends `{type_name}` and provides {list} in its own file"))
+}
+
+/// E0323: a `self` function redefined on a subtype.
+pub(crate) fn redefined_self_function(
+    file: FileId,
+    at: Range<usize>,
+    name: &str,
+    type_name: &str,
+    parent: &str,
+    inherited: (FileId, Range<usize>),
+) -> Diagnostic {
+    Diagnostic::error(
+        "E0323",
+        format!("`{type_name}` already has `{name}` from `{parent}`"),
+    )
+    .primary(span(file, at), "declared again for the subtype")
+    .secondary(span(inherited.0, inherited.1), format!("`{parent}`'s `{name}`"))
+    .note("A type gets its parents' `self` functions, and can't replace them: `value.name()` means the same function whichever subtype the value is. Behaviour that differs per subtype is declared as a requirement on the parent.")
+    .help(format!("give this function another name, or make `{name}` a requirement of `{parent}` (`{name}: (self: Self) => …`) that each subtype provides"))
+}
+
+/// E0324: a `self` function whose type doesn't match the requirement it
+/// provides.
+pub(crate) fn requirement_mismatch(
+    file: FileId,
+    at: Range<usize>,
+    name: &str,
+    type_name: &str,
+    wanted: &str,
+    have: &str,
+) -> Diagnostic {
+    Diagnostic::error(
+        "E0324",
+        format!("`{name}` doesn't have the type `{type_name}` requires"),
+    )
+    .primary(span(file, at), format!("this is `{have}`"))
+    .note(format!("`{type_name}` requires `{name}` to be `{wanted}`, so code calling it through any `{type_name}` gets what it expects."))
+    .help(format!("make `{name}` a `{wanted}`"))
+}
+
+/// E0325: no field or `self` function by that name.
+pub(crate) fn unknown_member(
+    file: FileId,
+    at: Range<usize>,
+    type_name: &str,
+    name: &str,
+    known: &[String],
+) -> Diagnostic {
+    let diagnostic = Diagnostic::error(
+        "E0325",
+        format!("`{type_name}` has no `self` function or field `{name}`"),
+    )
+    .primary(span(file, at), "not found");
+    let diagnostic = if known.is_empty() {
+        diagnostic.note(format!(
+            "`{type_name}` has no fields or `self` functions to call."
+        ))
+    } else {
+        diagnostic.note(format!(
+            "What `{type_name}` has: {}.",
+            known
+                .iter()
+                .map(|k| format!("`{k}`"))
+                .collect::<Vec<_>>()
+                .join(", ")
+        ))
+    };
+    diagnostic.help(format!(
+        "declare `{name}` in `{type_name}`'s file, or call a function that exists"
+    ))
+}
+
+/// E0409: a `self` function or associated function that isn't exported.
+pub(crate) fn not_exported(
+    file: FileId,
+    at: Range<usize>,
+    name: &str,
+    declared: (FileId, Range<usize>),
+) -> Diagnostic {
+    Diagnostic::error("E0409", format!("`{name}` isn't exported, so it can't be used from this file"))
+        .primary(span(file, at), "used from another file")
+        .secondary(span(declared.0, declared.1), "declared without `export`")
+        .note("A type's functions come with its values everywhere, but only the exported ones: the others are for its own file.")
+        .help("add `export` to its declaration, or call an exported function instead")
+}
+
+/// E0510: a `mutable self` function called on something that isn't a
+/// variable.
+pub(crate) fn not_on_a_place(
+    file: FileId,
+    at: Range<usize>,
+    name: &str,
+    value: &str,
+) -> Diagnostic {
+    Diagnostic::error(
+        "E0510",
+        format!("`{name}` changes the value it's called on, so it needs a variable"),
+    )
+    .primary(span(file, at), "not a variable")
+    .note("A `mutable self` function writes its result back to where the value came from: a `mutable` binding, or a field of one.")
+    .help(format!("store it first: `mutable value = {value}; value.{name}(…);`"))
 }

@@ -403,7 +403,8 @@ fn collect_binding(
     }
 }
 
-/// For a lambda whose first parameter is `self: Type`, the type's name.
+/// For a lambda whose first parameter is `self`, the name of the type it
+/// belongs to, or the `self` type as written when it isn't a name.
 pub(crate) fn self_type(value: &SyntaxNode) -> Option<String> {
     if value.kind() != LAMBDA_EXPR {
         return None;
@@ -415,10 +416,24 @@ pub(crate) fn self_type(value: &SyntaxNode) -> Option<String> {
     if name_text(&name) != "self" {
         return None;
     }
-    let annotation = first.children().find(|c| c.kind() == TYPE_ANNOTATION)?;
-    let path = annotation.descendants().find(|c| c.kind() == PATH_TYPE)?;
-    let type_name = path.children().find(|c| c.kind() == NAME_REF)?;
-    Some(name_text(&type_name))
+    // `self: User` belongs to `User` (or to a built-in type). Any other
+    // `self` type (`$Item[]`, `User | null`) is matched against values by
+    // type; it's kept as written, which is never a type's name.
+    let ty = first
+        .children()
+        .find(|c| c.kind() == TYPE_ANNOTATION)
+        .and_then(|annotation| annotation.children().find(|c| c.kind().is_type()))?;
+    if ty.kind() == PATH_TYPE {
+        let name = ty.children().find(|c| c.kind() == NAME_REF)?;
+        return Some(name_text(&name));
+    }
+    Some(ty.text().to_string().trim().to_string())
+}
+
+/// Whether a `self` function's type name is a type's name rather than a
+/// structural `self` type such as `$Item[]`.
+pub(crate) fn names_a_type(type_name: &str) -> bool {
+    type_name.chars().all(|c| c.is_alphanumeric() || c == '_')
 }
 
 /// Self functions and associated declarations belong in their type's own
@@ -435,6 +450,18 @@ fn check_own_type(program: &Program, analysis: &mut Analysis, check: OwnTypeChec
         .find(|(_, def)| def.kind == DefKind::Type)
         .map(|(_, def)| def.file);
     if declaring_file == Some(file) {
+        return;
+    }
+    if !names_a_type(&type_name) {
+        analysis.diagnostics.push(
+            Diagnostic::error(
+                "E0204",
+                format!("a self function's `self` must be a type declared in its file, not `{type_name}`"),
+            )
+            .primary(span(file, at), format!("`self: {type_name}`"))
+            .note("A `self` function belongs to the type of its `self`, and lives in that type's file. `{type_name}` isn't a type declared there: arrays, unions and other built-in types get their `self` functions from the standard library.".replace("{type_name}", &type_name))
+            .help(format!("write an ordinary function that takes a `{type_name}` parameter, called as `name(value)`")),
+        );
         return;
     }
     let (code, article) = if what == "self function" {

@@ -175,6 +175,18 @@ pub struct TypeDecl {
     pub ancestors: Vec<TypeDeclId>,
     /// Declared inside a function body.
     pub local: bool,
+    /// The `self` functions subtypes must provide (inherited ones first),
+    /// with `Self` standing for the type being checked.
+    pub requirements: Vec<Requirement>,
+}
+
+/// A required `self` function: `message: (self: Self) => string`.
+#[derive(Debug, Clone)]
+pub struct Requirement {
+    pub name: String,
+    /// A function type whose `Self` is `self_param`.
+    pub ty: TypeId,
+    pub self_param: TypeParamId,
 }
 
 /// The interner and the named types' declarations of one analysis.
@@ -679,6 +691,7 @@ mod tests {
             fields,
             ancestors: Vec::new(),
             local: false,
+            requirements: Vec::new(),
         });
         types.decl_mut(id).ancestors.push(id);
         id

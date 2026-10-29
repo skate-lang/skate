@@ -1,0 +1,17 @@
+export type Shape = { name: string, area: (self: Self) => float };
+export type Circle extends Shape = { radius: float };
+export type Square extends Shape = { side: float };
+
+export constant area = (self: Circle): float => 3.14 * self.radius * self.radius;
+export constant Circle.unit = (): Circle => Circle({ name: 'unit', radius: 1.0 });
+export constant Circle.zero: float = 0.0;
+
+export constant label = (self: Shape): string => self.name;
+
+export type Counter = { count: integer };
+export constant bump = (self: mutable Counter, by: integer = 1): void => {
+    self.count = self.count + by;
+};
+
+constant secret = (self: Square): float => self.side;
+export constant area = (self: Square): float => self.side * self.side;

@@ -1,0 +1,22 @@
+import lib.shapes [Shape, Circle, Blob, Counter];
+
+type A = { id: integer };
+type B = { id: string };
+type C extends A, B = { extra: integer };
+
+constant build = (): Shape => Shape({ name: 'x' });
+constant blob = (): Blob => Blob({ name: 'b', size: 1 });
+
+constant calls = (circle: Circle): void => {
+    constant h = circle.hidden();
+    constant m = circle.missing();
+    constant fixed = Counter({ count: 0 });
+    fixed.bump();
+    makeCounter().bump();
+    mutable counter = Counter({ count: 0 });
+    constant later = (): void => {
+        counter.bump();
+    };
+};
+
+constant makeCounter = (): Counter => Counter({ count: 0 });

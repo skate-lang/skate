@@ -8,7 +8,7 @@ constant routes = [home, about];
 
 export constant main = (request: Request, output: Output): void => {
     constant user = lookUp(request.path) ?? return output.send(Response.notFound());
-    output.send(Response.html(page(user)));
+    output.send(Response.status(page(user)));
 };
 
 constant home = (request: Request): integer => routes.length();

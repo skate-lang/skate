@@ -16,8 +16,8 @@ use skate_syntax::{Parse, SyntaxNode, trimmed_range};
 
 use crate::collect::{name_range, name_text, span};
 use crate::types::{
-    Field, FloatKind, FnParam, FnType, IntKind, Lit, TypeDecl, TypeDeclId, TypeId, TypeKind,
-    TypeParamId, Types,
+    Field, FloatKind, FnParam, FnType, IntKind, Lit, Requirement, TypeDecl, TypeDeclId, TypeId,
+    TypeKind, TypeParamId, Types,
 };
 use crate::{Analysis, DefId, DefKind, Resolution};
 
@@ -35,6 +35,8 @@ pub(crate) enum TypeEntry {
 pub(crate) struct Signature {
     pub vars: Vec<TypeParamId>,
     pub ty: TypeId,
+    /// Declared `(self: mutable T, …)`: changes the value it's called on.
+    pub mutable_self: bool,
 }
 
 /// The type variables visible while a type expression is lowered,
@@ -62,6 +64,8 @@ pub(crate) struct Signatures {
     in_progress: Vec<DeclKey>,
     /// Where each top-level definition's name is, to find its entry.
     def_keys: HashMap<DefId, DeclKey>,
+    /// What `Self` stands for while a type's requirements are lowered.
+    current_self: Option<TypeParamId>,
 }
 
 impl Signatures {
@@ -169,11 +173,13 @@ impl Signatures {
             fields: Vec::new(),
             ancestors: Vec::new(),
             local: node.parent().is_some_and(|p| p.kind() != SOURCE_FILE),
+            requirements: Vec::new(),
         });
         self.types.decl_mut(id).ancestors.push(id);
         self.entries.insert(key, TypeEntry::Decl(id));
         let mut parents = Vec::new();
         let mut inherited: Vec<Field> = Vec::new();
+        let mut requirements: Vec<Requirement> = Vec::new();
         let mut ancestors = vec![id];
         if let Some(clause) = node.children().find(|c| c.kind() == EXTENDS_CLAUSE) {
             for parent in clause.children().filter(|c| c.kind().is_type()) {
@@ -187,8 +193,32 @@ impl Signatures {
                             }
                         }
                         for field in self.types.fields(ty).unwrap_or_default() {
-                            if !inherited.iter().any(|f| f.name == field.name) {
-                                inherited.push(field);
+                            match inherited.iter().find(|f| f.name == field.name) {
+                                None => inherited.push(field),
+                                Some(earlier) if earlier.ty != field.ty => {
+                                    let (a, b) = (
+                                        self.types.display(earlier.ty),
+                                        self.types.display(field.ty),
+                                    );
+                                    analysis.diagnostics.push(
+                                        Diagnostic::error(
+                                            "E0321",
+                                            format!("`{name}` inherits two different `{}` fields", field.name),
+                                        )
+                                        .primary(
+                                            span(file, trimmed_range(&clause)),
+                                            format!("`{}` is `{a}` in one parent and `{b}` in another", field.name),
+                                        )
+                                        .note("A type with several parents has all their fields, so a field both parents have must have one type.")
+                                        .help("give the field the same type in both parents, or rename it in one"),
+                                    );
+                                }
+                                Some(_) => {}
+                            }
+                        }
+                        for requirement in self.types.decl(parent_decl).requirements.clone() {
+                            if !requirements.iter().any(|r: &Requirement| r.name == requirement.name) {
+                                requirements.push(requirement);
                             }
                         }
                     }
@@ -209,10 +239,21 @@ impl Signatures {
             }
         }
         let mut fields = Vec::new();
+        let self_param = self.types.add_param("Self");
         if let Some(body) = &body {
             for field in body.children().filter(|c| c.kind() == RECORD_TYPE_FIELD) {
                 if let Some(lowered) = self.lower_field(analysis, file, &field, &mut vars) {
                     fields.push(lowered);
+                } else if let Some((req_name, ty_node)) = requirement_parts(&field) {
+                    let saved = self.current_self.replace(self_param);
+                    let ty = self.lower(analysis, file, &ty_node, &mut vars);
+                    self.current_self = saved;
+                    requirements.retain(|r| r.name != req_name);
+                    requirements.push(Requirement {
+                        name: req_name,
+                        ty,
+                        self_param,
+                    });
                 }
             }
         }
@@ -234,6 +275,7 @@ impl Signatures {
         decl.parents = parents;
         decl.fields = fields;
         decl.ancestors = ancestors;
+        decl.requirements = requirements;
         TypeEntry::Decl(id)
     }
 
@@ -467,6 +509,9 @@ impl Signatures {
             "boolean" => Some(self.types.boolean),
             "void" => Some(self.types.void),
             "never" => Some(self.types.never),
+            "Self" => self
+                .current_self
+                .map(|p| self.types.intern(TypeKind::Param(p))),
             _ => IntKind::ALL
                 .iter()
                 .find(|kind| kind.name() == name)
@@ -543,6 +588,17 @@ fn invalid_union(
         .help("give each alternative a named record type, such as `type Amount = { value: integer };`, and make the union of those")
 }
 
+/// A requirement's name and function type node.
+fn requirement_parts(field: &SyntaxNode) -> Option<(String, SyntaxNode)> {
+    let name = name_text(&field.children().find(|c| c.kind() == NAME)?);
+    let ty = field
+        .children()
+        .find(|c| c.kind() == TYPE_ANNOTATION)?
+        .children()
+        .find(|c| c.kind().is_type())?;
+    (is_requirement(&ty) && !name.starts_with('@')).then_some((name, ty))
+}
+
 /// `area: (self: Self) => float`: a member that subtypes provide as a
 /// `self` function.
 fn is_requirement(ty: &SyntaxNode) -> bool {
@@ -613,6 +669,7 @@ pub(crate) fn collect(parsed: &[(FileId, Parse)], analysis: &mut Analysis) -> Si
         decl_nodes: HashMap::new(),
         in_progress: Vec::new(),
         def_keys: HashMap::new(),
+        current_self: None,
     };
     for (id, def) in analysis.defs.iter().enumerate() {
         if def.kind == DefKind::Type {
@@ -701,8 +758,16 @@ impl Signatures {
             .unwrap_or(self.types.error);
         let mut ids: Vec<TypeParamId> = vars.names.values().copied().collect();
         ids.sort();
+        let mutable_self = lambda
+            .children()
+            .find(|c| c.kind() == PARAM_LIST)
+            .and_then(|list| list.children().find(|c| c.kind() == PARAM))
+            .filter(|param| param.text().to_string().trim_start().starts_with("self"))
+            .and_then(|param| param.children().find(|c| c.kind() == TYPE_ANNOTATION))
+            .is_some_and(|a| a.children_with_tokens().any(|e| e.kind() == MUTABLE_KW));
         Signature {
             vars: ids,
+            mutable_self,
             ty: self
                 .types
                 .intern(TypeKind::Function(FnType { params, ret })),

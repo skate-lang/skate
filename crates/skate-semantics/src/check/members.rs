@@ -1,0 +1,603 @@
+//! `x.f(…)` and `Type.f(…)`: `self` functions, associated functions and
+//! constants, requirements of abstract types and their dispatch.
+
+use super::*;
+use crate::check_errors::{
+    abstract_construction, not_exported, not_on_a_place, redefined_self_function,
+    requirement_mismatch, unknown_member,
+};
+use crate::ir::{Dispatch, RequirementId};
+use crate::types::TypeDeclId;
+
+impl Checker<'_> {
+    /// The `self` parameter's type of a `self` function.
+    fn self_param(&self, def: DefId) -> Option<TypeId> {
+        let ty = self.sig.functions.get(&def)?.ty;
+        match self.sig.types.kind(ty) {
+            TypeKind::Function(f) => f.params.first().map(|p| p.ty),
+            _ => None,
+        }
+    }
+
+    /// The record type a `self` function belongs to, when its `self` is
+    /// one.
+    fn self_decl(&self, def: DefId) -> Option<TypeDeclId> {
+        match self.sig.types.kind(self.self_param(def)?) {
+            TypeKind::Named(decl, _) => Some(*decl),
+            _ => None,
+        }
+    }
+
+    fn self_functions_named(&self, name: &str) -> Vec<DefId> {
+        self.analysis
+            .defs_named(name)
+            .filter(|(_, d)| matches!(d.kind, DefKind::SelfFunction { .. }))
+            .map(|(id, _)| id)
+            .collect()
+    }
+
+    /// The `self` function `name` that provides it for values of record
+    /// type `decl`: one declared on the type or a type it extends.
+    pub(super) fn provider(&self, decl: TypeDeclId, name: &str) -> Option<DefId> {
+        let ancestors = &self.sig.types.decl(decl).ancestors;
+        // The nearest declaration wins: the type's own, then its parents'.
+        ancestors.iter().find_map(|ancestor| {
+            self.self_functions_named(name)
+                .into_iter()
+                .find(|&f| self.self_decl(f) == Some(*ancestor))
+        })
+    }
+
+    /// Whether a record type is abstract: it has a requirement that no
+    /// `self` function provides. Returns the missing requirements.
+    pub(super) fn missing_requirements(&self, decl: TypeDeclId) -> Vec<String> {
+        self.sig
+            .types
+            .decl(decl)
+            .requirements
+            .iter()
+            .filter(|r| self.provider(decl, &r.name).is_none())
+            .map(|r| r.name.clone())
+            .collect()
+    }
+
+    /// Reports constructing a value of an abstract type; returns whether
+    /// it is one.
+    pub(super) fn check_concrete(&mut self, node: &SyntaxNode, ty: TypeId) -> bool {
+        let TypeKind::Named(decl, _) = *self.sig.types.kind(ty) else {
+            return true;
+        };
+        let missing = self.missing_requirements(decl);
+        if missing.is_empty() {
+            return true;
+        }
+        let file = self.file();
+        let name = self.sig.types.decl(decl).name.clone();
+        self.analysis.diagnostics.push(abstract_construction(
+            file,
+            trimmed_range(node),
+            &name,
+            &missing,
+        ));
+        false
+    }
+
+    /// The `self` function `name` callable on a value of type `receiver`.
+    fn find_self_function(&mut self, receiver: TypeId, name: &str) -> Option<DefId> {
+        if let TypeKind::Named(decl, _) = *self.sig.types.kind(receiver) {
+            if let Some(found) = self.provider(decl, name) {
+                return Some(found);
+            }
+        }
+        // A `self` function on a built-in or structural type: matched by
+        // type, binding its type variables.
+        for candidate in self.self_functions_named(name) {
+            let Some(param) = self.self_param(candidate) else {
+                continue;
+            };
+            if matches!(self.sig.types.kind(param), TypeKind::Named(..)) {
+                continue;
+            }
+            let vars = self.sig.functions[&candidate].vars.clone();
+            let mut bound = HashMap::new();
+            if !vars.is_empty() {
+                let actual = self.sig.types.widen(receiver);
+                self.bind(param, actual, &mut bound);
+            }
+            let wanted = self.sig.types.substitute(param, &bound);
+            if self.sig.types.fits(receiver, wanted) {
+                return Some(candidate);
+            }
+        }
+        None
+    }
+
+    /// `base.name(args)` or `Type.name(args)`.
+    pub(super) fn member_call(
+        &mut self,
+        node: &SyntaxNode,
+        callee: &SyntaxNode,
+        args: &[SyntaxNode],
+        expected: Option<TypeId>,
+    ) -> Expr {
+        let file = self.file();
+        let Some(base) = callee.children().next() else {
+            return self.error_expr(node);
+        };
+        let Some(name_node) = callee
+            .children()
+            .filter(|c| c.kind() == NAME_REF)
+            .last()
+            .filter(|n| *n != base)
+        else {
+            return self.error_expr(node);
+        };
+        let name = name_text(&name_node);
+        if self.is_type_name(&base) {
+            return self.associated_call(node, &base, &name, args, expected);
+        }
+        let receiver = self.infer(&base);
+        let receiver_ty = receiver.ty;
+        if self.sig.types.involves_error(receiver_ty) {
+            self.check_args_loosely(args);
+            return self.error_expr(node);
+        }
+        if let TypeKind::Named(decl, _) = *self.sig.types.kind(receiver_ty)
+            && let Some(start) = self.local_members.get(&(decl, name.clone())).copied()
+            && let Some((local, ty, _)) = self.local(start)
+        {
+            let function = self.make(callee, ExprKind::Local(local), ty);
+            return self.call_value_with(node, callee, function, Some(receiver), args);
+        }
+        if let Some(def) = self.find_self_function(receiver_ty, &name) {
+            self.check_visible(&name_node, def);
+            let place = if self.sig.functions[&def].mutable_self {
+                match self.place(&base) {
+                    Some((place, _)) => Some(place),
+                    None => {
+                        // `place` reports constants and captured
+                        // bindings; anything else isn't a place at all.
+                        if !matches!(base.kind(), NAME_REF | FIELD_EXPR | PAREN_EXPR) {
+                            let text = base.text().to_string();
+                            self.analysis.diagnostics.push(not_on_a_place(
+                                file,
+                                trimmed_range(&base),
+                                &name,
+                                text.trim(),
+                            ));
+                        }
+                        self.check_args_loosely(args);
+                        return self.error_expr(node);
+                    }
+                }
+            } else {
+                None
+            };
+            return self.call_with(
+                node,
+                def,
+                Some((receiver, base.clone(), place)),
+                args,
+                expected,
+            );
+        }
+        // A requirement of an abstract type: dispatched on the value.
+        if let TypeKind::Named(decl, _) = *self.sig.types.kind(receiver_ty)
+            && let Some(requirement) = self
+                .sig
+                .types
+                .decl(decl)
+                .requirements
+                .iter()
+                .find(|r| r.name == name)
+                .cloned()
+        {
+            return self.required_call(node, decl, requirement, receiver, args, expected);
+        }
+        // A field holding a function: called without a receiver.
+        let fields = self.sig.types.fields(receiver_ty);
+        if let Some(fields) = &fields
+            && let Some(index) = fields.iter().position(|f| f.name == name)
+        {
+            let field_ty = fields[index].ty;
+            let get = self.make(
+                callee,
+                ExprKind::GetField(
+                    Box::new(receiver),
+                    FieldRef {
+                        index: index as u32,
+                        name,
+                    },
+                ),
+                field_ty,
+            );
+            return self.call_value(node, callee, get, args);
+        }
+
+        // Built-in types get their `self` functions from the standard
+        // library's files, which come later.
+        if let Some(fields) = fields {
+            let known: Vec<String> = fields.iter().map(|f| f.name.clone()).collect();
+            let type_name = self.sig.types.display(receiver_ty);
+            self.analysis.diagnostics.push(unknown_member(
+                file,
+                name_range(&name_node),
+                &type_name,
+                &name,
+                &known,
+            ));
+        }
+        self.check_args_loosely(args);
+        self.error_expr(node)
+    }
+
+    /// A call through a function value: positional and complete.
+    pub(super) fn call_value(
+        &mut self,
+        node: &SyntaxNode,
+        callee: &SyntaxNode,
+        value: Expr,
+        args: &[SyntaxNode],
+    ) -> Expr {
+        self.call_value_with(node, callee, value, None, args)
+    }
+
+    /// A call through a function value, with the value a local type's
+    /// `self` function is called on as its first argument.
+    fn call_value_with(
+        &mut self,
+        node: &SyntaxNode,
+        callee: &SyntaxNode,
+        value: Expr,
+        receiver: Option<Expr>,
+        args: &[SyntaxNode],
+    ) -> Expr {
+        let file = self.file();
+        let function = match self.sig.types.kind(value.ty).clone() {
+            TypeKind::Function(f) => f,
+            TypeKind::Error => {
+                self.check_args_loosely(args);
+                return self.error_expr(node);
+            }
+            _ => {
+                let found = self.sig.types.display(value.ty);
+                self.analysis.diagnostics.push(errors::not_callable(
+                    file,
+                    trimmed_range(callee),
+                    &found,
+                ));
+                return self.error_expr(node);
+            }
+        };
+        if let Some(named) = args.iter().find(|a| a.kind() == NAMED_ARG) {
+            self.analysis
+                .diagnostics
+                .push(errors::named_on_value(file, trimmed_range(named)));
+            return self.error_expr(node);
+        }
+        let offset = usize::from(receiver.is_some());
+        if args.len() + offset != function.params.len() {
+            let name = callee.text().to_string();
+            self.analysis.diagnostics.push(errors::arity(
+                file,
+                trimmed_range(node),
+                name.trim(),
+                function.params.len().saturating_sub(offset),
+                args.len(),
+                None,
+            ));
+            return self.error_expr(node);
+        }
+        let mut values: Vec<Expr> = receiver.into_iter().collect();
+        for (arg, param) in args.iter().zip(function.params.iter().skip(offset)) {
+            let value = self.check(arg, param.ty);
+            values.push(value);
+        }
+        self.make(
+            node,
+            ExprKind::CallValue {
+                callee: Box::new(value),
+                args: values,
+            },
+            function.ret,
+        )
+    }
+
+    /// Checks arguments that can't be matched to a known function, so
+    /// mistakes inside them are still found.
+    pub(super) fn check_args_loosely(&mut self, args: &[SyntaxNode]) {
+        for arg in args {
+            let value = arg
+                .children()
+                .filter(|c| is_expr(c.kind()))
+                .last()
+                .unwrap_or(arg.clone());
+            if !matches!(value.kind(), TYPE_ARG_EXPR | LAMBDA_EXPR) {
+                let _ = self.infer(&value);
+            }
+        }
+    }
+
+    fn check_visible(&mut self, name_node: &SyntaxNode, def: DefId) {
+        let file = self.file();
+        let def = self.analysis.def(def).clone();
+        if def.exported || def.file == file {
+            return;
+        }
+        self.analysis.diagnostics.push(not_exported(
+            file,
+            name_range(name_node),
+            &def.name,
+            (def.file, def.name_range),
+        ));
+    }
+
+    /// A local type's associated declaration `Type.name`, as a value.
+    fn local_associated(&mut self, base: &SyntaxNode, name: &str) -> Option<Expr> {
+        let owner = self.lower_type_name(base);
+        let TypeKind::Named(decl, _) = *self.sig.types.kind(owner) else {
+            return None;
+        };
+        let start = self.local_members.get(&(decl, name.to_string())).copied()?;
+        let (local, ty, _) = self.local(start)?;
+        Some(self.make(base, ExprKind::Local(local), ty))
+    }
+
+    /// The associated declaration `Type.name`.
+    fn associated(&self, base: &SyntaxNode, name: &str) -> Option<DefId> {
+        let type_name = name_text(base);
+        let full = format!("{type_name}.{name}");
+        self.analysis
+            .defs_named(&full)
+            .find(|(_, d)| matches!(d.kind, DefKind::Associated { .. }))
+            .map(|(id, _)| id)
+    }
+
+    fn associated_call(
+        &mut self,
+        node: &SyntaxNode,
+        base: &SyntaxNode,
+        name: &str,
+        args: &[SyntaxNode],
+        expected: Option<TypeId>,
+    ) -> Expr {
+        let Some(def) = self.associated(base, name) else {
+            if let Some(value) = self.local_associated(base, name) {
+                let callee = node.children().next().unwrap_or(node.clone());
+                return self.call_value(node, &callee, value, args);
+            }
+            self.report_unknown_associated(base, name);
+            self.check_args_loosely(args);
+            return self.error_expr(node);
+        };
+        if let Some(name_node) = node
+            .children()
+            .next()
+            .and_then(|callee| callee.children().filter(|c| c.kind() == NAME_REF).last())
+        {
+            self.check_visible(&name_node, def);
+        }
+        if self.functions.contains_key(&def) {
+            return self.call_with(node, def, None, args, expected);
+        }
+        // An associated constant holding a function.
+        let callee = node.children().next().unwrap_or(node.clone());
+        let value = self.associated_value(&callee, def);
+        self.call_value(node, &callee, value, args)
+    }
+
+    /// `Type.name` as a value: an associated constant, or an associated
+    /// function as a function value.
+    pub(super) fn associated_field(
+        &mut self,
+        node: &SyntaxNode,
+        base: &SyntaxNode,
+        name: &str,
+    ) -> Expr {
+        let Some(def) = self.associated(base, name) else {
+            if let Some(value) = self.local_associated(base, name) {
+                return value;
+            }
+            self.report_unknown_associated(base, name);
+            return self.error_expr(node);
+        };
+        self.associated_value(node, def)
+    }
+
+    fn associated_value(&mut self, node: &SyntaxNode, def: DefId) -> Expr {
+        if let Some(&fid) = self.functions.get(&def) {
+            let ty = self.sig.functions[&def].ty;
+            return self.make(node, ExprKind::Function(fid), ty);
+        }
+        let ty = self.global_type(def);
+        match self.globals.get(&def) {
+            Some(&gid) => self.make(node, ExprKind::Global(gid), ty),
+            None => {
+                let mut e = self.error_expr(node);
+                e.ty = ty;
+                e
+            }
+        }
+    }
+
+    fn report_unknown_associated(&mut self, base: &SyntaxNode, name: &str) {
+        // Built-in types' associated declarations (`u8.max`) come with the
+        // standard library's files.
+        let type_name = name_text(base);
+        if crate::builtins::TYPES.contains(&type_name.as_str()) {
+            return;
+        }
+        let file = self.file();
+        let known: Vec<String> = self
+            .analysis
+            .defs
+            .iter()
+            .filter(|d| matches!(&d.kind, DefKind::Associated { type_name: t } if *t == type_name))
+            .map(|d| d.name[type_name.len() + 1..].to_string())
+            .collect();
+        let at = trimmed_range(base);
+        self.analysis.diagnostics.push(unknown_member(
+            file,
+            at.end + 1..at.end + 1 + name.len(),
+            &type_name,
+            name,
+            &known,
+        ));
+    }
+
+    fn requirement_id(&mut self, decl: TypeDeclId, name: &str) -> RequirementId {
+        if let Some(i) = self
+            .module
+            .dispatch
+            .iter()
+            .position(|d| d.declared_on == decl && d.name == name)
+        {
+            return RequirementId(i as u32);
+        }
+        self.module.dispatch.push(Dispatch {
+            declared_on: decl,
+            name: name.to_string(),
+            table: Vec::new(),
+        });
+        RequirementId(self.module.dispatch.len() as u32 - 1)
+    }
+
+    fn required_call(
+        &mut self,
+        node: &SyntaxNode,
+        decl: TypeDeclId,
+        requirement: crate::types::Requirement,
+        receiver: Expr,
+        args: &[SyntaxNode],
+        _expected: Option<TypeId>,
+    ) -> Expr {
+        let file = self.file();
+        let receiver_ty = receiver.ty;
+        let mut map = HashMap::new();
+        map.insert(requirement.self_param, receiver_ty);
+        let ty = self.sig.types.substitute(requirement.ty, &map);
+        let TypeKind::Function(function) = self.sig.types.kind(ty).clone() else {
+            self.check_args_loosely(args);
+            return self.error_expr(node);
+        };
+        if args.len() + 1 != function.params.len() || args.iter().any(|a| a.kind() == NAMED_ARG) {
+            let name = requirement.name.clone();
+            self.analysis.diagnostics.push(errors::arity(
+                file,
+                trimmed_range(node),
+                &name,
+                function.params.len().saturating_sub(1),
+                args.len(),
+                None,
+            ));
+            return self.error_expr(node);
+        }
+        let mut values = vec![receiver];
+        for (arg, param) in args.iter().zip(function.params.iter().skip(1)) {
+            values.push(self.check(arg, param.ty));
+        }
+        let requirement_id = self.requirement_id(decl, &requirement.name);
+        self.make(
+            node,
+            ExprKind::CallRequired {
+                requirement: requirement_id,
+                args: values,
+            },
+            function.ret,
+        )
+    }
+
+    /// The dispatch tables: for each requirement called on an abstract
+    /// type, the providing function of every concrete type extending it.
+    pub(super) fn fill_dispatch(&mut self) {
+        let decls: Vec<TypeDeclId> = self.sig.types.decls().map(|(id, _)| id).collect();
+        for i in 0..self.module.dispatch.len() {
+            let (declared_on, name) = {
+                let d = &self.module.dispatch[i];
+                (d.declared_on, d.name.clone())
+            };
+            let mut table = Vec::new();
+            for &decl in &decls {
+                if !self.sig.types.decl(decl).ancestors.contains(&declared_on)
+                    || !self.missing_requirements(decl).is_empty()
+                {
+                    continue;
+                }
+                if let Some(provider) = self.provider(decl, &name)
+                    && let Some(&fid) = self.functions.get(&provider)
+                {
+                    table.push((decl, fid));
+                }
+            }
+            self.module.dispatch[i].table = table;
+        }
+    }
+
+    /// Rules on the `self` functions of record types: no redefining one a
+    /// parent has, and a function providing a requirement must have its
+    /// type.
+    pub(super) fn check_self_functions(&mut self) {
+        let defs: Vec<DefId> = (0..self.analysis.defs.len() as u32)
+            .map(DefId)
+            .filter(|&d| matches!(self.analysis.def(d).kind, DefKind::SelfFunction { .. }))
+            .collect();
+        for def in defs {
+            let Some(decl) = self.self_decl(def) else {
+                continue;
+            };
+            let info = self.analysis.def(def).clone();
+            let decl_info = self.sig.types.decl(decl).clone();
+            // Inherited `self` functions can't be redefined.
+            for &ancestor in decl_info.ancestors.iter().skip(1) {
+                let inherited = self
+                    .self_functions_named(&info.name)
+                    .into_iter()
+                    .find(|&f| self.self_decl(f) == Some(ancestor));
+                if let Some(inherited) = inherited {
+                    let parent = self.analysis.def(inherited).clone();
+                    let parent_name = self.sig.types.decl(ancestor).name.clone();
+                    self.analysis.diagnostics.push(redefined_self_function(
+                        info.file,
+                        info.name_range.clone(),
+                        &info.name,
+                        &decl_info.name,
+                        &parent_name,
+                        (parent.file, parent.name_range),
+                    ));
+                    break;
+                }
+            }
+            // A function providing a requirement has the requirement's type.
+            let Some(requirement) = decl_info
+                .requirements
+                .iter()
+                .find(|r| r.name == info.name)
+                .cloned()
+            else {
+                continue;
+            };
+            let args: Vec<TypeId> = decl_info
+                .params
+                .iter()
+                .map(|&p| self.sig.types.intern(TypeKind::Param(p)))
+                .collect();
+            let receiver = self.sig.types.intern(TypeKind::Named(decl, args));
+            let mut map = HashMap::new();
+            map.insert(requirement.self_param, receiver);
+            let wanted = self.sig.types.substitute(requirement.ty, &map);
+            let have = self.sig.functions[&def].ty;
+            if !self.sig.types.fits(have, wanted) && !self.sig.types.involves_error(have) {
+                let (have, wanted) = (self.sig.types.display(have), self.sig.types.display(wanted));
+                let parent = decl_info.name.clone();
+                self.analysis.diagnostics.push(requirement_mismatch(
+                    info.file,
+                    info.range.clone(),
+                    &info.name,
+                    &parent,
+                    &wanted,
+                    &have,
+                ));
+            }
+        }
+    }
+}

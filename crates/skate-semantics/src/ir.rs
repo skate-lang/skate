@@ -26,6 +26,9 @@ pub struct GlobalId(pub u32);
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct SpanId(pub u32);
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct RequirementId(pub u32);
+
 /// The whole program, lowered.
 #[derive(Debug, Default)]
 pub struct Module {
@@ -33,6 +36,19 @@ pub struct Module {
     /// Top-level values, each computed by its initialiser function.
     pub globals: Vec<Global>,
     pub spans: Vec<(FileId, Range<usize>)>,
+    /// Required `self` functions called on abstract types: for each, the
+    /// function that provides it for every concrete type that has it.
+    pub dispatch: Vec<Dispatch>,
+}
+
+/// One requirement's dispatch table.
+#[derive(Debug)]
+pub struct Dispatch {
+    /// The abstract type that declares the requirement.
+    pub declared_on: TypeDeclId,
+    pub name: String,
+    /// For each concrete type (by its tag) that provides it.
+    pub table: Vec<(TypeDeclId, FunctionId)>,
 }
 
 impl Module {
@@ -197,6 +213,21 @@ pub enum ExprKind {
         callee: FunctionId,
         args: Vec<Expr>,
     },
+    /// A call to a `mutable self` function: the first argument is the
+    /// value at `place`, and the function's final `self` is written back
+    /// to it (copy-in, copy-out).
+    CallMutating {
+        callee: FunctionId,
+        place: Place,
+        args: Vec<Expr>,
+    },
+    /// A call to a required `self` function on a value of an abstract
+    /// type: dispatched on the value's runtime tag through
+    /// `Module::dispatch`.
+    CallRequired {
+        requirement: RequirementId,
+        args: Vec<Expr>,
+    },
     /// A call through a function value.
     CallValue {
         callee: Box<Expr>,
@@ -267,6 +298,23 @@ pub fn pretty_files(module: &Module, types: &Types, keep: &dyn Fn(FileId) -> boo
         );
     }
     if !globals.is_empty() {
+        out.push('\n');
+    }
+    for (i, dispatch) in module.dispatch.iter().enumerate() {
+        let table: Vec<String> = dispatch
+            .table
+            .iter()
+            .map(|(decl, f)| format!("{} => f{}", types.decl(*decl).name, f.0))
+            .collect();
+        let _ = writeln!(
+            out,
+            "dispatch r{i} {}.{}: {}",
+            types.decl(dispatch.declared_on).name,
+            dispatch.name,
+            table.join(", ")
+        );
+    }
+    if !module.dispatch.is_empty() {
         out.push('\n');
     }
     let mut first = true;
@@ -481,6 +529,21 @@ impl Printer<'_> {
             }
             ExprKind::Call { callee, args } => {
                 let _ = write!(self.out, "call f{}(", callee.0);
+                self.list(args, depth);
+                self.out.push(')');
+            }
+            ExprKind::CallMutating {
+                callee,
+                place,
+                args,
+            } => {
+                let _ = write!(self.out, "call_mutating f{}(", callee.0);
+                self.list(args, depth);
+                self.out.push_str(") into ");
+                self.place(place, depth);
+            }
+            ExprKind::CallRequired { requirement, args } => {
+                let _ = write!(self.out, "call_required r{}(", requirement.0);
                 self.list(args, depth);
                 self.out.push(')');
             }

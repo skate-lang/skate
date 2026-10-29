@@ -1,0 +1,38 @@
+import @skate.http [Request, Output];
+import lib.shapes [Shape, Circle, Square, Counter];
+
+type Handler = { run: (count: integer) => integer };
+
+constant total = (shapes: Shape[], first: Shape): float => {
+    constant one = first.area();
+    constant named = first.label();
+    constant unit = Circle.unit();
+    constant zero = Circle.zero;
+    constant made = Circle.unit;
+    return one + unit.area() + zero;
+};
+
+constant counting = (): integer => {
+    mutable counter = Counter({ count: 0 });
+    counter.bump();
+    counter.bump(by = 5);
+    mutable boxes = { inner: Counter({ count: 1 }) };
+    boxes.inner.bump();
+    return counter.count;
+};
+
+constant handled = (handler: Handler): integer => handler.run(3);
+
+constant local = (n: integer): integer => {
+    type Row = { id: integer };
+    constant Row.make = (id: integer): Row => Row({ id });
+    constant double = (self: Row): integer => self.id * 2;
+    constant row = Row.make(n);
+    return row.double();
+};
+
+export constant main = (request: Request, output: Output): void => {
+    constant c = Circle({ name: 'c', radius: 2.0 });
+    constant s = Square({ name: 's', side: 2.0 });
+    constant sum = total([c, s], c);
+};
