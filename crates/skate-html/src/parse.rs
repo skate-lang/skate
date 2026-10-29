@@ -1,0 +1,1217 @@
+//! The strict parser: a tokenizer and an open-element stack in one pass
+//! over a template's segments, classifying each hole by the state it
+//! arrives in.
+
+use crate::attrs::{AttrKind, Refusal, classify};
+use crate::{
+    Context, Fix, Hole, HtmlError, Item, Loc, Parsed, Segment, VOID_ELEMENTS, WholeAttribute,
+};
+
+/// Elements the spec no longer defines that browsers still treat as
+/// void; here they need a closing tag like any unknown element.
+const OBSOLETE_VOID: [&str; 10] = [
+    "basefont", "bgsound", "command", "frame", "image", "isindex", "keygen", "menuitem", "nextid",
+    "param",
+];
+
+/// Parses a template's HTML.
+pub fn parse(segments: &[Segment<'_>]) -> Parsed {
+    let mut units = Vec::new();
+    for (segment, part) in segments.iter().enumerate() {
+        match part {
+            Segment::Text(text) => {
+                units.extend(
+                    text.char_indices()
+                        .map(|(at, c)| Unit::Char { c, segment, at }),
+                )
+            }
+            Segment::Hole => units.push(Unit::Hole(segment)),
+        }
+    }
+    let end = segments
+        .iter()
+        .enumerate()
+        .rev()
+        .find_map(|(segment, part)| match part {
+            Segment::Text(text) => Some(Loc {
+                segment,
+                range: text.len()..text.len(),
+            }),
+            Segment::Hole => None,
+        })
+        .unwrap_or(Loc {
+            segment: 0,
+            range: 0..0,
+        });
+    let mut parser = Parser {
+        units,
+        pos: 0,
+        items: Vec::new(),
+        chunk: String::new(),
+        open: Vec::new(),
+        errors: Vec::new(),
+        end,
+        cut_short: false,
+    };
+    parser.run();
+    parser.flush();
+    Parsed {
+        items: parser.items,
+        errors: parser.errors,
+    }
+}
+
+#[derive(Debug, Clone, Copy)]
+enum Unit {
+    Char { c: char, segment: usize, at: usize },
+    Hole(usize),
+}
+
+/// An element waiting for its end tag.
+struct Open {
+    /// Lowercase.
+    name: String,
+    /// The name in the start tag.
+    loc: Loc,
+    foreign: bool,
+    /// The uppercase-name error at the start tag, which the end tag's
+    /// name joins.
+    uppercase: Option<usize>,
+}
+
+/// A quoted attribute value's parts.
+enum ValuePart {
+    Literal(String),
+    Hole(usize),
+}
+
+struct Parser {
+    units: Vec<Unit>,
+    pos: usize,
+    items: Vec<Item>,
+    chunk: String,
+    open: Vec<Open>,
+    errors: Vec<HtmlError>,
+    /// The end of the last text, where missing end tags go.
+    end: Loc,
+    /// Set once an error says the template ended too soon, which
+    /// explains everything left open.
+    cut_short: bool,
+}
+
+impl Parser {
+    fn run(&mut self) {
+        while let Some(unit) = self.unit(0) {
+            match unit {
+                Unit::Hole(segment) => {
+                    self.pos += 1;
+                    let element = self.open.last().map(|o| o.name.clone()).unwrap_or_default();
+                    self.hole(segment, Context::Text, element, None, None);
+                }
+                Unit::Char { c: '<', .. } => self.markup(),
+                Unit::Char { c, .. } => {
+                    self.chunk.push(c);
+                    self.pos += 1;
+                }
+            }
+        }
+        self.unclosed();
+    }
+
+    // ---- reading ----
+
+    fn unit(&self, ahead: usize) -> Option<Unit> {
+        self.units.get(self.pos + ahead).copied()
+    }
+
+    fn char(&self, ahead: usize) -> Option<char> {
+        match self.unit(ahead)? {
+            Unit::Char { c, .. } => Some(c),
+            Unit::Hole(_) => None,
+        }
+    }
+
+    fn hole_at(&self, ahead: usize) -> Option<usize> {
+        match self.unit(ahead)? {
+            Unit::Hole(segment) => Some(segment),
+            Unit::Char { .. } => None,
+        }
+    }
+
+    /// Whether the text ahead is `text`, ignoring ASCII case.
+    fn looking_at(&self, text: &str) -> bool {
+        text.chars()
+            .enumerate()
+            .all(|(i, t)| self.char(i).is_some_and(|c| c.eq_ignore_ascii_case(&t)))
+    }
+
+    /// Takes characters while `keep` holds.
+    fn take_while(&mut self, keep: impl Fn(char) -> bool) -> String {
+        let mut out = String::new();
+        while let Some(c) = self.char(0).filter(|&c| keep(c)) {
+            out.push(c);
+            self.pos += 1;
+        }
+        out
+    }
+
+    /// Units `from..to` as a place: the text from `from` to the last
+    /// character before `to` in the same segment, or a hole.
+    fn loc(&self, from: usize, to: usize) -> Loc {
+        match self.units.get(from) {
+            Some(&Unit::Char { segment, at, c }) => {
+                let mut end = at + c.len_utf8();
+                for unit in self.units.iter().take(to).skip(from + 1) {
+                    match *unit {
+                        Unit::Char { segment: s, at, c } if s == segment => end = at + c.len_utf8(),
+                        _ => break,
+                    }
+                }
+                Loc {
+                    segment,
+                    range: at..end,
+                }
+            }
+            Some(&Unit::Hole(segment)) => hole_loc(segment),
+            None => self.end.clone(),
+        }
+    }
+
+    /// Where text inserted before unit `index` goes.
+    fn before(&self, index: usize) -> Loc {
+        match self.units.get(index) {
+            Some(&Unit::Char { segment, at, .. }) => Loc {
+                segment,
+                range: at..at,
+            },
+            _ => self.end.clone(),
+        }
+    }
+
+    /// Where text inserted after the character at unit `index` goes.
+    fn after(&self, index: usize) -> Loc {
+        match self.units.get(index) {
+            Some(&Unit::Char { segment, at, c }) => {
+                let end = at + c.len_utf8();
+                Loc {
+                    segment,
+                    range: end..end,
+                }
+            }
+            _ => self.end.clone(),
+        }
+    }
+
+    // ---- output ----
+
+    fn flush(&mut self) {
+        if !self.chunk.is_empty() {
+            self.items
+                .push(Item::Markup(std::mem::take(&mut self.chunk)));
+        }
+    }
+
+    fn hole(
+        &mut self,
+        segment: usize,
+        context: Context,
+        element: String,
+        attribute: Option<String>,
+        whole: Option<WholeAttribute>,
+    ) {
+        self.flush();
+        self.items.push(Item::Hole(Hole {
+            segment,
+            context,
+            element,
+            attribute,
+            whole,
+        }));
+    }
+
+    fn error(&mut self, code: &'static str, message: String, primary: Loc, label: &str) -> usize {
+        self.errors.push(HtmlError {
+            code,
+            message,
+            primary,
+            label: label.to_string(),
+            secondary: Vec::new(),
+            notes: Vec::new(),
+            helps: Vec::new(),
+            fix: None,
+        });
+        self.errors.len() - 1
+    }
+
+    fn note(&mut self, error: usize, note: &str) {
+        self.errors[error].notes.push(note.to_string());
+    }
+
+    fn help(&mut self, error: usize, help: &str) {
+        self.errors[error].helps.push(help.to_string());
+    }
+
+    fn fix(&mut self, error: usize, message: &str, edits: Vec<(Loc, String)>) {
+        self.errors[error].fix = Some(Fix {
+            message: message.to_string(),
+            edits,
+        });
+    }
+
+    fn secondary(&mut self, error: usize, loc: Loc, label: &str) {
+        self.errors[error].secondary.push((loc, label.to_string()));
+    }
+
+    // ---- markup ----
+
+    /// At a `<`.
+    fn markup(&mut self) {
+        if self.looking_at("<!--") {
+            return self.comment();
+        }
+        if self.looking_at("<![CDATA[") {
+            return self.cdata();
+        }
+        if self.looking_at("<!doctype") {
+            return self.doctype();
+        }
+        match (self.char(1), self.unit(1)) {
+            (Some('/'), _) => self.end_tag(),
+            (Some(c), _) if c.is_ascii_alphabetic() => self.start_tag(),
+            (_, Some(Unit::Hole(segment))) => {
+                self.tag_name_hole(segment);
+                self.pos += 2;
+            }
+            _ => {
+                let at = self.loc(self.pos, self.pos + 1);
+                let e = self.error(
+                    "E0627",
+                    "unexpected `<` in text".into(),
+                    at.clone(),
+                    "this starts a tag",
+                );
+                self.note(
+                    e,
+                    "In text, `<` must be written `&lt;` so it can't be read as a tag.",
+                );
+                self.fix(e, "write `&lt;`", vec![(at, "&lt;".into())]);
+                self.chunk.push('<');
+                self.pos += 1;
+            }
+        }
+    }
+
+    fn tag_name_hole(&mut self, segment: usize) {
+        let e = self.error(
+            "E0633",
+            "a hole can't be a tag name".into(),
+            hole_loc(segment),
+            "this would choose the element",
+        );
+        self.note(
+            e,
+            "Element names are part of the template's structure, which is checked at compile time.",
+        );
+        self.help(e, "choose between whole templates instead: `match (kind) { 'link' => html`<a>…</a>`, else => html`<span>…</span>` }`");
+    }
+
+    fn start_tag(&mut self) {
+        let lt = self.pos;
+        self.pos += 1;
+        let name_start = self.pos;
+        let written = self.take_while(is_name_char);
+        let name_loc = self.loc(name_start, self.pos);
+        if let Some(segment) = self.hole_at(0) {
+            self.tag_name_hole(segment);
+            self.pos += 1;
+        }
+        let name = written.to_ascii_lowercase();
+        let uppercase = self.name_case(&written, &name, name_loc.clone(), true);
+        let parent_foreign = self.open.last().is_some_and(|o| o.foreign);
+        let foreign = parent_foreign || name == "svg" || name == "math";
+        self.chunk.push('<');
+        self.chunk.push_str(&written);
+
+        let mut seen: Vec<(String, Loc)> = Vec::new();
+        let self_closing = loop {
+            let space_start = self.pos;
+            let space = self.take_while(|c| c.is_whitespace());
+            match self.unit(0) {
+                None if self.cut_short => return,
+                None => {
+                    self.cut_short = true;
+                    let at = self.loc(lt, name_start + written.chars().count());
+                    let e = self.error(
+                        "E0647",
+                        format!("`<{written}` is never finished"),
+                        at,
+                        "tag opened here",
+                    );
+                    self.note(e, "A start tag ends at `>`; the template ended first.");
+                    self.help(e, &format!("end the tag with `>`: `<{written}>`"));
+                    return;
+                }
+                Some(Unit::Char { c: '>', .. }) => {
+                    self.chunk.push_str(&space);
+                    self.chunk.push('>');
+                    self.pos += 1;
+                    break None;
+                }
+                Some(Unit::Char { c: '/', .. }) if self.char(1) == Some('>') => {
+                    self.chunk.push_str(&space);
+                    self.chunk.push_str("/>");
+                    self.pos += 2;
+                    break Some(space_start);
+                }
+                Some(Unit::Hole(segment)) => {
+                    self.attribute_name_hole(segment);
+                    self.pos += 1;
+                }
+                Some(Unit::Char { c, .. }) if !is_attribute_name_char(c) => {
+                    let start = self.pos;
+                    self.pos += 1;
+                    // A stray quoted string goes as a whole.
+                    if matches!(c, '"' | '\'') {
+                        self.take_while(|other| other != c);
+                        if self.char(0) == Some(c) {
+                            self.pos += 1;
+                        }
+                    }
+                    let at = self.loc(start, start + 1);
+                    let e = self.error(
+                        "E0648",
+                        format!("expected an attribute or `>`, found `{}`", c.escape_debug()),
+                        at,
+                        "unexpected here",
+                    );
+                    self.note(e, "Attribute names can't contain `\"`, `'`, `=`, `<`, `>`, `/` or control characters, and a tag ends at `>`.");
+                }
+                Some(Unit::Char { .. }) => self.attribute(&name, space, &mut seen),
+            }
+        };
+
+        let void = VOID_ELEMENTS.contains(&name.as_str());
+        if let Some(space_start) = self_closing {
+            if !void && !foreign {
+                let at = self.loc(self.pos - 2, self.pos);
+                let e = self.error(
+                    "E0624",
+                    format!("`<{written} />` can't close itself"),
+                    at,
+                    "only void and SVG/MathML elements may self-close",
+                );
+                self.note(e, &format!("In HTML the `/` in `<{written} />` is ignored and the element stays open, so the browser's result would differ from what the template looks like."));
+                let from = self.loc(space_start, self.pos);
+                self.fix(
+                    e,
+                    &format!("write `<{written}></{written}>`"),
+                    vec![(from, format!("></{written}>"))],
+                );
+            }
+            return;
+        }
+        if void {
+            return;
+        }
+        self.open.push(Open {
+            name: name.clone(),
+            loc: name_loc,
+            foreign,
+            uppercase,
+        });
+        match name.as_str() {
+            "script" | "style" if !foreign => self.raw_text(&name, false),
+            "textarea" | "title" if !foreign => self.raw_text(&name, true),
+            _ => {}
+        }
+    }
+
+    /// Reports a capitalised element name: a component-like name, or an
+    /// uppercase one with a lowercase fix. Returns the error's index.
+    fn name_case(&mut self, written: &str, name: &str, at: Loc, start: bool) -> Option<usize> {
+        if !written.starts_with(|c: char| c.is_ascii_uppercase()) {
+            return None;
+        }
+        if written.chars().any(|c| c.is_ascii_lowercase()) {
+            if !start {
+                return None;
+            }
+            let e = self.error(
+                "E0625",
+                format!("`<{written}>` looks like a component, and Skate has none"),
+                at,
+                "element names start with a lowercase letter",
+            );
+            self.note(e, "Templates compose by calling a function that returns `Html` in a hole, so the call is ordinary code.");
+            let function = lower_first(written);
+            self.help(e, &format!("write `{{{function}(…)}}` and define `constant {function} = (…): Html => html`…`;`"));
+            return Some(e);
+        }
+        let shown = if start {
+            format!("<{written}>")
+        } else {
+            format!("</{written}>")
+        };
+        let e = self.error(
+            "E0626",
+            format!("element names are lowercase: `{shown}`"),
+            at.clone(),
+            "written in uppercase",
+        );
+        self.note(e, "HTML names are case-insensitive, and Skate keeps them lowercase so a capitalised name can mean a component later.");
+        self.fix(
+            e,
+            &format!("write `{}`", shown.to_ascii_lowercase()),
+            vec![(at, name.to_string())],
+        );
+        Some(e)
+    }
+
+    fn attribute_name_hole(&mut self, segment: usize) {
+        let e = self.error(
+            "E0634",
+            "a hole can't be an attribute name".into(),
+            hole_loc(segment),
+            "this would choose the attribute",
+        );
+        self.note(e, "Attribute names decide how the browser reads the value (`onclick` runs it, `href` navigates), so they're part of the structure.");
+        self.help(e, "write each attribute with a quoted value hole: `data-id=\"{id}\"`; for an attribute that's there or not, use a `boolean`: `disabled=\"{isDisabled}\"`");
+    }
+
+    /// One attribute, after the space before it.
+    fn attribute(&mut self, element: &str, space: String, seen: &mut Vec<(String, Loc)>) {
+        let name_start = self.pos;
+        let written = self.take_while(is_attribute_name_char);
+        let name_loc = self.loc(name_start, self.pos);
+        if let Some(segment) = self.hole_at(0) {
+            self.attribute_name_hole(segment);
+            self.pos += 1;
+        }
+        let name = written.to_ascii_lowercase();
+        if let Some((_, first)) = seen.iter().find(|(n, _)| *n == name) {
+            let first = first.clone();
+            let e = self.error(
+                "E0630",
+                format!("attribute `{written}` is set twice"),
+                name_loc.clone(),
+                "set again here",
+            );
+            self.secondary(e, first, "first set here");
+            self.note(e, "A browser keeps the first value and drops the second.");
+            self.errors[e].helps.push("remove one of them".into());
+        }
+        seen.push((name.clone(), name_loc));
+
+        // `=` and the value, if there is one.
+        let after_name = self.pos;
+        let between_space = self.take_while(|c| c.is_whitespace());
+        if self.char(0) != Some('=') {
+            self.pos = after_name;
+            self.chunk.push_str(&space);
+            self.chunk.push_str(&written);
+            return;
+        }
+        self.pos += 1;
+        let after_space = self.take_while(|c| c.is_whitespace());
+        let between = format!("{between_space}={after_space}");
+        match self.unit(0) {
+            Some(Unit::Char {
+                c: quote @ ('"' | '\''),
+                ..
+            }) => {
+                self.quoted_value(element, &written, &name, space, &between, quote);
+            }
+            Some(Unit::Hole(segment)) => {
+                let e = self.error(
+                    "E0632",
+                    format!("the hole needs quotes: `{written}={{…}}`"),
+                    hole_loc(segment),
+                    "an unquoted value",
+                );
+                self.note(e, "An unquoted attribute value ends at the first space, so a value with a space would spill into new attributes. Quoted values are escaped so that can't happen.");
+                let before = self.after(self.pos - 1);
+                let after = Loc {
+                    segment: segment + 1,
+                    range: 0..0,
+                };
+                self.fix(
+                    e,
+                    &format!("write `{written}=\"{{…}}\"`"),
+                    vec![(before, "\"".into()), (after, "\"".into())],
+                );
+                self.pos += 1;
+                self.chunk.push_str(&space);
+                self.chunk.push_str(&written);
+            }
+            Some(Unit::Char { c, .. }) if c != '>' => {
+                let value_start = self.pos;
+                let value = self.take_while(|c| !c.is_whitespace() && c != '>');
+                self.chunk.push_str(&space);
+                self.chunk.push_str(&written);
+                self.chunk.push_str(&between);
+                self.chunk.push_str(&value);
+                if let Some(segment) = self.hole_at(0) {
+                    let e = self.error(
+                        "E0632",
+                        format!("the hole needs quotes: `{written}={value}{{…}}`"),
+                        hole_loc(segment),
+                        "part of an unquoted value",
+                    );
+                    self.note(e, "An unquoted attribute value ends at the first space, so a value with a space would spill into new attributes. Quoted values are escaped so that can't happen.");
+                    let before = self.before(value_start);
+                    let after = Loc {
+                        segment: segment + 1,
+                        range: 0..0,
+                    };
+                    self.fix(
+                        e,
+                        &format!("write `{written}=\"{value}{{…}}\"`"),
+                        vec![(before, "\"".into()), (after, "\"".into())],
+                    );
+                    self.pos += 1;
+                } else if let Some(bad) = value.chars().find(|c| "\"'<=`".contains(*c)) {
+                    let at = self.loc(value_start, self.pos);
+                    let e = self.error(
+                        "E0648",
+                        format!("`{}` in an unquoted attribute value", bad),
+                        at,
+                        "an unquoted value",
+                    );
+                    self.note(e, "Unquoted values can't contain `\"`, `'`, `<`, `=` or `` ` ``; browsers read them differently.");
+                    self.help(e, &format!("quote the value, `{written}=\"…\"`, writing `&#34;` for a `\"` inside it"));
+                }
+            }
+            _ => {
+                let at = self.loc(self.pos.saturating_sub(1), self.pos);
+                let e = self.error(
+                    "E0648",
+                    format!("expected a value after `{written}=`"),
+                    at,
+                    "no value",
+                );
+                self.note(e, "An `=` after an attribute name starts its value.");
+                self.help(
+                    e,
+                    &format!("give it a value, `{written}=\"…\"`, or remove the `=`"),
+                );
+                self.chunk.push_str(&space);
+                self.chunk.push_str(&written);
+            }
+        }
+    }
+
+    /// A quoted value, from its opening quote.
+    fn quoted_value(
+        &mut self,
+        element: &str,
+        written: &str,
+        name: &str,
+        space: String,
+        between: &str,
+        quote: char,
+    ) {
+        let quote_at = self.pos;
+        self.pos += 1;
+        let mut parts: Vec<ValuePart> = Vec::new();
+        loop {
+            match self.unit(0) {
+                None => {
+                    self.cut_short = true;
+                    let at = self.loc(quote_at, quote_at + 1);
+                    let e = self.error(
+                        "E0631",
+                        format!("the value of `{written}` is never closed"),
+                        at,
+                        "the value starts here",
+                    );
+                    self.note(e, &format!("The value started with `{quote}` and no closing `{quote}` was found before the end of the template."));
+                    let entity = if quote == '"' { "&#34;" } else { "&#39;" };
+                    self.help(
+                        e,
+                        &format!(
+                            "add the closing `{quote}`, or write `{entity}` for a literal quote"
+                        ),
+                    );
+                    return;
+                }
+                Some(Unit::Char { c, .. }) if c == quote => {
+                    self.pos += 1;
+                    break;
+                }
+                Some(Unit::Char { c, .. }) => {
+                    match parts.last_mut() {
+                        Some(ValuePart::Literal(text)) => text.push(c),
+                        _ => parts.push(ValuePart::Literal(c.to_string())),
+                    }
+                    self.pos += 1;
+                }
+                Some(Unit::Hole(segment)) => {
+                    parts.push(ValuePart::Hole(segment));
+                    self.pos += 1;
+                }
+            }
+        }
+
+        let kind = classify(element, name);
+        let contexts = match kind {
+            AttrKind::Refused(refusal) => {
+                for part in &parts {
+                    if let ValuePart::Hole(segment) = part {
+                        self.refused(refusal, *segment, element, written);
+                    }
+                }
+                None
+            }
+            AttrKind::Url => self.url_contexts(&parts, written),
+            AttrKind::Plain => Some(parts.iter().map(|_| Context::Attribute).collect::<Vec<_>>()),
+        };
+        let whole = matches!(parts.as_slice(), [ValuePart::Hole(_)]);
+        if let (true, Some(contexts), [ValuePart::Hole(segment)]) =
+            (whole, &contexts, parts.as_slice())
+        {
+            self.hole(
+                *segment,
+                contexts[0],
+                element.to_string(),
+                Some(written.to_string()),
+                Some(WholeAttribute {
+                    open: format!("{space}{written}{between}{quote}"),
+                    bare: format!("{space}{written}"),
+                    close: quote.to_string(),
+                }),
+            );
+            return;
+        }
+        self.chunk.push_str(&space);
+        self.chunk.push_str(written);
+        self.chunk.push_str(between);
+        self.chunk.push(quote);
+        for (i, part) in parts.iter().enumerate() {
+            match part {
+                ValuePart::Literal(text) => self.chunk.push_str(text),
+                ValuePart::Hole(segment) => {
+                    if let Some(contexts) = &contexts {
+                        self.hole(
+                            *segment,
+                            contexts[i],
+                            element.to_string(),
+                            Some(written.to_string()),
+                            None,
+                        );
+                    }
+                }
+            }
+        }
+        self.chunk.push(quote);
+    }
+
+    /// Each part's context in a URL attribute's value; `None` after
+    /// reporting a hole in a position that could change the scheme.
+    fn url_contexts(&mut self, parts: &[ValuePart], attribute: &str) -> Option<Vec<Context>> {
+        let mut contexts = Vec::new();
+        let mut prefix = String::new();
+        let mut ok = true;
+        for (i, part) in parts.iter().enumerate() {
+            let context = match part {
+                ValuePart::Literal(text) => {
+                    prefix.push_str(text);
+                    Context::Attribute
+                }
+                ValuePart::Hole(_) if i == 0 => Context::UrlWhole,
+                ValuePart::Hole(segment) => {
+                    let after_hole = matches!(parts[i - 1], ValuePart::Hole(_));
+                    let earlier = contexts.last().copied();
+                    if prefix.contains(['?', '#']) {
+                        Context::UrlQuery
+                    } else if (after_hole && earlier == Some(Context::UrlPath))
+                        || (!after_hole && prefix.contains(['/', ':']))
+                    {
+                        Context::UrlPath
+                    } else {
+                        self.ambiguous_url(*segment, attribute, &prefix, after_hole);
+                        ok = false;
+                        Context::Attribute
+                    }
+                }
+            };
+            contexts.push(context);
+        }
+        ok.then_some(contexts)
+    }
+
+    fn ambiguous_url(&mut self, segment: usize, attribute: &str, prefix: &str, after_hole: bool) {
+        let shape = if after_hole {
+            format!("{attribute}=\"{prefix}{{…}}{{…}}\"")
+        } else {
+            format!("{attribute}=\"{prefix}{{…}}\"")
+        };
+        let e = self.error(
+            "E0643",
+            format!("a hole in a URL where it could change the scheme: `{shape}`"),
+            hole_loc(segment),
+            "joined to what comes before it",
+        );
+        self.note(e, "A URL hole has its scheme checked only when it starts the value, and is escaped as a path or query part only after a `/`, `:`, `?` or `#`. Here its value would be joined to what's before it before the browser reads the scheme.");
+        if after_hole {
+            self.help(e, &format!("join the parts in one hole, which is then checked as a whole: `{attribute}=\"{{a + b}}\"`"));
+        } else {
+            self.help(e, &format!("put the whole URL in one hole, `{attribute}=\"{{url}}\"`, or start with a fixed part: `{attribute}=\"/{{path}}\"`"));
+        }
+    }
+
+    fn refused(&mut self, refusal: Refusal, segment: usize, element: &str, attribute: &str) {
+        let at = hole_loc(segment);
+        match refusal {
+            Refusal::Handler => {
+                let e = self.error(
+                    "E0637",
+                    format!("a hole can't be in an `{attribute}` attribute"),
+                    at,
+                    "inside an event handler",
+                );
+                self.note(
+                    e,
+                    "Event-handler attributes are JavaScript; escaping can't make data safe there.",
+                );
+                self.help(e, "put the value in a `data-*` attribute, `data-id=\"{id}\"`, and attach the handler with `addEventListener` in a script that reads `element.dataset.id`");
+            }
+            Refusal::Style => {
+                let e = self.error(
+                    "E0638",
+                    "a hole can't be in a `style` attribute".into(),
+                    at,
+                    "inside CSS",
+                );
+                self.note(
+                    e,
+                    "A `style` attribute is CSS; escaping can't make data safe there.",
+                );
+                self.help(e, "choose a class instead, `class=\"{isActive ? 'active' : ''}\"`, and put the rule in the stylesheet");
+            }
+            Refusal::UrlList => {
+                let e = self.error(
+                    "E0640",
+                    format!("a hole can't be in a `{attribute}` attribute"),
+                    at,
+                    "inside a list of URLs",
+                );
+                self.note(e, &format!("`{attribute}` holds a list of URLs, and one hole could hold several; each URL needs its own scheme check. Not supported yet."));
+                self.help(
+                    e,
+                    "use one URL in `src=\"{url}\"`, or write the list from fixed URLs",
+                );
+            }
+            Refusal::Srcdoc => {
+                let e = self.error(
+                    "E0641",
+                    "a hole can't be in a `srcdoc` attribute".into(),
+                    at,
+                    "inside a document in an attribute",
+                );
+                self.note(e, "`srcdoc` is a whole HTML document inside an attribute; markup inside an attribute isn't supported.");
+                self.help(e, "give the iframe a `src` URL instead");
+            }
+            Refusal::Decoding => {
+                let e = self.error(
+                    "E0642",
+                    format!("a hole can't be in an `{attribute}` attribute"),
+                    at,
+                    "this attribute is fixed text",
+                );
+                self.note(e, "`http-equiv`, `charset` and `accept-charset` tell the browser how to read the page or a form, so they are fixed text.");
+                self.help(e, "write the value in the template");
+            }
+            Refusal::Interpreter => {
+                let e = self.error(
+                    "E0642",
+                    format!("a hole can't be in the `{attribute}` attribute of `<{element}>`"),
+                    at,
+                    "this attribute is fixed text",
+                );
+                self.note(e, &format!("On `<{element}>`, `{attribute}` chooses how content is loaded or run, so it is fixed text."));
+                self.help(
+                    e,
+                    "write the value in the template, or choose between whole templates",
+                );
+            }
+        }
+    }
+
+    /// The body of `<script>`/`<style>` (raw text) or `<textarea>`/
+    /// `<title>` (text with holes), up to its end tag.
+    fn raw_text(&mut self, name: &str, escapable: bool) {
+        loop {
+            match self.unit(0) {
+                // `unclosed` reports the missing end tag.
+                None => return,
+                Some(Unit::Char { c: '<', .. })
+                    if self.char(1) == Some('/') && self.closes_raw_text(name) =>
+                {
+                    return;
+                }
+                Some(Unit::Char { c, .. }) => {
+                    self.chunk.push(c);
+                    self.pos += 1;
+                }
+                Some(Unit::Hole(segment)) => {
+                    self.pos += 1;
+                    if escapable {
+                        self.hole(
+                            segment,
+                            Context::EscapableText,
+                            name.to_string(),
+                            None,
+                            None,
+                        );
+                        continue;
+                    }
+                    let open = self.open.last().map(|o| o.loc.clone());
+                    let (code, what, help) = if name == "script" {
+                        (
+                            "E0635",
+                            "JavaScript",
+                            "put the value in a `data-*` attribute on an element and read it from the script: `<div data-user-id=\"{user.id}\"></div>` and `element.dataset.userId`",
+                        )
+                    } else {
+                        (
+                            "E0636",
+                            "CSS",
+                            "choose a class instead, `class=\"{isActive ? 'active' : ''}\"`, and put the rule in the stylesheet",
+                        )
+                    };
+                    let e = self.error(
+                        code,
+                        format!("a hole can't be inside `<{name}>`"),
+                        hole_loc(segment),
+                        &format!("inside {what}"),
+                    );
+                    if let Some(open) = open {
+                        self.secondary(e, open, &format!("`<{name}>` opened here"));
+                    }
+                    self.note(e, &format!("Escaping can't make data safe inside {what}, so holes aren't allowed in `<{name}>` yet."));
+                    self.help(e, help);
+                }
+            }
+        }
+    }
+
+    /// At `</`: whether `name` follows, then a space, `/` or `>`.
+    fn closes_raw_text(&self, name: &str) -> bool {
+        let matches = name
+            .chars()
+            .enumerate()
+            .all(|(i, n)| self.char(2 + i).is_some_and(|c| c.eq_ignore_ascii_case(&n)));
+        matches
+            && self
+                .char(2 + name.len())
+                .is_some_and(|c| c.is_whitespace() || c == '/' || c == '>')
+    }
+
+    fn end_tag(&mut self) {
+        let lt = self.pos;
+        self.pos += 2;
+        if let Some(segment) = self.hole_at(0) {
+            self.tag_name_hole(segment);
+            self.take_while(|c| c != '>');
+            self.pos += 1;
+            return;
+        }
+        let name_start = self.pos;
+        let written = self.take_while(is_name_char);
+        if written.is_empty() {
+            let at = self.loc(lt, lt + 2);
+            let e = self.error(
+                "E0627",
+                "`</` must be followed by an element name".into(),
+                at.clone(),
+                "this starts an end tag",
+            );
+            self.note(
+                e,
+                "In text, `<` must be written `&lt;` so it can't be read as a tag.",
+            );
+            self.fix(e, "write `&lt;/`", vec![(at, "&lt;/".into())]);
+            self.chunk.push_str("</");
+            return;
+        }
+        let name_loc = self.loc(name_start, self.pos);
+        if let Some(segment) = self.hole_at(0) {
+            self.tag_name_hole(segment);
+            self.pos += 1;
+        }
+        let space = self.take_while(|c| c.is_whitespace());
+        match self.unit(0) {
+            Some(Unit::Char { c: '>', .. }) => self.pos += 1,
+            None => {
+                self.cut_short = true;
+                let at = self.loc(lt, self.pos);
+                let e = self.error(
+                    "E0647",
+                    format!("`</{written}` is never finished"),
+                    at,
+                    "tag opened here",
+                );
+                self.note(e, "An end tag ends at `>`; the template ended first.");
+                self.help(e, &format!("write `</{written}>`"));
+                return;
+            }
+            Some(_) => {
+                let at = self.loc(self.pos, self.pos + 1);
+                let e = self.error(
+                    "E0648",
+                    format!("expected `>` to end `</{written}`"),
+                    at,
+                    "unexpected here",
+                );
+                self.note(e, "End tags have no attributes.");
+                self.take_while(|c| c != '>');
+                self.pos += 1;
+            }
+        }
+        let whole = self.loc(lt, self.pos);
+        let name = written.to_ascii_lowercase();
+
+        if VOID_ELEMENTS.contains(&name.as_str()) {
+            let e = self.error(
+                "E0623",
+                format!("`<{name}>` is a void element and has no end tag"),
+                whole.clone(),
+                "remove this",
+            );
+            self.note(e, "Void elements (`area`, `base`, `br`, `col`, `embed`, `hr`, `img`, `input`, `link`, `meta`, `source`, `track`, `wbr`) are written as a start tag only.");
+            self.fix(
+                e,
+                &format!("remove `</{written}>`"),
+                vec![(whole, String::new())],
+            );
+            return;
+        }
+        let Some(index) = self.open.iter().rposition(|o| o.name == name) else {
+            let e = self.error(
+                "E0622",
+                format!("`</{written}>` has no open `<{name}>`"),
+                whole.clone(),
+                "nothing to close",
+            );
+            self.note(e, "Every end tag needs a start tag earlier in the same template; a template can't close an element opened in another.");
+            self.fix(
+                e,
+                &format!("remove `</{written}>`"),
+                vec![(whole, String::new())],
+            );
+            return;
+        };
+        self.chunk.push_str("</");
+        self.chunk.push_str(&written);
+        self.chunk.push_str(&space);
+        self.chunk.push('>');
+        if index + 1 != self.open.len() {
+            let top = self.open.last().expect("an open element");
+            let (top_name, top_loc) = (top.name.clone(), top.loc.clone());
+            let e = self.error(
+                "E0621",
+                format!("`</{written}>` closes `<{name}>` while `<{top_name}>` is open"),
+                name_loc.clone(),
+                &format!("expected `</{top_name}>`"),
+            );
+            self.secondary(e, top_loc, &format!("`<{top_name}>` opened here"));
+            self.note(e, "Elements must close in the order they were opened.");
+            self.help(
+                e,
+                &format!("close `<{top_name}>` first, or move `</{written}>` after its end"),
+            );
+        }
+        let open = self.open.drain(index..).next().expect("the element");
+        match open.uppercase {
+            Some(e) if self.errors[e].code == "E0626" => {
+                if let Some(fix) = &mut self.errors[e].fix {
+                    fix.edits.push((name_loc, name));
+                }
+            }
+            Some(_) => {}
+            None => {
+                self.name_case(&written, &name, name_loc, false);
+            }
+        }
+    }
+
+    fn comment(&mut self) {
+        let start = self.pos;
+        self.pos += 4;
+        let open = self.loc(start, start + 4);
+        self.chunk.push_str("<!--");
+        let mut content = String::new();
+        let mut content_start = self.pos;
+        loop {
+            if self.looking_at("-->") {
+                self.pos += 3;
+                break;
+            }
+            match self.unit(0) {
+                None => {
+                    let e = self.error(
+                        "E0628",
+                        "the comment is never closed".into(),
+                        open,
+                        "opened here",
+                    );
+                    self.note(e, "A comment ends at `-->`; the template ended first.");
+                    self.help(e, "end the comment with `-->`");
+                    return;
+                }
+                Some(Unit::Hole(segment)) => {
+                    let e = self.error(
+                        "E0639",
+                        "a hole can't be inside a comment".into(),
+                        hole_loc(segment),
+                        "inside `<!-- … -->`",
+                    );
+                    self.note(e, "Comments are sent to the browser as written; data in them has no escaping that works for every browser.");
+                    self.help(e, "remove the hole, or move it outside the comment");
+                    self.pos += 1;
+                    content_start = self.pos;
+                }
+                Some(Unit::Char { c, .. }) => {
+                    content.push(c);
+                    self.chunk.push(c);
+                    self.pos += 1;
+                }
+            }
+        }
+        self.chunk.push_str("-->");
+        let problem = if content.starts_with('>') || content.starts_with("->") {
+            Some("starts with `>` or `->`, which ends it at once")
+        } else if content.contains("<!--") {
+            Some("contains `<!--`")
+        } else if content.contains("--!>") {
+            Some("contains `--!>`, which ends it early")
+        } else if content.ends_with("<!-") {
+            Some("ends with `<!-`")
+        } else {
+            None
+        };
+        if let Some(problem) = problem {
+            let at = self.loc(content_start.min(self.pos - 3), self.pos);
+            let e = self.error(
+                "E0629",
+                format!("the comment {problem}"),
+                at,
+                "in this comment",
+            );
+            self.note(e, "A comment must not contain `<!--` or `--!>`, start with `>` or `->`, or end with `<!-`: browsers end it early there and show the rest as content.");
+            self.help(e, "reword the comment, or write `&gt;` for `>`");
+        }
+    }
+
+    fn cdata(&mut self) {
+        let start = self.pos;
+        let at = self.loc(start, start + 9);
+        let e = self.error(
+            "E0646",
+            "`<![CDATA[` isn't supported".into(),
+            at,
+            "a CDATA section",
+        );
+        self.note(
+            e,
+            "CDATA sections are only allowed inside SVG and MathML, and never needed there.",
+        );
+        self.help(e, "write the text directly, with `&lt;` for a literal `<`");
+        while self.unit(0).is_some() && !self.looking_at("]]>") {
+            self.pos += 1;
+        }
+        self.pos = (self.pos + 3).min(self.units.len());
+    }
+
+    fn doctype(&mut self) {
+        loop {
+            match self.unit(0) {
+                None => {
+                    let at = self.loc(self.pos.saturating_sub(1), self.pos);
+                    let e = self.error(
+                        "E0647",
+                        "the doctype is never finished".into(),
+                        at,
+                        "the template ends here",
+                    );
+                    self.note(e, "A doctype ends at `>`.");
+                    self.help(e, "write `<!doctype html>`");
+                    return;
+                }
+                Some(Unit::Char { c, .. }) => {
+                    self.chunk.push(c);
+                    self.pos += 1;
+                    if c == '>' {
+                        return;
+                    }
+                }
+                Some(Unit::Hole(segment)) => {
+                    let e = self.error(
+                        "E0639",
+                        "a hole can't be inside a doctype".into(),
+                        hole_loc(segment),
+                        "inside `<!doctype …>`",
+                    );
+                    self.note(e, "The doctype is fixed text.");
+                    self.help(e, "write `<!doctype html>`");
+                    self.pos += 1;
+                }
+            }
+        }
+    }
+
+    /// Elements still open at the end of the template.
+    fn unclosed(&mut self) {
+        if self.cut_short {
+            return;
+        }
+        let single = self.open.len() == 1;
+        for open in std::mem::take(&mut self.open).into_iter().rev() {
+            let name = open.name;
+            let e = self.error(
+                "E0620",
+                format!("`<{name}>` is never closed"),
+                open.loc,
+                "opened here",
+            );
+            if OBSOLETE_VOID.contains(&name.as_str()) {
+                self.note(e, &format!("`<{name}>` is obsolete: current HTML has no such element, so it isn't void here and needs an end tag."));
+            } else {
+                self.note(e, "Every element except the void elements (`br`, `img`, `input`, …) needs its end tag in the same template; Skate never infers one.");
+            }
+            if single {
+                let end = self.end.clone();
+                self.fix(
+                    e,
+                    &format!("add `</{name}>` at the end"),
+                    vec![(end, format!("</{name}>"))],
+                );
+            } else {
+                self.help(e, &format!("add `</{name}>` where the element ends"));
+            }
+        }
+    }
+}
+
+fn hole_loc(segment: usize) -> Loc {
+    Loc {
+        segment,
+        range: 0..0,
+    }
+}
+
+fn is_name_char(c: char) -> bool {
+    c.is_ascii_alphanumeric() || matches!(c, '-' | '.' | '_' | ':')
+}
+
+fn is_attribute_name_char(c: char) -> bool {
+    !c.is_whitespace() && !c.is_control() && !matches!(c, '"' | '\'' | '>' | '/' | '=' | '<')
+}
+
+fn lower_first(name: &str) -> String {
+    let mut chars = name.chars();
+    match chars.next() {
+        Some(first) => first.to_ascii_lowercase().to_string() + chars.as_str(),
+        None => String::new(),
+    }
+}

@@ -1,0 +1,320 @@
+---
+source: crates/skate-html/tests/parse.rs
+expression: out
+---
+=== <p>text
+markup "<p>text"
+error[E0620]: `<p>` is never closed
+  at "p": opened here
+  note: Every element except the void elements (`br`, `img`, `input`, …) needs its end tag in the same template; Skate never infers one.
+  fix: add `</p>` at the end
+    0@7..7 -> "</p>"
+=== <div><p>text</div>
+markup "<div><p>text</div>"
+error[E0621]: `</div>` closes `<div>` while `<p>` is open
+  at "div": expected `</p>`
+  also "p": `<p>` opened here
+  note: Elements must close in the order they were opened.
+  help: close `<p>` first, or move `</div>` after its end
+=== <param name="x">
+markup "<param name=\"x\">"
+error[E0620]: `<param>` is never closed
+  at "param": opened here
+  note: `<param>` is obsolete: current HTML has no such element, so it isn't void here and needs an end tag.
+  fix: add `</param>` at the end
+    0@16..16 -> "</param>"
+=== <ul><li>a
+markup "<ul><li>a"
+error[E0620]: `<li>` is never closed
+  at "li": opened here
+  note: Every element except the void elements (`br`, `img`, `input`, …) needs its end tag in the same template; Skate never infers one.
+  help: add `</li>` where the element ends
+error[E0620]: `<ul>` is never closed
+  at "ul": opened here
+  note: Every element except the void elements (`br`, `img`, `input`, …) needs its end tag in the same template; Skate never infers one.
+  help: add `</ul>` where the element ends
+=== <div><p></div></p>
+markup "<div><p></div>"
+error[E0621]: `</div>` closes `<div>` while `<p>` is open
+  at "div": expected `</p>`
+  also "p": `<p>` opened here
+  note: Elements must close in the order they were opened.
+  help: close `<p>` first, or move `</div>` after its end
+error[E0622]: `</p>` has no open `<p>`
+  at "</p>": nothing to close
+  note: Every end tag needs a start tag earlier in the same template; a template can't close an element opened in another.
+  fix: remove `</p>`
+    0@14..18 -> ""
+=== text</span>
+markup "text"
+error[E0622]: `</span>` has no open `<span>`
+  at "</span>": nothing to close
+  note: Every end tag needs a start tag earlier in the same template; a template can't close an element opened in another.
+  fix: remove `</span>`
+    0@4..11 -> ""
+=== <br></br>
+markup "<br>"
+error[E0623]: `<br>` is a void element and has no end tag
+  at "</br>": remove this
+  note: Void elements (`area`, `base`, `br`, `col`, `embed`, `hr`, `img`, `input`, `link`, `meta`, `source`, `track`, `wbr`) are written as a start tag only.
+  fix: remove `</br>`
+    0@4..9 -> ""
+=== <div />
+markup "<div />"
+error[E0624]: `<div />` can't close itself
+  at "/>": only void and SVG/MathML elements may self-close
+  note: In HTML the `/` in `<div />` is ignored and the element stays open, so the browser's result would differ from what the template looks like.
+  fix: write `<div></div>`
+    0@4..7 -> "></div>"
+=== <UserCard user="{}"></UserCard>
+markup "<UserCard"
+hole 1 Attribute in <usercard> user whole " user=\"" " user" "\""
+markup "></UserCard>"
+error[E0625]: `<UserCard>` looks like a component, and Skate has none
+  at "UserCard": element names start with a lowercase letter
+  note: Templates compose by calling a function that returns `Html` in a hole, so the call is ordinary code.
+  help: write `{userCard(…)}` and define `constant userCard = (…): Html => html`…`;`
+=== <DIV>x</DIV>
+markup "<DIV>x</DIV>"
+error[E0626]: element names are lowercase: `<DIV>`
+  at "DIV": written in uppercase
+  note: HTML names are case-insensitive, and Skate keeps them lowercase so a capitalised name can mean a component later.
+  fix: write `<div>`
+    0@1..4 -> "div"
+    0@8..11 -> "div"
+=== <div>x</DIV>
+markup "<div>x</DIV>"
+error[E0626]: element names are lowercase: `</DIV>`
+  at "DIV": written in uppercase
+  note: HTML names are case-insensitive, and Skate keeps them lowercase so a capitalised name can mean a component later.
+  fix: write `</div>`
+    0@8..11 -> "div"
+=== a < b
+markup "a < b"
+error[E0627]: unexpected `<` in text
+  at "<": this starts a tag
+  note: In text, `<` must be written `&lt;` so it can't be read as a tag.
+  fix: write `&lt;`
+    0@2..3 -> "&lt;"
+=== <p>1 <= 2</p>
+markup "<p>1 <= 2</p>"
+error[E0627]: unexpected `<` in text
+  at "<": this starts a tag
+  note: In text, `<` must be written `&lt;` so it can't be read as a tag.
+  fix: write `&lt;`
+    0@5..6 -> "&lt;"
+=== <?xml?>
+markup "<?xml?>"
+error[E0627]: unexpected `<` in text
+  at "<": this starts a tag
+  note: In text, `<` must be written `&lt;` so it can't be read as a tag.
+  fix: write `&lt;`
+    0@0..1 -> "&lt;"
+=== <!-- never closed
+markup "<!-- never closed"
+error[E0628]: the comment is never closed
+  at "<!--": opened here
+  note: A comment ends at `-->`; the template ended first.
+  help: end the comment with `-->`
+=== <!--> -->
+markup "<!--> -->"
+error[E0629]: the comment starts with `>` or `->`, which ends it at once
+  at "> -->": in this comment
+  note: A comment must not contain `<!--` or `--!>`, start with `>` or `->`, or end with `<!-`: browsers end it early there and show the rest as content.
+  help: reword the comment, or write `&gt;` for `>`
+=== <!-- a <!-- b -->
+markup "<!-- a <!-- b -->"
+error[E0629]: the comment contains `<!--`
+  at " a <!-- b -->": in this comment
+  note: A comment must not contain `<!--` or `--!>`, start with `>` or `->`, or end with `<!-`: browsers end it early there and show the rest as content.
+  help: reword the comment, or write `&gt;` for `>`
+=== <p class="a" id="b" CLASS="c"></p>
+markup "<p class=\"a\" id=\"b\" CLASS=\"c\"></p>"
+error[E0630]: attribute `CLASS` is set twice
+  at "CLASS": set again here
+  also "class": first set here
+  note: A browser keeps the first value and drops the second.
+  help: remove one of them
+=== <p class="a {} b></p>
+markup "<p"
+error[E0631]: the value of `class` is never closed
+  at "\"": the value starts here
+  note: The value started with `"` and no closing `"` was found before the end of the template.
+  help: add the closing `"`, or write `&#34;` for a literal quote
+=== <p class={}></p>
+markup "<p class></p>"
+error[E0632]: the hole needs quotes: `class={…}`
+  at hole 1: an unquoted value
+  note: An unquoted attribute value ends at the first space, so a value with a space would spill into new attributes. Quoted values are escaped so that can't happen.
+  fix: write `class="{…}"`
+    0@9..9 -> "\""
+    2@0..0 -> "\""
+=== <p class=btn-{}></p>
+markup "<p class=btn-></p>"
+error[E0632]: the hole needs quotes: `class=btn-{…}`
+  at hole 1: part of an unquoted value
+  note: An unquoted attribute value ends at the first space, so a value with a space would spill into new attributes. Quoted values are escaped so that can't happen.
+  fix: write `class="btn-{…}"`
+    0@9..9 -> "\""
+    2@0..0 -> "\""
+=== <{}>x</{}>
+markup ">x>"
+error[E0633]: a hole can't be a tag name
+  at hole 1: this would choose the element
+  note: Element names are part of the template's structure, which is checked at compile time.
+  help: choose between whole templates instead: `match (kind) { 'link' => html`<a>…</a>`, else => html`<span>…</span>` }`
+error[E0633]: a hole can't be a tag name
+  at hole 3: this would choose the element
+  note: Element names are part of the template's structure, which is checked at compile time.
+  help: choose between whole templates instead: `match (kind) { 'link' => html`<a>…</a>`, else => html`<span>…</span>` }`
+=== <div{}></div>
+markup "<div></div>"
+error[E0633]: a hole can't be a tag name
+  at hole 1: this would choose the element
+  note: Element names are part of the template's structure, which is checked at compile time.
+  help: choose between whole templates instead: `match (kind) { 'link' => html`<a>…</a>`, else => html`<span>…</span>` }`
+=== <input {}>
+markup "<input>"
+error[E0634]: a hole can't be an attribute name
+  at hole 1: this would choose the attribute
+  note: Attribute names decide how the browser reads the value (`onclick` runs it, `href` navigates), so they're part of the structure.
+  help: write each attribute with a quoted value hole: `data-id="{id}"`; for an attribute that's there or not, use a `boolean`: `disabled="{isDisabled}"`
+=== <div data-{}="x"></div>
+markup "<div data-=\"x\"></div>"
+error[E0634]: a hole can't be an attribute name
+  at hole 1: this would choose the attribute
+  note: Attribute names decide how the browser reads the value (`onclick` runs it, `href` navigates), so they're part of the structure.
+  help: write each attribute with a quoted value hole: `data-id="{id}"`; for an attribute that's there or not, use a `boolean`: `disabled="{isDisabled}"`
+=== <script>let x = {};</script>
+markup "<script>let x = ;</script>"
+error[E0635]: a hole can't be inside `<script>`
+  at hole 1: inside JavaScript
+  also "script": `<script>` opened here
+  note: Escaping can't make data safe inside JavaScript, so holes aren't allowed in `<script>` yet.
+  help: put the value in a `data-*` attribute on an element and read it from the script: `<div data-user-id="{user.id}"></div>` and `element.dataset.userId`
+=== <style>p { color: {}; }</style>
+markup "<style>p { color: ; }</style>"
+error[E0636]: a hole can't be inside `<style>`
+  at hole 1: inside CSS
+  also "style": `<style>` opened here
+  note: Escaping can't make data safe inside CSS, so holes aren't allowed in `<style>` yet.
+  help: choose a class instead, `class="{isActive ? 'active' : ''}"`, and put the rule in the stylesheet
+=== <button onclick="go({})">x</button>
+markup "<button onclick=\"go()\">x</button>"
+error[E0637]: a hole can't be in an `onclick` attribute
+  at hole 1: inside an event handler
+  note: Event-handler attributes are JavaScript; escaping can't make data safe there.
+  help: put the value in a `data-*` attribute, `data-id="{id}"`, and attach the handler with `addEventListener` in a script that reads `element.dataset.id`
+=== <p style="color: {}"></p>
+markup "<p style=\"color: \"></p>"
+error[E0638]: a hole can't be in a `style` attribute
+  at hole 1: inside CSS
+  note: A `style` attribute is CSS; escaping can't make data safe there.
+  help: choose a class instead, `class="{isActive ? 'active' : ''}"`, and put the rule in the stylesheet
+=== <!-- {} -->
+markup "<!--  -->"
+error[E0639]: a hole can't be inside a comment
+  at hole 1: inside `<!-- … -->`
+  note: Comments are sent to the browser as written; data in them has no escaping that works for every browser.
+  help: remove the hole, or move it outside the comment
+=== <!doctype {}>
+markup "<!doctype >"
+error[E0639]: a hole can't be inside a doctype
+  at hole 1: inside `<!doctype …>`
+  note: The doctype is fixed text.
+  help: write `<!doctype html>`
+=== <img srcset="{} 2x">
+markup "<img srcset=\" 2x\">"
+error[E0640]: a hole can't be in a `srcset` attribute
+  at hole 1: inside a list of URLs
+  note: `srcset` holds a list of URLs, and one hole could hold several; each URL needs its own scheme check. Not supported yet.
+  help: use one URL in `src="{url}"`, or write the list from fixed URLs
+=== <a ping="{}">x</a>
+markup "<a ping=\"\">x</a>"
+error[E0640]: a hole can't be in a `ping` attribute
+  at hole 1: inside a list of URLs
+  note: `ping` holds a list of URLs, and one hole could hold several; each URL needs its own scheme check. Not supported yet.
+  help: use one URL in `src="{url}"`, or write the list from fixed URLs
+=== <iframe srcdoc="{}"></iframe>
+markup "<iframe srcdoc=\"\"></iframe>"
+error[E0641]: a hole can't be in a `srcdoc` attribute
+  at hole 1: inside a document in an attribute
+  note: `srcdoc` is a whole HTML document inside an attribute; markup inside an attribute isn't supported.
+  help: give the iframe a `src` URL instead
+=== <meta http-equiv="{}">
+markup "<meta http-equiv=\"\">"
+error[E0642]: a hole can't be in an `http-equiv` attribute
+  at hole 1: this attribute is fixed text
+  note: `http-equiv`, `charset` and `accept-charset` tell the browser how to read the page or a form, so they are fixed text.
+  help: write the value in the template
+=== <script type="{}"></script>
+markup "<script type=\"\"></script>"
+error[E0642]: a hole can't be in the `type` attribute of `<script>`
+  at hole 1: this attribute is fixed text
+  note: On `<script>`, `type` chooses how content is loaded or run, so it is fixed text.
+  help: write the value in the template, or choose between whole templates
+=== <meta name="{}" content="x">
+markup "<meta name=\"\" content=\"x\">"
+error[E0642]: a hole can't be in the `name` attribute of `<meta>`
+  at hole 1: this attribute is fixed text
+  note: On `<meta>`, `name` chooses how content is loaded or run, so it is fixed text.
+  help: write the value in the template, or choose between whole templates
+=== <a href="java{}">x</a>
+markup "<a href=\"java\">x</a>"
+error[E0643]: a hole in a URL where it could change the scheme: `href="java{…}"`
+  at hole 1: joined to what comes before it
+  note: A URL hole has its scheme checked only when it starts the value, and is escaped as a path or query part only after a `/`, `:`, `?` or `#`. Here its value would be joined to what's before it before the browser reads the scheme.
+  help: put the whole URL in one hole, `href="{url}"`, or start with a fixed part: `href="/{path}"`
+=== <a href=" {}">x</a>
+markup "<a href=\" \">x</a>"
+error[E0643]: a hole in a URL where it could change the scheme: `href=" {…}"`
+  at hole 1: joined to what comes before it
+  note: A URL hole has its scheme checked only when it starts the value, and is escaped as a path or query part only after a `/`, `:`, `?` or `#`. Here its value would be joined to what's before it before the browser reads the scheme.
+  help: put the whole URL in one hole, `href="{url}"`, or start with a fixed part: `href="/{path}"`
+=== <a href="{}{}">x</a>
+markup "<a href=\"\">x</a>"
+error[E0643]: a hole in a URL where it could change the scheme: `href="{…}{…}"`
+  at hole 3: joined to what comes before it
+  note: A URL hole has its scheme checked only when it starts the value, and is escaped as a path or query part only after a `/`, `:`, `?` or `#`. Here its value would be joined to what's before it before the browser reads the scheme.
+  help: join the parts in one hole, which is then checked as a whole: `href="{a + b}"`
+=== <a href="{}-{}">x</a>
+markup "<a href=\"-\">x</a>"
+error[E0643]: a hole in a URL where it could change the scheme: `href="-{…}"`
+  at hole 3: joined to what comes before it
+  note: A URL hole has its scheme checked only when it starts the value, and is escaped as a path or query part only after a `/`, `:`, `?` or `#`. Here its value would be joined to what's before it before the browser reads the scheme.
+  help: put the whole URL in one hole, `href="{url}"`, or start with a fixed part: `href="/{path}"`
+=== <svg><![CDATA[x]]></svg>
+markup "<svg></svg>"
+error[E0646]: `<![CDATA[` isn't supported
+  at "<![CDATA[": a CDATA section
+  note: CDATA sections are only allowed inside SVG and MathML, and never needed there.
+  help: write the text directly, with `&lt;` for a literal `<`
+=== <div class="a"
+markup "<div class=\"a\""
+error[E0647]: `<div` is never finished
+  at "<div": tag opened here
+  note: A start tag ends at `>`; the template ended first.
+  help: end the tag with `>`: `<div>`
+=== <p>x</p
+markup "<p>x"
+error[E0647]: `</p` is never finished
+  at "</p": tag opened here
+  note: An end tag ends at `>`; the template ended first.
+  help: write `</p>`
+=== <div "x"></div>
+markup "<div></div>"
+error[E0648]: expected an attribute or `>`, found `\"`
+  at "\"": unexpected here
+  note: Attribute names can't contain `"`, `'`, `=`, `<`, `>`, `/` or control characters, and a tag ends at `>`.
+=== <a href=>x</a>
+markup "<a href>x</a>"
+error[E0648]: expected a value after `href=`
+  at "=": no value
+  note: An `=` after an attribute name starts its value.
+  help: give it a value, `href="…"`, or remove the `=`
+=== <a href=a"b>x</a>
+markup "<a href=a\"b>x</a>"
+error[E0648]: `"` in an unquoted attribute value
+  at "a\"b": an unquoted value
+  note: Unquoted values can't contain `"`, `'`, `<`, `=` or `` ` ``; browsers read them differently.
+  help: quote the value, `href="…"`, writing `&#34;` for a `"` inside it

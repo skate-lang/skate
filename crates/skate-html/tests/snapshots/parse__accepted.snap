@@ -1,0 +1,102 @@
+---
+source: crates/skate-html/tests/parse.rs
+expression: out
+---
+=== <li>{}</li>
+markup "<li>"
+hole 1 Text in <li>
+markup "</li>"
+=== plain text, no tags
+markup "plain text, no tags"
+=== <p>one</p><p>two</p> and text
+markup "<p>one</p><p>two</p> and text"
+=== <ul><li><a href="/users/{}">{}</a></li></ul>
+markup "<ul><li><a href=\"/users/"
+hole 1 UrlPath in <a> href
+markup "\">"
+hole 3 Text in <a>
+markup "</a></li></ul>"
+=== <br><br /><hr><img src="{}" alt="{}"><input disabled><wbr/>
+markup "<br><br /><hr><img"
+hole 1 UrlWhole in <img> src whole " src=\"" " src" "\""
+hole 3 Attribute in <img> alt whole " alt=\"" " alt" "\""
+markup "><input disabled><wbr/>"
+=== <input type=checkbox checked value='{}' name="x" data-empty="">
+markup "<input type=checkbox checked"
+hole 1 Attribute in <input> value whole " value='" " value" "'"
+markup " name=\"x\" data-empty=\"\">"
+=== <button disabled="{}" class="btn {}">Go</button>
+markup "<button"
+hole 1 Attribute in <button> disabled whole " disabled=\"" " disabled" "\""
+markup " class=\"btn "
+hole 3 Attribute in <button> class
+markup "\">Go</button>"
+=== <a href="{}">x</a><a href="{}?page=2">y</a><a href="/search?q={}&amp;p={}">z</a>
+markup "<a"
+hole 1 UrlWhole in <a> href whole " href=\"" " href" "\""
+markup ">x</a><a href=\""
+hole 3 UrlWhole in <a> href
+markup "?page=2\">y</a><a href=\"/search?q="
+hole 5 UrlQuery in <a> href
+markup "&amp;p="
+hole 7 UrlQuery in <a> href
+markup "\">z</a>"
+=== <a href="https://{}/x/{}{}">x</a><a href="mailto:{}">m</a><a href="#{}">f</a>
+markup "<a href=\"https://"
+hole 1 UrlPath in <a> href
+markup "/x/"
+hole 3 UrlPath in <a> href
+hole 5 UrlPath in <a> href
+markup "\">x</a><a href=\"mailto:"
+hole 7 UrlPath in <a> href
+markup "\">m</a><a href=\"#"
+hole 9 UrlQuery in <a> href
+markup "\">f</a>"
+=== <div data-avatar-url="{}" data-id="{}"></div>
+markup "<div"
+hole 1 UrlWhole in <div> data-avatar-url whole " data-avatar-url=\"" " data-avatar-url" "\""
+hole 3 Attribute in <div> data-id whole " data-id=\"" " data-id" "\""
+markup "></div>"
+=== <title>{} | Site</title><textarea name="bio">{}</textarea>
+markup "<title>"
+hole 1 EscapableText in <title>
+markup " | Site</title><textarea name=\"bio\">"
+hole 3 EscapableText in <textarea>
+markup "</textarea>"
+=== <textarea><b>not a tag</b> {}</textarea>
+markup "<textarea><b>not a tag</b> "
+hole 1 EscapableText in <textarea>
+markup "</textarea>"
+=== <script>if (a < b && c) { x('</div>'); } <!-- </script>
+markup "<script>if (a < b && c) { x('</div>'); } <!-- </script>"
+=== <style>p > a { color: red; }</style>
+markup "<style>p > a { color: red; }</style>"
+=== <!-- a comment --><!doctype html><!DOCTYPE html>
+markup "<!-- a comment --><!doctype html><!DOCTYPE html>"
+=== <p>${}, $19.99, a > b</p>
+markup "<p>$"
+hole 1 Text in <p>
+markup ", $19.99, a > b</p>"
+=== <div style="{color: red}"></div>
+markup "<div style=\"{color: red}\"></div>"
+=== <svg viewBox="0 0 1 1"><linearGradient id="g"/><use xlink:href="{}"/><path d="M0" /></svg>
+markup "<svg viewBox=\"0 0 1 1\"><linearGradient id=\"g\"/><use"
+hole 1 UrlWhole in <use> xlink:href whole " xlink:href=\"" " xlink:href" "\""
+markup "/><path d=\"M0\" /></svg>"
+=== <math><mi>x</mi><mspace /></math>
+markup "<math><mi>x</mi><mspace /></math>"
+=== <p>{}{}</p>{}
+markup "<p>"
+hole 1 Text in <p>
+hole 3 Text in <p>
+markup "</p>"
+hole 5 Text in <>
+=== <my-element some.attr="1"></my-element>
+markup "<my-element some.attr=\"1\"></my-element>"
+=== <p
+  class="a"
+  id="{}"
+>text</p >
+markup "<p\n  class=\"a\""
+hole 1 Attribute in <p> id whole "\n  id=\"" "\n  id" "\""
+markup "\n>text</p >"

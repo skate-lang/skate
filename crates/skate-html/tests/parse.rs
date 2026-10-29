@@ -1,0 +1,212 @@
+//! The parser on templates written with `{}` for each hole (other braces
+//! are text), shown as the output items and errors.
+
+use skate_html::{HtmlError, Item, Loc, Segment, parse};
+use std::fmt::Write;
+
+/// Splits `{}` holes out of a template written as one string.
+fn segments(template: &str) -> Vec<Segment<'_>> {
+    let mut out = Vec::new();
+    for (i, text) in template.split("{}").enumerate() {
+        if i > 0 {
+            out.push(Segment::Hole);
+        }
+        out.push(Segment::Text(text));
+    }
+    out
+}
+
+fn show(template: &str) -> String {
+    let segments = segments(template);
+    let parsed = parse(&segments);
+    let mut out = String::new();
+    for item in &parsed.items {
+        match item {
+            Item::Markup(text) => writeln!(out, "markup {text:?}").unwrap(),
+            Item::Hole(hole) => {
+                write!(
+                    out,
+                    "hole {} {:?} in <{}>",
+                    hole.segment, hole.context, hole.element
+                )
+                .unwrap();
+                if let Some(attribute) = &hole.attribute {
+                    write!(out, " {attribute}").unwrap();
+                }
+                if let Some(whole) = &hole.whole {
+                    write!(
+                        out,
+                        " whole {:?} {:?} {:?}",
+                        whole.open, whole.bare, whole.close
+                    )
+                    .unwrap();
+                }
+                out.push('\n');
+            }
+        }
+    }
+    for error in &parsed.errors {
+        show_error(&segments, error, &mut out);
+    }
+    out
+}
+
+fn place(segments: &[Segment<'_>], loc: &Loc) -> String {
+    match segments[loc.segment] {
+        Segment::Text(text) => format!("{:?}", &text[loc.range.clone()]),
+        Segment::Hole => format!("hole {}", loc.segment),
+    }
+}
+
+fn show_error(segments: &[Segment<'_>], error: &HtmlError, out: &mut String) {
+    writeln!(out, "error[{}]: {}", error.code, error.message).unwrap();
+    writeln!(
+        out,
+        "  at {}: {}",
+        place(segments, &error.primary),
+        error.label
+    )
+    .unwrap();
+    for (loc, label) in &error.secondary {
+        writeln!(out, "  also {}: {label}", place(segments, loc)).unwrap();
+    }
+    for note in &error.notes {
+        writeln!(out, "  note: {note}").unwrap();
+    }
+    for help in &error.helps {
+        writeln!(out, "  help: {help}").unwrap();
+    }
+    if let Some(fix) = &error.fix {
+        writeln!(out, "  fix: {}", fix.message).unwrap();
+        for (loc, text) in &fix.edits {
+            writeln!(out, "    {}@{:?} -> {text:?}", loc.segment, loc.range).unwrap();
+        }
+    }
+}
+
+fn ok(template: &str) -> String {
+    let shown = show(template);
+    assert!(!shown.contains("error["), "{template}\n{shown}");
+    shown
+}
+
+fn err(template: &str) -> String {
+    let shown = show(template);
+    assert!(shown.contains("error["), "{template}\n{shown}");
+    shown
+}
+
+#[test]
+fn accepted() {
+    let cases = [
+        "<li>{}</li>",
+        "plain text, no tags",
+        "<p>one</p><p>two</p> and text",
+        "<ul><li><a href=\"/users/{}\">{}</a></li></ul>",
+        "<br><br /><hr><img src=\"{}\" alt=\"{}\"><input disabled><wbr/>",
+        "<input type=checkbox checked value='{}' name=\"x\" data-empty=\"\">",
+        "<button disabled=\"{}\" class=\"btn {}\">Go</button>",
+        "<a href=\"{}\">x</a><a href=\"{}?page=2\">y</a><a href=\"/search?q={}&amp;p={}\">z</a>",
+        "<a href=\"https://{}/x/{}{}\">x</a><a href=\"mailto:{}\">m</a><a href=\"#{}\">f</a>",
+        "<div data-avatar-url=\"{}\" data-id=\"{}\"></div>",
+        "<title>{} | Site</title><textarea name=\"bio\">{}</textarea>",
+        "<textarea><b>not a tag</b> {}</textarea>",
+        "<script>if (a < b && c) { x('</div>'); } <!-- </script>",
+        "<style>p > a { color: red; }</style>",
+        "<!-- a comment --><!doctype html><!DOCTYPE html>",
+        "<p>${}, $19.99, a > b</p>",
+        "<div style=\"{color: red}\"></div>",
+        "<svg viewBox=\"0 0 1 1\"><linearGradient id=\"g\"/><use xlink:href=\"{}\"/><path d=\"M0\" /></svg>",
+        "<math><mi>x</mi><mspace /></math>",
+        "<p>{}{}</p>{}",
+        "<my-element some.attr=\"1\"></my-element>",
+        "<p\n  class=\"a\"\n  id=\"{}\"\n>text</p >",
+    ];
+    let mut out = String::new();
+    for case in cases {
+        writeln!(out, "=== {case}").unwrap();
+        out.push_str(&ok(case));
+    }
+    insta::assert_snapshot!(out);
+}
+
+#[test]
+fn rejected() {
+    let cases = [
+        // E0620
+        "<p>text",
+        "<div><p>text</div>",
+        "<param name=\"x\">",
+        "<ul><li>a",
+        // E0621
+        "<div><p></div></p>",
+        // E0622
+        "text</span>",
+        // E0623
+        "<br></br>",
+        // E0624
+        "<div />",
+        // E0625
+        "<UserCard user=\"{}\"></UserCard>",
+        // E0626
+        "<DIV>x</DIV>",
+        "<div>x</DIV>",
+        // E0627
+        "a < b",
+        "<p>1 <= 2</p>",
+        "<?xml?>",
+        // E0628, E0629
+        "<!-- never closed",
+        "<!--> -->",
+        "<!-- a <!-- b -->",
+        // E0630
+        "<p class=\"a\" id=\"b\" CLASS=\"c\"></p>",
+        // E0631
+        "<p class=\"a {} b></p>",
+        // E0632
+        "<p class={}></p>",
+        "<p class=btn-{}></p>",
+        // E0633
+        "<{}>x</{}>",
+        "<div{}></div>",
+        // E0634
+        "<input {}>",
+        "<div data-{}=\"x\"></div>",
+        // E0635, E0636
+        "<script>let x = {};</script>",
+        "<style>p { color: {}; }</style>",
+        // E0637, E0638
+        "<button onclick=\"go({})\">x</button>",
+        "<p style=\"color: {}\"></p>",
+        // E0639
+        "<!-- {} -->",
+        "<!doctype {}>",
+        // E0640, E0641, E0642
+        "<img srcset=\"{} 2x\">",
+        "<a ping=\"{}\">x</a>",
+        "<iframe srcdoc=\"{}\"></iframe>",
+        "<meta http-equiv=\"{}\">",
+        "<script type=\"{}\"></script>",
+        "<meta name=\"{}\" content=\"x\">",
+        // E0643
+        "<a href=\"java{}\">x</a>",
+        "<a href=\" {}\">x</a>",
+        "<a href=\"{}{}\">x</a>",
+        "<a href=\"{}-{}\">x</a>",
+        // E0646
+        "<svg><![CDATA[x]]></svg>",
+        // E0647
+        "<div class=\"a\"",
+        "<p>x</p",
+        // E0648
+        "<div \"x\"></div>",
+        "<a href=>x</a>",
+        "<a href=a\"b>x</a>",
+    ];
+    let mut out = String::new();
+    for case in cases {
+        writeln!(out, "=== {case}").unwrap();
+        out.push_str(&err(case));
+    }
+    insta::assert_snapshot!(out);
+}
