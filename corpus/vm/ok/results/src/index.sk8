@@ -1,0 +1,55 @@
+// Results: `ok`, `failure`, `try`, `??`, `.catch`, `match`, and a
+// `Result` inside a `Result`.
+
+import @skate.errors [MissingKey];
+
+type NotFound extends Error = { id: integer };
+constant message = (self: NotFound): string => 'not found';
+
+constant find = (id: integer): Result<string, NotFound> => {
+    fail NotFound({ id }) if (id < 0);
+    return ok('user ' + 'one');
+};
+
+constant twice = (id: integer): Result<string, NotFound> => {
+    constant first = try find(id);
+    constant second = try find(id);
+    return ok(first + second);
+};
+
+constant nested = (inner: boolean): Result<Result<integer, NotFound>, NotFound> => {
+    if (inner) {
+        return ok(failure(NotFound({ id: 1 })));
+    }
+    fail NotFound({ id: 2 });
+};
+
+constant nameOr = (id: integer): string => {
+    constant name = find(id) ?? return 'nobody';
+    return name;
+};
+
+constant describe = (id: integer): string => match (find(id)) {
+    name: string => name,
+    missing: NotFound => 'missing',
+};
+
+export constant main = (): {
+    found: Result<string, NotFound>,
+    lost: Result<string, NotFound>,
+    fallback: string,
+    caught: string,
+    matched: string,
+    inner: Result<Result<integer, NotFound>, NotFound>,
+    outer: Result<Result<integer, NotFound>, NotFound>,
+    lookup: Result<integer, MissingKey>,
+} => ({
+    found: twice(1),
+    lost: twice(-1),
+    fallback: nameOr(-1),
+    caught: find(-2).catch((error) => 'caught'),
+    matched: describe(-3),
+    inner: nested(true),
+    outer: nested(false),
+    lookup: Map({ a: 1 }).lookup('b'),
+});

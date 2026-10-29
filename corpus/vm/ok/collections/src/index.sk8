@@ -1,0 +1,42 @@
+// Arrays, maps and sets: building, reading, writing, looping, equality.
+
+export constant main = (): {
+    total: integer,
+    keys: string,
+    first: integer | null,
+    missing: integer | null,
+    prices: Map<string, decimal>,
+    sameMaps: boolean,
+    tags: Set<string>,
+    sameSets: boolean,
+    grid: integer[][],
+} => {
+    mutable counts = [1, 2, 3];
+    counts[1] = 20;
+    counts[2] += 10;
+    mutable total = 0;
+    for (constant count in counts) {
+        total += count;
+    }
+    mutable prices = Map({ tea: 1.50, cake: 2.25 });
+    prices['tea'] = 1.75;
+    prices['jam'] = 3.00;
+    mutable keys = '';
+    for (constant [name, price] in prices) {
+        keys = keys + name + ';';
+    }
+    constant tags = Set(['b', 'a', 'b']);
+    mutable grid = [[0, 0], [0, 0]];
+    grid[1][0] = 5;
+    return {
+        total,
+        keys,
+        first: counts[0],
+        missing: counts[9],
+        prices,
+        sameMaps: Map([[1, 'one'], [2, 'two']]) == Map([[2, 'two'], [1, 'one']]),
+        tags,
+        sameSets: tags == Set(['a', 'b']),
+        grid,
+    };
+};

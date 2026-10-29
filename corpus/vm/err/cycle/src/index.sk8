@@ -1,0 +1,8 @@
+// A cycle the checker can't see: `first` reads `second` through a
+// function value, and `second` reads `first`. Loading stops, naming both.
+
+constant call = (f: () => integer): integer => f();
+constant first: integer = call(() => second + 1);
+constant second: integer = first + 1;
+
+export constant main = (): integer => first;

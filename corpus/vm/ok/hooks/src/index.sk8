@@ -1,0 +1,70 @@
+// Operator hooks, constraints, `@get`/`@set`/`@iterate`, and required
+// `self` functions dispatched on the value's type.
+
+import @skate.errors [IndexOutOfRange];
+
+type Money = { cents: integer };
+constant @add = (left: Money, right: Money): Money => Money({ cents: left.cents + right.cents });
+constant @multiply = (left: Money, times: integer): Money => Money({ cents: left.cents * times });
+constant @compare = (left: Money, right: Money): 'less' | 'equal' | 'greater' => {
+    if (left.cents < right.cents) {
+        return 'less';
+    }
+    return (left.cents == right.cents) ? 'equal' : 'greater';
+};
+
+type Shelf = { books: string[] };
+constant @get = (
+    self: Shelf,
+    index: integer,
+): Result<string, IndexOutOfRange> => self.books.lookup(index);
+constant @set = (self: mutable Shelf, index: integer, book: string): void => {
+    self.books[index] = book;
+};
+
+type Shape = { area: (self: Self) => integer };
+type Square extends Shape = { side: integer };
+type Rectangle extends Shape = { width: integer, height: integer };
+constant area = (self: Square): integer => self.side * self.side;
+constant area = (self: Rectangle): integer => self.width * self.height;
+
+constant sum = (items: ($Number extends { @add })[], start: $Number): $Number => {
+    mutable total = start;
+    for (constant item in items) {
+        total += item;
+    }
+    return total;
+};
+
+export constant main = (): {
+    money: Money,
+    tripled: Money,
+    cheaper: boolean,
+    numbers: integer,
+    moneys: Money,
+    words: string,
+    shelf: Shelf,
+    first: string | null,
+    areas: integer,
+} => {
+    constant a = Money({ cents: 150 });
+    constant b = Money({ cents: 250 });
+    mutable shelf = Shelf({ books: ['a', 'b'] });
+    shelf[1] = 'c';
+    constant shapes: Shape[] = [Square({ side: 3 }), Rectangle({ width: 2, height: 5 })];
+    mutable areas = 0;
+    for (constant shape in shapes) {
+        areas += shape.area();
+    }
+    return {
+        money: a + b,
+        tripled: 3 * a,
+        cheaper: b > a,
+        numbers: sum([1, 2, 3], 0),
+        moneys: sum([a, b], Money({ cents: 0 })),
+        words: sum(['x', 'y'], ''),
+        shelf,
+        first: shelf[0],
+        areas,
+    };
+};

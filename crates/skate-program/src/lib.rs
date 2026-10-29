@@ -1,0 +1,153 @@
+//! Loads a Skate program and runs its functions.
+//!
+//! [`load`] checks a project, compiles it, verifies the bytecode and
+//! computes the top-level constants once; [`Loaded::session`] runs
+//! functions over the result. `skate serve`, `skate test` and the VM's
+//! tests all go through here.
+
+use skate_bytecode::Code;
+use skate_diagnostics::{Diagnostic, Files, Level};
+use skate_semantics::{Program, Project};
+use skate_vm::{FrozenValue, Limits, NativeTable, Trap, Value, Vm};
+
+/// A program ready to run.
+pub struct Loaded {
+    pub program: Program,
+    pub code: Code,
+    /// The top-level constants, computed and frozen.
+    pub globals: Vec<FrozenValue>,
+    pub natives: NativeTable,
+}
+
+#[derive(Debug)]
+pub enum LoadError {
+    /// The project has errors.
+    Diagnostics {
+        diagnostics: Vec<Diagnostic>,
+        files: Files,
+    },
+    /// The compiler produced bytecode that doesn't verify: a bug.
+    Compiler(skate_bytecode::VerifyError),
+    /// Computing the top-level constants stopped.
+    Trap(Trap),
+    /// The project couldn't be read.
+    Io(String),
+}
+
+impl std::fmt::Display for LoadError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            LoadError::Diagnostics { diagnostics, files } => {
+                write!(
+                    f,
+                    "{}",
+                    skate_diagnostics::render_human(diagnostics, files, false)
+                )
+            }
+            LoadError::Compiler(error) => write!(f, "{error}"),
+            LoadError::Trap(trap) => write!(f, "{trap}"),
+            LoadError::Io(message) => write!(f, "{message}"),
+        }
+    }
+}
+
+/// Loads a project with the language's own natives.
+pub fn load(project: &Project) -> Result<Loaded, LoadError> {
+    load_with(project, NativeTable::new(), Limits::default())
+}
+
+/// Loads a project with these natives, computing the constants under
+/// these limits.
+pub fn load_with(
+    project: &Project,
+    natives: NativeTable,
+    limits: Limits,
+) -> Result<Loaded, LoadError> {
+    load_with_options(project, natives, limits, &skate_compile::Options::default())
+}
+
+/// `load_with`, compiling with these options (to measure what an
+/// optimisation does).
+pub fn load_with_options(
+    project: &Project,
+    natives: NativeTable,
+    limits: Limits,
+    options: &skate_compile::Options,
+) -> Result<Loaded, LoadError> {
+    let program = Program::load(project).map_err(LoadError::Io)?;
+    let analysis = skate_semantics::analyze(&program);
+    let errors: Vec<Diagnostic> = analysis
+        .diagnostics
+        .iter()
+        .filter(|d| d.level == Level::Error)
+        .cloned()
+        .collect();
+    if !errors.is_empty() {
+        return Err(LoadError::Diagnostics {
+            diagnostics: errors,
+            files: program.files.clone(),
+        });
+    }
+    let code = skate_compile::compile(&program, &analysis, options);
+    skate_bytecode::verify(&code).map_err(LoadError::Compiler)?;
+    let values = Vm::loading(&code, &natives, limits)
+        .compute_globals()
+        .map_err(LoadError::Trap)?;
+    let globals = values
+        .iter()
+        .map(FrozenValue::freeze)
+        .collect::<Result<_, _>>()
+        .map_err(LoadError::Trap)?;
+    Ok(Loaded {
+        program,
+        code,
+        globals,
+        natives,
+    })
+}
+
+impl Loaded {
+    /// A top-level function of a file, by the file's import path
+    /// (`index`, `lib.users`) and the function's name.
+    pub fn function(&self, module: &str, name: &str) -> Option<u32> {
+        let info = self.program.infos.iter().find(|i| i.module == module)?;
+        let file_name = &self.program.files.get(info.id).name;
+        let file = self.code.files.iter().position(|f| f == file_name)? as u32;
+        self.code
+            .functions
+            .iter()
+            .position(|f| f.file == file && f.name == name)
+            .map(|i| i as u32)
+    }
+
+    /// A top-level function of the entrypoint (`src/index.sk8`).
+    pub fn entry_function(&self, name: &str) -> Option<u32> {
+        let entry = self.program.entrypoint?;
+        let module = self.program.info(entry).module.clone();
+        self.function(&module, name)
+    }
+
+    /// A VM over the loaded program, for one request, test file or run.
+    pub fn session(&self, limits: Limits) -> Session<'_> {
+        Session {
+            vm: Vm::session(&self.code, &self.natives, &self.globals, limits),
+            code: &self.code,
+        }
+    }
+}
+
+pub struct Session<'l> {
+    vm: Vm<'l>,
+    code: &'l Code,
+}
+
+impl Session<'_> {
+    pub fn call(&mut self, function: u32, args: Vec<Value>) -> Result<Value, Trap> {
+        self.vm.call(function, args)
+    }
+
+    /// A value as Skate would write it.
+    pub fn render(&self, value: &Value) -> String {
+        skate_vm::render(self.code, value)
+    }
+}

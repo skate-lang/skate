@@ -1,0 +1,15 @@
+// Field reads, on the static type and on a subtype.
+type Point = { x: integer, y: integer };
+type Labelled extends Point = { label: string };
+export constant main = (): integer => {
+    constant points: Point[] = [Point({ x: 1, y: 2 }), Labelled({ x: 3, y: 4, label: 'a' })];
+    mutable total = 0;
+    mutable i = 0;
+    while (i < 100_000) {
+        for (constant point in points) {
+            total += point.x + point.y;
+        }
+        i += 1;
+    }
+    return total;
+};

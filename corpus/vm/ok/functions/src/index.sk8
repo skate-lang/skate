@@ -1,0 +1,26 @@
+// Calls, recursion, closures that capture, and functions as values.
+
+constant fib = (n: integer): integer => (n < 2) ? n : fib(n - 1) + fib(n - 2);
+
+constant apply = (f: (value: integer) => integer, value: integer): integer => f(value);
+
+constant adder = (
+    by: integer,
+): (value: integer) => integer => (value: integer): integer => value + by;
+
+constant countDown = (n: integer): integer => {
+    if (n == 0) {
+        return 0;
+    }
+    return countDown(n - 1);
+};
+
+export constant main = (): { fib: integer, applied: integer, deep: integer, named: integer } => {
+    constant addTen = adder(10);
+    return {
+        fib: fib(20),
+        applied: apply(addTen, 5),
+        deep: countDown(5000),
+        named: apply(fib, 10),
+    };
+};

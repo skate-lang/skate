@@ -1,0 +1,41 @@
+// Records, subtypes, `is` and `match`, and changing parts of values.
+
+type Person = { name: string };
+type Admin extends Person = { level: integer };
+type Team = { lead: Person, members: Person[] };
+type Status = 'active' | 'away';
+
+constant describe = (person: Person): string => match (person) {
+    admin: Admin => admin.name + ' (admin)',
+    else => person.name,
+};
+
+constant label = (status: Status): string => match (status) {
+    'active' => 'here',
+    'away' => 'gone',
+};
+
+export constant main = (): {
+    first: string,
+    second: string,
+    team: Team,
+    copy: Team,
+    same: boolean,
+    status: string,
+} => {
+    constant ada = Admin({ name: 'Ada', level: 3 });
+    // Still an Admin underneath.
+    constant person: Person = ada;
+    mutable team = Team({ lead: person, members: [Person({ name: 'Bo' })] });
+    constant copy = team;
+    team.members[0].name = 'Bea';
+    team.lead = Person({ name: 'Cy' });
+    return {
+        first: describe(person),
+        second: describe(team.lead),
+        team,
+        copy,
+        same: copy == team,
+        status: label('away'),
+    };
+};

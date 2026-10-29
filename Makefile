@@ -12,6 +12,7 @@
 #   make bench [STACKS=php] [DURATION=10s] ...
 #                                    runs the web benchmarks (see bench/README.md)
 #   make bench-checker [FILES=300]   times skate check on a generated project
+#   make bench-vm                    runs the VM benchmarks (crates/skate-program/benches)
 
 PREFIX ?= /usr/local
 # Expand a leading ~ here: shells don't always expand it in PREFIX=~/...
@@ -20,7 +21,7 @@ BINDIR := $(patsubst ~%,$(HOME)%,$(PREFIX))/bin
 # Every crate with a src/main.rs is a program to install.
 PROGRAMS := $(patsubst crates/%/src/main.rs,%,$(wildcard crates/*/src/main.rs))
 
-.PHONY: build install uninstall hooks zed-dev bench bench-checker
+.PHONY: build install uninstall hooks zed-dev bench bench-checker bench-vm
 
 build:
 	cargo build --release
@@ -57,3 +58,6 @@ bench:
 # Reads FILES and RUNS from the environment (see bench/checker.py).
 bench-checker:
 	python3 bench/checker.py
+
+bench-vm:
+	cargo bench -p skate-program --bench vm

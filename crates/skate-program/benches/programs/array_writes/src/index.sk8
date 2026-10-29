@@ -1,0 +1,11 @@
+// Writing into an array in a loop: in place when the array is unique,
+// a copy per write when it isn't (compare with moves off).
+export constant main = (): integer => {
+    mutable items = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+    mutable i = 0;
+    while (i < 100_000) {
+        items[i % 10] = i;
+        i += 1;
+    }
+    return items[3] ?? 0;
+};

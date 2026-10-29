@@ -1,0 +1,34 @@
+// Arithmetic on every kind of number, and conversions.
+
+import @skate.errors [OutOfRange];
+
+export constant main = (): {
+    sum: integer,
+    half: decimal,
+    price: decimal,
+    ratio: float,
+    small: u8,
+    widened: decimal,
+    narrowed: Result<u8, OutOfRange>,
+    tooBig: Result<u8, OutOfRange>,
+    big: s128,
+    remainder: integer,
+    negative: integer,
+} => {
+    constant count = 7;
+    constant small: u8 = 200;
+    constant next: u8 = small + 55;
+    return {
+        sum: count + 3 * 2,
+        half: count / 2,
+        price: 19.99 * 3.0,
+        ratio: 1.5 * 2.0,
+        small: next,
+        widened: decimal(count),
+        narrowed: u8(count),
+        tooBig: u8(count * 100),
+        big: s128(count) * s128(1_000_000_000_000),
+        remainder: 17 % 5,
+        negative: -count,
+    };
+};

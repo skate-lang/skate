@@ -1,0 +1,9 @@
+// A top-level `try` that fails stops the load with the error.
+
+type Missing extends Error = { name: string };
+constant message = (self: Missing): string => 'missing';
+
+constant find = (name: string): Result<integer, Missing> => failure(Missing({ name }));
+constant port = try find('port');
+
+export constant main = (): integer => port;
