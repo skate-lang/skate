@@ -9,8 +9,8 @@ error[E0326]: `Plain` isn't an error type
 7 │ constant bad: Result<integer, Plain> = ok(1);
   │               ━━━━━━━━━━━━━━━━━━━━━━ `Plain` doesn't extend `Error`
   │
-  ├ note: A `Result`'s failure is a value of an error type: one that extends the built-in `Error`, so it has a `message`.
-  ╰ help: declare it as an error type, `type Plain extends Error = { … };` with a `message` `self` function, or use `SimpleError` from `@skate.errors`
+  ├ note: A `Result`'s failure holds a value of an error type: one that extends the built-in `Error`, so it has a `message`.
+  ╰ help: make `Plain` an error type: `type Plain extends Error = { … };` with a `message` `self` function, or use `SimpleError` from `@skate.errors`
 
 error[E0517]: expected `Result<integer, NotFound>`, found a value that isn't wrapped
   ╭▸ src/index.sk8:9:61
@@ -109,5 +109,22 @@ error[E0304]: expected `NotFound`, found `Plain`
    │
 35 │ constant failsWith = (id: integer): Result<integer, NotFound> => failure(Plain({ id }));
    │                                                                          ━━━━━━━━━━━━━ this is `Plain`
+   │
+   ╰ help: make this a `NotFound`, or change the type that's expected
+
+error[E0326]: `string` isn't an error type
+   ╭▸ src/index.sk8:36:19
+   │
+36 │ constant textual: Result<integer, string> = ok(1);
+   │                   ━━━━━━━━━━━━━━━━━━━━━━━ `string` doesn't extend `Error`
+   │
+   ├ note: A `Result`'s failure holds a value of an error type: one that extends the built-in `Error`, so it has a `message`.
+   ╰ help: use an error type here, such as `SimpleError` from `@skate.errors`: `Result<integer, SimpleError>`
+
+error[E0304]: expected `NotFound`, found `string`
+   ╭▸ src/index.sk8:37:67
+   │
+37 │ constant failsWithText = (): Result<integer, NotFound> => failure('no');
+   │                                                                   ━━━━ this is `string`
    │
    ╰ help: make this a `NotFound`, or change the type that's expected

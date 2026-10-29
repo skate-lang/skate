@@ -623,12 +623,16 @@ impl Signatures {
             "Result" => {
                 if let Some(bad) = self.not_an_error(args[1]) {
                     let shown = self.types.display(bad);
-                    analysis.diagnostics.push(
-                        Diagnostic::error("E0326", format!("`{shown}` isn't an error type"))
-                            .primary(span(file, trimmed_range(node)), format!("`{shown}` doesn't extend `Error`"))
-                            .note("A `Result`'s failure is a value of an error type: one that extends the built-in `Error`, so it has a `message`.")
-                            .help(format!("declare it as an error type, `type {shown} extends Error = {{ … }};` with a `message` `self` function, or use `SimpleError` from `@skate.errors`")),
-                    );
+                    let value = self.types.display(args[0]);
+                    analysis
+                        .diagnostics
+                        .push(crate::check_errors::not_an_error_type(
+                            file,
+                            trimmed_range(node),
+                            &shown,
+                            self.can_extend_error(bad),
+                            &format!("Result<{value}, SimpleError>"),
+                        ));
                     return self.types.error;
                 }
                 self.types.intern(TypeKind::Result(args[0], args[1]))
@@ -699,6 +703,15 @@ impl Signatures {
                 TypeKind::Error | TypeKind::Never | TypeKind::Param(_) => false,
                 _ => true,
             })
+    }
+
+    /// Whether a type that isn't an error type could be made one: a
+    /// declared record type.
+    pub fn can_extend_error(&self, ty: TypeId) -> bool {
+        match self.types.kind(ty) {
+            TypeKind::Named(decl, _) => !self.types.decl(*decl).native,
+            _ => false,
+        }
     }
 }
 

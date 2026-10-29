@@ -134,12 +134,14 @@ impl Checker<'_> {
         if let Some(bad) = self.sig.not_an_error(ty) {
             let file = self.file();
             let shown = self.sig.types.display(bad);
-            self.analysis.diagnostics.push(
-                skate_diagnostics::Diagnostic::error("E0326", format!("`{shown}` isn't an error type"))
-                    .primary(crate::collect::span(file, trimmed_range(node)), format!("`{shown}` doesn't extend `Error`"))
-                    .note("A failure holds a value of an error type: one that extends the built-in `Error`, so it has a `message`.")
-                    .help("use a type that extends `Error`, or `SimpleError({ description: '…' })` from `@skate.errors`"),
-            );
+            let named = self.sig.can_extend_error(bad);
+            self.analysis.diagnostics.push(errors::not_an_error_type(
+                file,
+                trimmed_range(node),
+                &shown,
+                named,
+                "SimpleError({ description: '…' })",
+            ));
             return false;
         }
         true

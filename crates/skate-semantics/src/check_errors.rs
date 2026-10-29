@@ -1005,6 +1005,30 @@ pub(crate) fn unknown_member(
     ))
 }
 
+/// E0326: a type used for a failure that isn't an error type. `named`
+/// when it's a record type of the project, which can be made one;
+/// otherwise `example` shows an error type in its place.
+pub(crate) fn not_an_error_type(
+    file: FileId,
+    at: Range<usize>,
+    shown: &str,
+    named: bool,
+    example: &str,
+) -> Diagnostic {
+    let diagnostic = Diagnostic::error("E0326", format!("`{shown}` isn't an error type"))
+        .primary(span(file, at), format!("`{shown}` doesn't extend `Error`"))
+        .note("A `Result`'s failure holds a value of an error type: one that extends the built-in `Error`, so it has a `message`.");
+    if named {
+        diagnostic.help(format!(
+            "make `{shown}` an error type: `type {shown} extends Error = {{ … }};` with a `message` `self` function, or use `SimpleError` from `@skate.errors`"
+        ))
+    } else {
+        diagnostic.help(format!(
+            "use an error type here, such as `SimpleError` from `@skate.errors`: `{example}`"
+        ))
+    }
+}
+
 /// E0409: a `self` function or associated function that isn't exported.
 pub(crate) fn not_exported(
     file: FileId,
