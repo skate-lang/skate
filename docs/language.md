@@ -291,6 +291,7 @@ export constant main = (request: Request, output: Output): void => {
 - **Workers:** a pool of OS threads, a bounded queue (503 when full), and per-request limits on time and memory. The limits belong to a *run*, not to HTTP: the same ones bound a request, a test and computing the top-level constants at load. **The memory limit counts live Skate data** (the values the run has made and still holds), not the process's memory: a database's own memory and the server's buffers aren't in it.
 - **Production by default; `--dev` opts in** to development behaviour. In production, the server reloads on SIGHUP: requests in flight finish on the old code, and a failed reload keeps the old version.
 - **Errors to responses:** the standard abstract **`HttpError`** requires a `status`. The app's own `errorResponse(error)` maps an `HttpError` to its status and anything else to 500, with details and the error return trace only in `--dev`.
+- **When a request goes wrong** (a panic, a failure passed to `panic`, a limit, or `main` not sending), the log gets the whole story with a short reference, and the client a 500. In production the 500 says only `Internal Server Error (ref 7f3a9c)`; with `--dev` it shows the details: an HTML page for a browser (the message, the code around it, the stack and the error return trace) and JSON for anything else. An HTML template's blocked URL is a warning in the log.
 - **Routes** follow the URL Pattern API (`:id`, `*`, `{/:slug}?`). Route tables are static.
 
 ## 14. Concurrency

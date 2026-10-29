@@ -31,7 +31,12 @@ struct Server {
 
 /// Starts `skate serve` on the project and waits until it listens.
 fn start(dir: &Path) -> Server {
+    start_with(dir, &[])
+}
+
+fn start_with(dir: &Path, flags: &[&str]) -> Server {
     let mut child = Command::new(env!("CARGO_BIN_EXE_skate-serve"))
+        .args(flags)
         .arg(dir)
         .stderr(Stdio::piped())
         .spawn()
@@ -68,7 +73,13 @@ impl Server {
     }
 
     fn get(&self, target: &str) -> (u16, String) {
-        let request = format!("GET {target} HTTP/1.1\r\nHost: test\r\nConnection: close\r\n\r\n");
+        self.get_with(target, "")
+    }
+
+    /// A GET with extra header lines (each ending in `\r\n`).
+    fn get_with(&self, target: &str, headers: &str) -> (u16, String) {
+        let request =
+            format!("GET {target} HTTP/1.1\r\nHost: test\r\n{headers}Connection: close\r\n\r\n");
         let mut response = String::new();
         if let Some(address) = self.address.strip_prefix("http://") {
             let mut stream = std::net::TcpStream::connect(address).unwrap();
@@ -237,10 +248,10 @@ fn main_answers_each_request() {
     assert_eq!(server.get("/broken").0, 500);
     let log = server.log();
     assert!(
-        log.contains("GET /silent: `main` returned without sending a response"),
+        log.contains("`main` returned without sending a response"),
         "{log}"
     );
-    assert!(log.contains("GET /broken stopped:"), "{log}");
+    assert!(log.contains("GET /broken failed (ref "), "{log}");
     assert!(log.contains("the handler broke"), "{log}");
     assert!(log.contains("at main (src/index.sk8:"), "{log}");
     server.stop();
@@ -261,4 +272,140 @@ fn refuses_to_start_without_a_main_to_call() {
         stderr.contains("`main` is `(path: string): string`"),
         "{stderr}"
     );
+}
+
+const ERRORS: &str = "import @skate.http [Request, Response, Output];
+import @skate.html [html];
+import @skate.errors [SimpleError];
+
+constant find = (id: string): Result<string, SimpleError> =>
+    failure(SimpleError({ description: `no user <{id}>` }));
+constant load = (id: string): Result<string, SimpleError> => {
+    constant user = try find(id);
+    return ok(user);
+};
+
+export constant main = (request: Request, output: Output): void => {
+    match (request.path) {
+        '/panic' => {
+            panic('the handler broke');
+        },
+        '/failure' => {
+            constant user = load('7') ?? panic('no user to show');
+            output.send(Response.json(user));
+        },
+        '/late' => {
+            output.send(Response.status(204));
+            panic('after sending');
+        },
+        '/link' => {
+            output.send(Response.html(html`<a href=\"{request.query['to'] ?? ''}\">go</a>`));
+        },
+        else => {
+            output.send(Response.notFound());
+        },
+    }
+};
+";
+
+/// The `(ref …)` in a body or log line.
+fn reference(text: &str) -> &str {
+    let start = text.find("(ref ").expect("a reference") + 5;
+    &text[start..start + 6]
+}
+
+#[test]
+fn production_errors_show_only_a_reference() {
+    let dir = tempfile::tempdir().unwrap();
+    project(dir.path(), "[server]\naddress = '127.0.0.1:0'\n", ERRORS);
+    let server = start(dir.path());
+    let (status, body) = server.get_with("/failure", "Accept: text/html\r\n");
+    assert_eq!(status, 500);
+    assert!(body.starts_with("Internal Server Error (ref "), "{body}");
+    assert!(!body.contains("no user"), "{body}");
+    let log = server.log();
+    let line = format!("GET /failure failed (ref {})", reference(&body));
+    assert!(log.contains(&line), "{log}");
+    // The whole story is in the log: the panic, its cause, the trace.
+    assert!(log.contains("no user to show"), "{log}");
+    assert!(log.contains("failed at find (src/index.sk8:6:5)"), "{log}");
+    assert!(
+        log.contains("passed on at load (src/index.sk8:8:21)"),
+        "{log}"
+    );
+
+    // After the response went out, there's only the log.
+    assert_eq!(server.get("/late").0, 204);
+    assert!(
+        server.log().contains("GET /late failed (ref ")
+            && server.log().contains("after its response was sent"),
+        "{}",
+        server.log()
+    );
+
+    // A blocked URL is a warning in the log; the page has the inert URL.
+    let (status, body) = server.get("/link?to=javascript:alert(1)");
+    assert_eq!(
+        (status, body.as_str()),
+        (200, "<a href=\"about:invalid#blocked\">go</a>")
+    );
+    assert!(
+        server.log().contains(
+            "warning: blocked a URL in `href` at src/index.sk8:26:54 (in `main`): \"javascript:alert(1)\""
+        ),
+        "{}",
+        server.log()
+    );
+    server.stop();
+}
+
+#[test]
+fn development_errors_show_the_details() {
+    let dir = tempfile::tempdir().unwrap();
+    project(dir.path(), "[server]\naddress = '127.0.0.1:0'\n", ERRORS);
+    let server = start_with(dir.path(), &["--dev"]);
+
+    // A browser gets a page: the message, the code, the traces.
+    let (status, page) = server.get_with("/failure", "Accept: text/html,*/*\r\n");
+    assert_eq!(status, 500);
+    assert!(page.starts_with("<!doctype html>"), "{page}");
+    assert!(
+        page.contains("<p class=\"message\">no user to show</p>"),
+        "{page}"
+    );
+    assert!(page.contains("<h2>Failure: SimpleError</h2>"), "{page}");
+    // Values are escaped like any HTML hole.
+    assert!(page.contains("no user &lt;7&gt;"), "{page}");
+    assert!(page.contains("<h3>Error return trace</h3>"), "{page}");
+    assert!(
+        page.contains("<li><code>load</code> src/index.sk8:8:21</li>"),
+        "{page}"
+    );
+    assert!(page.contains("<span class=\"here\">  18 │"), "{page}");
+
+    // Anything else gets JSON, in the shape `skate test` uses.
+    let (status, body) = server.get("/panic");
+    assert_eq!(status, 500);
+    let json: serde_json::Value = serde_json::from_str(&body).unwrap();
+    assert_eq!(json["problem"]["kind"], "Panic");
+    assert_eq!(json["problem"]["message"], "the handler broke");
+    assert_eq!(json["problem"]["stack"][0]["function"], "main");
+    assert_eq!(json["request"], "GET /panic");
+    let log = server.log();
+    let line = format!(
+        "GET /panic failed (ref {})",
+        json["reference"].as_str().unwrap()
+    );
+    assert!(log.contains(&line), "{log}");
+    server.stop();
+}
+
+#[test]
+fn development_mode_on_a_public_address_warns() {
+    let dir = tempfile::tempdir().unwrap();
+    project(dir.path(), "[server]\naddress = '0.0.0.0:0'\n", INDEX);
+    let server = start_with(dir.path(), &["--dev"]);
+    let log = server.stop();
+    assert!(log.contains("warning: --dev on 0.0.0.0:"), "{log}");
+    assert!(log.contains(", development)"), "{log}");
 }

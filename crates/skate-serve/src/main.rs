@@ -1,5 +1,7 @@
 //! The `skate serve` program: runs a project as a web server.
 
+mod problem;
+
 use std::cell::RefCell;
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -14,6 +16,8 @@ use skate_runtime::{Current, Handler, Reply, Request, Response, Settings};
 use skate_semantics::Project;
 use skate_std::http::Sent;
 use skate_vm::Limits;
+
+use problem::Problem;
 
 #[global_allocator]
 static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
@@ -109,6 +113,7 @@ fn main() -> ExitCode {
             memory: usize::try_from(config.limits.memory).ok(),
             ..Limits::default()
         },
+        dev: args.dev,
     };
     let workers = match config.server.workers {
         skate_config::Workers::Fixed(count) => format!("{count} workers"),
@@ -128,6 +133,14 @@ fn main() -> ExitCode {
     };
     let served = skate_runtime::serve(settings, Current::new(Box::new(handler)), stop(), |bound| {
         eprintln!("skate serve: listening on {bound} ({workers}, {mode})");
+        if let skate_runtime::Bound::Tcp(address) = bound
+            && args.dev
+            && !address.ip().is_loopback()
+        {
+            eprintln!(
+                "skate serve: warning: --dev on {address}, which isn't only this machine: error pages show source code and values to anyone who can connect"
+            );
+        }
     });
     match served {
         Ok(()) => {
@@ -166,6 +179,8 @@ struct Program {
     main: u32,
     /// Each request's limits.
     limits: Limits,
+    /// Detailed error responses.
+    dev: bool,
 }
 
 impl Handler for Program {
@@ -189,14 +204,32 @@ impl Handler for Program {
             });
         })));
         let result = session.call(self.main, vec![value, output]);
-        let what = format!("{} {}", request.method, request.target);
-        if let Err(trap) = result {
-            eprintln!("skate serve: {what} stopped:\n{trap}");
-        } else if !reply.borrow().sent() {
-            eprintln!("skate serve: {what}: `main` returned without sending a response");
+        for blocked in session.take_blocked_urls() {
+            let at = &blocked.at;
+            eprintln!(
+                "skate serve: {} {}: warning: blocked a URL in `{}` at {}:{}:{} (in `{}`): {:?}",
+                request.method,
+                request.target,
+                blocked.attribute,
+                at.file,
+                at.line,
+                at.column,
+                at.function,
+                blocked.value
+            );
         }
-        reply
-            .borrow_mut()
-            .send(Response::text(500, "Internal Server Error\n"));
+        let sent = reply.borrow().sent();
+        let problem = match result {
+            Err(trap) => Problem::Stopped(trap),
+            Ok(_) if !sent => Problem::NotSent,
+            Ok(_) => return,
+        };
+        let reference = problem::reference();
+        problem::log(&request, &problem, &reference, sent);
+        if !sent {
+            let response =
+                problem::response(&request, &problem, &reference, self.dev, &self.loaded);
+            reply.borrow_mut().send(response);
+        }
     }
 }
