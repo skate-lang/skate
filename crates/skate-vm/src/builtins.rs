@@ -39,7 +39,15 @@ fn template_join(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
             text => joined.push_text(text.as_str()),
         }
     }
-    Ok(Value::template(joined))
+    Ok(finished(joined))
+}
+
+/// A template, or its text once it has no placeholders.
+fn finished(template: Template) -> Value {
+    match template.finish() {
+        Some(text) => Value::str(text),
+        None => Value::template(template),
+    }
 }
 
 fn wrong(what: &str) -> Trap {

@@ -346,14 +346,18 @@ pub enum ExprKind {
     /// second (`?? fail`, `.catch`): if it failed, its error return
     /// trace starts with the handled failure's.
     ContinueTrace(Box<Expr>, Box<Expr>),
-    /// A text template with open placeholders, in order: its text, the
+    /// A template with open placeholders, in order: its text, the
     /// values of its holes (each a `string`, or a template whose
     /// placeholders it takes on) and its placeholders.
     Template(Vec<TemplatePart>),
     /// `template.render({ … })` or `.fill({ … })`: these placeholders
-    /// filled, each with a `string`. A `string` when none are left open,
-    /// otherwise the template with the rest.
-    Render(Box<Expr>, Vec<(String, Expr)>),
+    /// filled. A `string` (or `Html`) when none are left open, otherwise
+    /// the template with the rest.
+    Render(Box<Expr>, Vec<Filling>),
+    /// A value written in an HTML template's slot, escaped for where the
+    /// slot is: a `string`, or for a whole attribute a `boolean` or
+    /// `null`. Gives the HTML text.
+    Escape(Box<Expr>, Slot),
     /// A place control never reaches: the fallback of an exhaustive
     /// `match`.
     Unreachable,
@@ -362,15 +366,27 @@ pub enum ExprKind {
     Error,
 }
 
-/// A part of a text template with open placeholders.
+/// A part of a template with open placeholders.
 #[derive(Debug, Clone)]
 pub enum TemplatePart {
     Text(String),
     /// A `string`, or another template (its placeholders become this
     /// one's).
     Value(Expr),
-    Placeholder(String),
+    /// A placeholder; in an HTML template, with where it is.
+    Placeholder(String, Option<Slot>),
 }
+
+/// A placeholder's value in `render`/`fill`: shown as text (a `string`;
+/// for HTML, also a `boolean` or `null`), or `Html` inserted as markup.
+#[derive(Debug, Clone)]
+pub struct Filling {
+    pub name: String,
+    pub value: Expr,
+    pub markup: bool,
+}
+
+pub use skate_html::Slot;
 
 /// What a type test checks.
 #[derive(Debug, Clone)]
@@ -569,6 +585,23 @@ impl Printer<'_> {
                 self.expr(index, depth);
                 self.out.push(']');
             }
+        }
+    }
+
+    /// Where an HTML value goes: ` @attribute`, or with a whole
+    /// attribute ` @attribute whole " disabled"`.
+    fn slot(&mut self, slot: &Slot) {
+        let context = match slot.context {
+            skate_html::Context::Text => "text",
+            skate_html::Context::EscapableText => "escapable_text",
+            skate_html::Context::Attribute => "attribute",
+            skate_html::Context::UrlWhole => "url",
+            skate_html::Context::UrlPath => "url_path",
+            skate_html::Context::UrlQuery => "url_query",
+        };
+        let _ = write!(self.out, " @{context}");
+        if let Some(whole) = &slot.whole {
+            let _ = write!(self.out, " whole {:?}", whole.bare);
         }
     }
 
@@ -771,8 +804,11 @@ impl Printer<'_> {
                             let _ = write!(self.out, "{text:?}");
                         }
                         TemplatePart::Value(value) => self.expr(value, depth),
-                        TemplatePart::Placeholder(name) => {
+                        TemplatePart::Placeholder(name, slot) => {
                             let _ = write!(self.out, "${name}");
+                            if let Some(slot) = slot {
+                                self.slot(slot);
+                            }
                         }
                     }
                 }
@@ -781,10 +817,17 @@ impl Printer<'_> {
             ExprKind::Render(template, values) => {
                 self.out.push_str("render(");
                 self.expr(template, depth);
-                for (name, value) in values {
-                    let _ = write!(self.out, ", {name}: ");
-                    self.expr(value, depth);
+                for filling in values {
+                    let markup = if filling.markup { " markup" } else { "" };
+                    let _ = write!(self.out, ", {}:{markup} ", filling.name);
+                    self.expr(&filling.value, depth);
                 }
+                self.out.push(')');
+            }
+            ExprKind::Escape(value, slot) => {
+                self.out.push_str("escape(");
+                self.expr(value, depth);
+                self.slot(slot);
                 self.out.push(')');
             }
             ExprKind::ContinueTrace(value, from) => {

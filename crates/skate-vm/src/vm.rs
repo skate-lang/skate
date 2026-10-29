@@ -14,7 +14,8 @@ use std::time::{Duration, Instant};
 use indexmap::{IndexMap, IndexSet};
 use rust_decimal::Decimal;
 use rust_decimal::prelude::ToPrimitive;
-use skate_bytecode::{CmpOp, Code, Constant, Kind, Op, Reg, Width};
+use skate_bytecode::{CmpOp, Code, Constant, Kind, Op, Reg, SlotId, Width};
+use skate_html::Fill;
 
 use crate::frozen::FrozenValue;
 use crate::heap;
@@ -1037,20 +1038,28 @@ impl<'c> Vm<'c> {
                     self.check_memory()?;
                 }
                 Op::TemplateNew { d } => reg!(d) = Value::template(Template::default()),
-                Op::TemplateText { d, k } | Op::TemplateSlot { d, k } => {
+                Op::TemplateText { d, k } => {
+                    let text = self.constant((f.consts.start + u32::from(k.0)) as usize);
+                    template_add(&mut reg!(d), text.as_str(), None);
+                }
+                Op::TemplateSlot { d, k, s } => {
                     let name = self.constant((f.consts.start + u32::from(k.0)) as usize);
-                    let slot = matches!(op, Op::TemplateSlot { .. });
-                    template_add(&mut reg!(d), name.as_str(), slot);
+                    template_add(&mut reg!(d), name.as_str(), Some(s));
                 }
                 Op::TemplateAppend { d, a } => {
                     let part = reg!(a).clone();
                     template_append(&mut reg!(d), &part);
                     self.check_memory()?;
                 }
-                Op::TemplateFill { t, k, v } => {
+                Op::TemplateFill { t, k, v } | Op::TemplateFillMarkup { t, k, v } => {
                     let name = self.constant((f.consts.start + u32::from(k.0)) as usize);
-                    let text = reg!(v).clone();
-                    template_fill(&mut reg!(t), name.as_str(), text.as_str());
+                    let value = reg!(v).clone();
+                    let markup = matches!(op, Op::TemplateFillMarkup { .. });
+                    template_fill(self.code, &mut reg!(t), name.as_str(), &value, markup);
+                    self.check_memory()?;
+                }
+                Op::Escape { d, a, s } => {
+                    reg!(d) = escape(self.code, &reg!(a), s);
                     self.check_memory()?;
                 }
                 Op::TemplateFinish { d, a } => reg!(d) = template_finish(&reg!(a))?,
@@ -1251,13 +1260,14 @@ fn to_text(value: &Value, w: Width) -> Value {
 }
 
 #[inline(never)]
-fn template_add(target: &mut Value, text: &str, placeholder: bool) {
+fn template_add(target: &mut Value, text: &str, placeholder: Option<SlotId>) {
     if let Value::Template(template) = target {
         let mut template = heap::edit(template);
-        if placeholder {
-            template.pieces.push(Piece::Placeholder(text.to_string()));
-        } else {
-            template.push_text(text);
+        match placeholder {
+            Some(slot) => template
+                .pieces
+                .push(Piece::Placeholder(text.to_string(), slot)),
+            None => template.push_text(text),
         }
     }
 }
@@ -1282,10 +1292,35 @@ fn template_append(target: &mut Value, part: &Value) {
 }
 
 #[inline(never)]
-fn template_fill(target: &mut Value, name: &str, text: &str) {
+fn template_fill(code: &Code, target: &mut Value, name: &str, value: &Value, markup: bool) {
     if let Value::Template(template) = target {
-        heap::edit(template).fill(name, text);
+        heap::edit(template).fill(name, |slot, out| {
+            if markup || slot == SlotId::NONE {
+                out.push_str(value.as_str());
+            } else {
+                write_slot(code, slot, value, out);
+            }
+        });
     }
+}
+
+/// A value written in an HTML template's slot, escaped for it.
+#[inline(never)]
+fn escape(code: &Code, value: &Value, slot: SlotId) -> Value {
+    let mut out = String::new();
+    write_slot(code, slot, value, &mut out);
+    Value::str(out)
+}
+
+fn write_slot(code: &Code, slot: SlotId, value: &Value, out: &mut String) {
+    let fill = match value {
+        Value::Bool(value) => Fill::Bool(*value),
+        Value::Null => Fill::Null,
+        other => Fill::Text(other.as_str()),
+    };
+    // A blocked URL is written as `about:invalid#blocked`. Logging it
+    // waits for the request log.
+    let _ = code.slots[usize::from(slot.0)].write(fill, out);
 }
 
 #[inline(never)]

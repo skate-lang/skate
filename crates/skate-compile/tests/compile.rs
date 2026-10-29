@@ -88,6 +88,7 @@ fn the_corpus_covers_every_ir_node() {
             ExprKind::ContinueTrace(..) => "ContinueTrace",
             ExprKind::Template(_) => "Template",
             ExprKind::Render(..) => "Render",
+            ExprKind::Escape(..) => "Escape",
             ExprKind::Unreachable => "Unreachable",
             ExprKind::Error => "Error",
         };
@@ -142,7 +143,7 @@ fn the_corpus_covers_every_ir_node() {
                 .collect(),
             ExprKind::Render(template, values) => {
                 let mut all = vec![&**template];
-                all.extend(values.iter().map(|(_, value)| value));
+                all.extend(values.iter().map(|filling| &filling.value));
                 all
             }
             _ => Vec::new(),

@@ -295,6 +295,15 @@ impl<'a> Compiler<'a> {
         id
     }
 
+    /// The entry of the HTML slot table for `slot`.
+    pub(crate) fn slot(&mut self, slot: &ir::Slot) -> u16 {
+        if let Some(index) = self.code.slots.iter().position(|s| s == slot) {
+            return index as u16;
+        }
+        self.code.slots.push(slot.clone());
+        (self.code.slots.len() - 1) as u16
+    }
+
     /// The symbol a `native` standard-library function is found by:
     /// `@skate.http.Response.json`, `@skate.errors.SimpleError.message`.
     pub(crate) fn native_symbol(&self, function: &ir::Function) -> String {

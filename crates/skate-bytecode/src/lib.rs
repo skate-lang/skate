@@ -14,6 +14,6 @@ pub use code::{
 pub use disasm::{disassemble, disassemble_files};
 pub use op::{
     Capture, CmpOp, Count, FieldId, FunctionId, GlobalId, Hint, HookId, Kind, Konst, NativeId, Off,
-    Op, Operand, Reg, RequirementId, Site, Tag, Width,
+    Op, Operand, Reg, RequirementId, Site, SlotId, Tag, Width,
 };
 pub use verify::{VerifyError, verify};

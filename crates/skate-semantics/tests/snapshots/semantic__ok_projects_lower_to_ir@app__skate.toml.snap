@@ -6,7 +6,7 @@ input_file: corpus/semantic/ok/app/skate.toml
 global g0 routes: ((request: Request) => integer)[] = f71
 global g1 items: { hidden: boolean }[] = f72
 global g2 greeting: string = f73
-global g3 title: <error> = f74
+global g3 title: Html = f74
 global g4 internal: integer = f75
 
 dispatch r0 Error.message: SimpleError => f12, OutOfRange => f13, MissingKey => f14, IndexOutOfRange => f15, InvalidNumber => f16
@@ -104,8 +104,8 @@ fn f73 greeting(): string {
     return "Hello"
 }
 
-fn f74 title(): <error> poisoned {
-    return <error>
+fn f74 title(): Html {
+    return add(add("<h1>", escape(g2 @text)), "</h1>")
 }
 
 fn f75 internal(): integer {

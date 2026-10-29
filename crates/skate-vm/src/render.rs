@@ -118,7 +118,7 @@ fn write(code: &Code, value: &Value, out: &mut String) {
             for piece in &template.pieces {
                 match piece {
                     crate::value::Piece::Text(text) => out.push_str(text),
-                    crate::value::Piece::Placeholder(name) => {
+                    crate::value::Piece::Placeholder(name, _) => {
                         out.push_str("{$");
                         out.push_str(name);
                         out.push('}');

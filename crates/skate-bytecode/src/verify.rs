@@ -3,7 +3,7 @@
 //! with the function and the instruction.
 
 use crate::code::{Code, Function};
-use crate::op::{Op, Operand, Reg};
+use crate::op::{Op, Operand, Reg, SlotId};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct VerifyError {
@@ -81,6 +81,7 @@ fn verify_function(code: &Code, function: &Function) -> Result<(), VerifyError> 
                 Operand::Native(n) => usize::from(n.0) < code.natives.len(),
                 Operand::Requirement(r) => usize::from(r.0) < code.requirements.len(),
                 Operand::Hook(h) => usize::from(h.0) < code.hooks.len(),
+                Operand::Slot(s) => s == SlotId::NONE || usize::from(s.0) < code.slots.len(),
                 Operand::Capture(c) => c.0 < function.captures,
                 _ => true,
             };

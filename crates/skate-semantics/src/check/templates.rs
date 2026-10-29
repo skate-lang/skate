@@ -1,13 +1,46 @@
-//! Text templates: `` `Hello {name}` `` with holes, and `{$name}`
+//! Templates: `` `Hello {name}` `` with holes, and `{$name}`
 //! placeholders filled later by `.render({ … })`.
 //!
-//! A template with no open placeholders is a `string` (`Text<{}>`), built
-//! by joining its text and its holes' values as text. One with
+//! The template languages share this: a language parses its template
+//! and decides what each hole and placeholder accepts (text here, HTML in
+//! `html.rs`); holes, `+` and `join` merge open placeholders by name, and
+//! `render`/`fill` fill them.
+//!
+//! A text template with no open placeholders is a `string` (`Text<{}>`),
+//! built by joining its text and its holes' values as text. One with
 //! placeholders is a `Text<{ … }>` value the VM keeps in parts until it's
-//! rendered.
+//! rendered. HTML is the same with `Html<{ … }>`.
 
 use super::*;
-use crate::ir::TemplatePart;
+use crate::ir::{Filling, TemplatePart};
+use crate::types::Types;
+
+/// The template languages the compiler knows: bare backticks, and
+/// `@skate.html`'s `html`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Language {
+    Text,
+    Html,
+}
+
+impl Language {
+    /// The language of a template type, and its open placeholders.
+    pub(super) fn of(types: &Types, ty: TypeId) -> Option<(Language, TypeId)> {
+        match types.kind(ty) {
+            TypeKind::Text(params) => Some((Language::Text, *params)),
+            TypeKind::Html(params) => Some((Language::Html, *params)),
+            _ => None,
+        }
+    }
+
+    /// The type of this language's templates with these placeholders.
+    pub(super) fn ty(self, types: &mut Types, params: TypeId) -> TypeId {
+        match self {
+            Language::Text => types.intern(TypeKind::Text(params)),
+            Language::Html => types.intern(TypeKind::Html(params)),
+        }
+    }
+}
 
 impl Checker<'_> {
     /// A text template.
@@ -28,7 +61,7 @@ impl Checker<'_> {
                     let name = name.trim_start_matches('$').to_string();
                     let displayable = self.displayable();
                     failed |= !self.merge_placeholder(&mut params, &name, displayable, &child);
-                    parts.push(TemplatePart::Placeholder(name));
+                    parts.push(TemplatePart::Placeholder(name, None));
                 }
                 TEMPLATE_HOLE => {
                     let Some(value) = child.children().find(|c| is_expr(c.kind())) else {
@@ -66,9 +99,24 @@ impl Checker<'_> {
     }
 
     /// A template with no open placeholders: its parts joined into a
-    /// `string`.
-    fn joined_text(&mut self, node: &SyntaxNode, parts: Vec<TemplatePart>, span: SpanId) -> Expr {
+    /// `string` (or, for `ty` `Html`, its markup).
+    pub(super) fn joined_text(
+        &mut self,
+        node: &SyntaxNode,
+        parts: Vec<TemplatePart>,
+        span: SpanId,
+    ) -> Expr {
         let string = self.sig.types.string;
+        self.joined(node, parts, span, string)
+    }
+
+    pub(super) fn joined(
+        &mut self,
+        node: &SyntaxNode,
+        parts: Vec<TemplatePart>,
+        span: SpanId,
+        ty: TypeId,
+    ) -> Expr {
         let mut pieces: Vec<Expr> = Vec::new();
         let mut text = String::new();
         for part in parts {
@@ -80,7 +128,7 @@ impl Checker<'_> {
                     }
                     pieces.push(value);
                 }
-                TemplatePart::Placeholder(_) => {}
+                TemplatePart::Placeholder(..) => {}
             }
         }
         if !text.is_empty() || pieces.is_empty() {
@@ -90,10 +138,10 @@ impl Checker<'_> {
         let first = pieces.next().expect("a piece");
         let joined = pieces.fold(first, |left, right| Expr {
             kind: ExprKind::PrimOp(PrimOp::Add, vec![left, right]),
-            ty: string,
+            ty,
             span,
         });
-        self.make(node, joined.kind, string)
+        self.make(node, joined.kind, ty)
     }
 
     /// The type an open placeholder has unless an annotation says more:
@@ -106,11 +154,11 @@ impl Checker<'_> {
         }]))
     }
 
-    /// A text template's open placeholders, if it has any.
+    /// A template's open placeholders, if it has any.
     pub(super) fn open_placeholders(&mut self, ty: TypeId) -> Option<Vec<Field>> {
-        match self.sig.types.kind(ty) {
-            TypeKind::Text(params) if *params != self.sig.types.empty_record => {
-                self.sig.types.fields(*params)
+        match Language::of(&self.sig.types, ty) {
+            Some((_, params)) if params != self.sig.types.empty_record => {
+                self.sig.types.fields(params)
             }
             _ => None,
         }
@@ -126,13 +174,19 @@ impl Checker<'_> {
         ty: TypeId,
         node: &SyntaxNode,
     ) -> bool {
-        let Some(existing) = params.iter_mut().find(|f| f.name == name) else {
+        let Some(existing) = params.iter().position(|f| f.name == name) else {
             params.push(Field {
                 name: name.to_string(),
                 ty,
             });
             return true;
         };
+        // An HTML placeholder taking markup gives way to one that can't
+        // (it's also in an attribute).
+        if self.takes_markup(ty) && !self.takes_markup(params[existing].ty) {
+            return true;
+        }
+        let existing = &mut params[existing];
         if existing.ty == ty || self.sig.types.fits(ty, existing.ty) {
             existing.ty = ty;
             return true;
@@ -155,10 +209,16 @@ impl Checker<'_> {
         false
     }
 
-    /// A template with open placeholders where text is wanted: reported
-    /// with the `render` it needs. Returns whether it reported.
+    /// A template with open placeholders where one without is wanted:
+    /// reported with the `render` it needs. Returns whether it reported.
     pub(super) fn unrendered(&mut self, node: &SyntaxNode, found: TypeId, wanted: TypeId) -> bool {
-        if wanted != self.sig.types.string {
+        let finished = match Language::of(&self.sig.types, wanted) {
+            Some((language, params)) if params == self.sig.types.empty_record => {
+                Language::of(&self.sig.types, found).is_some_and(|(l, _)| l == language)
+            }
+            _ => false,
+        };
+        if !finished {
             return false;
         }
         let Some(open) = self.open_placeholders(found) else {
@@ -191,7 +251,8 @@ impl Checker<'_> {
         }
         params.sort_by(|a, b| a.name.cmp(&b.name));
         let record = self.sig.types.intern(TypeKind::Record(params));
-        let ty = self.sig.types.intern(TypeKind::Text(record));
+        let language = Language::of(&self.sig.types, left.ty).map_or(Language::Text, |(l, _)| l);
+        let ty = language.ty(&mut self.sig.types, record);
         self.make(
             node,
             ExprKind::Template(vec![TemplatePart::Value(left), TemplatePart::Value(right)]),
@@ -211,6 +272,8 @@ impl Checker<'_> {
     ) -> Expr {
         let file = self.file();
         let partial = function == "fill";
+        let language =
+            Language::of(&self.sig.types, template.ty).map_or(Language::Text, |(l, _)| l);
         let open = self.open_placeholders(template.ty).unwrap_or_default();
         let [arg] = args else {
             self.check_args_loosely(args);
@@ -269,6 +332,23 @@ impl Checker<'_> {
         let mut failed = false;
         for (index, field) in given.iter().enumerate() {
             let wanted = open.iter().find(|p| p.name == field.name).map(|p| p.ty);
+            // The field's value, when the record is written out.
+            let at = arg
+                .children()
+                .filter(|c| c.kind() == OBJECT_FIELD)
+                .find(|f| {
+                    f.children()
+                        .any(|c| c.kind() == NAME_REF && c.text() == field.name.as_str())
+                })
+                .and_then(|f| f.children().filter(|c| super::is_expr(c.kind())).last())
+                .unwrap_or(arg.clone());
+            if language == Language::Html
+                && let Some(wanted) = wanted
+                && self.markup_refused(field.ty, wanted, &at, &field.name)
+            {
+                failed = true;
+                continue;
+            }
             if let Some(wanted) = wanted
                 && !self.sig.types.fits(field.ty, wanted)
             {
@@ -276,16 +356,6 @@ impl Checker<'_> {
                     self.sig.types.display(wanted),
                     self.sig.types.display(field.ty),
                 );
-                // The field's value, when the record is written out.
-                let at = arg
-                    .children()
-                    .filter(|c| c.kind() == OBJECT_FIELD)
-                    .find(|f| {
-                        f.children()
-                            .any(|c| c.kind() == NAME_REF && c.text() == field.name.as_str())
-                    })
-                    .and_then(|f| f.children().filter(|c| super::is_expr(c.kind())).last())
-                    .unwrap_or(arg.clone());
                 self.analysis.diagnostics.push(errors::mismatch(
                     file,
                     trimmed_range(&at),
@@ -313,8 +383,20 @@ impl Checker<'_> {
                 ty: field.ty,
                 span,
             };
-            match self.shown_as_text(read, arg) {
-                Some(text) => filled.push((field.name.clone(), text)),
+            let filling = match language {
+                Language::Text => self.shown_as_text(read, arg).map(|value| Filling {
+                    name: field.name.clone(),
+                    value,
+                    markup: false,
+                }),
+                Language::Html => self.html_filling(read, arg).map(|(value, markup)| Filling {
+                    name: field.name.clone(),
+                    value,
+                    markup,
+                }),
+            };
+            match filling {
+                Some(filling) => filled.push(filling),
                 None => failed = true,
             }
         }
@@ -327,12 +409,8 @@ impl Checker<'_> {
             .into_iter()
             .filter(|p| !given.iter().any(|g| g.name == p.name))
             .collect();
-        let ty = if rest.is_empty() {
-            self.sig.types.string
-        } else {
-            let record = self.sig.types.intern(TypeKind::Record(rest));
-            self.sig.types.intern(TypeKind::Text(record))
-        };
+        let record = self.sig.types.intern(TypeKind::Record(rest));
+        let ty = language.ty(&mut self.sig.types, record);
         let render = Expr {
             kind: ExprKind::Render(Box::new(template), filled),
             ty,

@@ -157,8 +157,14 @@ fn f73 greeting (src/index.sk8) params=0 captures=0 frame=1
     0  LoadConst r0, "Hello"                ; 37:21
     1  Return r0
 
-fn f74 title (src/index.sk8) params=0 captures=0 frame=0 not_compiled
-    0  Unreachable
+fn f74 title (src/index.sk8) params=0 captures=0 frame=6
+    0  LoadConst r2, "<h1>"                 ; 36:18
+    1  LoadGlobal r4, g2 greeting           ; 36:28
+    2  Escape r3, r4, Text
+    3  ConcatStr r1, r2, r3                 ; 36:18
+    4  LoadConst r5, "</h1>"
+    5  ConcatStr r0, r1, r5
+    6  Return r0
 
 fn f75 internal (src/lib/users.sk8) params=0 captures=0 frame=1
     0  LoadInt r0, 1                        ; 9:21

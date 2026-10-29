@@ -24,6 +24,8 @@ pub struct Code {
     /// For each requirement called on an abstract type: the function
     /// providing it, by the receiver's tag.
     pub requirements: Vec<Dispatch>,
+    /// Where each HTML template value goes, by `SlotId`.
+    pub slots: Vec<skate_html::Slot>,
     /// For each hook called on values of a type variable: the function
     /// for each operand type, by tag (built-in types use the language's
     /// own operations).

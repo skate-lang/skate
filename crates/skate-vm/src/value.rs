@@ -14,7 +14,7 @@ use std::rc::Rc;
 
 use indexmap::{IndexMap, IndexSet};
 use rust_decimal::Decimal;
-use skate_bytecode::TypeDesc;
+use skate_bytecode::{SlotId, TypeDesc};
 
 use crate::heap::{self, Counted};
 
@@ -51,12 +51,13 @@ pub enum Value {
     /// A type passed as an argument, for natives that decode into it.
     /// (Not counted: from the program's constants.)
     Type(Rc<TypeDesc>),
-    /// A text template with open placeholders. (Without any, a template
-    /// is a `Str`.)
+    /// A template with open placeholders. (Without any, a template is a
+    /// `Str`: text, or HTML markup.)
     Template(Shared<Template>),
 }
 
-/// A text template's parts, in order: text, and placeholders by name.
+/// A template's parts, in order: text, and placeholders by name (in an
+/// HTML template, with the slot that says how a value is written).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Hash)]
 pub struct Template {
     pub pieces: Vec<Piece>,
@@ -65,7 +66,7 @@ pub struct Template {
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum Piece {
     Text(String),
-    Placeholder(String),
+    Placeholder(String, SlotId),
 }
 
 impl Template {
@@ -80,12 +81,18 @@ impl Template {
         }
     }
 
-    /// Fills the placeholders named `name` with text.
-    pub fn fill(&mut self, name: &str, text: &str) {
+    /// Fills the placeholders named `name`, each with what `write`
+    /// writes for its slot.
+    pub fn fill(&mut self, name: &str, mut write: impl FnMut(SlotId, &mut String)) {
         let pieces = std::mem::take(&mut self.pieces);
+        let mut text = String::new();
         for piece in pieces {
             match piece {
-                Piece::Placeholder(n) if n == name => self.push_text(text),
+                Piece::Placeholder(n, slot) if n == name => {
+                    text.clear();
+                    write(slot, &mut text);
+                    self.push_text(&text);
+                }
                 Piece::Text(t) => self.push_text(&t),
                 other => self.pieces.push(other),
             }
@@ -98,7 +105,7 @@ impl Template {
         for piece in &self.pieces {
             match piece {
                 Piece::Text(text) => out.push_str(text),
-                Piece::Placeholder(_) => return None,
+                Piece::Placeholder(..) => return None,
             }
         }
         Some(out)

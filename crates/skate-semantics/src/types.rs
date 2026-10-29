@@ -148,6 +148,9 @@ pub enum TypeKind {
     /// A text template with open placeholders `P` (an anonymous record).
     /// `string` is `Text<{}>`.
     Text(TypeId),
+    /// An HTML template with open placeholders `P` (an anonymous record),
+    /// from `@skate.html`. `Html` alone is `Html<{}>`.
+    Html(TypeId),
     Array(TypeId),
     Tuple(Vec<TypeId>),
     /// An anonymous record; fields sorted by name.
@@ -394,6 +397,7 @@ impl Types {
         match self.kind(ty) {
             TypeKind::Error => true,
             TypeKind::Text(inner)
+            | TypeKind::Html(inner)
             | TypeKind::Array(inner)
             | TypeKind::Set(inner)
             | TypeKind::Iterator(inner) => self.involves_error(*inner),
@@ -422,9 +426,10 @@ impl Types {
     fn incomparable(&mut self, ty: TypeId, seen: &mut Vec<TypeDeclId>) -> Option<TypeId> {
         match self.kind(ty).clone() {
             TypeKind::Function(_) | TypeKind::Iterator(_) => Some(ty),
-            TypeKind::Text(inner) | TypeKind::Array(inner) | TypeKind::Set(inner) => {
-                self.incomparable(inner, seen)
-            }
+            TypeKind::Text(inner)
+            | TypeKind::Html(inner)
+            | TypeKind::Array(inner)
+            | TypeKind::Set(inner) => self.incomparable(inner, seen),
             TypeKind::Map(key, value) | TypeKind::Result(key, value) => self
                 .incomparable(key, seen)
                 .or_else(|| self.incomparable(value, seen)),
@@ -483,6 +488,7 @@ impl Types {
         let kind = match kind {
             TypeKind::Param(param) => return map.get(&param).copied().unwrap_or(ty),
             TypeKind::Text(inner) => TypeKind::Text(self.substitute(inner, map)),
+            TypeKind::Html(inner) => TypeKind::Html(self.substitute(inner, map)),
             TypeKind::Array(inner) => TypeKind::Array(self.substitute(inner, map)),
             TypeKind::Set(inner) => TypeKind::Set(self.substitute(inner, map)),
             TypeKind::Iterator(inner) => TypeKind::Iterator(self.substitute(inner, map)),
@@ -555,7 +561,7 @@ impl Types {
             // The same placeholders, each accepting what the wanted one
             // is given: `Text<{ name: { @toString } }>` fits
             // `Text<{ name: string }>`.
-            (TypeKind::Text(a), TypeKind::Text(b)) => {
+            (TypeKind::Text(a), TypeKind::Text(b)) | (TypeKind::Html(a), TypeKind::Html(b)) => {
                 let (Some(have), Some(wanted)) = (self.fields(*a), self.fields(*b)) else {
                     return false;
                 };
@@ -663,6 +669,12 @@ impl Types {
             TypeKind::Text(params) if *params == self.empty_record => out.push_str("string"),
             TypeKind::Text(params) => {
                 out.push_str("Text<");
+                self.write(out, *params, false);
+                out.push('>');
+            }
+            TypeKind::Html(params) if *params == self.empty_record => out.push_str("Html"),
+            TypeKind::Html(params) => {
+                out.push_str("Html<");
                 self.write(out, *params, false);
                 out.push('>');
             }

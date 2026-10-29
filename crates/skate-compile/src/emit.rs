@@ -11,7 +11,7 @@ use std::collections::HashSet;
 
 use skate_bytecode::{
     Capture, CmpOp, Constant, Count, DecimalBits, Function, Hint, HookId, Kind, Konst, Location,
-    Off, Op, Reg, RequirementId, Site, Width,
+    Off, Op, Reg, RequirementId, Site, SlotId, Width,
 };
 use skate_semantics::ir::{
     self, Block, Const, Expr, ExprKind, FieldRef, LocalId, Place, PrimOp, SpanId, Stmt,
@@ -721,9 +721,13 @@ impl Emitter<'_, '_> {
                             let a = self.operand(value);
                             self.push(Op::TemplateAppend { d, a });
                         }
-                        TemplatePart::Placeholder(name) => {
+                        TemplatePart::Placeholder(name, slot) => {
                             let k = self.constant(Constant::Str(name.clone()));
-                            self.push(Op::TemplateSlot { d, k });
+                            let s = match slot {
+                                Some(slot) => SlotId(self.c.slot(slot)),
+                                None => SlotId::NONE,
+                            };
+                            self.push(Op::TemplateSlot { d, k, s });
                         }
                     }
                 }
@@ -731,17 +735,33 @@ impl Emitter<'_, '_> {
             ExprKind::Render(template, values) => {
                 let t = self.temp();
                 self.expr_into(template, t);
-                for (name, value) in values {
-                    let v = self.operand(value);
-                    let k = self.constant(Constant::Str(name.clone()));
-                    self.push(Op::TemplateFill { t, k, v });
+                for filling in values {
+                    let v = self.operand(&filling.value);
+                    let k = self.constant(Constant::Str(filling.name.clone()));
+                    if filling.markup {
+                        self.push(Op::TemplateFillMarkup { t, k, v });
+                    } else {
+                        self.push(Op::TemplateFill { t, k, v });
+                    }
                 }
-                // Every placeholder filled: text. (`fill` may leave some.)
-                if expr.ty == self.c.types.string {
+                // Every placeholder filled: text or markup. (`fill` may
+                // leave some.)
+                let finished = match self.c.types.kind(expr.ty) {
+                    TypeKind::Text(params) | TypeKind::Html(params) => {
+                        *params == self.c.types.empty_record
+                    }
+                    _ => false,
+                };
+                if finished {
                     self.push(Op::TemplateFinish { d, a: t });
                 } else {
                     self.push(Op::Move { d, a: t });
                 }
+            }
+            ExprKind::Escape(value, slot) => {
+                let a = self.operand(value);
+                let s = SlotId(self.c.slot(slot));
+                self.push(Op::Escape { d, a, s });
             }
             ExprKind::ContinueTrace(value, from) => {
                 self.expr_into(value, d);
@@ -931,7 +951,7 @@ impl Emitter<'_, '_> {
             TypeKind::Float(k) => Num::Width(float_width(*k)),
             TypeKind::Decimal => Num::Dec,
             TypeKind::Literal(Lit::Int { .. }) => Num::S64,
-            TypeKind::Text(_) | TypeKind::Literal(Lit::String(_)) => Num::Str,
+            TypeKind::Text(_) | TypeKind::Html(_) | TypeKind::Literal(Lit::String(_)) => Num::Str,
             _ => Num::Other,
         }
     }

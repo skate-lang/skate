@@ -56,6 +56,15 @@ pub struct RequirementId(pub u16);
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct HookId(pub u16);
 
+/// Where a value goes in an HTML template: an entry of the slot table.
+/// [`SlotId::NONE`] for a text template's placeholder.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct SlotId(pub u16);
+
+impl SlotId {
+    pub const NONE: SlotId = SlotId(u16::MAX);
+}
+
 /// A count of registers or arguments.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Count(pub u16);
@@ -169,6 +178,7 @@ pub enum Operand {
     Native(NativeId),
     Requirement(RequirementId),
     Hook(HookId),
+    Slot(SlotId),
     Count(Count),
     Capture(Capture),
     Width(Width),
@@ -194,7 +204,7 @@ to_operand! {
     Reg => Reg, Konst => Const, i32 => Int, bool => Bool, Off => Jump,
     FunctionId => Function, GlobalId => Global, Tag => Tag, FieldId => Field,
     Hint => Hint, Site => Site, NativeId => Native, RequirementId => Requirement,
-    HookId => Hook, Count => Count, Capture => Capture, Width => Width,
+    HookId => Hook, SlotId => Slot, Count => Count, Capture => Capture, Width => Width,
     CmpOp => Cmp, Kind => Kind,
 }
 
@@ -337,18 +347,25 @@ define_ops! {
     /// width (for `u64` and `f32`).
     ToText { d: Reg, a: Reg, w: Width }
 
-    // ---- text templates with open placeholders ----
+    // ---- templates with open placeholders ----
     /// An empty template, to build up part by part.
     TemplateNew { d: Reg }
     /// Adds the constant text `k`.
     TemplateText { d: Reg, k: Konst }
     /// Adds a `string`, or another template's parts.
     TemplateAppend { d: Reg, a: Reg }
-    /// Adds a placeholder named by the constant `k`.
-    TemplateSlot { d: Reg, k: Konst }
-    /// Fills the placeholders named by the constant `k` with the
-    /// `string` in `v`.
+    /// Adds a placeholder named by the constant `k`; in an HTML template,
+    /// written in the slot `s`.
+    TemplateSlot { d: Reg, k: Konst, s: SlotId }
+    /// Fills the placeholders named by the constant `k` with the value in
+    /// `v`: a `string`, or in an HTML slot also a `boolean` or `null`.
     TemplateFill { t: Reg, k: Konst, v: Reg }
+    /// Fills the placeholders named by the constant `k` with the HTML
+    /// markup in `v`, as is.
+    TemplateFillMarkup { t: Reg, k: Konst, v: Reg }
+    /// The value in `a` written in the HTML slot `s`, escaped for it: a
+    /// `string`.
+    Escape { d: Reg, a: Reg, s: SlotId }
     /// A template whose placeholders are all filled, as a `string`.
     TemplateFinish { d: Reg, a: Reg }
 

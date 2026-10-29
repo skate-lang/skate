@@ -68,6 +68,8 @@ pub(crate) struct Signatures {
     current_self: Option<TypeParamId>,
     /// The built-in `Error`, declared in the standard library.
     pub error_decl: Option<TypeDeclId>,
+    /// `@skate.html`'s `Html`, which is `TypeKind::Html`.
+    html_decl: Option<TypeDeclId>,
 }
 
 impl Signatures {
@@ -532,6 +534,11 @@ impl Signatures {
         args: Vec<TypeId>,
     ) -> TypeId {
         match self.entry(analysis, key) {
+            // `Html` alone has no open placeholders.
+            Some(TypeEntry::Decl(decl)) if Some(decl) == self.html_decl && args.len() <= 1 => {
+                let params = args.first().copied().unwrap_or(self.types.empty_record);
+                self.types.intern(TypeKind::Html(params))
+            }
             Some(TypeEntry::Decl(decl)) => {
                 let params = self.types.decl(decl).params.clone();
                 if args.len() != params.len() {
@@ -829,6 +836,7 @@ pub(crate) fn collect(parsed: &[(FileId, Parse)], analysis: &mut Analysis) -> Si
         def_keys: HashMap::new(),
         current_self: None,
         error_decl: None,
+        html_decl: None,
     };
     for (id, def) in analysis.defs.iter().enumerate() {
         if def.kind == DefKind::Type {
@@ -861,6 +869,21 @@ pub(crate) fn collect(parsed: &[(FileId, Parse)], analysis: &mut Analysis) -> Si
         && let Some(TypeEntry::Decl(decl)) = signatures.entry(analysis, key)
     {
         signatures.error_decl = Some(decl);
+    }
+    // `Html` next, for the same reason. Only the standard library can
+    // declare a `native` type.
+    let html_keys: Vec<DeclKey> = analysis
+        .defs
+        .iter()
+        .filter(|d| d.name == "Html" && d.kind == DefKind::Type)
+        .map(|d| (d.file, d.name_range.start))
+        .collect();
+    for key in html_keys {
+        if let Some(TypeEntry::Decl(decl)) = signatures.entry(analysis, key)
+            && signatures.types.decl(decl).native
+        {
+            signatures.html_decl = Some(decl);
+        }
     }
     for key in top_level {
         signatures.entry(analysis, key);

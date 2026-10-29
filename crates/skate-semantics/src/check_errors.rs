@@ -1736,7 +1736,7 @@ pub(crate) fn not_shown(
     label: &str,
     hint: &str,
 ) -> Diagnostic {
-    Diagnostic::error("E0600", format!("`{ty}` can't be shown in a text template"))
+    Diagnostic::error("E0600", format!("`{ty}` can't be shown in a template"))
         .primary(span(file, at), label.to_string())
         .note("A template hole shows text, numbers, `boolean`s, `null` (as nothing), and record types with a `@toString` hook.")
         .help(hint.to_string())
@@ -1853,6 +1853,37 @@ pub(crate) fn unrendered(file: FileId, at: Range<usize>, names: &[String]) -> Di
             )],
             Applicability::NeedsReview,
         )
+}
+
+/// E0644: `Html` in an attribute's value.
+pub(crate) fn markup_in_attribute(file: FileId, at: Range<usize>, attribute: &str) -> Diagnostic {
+    Diagnostic::error("E0644", "`Html` can't go in an attribute")
+        .primary(span(file, at), format!("markup in `{attribute}`"))
+        .note("An attribute holds text; markup there would be shown with its tags escaped.")
+        .help("pass a `string` with the text you need")
+}
+
+/// E0644: `Html` given to a placeholder that holds text.
+pub(crate) fn markup_in_placeholder(
+    file: FileId,
+    at: Range<usize>,
+    ty: &str,
+    name: &str,
+) -> Diagnostic {
+    Diagnostic::error("E0644", format!("`{ty}` can't fill `{{${name}}}`"))
+        .primary(span(file, at), format!("`{{${name}}}` holds text"))
+        .note(format!("`{{${name}}}` is in an attribute, or in `<textarea>` or `<title>`, which hold text: markup there would be shown with its tags escaped."))
+        .help("pass a `string` with the text you need")
+}
+
+/// E0645: `Html` in `<textarea>` or `<title>`.
+pub(crate) fn markup_in_text_only(file: FileId, at: Range<usize>, element: &str) -> Diagnostic {
+    Diagnostic::error("E0645", format!("`Html` can't go in `<{element}>`"))
+        .primary(span(file, at), "markup in text-only content")
+        .note(format!(
+            "The content of `<{element}>` is text: tags there are shown as written."
+        ))
+        .help("pass a `string` with the text you need")
 }
 
 /// E0605: `render` or `fill` on text that has no placeholders.

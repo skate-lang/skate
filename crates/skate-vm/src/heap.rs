@@ -144,7 +144,7 @@ impl Footprint for Template {
                 .pieces
                 .iter()
                 .map(|piece| match piece {
-                    Piece::Text(text) | Piece::Placeholder(text) => text.capacity(),
+                    Piece::Text(text) | Piece::Placeholder(text, _) => text.capacity(),
                 })
                 .sum::<usize>()
     }

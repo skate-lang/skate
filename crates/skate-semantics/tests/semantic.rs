@@ -29,27 +29,17 @@ fn ok_projects_have_no_errors() {
     });
 }
 
-/// Functions using something the checker doesn't lower yet, by project
-/// and function: `html` templates. Remove each once it lowers.
-const NOT_LOWERED_YET: &[(&str, &str)] = &[("app", "title")];
-
 /// A function that lowered with an error but no diagnostic would only fail
 /// when it runs: in a project without errors, none may be poisoned.
 #[test]
 fn ok_projects_lower_every_function() {
     insta::glob!("../../../corpus/semantic/ok", "*/skate.toml", |config| {
         let (program, analysis) = analyse(config);
-        let project = config
-            .parent()
-            .and_then(|dir| dir.file_name())
-            .and_then(|name| name.to_str())
-            .unwrap_or_default();
         let poisoned: Vec<&str> = analysis
             .module
             .functions
             .iter()
             .filter(|f| f.poisoned && !program.info(f.file).is_std)
-            .filter(|f| !NOT_LOWERED_YET.contains(&(project, f.name.as_str())))
             .map(|f| f.name.as_str())
             .collect();
         assert!(

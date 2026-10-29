@@ -10,7 +10,7 @@
 use std::fmt::Write as _;
 
 use crate::code::{Code, Constant, Function, TypeDesc};
-use crate::op::{Operand, Reg};
+use crate::op::{Operand, Reg, SlotId};
 
 pub fn disassemble(code: &Code) -> String {
     disassemble_files(code, &|_| true)
@@ -155,6 +155,18 @@ fn operand_text(code: &Code, function: &Function, pc: usize, operand: Operand) -
             .hooks
             .get(usize::from(h.0))
             .map_or(format!("hook{}?", h.0), |t| t.name.clone()),
+        Operand::Slot(s) if s == SlotId::NONE => "text".to_string(),
+        Operand::Slot(s) => {
+            code.slots
+                .get(usize::from(s.0))
+                .map_or(format!("slot{}?", s.0), |slot| {
+                    let mut text = format!("{:?}", slot.context);
+                    if let Some(whole) = &slot.whole {
+                        text.push_str(&format!(" whole {:?}", whole.bare.trim_start()));
+                    }
+                    text
+                })
+        }
         Operand::Count(c) => c.0.to_string(),
         Operand::Capture(c) => format!("capture {}", c.0),
         Operand::Width(w) => w.name().to_string(),

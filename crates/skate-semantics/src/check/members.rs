@@ -536,7 +536,11 @@ impl Checker<'_> {
             if self.open_placeholders(receiver_ty).is_some() {
                 return self.render_call(node, &name, receiver, args);
             }
-            if receiver_ty == self.sig.types.string {
+            let html = self
+                .sig
+                .types
+                .intern(TypeKind::Html(self.sig.types.empty_record));
+            if receiver_ty == self.sig.types.string || receiver_ty == html {
                 self.check_args_loosely(args);
                 let call = trimmed_range(node);
                 let start = name_range(&name_node).start.saturating_sub(1);
@@ -548,7 +552,8 @@ impl Checker<'_> {
         }
         if name == "join"
             && let TypeKind::Array(item) = *self.sig.types.kind(receiver_ty)
-            && self.open_placeholders(item).is_some()
+            && (self.open_placeholders(item).is_some()
+                || matches!(self.sig.types.kind(item), TypeKind::Html(_)))
             && let [separator] = args
         {
             let string = self.sig.types.string;

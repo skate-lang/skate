@@ -24,6 +24,7 @@ use crate::check_errors as errors;
 use crate::hooks::Hooks;
 
 mod conversions;
+mod html;
 mod indexing;
 mod members;
 mod operators;
@@ -2416,11 +2417,15 @@ impl Checker<'_> {
                 error,
             );
         }
-        // `+` on text templates with open placeholders joins them, merging
-        // the placeholders by name.
+        // `+` on templates of one language with open placeholders joins
+        // them, merging the placeholders by name.
+        let languages = (
+            templates::Language::of(types, lt).map(|(l, _)| l),
+            templates::Language::of(types, rt).map(|(l, _)| l),
+        );
         if prim == PrimOp::Add
-            && matches!(types.kind(lt), TypeKind::Text(_))
-            && matches!(types.kind(rt), TypeKind::Text(_))
+            && languages.0.is_some()
+            && languages.0 == languages.1
             && (self.open_placeholders(lt).is_some() || self.open_placeholders(rt).is_some())
         {
             return self.join_templates(node, left_value, right_value, right);
@@ -2481,7 +2486,10 @@ impl Checker<'_> {
             } else {
                 lt
             }
-        } else if lt == rt && op == PLUS && matches!(types.kind(lt), TypeKind::Text(_)) {
+        } else if lt == rt
+            && op == PLUS
+            && matches!(types.kind(lt), TypeKind::Text(_) | TypeKind::Html(_))
+        {
             lt
         } else {
             let file = self.file();
@@ -2658,12 +2666,14 @@ impl Checker<'_> {
     }
 
     fn template(&mut self, node: &SyntaxNode) -> Expr {
-        let labelled = node.children().any(|c| c.kind() == NAME_REF);
-        if !labelled {
+        let Some(label) = node.children().find(|c| c.kind() == NAME_REF) else {
             return self.text_template(node);
+        };
+        if self.is_html_label(&label) {
+            return self.html_template(node);
         }
-        // Holes and the `sql`/`html` languages are a later stage's; the
-        // holes' expressions are still checked.
+        // The `sql` language is a later stage's; the holes' expressions
+        // are still checked.
         for hole in node.children().filter(|c| c.kind() == TEMPLATE_HOLE) {
             if let Some(value) = hole.children().find(|c| is_expr(c.kind())) {
                 let _ = self.infer(&value);
@@ -3745,9 +3755,11 @@ impl Checker<'_> {
     fn mentions_param(&self, ty: TypeId, param: TypeParamId) -> bool {
         match self.sig.types.kind(ty) {
             TypeKind::Param(p) | TypeKind::TypeArg(p) => *p == param,
-            TypeKind::Text(t) | TypeKind::Array(t) | TypeKind::Set(t) | TypeKind::Iterator(t) => {
-                self.mentions_param(*t, param)
-            }
+            TypeKind::Text(t)
+            | TypeKind::Html(t)
+            | TypeKind::Array(t)
+            | TypeKind::Set(t)
+            | TypeKind::Iterator(t) => self.mentions_param(*t, param),
             TypeKind::Map(k, v) | TypeKind::Result(k, v) => {
                 self.mentions_param(*k, param) || self.mentions_param(*v, param)
             }
@@ -3823,7 +3835,8 @@ impl Checker<'_> {
             (TypeKind::Array(p), TypeKind::Array(a))
             | (TypeKind::Set(p), TypeKind::Set(a))
             | (TypeKind::Iterator(p), TypeKind::Iterator(a))
-            | (TypeKind::Text(p), TypeKind::Text(a)) => self.bind(p, a, bound),
+            | (TypeKind::Text(p), TypeKind::Text(a))
+            | (TypeKind::Html(p), TypeKind::Html(a)) => self.bind(p, a, bound),
             (TypeKind::Map(pk, pv), TypeKind::Map(ak, av))
             | (TypeKind::Result(pk, pv), TypeKind::Result(ak, av)) => {
                 self.bind(pk, ak, bound);

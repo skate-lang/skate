@@ -225,6 +225,7 @@ pub(crate) fn children(expr: &Expr) -> Vec<&Expr> {
         | ExprKind::UnwrapOk(value)
         | ExprKind::UnwrapFailure(value)
         | ExprKind::Propagate(value, _)
+        | ExprKind::Escape(value, _)
         | ExprKind::Panic(value, None) => vec![&**value],
         ExprKind::Panic(message, Some(cause)) => vec![&**message, &**cause],
         ExprKind::If(a, b, c) => vec![&**a, &**b, &**c],
@@ -238,7 +239,7 @@ pub(crate) fn children(expr: &Expr) -> Vec<&Expr> {
             .collect(),
         ExprKind::Render(template, values) => {
             let mut all = vec![&**template];
-            all.extend(values.iter().map(|(_, value)| value));
+            all.extend(values.iter().map(|filling| &filling.value));
             all
         }
         ExprKind::Block(_, value) => vec![&**value],
