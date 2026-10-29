@@ -12,6 +12,10 @@ export type Request = {
 
 export type Response = { status: integer, headers: Map<string, string>, body: string };
 
+// An error that maps to an HTTP status, such as 404 for a missing page:
+// `type NotFound extends Error, HttpError = { … };`.
+export type HttpError = { status: (self: Self) => integer };
+
 // A handle to the HTTP connection; only `main` and streaming code use it.
 export type Output = native;
 
