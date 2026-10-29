@@ -23,13 +23,14 @@ pub fn title(explanation: &str) -> &str {
 }
 
 /// The code examples in an explanation's `## Wrong` and `## Right`
-/// sections.
+/// sections: Skate, or for `skate.toml`'s codes, TOML.
 pub fn examples(explanation: &str) -> (Option<&str>, Option<&str>) {
     let section = |name: &str| {
         let heading = format!("## {name}\n");
         let start = explanation.find(&heading)? + heading.len();
         let rest = &explanation[start..];
-        let open = rest.find("```sk8\n")? + "```sk8\n".len();
+        let fence = rest.find("```")?;
+        let open = fence + rest[fence..].find('\n')? + 1;
         let close = rest[open..].find("\n```")?;
         Some(&rest[open..open + close])
     };

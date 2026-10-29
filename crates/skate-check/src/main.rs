@@ -152,9 +152,16 @@ fn check_project(
             .primary_span()
             .is_some_and(|span| wanted.contains(&span.file))
     }));
+    // The project's settings are checked with its code.
+    let mut files = program.files;
+    let config = project.root.join(skate_config::FILE_NAME);
+    if let Ok(text) = std::fs::read_to_string(&config) {
+        let file = files.add(skate_config::FILE_NAME, text.clone());
+        diagnostics.extend(skate_config::parse(&text, file).1);
+    }
     diagnostics.sort_by_key(|diagnostic| diagnostic.primary_span().map(|s| (s.file, s.start)));
     Ok(Checked {
-        files: program.files,
+        files,
         diagnostics,
         file_count,
         names_checked: true,

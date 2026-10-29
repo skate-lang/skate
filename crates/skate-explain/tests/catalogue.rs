@@ -123,6 +123,16 @@ fn codes_for(example: &str, semantic: bool) -> Vec<String> {
     codes
 }
 
+/// The diagnostic codes `skate.toml` with this text produces.
+fn config_codes(example: &str) -> Vec<String> {
+    let file = skate_diagnostics::Files::new().add("skate.toml", example);
+    skate_config::parse(example, file)
+        .1
+        .into_iter()
+        .map(|diagnostic| diagnostic.code)
+        .collect()
+}
+
 #[test]
 fn wrong_examples_produce_their_code_and_right_examples_nothing() {
     for (code, explanation) in CATALOGUE {
@@ -132,6 +142,14 @@ fn wrong_examples_produce_their_code_and_right_examples_nothing() {
         // Syntax codes (E00xx, E01xx) only need the parser; their examples
         // needn't declare every name they use.
         let semantic = !code.starts_with("E00") && !code.starts_with("E01");
+        // `skate.toml`'s codes have TOML examples.
+        let codes_for = |example: &str, semantic: bool| {
+            if code.starts_with("E07") {
+                config_codes(example)
+            } else {
+                codes_for(example, semantic)
+            }
+        };
         let wrong_codes = codes_for(wrong, semantic);
         assert!(
             wrong_codes.iter().any(|c| c == code),
