@@ -81,6 +81,12 @@ impl FrozenValue {
                     "a top-level constant can't hold an iterator: it would be used up by the first request that read it",
                 ));
             }
+            Value::Handle(_) => {
+                return Err(Trap::new(
+                    TrapKind::CantFreeze,
+                    "a top-level constant can't hold a request's handle, such as an `Output`",
+                ));
+            }
         })
     }
 

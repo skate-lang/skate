@@ -112,6 +112,7 @@ fn write(code: &Code, value: &Value, out: &mut String) {
             out.push(')');
         }
         Value::Iterator(_) => out.push_str("<iterator>"),
+        Value::Handle(_) => out.push_str("<handle>"),
         Value::Type(_) => out.push_str("<type>"),
         Value::Template(template) => {
             out.push('`');

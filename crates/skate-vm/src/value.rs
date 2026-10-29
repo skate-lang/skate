@@ -54,6 +54,21 @@ pub enum Value {
     /// A template with open placeholders. (Without any, a template is a
     /// `Str`: text, or HTML markup.)
     Template(Shared<Template>),
+    /// A handle of a `native` type (`Output`): state the natives that
+    /// take it share, compared by identity. (Not counted: small, and
+    /// made by the host.)
+    Handle(Rc<Handle>),
+}
+
+/// A native handle's state, which only its natives know the type of.
+pub struct Handle {
+    pub state: RefCell<Box<dyn std::any::Any>>,
+}
+
+impl std::fmt::Debug for Handle {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Handle")
+    }
 }
 
 /// A template's parts, in order: text, and placeholders by name (in an
@@ -289,7 +304,11 @@ impl Hash for Key {
 fn hash_value<H: Hasher>(value: &Value, state: &mut H) {
     std::mem::discriminant(value).hash(state);
     match value {
-        Value::Null | Value::Closure(_) | Value::Iterator(_) | Value::Type(_) => {}
+        Value::Null
+        | Value::Closure(_)
+        | Value::Iterator(_)
+        | Value::Type(_)
+        | Value::Handle(_) => {}
         Value::Template(template) => template.hash(state),
         Value::Bool(b) => b.hash(state),
         Value::Int(i) => i.hash(state),
@@ -368,6 +387,7 @@ pub fn equal(a: &Value, b: &Value) -> bool {
         (Value::Ok(x), Value::Ok(y)) => equal(x, y),
         (Value::Closure(x), Value::Closure(y)) => Rc::ptr_eq(x, y),
         (Value::Iterator(x), Value::Iterator(y)) => Rc::ptr_eq(x, y),
+        (Value::Handle(x), Value::Handle(y)) => Rc::ptr_eq(x, y),
         (Value::Type(x), Value::Type(y)) => x == y,
         (Value::Template(x), Value::Template(y)) => ***x == ***y,
         _ => false,
@@ -405,6 +425,13 @@ impl Value {
 
     pub fn closure(function: u32, captures: Vec<Value>) -> Value {
         Value::Closure(shared(Closure { function, captures }))
+    }
+
+    /// A new handle holding `state`.
+    pub fn handle(state: impl std::any::Any) -> Value {
+        Value::Handle(Rc::new(Handle {
+            state: RefCell::new(Box::new(state)),
+        }))
     }
 
     pub fn template(template: Template) -> Value {

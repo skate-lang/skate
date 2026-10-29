@@ -428,6 +428,19 @@ impl<'c> Vm<'c> {
         self.error_record(tag, values)
     }
 
+    /// Where the running native was called from.
+    pub fn caller(&self) -> Location {
+        match self.frames.last() {
+            Some(frame) => self.location(frame.function, frame.pc.saturating_sub(1)),
+            None => Location {
+                file: String::new(),
+                line: 0,
+                column: 0,
+                function: String::new(),
+            },
+        }
+    }
+
     /// A record's field by name; `null` if it has none by that name.
     pub fn field(&self, record: &Value, name: &str) -> Value {
         let Value::Record(record) = record else {

@@ -18,6 +18,6 @@ pub use frozen::FrozenValue;
 pub use render::render;
 pub use trap::{FailureReport, Location, Trap, TrapKind};
 pub use value::{
-    Closure, Dec, Failure, Iter, IterSource, Key, Record, Shared, Value, equal, unshare,
+    Closure, Dec, Failure, Handle, Iter, IterSource, Key, Record, Shared, Value, equal, unshare,
 };
 pub use vm::{Args, Limits, NativeFn, NativeTable, Vm};
