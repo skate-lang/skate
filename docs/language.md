@@ -219,7 +219,8 @@ constant response = route.handle(context).catch((error) => ok(errorResponse(erro
 - **`??`** (chainable): when the left side is `null` or a failed `Result`, the right side is used. It can be a value, a `never` expression, or `return`/`fail`/`panic`/`continue`/`break`. On a `Result`, only control flow is allowed; recover with `.catch`.
 - **`.catch((error) => …)`** returns `ok(…)` to recover or `failure(…)` to fail differently.
 - **`tryMap`** (and later `tryFilter`, `tryReduce`, `tryFind`) takes a callback returning a `Result`, and stops at the first failure (**provisional**).
-- **Error return traces:** the runtime records each step a failure takes (`try`, `fail`, `??`, `.catch`) and shows them in `--dev` error pages, logs and test failures.
+- **Error return traces:** the runtime records each step a failure takes (`try`, `fail`, `??`, `.catch`) and shows them in `--dev` error pages, logs and test failures. A failure made while handling another (`?? fail`, a `.catch` that fails) continues the handled one's trace, so the trace shows the whole path. `?? panic(…)` keeps the failure as the panic's cause, trace included; `?? continue` and `?? break` drop it.
+- **Panics** stop the run with a stack trace: `panic(…)`, integer overflow (every sized type), division by zero, writing past an array's end, a failed write through `[ ]`, and running out of the run's time or memory.
 
 ## 10. Collections and lookup
 
@@ -279,7 +280,7 @@ export constant main = (request: Request, output: Output): void => {
 - **`output`** is the connection: `output.send(response)` sends the response once (code after it keeps running), and `output.start`/`output.write` stream. A write waits while the client is slow, and fails with an `OutputError` if the client has gone, so streaming code writes `try output.write(…)`. Handlers return `Response` values.
 - **The context is a type the app declares.** Standard-library features take explicit arguments, never a particular context.
 - **Service handles are configured, then connect lazily.** `Type.configure(settings)` builds a handle without any I/O (it fails only on bad settings; a database URL's scheme picks the driver), and the connection is made on first use. `handle.connect()` connects now, for a route that wants every resource checked before it starts: `try parallel([() => context.db.connect(), () => context.mailer.connect()]);`. Sessions load (and lock) on first access.
-- **Workers:** a pool of OS threads, a bounded queue (503 when full), and per-request limits on time and memory.
+- **Workers:** a pool of OS threads, a bounded queue (503 when full), and per-request limits on time and memory. The limits belong to a *run*, not to HTTP: the same ones bound a request, a test and computing the top-level constants at load. **The memory limit counts live Skate data** (the values the run has made and still holds), not the process's memory: a database's own memory and the server's buffers aren't in it.
 - **Production by default; `--dev` opts in** to development behaviour. In production, the server reloads on SIGHUP: requests in flight finish on the old code, and a failed reload keeps the old version.
 - **Errors to responses:** the standard abstract **`HttpError`** requires a `status`. The app's own `errorResponse(error)` maps an `HttpError` to its status and anything else to 500, with details and the error return trace only in `--dev`.
 - **Routes** follow the URL Pattern API (`:id`, `*`, `{/:slug}?`). Route tables are static.
