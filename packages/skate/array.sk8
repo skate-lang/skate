@@ -58,3 +58,11 @@ export constant shift = (self: mutable $Item[]): $Item | null => native;
 export constant insert = (self: mutable $Item[], index: integer, item: $Item): void => native;
 // Takes the item at `index` out and gives it back; panics past the end.
 export constant remove = (self: mutable $Item[], index: integer): $Item => native;
+
+// Sorts the items in place, keeping equal items in their order. Numbers
+// and strings sort on their own; anything else needs `compare`, saying
+// whether `a` comes before `b`: `(a, b) => a.price.compare(b.price)`.
+export constant sort = (
+    self: mutable $Item[],
+    compare: ((a: $Item, b: $Item) => Ordering) | null = null,
+): void => native;

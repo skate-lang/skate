@@ -9,6 +9,32 @@ constant half = (n: integer): Result<integer, NotEven> => {
     return ok(n.quotient(2));
 };
 
+// Sorting in place: numbers and strings on their own, anything else
+// with a comparison; equal items keep their order.
+type Product = { name: string, price: decimal };
+
+constant sorting = (): {
+    numbers: integer[],
+    names: string[],
+    cheapest: string[],
+    dearest: string[],
+} => {
+    mutable numbers = [3, 1, 2, -5];
+    numbers.sort();
+    mutable names = ['b', 'C', 'a'];
+    names.sort();
+    mutable products = [
+        Product({ name: 'Tea', price: 2.50 }),
+        Product({ name: 'Cake', price: 3.75 }),
+        Product({ name: 'Bun', price: 2.50 }),
+    ];
+    products.sort((a, b) => a.price.compare(b.price));
+    constant cheapest = products.map((p) => p.name);
+    constant byPriceDown = (a: Product, b: Product): Ordering => b.price.compare(a.price);
+    products.sort(byPriceDown);
+    return { numbers, names, cheapest, dearest: products.map((p) => p.name) };
+};
+
 // Searching for values, copying a range, and taking items out.
 constant searching = (): {
     firstBigAt: integer | null,
@@ -80,6 +106,7 @@ export constant main = (): {
         left: integer[],
         nulls: (string | null)[],
     },
+    sorting: { numbers: integer[], names: string[], cheapest: string[], dearest: string[] },
 } => {
     constant numbers = [1, 2, 3, 4];
     mutable pushed = [1, 2];
@@ -103,5 +130,6 @@ export constant main = (): {
         pushed,
         copy,
         searching: searching(),
+        sorting: sorting(),
     };
 };

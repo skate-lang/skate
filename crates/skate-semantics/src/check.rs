@@ -1795,6 +1795,37 @@ impl Checker<'_> {
             }
         }
         let types = &mut self.sig.types;
+        let numeric = matches!(
+            types.kind(found),
+            TypeKind::Int(_)
+                | TypeKind::Float(_)
+                | TypeKind::Decimal
+                | TypeKind::Literal(Lit::Int { .. })
+        );
+        if numeric && expected == types.ordering() {
+            let fix = (node.kind() == BIN_EXPR
+                && operator_token(node).map(|t| t.kind()) == Some(MINUS))
+            .then(|| {
+                let operands: Vec<String> = node
+                    .children()
+                    .filter(|c| is_expr(c.kind()))
+                    .map(|c| c.text().to_string().trim().to_string())
+                    .collect();
+                match operands.as_slice() {
+                    // `(x + 1).compare(y)`, but `a.price.compare(b.price)`.
+                    [x, y]
+                        if x.chars()
+                            .all(|c| c.is_alphanumeric() || c == '.' || c == '_') =>
+                    {
+                        Some(format!("{x}.compare({y})"))
+                    }
+                    [x, y] => Some(format!("({x}).compare({y})")),
+                    _ => None,
+                }
+            })
+            .flatten();
+            return errors::Shape::Ordering { fix };
+        }
         match (types.kind(found).clone(), types.kind(expected).clone()) {
             (TypeKind::Result(value, _), _) if types.fits(value, expected) => {
                 errors::Shape::Result { text }
@@ -2848,8 +2879,21 @@ impl Checker<'_> {
     }
 
     fn lambda(&mut self, node: &SyntaxNode, expected: Option<TypeId>) -> Expr {
+        // An optional function (`((a: T) => U) | null`) types the lambda too.
         let expected_fn = expected.and_then(|e| match self.sig.types.kind(e) {
             TypeKind::Function(f) => Some(f.clone()),
+            TypeKind::Union(members) => {
+                let mut functions = members
+                    .iter()
+                    .filter_map(|&m| match self.sig.types.kind(m) {
+                        TypeKind::Function(f) => Some(f.clone()),
+                        _ => None,
+                    });
+                match (functions.next(), functions.next()) {
+                    (Some(f), None) => Some(f),
+                    _ => None,
+                }
+            }
             _ => None,
         });
         let file = self.file();

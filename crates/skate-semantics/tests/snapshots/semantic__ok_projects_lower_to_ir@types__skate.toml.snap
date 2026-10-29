@@ -3,38 +3,38 @@ source: crates/skate-semantics/tests/semantic.rs
 expression: ir
 input_file: corpus/semantic/ok/types/skate.toml
 ---
-global g0 limit: u8 = f94
-global g1 ratio: decimal = f95
-global g2 pi: float = f96
-global g3 names: string[] = f97
-global g4 empty: string[] = f98
-global g5 greeting: string = f99
-global g6 origin: Point = f103
+global g0 limit: u8 = f99
+global g1 ratio: decimal = f100
+global g2 pi: float = f101
+global g3 names: string[] = f102
+global g4 empty: string[] = f103
+global g5 greeting: string = f104
+global g6 origin: Point = f108
 
-dispatch r0 Error.message: SimpleError => f19, OutOfRange => f20, MissingKey => f21, IndexOutOfRange => f22, InvalidNumber => f23, ConfigurationError => f24, ConnectError => f25, DecodeError => f26, QueryError => f53, RowCountError => f54
+dispatch r0 Error.message: SimpleError => f20, OutOfRange => f21, MissingKey => f22, IndexOutOfRange => f23, InvalidNumber => f24, ConfigurationError => f25, ConnectError => f26, DecodeError => f27, QueryError => f57, RowCountError => f58
 
-fn f81 describe(user%0: User): string {
+fn f86 describe(user%0: User): string {
     return user%0.name#1
 }
 
-fn f82 label(user%0: User, prefix%1: string, suffix%2: string): string {
-    let base%3: string = call f81(user%0)
+fn f87 label(user%0: User, prefix%1: string, suffix%2: string): string {
+    let base%3: string = call f86(user%0)
     return base%3
 }
 
-fn f83 promote(user%0: User, level%1: u8): Admin {
+fn f88 promote(user%0: User, level%1: u8): Admin {
     return Admin { user%0.id#0, user%0.name#1, coerce(null to string | null), coerce("active" to Status), level%1 }
 }
 
-fn f84 first(items%0: $Item[]): $Item | null {
+fn f89 first(items%0: $Item[]): $Item | null {
     return coerce(null to $Item | null)
 }
 
-fn f85 apply(value%0: integer, step%1: (n: integer) => integer): integer {
+fn f90 apply(value%0: integer, step%1: (n: integer) => integer): integer {
     return call_value step%1(value%0)
 }
 
-fn f86 counter(start%0: integer): integer {
+fn f91 counter(start%0: integer): integer {
     let mutable count%1: integer = start%0
     count%1 = add(count%1, 1: integer)
     count%1 = multiply(count%1, 2: integer)
@@ -55,11 +55,11 @@ fn f86 counter(start%0: integer): integer {
     return remainder(count%1, 7: integer)
 }
 
-fn f87 nicknameOrName(user%0: User): string {
+fn f92 nicknameOrName(user%0: User): string {
     return or_else(user%0.nickname#2, user%0.name#1)
 }
 
-fn f88 summary(admin%0: Admin): string {
+fn f93 summary(admin%0: Admin): string {
     let user%1: User = coerce(admin%0 to User)
     let value%2: Admin = admin%0
     let id%3: integer = value%2.id#0
@@ -67,79 +67,79 @@ fn f88 summary(admin%0: Admin): string {
     let big%5: string = if(greater(admin%0.level#4, 3: u8), "big", "small")
     let also%9: string = {
         let arg0%6: User = user%1
-        let arg1%7: string = call f100(arg0%6)
+        let arg1%7: string = call f105(arg0%6)
         let arg2%8: string = "!"
-        call f82(arg0%6, arg1%7, arg2%8)
+        call f87(arg0%6, arg1%7, arg2%8)
     }
-    let doubled%10: integer = call f85(id%3, closure f101 [])
-    let tripled%11: integer = call f85(3: integer, closure f102 [])
-    let top%12: string | null = call f84(g3)
+    let doubled%10: integer = call f90(id%3, closure f106 [])
+    let tripled%11: integer = call f90(3: integer, closure f107 [])
+    let top%12: string | null = call f89(g3)
     let point%13: Point = Point { 1.5: float, 2.0: float }
-    let far%14: float = call f92(point%13, g6)
+    let far%14: float = call f97(point%13, g6)
     return fullName%4
 }
 
-fn f89 drafts(): User {
+fn f94 drafts(): User {
     let draft%0: { id: integer, name: string, nickname: string } = record { 1: integer, "ann", "a" }
     return User { draft%0.id#0, draft%0.name#1, coerce(draft%0.nickname#2 to string | null), coerce("active" to Status) }
 }
 
-fn f90 local(count%0: integer): integer {
+fn f95 local(count%0: integer): integer {
     let row%1: Row = Row { count%0, coerce(null to Row | null) }
     return row%1.id#0
 }
 
-fn f91 main(request%0: Request, output%1: Output): void {
-    let user%2: User = call f89()
+fn f96 main(request%0: Request, output%1: Output): void {
+    let user%2: User = call f94()
     return
 }
 
-fn f92 distance(a%0: Point, b%1: Point): float {
+fn f97 distance(a%0: Point, b%1: Point): float {
     let dx%2: float = subtract(a%0.x#0, b%1.x#0)
     let dy%3: float = subtract(a%0.y#1, b%1.y#1)
     return add(multiply(dx%2, dx%2), multiply(dy%3, dy%3))
 }
 
-fn f93 scale(circle%0: Circle, factor%1: float): Circle {
+fn f98 scale(circle%0: Circle, factor%1: float): Circle {
     return Circle { circle%0.name#0, circle%0.center#1, multiply(circle%0.radius#2, factor%1) }
 }
 
-fn f94 limit(): u8 {
+fn f99 limit(): u8 {
     return 200: u8
 }
 
-fn f95 ratio(): decimal {
+fn f100 ratio(): decimal {
     return divide(7: integer, 2: integer)
 }
 
-fn f96 pi(): float {
+fn f101 pi(): float {
     return 3.14159: float
 }
 
-fn f97 names(): string[] {
+fn f102 names(): string[] {
     return ["ann", "bob"]: string[]
 }
 
-fn f98 empty(): string[] {
+fn f103 empty(): string[] {
     return []: string[]
 }
 
-fn f99 greeting(): string {
+fn f104 greeting(): string {
     return "hello"
 }
 
-fn f100 label#default.prefix(user%0: User): string {
+fn f105 label#default.prefix(user%0: User): string {
     return "user"
 }
 
-fn f101 summary#1(n%0: integer): integer {
+fn f106 summary#1(n%0: integer): integer {
     return multiply(n%0, 2: integer)
 }
 
-fn f102 summary#2(n%0: integer): integer {
+fn f107 summary#2(n%0: integer): integer {
     return multiply(n%0, 3: integer)
 }
 
-fn f103 origin(): Point {
+fn f108 origin(): Point {
     return Point { 0.0: float, 0.0: float }
 }

@@ -14,7 +14,7 @@ pub mod sql;
 pub mod testing;
 mod text;
 
-use skate_vm::{NativeFn, NativeTable, Trap, TrapKind};
+use skate_vm::{Args, NativeFn, NativeTable, Trap, TrapKind, Value, Vm};
 
 /// The language's own natives and the standard library's.
 pub fn natives() -> NativeTable {
@@ -44,4 +44,36 @@ fn panic(message: impl Into<String>) -> Trap {
 /// A value the checker should have ruled out.
 fn wrong(what: &str) -> Trap {
     Trap::new(TrapKind::Unreachable, format!("{what} (a compiler bug)"))
+}
+
+/// How two numbers, or two strings, compare; `None` for other values.
+/// Strings compare by code point.
+fn compare(a: &Value, b: &Value) -> Option<std::cmp::Ordering> {
+    let whole = |v: &Value| match v {
+        Value::Int(i) => Some(i128::from(*i)),
+        Value::Wide(w) => Some(***w),
+        _ => None,
+    };
+    match (a, b) {
+        (Value::Float(x), Value::Float(y)) => Some(x.total_cmp(y)),
+        (Value::Decimal(x), Value::Decimal(y)) => Some(x.decimal().cmp(&y.decimal())),
+        (Value::Str(x), Value::Str(y)) => Some(x.as_str().cmp(y.as_str())),
+        _ => Some(whole(a)?.cmp(&whole(b)?)),
+    }
+}
+
+/// An `Ordering` value: `'less'`, `'equal'` or `'greater'`.
+fn ordering(order: std::cmp::Ordering) -> Value {
+    Value::str(match order {
+        std::cmp::Ordering::Less => "less",
+        std::cmp::Ordering::Equal => "equal",
+        std::cmp::Ordering::Greater => "greater",
+    })
+}
+
+/// `a.compare(b)` for numbers and strings.
+fn compare_values(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    compare(vm.arg(args, 0), vm.arg(args, 1))
+        .map(ordering)
+        .ok_or_else(|| wrong("compared values with no built-in order"))
 }

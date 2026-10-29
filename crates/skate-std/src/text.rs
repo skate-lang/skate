@@ -6,6 +6,7 @@ use skate_vm::{Args, Trap, Value, Vm};
 use crate::Natives;
 
 pub(crate) const NATIVES: Natives = &[
+    ("@skate.text.string.compare", crate::compare_values),
     ("@skate.text.string.length", length),
     ("@skate.text.string.byteLength", byte_length),
     ("@skate.text.string.trim", trim),

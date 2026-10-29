@@ -199,15 +199,7 @@ impl Checker<'_> {
 
     /// `'less' | 'equal' | 'greater'`, what `@compare` returns.
     pub(super) fn ordering_type(&mut self) -> TypeId {
-        let members: Vec<TypeId> = ["less", "equal", "greater"]
-            .iter()
-            .map(|o| {
-                self.sig
-                    .types
-                    .intern(TypeKind::Literal(Lit::String(o.to_string())))
-            })
-            .collect();
-        self.sig.types.union(members)
+        self.sig.types.ordering()
     }
 
     /// The answer to `a < b` and friends from `@compare`'s ordering.

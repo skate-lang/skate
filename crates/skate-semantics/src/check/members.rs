@@ -633,6 +633,28 @@ impl Checker<'_> {
             ));
             return self.error_expr(node);
         }
+        // Sorting without a comparison orders numbers and strings only.
+        if name == "sort"
+            && args.is_empty()
+            && let TypeKind::Array(item) = *self.sig.types.kind(receiver_ty)
+            && let Some(part) = self.sig.types.unorderable_part(item)
+        {
+            // The fix compares by the first field that has an order.
+            let fields = self.sig.types.fields(item).unwrap_or_default();
+            let field = fields
+                .iter()
+                .find(|f| self.sig.types.unorderable_part(f.ty).is_none())
+                .map(|f| f.name.clone());
+            let (item, part) = (self.sig.types.display(item), self.sig.types.display(part));
+            self.analysis.diagnostics.push(errors::sort_unorderable(
+                file,
+                trimmed_range(node),
+                &item,
+                &part,
+                field.as_deref(),
+            ));
+            return self.error_expr(node);
+        }
         if let Some(def) = self.find_self_function(receiver_ty, &name) {
             self.check_visible(&name_node, def);
             if self.is_property(def) {

@@ -12,6 +12,9 @@ pub(crate) const NATIVES: Natives = &[
     ("@skate.number.integer.checkedAdd", checked_add),
     ("@skate.number.decimal.round", round),
     ("@skate.number.decimal.toFixed", to_fixed),
+    ("@skate.number.integer.compare", crate::compare_values),
+    ("@skate.number.float.compare", crate::compare_values),
+    ("@skate.number.decimal.compare", crate::compare_values),
 ];
 
 fn ints(vm: &Vm<'_>, args: Args) -> (i64, i64) {

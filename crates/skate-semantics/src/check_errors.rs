@@ -83,6 +83,11 @@ pub(crate) enum Shape {
         text: String,
         literal: bool,
     },
+    /// A number where an `Ordering` is expected (JavaScript's `a - b`
+    /// comparisons): `fix` replaces `x - y` with `x.compare(y)`.
+    Ordering {
+        fix: Option<String>,
+    },
     Other,
 }
 
@@ -98,7 +103,7 @@ pub(crate) fn mismatch(
 ) -> Diagnostic {
     let mut diagnostic =
         Diagnostic::error("E0304", format!("expected `{expected}`, found `{found}`"))
-            .primary(span(file, at), format!("this is `{found}`"));
+            .primary(span(file, at.clone()), format!("this is `{found}`"));
     if let Some((origin_file, origin, label)) = &expectation.origin {
         diagnostic = diagnostic.secondary(span(*origin_file, origin.clone()), label.clone());
     }
@@ -173,6 +178,19 @@ pub(crate) fn mismatch(
         } else {
             format!("put it in a template: `` `{{{text}}}` ``")
         }),
+        Shape::Ordering { fix } => {
+            let diagnostic = diagnostic.note(
+                "A comparison answers `'less'`, `'equal'` or `'greater'` (an `Ordering`), not a negative or positive number as in JavaScript.",
+            );
+            match fix {
+                Some(fix) => diagnostic.suggest(
+                    "compare them with `compare`",
+                    [Edit::replace(span(file, at.clone()), fix)],
+                    Applicability::NeedsReview,
+                ),
+                None => diagnostic.help("compare numbers or strings with `compare`: `a.price.compare(b.price)`"),
+            }
+        }
         Shape::Other => diagnostic.help(default),
     }
 }
@@ -1898,6 +1916,36 @@ pub(crate) fn markup_in_text_only(file: FileId, at: Range<usize>, element: &str)
             "The content of `<{element}>` is text: tags there are shown as written."
         ))
         .help("pass a `string` with the text you need")
+}
+
+/// E0341: `sort()` with no comparison on items it can't order.
+pub(crate) fn sort_unorderable(
+    file: FileId,
+    at: Range<usize>,
+    item: &str,
+    part: &str,
+    field: Option<&str>,
+) -> Diagnostic {
+    let inside = if item == part {
+        String::new()
+    } else {
+        format!(" (they include `{part}`)")
+    };
+    let diagnostic = Diagnostic::error("E0341", format!("`sort` can't order `{item}` on its own"))
+        .primary(span(file, at.clone()), format!("`{item}`{inside} has no built-in order"))
+        .note("Without a comparison, `sort` orders numbers and strings. For anything else, pass a function saying whether `a` comes before `b`, answering `'less'`, `'equal'` or `'greater'`.");
+    match field {
+        // Inside the call's parentheses.
+        Some(field) => diagnostic.suggest(
+            format!("compare them by `{field}`"),
+            [Edit::insert(
+                span(file, at.end - 1..at.end - 1),
+                format!("(a, b) => a.{field}.compare(b.{field})"),
+            )],
+            Applicability::NeedsReview,
+        ),
+        None => diagnostic.help("pass a comparison: `items.sort((a, b) => …)`, using `.compare` on a number or string inside the items"),
+    }
 }
 
 /// E0340: `has`/`indexOf` on an array whose items can't be compared.

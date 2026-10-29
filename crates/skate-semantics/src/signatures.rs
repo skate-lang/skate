@@ -591,6 +591,7 @@ impl Signatures {
             "decimal" => Some(self.types.decimal),
             "boolean" => Some(self.types.boolean),
             "Data" => Some(self.types.intern(TypeKind::Data)),
+            "Ordering" => Some(self.types.ordering()),
             "void" => Some(self.types.void),
             "never" => Some(self.types.never),
             "Self" => self

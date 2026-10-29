@@ -35,3 +35,14 @@ constant searchFunctions = (
     handlers: ((n: integer) => integer)[],
     handler: (n: integer) => integer,
 ): boolean => handlers.has(handler);
+
+type Product = { name: string, price: decimal };
+type Tagged = { tags: string[] };
+
+constant sortHabits = (products: Product[], tagged: Tagged[]): void => {
+    mutable list = products;
+    list.sort();
+    list.sort((a, b) => a.price - b.price);
+    mutable others = tagged;
+    others.sort();
+};

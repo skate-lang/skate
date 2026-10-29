@@ -3,19 +3,19 @@ source: crates/skate-compile/tests/compile.rs
 expression: "skate_bytecode::disassemble_files(&code, &keep)"
 input_file: corpus/semantic/ok/conversions/skate.toml
 ---
-global g0 limit = f84
-global g1 prices = f85
-global g2 names = f86
-global g3 entries = f87
+global g0 limit = f89
+global g1 prices = f90
+global g2 names = f91
+global g3 entries = f92
 
-fn f81 average (src/index.sk8) params=2 captures=0 frame=5
+fn f86 average (src/index.sk8) params=2 captures=0 frame=5
     ; r0=total r1=count
     0  Convert r3, r0, s64, decimal         ; 6:67
     1  Convert r4, r1, u8, decimal          ; 6:84
     2  DivDec r2, r3, r4                    ; 6:67
     3  Return r2
 
-fn f82 level (src/index.sk8) params=1 captures=0 frame=6
+fn f87 level (src/index.sk8) params=1 captures=0 frame=6
     ; r0=score r1=result r2=small
     0  Convert r1, r0, s64, u8              ; 10:26
     1  IsFailure r3, r1                     ; 10:22
@@ -28,18 +28,18 @@ fn f82 level (src/index.sk8) params=1 captures=0 frame=6
     8  MakeOk r3, r2                        ; 11:12
     9  Return r3
 
-fn f83 tags (src/index.sk8) params=1 captures=0 frame=3
+fn f88 tags (src/index.sk8) params=1 captures=0 frame=3
     ; r0=words
     0  Move r2, r0                          ; 21:62
     1  CallNative r2, native set_from, 1    ; 21:58
     2  Move r1, r2
     3  Return r1
 
-fn f84 limit (src/index.sk8) params=0 captures=0 frame=1
+fn f89 limit (src/index.sk8) params=0 captures=0 frame=1
     0  LoadInt r0, 1000                     ; 15:29
     1  Return r0
 
-fn f85 prices (src/index.sk8) params=0 captures=0 frame=4
+fn f90 prices (src/index.sk8) params=0 captures=0 frame=4
     0  LoadConst r2, 1.20d                  ; 17:39
     1  LoadConst r3, 0.95d                  ; 17:51
     2  MakeRecord r1, { apple: decimal, pear: decimal }, r2 ; 17:30
@@ -47,7 +47,7 @@ fn f85 prices (src/index.sk8) params=0 captures=0 frame=4
     4  Move r0, r1
     5  Return r0
 
-fn f86 names (src/index.sk8) params=0 captures=0 frame=8
+fn f91 names (src/index.sk8) params=0 captures=0 frame=8
     0  LoadInt r4, 1                        ; 19:31
     1  LoadConst r5, "one"                  ; 19:34
     2  MakeArray r2, r4, 2                  ; 19:30
@@ -59,7 +59,7 @@ fn f86 names (src/index.sk8) params=0 captures=0 frame=8
     8  Move r0, r1
     9  Return r0
 
-fn f87 entries (src/index.sk8) params=0 captures=0 frame=2
+fn f92 entries (src/index.sk8) params=0 captures=0 frame=2
     0  LoadGlobal r1, g1 prices             ; 23:31
     1  CallNative r1, native set_from, 1    ; 23:27
     2  Move r0, r1

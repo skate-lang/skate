@@ -1,5 +1,7 @@
 //! `@skate.array`: the `self` functions of arrays.
 
+use std::cmp::Ordering;
+
 use skate_vm::{Args, Trap, Value, Vm, equal, heap};
 
 use crate::{Natives, panic, wrong};
@@ -24,6 +26,7 @@ pub(crate) const NATIVES: Natives = &[
     ("@skate.array.$Item[].pop", pop),
     ("@skate.array.$Item[].shift", shift),
     ("@skate.array.$Item[].remove", remove),
+    ("@skate.array.$Item[].sort", sort),
 ];
 
 /// The array argument `i`, moved out (so a closure called with its items
@@ -247,4 +250,61 @@ fn remove(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
             len.saturating_sub(1)
         ))),
     }
+}
+
+fn sort(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let compare = vm.take_arg(args, 1);
+    let mut list = match vm.arg(args, 0) {
+        Value::Array(items) => items.to_vec(),
+        _ => return Err(wrong("sorted a value that isn't an array")),
+    };
+    let mut order = |a: &Value, b: &Value| -> Result<Ordering, Trap> {
+        if matches!(compare, Value::Null) {
+            return crate::compare(a, b)
+                .ok_or_else(|| wrong("sorted items with no built-in order"));
+        }
+        let answer = vm.call_value(&compare, vec![a.clone(), b.clone()])?;
+        match answer.as_str() {
+            "less" => Ok(Ordering::Less),
+            "equal" => Ok(Ordering::Equal),
+            "greater" => Ok(Ordering::Greater),
+            _ => Err(wrong("a comparison that didn't return an `Ordering`")),
+        }
+    };
+    merge_sort(&mut list, &mut order)?;
+    let Value::Array(items) = vm.arg_mut(args, 0) else {
+        return Err(wrong("sorted a value that isn't an array"));
+    };
+    *heap::edit(items) = list;
+    Ok(Value::Null)
+}
+
+/// A stable merge sort whose comparison can fail (a Skate function that
+/// panics or runs out of time). An inconsistent comparison gives some
+/// order, never a crash.
+fn merge_sort(
+    list: &mut Vec<Value>,
+    order: &mut impl FnMut(&Value, &Value) -> Result<Ordering, Trap>,
+) -> Result<(), Trap> {
+    if list.len() < 2 {
+        return Ok(());
+    }
+    let mut right = list.split_off(list.len() / 2);
+    merge_sort(list, order)?;
+    merge_sort(&mut right, order)?;
+    let left = std::mem::take(list);
+    list.reserve(left.len() + right.len());
+    let (mut left, mut right) = (left.into_iter().peekable(), right.into_iter().peekable());
+    while let (Some(a), Some(b)) = (left.peek(), right.peek()) {
+        // Equal items keep their order: the left one goes first.
+        let next = if order(b, a)? == Ordering::Less {
+            right.next()
+        } else {
+            left.next()
+        };
+        list.extend(next);
+    }
+    list.extend(left);
+    list.extend(right);
+    Ok(())
 }

@@ -427,6 +427,32 @@ impl Types {
         self.incomparable(ty, &mut Vec::new())
     }
 
+    /// `'less' | 'equal' | 'greater'`: the built-in `Ordering`, what
+    /// `@compare` and `sort`'s comparison return.
+    pub fn ordering(&mut self) -> TypeId {
+        let members: Vec<TypeId> = ["less", "equal", "greater"]
+            .iter()
+            .map(|o| self.intern(TypeKind::Literal(Lit::String(o.to_string()))))
+            .collect();
+        self.union(members)
+    }
+
+    /// The part of `ty` that `sort` can't order without a comparison:
+    /// `None` for numbers, `string` and literal unions of them.
+    pub fn unorderable_part(&mut self, ty: TypeId) -> Option<TypeId> {
+        match self.kind(ty).clone() {
+            TypeKind::Error
+            | TypeKind::Never
+            | TypeKind::Int(_)
+            | TypeKind::Float(_)
+            | TypeKind::Decimal
+            | TypeKind::Literal(Lit::String(_) | Lit::Int { .. }) => None,
+            TypeKind::Text(params) if params == self.empty_record => None,
+            TypeKind::Union(members) => members.iter().find_map(|&m| self.unorderable_part(m)),
+            _ => Some(ty),
+        }
+    }
+
     fn incomparable(&mut self, ty: TypeId, seen: &mut Vec<TypeDeclId>) -> Option<TypeId> {
         match self.kind(ty).clone() {
             TypeKind::Function(_) | TypeKind::Iterator(_) => Some(ty),
