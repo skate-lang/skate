@@ -63,7 +63,7 @@ error[E0208]: `total` is already declared, and Skate doesn't allow shadowing
 26 │     mutable total = a;
    │             ━━━━━ declared again here
    ‡
-62 │ constant total = (items: ($Number extends { @add })[], start: $Number): $Number => start;
+64 │ constant total = (items: ($Number extends { @add })[], start: $Number): $Number => start;
    │          ───── already declared here
    │
    ├ note: Each name means one thing wherever it's visible, so a name can't be declared again inside its scope, including as a lambda parameter.
@@ -126,139 +126,151 @@ error[E0332]: `integer` can't be indexed with `[ ]`
    ├ note: `[ ]` reads from arrays, `Map`s, records and tuples (with a literal key), and record types with a `@get` hook.
    ╰ help: read from a collection instead
 
-error[E0332]: `integer` can't be written to with `x[key] = …`
-   ╭▸ src/index.sk8:39:5
+error[E0332]: `integer[] | null` can't be indexed with `[ ]`: it may be `null`
+   ╭▸ src/index.sk8:39:22
    │
-39 │     copy[0] = 1;
+39 │     constant first = maybe[0];
+   │                      ━━━━━━━━ this is `integer[] | null`
+   │
+   ╰ note: `null` has no keys. `x?.[key]` reads the key when `x` isn't `null`, and is `null` when it is.
+help: read it with `?.[` (`skate fix` can apply this)
+   ╭╴
+39 │     constant first = maybe?.[0];
+   ╰╴                          ++
+
+error[E0332]: `integer` can't be written to with `x[key] = …`
+   ╭▸ src/index.sk8:41:5
+   │
+41 │     copy[0] = 1;
    │     ━━━━━━━ this is `integer`
    │
    ├ note: Writing `x[key] = value` works on arrays, `Map`s, records and tuples (with a literal key), and record types with an `@set` hook.
    ╰ help: write into a collection, or build a new value
 
 error[E0315]: `counts` is a constant, so it can't be changed
-   ╭▸ src/index.sk8:43:5
+   ╭▸ src/index.sk8:45:5
    │
-42 │ constant readOnly = (counts: integer[]): void => {
+44 │ constant readOnly = (counts: integer[]): void => {
    │                      ────── declared as a constant
-43 │     counts[0] = 1;
+45 │     counts[0] = 1;
    │     ━━━━━━ assigned here
    │
    ├ note: Only a `mutable` binding, and the fields of a value it holds, can be assigned to.
    ╰ help: copy it into a `mutable` binding and change that: `mutable changed = counts;`
 
 error[E0332]: `Shelf` can't be written to with `x[key] = …`
-   ╭▸ src/index.sk8:48:5
+   ╭▸ src/index.sk8:50:5
    │
-48 │     copy[0] = 'book';
+50 │     copy[0] = 'book';
    │     ━━━━━━━ this is `Shelf`
    │
    ├ note: Writing `x[key] = value` works on arrays, `Map`s, records and tuples (with a literal key), and record types with an `@set` hook.
    ╰ help: give `Shelf` an `@set` hook in its own file: `export constant @set = (self: mutable Shelf, key: Key, value: Value): void => …;`
 
 error[E0333]: there's no conversion from `string` to `integer`
-   ╭▸ src/index.sk8:52:23
+   ╭▸ src/index.sk8:54:23
    │
-52 │     constant parsed = integer(text);
+54 │     constant parsed = integer(text);
    │                       ━━━━━━━━━━━━━ `string` to `integer`
    │
    ├ note: `TargetType(value)` converts between built-in types where the language defines how: between number types, and into a `Map` or a `Set` from a collection. Other conversions are named functions.
    ╰ help: read a number from text with `.toInteger()` or `.toDecimal()`, which return a `Result`, not `integer(…)`
 
 error[E0313]: `count` is already an `integer`; pass it as is
-   ╭▸ src/index.sk8:53:29
+   ╭▸ src/index.sk8:55:29
    │
-53 │     constant same = integer(count);
+55 │     constant same = integer(count);
    │                             ━━━━━ already an `integer`
    │
    ╰ note: `TypeName(value)` builds a value from a record of the type's shape; a value that already has the type needs nothing.
 help: use `count` directly (`skate fix` can apply this)
    ╭╴
-53 -     constant same = integer(count);
-53 +     constant same = count;
+55 -     constant same = integer(count);
+55 +     constant same = count;
    ╰╴
 
 error[E0208]: `shown` is already declared, and Skate doesn't allow shadowing
-   ╭▸ src/index.sk8:54:14
+   ╭▸ src/index.sk8:56:14
    │
-54 │     constant shown = string(count);
+56 │     constant shown = string(count);
    │              ━━━━━ declared again here
    ‡
-68 │ constant shown = (rate: Rate): string => `rate: {rate}`;
+70 │ constant shown = (rate: Rate): string => `rate: {rate}`;
    │          ───── already declared here
    │
    ├ note: Each name means one thing wherever it's visible, so a name can't be declared again inside its scope, including as a lambda parameter.
    ╰ help: choose another name, such as a more specific one than `shown`
 
 error[E0333]: there's no conversion from `integer` to `string`
-   ╭▸ src/index.sk8:54:22
+   ╭▸ src/index.sk8:56:22
    │
-54 │     constant shown = string(count);
+56 │     constant shown = string(count);
    │                      ━━━━━━━━━━━━━ `integer` to `string`
    │
    ├ note: `TargetType(value)` converts between built-in types where the language defines how: between number types, and into a `Map` or a `Set` from a collection. Other conversions are named functions.
    ╰ help: put the value in a template: `` `{value}` ``
 
 error[E0309]: this number doesn't fit in `u8`
-   ╭▸ src/index.sk8:55:26
+   ╭▸ src/index.sk8:57:26
    │
-55 │     constant tooBig = u8(300);
+57 │     constant tooBig = u8(300);
    │                          ━━━ outside `u8`
    │
    ├ note: `u8` holds whole numbers from 0 to 255.
    ╰ help: use a larger type, such as `integer`, or a smaller number
 
 error[E0316]: the fields that become the map's values have different types: `string` and `decimal`
-   ╭▸ src/index.sk8:56:26
+   ╭▸ src/index.sk8:58:26
    │
-56 │     constant mixed = Map({ name: 'tea', price: 1.50 });
+58 │     constant mixed = Map({ name: 'tea', price: 1.50 });
    │                          ━━━━━━━━━━━━━━━━━━━━━━━━━━━━ this is `decimal`
    │
    ├ note: A `Map` holds values of one type. Fields of different types belong in a record.
    ╰ help: annotate where the value goes to say which type you mean, or make them agree
 
 error[E0208]: `handlers` is already declared, and Skate doesn't allow shadowing
-   ╭▸ src/index.sk8:57:14
+   ╭▸ src/index.sk8:59:14
    │
 32 │ constant handlers = (byName: Map<(x: integer) => integer, string>): void => {};
    │          ──────── already declared here
    ‡
-57 │     constant handlers = Set([(x: integer): integer => x]);
+59 │     constant handlers = Set([(x: integer): integer => x]);
    │              ━━━━━━━━ declared again here
    │
    ├ note: Each name means one thing wherever it's visible, so a name can't be declared again inside its scope, including as a lambda parameter.
    ╰ help: choose another name, such as a more specific one than `handlers`
 
 error[E0328]: values of `(x: integer) => integer` can't be compared with `==`
-   ╭▸ src/index.sk8:57:29
+   ╭▸ src/index.sk8:59:29
    │
-57 │     constant handlers = Set([(x: integer): integer => x]);
+59 │     constant handlers = Set([(x: integer): integer => x]);
    │                             ━━━━━━━━━━━━━━━━━━━━━━━━━━━━ can't be compared
    │
    ├ note: `==` and `!=` compare values part by part, and functions can't be compared: whether two do the same thing isn't something a program can tell.
    ╰ help: compare what the functions produce, or give the values an identity to compare (an `id` or a name)
 
 error[E0311]: `+` can't be used with `$T` and `$T`
-   ╭▸ src/index.sk8:60:48
+   ╭▸ src/index.sk8:62:48
    │
-60 │ constant unconstrained = (a: $T, b: $T): $T => a + b;
+62 │ constant unconstrained = (a: $T, b: $T): $T => a + b;
    │                                                ━━━━━ `$T` is a type variable
    │
    ├ note: `$T` can be any type its constraint allows, so `+` works on it only when the constraint names `@add`.
    ╰ help: constrain it where it's first written: `$T extends { @add }`
 
 error[E0416]: `Rate` can't be `$Number` in this call to `total`: it has no `@add`
-   ╭▸ src/index.sk8:65:22
+   ╭▸ src/index.sk8:67:22
    │
-65 │     constant rates = total([rate], rate);
+67 │     constant rates = total([rate], rate);
    │                      ━━━━━━━━━━━━━━━━━━━ `$Number` is `Rate` here
    │
    ├ note: `total` declares `$Number extends { @add }`, so it works on any type that has what the constraint lists, and only on those.
    ╰ help: pass values of a type that fits `{ @add }`, or give `Rate` what it lacks (hooks go in the type's own file)
 
 error[E0600]: `Rate` can't be shown in a template
-   ╭▸ src/index.sk8:68:50
+   ╭▸ src/index.sk8:70:50
    │
-68 │ constant shown = (rate: Rate): string => `rate: {rate}`;
+70 │ constant shown = (rate: Rate): string => `rate: {rate}`;
    │                                                  ━━━━ `Rate` has no `@toString`
    │
    ├ note: A template hole shows text, numbers, `boolean`s, `null` (as nothing), and record types with a `@toString` hook.

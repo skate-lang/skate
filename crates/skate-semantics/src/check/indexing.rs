@@ -430,12 +430,30 @@ impl Checker<'_> {
         let file = self.file();
         let shown = self.sig.types.display(ty);
         let named = matches!(self.sig.types.kind(ty), TypeKind::Named(..));
+        // `T | null` where a `T` has keys: `?.[` reads it.
+        let null = self.sig.types.null;
+        let members = self.sig.types.members(ty);
+        let rest = self
+            .sig
+            .types
+            .union(members.iter().copied().filter(|&m| m != null));
+        let bracket = node
+            .children_with_tokens()
+            .find(|e| e.kind() == L_BRACK)
+            .map(|e| usize::from(e.text_range().start()));
+        let null_safe = match bracket {
+            Some(at) if how == "[ ]" && members.contains(&null) && self.access(rest).is_some() => {
+                Some(at)
+            }
+            _ => None,
+        };
         self.analysis.diagnostics.push(errors::not_indexable(
             file,
             trimmed_range(node),
             &shown,
             how,
             named,
+            null_safe,
         ));
     }
 

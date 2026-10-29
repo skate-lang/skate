@@ -1373,7 +1373,19 @@ pub(crate) fn not_indexable(
     ty: &str,
     how: &str,
     named: bool,
+    null_safe: Option<usize>,
 ) -> Diagnostic {
+    // A value that may be `null`: `?.[` reads it when it isn't.
+    if let Some(bracket) = null_safe {
+        return Diagnostic::error("E0332", format!("`{ty}` can't be indexed with `[ ]`: it may be `null`"))
+            .primary(span(file, at), format!("this is `{ty}`"))
+            .note("`null` has no keys. `x?.[key]` reads the key when `x` isn't `null`, and is `null` when it is.")
+            .suggest(
+                "read it with `?.[`",
+                [Edit::insert(span(file, bracket..bracket), "?.")],
+                Applicability::Mechanical,
+            );
+    }
     let (note, help) = if how == "[ ] =" {
         (
             "Writing `x[key] = value` works on arrays, `Map`s, records and tuples (with a literal key), and record types with an `@set` hook.",
