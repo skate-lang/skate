@@ -231,6 +231,7 @@ constant response = route.handle(context).catch((error) => ok(errorResponse(erro
 - **Maps are built by conversion**, not with a literal of their own: `Map({ apple: 1.20, pear: 0.80 })` turns a record whose fields share a type into a `Map<string, decimal>`, and `Map([[1, 'one'], [2, 'two']])` builds one with any key type from pairs. Braces always mean a record; `Map(…)` converts it. Skate arrays have no keys.
 - **Sets are built the same way**, from an array or any other iterable: `Set([1, 2, 3])`, with duplicates dropped.
 - `Map` keys and `Set` items must be comparable with `==`: nothing inside them is a function or an iterator. The same goes for `==` and `!=` themselves.
+- **The built-in types' functions need no import:** `name.trim()`, `line.split(',')`, `items.map(…)`, `items.push(item)`, `counts.set(key, 1)`, `tags.union(other)`, `price.toFixed(2)`. They're ordinary `self` functions declared in the standard library's file for each type (`@skate.text`, `@skate.array`, `@skate.map`, `@skate.set`, `@skate.number`, `@skate.iterator`), which are never imported. A function that changes its value (`push`, `set`, `add`) needs a `mutable` binding. Reading text as a number returns a `Result`: `'42'.toInteger()` fails with `InvalidNumber`.
 
 ## 11. Templates and embedded languages
 
