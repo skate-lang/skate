@@ -523,6 +523,30 @@ impl Checker<'_> {
             self.check_args_loosely(args);
             return self.error_expr(node);
         }
+        // `value?.f()`: a `self` function called on the value unless it's
+        // `null`, when the call gives `null` (and its arguments aren't
+        // evaluated).
+        let null_safe = callee
+            .children_with_tokens()
+            .any(|e| e.kind() == QUESTION_DOT);
+        let members = self.sig.types.members(receiver_ty);
+        if null_safe && members.len() > 1 && members.contains(&self.sig.types.null) {
+            let null = self.sig.types.null;
+            let present_ty = self
+                .sig
+                .types
+                .union(members.into_iter().filter(|&m| m != null));
+            if let Some(def) = self.find_self_function(present_ty, &name)
+                && !self.is_property(def)
+                && !self.sig.functions[&def].mutable_self
+            {
+                self.check_visible(&name_node, def);
+                let base = base.clone();
+                return self.null_safe(node, receiver, true, present_ty, |checker, present| {
+                    checker.call_with(node, def, Some((present, base, None)), args, expected)
+                });
+            }
+        }
         // A `never` value can't exist: calling anything on it never runs.
         if receiver_ty == self.sig.types.never {
             self.check_args_loosely(args);

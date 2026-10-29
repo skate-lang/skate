@@ -1,0 +1,20 @@
+// `value?.f()`: a `self` function called unless the value is `null`, when
+// the call gives `null` and its arguments aren't evaluated.
+
+type Box = { label: string };
+
+constant greet = (self: Box, greeting: string): string => `{greeting}, {self.label}`;
+constant inner = (
+    self: Box,
+): Box | null => (self.label == 'outer') ? Box({ label: 'inner' }) : null;
+
+export constant main = (): (string | null)[] => {
+    constant some: Box | null = Box({ label: 'outer' });
+    constant none: Box | null = null;
+    return [
+        some?.greet('hello'),
+        none?.greet(panic('not evaluated')),
+        some?.inner()?.greet('hi'),
+        some?.inner()?.inner()?.greet('hi'),
+    ];
+};
