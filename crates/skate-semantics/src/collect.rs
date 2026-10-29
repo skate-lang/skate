@@ -546,7 +546,8 @@ pub(crate) fn not_next_to_type(
     home: TypeHome,
 ) -> Diagnostic {
     let ordinary = format!(
-        "write an ordinary function that takes a `{type_name}` parameter, called as `name(value)`"
+        "write an ordinary function that takes {} as a parameter, called as `name(value)`",
+        crate::check_errors::a_value(type_name)
     );
     let rule = "Functions tied to a type (`self` functions and `Type.name` declarations) are declared next to the type: at the top level of its file, or in the block that declares a local type. So any value of the type can use them, without imports.";
     // "`Circle.zero` must be …" already names the type.

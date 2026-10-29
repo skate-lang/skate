@@ -426,7 +426,7 @@ impl Resolver<'_> {
                     .primary(span(self.file, range), "used as a plain name")
                     .secondary(span(self.file, declared), format!("declared with `self: {type_name}`"))
                     .note("A function whose first parameter is `self` is called with a dot: `value.name(…)`.")
-                    .help(format!("call it on a `{type_name}`: `value.{name}(…)`")),
+                    .help(format!("call it on {}: `value.{name}(…)`", crate::check_errors::a_value(&type_name))),
                 );
             }
             Some(resolution) => {
@@ -522,7 +522,7 @@ impl Resolver<'_> {
                     Applicability::Mechanical,
                 ),
                 (Some(_), None) => {
-                    diagnostic.help(format!("call it on a `{type_name}`: `value.{name}(…)`"))
+                    diagnostic.help(format!("call it on {}: `value.{name}(…)`", crate::check_errors::a_value(&type_name)))
                 }
                 (None, _) => diagnostic.help(format!(
                     "a `self` function isn't a value; wrap it in a lambda: `(value: {type_name}) => value.{name}()`"

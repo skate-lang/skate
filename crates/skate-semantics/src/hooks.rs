@@ -551,7 +551,9 @@ fn both_orders(
     let (a, b) = (&operands[0], &operands[1]);
     let note = if name == "@compare" {
         format!(
-            "`@compare` works in both orders from one definition: comparing a `{a}` with a `{b}` flips the result of comparing a `{b}` with a `{a}`."
+            "`@compare` works in both orders from one definition: comparing {a_value} with {b_value} flips the result of comparing {b_value} with {a_value}.",
+            a_value = crate::check_errors::a_value(a),
+            b_value = crate::check_errors::a_value(b)
         )
     } else {
         format!(

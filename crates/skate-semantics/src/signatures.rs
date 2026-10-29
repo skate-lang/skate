@@ -611,7 +611,7 @@ impl Signatures {
                 format!(" (it holds `{part}`)")
             };
             analysis.diagnostics.push(
-                Diagnostic::error("E0329", format!("`{key}` can't be a `{name}`'s {what}"))
+                Diagnostic::error("E0329", format!("`{key}` can't be {} `{name}`'s {what}", crate::check_errors::article(name)))
                     .primary(span(file, trimmed_range(node)), format!("`{key}` can't be compared"))
                     .note(format!("A `{name}` finds its {what} by comparing them with `==`, and `{key}`{inside} can't be compared: functions and iterators can't."))
                     .help(format!("use something comparable as the {what}, such as an `id` or a name")),

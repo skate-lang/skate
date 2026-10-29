@@ -283,7 +283,7 @@ pub(crate) fn anonymous_for_named(
     .primary(span(file, at.clone()), "an anonymous record")
     .note("A named type is a promise about where a value came from, so a record only becomes one explicitly: by construction, or by an annotation where it's written.")
     .suggest(
-        format!("construct a `{type_name}` from it"),
+        format!("construct {} from it", a_value(type_name)),
         [Edit::replace(span(file, at), format!("{type_name}({text})"))],
         Applicability::NeedsReview,
     )
@@ -467,7 +467,7 @@ pub(crate) fn cannot_construct(
 ) -> Diagnostic {
     let mut diagnostic = Diagnostic::error(
         "E0319",
-        format!("a `{type_name}` can't be built from this value"),
+        format!("`{type_name}` can't be built from this value"),
     )
     .primary(span(file, at), format!("this is `{found}`"));
     if let Some(because) = because {
@@ -765,7 +765,7 @@ pub(crate) fn return_without_value(file: FileId, at: Range<usize>, ty: &str) -> 
     )
     .primary(span(file, at), "no value")
     .note("Every way out of a function that returns a value gives one.")
-    .help(format!("return a `{ty}`"))
+    .help(format!("return {}", a_value(ty)))
 }
 
 /// E0503: postfix `if` on something other than control flow.
@@ -855,7 +855,7 @@ pub(crate) fn impossible_test(
 ) -> Diagnostic {
     Diagnostic::error(
         "E0507",
-        format!("a `{found}` can never be {} `{pattern}`", article(pattern)),
+        format!("a value of `{found}` is never `{pattern}`"),
     )
     .primary(span(file, at), "never matches")
     .note("A test or `match` arm names one of the types (or values) the value can have: a member of its union, a subtype, or a literal of its kind.")
@@ -937,7 +937,7 @@ pub(crate) fn requirement_mismatch(
     )
     .primary(span(file, at), format!("this is `{have}`"))
     .note(format!("`{type_name}` requires `{name}` to be `{wanted}`, so code calling it through any `{type_name}` gets what it expects."))
-    .help(format!("make `{name}` a `{wanted}`"))
+    .help(format!("make `{name}` `{wanted}`"))
 }
 
 /// What E0325 looked for.
@@ -1385,10 +1385,12 @@ pub(crate) fn no_conversion(
         }
         "Set" => "pass an array or another collection, `Set([1, 2, 3])`".to_string(),
         _ if found == "string" => format!(
-            "read a number from text with a parsing function that returns a `Result`, not `{target}(…)`"
+            "read a number from text with `.toInteger()` or `.toDecimal()`, which return a `Result`, not `{target}(…)`"
         ),
         _ => format!(
-            "convert from a number type, or write a function that makes a `{target}` from a `{found}`"
+            "convert from a number type, or write a function that makes {} from {}",
+            a_value(target),
+            a_value(found)
         ),
     };
     Diagnostic::error("E0333", format!("there's no conversion from `{found}` to `{target}`"))
@@ -1456,7 +1458,7 @@ pub(crate) fn value_for_type(
     found: &str,
 ) -> Diagnostic {
     Diagnostic::error("E0417", format!("`{function}` takes a type here, not a value"))
-        .primary(span(file, at), format!("a `{found}` value where `{param}` expects a type"))
+        .primary(span(file, at), format!("a value of `{found}` where `{param}` expects a type"))
         .note(format!("`{param}: type` is a type parameter: the call passes a type, such as `User`, `string[]` or `User | null`, and `{function}` works with values of it."))
         .help("pass a type's name; a type bigger than `T[]` or `T | null` needs an alias first, `type UserPage = Page<User>;`")
 }
@@ -1711,7 +1713,7 @@ pub(crate) fn placeholder_clash(
     second: &str,
 ) -> Diagnostic {
     Diagnostic::error("E0601", format!("the placeholder `{{${name}}}` has two different types"))
-        .primary(span(file, at), format!("`{{${name}}}` is a `{second}` here"))
+        .primary(span(file, at), format!("`{{${name}}}` is `{second}` here"))
         .note(format!("Templates joined together share placeholders by name, so `{{${name}}}` is one placeholder: here it's both `{first}` and `{second}`."))
         .help("rename one of them, or give both the same type")
 }
@@ -1775,7 +1777,7 @@ pub(crate) fn render_needs_record(
         "E0603",
         "`render` takes a record of the placeholders' values",
     )
-    .primary(span(file, at), format!("this is a `{found}`"))
+    .primary(span(file, at), format!("this is `{found}`"))
     .note("Each open placeholder is filled by the field of the same name.")
     .help(format!(
         "pass a record: `.render({{ {} }})`",
