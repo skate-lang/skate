@@ -2,6 +2,9 @@
 
 import @skate.errors [OutOfRange];
 
+// Floats to two places, from their exact values.
+constant floats = (values: float[]): string[] => values.map((value) => value.toFixed(2));
+
 export constant main = (): {
     quotient: integer,
     negative: integer,
@@ -13,6 +16,8 @@ export constant main = (): {
     half: decimal,
     fixed: string,
     padded: string,
+    floats: string[],
+    floatHalf: string,
 } => ({
     quotient: 7.quotient(2),
     negative: (-7).quotient(2),
@@ -24,4 +29,6 @@ export constant main = (): {
     half: 2.5.round(0),
     fixed: 12.5.toFixed(2),
     padded: decimal(3).toFixed(1),
+    floats: floats([0.125, 1.005, 12.35, -0.001, 1234567.891, 0.0]),
+    floatHalf: float(2.5).toFixed(0),
 });

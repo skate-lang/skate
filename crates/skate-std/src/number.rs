@@ -12,6 +12,7 @@ pub(crate) const NATIVES: Natives = &[
     ("@skate.number.integer.checkedAdd", checked_add),
     ("@skate.number.decimal.round", round),
     ("@skate.number.decimal.toFixed", to_fixed),
+    ("@skate.number.float.toFixed", float_to_fixed),
     ("@skate.number.integer.compare", crate::compare_values),
     ("@skate.number.float.compare", crate::compare_values),
     ("@skate.number.decimal.compare", crate::compare_values),
@@ -73,7 +74,7 @@ fn places(vm: &Vm<'_>, args: Args, function: &str) -> Result<u32, Trap> {
         .filter(|&p| p <= 28)
         .ok_or_else(|| {
             panic(format!(
-                "`{function}({places})`: a decimal has 0 to 28 places"
+                "`{function}({places})`: a number is written with 0 to 28 places"
             ))
         })
 }
@@ -94,4 +95,28 @@ fn to_fixed(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let mut value = rounded(vm, args, places);
     value.rescale(places);
     Ok(Value::str(value.to_string()))
+}
+
+/// A `float` with `places` places: its exact value rounded like a
+/// `decimal`'s (halves away from zero), so `2.5.toFixed(0)` is `'3'` for
+/// both types.
+fn float_to_fixed(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let places = places(vm, args, "toFixed")?;
+    let float = vm.arg(args, 0).as_float();
+    if !float.is_finite() {
+        return Err(panic(format!(
+            "`toFixed` on {float}: only a finite number has digits to write"
+        )));
+    }
+    let text = match Decimal::from_f64_retain(float) {
+        Some(exact) => {
+            let mut value =
+                exact.round_dp_with_strategy(places, RoundingStrategy::MidpointAwayFromZero);
+            value.rescale(places);
+            value.to_string()
+        }
+        // Beyond a decimal's range (about 7.9e28), so a whole number.
+        None => format!("{float:.0$}", places as usize),
+    };
+    Ok(Value::str(text))
 }

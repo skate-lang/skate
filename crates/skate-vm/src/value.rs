@@ -659,6 +659,13 @@ impl Value {
         }
     }
 
+    pub fn as_float(&self) -> f64 {
+        match self {
+            Value::Float(f) => *f,
+            _ => 0.0,
+        }
+    }
+
     pub fn as_str(&self) -> &str {
         match self {
             Value::Str(s) => s.as_str(),

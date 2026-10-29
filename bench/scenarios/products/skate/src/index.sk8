@@ -49,9 +49,4 @@ constant page = (all: Product[]): Html => html`<!DOCTYPE html>
 
 constant row = (
     product: Product,
-): Html => html`<tr><td>{product.id}</td><td>{product.name}</td><td>{product.category}</td><td>{product.description}</td><td>{twoPlaces(product.price)}</td><td>{product.addedOn}</td></tr>`;
-
-// Prices are whole cents, stored as SQLite REAL.
-constant twoPlaces = (
-    price: float,
-): string => (decimal(price) ?? panic('a price fits a decimal')).toFixed(2);
+): Html => html`<tr><td>{product.id}</td><td>{product.name}</td><td>{product.category}</td><td>{product.description}</td><td>{product.price.toFixed(2)}</td><td>{product.addedOn}</td></tr>`;
