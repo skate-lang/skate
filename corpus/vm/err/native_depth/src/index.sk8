@@ -1,0 +1,12 @@
+// Recursion through a function such as `map`, which calls back into
+// Skate, is limited too: each level holds a Rust stack frame.
+
+constant depth = (n: integer): integer => {
+    if (n == 0) {
+        return 0;
+    }
+    constant inner = [n].map((x) => depth(x - 1) + 1);
+    return inner[0] ?? 0;
+};
+
+export constant main = (): integer => depth(100);

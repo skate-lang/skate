@@ -281,7 +281,10 @@ impl<'c> Vm<'c> {
         if self.native_depth >= self.limits.max_native_depth {
             return Err(Trap::new(
                 TrapKind::NativeDepth,
-                "functions calling back into Skate are nested too deeply",
+                format!(
+                    "calls through functions such as `map` are nested more than {} deep",
+                    self.limits.max_native_depth
+                ),
             ));
         }
         self.native_depth += 1;

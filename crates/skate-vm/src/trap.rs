@@ -83,23 +83,44 @@ impl Trap {
 impl fmt::Display for Trap {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{}", self.message)?;
-        // Deep recursion repeats one location thousands of times.
-        let mut locations = self.stack.iter().peekable();
-        while let Some(location) = locations.next() {
-            write!(f, "\n    at {location}")?;
-            let mut repeats = 0;
-            while locations.next_if(|next| *next == location).is_some() {
-                repeats += 1;
+        // Deep recursion repeats one location, or a few in turn (through
+        // a lambda), thousands of times: each run is shown once.
+        let stack = &self.stack;
+        let mut i = 0;
+        while i < stack.len() {
+            let (period, repeats) = (1..=4)
+                .map(|period| (period, repeats(stack, i, period)))
+                .find(|&(_, repeats)| repeats > 0)
+                .unwrap_or((1, 0));
+            for location in &stack[i..i + period] {
+                write!(f, "\n    at {location}")?;
             }
-            if repeats > 0 {
-                write!(f, "\n    … the same call {repeats} more times")?;
+            match (period, repeats) {
+                (_, 0) => {}
+                (1, n) => write!(f, "\n    … the same call {n} more times")?,
+                (p, n) => write!(f, "\n    … the same {p} calls {n} more times")?,
             }
+            i += period * (repeats + 1);
         }
         if let Some(failure) = &self.failure {
             write!(f, "\n{failure}")?;
         }
         Ok(())
     }
+}
+
+/// How many times the `period` locations from `start` repeat right
+/// after themselves.
+fn repeats(stack: &[Location], start: usize, period: usize) -> usize {
+    let block = match stack.get(start..start + period) {
+        Some(block) => block,
+        None => return 0,
+    };
+    let mut count = 0;
+    while stack.get(start + period * (count + 1)..start + period * (count + 2)) == Some(block) {
+        count += 1;
+    }
+    count
 }
 
 impl fmt::Display for FailureReport {
