@@ -72,6 +72,11 @@ language as currently designed; this file lists what comes after it.
   work, and a type with a constant field couldn't fit a shape whose field
   can be changed. Fields can't be marked today, so adding this breaks
   nothing.
+- **Measuring a value's memory**: an imported function (for example
+  `import @skate.memory [measureMemory];`) giving the approximate bytes a
+  value takes, as the memory limit counts them, for finding what fills a
+  run's memory. Approximate and specific to the interpreter, so not a
+  general "size" of a value; a text's encoded size is `byteLength`.
 - **Private fields and property setters** (`public` and `private` are
   reserved): fields read and written only inside the type's own file,
   exposed through properties, with setters
