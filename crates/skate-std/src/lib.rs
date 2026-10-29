@@ -1,5 +1,5 @@
 //! The standard library's natives: the Rust bodies of the `=> native`
-//! declarations in `std/*.sk8`, by symbol (`@skate.text.string.trim`).
+//! declarations in `packages/skate/*.sk8`, by symbol (`@skate.string.string.trim`).
 //!
 //! Natives receive their arguments already checked: a `string`
 //! parameter holds a string. They read them with `Value::as_…`, and
@@ -11,8 +11,8 @@ mod errors;
 pub mod http;
 mod number;
 pub mod sql;
+mod string;
 pub mod testing;
-mod text;
 
 use skate_vm::{Args, NativeFn, NativeTable, Trap, TrapKind, Value, Vm};
 
@@ -27,7 +27,7 @@ pub fn natives() -> NativeTable {
         .chain(number::NATIVES)
         .chain(sql::NATIVES)
         .chain(testing::NATIVES)
-        .chain(text::NATIVES)
+        .chain(string::NATIVES)
     {
         table.register(name, *native);
     }

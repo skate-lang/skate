@@ -1,4 +1,4 @@
-//! `@skate.text`: the `self` functions of `string`.
+//! `@skate.string`: the `self` functions of `string`.
 
 use rust_decimal::Decimal;
 use skate_vm::{Args, Trap, Value, Vm};
@@ -6,19 +6,19 @@ use skate_vm::{Args, Trap, Value, Vm};
 use crate::Natives;
 
 pub(crate) const NATIVES: Natives = &[
-    ("@skate.text.string.compare", crate::compare_values),
-    ("@skate.text.string.length", length),
-    ("@skate.text.string.byteLength", byte_length),
-    ("@skate.text.string.trim", trim),
-    ("@skate.text.string.toUpperCase", to_upper_case),
-    ("@skate.text.string.toLowerCase", to_lower_case),
-    ("@skate.text.string.contains", contains),
-    ("@skate.text.string.startsWith", starts_with),
-    ("@skate.text.string.endsWith", ends_with),
-    ("@skate.text.string.split", split),
-    ("@skate.text.string.replace", replace),
-    ("@skate.text.string.toInteger", to_integer),
-    ("@skate.text.string.toDecimal", to_decimal),
+    ("@skate.string.string.compare", crate::compare_values),
+    ("@skate.string.string.length", length),
+    ("@skate.string.string.byteLength", byte_length),
+    ("@skate.string.string.trim", trim),
+    ("@skate.string.string.toUpperCase", to_upper_case),
+    ("@skate.string.string.toLowerCase", to_lower_case),
+    ("@skate.string.string.contains", contains),
+    ("@skate.string.string.startsWith", starts_with),
+    ("@skate.string.string.endsWith", ends_with),
+    ("@skate.string.string.split", split),
+    ("@skate.string.string.replace", replace),
+    ("@skate.string.string.toInteger", to_integer),
+    ("@skate.string.string.toDecimal", to_decimal),
 ];
 
 fn this<'a>(vm: &'a Vm<'_>, args: Args) -> &'a str {

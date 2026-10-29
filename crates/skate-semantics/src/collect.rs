@@ -19,7 +19,7 @@ pub(crate) const NEVER_IMPORTED: &[&str] = &[
     "@skate.number",
     "@skate.result",
     "@skate.set",
-    "@skate.text",
+    "@skate.string",
 ];
 
 pub(crate) fn span(file: FileId, range: Range<usize>) -> Span {
