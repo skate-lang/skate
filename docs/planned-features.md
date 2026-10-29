@@ -23,6 +23,10 @@ language as currently designed; this file lists what comes after it.
   middleware (for example, authentication producing a context with a
   `user`), and sessions (the current direction: read-only unless a route
   declares that it writes them).
+- **Route patterns** for the request pipeline, after the URL Pattern API
+  (`:id`, `:id(\\d+)`, `*`, `{/:slug}?`): literals the compiler checks
+  against the handler's parameters. Where they live (`@skate.http`, or a
+  routing file in it) is decided with the pipeline.
 - **Cookies**, designed with sessions, in `@skate.http`: `request.cookies`
   (a `Map`, parsed like `query`), `response.setCookie(name, value, …)` and
   `deleteCookie`, with secure defaults (`HttpOnly`, `Secure`,
