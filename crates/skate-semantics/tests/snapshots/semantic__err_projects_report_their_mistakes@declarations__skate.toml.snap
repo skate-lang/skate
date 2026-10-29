@@ -39,23 +39,23 @@ error[E0203]: `twice` is declared more than once in this file
   ├ note: Each name means one thing within a file: types, constants and functions share one set of names (only `self` functions may share a name, if their types differ).
   ╰ help: rename one of them; an imported name can be renamed with `as`
 
-error[E0204]: a self function for `Circle` must be declared in `Circle`'s own file
+error[E0204]: a `self` function for `Circle` must be declared next to `Circle`
   ╭▸ src/index.sk8:7:17
   │
 7 │ export constant area = (self: Circle): float => 0.0;
   │                 ━━━━ `Circle` is declared in `src/lib/shapes.sk8`
   │
-  ├ note: Functions tied to a type (`self` functions and `Circle.name` declarations) live in the file that declares the type, so any value of the type can use them without imports.
-  ╰ help: move this declaration into `src/lib/shapes.sk8`, or write an ordinary function that takes a `Circle` parameter instead, called as `name(value)`
+  ├ note: Functions tied to a type (`self` functions and `Type.name` declarations) are declared next to the type: at the top level of its file, or in the block that declares a local type. So any value of the type can use them, without imports.
+  ╰ help: move it into `src/lib/shapes.sk8`, or write an ordinary function that takes a `Circle` parameter, called as `name(value)`
 
-error[E0205]: an associated declaration for `Circle` must be declared in `Circle`'s own file
+error[E0204]: `Circle.unit` must be declared next to `Circle`
   ╭▸ src/index.sk8:8:17
   │
 8 │ export constant Circle.unit = (): Circle => Circle({ radius: 1.0 });
   │                 ━━━━━━ `Circle` is declared in `src/lib/shapes.sk8`
   │
-  ├ note: Functions tied to a type (`self` functions and `Circle.name` declarations) live in the file that declares the type, so any value of the type can use them without imports.
-  ╰ help: move this declaration into `src/lib/shapes.sk8`, or write an ordinary function that takes a `Circle` parameter instead, called as `name(value)`
+  ├ note: Functions tied to a type (`self` functions and `Type.name` declarations) are declared next to the type: at the top level of its file, or in the block that declares a local type. So any value of the type can use them, without imports.
+  ╰ help: move it into `src/lib/shapes.sk8`, or write an ordinary function that takes a `Circle` parameter, called as `name(value)`
 
 error[E0207]: only declarations can appear at the top level of a file
    ╭▸ src/index.sk8:10:1
@@ -87,13 +87,14 @@ help: make it a `constant`, or move it into the function that changes it
 12 + constant visits = 0;
    ╰╴
 
-error[E0213]: `Circle.zero` can only be declared where its type is declared
+error[E0204]: `Circle.zero` must be declared next to `Circle`
    ╭▸ src/index.sk8:15:14
    │
 15 │     constant Circle.zero = 0;
-   │              ━━━━━━━━━━━ not where the type is declared
+   │              ━━━━━━━━━━━ `Circle` isn't declared in this block
    │
-   ╰ note: `Type.name` adds an associated function or constant to a type, so it's declared next to the type: at the top level of the type's file, or in the block that declares a local type.
+   ├ note: Functions tied to a type (`self` functions and `Type.name` declarations) are declared next to the type: at the top level of its file, or in the block that declares a local type. So any value of the type can use them, without imports.
+   ╰ help: move it next to `Circle`, or write an ordinary function that takes a `Circle` parameter, called as `name(value)`
 help: use a plain name for a local value: `zero`
    ╭╴
 15 -     constant Circle.zero = 0;

@@ -75,7 +75,8 @@ struct OwnTypeCheck {
     file: FileId,
     type_name: String,
     at: Range<usize>,
-    what: &'static str,
+    /// What's declared: "a `self` function", "`Circle.zero`".
+    what: String,
 }
 
 /// The key of a top-level declaration in [`Tables::declared`].
@@ -396,7 +397,7 @@ fn collect_binding(
                             file,
                             type_name: type_name.clone(),
                             at: name_range(&name_node),
-                            what: "self function",
+                            what: String::from("a `self` function"),
                         });
                     }
                     scope.self_functions.insert(name, id);
@@ -416,7 +417,7 @@ fn collect_binding(
                     file,
                     type_name: type_name.clone(),
                     at: name_range(&type_ref),
-                    what: "associated declaration",
+                    what: format!("`{type_name}.{}`", name_text(&name_node)),
                 });
             }
             let id = analysis.add_def(Def {
@@ -508,57 +509,80 @@ fn check_own_type(program: &Program, analysis: &mut Analysis, check: OwnTypeChec
     if declaring_file == Some(file) {
         return;
     }
-    if !names_a_type(&type_name) {
-        analysis.diagnostics.push(
-            Diagnostic::error(
-                "E0204",
-                format!("a self function's `self` must be a type declared in its file, not `{type_name}`"),
-            )
-            .primary(span(file, at), format!("`self: {type_name}`"))
-            .note("A `self` function belongs to the type of its `self`, and lives in that type's file. `{type_name}` isn't a type declared there: arrays, unions and other built-in types get their `self` functions from the standard library.".replace("{type_name}", &type_name))
-            .help(format!("write an ordinary function that takes a `{type_name}` parameter, called as `name(value)`")),
-        );
-        return;
-    }
-    let (code, article) = if what == "self function" {
-        ("E0204", "a")
+    let home = if !names_a_type(&type_name) {
+        TypeHome::NotAType
     } else {
-        ("E0205", "an")
+        match declaring_file {
+            // An unknown type: the unknown-name error on the annotation
+            // says what's wrong.
+            None if !builtins::is_builtin(&type_name) => return,
+            Some(declaring) if !program.info(declaring).is_std => {
+                TypeHome::File(program.files.get(declaring).name.clone())
+            }
+            _ if builtins::is_builtin(&type_name) => TypeHome::Fixed("a built-in type"),
+            _ => TypeHome::Fixed("a standard-library type"),
+        }
     };
+    analysis
+        .diagnostics
+        .push(not_next_to_type(file, at, &what, &type_name, home));
+}
+
+/// Where a type is declared, as E0204 says it.
+pub(crate) enum TypeHome {
+    /// In this file of the project.
+    File(String),
+    /// Not in this block: the type is declared elsewhere.
+    Block,
+    /// A built-in or standard-library type, which can't be extended.
+    Fixed(&'static str),
+    /// `self: $Item[]`: not a type's name at all.
+    NotAType,
+}
+
+/// E0204: a `self` function or `Type.name` declaration that isn't next
+/// to its type. `what` is "a `self` function" or "`Circle.zero`".
+pub(crate) fn not_next_to_type(
+    file: FileId,
+    at: Range<usize>,
+    what: &str,
+    type_name: &str,
+    home: TypeHome,
+) -> Diagnostic {
     let ordinary = format!(
-        "write an ordinary function that takes a `{type_name}` parameter instead, called as `name(value)`"
+        "write an ordinary function that takes a `{type_name}` parameter, called as `name(value)`"
     );
-    let diagnostic = match declaring_file {
-        // An unknown type: the unknown-name error on the annotation says
-        // what's wrong.
-        None if !builtins::is_builtin(&type_name) => return,
-        Some(declaring) if !program.info(declaring).is_std => {
-            let path = &program.files.get(declaring).name;
-            Diagnostic::error(
-                code,
-                format!("{article} {what} for `{type_name}` must be declared in `{type_name}`'s own file"),
-            )
-            .primary(span(file, at), format!("`{type_name}` is declared in `{path}`"))
-            .note(format!("Functions tied to a type (`self` functions and `{type_name}.name` declarations) live in the file that declares the type, so any value of the type can use them without imports."))
-            .help(format!("move this declaration into `{path}`, or {ordinary}"))
-        }
-        // A built-in or standard-library type.
-        _ => {
-            let kind = if builtins::is_builtin(&type_name) {
-                "a built-in type"
-            } else {
-                "a standard-library type"
-            };
-            Diagnostic::error(
-                code,
-                format!("`{type_name}` is {kind}, so it can't be given new {what}s"),
-            )
-            .primary(span(file, at), format!("`{type_name}` isn't declared in this project"))
-            .note("Functions tied to a type live in the file that declares the type; the built-in and standard-library types can't be extended.")
-            .help(ordinary)
-        }
+    let rule = "Functions tied to a type (`self` functions and `Type.name` declarations) are declared next to the type: at the top level of its file, or in the block that declares a local type. So any value of the type can use them, without imports.";
+    // "`Circle.zero` must be …" already names the type.
+    let message = if what.starts_with('`') {
+        format!("{what} must be declared next to `{type_name}`")
+    } else {
+        format!("{what} for `{type_name}` must be declared next to `{type_name}`")
     };
-    analysis.diagnostics.push(diagnostic);
+    match home {
+        TypeHome::File(path) => Diagnostic::error("E0204", message)
+            .primary(span(file, at), format!("`{type_name}` is declared in `{path}`"))
+            .note(rule)
+            .help(format!("move it into `{path}`, or {ordinary}")),
+        TypeHome::Block => Diagnostic::error("E0204", message)
+            .primary(span(file, at), format!("`{type_name}` isn't declared in this block"))
+            .note(rule)
+            .help(format!("move it next to `{type_name}`, or {ordinary}")),
+        TypeHome::Fixed(kind) => Diagnostic::error(
+            "E0204",
+            format!("`{type_name}` is {kind}, so it can't be given {what}"),
+        )
+        .primary(span(file, at), format!("`{type_name}` isn't declared in this project"))
+        .note(format!("{rule} The built-in and standard-library types can't be extended."))
+        .help(ordinary),
+        TypeHome::NotAType => Diagnostic::error(
+            "E0204",
+            format!("{what}'s `self` must be a type declared next to it, not `{type_name}`"),
+        )
+        .primary(span(file, at), format!("`self: {type_name}`"))
+        .note(format!("{rule} `{type_name}` isn't a declared type: arrays, unions and other built-in types get their `self` functions from the standard library."))
+        .help(ordinary),
+    }
 }
 
 /// The `NAME` nodes a destructuring pattern binds.

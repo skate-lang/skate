@@ -309,12 +309,18 @@ impl Resolver<'_> {
         }
         let range = trimmed_range(assoc);
         let text = assoc.text().to_string();
-        let mut diagnostic = Diagnostic::error(
-            "E0213",
-            format!("`{text}` can only be declared where its type is declared"),
-        )
-        .primary(span(self.file, range.clone()), "not where the type is declared")
-        .note("`Type.name` adds an associated function or constant to a type, so it's declared next to the type: at the top level of the type's file, or in the block that declares a local type.");
+        let type_name = assoc
+            .children()
+            .find(|c| c.kind() == NAME_REF)
+            .map(|t| name_text(&t))
+            .unwrap_or_default();
+        let mut diagnostic = crate::collect::not_next_to_type(
+            self.file,
+            range.clone(),
+            &format!("`{}`", text.trim()),
+            &type_name,
+            crate::collect::TypeHome::Block,
+        );
         if let Some(name) = assoc.children().find(|c| c.kind() == NAME) {
             let name = name_text(&name);
             diagnostic = diagnostic.suggest(
@@ -379,15 +385,15 @@ impl Resolver<'_> {
         if self.lookup(type_name).is_none() {
             return;
         }
-        self.analysis.diagnostics.push(
-            Diagnostic::error(
-                "E0204",
-                format!("a self function for `{type_name}` must be declared where `{type_name}` is declared"),
-            )
-            .primary(span(self.file, name_range(&name)), "declared in a block")
-            .note("A `self` function belongs to its type, so it's declared next to the type: at the top level of the type's file, or in the block that declares a local type.")
-            .help(format!("move it next to `{type_name}`, or make it an ordinary function that takes a `{type_name}` parameter")),
-        );
+        self.analysis
+            .diagnostics
+            .push(crate::collect::not_next_to_type(
+                self.file,
+                name_range(&name),
+                "a `self` function",
+                type_name,
+                crate::collect::TypeHome::Block,
+            ));
     }
 
     fn record(&mut self, range: Range<usize>, resolution: Resolution) {
