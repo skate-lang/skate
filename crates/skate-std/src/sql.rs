@@ -21,6 +21,7 @@ use rusqlite::{Connection, OpenFlags};
 use skate_bytecode::TypeDesc;
 use skate_vm::{Args, Query, Resource, Trap, TrapKind, Value, Vm};
 
+use crate::json::substitute;
 use crate::{Natives, wrong};
 
 pub(crate) const NATIVES: Natives = &[
@@ -452,20 +453,6 @@ fn shown(value: &SqlValue) -> String {
             format!("the text {start:?}")
         }
         SqlValue::Blob(bytes) => format!("a blob of {} bytes", bytes.len()),
-    }
-}
-
-/// A field's type with the record type's arguments put in.
-fn substitute(ty: &TypeDesc, args: &[TypeDesc]) -> TypeDesc {
-    match ty {
-        TypeDesc::Param(index) => args
-            .get(usize::from(*index))
-            .cloned()
-            .unwrap_or(TypeDesc::Null),
-        TypeDesc::Union(members) => {
-            TypeDesc::Union(members.iter().map(|m| substitute(m, args)).collect())
-        }
-        other => other.clone(),
     }
 }
 

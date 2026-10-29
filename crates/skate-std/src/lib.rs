@@ -9,6 +9,7 @@ mod array;
 mod collections;
 mod errors;
 pub mod http;
+pub mod json;
 mod number;
 pub mod sql;
 mod string;
@@ -24,6 +25,7 @@ pub fn natives() -> NativeTable {
         .chain(collections::NATIVES)
         .chain(errors::NATIVES)
         .chain(http::NATIVES)
+        .chain(json::NATIVES)
         .chain(number::NATIVES)
         .chain(sql::NATIVES)
         .chain(testing::NATIVES)

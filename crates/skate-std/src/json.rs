@@ -1,0 +1,858 @@
+//! `@skate.json`: JSON text read into values of a type, or into `Json`
+//! values, and values written as JSON text.
+//!
+//! Text is parsed into a `Json` tree first ([`parse`]), then a typed
+//! decode reads the tree ([`decode`]). The parser is strict: RFC 8259
+//! JSON only, no duplicate member names, nesting at most [`DEPTH`] deep.
+
+use indexmap::IndexMap;
+use rust_decimal::Decimal;
+use skate_bytecode::{TypeDesc, Width};
+use skate_vm::{Args, Json, Key, Trap, Value, Vm};
+
+use crate::{Natives, panic, wrong};
+
+pub(crate) const NATIVES: Natives = &[
+    ("@skate.json.Json.decode", json_decode),
+    ("@skate.json.Json.encode", json_encode),
+    ("@skate.json.Json.get", get),
+    ("@skate.json.Json.at", at),
+    ("@skate.json.Json.asString", as_string),
+    ("@skate.json.Json.asDecimal", as_decimal),
+    ("@skate.json.Json.asBoolean", as_boolean),
+    ("@skate.json.Json.asArray", as_array),
+    ("@skate.json.Json.asMap", as_map),
+    ("@skate.json.Json.isNull", is_null),
+    ("@skate.json.InvalidJson.message", invalid_json_message),
+];
+
+/// How deep arrays and objects may nest.
+const DEPTH: usize = 128;
+
+/// Why text isn't JSON, and where: the byte offset.
+#[derive(Debug, PartialEq)]
+struct Invalid {
+    at: usize,
+    reason: String,
+}
+
+/// JSON text as a `Json` value.
+fn parse(text: &str) -> Result<Value, Invalid> {
+    let mut parser = Parser {
+        text,
+        bytes: text.as_bytes(),
+        at: 0,
+        depth: 0,
+    };
+    if text.starts_with('\u{feff}') {
+        return Err(
+            parser.invalid("the text starts with a byte order mark, which JSON doesn't allow")
+        );
+    }
+    parser.space();
+    let value = parser.value()?;
+    parser.space();
+    if parser.at < parser.bytes.len() {
+        return Err(parser.invalid(format!(
+            "{} after the value: JSON text holds one value",
+            parser.shown()
+        )));
+    }
+    Ok(value)
+}
+
+struct Parser<'t> {
+    text: &'t str,
+    bytes: &'t [u8],
+    at: usize,
+    depth: usize,
+}
+
+impl Parser<'_> {
+    fn invalid(&self, reason: impl Into<String>) -> Invalid {
+        Invalid {
+            at: self.at,
+            reason: reason.into(),
+        }
+    }
+
+    /// What's at the current position, for a reason.
+    fn shown(&self) -> String {
+        match self.text[self.at..].chars().next() {
+            None => "the end of the text".to_string(),
+            Some(c) if c.is_control() => format!("the character U+{:04X}", c as u32),
+            Some(c) => format!("`{c}`"),
+        }
+    }
+
+    fn space(&mut self) {
+        while let Some(b' ' | b'\t' | b'\n' | b'\r') = self.bytes.get(self.at) {
+            self.at += 1;
+        }
+    }
+
+    fn value(&mut self) -> Result<Value, Invalid> {
+        let json = match self.bytes.get(self.at) {
+            Some(b'{') => self.nested(Self::object)?,
+            Some(b'[') => self.nested(Self::array)?,
+            Some(b'"') => Json::String(self.string()?),
+            Some(b'-' | b'0'..=b'9') => Json::Number(self.number()?),
+            Some(b't') => self.word("true", Json::Bool(true))?,
+            Some(b'f') => self.word("false", Json::Bool(false))?,
+            Some(b'n') => self.word("null", Json::Null)?,
+            Some(b'\'') => {
+                return Err(
+                    self.invalid("expected a value, found `'`: JSON strings use double quotes")
+                );
+            }
+            _ => return Err(self.invalid(format!("expected a value, found {}", self.shown()))),
+        };
+        Ok(Value::json(json))
+    }
+
+    fn nested(&mut self, read: fn(&mut Self) -> Result<Json, Invalid>) -> Result<Json, Invalid> {
+        if self.depth == DEPTH {
+            return Err(self.invalid(format!("arrays and objects nest more than {DEPTH} deep")));
+        }
+        self.depth += 1;
+        let json = read(self)?;
+        self.depth -= 1;
+        Ok(json)
+    }
+
+    fn word(&mut self, word: &str, json: Json) -> Result<Json, Invalid> {
+        if self.text[self.at..].starts_with(word) {
+            self.at += word.len();
+            Ok(json)
+        } else {
+            Err(self.invalid(format!("expected a value, found {}", self.shown())))
+        }
+    }
+
+    fn array(&mut self) -> Result<Json, Invalid> {
+        self.at += 1;
+        let mut items = Vec::new();
+        self.space();
+        if self.bytes.get(self.at) == Some(&b']') {
+            self.at += 1;
+            return Ok(Json::Array(items));
+        }
+        loop {
+            self.space();
+            if self.bytes.get(self.at) == Some(&b']') {
+                return Err(self.invalid("expected a value after `,`: JSON has no trailing commas"));
+            }
+            items.push(self.value()?);
+            self.space();
+            match self.bytes.get(self.at) {
+                Some(b',') => self.at += 1,
+                Some(b']') => {
+                    self.at += 1;
+                    return Ok(Json::Array(items));
+                }
+                _ => {
+                    return Err(self.invalid(format!(
+                        "expected `,` or `]` in the array, found {}",
+                        self.shown()
+                    )));
+                }
+            }
+        }
+    }
+
+    fn object(&mut self) -> Result<Json, Invalid> {
+        self.at += 1;
+        let mut members = IndexMap::new();
+        self.space();
+        if self.bytes.get(self.at) == Some(&b'}') {
+            self.at += 1;
+            return Ok(Json::Object(members));
+        }
+        loop {
+            self.space();
+            match self.bytes.get(self.at) {
+                Some(b'"') => {}
+                Some(b'}') => {
+                    return Err(self
+                        .invalid("expected a member name after `,`: JSON has no trailing commas"));
+                }
+                _ => {
+                    return Err(self.invalid(format!(
+                        "expected a member name in double quotes, found {}",
+                        self.shown()
+                    )));
+                }
+            }
+            let start = self.at;
+            let name = self.string()?;
+            if members.contains_key(&name) {
+                self.at = start;
+                return Err(self.invalid(format!(
+                    "the object has two members named {}",
+                    quoted(&name)
+                )));
+            }
+            self.space();
+            if self.bytes.get(self.at) != Some(&b':') {
+                return Err(self.invalid(format!(
+                    "expected `:` after the member name, found {}",
+                    self.shown()
+                )));
+            }
+            self.at += 1;
+            self.space();
+            let value = self.value()?;
+            members.insert(name, value);
+            self.space();
+            match self.bytes.get(self.at) {
+                Some(b',') => self.at += 1,
+                Some(b'}') => {
+                    self.at += 1;
+                    return Ok(Json::Object(members));
+                }
+                _ => {
+                    return Err(self.invalid(format!(
+                        "expected `,` or `}}` in the object, found {}",
+                        self.shown()
+                    )));
+                }
+            }
+        }
+    }
+
+    fn string(&mut self) -> Result<String, Invalid> {
+        let open = self.at;
+        self.at += 1;
+        let mut out = String::new();
+        loop {
+            let Some(c) = self.text[self.at..].chars().next() else {
+                self.at = open;
+                return Err(self.invalid("the string has no closing `\"`"));
+            };
+            match c {
+                '"' => {
+                    self.at += 1;
+                    return Ok(out);
+                }
+                '\\' => out.push(self.escape()?),
+                c if c < ' ' => {
+                    return Err(self.invalid(format!(
+                        "the character U+{:04X} must be escaped in a string{}",
+                        c as u32,
+                        if c == '\n' { " (as `\\n`)" } else { "" }
+                    )));
+                }
+                c => {
+                    out.push(c);
+                    self.at += c.len_utf8();
+                }
+            }
+        }
+    }
+
+    /// The escape at `\`, moving past it.
+    fn escape(&mut self) -> Result<char, Invalid> {
+        let c = match self.bytes.get(self.at + 1) {
+            Some(b'"') => '"',
+            Some(b'\\') => '\\',
+            Some(b'/') => '/',
+            Some(b'b') => '\u{8}',
+            Some(b'f') => '\u{c}',
+            Some(b'n') => '\n',
+            Some(b'r') => '\r',
+            Some(b't') => '\t',
+            Some(b'u') => return self.unicode(),
+            _ => {
+                let what: String = self.text[self.at..].chars().take(2).collect();
+                return Err(self.invalid(format!(
+                    "`{what}` isn't an escape: JSON has `\\\"`, `\\\\`, `\\/`, `\\b`, `\\f`, `\\n`, `\\r`, `\\t` and `\\uXXXX`"
+                )));
+            }
+        };
+        self.at += 2;
+        Ok(c)
+    }
+
+    /// A `\uXXXX` escape, or two for a character outside the BMP.
+    fn unicode(&mut self) -> Result<char, Invalid> {
+        let first = self.hex4()?;
+        if !(0xD800..0xE000).contains(&first) {
+            return char::from_u32(first).ok_or_else(|| self.invalid("not a character"));
+        }
+        let start = self.at - 6;
+        if first < 0xDC00 && self.text[self.at..].starts_with("\\u") {
+            let second = self.hex4()?;
+            if (0xDC00..0xE000).contains(&second) {
+                let c = 0x10000 + ((first - 0xD800) << 10) + (second - 0xDC00);
+                return char::from_u32(c).ok_or_else(|| self.invalid("not a character"));
+            }
+        }
+        self.at = start;
+        Err(self.invalid(format!(
+            "`\\u{first:04X}` is half of a surrogate pair, without the other half"
+        )))
+    }
+
+    fn hex4(&mut self) -> Result<u32, Invalid> {
+        let digits = self.text.get(self.at + 2..self.at + 6);
+        match digits.filter(|d| d.bytes().all(|b| b.is_ascii_hexdigit())) {
+            Some(digits) => {
+                self.at += 6;
+                Ok(u32::from_str_radix(digits, 16).unwrap_or(0))
+            }
+            None => Err(self.invalid("`\\u` needs four hexadecimal digits")),
+        }
+    }
+
+    /// A number's text: `-`, digits without a leading zero, then an
+    /// optional fraction and exponent.
+    fn number(&mut self) -> Result<String, Invalid> {
+        let start = self.at;
+        let digits = |p: &mut Self| {
+            let from = p.at;
+            while p.bytes.get(p.at).is_some_and(u8::is_ascii_digit) {
+                p.at += 1;
+            }
+            p.at - from
+        };
+        if self.bytes[self.at] == b'-' {
+            self.at += 1;
+        }
+        let whole = self.at;
+        match digits(self) {
+            0 => return Err(self.invalid(format!("expected a digit, found {}", self.shown()))),
+            n if n > 1 && self.bytes[whole] == b'0' => {
+                self.at = whole;
+                return Err(self.invalid(
+                    "a number can't start with `0` unless it's `0` itself or a fraction (`0.5`)",
+                ));
+            }
+            _ => {}
+        }
+        if self.bytes.get(self.at) == Some(&b'.') {
+            self.at += 1;
+            if digits(self) == 0 {
+                return Err(self.invalid(format!(
+                    "expected a digit after `.`, found {}",
+                    self.shown()
+                )));
+            }
+        }
+        if let Some(b'e' | b'E') = self.bytes.get(self.at) {
+            self.at += 1;
+            if let Some(b'+' | b'-') = self.bytes.get(self.at) {
+                self.at += 1;
+            }
+            if digits(self) == 0 {
+                return Err(self.invalid(format!(
+                    "expected a digit in the exponent, found {}",
+                    self.shown()
+                )));
+            }
+        }
+        Ok(self.text[start..self.at].to_string())
+    }
+}
+
+/// Line and column, from 1 (the column in characters), of a byte offset.
+fn position(text: &str, at: usize) -> (i64, i64) {
+    let before = &text[..at];
+    let line = before.matches('\n').count() + 1;
+    let column = before.rsplit('\n').next().unwrap_or("").chars().count() + 1;
+    (line as i64, column as i64)
+}
+
+fn invalid_json(vm: &Vm<'_>, text: &str, invalid: Invalid) -> Value {
+    let (line, column) = position(text, invalid.at);
+    let error = vm.std_record(
+        "InvalidJson",
+        &[
+            ("line", Value::Int(line)),
+            ("column", Value::Int(column)),
+            ("reason", Value::str(invalid.reason)),
+        ],
+    );
+    Value::failure(error, Vec::new())
+}
+
+/// `text` read as a value of `ty`: the value, or a failed `Result` (an
+/// `InvalidJson` or a `DecodeError`).
+pub fn decode_text(vm: &Vm<'_>, ty: &TypeDesc, text: &str) -> Value {
+    match parse(text) {
+        Ok(json) => decode(vm, ty, &json, "$").unwrap_or_else(|failure| failure),
+        Err(invalid) => invalid_json(vm, text, invalid),
+    }
+}
+
+fn node(value: &Value) -> &Json {
+    match value {
+        Value::Json(json) => json,
+        _ => &Json::Null,
+    }
+}
+
+/// A `Json` tree read as a value of `ty`. A mismatch is a failed
+/// `DecodeError` naming where it is (`$.tags[2]`); nothing is
+/// half-filled.
+fn decode(vm: &Vm<'_>, ty: &TypeDesc, value: &Value, path: &str) -> Result<Value, Value> {
+    let json = node(value);
+    let mismatch = || decode_error(vm, path, ty, &found(json));
+    match (ty, json) {
+        (TypeDesc::Json, _) => Ok(value.clone()),
+        (TypeDesc::Union(members), _) => members
+            .iter()
+            .find_map(|member| decode(vm, member, value, path).ok())
+            .ok_or_else(mismatch),
+        (TypeDesc::Null, Json::Null) => Ok(Value::Null),
+        (TypeDesc::Bool, Json::Bool(b)) => Ok(Value::Bool(*b)),
+        (TypeDesc::BoolLiteral(literal), Json::Bool(b)) if literal == b => Ok(Value::Bool(*b)),
+        (TypeDesc::String, Json::String(text)) => Ok(Value::str(text.as_str())),
+        (TypeDesc::StrLiteral(literal), Json::String(text)) if literal == text => {
+            Ok(Value::str(text.as_str()))
+        }
+        (TypeDesc::Int(width), Json::Number(text)) => integer(*width, text).ok_or_else(mismatch),
+        (TypeDesc::IntLiteral(literal), Json::Number(text)) => {
+            match whole(text).filter(|n| n == literal) {
+                Some(n) if i64::try_from(n).is_ok() => Ok(Value::Int(n as i64)),
+                Some(n) => Ok(Value::wide(n)),
+                None => Err(mismatch()),
+            }
+        }
+        (TypeDesc::Float(_), Json::Number(text)) => text
+            .parse::<f64>()
+            .ok()
+            .filter(|f| f.is_finite())
+            .map(Value::Float)
+            .ok_or_else(mismatch),
+        (TypeDesc::Decimal, Json::Number(text)) => {
+            exact_decimal(text).map(Value::decimal).ok_or_else(mismatch)
+        }
+        (TypeDesc::Array(item), Json::Array(items)) => {
+            let mut out = Vec::with_capacity(items.len());
+            for (i, element) in items.iter().enumerate() {
+                out.push(decode(vm, item, element, &format!("{path}[{i}]"))?);
+            }
+            Ok(Value::array(out))
+        }
+        (TypeDesc::Tuple(types), Json::Array(items)) if types.len() == items.len() => {
+            let mut out = Vec::with_capacity(items.len());
+            for (i, (ty, element)) in types.iter().zip(items).enumerate() {
+                out.push(decode(vm, ty, element, &format!("{path}[{i}]"))?);
+            }
+            Ok(Value::array(out))
+        }
+        (TypeDesc::Record { tag, args }, Json::Object(members)) => {
+            let code = vm.code();
+            let layout = &code.layouts[usize::from(tag.0)];
+            let mut fields = Vec::with_capacity(layout.fields.len());
+            for (field, field_ty) in layout.fields.iter().zip(&layout.field_types) {
+                let name = &code.fields[usize::from(field.0)];
+                let field_ty = substitute(field_ty, args);
+                let field_path = member_path(path, name);
+                match members.get(name.as_str()) {
+                    Some(member) => fields.push(decode(vm, &field_ty, member, &field_path)?),
+                    None if allows_null(&field_ty) => fields.push(Value::Null),
+                    None => return Err(decode_error(vm, &field_path, &field_ty, "missing")),
+                }
+            }
+            Ok(Value::record(tag.0, fields))
+        }
+        _ => Err(mismatch()),
+    }
+}
+
+fn allows_null(ty: &TypeDesc) -> bool {
+    match ty {
+        TypeDesc::Null => true,
+        TypeDesc::Union(members) => members.iter().any(allows_null),
+        _ => false,
+    }
+}
+
+/// `$.name`, or `$["content-type"]` for a name that isn't an identifier.
+fn member_path(path: &str, name: &str) -> String {
+    let identifier = name
+        .chars()
+        .next()
+        .is_some_and(|c| c.is_ascii_alphabetic() || c == '_')
+        && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
+    if identifier {
+        format!("{path}.{name}")
+    } else {
+        format!("{path}[{}]", quoted(name))
+    }
+}
+
+/// A JSON value as a `DecodeError` shows it.
+fn found(json: &Json) -> String {
+    match json {
+        Json::Null => "`null`".to_string(),
+        Json::Bool(b) => format!("`{b}`"),
+        Json::Number(text) => format!("the number {text}"),
+        Json::String(text) => {
+            let start: String = text.chars().take(40).collect();
+            let more = if start.len() < text.len() { "…" } else { "" };
+            format!("the string {}{more}", quoted(&start))
+        }
+        Json::Array(items) => format!("an array of {}", count(items.len(), "item")),
+        Json::Object(_) => "an object".to_string(),
+    }
+}
+
+fn count(n: usize, what: &str) -> String {
+    if n == 1 {
+        format!("1 {what}")
+    } else {
+        format!("{n} {what}s")
+    }
+}
+
+fn quoted(text: &str) -> String {
+    let mut out = String::new();
+    write_string(text, &mut out);
+    out
+}
+
+fn decode_error(vm: &Vm<'_>, path: &str, expected: &TypeDesc, found: &str) -> Value {
+    let error = vm.std_record(
+        "DecodeError",
+        &[
+            ("path", Value::str(path)),
+            (
+                "expected",
+                Value::str(skate_bytecode::type_text(vm.code(), expected)),
+            ),
+            ("found", Value::str(found)),
+        ],
+    );
+    Value::failure(error, Vec::new())
+}
+
+/// A field's type with the record type's arguments put in.
+pub(crate) fn substitute(ty: &TypeDesc, args: &[TypeDesc]) -> TypeDesc {
+    let all = |types: &[TypeDesc]| types.iter().map(|t| substitute(t, args)).collect();
+    match ty {
+        TypeDesc::Param(index) => args
+            .get(usize::from(*index))
+            .cloned()
+            .unwrap_or(TypeDesc::Null),
+        TypeDesc::Union(members) => TypeDesc::Union(all(members)),
+        TypeDesc::Tuple(items) => TypeDesc::Tuple(all(items)),
+        TypeDesc::Array(item) => TypeDesc::Array(Box::new(substitute(item, args))),
+        TypeDesc::Record { tag, args: inner } => TypeDesc::Record {
+            tag: *tag,
+            args: all(inner),
+        },
+        other => other.clone(),
+    }
+}
+
+/// A number's value if it's whole: `3`, `3.0` and `3e0` are.
+fn whole(text: &str) -> Option<i128> {
+    if let Ok(n) = text.parse::<i128>() {
+        return Some(n);
+    }
+    let d = exact_decimal(text)?.normalize();
+    (d.scale() == 0).then(|| d.mantissa())
+}
+
+fn integer(width: Width, text: &str) -> Option<Value> {
+    let n = whole(text)?;
+    let fits = match width {
+        Width::S8 => i8::try_from(n).is_ok(),
+        Width::S16 => i16::try_from(n).is_ok(),
+        Width::S32 => i32::try_from(n).is_ok(),
+        Width::S64 => i64::try_from(n).is_ok(),
+        Width::U8 => u8::try_from(n).is_ok(),
+        Width::U16 => u16::try_from(n).is_ok(),
+        Width::U32 => u32::try_from(n).is_ok(),
+        Width::U64 => u64::try_from(n).is_ok(),
+        Width::S128 => true,
+        Width::U128 => n >= 0,
+        _ => false,
+    };
+    if !fits {
+        return None;
+    }
+    Some(match width {
+        Width::S128 | Width::U128 => Value::wide(n),
+        // `u64` as its bits.
+        Width::U64 => Value::Int(n as u64 as i64),
+        _ => Value::Int(n as i64),
+    })
+}
+
+/// A number as a `decimal`, if it is one exactly (no rounding).
+fn exact_decimal(text: &str) -> Option<Decimal> {
+    if text.contains(['e', 'E']) {
+        Decimal::from_scientific(text).ok()
+    } else {
+        Decimal::from_str_exact(text).ok()
+    }
+}
+
+/// Plain data as JSON: records as objects (fields in declared order),
+/// arrays and tuples as arrays, `decimal`s as numbers with their places,
+/// `Json` values as they were read.
+pub fn encode(vm: &Vm<'_>, value: &Value, out: &mut String) -> Result<(), Trap> {
+    match value {
+        Value::Null => out.push_str("null"),
+        Value::Bool(b) => out.push_str(if *b { "true" } else { "false" }),
+        Value::Int(i) => out.push_str(&i.to_string()),
+        Value::Wide(w) => out.push_str(&w.to_string()),
+        Value::Float(f) if f.is_finite() => out.push_str(&f.to_string()),
+        Value::Float(f) => {
+            return Err(panic(format!("{f} can't be written as JSON")));
+        }
+        Value::Decimal(d) => out.push_str(&d.decimal().to_string()),
+        Value::Str(text) => write_string(text, out),
+        Value::Array(items) => {
+            out.push('[');
+            for (i, item) in items.iter().enumerate() {
+                if i > 0 {
+                    out.push(',');
+                }
+                encode(vm, item, out)?;
+            }
+            out.push(']');
+        }
+        Value::Record(record) => {
+            let code = vm.code();
+            let layout = &code.layouts[usize::from(record.tag)];
+            out.push('{');
+            for (i, (field, item)) in layout.fields.iter().zip(record.fields.iter()).enumerate() {
+                if i > 0 {
+                    out.push(',');
+                }
+                write_string(&code.fields[usize::from(field.0)], out);
+                out.push(':');
+                encode(vm, item, out)?;
+            }
+            out.push('}');
+        }
+        Value::Json(json) => match &***json {
+            Json::Null => out.push_str("null"),
+            Json::Bool(b) => out.push_str(if *b { "true" } else { "false" }),
+            Json::Number(text) => out.push_str(text),
+            Json::String(text) => write_string(text, out),
+            Json::Array(items) => {
+                out.push('[');
+                for (i, item) in items.iter().enumerate() {
+                    if i > 0 {
+                        out.push(',');
+                    }
+                    encode(vm, item, out)?;
+                }
+                out.push(']');
+            }
+            Json::Object(members) => {
+                out.push('{');
+                for (i, (name, item)) in members.iter().enumerate() {
+                    if i > 0 {
+                        out.push(',');
+                    }
+                    write_string(name, out);
+                    out.push(':');
+                    encode(vm, item, out)?;
+                }
+                out.push('}');
+            }
+        },
+        _ => return Err(wrong("JSON of a value that isn't plain data")),
+    }
+    Ok(())
+}
+
+fn write_string(text: &str, out: &mut String) {
+    out.push('"');
+    for c in text.chars() {
+        match c {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            // `<` too, so JSON in a page can't end a `<script>`.
+            c if c < ' ' || c == '<' || c == '\u{2028}' || c == '\u{2029}' => {
+                out.push_str(&format!("\\u{:04x}", c as u32));
+            }
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+}
+
+fn json_decode(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let Value::Type(ty) = vm.arg(args, 0).clone() else {
+        return Err(wrong("`Json.decode` without a type"));
+    };
+    let text = vm.arg(args, 1).as_str().to_string();
+    Ok(decode_text(vm, &ty, &text))
+}
+
+fn json_encode(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let mut out = String::new();
+    encode(vm, vm.arg(args, 0), &mut out)?;
+    Ok(Value::str(out))
+}
+
+fn get(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let key = vm.arg(args, 1).as_str();
+    Ok(match node(vm.arg(args, 0)) {
+        Json::Object(members) => members.get(key).cloned().unwrap_or(Value::Null),
+        _ => Value::Null,
+    })
+}
+
+fn at(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let index = vm.arg(args, 1).as_int();
+    Ok(match node(vm.arg(args, 0)) {
+        Json::Array(items) => usize::try_from(index)
+            .ok()
+            .and_then(|i| items.get(i))
+            .cloned()
+            .unwrap_or(Value::Null),
+        _ => Value::Null,
+    })
+}
+
+fn as_string(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    Ok(match node(vm.arg(args, 0)) {
+        Json::String(text) => Value::str(text.as_str()),
+        _ => Value::Null,
+    })
+}
+
+fn as_decimal(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    Ok(match node(vm.arg(args, 0)) {
+        Json::Number(text) => exact_decimal(text).map_or(Value::Null, Value::decimal),
+        _ => Value::Null,
+    })
+}
+
+fn as_boolean(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    Ok(match node(vm.arg(args, 0)) {
+        Json::Bool(b) => Value::Bool(*b),
+        _ => Value::Null,
+    })
+}
+
+fn as_array(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    Ok(match node(vm.arg(args, 0)) {
+        Json::Array(items) => Value::array(items.clone()),
+        _ => Value::Null,
+    })
+}
+
+fn as_map(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    Ok(match node(vm.arg(args, 0)) {
+        Json::Object(members) => Value::map(
+            members
+                .iter()
+                .map(|(name, v)| (Key(Value::str(name.as_str())), v.clone()))
+                .collect(),
+        ),
+        _ => Value::Null,
+    })
+}
+
+fn is_null(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    Ok(Value::Bool(matches!(node(vm.arg(args, 0)), Json::Null)))
+}
+
+fn invalid_json_message(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let error = vm.arg(args, 0);
+    let line = vm.field(error, "line").as_int();
+    let column = vm.field(error, "column").as_int();
+    let reason = vm.field(error, "reason").as_str().to_string();
+    Ok(Value::str(format!(
+        "invalid JSON at line {line}, column {column}: {reason}"
+    )))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn reason(text: &str) -> (i64, i64, String) {
+        let invalid = parse(text).expect_err("invalid");
+        let (line, column) = position(text, invalid.at);
+        (line, column, invalid.reason)
+    }
+
+    #[test]
+    fn parses_json() {
+        for text in [
+            "null",
+            " true ",
+            "-0.5e+10",
+            r#"{"a": [1, 2, {"b": "é😀\n"}], "c": {}}"#,
+            "[]",
+        ] {
+            assert!(parse(text).is_ok(), "{text}");
+        }
+    }
+
+    #[test]
+    fn says_where_and_why() {
+        assert_eq!(
+            reason("{\n  \"a\": 1,\n}"),
+            (
+                3,
+                1,
+                "expected a member name after `,`: JSON has no trailing commas".into()
+            )
+        );
+        assert_eq!(
+            reason("[01]").2,
+            "a number can't start with `0` unless it's `0` itself or a fraction (`0.5`)"
+        );
+        assert_eq!(
+            reason("{'a': 1}").2,
+            "expected a member name in double quotes, found `'`"
+        );
+        assert_eq!(
+            reason(r#"{"a": 1, "a": 2}"#),
+            (1, 10, "the object has two members named \"a\"".into())
+        );
+        assert_eq!(reason("\"abc").2, "the string has no closing `\"`");
+        assert_eq!(
+            reason("1 2").2,
+            "`2` after the value: JSON text holds one value"
+        );
+        assert_eq!(reason("").2, "expected a value, found the end of the text");
+        assert_eq!(
+            reason(r#""\ud800""#).2,
+            "`\\uD800` is half of a surrogate pair, without the other half"
+        );
+        assert_eq!(reason("\"é\u{1}\"").1, 3);
+        let deep = "[".repeat(DEPTH + 1);
+        assert_eq!(
+            reason(&deep).2,
+            format!("arrays and objects nest more than {DEPTH} deep")
+        );
+    }
+
+    #[test]
+    fn whole_numbers() {
+        assert_eq!(whole("3"), Some(3));
+        assert_eq!(whole("3.0"), Some(3));
+        assert_eq!(whole("1e2"), Some(100));
+        assert_eq!(whole("-2.50e1"), Some(-25));
+        assert_eq!(whole("3.5"), None);
+        assert_eq!(
+            whole("170141183460469231731687303715884105727"),
+            Some(i128::MAX)
+        );
+    }
+
+    #[test]
+    fn decimals_are_exact() {
+        assert_eq!(
+            exact_decimal("1.50").map(|d| d.to_string()),
+            Some("1.50".into())
+        );
+        assert_eq!(exact_decimal("1e400"), None);
+        assert_eq!(exact_decimal("0.12345678901234567890123456789012"), None);
+    }
+}

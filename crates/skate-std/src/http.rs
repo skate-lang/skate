@@ -146,7 +146,7 @@ fn response_html(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
 
 fn response_json(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let mut body = String::new();
-    json(vm, vm.arg(args, 0), &mut body)?;
+    crate::json::encode(vm, vm.arg(args, 0), &mut body)?;
     Ok(response(
         vm,
         200,
@@ -186,68 +186,6 @@ fn check_status(status: i64) -> Result<u16, Trap> {
             "{status} isn't an HTTP status: statuses are 100 to 599"
         ))),
     }
-}
-
-/// Plain data as JSON: records as objects (fields in declared order),
-/// arrays and tuples as arrays, `decimal`s as numbers with their places.
-fn json(vm: &Vm<'_>, value: &Value, out: &mut String) -> Result<(), Trap> {
-    match value {
-        Value::Null => out.push_str("null"),
-        Value::Bool(b) => out.push_str(if *b { "true" } else { "false" }),
-        Value::Int(i) => out.push_str(&i.to_string()),
-        Value::Wide(w) => out.push_str(&w.to_string()),
-        Value::Float(f) if f.is_finite() => out.push_str(&f.to_string()),
-        Value::Float(f) => {
-            return Err(panic(format!("{f} can't be written as JSON")));
-        }
-        Value::Decimal(d) => out.push_str(&d.decimal().to_string()),
-        Value::Str(text) => json_string(text, out),
-        Value::Array(items) => {
-            out.push('[');
-            for (i, item) in items.iter().enumerate() {
-                if i > 0 {
-                    out.push(',');
-                }
-                json(vm, item, out)?;
-            }
-            out.push(']');
-        }
-        Value::Record(record) => {
-            let code = vm.code();
-            let layout = &code.layouts[usize::from(record.tag)];
-            out.push('{');
-            for (i, (field, item)) in layout.fields.iter().zip(record.fields.iter()).enumerate() {
-                if i > 0 {
-                    out.push(',');
-                }
-                json_string(&code.fields[usize::from(field.0)], out);
-                out.push(':');
-                json(vm, item, out)?;
-            }
-            out.push('}');
-        }
-        _ => return Err(wrong("JSON of a value that isn't plain data")),
-    }
-    Ok(())
-}
-
-fn json_string(text: &str, out: &mut String) {
-    out.push('"');
-    for c in text.chars() {
-        match c {
-            '"' => out.push_str("\\\""),
-            '\\' => out.push_str("\\\\"),
-            '\n' => out.push_str("\\n"),
-            '\r' => out.push_str("\\r"),
-            '\t' => out.push_str("\\t"),
-            // `<` too, so JSON in a page can't end a `<script>`.
-            c if c < ' ' || c == '<' || c == '\u{2028}' || c == '\u{2029}' => {
-                out.push_str(&format!("\\u{:04x}", c as u32));
-            }
-            c => out.push(c),
-        }
-    }
-    out.push('"');
 }
 
 fn send(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {

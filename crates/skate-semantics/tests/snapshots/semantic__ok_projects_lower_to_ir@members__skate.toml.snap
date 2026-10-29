@@ -3,90 +3,90 @@ source: crates/skate-semantics/tests/semantic.rs
 expression: ir
 input_file: corpus/semantic/ok/members/skate.toml
 ---
-global g0 Circle.zero: float = f99
+global g0 Circle.zero: float = f111
 
-dispatch r0 Shape.area: Circle => f93, Square => f98
-dispatch r1 Error.message: SimpleError => f20, OutOfRange => f21, MissingKey => f22, IndexOutOfRange => f23, InvalidNumber => f24, ConfigurationError => f25, ConnectError => f26, DecodeError => f27, QueryError => f57, RowCountError => f58
+dispatch r0 Shape.area: Circle => f105, Square => f110
+dispatch r1 Error.message: SimpleError => f20, OutOfRange => f21, MissingKey => f22, IndexOutOfRange => f23, InvalidNumber => f24, ConfigurationError => f25, ConnectError => f26, DecodeError => f27, InvalidJson => f34, QueryError => f69, RowCountError => f70
 
-fn f88 total(shapes%0: Shape[], first%1: Shape): float {
+fn f100 total(shapes%0: Shape[], first%1: Shape): float {
     let one%2: float = call_required r0(first%1)
-    let named%3: string = call f95(first%1)
-    let unit%4: Circle = call f94()
+    let named%3: string = call f107(first%1)
+    let unit%4: Circle = call f106()
     let zero%5: float = g0
-    let made%6: () => Circle = f94
-    return add(add(one%2, call f93(unit%4)), zero%5)
+    let made%6: () => Circle = f106
+    return add(add(one%2, call f105(unit%4)), zero%5)
 }
 
-fn f89 counting(): integer {
+fn f101 counting(): integer {
     let mutable counter%0: Counter = Counter { 0: integer }
     {
         let arg0%1: Counter = counter%0
-        let arg1%2: integer = call f100(arg0%1)
-        call_mutating f96(arg0%1, arg1%2) into counter%0
+        let arg1%2: integer = call f112(arg0%1)
+        call_mutating f108(arg0%1, arg1%2) into counter%0
     }
-    call_mutating f96(counter%0, 5: integer) into counter%0
+    call_mutating f108(counter%0, 5: integer) into counter%0
     let mutable boxes%3: { inner: Counter } = record { Counter { 1: integer } }
     {
         let arg0%4: Counter = boxes%3.inner#0
-        let arg1%5: integer = call f100(arg0%4)
-        call_mutating f96(arg0%4, arg1%5) into boxes%3.inner#0
+        let arg1%5: integer = call f112(arg0%4)
+        call_mutating f108(arg0%4, arg1%5) into boxes%3.inner#0
     }
     return counter%0.count#0
 }
 
-fn f90 handled(handler%0: Handler): integer {
+fn f102 handled(handler%0: Handler): integer {
     return call_value handler%0.run#0(3: integer)
 }
 
-fn f91 local(n%0: integer): integer {
-    let Row.make%1: (id: integer) => Row = closure f101 []
-    let double%2: (self: Row) => integer = closure f102 []
+fn f103 local(n%0: integer): integer {
+    let Row.make%1: (id: integer) => Row = closure f113 []
+    let double%2: (self: Row) => integer = closure f114 []
     let row%3: Row = call_value Row.make%1(n%0)
     return call_value double%2(row%3)
 }
 
-fn f92 main(request%0: Request, output%1: Output): void {
+fn f104 main(request%0: Request, output%1: Output): void {
     let c%2: Circle = Circle { "c", 2.0: float }
     let s%3: Square = Square { "s", 2.0: float }
-    let sum%4: float = call f88([coerce(c%2 to Shape), coerce(s%3 to Shape)]: Shape[], coerce(c%2 to Shape))
+    let sum%4: float = call f100([coerce(c%2 to Shape), coerce(s%3 to Shape)]: Shape[], coerce(c%2 to Shape))
 }
 
-fn f93 area(self%0: Circle): float {
+fn f105 area(self%0: Circle): float {
     return multiply(multiply(3.14: float, self%0.radius#1), self%0.radius#1)
 }
 
-fn f94 Circle.unit(): Circle {
+fn f106 Circle.unit(): Circle {
     return Circle { "unit", 1.0: float }
 }
 
-fn f95 label(self%0: Shape): string {
+fn f107 label(self%0: Shape): string {
     return self%0.name#0
 }
 
-fn f96 bump(mutable self%0: Counter, by%1: integer): void {
+fn f108 bump(mutable self%0: Counter, by%1: integer): void {
     self%0.count#0 = add(self%0.count#0, by%1)
 }
 
-fn f97 secret(self%0: Square): float {
+fn f109 secret(self%0: Square): float {
     return self%0.side#1
 }
 
-fn f98 area(self%0: Square): float {
+fn f110 area(self%0: Square): float {
     return multiply(self%0.side#1, self%0.side#1)
 }
 
-fn f99 Circle.zero(): float {
+fn f111 Circle.zero(): float {
     return 0.0: float
 }
 
-fn f100 bump#default.by(self%0: Counter): integer {
+fn f112 bump#default.by(self%0: Counter): integer {
     return 1: integer
 }
 
-fn f101 local#1(id%0: integer): Row {
+fn f113 local#1(id%0: integer): Row {
     return Row { id%0 }
 }
 
-fn f102 local#2(self%0: Row): integer {
+fn f114 local#2(self%0: Row): integer {
     return multiply(self%0.id#0, 2: integer)
 }
