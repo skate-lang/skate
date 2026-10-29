@@ -5,6 +5,8 @@
 //! functions over the result. `skate serve`, `skate test` and the VM's
 //! tests all go through here.
 
+pub mod testing;
+
 use skate_bytecode::Code;
 use skate_diagnostics::{Diagnostic, Files, Level};
 use skate_semantics::{Program, Project};
@@ -177,6 +179,15 @@ impl Session<'_> {
                 Err(trap)
             }
         }
+    }
+
+    /// Gives the natives the host's state, such as a test runner's.
+    pub fn set_host(&mut self, host: Box<dyn std::any::Any>) {
+        self.vm.set_host(host);
+    }
+
+    pub fn take_host(&mut self) -> Option<Box<dyn std::any::Any>> {
+        self.vm.take_host()
     }
 
     /// A value as Skate would write it.

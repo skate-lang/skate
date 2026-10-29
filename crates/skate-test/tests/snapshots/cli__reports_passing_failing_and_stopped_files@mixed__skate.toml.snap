@@ -1,0 +1,22 @@
+---
+source: crates/skate-test/tests/cli.rs
+expression: "format!(\"exit {code}\\n{report}\")"
+input_file: corpus/test/mixed/skate.toml
+---
+exit 1
+src/users.test.sk8
+  ✓ birthday › adds a year
+  ✗ birthday › keeps the name (wrong on purpose)
+      assertEqual failed: the values differ
+      actual:   User { name: 'Ada', age: 37 }
+      expected: User { name: 'Ada', age: 36 }
+      differ at: age (37 ≠ 36)
+          at it('keeps the name (wrong on purpose)') (src/users.test.sk8:9:9)
+  ✓ find › finds Ada
+  ✗ find › finds Grace (wrong on purpose)
+      Grace is missing
+          at it('finds Grace (wrong on purpose)') (src/users.test.sk8:19:43)
+      caused by: no user named Grace (NotFound { name: 'Grace' })
+          failed at find (src/users.sk8:11:5)
+
+4 tests in 1 file: 2 passed, 2 failed

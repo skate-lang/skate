@@ -1,0 +1,11 @@
+// A panic outside any `it` stops the file: the tests before it count.
+import @skate.test [it, assertEqual];
+import index [answer];
+
+it('answers', () => {
+    assertEqual(answer(), 42);
+});
+panic('the setup failed');
+it('never runs', () => {
+    assertEqual(answer(), 0);
+});

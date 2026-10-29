@@ -1,0 +1,61 @@
+//! Runs `skate-test` on the projects in `corpus/test`: the human report
+//! is snapshotted, with the exit code; `--format=json` is checked for
+//! its shape.
+
+use std::path::Path;
+use std::process::Command;
+
+fn run(project: &Path, args: &[&str]) -> (String, i32) {
+    let output = Command::new(env!("CARGO_BIN_EXE_skate-test"))
+        .arg(project)
+        .args(args)
+        .env_remove("CI")
+        .output()
+        .expect("skate-test runs");
+    let stdout = String::from_utf8(output.stdout).expect("UTF-8");
+    (stdout, output.status.code().unwrap_or(-1))
+}
+
+#[test]
+fn reports_passing_failing_and_stopped_files() {
+    insta::glob!("../../../corpus/test", "*/skate.toml", |config| {
+        let (report, code) = run(config, &[]);
+        insta::assert_snapshot!(format!("exit {code}\n{report}"));
+    });
+}
+
+#[test]
+fn json_lists_every_test_with_its_failure() {
+    let project = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../corpus/test/mixed");
+    let (report, code) = run(&project, &["--format=json"]);
+    assert_eq!(code, 1);
+    let report: serde_json::Value = serde_json::from_str(&report).expect("JSON");
+    assert_eq!(report["passed"], 2);
+    assert_eq!(report["failed"], 2);
+    let tests = report["files"][0]["tests"].as_array().expect("tests");
+    assert_eq!(
+        tests[0]["name"],
+        serde_json::json!(["birthday", "adds a year"])
+    );
+    assert_eq!(tests[0]["passed"], true);
+    let failure = &tests[1]["failure"];
+    assert_eq!(failure["kind"], "Panic");
+    assert_eq!(failure["stack"][0]["file"], "src/users.test.sk8");
+    let cause = &tests[3]["failure"]["failure"];
+    assert_eq!(cause["errorType"], "NotFound");
+    assert_eq!(cause["trace"][0]["function"], "find");
+}
+
+#[test]
+fn a_project_with_errors_stops_before_running() {
+    let dir = tempfile::tempdir().expect("a directory");
+    std::fs::write(dir.path().join("skate.toml"), "[project]\n").unwrap();
+    std::fs::create_dir(dir.path().join("src")).unwrap();
+    std::fs::write(
+        dir.path().join("src/index.test.sk8"),
+        "import @skate.test [it];\nit('x', () => { missing(); });\n",
+    )
+    .unwrap();
+    let (_, code) = run(dir.path(), &[]);
+    assert_eq!(code, 1);
+}

@@ -1,0 +1,189 @@
+//! The `skate test` program: runs a project's tests.
+
+use std::path::PathBuf;
+use std::process::ExitCode;
+use std::time::Duration;
+
+use clap::Parser;
+use serde_json::{Value as Json, json};
+use skate_cli::{CommonArgs, Format, Output, exit};
+use skate_program::LoadError;
+use skate_program::testing::{FileReport, run_tests};
+use skate_semantics::Project;
+use skate_vm::{Limits, Location, Trap};
+
+/// Run a project's tests
+///
+/// Runs every `*.test.sk8` file under the project's source root, top to
+/// bottom: each `it(…)` is a test, which fails if it panics (a failed
+/// assertion is a panic). Exits with 1 when any test fails.
+#[derive(Parser)]
+#[command(name = "skate test", bin_name = "skate test", version)]
+struct Args {
+    /// The project's `skate.toml` (or its directory)
+    #[arg(default_value = "skate.toml")]
+    project: PathBuf,
+
+    #[command(flatten)]
+    common: CommonArgs,
+}
+
+/// What each test may take: generous, so only a runaway test stops.
+const LIMITS: Limits = Limits {
+    max_frames: 10_000,
+    max_native_depth: 64,
+    time: Some(Duration::from_secs(30)),
+    memory: Some(1024 * 1024 * 1024),
+};
+
+fn main() -> ExitCode {
+    let args = Args::parse();
+    let output = Output::detect(&args.common);
+    let config = if args.project.is_dir() {
+        args.project.join("skate.toml")
+    } else {
+        args.project.clone()
+    };
+    let project = match Project::from_config(&config) {
+        Ok(project) => project,
+        Err(message) => {
+            eprintln!("error: {message}");
+            return ExitCode::from(exit::FAILURE);
+        }
+    };
+    let loaded = match skate_program::load_with(&project, skate_std::natives(), LIMITS) {
+        Ok(loaded) => loaded,
+        Err(LoadError::Diagnostics { diagnostics, files }) => {
+            skate_cli::report(&diagnostics, &files, &output);
+            return ExitCode::from(exit::FAILURE);
+        }
+        Err(error) => {
+            eprintln!("error: the project couldn't be loaded: {error}");
+            return ExitCode::from(exit::FAILURE);
+        }
+    };
+    let reports = run_tests(&loaded, LIMITS);
+    let failed = reports
+        .iter()
+        .any(|report| report.failed() > 0 || report.stopped.is_some());
+    match output.format {
+        Format::Json => println!("{}", json_report(&reports)),
+        Format::Human => print!("{}", human_report(&reports, &output)),
+    }
+    ExitCode::from(if failed { exit::FAILURE } else { exit::SUCCESS })
+}
+
+fn human_report(reports: &[FileReport], output: &Output) -> String {
+    let paint = |code: &str, text: &str| {
+        if output.color {
+            format!("\u{1b}[{code}m{text}\u{1b}[0m")
+        } else {
+            text.to_string()
+        }
+    };
+    let mut out = String::new();
+    let (mut passed, mut failed) = (0, 0);
+    for report in reports {
+        let file_failed = report.failed() > 0 || report.stopped.is_some();
+        if output.quiet && !file_failed {
+            passed += report.tests.len();
+            continue;
+        }
+        out.push_str(&format!("{}\n", report.file));
+        for test in &report.tests {
+            let name = test.name.join(" › ");
+            match &test.failure {
+                None => {
+                    passed += 1;
+                    if !output.quiet {
+                        out.push_str(&format!("  {} {name}\n", paint("32", "✓")));
+                    }
+                }
+                Some(trap) => {
+                    failed += 1;
+                    out.push_str(&format!("  {} {name}\n", paint("31", "✗")));
+                    out.push_str(&indented(&trap.to_string(), 6));
+                }
+            }
+        }
+        if let Some(trap) = &report.stopped {
+            out.push_str(&format!(
+                "  {} the file stopped outside any test\n",
+                paint("31", "✗")
+            ));
+            out.push_str(&indented(&trap.to_string(), 6));
+        }
+    }
+    let files = reports.len();
+    if files == 0 {
+        out.push_str("no test files (`*.test.sk8`) in the project\n");
+        return out;
+    }
+    let tests = passed + failed;
+    let stopped = reports.iter().filter(|r| r.stopped.is_some()).count();
+    let stopped = match stopped {
+        0 => String::new(),
+        1 => format!(", {}", paint("31", "1 file stopped")),
+        n => format!(", {}", paint("31", &format!("{n} files stopped"))),
+    };
+    out.push_str(&format!(
+        "\n{tests} test{} in {files} file{}: {passed} passed, {}{stopped}\n",
+        if tests == 1 { "" } else { "s" },
+        if files == 1 { "" } else { "s" },
+        if failed > 0 {
+            paint("31", &format!("{failed} failed"))
+        } else {
+            format!("{failed} failed")
+        }
+    ));
+    out
+}
+
+fn indented(text: &str, by: usize) -> String {
+    text.lines()
+        .map(|line| format!("{:by$}{line}\n", ""))
+        .collect()
+}
+
+fn json_report(reports: &[FileReport]) -> Json {
+    let files: Vec<Json> = reports
+        .iter()
+        .map(|report| {
+            json!({
+                "file": report.file,
+                "tests": report.tests.iter().map(|test| json!({
+                    "name": test.name,
+                    "passed": test.failure.is_none(),
+                    "failure": test.failure.as_ref().map(trap_json),
+                })).collect::<Vec<_>>(),
+                "stopped": report.stopped.as_ref().map(trap_json),
+            })
+        })
+        .collect();
+    let failed: usize = reports.iter().map(FileReport::failed).sum();
+    let total: usize = reports.iter().map(|r| r.tests.len()).sum();
+    json!({ "files": files, "passed": total - failed, "failed": failed })
+}
+
+fn trap_json(trap: &Trap) -> Json {
+    json!({
+        "kind": format!("{:?}", trap.kind),
+        "message": trap.message,
+        "stack": trap.stack.iter().map(location_json).collect::<Vec<_>>(),
+        "failure": trap.failure.as_ref().map(|failure| json!({
+            "errorType": failure.error_type,
+            "message": failure.message,
+            "rendered": failure.rendered,
+            "trace": failure.trace.iter().map(location_json).collect::<Vec<_>>(),
+        })),
+    })
+}
+
+fn location_json(location: &Location) -> Json {
+    json!({
+        "file": location.file,
+        "line": location.line,
+        "column": location.column,
+        "function": location.function,
+    })
+}

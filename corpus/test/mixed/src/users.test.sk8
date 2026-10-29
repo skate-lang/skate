@@ -1,0 +1,22 @@
+import @skate.test [describe, it, assert, assertEqual];
+import users [User, birthday, find];
+
+describe('birthday', () => {
+    it('adds a year', () => {
+        assertEqual(birthday(User({ name: 'Ada', age: 36 })), User({ name: 'Ada', age: 37 }));
+    });
+    it('keeps the name (wrong on purpose)', () => {
+        assertEqual(birthday(User({ name: 'Ada', age: 36 })), User({ name: 'Ada', age: 36 }));
+    });
+});
+
+describe('find', () => {
+    it('finds Ada', () => {
+        constant ada = find('Ada') ?? panic('Ada is missing');
+        assert(ada.age == 36);
+    });
+    it('finds Grace (wrong on purpose)', () => {
+        constant grace = find('Grace') ?? panic('Grace is missing');
+        assert(grace.age > 0);
+    });
+});

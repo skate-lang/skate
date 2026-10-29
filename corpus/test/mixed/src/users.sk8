@@ -1,0 +1,13 @@
+// Users, as the tests see them.
+
+export type User = { name: string, age: integer };
+
+export type NotFound extends Error = { name: string };
+export constant message = (self: NotFound): string => 'no user named ' + self.name;
+
+export constant birthday = (user: User): User => User({ name: user.name, age: user.age + 1 });
+
+export constant find = (name: string): Result<User, NotFound> => {
+    fail NotFound({ name }) if (name != 'Ada');
+    return ok(User({ name, age: 36 }));
+};
