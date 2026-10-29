@@ -142,13 +142,21 @@ pub(crate) fn collect(
             continue;
         }
         let name = def.name.as_str();
+        // The type the hook is for, as its examples show it.
+        let for_type = sig
+            .types
+            .display(params.first().copied().unwrap_or(function.ret));
         let binary = BINARY.iter().find(|(n, _)| *n == name).map(|(_, op)| *op);
         if binary.is_some() || name == "@negate" {
             let wanted = if binary.is_some() { 2 } else { 1 };
             if params.len() != wanted {
-                analysis
-                    .diagnostics
-                    .push(operand_count(&place, name, wanted, params.len()));
+                analysis.diagnostics.push(operand_count(
+                    &place,
+                    name,
+                    wanted,
+                    params.len(),
+                    &for_type,
+                ));
                 continue;
             }
             if matches!(sig.types.kind(function.ret), TypeKind::Result(..)) {
@@ -164,7 +172,7 @@ pub(crate) fn collect(
                     name,
                     format!("returns `{found}`"),
                     "`@compare` says how its operands are ordered: it returns `'less' | 'equal' | 'greater'`.",
-                    "export constant @compare = (left: Money, right: Money): 'less' | 'equal' | 'greater' => …;",
+                    &example(name, &for_type),
                     place.ret_range(),
                 ));
                 continue;
@@ -231,7 +239,7 @@ pub(crate) fn collect(
                 name,
                 "has no `self` parameter".to_string(),
                 "A hook other than an operator works on a value of its type, which it takes as `self`.",
-                &example(name),
+                &example(name, &for_type),
                 place.params_range(),
             ));
             continue;
@@ -260,7 +268,7 @@ pub(crate) fn collect(
                 name,
                 problem.0,
                 problem.1,
-                &example(name),
+                &example(name, &for_type),
                 place.ret_range(),
             ));
             continue;
@@ -333,7 +341,7 @@ fn own_hook_shape(
         "@toString" => {
             if params != 1 {
                 return Some((
-                    parameters_taken(params),
+                    parameters_taken(1, params),
                     "`@toString` takes only `self`, and returns the `string` a template shows for it.",
                 ));
             }
@@ -348,7 +356,7 @@ fn own_hook_shape(
             if params != 1 || !matches!(types.kind(ret), TypeKind::Iterator(_)) {
                 return Some((
                     if params != 1 {
-                        parameters_taken(params)
+                        parameters_taken(1, params)
                     } else {
                         format!("returns `{shown}`")
                     },
@@ -360,7 +368,7 @@ fn own_hook_shape(
         "@get" => {
             let wanted = "`@get` takes `self` and a key, and returns `Result<Value, MissingKey | IndexOutOfRange>`: the value, or why there's none.";
             if params != 2 {
-                return Some((parameters_taken(params), wanted));
+                return Some((parameters_taken(2, params), wanted));
             }
             match types.kind(ret).clone() {
                 TypeKind::Result(_, error) => {
@@ -373,7 +381,7 @@ fn own_hook_shape(
         "@set" => {
             let wanted = "`@set` takes `self: mutable …`, a key and a value, and returns nothing: `x[key] = value` changes `x`.";
             if params != 3 {
-                return Some((parameters_taken(params), wanted));
+                return Some((parameters_taken(3, params), wanted));
             }
             if !mutable_self {
                 return Some(("takes `self` without `mutable`".to_string(), wanted));
@@ -393,23 +401,26 @@ fn parameters(count: usize) -> String {
     }
 }
 
-fn parameters_taken(count: usize) -> String {
-    format!("takes {}", parameters(count))
+/// "takes 2 parameters, but this one has 1".
+fn parameters_taken(wanted: usize, found: usize) -> String {
+    format!("takes {}, but this one has {found}", parameters(wanted))
 }
 
-fn example(name: &str) -> String {
-    match name {
-        "@toString" => "export constant @toString = (self: Money): string => …;",
-        "@iterate" => "export constant @iterate = (self: Basket): Iterator<Item> => …;",
-        "@get" => {
-            "export constant @get = (self: Basket, index: integer): Result<Item, IndexOutOfRange> => …;"
+/// How to declare the hook `name` for the type `ty`.
+fn example(name: &str, ty: &str) -> String {
+    let shape = match name {
+        "@toString" => format!("(self: {ty}): string"),
+        "@iterate" => format!("(self: {ty}): Iterator<…>"),
+        "@get" => format!("(self: {ty}, index: integer): Result<…, IndexOutOfRange>"),
+        "@set" => format!("(self: mutable {ty}, index: integer, item: …): void"),
+        "@negate" => format!("(value: {ty}): {ty}"),
+        "@compare" => format!("(left: {ty}, right: {ty}): 'less' | 'equal' | 'greater'"),
+        _ if BINARY.iter().any(|(n, _)| *n == name) => {
+            format!("(left: {ty}, right: {ty}): {ty}")
         }
-        "@set" => {
-            "export constant @set = (self: mutable Basket, index: integer, item: Item): void => …;"
-        }
-        _ => "export constant @validate = (self: Signup): Result<Signup, ValidationError> => …;",
-    }
-    .to_string()
+        _ => format!("(self: {ty}): Result<{ty}, ValidationError>"),
+    };
+    format!("export constant {name} = {shape} => …;")
 }
 
 /// An error type declared in the standard library.
@@ -447,24 +458,24 @@ fn hook_shape(
         .help(format!("declare it like `{example}`"))
 }
 
-fn operand_count(place: &Place<'_>, name: &str, wanted: usize, found: usize) -> Diagnostic {
-    let (why, example) = if wanted == 1 {
-        (
-            "`@negate` implements prefix `-`, so it takes the one operand.",
-            "export constant @negate = (value: Money): Money => …;",
-        )
+fn operand_count(
+    place: &Place<'_>,
+    name: &str,
+    wanted: usize,
+    found: usize,
+    ty: &str,
+) -> Diagnostic {
+    let why = if wanted == 1 {
+        "`@negate` implements prefix `-`, so it takes the one operand."
     } else {
-        (
-            "An operator hook implements a binary operator, so it takes the left and the right operand.",
-            "export constant @add = (left: Money, right: Money): Money => …;",
-        )
+        "An operator hook implements a binary operator, so it takes the left and the right operand."
     };
     hook_shape(
         place,
         name,
-        format!("takes {}, not {wanted}", parameters(found)),
+        parameters_taken(wanted, found),
         why,
-        example,
+        &example(name, ty),
         place.params_range(),
     )
 }

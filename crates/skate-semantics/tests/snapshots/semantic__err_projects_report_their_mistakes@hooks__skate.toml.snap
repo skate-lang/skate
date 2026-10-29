@@ -10,246 +10,255 @@ error[E0327]: a `for` loop can't go through `integer`
   │                           ━━━━━ this is `integer`
   │
   ├ note: `for` goes through arrays, `Map`s (as `[key, value]` pairs), `Set`s, `Iterator`s, and values of types with an `@iterate` hook.
-  ╰ help: loop over a collection, or give the type an `@iterate` hook in its own file: `export constant @iterate = (self: Basket): Iterator<Item> => …;`
+  ╰ help: loop over a collection, such as an array or a `Map`
+
+error[E0327]: a `for` loop can't go through `Rate`
+   ╭▸ src/index.sk8:13:27
+   │
+13 │     for (constant step in rate) {
+   │                           ━━━━ this is `Rate`
+   │
+   ├ note: `for` goes through arrays, `Map`s (as `[key, value]` pairs), `Set`s, `Iterator`s, and values of types with an `@iterate` hook.
+   ╰ help: loop over a collection, or give `Rate` an `@iterate` hook in its own file: `export constant @iterate = (self: Rate): Iterator<…> => …;`
 
 error[E0311]: `*` can't be used with `Money` and `Rate`
-   ╭▸ src/index.sk8:14:22
+   ╭▸ src/index.sk8:21:22
    │
-14 │     constant taxed = a * rate;
+21 │     constant taxed = a * rate;
    │                      ━━━━━━━━ `Money` * `Rate`
    │
    ├ note: An operator works on a record type through the type's `@multiply` hook, and there's none for these operands.
    ╰ help: `@multiply` for these types is declared in `lib.glue`: import it with `import lib.glue [@multiply];`
 
 error[E0311]: `/` can't be used with `Money` and `integer`
-   ╭▸ src/index.sk8:16:23
+   ╭▸ src/index.sk8:23:23
    │
-16 │     constant halved = a / 2;
+23 │     constant halved = a / 2;
    │                       ━━━━━ `Money` / `integer`
    │
    ├ note: An operator works on a record type through the type's `@divide` hook, and there's none for these operands.
    ╰ help: declare the hook in `Money`'s file: `export constant @divide = (left: Money, right: integer): Money => …;`
 
 error[E0311]: `-` can't be used with `Rate`
-   ╭▸ src/index.sk8:17:24
+   ╭▸ src/index.sk8:24:24
    │
-17 │     constant flipped = -rate;
+24 │     constant flipped = -rate;
    │                        ━━━━━ `-` on `Rate`
    │
    ├ note: An operator works on a record type through the type's `@negate` hook, and there's none for this operand.
    ╰ help: declare the hook in `Rate`'s file: `export constant @negate = (value: Rate): Rate => …;`
 
 error[E0311]: `<` can't be used with `Rate` and `Rate`
-   ╭▸ src/index.sk8:18:24
+   ╭▸ src/index.sk8:25:24
    │
-18 │     constant ordered = rate < rate;
+25 │     constant ordered = rate < rate;
    │                        ━━━━━━━━━━━ `Rate` < `Rate`
    │
    ├ note: An operator works on a record type through the type's `@compare` hook, and there's none for these operands.
    ╰ help: declare the hook in `Rate`'s file: `export constant @compare = (left: Rate, right: Rate): 'less' | 'equal' | 'greater' => …;`
 
 error[E0208]: `total` is already declared, and Skate doesn't allow shadowing
-   ╭▸ src/index.sk8:19:13
+   ╭▸ src/index.sk8:26:13
    │
-19 │     mutable total = a;
+26 │     mutable total = a;
    │             ━━━━━ declared again here
    ‡
-55 │ constant total = (items: ($Number extends { @add })[], start: $Number): $Number => start;
+62 │ constant total = (items: ($Number extends { @add })[], start: $Number): $Number => start;
    │          ───── already declared here
    │
    ├ note: Each name means one thing wherever it's visible, so a name can't be declared again inside its scope, including as a lambda parameter.
    ╰ help: choose another name, such as a more specific one than `total`
 
 error[E0311]: `-` can't be used with `Money` and `Money`
-   ╭▸ src/index.sk8:20:5
+   ╭▸ src/index.sk8:27:5
    │
-20 │     total -= a;
+27 │     total -= a;
    │     ━━━━━━━━━━━ `Money` - `Money`
    │
    ├ note: An operator works on a record type through the type's `@subtract` hook, and there's none for these operands.
    ╰ help: declare the hook in `Money`'s file: `export constant @subtract = (left: Money, right: Money): Money => …;`
 
 error[E0328]: values of `(x: integer) => integer` can't be compared with `==`
-   ╭▸ src/index.sk8:23:91
+   ╭▸ src/index.sk8:30:91
    │
-23 │ constant comparing = (f: (x: integer) => integer, g: (x: integer) => integer): boolean => f == g;
+30 │ constant comparing = (f: (x: integer) => integer, g: (x: integer) => integer): boolean => f == g;
    │                                                                                           ━━━━━━ can't be compared
    │
    ├ note: `==` and `!=` compare values part by part, and functions can't be compared: whether two do the same thing isn't something a program can tell.
    ╰ help: compare the parts that can be compared, such as an `id` field
 
 error[E0329]: `(x: integer) => integer` can't be a `Map`'s keys
-   ╭▸ src/index.sk8:25:30
+   ╭▸ src/index.sk8:32:30
    │
-25 │ constant handlers = (byName: Map<(x: integer) => integer, string>): void => {};
+32 │ constant handlers = (byName: Map<(x: integer) => integer, string>): void => {};
    │                              ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ `(x: integer) => integer` can't be compared
    │
    ├ note: A `Map` finds its keys by comparing them with `==`, and `(x: integer) => integer` can't be compared: functions and iterators can't.
    ╰ help: use something comparable as the keys, such as an `id` or a name
 
 error[E0330]: `{ name: string }` can only be indexed with a literal key
-   ╭▸ src/index.sk8:28:29
+   ╭▸ src/index.sk8:35:29
    │
-28 │     constant dynamic = user[key];
+35 │     constant dynamic = user[key];
    │                             ━━━ not a literal
    │
    ├ note: The checker works out which part is read: a record's fields are fixed, so `['name']` takes the field's name as a literal.
    ╰ help: write the key as a literal, or use a `Map` for keys only known when the program runs
 
 error[E0325]: `{ name: string }` has no field `nme`
-   ╭▸ src/index.sk8:29:30
+   ╭▸ src/index.sk8:36:30
    │
-29 │     constant unknown = user['nme'];
+36 │     constant unknown = user['nme'];
    │                              ━━━ not a field of `{ name: string }`
    │
    ╰ note: Its fields are `name`.
 help: did you mean `name`?
    ╭╴
-29 │     constant unknown = user['name'];
+36 │     constant unknown = user['name'];
    ╰╴                              +
 
 error[E0332]: `integer` can't be indexed with `[ ]`
-   ╭▸ src/index.sk8:30:23
+   ╭▸ src/index.sk8:37:23
    │
-30 │     constant number = count[0];
+37 │     constant number = count[0];
    │                       ━━━━━━━━ this is `integer`
    │
    ├ note: `[ ]` reads from arrays, `Map`s, records and tuples (with a literal key), and record types with a `@get` hook.
    ╰ help: read from a collection instead
 
 error[E0332]: `integer` can't be written to with `x[key] = …`
-   ╭▸ src/index.sk8:32:5
+   ╭▸ src/index.sk8:39:5
    │
-32 │     copy[0] = 1;
+39 │     copy[0] = 1;
    │     ━━━━━━━ this is `integer`
    │
    ├ note: Writing `x[key] = value` works on arrays, `Map`s, records and tuples (with a literal key), and record types with an `@set` hook.
    ╰ help: write into a collection, or build a new value
 
 error[E0315]: `counts` is a constant, so it can't be changed
-   ╭▸ src/index.sk8:36:5
+   ╭▸ src/index.sk8:43:5
    │
-35 │ constant readOnly = (counts: integer[]): void => {
+42 │ constant readOnly = (counts: integer[]): void => {
    │                      ────── declared as a constant
-36 │     counts[0] = 1;
+43 │     counts[0] = 1;
    │     ━━━━━━ assigned here
    │
    ├ note: Only a `mutable` binding, and the fields of a value it holds, can be assigned to.
    ╰ help: copy it into a `mutable` binding and change that: `mutable changed = counts;`
 
 error[E0332]: `Shelf` can't be written to with `x[key] = …`
-   ╭▸ src/index.sk8:41:5
+   ╭▸ src/index.sk8:48:5
    │
-41 │     copy[0] = 'book';
+48 │     copy[0] = 'book';
    │     ━━━━━━━ this is `Shelf`
    │
    ├ note: Writing `x[key] = value` works on arrays, `Map`s, records and tuples (with a literal key), and record types with an `@set` hook.
    ╰ help: give `Shelf` an `@set` hook in its own file: `export constant @set = (self: mutable Shelf, key: Key, value: Value): void => …;`
 
 error[E0333]: there's no conversion from `string` to `integer`
-   ╭▸ src/index.sk8:45:23
+   ╭▸ src/index.sk8:52:23
    │
-45 │     constant parsed = integer(text);
+52 │     constant parsed = integer(text);
    │                       ━━━━━━━━━━━━━ `string` to `integer`
    │
    ├ note: `TargetType(value)` converts between built-in types where the language defines how: between number types, and into a `Map` or a `Set` from a collection. Other conversions are named functions.
    ╰ help: read a number from text with a parsing function that returns a `Result`, not `integer(…)`
 
 error[E0313]: `count` is already an `integer`; pass it as is
-   ╭▸ src/index.sk8:46:29
+   ╭▸ src/index.sk8:53:29
    │
-46 │     constant same = integer(count);
+53 │     constant same = integer(count);
    │                             ━━━━━ already an `integer`
    │
    ╰ note: `TypeName(value)` builds a value from a record of the type's shape; a value that already has the type needs nothing.
 help: use `count` directly (`skate fix` can apply this)
    ╭╴
-46 -     constant same = integer(count);
-46 +     constant same = count;
+53 -     constant same = integer(count);
+53 +     constant same = count;
    ╰╴
 
 error[E0208]: `shown` is already declared, and Skate doesn't allow shadowing
-   ╭▸ src/index.sk8:47:14
+   ╭▸ src/index.sk8:54:14
    │
-47 │     constant shown = string(count);
+54 │     constant shown = string(count);
    │              ━━━━━ declared again here
    ‡
-61 │ constant shown = (rate: Rate): string => `rate: {rate}`;
+68 │ constant shown = (rate: Rate): string => `rate: {rate}`;
    │          ───── already declared here
    │
    ├ note: Each name means one thing wherever it's visible, so a name can't be declared again inside its scope, including as a lambda parameter.
    ╰ help: choose another name, such as a more specific one than `shown`
 
 error[E0333]: there's no conversion from `integer` to `string`
-   ╭▸ src/index.sk8:47:22
+   ╭▸ src/index.sk8:54:22
    │
-47 │     constant shown = string(count);
+54 │     constant shown = string(count);
    │                      ━━━━━━━━━━━━━ `integer` to `string`
    │
    ├ note: `TargetType(value)` converts between built-in types where the language defines how: between number types, and into a `Map` or a `Set` from a collection. Other conversions are named functions.
    ╰ help: put the value in a template: `` `{value}` ``
 
 error[E0309]: this number doesn't fit in `u8`
-   ╭▸ src/index.sk8:48:26
+   ╭▸ src/index.sk8:55:26
    │
-48 │     constant tooBig = u8(300);
+55 │     constant tooBig = u8(300);
    │                          ━━━ outside `u8`
    │
    ├ note: `u8` holds whole numbers from 0 to 255.
    ╰ help: use a larger type, such as `integer`, or a smaller number
 
 error[E0316]: the fields that become the map's values have different types: `string` and `decimal`
-   ╭▸ src/index.sk8:49:26
+   ╭▸ src/index.sk8:56:26
    │
-49 │     constant mixed = Map({ name: 'tea', price: 1.50 });
+56 │     constant mixed = Map({ name: 'tea', price: 1.50 });
    │                          ━━━━━━━━━━━━━━━━━━━━━━━━━━━━ this is `decimal`
    │
    ├ note: A `Map` holds values of one type. Fields of different types belong in a record.
    ╰ help: annotate where the value goes to say which type you mean, or make them agree
 
 error[E0208]: `handlers` is already declared, and Skate doesn't allow shadowing
-   ╭▸ src/index.sk8:50:14
+   ╭▸ src/index.sk8:57:14
    │
-25 │ constant handlers = (byName: Map<(x: integer) => integer, string>): void => {};
+32 │ constant handlers = (byName: Map<(x: integer) => integer, string>): void => {};
    │          ──────── already declared here
    ‡
-50 │     constant handlers = Set([(x: integer): integer => x]);
+57 │     constant handlers = Set([(x: integer): integer => x]);
    │              ━━━━━━━━ declared again here
    │
    ├ note: Each name means one thing wherever it's visible, so a name can't be declared again inside its scope, including as a lambda parameter.
    ╰ help: choose another name, such as a more specific one than `handlers`
 
 error[E0328]: values of `(x: integer) => integer` can't be compared with `==`
-   ╭▸ src/index.sk8:50:29
+   ╭▸ src/index.sk8:57:29
    │
-50 │     constant handlers = Set([(x: integer): integer => x]);
+57 │     constant handlers = Set([(x: integer): integer => x]);
    │                             ━━━━━━━━━━━━━━━━━━━━━━━━━━━━ can't be compared
    │
    ├ note: `==` and `!=` compare values part by part, and functions can't be compared: whether two do the same thing isn't something a program can tell.
    ╰ help: compare the parts that can be compared, such as an `id` field
 
 error[E0311]: `+` can't be used with `$T` and `$T`
-   ╭▸ src/index.sk8:53:48
+   ╭▸ src/index.sk8:60:48
    │
-53 │ constant unconstrained = (a: $T, b: $T): $T => a + b;
+60 │ constant unconstrained = (a: $T, b: $T): $T => a + b;
    │                                                ━━━━━ `$T` is a type variable
    │
    ├ note: `$T` can be any type its constraint allows, so `+` works on it only when the constraint names `@add`.
    ╰ help: constrain it where it's first written: `$T extends { @add }`
 
 error[E0416]: `Rate` can't be `$Number` in this call to `total`: it has no `@add`
-   ╭▸ src/index.sk8:58:22
+   ╭▸ src/index.sk8:65:22
    │
-58 │     constant rates = total([rate], rate);
+65 │     constant rates = total([rate], rate);
    │                      ━━━━━━━━━━━━━━━━━━━ `$Number` is `Rate` here
    │
    ├ note: `total` declares `$Number extends { @add }`, so it works on any type that has what the constraint lists, and only on those.
    ╰ help: pass values of a type that fits `{ @add }`, or give `Rate` what it lacks (hooks go in the type's own file)
 
 error[E0600]: `Rate` can't be shown in a text template
-   ╭▸ src/index.sk8:61:50
+   ╭▸ src/index.sk8:68:50
    │
-61 │ constant shown = (rate: Rate): string => `rate: {rate}`;
+68 │ constant shown = (rate: Rate): string => `rate: {rate}`;
    │                                                  ━━━━ `Rate` has no `@toString`
    │
    ├ note: A template hole shows text, numbers, `boolean`s, `null` (as nothing), and record types with a `@toString` hook.
@@ -318,16 +327,16 @@ error[E0412]: `@divide` can't be defined for `integer` and `string`
    ├ note: Operators on built-in types are the language's own and can't be added to or changed. An operator hook takes at least one operand of a record type declared in the program.
    ╰ help: wrap the value in a record type, `type Money = { cents: integer };`, and define the hook for that type
 
-error[E0410]: `@remainder` takes 1 parameter, not 2
+error[E0410]: `@remainder` takes 2 parameters, but this one has 1
    ╭▸ src/lib/money.sk8:22:30
    │
 22 │ export constant @remainder = (value: Money): Money => value;
-   │                 ┬─────────   ━━━━━━━━━━━━━━ takes 1 parameter, not 2
+   │                 ┬─────────   ━━━━━━━━━━━━━━ takes 2 parameters, but this one has 1
    │                 │
    │                 the hook
    │
    ├ note: An operator hook implements a binary operator, so it takes the left and the right operand.
-   ╰ help: declare it like `export constant @add = (left: Money, right: Money): Money => …;`
+   ╰ help: declare it like `export constant @remainder = (left: Money, right: Money): Money => …;`
 
 error[E0410]: `@compare` returns `integer`
    ╭▸ src/lib/money.sk8:23:55
@@ -354,7 +363,7 @@ error[E0410]: `@iterate` returns `Money[]`
    │                 ──────── the hook      ━━━━━━━━━ returns `Money[]`
    │
    ├ note: `@iterate` takes only `self`, and returns an `Iterator` of the items a `for` loop goes through.
-   ╰ help: declare it like `export constant @iterate = (self: Basket): Iterator<Item> => …;`
+   ╰ help: declare it like `export constant @iterate = (self: Rate): Iterator<…> => …;`
 
 error[E0410]: `@set` takes `self` without `mutable`
    ╭▸ src/lib/money.sk8:26:65
@@ -363,7 +372,7 @@ error[E0410]: `@set` takes `self` without `mutable`
    │                 ──── the hook                                   ━━━━━━ takes `self` without `mutable`
    │
    ├ note: `@set` takes `self: mutable …`, a key and a value, and returns nothing: `x[key] = value` changes `x`.
-   ╰ help: declare it like `export constant @set = (self: mutable Basket, index: integer, item: Item): void => …;`
+   ╰ help: declare it like `export constant @set = (self: mutable Rate, index: integer, item: …): void => …;`
 
 error[E0410]: `@get` has no `self` parameter
    ╭▸ src/lib/money.sk8:29:24
@@ -374,4 +383,4 @@ error[E0410]: `@get` has no `self` parameter
    │                 the hook
    │
    ├ note: A hook other than an operator works on a value of its type, which it takes as `self`.
-   ╰ help: declare it like `export constant @get = (self: Basket, index: integer): Result<Item, IndexOutOfRange> => …;`
+   ╰ help: declare it like `export constant @get = (self: Rate, index: integer): Result<…, IndexOutOfRange> => …;`

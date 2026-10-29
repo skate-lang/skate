@@ -1528,10 +1528,18 @@ impl Checker<'_> {
                 if !self.sig.types.involves_error(ty) {
                     let file = self.file();
                     let found = self.sig.types.display(ty);
+                    let hookable = match self.sig.types.kind(ty) {
+                        TypeKind::Named(decl, _) => {
+                            let decl = self.sig.types.decl(*decl);
+                            !decl.native && !self.program.info(decl.file).is_std
+                        }
+                        _ => false,
+                    };
                     self.analysis.diagnostics.push(errors::not_iterable(
                         file,
                         trimmed_range(node),
                         &found,
+                        hookable,
                     ));
                 }
                 None

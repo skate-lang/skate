@@ -1204,11 +1204,22 @@ pub(crate) fn unused_result(file: FileId, at: Range<usize>, ty: &str, text: &str
 }
 
 /// E0327: `for` over a value that can't be iterated.
-pub(crate) fn not_iterable(file: FileId, at: Range<usize>, found: &str) -> Diagnostic {
-    Diagnostic::error("E0327", format!("a `for` loop can't go through `{found}`"))
+/// `hookable` when it's a record type of the project, which can be
+/// given an `@iterate` hook.
+pub(crate) fn not_iterable(
+    file: FileId,
+    at: Range<usize>,
+    found: &str,
+    hookable: bool,
+) -> Diagnostic {
+    let diagnostic = Diagnostic::error("E0327", format!("a `for` loop can't go through `{found}`"))
         .primary(span(file, at), format!("this is `{found}`"))
-        .note("`for` goes through arrays, `Map`s (as `[key, value]` pairs), `Set`s, `Iterator`s, and values of types with an `@iterate` hook.")
-        .help("loop over a collection, or give the type an `@iterate` hook in its own file: `export constant @iterate = (self: Basket): Iterator<Item> => …;`")
+        .note("`for` goes through arrays, `Map`s (as `[key, value]` pairs), `Set`s, `Iterator`s, and values of types with an `@iterate` hook.");
+    if hookable {
+        diagnostic.help(format!("loop over a collection, or give `{found}` an `@iterate` hook in its own file: `export constant @iterate = (self: {found}): Iterator<…> => …;`"))
+    } else {
+        diagnostic.help("loop over a collection, such as an array or a `Map`")
+    }
 }
 
 /// E0311 for a user type: no operator hook for these operands.
