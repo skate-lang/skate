@@ -10,6 +10,10 @@ use skate_syntax::{Parse, SyntaxNode, trimmed_range};
 
 use crate::{Analysis, Def, DefId, DefKind, Program, builtins};
 
+/// Standard-library files whose names are built in, so they're never
+/// imported.
+pub(crate) const NEVER_IMPORTED: &[&str] = &["@skate.result"];
+
 pub(crate) fn span(file: FileId, range: Range<usize>) -> Span {
     Span {
         file,
@@ -113,7 +117,7 @@ pub(crate) fn collect(
                         range: trimmed_range(&item),
                         exported,
                     });
-                    declare(analysis, &mut scope, *file, id);
+                    declare(analysis, &mut scope, *file, id, info.is_std);
                 }
                 BINDING_DECL => {
                     reject_mutable(analysis, *file, info.is_test, &item);
@@ -261,9 +265,10 @@ pub(crate) fn shadows_builtin(file: FileId, name: &str, range: Range<usize>) -> 
 pub(crate) const SHADOWING_NOTE: &str = "Each name means one thing wherever it's visible, so a name can't be declared again inside its scope, including as a lambda parameter.";
 
 /// Adds a definition to the file scope, reporting duplicates.
-fn declare(analysis: &mut Analysis, scope: &mut FileScope, file: FileId, id: DefId) {
+fn declare(analysis: &mut Analysis, scope: &mut FileScope, file: FileId, id: DefId, in_std: bool) {
     let def = analysis.def(id).clone();
-    if builtins::is_builtin(&def.name) {
+    // The standard library declares some built-in names (`Error`).
+    if builtins::is_builtin(&def.name) && !in_std {
         analysis
             .diagnostics
             .push(shadows_builtin(file, &def.name, def.name_range.clone()));
@@ -345,7 +350,7 @@ fn collect_binding(
                     }
                     scope.self_functions.insert(name, id);
                 }
-                _ => declare(analysis, scope, file, id),
+                _ => declare(analysis, scope, file, id, in_std),
             }
         }
         ASSOC_PAT => {
@@ -397,7 +402,7 @@ fn collect_binding(
                         .or_default()
                         .push(id);
                 }
-                declare(analysis, scope, file, id);
+                declare(analysis, scope, file, id, in_std);
             }
         }
     }
@@ -618,7 +623,7 @@ fn resolve_import(
             let mut packages: Vec<&str> = tables
                 .module_files
                 .keys()
-                .filter(|m| m.starts_with("@skate."))
+                .filter(|m| m.starts_with("@skate.") && !NEVER_IMPORTED.contains(&m.as_str()))
                 .map(String::as_str)
                 .collect();
             packages.sort();

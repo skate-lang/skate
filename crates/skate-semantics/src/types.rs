@@ -153,6 +153,9 @@ pub enum TypeKind {
     Function(FnType),
     Map(TypeId, TypeId),
     Set(TypeId),
+    /// `Result<T, E>`: a `T`, or a failure holding an `E`. Never with an
+    /// `E` of `never` (that's just `T`).
+    Result(TypeId, TypeId),
     /// A type variable inside its declaration.
     Param(TypeParamId),
     /// An inference variable, only while one body is checked.
@@ -263,6 +266,7 @@ impl Types {
     pub fn intern(&mut self, kind: TypeKind) -> TypeId {
         match kind {
             TypeKind::Union(members) => self.union(members),
+            TypeKind::Result(value, error) if error == self.never => value,
             TypeKind::Record(mut fields) => {
                 fields.sort_by(|a, b| a.name.cmp(&b.name));
                 fields.dedup_by(|a, b| a.name == b.name);
@@ -368,7 +372,9 @@ impl Types {
             TypeKind::Text(inner) | TypeKind::Array(inner) | TypeKind::Set(inner) => {
                 self.involves_error(*inner)
             }
-            TypeKind::Map(key, value) => self.involves_error(*key) || self.involves_error(*value),
+            TypeKind::Map(key, value) | TypeKind::Result(key, value) => {
+                self.involves_error(*key) || self.involves_error(*value)
+            }
             TypeKind::Tuple(items) | TypeKind::Union(items) | TypeKind::Named(_, items) => {
                 items.iter().any(|&item| self.involves_error(item))
             }
@@ -417,6 +423,9 @@ impl Types {
             TypeKind::Set(inner) => TypeKind::Set(self.substitute(inner, map)),
             TypeKind::Map(key, value) => {
                 TypeKind::Map(self.substitute(key, map), self.substitute(value, map))
+            }
+            TypeKind::Result(value, error) => {
+                TypeKind::Result(self.substitute(value, map), self.substitute(error, map))
             }
             TypeKind::Tuple(items) => {
                 TypeKind::Tuple(items.iter().map(|&t| self.substitute(t, map)).collect())
@@ -475,6 +484,9 @@ impl Types {
                 self.fits(*a, *b)
             }
             (TypeKind::Map(ka, va), TypeKind::Map(kb, vb)) => ka == kb && self.fits(*va, *vb),
+            (TypeKind::Result(va, ea), TypeKind::Result(vb, eb)) => {
+                self.fits(*va, *vb) && self.fits(*ea, *eb)
+            }
             (TypeKind::Tuple(a), TypeKind::Tuple(b)) => {
                 a.len() == b.len() && a.iter().zip(b).all(|(&x, &y)| self.fits(x, y))
             }
@@ -655,6 +667,10 @@ impl Types {
             TypeKind::Set(item) => {
                 out.push_str("Set");
                 self.write_args(out, &[*item]);
+            }
+            TypeKind::Result(value, error) => {
+                out.push_str("Result");
+                self.write_args(out, &[*value, *error]);
             }
             TypeKind::Param(param) => out.push_str(&self.param_names[param.0 as usize]),
             TypeKind::Infer(_) => out.push('_'),

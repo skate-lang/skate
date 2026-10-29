@@ -1,0 +1,19 @@
+// Errors for general use, and the ones the language's own operations
+// produce: `import @skate.errors [SimpleError];`.
+
+// A one-off error with a description, when no specific type is worth
+// declaring.
+export type SimpleError extends Error = { description: string };
+export constant message = (self: SimpleError): string => native;
+
+// A number didn't fit the type it was converted to: `try u8(count)`.
+export type OutOfRange extends Error = { value: string, target: string };
+export constant message = (self: OutOfRange): string => native;
+
+// `map.lookup(key)` found no entry for the key.
+export type MissingKey extends Error = { key: string };
+export constant message = (self: MissingKey): string => native;
+
+// `items.lookup(index)` was outside the array.
+export type IndexOutOfRange extends Error = { index: integer, length: integer };
+export constant message = (self: IndexOutOfRange): string => native;

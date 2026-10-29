@@ -1,32 +1,31 @@
 ---
 source: crates/skate-semantics/tests/semantic.rs
-assertion_line: 39
 expression: ir
 input_file: corpus/semantic/ok/app/skate.toml
 ---
-global g0 routes: ((request: Request) => integer)[] = f18
-global g1 items: never[] = f19
-global g2 greeting: string = f20
-global g3 title: <error> = f21
-global g4 internal: integer = f22
+global g0 routes: ((request: Request) => integer)[] = f22
+global g1 items: never[] = f23
+global g2 greeting: string = f24
+global g3 title: <error> = f25
+global g4 internal: integer = f26
 
-fn f9 main(request%0: Request, output%1: Output): void {
-    let user%2: User = or_else(call f15(request%0.path#1), {
-        return call f4(output%1, call f3())
+fn f13 main(request%0: Request, output%1: Output): void {
+    let user%2: User = or_else(call f19(request%0.path#1), {
+        return call f8(output%1, call f7())
         null
     })
-    call f4(output%1, call f2(call f12(user%2)))
+    call f8(output%1, call f6(call f16(user%2)))
 }
 
-fn f10 home(request%0: Request): integer poisoned {
+fn f14 home(request%0: Request): integer poisoned {
     return <error>
 }
 
-fn f11 about(request%0: Request): integer {
-    return call f10(request%0)
+fn f15 about(request%0: Request): integer {
+    return call f14(request%0)
 }
 
-fn f12 page(user%0: User): integer poisoned {
+fn f16 page(user%0: User): integer poisoned {
     if {
         let tested%1: User = user%0
         and(test(tested%1 is Admin), {
@@ -59,42 +58,42 @@ fn f12 page(user%0: User): integer poisoned {
     return id%7
 }
 
-fn f13 isEven(n%0: integer): boolean {
-    return if(equal(n%0, 0: integer), true, call f14(subtract(n%0, 1: integer)))
+fn f17 isEven(n%0: integer): boolean {
+    return if(equal(n%0, 0: integer), true, call f18(subtract(n%0, 1: integer)))
 }
 
-fn f14 isOdd(n%0: integer): boolean {
-    return if(equal(n%0, 0: integer), false, call f13(subtract(n%0, 1: integer)))
+fn f18 isOdd(n%0: integer): boolean {
+    return if(equal(n%0, 0: integer), false, call f17(subtract(n%0, 1: integer)))
 }
 
-fn f15 findUser(path%0: string): User | null {
+fn f19 findUser(path%0: string): User | null {
     return coerce(null to User | null)
 }
 
-fn f16 describe(self%0: User): string {
+fn f20 describe(self%0: User): string {
     return self%0.email#1
 }
 
-fn f17 User.anonymous(): User {
+fn f21 User.anonymous(): User {
     return User { 0: integer, "" }
 }
 
-fn f18 routes(): ((request: Request) => integer)[] {
-    return [f10, f11]: ((request: Request) => integer)[]
+fn f22 routes(): ((request: Request) => integer)[] {
+    return [f14, f15]: ((request: Request) => integer)[]
 }
 
-fn f19 items(): never[] {
+fn f23 items(): never[] {
     return []: never[]
 }
 
-fn f20 greeting(): string {
+fn f24 greeting(): string {
     return "Hello"
 }
 
-fn f21 title(): <error> poisoned {
+fn f25 title(): <error> poisoned {
     return <error>
 }
 
-fn f22 internal(): integer {
+fn f26 internal(): integer {
     return 1: integer
 }

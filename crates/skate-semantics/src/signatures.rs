@@ -66,6 +66,8 @@ pub(crate) struct Signatures {
     def_keys: HashMap<DefId, DeclKey>,
     /// What `Self` stands for while a type's requirements are lowered.
     current_self: Option<TypeParamId>,
+    /// The built-in `Error`, declared in the standard library.
+    pub error_decl: Option<TypeDeclId>,
 }
 
 impl Signatures {
@@ -524,9 +526,15 @@ impl Signatures {
                 }
                 0
             }
-            ("Map", None) => 2,
+            ("Map" | "Result", None) => 2,
             ("Set" | "Text", None) => 1,
-            // `Result` and `Iterator` come with later checker stages.
+            ("Error", None) => {
+                return match self.error_decl {
+                    Some(decl) => self.types.intern(TypeKind::Named(decl, Vec::new())),
+                    None => self.types.error,
+                };
+            }
+            // `Iterator` comes with a later checker stage.
             _ => return self.types.error,
         };
         if args.len() != expected {
@@ -535,6 +543,19 @@ impl Signatures {
         }
         match name {
             "Map" => self.types.intern(TypeKind::Map(args[0], args[1])),
+            "Result" => {
+                if let Some(bad) = self.not_an_error(args[1]) {
+                    let shown = self.types.display(bad);
+                    analysis.diagnostics.push(
+                        Diagnostic::error("E0326", format!("`{shown}` isn't an error type"))
+                            .primary(span(file, trimmed_range(node)), format!("`{shown}` doesn't extend `Error`"))
+                            .note("A `Result`'s failure is a value of an error type: one that extends the built-in `Error`, so it has a `message`.")
+                            .help(format!("declare it as an error type, `type {shown} extends Error = {{ … }};` with a `message` `self` function, or use `SimpleError` from `@skate.errors`")),
+                    );
+                    return self.types.error;
+                }
+                self.types.intern(TypeKind::Result(args[0], args[1]))
+            }
             "Set" => self.types.intern(TypeKind::Set(args[0])),
             _ => self.types.intern(TypeKind::Text(args[0])),
         }
@@ -586,6 +607,21 @@ fn invalid_union(
         .primary(span(file, trimmed_range(node)), "mixed union")
         .note("A union is literals of one kind (`'paid' | 'refunded'`), or named record types (`Circle | Square`); any type can also be `| null`. Values of other mixes can't be told apart reliably with `is` and `match`.")
         .help("give each alternative a named record type, such as `type Amount = { value: integer };`, and make the union of those")
+}
+
+impl Signatures {
+    /// A member of `ty` that isn't an error type, if any.
+    pub fn not_an_error(&self, ty: TypeId) -> Option<TypeId> {
+        let error = self.error_decl?;
+        self.types
+            .members(ty)
+            .into_iter()
+            .find(|&m| match self.types.kind(m) {
+                TypeKind::Named(decl, _) => !self.types.decl(*decl).ancestors.contains(&error),
+                TypeKind::Error | TypeKind::Never | TypeKind::Param(_) => false,
+                _ => true,
+            })
+    }
 }
 
 /// A requirement's name and function type node.
@@ -670,6 +706,7 @@ pub(crate) fn collect(parsed: &[(FileId, Parse)], analysis: &mut Analysis) -> Si
         in_progress: Vec::new(),
         def_keys: HashMap::new(),
         current_self: None,
+        error_decl: None,
     };
     for (id, def) in analysis.defs.iter().enumerate() {
         if def.kind == DefKind::Type {
@@ -691,6 +728,17 @@ pub(crate) fn collect(parsed: &[(FileId, Parse)], analysis: &mut Analysis) -> Si
                 top_level.push(key);
             }
         }
+    }
+    // `Error` first: other declarations and signatures name it.
+    let error_key = analysis
+        .defs
+        .iter()
+        .find(|d| d.name == "Error" && d.kind == DefKind::Type)
+        .map(|d| (d.file, d.name_range.start));
+    if let Some(key) = error_key
+        && let Some(TypeEntry::Decl(decl)) = signatures.entry(analysis, key)
+    {
+        signatures.error_decl = Some(decl);
     }
     for key in top_level {
         signatures.entry(analysis, key);
