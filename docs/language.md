@@ -280,7 +280,8 @@ export constant main = (request: Request, output: Output): void => {
 };
 ```
 
-- **`skate serve [--dev] [path/to/skate.toml]`.** The source root defaults to `src/` next to `skate.toml`, and the entrypoint to `index.sk8` there. Every file the entrypoint can reach is compiled at startup.
+- **`skate serve [--dev] [path/to/skate.toml]`.** The source root defaults to `src/` next to `skate.toml`, and the entrypoint to `index.sk8` there. Every file the entrypoint can reach is compiled at startup, and the top-level values are computed; the server refuses to start if either fails, showing why.
+- **`skate.toml` settings are all optional** (an empty file works): `[project] source`, `entrypoint`; `[server] address` (`'127.0.0.1:8080'` by default, or a Unix socket `'unix:/run/app.sock'`), `workers` (a number, or `{ minimum, maximum }`; by default the CPU cores), `queue = { capacity = 256, wait = '10s' }`, `shutdown_timeout = '30s'`; `[limits] time = '30s'`, `memory = '128MB'`, `body = '8MB'`. Durations and sizes are text with a unit. `skate config --example` prints the annotated file, and `skate check` reports unknown or misspelt settings.
 - The entrypoint exports **`main(request, output)`**, called once per request. Requests share nothing, and web mode is fully synchronous.
 - **`output`** is the connection: `output.send(response)` sends the response once (code after it keeps running), and `output.start`/`output.write` stream. A write waits while the client is slow, and fails with an `OutputError` if the client has gone, so streaming code writes `try output.write(…)`. Handlers return `Response` values.
 - **The context is a type the app declares.** Standard-library features take explicit arguments, never a particular context.

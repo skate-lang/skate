@@ -17,13 +17,20 @@ each command is a small separate program over them.
 | Crate | Responsibility |
 |---|---|
 | `skate-diagnostics` | Diagnostic type shared by every stage and tool |
+| `skate-config` | `skate.toml`: settings, defaults and checks (and the `skate config` program) |
 | `skate-syntax` | Lexer, parser and lossless syntax tree |
 | `skate-semantics` | Name resolution and type checking |
+| `skate-format` | The formatter, used by `skate fmt` and the language server |
+| `skate-bytecode` | Instructions, compiled programs, the disassembler and the verifier |
 | `skate-compile` | Compiles checked syntax trees to bytecode |
+| `skate-html` | HTML templates: the strict parser and the escaping tables |
 | `skate-vm` | Bytecode interpreter |
-| `skate-runtime` | Web runtime and native standard library |
+| `skate-std` | The standard library's native functions |
+| `skate-program` | Loads a project and runs its functions |
+| `skate-runtime` | Web runtime: HTTP serving and the worker pool |
+| `skate-cli` | Flags, output and exit codes every program shares |
 | `skate` | The `skate` command, which dispatches to the programs below |
-| `skate-check`, `skate-fmt`, `skate-fix`, `skate-explain`, `skate-lsp` | One program per command |
+| `skate-check`, `skate-fmt`, `skate-fix`, `skate-explain`, `skate-lsp`, `skate-test`, `skate-serve` | One program per command |
 
 `skate <command>` runs the program named `skate-<command>`, so new commands
 can be added as separate programs.
