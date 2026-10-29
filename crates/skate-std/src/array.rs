@@ -11,8 +11,8 @@ pub(crate) const NATIVES: Natives = &[
     ("@skate.array.$Item[].filter", filter),
     ("@skate.array.$Item[].reduce", reduce),
     ("@skate.array.$Item[].find", find),
-    ("@skate.array.$Item[].any", any),
-    ("@skate.array.$Item[].all", all),
+    ("@skate.array.$Item[].some", some),
+    ("@skate.array.$Item[].every", every),
     ("@skate.array.$Item[].tryMap", try_map),
     ("@skate.array.string[].join", join),
     ("@skate.array.$Item[].push", push),
@@ -84,7 +84,7 @@ fn find(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     Ok(Value::Null)
 }
 
-fn any(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+fn some(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let (items, test) = (items(vm, args, 0)?, vm.take_arg(args, 1));
     for item in items.iter() {
         if vm.call_value(&test, vec![item.clone()])?.as_bool() {
@@ -94,7 +94,7 @@ fn any(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     Ok(Value::Bool(false))
 }
 
-fn all(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+fn every(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let (items, test) = (items(vm, args, 0)?, vm.take_arg(args, 1));
     for item in items.iter() {
         if !vm.call_value(&test, vec![item.clone()])?.as_bool() {
