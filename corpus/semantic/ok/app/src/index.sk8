@@ -1,4 +1,4 @@
-import @skate.http [Request, Response, Output];
+import @skate.http [Request, Response, Output, Status];
 import @skate.html [html];
 import lib.users [User, findUser as lookUp];
 
@@ -7,7 +7,7 @@ import lib.users [User, findUser as lookUp];
 constant routes = [home, about];
 
 export constant main = (request: Request, output: Output): void => {
-    constant user = lookUp(request.path) ?? return output.send(Response.notFound());
+    constant user = lookUp(request.path) ?? return output.send(Response.status(Status.notFound));
     output.send(Response.status(page(user)));
 };
 

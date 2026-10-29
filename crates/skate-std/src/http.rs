@@ -18,7 +18,6 @@ pub(crate) const NATIVES: Natives = &[
     ("@skate.http.Response.json", response_json),
     ("@skate.http.Response.status", response_status),
     ("@skate.http.Response.redirect", response_redirect),
-    ("@skate.http.Response.notFound", response_not_found),
     ("@skate.http.Output.send", send),
     ("@skate.test.mockOutput", mock_output),
     ("@skate.test.sentResponse", sent_response),
@@ -178,15 +177,6 @@ fn response_redirect(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
         )));
     }
     Ok(response(vm, status, &[("location", &url)], String::new()))
-}
-
-fn response_not_found(vm: &mut Vm<'_>, _: Args) -> Result<Value, Trap> {
-    Ok(response(
-        vm,
-        404,
-        &[("content-type", "text/plain; charset=utf-8")],
-        "Not Found\n".to_string(),
-    ))
 }
 
 fn check_status(status: i64) -> Result<u16, Trap> {

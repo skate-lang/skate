@@ -3,18 +3,18 @@ source: crates/skate-semantics/tests/semantic.rs
 expression: ir
 input_file: corpus/semantic/ok/conversions/skate.toml
 ---
-global g0 limit: u16 = f92
-global g1 prices: Map<string, decimal> = f93
-global g2 names: Map<integer, string> = f94
-global g3 entries: Set<[string, decimal]> = f95
+global g0 limit: u16 = f91
+global g1 prices: Map<string, decimal> = f92
+global g2 names: Map<integer, string> = f93
+global g3 entries: Set<[string, decimal]> = f94
 
-dispatch r0 Error.message: SimpleError => f20, OutOfRange => f21, MissingKey => f22, IndexOutOfRange => f23, InvalidNumber => f24, ConfigurationError => f25, ConnectError => f26, DecodeError => f27, QueryError => f58, RowCountError => f59
+dispatch r0 Error.message: SimpleError => f20, OutOfRange => f21, MissingKey => f22, IndexOutOfRange => f23, InvalidNumber => f24, ConfigurationError => f25, ConnectError => f26, DecodeError => f27, QueryError => f57, RowCountError => f58
 
-fn f89 average(total%0: integer, count%1: u8): decimal {
+fn f88 average(total%0: integer, count%1: u8): decimal {
     return divide(convert(total%0), convert(count%1))
 }
 
-fn f90 level(score%0: integer): Result<u8, OutOfRange> {
+fn f89 level(score%0: integer): Result<u8, OutOfRange> {
     let small%2: u8 = {
         let result%1: Result<u8, OutOfRange> = convert(score%0)
         if is_failure(result%1) {
@@ -25,22 +25,22 @@ fn f90 level(score%0: integer): Result<u8, OutOfRange> {
     return ok(small%2)
 }
 
-fn f91 tags(words%0: string[]): Set<string> {
+fn f90 tags(words%0: string[]): Set<string> {
     return set_from(words%0)
 }
 
-fn f92 limit(): u16 {
+fn f91 limit(): u16 {
     return 1000: u16
 }
 
-fn f93 prices(): Map<string, decimal> {
+fn f92 prices(): Map<string, decimal> {
     return map_from_record(record { 1.20: decimal, 0.95: decimal })
 }
 
-fn f94 names(): Map<integer, string> {
+fn f93 names(): Map<integer, string> {
     return map_from_pairs([tuple(1: integer, "one"), tuple(2: integer, "two")]: [integer, string][])
 }
 
-fn f95 entries(): Set<[string, decimal]> {
+fn f94 entries(): Set<[string, decimal]> {
     return set_from(g1)
 }

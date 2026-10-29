@@ -3,19 +3,19 @@ source: crates/skate-semantics/tests/semantic.rs
 expression: ir
 input_file: corpus/semantic/ok/results/skate.toml
 ---
-global g0 settings: User = f103
+global g0 settings: User = f102
 
-dispatch r0 Error.message: SimpleError => f20, OutOfRange => f21, MissingKey => f22, IndexOutOfRange => f23, InvalidNumber => f24, ConfigurationError => f25, ConnectError => f26, DecodeError => f27, QueryError => f58, RowCountError => f59, NotFound => f89, Invalid => f90
+dispatch r0 Error.message: SimpleError => f20, OutOfRange => f21, MissingKey => f22, IndexOutOfRange => f23, InvalidNumber => f24, ConfigurationError => f25, ConnectError => f26, DecodeError => f27, QueryError => f57, RowCountError => f58, NotFound => f88, Invalid => f89
 
-fn f89 message(self%0: NotFound): string {
+fn f88 message(self%0: NotFound): string {
     return "not found"
 }
 
-fn f90 message(self%0: Invalid): string {
+fn f89 message(self%0: Invalid): string {
     return "invalid"
 }
 
-fn f91 find(id%0: integer): Result<User, NotFound> {
+fn f90 find(id%0: integer): Result<User, NotFound> {
     if less(id%0, 0: integer) {
         {
             return failure(NotFound { id%0 }) @s4
@@ -25,7 +25,7 @@ fn f91 find(id%0: integer): Result<User, NotFound> {
     return ok(User { id%0, "ann" })
 }
 
-fn f92 check(user%0: User): Result<User, Invalid> {
+fn f91 check(user%0: User): Result<User, Invalid> {
     if equal(user%0.name#1, "") {
         {
             return failure(Invalid { "name" }) @s20
@@ -35,16 +35,16 @@ fn f92 check(user%0: User): Result<User, Invalid> {
     return ok(user%0)
 }
 
-fn f93 load(id%0: integer): Result<User, NotFound | Invalid> {
+fn f92 load(id%0: integer): Result<User, NotFound | Invalid> {
     let user%2: User = {
-        let result%1: Result<User, NotFound> = call f91(id%0)
+        let result%1: Result<User, NotFound> = call f90(id%0)
         if is_failure(result%1) {
             return propagate(result%1) @s27
         }
         unwrap_ok(result%1)
     }
     let checked%4: User = {
-        let result%3: Result<User, Invalid> = call f92(user%2)
+        let result%3: Result<User, Invalid> = call f91(user%2)
         if is_failure(result%3) {
             return propagate(result%3) @s31
         }
@@ -53,9 +53,9 @@ fn f93 load(id%0: integer): Result<User, NotFound | Invalid> {
     return ok(checked%4)
 }
 
-fn f94 name(id%0: integer): string {
+fn f93 name(id%0: integer): string {
     let user%2: User = {
-        let result%1: Result<User, NotFound> = call f91(id%0)
+        let result%1: Result<User, NotFound> = call f90(id%0)
         if(is_failure(result%1), {
             return "nobody"
             null
@@ -64,34 +64,34 @@ fn f94 name(id%0: integer): string {
     return user%2.name#1
 }
 
-fn f95 fallback(id%0: integer): User {
+fn f94 fallback(id%0: integer): User {
     return {
-        let result%1: Result<User, NotFound> = call f91(id%0)
-        if(is_failure(result%1), call_value closure f101 [](unwrap_failure(result%1)), unwrap_ok(result%1))
+        let result%1: Result<User, NotFound> = call f90(id%0)
+        if(is_failure(result%1), call_value closure f100 [](unwrap_failure(result%1)), unwrap_ok(result%1))
     }
 }
 
-fn f96 translated(id%0: integer): Result<User, Invalid> {
+fn f95 translated(id%0: integer): Result<User, Invalid> {
     return {
-        let result%1: Result<User, NotFound> = call f91(id%0)
-        if(is_failure(result%1), coerce(continue_trace(call_value closure f102 [](unwrap_failure(result%1)), from: result%1) to Result<User, Invalid>), coerce(result%1 to Result<User, Invalid>))
+        let result%1: Result<User, NotFound> = call f90(id%0)
+        if(is_failure(result%1), coerce(continue_trace(call_value closure f101 [](unwrap_failure(result%1)), from: result%1) to Result<User, Invalid>), coerce(result%1 to Result<User, Invalid>))
     }
 }
 
-fn f97 describe(id%0: integer): string {
+fn f96 describe(id%0: integer): string {
     return {
-        let matched%1: Result<User, NotFound> = call f91(id%0)
+        let matched%1: Result<User, NotFound> = call f90(id%0)
         if(test(matched%1 is User), {
             let user%2: User = downcast(matched%1 to User)
             user%2.name#1
         }, if(test(matched%1 is NotFound), {
             let missing%3: NotFound = downcast(matched%1 to NotFound)
-            call f89(missing%3)
+            call f88(missing%3)
         }, unreachable))
     }
 }
 
-fn f98 loop(ids%0: integer[]): integer {
+fn f97 loop(ids%0: integer[]): integer {
     let mutable count%1: integer = 0: integer
     loop {
         if less(count%1, 10: integer) {
@@ -99,7 +99,7 @@ fn f98 loop(ids%0: integer[]): integer {
             break
         }
         let user%3: User = {
-            let result%2: Result<User, NotFound> = call f91(count%1)
+            let result%2: Result<User, NotFound> = call f90(count%1)
             if(is_failure(result%2), {
                 break
                 null
@@ -110,28 +110,28 @@ fn f98 loop(ids%0: integer[]): integer {
     return count%1
 }
 
-fn f99 panicking(id%0: integer): User {
+fn f98 panicking(id%0: integer): User {
     return {
-        let result%1: Result<User, NotFound> = call f91(id%0)
+        let result%1: Result<User, NotFound> = call f90(id%0)
         if(is_failure(result%1), panic("missing user", cause: result%1), unwrap_ok(result%1))
     }
 }
 
-fn f100 simple(): Result<integer, SimpleError> {
+fn f99 simple(): Result<integer, SimpleError> {
     return failure(SimpleError { "nope" }) @s88
 }
 
-fn f101 fallback#1(error%0: NotFound): User {
+fn f100 fallback#1(error%0: NotFound): User {
     return User { 0: integer, "guest" }
 }
 
-fn f102 translated#1(error%0: NotFound): Result<never, Invalid> {
+fn f101 translated#1(error%0: NotFound): Result<never, Invalid> {
     return failure(Invalid { "id" }) @s54
 }
 
-fn f103 settings(): User {
+fn f102 settings(): User {
     return {
-        let result%0: Result<User, NotFound> = call f91(1: integer)
+        let result%0: Result<User, NotFound> = call f90(1: integer)
         if is_failure(result%0) {
             return propagate(result%0) @s94
         }

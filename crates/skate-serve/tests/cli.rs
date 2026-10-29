@@ -205,7 +205,7 @@ fn refuses_to_start_with_errors_in_the_settings() {
     assert!(stderr.contains("did you mean `address`?"), "{stderr}");
 }
 
-const ROUTES: &str = "import @skate.http [Request, Response, Output];
+const ROUTES: &str = "import @skate.http [Request, Response, Output, Status];
 import @skate.html [html];
 
 type User = { id: integer, name: string, balance: decimal };
@@ -226,7 +226,7 @@ export constant main = (request: Request, output: Output): void => {
             panic('the handler broke');
         },
         else => {
-            output.send(Response.notFound());
+            output.send(Response.status(Status.notFound));
         },
     }
 };
@@ -246,7 +246,7 @@ fn main_answers_each_request() {
         (200, r#"{"id":1,"name":"Ada","balance":12.50}"#.to_string())
     );
     assert_eq!(server.get("/created"), (201, String::new()));
-    assert_eq!(server.get("/missing"), (404, "Not Found\n".to_string()));
+    assert_eq!(server.get("/missing"), (404, String::new()));
     // A method `Method` doesn't name never reaches `main`.
     assert_eq!(
         server.request("TRACE", "/", ""),
@@ -285,7 +285,7 @@ fn refuses_to_start_without_a_main_to_call() {
     );
 }
 
-const ERRORS: &str = "import @skate.http [Request, Response, Output];
+const ERRORS: &str = "import @skate.http [Request, Response, Output, Status];
 import @skate.html [html];
 import @skate.errors [SimpleError];
 
@@ -313,7 +313,7 @@ export constant main = (request: Request, output: Output): void => {
             output.send(Response.html(html`<a href=\"{request.query['to'] ?? ''}\">go</a>`));
         },
         else => {
-            output.send(Response.notFound());
+            output.send(Response.status(Status.notFound));
         },
     }
 };

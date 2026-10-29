@@ -4,7 +4,7 @@ expression: once
 input_file: corpus/ok/statements.sk8
 ---
 export constant main = (request: Request, output: Output): void => {
-    constant route = routes.match(request) ?? return output.send(Response.notFound());
+    constant route = routes.match(request) ?? return output.send(Response.status(Status.notFound));
     if (request.method == 'POST') {
         handlePost(request);
     } else if (request.method == 'GET') {
