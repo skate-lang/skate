@@ -530,7 +530,13 @@ fn type_argument_count(
         n => format!("`{name}` takes {n} type arguments"),
     };
     analysis.diagnostics.push(
-        Diagnostic::error("E0303", format!("{wanted}, but {found} were given"))
+        Diagnostic::error(
+            "E0303",
+            format!(
+                "{wanted}, but {found} {} given",
+                if found == 1 { "was" } else { "were" }
+            ),
+        )
             .primary(span(file, trimmed_range(node)), "wrong number of type arguments")
             .note("A generic type is written with one type for each of its type variables: `Map<string, integer>` for `Map<$Key, $Value>`.")
             .help(match expected {

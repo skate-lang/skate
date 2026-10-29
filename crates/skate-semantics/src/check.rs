@@ -1682,6 +1682,16 @@ impl Checker<'_> {
                 error,
             );
         }
+        // An operand that never produces a value (`return`, `panic(…)`):
+        // the operation never happens, and that's reported where it is.
+        if lt == types.never || rt == types.never {
+            let never = types.never;
+            return self.make(
+                node,
+                ExprKind::PrimOp(prim, vec![left_value, right_value]),
+                never,
+            );
+        }
         // Operators on user types go through hooks, a later stage.
         if matches!(types.kind(lt), TypeKind::Named(..))
             || matches!(types.kind(rt), TypeKind::Named(..))

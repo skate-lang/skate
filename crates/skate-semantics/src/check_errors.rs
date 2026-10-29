@@ -10,7 +10,8 @@ use crate::collect::span;
 /// "a" or "an" before a type name.
 fn article(name: &str) -> &'static str {
     match name.chars().next().map(|c| c.to_ascii_lowercase()) {
-        Some('a' | 'e' | 'i' | 'o' | 'u') => "an",
+        // `u` usually sounds like "you": a `User`, a `Url`.
+        Some('a' | 'e' | 'i' | 'o') => "an",
         _ => "a",
     }
 }
