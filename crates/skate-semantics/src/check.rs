@@ -23,6 +23,7 @@ use skate_syntax::{Parse, SyntaxNode, SyntaxToken, trimmed_range};
 use crate::check_errors as errors;
 use crate::hooks::Hooks;
 
+mod conversions;
 mod indexing;
 mod members;
 mod operators;
@@ -2851,7 +2852,9 @@ impl Checker<'_> {
                         let never = self.sig.types.never;
                         return self.make(node, ExprKind::Panic(Box::new(message)), never);
                     }
-                    // `ok`, `failure` and conversions are later stages'.
+                    if crate::builtins::TYPES.contains(&name.as_str()) {
+                        return self.conversion(node, &name, &args, expected);
+                    }
                     for arg in &args {
                         let value = arg
                             .children()
@@ -3452,6 +3455,7 @@ pub(crate) enum Joined {
     Branches,
     Elements,
     Returns,
+    MapValues,
 }
 
 /// What a `for` loop iterates over, with the item type.

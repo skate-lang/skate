@@ -1,0 +1,23 @@
+// Conversions between built-in types.
+
+import @skate.errors [OutOfRange];
+
+// Widening keeps every value exactly, so it can't fail.
+export constant average = (total: integer, count: u8): decimal => decimal(total) / decimal(count);
+
+// Narrowing can: the `Result` says so.
+export constant level = (score: integer): Result<u8, OutOfRange> => {
+    constant small = try u8(score);
+    return ok(small);
+};
+
+// A literal is the target type directly.
+export constant limit = u16(1000);
+
+export constant prices = Map({ apple: 1.20, pear: 0.95 });
+
+export constant names = Map([[1, 'one'], [2, 'two']]);
+
+export constant tags = (words: string[]): Set<string> => Set(words);
+
+export constant entries = Set(prices);

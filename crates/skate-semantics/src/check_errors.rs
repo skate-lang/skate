@@ -339,6 +339,10 @@ pub(crate) fn branches(
             "An array holds values of one type. A fixed group of values of different types is a record, or a tuple with a type annotation.",
         ),
         Joined::Returns => ("returned values", "A function returns values of one type."),
+        Joined::MapValues => (
+            "fields that become the map's values",
+            "A `Map` holds values of one type. Fields of different types belong in a record.",
+        ),
     };
     Diagnostic::error(
         "E0316",
@@ -1039,5 +1043,32 @@ pub(crate) fn not_indexable(
     Diagnostic::error("E0332", message)
         .primary(span(file, at), format!("this is `{ty}`"))
         .note(note)
+        .help(help)
+}
+
+/// E0333: `TargetType(value)` with no conversion between the types.
+pub(crate) fn no_conversion(
+    file: FileId,
+    at: Range<usize>,
+    found: &str,
+    target: &str,
+) -> Diagnostic {
+    let help = match target {
+        "string" | "Text" => "put the value in a template: `` `{value}` ``".to_string(),
+        "Map" => {
+            "pass a record, `Map({ apple: 1.20 })`, or `[key, value]` pairs, `Map([[1, 'one']])`"
+                .to_string()
+        }
+        "Set" => "pass an array or another collection, `Set([1, 2, 3])`".to_string(),
+        _ if found == "string" => format!(
+            "read a number from text with a parsing function that returns a `Result`, not `{target}(…)`"
+        ),
+        _ => format!(
+            "convert from a number type, or write a function that makes a `{target}` from a `{found}`"
+        ),
+    };
+    Diagnostic::error("E0333", format!("there's no conversion from `{found}` to `{target}`"))
+        .primary(span(file, at), format!("`{found}` to `{target}`"))
+        .note("`TargetType(value)` converts between built-in types where the language defines how: between number types, and into a `Map` or a `Set` from a collection. Other conversions are named functions.")
         .help(help)
 }

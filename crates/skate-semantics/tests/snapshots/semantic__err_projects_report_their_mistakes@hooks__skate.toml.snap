@@ -139,6 +139,76 @@ error[E0332]: `Shelf` can't be written to with `x[key] = …`
    ├ note: Writing `x[key] = value` works on arrays, `Map`s, records and tuples (with a literal key), and record types with an `@set` hook.
    ╰ help: give `Shelf` an `@set` hook in its own file: `export constant @set = (self: mutable Shelf, key: Key, value: Value): void => …;`
 
+error[E0333]: there's no conversion from `string` to `integer`
+   ╭▸ src/index.sk8:45:23
+   │
+45 │     constant parsed = integer(text);
+   │                       ━━━━━━━━━━━━━ `string` to `integer`
+   │
+   ├ note: `TargetType(value)` converts between built-in types where the language defines how: between number types, and into a `Map` or a `Set` from a collection. Other conversions are named functions.
+   ╰ help: read a number from text with a parsing function that returns a `Result`, not `integer(…)`
+
+error[E0313]: `count` is already an `integer`; pass it as is
+   ╭▸ src/index.sk8:46:29
+   │
+46 │     constant same = integer(count);
+   │                             ━━━━━ already an `integer`
+   │
+   ╰ note: `TypeName(value)` builds a value from a record of the type's shape; a value that already has the type needs nothing.
+help: use `count` directly (`skate fix` can apply this)
+   ╭╴
+46 -     constant same = integer(count);
+46 +     constant same = count;
+   ╰╴
+
+error[E0333]: there's no conversion from `integer` to `string`
+   ╭▸ src/index.sk8:47:22
+   │
+47 │     constant shown = string(count);
+   │                      ━━━━━━━━━━━━━ `integer` to `string`
+   │
+   ├ note: `TargetType(value)` converts between built-in types where the language defines how: between number types, and into a `Map` or a `Set` from a collection. Other conversions are named functions.
+   ╰ help: put the value in a template: `` `{value}` ``
+
+error[E0309]: this number doesn't fit in `u8`
+   ╭▸ src/index.sk8:48:26
+   │
+48 │     constant tooBig = u8(300);
+   │                          ━━━ outside `u8`
+   │
+   ├ note: `u8` holds whole numbers from 0 to 255.
+   ╰ help: use a larger type, such as `integer`, or a smaller number
+
+error[E0316]: the fields that become the map's values have different types: `string` and `decimal`
+   ╭▸ src/index.sk8:49:26
+   │
+49 │     constant mixed = Map({ name: 'tea', price: 1.50 });
+   │                          ━━━━━━━━━━━━━━━━━━━━━━━━━━━━ this is `decimal`
+   │
+   ├ note: A `Map` holds values of one type. Fields of different types belong in a record.
+   ╰ help: annotate where the value goes to say which type you mean, or make them agree
+
+error[E0208]: `handlers` is already declared, and Skate doesn't allow shadowing
+   ╭▸ src/index.sk8:50:14
+   │
+25 │ constant handlers = (byName: Map<(x: integer) => integer, string>): void => {};
+   │          ──────── already declared here
+   ‡
+50 │     constant handlers = Set([(x: integer): integer => x]);
+   │              ━━━━━━━━ declared again here
+   │
+   ├ note: Each name means one thing wherever it's visible, so a name can't be declared again inside its scope, including as a lambda parameter.
+   ╰ help: choose another name, such as a more specific one than `handlers`
+
+error[E0328]: values of `(x: integer) => integer` can't be compared with `==`
+   ╭▸ src/index.sk8:50:29
+   │
+50 │     constant handlers = Set([(x: integer): integer => x]);
+   │                             ━━━━━━━━━━━━━━━━━━━━━━━━━━━━ can't be compared
+   │
+   ├ note: `==` and `!=` compare values part by part, and functions can't be compared: whether two do the same thing isn't something a program can tell.
+   ╰ help: compare the parts that can be compared, such as an `id` field
+
 notice[N0200]: `lib.glue` isn't used: nothing imports it from the entrypoint
   ╭▸ src/lib/glue.sk8:1:1
   │

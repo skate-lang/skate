@@ -69,9 +69,11 @@ pub(crate) struct Hooks {
     /// Other hooks by name and the type of their `self`.
     pub own: HashMap<(String, TypeDeclId), DefId>,
     /// The standard errors of language operations (from `@skate.errors`):
-    /// a map's missing key, an array's index out of range.
+    /// a map's missing key, an array's index out of range, a number that
+    /// doesn't fit a conversion's target.
     pub missing_key: Option<TypeId>,
     pub index_out_of_range: Option<TypeId>,
+    pub out_of_range: Option<TypeId>,
     /// The error types `@get` may fail with: `MissingKey | IndexOutOfRange`.
     pub absent: Option<TypeId>,
 }
@@ -90,6 +92,7 @@ pub(crate) fn collect(
     let mut hooks = Hooks {
         missing_key,
         index_out_of_range,
+        out_of_range: std_error(program, analysis, sig, "OutOfRange"),
         absent,
         ..Hooks::default()
     };

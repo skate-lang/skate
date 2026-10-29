@@ -1,0 +1,44 @@
+---
+source: crates/skate-semantics/tests/semantic.rs
+expression: ir
+input_file: corpus/semantic/ok/conversions/skate.toml
+---
+global g0 limit: u16 = f16
+global g1 prices: Map<string, decimal> = f17
+global g2 names: Map<integer, string> = f18
+global g3 entries: Set<[string, decimal]> = f19
+
+fn f13 average(total%0: integer, count%1: u8): decimal {
+    return divide(convert(total%0), convert(count%1))
+}
+
+fn f14 level(score%0: integer): Result<u8, OutOfRange> {
+    let small%2: u8 = {
+        let result%1: Result<u8, OutOfRange> = convert(score%0)
+        if is_failure(result%1) {
+            return propagate(result%1) @s7
+        }
+        unwrap_ok(result%1)
+    }
+    return ok(small%2)
+}
+
+fn f15 tags(words%0: string[]): Set<string> {
+    return set_from(words%0)
+}
+
+fn f16 limit(): u16 {
+    return 1000: u16
+}
+
+fn f17 prices(): Map<string, decimal> {
+    return map_from_record(record { 1.20: decimal, 0.95: decimal })
+}
+
+fn f18 names(): Map<integer, string> {
+    return map_from_pairs([tuple(1: integer, "one"), tuple(2: integer, "two")]: [integer, string][])
+}
+
+fn f19 entries(): Set<[string, decimal]> {
+    return set_from(g1)
+}

@@ -168,6 +168,18 @@ pub enum PrimOp {
     /// `&&` and `||` evaluate their right side only when needed.
     And,
     Or,
+    /// A number converted to the expression's type: a widening one
+    /// always succeeds; a narrowing one gives a `Result` that fails with
+    /// `OutOfRange` when the value isn't exactly a value of the target.
+    Convert,
+    /// `Map(record)`: a `Map` from a record's field names to their values.
+    MapFromRecord,
+    /// `Map(pairs)`: a `Map` from an array of `[key, value]` tuples, a
+    /// later pair replacing an earlier one with the same key.
+    MapFromPairs,
+    /// `Set(items)` from an array, a `Set`, an `Iterator` or a `Map`
+    /// (its entries), dropping repeats.
+    SetFrom,
     /// An array's element or a map's value by key, as a `Result` (the
     /// `@get` contract): `IndexOutOfRange` or `MissingKey` when absent.
     Get,
@@ -204,6 +216,10 @@ impl PrimOp {
             PrimOp::NotEqual => "not_equal",
             PrimOp::And => "and",
             PrimOp::Or => "or",
+            PrimOp::Convert => "convert",
+            PrimOp::MapFromRecord => "map_from_record",
+            PrimOp::MapFromPairs => "map_from_pairs",
+            PrimOp::SetFrom => "set_from",
             PrimOp::Get => "get",
             PrimOp::Length => "length",
             PrimOp::Element => "element",
