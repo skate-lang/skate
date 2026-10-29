@@ -399,8 +399,22 @@ impl Checker<'_> {
     fn global_type(&mut self, id: DefId) -> TypeId {
         match self.global_states.get(&id).copied() {
             Some(GlobalState::Done(ty)) => return ty,
-            // A value cycle, already reported by the cycle check.
-            Some(GlobalState::InProgress) | None => return self.sig.types.error,
+            // Read while its initialiser is checked: a cycle through a
+            // function value, which loading reports (or, without one, a
+            // direct cycle the cycle check reported). The annotation says
+            // what it is.
+            Some(GlobalState::InProgress) => {
+                let def = self.analysis.def(id).clone();
+                let file = def.file;
+                let annotation = self.decl(&def).and_then(|decl| {
+                    let annotation = decl.children().find(|c| c.kind() == TYPE_ANNOTATION)?;
+                    let ty = annotation.children().find(|c| c.kind().is_type())?;
+                    let mut vars = TypeVars::default();
+                    Some(self.sig.lower(self.analysis, file, &ty, &mut vars))
+                });
+                return annotation.unwrap_or(self.sig.types.error);
+            }
+            None => return self.sig.types.error,
             Some(GlobalState::Pending) => {}
         }
         self.global_states.insert(id, GlobalState::InProgress);
@@ -464,14 +478,21 @@ impl Checker<'_> {
             poisoned: frame.poisoned,
         });
         self.expr_types.push((def.file, def.name_range.clone(), ty));
-        let gid = GlobalId(self.module.globals.len() as u32);
-        self.module.globals.push(Global {
+        let global = Global {
             name: def.name.clone(),
             def: id,
             ty,
             init: fid,
-        });
-        self.globals.insert(id, gid);
+        };
+        match self.globals.get(&id) {
+            // Reserved when it was read during its own initialiser.
+            Some(&gid) => self.module.globals[gid.0 as usize] = global,
+            None => {
+                let gid = GlobalId(self.module.globals.len() as u32);
+                self.module.globals.push(global);
+                self.globals.insert(id, gid);
+            }
+        }
         Some(ty)
     }
 
@@ -1732,6 +1753,23 @@ impl Checker<'_> {
                     }
                     DefKind::Value => {
                         let ty = self.global_type(def);
+                        // Read during its own initialiser (through a
+                        // function value): its id is reserved now and
+                        // filled when its check finishes.
+                        if matches!(self.global_states.get(&def), Some(GlobalState::InProgress))
+                            && !self.globals.contains_key(&def)
+                            && !self.sig.types.is_error(ty)
+                        {
+                            let gid = GlobalId(self.module.globals.len() as u32);
+                            let name = self.analysis.def(def).name.clone();
+                            self.module.globals.push(Global {
+                                name,
+                                def,
+                                ty,
+                                init: FunctionId(u32::MAX),
+                            });
+                            self.globals.insert(def, gid);
+                        }
                         match self.globals.get(&def) {
                             Some(&gid) => self.make(node, ExprKind::Global(gid), ty),
                             None => {
