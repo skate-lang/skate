@@ -30,6 +30,17 @@ fn ok_projects_have_no_errors() {
 }
 
 #[test]
+fn ok_projects_lower_to_ir() {
+    insta::glob!("../../../corpus/semantic/ok", "*/skate.toml", |config| {
+        let (program, analysis) = analyse(config);
+        let ir = skate_semantics::ir::pretty_files(&analysis.module, &analysis.types, &|file| {
+            !program.info(file).is_std
+        });
+        insta::assert_snapshot!(ir);
+    });
+}
+
+#[test]
 fn err_projects_report_their_mistakes() {
     insta::glob!("../../../corpus/semantic/err", "*/skate.toml", |config| {
         let (program, analysis) = analyse(config);
