@@ -88,6 +88,8 @@ pub enum IterSource {
     Array(Shared<Vec<Value>>),
     /// Entries, as `[key, value]` tuples.
     Map(Shared<IndexMap<Key, Value>>),
+    MapKeys(Shared<IndexMap<Key, Value>>),
+    MapValues(Shared<IndexMap<Key, Value>>),
     Set(Shared<IndexSet<Key>>),
 }
 
@@ -96,17 +98,25 @@ impl Iter {
         self.index
             >= match &self.source {
                 IterSource::Array(items) => items.len(),
-                IterSource::Map(map) => map.len(),
+                IterSource::Map(map) | IterSource::MapKeys(map) | IterSource::MapValues(map) => {
+                    map.len()
+                }
                 IterSource::Set(set) => set.len(),
             }
     }
+}
 
-    pub fn next(&mut self) -> Option<Value> {
+impl Iterator for Iter {
+    type Item = Value;
+
+    fn next(&mut self) -> Option<Value> {
         let item = match &self.source {
             IterSource::Array(items) => items.get(self.index).cloned(),
             IterSource::Map(map) => map
                 .get_index(self.index)
                 .map(|(k, v)| Value::array(vec![k.0.clone(), v.clone()])),
+            IterSource::MapKeys(map) => map.get_index(self.index).map(|(k, _)| k.0.clone()),
+            IterSource::MapValues(map) => map.get_index(self.index).map(|(_, v)| v.clone()),
             IterSource::Set(set) => set.get_index(self.index).map(|k| k.0.clone()),
         };
         self.index += 1;
@@ -338,6 +348,43 @@ impl Value {
 
     pub fn failure(error: Value, trace: Vec<u32>) -> Value {
         Value::Failure(shared(Failure { error, trace }))
+    }
+
+    /// A lazy sequence over a collection, from its start.
+    pub fn iterator(source: IterSource) -> Value {
+        Value::Iterator(Rc::new(RefCell::new(Iter { source, index: 0 })))
+    }
+
+    pub fn decimal(value: Decimal) -> Value {
+        Value::Decimal(Dec::from_decimal(value))
+    }
+
+    // Reading values whose type the checker has settled; another kind
+    // reads as zero, empty or false.
+
+    pub fn as_int(&self) -> i64 {
+        match self {
+            Value::Int(i) => *i,
+            _ => 0,
+        }
+    }
+
+    pub fn as_str(&self) -> &str {
+        match self {
+            Value::Str(s) => s.as_str(),
+            _ => "",
+        }
+    }
+
+    pub fn as_decimal(&self) -> Decimal {
+        match self {
+            Value::Decimal(d) => d.decimal(),
+            _ => Decimal::ZERO,
+        }
+    }
+
+    pub fn as_bool(&self) -> bool {
+        matches!(self, Value::Bool(true))
     }
 
     /// `ok(value)`: the value itself, wrapped only when it's a `Result`

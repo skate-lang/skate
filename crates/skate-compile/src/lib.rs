@@ -100,6 +100,12 @@ impl<'a> Compiler<'a> {
                 .error_message
                 .map(|r| skate_bytecode::RequirementId(r.0 as u16)),
         };
+        self.code.std_types = self
+            .types
+            .decls()
+            .filter(|(_, d)| self.program.info(d.file).is_std)
+            .map(|(id, d)| (d.name.clone(), tag(id)))
+            .collect();
         // Ids first, so calls can refer to functions compiled later.
         let module = self.module;
         for (i, function) in module.functions.iter().enumerate() {

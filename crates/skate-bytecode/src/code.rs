@@ -33,6 +33,9 @@ pub struct Code {
     pub files: Vec<String>,
     /// The standard error types the language's own operations fail with.
     pub errors: KnownErrors,
+    /// The standard library's record types by name, for natives that
+    /// make their values (`OutOfRange`).
+    pub std_types: Vec<(String, Tag)>,
 }
 
 #[derive(Debug, Clone)]

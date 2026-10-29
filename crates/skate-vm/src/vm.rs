@@ -18,7 +18,7 @@ use skate_bytecode::{CmpOp, Code, Constant, Kind, Op, Reg, Width};
 use crate::frozen::FrozenValue;
 use crate::heap;
 use crate::trap::{FailureReport, Location, Trap, TrapKind};
-use crate::value::{Closure, Dec, Failure, Iter, IterSource, Key, Shared, Value, equal};
+use crate::value::{Closure, Dec, Failure, IterSource, Key, Shared, Value, equal};
 
 /// A function implemented in Rust: the standard library's `native`
 /// declarations and the language's own operations.
@@ -369,6 +369,43 @@ impl<'c> Vm<'c> {
         std::mem::take(&mut self.regs[args.base + i])
     }
 
+    /// An argument to change in place: a `mutable self` native changes
+    /// its receiver here, and the caller gets the final value back.
+    pub fn arg_mut(&mut self, args: Args, i: usize) -> &mut Value {
+        &mut self.regs[args.base + i]
+    }
+
+    /// A value of a standard-library record type, its fields by name
+    /// (missing ones `null`); `null` if the program doesn't have the type.
+    pub fn std_record(&self, type_name: &str, values: &[(&str, Value)]) -> Value {
+        let tag = self
+            .code
+            .std_types
+            .iter()
+            .find(|(name, _)| name == type_name)
+            .map(|(_, tag)| *tag);
+        self.error_record(tag, values)
+    }
+
+    /// A record's field by name; `null` if it has none by that name.
+    pub fn field(&self, record: &Value, name: &str) -> Value {
+        let Value::Record(record) = record else {
+            return Value::Null;
+        };
+        let layout = &self.code.layouts[usize::from(record.tag)];
+        layout
+            .fields
+            .iter()
+            .position(|f| self.code.fields[usize::from(f.0)] == name)
+            .map(|i| record.fields[i].clone())
+            .unwrap_or_default()
+    }
+
+    /// A value as Skate would write it.
+    pub fn render(&self, value: &Value) -> String {
+        crate::render::render(self.code, value)
+    }
+
     // ---- frames ----
 
     fn enter(
@@ -391,8 +428,16 @@ impl<'c> Vm<'c> {
             };
             let result = native_fn(self, Args { base, count })?;
             self.check_memory()?;
-            if self.regs.len() <= base {
-                self.regs.resize(base + 1, Value::Null);
+            let f = &self.code.functions[function as usize];
+            // A `mutable self` native changed its receiver in place: it
+            // goes back to the caller in `base + 1`, as from a Skate
+            // function.
+            let reach = if f.mutable_self { base + 2 } else { base + 1 };
+            if self.regs.len() < reach {
+                self.regs.resize(reach, Value::Null);
+            }
+            if f.mutable_self {
+                self.regs[base + 1] = std::mem::take(&mut self.regs[base]);
             }
             self.regs[base] = result;
             return Ok(());
@@ -1603,7 +1648,7 @@ pub(crate) fn new_set() -> IndexSet<Key> {
 }
 
 pub(crate) fn iterator(source: IterSource) -> Value {
-    Value::Iterator(Rc::new(std::cell::RefCell::new(Iter { source, index: 0 })))
+    Value::iterator(source)
 }
 
 #[cfg(test)]
