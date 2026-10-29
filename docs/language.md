@@ -305,7 +305,7 @@ describe('users', () => {
 });
 ```
 
-Test files end in `.test.sk8`. Their top level may contain calls as well as declarations. A failed assertion panics and fails that test, and `assert` shows the values of its sub-expressions.
+Test files end in `.test.sk8`. Their top level may contain calls as well as declarations, and runs top to bottom. **`skate test`** runs every test file of a project, each `it(…)` under its own time and memory limits. A failed assertion panics and fails that test (the others still run), and the report shows its trace; `assertEqual` shows both values and, for records, the fields that differ. `assert` will show the values of its sub-expressions (**planned**; for now it says the condition is `false`).
 
 A test builds what it needs: there's no test context handed to it. For a database, `Database.configure('sqlite::memory:')` gives each test a fresh, private one, and shared setup (the schema, a context for calling handlers) lives in ordinary helper functions.
 
