@@ -473,11 +473,15 @@ impl Resolver<'_> {
     }
 
     fn unknown(&mut self, node: &SyntaxNode, name: &str, range: Range<usize>) {
+        // A habit from another language (`set` for `Set`) says more than
+        // a built-in type's `self` function of the same name.
+        let habit = builtins::foreign(name).is_some();
         let self_function = self.scope.self_functions.get(name).copied().or_else(|| {
             self.analysis
                 .defs_named(name)
                 .find(|(_, def)| matches!(def.kind, DefKind::SelfFunction { .. }))
                 .map(|(id, _)| id)
+                .filter(|_| !habit)
         });
         if let Some(id) = self_function {
             let def = self.analysis.def(id).clone();

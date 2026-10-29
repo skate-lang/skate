@@ -723,12 +723,13 @@ pub(crate) fn unknown_member(
     type_name: &str,
     name: &str,
     known: &[String],
+    built_in: bool,
 ) -> Diagnostic {
     let diagnostic = Diagnostic::error(
         "E0325",
         format!("`{type_name}` has no `self` function or field `{name}`"),
     )
-    .primary(span(file, at), "not found");
+    .primary(span(file, at.clone()), "not found");
     let diagnostic = if known.is_empty() {
         diagnostic.note(format!(
             "`{type_name}` has no fields or `self` functions to call."
@@ -743,6 +744,18 @@ pub(crate) fn unknown_member(
                 .join(", ")
         ))
     };
+    if let Some(close) = known.iter().find(|k| crate::collect::close_enough(k, name)) {
+        return diagnostic.suggest(
+            format!("did you mean `{close}`?"),
+            [Edit::replace(span(file, at), close.clone())],
+            Applicability::NeedsReview,
+        );
+    }
+    if built_in {
+        return diagnostic.help(format!(
+            "call one of these, or pass the value to a function of your own: `{name}(value)`"
+        ));
+    }
     diagnostic.help(format!(
         "declare `{name}` in `{type_name}`'s file, or call a function that exists"
     ))

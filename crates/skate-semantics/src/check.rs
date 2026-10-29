@@ -239,8 +239,24 @@ impl Checker<'_> {
         let fid = self.functions[&id];
         let body = lambda.children().filter(|c| is_expr(c.kind())).last();
         if body.as_ref().is_some_and(|b| b.text() == "native") {
+            // The parameters, for the backends: how many, and whether
+            // `self` is `mutable` (its final value goes back).
+            let signature = &self.sig.functions[&id];
+            let mutable_self = signature.mutable_self;
+            let params = match self.sig.types.kind(signature.ty) {
+                TypeKind::Function(f) => f.params.clone(),
+                _ => Vec::new(),
+            };
             let function = &mut self.module.functions[fid.0 as usize];
             function.native = true;
+            for (i, param) in params.into_iter().enumerate() {
+                function.params.push(LocalId(function.locals.len() as u32));
+                function.locals.push(Local {
+                    name: param.name,
+                    ty: param.ty,
+                    mutable: i == 0 && mutable_self,
+                });
+            }
             return;
         }
         if std {
@@ -3161,7 +3177,11 @@ impl Checker<'_> {
                     // own inference (`[1, 2]` for `$Item[]`); a lambda
                     // still gets its parameter types from what's bound.
                     let value = if phase {
-                        self.expr(arg, Some(wanted))
+                        // What the lambda returns is worked out from its
+                        // body when it fixes a variable (`$Result` of
+                        // `map`).
+                        let lambda_type = self.infer_unbound_return(wanted, &vars, &bound);
+                        self.expr(arg, Some(lambda_type))
                     } else {
                         self.infer(arg)
                     };
@@ -3393,7 +3413,9 @@ impl Checker<'_> {
             TypeKind::Text(t) | TypeKind::Array(t) | TypeKind::Set(t) | TypeKind::Iterator(t) => {
                 self.mentions_param(*t, param)
             }
-            TypeKind::Map(k, v) => self.mentions_param(*k, param) || self.mentions_param(*v, param),
+            TypeKind::Map(k, v) | TypeKind::Result(k, v) => {
+                self.mentions_param(*k, param) || self.mentions_param(*v, param)
+            }
             TypeKind::Tuple(items) | TypeKind::Union(items) | TypeKind::Named(_, items) => {
                 items.iter().any(|&t| self.mentions_param(t, param))
             }
@@ -3404,6 +3426,31 @@ impl Checker<'_> {
             }
             _ => false,
         }
+    }
+
+    /// A function type whose return still mentions unbound variables,
+    /// with that return left to be inferred.
+    fn infer_unbound_return(
+        &mut self,
+        wanted: TypeId,
+        vars: &[TypeParamId],
+        bound: &HashMap<TypeParamId, TypeId>,
+    ) -> TypeId {
+        let TypeKind::Function(function) = self.sig.types.kind(wanted).clone() else {
+            return wanted;
+        };
+        let unbound: Vec<TypeParamId> = vars
+            .iter()
+            .copied()
+            .filter(|v| !bound.contains_key(v))
+            .collect();
+        if !self.mentions_vars(function.ret, &unbound) {
+            return wanted;
+        }
+        let ret = self.sig.types.intern(TypeKind::Infer(0));
+        self.sig
+            .types
+            .intern(TypeKind::Function(FnType { ret, ..function }))
     }
 
     /// Binds the type variables in `pattern` from the matching parts of
@@ -3421,7 +3468,8 @@ impl Checker<'_> {
             | (TypeKind::Set(p), TypeKind::Set(a))
             | (TypeKind::Iterator(p), TypeKind::Iterator(a))
             | (TypeKind::Text(p), TypeKind::Text(a)) => self.bind(p, a, bound),
-            (TypeKind::Map(pk, pv), TypeKind::Map(ak, av)) => {
+            (TypeKind::Map(pk, pv), TypeKind::Map(ak, av))
+            | (TypeKind::Result(pk, pv), TypeKind::Result(ak, av)) => {
                 self.bind(pk, ak, bound);
                 self.bind(pv, av, bound);
             }

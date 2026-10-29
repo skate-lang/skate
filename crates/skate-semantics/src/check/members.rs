@@ -112,6 +112,22 @@ impl Checker<'_> {
         None
     }
 
+    /// The names of the `self` functions callable on a value of this
+    /// type, for a message: sorted, each once.
+    fn self_functions_of(&mut self, receiver: TypeId) -> Vec<String> {
+        let mut names: Vec<String> = self
+            .analysis
+            .defs
+            .iter()
+            .filter(|d| matches!(d.kind, DefKind::SelfFunction { .. }))
+            .map(|d| d.name.clone())
+            .collect();
+        names.sort();
+        names.dedup();
+        names.retain(|name| self.find_self_function(receiver, name).is_some());
+        names
+    }
+
     /// `base.name(args)` or `Type.name(args)`.
     pub(super) fn member_call(
         &mut self,
@@ -223,19 +239,22 @@ impl Checker<'_> {
             return self.call_value(node, callee, get, args);
         }
 
-        // Built-in types get their `self` functions from the standard
-        // library's files, which come later.
-        if let Some(fields) = fields {
-            let known: Vec<String> = fields.iter().map(|f| f.name.clone()).collect();
-            let type_name = self.sig.types.display(receiver_ty);
-            self.analysis.diagnostics.push(unknown_member(
-                file,
-                name_range(&name_node),
-                &type_name,
-                &name,
-                &known,
-            ));
-        }
+        let built_in = fields.is_none();
+        let mut known: Vec<String> = fields
+            .unwrap_or_default()
+            .iter()
+            .map(|f| f.name.clone())
+            .collect();
+        known.extend(self.self_functions_of(receiver_ty));
+        let type_name = self.sig.types.display(receiver_ty);
+        self.analysis.diagnostics.push(unknown_member(
+            file,
+            name_range(&name_node),
+            &type_name,
+            &name,
+            &known,
+            built_in,
+        ));
         self.check_args_loosely(args);
         self.error_expr(node)
     }
@@ -430,12 +449,8 @@ impl Checker<'_> {
     }
 
     fn report_unknown_associated(&mut self, base: &SyntaxNode, name: &str) {
-        // Built-in types' associated declarations (`u8.max`) come with the
-        // standard library's files.
         let type_name = name_text(base);
-        if crate::builtins::TYPES.contains(&type_name.as_str()) {
-            return;
-        }
+        let built_in = crate::builtins::TYPES.contains(&type_name.as_str());
         let file = self.file();
         let known: Vec<String> = self
             .analysis
@@ -451,6 +466,7 @@ impl Checker<'_> {
             &type_name,
             name,
             &known,
+            built_in,
         ));
     }
 

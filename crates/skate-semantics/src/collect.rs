@@ -12,7 +12,15 @@ use crate::{Analysis, Def, DefId, DefKind, Program, builtins};
 
 /// Standard-library files whose names are built in, so they're never
 /// imported.
-pub(crate) const NEVER_IMPORTED: &[&str] = &["@skate.result"];
+pub(crate) const NEVER_IMPORTED: &[&str] = &[
+    "@skate.array",
+    "@skate.iterator",
+    "@skate.map",
+    "@skate.number",
+    "@skate.result",
+    "@skate.set",
+    "@skate.text",
+];
 
 pub(crate) fn span(file: FileId, range: Range<usize>) -> Span {
     Span {
@@ -566,7 +574,7 @@ fn resolve_import(
         let mut similar: Vec<&String> = tables
             .module_files
             .keys()
-            .filter(|m| close_enough(m, &module))
+            .filter(|m| close_enough(m, &module) && !NEVER_IMPORTED.contains(&m.as_str()))
             .collect();
         // The map has no order; suggest the same file every time.
         similar.sort();
