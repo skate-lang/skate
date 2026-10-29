@@ -5,7 +5,7 @@
 use html5ever::tendril::TendrilSink;
 use html5ever::{ParseOpts, QualName, local_name, namespace_url, ns, parse_fragment};
 use markup5ever_rcdom::{Handle, NodeData, RcDom};
-use skate_html::{Item, Segment, escape, is_safe_url, parse};
+use skate_html::{Fill, Item, Segment, is_safe_url, parse};
 
 /// Injection attempts and awkward text.
 const PAYLOADS: &[&str] = &[
@@ -52,13 +52,7 @@ fn render(template: &str, value: &str) -> String {
         match item {
             Item::Markup(markup) => out.push_str(&markup),
             Item::Hole(hole) => {
-                if let Some(whole) = &hole.whole {
-                    out.push_str(&whole.open);
-                }
-                let _ = escape(hole.context, value, &mut out);
-                if let Some(whole) = &hole.whole {
-                    out.push_str(&whole.close);
-                }
+                hole.slot().write(Fill::Text(value), &mut out);
             }
         }
     }
@@ -274,6 +268,27 @@ fn percent_decode(text: &str) -> String {
         }
     }
     String::from_utf8(out).unwrap()
+}
+
+#[test]
+fn whole_attributes_from_booleans_and_null() {
+    let slot = |template: &str| {
+        let segments = [Segment::Text(template), Segment::Hole, Segment::Text("\">")];
+        match &parse(&segments).items[1] {
+            Item::Hole(hole) => hole.slot(),
+            other => panic!("{other:?}"),
+        }
+    };
+    let disabled = slot("<button disabled=\"");
+    let mut out = String::new();
+    disabled.write(Fill::Bool(true), &mut out);
+    out.push('|');
+    disabled.write(Fill::Bool(false), &mut out);
+    out.push('|');
+    disabled.write(Fill::Null, &mut out);
+    out.push('|');
+    disabled.write(Fill::Text("x\""), &mut out);
+    assert_eq!(out, " disabled||| disabled=\"x&#34;\"");
 }
 
 #[test]

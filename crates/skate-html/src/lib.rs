@@ -71,8 +71,66 @@ pub struct Hole {
     pub whole: Option<WholeAttribute>,
 }
 
+impl Hole {
+    /// What filling the hole needs to know.
+    pub fn slot(&self) -> Slot {
+        Slot {
+            context: self.context,
+            whole: self.whole.clone(),
+        }
+    }
+}
+
+/// Where a value goes in a template, which decides how it's written.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct Slot {
+    pub context: Context,
+    pub whole: Option<WholeAttribute>,
+}
+
+/// A value to write in a slot: text, or (for an attribute that is there
+/// or not) a `boolean` or `null`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Fill<'a> {
+    Text(&'a str),
+    Bool(bool),
+    Null,
+}
+
+impl Slot {
+    /// Writes `value`, escaped for the slot's context. A whole attribute
+    /// is written with its name: bare for `true`, left out for `false`
+    /// and `null`. Returns `false` when a URL was blocked (it's written
+    /// as [`BLOCKED_URL`]).
+    pub fn write(&self, value: Fill<'_>, out: &mut String) -> bool {
+        let text = match (&self.whole, value) {
+            (Some(attribute), Fill::Bool(true)) => {
+                out.push_str(&attribute.bare);
+                return true;
+            }
+            (Some(_), Fill::Bool(false) | Fill::Null) | (None, Fill::Null) => return true,
+            (None, Fill::Bool(value)) => {
+                if value {
+                    "true"
+                } else {
+                    "false"
+                }
+            }
+            (_, Fill::Text(text)) => text,
+        };
+        if let Some(attribute) = &self.whole {
+            out.push_str(&attribute.open);
+        }
+        let allowed = escape(self.context, text, out).is_some();
+        if let Some(attribute) = &self.whole {
+            out.push_str(&attribute.close);
+        }
+        allowed
+    }
+}
+
 /// An attribute whose quoted value is one hole: `·disabled="{x}"`.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct WholeAttribute {
     /// Up to the value: the space before the name, the name, `=` and the
     /// opening quote.
