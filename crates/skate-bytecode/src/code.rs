@@ -81,6 +81,8 @@ pub struct Layout {
     pub fields: Vec<FieldId>,
     /// Itself and the types it extends, directly or not.
     pub ancestors: Vec<Tag>,
+    /// The fields' types, in the order of `fields`.
+    pub field_types: Vec<TypeDesc>,
     /// A named record type, rather than an anonymous shape.
     pub named: bool,
 }
@@ -203,7 +205,7 @@ impl std::fmt::Display for DecimalBits {
 
 /// A type as natives see it: enough to decode data into it and to name
 /// it in messages.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum TypeDesc {
     Null,
     Bool,
@@ -216,11 +218,14 @@ pub enum TypeDesc {
     BoolLiteral(bool),
     Array(Box<TypeDesc>),
     Tuple(Vec<TypeDesc>),
-    /// A record type or shape, by layout; its fields' types follow.
+    /// A record type or shape, by layout, with the type's arguments (the
+    /// layout has its fields' types, in terms of the parameters).
     Record {
         tag: Tag,
-        fields: Vec<TypeDesc>,
+        args: Vec<TypeDesc>,
     },
+    /// The type's parameter at this position, in a layout's field types.
+    Param(u16),
     Union(Vec<TypeDesc>),
     Map(Box<TypeDesc>, Box<TypeDesc>),
     Set(Box<TypeDesc>),

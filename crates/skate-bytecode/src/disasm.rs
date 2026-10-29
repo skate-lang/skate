@@ -193,10 +193,19 @@ fn type_text(code: &Code, ty: &TypeDesc) -> String {
                 .collect::<Vec<_>>()
                 .join(", ")
         ),
-        TypeDesc::Record { tag, .. } => code
-            .layouts
-            .get(usize::from(tag.0))
-            .map_or("?".to_string(), |l| l.name.clone()),
+        TypeDesc::Record { tag, args } => {
+            let name = code
+                .layouts
+                .get(usize::from(tag.0))
+                .map_or("?".to_string(), |l| l.name.clone());
+            if args.is_empty() {
+                name
+            } else {
+                let args: Vec<String> = args.iter().map(|a| type_text(code, a)).collect();
+                format!("{name}<{}>", args.join(", "))
+            }
+        }
+        TypeDesc::Param(index) => format!("${index}"),
         TypeDesc::Union(members) => members
             .iter()
             .map(|t| type_text(code, t))
