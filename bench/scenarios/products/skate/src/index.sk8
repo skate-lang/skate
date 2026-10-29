@@ -1,0 +1,57 @@
+// The products scenario: every product, read into a typed record, in a
+// table on one HTML page.
+
+import @skate.http [Request, Response, Output];
+import @skate.html [html, Html];
+import @skate.sql [sql, Database];
+
+// Relative to where the server runs: the runner links it to the
+// scenario's database.
+constant products = try Database.configure('sqlite:data.sqlite');
+
+type Product = {
+    id: integer,
+    name: string,
+    category: string,
+    description: string,
+    price: float,
+    addedOn: string,
+};
+
+export constant main = (request: Request, output: Output): void => {
+    constant all = products.all(
+        Product,
+        sql`SELECT id, name, category, description, price, added_on AS addedOn FROM products ORDER BY id`,
+    ) ??
+        panic('the products can\'t be read');
+    output.send(Response.html(page(all)));
+};
+
+constant page = (all: Product[]): Html => html`<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Products</title>
+</head>
+<body>
+<h1>Products</h1>
+<table>
+<thead>
+<tr><th>ID</th><th>Name</th><th>Category</th><th>Description</th><th>Price</th><th>Added</th></tr>
+</thead>
+<tbody>
+{all.map(row)}
+</tbody>
+</table>
+<p>{all.length} products</p>
+</body>
+</html>`;
+
+constant row = (
+    product: Product,
+): Html => html`<tr><td>{product.id}</td><td>{product.name}</td><td>{product.category}</td><td>{product.description}</td><td>{twoPlaces(product.price)}</td><td>{product.addedOn}</td></tr>`;
+
+// Prices are whole cents, stored as SQLite REAL.
+constant twoPlaces = (
+    price: float,
+): string => (decimal(price) ?? panic('a price fits a decimal')).toFixed(2);

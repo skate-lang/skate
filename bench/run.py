@@ -38,7 +38,7 @@ WORK_DIR = BENCH_DIR / ".work"
 RESULTS_DIR = BENCH_DIR / "results"
 VENV_DIR = BENCH_DIR / ".venv"
 
-DEFAULT_STACKS = ["php", "typescript", "python"]
+DEFAULT_STACKS = ["php", "typescript", "python", "skate"]
 
 
 class BenchError(Exception):
@@ -327,14 +327,63 @@ class PythonStack(Stack):
 
 
 class SkateStack(Stack):
-    """Skate's own bytecode VM. It can't serve pages yet: see the README in
-    each scenario's skate/ directory for what the app will do."""
+    """`skate serve` from this checkout's release build (or the programs
+    in BENCH_SKATE, a directory), with a skate.toml the runner writes."""
 
     name = "skate"
     port = 18084
 
+    def programs(self):
+        given = os.environ.get("BENCH_SKATE")
+        return Path(given) if given else BENCH_DIR.parent / "target" / "release"
+
     def unavailable(self, app_dir):
-        return f"Skate can't serve pages yet (see {app_dir.relative_to(BENCH_DIR.parent)}/README.md)"
+        reason = super().unavailable(app_dir)
+        if reason:
+            return reason
+        if not os.environ.get("BENCH_SKATE") and not shutil.which("cargo"):
+            return "`cargo` was not found on PATH to build Skate (or set BENCH_SKATE)"
+        return None
+
+    def setup(self, ctx):
+        if not os.environ.get("BENCH_SKATE"):
+            print("    building skate-serve (release)")
+            subprocess.run(
+                ["cargo", "build", "--quiet", "--release", "--bin", "skate-serve"],
+                cwd=BENCH_DIR.parent, check=True,
+            )
+        serve = self.programs() / "skate-serve"
+        if not serve.exists():
+            raise BenchError(f"{serve} is missing")
+        # The app opens `data.sqlite` where the server runs: here, linked
+        # to the scenario's database.
+        run_dir = ctx.work / "skate"
+        run_dir.mkdir(parents=True, exist_ok=True)
+        data = run_dir / "data.sqlite"
+        if data.is_symlink() or data.exists():
+            data.unlink()
+        data.symlink_to(ctx.db)
+        (run_dir / "skate.toml").write_text(
+            "[project]\n"
+            f"source = '{ctx.app_dir / 'src'}'\n"
+            "\n[server]\n"
+            f"address = '127.0.0.1:{self.port}'\n"
+            f"workers = {ctx.workers}\n"
+        )
+
+    def start(self, ctx):
+        run_dir = ctx.work / "skate"
+        spawn(
+            [self.programs() / "skate-serve", run_dir / "skate.toml"],
+            cwd=run_dir,
+            env={},
+            log=ctx.log,
+        )
+
+    def versions(self):
+        version = command_output([self.programs() / "skate-serve", "--version"])
+        commit = command_output(["git", "-C", str(BENCH_DIR.parent), "rev-parse", "--short", "HEAD"])
+        return {"skate": version, "commit": commit}
 
 
 STACKS = {s.name: s for s in (PhpStack(), TypeScriptStack(), PythonStack(), SkateStack())}

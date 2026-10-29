@@ -1,7 +1,7 @@
 # Web benchmarks
 
 A small suite that serves the same pages from PHP, TypeScript, Python and
-(once it can serve) Skate, to see roughly how Skate's web mode compares
+Skate, to see roughly how Skate's web mode compares
 with them, to catch performance regressions and to find hotspots.
 
 It isn't part of `cargo test` or the git hooks: run it by hand now and
@@ -22,7 +22,7 @@ python3 bench/run.py --help               # the same options as flags
 
 | Variable / flag              | Default                  | Meaning                                         |
 |------------------------------|--------------------------|-------------------------------------------------|
-| `STACKS` / `--stacks`        | `php,typescript,python`  | stacks to run (`skate` is skipped for now)      |
+| `STACKS` / `--stacks`        | `php,typescript,python,skate` | stacks to run                              |
 | `SCENARIOS` / `--scenarios`  | all                      | scenarios to run                                |
 | `DURATION` / `--duration`    | `30s`                    | how long to apply load                          |
 | `REQUESTS` / `--requests`    | unset                    | send this many requests instead                 |
@@ -40,6 +40,10 @@ python3 bench/run.py --help               # the same options as flags
 - Python 3.10+ with `venv`. The runner creates `bench/.venv` and installs
   Flask, Jinja2 and gunicorn there from `stacks/python/requirements.txt`.
   It uses the Python that runs it, or `BENCH_PYTHON` if set.
+- Rust's `cargo`, for Skate: the runner builds `skate-serve` from this
+  checkout (`cargo build --release`), so a run measures the code you have.
+  Set `BENCH_SKATE` to a directory holding `skate-serve` to use other
+  programs instead (an installed release, say).
 
 Nothing is installed globally or needs `sudo`. nginx and php-fpm run in the
 foreground as you, from configs the runner generates in `bench/.work/`, on
@@ -86,7 +90,7 @@ requests.
 | `php`        | 18081 | nginx (one worker) in front of PHP-FPM with a static pool of `WORKERS` workers over a Unix socket; opcache on without timestamp checks, JIT off (`stacks/php/`). PDO SQLite, a new connection per request. |
 | `typescript` | 18082 | Node running `server.ts` directly (type stripping), a `node:cluster` primary with `WORKERS` workers, `node:http`, `node:sqlite` with one connection per worker. |
 | `python`     | 18083 | gunicorn with `WORKERS` gthread workers of one thread each running Flask; Jinja2 with autoescaping; stdlib `sqlite3` with a new connection per request. |
-| `skate`      | 18084 | not yet: see `scenarios/products/skate/README.md`.                      |
+| `skate`      | 18084 | `skate serve` with `WORKERS` worker threads in one process, from a `skate.toml` the runner writes in `bench/.work/products/skate/` (next to a link to the database). SQLite connections are pooled by the runtime and reused across requests. |
 
 Each app does what is natural for its stack: PHP and Flask connect per
 request, and a long-running Node worker keeps its connection open. Every
@@ -98,7 +102,7 @@ connection holds one in TIME_WAIT).
 
 The memory figure counts every process: nginx's master and worker plus
 PHP-FPM's master and workers; gunicorn's master and workers; Node's
-primary and workers.
+primary and workers; Skate's one process.
 
 ## Scenarios
 
@@ -177,13 +181,8 @@ tools are installed by the suite.
 **Any stack**
 
 - macOS Instruments (Time Profiler) or `sample <pid> 10` for native
-  stacks, including Skate's VM once it serves pages; on Linux, `perf
+  stacks, including Skate's VM; on Linux, `perf
   record -g -p <pid>`.
-
-## Adding Skate
-
-See `scenarios/products/skate/README.md`: it describes what the Skate app
-must do and how to fill in `SkateStack` in `run.py`.
 
 ## The checker
 
