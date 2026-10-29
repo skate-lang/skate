@@ -68,6 +68,15 @@ describe('connecting', () => {
     it('connects to memory', () => {
         assertEqual(said(connected(memory())), 'connected');
     });
+    it('starts again after disconnect', () => {
+        constant db = memory();
+        db.disconnect();
+        setUp(db) ?? panic('set up');
+        assertEqual(said(counted(db)), '2 products');
+        db.disconnect();
+        db.disconnect();
+        assertEqual(said(counted(db)), 'no such table: products');
+    });
 });
 
 describe('queries', () => {

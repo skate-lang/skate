@@ -3,9 +3,10 @@
 //! `Database.configure(url)` makes a [`Resource`]: where to connect, made
 //! once and shared by every request. Connections belong to the thread's
 //! current request or test: the first query (or `.connect()`) opens one,
-//! and the host calls [`release`] when the request or test ends. A file
-//! database's connection then goes back to a pool; an in-memory one is
-//! dropped, so each request or test starts with an empty one.
+//! and the host calls [`release`] when the request or test ends (or
+//! `.disconnect()` releases one sooner). A file database's connection
+//! then goes back to a pool; an in-memory one is dropped, so each request
+//! or test starts with an empty one.
 
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -25,6 +26,7 @@ use crate::{Natives, wrong};
 pub(crate) const NATIVES: Natives = &[
     ("@skate.sql.Database.configure", configure),
     ("@skate.sql.Database.connect", connect),
+    ("@skate.sql.Database.disconnect", disconnect),
     ("@skate.sql.Database.execute", execute),
     ("@skate.sql.Database.all", all),
     ("@skate.sql.Database.one", one),
@@ -58,14 +60,17 @@ struct Open {
 /// released (pooled, or dropped for in-memory databases).
 pub fn release() {
     let open: Vec<Open> = OPEN.with(|open| open.borrow_mut().drain().map(|(_, o)| o).collect());
+    open.into_iter().for_each(give_back);
+}
+
+/// Pools a released connection, or drops it if it's in memory (or the
+/// pool is full).
+fn give_back(Open { connection, path }: Open) {
+    let Some(path) = path else { return };
+    let _ = connection.execute_batch("ROLLBACK");
     let mut pool = POOL.lock().unwrap_or_else(|e| e.into_inner());
-    for Open { connection, path } in open {
-        if let Some(path) = path {
-            let _ = connection.execute_batch("ROLLBACK");
-            if pool.iter().filter(|(p, _)| *p == path).count() < POOLED {
-                pool.push((path, connection));
-            }
-        }
+    if pool.iter().filter(|(p, _)| *p == path).count() < POOLED {
+        pool.push((path, connection));
     }
 }
 
@@ -207,6 +212,14 @@ fn connect(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
         Ok(()) => Value::Null,
         Err(failure) => failure,
     })
+}
+
+fn disconnect(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let resource = resource(vm, args)?;
+    if let Some(open) = OPEN.with(|open| open.borrow_mut().remove(&resource.id)) {
+        give_back(open);
+    }
+    Ok(Value::Null)
 }
 
 /// The query's text and bound values, or a failed `QueryError`.

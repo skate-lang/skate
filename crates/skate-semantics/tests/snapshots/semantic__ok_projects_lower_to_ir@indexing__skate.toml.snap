@@ -5,29 +5,29 @@ input_file: corpus/semantic/ok/indexing/skate.toml
 ---
 dispatch r0 Error.message: SimpleError => f19, OutOfRange => f20, MissingKey => f21, IndexOutOfRange => f22, InvalidNumber => f23, ConfigurationError => f24, ConnectError => f25, DecodeError => f26, QueryError => f53, RowCountError => f54
 
-fn f79 firstOr(counts%0: integer[], fallback%1: integer): integer {
+fn f80 firstOr(counts%0: integer[], fallback%1: integer): integer {
     return or_else({
         let entry%2: Result<integer, IndexOutOfRange> = get(counts%0, 0: integer)
         if(is_failure(entry%2), coerce(null to integer | null), coerce(unwrap_ok(entry%2) to integer | null))
     }, fallback%1)
 }
 
-fn f80 price(prices%0: Map<string, decimal>, name%1: string): decimal | null {
+fn f81 price(prices%0: Map<string, decimal>, name%1: string): decimal | null {
     return {
         let entry%2: Result<decimal, MissingKey> = get(prices%0, name%1)
         if(is_failure(entry%2), coerce(null to decimal | null), coerce(unwrap_ok(entry%2) to decimal | null))
     }
 }
 
-fn f81 priceOf(prices%0: Map<string, decimal>, name%1: string): Result<decimal, MissingKey> {
+fn f82 priceOf(prices%0: Map<string, decimal>, name%1: string): Result<decimal, MissingKey> {
     return get(prices%0, name%1)
 }
 
-fn f82 third(counts%0: integer[]): Result<integer, IndexOutOfRange> {
+fn f83 third(counts%0: integer[]): Result<integer, IndexOutOfRange> {
     return get(counts%0, 2: integer)
 }
 
-fn f83 update(counts%0: integer[], prices%1: Map<string, decimal>): integer[] {
+fn f84 update(counts%0: integer[], prices%1: Map<string, decimal>): integer[] {
     let mutable changed%2: integer[] = counts%0
     changed%2[0: integer] = 1: integer
     changed%2[1: integer] = add({
@@ -41,11 +41,11 @@ fn f83 update(counts%0: integer[], prices%1: Map<string, decimal>): integer[] {
     return changed%2
 }
 
-fn f84 nameOf(user%0: { email: string, name: string }): string {
+fn f85 nameOf(user%0: { email: string, name: string }): string {
     return user%0.name#1
 }
 
-fn f85 nested(data%0: Map<string, Map<string, string>>): string {
+fn f86 nested(data%0: Map<string, Map<string, string>>): string {
     return or_else({
         let value%2: Map<string, string> | null = {
             let entry%1: Result<Map<string, string>, MissingKey> = get(data%0, "user")
@@ -58,14 +58,14 @@ fn f85 nested(data%0: Map<string, Map<string, string>>): string {
     }, "n/a")
 }
 
-fn f86 shout(lines%0: Lines): Lines {
+fn f87 shout(lines%0: Lines): Lines {
     let mutable copy%1: Lines = lines%0
     let first%3: string = or_else({
-        let entry%2: Result<string, IndexOutOfRange> = call f87(copy%1, 0: integer)
+        let entry%2: Result<string, IndexOutOfRange> = call f88(copy%1, 0: integer)
         if(is_failure(entry%2), coerce(null to string | null), coerce(unwrap_ok(entry%2) to string | null))
     }, "")
-    call_mutating f88(copy%1, 0: integer, add(first%3, "!")) into copy%1
-    let iterator%4: Iterator<string> = call f89(copy%1)
+    call_mutating f89(copy%1, 0: integer, add(first%3, "!")) into copy%1
+    let iterator%4: Iterator<string> = call f90(copy%1)
     loop {
         if iterator_done(iterator%4) {
             break
@@ -78,14 +78,14 @@ fn f86 shout(lines%0: Lines): Lines {
     return copy%1
 }
 
-fn f87 @get(self%0: Lines, index%1: integer): Result<string, IndexOutOfRange> {
+fn f88 @get(self%0: Lines, index%1: integer): Result<string, IndexOutOfRange> {
     return get(self%0.all#0, index%1)
 }
 
-fn f88 @set(mutable self%0: Lines, index%1: integer, line%2: string): void {
+fn f89 @set(mutable self%0: Lines, index%1: integer, line%2: string): void {
     self%0.all#0[index%1] = line%2
 }
 
-fn f89 @iterate(self%0: Lines): Iterator<string> {
+fn f90 @iterate(self%0: Lines): Iterator<string> {
     return self%0.source#1
 }

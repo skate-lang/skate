@@ -3,9 +3,9 @@ source: crates/skate-compile/tests/compile.rs
 expression: "skate_bytecode::disassemble_files(&code, &keep)"
 input_file: corpus/semantic/ok/operators/skate.toml
 ---
-global g0 receipt = f98
+global g0 receipt = f99
 
-fn f79 total (src/index.sk8) params=2 captures=0 frame=11
+fn f80 total (src/index.sk8) params=2 captures=0 frame=11
     ; r0=prices r1=tax r2=sum r3=items r4=index r5=price
     0  LoadInt r6, 0                        ; 6:34
     1  MakeRecord r2, Money, r6             ; 6:25
@@ -19,40 +19,40 @@ fn f79 total (src/index.sk8) params=2 captures=0 frame=11
     9  AddS64 r4, r4, r6
    10  Move r6, r2                          ; 8:9
    11  Move r7, r5                          ; 8:16
-   12  Call r6, f89 @add                    ; 8:9
+   12  Call r6, f90 @add                    ; 8:9
    13  Move r2, r6
    14  Jump -> 4
    15  Copy r7, r2                          ; 10:12
    16  Move r9, r2                          ; 10:18
    17  Move r10, r1                         ; 10:24
-   18  Call r9, f97 @multiply               ; 10:18
+   18  Call r9, f98 @multiply               ; 10:18
    19  Move r8, r9
-   20  Call r7, f89 @add                    ; 10:12
+   20  Call r7, f90 @add                    ; 10:12
    21  Move r6, r7
    22  Return r6
 
-fn f80 refund (src/index.sk8) params=1 captures=0 frame=3
+fn f81 refund (src/index.sk8) params=1 captures=0 frame=3
     ; r0=paid
     0  Move r2, r0                          ; 13:51
-    1  Call r2, f94 @negate                 ; 13:50
+    1  Call r2, f95 @negate                 ; 13:50
     2  Move r1, r2
     3  Return r1
 
-fn f81 triple (src/index.sk8) params=1 captures=0 frame=6
+fn f82 triple (src/index.sk8) params=1 captures=0 frame=6
     ; r0=paid r1=operand r2=operand
     0  LoadInt r1, 3                        ; 16:50
     1  Move r2, r0                          ; 16:54
     2  Move r4, r2
     3  Move r5, r1                          ; 16:50
-    4  Call r4, f91 @multiply
+    4  Call r4, f92 @multiply
     5  Move r3, r4
     6  Return r3
 
-fn f82 cheaper (src/index.sk8) params=2 captures=0 frame=8
+fn f83 cheaper (src/index.sk8) params=2 captures=0 frame=8
     ; r0=a r1=b
     0  Copy r5, r0                          ; 18:59
     1  Copy r6, r1                          ; 18:64
-    2  Call r5, f95 @compare                ; 18:59
+    2  Call r5, f96 @compare                ; 18:59
     3  Move r4, r5
     4  LoadConst r7, "greater"
     5  Ne r3, r4, r7
@@ -62,59 +62,59 @@ fn f82 cheaper (src/index.sk8) params=2 captures=0 frame=8
     9  Move r2, r1                          ; 18:73
    10  Return r2
 
-fn f83 over (src/index.sk8) params=2 captures=0 frame=7
+fn f84 over (src/index.sk8) params=2 captures=0 frame=7
     ; r0=a r1=limit
     0  Move r4, r1                          ; 21:61
     1  Move r5, r0                          ; 21:69
-    2  Call r4, f95 @compare                ; 21:61
+    2  Call r4, f96 @compare                ; 21:61
     3  Move r3, r4
     4  LoadConst r6, "greater"
     5  Eq r2, r3, r6
     6  Return r2
 
-fn f84 same (src/index.sk8) params=2 captures=0 frame=3
+fn f85 same (src/index.sk8) params=2 captures=0 frame=3
     ; r0=a r1=b
     0  Eq r2, r0, r1                        ; 23:57
     1  Return r2
 
-fn f85 label (src/index.sk8) params=1 captures=0 frame=5
+fn f86 label (src/index.sk8) params=1 captures=0 frame=5
     ; r0=price
     0  LoadConst r2, "costs "               ; 25:51
     1  Move r4, r0                          ; 25:59
-    2  Call r4, f96 @toString
+    2  Call r4, f97 @toString
     3  Move r3, r4
     4  ConcatStr r1, r2, r3                 ; 25:51
     5  Return r1
 
-fn f86 share (src/index.sk8) params=2 captures=0 frame=5
+fn f87 share (src/index.sk8) params=2 captures=0 frame=5
     ; r0=part r1=whole
     0  Move r3, r0                          ; 27:65
     1  Move r4, r1                          ; 27:72
-    2  Call r3, f92 @divide                 ; 27:65
+    2  Call r3, f93 @divide                 ; 27:65
     3  Move r2, r3
     4  Return r2
 
-fn f87 leftover (src/index.sk8) params=1 captures=0 frame=4
+fn f88 leftover (src/index.sk8) params=1 captures=0 frame=4
     ; r0=amount
     0  Move r2, r0                          ; 29:54
     1  LoadInt r3, 3                        ; 29:63
-    2  Call r2, f93 @remainder              ; 29:54
+    2  Call r2, f94 @remainder              ; 29:54
     3  Move r1, r2
     4  Return r1
 
-fn f88 printed (src/index.sk8) params=1 captures=0 frame=7
+fn f89 printed (src/index.sk8) params=1 captures=0 frame=7
     ; r0=paid r1=values
     0  Move r3, r0                          ; 33:77
     1  MakeRecord r1, { amount: Money }, r3 ; 33:67
     2  LoadGlobal r4, g0 receipt            ; 33:52
     3  GetField r6, r1, .amount, #0         ; 33:67
-    4  Call r6, f96 @toString
+    4  Call r6, f97 @toString
     5  Move r5, r6
     6  TemplateFill r4, "amount", r5
     7  TemplateFinish r2, r4
     8  Return r2
 
-fn f89 @add (src/lib/money.sk8) params=2 captures=0 frame=6
+fn f90 @add (src/lib/money.sk8) params=2 captures=0 frame=6
     ; r0=left r1=right
     0  GetField r4, r0, .cents, #0          ; 9:28
     1  GetField r5, r1, .cents, #0          ; 9:41
@@ -122,7 +122,7 @@ fn f89 @add (src/lib/money.sk8) params=2 captures=0 frame=6
     3  MakeRecord r2, Money, r3             ; 9:19
     4  Return r2
 
-fn f90 @subtract (src/lib/money.sk8) params=2 captures=0 frame=6
+fn f91 @subtract (src/lib/money.sk8) params=2 captures=0 frame=6
     ; r0=left r1=right
     0  GetField r4, r0, .cents, #0          ; 13:28
     1  GetField r5, r1, .cents, #0          ; 13:41
@@ -130,14 +130,14 @@ fn f90 @subtract (src/lib/money.sk8) params=2 captures=0 frame=6
     3  MakeRecord r2, Money, r3             ; 13:19
     4  Return r2
 
-fn f91 @multiply (src/lib/money.sk8) params=2 captures=0 frame=5
+fn f92 @multiply (src/lib/money.sk8) params=2 captures=0 frame=5
     ; r0=left r1=times
     0  GetField r4, r0, .cents, #0          ; 17:28
     1  MulS64 r3, r4, r1
     2  MakeRecord r2, Money, r3             ; 17:19
     3  Return r2
 
-fn f92 @divide (src/lib/money.sk8) params=2 captures=0 frame=7
+fn f93 @divide (src/lib/money.sk8) params=2 captures=0 frame=7
     ; r0=left r1=right
     0  GetField r4, r0, .cents, #0          ; 22:23
     1  Convert r3, r4, s64, decimal         ; 22:15
@@ -146,21 +146,21 @@ fn f92 @divide (src/lib/money.sk8) params=2 captures=0 frame=7
     4  DivDec r2, r3, r5                    ; 22:15
     5  Return r2
 
-fn f93 @remainder (src/lib/money.sk8) params=2 captures=0 frame=5
+fn f94 @remainder (src/lib/money.sk8) params=2 captures=0 frame=5
     ; r0=left r1=parts
     0  GetField r4, r0, .cents, #0          ; 26:28
     1  RemS64 r3, r4, r1
     2  MakeRecord r2, Money, r3             ; 26:19
     3  Return r2
 
-fn f94 @negate (src/lib/money.sk8) params=1 captures=0 frame=4
+fn f95 @negate (src/lib/money.sk8) params=1 captures=0 frame=4
     ; r0=value
     0  GetField r3, r0, .cents, #0          ; 27:68
     1  NegS64 r2, r3                        ; 27:67
     2  MakeRecord r1, Money, r2             ; 27:58
     3  Return r1
 
-fn f95 @compare (src/lib/money.sk8) params=2 captures=0 frame=6
+fn f96 @compare (src/lib/money.sk8) params=2 captures=0 frame=6
     ; r0=left r1=right
     0  GetField r3, r0, .cents, #0          ; 30:9
     1  GetField r4, r1, .cents, #0          ; 30:22
@@ -177,7 +177,7 @@ fn f95 @compare (src/lib/money.sk8) params=2 captures=0 frame=6
    12  LoadConst r2, "equal"                ; 36:12
    13  Return r2
 
-fn f96 @toString (src/lib/money.sk8) params=1 captures=0 frame=5
+fn f97 @toString (src/lib/money.sk8) params=1 captures=0 frame=5
     ; r0=self
     0  GetField r3, r0, .cents, #0          ; 39:56
     1  ToText r2, r3, s64
@@ -185,7 +185,7 @@ fn f96 @toString (src/lib/money.sk8) params=1 captures=0 frame=5
     3  ConcatStr r1, r2, r4
     4  Return r1
 
-fn f97 @multiply (src/lib/rates.sk8) params=2 captures=0 frame=6
+fn f98 @multiply (src/lib/rates.sk8) params=2 captures=0 frame=6
     ; r0=amount r1=rate
     0  GetField r4, r0, .cents, #0          ; 10:28
     1  GetField r5, r1, .points, #0         ; 10:43
@@ -193,7 +193,7 @@ fn f97 @multiply (src/lib/rates.sk8) params=2 captures=0 frame=6
     3  MakeRecord r2, Money, r3             ; 10:19
     4  Return r2
 
-fn f98 receipt (src/index.sk8) params=0 captures=0 frame=1
+fn f99 receipt (src/index.sk8) params=0 captures=0 frame=1
     0  TemplateNew r0                       ; 32:27
     1  TemplateText r0, "paid "
     2  TemplateSlot r0, "amount", text

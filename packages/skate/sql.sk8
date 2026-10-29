@@ -34,8 +34,16 @@ export type Executed = { affectedRows: integer };
 // starts empty.
 export constant Database.configure = (url: string): Result<Database, ConfigurationError> => native;
 
-// Connects now, rather than on the first query; again does nothing.
+// Connects now, rather than on the first query; calling it again does
+// nothing.
 export constant connect = (self: Database): Result<void, ConnectError> => native;
+
+// Releases the connection now, rather than when the request (or test)
+// ends: a file database's goes back to the pool, for another request to
+// use while this one does something slow. The next query connects again.
+// An in-memory database is thrown away, and the next query starts an
+// empty one. Calling it when not connected does nothing.
+export constant disconnect = (self: Database): void => native;
 
 // Runs a query for what it changes: `INSERT`, `UPDATE`, `CREATE TABLE`.
 // Any rows it returns are dropped.
