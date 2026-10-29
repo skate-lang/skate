@@ -533,16 +533,25 @@ impl Signatures {
     ) -> TypeId {
         match self.entry(analysis, key) {
             Some(TypeEntry::Decl(decl)) => {
-                let expected = self.types.decl(decl).params.len();
-                if args.len() != expected {
-                    type_argument_count(analysis, file, node, name, expected, args.len());
+                let params = self.types.decl(decl).params.clone();
+                if args.len() != params.len() {
+                    let params: Vec<String> = params
+                        .into_iter()
+                        .map(|p| {
+                            let ty = self.types.intern(TypeKind::Param(p));
+                            self.types.display(ty)
+                        })
+                        .collect();
+                    let given: Vec<String> = args.iter().map(|&a| self.types.display(a)).collect();
+                    type_argument_count(analysis, file, node, name, &params, &given);
                     return self.types.error;
                 }
                 self.types.intern(TypeKind::Named(decl, args))
             }
             Some(TypeEntry::Alias(ty)) => {
                 if !args.is_empty() {
-                    type_argument_count(analysis, file, node, name, 0, args.len());
+                    let given: Vec<String> = args.iter().map(|&a| self.types.display(a)).collect();
+                    type_argument_count(analysis, file, node, name, &[], &given);
                     return self.types.error;
                 }
                 ty
@@ -579,15 +588,17 @@ impl Signatures {
                 .find(|kind| kind.name() == name)
                 .map(|&kind| self.types.intern(TypeKind::Int(kind))),
         };
-        let expected = match (name, simple) {
+        let params: &[&str] = match (name, simple) {
             (_, Some(ty)) => {
                 if args.is_empty() {
                     return ty;
                 }
-                0
+                &[]
             }
-            ("Map" | "Result", None) => 2,
-            ("Set" | "Text" | "Iterator", None) => 1,
+            ("Map", None) => &["$Key", "$Value"],
+            ("Result", None) => &["$Value", "$Error"],
+            ("Set" | "Iterator", None) => &["$Item"],
+            ("Text", None) => &["$Placeholders"],
             ("Error", None) => {
                 return match self.error_decl {
                     Some(decl) => self.types.intern(TypeKind::Named(decl, Vec::new())),
@@ -596,8 +607,10 @@ impl Signatures {
             }
             _ => return self.types.error,
         };
-        if args.len() != expected {
-            type_argument_count(analysis, file, node, name, expected, args.len());
+        if args.len() != params.len() {
+            let params: Vec<String> = params.iter().map(|p| p.to_string()).collect();
+            let given: Vec<String> = args.iter().map(|&a| self.types.display(a)).collect();
+            type_argument_count(analysis, file, node, name, &params, &given);
             return self.types.error;
         }
         if matches!(name, "Map" | "Set")
@@ -756,18 +769,36 @@ pub(crate) fn literal_type(types: &mut Types, node: &SyntaxNode) -> TypeId {
     }
 }
 
+/// E0303: the wrong number of type arguments. `params` are the type's
+/// type variables and `given` the arguments written.
 fn type_argument_count(
     analysis: &mut Analysis,
     file: FileId,
     node: &SyntaxNode,
     name: &str,
-    expected: usize,
-    found: usize,
+    params: &[String],
+    given: &[String],
 ) {
+    let (expected, found) = (params.len(), given.len());
     let wanted = match expected {
         0 => format!("`{name}` takes no type arguments"),
         1 => format!("`{name}` takes 1 type argument"),
         n => format!("`{name}` takes {n} type arguments"),
+    };
+    let note = if params.is_empty() {
+        format!("`{name}` isn't generic, so it's written without `<…>`.")
+    } else {
+        format!("`{name}` takes `<{}>`.", params.join(", "))
+    };
+    // The arguments given, then `…` for each one missing, or with the
+    // extra ones dropped.
+    let fixed: Vec<&str> = (0..expected)
+        .map(|i| given.get(i).map_or("…", String::as_str))
+        .collect();
+    let help = if expected == 0 {
+        format!("write `{name}` without `<…>`")
+    } else {
+        format!("write `{name}<{}>`", fixed.join(", "))
     };
     analysis.diagnostics.push(
         Diagnostic::error(
@@ -777,12 +808,12 @@ fn type_argument_count(
                 if found == 1 { "was" } else { "were" }
             ),
         )
-            .primary(span(file, trimmed_range(node)), "wrong number of type arguments")
-            .note("A generic type is written with one type for each of its type variables: `Map<string, integer>` for `Map<$Key, $Value>`.")
-            .help(match expected {
-                0 => format!("write `{name}` without `<…>`"),
-                _ => format!("give `{name}` exactly {expected} type argument{}", if expected == 1 { "" } else { "s" }),
-            }),
+        .primary(
+            span(file, trimmed_range(node)),
+            "wrong number of type arguments",
+        )
+        .note(note)
+        .help(help),
     );
 }
 

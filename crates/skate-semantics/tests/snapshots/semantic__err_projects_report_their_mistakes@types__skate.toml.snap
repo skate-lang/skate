@@ -27,8 +27,8 @@ error[E0303]: `Map` takes 2 type arguments, but 1 was given
 6 │ type Box = Map<string>;
   │            ━━━━━━━━━━━ wrong number of type arguments
   │
-  ├ note: A generic type is written with one type for each of its type variables: `Map<string, integer>` for `Map<$Key, $Value>`.
-  ╰ help: give `Map` exactly 2 type arguments
+  ├ note: `Map` takes `<$Key, $Value>`.
+  ╰ help: write `Map<string, …>`
 
 error[E0309]: this number doesn't fit in `u8`
   ╭▸ src/index.sk8:8:22
@@ -491,3 +491,12 @@ error[E0304]: expected `string`, found `integer`
     │
     ├ note: Skate never converts values implicitly: a value is used where its type fits.
     ╰ help: write it as text: `'3'`
+
+error[E0303]: `Page` takes 1 type argument, but 2 were given
+    ╭▸ src/index.sk8:107:25
+    │
+107 │ constant paged = (page: Page<string, integer>): void => {};
+    │                         ━━━━━━━━━━━━━━━━━━━━━ wrong number of type arguments
+    │
+    ├ note: `Page` takes `<$Item>`.
+    ╰ help: write `Page<string>`
