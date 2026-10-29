@@ -44,6 +44,8 @@ pub struct Module {
     pub operator_hooks: Vec<OperatorHook>,
     /// `Error`'s `message`, for reporting a failure that stopped a run.
     pub error_message: Option<RequirementId>,
+    /// Each test file's top-level calls, in order, as one function.
+    pub test_top_levels: Vec<(FileId, FunctionId)>,
 }
 
 #[derive(Debug)]

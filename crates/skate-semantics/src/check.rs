@@ -175,6 +175,11 @@ pub(crate) fn check(
             checker.global_type(*id);
         }
     }
+    for (file, parse) in parsed {
+        if program.info(*file).is_test {
+            checker.check_test_top_level(*file, &parse.syntax_node());
+        }
+    }
     if let Some(error) = checker.sig.error_decl {
         checker.module.error_message = Some(checker.requirement_id(error, "message"));
     }
@@ -443,6 +448,51 @@ impl Checker<'_> {
         let ty = self.check_global(id, &def).unwrap_or(self.sig.types.error);
         self.global_states.insert(id, GlobalState::Done(ty));
         ty
+    }
+
+    /// A test file's top-level statements (its `describe` and `it` calls),
+    /// in order, as one function; its declarations are hoisted as in any
+    /// file.
+    fn check_test_top_level(&mut self, file: FileId, root: &SyntaxNode) {
+        let saved = std::mem::take(&mut self.frames);
+        let void = self.sig.types.void;
+        self.frames.push(Frame {
+            file,
+            name: "top level".to_string(),
+            locals: Vec::new(),
+            by_decl: HashMap::new(),
+            captures: Vec::new(),
+            ret: Some(void),
+            returned: Vec::new(),
+            vars: TypeVars::default(),
+            prelude: Vec::new(),
+            errors: Vec::new(),
+            top_level: true,
+            def: None,
+            poisoned: false,
+            lambdas: 0,
+        });
+        let mut stmts = Vec::new();
+        for item in root.children() {
+            if !matches!(item.kind(), BINDING_DECL | TYPE_DECL | IMPORT_DECL) {
+                self.stmt(&item, &mut stmts);
+            }
+        }
+        let frame = self.frames.pop().expect("pushed above");
+        self.frames = saved;
+        let fid = self.add_function(Function {
+            name: "top level".to_string(),
+            file,
+            def: None,
+            params: Vec::new(),
+            locals: frame.locals,
+            captures: Vec::new(),
+            ret: void,
+            body: Block { stmts },
+            native: false,
+            poisoned: frame.poisoned,
+        });
+        self.module.test_top_levels.push((file, fid));
     }
 
     fn check_global(&mut self, id: DefId, def: &crate::Def) -> Option<TypeId> {
