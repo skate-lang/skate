@@ -135,12 +135,8 @@ error[E0315]: `counts` is a constant, so it can't be changed
 36 │     counts[0] = 1;
    │     ━━━━━━ assigned here
    │
-   ╰ note: Only a `mutable` binding, and the fields of a value it holds, can be assigned to.
-help: declare it `mutable`
-   ╭╴
-35 - constant readOnly = (counts: integer[]): void => {
-35 + mutable readOnly = (counts: integer[]): void => {
-   ╰╴
+   ├ note: Only a `mutable` binding, and the fields of a value it holds, can be assigned to.
+   ╰ help: copy it into a `mutable` binding and change that: `mutable changed = counts;`
 
 error[E0332]: `Shelf` can't be written to with `x[key] = …`
    ╭▸ src/index.sk8:41:5

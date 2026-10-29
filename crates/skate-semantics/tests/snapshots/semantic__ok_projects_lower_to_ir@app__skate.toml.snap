@@ -4,7 +4,7 @@ expression: ir
 input_file: corpus/semantic/ok/app/skate.toml
 ---
 global g0 routes: ((request: Request) => integer)[] = f71
-global g1 items: never[] = f72
+global g1 items: { hidden: boolean }[] = f72
 global g2 greeting: string = f73
 global g3 title: <error> = f74
 global g4 internal: integer = f75
@@ -27,7 +27,7 @@ fn f64 about(request%0: Request): integer {
     return call f63(request%0)
 }
 
-fn f65 page(user%0: User): integer poisoned {
+fn f65 page(user%0: User): integer {
     if {
         let tested%1: User = user%0
         and(test(tested%1 is Admin), {
@@ -47,15 +47,15 @@ fn f65 page(user%0: User): integer poisoned {
             return guest%4.visits#2
         }
     }
-    let items%5: never[] = g1
+    let items%5: { hidden: boolean }[] = g1
     let mutable index%6: integer = 0: integer
     loop {
         if greater_equal(index%6, length(items%5)) {
             break
         }
-        let item%7: never = element(items%5, index%6)
+        let item%7: { hidden: boolean } = element(items%5, index%6)
         index%6 = add(index%6, 1: integer)
-        if <error> {
+        if item%7.hidden#0 {
             continue
         }
     }
@@ -96,8 +96,8 @@ fn f71 routes(): ((request: Request) => integer)[] {
     return [f63, f64]: ((request: Request) => integer)[]
 }
 
-fn f72 items(): never[] {
-    return []: never[]
+fn f72 items(): { hidden: boolean }[] {
+    return []: { hidden: boolean }[]
 }
 
 fn f73 greeting(): string {

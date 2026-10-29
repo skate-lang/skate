@@ -1,0 +1,82 @@
+---
+source: crates/skate-semantics/tests/semantic.rs
+expression: "render_human(&analysis.diagnostics, &program.files, false)"
+input_file: corpus/semantic/err/properties/skate.toml
+---
+error[E0336]: the property `initials` takes a parameter besides `self`
+  ╭▸ src/index.sk8:9:34
+  │
+9 │ property initials = (self: User, separator: string): string => self.first + separator;
+  │                                  ━━━━━━━━━━━━━━━━━ a property can't take these
+  │
+  ├ note: A property is read without `()`, as `value.name`, so there's nowhere to pass an argument. Something that needs one is a function.
+  ╰ help: declare `initials` with `constant`, as a `self` function called with `()`
+
+error[E0336]: the property `rename` changes its value
+   ╭▸ src/index.sk8:10:20
+   │
+10 │ property rename = (self: mutable User): string => self.first;
+   │                    ━━━━━━━━━━━━━━━━━━ `mutable self`
+   │
+   ├ note: Reading a property never changes the value it's read from. A function that changes its value is a `self` function with `mutable self`, called with `()`.
+   ╰ help: declare `rename` with `constant`, and give it a verb for a name
+
+error[E0337]: the property `avatar` can fail
+   ╭▸ src/index.sk8:11:31
+   │
+11 │ property avatar = (self: User): Result<string, Missing> => failure(Missing({ name: self.first }));
+   │                               ━━━━━━━━━━━━━━━━━━━━━━━━━ returns a `Result`
+   │
+   ├ note: A property is a fact about a value, read like a field: reading one can't fail. Something that can fail is a function, so its callers see `try` or `??` where it's used.
+   ╰ help: declare it with `constant` as a function with a verb for a name, such as `loadAvatar()`
+
+error[E0216]: `total` is declared with `property`, but it isn't a `self` function
+   ╭▸ src/index.sk8:12:10
+   │
+12 │ property total = 3;
+   │          ━━━━━ declared as a property
+   │
+   ├ note: A property is read as `value.name`: it's a function whose only parameter is `self`, such as `property fullName = (self: User): string => …;`.
+   ╰ help: declare a value with `constant`, or make it a function of `self`
+
+error[E0216]: `double` is declared with `property`, but it isn't a `self` function
+   ╭▸ src/index.sk8:13:10
+   │
+13 │ property double = (count: integer): integer => count * 2;
+   │          ━━━━━━ declared as a property
+   │
+   ├ note: A property is read as `value.name`: it's a function whose only parameter is `self`, such as `property fullName = (self: User): string => …;`.
+   ╰ help: make `self` its first parameter, typed with the type it describes: `(self: User)`
+
+error[E0315]: `user` is a constant, so it can't be changed
+   ╭▸ src/index.sk8:16:5
+   │
+15 │ export constant main = (user: User): string => {
+   │                         ──── declared as a constant
+16 │     user.first = 'Ada';
+   │     ━━━━ assigned here
+   │
+   ├ note: Only a `mutable` binding, and the fields of a value it holds, can be assigned to.
+   ╰ help: copy it into a `mutable` binding and change that: `mutable changed = user;`
+
+error[E0424]: `fullName` is a property, so it can only be read
+   ╭▸ src/index.sk8:18:10
+   │
+18 │     copy.fullName = 'Ada Lovelace';
+   │          ━━━━━━━━ assigned to here
+   │
+   ├ note: A property is computed from the value's fields each time it's read; there's nothing stored under its name to change.
+   ╰ help: assign the fields it's computed from instead
+
+error[E0422]: `fullName` is a property, so it's read without `()`
+   ╭▸ src/index.sk8:19:17
+   │
+19 │     return user.fullName();
+   │                 ━━━━━━━━━━ called like a function
+   │
+   ╰ note: A property is a fact about a value, read like a field: `items.length`, `user.fullName`.
+help: remove the `()` (`skate fix` can apply this)
+   ╭╴
+19 -     return user.fullName();
+19 +     return user.fullName;
+   ╰╴

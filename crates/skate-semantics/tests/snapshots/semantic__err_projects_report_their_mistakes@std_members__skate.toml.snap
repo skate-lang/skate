@@ -4,55 +4,107 @@ expression: "render_human(&analysis.diagnostics, &program.files, false)"
 input_file: corpus/semantic/err/std_members/skate.toml
 ---
 error[E0335]: `Output` values can't be built in Skate code
-  ╭▸ src/index.sk8:7:17
+  ╭▸ src/index.sk8:8:17
   │
-7 │ constant fake = Output({});
+8 │ constant fake = Output({});
   │                 ━━━━━━━━━━ built here
   │
   ├ note: `Output` is implemented by the runtime: its values come from the runtime or the standard library, never from a record.
   ╰ help: take the `Output` you were given as a parameter, such as `main`'s, and pass it on
 
 error[E0315]: `items` is a constant, so it can't be changed
-   ╭▸ src/index.sk8:11:5
+   ╭▸ src/index.sk8:12:5
    │
-10 │     constant items = [1, 2];
+11 │     constant items = [1, 2];
    │              ───── declared as a constant
-11 │     items.push(3);
+12 │     items.push(3);
    │     ━━━━━ assigned here
    │
    ╰ note: Only a `mutable` binding, and the fields of a value it holds, can be assigned to.
 help: declare it `mutable`
    ╭╴
-10 -     constant items = [1, 2];
-10 +     mutable items = [1, 2];
+11 -     constant items = [1, 2];
+11 +     mutable items = [1, 2];
    ╰╴
 
 error[E0325]: `string` has no `self` function or field `trimm`
-   ╭▸ src/index.sk8:13:29
+   ╭▸ src/index.sk8:14:29
    │
-13 │     constant trimmed = name.trimm();
+14 │     constant trimmed = name.trimm();
    │                             ━━━━━ not found
    │
    ╰ note: What `string` has: `byteLength`, `contains`, `endsWith`, `isEmpty`, `length`, `replace`, `split`, `startsWith`, `toDecimal`, `toInteger`, `toLowerCase`, `toUpperCase`, `trim`.
 help: did you mean `trim`?
    ╭╴
-13 -     constant trimmed = name.trimm();
-13 +     constant trimmed = name.trim();
+14 -     constant trimmed = name.trimm();
+14 +     constant trimmed = name.trim();
    ╰╴
 
 error[E0325]: `string` has no `self` function or field `shout`
-   ╭▸ src/index.sk8:14:27
+   ╭▸ src/index.sk8:15:27
    │
-14 │     constant shout = name.shout();
+15 │     constant shout = name.shout();
    │                           ━━━━━ not found
    │
    ├ note: What `string` has: `byteLength`, `contains`, `endsWith`, `isEmpty`, `length`, `replace`, `split`, `startsWith`, `toDecimal`, `toInteger`, `toLowerCase`, `toUpperCase`, `trim`.
    ╰ help: call one of these, or pass the value to a function of your own: `shout(value)`
 
-error[E0325]: `integer[]` has no `self` function or field `size`
-   ╭▸ src/index.sk8:15:18
+error[E0422]: `length` is a property, so it's read without `()`
+   ╭▸ src/index.sk8:16:28
    │
-15 │     return items.size();
+16 │     constant count = items.length();
+   │                            ━━━━━━━━ called like a function
+   │
+   ╰ note: A property is a fact about a value, read like a field: `items.length`, `user.fullName`.
+help: remove the `()` (`skate fix` can apply this)
+   ╭╴
+16 -     constant count = items.length();
+16 +     constant count = items.length;
+   ╰╴
+
+error[E0208]: `shout` is declared twice in this block
+   ╭▸ src/index.sk8:17:14
+   │
+15 │     constant shout = name.shout();
+   │              ───── first declared here
+16 │     constant count = items.length();
+17 │     constant shout = name.toUpperCase;
+   │              ━━━━━ declared again here
+   │
+   ├ note: Each name means one thing within its scope, so it's declared only once there.
+   ╰ help: choose another name for one of them
+help: if the value changes, declare it once as `mutable` and assign to it
+   ╭╴
+15 ±     mutable shout = name.shout();
+16 │     constant count = items.length();
+17 ±     shout = name.toUpperCase;
+   ╰╴
+
+error[E0423]: `toUpperCase` is a function, so it needs `()`
+   ╭▸ src/index.sk8:17:27
+   │
+17 │     constant shout = name.toUpperCase;
+   │                           ━━━━━━━━━━━ read like a property
+   │
+   ╰ note: A `self` function is called with its arguments, `value.name(…)`; only a property is read without `()`.
+help: call it
+   ╭╴
+17 │     constant shout = name.toUpperCase();
+   ╰╴                                     ++
+
+error[E0424]: `length` is a property, so it can only be read
+   ╭▸ src/index.sk8:19:10
+   │
+19 │     list.length = 0;
+   │          ━━━━━━ assigned to here
+   │
+   ├ note: A property is computed from the value's fields each time it's read; there's nothing stored under its name to change.
+   ╰ help: assign the fields it's computed from instead
+
+error[E0325]: `integer[]` has no `self` function or field `size`
+   ╭▸ src/index.sk8:20:18
+   │
+20 │     return items.size;
    │                  ━━━━ not found
    │
    ├ note: What `integer[]` has: `all`, `any`, `filter`, `find`, `insert`, `isEmpty`, `length`, `map`, `push`, `reduce`, `tryMap`.
