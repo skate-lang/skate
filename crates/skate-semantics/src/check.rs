@@ -3149,10 +3149,12 @@ impl Checker<'_> {
                 continue;
             }
             if positional >= function.params.len() {
+                let params = self.param_list(&function.params[offset..]);
                 self.analysis.diagnostics.push(errors::arity(
                     file,
                     trimmed_range(arg),
                     &name,
+                    &params,
                     function.params.len() - offset,
                     args.iter().filter(|a| a.kind() != NAMED_ARG).count(),
                     declared.clone(),
@@ -3514,6 +3516,14 @@ impl Checker<'_> {
             .intern(TypeKind::Function(FnType { ret, ..function }))
     }
 
+    /// Parameters as an arity error shows them: names and types.
+    pub(super) fn param_list(&self, params: &[FnParam]) -> Vec<(String, String)> {
+        params
+            .iter()
+            .map(|p| (p.name.clone(), self.sig.types.display(p.ty)))
+            .collect()
+    }
+
     /// Binds the type variables in `pattern` from the matching parts of
     /// `actual`, first assignment winning.
     fn bind(&mut self, pattern: TypeId, actual: TypeId, bound: &mut HashMap<TypeParamId, TypeId>) {
@@ -3597,6 +3607,7 @@ impl Checker<'_> {
                 file,
                 trimmed_range(node),
                 &type_name,
+                &[(String::from("fields"), String::from("{ … }"))],
                 1,
                 args.len(),
                 None,

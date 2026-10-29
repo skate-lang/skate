@@ -68,6 +68,7 @@ impl Checker<'_> {
                 file,
                 trimmed_range(node),
                 name,
+                &[(String::from("value"), String::new())],
                 1,
                 args.len(),
                 None,

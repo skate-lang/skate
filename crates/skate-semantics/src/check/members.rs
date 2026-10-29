@@ -654,10 +654,12 @@ impl Checker<'_> {
         let offset = usize::from(receiver.is_some());
         if args.len() + offset != function.params.len() {
             let name = callee.text().to_string();
+            let params = self.param_list(&function.params[offset.min(function.params.len())..]);
             self.analysis.diagnostics.push(errors::arity(
                 file,
                 trimmed_range(node),
                 name.trim(),
+                &params,
                 function.params.len().saturating_sub(offset),
                 args.len(),
                 None,
@@ -855,10 +857,12 @@ impl Checker<'_> {
         };
         if args.len() + 1 != function.params.len() || args.iter().any(|a| a.kind() == NAMED_ARG) {
             let name = requirement.name.clone();
+            let params = self.param_list(&function.params[1.min(function.params.len())..]);
             self.analysis.diagnostics.push(errors::arity(
                 file,
                 trimmed_range(node),
                 &name,
+                &params,
                 function.params.len().saturating_sub(1),
                 args.len(),
                 None,

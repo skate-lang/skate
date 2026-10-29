@@ -402,10 +402,13 @@ pub(crate) fn needs_annotation(
 }
 
 /// E0401: the wrong number of arguments.
+/// `params` are the parameters' names and types (a type left empty when
+/// there's nothing useful to show), to say what the function takes.
 pub(crate) fn arity(
     file: FileId,
     at: Range<usize>,
     name: &str,
+    params: &[(String, String)],
     expected: usize,
     found: usize,
     declared: Option<(FileId, Range<usize>)>,
@@ -422,9 +425,43 @@ pub(crate) fn arity(
     if let Some((declared_file, declared)) = declared {
         diagnostic = diagnostic.secondary(span(declared_file, declared), "declared here");
     }
-    diagnostic
-        .note("Every parameter without a default needs an argument, and there's no argument without a parameter.")
-        .help("match the arguments to the parameters")
+    let shown: Vec<String> = params
+        .iter()
+        .map(|(param, ty)| match (param.is_empty(), ty.is_empty()) {
+            (false, false) => format!("{param}: {ty}"),
+            (true, false) => ty.clone(),
+            _ => param.clone(),
+        })
+        .collect();
+    let note = if params.is_empty() {
+        format!("`{name}` takes no arguments.")
+    } else {
+        format!("`{name}` takes `({})`.", shown.join(", "))
+    };
+    let names: Vec<&str> = params
+        .iter()
+        .map(|(param, ty)| {
+            if param.is_empty() {
+                ty.as_str()
+            } else {
+                param.as_str()
+            }
+        })
+        .collect();
+    let help = if found > expected {
+        let extra = found - expected;
+        format!(
+            "remove the extra argument{}: `{name}({})`",
+            if extra == 1 { "" } else { "s" },
+            names.join(", ")
+        )
+    } else {
+        format!(
+            "pass an argument for each parameter: `{name}({})`",
+            names.join(", ")
+        )
+    };
+    diagnostic.note(note).help(help)
 }
 
 /// E0401 for a required parameter with no argument.
@@ -1505,27 +1542,6 @@ pub(crate) fn unrendered(file: FileId, at: Range<usize>, names: &[String]) -> Di
             )],
             Applicability::NeedsReview,
         )
-}
-
-/// E0603: `render` or `fill` called without the record of values.
-pub(crate) fn render_without_values(
-    file: FileId,
-    at: Range<usize>,
-    function: &str,
-    names: &[String],
-) -> Diagnostic {
-    let values = names
-        .iter()
-        .map(|n| format!("{n}: …"))
-        .collect::<Vec<_>>()
-        .join(", ");
-    Diagnostic::error(
-        "E0603",
-        format!("`{function}` takes a record of the placeholders' values"),
-    )
-    .primary(span(file, at), "no values given")
-    .note("Each open placeholder is filled by the field of the same name.")
-    .help(format!("pass the values: `.{function}({{ {values} }})`"))
 }
 
 /// E0605: `render` or `fill` on text that has no placeholders.

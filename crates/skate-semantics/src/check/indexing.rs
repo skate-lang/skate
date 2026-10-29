@@ -449,10 +449,12 @@ impl Checker<'_> {
         let access = self.access(receiver.ty)?;
         let file = self.file();
         let [key] = args else {
+            let key = self.sig.types.display(access.key);
             self.analysis.diagnostics.push(errors::arity(
                 file,
                 trimmed_range(node),
                 "lookup",
+                &[(String::from("key"), key)],
                 1,
                 args.len(),
                 None,

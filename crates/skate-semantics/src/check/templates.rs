@@ -214,15 +214,20 @@ impl Checker<'_> {
         let open = self.open_placeholders(template.ty).unwrap_or_default();
         let [arg] = args else {
             self.check_args_loosely(args);
-            let names: Vec<String> = open.iter().map(|f| f.name.clone()).collect();
-            self.analysis
-                .diagnostics
-                .push(errors::render_without_values(
-                    file,
-                    trimmed_range(node),
-                    function,
-                    &names,
-                ));
+            let shape = open
+                .iter()
+                .map(|f| format!("{}: …", f.name))
+                .collect::<Vec<_>>()
+                .join(", ");
+            self.analysis.diagnostics.push(errors::arity(
+                file,
+                trimmed_range(node),
+                function,
+                &[(String::from("values"), format!("{{ {shape} }}"))],
+                1,
+                args.len(),
+                None,
+            ));
             return self.error_expr(node);
         };
         let values = self.infer(arg);
