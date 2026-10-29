@@ -72,10 +72,13 @@ language as currently designed; this file lists what comes after it.
   work, and a type with a constant field couldn't fit a shape whose field
   can be changed. Fields can't be marked today, so adding this breaks
   nothing.
-- **Visibility beyond `export`** (`public` and `private` are reserved):
-  private fields read and written only through functions of the type's
-  own file (getters and setters), and types that can only be built through
-  a validating function (`Email.parse`).
+- **Private fields and property setters** (`public` and `private` are
+  reserved): fields read and written only inside the type's own file,
+  exposed through properties, with setters
+  (`property email = (self: mutable User, value: Email): void => …`) so
+  `user.email = …` always goes through the type's code; and types that
+  can only be built through a validating function (`Email.parse`).
+  Possibly setters that can fail, assigned with `try`.
 - **Type operators** such as `typeof`, `Pick` and `Omit` (`typeof` is
   reserved), if public and private variants of a type become tedious.
 - **Components in HTML templates** (`<UserCard user={user} />`). PascalCase
