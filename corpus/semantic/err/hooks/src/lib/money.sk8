@@ -1,3 +1,5 @@
+import @skate.errors [IndexOutOfRange];
+
 export type Money = { cents: integer };
 export type Rate = { percent: integer };
 
@@ -25,3 +27,10 @@ export constant @set = (self: Rate, key: string, value: integer): void => {};
 
 // A non-operator hook without `self`.
 export constant @get = (rate: Rate, key: string): Result<integer, Error> => ok(0);
+
+// Readable but not writable: `@get` without `@set`.
+export type Shelf = { items: string[] };
+export constant @get = (
+    self: Shelf,
+    index: integer,
+): Result<string, IndexOutOfRange> => self.items.lookup(index);

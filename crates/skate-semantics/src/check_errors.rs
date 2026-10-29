@@ -966,3 +966,78 @@ pub(crate) fn not_comparable(
     ))
     .help("compare the parts that can be compared, such as an `id` field")
 }
+
+/// E0330: a record or tuple indexed with a key that isn't a literal.
+pub(crate) fn dynamic_key(file: FileId, at: Range<usize>, ty: &str, how: &str) -> Diagnostic {
+    Diagnostic::error(
+        "E0330",
+        format!("`{ty}` can only be indexed with a literal key"),
+    )
+    .primary(span(file, at), "not a literal")
+    .note(format!("The checker works out which part is read: {how}."))
+    .help("write the key as a literal, or use a `Map` for keys only known when the program runs")
+}
+
+/// E0331: a tuple index past its last item.
+pub(crate) fn no_tuple_item(
+    file: FileId,
+    at: Range<usize>,
+    ty: &str,
+    index: usize,
+    count: usize,
+) -> Diagnostic {
+    Diagnostic::error("E0331", format!("`{ty}` has no item {index}"))
+        .primary(
+            span(file, at),
+            format!("the items are 0 to {}", count.saturating_sub(1)),
+        )
+        .note(format!(
+            "A tuple has a fixed number of items, here {count}, counted from 0."
+        ))
+        .help(format!(
+            "use an index from 0 to {}",
+            count.saturating_sub(1)
+        ))
+}
+
+/// E0332: `[ ]` on a value that has no keys.
+pub(crate) fn not_indexable(
+    file: FileId,
+    at: Range<usize>,
+    ty: &str,
+    how: &str,
+    named: bool,
+) -> Diagnostic {
+    let (note, help) = if how == "[ ] =" {
+        (
+            "Writing `x[key] = value` works on arrays, `Map`s, records and tuples (with a literal key), and record types with an `@set` hook.",
+            if named {
+                format!(
+                    "give `{ty}` an `@set` hook in its own file: `export constant @set = (self: mutable {ty}, key: Key, value: Value): void => …;`"
+                )
+            } else {
+                "write into a collection, or build a new value".to_string()
+            },
+        )
+    } else {
+        (
+            "`[ ]` reads from arrays, `Map`s, records and tuples (with a literal key), and record types with a `@get` hook.",
+            if named {
+                format!(
+                    "give `{ty}` a `@get` hook in its own file: `export constant @get = (self: {ty}, key: Key): Result<Value, MissingKey> => …;`"
+                )
+            } else {
+                "read from a collection instead".to_string()
+            },
+        )
+    };
+    let message = if how == "[ ] =" {
+        format!("`{ty}` can't be written to with `x[key] = …`")
+    } else {
+        format!("`{ty}` can't be indexed with `[ ]`")
+    };
+    Diagnostic::error("E0332", message)
+        .primary(span(file, at), format!("this is `{ty}`"))
+        .note(note)
+        .help(help)
+}

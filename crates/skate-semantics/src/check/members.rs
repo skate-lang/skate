@@ -152,6 +152,12 @@ impl Checker<'_> {
             let function = self.make(callee, ExprKind::Local(local), ty);
             return self.call_value_with(node, callee, function, Some(receiver), args);
         }
+        if name == "lookup"
+            && self.find_self_function(receiver_ty, &name).is_none()
+            && let Some(lookup) = self.lookup_call(node, receiver.clone(), args)
+        {
+            return lookup;
+        }
         if let Some(def) = self.find_self_function(receiver_ty, &name) {
             self.check_visible(&name_node, def);
             let place = if self.sig.functions[&def].mutable_self {

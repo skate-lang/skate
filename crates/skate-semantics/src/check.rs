@@ -23,6 +23,7 @@ use skate_syntax::{Parse, SyntaxNode, SyntaxToken, trimmed_range};
 use crate::check_errors as errors;
 use crate::hooks::Hooks;
 
+mod indexing;
 mod members;
 mod operators;
 mod patterns;
@@ -985,9 +986,23 @@ impl Checker<'_> {
                     EQ | PLUSEQ | MINUSEQ | STAREQ | SLASHEQ | PERCENTEQ
                 )
             });
+        if target.kind() == INDEX_EXPR {
+            let op = op
+                .as_ref()
+                .map(|t| t.kind())
+                .filter(|&k| k != EQ)
+                .map(|k| match k {
+                    PLUSEQ => PLUS,
+                    MINUSEQ => MINUS,
+                    STAREQ => STAR,
+                    SLASHEQ => SLASH,
+                    _ => PERCENT,
+                });
+            self.index_assign(stmt, &target, &value, op, out);
+            return;
+        }
         let Some((place, ty)) = self.place(&target) else {
-            // Not checked further: an index (a later stage), or already
-            // reported.
+            // Already reported.
             let _ = self.infer(&value);
             self.poison();
             return;
@@ -1105,6 +1120,22 @@ impl Checker<'_> {
             PAREN_EXPR => {
                 let inner = target.children().find(|c| is_expr(c.kind()))?;
                 self.place(&inner)
+            }
+            // `grid[row][column] = …`, `rows[0].name = …`: arrays, maps and
+            // literal keys. (A record type's `@set` only works at the end.)
+            INDEX_EXPR => {
+                let mut parts = target.children().filter(|c| is_expr(c.kind()));
+                let (base, key) = (parts.next()?, parts.next()?);
+                let (place, base_ty) = self.place(&base)?;
+                match self.sig.types.kind(base_ty) {
+                    TypeKind::Array(item) | TypeKind::Map(_, item) => {
+                        let item = *item;
+                        let access = self.access(base_ty)?;
+                        let key = self.check(&key, access.key);
+                        Some((Place::Index(Box::new(place), Box::new(key)), item))
+                    }
+                    _ => None,
+                }
             }
             _ => None,
         }
@@ -1247,6 +1278,13 @@ impl Checker<'_> {
                 let iterator_ty = self.sig.types.intern(TypeKind::Iterator(item));
                 let made = match iteration {
                     Iteration::Iterator(_) => value,
+                    Iteration::Hook(callee, _) => expr(
+                        ExprKind::Call {
+                            callee,
+                            args: vec![value],
+                        },
+                        iterator_ty,
+                    ),
                     _ => expr(ExprKind::PrimOp(PrimOp::Iterate, vec![value]), iterator_ty),
                 };
                 let iterator = self.new_local("iterator", iterator_ty, false);
@@ -1314,6 +1352,10 @@ impl Checker<'_> {
                 Some(Iteration::Map(entry))
             }
             TypeKind::Error => None,
+            TypeKind::Named(..) if self.iterate_hook(ty).is_some() => {
+                let (function, item) = self.iterate_hook(ty)?;
+                Some(Iteration::Hook(function, item))
+            }
             _ => {
                 if !self.sig.types.involves_error(ty) {
                     let file = self.file();
@@ -1495,6 +1537,7 @@ impl Checker<'_> {
             TERNARY_EXPR => self.ternary(node, expected),
             CALL_EXPR => self.call(node, expected),
             FIELD_EXPR => self.field(node),
+            INDEX_EXPR => self.index(node),
             LAMBDA_EXPR => self.lambda(node, expected),
             OBJECT_EXPR => self.object(node, expected),
             ARRAY_EXPR => self.array(node, expected),
@@ -1507,8 +1550,7 @@ impl Checker<'_> {
             }
             BREAK_EXPR => self.diverge(node, Stmt::Break),
             CONTINUE_EXPR => self.diverge(node, Stmt::Continue),
-            // `fail`, `match`, indexing and types as arguments are later
-            // stages'.
+            // Types as arguments are a later stage's.
             FAIL_EXPR => self.fail_expr(node),
             _ => self.error_expr(node),
         }
@@ -3419,6 +3461,8 @@ enum Iteration {
     /// A `Map`'s entries, `[key, value]` tuples.
     Map(TypeId),
     Iterator(TypeId),
+    /// A record type's `@iterate` hook, returning an `Iterator`.
+    Hook(FunctionId, TypeId),
 }
 
 impl Iteration {
@@ -3427,7 +3471,8 @@ impl Iteration {
             Iteration::Array(item)
             | Iteration::Set(item)
             | Iteration::Map(item)
-            | Iteration::Iterator(item) => item,
+            | Iteration::Iterator(item)
+            | Iteration::Hook(_, item) => item,
         }
     }
 }

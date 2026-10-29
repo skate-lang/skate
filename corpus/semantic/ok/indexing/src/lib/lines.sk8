@@ -1,0 +1,16 @@
+// A record type with `@get`, `@set` and `@iterate`.
+
+import @skate.errors [IndexOutOfRange];
+
+export type Lines = { all: string[], source: Iterator<string> };
+
+export constant @get = (
+    self: Lines,
+    index: integer,
+): Result<string, IndexOutOfRange> => self.all.lookup(index);
+
+export constant @set = (self: mutable Lines, index: integer, line: string): void => {
+    self.all[index] = line;
+};
+
+export constant @iterate = (self: Lines): Iterator<string> => self.source;

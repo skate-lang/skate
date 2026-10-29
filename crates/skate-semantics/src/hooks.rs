@@ -68,6 +68,10 @@ pub(crate) struct Hooks {
     pub operators: HashMap<String, Vec<Operator>>,
     /// Other hooks by name and the type of their `self`.
     pub own: HashMap<(String, TypeDeclId), DefId>,
+    /// The standard errors of language operations (from `@skate.errors`):
+    /// a map's missing key, an array's index out of range.
+    pub missing_key: Option<TypeId>,
+    pub index_out_of_range: Option<TypeId>,
     /// The error types `@get` may fail with: `MissingKey | IndexOutOfRange`.
     pub absent: Option<TypeId>,
 }
@@ -78,8 +82,15 @@ pub(crate) fn collect(
     analysis: &mut Analysis,
     sig: &mut Signatures,
 ) -> Hooks {
+    let missing_key = std_error(program, analysis, sig, "MissingKey");
+    let index_out_of_range = std_error(program, analysis, sig, "IndexOutOfRange");
+    let absent = missing_key
+        .zip(index_out_of_range)
+        .map(|(a, b)| sig.types.union([a, b]));
     let mut hooks = Hooks {
-        absent: absent_errors(program, analysis, sig),
+        missing_key,
+        index_out_of_range,
+        absent,
         ..Hooks::default()
     };
     let lambdas: HashMap<(FileId, usize), SyntaxNode> = parsed
@@ -398,24 +409,21 @@ fn example(name: &str) -> String {
     .to_string()
 }
 
-/// `MissingKey | IndexOutOfRange`, from the standard library.
-fn absent_errors(
+/// An error type declared in the standard library.
+fn std_error(
     program: &Program,
     analysis: &mut Analysis,
     sig: &mut Signatures,
+    name: &str,
 ) -> Option<TypeId> {
-    let mut members = Vec::new();
-    for name in ["MissingKey", "IndexOutOfRange"] {
-        let key = analysis
-            .defs_named(name)
-            .find(|(_, d)| d.kind == DefKind::Type && program.info(d.file).is_std)
-            .map(|(_, d)| (d.file, d.name_range.start))?;
-        let Some(TypeEntry::Decl(decl)) = sig.entry(analysis, key) else {
-            return None;
-        };
-        members.push(sig.types.intern(TypeKind::Named(decl, Vec::new())));
+    let key = analysis
+        .defs_named(name)
+        .find(|(_, d)| d.kind == DefKind::Type && program.info(d.file).is_std)
+        .map(|(_, d)| (d.file, d.name_range.start))?;
+    match sig.entry(analysis, key) {
+        Some(TypeEntry::Decl(decl)) => Some(sig.types.intern(TypeKind::Named(decl, Vec::new()))),
+        _ => None,
     }
-    Some(sig.types.union(members))
 }
 
 // ---- diagnostics ----

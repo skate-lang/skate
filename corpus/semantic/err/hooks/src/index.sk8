@@ -1,6 +1,6 @@
 // Iteration, indexing, operators and conversions that don't type-check.
 
-import lib.money [Money, Rate];
+import lib.money [Money, Rate, Shelf];
 
 constant notIterable = (count: integer): integer => {
     for (constant step in count) {
@@ -23,3 +23,20 @@ constant operators = (a: Money, rate: Rate): void => {
 constant comparing = (f: (x: integer) => integer, g: (x: integer) => integer): boolean => f == g;
 
 constant handlers = (byName: Map<(x: integer) => integer, string>): void => {};
+
+constant indexing = (user: { name: string }, key: string, count: integer): void => {
+    constant dynamic = user[key];
+    constant unknown = user['nme'];
+    constant number = count[0];
+    mutable copy = count;
+    copy[0] = 1;
+};
+
+constant readOnly = (counts: integer[]): void => {
+    counts[0] = 1;
+};
+
+constant shelving = (shelf: Shelf): void => {
+    mutable copy = shelf;
+    copy[0] = 'book';
+};

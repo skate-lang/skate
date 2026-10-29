@@ -168,6 +168,9 @@ pub enum PrimOp {
     /// `&&` and `||` evaluate their right side only when needed.
     And,
     Or,
+    /// An array's element or a map's value by key, as a `Result` (the
+    /// `@get` contract): `IndexOutOfRange` or `MissingKey` when absent.
+    Get,
     /// An array's number of elements.
     Length,
     /// An array's element at an index known to be in range (a `for`
@@ -201,6 +204,7 @@ impl PrimOp {
             PrimOp::NotEqual => "not_equal",
             PrimOp::And => "and",
             PrimOp::Or => "or",
+            PrimOp::Get => "get",
             PrimOp::Length => "length",
             PrimOp::Element => "element",
             PrimOp::Iterate => "iterate",

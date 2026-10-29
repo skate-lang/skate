@@ -1,0 +1,48 @@
+import lib.lines [Lines];
+import @skate.errors [IndexOutOfRange, MissingKey];
+
+// Brackets are lenient: a missing entry is `null`.
+export constant firstOr = (counts: integer[], fallback: integer): integer => counts[0] ?? fallback;
+
+export constant price = (
+    prices: Map<string, decimal>,
+    name: string,
+): decimal | null => prices[name];
+
+// `.lookup` is precise: a `Result` saying why there's no value.
+export constant priceOf = (
+    prices: Map<string, decimal>,
+    name: string,
+): Result<decimal, MissingKey> => prices.lookup(name);
+
+export constant third = (counts: integer[]): Result<integer, IndexOutOfRange> => counts.lookup(2);
+
+export constant update = (counts: integer[], prices: Map<string, decimal>): integer[] => {
+    mutable changed = counts;
+    changed[0] = 1;
+    changed[1] += 10;
+    mutable byName = prices;
+    byName['tea'] = 1.50;
+    mutable grid: integer[][] = [[0]];
+    grid[0][0] = 5;
+    return changed;
+};
+
+// Records take a literal key, checked like `.name`.
+export constant nameOf = (user: { name: string, email: string }): string => user['name'];
+
+export constant nested = (
+    data: Map<string, Map<string, string>>,
+): string => data['user']?.['city'] ?? 'n/a';
+
+export constant shout = (lines: Lines): Lines => {
+    mutable copy = lines;
+    constant first = copy[0] ?? '';
+    copy[0] = first + '!';
+    for (constant line in copy) {
+        if (line == '') {
+            break;
+        }
+    }
+    return copy;
+};
