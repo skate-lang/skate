@@ -4,8 +4,8 @@
 //!
 //! Names in type expressions were already resolved; this reads the
 //! resolution map. A name that didn't resolve, or a construct a later
-//! checker stage handles (`Result`, `Iterator`, requirements), becomes the
-//! error type, which fits everything silently.
+//! checker stage handles, becomes the error type, which fits everything
+//! silently.
 
 use std::collections::HashMap;
 use std::ops::Range;
@@ -527,14 +527,13 @@ impl Signatures {
                 0
             }
             ("Map" | "Result", None) => 2,
-            ("Set" | "Text", None) => 1,
+            ("Set" | "Text" | "Iterator", None) => 1,
             ("Error", None) => {
                 return match self.error_decl {
                     Some(decl) => self.types.intern(TypeKind::Named(decl, Vec::new())),
                     None => self.types.error,
                 };
             }
-            // `Iterator` comes with a later checker stage.
             _ => return self.types.error,
         };
         if args.len() != expected {
@@ -557,6 +556,7 @@ impl Signatures {
                 self.types.intern(TypeKind::Result(args[0], args[1]))
             }
             "Set" => self.types.intern(TypeKind::Set(args[0])),
+            "Iterator" => self.types.intern(TypeKind::Iterator(args[0])),
             _ => self.types.intern(TypeKind::Text(args[0])),
         }
     }

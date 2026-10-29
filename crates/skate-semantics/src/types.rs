@@ -153,6 +153,8 @@ pub enum TypeKind {
     Function(FnType),
     Map(TypeId, TypeId),
     Set(TypeId),
+    /// A lazy sequence, read once: `db.stream(…)`, `map.keys()`.
+    Iterator(TypeId),
     /// `Result<T, E>`: a `T`, or a failure holding an `E`. Never with an
     /// `E` of `never` (that's just `T`).
     Result(TypeId, TypeId),
@@ -369,9 +371,10 @@ impl Types {
     pub fn involves_error(&self, ty: TypeId) -> bool {
         match self.kind(ty) {
             TypeKind::Error => true,
-            TypeKind::Text(inner) | TypeKind::Array(inner) | TypeKind::Set(inner) => {
-                self.involves_error(*inner)
-            }
+            TypeKind::Text(inner)
+            | TypeKind::Array(inner)
+            | TypeKind::Set(inner)
+            | TypeKind::Iterator(inner) => self.involves_error(*inner),
             TypeKind::Map(key, value) | TypeKind::Result(key, value) => {
                 self.involves_error(*key) || self.involves_error(*value)
             }
@@ -421,6 +424,7 @@ impl Types {
             TypeKind::Text(inner) => TypeKind::Text(self.substitute(inner, map)),
             TypeKind::Array(inner) => TypeKind::Array(self.substitute(inner, map)),
             TypeKind::Set(inner) => TypeKind::Set(self.substitute(inner, map)),
+            TypeKind::Iterator(inner) => TypeKind::Iterator(self.substitute(inner, map)),
             TypeKind::Map(key, value) => {
                 TypeKind::Map(self.substitute(key, map), self.substitute(value, map))
             }
@@ -480,9 +484,9 @@ impl Types {
                 widened == sup
             }
             (TypeKind::Text(a), TypeKind::Text(b)) => a == b,
-            (TypeKind::Array(a), TypeKind::Array(b)) | (TypeKind::Set(a), TypeKind::Set(b)) => {
-                self.fits(*a, *b)
-            }
+            (TypeKind::Array(a), TypeKind::Array(b))
+            | (TypeKind::Set(a), TypeKind::Set(b))
+            | (TypeKind::Iterator(a), TypeKind::Iterator(b)) => self.fits(*a, *b),
             (TypeKind::Map(ka, va), TypeKind::Map(kb, vb)) => ka == kb && self.fits(*va, *vb),
             (TypeKind::Result(va, ea), TypeKind::Result(vb, eb)) => {
                 self.fits(*va, *vb) && self.fits(*ea, *eb)
@@ -666,6 +670,10 @@ impl Types {
             }
             TypeKind::Set(item) => {
                 out.push_str("Set");
+                self.write_args(out, &[*item]);
+            }
+            TypeKind::Iterator(item) => {
+                out.push_str("Iterator");
                 self.write_args(out, &[*item]);
             }
             TypeKind::Result(value, error) => {

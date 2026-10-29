@@ -1,0 +1,13 @@
+---
+source: crates/skate-semantics/tests/semantic.rs
+expression: "render_human(&analysis.diagnostics, &program.files, false)"
+input_file: corpus/semantic/err/hooks/skate.toml
+---
+error[E0327]: a `for` loop can't go through `integer`
+  ╭▸ src/index.sk8:4:27
+  │
+4 │     for (constant step in count) {
+  │                           ━━━━━ this is `integer`
+  │
+  ├ note: `for` goes through arrays, `Map`s (as `[key, value]` pairs), `Set`s, `Iterator`s, and values of types with an `@iterate` hook.
+  ╰ help: loop over a collection, or give the type an `@iterate` hook in its own file: `export constant @iterate = (self: Basket): Iterator<Item> => …;`

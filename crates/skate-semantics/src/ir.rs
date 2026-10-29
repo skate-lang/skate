@@ -168,6 +168,20 @@ pub enum PrimOp {
     /// `&&` and `||` evaluate their right side only when needed.
     And,
     Or,
+    /// An array's number of elements.
+    Length,
+    /// An array's element at an index known to be in range (a `for`
+    /// loop's).
+    Element,
+    /// An `Iterator` over a `Map`'s entries (`[key, value]` tuples) or a
+    /// `Set`'s elements, in insertion order.
+    Iterate,
+    /// Whether an iterator has no items left. Iterators are handles to
+    /// state that `IteratorNext` advances; a `for` loop asks this before
+    /// each item.
+    IteratorDone,
+    /// An iterator's next item, after `IteratorDone` said there is one.
+    IteratorNext,
 }
 
 impl PrimOp {
@@ -187,6 +201,11 @@ impl PrimOp {
             PrimOp::NotEqual => "not_equal",
             PrimOp::And => "and",
             PrimOp::Or => "or",
+            PrimOp::Length => "length",
+            PrimOp::Element => "element",
+            PrimOp::Iterate => "iterate",
+            PrimOp::IteratorDone => "iterator_done",
+            PrimOp::IteratorNext => "iterator_next",
         }
     }
 }

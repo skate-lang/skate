@@ -45,17 +45,29 @@ fn f16 page(user%0: User): integer poisoned {
             return guest%4.visits#2
         }
     }
-    let value%6: User = user%0
-    let id%7: integer = value%6.id#0
-    let address%8: string = value%6.email#1
-    let label%11: string = {
-        let matched%9: User = user%0
-        if(test(matched%9 is Admin), {
-            let admin%10: Admin = downcast(matched%9 to Admin)
-            admin%10.name#2
-        }, if(test(matched%9 is Guest), "guest", if(true, address%8, unreachable)))
+    let items%5: never[] = g1
+    let mutable index%6: integer = 0: integer
+    loop {
+        if greater_equal(index%6, length(items%5)) {
+            break
+        }
+        let item%7: never = element(items%5, index%6)
+        index%6 = add(index%6, 1: integer)
+        if <error> {
+            continue
+        }
     }
-    return id%7
+    let value%8: User = user%0
+    let id%9: integer = value%8.id#0
+    let address%10: string = value%8.email#1
+    let label%13: string = {
+        let matched%11: User = user%0
+        if(test(matched%11 is Admin), {
+            let admin%12: Admin = downcast(matched%11 to Admin)
+            admin%12.name#2
+        }, if(test(matched%11 is Guest), "guest", if(true, address%10, unreachable)))
+    }
+    return id%9
 }
 
 fn f17 isEven(n%0: integer): boolean {

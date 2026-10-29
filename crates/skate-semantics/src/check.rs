@@ -629,7 +629,7 @@ impl Checker<'_> {
                 loop_body.stmts.extend(body.stmts);
                 out.push(Stmt::Loop(loop_body));
             }
-            FOR_STMT => self.for_stmt(stmt),
+            FOR_STMT => self.for_stmt(stmt, out),
             // Local types were declared with the block.
             TYPE_DECL => {}
             _ => {}
@@ -1150,41 +1150,175 @@ impl Checker<'_> {
         Stmt::If(cond, then, otherwise)
     }
 
-    fn for_stmt(&mut self, stmt: &SyntaxNode) {
-        // Iteration goes through `@iterate`, which a later stage lowers;
-        // the loop is checked but not lowered yet.
-        self.poison();
-        let iterable = stmt.children().find(|c| is_expr(c.kind()));
-        let item = match iterable {
-            Some(iterable) => {
-                let lowered = self.infer(&iterable);
-                match self.sig.types.kind(lowered.ty).clone() {
-                    TypeKind::Array(item) | TypeKind::Set(item) => item,
-                    _ => self.sig.types.error,
-                }
+    /// `for (constant item in items) { … }`: arrays by index, other
+    /// iterables through an `Iterator`.
+    fn for_stmt(&mut self, stmt: &SyntaxNode, out: &mut Vec<Stmt>) {
+        let mutable = stmt.children_with_tokens().any(|e| e.kind() == MUTABLE_KW);
+        let iterable = stmt.children().find(|c| is_expr(c.kind())).map(|node| {
+            let value = self.infer(&node);
+            (node, value)
+        });
+        let source = iterable.map(|(node, value)| {
+            let iteration = self.iteration(&node, value.ty);
+            (value, iteration)
+        });
+        let item_ty = match &source {
+            Some((_, Some(iteration))) => iteration.item(),
+            _ => self.sig.types.error,
+        };
+        let integer = self.sig.types.integer;
+        let boolean = self.sig.types.boolean;
+        let file = self.file();
+        let at = self.span(file, trimmed_range(stmt));
+        let expr = |kind: ExprKind, ty: TypeId| Expr { kind, ty, span: at };
+        // Before the body: stop when there's nothing left, else the next
+        // item.
+        let mut head = Vec::new();
+        let mut before = Vec::new();
+        let next = match source {
+            Some((value, Some(Iteration::Array(item)))) => {
+                let array_ty = value.ty;
+                let items = self.new_local("items", array_ty, false);
+                let index = self.new_local("index", integer, true);
+                before.push(Stmt::Let(items, value));
+                before.push(Stmt::Let(
+                    index,
+                    expr(
+                        ExprKind::Const(Const::Int {
+                            negative: false,
+                            magnitude: 0,
+                        }),
+                        integer,
+                    ),
+                ));
+                let length = expr(
+                    ExprKind::PrimOp(PrimOp::Length, vec![expr(ExprKind::Local(items), array_ty)]),
+                    integer,
+                );
+                let done = expr(
+                    ExprKind::PrimOp(
+                        PrimOp::GreaterEqual,
+                        vec![expr(ExprKind::Local(index), integer), length],
+                    ),
+                    boolean,
+                );
+                head.push(Stmt::If(
+                    done,
+                    Block {
+                        stmts: vec![Stmt::Break],
+                    },
+                    Block::default(),
+                ));
+                let element = expr(
+                    ExprKind::PrimOp(
+                        PrimOp::Element,
+                        vec![
+                            expr(ExprKind::Local(items), array_ty),
+                            expr(ExprKind::Local(index), integer),
+                        ],
+                    ),
+                    item,
+                );
+                let one = expr(
+                    ExprKind::Const(Const::Int {
+                        negative: false,
+                        magnitude: 1,
+                    }),
+                    integer,
+                );
+                let step = expr(
+                    ExprKind::PrimOp(
+                        PrimOp::Add,
+                        vec![expr(ExprKind::Local(index), integer), one],
+                    ),
+                    integer,
+                );
+                Some((element, Some(Stmt::Assign(Place::Local(index), step))))
             }
-            None => self.sig.types.error,
+            Some((value, Some(iteration))) => {
+                let item = iteration.item();
+                let iterator_ty = self.sig.types.intern(TypeKind::Iterator(item));
+                let made = match iteration {
+                    Iteration::Iterator(_) => value,
+                    _ => expr(ExprKind::PrimOp(PrimOp::Iterate, vec![value]), iterator_ty),
+                };
+                let iterator = self.new_local("iterator", iterator_ty, false);
+                before.push(Stmt::Let(iterator, made));
+                let done = expr(
+                    ExprKind::PrimOp(
+                        PrimOp::IteratorDone,
+                        vec![expr(ExprKind::Local(iterator), iterator_ty)],
+                    ),
+                    boolean,
+                );
+                head.push(Stmt::If(
+                    done,
+                    Block {
+                        stmts: vec![Stmt::Break],
+                    },
+                    Block::default(),
+                ));
+                let next = expr(
+                    ExprKind::PrimOp(
+                        PrimOp::IteratorNext,
+                        vec![expr(ExprKind::Local(iterator), iterator_ty)],
+                    ),
+                    item,
+                );
+                Some((next, None))
+            }
+            _ => {
+                self.poison();
+                None
+            }
+        };
+        let (next, step) = match next {
+            Some((next, step)) => (next, step),
+            None => (expr(ExprKind::Error, item_ty), None),
         };
         if let Some(pattern) = stmt.children().find(|c| c.kind().is_declaration_pattern()) {
             if let Some(name) = pattern.children().find(|c| c.kind() == NAME)
                 && pattern.kind() == IDENT_PAT
             {
-                let local = self.new_local(&name_text(&name), item, false);
+                let local = self.new_local(&name_text(&name), item_ty, mutable);
                 self.bind_name(&name, local);
+                head.push(Stmt::Let(local, next));
             } else {
-                let file = self.file();
-                let span = self.span(file, trimmed_range(&pattern));
-                let value = Expr {
-                    kind: ExprKind::Error,
-                    ty: item,
-                    span,
-                };
-                let mut ignored = Vec::new();
-                self.destructure(&pattern, value, false, &mut ignored);
+                self.destructure(&pattern, next, mutable, &mut head);
             }
         }
+        head.extend(step);
         if let Some(body) = stmt.children().find(|c| c.kind() == BLOCK_EXPR) {
-            let _ = self.block(&body);
+            head.extend(self.block(&body).stmts);
+        }
+        out.extend(before);
+        out.push(Stmt::Loop(Block { stmts: head }));
+    }
+
+    /// How a `for` loop goes through a value of type `ty`, or `None`
+    /// (reported) when it can't.
+    fn iteration(&mut self, node: &SyntaxNode, ty: TypeId) -> Option<Iteration> {
+        match self.sig.types.kind(ty).clone() {
+            TypeKind::Array(item) => Some(Iteration::Array(item)),
+            TypeKind::Set(item) => Some(Iteration::Set(item)),
+            TypeKind::Iterator(item) => Some(Iteration::Iterator(item)),
+            TypeKind::Map(key, value) => {
+                let entry = self.sig.types.intern(TypeKind::Tuple(vec![key, value]));
+                Some(Iteration::Map(entry))
+            }
+            TypeKind::Error => None,
+            _ => {
+                if !self.sig.types.involves_error(ty) {
+                    let file = self.file();
+                    let found = self.sig.types.display(ty);
+                    self.analysis.diagnostics.push(errors::not_iterable(
+                        file,
+                        trimmed_range(node),
+                        &found,
+                    ));
+                }
+                None
+            }
         }
     }
 
@@ -2957,7 +3091,7 @@ impl Checker<'_> {
     fn mentions_param(&self, ty: TypeId, param: TypeParamId) -> bool {
         match self.sig.types.kind(ty) {
             TypeKind::Param(p) => *p == param,
-            TypeKind::Text(t) | TypeKind::Array(t) | TypeKind::Set(t) => {
+            TypeKind::Text(t) | TypeKind::Array(t) | TypeKind::Set(t) | TypeKind::Iterator(t) => {
                 self.mentions_param(*t, param)
             }
             TypeKind::Map(k, v) => self.mentions_param(*k, param) || self.mentions_param(*v, param),
@@ -2986,6 +3120,7 @@ impl Checker<'_> {
             }
             (TypeKind::Array(p), TypeKind::Array(a))
             | (TypeKind::Set(p), TypeKind::Set(a))
+            | (TypeKind::Iterator(p), TypeKind::Iterator(a))
             | (TypeKind::Text(p), TypeKind::Text(a)) => self.bind(p, a, bound),
             (TypeKind::Map(pk, pv), TypeKind::Map(ak, av)) => {
                 self.bind(pk, ak, bound);
@@ -3203,6 +3338,26 @@ pub(crate) enum Joined {
     Branches,
     Elements,
     Returns,
+}
+
+/// What a `for` loop iterates over, with the item type.
+enum Iteration {
+    Array(TypeId),
+    Set(TypeId),
+    /// A `Map`'s entries, `[key, value]` tuples.
+    Map(TypeId),
+    Iterator(TypeId),
+}
+
+impl Iteration {
+    fn item(&self) -> TypeId {
+        match *self {
+            Iteration::Array(item)
+            | Iteration::Set(item)
+            | Iteration::Map(item)
+            | Iteration::Iterator(item) => item,
+        }
+    }
 }
 
 fn is_expr(kind: SyntaxKind) -> bool {

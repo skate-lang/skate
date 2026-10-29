@@ -1,0 +1,68 @@
+---
+source: crates/skate-semantics/tests/semantic.rs
+expression: ir
+input_file: corpus/semantic/ok/loops/skate.toml
+---
+fn f13 total(counts%0: integer[]): integer {
+    let mutable sum%1: integer = 0: integer
+    let items%2: integer[] = counts%0
+    let mutable index%3: integer = 0: integer
+    loop {
+        if greater_equal(index%3, length(items%2)) {
+            break
+        }
+        let count%4: integer = element(items%2, index%3)
+        index%3 = add(index%3, 1: integer)
+        sum%1 = add(sum%1, count%4)
+    }
+    return sum%1
+}
+
+fn f14 cheapest(prices%0: Map<string, decimal>): string {
+    let mutable best%1: string = ""
+    let mutable lowest%2: decimal = 1000.0: decimal
+    let iterator%3: Iterator<[string, decimal]> = iterate(prices%0)
+    loop {
+        if iterator_done(iterator%3) {
+            break
+        }
+        let value%4: [string, decimal] = iterator_next(iterator%3)
+        let name%5: string = value%4.0#0
+        let price%6: decimal = value%4.1#1
+        if less(price%6, lowest%2) {
+            best%1 = name%5
+            lowest%2 = price%6
+        }
+    }
+    return best%1
+}
+
+fn f15 hasTag(tags%0: Set<string>, wanted%1: string): boolean {
+    let iterator%2: Iterator<string> = iterate(tags%0)
+    loop {
+        if iterator_done(iterator%2) {
+            break
+        }
+        let tag%3: string = iterator_next(iterator%2)
+        if equal(tag%3, wanted%1) {
+            return true
+        }
+    }
+    return false
+}
+
+fn f16 firstLong(words%0: Iterator<string>): string | null {
+    let iterator%1: Iterator<string> = words%0
+    loop {
+        if iterator_done(iterator%1) {
+            break
+        }
+        let mutable word%2: string = iterator_next(iterator%1)
+        if equal(word%2, "") {
+            continue
+        }
+        word%2 = add(word%2, "!")
+        return coerce(word%2 to string | null)
+    }
+    return coerce(null to string | null)
+}

@@ -1,0 +1,41 @@
+// `for` over every built-in collection.
+
+export constant total = (counts: integer[]): integer => {
+    mutable sum = 0;
+    for (constant count in counts) {
+        sum += count;
+    }
+    return sum;
+};
+
+export constant cheapest = (prices: Map<string, decimal>): string => {
+    mutable best = '';
+    mutable lowest = 1000.0;
+    for (constant [name, price] in prices) {
+        if (price < lowest) {
+            best = name;
+            lowest = price;
+        }
+    }
+    return best;
+};
+
+export constant hasTag = (tags: Set<string>, wanted: string): boolean => {
+    for (constant tag in tags) {
+        if (tag == wanted) {
+            return true;
+        }
+    }
+    return false;
+};
+
+export constant firstLong = (words: Iterator<string>): string | null => {
+    for (mutable word in words) {
+        if (word == '') {
+            continue;
+        }
+        word = word + '!';
+        return word;
+    }
+    return null;
+};

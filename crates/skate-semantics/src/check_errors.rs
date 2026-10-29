@@ -885,3 +885,11 @@ pub(crate) fn unused_result(file: FileId, at: Range<usize>, ty: &str, text: &str
         .note("A function that can fail returns a `Result`, and its failure is handled or passed on, never dropped.")
         .help(format!("pass the failure on with `try {text}`, handle it with `.catch((error) => …)`, or decide with `?? return …`"))
 }
+
+/// E0327: `for` over a value that can't be iterated.
+pub(crate) fn not_iterable(file: FileId, at: Range<usize>, found: &str) -> Diagnostic {
+    Diagnostic::error("E0327", format!("a `for` loop can't go through `{found}`"))
+        .primary(span(file, at), format!("this is `{found}`"))
+        .note("`for` goes through arrays, `Map`s (as `[key, value]` pairs), `Set`s, `Iterator`s, and values of types with an `@iterate` hook.")
+        .help("loop over a collection, or give the type an `@iterate` hook in its own file: `export constant @iterate = (self: Basket): Iterator<Item> => …;`")
+}
