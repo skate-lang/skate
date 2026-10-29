@@ -122,6 +122,9 @@ struct Checker<'a> {
     /// `self` functions and associated declarations of local types: where
     /// the local holding each is declared.
     local_members: HashMap<(crate::types::TypeDeclId, String), usize>,
+    /// The `mutable self` function whose receiver is being worked out as
+    /// a place, so an error says what changes it.
+    changed_by: Option<String>,
 }
 
 pub(crate) fn check(
@@ -144,6 +147,7 @@ pub(crate) fn check(
         defaults: HashMap::new(),
         frames: Vec::new(),
         expr_types: Vec::new(),
+        changed_by: None,
         local_members: HashMap::new(),
     };
     for (file, parse) in parsed {
@@ -1207,6 +1211,7 @@ impl Checker<'_> {
                                 self.analysis.diagnostics.push(errors::not_assignable(
                                     file,
                                     at,
+                                    self.changed_by.as_deref(),
                                     &name,
                                     Some((file, range)),
                                     None,
@@ -1219,6 +1224,7 @@ impl Checker<'_> {
                             self.analysis.diagnostics.push(errors::not_assignable(
                                 file,
                                 at,
+                                self.changed_by.as_deref(),
                                 &name,
                                 Some((file, range)),
                                 keyword.map(|k| (file, k)),
@@ -1232,6 +1238,7 @@ impl Checker<'_> {
                         self.analysis.diagnostics.push(errors::not_assignable(
                             file,
                             at,
+                            self.changed_by.as_deref(),
                             &def.name,
                             Some((def.file, def.name_range)),
                             None,

@@ -586,7 +586,10 @@ impl Checker<'_> {
                 return self.error_expr(node);
             }
             let place = if self.sig.functions[&def].mutable_self {
-                match self.place(&base) {
+                let saved = self.changed_by.replace(name.clone());
+                let place = self.place(&base);
+                self.changed_by = saved;
+                match place {
                     Some((place, _)) => Some(place),
                     None => {
                         // `place` reports constants and captured

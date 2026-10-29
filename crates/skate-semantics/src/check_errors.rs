@@ -401,10 +401,12 @@ pub(crate) fn untyped_parameter(file: FileId, at: Range<usize>, name: &str) -> D
         )
 }
 
-/// E0315: assigning to something that can't change.
+/// E0315: assigning to something that can't change; `changed_by` is the
+/// `mutable self` function that would change it, when that's what does.
 pub(crate) fn not_assignable(
     file: FileId,
     at: Range<usize>,
+    changed_by: Option<&str>,
     name: &str,
     declared: Option<(FileId, Range<usize>)>,
     keyword: Option<(FileId, Range<usize>)>,
@@ -413,7 +415,18 @@ pub(crate) fn not_assignable(
         "E0315",
         format!("`{name}` is a constant, so it can't be changed"),
     )
-    .primary(span(file, at), "assigned here");
+    .primary(
+        span(file, at),
+        match changed_by {
+            Some(function) => format!("changed here by `{function}`"),
+            None => String::from("assigned here"),
+        },
+    );
+    if let Some(function) = changed_by {
+        diagnostic = diagnostic.note(format!(
+            "`{function}` takes `self: mutable …`, so it changes the value it's called on."
+        ));
+    }
     if let Some((declared_file, declared)) = declared {
         diagnostic = diagnostic.secondary(span(declared_file, declared), "declared as a constant");
     }
