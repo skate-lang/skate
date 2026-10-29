@@ -15,6 +15,8 @@ pub(crate) const NATIVES: Natives = &[
     ("@skate.string.string.contains", contains),
     ("@skate.string.string.startsWith", starts_with),
     ("@skate.string.string.endsWith", ends_with),
+    ("@skate.string.string.indexOf", index_of),
+    ("@skate.string.string.lastIndexOf", last_index_of),
     ("@skate.string.string.split", split),
     ("@skate.string.string.replace", replace),
     ("@skate.string.string.padStart", pad_start),
@@ -175,4 +177,21 @@ fn invalid(vm: &Vm<'_>, text: &str, target: &str) -> Value {
         &[("text", Value::str(text)), ("target", Value::str(target))],
     );
     Value::failure(error, Vec::new())
+}
+
+fn index_of(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let text = this(vm, args);
+    Ok(characters_before(text, text.find(other(vm, args, 1))))
+}
+
+fn last_index_of(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let text = this(vm, args);
+    Ok(characters_before(text, text.rfind(other(vm, args, 1))))
+}
+
+/// A byte offset as a position in characters, or `null` for none.
+fn characters_before(text: &str, at: Option<usize>) -> Value {
+    at.map_or(Value::Null, |at| {
+        Value::Int(text[..at].chars().count() as i64)
+    })
 }

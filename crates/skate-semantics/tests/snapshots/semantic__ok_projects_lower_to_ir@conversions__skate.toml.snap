@@ -3,18 +3,18 @@ source: crates/skate-semantics/tests/semantic.rs
 expression: ir
 input_file: corpus/semantic/ok/conversions/skate.toml
 ---
-global g2 limit: u16 = f109
-global g3 prices: Map<string, decimal> = f110
-global g4 names: Map<integer, string> = f111
-global g5 entries: Set<[string, decimal]> = f112
+global g2 limit: u16 = f111
+global g3 prices: Map<string, decimal> = f112
+global g4 names: Map<integer, string> = f113
+global g5 entries: Set<[string, decimal]> = f114
 
 dispatch r0 Error.message: SimpleError => f20, OutOfRange => f21, MissingKey => f22, IndexOutOfRange => f23, InvalidNumber => f24, ConfigurationError => f25, ConnectError => f26, DecodeError => f27, UnsupportedMediaType => f28, InvalidJson => f37, QueryError => f73, RowCountError => f74
 
-fn f104 average(total%0: integer, count%1: u8): decimal {
+fn f106 average(total%0: integer, count%1: u8): decimal {
     return divide(convert(total%0), convert(count%1))
 }
 
-fn f105 level(score%0: integer): Result<u8, OutOfRange> {
+fn f107 level(score%0: integer): Result<u8, OutOfRange> {
     let small%2: u8 = {
         let result%1: Result<u8, OutOfRange> = convert(score%0)
         if is_failure(result%1) {
@@ -25,22 +25,22 @@ fn f105 level(score%0: integer): Result<u8, OutOfRange> {
     return ok(small%2)
 }
 
-fn f106 tags(words%0: string[]): Set<string> {
+fn f108 tags(words%0: string[]): Set<string> {
     return set_from(words%0)
 }
 
-fn f109 limit(): u16 {
+fn f111 limit(): u16 {
     return 1000: u16
 }
 
-fn f110 prices(): Map<string, decimal> {
+fn f112 prices(): Map<string, decimal> {
     return map_from_record(record { 1.20: decimal, 0.95: decimal })
 }
 
-fn f111 names(): Map<integer, string> {
+fn f113 names(): Map<integer, string> {
     return map_from_pairs([tuple(1: integer, "one"), tuple(2: integer, "two")]: [integer, string][])
 }
 
-fn f112 entries(): Set<[string, decimal]> {
+fn f114 entries(): Set<[string, decimal]> {
     return set_from(g3)
 }

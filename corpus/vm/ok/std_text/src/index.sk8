@@ -12,6 +12,7 @@ export constant main = (): {
     contains: boolean,
     starts: boolean,
     ends: boolean,
+    found: (integer | null)[],
     parts: string[],
     letters: string[],
     replaced: string,
@@ -38,6 +39,14 @@ export constant main = (): {
     contains: 'skateboard'.contains('board'),
     starts: 'skateboard'.startsWith('skate'),
     ends: 'skateboard'.endsWith('skate'),
+    // In characters: `é` is one, though two bytes.
+    found: [
+        'héllo=wörld=x'.indexOf('='),
+        'héllo=wörld=x'.lastIndexOf('='),
+        'héllo'.indexOf('z'),
+        'héllo'.lastIndexOf('z'),
+        'abc'.indexOf(''),
+    ],
     parts: 'a,b,,c'.split(','),
     letters: 'abc'.split(''),
     replaced: 'a-b-c'.replace('-', ' + '),
