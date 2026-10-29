@@ -1,0 +1,209 @@
+//! The disassembler: a program as text, for `skate check --emit
+//! bytecode` and snapshot tests.
+//!
+//! One block per function: a header with its name, file, parameter
+//! count and frame size, the names of the registers holding locals, then
+//! one instruction per line with its operands resolved (constants
+//! inline, jump targets as `-> pc`) and, where the source location
+//! changes, `; line:column`.
+
+use std::fmt::Write as _;
+
+use crate::code::{Code, Constant, Function, TypeDesc};
+use crate::op::{Operand, Reg};
+
+pub fn disassemble(code: &Code) -> String {
+    disassemble_files(code, &|_| true)
+}
+
+/// The functions whose file `keep` accepts.
+pub fn disassemble_files(code: &Code, keep: &dyn Fn(u32) -> bool) -> String {
+    let mut out = String::new();
+    for (i, global) in code.globals.iter().enumerate() {
+        if keep(code.function(global.init).file) {
+            let _ = writeln!(out, "global g{i} {} = f{}", global.name, global.init.0);
+        }
+    }
+    let mut first = out.is_empty();
+    for (i, function) in code.functions.iter().enumerate() {
+        if !keep(function.file) {
+            continue;
+        }
+        if !first {
+            out.push('\n');
+        }
+        first = false;
+        write_function(&mut out, code, i, function);
+    }
+    out
+}
+
+fn write_function(out: &mut String, code: &Code, index: usize, function: &Function) {
+    let file = code
+        .files
+        .get(function.file as usize)
+        .map_or("?", String::as_str);
+    let _ = write!(
+        out,
+        "fn f{index} {} ({file}) params={} captures={} frame={}",
+        function.name, function.params, function.captures, function.frame_size
+    );
+    if function.mutable_self {
+        out.push_str(" mutable_self");
+    }
+    if let Some(native) = function.native {
+        let name = code
+            .natives
+            .get(usize::from(native))
+            .map_or("?", String::as_str);
+        let _ = writeln!(out, " = native {name}");
+        return;
+    }
+    if function.not_compiled {
+        out.push_str(" not_compiled");
+    }
+    out.push('\n');
+    let named: Vec<String> = function
+        .register_names
+        .iter()
+        .enumerate()
+        .filter(|(_, n)| !n.is_empty())
+        .map(|(i, n)| format!("r{i}={n}"))
+        .collect();
+    if !named.is_empty() {
+        let _ = writeln!(out, "    ; {}", named.join(" "));
+    }
+    let mut map = function.source_map.iter().peekable();
+    for (pc, op) in function.ops.iter().enumerate() {
+        let mut location = None;
+        while let Some((at, loc)) = map.peek() {
+            if *at as usize > pc {
+                break;
+            }
+            location = Some(loc);
+            map.next();
+        }
+        let operands: Vec<String> = op
+            .operands()
+            .into_iter()
+            .map(|(_, operand)| operand_text(code, function, pc, operand))
+            .collect();
+        let mut line = format!("{pc:>5}  {}", op.name());
+        if !operands.is_empty() {
+            line.push(' ');
+            line.push_str(&operands.join(", "));
+        }
+        if let Some(location) = location {
+            let _ = write!(
+                line,
+                "{:width$}; {}:{}",
+                "",
+                location.line,
+                location.column,
+                width = 44usize.saturating_sub(line.len()).max(1)
+            );
+        }
+        out.push_str(&line);
+        out.push('\n');
+    }
+}
+
+fn register(Reg(r): Reg) -> String {
+    format!("r{r}")
+}
+
+fn operand_text(code: &Code, function: &Function, pc: usize, operand: Operand) -> String {
+    match operand {
+        Operand::Reg(r) => register(r),
+        Operand::Const(k) => match code.constant(function, k.0) {
+            Some(constant) => constant_text(code, constant),
+            None => format!("k{}?", k.0),
+        },
+        Operand::Int(value) => value.to_string(),
+        Operand::Bool(value) => value.to_string(),
+        Operand::Jump(off) => format!("-> {}", pc as i64 + 1 + i64::from(off.0)),
+        Operand::Function(f) => match code.functions.get(f.0 as usize) {
+            Some(callee) => format!("f{} {}", f.0, callee.name),
+            None => format!("f{}?", f.0),
+        },
+        Operand::Global(g) => match code.globals.get(g.0 as usize) {
+            Some(global) => format!("g{} {}", g.0, global.name),
+            None => format!("g{}?", g.0),
+        },
+        Operand::Tag(t) => code
+            .layouts
+            .get(usize::from(t.0))
+            .map_or(format!("t{}?", t.0), |l| l.name.clone()),
+        Operand::Field(f) => code
+            .fields
+            .get(usize::from(f.0))
+            .map_or(format!("field{}?", f.0), |n| format!(".{n}")),
+        Operand::Hint(h) => format!("#{}", h.0),
+        Operand::Site(s) => match code.site(function, s.0) {
+            Some(site) => format!("site {}:{}", site.line, site.column),
+            None => format!("site{}?", s.0),
+        },
+        Operand::Native(n) => code
+            .natives
+            .get(usize::from(n.0))
+            .map_or(format!("native{}?", n.0), |name| format!("native {name}")),
+        Operand::Requirement(r) => code
+            .requirements
+            .get(usize::from(r.0))
+            .map_or(format!("req{}?", r.0), |d| format!("required {}", d.name)),
+        Operand::Hook(h) => code
+            .hooks
+            .get(usize::from(h.0))
+            .map_or(format!("hook{}?", h.0), |t| t.name.clone()),
+        Operand::Count(c) => c.0.to_string(),
+        Operand::Capture(c) => format!("capture {}", c.0),
+        Operand::Width(w) => w.name().to_string(),
+        Operand::Cmp(op) => op.name().to_string(),
+        Operand::Kind(kind) => kind.name().to_string(),
+    }
+}
+
+fn constant_text(code: &Code, constant: &Constant) -> String {
+    match constant {
+        Constant::Int(value) => value.to_string(),
+        Constant::Wide(value) => value.to_string(),
+        Constant::Float(value) => format!("{value:?}"),
+        Constant::Decimal(value) => format!("{value}d"),
+        Constant::Str(text) => format!("{text:?}"),
+        Constant::Type(ty) => format!("type {}", type_text(code, ty)),
+    }
+}
+
+fn type_text(code: &Code, ty: &TypeDesc) -> String {
+    match ty {
+        TypeDesc::Null => "null".to_string(),
+        TypeDesc::Bool => "boolean".to_string(),
+        TypeDesc::Int(w) | TypeDesc::Float(w) => w.name().to_string(),
+        TypeDesc::Decimal => "decimal".to_string(),
+        TypeDesc::String => "string".to_string(),
+        TypeDesc::StrLiteral(text) => format!("{text:?}"),
+        TypeDesc::IntLiteral(value) => value.to_string(),
+        TypeDesc::BoolLiteral(value) => value.to_string(),
+        TypeDesc::Array(item) => format!("{}[]", type_text(code, item)),
+        TypeDesc::Tuple(items) => format!(
+            "[{}]",
+            items
+                .iter()
+                .map(|t| type_text(code, t))
+                .collect::<Vec<_>>()
+                .join(", ")
+        ),
+        TypeDesc::Record { tag, .. } => code
+            .layouts
+            .get(usize::from(tag.0))
+            .map_or("?".to_string(), |l| l.name.clone()),
+        TypeDesc::Union(members) => members
+            .iter()
+            .map(|t| type_text(code, t))
+            .collect::<Vec<_>>()
+            .join(" | "),
+        TypeDesc::Map(k, v) => format!("Map<{}, {}>", type_text(code, k), type_text(code, v)),
+        TypeDesc::Set(item) => format!("Set<{}>", type_text(code, item)),
+        TypeDesc::Other(text) => text.clone(),
+    }
+}

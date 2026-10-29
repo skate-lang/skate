@@ -1,0 +1,270 @@
+//! A compiled program: functions with their instructions, and the tables
+//! their operands index (constants, layouts, field names, natives, trace
+//! sites, dispatch tables, globals).
+
+use std::ops::Range;
+
+use crate::op::{FieldId, FunctionId, Op, Tag};
+
+#[derive(Debug, Default, Clone)]
+pub struct Code {
+    pub functions: Vec<Function>,
+    /// Every function's constants; each function has a window.
+    pub constants: Vec<Constant>,
+    /// Record layouts by tag: named record types first, then anonymous
+    /// shapes.
+    pub layouts: Vec<Layout>,
+    /// Field names by `FieldId`.
+    pub fields: Vec<String>,
+    /// Native functions by `NativeId`: the standard library's `native`
+    /// declarations and the language's own (`map_from_pairs`, …).
+    pub natives: Vec<String>,
+    /// Every function's trace sites; each function has a window.
+    pub sites: Vec<Location>,
+    /// For each requirement called on an abstract type: the function
+    /// providing it, by the receiver's tag.
+    pub requirements: Vec<Dispatch>,
+    /// For each hook called on values of a type variable: the function
+    /// for each operand type, by tag (built-in types use the language's
+    /// own operations).
+    pub hooks: Vec<HookTable>,
+    pub globals: Vec<Global>,
+    /// File names, for locations.
+    pub files: Vec<String>,
+    /// The standard error types the language's own operations fail with.
+    pub errors: KnownErrors,
+}
+
+#[derive(Debug, Clone)]
+pub struct Function {
+    /// The constant's name, or the enclosing one's with an ordinal for a
+    /// lambda (`main#1`); an instance of a function taking types adds
+    /// them (`decode<User>`).
+    pub name: String,
+    pub file: u32,
+    pub params: u16,
+    pub captures: u16,
+    pub frame_size: u16,
+    /// Declared `(self: mutable T, …)`: a call also gets back the final
+    /// `self`, in the register after the result.
+    pub mutable_self: bool,
+    pub ops: Vec<Op>,
+    /// The source location of the instructions from each `pc` on.
+    pub source_map: Vec<(u32, Location)>,
+    /// This function's window of `Code::constants`.
+    pub consts: Range<u32>,
+    /// This function's window of `Code::sites`.
+    pub sites: Range<u32>,
+    /// A native function's id: `ops` is empty.
+    pub native: Option<u16>,
+    /// The body uses something the compiler can't run yet, or had errors:
+    /// it consists of one `Unreachable`.
+    pub not_compiled: bool,
+    /// Names of the registers that hold locals, for the disassembler.
+    pub register_names: Vec<String>,
+}
+
+/// A source location.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Location {
+    pub file: u32,
+    pub line: u32,
+    pub column: u32,
+    /// The function the location is in.
+    pub function: String,
+}
+
+#[derive(Debug, Clone)]
+pub struct Layout {
+    pub name: String,
+    /// Declared order for a named type, name order for a shape.
+    pub fields: Vec<FieldId>,
+    /// Itself and the types it extends, directly or not.
+    pub ancestors: Vec<Tag>,
+    /// A named record type, rather than an anonymous shape.
+    pub named: bool,
+}
+
+#[derive(Debug, Clone)]
+pub struct Dispatch {
+    pub name: String,
+    pub table: Vec<(Tag, FunctionId)>,
+}
+
+#[derive(Debug, Clone)]
+pub struct HookTable {
+    pub name: String,
+    /// For each operand type (all operands have the variable's type).
+    pub table: Vec<(Tag, FunctionId)>,
+}
+
+#[derive(Debug, Clone)]
+pub struct Global {
+    pub name: String,
+    /// Computes the value, once per program load.
+    pub init: FunctionId,
+}
+
+#[derive(Debug, Default, Clone, Copy)]
+pub struct KnownErrors {
+    pub out_of_range: Option<Tag>,
+    pub missing_key: Option<Tag>,
+    pub index_out_of_range: Option<Tag>,
+}
+
+/// A value in the constant pool.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Constant {
+    Int(i64),
+    /// An `s128`, or a `u128` (as bits).
+    Wide(i128),
+    Float(f64),
+    Decimal(DecimalBits),
+    Str(String),
+    /// A type passed as an argument (`db.one(User, query)`), for the
+    /// natives that decode into it.
+    Type(TypeDesc),
+}
+
+/// A `decimal` as a 96-bit coefficient and a scale (0 to 28): the
+/// value is `coefficient / 10^scale`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DecimalBits {
+    pub lo: u32,
+    pub mid: u32,
+    pub hi: u32,
+    pub scale: u8,
+    pub negative: bool,
+}
+
+impl DecimalBits {
+    pub const MAX_SCALE: u8 = 28;
+
+    /// A literal as written (`1.20`, `-3`, `1_000.5`), keeping its scale;
+    /// `None` when it doesn't fit 96 bits and 28 decimal places.
+    pub fn parse(text: &str) -> Option<DecimalBits> {
+        let (negative, digits) = match text.strip_prefix('-') {
+            Some(rest) => (true, rest.trim_start()),
+            None => (false, text),
+        };
+        let mut coefficient: u128 = 0;
+        let mut scale: u32 = 0;
+        let mut fraction = false;
+        for c in digits.chars() {
+            match c {
+                '_' => {}
+                '.' if !fraction => fraction = true,
+                '0'..='9' => {
+                    coefficient = coefficient
+                        .checked_mul(10)?
+                        .checked_add(c as u128 - '0' as u128)?;
+                    if fraction {
+                        scale += 1;
+                    }
+                }
+                _ => return None,
+            }
+        }
+        if coefficient >> 96 != 0 || scale > u32::from(Self::MAX_SCALE) {
+            return None;
+        }
+        Some(DecimalBits {
+            lo: coefficient as u32,
+            mid: (coefficient >> 32) as u32,
+            hi: (coefficient >> 64) as u32,
+            scale: scale as u8,
+            negative,
+        })
+    }
+
+    pub fn coefficient(self) -> u128 {
+        u128::from(self.lo) | (u128::from(self.mid) << 32) | (u128::from(self.hi) << 64)
+    }
+}
+
+impl std::fmt::Display for DecimalBits {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let digits = self.coefficient().to_string();
+        let scale = usize::from(self.scale);
+        let digits = if digits.len() <= scale {
+            format!("{}{digits}", "0".repeat(scale + 1 - digits.len()))
+        } else {
+            digits
+        };
+        let (whole, fraction) = digits.split_at(digits.len() - scale);
+        let sign = if self.negative { "-" } else { "" };
+        if fraction.is_empty() {
+            write!(f, "{sign}{whole}")
+        } else {
+            write!(f, "{sign}{whole}.{fraction}")
+        }
+    }
+}
+
+/// A type as natives see it: enough to decode data into it and to name
+/// it in messages.
+#[derive(Debug, Clone, PartialEq)]
+pub enum TypeDesc {
+    Null,
+    Bool,
+    Int(crate::op::Width),
+    Float(crate::op::Width),
+    Decimal,
+    String,
+    StrLiteral(String),
+    IntLiteral(i128),
+    BoolLiteral(bool),
+    Array(Box<TypeDesc>),
+    Tuple(Vec<TypeDesc>),
+    /// A record type or shape, by layout; its fields' types follow.
+    Record {
+        tag: Tag,
+        fields: Vec<TypeDesc>,
+    },
+    Union(Vec<TypeDesc>),
+    Map(Box<TypeDesc>, Box<TypeDesc>),
+    Set(Box<TypeDesc>),
+    /// Anything else (functions, handles): written as the checker
+    /// writes it; natives that decode reject it.
+    Other(String),
+}
+
+impl Code {
+    pub fn function(&self, id: FunctionId) -> &Function {
+        &self.functions[id.0 as usize]
+    }
+
+    /// A function's constant by its operand.
+    pub fn constant(&self, function: &Function, k: u16) -> Option<&Constant> {
+        let index = function.consts.start + u32::from(k);
+        (index < function.consts.end).then(|| &self.constants[index as usize])
+    }
+
+    /// A function's trace site by its operand.
+    pub fn site(&self, function: &Function, site: u16) -> Option<&Location> {
+        let index = function.sites.start + u32::from(site);
+        (index < function.sites.end).then(|| &self.sites[index as usize])
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn decimals_keep_their_scale() {
+        for text in [
+            "1.20",
+            "-3",
+            "0.05",
+            "1_000.5",
+            "0",
+            "79228162514264337593543950335",
+        ] {
+            let parsed = DecimalBits::parse(text).expect("fits");
+            assert_eq!(parsed.to_string(), text.replace('_', ""));
+        }
+        assert!(DecimalBits::parse("79228162514264337593543950336").is_none());
+        assert!(DecimalBits::parse("0.12345678901234567890123456789").is_none());
+    }
+}

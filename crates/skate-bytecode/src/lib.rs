@@ -1,0 +1,19 @@
+//! The bytecode shared by the compiler and the VM: the instruction set
+//! ([`Op`]), a compiled program ([`Code`]), its constants, a
+//! disassembler and a verifier.
+
+mod code;
+mod disasm;
+mod op;
+mod verify;
+
+pub use code::{
+    Code, Constant, DecimalBits, Dispatch, Function, Global, HookTable, KnownErrors, Layout,
+    Location, TypeDesc,
+};
+pub use disasm::{disassemble, disassemble_files};
+pub use op::{
+    Capture, CmpOp, Count, FieldId, FunctionId, GlobalId, Hint, HookId, Kind, Konst, NativeId, Off,
+    Op, Operand, Reg, RequirementId, Site, Tag, Width,
+};
+pub use verify::{VerifyError, verify};
