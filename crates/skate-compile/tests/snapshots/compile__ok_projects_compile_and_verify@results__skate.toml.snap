@@ -117,25 +117,33 @@ fn f20 translated (src/index.sk8) params=1 captures=0 frame=8
    11  Move r2, r1
    12  Return r2
 
-fn f21 describe (src/index.sk8) params=1 captures=0 frame=9
+fn f21 describe (src/index.sk8) params=1 captures=0 frame=13
     ; r0=id r1=matched r2=user r3=missing
     0  Move r5, r0                          ; 40:58
     1  Call r5, f15 find                    ; 40:53
     2  Move r1, r5
-    3  IsTag r6, r1, User                   ; 40:46
-    4  JumpIfFalse r6, -> 8
-    5  Move r2, r1
-    6  GetField r4, r2, .name, #1           ; 41:19
-    7  Jump -> 16                           ; 40:46
-    8  IsTag r7, r1, NotFound
-    9  JumpIfFalse r7, -> 15
-   10  Move r3, r1
-   11  Move r8, r3                          ; 42:26
-   12  Call r8, f13 message
-   13  Move r4, r8
-   14  Jump -> 16                           ; 40:46
-   15  Unreachable
-   16  Return r4
+    3  IsFailure r7, r1                     ; 40:46
+    4  LoadBool r6, false
+    5  JumpIfTrue r7, -> 8
+    6  UnwrapOk r8, r1
+    7  IsTag r6, r8, User
+    8  JumpIfFalse r6, -> 12
+    9  UnwrapOk r2, r1
+   10  GetField r4, r2, .name, #1           ; 41:19
+   11  Jump -> 24                           ; 40:46
+   12  IsFailure r10, r1
+   13  LoadBool r9, false
+   14  JumpIfFalse r10, -> 17
+   15  UnwrapFailure r11, r1
+   16  IsTag r9, r11, NotFound
+   17  JumpIfFalse r9, -> 23
+   18  UnwrapFailure r3, r1
+   19  Move r12, r3                         ; 42:26
+   20  Call r12, f13 message
+   21  Move r4, r12
+   22  Jump -> 24                           ; 40:46
+   23  Unreachable
+   24  Return r4
 
 fn f22 loop (src/index.sk8) params=1 captures=0 frame=6
     ; r0=ids r1=count r2=result r3=user

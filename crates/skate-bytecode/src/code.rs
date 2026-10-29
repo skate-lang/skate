@@ -105,6 +105,10 @@ pub struct Global {
     pub name: String,
     /// Computes the value, once per program load.
     pub init: FunctionId,
+    /// The constant's type is a `Result`, so a failure is its value;
+    /// otherwise a failure from the initialiser (a top-level `try`)
+    /// stops the load.
+    pub result: bool,
 }
 
 #[derive(Debug, Default, Clone, Copy)]

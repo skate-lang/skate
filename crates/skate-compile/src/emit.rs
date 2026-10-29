@@ -584,7 +584,60 @@ impl Emitter<'_, '_> {
                 self.result(base, d);
             }
             ExprKind::PrimOp(op, args) => self.prim_op(*op, args, expr.ty, d),
-            ExprKind::Coerce(value) | ExprKind::Downcast(value) => self.expr_into(value, d),
+            ExprKind::Coerce(value) => self.expr_into(value, d),
+            // From a `Result` to one of its sides: unwrap that side.
+            ExprKind::Downcast(value) => match self.result_side(value.ty, expr.ty) {
+                Some(error_side) => {
+                    let a = self.operand(value);
+                    if error_side {
+                        self.push(Op::UnwrapFailure { d, a });
+                    } else {
+                        self.push(Op::UnwrapOk { d, a });
+                    }
+                }
+                None => self.expr_into(value, d),
+            },
+            ExprKind::TypeTest(value, test) if self.test_side(value.ty, test).is_some() => {
+                let error_side = self.test_side(value.ty, test) == Some(true);
+                let a = self.operand(value);
+                // A failure is never a success value, and vice versa.
+                let failed = self.temp();
+                self.push(Op::IsFailure { d: failed, a });
+                let skip = if error_side {
+                    Op::JumpIfFalse {
+                        r: failed,
+                        off: Off(0),
+                    }
+                } else {
+                    Op::JumpIfTrue {
+                        r: failed,
+                        off: Off(0),
+                    }
+                };
+                self.push(Op::LoadBool { d, value: false });
+                let to_end = self.jump(skip);
+                let side = self.temp();
+                if error_side {
+                    self.push(Op::UnwrapFailure { d: side, a });
+                } else {
+                    self.push(Op::UnwrapOk { d: side, a });
+                }
+                let op = match test {
+                    Test::Tag(decl) => Op::IsTag {
+                        d,
+                        a: side,
+                        t: tag(*decl),
+                    },
+                    Test::Null => Op::IsNull { d, a: side },
+                    Test::Kind(ty) => Op::IsKind {
+                        d,
+                        a: side,
+                        kind: self.kind(*ty),
+                    },
+                };
+                self.push(op);
+                self.patch(to_end);
+            }
             ExprKind::If(cond, then, otherwise) => {
                 let r = self.operand(cond);
                 let to_else = self.jump(Op::JumpIfFalse { r, off: Off(0) });
@@ -829,6 +882,32 @@ impl Emitter<'_, '_> {
             TypeKind::Text(_) | TypeKind::Literal(Lit::String(_)) => Num::Str,
             _ => Num::Other,
         }
+    }
+
+    /// For a value of a `Result` type: whether `target` is its error
+    /// side (`Some(true)`) or its success side (`Some(false)`).
+    fn result_side(&mut self, result: TypeId, target: TypeId) -> Option<bool> {
+        let TypeKind::Result(_, error) = *self.c.types.kind(result) else {
+            return None;
+        };
+        Some(self.c.types.fits(target, error) && !self.c.types.is_error(target))
+    }
+
+    /// For a type test on a value of a `Result` type: which side it
+    /// tests.
+    fn test_side(&mut self, result: TypeId, test: &Test) -> Option<bool> {
+        let TypeKind::Result(_, error) = *self.c.types.kind(result) else {
+            return None;
+        };
+        Some(match test {
+            Test::Tag(decl) => self
+                .c
+                .types
+                .members(error)
+                .iter()
+                .any(|&m| matches!(self.c.types.kind(m), TypeKind::Named(d, _) if self.c.types.decl(*d).ancestors.contains(decl) || self.c.types.decl(*decl).ancestors.contains(d))),
+            _ => false,
+        })
     }
 
     fn width(&self, ty: TypeId) -> Option<Width> {

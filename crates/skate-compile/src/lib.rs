@@ -111,6 +111,7 @@ impl<'a> Compiler<'a> {
             self.code.globals.push(Global {
                 name: global.name.clone(),
                 init,
+                result: matches!(self.types.kind(global.ty), TypeKind::Result(..)),
             });
         }
         let module = self.module;
