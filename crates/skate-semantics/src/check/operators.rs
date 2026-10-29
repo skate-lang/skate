@@ -458,3 +458,35 @@ impl Checker<'_> {
             ));
     }
 }
+
+impl Checker<'_> {
+    /// The operator hooks a `CallHook` can reach: those whose operands
+    /// are all one record type.
+    pub(super) fn fill_operator_hooks(&mut self) {
+        let mut table = Vec::new();
+        for (name, operators) in &self.hooks.operators {
+            for op in operators {
+                let decls: Vec<_> = op
+                    .operands
+                    .iter()
+                    .map(|&t| match self.sig.types.kind(t) {
+                        TypeKind::Named(decl, _) => Some(*decl),
+                        _ => None,
+                    })
+                    .collect();
+                if let Some(Some(decl)) = decls.first()
+                    && decls.iter().all(|d| *d == Some(*decl))
+                    && let Some(&function) = self.functions.get(&op.def)
+                {
+                    table.push(crate::ir::OperatorHook {
+                        name: name.clone(),
+                        decl: *decl,
+                        function,
+                    });
+                }
+            }
+        }
+        table.sort_by(|a, b| (&a.name, a.decl).cmp(&(&b.name, b.decl)));
+        self.module.operator_hooks = table;
+    }
+}

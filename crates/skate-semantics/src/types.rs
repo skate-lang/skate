@@ -211,7 +211,7 @@ pub struct Requirement {
 }
 
 /// The interner and the named types' declarations of one analysis.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Types {
     kinds: Vec<TypeKind>,
     ids: HashMap<TypeKind, TypeId>,

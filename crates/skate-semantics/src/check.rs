@@ -174,6 +174,7 @@ pub(crate) fn check(
         }
     }
     checker.fill_dispatch();
+    checker.fill_operator_hooks();
     // Globals are created once their initialiser is checked, after the
     // values it reads: creation order is evaluation order.
     Checked {

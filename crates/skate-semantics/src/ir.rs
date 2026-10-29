@@ -39,6 +39,16 @@ pub struct Module {
     /// Required `self` functions called on abstract types: for each, the
     /// function that provides it for every concrete type that has it.
     pub dispatch: Vec<Dispatch>,
+    /// Operator hooks whose operands are all one record type: what a
+    /// `CallHook` on values of that type runs.
+    pub operator_hooks: Vec<OperatorHook>,
+}
+
+#[derive(Debug)]
+pub struct OperatorHook {
+    pub name: String,
+    pub decl: TypeDeclId,
+    pub function: FunctionId,
 }
 
 /// One requirement's dispatch table.
