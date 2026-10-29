@@ -30,6 +30,7 @@ fn statement_kind(p: &mut Parser<'_>) {
         IMPORT_KW => import_decl(p),
         TYPE_KW => type_decl(p, None),
         CONSTANT_KW | MUTABLE_KW => binding_decl(p, None),
+        IDENT if at_property(p) => binding_decl(p, None),
         EXPORT_KW => export(p),
         IF_KW => if_stmt(p),
         FOR_KW => for_stmt(p),
@@ -110,6 +111,7 @@ fn export(p: &mut Parser<'_>) {
     match p.current() {
         TYPE_KW => type_decl(p, export),
         CONSTANT_KW | MUTABLE_KW => binding_decl(p, export),
+        IDENT if at_property(p) => binding_decl(p, export),
         // `export const x = …`: the habit is explained, and the
         // declaration stays exported.
         IDENT if habit_declaration(p, &mut export) => {}
@@ -131,7 +133,7 @@ fn export(p: &mut Parser<'_>) {
                         "`export` must be followed by a declaration, found {}",
                         p.describe_current()
                     ),
-                    "Only `constant`, `mutable` and `type` declarations can be exported.",
+                    "Only `constant`, `mutable`, `property` and `type` declarations can be exported.",
                 ),
             };
             p.error(
@@ -139,7 +141,7 @@ fn export(p: &mut Parser<'_>) {
                     "E0107",
                     message,
                     p.current_range(),
-                    "expected `constant`, `mutable` or `type`",
+                    "expected `constant`, `mutable`, `property` or `type`",
                 )
                 .note(note),
             );
@@ -719,9 +721,15 @@ fn type_decl(p: &mut Parser<'_>, export: Option<crate::parser::Marker>) {
     m.complete(p, TYPE_DECL);
 }
 
+/// `property name = …`: `property` is a keyword only here, so it stays
+/// usable as a name (`listing.property`).
+fn at_property(p: &Parser<'_>) -> bool {
+    p.nth_text(0) == "property" && (p.nth(1) == IDENT || p.nth(1).is_keyword()) && p.nth(2) == EQ
+}
+
 fn binding_decl(p: &mut Parser<'_>, export: Option<crate::parser::Marker>) {
     let m = export.unwrap_or_else(|| p.start());
-    p.bump_any(); // `constant` or `mutable`
+    p.bump_any(); // `constant`, `mutable` or `property`
     binding_decl_after_keyword(p, m);
 }
 
