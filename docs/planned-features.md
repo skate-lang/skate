@@ -23,6 +23,14 @@ language as currently designed; this file lists what comes after it.
   middleware (for example, authentication producing a context with a
   `user`), and sessions (the current direction: read-only unless a route
   declares that it writes them).
+- **Cookies**, designed with sessions, in `@skate.http`: `request.cookies`
+  (a `Map`, parsed like `query`), `response.setCookie(name, value, …)` and
+  `deleteCookie`, with secure defaults (`HttpOnly`, `Secure`,
+  `SameSite=Lax`, `Path=/`) that are switched off explicitly. Responses
+  first need a way to send a header more than once (several
+  `Set-Cookie` headers); `headers` is a `Map` today.
+- **URLs** (`@skate.http.url` or similar): parsing, validating and
+  building URLs, including query strings for redirects.
 - **Constrained types.** `type Percent = integer where (value >= 0 && value <= 100);`
   (see [`language.md`](language.md#constrained-types-later)).
 - **Long-lived connections and background jobs.** WebSockets and
