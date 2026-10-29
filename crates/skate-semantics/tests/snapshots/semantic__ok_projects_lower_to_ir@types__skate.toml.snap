@@ -3,13 +3,13 @@ source: crates/skate-semantics/tests/semantic.rs
 expression: ir
 input_file: corpus/semantic/ok/types/skate.toml
 ---
-global g0 limit: u8 = f116
-global g1 ratio: decimal = f117
-global g2 pi: float = f118
-global g3 names: string[] = f119
-global g4 empty: string[] = f120
-global g5 greeting: string = f121
-global g6 origin: Point = f125
+global g2 limit: u8 = f118
+global g3 ratio: decimal = f119
+global g4 pi: float = f120
+global g5 names: string[] = f121
+global g6 empty: string[] = f122
+global g7 greeting: string = f123
+global g8 origin: Point = f127
 
 dispatch r0 Error.message: SimpleError => f20, OutOfRange => f21, MissingKey => f22, IndexOutOfRange => f23, InvalidNumber => f24, ConfigurationError => f25, ConnectError => f26, DecodeError => f27, UnsupportedMediaType => f28, InvalidJson => f37, QueryError => f72, RowCountError => f73
 
@@ -67,15 +67,15 @@ fn f110 summary(admin%0: Admin): string {
     let big%5: string = if(greater(admin%0.level#4, 3: u8), "big", "small")
     let also%9: string = {
         let arg0%6: User = user%1
-        let arg1%7: string = call f122(arg0%6)
+        let arg1%7: string = call f124(arg0%6)
         let arg2%8: string = "!"
         call f104(arg0%6, arg1%7, arg2%8)
     }
-    let doubled%10: integer = call f107(id%3, closure f123 [])
-    let tripled%11: integer = call f107(3: integer, closure f124 [])
-    let top%12: string | null = call f106(g3)
+    let doubled%10: integer = call f107(id%3, closure f125 [])
+    let tripled%11: integer = call f107(3: integer, closure f126 [])
+    let top%12: string | null = call f106(g5)
     let point%13: Point = Point { 1.5: float, 2.0: float }
-    let far%14: float = call f114(point%13, g6)
+    let far%14: float = call f114(point%13, g8)
     return fullName%4
 }
 
@@ -104,42 +104,42 @@ fn f115 scale(circle%0: Circle, factor%1: float): Circle {
     return Circle { circle%0.name#0, circle%0.center#1, multiply(circle%0.radius#2, factor%1) }
 }
 
-fn f116 limit(): u8 {
+fn f118 limit(): u8 {
     return 200: u8
 }
 
-fn f117 ratio(): decimal {
+fn f119 ratio(): decimal {
     return divide(7: integer, 2: integer)
 }
 
-fn f118 pi(): float {
+fn f120 pi(): float {
     return 3.14159: float
 }
 
-fn f119 names(): string[] {
+fn f121 names(): string[] {
     return ["ann", "bob"]: string[]
 }
 
-fn f120 empty(): string[] {
+fn f122 empty(): string[] {
     return []: string[]
 }
 
-fn f121 greeting(): string {
+fn f123 greeting(): string {
     return "hello"
 }
 
-fn f122 label#default.prefix(user%0: User): string {
+fn f124 label#default.prefix(user%0: User): string {
     return "user"
 }
 
-fn f123 summary#1(n%0: integer): integer {
+fn f125 summary#1(n%0: integer): integer {
     return multiply(n%0, 2: integer)
 }
 
-fn f124 summary#2(n%0: integer): integer {
+fn f126 summary#2(n%0: integer): integer {
     return multiply(n%0, 3: integer)
 }
 
-fn f125 origin(): Point {
+fn f127 origin(): Point {
     return Point { 0.0: float, 0.0: float }
 }

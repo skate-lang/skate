@@ -3,7 +3,7 @@ source: crates/skate-semantics/tests/semantic.rs
 expression: ir
 input_file: corpus/semantic/ok/results/skate.toml
 ---
-global g0 settings: User = f117
+global g2 settings: User = f119
 
 dispatch r0 Error.message: SimpleError => f20, OutOfRange => f21, MissingKey => f22, IndexOutOfRange => f23, InvalidNumber => f24, ConfigurationError => f25, ConnectError => f26, DecodeError => f27, UnsupportedMediaType => f28, InvalidJson => f37, QueryError => f72, RowCountError => f73, NotFound => f103, Invalid => f104
 
@@ -18,7 +18,7 @@ fn f104 message(self%0: Invalid): string {
 fn f105 find(id%0: integer): Result<User, NotFound> {
     if less(id%0, 0: integer) {
         {
-            return failure(NotFound { id%0 }) @s4
+            return failure(NotFound { id%0 }) @s8
             null
         }
     }
@@ -28,7 +28,7 @@ fn f105 find(id%0: integer): Result<User, NotFound> {
 fn f106 check(user%0: User): Result<User, Invalid> {
     if equal(user%0.name#1, "") {
         {
-            return failure(Invalid { "name" }) @s20
+            return failure(Invalid { "name" }) @s24
             null
         }
     }
@@ -39,14 +39,14 @@ fn f107 load(id%0: integer): Result<User, NotFound | Invalid> {
     let user%2: User = {
         let result%1: Result<User, NotFound> = call f105(id%0)
         if is_failure(result%1) {
-            return propagate(result%1) @s27
+            return propagate(result%1) @s31
         }
         unwrap_ok(result%1)
     }
     let checked%4: User = {
         let result%3: Result<User, Invalid> = call f106(user%2)
         if is_failure(result%3) {
-            return propagate(result%3) @s31
+            return propagate(result%3) @s35
         }
         unwrap_ok(result%3)
     }
@@ -67,14 +67,14 @@ fn f108 name(id%0: integer): string {
 fn f109 fallback(id%0: integer): User {
     return {
         let result%1: Result<User, NotFound> = call f105(id%0)
-        if(is_failure(result%1), call_value closure f115 [](unwrap_failure(result%1)), unwrap_ok(result%1))
+        if(is_failure(result%1), call_value closure f117 [](unwrap_failure(result%1)), unwrap_ok(result%1))
     }
 }
 
 fn f110 translated(id%0: integer): Result<User, Invalid> {
     return {
         let result%1: Result<User, NotFound> = call f105(id%0)
-        if(is_failure(result%1), coerce(continue_trace(call_value closure f116 [](unwrap_failure(result%1)), from: result%1) to Result<User, Invalid>), coerce(result%1 to Result<User, Invalid>))
+        if(is_failure(result%1), coerce(continue_trace(call_value closure f118 [](unwrap_failure(result%1)), from: result%1) to Result<User, Invalid>), coerce(result%1 to Result<User, Invalid>))
     }
 }
 
@@ -118,22 +118,22 @@ fn f113 panicking(id%0: integer): User {
 }
 
 fn f114 simple(): Result<integer, SimpleError> {
-    return failure(SimpleError { "nope" }) @s88
+    return failure(SimpleError { "nope" }) @s92
 }
 
-fn f115 fallback#1(error%0: NotFound): User {
+fn f117 fallback#1(error%0: NotFound): User {
     return User { 0: integer, "guest" }
 }
 
-fn f116 translated#1(error%0: NotFound): Result<never, Invalid> {
-    return failure(Invalid { "id" }) @s54
+fn f118 translated#1(error%0: NotFound): Result<never, Invalid> {
+    return failure(Invalid { "id" }) @s58
 }
 
-fn f117 settings(): User {
+fn f119 settings(): User {
     return {
         let result%0: Result<User, NotFound> = call f105(1: integer)
         if is_failure(result%0) {
-            return propagate(result%0) @s94
+            return propagate(result%0) @s98
         }
         unwrap_ok(result%0)
     }

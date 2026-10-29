@@ -201,7 +201,7 @@ pub(crate) fn check(
     for (id, def) in &defs {
         let std = program.info(def.file).is_std;
         if checker.functions.contains_key(id) {
-            checker.check_function(*id, def, std);
+            checker.check_function(*id, def);
         } else if matches!(def.kind, DefKind::Value | DefKind::Associated { .. }) && !std {
             checker.global_type(*id);
         }
@@ -267,7 +267,7 @@ impl Checker<'_> {
 
     // ---- functions and globals ----
 
-    fn check_function(&mut self, id: DefId, def: &crate::Def, std: bool) {
+    fn check_function(&mut self, id: DefId, def: &crate::Def) {
         let Some(decl) = self.decl(def) else {
             return;
         };
@@ -295,9 +295,6 @@ impl Checker<'_> {
                     mutable: i == 0 && mutable_self,
                 });
             }
-            return;
-        }
-        if std {
             return;
         }
         let signature = self.sig.functions[&id].clone();

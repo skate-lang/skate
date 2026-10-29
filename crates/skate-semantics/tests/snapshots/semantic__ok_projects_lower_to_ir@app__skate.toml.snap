@@ -3,24 +3,24 @@ source: crates/skate-semantics/tests/semantic.rs
 expression: ir
 input_file: corpus/semantic/ok/app/skate.toml
 ---
-global g0 routes: ((request: Request) => integer)[] = f112
-global g2 items: { hidden: boolean }[] = f114
-global g3 greeting: string = f115
-global g4 title: Html = f116
-global g5 internal: integer = f117
+global g2 routes: ((request: Request) => integer)[] = f114
+global g4 items: { hidden: boolean }[] = f116
+global g5 greeting: string = f117
+global g6 title: Html = f118
+global g7 internal: integer = f119
 
 dispatch r0 Error.message: SimpleError => f20, OutOfRange => f21, MissingKey => f22, IndexOutOfRange => f23, InvalidNumber => f24, ConfigurationError => f25, ConnectError => f26, DecodeError => f27, UnsupportedMediaType => f28, InvalidJson => f37, QueryError => f72, RowCountError => f73
 
 fn f103 main(request%0: Request, output%1: Output): void {
     let user%2: User = or_else(call f109(request%0.path#1), {
-        return call f35(output%1, call f33(g1))
+        return call f35(output%1, call f33(g3))
         null
     })
     call f35(output%1, call f33(call f106(user%2)))
 }
 
 fn f104 home(request%0: Request): integer {
-    return call f0(g0)
+    return call f0(g2)
 }
 
 fn f105 about(request%0: Request): integer {
@@ -47,7 +47,7 @@ fn f106 page(user%0: User): integer {
             return guest%4.visits#2
         }
     }
-    let items%5: { hidden: boolean }[] = g2
+    let items%5: { hidden: boolean }[] = g4
     let mutable index%6: integer = 0: integer
     loop {
         if greater_equal(index%6, length(items%5)) {
@@ -92,34 +92,34 @@ fn f111 User.anonymous(): User {
     return User { 0: integer, "" }
 }
 
-fn f112 routes(): ((request: Request) => integer)[] {
+fn f114 routes(): ((request: Request) => integer)[] {
     return [f104, f105]: ((request: Request) => integer)[]
 }
 
-fn f114 items(): { hidden: boolean }[] {
+fn f116 items(): { hidden: boolean }[] {
     return []: { hidden: boolean }[]
 }
 
-fn f115 greeting(): string {
+fn f117 greeting(): string {
     return "Hello"
 }
 
-fn f116 title(): Html {
-    return add(add("<h1>", escape(g3 @text)), "</h1>")
+fn f118 title(): Html {
+    return add(add("<h1>", escape(g5 @text)), "</h1>")
 }
 
-fn f117 internal(): integer {
+fn f119 internal(): integer {
     return 1: integer
 }
 
-fn f118 top level#1#1(): void {
+fn f120 top level#1#1(): void {
     call f100(call f109("/"), coerce(null to User | null))
 }
 
-fn f119 top level#1(): void {
-    call f98("finds nobody yet", closure f118 [])
+fn f121 top level#1(): void {
+    call f98("finds nobody yet", closure f120 [])
 }
 
-fn f120 top level(): void {
-    call f97("findUser", closure f119 [])
+fn f122 top level(): void {
+    call f97("findUser", closure f121 [])
 }

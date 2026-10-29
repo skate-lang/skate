@@ -3,7 +3,7 @@ source: crates/skate-semantics/tests/semantic.rs
 expression: ir
 input_file: corpus/semantic/ok/operators/skate.toml
 ---
-global g0 receipt: Text<{ amount: { @toString } }> = f122
+global g2 receipt: Text<{ amount: { @toString } }> = f124
 
 dispatch r0 Error.message: SimpleError => f20, OutOfRange => f21, MissingKey => f22, IndexOutOfRange => f23, InvalidNumber => f24, ConfigurationError => f25, ConnectError => f26, DecodeError => f27, UnsupportedMediaType => f28, InvalidJson => f37, QueryError => f72, RowCountError => f73
 
@@ -61,7 +61,7 @@ fn f111 leftover(amount%0: Money): Money {
 fn f112 printed(paid%0: Money): string {
     return {
         let values%1: { amount: Money } = record { paid%0 }
-        render(g0, amount: call f120(values%1.amount#0))
+        render(g2, amount: call f120(values%1.amount#0))
     }
 }
 
@@ -107,6 +107,6 @@ fn f121 @multiply(amount%0: Money, rate%1: Percent): Money {
     return Money { multiply(amount%0.cents#0, rate%1.points#0) }
 }
 
-fn f122 receipt(): Text<{ amount: { @toString } }> {
+fn f124 receipt(): Text<{ amount: { @toString } }> {
     return template("paid ", $amount)
 }

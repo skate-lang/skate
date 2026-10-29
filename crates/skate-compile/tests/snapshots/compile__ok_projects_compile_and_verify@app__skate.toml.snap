@@ -3,11 +3,11 @@ source: crates/skate-compile/tests/compile.rs
 expression: "skate_bytecode::disassemble_files(&code, &keep)"
 input_file: corpus/semantic/ok/app/skate.toml
 ---
-global g0 routes = f112
-global g2 items = f114
-global g3 greeting = f115
-global g4 title = f116
-global g5 internal = f117
+global g2 routes = f114
+global g4 items = f116
+global g5 greeting = f117
+global g6 title = f118
+global g7 internal = f119
 
 fn f103 main (src/index.sk8) params=2 captures=0 frame=9
     ; r0=request r1=output r2=user
@@ -17,7 +17,7 @@ fn f103 main (src/index.sk8) params=2 captures=0 frame=9
     3  IsNull r4, r2
     4  JumpIfFalse r4, -> 13
     5  Move r6, r1                          ; 10:52
-    6  LoadGlobal r8, g1 Status.notFound    ; 10:80
+    6  LoadGlobal r8, g3 Status.notFound    ; 10:80
     7  Call r8, f33 Response.status         ; 10:64
     8  Move r7, r8
     9  Call r6, f35 send                    ; 10:52
@@ -36,7 +36,7 @@ fn f103 main (src/index.sk8) params=2 captures=0 frame=9
 
 fn f104 home (src/index.sk8) params=1 captures=0 frame=3
     ; r0=request
-    0  LoadGlobal r2, g0 routes             ; 14:48
+    0  LoadGlobal r2, g2 routes             ; 14:48
     1  Call r2, f0 length
     2  Move r1, r2
     3  Return r1
@@ -69,7 +69,7 @@ fn f106 page (src/index.sk8) params=1 captures=0 frame=17
    16  JumpIfFalse r15, -> 19
    17  GetField r16, r4, .visits, #2        ; 22:16
    18  Return r16
-   19  LoadGlobal r5, g2 items              ; 24:27
+   19  LoadGlobal r5, g4 items              ; 24:27
    20  LoadInt r6, 0                        ; 24:5
    21  ArrayLen r15, r5
    22  CmpS64 r14, r6, r15, >=
@@ -144,34 +144,34 @@ fn f111 User.anonymous (src/lib/users.sk8) params=0 captures=0 frame=3
     2  MakeRecord r0, User, r1              ; 7:51
     3  Return r0
 
-fn f112 routes (src/index.sk8) params=0 captures=0 frame=3
+fn f114 routes (src/index.sk8) params=0 captures=0 frame=3
     0  MakeClosure r1, f104 home            ; 7:20
     1  MakeClosure r2, f105 about           ; 7:26
     2  MakeArray r0, r1, 2                  ; 7:19
     3  Return r0
 
-fn f114 items (src/index.sk8) params=0 captures=0 frame=2
+fn f116 items (src/index.sk8) params=0 captures=0 frame=2
     0  MakeArray r0, r1, 0                  ; 42:41
     1  Return r0
 
-fn f115 greeting (src/index.sk8) params=0 captures=0 frame=1
+fn f117 greeting (src/index.sk8) params=0 captures=0 frame=1
     0  LoadConst r0, "Hello"                ; 37:21
     1  Return r0
 
-fn f116 title (src/index.sk8) params=0 captures=0 frame=6
+fn f118 title (src/index.sk8) params=0 captures=0 frame=6
     0  LoadConst r2, "<h1>"                 ; 36:18
-    1  LoadGlobal r4, g3 greeting           ; 36:28
+    1  LoadGlobal r4, g5 greeting           ; 36:28
     2  Escape r3, r4, Text
     3  ConcatStr r1, r2, r3                 ; 36:18
     4  LoadConst r5, "</h1>"
     5  ConcatStr r0, r1, r5
     6  Return r0
 
-fn f117 internal (src/lib/users.sk8) params=0 captures=0 frame=1
+fn f119 internal (src/lib/users.sk8) params=0 captures=0 frame=1
     0  LoadInt r0, 1                        ; 9:21
     1  Return r0
 
-fn f118 top level#1#1 (src/users.test.sk8) params=0 captures=0 frame=4
+fn f120 top level#1#1 (src/users.test.sk8) params=0 captures=0 frame=4
     0  LoadConst r3, "/"                    ; 6:30
     1  Call r3, f109 findUser               ; 6:21
     2  Move r1, r3
@@ -180,17 +180,17 @@ fn f118 top level#1#1 (src/users.test.sk8) params=0 captures=0 frame=4
     5  Move r0, r1
     6  ReturnNull
 
-fn f119 top level#1 (src/users.test.sk8) params=0 captures=0 frame=4
+fn f121 top level#1 (src/users.test.sk8) params=0 captures=0 frame=4
     0  LoadConst r1, "finds nobody yet"     ; 5:8
-    1  MakeClosure r3, f118 top level#1#1   ; 5:28
+    1  MakeClosure r3, f120 top level#1#1   ; 5:28
     2  Move r2, r3
     3  Call r1, f98 it                      ; 5:5
     4  Move r0, r1
     5  ReturnNull
 
-fn f120 top level (src/users.test.sk8) params=0 captures=0 frame=4
+fn f122 top level (src/users.test.sk8) params=0 captures=0 frame=4
     0  LoadConst r1, "findUser"             ; 4:10
-    1  MakeClosure r3, f119 top level#1     ; 4:22
+    1  MakeClosure r3, f121 top level#1     ; 4:22
     2  Move r2, r3
     3  Call r1, f97 describe                ; 4:1
     4  Move r0, r1
