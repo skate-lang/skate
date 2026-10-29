@@ -166,28 +166,17 @@ impl Project {
         Ok(None)
     }
 
-    /// Reads a `skate.toml`. Recognised keys, all optional:
-    /// `[project] source = "src"` and `entrypoint = "index.sk8"`.
+    /// Reads a `skate.toml` for where the code is (`[project] source` and
+    /// `entrypoint`). Mistakes in the file are `skate_config::read`'s to
+    /// report; a setting with one keeps its default here.
     pub fn from_config(config: &Path) -> Result<Project, String> {
-        let text = std::fs::read_to_string(config)
-            .map_err(|error| format!("couldn't read {}: {error}", config.display()))?;
-        let table: toml::Table = text
-            .parse()
-            .map_err(|error| format!("{} isn't valid TOML: {error}", config.display()))?;
-        let project = table.get("project").and_then(|value| value.as_table());
-        let setting = |key: &str, default: &str| {
-            project
-                .and_then(|project| project.get(key))
-                .and_then(|value| value.as_str())
-                .unwrap_or(default)
-                .to_string()
-        };
+        let settings = skate_config::read(config)?.config.project;
         let root = config
             .parent()
             .expect("config has a directory")
             .to_path_buf();
-        let source_root = root.join(setting("source", "src"));
-        let entrypoint = source_root.join(setting("entrypoint", "index.sk8"));
+        let source_root = root.join(&settings.source);
+        let entrypoint = source_root.join(&settings.entrypoint);
         Ok(Project {
             root,
             source_root,

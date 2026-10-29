@@ -1,0 +1,57 @@
+---
+source: crates/skate-config/src/tests.rs
+expression: text
+---
+# skate.toml: a Skate project's settings.
+#
+# Every setting is optional: an empty file works. The values below,
+# commented out, are the defaults; uncomment a line to change it.
+
+# Where the project's code is.
+[project]
+
+# The directory of the project's .sk8 files, relative to this file.
+# Imports are resolved from it.
+# source = 'src'
+
+# The file `skate serve` starts from, relative to `source`. It exports
+# `main`.
+# entrypoint = 'index.sk8'
+
+# How `skate serve` listens and runs requests.
+[server]
+
+# Where to listen: a TCP address ('127.0.0.1:8080', '0.0.0.0:80',
+# '[::1]:8080'), or a Unix socket ('unix:/run/app.sock'). Run behind a
+# reverse proxy that handles TLS.
+# address = '127.0.0.1:8080'
+
+# How many requests run at once, each on its own worker thread: a number,
+# or { minimum = 2, maximum = 16 } to start with the minimum and add
+# workers while requests are waiting. The default is the number of CPU
+# cores.
+# workers = 4
+
+# Requests waiting for a worker:
+#   capacity: how many requests may wait for a worker. When the queue is
+#     full, a new request is answered at once with 503 Service Unavailable.
+#   wait: how long a request may wait for a worker. One that waited
+#     longer is answered with 503 without running.
+# queue = { capacity = 256, wait = '10s' }
+
+# On shutdown, how long to let running and waiting requests finish
+# before stopping anyway.
+# shutdown_timeout = '30s'
+
+# What one request may use. A request over a limit is stopped with an
+# error (500), or for the body refused (413).
+[limits]
+
+# Wall-clock time for running the request.
+# time = '30s'
+
+# Memory for the request's Skate values (not the whole process's).
+# memory = '128MB'
+
+# The largest request body accepted.
+# body = '8MB'

@@ -1,0 +1,178 @@
+---
+source: crates/skate-config/src/tests.rs
+expression: out
+---
+=== [server
+error[E0700]: skate.toml isn't valid TOML
+  ╭▸ skate.toml:1:8
+  │
+1 │ [server
+  │        ━ unclosed table, expected `]`
+  │
+  ├ note: `skate.toml` is TOML: `[section]` headings, then `name = value` lines, with text in quotes.
+  ╰ help: `skate config --example` prints a file with every setting
+
+
+=== [sever]
+error[E0701]: skate.toml has no section `[sever]`
+  ╭▸ skate.toml:1:2
+  │
+1 │ [sever]
+  │  ━━━━━ unknown section
+  │
+  ╰ note: The sections are `[project]`, `[server]`, `[limits]`.
+help: did you mean `server`?
+  ╭╴
+1 │ [server]
+  ╰╴   +
+
+
+=== [server]
+adress = '127.0.0.1:80'
+error[E0701]: `[server]` has no setting `adress`
+  ╭▸ skate.toml:2:1
+  │
+2 │ adress = '127.0.0.1:80'
+  │ ━━━━━━ unknown setting
+  │
+  ╰ note: The settings in `[server]` are `address`, `workers`, `queue`, `shutdown_timeout`.
+help: did you mean `address`?
+  ╭╴
+2 │ address = '127.0.0.1:80'
+  ╰╴  +
+
+
+=== [server]
+queue = { capacty = 10 }
+error[E0701]: `[server.queue]` has no setting `capacty`
+  ╭▸ skate.toml:2:11
+  │
+2 │ queue = { capacty = 10 }
+  │           ━━━━━━━ unknown setting
+  │
+  ╰ note: The settings in `[server.queue]` are `capacity`, `wait`.
+help: did you mean `capacity`?
+  ╭╴
+2 │ queue = { capacity = 10 }
+  ╰╴               +
+
+
+=== [limits]
+time = 30
+error[E0702]: `time` is a duration in quotes, such as `'30s'`
+  ╭▸ skate.toml:2:8
+  │
+2 │ time = 30
+  │        ━━ this is a whole number
+  │
+  ├ note: Durations and sizes are text with a unit (`'30s'`, `'128MB'`), so the unit is always written.
+  ╰ help: `skate config --example` shows every setting with its default
+
+
+=== [limits]
+memory = '128 MB'
+error[E0703]: ` MB` isn't a unit of size
+  ╭▸ skate.toml:2:10
+  │
+2 │ memory = '128 MB'
+  │          ━━━━━━━━ the value of `memory`
+  │
+  ╰ help: write a whole number and a unit (`B`, `KB`, `MB` or `GB`), such as `'128MB'`
+
+
+=== [limits]
+time = '30sec'
+error[E0703]: `sec` isn't a unit of time
+  ╭▸ skate.toml:2:8
+  │
+2 │ time = '30sec'
+  │        ━━━━━━━ the value of `time`
+  │
+  ╰ help: write a whole number and a unit (`ms`, `s`, `m` or `h`), such as `'30s'`
+
+
+=== [limits]
+body = '0B'
+error[E0703]: a size of zero leaves nothing
+  ╭▸ skate.toml:2:8
+  │
+2 │ body = '0B'
+  │        ━━━━ the value of `body`
+  │
+  ╰ help: write a whole number and a unit (`B`, `KB`, `MB` or `GB`), such as `'128MB'`
+
+
+=== [server]
+address = 'localhost'
+error[E0703]: `localhost` has no port
+  ╭▸ skate.toml:2:11
+  │
+2 │ address = 'localhost'
+  │           ━━━━━━━━━━━ the value of `address`
+  │
+  ╰ help: write `host:port`, such as `'127.0.0.1:8080'`, or `'unix:/run/app.sock'` for a Unix socket
+
+
+=== [server]
+address = '::1:80'
+error[E0703]: an IPv6 address is written in brackets, such as `[::1]:8080`
+  ╭▸ skate.toml:2:11
+  │
+2 │ address = '::1:80'
+  │           ━━━━━━━━ the value of `address`
+  │
+  ╰ help: write `host:port`, such as `'127.0.0.1:8080'`, or `'unix:/run/app.sock'` for a Unix socket
+
+
+=== [server]
+workers = 0
+error[E0703]: this must be a whole number of at least 1
+  ╭▸ skate.toml:2:11
+  │
+2 │ workers = 0
+  │           ━ the value of `workers`
+  │
+  ╰ help: write a positive whole number
+
+
+=== [server]
+workers = { minimum = 8, maximum = 2 }
+error[E0703]: `minimum` (8) is more than `maximum` (2)
+  ╭▸ skate.toml:2:11
+  │
+2 │ workers = { minimum = 8, maximum = 2 }
+  │           ━━━━━━━━━━━━━━━━━━━━━━━━━━━━ the value of `workers`
+  │
+  ╰ help: make `maximum` at least `minimum`
+
+
+=== [server]
+workers = { minimum = 2 }
+error[E0703]: a range of workers needs both `minimum` and `maximum`
+  ╭▸ skate.toml:2:11
+  │
+2 │ workers = { minimum = 2 }
+  │           ━━━━━━━━━━━━━━━ the value of `workers`
+  │
+  ╰ help: write `workers = { minimum = 2, maximum = 16 }`, or a number for a fixed count
+
+
+=== server = 1
+error[E0702]: `server` is a section, `[server]`, with its settings below it
+  ╭▸ skate.toml:1:10
+  │
+1 │ server = 1
+  │          ━ this is a whole number
+  │
+  ╰ help: `skate config --example` shows every setting with its default
+
+
+=== [project]
+source = ''
+error[E0703]: a path can't be empty
+  ╭▸ skate.toml:2:10
+  │
+2 │ source = ''
+  │          ━━ the value of `source`
+  │
+  ╰ help: write a directory or file name, or remove the line for the default
