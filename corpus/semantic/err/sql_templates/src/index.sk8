@@ -1,0 +1,31 @@
+// What SQL templates reject: values where only SQL can go, holes inside
+// quotes and comments, and values that can't be bound.
+
+import @skate.sql [sql, Sql];
+import @skate.html [html];
+
+type User = { id: integer, name: string };
+
+constant name = 'Ada';
+constant big: u64 = 1;
+constant user = User({ id: 1, name: 'Ada' });
+
+constant quoted = sql`SELECT * FROM users WHERE name = '{name}'`;
+constant like = sql`SELECT * FROM users WHERE name LIKE '%{name}%'`;
+constant dollar = sql`SELECT * FROM users WHERE name = ${name}`;
+constant partial = sql`SELECT "user_{name}" FROM users`;
+constant comment = sql`SELECT 1 -- {name}`;
+constant placeholderName = sql`SELECT "{$column}" FROM users`;
+constant placeholderDirection = sql`SELECT * FROM users ORDER BY name {$direction}`;
+constant unclosed = sql`SELECT * FROM users WHERE name = 'Ada`;
+constant question = sql`SELECT * FROM users WHERE id = ?`;
+
+constant record = sql`SELECT * FROM users WHERE id = {user}`;
+constant wide = sql`SELECT * FROM users WHERE id = {big}`;
+constant markup = sql`SELECT * FROM pages WHERE body = {html`<p>x</p>`}`;
+constant list = sql`SELECT * FROM users WHERE id IN ({[1, 2]})`;
+constant direction = sql`SELECT * FROM users ORDER BY name {'up'}`;
+constant numberDirection = sql`SELECT * FROM users ORDER BY name {1}`;
+constant identifier = sql`SELECT "{user.id}" FROM users`;
+constant separator = (parts: Sql[]): Sql => parts.join(' AND ');
+constant notText = (): string => sql`SELECT 1`;

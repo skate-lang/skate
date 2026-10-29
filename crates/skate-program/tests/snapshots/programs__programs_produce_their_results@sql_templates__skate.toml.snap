@@ -1,0 +1,7 @@
+---
+source: crates/skate-program/tests/programs.rs
+expression: result
+input_file: corpus/vm/ok/sql_templates/skate.toml
+---
+{ composed: [sql`SELECT * FROM users WHERE active = {true}`, sql`SELECT * FROM users WHERE active = {true} AND role = {'admin'} AND created > {'2026-01-01'} LIMIT {10}`, sql`SELECT * FROM users WHERE active = {true} AND role = {'admin'} AND created > {'2026-01-01'} LIMIT {10}`], holes: [sql`SELECT * FROM users WHERE name = {'Ada'}`, sql`SELECT * FROM users WHERE name = {'x\' OR 1=1 --'}`, sql`SELECT {1}, {2.50}, {true}, {null}, {'it\'s'}`, sql`SELECT * FROM users ORDER BY "name" ASC, id`, sql`SELECT * FROM users ORDER BY "na""me" {invalid: "DESC; DROP TABLE users" isn't a sort direction: only `ASC` and `DESC` can follow an `ORDER BY` item}, id`, sql`SELECT * FROM posts ORDER BY created DESC`, sql`SELECT 'a {literal} brace', "col" -- {not a hole}
+FROM t`], open: sql`SELECT * FROM users WHERE active = {true} AND role = {'admin'} AND created > {$since} LIMIT {$limit}` }

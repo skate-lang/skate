@@ -1,0 +1,46 @@
+// SQL templates: values are bound, never written into the SQL; queries
+// in holes are spliced in with their values; `"{name}"` is a quoted
+// identifier; a hole after an `ORDER BY` item is `ASC` or `DESC`.
+
+import @skate.sql [sql, Sql];
+
+constant byName = (name: string): Sql => sql`SELECT * FROM users WHERE name = {name}`;
+
+constant sorted = (
+    column: string,
+    direction: string,
+): Sql => sql`SELECT * FROM users ORDER BY "{column}" {direction}, id`;
+
+constant newest: 'ASC' | 'DESC' = 'DESC';
+
+export constant holes = (): Sql[] => [
+    byName('Ada'),
+    byName('x\' OR 1=1 --'),
+    sql`SELECT {1}, {2.50}, {true}, {null}, {'it\'s'}`,
+    sorted('name', 'asc'),
+    sorted('na"me', 'DESC; DROP TABLE users'),
+    sql`SELECT * FROM posts ORDER BY created {newest}`,
+    sql`SELECT 'a \{literal} brace', "col" -- \{not a hole}
+FROM t`,
+];
+
+// Composition: fragments carry their values and placeholders.
+constant active = sql`active = {true}`;
+constant since = sql`created > {$since}`;
+constant conditions = [active, sql`role = {'admin'}`];
+constant query: Sql<
+    { since: string, limit: integer },
+> = sql`SELECT * FROM users WHERE ` + conditions.join(sql` AND `) + sql` AND ` + since +
+    sql` LIMIT {$limit}`;
+
+export constant composed = (): Sql[] => [
+    sql`SELECT * FROM users WHERE {active}`,
+    query.fill({ limit: 10 }).render({ since: '2026-01-01' }),
+    query.render({ since: '2026-01-01', limit: 10 }),
+];
+
+export constant main = (): {
+    holes: Sql[],
+    composed: Sql[],
+    open: Sql<{ since: string, limit: integer }>,
+} => ({ holes: holes(), composed: composed(), open: query });
