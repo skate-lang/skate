@@ -9,6 +9,47 @@ constant half = (n: integer): Result<integer, NotEven> => {
     return ok(n.quotient(2));
 };
 
+// Searching for values, copying a range, and taking items out.
+constant searching = (): {
+    firstBigAt: integer | null,
+    at: integer | null,
+    lastAt: integer | null,
+    missingAt: integer | null,
+    has: boolean,
+    middle: integer[],
+    rest: integer[],
+    clamped: integer[],
+    taken: (integer | null)[],
+    emptied: integer | null,
+    removed: integer,
+    left: integer[],
+    nulls: (string | null)[],
+} => {
+    constant numbers = [3, 1, 4, 1, 5];
+    mutable queue = [1, 2, 3, 4, 5];
+    constant last = queue.pop();
+    constant first = queue.shift();
+    constant removed = queue.remove(1);
+    mutable empty: integer[] = [];
+    // `find` can't tell a `null` item from none; `findIndex` can.
+    constant nulls: (string | null)[] = [null, 'a'];
+    return {
+        firstBigAt: numbers.findIndex((n) => n > 3),
+        at: numbers.indexOf(1),
+        lastAt: numbers.lastIndexOf(1),
+        missingAt: numbers.indexOf(9),
+        has: numbers.has(5),
+        middle: numbers.slice(1, 3),
+        rest: numbers.slice(2),
+        clamped: numbers.slice(3, 100),
+        taken: [last, first],
+        emptied: empty.pop(),
+        removed,
+        left: queue,
+        nulls: [nulls[nulls.findIndex((item) => item == null) ?? 1]],
+    };
+};
+
 export constant main = (): {
     length: integer,
     empty: boolean,
@@ -24,6 +65,21 @@ export constant main = (): {
     joined: string,
     pushed: integer[],
     copy: integer[],
+    searching: {
+        firstBigAt: integer | null,
+        at: integer | null,
+        lastAt: integer | null,
+        missingAt: integer | null,
+        has: boolean,
+        middle: integer[],
+        rest: integer[],
+        clamped: integer[],
+        taken: (integer | null)[],
+        emptied: integer | null,
+        removed: integer,
+        left: integer[],
+        nulls: (string | null)[],
+    },
 } => {
     constant numbers = [1, 2, 3, 4];
     mutable pushed = [1, 2];
@@ -33,10 +89,10 @@ export constant main = (): {
     pushed.insert(pushed.length, 4);
     return {
         length: numbers.length,
-        empty: numbers.isEmpty(),
+        empty: numbers.length == 0,
         doubled: numbers.map((n) => n * 2),
         evens: numbers.filter((n) => n % 2 == 0),
-        sum: numbers.reduce(0, (total, n) => total + n),
+        sum: numbers.reduce((total, n) => total + n, 0),
         firstBig: numbers.find((n) => n > 2),
         noneBig: numbers.find((n) => n > 10),
         someBig: numbers.some((n) => n > 3),
@@ -46,5 +102,6 @@ export constant main = (): {
         joined: ['a', 'b', 'c'].join(', '),
         pushed,
         copy,
+        searching: searching(),
     };
 };

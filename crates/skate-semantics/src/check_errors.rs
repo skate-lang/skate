@@ -1898,6 +1898,26 @@ pub(crate) fn markup_in_text_only(file: FileId, at: Range<usize>, element: &str)
         .help("pass a `string` with the text you need")
 }
 
+/// E0340: `has`/`indexOf` on an array whose items can't be compared.
+pub(crate) fn search_incomparable(
+    file: FileId,
+    at: Range<usize>,
+    function: &str,
+    array: &str,
+    item: &str,
+    part: &str,
+) -> Diagnostic {
+    let inside = if item == part {
+        String::new()
+    } else {
+        format!(" (they hold `{part}`)")
+    };
+    Diagnostic::error("E0340", format!("`{function}` can't compare the items of `{array}`"))
+        .primary(span(file, at), format!("`{item}` can't be compared"))
+        .note(format!("`{function}` looks for an item equal to the one given, with `==`, and `{item}`{inside} can't be compared: functions and iterators can't."))
+        .help("look for the item with a test instead: `items.findIndex((item) => item.id == wanted.id)`")
+}
+
 /// E0662: a value in a SQL hole that can't be bound.
 pub(crate) fn not_bindable(file: FileId, at: Range<usize>, ty: &str, hint: &str) -> Diagnostic {
     Diagnostic::error("E0662", format!("`{ty}` can't be bound in a SQL query"))

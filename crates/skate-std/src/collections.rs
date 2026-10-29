@@ -7,14 +7,12 @@ use crate::{Natives, wrong};
 
 pub(crate) const NATIVES: Natives = &[
     ("@skate.map.Map.size", map_size),
-    ("@skate.map.Map.isEmpty", map_is_empty),
     ("@skate.map.Map.has", map_has),
     ("@skate.map.Map.set", map_set),
     ("@skate.map.Map.remove", map_remove),
     ("@skate.map.Map.keys", map_keys),
     ("@skate.map.Map.values", map_values),
     ("@skate.set.Set.size", set_size),
-    ("@skate.set.Set.isEmpty", set_is_empty),
     ("@skate.set.Set.has", set_has),
     ("@skate.set.Set.add", set_add),
     ("@skate.set.Set.remove", set_remove),
@@ -46,10 +44,6 @@ fn map_mut<'a>(
 
 fn map_size(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     Ok(Value::Int(map(vm, args)?.len() as i64))
-}
-
-fn map_is_empty(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
-    Ok(Value::Bool(map(vm, args)?.is_empty()))
 }
 
 fn map_has(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
@@ -105,10 +99,6 @@ fn set_mut<'a>(vm: &'a mut Vm<'_>, args: Args) -> Result<&'a mut Shared<IndexSet
 
 fn set_size(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     Ok(Value::Int(set(vm, args, 0)?.len() as i64))
-}
-
-fn set_is_empty(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
-    Ok(Value::Bool(set(vm, args, 0)?.is_empty()))
 }
 
 fn set_has(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {

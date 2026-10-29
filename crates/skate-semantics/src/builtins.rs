@@ -183,9 +183,24 @@ pub fn foreign_member(collection: Collection, name: &str) -> Option<ForeignMembe
             "An array has no `get`: an item is read with indexing.",
             "read the item with `items[index]`, or with `items.lookup(index)` for a `Result` when it may be missing",
         ),
-        (Array, "contains" | "includes") => instead(
-            "An array is searched with `some`, which takes a test for each item.",
-            "test the items: `items.some((item) => item == value)`",
+        (Array, "contains" | "includes") => {
+            renamed("Arrays, `Map`s and `Set`s are searched with `has`.", "has")
+        }
+        (Array, "unshift" | "prepend") => instead(
+            "An item is added at the start with `insert`.",
+            "insert it at index 0: `items.insert(0, item)`",
+        ),
+        (Array, "splice") => instead(
+            "Arrays have no `splice`: `remove` takes one item out, `insert` adds one, and `slice` copies a range.",
+            "use `items.remove(index)`, `items.insert(index, item)` or `items.slice(start, end)`",
+        ),
+        (Text | Array, "isEmpty") => instead(
+            "There's no `isEmpty`: an empty text or array has length 0.",
+            "compare the length: `x.length == 0`",
+        ),
+        (Map | Set, "isEmpty") => instead(
+            "There's no `isEmpty`: an empty `Map` or `Set` has size 0.",
+            "compare the size: `x.size == 0`",
         ),
         (Array | Map | Set, "forEach" | "each") => instead(
             "Skate goes through a collection with a `for` loop.",

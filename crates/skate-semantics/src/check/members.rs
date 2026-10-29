@@ -612,6 +612,27 @@ impl Checker<'_> {
         {
             return lookup;
         }
+        // Searching for a value compares items with `==`.
+        if matches!(name.as_str(), "has" | "indexOf" | "lastIndexOf")
+            && let TypeKind::Array(item) = *self.sig.types.kind(receiver_ty)
+            && let Some(part) = self.sig.types.incomparable_part(item)
+        {
+            self.check_args_loosely(args);
+            let (array, item, part) = (
+                self.sig.types.display(receiver_ty),
+                self.sig.types.display(item),
+                self.sig.types.display(part),
+            );
+            self.analysis.diagnostics.push(errors::search_incomparable(
+                file,
+                trimmed_range(node),
+                &name,
+                &array,
+                &item,
+                &part,
+            ));
+            return self.error_expr(node);
+        }
         if let Some(def) = self.find_self_function(receiver_ty, &name) {
             self.check_visible(&name_node, def);
             if self.is_property(def) {

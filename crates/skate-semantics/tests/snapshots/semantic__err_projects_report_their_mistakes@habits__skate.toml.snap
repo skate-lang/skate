@@ -205,3 +205,76 @@ help: write `string` (`skate fix` can apply this)
 22 - constant sized = (count: i32, flag: Boolean): String => 'x';
 22 + constant sized = (count: i32, flag: Boolean): string => 'x';
    ╰╴
+
+error[E0325]: `integer[]` has no field, property or function `isEmpty`
+   ╭▸ src/index.sk8:25:28
+   │
+25 │     constant empty = items.isEmpty();
+   │                            ━━━━━━━ not a member of `integer[]`
+   │
+   ├ note: What `integer[]` has: `every`, `filter`, `find`, `findIndex`, `ghost`, `has`, `indexOf`, `insert`, `lastIndexOf`, `length`, `map`, `pop`, `push`, `reduce`, `remove`, `shift`, `slice`, `some`, `tryMap`.
+   ├ note: There's no `isEmpty`: an empty text or array has length 0.
+   ╰ help: compare the length: `x.length == 0`
+
+error[E0325]: `string` has no field, property or function `isEmpty`
+   ╭▸ src/index.sk8:26:28
+   │
+26 │     constant blank = words.isEmpty();
+   │                            ━━━━━━━ not a member of `string`
+   │
+   ├ note: What `string` has: `byteLength`, `contains`, `endsWith`, `ghost`, `length`, `replace`, `shout`, `split`, `startsWith`, `toDecimal`, `toInteger`, `toLowerCase`, `toUpperCase`, `trim`.
+   ├ note: There's no `isEmpty`: an empty text or array has length 0.
+   ╰ help: compare the length: `x.length == 0`
+
+error[E0325]: `Set<integer>` has no field, property or function `isEmpty`
+   ╭▸ src/index.sk8:27:26
+   │
+27 │     constant none = seen.isEmpty();
+   │                          ━━━━━━━ not a member of `Set<integer>`
+   │
+   ├ note: What `Set<integer>` has: `add`, `difference`, `ghost`, `has`, `intersection`, `remove`, `size`, `union`, `values`.
+   ├ note: There's no `isEmpty`: an empty `Map` or `Set` has size 0.
+   ╰ help: compare the size: `x.size == 0`
+
+error[E0325]: `integer[]` has no field, property or function `includes`
+   ╭▸ src/index.sk8:28:28
+   │
+28 │     constant found = items.includes(3);
+   │                            ━━━━━━━━ not a member of `integer[]`
+   │
+   ├ note: What `integer[]` has: `every`, `filter`, `find`, `findIndex`, `ghost`, `has`, `indexOf`, `insert`, `lastIndexOf`, `length`, `map`, `pop`, `push`, `reduce`, `remove`, `shift`, `slice`, `some`, `tryMap`.
+   ╰ note: Arrays, `Map`s and `Set`s are searched with `has`.
+help: use `has`
+   ╭╴
+28 -     constant found = items.includes(3);
+28 +     constant found = items.has(3);
+   ╰╴
+
+error[E0325]: `integer[]` has no field, property or function `unshift`
+   ╭▸ src/index.sk8:30:10
+   │
+30 │     list.unshift(0);
+   │          ━━━━━━━ not a member of `integer[]`
+   │
+   ├ note: What `integer[]` has: `every`, `filter`, `find`, `findIndex`, `ghost`, `has`, `indexOf`, `insert`, `lastIndexOf`, `length`, `map`, `pop`, `push`, `reduce`, `remove`, `shift`, `slice`, `some`, `tryMap`.
+   ├ note: An item is added at the start with `insert`.
+   ╰ help: insert it at index 0: `items.insert(0, item)`
+
+error[E0325]: `integer[]` has no field, property or function `splice`
+   ╭▸ src/index.sk8:31:10
+   │
+31 │     list.splice(1, 1);
+   │          ━━━━━━ not a member of `integer[]`
+   │
+   ├ note: What `integer[]` has: `every`, `filter`, `find`, `findIndex`, `ghost`, `has`, `indexOf`, `insert`, `lastIndexOf`, `length`, `map`, `pop`, `push`, `reduce`, `remove`, `shift`, `slice`, `some`, `tryMap`.
+   ├ note: Arrays have no `splice`: `remove` takes one item out, `insert` adds one, and `slice` copies a range.
+   ╰ help: use `items.remove(index)`, `items.insert(index, item)` or `items.slice(start, end)`
+
+error[E0340]: `has` can't compare the items of `((n: integer) => integer)[]`
+   ╭▸ src/index.sk8:37:15
+   │
+37 │ ): boolean => handlers.has(handler);
+   │               ━━━━━━━━━━━━━━━━━━━━━ `(n: integer) => integer` can't be compared
+   │
+   ├ note: `has` looks for an item equal to the one given, with `==`, and `(n: integer) => integer` can't be compared: functions and iterators can't.
+   ╰ help: look for the item with a test instead: `items.findIndex((item) => item.id == wanted.id)`

@@ -8,7 +8,6 @@ use crate::Natives;
 pub(crate) const NATIVES: Natives = &[
     ("@skate.text.string.length", length),
     ("@skate.text.string.byteLength", byte_length),
-    ("@skate.text.string.isEmpty", is_empty),
     ("@skate.text.string.trim", trim),
     ("@skate.text.string.toUpperCase", to_upper_case),
     ("@skate.text.string.toLowerCase", to_lower_case),
@@ -35,10 +34,6 @@ fn length(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
 
 fn byte_length(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     Ok(Value::Int(this(vm, args).len() as i64))
-}
-
-fn is_empty(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
-    Ok(Value::Bool(this(vm, args).is_empty()))
 }
 
 fn trim(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {

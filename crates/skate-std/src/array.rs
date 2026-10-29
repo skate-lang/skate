@@ -1,22 +1,29 @@
 //! `@skate.array`: the `self` functions of arrays.
 
-use skate_vm::{Args, Trap, Value, Vm, heap};
+use skate_vm::{Args, Trap, Value, Vm, equal, heap};
 
 use crate::{Natives, panic, wrong};
 
 pub(crate) const NATIVES: Natives = &[
     ("@skate.array.$Item[].length", length),
-    ("@skate.array.$Item[].isEmpty", is_empty),
     ("@skate.array.$Item[].map", map),
     ("@skate.array.$Item[].filter", filter),
     ("@skate.array.$Item[].reduce", reduce),
     ("@skate.array.$Item[].find", find),
+    ("@skate.array.$Item[].findIndex", find_index),
+    ("@skate.array.$Item[].indexOf", index_of),
+    ("@skate.array.$Item[].lastIndexOf", last_index_of),
+    ("@skate.array.$Item[].has", has),
+    ("@skate.array.$Item[].slice", slice),
     ("@skate.array.$Item[].some", some),
     ("@skate.array.$Item[].every", every),
     ("@skate.array.$Item[].tryMap", try_map),
     ("@skate.array.string[].join", join),
     ("@skate.array.$Item[].push", push),
     ("@skate.array.$Item[].insert", insert),
+    ("@skate.array.$Item[].pop", pop),
+    ("@skate.array.$Item[].shift", shift),
+    ("@skate.array.$Item[].remove", remove),
 ];
 
 /// The array argument `i`, moved out (so a closure called with its items
@@ -41,10 +48,6 @@ fn length(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     Ok(Value::Int(len(vm, args) as i64))
 }
 
-fn is_empty(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
-    Ok(Value::Bool(len(vm, args) == 0))
-}
-
 fn map(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let (items, transform) = (items(vm, args, 0)?, vm.take_arg(args, 1));
     let mut out = Vec::with_capacity(items.len());
@@ -67,7 +70,7 @@ fn filter(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
 
 fn reduce(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let items = items(vm, args, 0)?;
-    let (mut total, combine) = (vm.take_arg(args, 1), vm.take_arg(args, 2));
+    let (combine, mut total) = (vm.take_arg(args, 1), vm.take_arg(args, 2));
     for item in items.iter() {
         total = vm.call_value(&combine, vec![total, item.clone()])?;
     }
@@ -82,6 +85,59 @@ fn find(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
         }
     }
     Ok(Value::Null)
+}
+
+fn find_index(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let (items, matches) = (items(vm, args, 0)?, vm.take_arg(args, 1));
+    for (i, item) in items.iter().enumerate() {
+        if vm.call_value(&matches, vec![item.clone()])?.as_bool() {
+            return Ok(Value::Int(i as i64));
+        }
+    }
+    Ok(Value::Null)
+}
+
+/// Where an item equal to the argument is, first or last.
+fn position(vm: &Vm<'_>, args: Args, last: bool) -> Option<usize> {
+    let Value::Array(items) = vm.arg(args, 0) else {
+        return None;
+    };
+    let wanted = vm.arg(args, 1);
+    if last {
+        items.iter().rposition(|item| equal(item, wanted))
+    } else {
+        items.iter().position(|item| equal(item, wanted))
+    }
+}
+
+fn index_of(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    Ok(position(vm, args, false).map_or(Value::Null, |i| Value::Int(i as i64)))
+}
+
+fn last_index_of(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    Ok(position(vm, args, true).map_or(Value::Null, |i| Value::Int(i as i64)))
+}
+
+fn has(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    Ok(Value::Bool(position(vm, args, false).is_some()))
+}
+
+fn slice(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let (start, end) = (vm.arg(args, 1).as_int(), vm.arg(args, 2).as_int());
+    if start < 0 || end < 0 {
+        let negative = if start < 0 { start } else { end };
+        return Err(panic(format!(
+            "can't slice from a negative index ({negative}): count from the end with `items.length - {}`",
+            negative.unsigned_abs()
+        )));
+    }
+    let Value::Array(items) = vm.arg(args, 0) else {
+        return Err(wrong("sliced a value that isn't an array"));
+    };
+    let len = items.len();
+    let end = (end as usize).min(len);
+    let start = (start as usize).min(end);
+    Ok(Value::array(items[start..end].to_vec()))
 }
 
 fn some(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
@@ -152,4 +208,43 @@ fn insert(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
         }
     }
     Ok(Value::Null)
+}
+
+/// Takes an item out of the array argument, at the end or the start.
+fn take_end(vm: &mut Vm<'_>, args: Args, first: bool) -> Result<Value, Trap> {
+    let Value::Array(items) = vm.arg_mut(args, 0) else {
+        return Err(wrong("took an item from a value that isn't an array"));
+    };
+    if items.is_empty() {
+        return Ok(Value::Null);
+    }
+    let mut items = heap::edit(items);
+    Ok(if first {
+        items.remove(0)
+    } else {
+        items.pop().unwrap_or_default()
+    })
+}
+
+fn pop(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    take_end(vm, args, false)
+}
+
+fn shift(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    take_end(vm, args, true)
+}
+
+fn remove(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let index = vm.arg(args, 1).as_int();
+    let Value::Array(items) = vm.arg_mut(args, 0) else {
+        return Err(wrong("removed from a value that isn't an array"));
+    };
+    let len = items.len();
+    match usize::try_from(index).ok().filter(|&i| i < len) {
+        Some(i) => Ok(heap::edit(items).remove(i)),
+        None => Err(panic(format!(
+            "can't remove index {index}: the array has {len} items (indexes 0 to {})",
+            len.saturating_sub(1)
+        ))),
+    }
 }
