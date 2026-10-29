@@ -153,6 +153,12 @@ impl Checker<'_> {
         let members = types.members(scrutinee);
         types.members(pattern).into_iter().all(|p| {
             members.iter().any(|&m| {
+                // A literal matches an equal literal, or its primitive
+                // type; `'z'` never matches `'a' | 'b'`.
+                let literal = |t: TypeId| matches!(types.kind(t), TypeKind::Literal(_));
+                if literal(p) && literal(m) {
+                    return p == m;
+                }
                 let (wp, wm) = (types.widen(p), types.widen(m));
                 types.fits(m, p) || types.fits(p, m) || wp == wm
             })
@@ -236,8 +242,15 @@ impl Checker<'_> {
             alts.push(Alt::Type(ty));
             return ty;
         }
-        if !self.related(ty, scrutinee) {
-            let pattern = self.sig.types.display(ty);
+        // Each alternative must be possible on its own.
+        let impossible = self
+            .sig
+            .types
+            .members(ty)
+            .into_iter()
+            .find(|&m| !self.related(m, scrutinee));
+        if let Some(member) = impossible {
+            let pattern = self.sig.types.display(member);
             self.report_impossible(node, scrutinee, &pattern);
             alts.push(Alt::Type(self.sig.types.error));
             return self.sig.types.error;
