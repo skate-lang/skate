@@ -739,6 +739,7 @@ fn resolve_import(
             continue;
         }
         if def.kind == DefKind::Hook {
+            analysis.imported_hooks.entry(file).or_default().push(id);
             continue;
         }
         // Without `as`, the declaration itself was already reported.
@@ -874,7 +875,7 @@ fn poison_import(tables: &mut Tables, file: FileId, item: &SyntaxNode) {
     }
 }
 
-fn capitalised(name: &str) -> String {
+pub(crate) fn capitalised(name: &str) -> String {
     let mut chars = name.chars();
     match chars.next() {
         Some(first) => first.to_uppercase().chain(chars).collect(),

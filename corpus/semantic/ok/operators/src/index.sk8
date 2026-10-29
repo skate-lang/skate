@@ -1,0 +1,23 @@
+import lib.money [Money];
+import lib.percent [Percent];
+import lib.rates [@multiply];
+
+export constant total = (prices: Money[], tax: Percent): Money => {
+    mutable sum = Money({ cents: 0 });
+    for (constant price in prices) {
+        sum += price;
+    }
+    return sum + sum * tax;
+};
+
+export constant refund = (paid: Money): Money => -paid;
+
+// `@multiply` works in both orders: `3 * paid` uses `(Money, integer)`.
+export constant triple = (paid: Money): Money => 3 * paid;
+
+export constant cheaper = (a: Money, b: Money): Money => (a <= b) ? a : b;
+
+// `@compare` flipped: `(left: Money, right: Money)` covers this too.
+export constant over = (a: Money, limit: Money): boolean => limit > a;
+
+export constant same = (a: Money, b: Money): boolean => a == b;

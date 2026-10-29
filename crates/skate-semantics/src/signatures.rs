@@ -540,6 +540,24 @@ impl Signatures {
             type_argument_count(analysis, file, node, name, expected, args.len());
             return self.types.error;
         }
+        if matches!(name, "Map" | "Set")
+            && let Some(part) = self.types.incomparable_part(args[0])
+        {
+            let (key, part) = (self.types.display(args[0]), self.types.display(part));
+            let what = if name == "Map" { "keys" } else { "items" };
+            let inside = if key == part {
+                String::new()
+            } else {
+                format!(" (it holds `{part}`)")
+            };
+            analysis.diagnostics.push(
+                Diagnostic::error("E0329", format!("`{key}` can't be a `{name}`'s {what}"))
+                    .primary(span(file, trimmed_range(node)), format!("`{key}` can't be compared"))
+                    .note(format!("A `{name}` finds its {what} by comparing them with `==`, and `{key}`{inside} can't be compared: functions and iterators can't."))
+                    .help(format!("use something comparable as the {what}, such as an `id` or a name")),
+            );
+            return self.types.error;
+        }
         match name {
             "Map" => self.types.intern(TypeKind::Map(args[0], args[1])),
             "Result" => {
@@ -750,7 +768,10 @@ pub(crate) fn collect(parsed: &[(FileId, Parse)], analysis: &mut Analysis) -> Si
         .filter(|(_, def)| {
             matches!(
                 def.kind,
-                DefKind::Function | DefKind::SelfFunction { .. } | DefKind::Associated { .. }
+                DefKind::Function
+                    | DefKind::SelfFunction { .. }
+                    | DefKind::Associated { .. }
+                    | DefKind::Hook
             )
         })
         .map(|(id, def)| (DefId(id as u32), def.file, def.range.clone()))

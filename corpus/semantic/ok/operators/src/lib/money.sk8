@@ -1,0 +1,28 @@
+// A type with operator hooks: `+`, `-`, `*` with a number in either
+// order, prefix `-` and comparisons.
+
+export type Money = { cents: integer };
+
+export constant @add = (
+    left: Money,
+    right: Money,
+): Money => Money({ cents: left.cents + right.cents });
+export constant @subtract = (
+    left: Money,
+    right: Money,
+): Money => Money({ cents: left.cents - right.cents });
+export constant @multiply = (
+    left: Money,
+    times: integer,
+): Money => Money({ cents: left.cents * times });
+export constant @negate = (value: Money): Money => Money({ cents: -value.cents });
+
+export constant @compare = (left: Money, right: Money): 'less' | 'equal' | 'greater' => {
+    if (left.cents < right.cents) {
+        return 'less';
+    }
+    if (left.cents > right.cents) {
+        return 'greater';
+    }
+    return 'equal';
+};

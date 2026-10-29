@@ -390,6 +390,40 @@ impl Types {
         }
     }
 
+    /// The part of a type that stops `==` comparing its values: a
+    /// function or an `Iterator`, anywhere inside. Comparability is an
+    /// automatic property; there's nothing to declare.
+    pub fn incomparable_part(&mut self, ty: TypeId) -> Option<TypeId> {
+        self.incomparable(ty, &mut Vec::new())
+    }
+
+    fn incomparable(&mut self, ty: TypeId, seen: &mut Vec<TypeDeclId>) -> Option<TypeId> {
+        match self.kind(ty).clone() {
+            TypeKind::Function(_) | TypeKind::Iterator(_) => Some(ty),
+            TypeKind::Text(inner) | TypeKind::Array(inner) | TypeKind::Set(inner) => {
+                self.incomparable(inner, seen)
+            }
+            TypeKind::Map(key, value) | TypeKind::Result(key, value) => self
+                .incomparable(key, seen)
+                .or_else(|| self.incomparable(value, seen)),
+            TypeKind::Tuple(items) | TypeKind::Union(items) => {
+                items.iter().find_map(|&item| self.incomparable(item, seen))
+            }
+            TypeKind::Record(_) | TypeKind::Named(..) => {
+                if let TypeKind::Named(decl, _) = *self.kind(ty) {
+                    // A recursive type is as comparable as its other parts.
+                    if seen.contains(&decl) {
+                        return None;
+                    }
+                    seen.push(decl);
+                }
+                let fields = self.fields(ty).unwrap_or_default();
+                fields.iter().find_map(|f| self.incomparable(f.ty, seen))
+            }
+            _ => None,
+        }
+    }
+
     /// The fields of a record type, named or anonymous, with the type's
     /// arguments substituted.
     pub fn fields(&mut self, ty: TypeId) -> Option<Vec<Field>> {

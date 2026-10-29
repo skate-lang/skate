@@ -893,3 +893,76 @@ pub(crate) fn not_iterable(file: FileId, at: Range<usize>, found: &str) -> Diagn
         .note("`for` goes through arrays, `Map`s (as `[key, value]` pairs), `Set`s, `Iterator`s, and values of types with an `@iterate` hook.")
         .help("loop over a collection, or give the type an `@iterate` hook in its own file: `export constant @iterate = (self: Basket): Iterator<Item> => …;`")
 }
+
+/// E0311 for a user type: no operator hook for these operands.
+pub(crate) fn no_operator_hook(
+    file: FileId,
+    at: Range<usize>,
+    hook: &str,
+    symbol: &str,
+    operands: &[String],
+    owner: &str,
+    glue: Option<String>,
+) -> Diagnostic {
+    let (message, label, params) = match operands {
+        [one] => (
+            format!("`{symbol}` can't be used with `{one}`"),
+            format!("`{symbol}` on `{one}`"),
+            format!("(value: {one})"),
+        ),
+        [left, right, ..] => (
+            format!("`{symbol}` can't be used with `{left}` and `{right}`"),
+            format!("`{left}` {symbol} `{right}`"),
+            format!("(left: {left}, right: {right})"),
+        ),
+        [] => (String::new(), String::new(), String::new()),
+    };
+    let ret = if hook == "@compare" {
+        "'less' | 'equal' | 'greater'"
+    } else {
+        owner
+    };
+    let diagnostic = Diagnostic::error("E0311", message)
+        .primary(span(file, at), label)
+        .note(format!(
+            "An operator works on a record type through the type's `{hook}` hook, and there's none for {}.",
+            if operands.len() == 1 { "this operand" } else { "these operands" }
+        ));
+    match glue {
+        Some(module) => diagnostic.help(format!(
+            "`{hook}` for these types is declared in `{module}`: import it with `import {module} [{hook}];`"
+        )),
+        None => diagnostic.help(format!(
+            "declare the hook in `{owner}`'s file: `export constant {hook} = {params}: {ret} => …;`"
+        )),
+    }
+}
+
+/// E0328: `==` on values that hold functions or iterators.
+pub(crate) fn not_comparable(
+    file: FileId,
+    at: Range<usize>,
+    op: &str,
+    whole: &str,
+    part: &str,
+) -> Diagnostic {
+    let why = if part.starts_with("Iterator") {
+        "iterators can't be compared: an iterator is read once, so comparing two would use them up"
+    } else {
+        "functions can't be compared: whether two do the same thing isn't something a program can tell"
+    };
+    let label = if whole == part {
+        "can't be compared".to_string()
+    } else {
+        format!("holds `{part}`, which can't be compared")
+    };
+    Diagnostic::error(
+        "E0328",
+        format!("values of `{whole}` can't be compared with `{op}`"),
+    )
+    .primary(span(file, at), label)
+    .note(format!(
+        "`==` and `!=` compare values part by part, and {why}."
+    ))
+    .help("compare the parts that can be compared, such as an `id` field")
+}

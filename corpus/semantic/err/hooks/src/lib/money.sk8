@@ -1,0 +1,27 @@
+export type Money = { cents: integer };
+export type Rate = { percent: integer };
+
+export constant @add = (left: Money, right: Money): Money => left;
+export constant @multiply = (left: Money, times: integer): Money => left;
+
+// A second definition for the same operands.
+export constant @add = (left: Money, right: Money): Money => right;
+
+// The other order of an operator that works both ways.
+export constant @multiply = (times: integer, right: Money): Money => right;
+
+// Operators can't fail.
+export constant @subtract = (left: Money, right: Money): Result<Money, Error> => ok(left);
+
+// Only built-in operands.
+export constant @divide = (left: integer, right: string): integer => left;
+
+// Wrong shapes.
+export constant @remainder = (value: Money): Money => value;
+export constant @compare = (left: Money, right: Money): integer => 0;
+export constant @toString = (self: Money): integer => self.cents;
+export constant @iterate = (self: Rate): Money[] => [];
+export constant @set = (self: Rate, key: string, value: integer): void => {};
+
+// A non-operator hook without `self`.
+export constant @get = (rate: Rate, key: string): Result<integer, Error> => ok(0);

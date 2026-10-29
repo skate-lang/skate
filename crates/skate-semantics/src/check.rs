@@ -21,8 +21,10 @@ use skate_syntax::ast::{self, AstNode};
 use skate_syntax::{Parse, SyntaxNode, SyntaxToken, trimmed_range};
 
 use crate::check_errors as errors;
+use crate::hooks::Hooks;
 
 mod members;
+mod operators;
 mod patterns;
 mod results;
 use crate::collect::{close_enough, name_range, name_text};
@@ -77,8 +79,10 @@ struct Frame {
 }
 
 struct Checker<'a> {
+    program: &'a Program,
     analysis: &'a mut Analysis,
     sig: &'a mut Signatures,
+    hooks: &'a Hooks,
     module: Module,
     functions: HashMap<DefId, FunctionId>,
     globals: HashMap<DefId, GlobalId>,
@@ -100,10 +104,13 @@ pub(crate) fn check(
     parsed: &[(FileId, Parse)],
     analysis: &mut Analysis,
     sig: &mut Signatures,
+    hooks: &Hooks,
 ) -> Checked {
     let mut checker = Checker {
+        program,
         analysis,
         sig,
+        hooks,
         module: Module::default(),
         functions: HashMap::new(),
         globals: HashMap::new(),
@@ -1692,6 +1699,14 @@ impl Checker<'_> {
                     None => self.infer(&operand),
                 };
                 let ty = value.ty;
+                if matches!(self.sig.types.kind(ty), TypeKind::Named(..)) {
+                    if let Some(found) = self.operator_hook("@negate", &[ty]) {
+                        return self.call_operator(node, &found, vec![value]);
+                    }
+                    self.missing_hook(node, "@negate", "-", &[ty]);
+                    let error = self.sig.types.error;
+                    return self.make(node, ExprKind::PrimOp(PrimOp::Negate, vec![value]), error);
+                }
                 if !is_number(self.sig.types.kind(ty)) && !self.sig.types.involves_error(ty) {
                     let file = self.file();
                     let found = self.sig.types.display(ty);
@@ -1730,8 +1745,34 @@ impl Checker<'_> {
             }
             LT | LTEQ | GT | GTEQ => {
                 let left_value = self.operand(&left, &right, None);
-                let right_value = self.expr(&right, Some(left_value.ty));
+                let hint = self
+                    .hook_partner("@compare", left_value.ty, true)
+                    .unwrap_or(left_value.ty);
+                let right_value = self.expr(&right, Some(hint));
                 let (lt, rt) = (left_value.ty, right_value.ty);
+                let named = |types: &crate::types::Types, t: TypeId| {
+                    matches!(types.kind(t), TypeKind::Named(..))
+                };
+                if (named(&self.sig.types, lt) || named(&self.sig.types, rt))
+                    && !self.sig.types.involves_error(lt)
+                    && !self.sig.types.involves_error(rt)
+                {
+                    if let Some(found) = self.operator_hook("@compare", &[lt, rt]) {
+                        return self.compare_through_hook(
+                            node,
+                            op.kind(),
+                            &found,
+                            vec![left_value, right_value],
+                        );
+                    }
+                    self.missing_hook(node, "@compare", op.text(), &[lt, rt]);
+                    let boolean = self.sig.types.boolean;
+                    return self.make(
+                        node,
+                        ExprKind::PrimOp(PrimOp::Less, vec![left_value, right_value]),
+                        boolean,
+                    );
+                }
                 let ordered = |k: &TypeKind| is_number(k) || matches!(k, TypeKind::Text(_));
                 let file = self.file();
                 let types = &mut self.sig.types;
@@ -1739,7 +1780,6 @@ impl Checker<'_> {
                 if !types.involves_error(lt)
                     && !types.involves_error(rt)
                     && !(wl == wr && ordered(types.kind(wl)))
-                    && !matches!(types.kind(lt), TypeKind::Named(..))
                 {
                     let (l, r) = (types.display(lt), types.display(rt));
                     self.analysis.diagnostics.push(errors::operator(
@@ -1775,7 +1815,19 @@ impl Checker<'_> {
                     let (wl, wr) = (types.widen(lt), types.widen(rt));
                     types.fits(wl, wr) || types.fits(wr, wl)
                 };
-                if !related && !types.involves_error(lt) && !types.involves_error(rt) {
+                let incomparable = types
+                    .incomparable_part(lt)
+                    .or_else(|| types.incomparable_part(rt));
+                if let Some(part) = incomparable.filter(|_| related) {
+                    let (whole, part) = (types.display(lt), types.display(part));
+                    self.analysis.diagnostics.push(errors::not_comparable(
+                        file,
+                        trimmed_range(node),
+                        op.text(),
+                        &whole,
+                        &part,
+                    ));
+                } else if !related && !types.involves_error(lt) && !types.involves_error(rt) {
                     let (l, r) = (types.display(lt), types.display(rt));
                     self.analysis.diagnostics.push(errors::operator(
                         file,
@@ -1820,7 +1872,12 @@ impl Checker<'_> {
     fn operand(&mut self, left: &SyntaxNode, right: &SyntaxNode, expected: Option<TypeId>) -> Expr {
         let literal_left = is_number_literal(left);
         if literal_left && !is_number_literal(right) {
-            let hint = self.peek_type(right);
+            let hint = self.peek_type(right).map(|right_ty| {
+                let op = operator_token(left.parent().as_ref().unwrap_or(left)).map(|t| t.kind());
+                op.and_then(operators::hook_name)
+                    .and_then(|name| self.hook_partner(name, right_ty, false))
+                    .unwrap_or(right_ty)
+            });
             return self.expr(left, hint.or(expected));
         }
         self.expr(left, expected)
@@ -1856,7 +1913,10 @@ impl Checker<'_> {
         expected: Option<TypeId>,
     ) -> Expr {
         let lt = self.sig.types.widen(left_value.ty);
-        let right_value = self.expr(right, Some(lt).or(expected));
+        let hint = operators::hook_name(op)
+            .and_then(|name| self.hook_partner(name, lt, true))
+            .unwrap_or(lt);
+        let right_value = self.expr(right, Some(hint).or(expected));
         let rt = self.sig.types.widen(right_value.ty);
         let types = &self.sig.types;
         let prim = match op {
@@ -1884,12 +1944,6 @@ impl Checker<'_> {
                 never,
             );
         }
-        // Operators on user types go through hooks, a later stage.
-        if matches!(types.kind(lt), TypeKind::Named(..))
-            || matches!(types.kind(rt), TypeKind::Named(..))
-        {
-            return self.error_expr(node);
-        }
         let symbol = match op {
             PLUS => "+",
             MINUS => "-",
@@ -1897,6 +1951,24 @@ impl Checker<'_> {
             SLASH => "/",
             _ => "%",
         };
+        // Operators on user types go through their hooks.
+        if matches!(types.kind(lt), TypeKind::Named(..))
+            || matches!(types.kind(rt), TypeKind::Named(..))
+        {
+            let name = operators::hook_name(op).unwrap_or("@add");
+            return match self.operator_hook(name, &[lt, rt]) {
+                Some(found) => self.call_operator(node, &found, vec![left_value, right_value]),
+                None => {
+                    self.missing_hook(node, name, symbol, &[lt, rt]);
+                    let error = self.sig.types.error;
+                    self.make(
+                        node,
+                        ExprKind::PrimOp(prim, vec![left_value, right_value]),
+                        error,
+                    )
+                }
+            };
+        }
         let ty = if lt == rt && is_number(types.kind(lt)) {
             // Whole numbers divide exactly: `7 / 2` is `3.5`.
             if op == SLASH && matches!(types.kind(lt), TypeKind::Int(_)) {

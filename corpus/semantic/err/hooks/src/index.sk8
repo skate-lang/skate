@@ -1,8 +1,25 @@
 // Iteration, indexing, operators and conversions that don't type-check.
 
+import lib.money [Money, Rate];
+
 constant notIterable = (count: integer): integer => {
     for (constant step in count) {
         return step;
     }
     return 0;
 };
+
+constant operators = (a: Money, rate: Rate): void => {
+    // Glue that isn't imported here.
+    constant taxed = a * rate;
+    // No hook at all.
+    constant halved = a / 2;
+    constant flipped = -rate;
+    constant ordered = rate < rate;
+    mutable total = a;
+    total -= a;
+};
+
+constant comparing = (f: (x: integer) => integer, g: (x: integer) => integer): boolean => f == g;
+
+constant handlers = (byName: Map<(x: integer) => integer, string>): void => {};

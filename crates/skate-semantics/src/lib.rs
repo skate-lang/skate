@@ -20,6 +20,7 @@ mod check_errors;
 mod collect;
 mod cycles;
 mod forms;
+mod hooks;
 pub mod ir;
 mod program;
 mod resolve;
@@ -95,6 +96,8 @@ pub struct Analysis {
     pub module: ir::Module,
     /// The type of each checked expression, by file and range.
     expr_types: Vec<(FileId, Range<usize>, types::TypeId)>,
+    /// The hooks each file imports (glue operator hooks).
+    imported_hooks: HashMap<FileId, Vec<DefId>>,
 }
 
 impl Analysis {
@@ -208,7 +211,8 @@ pub fn analyze(program: &Program) -> Analysis {
     cycles::report(program, &tables, &calls, &mut analysis);
     resolve::report_unreachable(program, &tables, &mut analysis);
     let mut signatures = signatures::collect(&parsed, &mut analysis);
-    let checked = check::check(program, &parsed, &mut analysis, &mut signatures);
+    let hooks = hooks::collect(program, &parsed, &mut analysis, &mut signatures);
+    let checked = check::check(program, &parsed, &mut analysis, &mut signatures, &hooks);
     analysis.types = signatures.types;
     analysis.module = checked.module;
     analysis.expr_types = checked.expr_types;
