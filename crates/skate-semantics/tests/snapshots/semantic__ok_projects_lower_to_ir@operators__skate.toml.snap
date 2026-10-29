@@ -13,29 +13,29 @@ fn f13 total(prices%0: Money[], tax%1: Percent): Money {
         }
         let price%5: Money = element(items%3, index%4)
         index%4 = add(index%4, 1: integer)
-        sum%2 = call f20(sum%2, price%5)
+        sum%2 = call f22(sum%2, price%5)
     }
-    return call f20(sum%2, call f26(sum%2, tax%1))
+    return call f22(sum%2, call f30(sum%2, tax%1))
 }
 
 fn f14 refund(paid%0: Money): Money {
-    return call f23(paid%0)
+    return call f27(paid%0)
 }
 
 fn f15 triple(paid%0: Money): Money {
     return {
         let operand%1: integer = 3: integer
         let operand%2: Money = paid%0
-        call f22(operand%2, operand%1)
+        call f24(operand%2, operand%1)
     }
 }
 
 fn f16 cheaper(a%0: Money, b%1: Money): Money {
-    return if(not_equal(call f24(a%0, b%1), "greater"), a%0, b%1)
+    return if(not_equal(call f28(a%0, b%1), "greater"), a%0, b%1)
 }
 
 fn f17 over(a%0: Money, limit%1: Money): boolean {
-    return equal(call f24(limit%1, a%0), "greater")
+    return equal(call f28(limit%1, a%0), "greater")
 }
 
 fn f18 same(a%0: Money, b%1: Money): boolean {
@@ -46,23 +46,39 @@ fn f19 label(price%0: Money): string poisoned {
     return <error>
 }
 
-fn f20 @add(left%0: Money, right%1: Money): Money {
+fn f20 share(part%0: Money, whole%1: Money): decimal {
+    return call f25(part%0, whole%1)
+}
+
+fn f21 leftover(amount%0: Money): Money {
+    return call f26(amount%0, 3: integer)
+}
+
+fn f22 @add(left%0: Money, right%1: Money): Money {
     return Money { add(left%0.cents#0, right%1.cents#0) }
 }
 
-fn f21 @subtract(left%0: Money, right%1: Money): Money {
+fn f23 @subtract(left%0: Money, right%1: Money): Money {
     return Money { subtract(left%0.cents#0, right%1.cents#0) }
 }
 
-fn f22 @multiply(left%0: Money, times%1: integer): Money {
+fn f24 @multiply(left%0: Money, times%1: integer): Money {
     return Money { multiply(left%0.cents#0, times%1) }
 }
 
-fn f23 @negate(value%0: Money): Money {
+fn f25 @divide(left%0: Money, right%1: Money): decimal {
+    return divide(convert(left%0.cents#0), convert(right%1.cents#0))
+}
+
+fn f26 @remainder(left%0: Money, parts%1: integer): Money {
+    return Money { remainder(left%0.cents#0, parts%1) }
+}
+
+fn f27 @negate(value%0: Money): Money {
     return Money { negate(value%0.cents#0) }
 }
 
-fn f24 @compare(left%0: Money, right%1: Money): 'less' | 'equal' | 'greater' {
+fn f28 @compare(left%0: Money, right%1: Money): 'less' | 'equal' | 'greater' {
     if less(left%0.cents#0, right%1.cents#0) {
         return coerce("less" to 'less' | 'equal' | 'greater')
     }
@@ -72,10 +88,10 @@ fn f24 @compare(left%0: Money, right%1: Money): 'less' | 'equal' | 'greater' {
     return coerce("equal" to 'less' | 'equal' | 'greater')
 }
 
-fn f25 @toString(self%0: Money): string poisoned {
+fn f29 @toString(self%0: Money): string poisoned {
     return <error>
 }
 
-fn f26 @multiply(amount%0: Money, rate%1: Percent): Money {
+fn f30 @multiply(amount%0: Money, rate%1: Percent): Money {
     return Money { multiply(amount%0.cents#0, rate%1.points#0) }
 }

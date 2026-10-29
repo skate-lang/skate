@@ -15,6 +15,15 @@ export constant @multiply = (
     left: Money,
     times: integer,
 ): Money => Money({ cents: left.cents * times });
+// The ratio of two amounts.
+export constant @divide = (
+    left: Money,
+    right: Money,
+): decimal => decimal(left.cents) / decimal(right.cents);
+export constant @remainder = (
+    left: Money,
+    parts: integer,
+): Money => Money({ cents: left.cents % parts });
 export constant @negate = (value: Money): Money => Money({ cents: -value.cents });
 
 export constant @compare = (left: Money, right: Money): 'less' | 'equal' | 'greater' => {
