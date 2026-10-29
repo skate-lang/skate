@@ -81,5 +81,8 @@ language as currently designed; this file lists what comes after it.
 - **Components in HTML templates** (`<UserCard user={user} />`). PascalCase
   tags are reserved; today templates compose by calling functions that
   return `Html`.
+- **A `Url` type**, so URL values can be checked once and allowed in more
+  places (for example `data:` URLs for inline images, which templates
+  block today).
 - **Schemas as values** (`Schema<$T>`), for functions that take a schema
   rather than a type.
