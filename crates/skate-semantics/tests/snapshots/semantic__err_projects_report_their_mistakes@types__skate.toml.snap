@@ -74,8 +74,12 @@ error[E0311]: `+` can't be used with `string` and `integer`
 12 │ constant joined = 'a' + 1;
    │                   ━━━━━━━ `string` + `integer`
    │
-   ├ note: `+` joins two strings; other values go into a template.
-   ╰ help: write a template: `` `total: {count}` ``
+   ╰ note: `+` joins two strings; other values go into a template.
+help: write a template: `` `a1` ``
+   ╭╴
+12 - constant joined = 'a' + 1;
+12 + constant joined = `a1`;
+   ╰╴
 
 error[E0311]: `==` can't be used with `string` and `integer`
    ╭▸ src/index.sk8:13:21
@@ -84,7 +88,7 @@ error[E0311]: `==` can't be used with `string` and `integer`
    │                     ━━━━━━━━ `string` == `integer`
    │
    ├ note: Values of unrelated types are never equal, so this comparison would always give the same answer.
-   ╰ help: compare values of the same type
+   ╰ help: convert one side, such as `'a'.toInteger()` or `` `{1}` ``
 
 error[E0316]: the array elements have different types: `string` and `integer`
    ╭▸ src/index.sk8:14:24
@@ -500,3 +504,25 @@ error[E0303]: `Page` takes 1 type argument, but 2 were given
     │
     ├ note: `Page` takes `<$Item>`.
     ╰ help: write `Page<string>`
+
+error[E0311]: `<` can't be used with `integer` and `decimal`
+    ╭▸ src/index.sk8:108:57
+    │
+108 │ constant ordered = (a: integer, b: decimal): boolean => a < b;
+    │                                                         ━━━━━ `integer` < `decimal`
+    │
+    ├ note: Ordering compares two numbers of the same type, or two strings.
+    ╰ help: convert one side explicitly, such as `integer(…)` or `decimal(…)`
+
+error[E0311]: `+` can't be used with `string` and `integer`
+    ╭▸ src/index.sk8:109:49
+    │
+109 │ constant labelled = (count: integer): string => `n` + count;
+    │                                                 ━━━━━━━━━━━ `string` + `integer`
+    │
+    ╰ note: `+` joins two strings; other values go into a template.
+help: write a template: `` `n{count}` ``
+    ╭╴
+109 - constant labelled = (count: integer): string => `n` + count;
+109 + constant labelled = (count: integer): string => `n{count}`;
+    ╰╴

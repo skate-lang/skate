@@ -2151,6 +2151,7 @@ impl Checker<'_> {
                         &found,
                         "Negation works on numbers.",
                         "negate a number",
+                        None,
                     ));
                 }
                 self.make(node, ExprKind::PrimOp(PrimOp::Negate, vec![value]), ty)
@@ -2230,6 +2231,11 @@ impl Checker<'_> {
                     && !(wl == wr && ordered(types.kind(wl)))
                 {
                     let (l, r) = (types.display(lt), types.display(rt));
+                    let help = if is_number(types.kind(wl)) && is_number(types.kind(wr)) {
+                        format!("convert one side explicitly, such as `{l}(…)` or `{r}(…)`")
+                    } else {
+                        String::from("compare two numbers of the same type, or two strings")
+                    };
                     self.analysis.diagnostics.push(errors::operator(
                         file,
                         trimmed_range(node),
@@ -2237,7 +2243,8 @@ impl Checker<'_> {
                         &l,
                         &r,
                         "Ordering compares two numbers of the same type, or two strings.",
-                        "convert one side so both have the same type",
+                        &help,
+                        None,
                     ));
                 }
                 let prim = match op.kind() {
@@ -2277,6 +2284,22 @@ impl Checker<'_> {
                     ));
                 } else if !related && !types.involves_error(lt) && !types.involves_error(rt) {
                     let (l, r) = (types.display(lt), types.display(rt));
+                    let (wl, wr) = (types.widen(lt), types.widen(rt));
+                    let (kl, kr) = (types.kind(wl).clone(), types.kind(wr).clone());
+                    let text = |n: &SyntaxNode| n.text().to_string().trim().to_string();
+                    let help = match (&kl, &kr) {
+                        (TypeKind::Text(_), k) if is_number(k) => format!(
+                            "convert one side, such as `{}.toInteger()` or `` `{{{}}}` ``",
+                            text(&left),
+                            text(&right)
+                        ),
+                        (k, TypeKind::Text(_)) if is_number(k) => format!(
+                            "convert one side, such as `` `{{{}}}` `` or `{}.toInteger()`",
+                            text(&left),
+                            text(&right)
+                        ),
+                        _ => String::from("compare values of the same type"),
+                    };
                     self.analysis.diagnostics.push(errors::operator(
                         file,
                         trimmed_range(node),
@@ -2284,7 +2307,8 @@ impl Checker<'_> {
                         &l,
                         &r,
                         "Values of unrelated types are never equal, so this comparison would always give the same answer.",
-                        "compare values of the same type",
+                        &help,
+                        None,
                     ));
                 }
                 let prim = if op.kind() == EQ2 {
@@ -2452,6 +2476,7 @@ impl Checker<'_> {
         } else {
             let file = self.file();
             let (l, r) = (types.display(lt), types.display(rt));
+            let mut rewrite = None;
             let (note, help) = if is_number(types.kind(lt)) && is_number(types.kind(rt)) {
                 (
                     "Numbers of different types never mix implicitly, so nothing is rounded or overflows unnoticed.".to_string(),
@@ -2461,9 +2486,13 @@ impl Checker<'_> {
                 && (matches!(types.kind(lt), TypeKind::Text(_))
                     || matches!(types.kind(rt), TypeKind::Text(_)))
             {
+                rewrite = as_template(node);
                 (
                     "`+` joins two strings; other values go into a template.".to_string(),
-                    "write a template: `` `total: {count}` ``".to_string(),
+                    match rewrite {
+                        Some(_) => "write a template".to_string(),
+                        None => "write a template: `` `total: {count}` ``".to_string(),
+                    },
                 )
             } else {
                 (
@@ -2479,6 +2508,7 @@ impl Checker<'_> {
                 &r,
                 &note,
                 &help,
+                rewrite,
             ));
             self.sig.types.error
         };
@@ -4033,6 +4063,44 @@ impl Iteration {
             | Iteration::Hook(_, item) => item,
         }
     }
+}
+
+/// `'n=' + x` written as a template, `` `n={x}` ``: literal text inlined
+/// (numbers too) and the other operands in holes. `None` when an operand doesn't fit
+/// on one line or the text needs escapes a template can't write.
+fn as_template(node: &SyntaxNode) -> Option<String> {
+    let mut out = String::from("`");
+    for part in node.children().filter(|c| is_expr(c.kind())) {
+        let text = part.text().to_string();
+        let text = text.trim();
+        if part.kind() == LITERAL
+            && let Some(value) = string_value(text)
+        {
+            if value.chars().any(char::is_control) {
+                return None;
+            }
+            for c in value.chars() {
+                if matches!(c, '`' | '{' | '\\') {
+                    out.push('\\');
+                }
+                out.push(c);
+            }
+        } else if is_number_literal(&part) && !text.starts_with('-') {
+            out.push_str(text);
+        } else if part.kind() == TEMPLATE_LITERAL && !part.children().any(|c| c.kind() == NAME_REF)
+        {
+            out.push_str(text.strip_prefix('`')?.strip_suffix('`')?);
+        } else {
+            if text.contains('\n') {
+                return None;
+            }
+            out.push('{');
+            out.push_str(text);
+            out.push('}');
+        }
+    }
+    out.push('`');
+    Some(out)
 }
 
 /// Where a lambda's declared return type is written.

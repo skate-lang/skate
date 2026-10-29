@@ -330,7 +330,9 @@ pub(crate) fn condition(
     }
 }
 
-/// E0311: an operator its operands' types don't support.
+/// E0311: an operator its operands' types don't support. `rewrite`
+/// is the expression written another way, which the help suggests.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn operator(
     file: FileId,
     at: Range<usize>,
@@ -339,14 +341,22 @@ pub(crate) fn operator(
     right: &str,
     note: &str,
     help: &str,
+    rewrite: Option<String>,
 ) -> Diagnostic {
-    Diagnostic::error(
+    let diagnostic = Diagnostic::error(
         "E0311",
         format!("`{op}` can't be used with `{left}` and `{right}`"),
     )
-    .primary(span(file, at), format!("`{left}` {op} `{right}`"))
-    .note(note.to_string())
-    .help(help.to_string())
+    .primary(span(file, at.clone()), format!("`{left}` {op} `{right}`"))
+    .note(note.to_string());
+    match rewrite {
+        Some(rewrite) => diagnostic.suggest(
+            format!("{help}: `` {rewrite} ``"),
+            [Edit::replace(span(file, at), rewrite)],
+            Applicability::NeedsReview,
+        ),
+        None => diagnostic.help(help.to_string()),
+    }
 }
 
 /// E0312: a `void` call used as a value.
