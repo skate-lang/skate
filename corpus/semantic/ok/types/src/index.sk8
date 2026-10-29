@@ -1,0 +1,75 @@
+import @skate.http [Request, Output];
+import lib.shapes [Point, Shape, Circle, distance, origin, scale];
+
+type Status = 'active' | 'blocked';
+type User = { id: integer, name: string, nickname: string | null, status: Status };
+type Admin extends User = { level: u8 };
+
+constant limit: u8 = 200;
+constant ratio = 7 / 2;
+constant pi: float = 3.14159;
+constant names = ['ann', 'bob'];
+constant empty: string[] = [];
+constant greeting = `hello`;
+
+constant describe = (user: User): string => user.name;
+
+constant label = (user: User, prefix: string = 'user', suffix: string = prefix): string => {
+    constant base = describe(user);
+    return base;
+};
+
+constant promote = (
+    user: User,
+    level: u8,
+): Admin => Admin({ id: user.id, name: user.name, nickname: null, status: 'active', level });
+
+constant first = (items: $Item[]): $Item | null => null;
+
+constant apply = (value: integer, step: (n: integer) => integer): integer => step(value);
+
+constant counter = (start: integer): integer => {
+    mutable count = start;
+    count += 1;
+    count = count * 2;
+    while (count < 100) {
+        count = count + 10;
+    }
+    if (count > 50 && count != 75) {
+        return count;
+    } else if (count == 0) {
+        return 0;
+    }
+    return count % 7;
+};
+
+constant nicknameOrName = (user: User): string => user.nickname ?? user.name;
+
+constant summary = (admin: Admin): string => {
+    constant user: User = admin;
+    constant { id, name as fullName } = admin;
+    constant big = (admin.level > 3) ? 'big' : 'small';
+    constant also = label(user, suffix = '!');
+    constant doubled = apply(id, (n) => n * 2);
+    constant tripled = apply(3, (n: integer): integer => n * 3);
+    constant top = first(names);
+    constant point = Point({ x: 1.5, y: 2.0 });
+    constant far = distance(point, origin);
+    return fullName;
+};
+
+constant drafts = (): User => {
+    constant draft = { id: 1, name: 'ann', nickname: 'a' };
+    return User({ id: draft.id, name: draft.name, nickname: draft.nickname, status: 'active' });
+};
+
+constant local = (count: integer): integer => {
+    type Row = { id: integer, next: Row | null };
+    constant row = Row({ id: count, next: null });
+    return row.id;
+};
+
+export constant main = (request: Request, output: Output): void => {
+    constant user = drafts();
+    return;
+};

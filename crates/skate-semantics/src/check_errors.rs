@@ -1,0 +1,586 @@
+//! The type checker's diagnostics, one builder per code: each says what's
+//! wrong, where, why, and how to fix it.
+
+use std::ops::Range;
+
+use skate_diagnostics::{Applicability, Diagnostic, Edit, FileId};
+
+use crate::collect::span;
+
+/// "a" or "an" before a type name.
+fn article(name: &str) -> &'static str {
+    match name.chars().next().map(|c| c.to_ascii_lowercase()) {
+        Some('a' | 'e' | 'i' | 'o' | 'u') => "an",
+        _ => "a",
+    }
+}
+
+/// E0304: a value of the wrong type.
+pub(crate) fn mismatch(
+    file: FileId,
+    at: Range<usize>,
+    expected: &str,
+    found: &str,
+    because: Option<String>,
+) -> Diagnostic {
+    let mut diagnostic =
+        Diagnostic::error("E0304", format!("expected `{expected}`, found `{found}`"))
+            .primary(span(file, at), format!("this is `{found}`"));
+    if let Some(because) = because {
+        diagnostic = diagnostic.note(because);
+    }
+    diagnostic
+        .note("Skate never converts values implicitly: a value is used where its type fits.")
+        .help(format!(
+            "pass a `{expected}` here, or change the type that's expected"
+        ))
+}
+
+/// E0304 with the numeric hint: two number types never mix.
+pub(crate) fn number_mismatch(
+    file: FileId,
+    at: Range<usize>,
+    expected: &str,
+    found: &str,
+) -> Diagnostic {
+    Diagnostic::error("E0304", format!("expected `{expected}`, found `{found}`"))
+        .primary(span(file, at), format!("this is `{found}`"))
+        .note(
+            "Number types never convert implicitly, so nothing is rounded or overflows unnoticed.",
+        )
+        .help(format!(
+            "convert it explicitly: `{expected}(…)` (narrowing conversions return a `Result`)"
+        ))
+}
+
+/// E0305: an object literal without some of its type's fields.
+pub(crate) fn missing_fields(
+    file: FileId,
+    at: Range<usize>,
+    type_name: &str,
+    missing: &[(String, String)],
+    insert_at: usize,
+    leading_comma: bool,
+) -> Diagnostic {
+    let names: Vec<String> = missing.iter().map(|(n, _)| format!("`{n}`")).collect();
+    let (what, verb) = if missing.len() == 1 {
+        (format!("field {}", names[0]), "is")
+    } else {
+        (format!("fields {}", names.join(", ")), "are")
+    };
+    let text: Vec<String> = missing
+        .iter()
+        .map(|(name, ty)| {
+            if ty.ends_with("| null") || ty == "null" {
+                format!("{name}: null")
+            } else {
+                format!("{name}: …")
+            }
+        })
+        .collect();
+    let mut insertion = text.join(", ");
+    if leading_comma {
+        insertion = format!(", {insertion}");
+    } else {
+        insertion = format!(" {insertion} ");
+    }
+    Diagnostic::error("E0305", format!("`{type_name}` needs the {what}"))
+        .primary(span(file, at), format!("the {what} {verb} missing"))
+        .note("Every field of a record is written out, even one that can be `null`: a missing field is more often a mistake than a choice.")
+        .suggest(
+            "add the missing fields",
+            [Edit::insert(span(file, insert_at..insert_at), insertion)],
+            Applicability::NeedsReview,
+        )
+}
+
+/// E0306: an object literal field the type doesn't have.
+pub(crate) fn unknown_field(
+    file: FileId,
+    at: Range<usize>,
+    type_name: &str,
+    field: &str,
+    similar: Option<&str>,
+    known: &[String],
+) -> Diagnostic {
+    let mut diagnostic =
+        Diagnostic::error("E0306", format!("`{type_name}` has no field `{field}`"))
+            .primary(span(file, at.clone()), "not a field of this type");
+    diagnostic = diagnostic.note(if known.is_empty() {
+        format!("`{type_name}` has no fields.")
+    } else {
+        format!(
+            "Its fields are {}.",
+            known
+                .iter()
+                .map(|k| format!("`{k}`"))
+                .collect::<Vec<_>>()
+                .join(", ")
+        )
+    });
+    match similar {
+        Some(similar) => diagnostic.suggest(
+            format!("did you mean `{similar}`?"),
+            [Edit::replace(span(file, at), similar)],
+            Applicability::NeedsReview,
+        ),
+        None => diagnostic.help("remove the field, or add it to the type's declaration"),
+    }
+}
+
+/// E0307: reading a field a value's type doesn't have.
+pub(crate) fn no_such_field(
+    file: FileId,
+    at: Range<usize>,
+    type_name: &str,
+    field: &str,
+    similar: Option<&str>,
+    known: &[String],
+) -> Diagnostic {
+    let mut diagnostic =
+        Diagnostic::error("E0307", format!("`{type_name}` has no field `{field}`"))
+            .primary(
+                span(file, at.clone()),
+                format!("not a field of `{type_name}`"),
+            )
+            .note(if known.is_empty() {
+                format!("`{type_name}` has no fields.")
+            } else {
+                format!(
+                    "Its fields are {}.",
+                    known
+                        .iter()
+                        .map(|k| format!("`{k}`"))
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                )
+            });
+    diagnostic = match similar {
+        Some(similar) => diagnostic.suggest(
+            format!("did you mean `{similar}`?"),
+            [Edit::replace(span(file, at), similar)],
+            Applicability::NeedsReview,
+        ),
+        None => diagnostic.help("check the field's name in the type's declaration"),
+    };
+    diagnostic
+}
+
+/// E0308: an anonymous value where a named type is expected.
+pub(crate) fn anonymous_for_named(
+    file: FileId,
+    at: Range<usize>,
+    type_name: &str,
+    text: &str,
+) -> Diagnostic {
+    Diagnostic::error(
+        "E0308",
+        format!("expected {} `{type_name}`, found a record that isn't one", article(type_name)),
+    )
+    .primary(span(file, at.clone()), "an anonymous record")
+    .note("A named type is a promise about where a value came from, so a record only becomes one explicitly: by construction, or by an annotation where it's written.")
+    .suggest(
+        format!("construct a `{type_name}` from it"),
+        [Edit::replace(span(file, at), format!("{type_name}({text})"))],
+        Applicability::NeedsReview,
+    )
+}
+
+/// E0309: a whole-number literal outside its type's range.
+pub(crate) fn out_of_range(
+    file: FileId,
+    at: Range<usize>,
+    ty: &str,
+    min: i128,
+    max: u128,
+) -> Diagnostic {
+    Diagnostic::error("E0309", format!("this number doesn't fit in `{ty}`"))
+        .primary(span(file, at), format!("outside `{ty}`"))
+        .note(format!("`{ty}` holds whole numbers from {min} to {max}."))
+        .help("use a larger type, such as `integer`, or a smaller number")
+}
+
+/// E0309 for a fraction where only whole numbers fit.
+pub(crate) fn fraction_for_integer(file: FileId, at: Range<usize>, ty: &str) -> Diagnostic {
+    Diagnostic::error("E0309", format!("a fraction doesn't fit in `{ty}`"))
+        .primary(span(file, at), "a fraction")
+        .note(format!("`{ty}` holds whole numbers only."))
+        .help("use `decimal` or `float` for fractions, or write a whole number")
+}
+
+/// E0310: a condition that isn't a `boolean`.
+pub(crate) fn condition(
+    file: FileId,
+    at: Range<usize>,
+    found: &str,
+    hint: Option<String>,
+) -> Diagnostic {
+    let diagnostic = Diagnostic::error(
+        "E0310",
+        format!("a condition must be a `boolean`, found `{found}`"),
+    )
+    .primary(span(file, at), format!("this is `{found}`"))
+    .note("Skate has no truthiness: an empty string, zero or `null` isn't `false`, so a condition always says what it tests.");
+    match hint {
+        Some(hint) => diagnostic.help(hint),
+        None => diagnostic.help("compare the value: `count > 0`, `name != ''`, `user != null`"),
+    }
+}
+
+/// E0311: an operator its operands' types don't support.
+pub(crate) fn operator(
+    file: FileId,
+    at: Range<usize>,
+    op: &str,
+    left: &str,
+    right: &str,
+    note: &str,
+    help: &str,
+) -> Diagnostic {
+    Diagnostic::error(
+        "E0311",
+        format!("`{op}` can't be used with `{left}` and `{right}`"),
+    )
+    .primary(span(file, at), format!("`{left}` {op} `{right}`"))
+    .note(note.to_string())
+    .help(help.to_string())
+}
+
+/// E0312: a `void` call used as a value.
+pub(crate) fn void_value(file: FileId, at: Range<usize>) -> Diagnostic {
+    Diagnostic::error("E0312", "this returns nothing, so it can't be used as a value")
+        .primary(span(file, at), "returns `void`")
+        .note("A function returning `void` is called for what it does; there's no value to keep or pass on.")
+        .help("call it as a statement of its own")
+}
+
+/// E0313: constructing a value that already has the type.
+pub(crate) fn already_type(
+    file: FileId,
+    at: Range<usize>,
+    value: &str,
+    type_name: &str,
+    replace: Range<usize>,
+) -> Diagnostic {
+    let article = article(type_name);
+    Diagnostic::error(
+        "E0313",
+        format!("`{value}` is already {article} `{type_name}`; pass it as is"),
+    )
+    .primary(span(file, at), format!("already {article} `{type_name}`"))
+    .note("`TypeName(value)` builds a value from a record of the type's shape; a value that already has the type needs nothing.")
+    .suggest(
+        format!("use `{value}` directly"),
+        [Edit::replace(span(file, replace), value)],
+        Applicability::Mechanical,
+    )
+}
+
+/// E0314: a lambda parameter whose type nothing gives.
+pub(crate) fn untyped_parameter(file: FileId, at: Range<usize>, name: &str) -> Diagnostic {
+    Diagnostic::error("E0314", format!("the type of `{name}` isn't known"))
+        .primary(span(file, at.clone()), "needs a type")
+        .note("A lambda's parameter types come from where the lambda is passed; with nothing to go on, the parameter needs an annotation.")
+        .suggest(
+            "annotate it",
+            [Edit::insert(span(file, at.end..at.end), ": …")],
+            Applicability::NeedsReview,
+        )
+}
+
+/// E0315: assigning to something that can't change.
+pub(crate) fn not_assignable(
+    file: FileId,
+    at: Range<usize>,
+    name: &str,
+    declared: Option<(FileId, Range<usize>)>,
+    keyword: Option<(FileId, Range<usize>)>,
+) -> Diagnostic {
+    let mut diagnostic = Diagnostic::error(
+        "E0315",
+        format!("`{name}` is a constant, so it can't be changed"),
+    )
+    .primary(span(file, at), "assigned here");
+    if let Some((declared_file, declared)) = declared {
+        diagnostic = diagnostic.secondary(span(declared_file, declared), "declared as a constant");
+    }
+    diagnostic = diagnostic
+        .note("Only a `mutable` binding, and the fields of a value it holds, can be assigned to.");
+    match keyword {
+        Some((keyword_file, keyword)) => diagnostic.suggest(
+            "declare it `mutable`",
+            [Edit::replace(span(keyword_file, keyword), "mutable")],
+            Applicability::NeedsReview,
+        ),
+        None => diagnostic.help("build a new value instead of changing this one"),
+    }
+}
+
+/// E0316: branches, array elements or returns whose types don't join.
+pub(crate) fn branches(
+    file: FileId,
+    at: Range<usize>,
+    first: &str,
+    second: &str,
+    what: crate::check::Joined,
+) -> Diagnostic {
+    use crate::check::Joined;
+    let (things, why) = match what {
+        Joined::Branches => (
+            "branches",
+            "Each branch gives the whole expression its value, so they need one type.",
+        ),
+        Joined::Elements => (
+            "array elements",
+            "An array holds values of one type. A fixed group of values of different types is a record, or a tuple with a type annotation.",
+        ),
+        Joined::Returns => ("returned values", "A function returns values of one type."),
+    };
+    Diagnostic::error(
+        "E0316",
+        format!("the {things} have different types: `{first}` and `{second}`"),
+    )
+    .primary(span(file, at), format!("this is `{second}`"))
+    .note(why)
+    .help("annotate where the value goes to say which type you mean, or make them agree")
+}
+
+/// E0319: a record that doesn't have a named type's shape.
+pub(crate) fn cannot_construct(
+    file: FileId,
+    at: Range<usize>,
+    type_name: &str,
+    found: &str,
+    because: Option<String>,
+) -> Diagnostic {
+    let mut diagnostic = Diagnostic::error(
+        "E0319",
+        format!("a `{type_name}` can't be built from this value"),
+    )
+    .primary(span(file, at), format!("this is `{found}`"));
+    if let Some(because) = because {
+        diagnostic = diagnostic.note(because);
+    }
+    diagnostic
+        .note(format!("`{type_name}(value)` takes a record with `{type_name}`'s fields, each of a fitting type. A literal written elsewhere widens: `'active'` becomes a `string` unless the type at that spot says otherwise."))
+        .help(format!("write the record inside `{type_name}(…)` so each field gets its type, or annotate the value where it's declared"))
+}
+
+/// E0317: `??` on a value that can't be `null`.
+pub(crate) fn never_null(file: FileId, at: Range<usize>, found: &str) -> Diagnostic {
+    Diagnostic::error("E0317", format!("`??` needs a value that can be `null`, found `{found}`"))
+        .primary(span(file, at), format!("this is `{found}`, never `null`"))
+        .note("`a ?? b` gives `b` when `a` is `null` (or a failed `Result`); a value that's never `null` makes the right side unreachable.")
+        .help("remove `??` and the fallback")
+}
+
+/// E0318: a top-level function missing an annotation.
+pub(crate) fn needs_annotation(
+    file: FileId,
+    at: Range<usize>,
+    what: &str,
+    insert: usize,
+) -> Diagnostic {
+    Diagnostic::error("E0318", format!("a top-level function needs {what}"))
+        .primary(span(file, at), format!("needs {what}"))
+        .note("Top-level functions are fully annotated, so each one can be checked and read on its own, and a change inside one never changes the types other files see.")
+        .suggest(
+            format!("add {what}"),
+            [Edit::insert(span(file, insert..insert), ": …")],
+            Applicability::NeedsReview,
+        )
+}
+
+/// E0401: the wrong number of arguments.
+pub(crate) fn arity(
+    file: FileId,
+    at: Range<usize>,
+    name: &str,
+    expected: usize,
+    found: usize,
+    declared: Option<(FileId, Range<usize>)>,
+) -> Diagnostic {
+    let mut diagnostic = Diagnostic::error(
+        "E0401",
+        format!(
+            "`{name}` takes {expected} argument{}, but {found} {} given",
+            if expected == 1 { "" } else { "s" },
+            if found == 1 { "was" } else { "were" }
+        ),
+    )
+    .primary(span(file, at), format!("{found} given"));
+    if let Some((declared_file, declared)) = declared {
+        diagnostic = diagnostic.secondary(span(declared_file, declared), "declared here");
+    }
+    diagnostic
+        .note("Every parameter without a default needs an argument, and there's no argument without a parameter.")
+        .help("match the arguments to the parameters")
+}
+
+/// E0401 for a required parameter with no argument.
+pub(crate) fn missing_argument(
+    file: FileId,
+    at: Range<usize>,
+    name: &str,
+    param: &str,
+    declared: Option<(FileId, Range<usize>)>,
+) -> Diagnostic {
+    let mut diagnostic =
+        Diagnostic::error("E0401", format!("`{name}` needs an argument for `{param}`"))
+            .primary(span(file, at), format!("no `{param}` given"));
+    if let Some((declared_file, declared)) = declared {
+        diagnostic = diagnostic.secondary(span(declared_file, declared), "declared here");
+    }
+    diagnostic
+        .note("A parameter without a default always needs an argument.")
+        .help(format!("pass it, by position or as `{param} = …`"))
+}
+
+/// E0402: a named argument the function has no parameter for.
+pub(crate) fn unknown_argument(
+    file: FileId,
+    at: Range<usize>,
+    function: &str,
+    name: &str,
+    similar: Option<&str>,
+    params: &[String],
+) -> Diagnostic {
+    let diagnostic = Diagnostic::error(
+        "E0402",
+        format!("`{function}` has no parameter named `{name}`"),
+    )
+    .primary(span(file, at.clone()), "not a parameter")
+    .note(format!(
+        "Its parameters are {}.",
+        params
+            .iter()
+            .map(|p| format!("`{p}`"))
+            .collect::<Vec<_>>()
+            .join(", ")
+    ));
+    match similar {
+        Some(similar) => diagnostic.suggest(
+            format!("did you mean `{similar}`?"),
+            [Edit::replace(span(file, at), similar)],
+            Applicability::NeedsReview,
+        ),
+        None => diagnostic.help("name one of the parameters, or pass the value by position"),
+    }
+}
+
+/// E0403: a parameter given two arguments.
+pub(crate) fn duplicate_argument(
+    file: FileId,
+    at: Range<usize>,
+    name: &str,
+    first: Range<usize>,
+) -> Diagnostic {
+    Diagnostic::error("E0403", format!("`{name}` is given twice"))
+        .primary(span(file, at), "given again here")
+        .secondary(span(file, first), "first given here")
+        .note("Each parameter takes one argument, by position or by name.")
+        .help("remove one of them")
+}
+
+/// E0404: calling something that isn't a function.
+pub(crate) fn not_callable(file: FileId, at: Range<usize>, found: &str) -> Diagnostic {
+    Diagnostic::error("E0404", format!("`{found}` can't be called"))
+        .primary(span(file, at), format!("this is `{found}`, not a function"))
+        .note("Only functions, and values of a function type, are called with `(…)`.")
+        .help("check what this name refers to")
+}
+
+/// E0405: a type variable no argument determines.
+pub(crate) fn cannot_infer(
+    file: FileId,
+    at: Range<usize>,
+    var: &str,
+    function: &str,
+) -> Diagnostic {
+    Diagnostic::error(
+        "E0405",
+        format!("can't tell what `{var}` is in this call to `{function}`"),
+    )
+    .primary(span(file, at), format!("`{var}` isn't determined"))
+    .note("A type variable is worked out from the arguments; here none of them says what it is.")
+    .help("pass an argument that fixes it, or annotate where the result goes")
+}
+
+/// E0406: named arguments in a call through a function value.
+pub(crate) fn named_on_value(file: FileId, at: Range<usize>) -> Diagnostic {
+    Diagnostic::error("E0406", "a call through a function value takes arguments by position only")
+        .primary(span(file, at), "named argument")
+        .note("Named arguments and defaults belong to a declared function; a function value only has a type, whose parameter names may not match the function behind it.")
+        .help("pass every argument by position, in order")
+}
+
+/// E0501: `return` with a value in a function returning nothing.
+pub(crate) fn return_in_void(file: FileId, at: Range<usize>) -> Diagnostic {
+    Diagnostic::error(
+        "E0501",
+        "this function returns nothing, so `return` takes no value",
+    )
+    .primary(span(file, at), "a value")
+    .note("A function declared to return `void` ends with a bare `return;` or by reaching its end.")
+    .help("remove the value, or change the return type")
+}
+
+/// E0502: a bare `return` in a function that returns a value.
+pub(crate) fn return_without_value(file: FileId, at: Range<usize>, ty: &str) -> Diagnostic {
+    Diagnostic::error(
+        "E0502",
+        format!("this function returns `{ty}`, so `return` needs a value"),
+    )
+    .primary(span(file, at), "no value")
+    .note("Every way out of a function that returns a value gives one.")
+    .help(format!("return a `{ty}`"))
+}
+
+/// E0503: postfix `if` on something other than control flow.
+pub(crate) fn postfix_if(
+    file: FileId,
+    at: Range<usize>,
+    rewrite: Option<(Range<usize>, String)>,
+) -> Diagnostic {
+    let diagnostic = Diagnostic::error("E0503", "a postfix `if` only guards `return`, `fail`, `break`, `continue` or a call that never returns")
+        .primary(span(file, at), "guarded here")
+        .note("`return x if (c);` reads as a guard; for anything else an `if` block shows plainly what runs when.");
+    match rewrite {
+        Some((range, text)) => diagnostic.suggest(
+            "write an `if` block",
+            [Edit::replace(span(file, range), text)],
+            Applicability::Mechanical,
+        ),
+        None => diagnostic.help("write an `if` block"),
+    }
+}
+
+/// E0504: a lambda changing a variable it captured.
+pub(crate) fn captured_mutation(
+    file: FileId,
+    at: Range<usize>,
+    name: &str,
+    declared: Range<usize>,
+) -> Diagnostic {
+    Diagnostic::error("E0504", format!("a lambda can't change `{name}`, which it captured"))
+        .primary(span(file, at), "changed inside the lambda")
+        .secondary(span(file, declared), "declared outside it")
+        .note("A lambda keeps a copy of the values it uses from outside, taken when it's created, so a change inside it would never reach the variable.")
+        .help("return the new value from the lambda and assign it outside")
+}
+
+/// E0505: a function stored in a `mutable` binding.
+pub(crate) fn mutable_function(
+    file: FileId,
+    at: Range<usize>,
+    keyword: Range<usize>,
+) -> Diagnostic {
+    Diagnostic::error("E0505", "a function can't be stored in a `mutable` binding")
+        .primary(span(file, at), "a function value")
+        .note("Functions never change, and a `mutable` binding that holds one would let which function runs depend on the order things happened in.")
+        .suggest(
+            "make it a constant",
+            [Edit::replace(span(file, keyword), "constant")],
+            Applicability::NeedsReview,
+        )
+}

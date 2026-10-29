@@ -1,0 +1,648 @@
+//! Turns type expressions into types: declared types (records and
+//! aliases), and the signatures of top-level functions, which are fully
+//! annotated. Bodies are checked later, against these.
+//!
+//! Names in type expressions were already resolved; this reads the
+//! resolution map. A name that didn't resolve, or a construct a later
+//! checker stage handles (`Result`, `Iterator`, requirements), becomes the
+//! error type, which fits everything silently.
+
+use std::collections::HashMap;
+use std::ops::Range;
+
+use skate_diagnostics::{Diagnostic, FileId};
+use skate_syntax::SyntaxKind::*;
+use skate_syntax::{Parse, SyntaxNode, trimmed_range};
+
+use crate::collect::{name_range, name_text, span};
+use crate::types::{
+    Field, FloatKind, FnParam, FnType, IntKind, Lit, TypeDecl, TypeDeclId, TypeId, TypeKind,
+    TypeParamId, Types,
+};
+use crate::{Analysis, DefId, DefKind, Resolution};
+
+/// What a declared type name stands for.
+#[derive(Debug, Clone, Copy)]
+pub(crate) enum TypeEntry {
+    /// A record type: nominal, with a runtime tag.
+    Decl(TypeDeclId),
+    /// `type A = B`: another name for a type.
+    Alias(TypeId),
+}
+
+/// A function's type and the type variables it's generic over.
+#[derive(Debug, Clone)]
+pub(crate) struct Signature {
+    pub vars: Vec<TypeParamId>,
+    pub ty: TypeId,
+}
+
+/// The type variables visible while a type expression is lowered,
+/// declared by use: `$Item` in a signature.
+#[derive(Debug, Default, Clone)]
+pub(crate) struct TypeVars {
+    pub names: HashMap<String, TypeParamId>,
+    /// Whether a new `$Name` may be declared here (in a signature), or
+    /// must already exist (in a body).
+    pub open: bool,
+}
+
+/// Where a type declaration is: its file and the start of its name.
+type DeclKey = (FileId, usize);
+
+pub(crate) struct Signatures {
+    pub types: Types,
+    /// Declared types, by where their name is declared.
+    pub entries: HashMap<DeclKey, TypeEntry>,
+    /// Top-level functions' signatures.
+    pub functions: HashMap<DefId, Signature>,
+    /// Type declarations by where their name is, for lowering on demand.
+    decl_nodes: HashMap<DeclKey, SyntaxNode>,
+    /// Declarations being lowered, to catch `type A = B; type B = A;`.
+    in_progress: Vec<DeclKey>,
+    /// Where each top-level definition's name is, to find its entry.
+    def_keys: HashMap<DefId, DeclKey>,
+}
+
+impl Signatures {
+    /// The entry for the type declared with its name at `key`, lowering
+    /// it the first time it's asked for.
+    pub fn entry(&mut self, analysis: &mut Analysis, key: DeclKey) -> Option<TypeEntry> {
+        if let Some(entry) = self.entries.get(&key) {
+            return Some(*entry);
+        }
+        let node = self.decl_nodes.get(&key)?.clone();
+        if self.in_progress.contains(&key) {
+            let name = node
+                .children()
+                .find(|c| c.kind() == NAME)
+                .map(|n| name_text(&n))
+                .unwrap_or_default();
+            analysis.diagnostics.push(
+                Diagnostic::error("E0301", format!("the type `{name}` is defined in terms of itself"))
+                    .primary(span(key.0, key.1..key.1 + name.len()), "refers back to itself")
+                    .note("An alias is another name for a type, so following the names has to reach a real type. A record type may refer to itself, because its fields are values: `type Tree = { children: Tree[] };`.")
+                    .help("give one of the types a record body, or point the alias at a type that doesn't lead back here"),
+            );
+            return Some(TypeEntry::Alias(self.types.error));
+        }
+        self.in_progress.push(key);
+        let entry = self.lower_decl(analysis, key, &node, &TypeVars::default());
+        self.in_progress.pop();
+        self.entries.insert(key, entry);
+        Some(entry)
+    }
+
+    /// Declares a local type (one inside a function body) so it can be
+    /// lowered with the enclosing function's type variables.
+    pub fn declare_local(
+        &mut self,
+        analysis: &mut Analysis,
+        file: FileId,
+        node: &SyntaxNode,
+        vars: &TypeVars,
+    ) {
+        let Some(name) = node.children().find(|c| c.kind() == NAME) else {
+            return;
+        };
+        let key = (file, name_range(&name).start);
+        if self.entries.contains_key(&key) {
+            return;
+        }
+        self.decl_nodes.insert(key, node.clone());
+        self.in_progress.push(key);
+        let entry = self.lower_decl(analysis, key, node, vars);
+        self.in_progress.pop();
+        self.entries.insert(key, entry);
+    }
+
+    fn lower_decl(
+        &mut self,
+        analysis: &mut Analysis,
+        key: DeclKey,
+        node: &SyntaxNode,
+        outer: &TypeVars,
+    ) -> TypeEntry {
+        let file = key.0;
+        let name = node
+            .children()
+            .find(|c| c.kind() == NAME)
+            .map(|n| name_text(&n))
+            .unwrap_or_default();
+        let mut vars = TypeVars {
+            names: outer.names.clone(),
+            open: true,
+        };
+        let mut params = Vec::new();
+        if let Some(list) = node.children().find(|c| c.kind() == GENERIC_PARAM_LIST) {
+            for param in list
+                .descendants_with_tokens()
+                .filter(|e| e.kind() == TYPE_VAR)
+            {
+                let text = param
+                    .as_token()
+                    .map(|t| t.text().to_string())
+                    .unwrap_or_default();
+                let id = self.types.add_param(&text);
+                vars.names.insert(text, id);
+                params.push(id);
+            }
+        }
+        let body = node.children().filter(|c| c.kind().is_type()).last();
+        let is_record = body.as_ref().is_some_and(|b| b.kind() == RECORD_TYPE);
+        if !is_record {
+            let ty = match &body {
+                Some(body) => self.lower(analysis, file, body, &mut vars),
+                None => self.types.error,
+            };
+            self.types.name_alias(ty, &name);
+            return TypeEntry::Alias(ty);
+        }
+        // A record type: declare it before its fields so it can refer to
+        // itself.
+        let id = self.types.add_decl(TypeDecl {
+            name: name.clone(),
+            file,
+            name_range: key.1..key.1 + name.len(),
+            params: params.clone(),
+            parents: Vec::new(),
+            fields: Vec::new(),
+            ancestors: Vec::new(),
+            local: node.parent().is_some_and(|p| p.kind() != SOURCE_FILE),
+        });
+        self.types.decl_mut(id).ancestors.push(id);
+        self.entries.insert(key, TypeEntry::Decl(id));
+        let mut parents = Vec::new();
+        let mut inherited: Vec<Field> = Vec::new();
+        let mut ancestors = vec![id];
+        if let Some(clause) = node.children().find(|c| c.kind() == EXTENDS_CLAUSE) {
+            for parent in clause.children().filter(|c| c.kind().is_type()) {
+                let ty = self.lower(analysis, file, &parent, &mut vars);
+                parents.push(ty);
+                match self.types.kind(ty).clone() {
+                    TypeKind::Named(parent_decl, _) => {
+                        for &ancestor in &self.types.decl(parent_decl).ancestors.clone() {
+                            if !ancestors.contains(&ancestor) {
+                                ancestors.push(ancestor);
+                            }
+                        }
+                        for field in self.types.fields(ty).unwrap_or_default() {
+                            if !inherited.iter().any(|f| f.name == field.name) {
+                                inherited.push(field);
+                            }
+                        }
+                    }
+                    TypeKind::Error => {}
+                    _ => analysis.diagnostics.push(
+                        Diagnostic::error(
+                            "E0302",
+                            format!("`{name}` can only extend record types"),
+                        )
+                        .primary(
+                            span(file, trimmed_range(&parent)),
+                            format!("`{}` isn't a record type", self.types.display(ty)),
+                        )
+                        .note("`extends` adds the fields of a declared record type, and makes the new type usable wherever the parent is expected.")
+                        .help("extend a type declared with a record body, such as `type Person = { name: string };`"),
+                    ),
+                }
+            }
+        }
+        let mut fields = Vec::new();
+        if let Some(body) = &body {
+            for field in body.children().filter(|c| c.kind() == RECORD_TYPE_FIELD) {
+                if let Some(lowered) = self.lower_field(analysis, file, &field, &mut vars) {
+                    fields.push(lowered);
+                }
+            }
+        }
+        // Inherited fields first, so a subtype's layout starts with its
+        // parent's.
+        let own = std::mem::take(&mut fields);
+        for field in inherited {
+            match own.iter().find(|f| f.name == field.name) {
+                Some(redeclared) => fields.push(redeclared.clone()),
+                None => fields.push(field),
+            }
+        }
+        for field in own {
+            if !fields.iter().any(|f: &Field| f.name == field.name) {
+                fields.push(field);
+            }
+        }
+        let decl = self.types.decl_mut(id);
+        decl.parents = parents;
+        decl.fields = fields;
+        decl.ancestors = ancestors;
+        TypeEntry::Decl(id)
+    }
+
+    /// A data field of a record type; requirements (members whose type
+    /// takes `self`) and hooks are a later stage's.
+    fn lower_field(
+        &mut self,
+        analysis: &mut Analysis,
+        file: FileId,
+        field: &SyntaxNode,
+        vars: &mut TypeVars,
+    ) -> Option<Field> {
+        let name = field.children().find(|c| c.kind() == NAME)?;
+        let name = name_text(&name);
+        if name.starts_with('@') {
+            return None;
+        }
+        let annotation = field.children().find(|c| c.kind() == TYPE_ANNOTATION)?;
+        let ty_node = annotation.children().find(|c| c.kind().is_type())?;
+        if is_requirement(&ty_node) {
+            return None;
+        }
+        let ty = self.lower(analysis, file, &ty_node, vars);
+        Some(Field { name, ty })
+    }
+
+    /// Lowers a type expression.
+    pub fn lower(
+        &mut self,
+        analysis: &mut Analysis,
+        file: FileId,
+        node: &SyntaxNode,
+        vars: &mut TypeVars,
+    ) -> TypeId {
+        match node.kind() {
+            PATH_TYPE => self.path_type(analysis, file, node, vars),
+            PAREN_TYPE => match node.children().find(|c| c.kind().is_type()) {
+                Some(inner) => self.lower(analysis, file, &inner, vars),
+                None => self.types.error,
+            },
+            ARRAY_TYPE => match node.children().find(|c| c.kind().is_type()) {
+                Some(inner) => {
+                    let item = self.lower(analysis, file, &inner, vars);
+                    self.types.array(item)
+                }
+                None => self.types.error,
+            },
+            UNION_TYPE => {
+                let members: Vec<TypeId> = node
+                    .children()
+                    .filter(|c| c.kind().is_type())
+                    .map(|member| self.lower(analysis, file, &member, vars))
+                    .collect();
+                self.types.union(members)
+            }
+            LITERAL_TYPE => literal_type(&mut self.types, node),
+            RECORD_TYPE => {
+                let mut fields = Vec::new();
+                for field in node.children().filter(|c| c.kind() == RECORD_TYPE_FIELD) {
+                    // A shape with requirements or hooks is a generic
+                    // constraint, which a later stage checks.
+                    match self.lower_field(analysis, file, &field, vars) {
+                        Some(lowered) => fields.push(lowered),
+                        None => return self.types.error,
+                    }
+                }
+                self.types.intern(TypeKind::Record(fields))
+            }
+            FUNCTION_TYPE => {
+                let params = node
+                    .children()
+                    .find(|c| c.kind() == PARAM_LIST)
+                    .map(|list| self.params(analysis, file, &list, vars))
+                    .unwrap_or_default();
+                let ret = node
+                    .children()
+                    .filter(|c| c.kind().is_type())
+                    .last()
+                    .map(|ret| self.lower(analysis, file, &ret, vars))
+                    .unwrap_or(self.types.error);
+                self.types
+                    .intern(TypeKind::Function(FnType { params, ret }))
+            }
+            TYPE_VAR_TYPE => {
+                let text = node
+                    .children_with_tokens()
+                    .find(|e| e.kind() == TYPE_VAR)
+                    .and_then(|e| e.as_token().map(|t| t.text().to_string()))
+                    .unwrap_or_default();
+                if let Some(&id) = vars.names.get(&text) {
+                    return self.types.intern(TypeKind::Param(id));
+                }
+                if !vars.open {
+                    // The resolver reports type variables used where none
+                    // is declared.
+                    return self.types.error;
+                }
+                let id = self.types.add_param(&text);
+                vars.names.insert(text, id);
+                self.types.intern(TypeKind::Param(id))
+            }
+            // `$Row: type` parameters are a later stage's.
+            _ => self.types.error,
+        }
+    }
+
+    /// The parameters of a function type or lambda, as written.
+    pub fn params(
+        &mut self,
+        analysis: &mut Analysis,
+        file: FileId,
+        list: &SyntaxNode,
+        vars: &mut TypeVars,
+    ) -> Vec<FnParam> {
+        list.children()
+            .filter(|c| c.kind() == PARAM)
+            .map(|param| {
+                let name = param
+                    .children()
+                    .find(|c| c.kind().is_declaration_pattern())
+                    .map(|p| p.text().to_string().trim().to_string())
+                    .unwrap_or_default();
+                let ty = param
+                    .children()
+                    .find(|c| c.kind() == TYPE_ANNOTATION)
+                    .and_then(|a| a.children().find(|c| c.kind().is_type()))
+                    .map(|t| self.lower(analysis, file, &t, vars))
+                    .unwrap_or(self.types.error);
+                FnParam {
+                    name,
+                    ty,
+                    has_default: param.children().any(|c| c.kind() == DEFAULT),
+                }
+            })
+            .collect()
+    }
+
+    fn path_type(
+        &mut self,
+        analysis: &mut Analysis,
+        file: FileId,
+        node: &SyntaxNode,
+        vars: &mut TypeVars,
+    ) -> TypeId {
+        let Some(name_ref) = node.children().find(|c| c.kind() == NAME_REF) else {
+            return self.types.error;
+        };
+        let name = name_text(&name_ref);
+        let args: Vec<TypeId> = node
+            .children()
+            .find(|c| c.kind() == GENERIC_ARG_LIST)
+            .map(|list| {
+                list.children()
+                    .filter(|c| c.kind().is_type())
+                    .map(|arg| self.lower(analysis, file, &arg, vars))
+                    .collect()
+            })
+            .unwrap_or_default();
+        let at = name_range(&name_ref);
+        match analysis.resolution(file, at.start).cloned() {
+            Some(Resolution::Builtin) => self.builtin(analysis, file, node, &name, args),
+            Some(Resolution::Def(def)) => {
+                let Some(key) = self.def_keys.get(&def).copied() else {
+                    return self.types.error;
+                };
+                self.named(analysis, file, node, key, &name, args)
+            }
+            Some(Resolution::Local {
+                file: decl_file,
+                range,
+            }) => self.named(analysis, file, node, (decl_file, range.start), &name, args),
+            None => self.types.error,
+        }
+    }
+
+    fn named(
+        &mut self,
+        analysis: &mut Analysis,
+        file: FileId,
+        node: &SyntaxNode,
+        key: DeclKey,
+        name: &str,
+        args: Vec<TypeId>,
+    ) -> TypeId {
+        match self.entry(analysis, key) {
+            Some(TypeEntry::Decl(decl)) => {
+                let expected = self.types.decl(decl).params.len();
+                if args.len() != expected {
+                    type_argument_count(analysis, file, node, name, expected, args.len());
+                    return self.types.error;
+                }
+                self.types.intern(TypeKind::Named(decl, args))
+            }
+            Some(TypeEntry::Alias(ty)) => {
+                if !args.is_empty() {
+                    type_argument_count(analysis, file, node, name, 0, args.len());
+                    return self.types.error;
+                }
+                ty
+            }
+            // A value where a type is expected: the resolver's or a later
+            // stage's to report.
+            None => self.types.error,
+        }
+    }
+
+    fn builtin(
+        &mut self,
+        analysis: &mut Analysis,
+        file: FileId,
+        node: &SyntaxNode,
+        name: &str,
+        args: Vec<TypeId>,
+    ) -> TypeId {
+        let simple = match name {
+            "string" => Some(self.types.string),
+            "integer" | "s64" => Some(self.types.integer),
+            "float" | "f64" => Some(self.types.float),
+            "f32" => Some(self.types.intern(TypeKind::Float(FloatKind::F32))),
+            "decimal" => Some(self.types.decimal),
+            "boolean" => Some(self.types.boolean),
+            "void" => Some(self.types.void),
+            "never" => Some(self.types.never),
+            _ => IntKind::ALL
+                .iter()
+                .find(|kind| kind.name() == name)
+                .map(|&kind| self.types.intern(TypeKind::Int(kind))),
+        };
+        let expected = match (name, simple) {
+            (_, Some(ty)) => {
+                if args.is_empty() {
+                    return ty;
+                }
+                0
+            }
+            ("Map", None) => 2,
+            ("Set" | "Text", None) => 1,
+            // `Result` and `Iterator` come with later checker stages.
+            _ => return self.types.error,
+        };
+        if args.len() != expected {
+            type_argument_count(analysis, file, node, name, expected, args.len());
+            return self.types.error;
+        }
+        match name {
+            "Map" => self.types.intern(TypeKind::Map(args[0], args[1])),
+            "Set" => self.types.intern(TypeKind::Set(args[0])),
+            _ => self.types.intern(TypeKind::Text(args[0])),
+        }
+    }
+}
+
+/// `area: (self: Self) => float`: a member that subtypes provide as a
+/// `self` function.
+fn is_requirement(ty: &SyntaxNode) -> bool {
+    ty.kind() == FUNCTION_TYPE
+        && ty
+            .children()
+            .find(|c| c.kind() == PARAM_LIST)
+            .and_then(|list| list.children().find(|c| c.kind() == PARAM))
+            .is_some_and(|param| param.text().to_string().trim_start().starts_with("self"))
+}
+
+/// `'paid'`, `42`, `-1`, `true`, `null` as a type.
+pub(crate) fn literal_type(types: &mut Types, node: &SyntaxNode) -> TypeId {
+    let text = node.text().to_string();
+    let text = text.trim();
+    match text {
+        "null" => types.null,
+        "true" => types.intern(TypeKind::Literal(Lit::Bool(true))),
+        "false" => types.intern(TypeKind::Literal(Lit::Bool(false))),
+        _ if text.starts_with('\'') => match crate::check::string_value(text) {
+            Some(value) => types.intern(TypeKind::Literal(Lit::String(value))),
+            None => types.error,
+        },
+        _ => match crate::check::int_value(text) {
+            Some(lit) => types.intern(TypeKind::Literal(lit)),
+            None => types.error,
+        },
+    }
+}
+
+fn type_argument_count(
+    analysis: &mut Analysis,
+    file: FileId,
+    node: &SyntaxNode,
+    name: &str,
+    expected: usize,
+    found: usize,
+) {
+    let wanted = match expected {
+        0 => format!("`{name}` takes no type arguments"),
+        1 => format!("`{name}` takes 1 type argument"),
+        n => format!("`{name}` takes {n} type arguments"),
+    };
+    analysis.diagnostics.push(
+        Diagnostic::error("E0303", format!("{wanted}, but {found} were given"))
+            .primary(span(file, trimmed_range(node)), "wrong number of type arguments")
+            .note("A generic type is written with one type for each of its type variables: `Map<string, integer>` for `Map<$Key, $Value>`.")
+            .help(match expected {
+                0 => format!("write `{name}` without `<…>`"),
+                _ => format!("give `{name}` exactly {expected} type argument{}", if expected == 1 { "" } else { "s" }),
+            }),
+    );
+}
+
+/// Collects every type declaration and lowers the top-level ones, then
+/// the signatures of top-level functions.
+pub(crate) fn collect(parsed: &[(FileId, Parse)], analysis: &mut Analysis) -> Signatures {
+    let mut signatures = Signatures {
+        types: Types::new(),
+        entries: HashMap::new(),
+        functions: HashMap::new(),
+        decl_nodes: HashMap::new(),
+        in_progress: Vec::new(),
+        def_keys: HashMap::new(),
+    };
+    for (id, def) in analysis.defs.iter().enumerate() {
+        if def.kind == DefKind::Type {
+            signatures
+                .def_keys
+                .insert(DefId(id as u32), (def.file, def.name_range.start));
+        }
+    }
+    let mut top_level = Vec::new();
+    for (file, parse) in parsed {
+        for decl in parse
+            .syntax_node()
+            .children()
+            .filter(|c| c.kind() == TYPE_DECL)
+        {
+            if let Some(name) = decl.children().find(|c| c.kind() == NAME) {
+                let key = (*file, name_range(&name).start);
+                signatures.decl_nodes.insert(key, decl.clone());
+                top_level.push(key);
+            }
+        }
+    }
+    for key in top_level {
+        signatures.entry(analysis, key);
+    }
+    let functions: Vec<(DefId, FileId, Range<usize>)> = analysis
+        .defs
+        .iter()
+        .enumerate()
+        .filter(|(_, def)| {
+            matches!(
+                def.kind,
+                DefKind::Function | DefKind::SelfFunction { .. } | DefKind::Associated { .. }
+            )
+        })
+        .map(|(id, def)| (DefId(id as u32), def.file, def.range.clone()))
+        .collect();
+    let by_file: HashMap<FileId, &Parse> = parsed.iter().map(|(f, p)| (*f, p)).collect();
+    for (def, file, range) in functions {
+        let Some(parse) = by_file.get(&file) else {
+            continue;
+        };
+        let Some(lambda) = declaration_lambda(parse, range) else {
+            continue;
+        };
+        let signature = signatures.lambda_signature(analysis, file, &lambda);
+        signatures.functions.insert(def, signature);
+    }
+    signatures
+}
+
+/// The lambda a top-level `constant name = (…) => …;` declares.
+fn declaration_lambda(parse: &Parse, range: Range<usize>) -> Option<SyntaxNode> {
+    parse
+        .syntax_node()
+        .children()
+        .find(|c| c.kind() == BINDING_DECL && trimmed_range(c) == range)?
+        .children()
+        .find(|c| c.kind() == LAMBDA_EXPR)
+}
+
+impl Signatures {
+    /// A lambda's type from its annotations: parameters without a type
+    /// and a missing return type are the error type here (the body check
+    /// reports top-level ones).
+    pub fn lambda_signature(
+        &mut self,
+        analysis: &mut Analysis,
+        file: FileId,
+        lambda: &SyntaxNode,
+    ) -> Signature {
+        let mut vars = TypeVars {
+            names: HashMap::new(),
+            open: true,
+        };
+        let params = lambda
+            .children()
+            .find(|c| c.kind() == PARAM_LIST)
+            .map(|list| self.params(analysis, file, &list, &mut vars))
+            .unwrap_or_default();
+        let ret = lambda
+            .children()
+            .find(|c| c.kind() == RET_TYPE)
+            .and_then(|r| r.children().find(|c| c.kind().is_type()))
+            .map(|t| self.lower(analysis, file, &t, &mut vars))
+            .unwrap_or(self.types.error);
+        let mut ids: Vec<TypeParamId> = vars.names.values().copied().collect();
+        ids.sort();
+        Signature {
+            vars: ids,
+            ty: self
+                .types
+                .intern(TypeKind::Function(FnType { params, ret })),
+        }
+    }
+}

@@ -22,6 +22,11 @@ struct Args {
     #[arg(required = true)]
     paths: Vec<PathBuf>,
 
+    /// Also print what the checker produces: `ir` prints the typed IR of
+    /// the checked files
+    #[arg(long, value_name = "WHAT", value_parser = ["ir"])]
+    emit: Option<String>,
+
     #[command(flatten)]
     common: CommonArgs,
 }
@@ -30,7 +35,7 @@ fn main() -> ExitCode {
     let args = Args::parse();
     let output = Output::detect(&args.common);
     let result = match find_project(&args.paths) {
-        Ok(Some(project)) => check_project(&project, &args.paths),
+        Ok(Some(project)) => check_project(&project, &args.paths, args.emit.is_some()),
         Ok(None) => check_files(&args.paths),
         Err(message) => Err(message),
     };
@@ -97,7 +102,7 @@ fn find_project(paths: &[PathBuf]) -> Result<Option<Project>, String> {
 }
 
 /// Analyses the whole project, reporting problems in the requested files.
-fn check_project(project: &Project, paths: &[PathBuf]) -> Result<Checked, String> {
+fn check_project(project: &Project, paths: &[PathBuf], emit_ir: bool) -> Result<Checked, String> {
     let requested: HashSet<PathBuf> = skate_cli::sk8_files(paths)?
         .into_iter()
         .filter_map(|path| path.canonicalize().ok())
@@ -116,6 +121,14 @@ fn check_project(project: &Project, paths: &[PathBuf]) -> Result<Checked, String
         wanted.insert(info.id);
         let parse = skate_syntax::parse(&program.files.get(info.id).text);
         diagnostics.extend(parse.to_diagnostics(info.id));
+    }
+    if emit_ir {
+        print!(
+            "{}",
+            skate_semantics::ir::pretty_files(&analysis.module, &analysis.types, &|file| {
+                wanted.contains(&file)
+            })
+        );
     }
     diagnostics.extend(analysis.diagnostics.into_iter().filter(|diagnostic| {
         diagnostic

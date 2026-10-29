@@ -1,0 +1,520 @@
+//! The typed IR: what the checker hands to the backends.
+//!
+//! A tree of statements and expressions with structured control flow and
+//! flat locals. Every expression has a type and a span; names are gone
+//! (references are ids), implicit subtyping is an explicit `Coerce`, and
+//! sugar (compound assignment, named and default arguments, shorthand
+//! fields) is spelled out. Backends never read syntax trees.
+
+use std::fmt::Write as _;
+use std::ops::Range;
+
+use skate_diagnostics::FileId;
+
+use crate::DefId;
+use crate::types::{TypeDeclId, TypeId, Types};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct FunctionId(pub u32);
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct LocalId(pub u32);
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct GlobalId(pub u32);
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct SpanId(pub u32);
+
+/// The whole program, lowered.
+#[derive(Debug, Default)]
+pub struct Module {
+    pub functions: Vec<Function>,
+    /// Top-level values, each computed by its initialiser function.
+    pub globals: Vec<Global>,
+    pub spans: Vec<(FileId, Range<usize>)>,
+}
+
+impl Module {
+    pub fn function(&self, id: FunctionId) -> &Function {
+        &self.functions[id.0 as usize]
+    }
+
+    pub fn span(&self, id: SpanId) -> &(FileId, Range<usize>) {
+        &self.spans[id.0 as usize]
+    }
+}
+
+#[derive(Debug)]
+pub struct Function {
+    /// For stack traces: the constant's name, or the enclosing one's with
+    /// an ordinal for a lambda (`main#1`).
+    pub name: String,
+    pub file: FileId,
+    pub def: Option<DefId>,
+    pub params: Vec<LocalId>,
+    /// Every binding, parameter and capture, flat.
+    pub locals: Vec<Local>,
+    /// For a lambda: its locals that hold captured values, in the order
+    /// `MakeClosure` passes them.
+    pub captures: Vec<LocalId>,
+    pub ret: TypeId,
+    pub body: Block,
+    /// Declared with a `native` body in a standard-library file.
+    pub native: bool,
+    /// The body had errors, or uses something not lowered yet; no backend
+    /// runs it.
+    pub poisoned: bool,
+}
+
+#[derive(Debug, Clone)]
+pub struct Local {
+    pub name: String,
+    pub ty: TypeId,
+    pub mutable: bool,
+}
+
+#[derive(Debug)]
+pub struct Global {
+    pub name: String,
+    pub def: DefId,
+    pub ty: TypeId,
+    pub init: FunctionId,
+}
+
+#[derive(Debug, Default, Clone)]
+pub struct Block {
+    pub stmts: Vec<Stmt>,
+}
+
+#[derive(Debug, Clone)]
+pub enum Stmt {
+    Let(LocalId, Expr),
+    Assign(Place, Expr),
+    Expr(Expr),
+    If(Expr, Block, Block),
+    Loop(Block),
+    Break,
+    Continue,
+    Return(Option<Expr>),
+}
+
+/// Where an assignment writes: a local, or a field or element within one.
+#[derive(Debug, Clone)]
+pub enum Place {
+    Local(LocalId),
+    Field(Box<Place>, FieldRef),
+    Index(Box<Place>, Box<Expr>),
+}
+
+/// A field, by its position in the static type's field list (declared
+/// order for a named type, name order for an anonymous one).
+#[derive(Debug, Clone)]
+pub struct FieldRef {
+    pub index: u32,
+    pub name: String,
+}
+
+#[derive(Debug, Clone)]
+pub struct Expr {
+    pub kind: ExprKind,
+    pub ty: TypeId,
+    pub span: SpanId,
+}
+
+#[derive(Debug, Clone)]
+pub enum Const {
+    /// A whole number, in range for the expression's type.
+    Int {
+        negative: bool,
+        magnitude: u128,
+    },
+    /// A fraction as written (without `_`), for a `decimal` or `float`.
+    Fraction(String),
+    String(String),
+    Bool(bool),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PrimOp {
+    Add,
+    Subtract,
+    Multiply,
+    Divide,
+    Remainder,
+    Negate,
+    Less,
+    LessEqual,
+    Greater,
+    GreaterEqual,
+    Equal,
+    NotEqual,
+    /// `&&` and `||` evaluate their right side only when needed.
+    And,
+    Or,
+}
+
+impl PrimOp {
+    fn name(self) -> &'static str {
+        match self {
+            PrimOp::Add => "add",
+            PrimOp::Subtract => "subtract",
+            PrimOp::Multiply => "multiply",
+            PrimOp::Divide => "divide",
+            PrimOp::Remainder => "remainder",
+            PrimOp::Negate => "negate",
+            PrimOp::Less => "less",
+            PrimOp::LessEqual => "less_equal",
+            PrimOp::Greater => "greater",
+            PrimOp::GreaterEqual => "greater_equal",
+            PrimOp::Equal => "equal",
+            PrimOp::NotEqual => "not_equal",
+            PrimOp::And => "and",
+            PrimOp::Or => "or",
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub enum ExprKind {
+    Const(Const),
+    Null,
+    Local(LocalId),
+    Global(GlobalId),
+    /// A top-level function used as a value.
+    Function(FunctionId),
+    /// A record with its fields in the type's order; `tag` is set for a
+    /// named type.
+    MakeRecord {
+        tag: Option<TypeDeclId>,
+        fields: Vec<Expr>,
+    },
+    GetField(Box<Expr>, FieldRef),
+    MakeArray(Vec<Expr>),
+    MakeTuple(Vec<Expr>),
+    /// A direct call; arguments in declaration order, defaults filled in.
+    Call {
+        callee: FunctionId,
+        args: Vec<Expr>,
+    },
+    /// A call through a function value.
+    CallValue {
+        callee: Box<Expr>,
+        args: Vec<Expr>,
+    },
+    MakeClosure {
+        function: FunctionId,
+        captures: Vec<Expr>,
+    },
+    PrimOp(PrimOp, Vec<Expr>),
+    /// An implicit subtyping step: the value's type is `value.ty`, the
+    /// expression's is the target.
+    Coerce(Box<Expr>),
+    /// `cond ? then : else` as a value.
+    If(Box<Expr>, Box<Expr>, Box<Expr>),
+    /// `a ?? b` on a nullable value: `a` unless it's `null`.
+    OrElse(Box<Expr>, Box<Expr>),
+    /// Statements, then a value.
+    Block(Block, Box<Expr>),
+    Panic(Box<Expr>),
+    /// Something that wasn't lowered (an error, or a construct of a later
+    /// checker stage); its function is poisoned.
+    Error,
+}
+
+/// Writes the module as text, for `skate check --emit=ir` and snapshots.
+pub fn pretty(module: &Module, types: &Types) -> String {
+    pretty_files(module, types, &|_| true)
+}
+
+/// Writes the globals and functions of the files `keep` accepts.
+pub fn pretty_files(module: &Module, types: &Types, keep: &dyn Fn(FileId) -> bool) -> String {
+    let mut out = String::new();
+    let globals = module
+        .globals
+        .iter()
+        .enumerate()
+        .filter(|(_, g)| keep(module.function(g.init).file))
+        .collect::<Vec<_>>();
+    for (i, global) in &globals {
+        let _ = writeln!(
+            out,
+            "global g{i} {}: {} = f{}",
+            global.name,
+            types.display(global.ty),
+            global.init.0
+        );
+    }
+    if !globals.is_empty() {
+        out.push('\n');
+    }
+    let mut first = true;
+    for (i, function) in module.functions.iter().enumerate() {
+        if !keep(function.file) {
+            continue;
+        }
+        if !first {
+            out.push('\n');
+        }
+        first = false;
+        Printer {
+            out: &mut out,
+            types,
+            function,
+        }
+        .function(i);
+    }
+    out
+}
+
+struct Printer<'a> {
+    out: &'a mut String,
+    types: &'a Types,
+    function: &'a Function,
+}
+
+impl Printer<'_> {
+    fn function(&mut self, index: usize) {
+        let f = self.function;
+        let params: Vec<String> = f.params.iter().map(|&p| self.local(p)).collect();
+        let _ = write!(
+            self.out,
+            "fn f{index} {}({}): {}",
+            f.name,
+            params.join(", "),
+            self.types.display(f.ret)
+        );
+        if !f.captures.is_empty() {
+            let captures: Vec<String> = f.captures.iter().map(|&c| self.local(c)).collect();
+            let _ = write!(self.out, " captures [{}]", captures.join(", "));
+        }
+        if f.poisoned {
+            self.out.push_str(" poisoned");
+        }
+        if f.native {
+            self.out.push_str(" = native\n");
+            return;
+        }
+        self.out.push_str(" {\n");
+        self.block(&f.body, 1);
+        self.out.push_str("}\n");
+    }
+
+    fn local(&self, id: LocalId) -> String {
+        let local = &self.function.locals[id.0 as usize];
+        format!(
+            "{}{}%{}: {}",
+            if local.mutable { "mutable " } else { "" },
+            local.name,
+            id.0,
+            self.types.display(local.ty)
+        )
+    }
+
+    fn indent(&mut self, depth: usize) {
+        for _ in 0..depth {
+            self.out.push_str("    ");
+        }
+    }
+
+    fn block(&mut self, block: &Block, depth: usize) {
+        for stmt in &block.stmts {
+            self.stmt(stmt, depth);
+        }
+    }
+
+    fn stmt(&mut self, stmt: &Stmt, depth: usize) {
+        self.indent(depth);
+        match stmt {
+            Stmt::Let(local, value) => {
+                let local = self.local(*local);
+                let _ = write!(self.out, "let {local} = ");
+                self.expr(value, depth);
+                self.out.push('\n');
+            }
+            Stmt::Assign(place, value) => {
+                self.place(place, depth);
+                self.out.push_str(" = ");
+                self.expr(value, depth);
+                self.out.push('\n');
+            }
+            Stmt::Expr(value) => {
+                self.expr(value, depth);
+                self.out.push('\n');
+            }
+            Stmt::If(cond, then, otherwise) => {
+                self.out.push_str("if ");
+                self.expr(cond, depth);
+                self.out.push_str(" {\n");
+                self.block(then, depth + 1);
+                self.indent(depth);
+                if otherwise.stmts.is_empty() {
+                    self.out.push_str("}\n");
+                } else {
+                    self.out.push_str("} else {\n");
+                    self.block(otherwise, depth + 1);
+                    self.indent(depth);
+                    self.out.push_str("}\n");
+                }
+            }
+            Stmt::Loop(body) => {
+                self.out.push_str("loop {\n");
+                self.block(body, depth + 1);
+                self.indent(depth);
+                self.out.push_str("}\n");
+            }
+            Stmt::Break => self.out.push_str("break\n"),
+            Stmt::Continue => self.out.push_str("continue\n"),
+            Stmt::Return(None) => self.out.push_str("return\n"),
+            Stmt::Return(Some(value)) => {
+                self.out.push_str("return ");
+                self.expr(value, depth);
+                self.out.push('\n');
+            }
+        }
+    }
+
+    fn place(&mut self, place: &Place, depth: usize) {
+        match place {
+            Place::Local(id) => {
+                let name = &self.function.locals[id.0 as usize].name;
+                let _ = write!(self.out, "{name}%{}", id.0);
+            }
+            Place::Field(base, field) => {
+                self.place(base, depth);
+                let _ = write!(self.out, ".{}#{}", field.name, field.index);
+            }
+            Place::Index(base, index) => {
+                self.place(base, depth);
+                self.out.push('[');
+                self.expr(index, depth);
+                self.out.push(']');
+            }
+        }
+    }
+
+    fn list(&mut self, items: &[Expr], depth: usize) {
+        for (i, item) in items.iter().enumerate() {
+            if i > 0 {
+                self.out.push_str(", ");
+            }
+            self.expr(item, depth);
+        }
+    }
+
+    fn expr(&mut self, expr: &Expr, depth: usize) {
+        match &expr.kind {
+            ExprKind::Const(Const::Int {
+                negative,
+                magnitude,
+            }) => {
+                let _ = write!(
+                    self.out,
+                    "{}{magnitude}: {}",
+                    if *negative { "-" } else { "" },
+                    self.types.display(expr.ty)
+                );
+            }
+            ExprKind::Const(Const::Fraction(text)) => {
+                let _ = write!(self.out, "{text}: {}", self.types.display(expr.ty));
+            }
+            ExprKind::Const(Const::String(text)) => {
+                let _ = write!(self.out, "{text:?}");
+            }
+            ExprKind::Const(Const::Bool(value)) => {
+                let _ = write!(self.out, "{value}");
+            }
+            ExprKind::Null => self.out.push_str("null"),
+            ExprKind::Local(id) => {
+                let name = &self.function.locals[id.0 as usize].name;
+                let _ = write!(self.out, "{name}%{}", id.0);
+            }
+            ExprKind::Global(id) => {
+                let _ = write!(self.out, "g{}", id.0);
+            }
+            ExprKind::Function(id) => {
+                let _ = write!(self.out, "f{}", id.0);
+            }
+            ExprKind::MakeRecord { tag, fields } => {
+                let name = match tag {
+                    Some(decl) => self.types.decl(*decl).name.clone(),
+                    None => "record".to_string(),
+                };
+                let _ = write!(self.out, "{name} {{ ");
+                self.list(fields, depth);
+                self.out.push_str(" }");
+            }
+            ExprKind::GetField(base, field) => {
+                self.expr(base, depth);
+                let _ = write!(self.out, ".{}#{}", field.name, field.index);
+            }
+            ExprKind::MakeArray(items) => {
+                self.out.push('[');
+                self.list(items, depth);
+                let _ = write!(self.out, "]: {}", self.types.display(expr.ty));
+            }
+            ExprKind::MakeTuple(items) => {
+                self.out.push_str("tuple(");
+                self.list(items, depth);
+                self.out.push(')');
+            }
+            ExprKind::Call { callee, args } => {
+                let _ = write!(self.out, "call f{}(", callee.0);
+                self.list(args, depth);
+                self.out.push(')');
+            }
+            ExprKind::CallValue { callee, args } => {
+                self.out.push_str("call_value ");
+                self.expr(callee, depth);
+                self.out.push('(');
+                self.list(args, depth);
+                self.out.push(')');
+            }
+            ExprKind::MakeClosure { function, captures } => {
+                let _ = write!(self.out, "closure f{} [", function.0);
+                self.list(captures, depth);
+                self.out.push(']');
+            }
+            ExprKind::PrimOp(op, args) => {
+                let _ = write!(self.out, "{}(", op.name());
+                self.list(args, depth);
+                self.out.push(')');
+            }
+            ExprKind::Coerce(value) => {
+                self.out.push_str("coerce(");
+                self.expr(value, depth);
+                let _ = write!(self.out, " to {})", self.types.display(expr.ty));
+            }
+            ExprKind::If(cond, then, otherwise) => {
+                self.out.push_str("if(");
+                self.list(
+                    &[(**cond).clone(), (**then).clone(), (**otherwise).clone()],
+                    depth,
+                );
+                self.out.push(')');
+            }
+            ExprKind::OrElse(value, fallback) => {
+                self.out.push_str("or_else(");
+                self.expr(value, depth);
+                self.out.push_str(", ");
+                self.expr(fallback, depth);
+                self.out.push(')');
+            }
+            ExprKind::Block(block, value) => {
+                self.out.push_str("{\n");
+                self.block(block, depth + 1);
+                self.indent(depth + 1);
+                self.expr(value, depth + 1);
+                self.out.push('\n');
+                self.indent(depth);
+                self.out.push('}');
+            }
+            ExprKind::Panic(message) => {
+                self.out.push_str("panic(");
+                self.expr(message, depth);
+                self.out.push(')');
+            }
+            ExprKind::Error => self.out.push_str("<error>"),
+        }
+    }
+}

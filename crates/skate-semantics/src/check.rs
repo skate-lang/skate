@@ -1,0 +1,3248 @@
+//! Checks function bodies and top-level values against the signatures,
+//! and lowers them to the IR as it goes.
+//!
+//! Checking is bidirectional and local: an expression is checked against
+//! an expected type when its context gives one (an annotation, a
+//! parameter, a field), and its type is inferred otherwise. Type
+//! variables of a generic callee are worked out per call from the
+//! arguments, lambdas last.
+//!
+//! Constructs that later checker stages handle (`Result` and `try`,
+//! `match`, `is` tests, `self` functions, templates with holes,
+//! conversions) get the error type, which fits everything silently, and
+//! poison the function they're in so no backend runs it.
+
+use std::collections::HashMap;
+use std::ops::Range;
+
+use skate_diagnostics::FileId;
+use skate_syntax::SyntaxKind::{self, *};
+use skate_syntax::ast::{self, AstNode};
+use skate_syntax::{Parse, SyntaxNode, SyntaxToken, trimmed_range};
+
+use crate::check_errors as errors;
+use crate::collect::{close_enough, name_range, name_text};
+use crate::ir::{
+    Block, Const, Expr, ExprKind, FieldRef, Function, FunctionId, Global, GlobalId, Local, LocalId,
+    Module, Place, PrimOp, SpanId, Stmt,
+};
+use crate::signatures::{Signatures, TypeEntry, TypeVars};
+use crate::types::{Field, FnParam, FnType, Lit, TypeId, TypeKind, TypeParamId};
+use crate::{Analysis, DefId, DefKind, Program, Resolution};
+
+/// What checking the bodies produces.
+pub(crate) struct Checked {
+    pub module: Module,
+    /// The type of each checked expression, for hover.
+    pub expr_types: Vec<(FileId, Range<usize>, TypeId)>,
+}
+
+/// A top-level value's type while bodies are checked.
+#[derive(Clone, Copy)]
+enum GlobalState {
+    Pending,
+    InProgress,
+    Done(TypeId),
+}
+
+/// One function being checked and lowered.
+struct Frame {
+    file: FileId,
+    name: String,
+    locals: Vec<Local>,
+    /// Locals by where their name is declared.
+    by_decl: HashMap<usize, LocalId>,
+    /// Captured values: this frame's local, and where the outer variable
+    /// is declared.
+    captures: Vec<(LocalId, usize)>,
+    /// The return type, when it's declared or expected.
+    ret: Option<TypeId>,
+    /// The types returned, when the return type is inferred.
+    returned: Vec<TypeId>,
+    vars: TypeVars,
+    /// Statements destructuring the parameters, run before the body.
+    prelude: Vec<Stmt>,
+    poisoned: bool,
+    lambdas: u32,
+}
+
+struct Checker<'a> {
+    analysis: &'a mut Analysis,
+    sig: &'a mut Signatures,
+    module: Module,
+    functions: HashMap<DefId, FunctionId>,
+    globals: HashMap<DefId, GlobalId>,
+    global_states: HashMap<DefId, GlobalState>,
+    /// Top-level declarations by file and start.
+    decls: HashMap<(FileId, usize), SyntaxNode>,
+    /// Defaults of top-level functions' parameters, lowered on first use:
+    /// a function taking the earlier parameters.
+    defaults: HashMap<(DefId, usize), FunctionId>,
+    frames: Vec<Frame>,
+    expr_types: Vec<(FileId, Range<usize>, TypeId)>,
+}
+
+pub(crate) fn check(
+    program: &Program,
+    parsed: &[(FileId, Parse)],
+    analysis: &mut Analysis,
+    sig: &mut Signatures,
+) -> Checked {
+    let mut checker = Checker {
+        analysis,
+        sig,
+        module: Module::default(),
+        functions: HashMap::new(),
+        globals: HashMap::new(),
+        global_states: HashMap::new(),
+        decls: HashMap::new(),
+        defaults: HashMap::new(),
+        frames: Vec::new(),
+        expr_types: Vec::new(),
+    };
+    for (file, parse) in parsed {
+        for decl in parse
+            .syntax_node()
+            .children()
+            .filter(|c| c.kind() == BINDING_DECL)
+        {
+            checker
+                .decls
+                .insert((*file, trimmed_range(&decl).start), decl);
+        }
+    }
+    // Every top-level function gets its id first, so calls can refer to
+    // functions checked later.
+    let defs: Vec<(DefId, crate::Def)> = checker
+        .analysis
+        .defs
+        .iter()
+        .enumerate()
+        .map(|(i, d)| (DefId(i as u32), d.clone()))
+        .collect();
+    for (id, def) in &defs {
+        if checker.sig.functions.contains_key(id) {
+            let ret = checker.function_ret(*id);
+            let fid = checker.add_function(Function {
+                name: def.name.clone(),
+                file: def.file,
+                def: Some(*id),
+                params: Vec::new(),
+                locals: Vec::new(),
+                captures: Vec::new(),
+                ret,
+                body: Block::default(),
+                native: false,
+                poisoned: false,
+            });
+            checker.functions.insert(*id, fid);
+        } else if def.kind == DefKind::Value {
+            checker.global_states.insert(*id, GlobalState::Pending);
+        }
+    }
+    for (id, def) in &defs {
+        let std = program.info(def.file).is_std;
+        if checker.functions.contains_key(id) {
+            checker.check_function(*id, def, std);
+        } else if def.kind == DefKind::Value && !std {
+            checker.global_type(*id);
+        }
+    }
+    // Globals are created once their initialiser is checked, after the
+    // values it reads: creation order is evaluation order.
+    Checked {
+        module: checker.module,
+        expr_types: checker.expr_types,
+    }
+}
+
+impl Checker<'_> {
+    fn add_function(&mut self, function: Function) -> FunctionId {
+        let id = FunctionId(self.module.functions.len() as u32);
+        self.module.functions.push(function);
+        id
+    }
+
+    fn span(&mut self, file: FileId, range: Range<usize>) -> SpanId {
+        let id = SpanId(self.module.spans.len() as u32);
+        self.module.spans.push((file, range));
+        id
+    }
+
+    fn frame(&mut self) -> &mut Frame {
+        self.frames.last_mut().expect("checking a body")
+    }
+
+    fn file(&self) -> FileId {
+        self.frames.last().expect("checking a body").file
+    }
+
+    fn function_ret(&mut self, id: DefId) -> TypeId {
+        let ty = self.sig.functions[&id].ty;
+        match self.sig.types.kind(ty) {
+            TypeKind::Function(function) => function.ret,
+            _ => self.sig.types.error,
+        }
+    }
+
+    fn function_type(&self, id: DefId) -> Option<FnType> {
+        let ty = self.sig.functions.get(&id)?.ty;
+        match self.sig.types.kind(ty) {
+            TypeKind::Function(function) => Some(function.clone()),
+            _ => None,
+        }
+    }
+
+    fn decl(&self, def: &crate::Def) -> Option<SyntaxNode> {
+        self.decls.get(&(def.file, def.range.start)).cloned()
+    }
+
+    // ---- functions and globals ----
+
+    fn check_function(&mut self, id: DefId, def: &crate::Def, std: bool) {
+        let Some(decl) = self.decl(def) else {
+            return;
+        };
+        let Some(lambda) = decl.children().find(|c| c.kind() == LAMBDA_EXPR) else {
+            return;
+        };
+        let fid = self.functions[&id];
+        let body = lambda.children().filter(|c| is_expr(c.kind())).last();
+        if body.as_ref().is_some_and(|b| b.text() == "native") {
+            let function = &mut self.module.functions[fid.0 as usize];
+            function.native = true;
+            return;
+        }
+        if std {
+            return;
+        }
+        let signature = self.sig.functions[&id].clone();
+        let function = self.function_type(id);
+        // Top-level functions are fully annotated.
+        let file = def.file;
+        if let Some(list) = lambda.children().find(|c| c.kind() == PARAM_LIST) {
+            for param in list.children().filter(|c| c.kind() == PARAM) {
+                if !param.children().any(|c| c.kind() == TYPE_ANNOTATION) {
+                    let at = trimmed_range(&param);
+                    self.analysis.diagnostics.push(errors::needs_annotation(
+                        file,
+                        at.clone(),
+                        "a type for each parameter",
+                        at.end,
+                    ));
+                }
+            }
+            if !lambda.children().any(|c| c.kind() == RET_TYPE) {
+                let end = trimmed_range(&list).end;
+                self.analysis.diagnostics.push(errors::needs_annotation(
+                    file,
+                    trimmed_range(&list),
+                    "a return type",
+                    end,
+                ));
+            }
+        }
+        let mut vars = TypeVars {
+            names: HashMap::new(),
+            open: false,
+        };
+        for &var in &signature.vars {
+            let ty = self.sig.types.intern(TypeKind::Param(var));
+            vars.names.insert(self.sig.types.display(ty), var);
+        }
+        let ret = function.as_ref().map(|f| f.ret);
+        self.frames.push(Frame {
+            file,
+            name: def.name.clone(),
+            locals: Vec::new(),
+            by_decl: HashMap::new(),
+            captures: Vec::new(),
+            ret,
+            returned: Vec::new(),
+            vars,
+            prelude: Vec::new(),
+            poisoned: false,
+            lambdas: 0,
+        });
+        let params = self.declare_params(&lambda, function.as_ref().map(|f| &f.params[..]));
+        let body = match body {
+            Some(body) => self.function_body(&body),
+            None => Block::default(),
+        };
+        let frame = self.frames.pop().expect("pushed above");
+        let function = &mut self.module.functions[fid.0 as usize];
+        function.params = params;
+        function.locals = frame.locals;
+        function.body = body;
+        function.poisoned = frame.poisoned;
+    }
+
+    /// Declares a lambda's parameters as locals of the current frame;
+    /// `types` are the parameter types already worked out.
+    fn declare_params(&mut self, lambda: &SyntaxNode, types: Option<&[FnParam]>) -> Vec<LocalId> {
+        let mut params = Vec::new();
+        let Some(list) = lambda.children().find(|c| c.kind() == PARAM_LIST) else {
+            return params;
+        };
+        for (i, param) in list.children().filter(|c| c.kind() == PARAM).enumerate() {
+            let ty = types
+                .and_then(|t| t.get(i))
+                .map(|p| p.ty)
+                .unwrap_or(self.sig.types.error);
+            let pattern = param.children().find(|c| c.kind().is_declaration_pattern());
+            let name = pattern
+                .as_ref()
+                .and_then(|p| p.children().find(|c| c.kind() == NAME))
+                .or_else(|| {
+                    param
+                        .children()
+                        .find(|c| c.kind() == RENAME)
+                        .and_then(|r| r.children().find(|c| c.kind() == NAME))
+                });
+            let mutable = param
+                .children()
+                .find(|c| c.kind() == TYPE_ANNOTATION)
+                .is_some_and(|a| a.children_with_tokens().any(|e| e.kind() == MUTABLE_KW));
+            match (pattern, name) {
+                (Some(pattern), Some(name)) if pattern.kind() == IDENT_PAT => {
+                    let local = self.new_local(&name_text(&name), ty, mutable);
+                    self.frame().by_decl.insert(name_range(&name).start, local);
+                    params.push(local);
+                }
+                (Some(pattern), _) => {
+                    // A destructured parameter: one local for the value,
+                    // then its parts.
+                    let local = self.new_local("param", ty, false);
+                    params.push(local);
+                    let file = self.file();
+                    let span = self.span(file, trimmed_range(&pattern));
+                    let value = Expr {
+                        kind: ExprKind::Local(local),
+                        ty,
+                        span,
+                    };
+                    let mut stmts = Vec::new();
+                    self.destructure(&pattern, value, false, &mut stmts);
+                    self.frame().prelude.extend(stmts);
+                }
+                _ => {
+                    let local = self.new_local("param", ty, false);
+                    params.push(local);
+                }
+            }
+        }
+        params
+    }
+
+    fn function_body(&mut self, body: &SyntaxNode) -> Block {
+        let prelude = std::mem::take(&mut self.frame().prelude);
+        let mut block = Block { stmts: prelude };
+        if body.kind() == BLOCK_EXPR {
+            let inner = self.block(body);
+            block.stmts.extend(inner.stmts);
+            return block;
+        }
+        // An expression body: its value is returned.
+        let expected = self.frames.last().and_then(|f| f.ret);
+        let value = match expected {
+            Some(ret) if ret == self.sig.types.void => {
+                let value = self.infer(body);
+                block.stmts.push(Stmt::Expr(value));
+                return block;
+            }
+            Some(ret) => self.check(body, ret),
+            None => {
+                let value = self.infer(body);
+                self.frame().returned.push(value.ty);
+                value
+            }
+        };
+        block.stmts.push(Stmt::Return(Some(value)));
+        block
+    }
+
+    /// The type of a top-level value, checking its initialiser the first
+    /// time it's needed.
+    fn global_type(&mut self, id: DefId) -> TypeId {
+        match self.global_states.get(&id).copied() {
+            Some(GlobalState::Done(ty)) => return ty,
+            // A value cycle, already reported by the cycle check.
+            Some(GlobalState::InProgress) | None => return self.sig.types.error,
+            Some(GlobalState::Pending) => {}
+        }
+        self.global_states.insert(id, GlobalState::InProgress);
+        let def = self.analysis.def(id).clone();
+        let ty = self.check_global(id, &def).unwrap_or(self.sig.types.error);
+        self.global_states.insert(id, GlobalState::Done(ty));
+        ty
+    }
+
+    fn check_global(&mut self, id: DefId, def: &crate::Def) -> Option<TypeId> {
+        let decl = self.decl(def)?;
+        let pattern = decl
+            .children()
+            .find(|c| c.kind().is_declaration_pattern())?;
+        let value = decl.children().filter(|c| is_expr(c.kind())).last()?;
+        // Destructuring at the top level is lowered later.
+        let simple = pattern.kind() == IDENT_PAT;
+        let saved = std::mem::take(&mut self.frames);
+        self.frames.push(Frame {
+            file: def.file,
+            name: def.name.clone(),
+            locals: Vec::new(),
+            by_decl: HashMap::new(),
+            captures: Vec::new(),
+            ret: None,
+            returned: Vec::new(),
+            vars: TypeVars::default(),
+            prelude: Vec::new(),
+            poisoned: false,
+            lambdas: 0,
+        });
+        let annotation = self.annotation(&decl);
+        let lowered = match annotation {
+            Some(ty) => self.check(&value, ty),
+            None => self.infer(&value),
+        };
+        let ty = match annotation {
+            Some(ty) => ty,
+            None => self.binding_type(&value, lowered.ty),
+        };
+        let mut frame = self.frames.pop().expect("pushed above");
+        self.frames = saved;
+        if !simple {
+            frame.poisoned = true;
+        }
+        let fid = self.add_function(Function {
+            name: def.name.clone(),
+            file: def.file,
+            def: Some(id),
+            params: Vec::new(),
+            locals: frame.locals,
+            captures: Vec::new(),
+            ret: ty,
+            body: Block {
+                stmts: vec![Stmt::Return(Some(lowered))],
+            },
+            native: false,
+            poisoned: frame.poisoned,
+        });
+        let gid = GlobalId(self.module.globals.len() as u32);
+        self.module.globals.push(Global {
+            name: def.name.clone(),
+            def: id,
+            ty,
+            init: fid,
+        });
+        self.globals.insert(id, gid);
+        Some(ty)
+    }
+
+    /// The type a binding without an annotation gets: literals widen, and
+    /// a `void` value is an error.
+    fn binding_type(&mut self, value: &SyntaxNode, ty: TypeId) -> TypeId {
+        if ty == self.sig.types.void {
+            let file = self.file();
+            self.analysis
+                .diagnostics
+                .push(errors::void_value(file, trimmed_range(value)));
+            return self.sig.types.error;
+        }
+        self.sig.types.widen(ty)
+    }
+
+    /// The type an annotation (`: Type`) on a declaration gives.
+    fn annotation(&mut self, node: &SyntaxNode) -> Option<TypeId> {
+        let ty = node
+            .children()
+            .find(|c| c.kind() == TYPE_ANNOTATION)?
+            .children()
+            .find(|c| c.kind().is_type())?;
+        Some(self.lower_type(&ty))
+    }
+
+    fn lower_type(&mut self, ty: &SyntaxNode) -> TypeId {
+        let file = self.file();
+        let mut vars = self
+            .frames
+            .last()
+            .map(|f| f.vars.clone())
+            .unwrap_or_default();
+        vars.open = false;
+        self.sig.lower(self.analysis, file, ty, &mut vars)
+    }
+
+    // ---- locals and frames ----
+
+    fn new_local(&mut self, name: &str, ty: TypeId, mutable: bool) -> LocalId {
+        let frame = self.frame();
+        let id = LocalId(frame.locals.len() as u32);
+        frame.locals.push(Local {
+            name: name.to_string(),
+            ty,
+            mutable,
+        });
+        id
+    }
+
+    /// The local declared at `decl` in the current function, capturing it
+    /// from enclosing lambdas' frames when needed.
+    fn local(&mut self, decl: usize) -> Option<(LocalId, TypeId, bool)> {
+        let depth = self.frames.len();
+        let found = (0..depth)
+            .rev()
+            .find(|&i| self.frames[i].by_decl.contains_key(&decl))?;
+        let mut id = self.frames[found].by_decl[&decl];
+        for level in found + 1..depth {
+            let local = self.frames[level - 1].locals[id.0 as usize].clone();
+            let frame = &mut self.frames[level];
+            let inner = LocalId(frame.locals.len() as u32);
+            frame.locals.push(Local {
+                name: local.name,
+                ty: local.ty,
+                mutable: false,
+            });
+            frame.by_decl.insert(decl, inner);
+            frame.captures.push((inner, decl));
+            id = inner;
+        }
+        let local = &self.frames[depth - 1].locals[id.0 as usize];
+        let captured = found + 1 < depth;
+        Some((id, local.ty, captured))
+    }
+
+    fn poison(&mut self) {
+        if let Some(frame) = self.frames.last_mut() {
+            frame.poisoned = true;
+        }
+    }
+
+    fn error_expr(&mut self, node: &SyntaxNode) -> Expr {
+        self.poison();
+        let file = self.file();
+        Expr {
+            kind: ExprKind::Error,
+            ty: self.sig.types.error,
+            span: self.span(file, trimmed_range(node)),
+        }
+    }
+
+    fn make(&mut self, node: &SyntaxNode, kind: ExprKind, ty: TypeId) -> Expr {
+        let file = self.file();
+        let range = trimmed_range(node);
+        self.expr_types.push((file, range.clone(), ty));
+        Expr {
+            kind,
+            ty,
+            span: self.span(file, range),
+        }
+    }
+
+    // ---- statements ----
+
+    fn block(&mut self, block: &SyntaxNode) -> Block {
+        let mut out = Block::default();
+        // Types declared in the block are known throughout it.
+        for decl in block.children().filter(|c| c.kind() == TYPE_DECL) {
+            let file = self.file();
+            let vars = self
+                .frames
+                .last()
+                .map(|f| f.vars.clone())
+                .unwrap_or_default();
+            self.sig.declare_local(self.analysis, file, &decl, &vars);
+        }
+        for stmt in block.children() {
+            self.stmt(&stmt, &mut out.stmts);
+        }
+        out
+    }
+
+    fn stmt(&mut self, stmt: &SyntaxNode, out: &mut Vec<Stmt>) {
+        match stmt.kind() {
+            BINDING_DECL => self.binding(stmt, out),
+            EXPR_STMT => self.expr_stmt(stmt, out),
+            ASSIGN_STMT => self.assign(stmt, out),
+            IF_STMT => {
+                let lowered = self.if_stmt(stmt);
+                out.push(lowered);
+            }
+            WHILE_STMT => {
+                let cond = stmt
+                    .children()
+                    .find(|c| c.kind() == CONDITION)
+                    .map(|c| self.condition(&c));
+                let body = stmt
+                    .children()
+                    .find(|c| c.kind() == BLOCK_EXPR)
+                    .map(|b| self.block(&b))
+                    .unwrap_or_default();
+                let mut loop_body = Block::default();
+                if let Some(cond) = cond {
+                    loop_body.stmts.push(Stmt::If(
+                        cond,
+                        Block::default(),
+                        Block {
+                            stmts: vec![Stmt::Break],
+                        },
+                    ));
+                }
+                loop_body.stmts.extend(body.stmts);
+                out.push(Stmt::Loop(loop_body));
+            }
+            FOR_STMT => self.for_stmt(stmt),
+            // Local types were declared with the block.
+            TYPE_DECL => {}
+            _ => {}
+        }
+    }
+
+    fn binding(&mut self, decl: &SyntaxNode, out: &mut Vec<Stmt>) {
+        let Some(pattern) = decl.children().find(|c| c.kind().is_declaration_pattern()) else {
+            return;
+        };
+        let keyword = decl
+            .children_with_tokens()
+            .find(|e| matches!(e.kind(), CONSTANT_KW | MUTABLE_KW));
+        let mutable = keyword.as_ref().is_some_and(|k| k.kind() == MUTABLE_KW);
+        let annotation = self.annotation(decl);
+        let Some(value) = decl.children().filter(|c| is_expr(c.kind())).last() else {
+            return;
+        };
+        let lowered = match annotation {
+            Some(ty) => self.check(&value, ty),
+            None => self.infer(&value),
+        };
+        let ty = match annotation {
+            Some(ty) => ty,
+            None => self.binding_type(&value, lowered.ty),
+        };
+        if mutable && matches!(self.sig.types.kind(ty), TypeKind::Function(_)) {
+            let file = self.file();
+            let keyword = keyword
+                .map(|k| k.text_range().into())
+                .unwrap_or_else(|| trimmed_range(decl));
+            self.analysis.diagnostics.push(errors::mutable_function(
+                file,
+                trimmed_range(&value),
+                keyword,
+            ));
+        }
+        let lowered = Expr { ty, ..lowered };
+        if pattern.kind() == IDENT_PAT {
+            if let Some(name) = pattern.children().find(|c| c.kind() == NAME) {
+                let local = self.new_local(&name_text(&name), ty, mutable);
+                self.frame().by_decl.insert(name_range(&name).start, local);
+                out.push(Stmt::Let(local, lowered));
+            }
+            return;
+        }
+        self.destructure(&pattern, lowered, mutable, out);
+    }
+
+    /// `constant { id, email as address } = user;` and `[a, b]` for
+    /// tuples: a local for the value, then one per part.
+    fn destructure(
+        &mut self,
+        pattern: &SyntaxNode,
+        value: Expr,
+        mutable: bool,
+        out: &mut Vec<Stmt>,
+    ) {
+        let ty = value.ty;
+        let whole = self.new_local("value", ty, false);
+        let span = value.span;
+        out.push(Stmt::Let(whole, value));
+        let source = Expr {
+            kind: ExprKind::Local(whole),
+            ty,
+            span,
+        };
+        match pattern.kind() {
+            RECORD_PAT => {
+                let fields = self.sig.types.fields(ty);
+                let mut taken = Vec::new();
+                for field in pattern.children().filter(|c| c.kind() == RECORD_PAT_FIELD) {
+                    if let Some(rest) = field.children().find(|c| c.kind() == REST_PAT) {
+                        let remaining: Vec<Field> = fields
+                            .clone()
+                            .unwrap_or_default()
+                            .into_iter()
+                            .filter(|f| !taken.contains(&f.name))
+                            .collect();
+                        let rest_ty = match &fields {
+                            Some(_) => self.sig.types.intern(TypeKind::Record(remaining.clone())),
+                            None => self.sig.types.error,
+                        };
+                        let all = fields.clone().unwrap_or_default();
+                        let parts: Vec<Expr> = {
+                            let mut sorted = remaining.clone();
+                            sorted.sort_by(|a, b| a.name.cmp(&b.name));
+                            sorted
+                                .iter()
+                                .map(|f| {
+                                    let index =
+                                        all.iter().position(|a| a.name == f.name).unwrap_or(0);
+                                    Expr {
+                                        kind: ExprKind::GetField(
+                                            Box::new(source.clone()),
+                                            FieldRef {
+                                                index: index as u32,
+                                                name: f.name.clone(),
+                                            },
+                                        ),
+                                        ty: f.ty,
+                                        span,
+                                    }
+                                })
+                                .collect()
+                        };
+                        if let Some(name) = rest.children().find(|c| c.kind() == NAME) {
+                            let local = self.new_local(&name_text(&name), rest_ty, mutable);
+                            self.frame().by_decl.insert(name_range(&name).start, local);
+                            out.push(Stmt::Let(
+                                local,
+                                Expr {
+                                    kind: ExprKind::MakeRecord {
+                                        tag: None,
+                                        fields: parts,
+                                    },
+                                    ty: rest_ty,
+                                    span,
+                                },
+                            ));
+                        }
+                        continue;
+                    }
+                    let Some(key) = field.children().find(|c| c.kind() == NAME_REF) else {
+                        continue;
+                    };
+                    let key_name = name_text(&key);
+                    taken.push(key_name.clone());
+                    let name_node = field
+                        .children()
+                        .find(|c| c.kind() == RENAME)
+                        .and_then(|r| r.children().find(|c| c.kind() == NAME))
+                        .unwrap_or(key.clone());
+                    let (index, field_ty) = match &fields {
+                        Some(all) => match all.iter().position(|f| f.name == key_name) {
+                            Some(i) => (i, all[i].ty),
+                            None => {
+                                self.field_error(&key, ty, &key_name);
+                                (0, self.sig.types.error)
+                            }
+                        },
+                        None => (0, self.sig.types.error),
+                    };
+                    let local = self.new_local(&name_text(&name_node), field_ty, mutable);
+                    self.frame()
+                        .by_decl
+                        .insert(name_range(&name_node).start, local);
+                    out.push(Stmt::Let(
+                        local,
+                        Expr {
+                            kind: ExprKind::GetField(
+                                Box::new(source.clone()),
+                                FieldRef {
+                                    index: index as u32,
+                                    name: key_name,
+                                },
+                            ),
+                            ty: field_ty,
+                            span,
+                        },
+                    ));
+                }
+            }
+            ARRAY_PAT => {
+                let items = match self.sig.types.kind(ty).clone() {
+                    TypeKind::Tuple(items) => Some(items),
+                    _ => None,
+                };
+                if items.is_none() {
+                    self.poison();
+                }
+                for (i, part) in pattern.children().enumerate() {
+                    let Some(name) = part.children().find(|c| c.kind() == NAME) else {
+                        self.poison();
+                        continue;
+                    };
+                    let part_ty = items
+                        .as_ref()
+                        .and_then(|items| items.get(i).copied())
+                        .unwrap_or(self.sig.types.error);
+                    let local = self.new_local(&name_text(&name), part_ty, mutable);
+                    self.frame().by_decl.insert(name_range(&name).start, local);
+                    // Tuple elements by position.
+                    out.push(Stmt::Let(
+                        local,
+                        Expr {
+                            kind: ExprKind::GetField(
+                                Box::new(source.clone()),
+                                FieldRef {
+                                    index: i as u32,
+                                    name: i.to_string(),
+                                },
+                            ),
+                            ty: part_ty,
+                            span,
+                        },
+                    ));
+                }
+            }
+            _ => self.poison(),
+        }
+    }
+
+    fn expr_stmt(&mut self, stmt: &SyntaxNode, out: &mut Vec<Stmt>) {
+        let Some(value) = stmt.children().find(|c| is_expr(c.kind())) else {
+            return;
+        };
+        let guard = stmt.children().find(|c| c.kind() == POSTFIX_IF);
+        let lowered = self.statement_expr(&value);
+        let Some(guard) = guard else {
+            out.push(lowered);
+            return;
+        };
+        let cond = guard
+            .children()
+            .find(|c| c.kind() == CONDITION)
+            .map(|c| self.condition(&c));
+        let guarded = matches!(
+            value.kind(),
+            RETURN_EXPR | FAIL_EXPR | BREAK_EXPR | CONTINUE_EXPR
+        ) || match &lowered {
+            Stmt::Expr(e) => e.ty == self.sig.types.never || self.sig.types.is_error(e.ty),
+            _ => true,
+        };
+        if !guarded {
+            let file = self.file();
+            let rewrite = guard.children().find(|c| c.kind() == CONDITION).map(|c| {
+                let cond_text = c.text().to_string();
+                let body = value.text().to_string();
+                (
+                    trimmed_range(stmt),
+                    format!("if {} {{ {body}; }}", cond_text.trim()),
+                )
+            });
+            self.analysis.diagnostics.push(errors::postfix_if(
+                file,
+                trimmed_range(&guard),
+                rewrite,
+            ));
+        }
+        match cond {
+            Some(cond) => out.push(Stmt::If(
+                cond,
+                Block {
+                    stmts: vec![lowered],
+                },
+                Block::default(),
+            )),
+            None => out.push(lowered),
+        }
+    }
+
+    /// An expression used as a statement: control flow becomes a
+    /// statement; anything else is evaluated for what it does.
+    fn statement_expr(&mut self, value: &SyntaxNode) -> Stmt {
+        match value.kind() {
+            RETURN_EXPR => self.return_stmt(value),
+            BREAK_EXPR => Stmt::Break,
+            CONTINUE_EXPR => Stmt::Continue,
+            _ => {
+                let lowered = self.infer(value);
+                Stmt::Expr(lowered)
+            }
+        }
+    }
+
+    fn return_stmt(&mut self, node: &SyntaxNode) -> Stmt {
+        let value = node.children().find(|c| is_expr(c.kind()));
+        let ret = self.frames.last().and_then(|f| f.ret);
+        let file = self.file();
+        let void = self.sig.types.void;
+        match (value, ret) {
+            (None, Some(ret)) if ret != void && !self.sig.types.involves_error(ret) => {
+                let ty = self.sig.types.display(ret);
+                self.analysis.diagnostics.push(errors::return_without_value(
+                    file,
+                    trimmed_range(node),
+                    &ty,
+                ));
+                Stmt::Return(None)
+            }
+            (None, _) => Stmt::Return(None),
+            (Some(value), Some(ret)) if ret == void => {
+                // `return f();` of a `void` call is allowed.
+                let lowered = self.infer(&value);
+                if lowered.ty != void && !self.sig.types.involves_error(lowered.ty) {
+                    self.analysis
+                        .diagnostics
+                        .push(errors::return_in_void(file, trimmed_range(&value)));
+                }
+                Stmt::Return(Some(lowered))
+            }
+            (Some(value), Some(ret)) => Stmt::Return(Some(self.check(&value, ret))),
+            (Some(value), None) => {
+                let lowered = self.infer(&value);
+                self.frame().returned.push(lowered.ty);
+                Stmt::Return(Some(lowered))
+            }
+        }
+    }
+
+    fn assign(&mut self, stmt: &SyntaxNode, out: &mut Vec<Stmt>) {
+        let mut exprs = stmt.children().filter(|c| is_expr(c.kind()));
+        let (Some(target), Some(value)) = (exprs.next(), exprs.next()) else {
+            return;
+        };
+        let op = stmt
+            .children_with_tokens()
+            .filter_map(|e| e.into_token())
+            .find(|t| {
+                matches!(
+                    t.kind(),
+                    EQ | PLUSEQ | MINUSEQ | STAREQ | SLASHEQ | PERCENTEQ
+                )
+            });
+        let Some((place, ty)) = self.place(&target) else {
+            // Not checked further: an index (a later stage), or already
+            // reported.
+            let _ = self.infer(&value);
+            self.poison();
+            return;
+        };
+        let lowered = match op.as_ref().map(|t| t.kind()) {
+            Some(EQ) | None => self.check(&value, ty),
+            Some(kind) => {
+                let op = match kind {
+                    PLUSEQ => PLUS,
+                    MINUSEQ => MINUS,
+                    STAREQ => STAR,
+                    SLASHEQ => SLASH,
+                    _ => PERCENT,
+                };
+                let current = self.infer(&target);
+                let combined = self.arithmetic(stmt, op, current, &value, Some(ty));
+                self.coerce(combined, ty, &value)
+            }
+        };
+        out.push(Stmt::Assign(place, lowered));
+    }
+
+    /// Where an assignment writes, and the type it holds.
+    fn place(&mut self, target: &SyntaxNode) -> Option<(Place, TypeId)> {
+        let file = self.file();
+        match target.kind() {
+            NAME_REF => {
+                let at = name_range(target);
+                match self.analysis.resolution(file, at.start).cloned() {
+                    Some(Resolution::Local { range, .. }) => {
+                        let (id, ty, captured) = self.local(range.start)?;
+                        let mutable = self.frames[..]
+                            .iter()
+                            .rev()
+                            .find_map(|f| {
+                                f.by_decl
+                                    .get(&range.start)
+                                    .map(|&l| f.locals[l.0 as usize].mutable)
+                                    .filter(|_| !f.captures.iter().any(|(_, d)| *d == range.start))
+                            })
+                            .unwrap_or(false);
+                        let name = name_text(target);
+                        if captured {
+                            if mutable {
+                                self.analysis
+                                    .diagnostics
+                                    .push(errors::captured_mutation(file, at, &name, range));
+                            } else {
+                                self.analysis.diagnostics.push(errors::not_assignable(
+                                    file,
+                                    at,
+                                    &name,
+                                    Some((file, range)),
+                                    None,
+                                ));
+                            }
+                            return None;
+                        }
+                        if !mutable {
+                            let keyword = self.binding_keyword(range.start);
+                            self.analysis.diagnostics.push(errors::not_assignable(
+                                file,
+                                at,
+                                &name,
+                                Some((file, range)),
+                                keyword.map(|k| (file, k)),
+                            ));
+                            return None;
+                        }
+                        Some((Place::Local(id), ty))
+                    }
+                    Some(Resolution::Def(def)) => {
+                        let def = self.analysis.def(def).clone();
+                        self.analysis.diagnostics.push(errors::not_assignable(
+                            file,
+                            at,
+                            &def.name,
+                            Some((def.file, def.name_range)),
+                            None,
+                        ));
+                        None
+                    }
+                    _ => None,
+                }
+            }
+            FIELD_EXPR => {
+                let mut children = target.children();
+                let base = children.next()?;
+                let field = target
+                    .children()
+                    .find(|c| c.kind() == NAME_REF && *c != base)?;
+                let (place, base_ty) = self.place(&base)?;
+                let name = name_text(&field);
+                let fields = self.sig.types.fields(base_ty);
+                match fields {
+                    Some(fields) => match fields.iter().position(|f| f.name == name) {
+                        Some(index) => Some((
+                            Place::Field(
+                                Box::new(place),
+                                FieldRef {
+                                    index: index as u32,
+                                    name,
+                                },
+                            ),
+                            fields[index].ty,
+                        )),
+                        None => {
+                            self.field_error(&field, base_ty, &name);
+                            None
+                        }
+                    },
+                    None => None,
+                }
+            }
+            PAREN_EXPR => {
+                let inner = target.children().find(|c| is_expr(c.kind()))?;
+                self.place(&inner)
+            }
+            _ => None,
+        }
+    }
+
+    /// The range of the `constant` keyword of the local declared at
+    /// `decl`, for the "declare it `mutable`" fix.
+    fn binding_keyword(&self, decl: usize) -> Option<Range<usize>> {
+        let file = self.file();
+        let parse_root = self
+            .decls
+            .iter()
+            .find(|((f, _), _)| *f == file)
+            .map(|(_, node)| node.ancestors().last().expect("a root"))?;
+        let token = parse_root
+            .token_at_offset((decl as u32).into())
+            .right_biased()?;
+        let binding = token
+            .parent_ancestors()
+            .find(|n| n.kind() == BINDING_DECL)?;
+        binding
+            .children_with_tokens()
+            .find(|e| e.kind() == CONSTANT_KW)
+            .map(|e| e.text_range().into())
+    }
+
+    fn if_stmt(&mut self, stmt: &SyntaxNode) -> Stmt {
+        let cond = match stmt.children().find(|c| c.kind() == CONDITION) {
+            Some(c) => self.condition(&c),
+            None => self.error_expr(stmt),
+        };
+        let then = stmt
+            .children()
+            .find(|c| c.kind() == BLOCK_EXPR)
+            .map(|b| self.block(&b))
+            .unwrap_or_default();
+        let otherwise = match stmt.children().find(|c| c.kind() == ELSE_BRANCH) {
+            Some(branch) => match branch
+                .children()
+                .find(|c| matches!(c.kind(), IF_STMT | BLOCK_EXPR))
+            {
+                Some(inner) if inner.kind() == IF_STMT => Block {
+                    stmts: vec![self.if_stmt(&inner)],
+                },
+                Some(block) => self.block(&block),
+                None => Block::default(),
+            },
+            None => Block::default(),
+        };
+        Stmt::If(cond, then, otherwise)
+    }
+
+    fn for_stmt(&mut self, stmt: &SyntaxNode) {
+        // Iteration goes through `@iterate`, which a later stage lowers;
+        // the loop is checked but not lowered yet.
+        self.poison();
+        let iterable = stmt.children().find(|c| is_expr(c.kind()));
+        let item = match iterable {
+            Some(iterable) => {
+                let lowered = self.infer(&iterable);
+                match self.sig.types.kind(lowered.ty).clone() {
+                    TypeKind::Array(item) | TypeKind::Set(item) => item,
+                    _ => self.sig.types.error,
+                }
+            }
+            None => self.sig.types.error,
+        };
+        if let Some(pattern) = stmt.children().find(|c| c.kind().is_declaration_pattern()) {
+            if let Some(name) = pattern.children().find(|c| c.kind() == NAME)
+                && pattern.kind() == IDENT_PAT
+            {
+                let local = self.new_local(&name_text(&name), item, false);
+                self.frame().by_decl.insert(name_range(&name).start, local);
+            } else {
+                let file = self.file();
+                let span = self.span(file, trimmed_range(&pattern));
+                let value = Expr {
+                    kind: ExprKind::Error,
+                    ty: item,
+                    span,
+                };
+                let mut ignored = Vec::new();
+                self.destructure(&pattern, value, false, &mut ignored);
+            }
+        }
+        if let Some(body) = stmt.children().find(|c| c.kind() == BLOCK_EXPR) {
+            let _ = self.block(&body);
+        }
+    }
+
+    fn condition(&mut self, cond: &SyntaxNode) -> Expr {
+        let Some(value) = cond.children().find(|c| is_expr(c.kind())) else {
+            return self.error_expr(cond);
+        };
+        let lowered = self.infer(&value);
+        let boolean = self.sig.types.boolean;
+        if !self.sig.types.fits(lowered.ty, boolean) && !self.sig.types.involves_error(lowered.ty) {
+            let file = self.file();
+            let found = self.sig.types.display(lowered.ty);
+            let hint = self.condition_hint(&value, lowered.ty);
+            self.analysis.diagnostics.push(errors::condition(
+                file,
+                trimmed_range(&value),
+                &found,
+                hint,
+            ));
+        }
+        lowered
+    }
+
+    /// A concrete comparison for a truthiness habit.
+    fn condition_hint(&mut self, value: &SyntaxNode, ty: TypeId) -> Option<String> {
+        let text = value.text().to_string();
+        let types = &self.sig.types;
+        let members = types.members(ty);
+        if members.contains(&types.null) {
+            return Some(format!("test for `null` explicitly: `{text} != null`"));
+        }
+        match types.kind(ty) {
+            TypeKind::Text(_) => Some(format!(
+                "test for an empty string explicitly: `{text} != ''`"
+            )),
+            TypeKind::Int(_) | TypeKind::Float(_) | TypeKind::Decimal => Some(format!(
+                "compare it explicitly: `{text} > 0` or `{text} != 0`"
+            )),
+            TypeKind::Array(_) => Some(format!("test its length: `{text}.length() > 0`")),
+            _ => None,
+        }
+    }
+
+    // ---- expressions ----
+
+    /// Checks `node` against `expected`, adding a `Coerce` where a
+    /// subtype is used, or reporting the mismatch.
+    fn check(&mut self, node: &SyntaxNode, expected: TypeId) -> Expr {
+        let lowered = self.expr(node, Some(expected));
+        self.coerce(lowered, expected, node)
+    }
+
+    fn infer(&mut self, node: &SyntaxNode) -> Expr {
+        self.expr(node, None)
+    }
+
+    fn coerce(&mut self, value: Expr, expected: TypeId, node: &SyntaxNode) -> Expr {
+        if value.ty == expected {
+            return value;
+        }
+        let types = &mut self.sig.types;
+        if types.involves_error(value.ty) || types.involves_error(expected) {
+            return Expr {
+                ty: expected,
+                ..value
+            };
+        }
+        if value.ty == types.void && expected != types.void {
+            let file = self.file();
+            self.analysis
+                .diagnostics
+                .push(errors::void_value(file, trimmed_range(node)));
+            return Expr {
+                ty: self.sig.types.error,
+                ..value
+            };
+        }
+        if self.sig.types.fits(value.ty, expected) {
+            let span = value.span;
+            return Expr {
+                kind: ExprKind::Coerce(Box::new(value)),
+                ty: expected,
+                span,
+            };
+        }
+        self.report_mismatch(node, value.ty, expected);
+        Expr {
+            ty: self.sig.types.error,
+            ..value
+        }
+    }
+
+    fn report_mismatch(&mut self, node: &SyntaxNode, found: TypeId, expected: TypeId) {
+        let file = self.file();
+        let at = trimmed_range(node);
+        let types = &self.sig.types;
+        let (expected_text, found_text) = (types.display(expected), types.display(found));
+        let numeric =
+            |k: &TypeKind| matches!(k, TypeKind::Int(_) | TypeKind::Float(_) | TypeKind::Decimal);
+        let expected_named = types
+            .members(expected)
+            .into_iter()
+            .find(|&m| matches!(types.kind(m), TypeKind::Named(..)));
+        let fraction_literal = is_number_literal(node)
+            && node
+                .descendants_with_tokens()
+                .any(|e| e.kind() == FRACTION_NUMBER);
+        let diagnostic = if fraction_literal && matches!(types.kind(expected), TypeKind::Int(_)) {
+            errors::fraction_for_integer(file, at, &expected_text)
+        } else if numeric(types.kind(found)) && numeric(types.kind(expected)) {
+            errors::number_mismatch(file, at, &expected_text, &found_text)
+        } else if let (TypeKind::Record(_), Some(named)) = (types.kind(found), expected_named)
+            && {
+                let shape = self.shape_of(named);
+                self.sig.types.fits(found, shape)
+            }
+        {
+            let name = self.sig.types.display(named);
+            errors::anonymous_for_named(file, at, &name, node.text().to_string().trim())
+        } else {
+            let because = self.because(found, expected);
+            errors::mismatch(file, at, &expected_text, &found_text, because)
+        };
+        self.analysis.diagnostics.push(diagnostic);
+    }
+
+    /// The anonymous shape of a named type's fields.
+    fn shape_of(&mut self, named: TypeId) -> TypeId {
+        let fields = self.sig.types.fields(named).unwrap_or_default();
+        self.sig.types.intern(TypeKind::Record(fields))
+    }
+
+    /// Why two record types don't fit: the first field that's missing or
+    /// has another type.
+    fn because(&mut self, found: TypeId, expected: TypeId) -> Option<String> {
+        let wanted = self.sig.types.fields(expected)?;
+        let have = self.sig.types.fields(found)?;
+        for field in wanted {
+            match have.iter().find(|h| h.name == field.name) {
+                None => return Some(format!("It has no field `{}`.", field.name)),
+                Some(h) if !self.sig.types.fits(h.ty, field.ty) => {
+                    return Some(format!(
+                        "Its field `{}` is `{}`, where `{}` is expected.",
+                        field.name,
+                        self.sig.types.display(h.ty),
+                        self.sig.types.display(field.ty)
+                    ));
+                }
+                _ => {}
+            }
+        }
+        None
+    }
+
+    fn expr(&mut self, node: &SyntaxNode, expected: Option<TypeId>) -> Expr {
+        match node.kind() {
+            LITERAL => self.literal(node, expected, false),
+            PAREN_EXPR => match node.children().find(|c| is_expr(c.kind())) {
+                Some(inner) => self.expr(&inner, expected),
+                None => self.error_expr(node),
+            },
+            NAME_REF => self.name(node),
+            PREFIX_EXPR => self.prefix(node, expected),
+            BIN_EXPR => self.binary(node, expected),
+            TERNARY_EXPR => self.ternary(node, expected),
+            CALL_EXPR => self.call(node, expected),
+            FIELD_EXPR => self.field(node),
+            LAMBDA_EXPR => self.lambda(node, expected),
+            OBJECT_EXPR => self.object(node, expected),
+            ARRAY_EXPR => self.array(node, expected),
+            TEMPLATE_LITERAL => self.template(node),
+            IS_EXPR => self.is_test(node),
+            RETURN_EXPR => {
+                let stmt = self.return_stmt(node);
+                self.diverge(node, stmt)
+            }
+            BREAK_EXPR => self.diverge(node, Stmt::Break),
+            CONTINUE_EXPR => self.diverge(node, Stmt::Continue),
+            // `fail`, `match`, indexing and types as arguments are later
+            // stages'.
+            FAIL_EXPR => {
+                let mut e = self.error_expr(node);
+                e.ty = self.sig.types.never;
+                e
+            }
+            _ => self.error_expr(node),
+        }
+    }
+
+    /// Control flow used as a value: a block that never produces one.
+    fn diverge(&mut self, node: &SyntaxNode, stmt: Stmt) -> Expr {
+        let never = self.sig.types.never;
+        let unreachable = self.make(node, ExprKind::Null, never);
+        self.make(
+            node,
+            ExprKind::Block(Block { stmts: vec![stmt] }, Box::new(unreachable)),
+            never,
+        )
+    }
+
+    fn literal(&mut self, node: &SyntaxNode, expected: Option<TypeId>, negative: bool) -> Expr {
+        let Some(token) = first_token(node) else {
+            return self.error_expr(node);
+        };
+        let file = self.file();
+        let text = token.text().to_string();
+        match token.kind() {
+            INT_NUMBER => {
+                let Some(Lit::Int { magnitude, .. }) = int_value(&text) else {
+                    return self.error_expr(node);
+                };
+                let negative = negative && magnitude != 0;
+                let lit = Lit::Int {
+                    negative,
+                    magnitude,
+                };
+                let ty = self.number_target(expected, Some(&lit));
+                if let TypeKind::Int(kind) = *self.sig.types.kind(ty) {
+                    let (min, max) = kind.range();
+                    let fits = if negative {
+                        magnitude <= min.unsigned_abs()
+                    } else {
+                        magnitude <= max
+                    };
+                    if !fits {
+                        let name = self.sig.types.display(ty);
+                        self.analysis.diagnostics.push(errors::out_of_range(
+                            file,
+                            trimmed_range(node),
+                            &name,
+                            min,
+                            max,
+                        ));
+                    }
+                }
+                self.make(
+                    node,
+                    ExprKind::Const(Const::Int {
+                        negative,
+                        magnitude,
+                    }),
+                    ty,
+                )
+            }
+            FRACTION_NUMBER => {
+                // A fraction where a whole number is expected is reported
+                // by the check it's in, once.
+                let ty = self.number_target(expected, None);
+                let mut value = text.replace('_', "");
+                if negative {
+                    value.insert(0, '-');
+                }
+                let ty = match self.sig.types.kind(ty) {
+                    TypeKind::Float(_) | TypeKind::Decimal => ty,
+                    _ => self.sig.types.decimal,
+                };
+                self.make(node, ExprKind::Const(Const::Fraction(value)), ty)
+            }
+            STRING => {
+                let value = string_value(&text).unwrap_or_default();
+                let lit = self
+                    .sig
+                    .types
+                    .intern(TypeKind::Literal(Lit::String(value.clone())));
+                let ty = if expected.is_some_and(|e| self.sig.types.members(e).contains(&lit)) {
+                    lit
+                } else {
+                    self.sig.types.string
+                };
+                self.make(node, ExprKind::Const(Const::String(value)), ty)
+            }
+            TRUE_KW | FALSE_KW => {
+                let value = token.kind() == TRUE_KW;
+                let lit = self.sig.types.intern(TypeKind::Literal(Lit::Bool(value)));
+                let ty = if expected.is_some_and(|e| self.sig.types.members(e).contains(&lit)) {
+                    lit
+                } else {
+                    self.sig.types.boolean
+                };
+                self.make(node, ExprKind::Const(Const::Bool(value)), ty)
+            }
+            NULL_KW => {
+                let null = self.sig.types.null;
+                self.make(node, ExprKind::Null, null)
+            }
+            _ => self.error_expr(node),
+        }
+    }
+
+    /// The type a number literal takes from what's expected: the one
+    /// number type (or matching literal) in it, else `integer` or
+    /// `decimal`.
+    fn number_target(&mut self, expected: Option<TypeId>, lit: Option<&Lit>) -> TypeId {
+        let default = if lit.is_some() {
+            self.sig.types.integer
+        } else {
+            self.sig.types.decimal
+        };
+        let Some(expected) = expected else {
+            return default;
+        };
+        let members = self.sig.types.members(expected);
+        if let Some(lit) = lit {
+            let literal = self.sig.types.intern(TypeKind::Literal(lit.clone()));
+            if members.contains(&literal) {
+                return literal;
+            }
+        }
+        members
+            .into_iter()
+            .find(|&m| {
+                matches!(
+                    self.sig.types.kind(m),
+                    TypeKind::Int(_) | TypeKind::Float(_) | TypeKind::Decimal
+                )
+            })
+            .unwrap_or(default)
+    }
+
+    fn name(&mut self, node: &SyntaxNode) -> Expr {
+        let file = self.file();
+        let at = name_range(node);
+        match self.analysis.resolution(file, at.start).cloned() {
+            Some(Resolution::Local { range, .. }) => match self.local(range.start) {
+                Some((id, ty, _)) => self.make(node, ExprKind::Local(id), ty),
+                // A local type used as a value, or a pattern binding of a
+                // later stage.
+                None => self.error_expr(node),
+            },
+            Some(Resolution::Def(def)) => {
+                let kind = self.analysis.def(def).kind.clone();
+                match kind {
+                    DefKind::Function => {
+                        let fid = self.functions[&def];
+                        let ty = self.sig.functions[&def].ty;
+                        self.make(node, ExprKind::Function(fid), ty)
+                    }
+                    DefKind::Value => {
+                        let ty = self.global_type(def);
+                        match self.globals.get(&def) {
+                            Some(&gid) => self.make(node, ExprKind::Global(gid), ty),
+                            None => {
+                                let mut e = self.error_expr(node);
+                                e.ty = ty;
+                                e
+                            }
+                        }
+                    }
+                    _ => self.error_expr(node),
+                }
+            }
+            _ => self.error_expr(node),
+        }
+    }
+
+    fn prefix(&mut self, node: &SyntaxNode, expected: Option<TypeId>) -> Expr {
+        let op = first_token(node).map(|t| t.kind());
+        let Some(operand) = node.children().find(|c| is_expr(c.kind())) else {
+            return self.error_expr(node);
+        };
+        match op {
+            Some(MINUS) => {
+                if operand.kind() == LITERAL {
+                    let lowered = self.literal(&operand, expected, true);
+                    return Expr {
+                        span: lowered.span,
+                        ..lowered
+                    };
+                }
+                let value = match expected {
+                    Some(e) => self.expr(&operand, Some(e)),
+                    None => self.infer(&operand),
+                };
+                let ty = value.ty;
+                if !is_number(self.sig.types.kind(ty)) && !self.sig.types.involves_error(ty) {
+                    let file = self.file();
+                    let found = self.sig.types.display(ty);
+                    self.analysis.diagnostics.push(errors::operator(
+                        file,
+                        trimmed_range(node),
+                        "-",
+                        "",
+                        &found,
+                        "Negation works on numbers.",
+                        "negate a number",
+                    ));
+                }
+                self.make(node, ExprKind::PrimOp(PrimOp::Negate, vec![value]), ty)
+            }
+            // `try` is a later stage's.
+            _ => {
+                let _ = self.infer(&operand);
+                self.error_expr(node)
+            }
+        }
+    }
+
+    fn binary(&mut self, node: &SyntaxNode, expected: Option<TypeId>) -> Expr {
+        let Some(op) = operator_token(node) else {
+            return self.error_expr(node);
+        };
+        let mut operands = node.children().filter(|c| is_expr(c.kind()));
+        let (Some(left), Some(right)) = (operands.next(), operands.next()) else {
+            return self.error_expr(node);
+        };
+        match op.kind() {
+            PLUS | MINUS | STAR | SLASH | PERCENT => {
+                let left_value = self.operand(&left, &right, expected);
+                self.arithmetic(node, op.kind(), left_value, &right, expected)
+            }
+            LT | LTEQ | GT | GTEQ => {
+                let left_value = self.operand(&left, &right, None);
+                let right_value = self.expr(&right, Some(left_value.ty));
+                let (lt, rt) = (left_value.ty, right_value.ty);
+                let ordered = |k: &TypeKind| is_number(k) || matches!(k, TypeKind::Text(_));
+                let file = self.file();
+                let types = &mut self.sig.types;
+                let (wl, wr) = (types.widen(lt), types.widen(rt));
+                if !types.involves_error(lt)
+                    && !types.involves_error(rt)
+                    && !(wl == wr && ordered(types.kind(wl)))
+                    && !matches!(types.kind(lt), TypeKind::Named(..))
+                {
+                    let (l, r) = (types.display(lt), types.display(rt));
+                    self.analysis.diagnostics.push(errors::operator(
+                        file,
+                        trimmed_range(node),
+                        op.text(),
+                        &l,
+                        &r,
+                        "Ordering compares two numbers of the same type, or two strings.",
+                        "convert one side so both have the same type",
+                    ));
+                }
+                let prim = match op.kind() {
+                    LT => PrimOp::Less,
+                    LTEQ => PrimOp::LessEqual,
+                    GT => PrimOp::Greater,
+                    _ => PrimOp::GreaterEqual,
+                };
+                let boolean = self.sig.types.boolean;
+                self.make(
+                    node,
+                    ExprKind::PrimOp(prim, vec![left_value, right_value]),
+                    boolean,
+                )
+            }
+            EQ2 | NEQ => {
+                let left_value = self.operand(&left, &right, None);
+                let right_value = self.expr(&right, Some(left_value.ty));
+                let (lt, rt) = (left_value.ty, right_value.ty);
+                let file = self.file();
+                let types = &mut self.sig.types;
+                let related = types.fits(lt, rt) || types.fits(rt, lt) || {
+                    let (wl, wr) = (types.widen(lt), types.widen(rt));
+                    types.fits(wl, wr) || types.fits(wr, wl)
+                };
+                if !related && !types.involves_error(lt) && !types.involves_error(rt) {
+                    let (l, r) = (types.display(lt), types.display(rt));
+                    self.analysis.diagnostics.push(errors::operator(
+                        file,
+                        trimmed_range(node),
+                        op.text(),
+                        &l,
+                        &r,
+                        "Values of unrelated types are never equal, so this comparison would always give the same answer.",
+                        "compare values of the same type",
+                    ));
+                }
+                let prim = if op.kind() == EQ2 {
+                    PrimOp::Equal
+                } else {
+                    PrimOp::NotEqual
+                };
+                let boolean = self.sig.types.boolean;
+                self.make(
+                    node,
+                    ExprKind::PrimOp(prim, vec![left_value, right_value]),
+                    boolean,
+                )
+            }
+            AMP2 | PIPE2 => {
+                let boolean = self.sig.types.boolean;
+                let l = self.check(&left, boolean);
+                let r = self.check(&right, boolean);
+                let prim = if op.kind() == AMP2 {
+                    PrimOp::And
+                } else {
+                    PrimOp::Or
+                };
+                self.make(node, ExprKind::PrimOp(prim, vec![l, r]), boolean)
+            }
+            QUESTION2 => self.or_else(node, &left, &right, expected),
+            _ => self.error_expr(node),
+        }
+    }
+
+    /// The left operand of a binary operator: a literal on the left takes
+    /// its type from the right (`2 * count`).
+    fn operand(&mut self, left: &SyntaxNode, right: &SyntaxNode, expected: Option<TypeId>) -> Expr {
+        let literal_left = is_number_literal(left);
+        if literal_left && !is_number_literal(right) {
+            let hint = self.peek_type(right);
+            return self.expr(left, hint.or(expected));
+        }
+        self.expr(left, expected)
+    }
+
+    /// The type of an expression whose lowering is thrown away: used to
+    /// type a literal from its neighbour.
+    fn peek_type(&mut self, node: &SyntaxNode) -> Option<TypeId> {
+        let diagnostics = self.analysis.diagnostics.len();
+        let spans = self.module.spans.len();
+        let hover = self.expr_types.len();
+        let poisoned = self.frames.last().map(|f| f.poisoned);
+        let locals = self.frames.last().map(|f| f.locals.len());
+        let value = self.infer(node);
+        self.analysis.diagnostics.truncate(diagnostics);
+        self.module.spans.truncate(spans);
+        self.expr_types.truncate(hover);
+        if let (Some(frame), Some(poisoned), Some(locals)) =
+            (self.frames.last_mut(), poisoned, locals)
+        {
+            frame.poisoned = poisoned;
+            frame.locals.truncate(locals);
+        }
+        (!self.sig.types.involves_error(value.ty)).then_some(value.ty)
+    }
+
+    fn arithmetic(
+        &mut self,
+        node: &SyntaxNode,
+        op: SyntaxKind,
+        left_value: Expr,
+        right: &SyntaxNode,
+        expected: Option<TypeId>,
+    ) -> Expr {
+        let lt = self.sig.types.widen(left_value.ty);
+        let right_value = self.expr(right, Some(lt).or(expected));
+        let rt = self.sig.types.widen(right_value.ty);
+        let types = &self.sig.types;
+        let prim = match op {
+            PLUS => PrimOp::Add,
+            MINUS => PrimOp::Subtract,
+            STAR => PrimOp::Multiply,
+            SLASH => PrimOp::Divide,
+            _ => PrimOp::Remainder,
+        };
+        if types.involves_error(lt) || types.involves_error(rt) {
+            let error = types.error;
+            return self.make(
+                node,
+                ExprKind::PrimOp(prim, vec![left_value, right_value]),
+                error,
+            );
+        }
+        // Operators on user types go through hooks, a later stage.
+        if matches!(types.kind(lt), TypeKind::Named(..))
+            || matches!(types.kind(rt), TypeKind::Named(..))
+        {
+            return self.error_expr(node);
+        }
+        let symbol = match op {
+            PLUS => "+",
+            MINUS => "-",
+            STAR => "*",
+            SLASH => "/",
+            _ => "%",
+        };
+        let ty = if lt == rt && is_number(types.kind(lt)) {
+            // Whole numbers divide exactly: `7 / 2` is `3.5`.
+            if op == SLASH && matches!(types.kind(lt), TypeKind::Int(_)) {
+                types.decimal
+            } else {
+                lt
+            }
+        } else if lt == rt && op == PLUS && matches!(types.kind(lt), TypeKind::Text(_)) {
+            lt
+        } else {
+            let file = self.file();
+            let (l, r) = (types.display(lt), types.display(rt));
+            let (note, help) = if is_number(types.kind(lt)) && is_number(types.kind(rt)) {
+                (
+                    "Numbers of different types never mix implicitly, so nothing is rounded or overflows unnoticed.".to_string(),
+                    format!("convert one side explicitly, such as `{l}(…)` or `{r}(…)`"),
+                )
+            } else if op == PLUS
+                && (matches!(types.kind(lt), TypeKind::Text(_))
+                    || matches!(types.kind(rt), TypeKind::Text(_)))
+            {
+                (
+                    "`+` joins two strings; other values go into a template.".to_string(),
+                    "write a template: `` `total: {count}` ``".to_string(),
+                )
+            } else {
+                (
+                    format!("`{symbol}` works on two numbers of the same type."),
+                    "use numbers of the same type on both sides".to_string(),
+                )
+            };
+            self.analysis.diagnostics.push(errors::operator(
+                file,
+                trimmed_range(node),
+                symbol,
+                &l,
+                &r,
+                &note,
+                &help,
+            ));
+            self.sig.types.error
+        };
+        self.make(
+            node,
+            ExprKind::PrimOp(prim, vec![left_value, right_value]),
+            ty,
+        )
+    }
+
+    /// `a ?? b` on a nullable value.
+    fn or_else(
+        &mut self,
+        node: &SyntaxNode,
+        left: &SyntaxNode,
+        right: &SyntaxNode,
+        expected: Option<TypeId>,
+    ) -> Expr {
+        let value = self.infer(left);
+        let file = self.file();
+        let types = &mut self.sig.types;
+        if types.involves_error(value.ty) {
+            let _ = self.infer(right);
+            return self.error_expr(node);
+        }
+        let members = types.members(value.ty);
+        if !members.contains(&types.null) {
+            let found = types.display(value.ty);
+            self.analysis
+                .diagnostics
+                .push(errors::never_null(file, trimmed_range(left), &found));
+            let _ = self.infer(right);
+            return self.error_expr(node);
+        }
+        let null = types.null;
+        let present = types.union(members.into_iter().filter(|&m| m != null));
+        let fallback = self.expr(right, expected.or(Some(present)));
+        let ty = match expected {
+            Some(e) => e,
+            None => self.join(right, present, fallback.ty, Joined::Branches),
+        };
+        self.make(
+            node,
+            ExprKind::OrElse(Box::new(value), Box::new(fallback)),
+            ty,
+        )
+    }
+
+    fn ternary(&mut self, node: &SyntaxNode, expected: Option<TypeId>) -> Expr {
+        let parts: Vec<SyntaxNode> = node.children().filter(|c| is_expr(c.kind())).collect();
+        let [cond, then, otherwise] = parts.as_slice() else {
+            return self.error_expr(node);
+        };
+        let boolean = self.sig.types.boolean;
+        let cond_value = match cond.kind() {
+            PAREN_EXPR => {
+                let value = self.infer(cond);
+                self.coerce_condition(value, cond)
+            }
+            _ => self.check(cond, boolean),
+        };
+        let (a, b, ty) = match expected {
+            Some(e) => (self.check(then, e), self.check(otherwise, e), e),
+            None => {
+                let a = self.infer(then);
+                let b = self.infer(otherwise);
+                let ty = self.join(otherwise, a.ty, b.ty, Joined::Branches);
+                (a, b, ty)
+            }
+        };
+        self.make(
+            node,
+            ExprKind::If(Box::new(cond_value), Box::new(a), Box::new(b)),
+            ty,
+        )
+    }
+
+    fn coerce_condition(&mut self, value: Expr, node: &SyntaxNode) -> Expr {
+        let boolean = self.sig.types.boolean;
+        if !self.sig.types.fits(value.ty, boolean) && !self.sig.types.involves_error(value.ty) {
+            let file = self.file();
+            let found = self.sig.types.display(value.ty);
+            let hint = self.condition_hint(node, value.ty);
+            self.analysis.diagnostics.push(errors::condition(
+                file,
+                trimmed_range(node),
+                &found,
+                hint,
+            ));
+        }
+        value
+    }
+
+    /// The type of two branches together: equal, one fitting the other,
+    /// literals widened, `T` and `null` giving `T | null`, named types a
+    /// union.
+    fn join(&mut self, at: &SyntaxNode, a: TypeId, b: TypeId, what: Joined) -> TypeId {
+        let file = self.file();
+        let types = &mut self.sig.types;
+        if a == b {
+            return a;
+        }
+        if types.fits(a, b) {
+            return b;
+        }
+        if types.fits(b, a) {
+            return a;
+        }
+        let (wa, wb) = (types.widen(a), types.widen(b));
+        if wa == wb {
+            return wa;
+        }
+        let named_or_null = |t: TypeId, types: &crate::types::Types| {
+            types
+                .members(t)
+                .iter()
+                .all(|&m| m == types.null || matches!(types.kind(m), TypeKind::Named(..)))
+        };
+        if a == types.null
+            || b == types.null
+            || (named_or_null(wa, types) && named_or_null(wb, types))
+        {
+            return types.union([wa, wb]);
+        }
+        let (first, second) = (types.display(wa), types.display(wb));
+        self.analysis.diagnostics.push(errors::branches(
+            file,
+            trimmed_range(at),
+            &first,
+            &second,
+            what,
+        ));
+        self.sig.types.error
+    }
+
+    fn is_test(&mut self, node: &SyntaxNode) -> Expr {
+        // The test itself is a later stage's; a binding's name gets its
+        // declared type so the code that uses it is checked.
+        if let Some(value) = node.children().find(|c| is_expr(c.kind())) {
+            let _ = self.infer(&value);
+        }
+        if let Some(binding) = node.children().find(|c| c.kind() == BINDING_PAT)
+            && let Some(name) = binding.children().find(|c| c.kind() == NAME)
+        {
+            let ty = binding
+                .children()
+                .find(|c| c.kind().is_type())
+                .map(|t| self.lower_type(&t))
+                .unwrap_or(self.sig.types.error);
+            let local = self.new_local(&name_text(&name), ty, false);
+            self.frame().by_decl.insert(name_range(&name).start, local);
+        }
+        self.poison();
+        let boolean = self.sig.types.boolean;
+        self.make(node, ExprKind::Error, boolean)
+    }
+
+    fn template(&mut self, node: &SyntaxNode) -> Expr {
+        let labelled = node.children().any(|c| c.kind() == NAME_REF);
+        let parts: Vec<SyntaxNode> = node
+            .children()
+            .filter(|c| matches!(c.kind(), TEMPLATE_HOLE | TEMPLATE_PLACEHOLDER))
+            .collect();
+        if labelled || !parts.is_empty() {
+            // Holes and the `sql`/`html` languages are a later stage's;
+            // the holes' expressions are still checked.
+            for hole in node.children().filter(|c| c.kind() == TEMPLATE_HOLE) {
+                if let Some(value) = hole.children().find(|c| is_expr(c.kind())) {
+                    let _ = self.infer(&value);
+                }
+            }
+            let has_placeholders = node.children().any(|c| c.kind() == TEMPLATE_PLACEHOLDER);
+            let mut e = self.error_expr(node);
+            if !labelled && !has_placeholders {
+                e.ty = self.sig.types.string;
+            }
+            return e;
+        }
+        let text: String = node
+            .children()
+            .filter(|c| c.kind() == TEMPLATE_FRAGMENT)
+            .map(|c| c.text().to_string())
+            .collect();
+        let string = self.sig.types.string;
+        self.make(node, ExprKind::Const(Const::String(text)), string)
+    }
+
+    fn field(&mut self, node: &SyntaxNode) -> Expr {
+        let mut children = node.children();
+        let Some(base) = children.next() else {
+            return self.error_expr(node);
+        };
+        let Some(name_node) = node
+            .children()
+            .filter(|c| c.kind() == NAME_REF)
+            .last()
+            .filter(|n| *n != base)
+        else {
+            return self.error_expr(node);
+        };
+        // `Type.name` is an associated declaration: a later stage's.
+        if self.is_type_name(&base) {
+            return self.error_expr(node);
+        }
+        let null_safe = node
+            .children_with_tokens()
+            .any(|e| e.kind() == QUESTION_DOT);
+        let value = self.infer(&base);
+        let name = name_text(&name_node);
+        let mut base_ty = value.ty;
+        let types = &mut self.sig.types;
+        if types.involves_error(base_ty) {
+            return self.error_expr(node);
+        }
+        let mut nullable = false;
+        if null_safe {
+            let members = types.members(base_ty);
+            if members.contains(&types.null) {
+                nullable = true;
+                let null = types.null;
+                base_ty = types.union(members.into_iter().filter(|&m| m != null));
+            }
+        }
+        let Some(fields) = types.fields(base_ty) else {
+            // Built-in types' members are `self` functions: a later
+            // stage's.
+            return self.error_expr(node);
+        };
+        let Some(index) = fields.iter().position(|f| f.name == name) else {
+            // A `self` function used as a value, or a missing field.
+            if !self.has_self_function(base_ty, &name) {
+                self.field_error(&name_node, base_ty, &name);
+            }
+            return self.error_expr(node);
+        };
+        let mut ty = fields[index].ty;
+        let get = ExprKind::GetField(
+            Box::new(Expr {
+                ty: base_ty,
+                ..value
+            }),
+            FieldRef {
+                index: index as u32,
+                name,
+            },
+        );
+        if nullable {
+            // `a?.b`: the null test is lowered with `match`'s tests.
+            ty = self.sig.types.nullable(ty);
+            self.poison();
+        }
+        self.make(node, get, ty)
+    }
+
+    fn is_type_name(&self, node: &SyntaxNode) -> bool {
+        if node.kind() != NAME_REF {
+            return false;
+        }
+        let file = self.file();
+        match self.analysis.resolution(file, name_range(node).start) {
+            Some(Resolution::Def(def)) => self.analysis.def(*def).kind == DefKind::Type,
+            Some(Resolution::Builtin) => crate::builtins::TYPES.contains(&name_text(node).as_str()),
+            Some(Resolution::Local { range, .. }) => {
+                self.sig.entries.contains_key(&(file, range.start))
+            }
+            None => false,
+        }
+    }
+
+    fn has_self_function(&self, ty: TypeId, name: &str) -> bool {
+        let TypeKind::Named(decl, _) = self.sig.types.kind(ty) else {
+            return false;
+        };
+        let type_name = &self.sig.types.decl(*decl).name;
+        self.analysis.defs.iter().any(|d| {
+            d.name == name
+                && matches!(&d.kind, DefKind::SelfFunction { type_name: t } if t == type_name)
+        })
+    }
+
+    fn field_error(&mut self, name_node: &SyntaxNode, ty: TypeId, name: &str) {
+        let file = self.file();
+        let fields = self.sig.types.fields(ty).unwrap_or_default();
+        let known: Vec<String> = fields.iter().map(|f| f.name.clone()).collect();
+        let similar = known.iter().find(|k| close_enough(k, name)).cloned();
+        let type_name = self.sig.types.display(ty);
+        self.analysis.diagnostics.push(errors::no_such_field(
+            file,
+            name_range(name_node),
+            &type_name,
+            name,
+            similar.as_deref(),
+            &known,
+        ));
+    }
+
+    fn lambda(&mut self, node: &SyntaxNode, expected: Option<TypeId>) -> Expr {
+        let expected_fn = expected.and_then(|e| match self.sig.types.kind(e) {
+            TypeKind::Function(f) => Some(f.clone()),
+            _ => None,
+        });
+        let file = self.file();
+        let outer_vars = self
+            .frames
+            .last()
+            .map(|f| f.vars.clone())
+            .unwrap_or_default();
+        let mut params = Vec::new();
+        if let Some(list) = node.children().find(|c| c.kind() == PARAM_LIST) {
+            for (i, param) in list.children().filter(|c| c.kind() == PARAM).enumerate() {
+                let annotated = param
+                    .children()
+                    .find(|c| c.kind() == TYPE_ANNOTATION)
+                    .and_then(|a| a.children().find(|c| c.kind().is_type()))
+                    .map(|t| self.lower_type(&t));
+                let from_context = expected_fn
+                    .as_ref()
+                    .and_then(|f| f.params.get(i))
+                    .map(|p| p.ty);
+                let ty = match (annotated, from_context) {
+                    (Some(ty), _) => ty,
+                    (None, Some(ty)) => ty,
+                    (None, None) => {
+                        let name = param
+                            .children()
+                            .find(|c| c.kind().is_declaration_pattern())
+                            .map(|p| p.text().to_string().trim().to_string())
+                            .unwrap_or_default();
+                        self.analysis.diagnostics.push(errors::untyped_parameter(
+                            file,
+                            trimmed_range(&param),
+                            &name,
+                        ));
+                        self.sig.types.error
+                    }
+                };
+                let name = param
+                    .children()
+                    .find(|c| c.kind().is_declaration_pattern())
+                    .map(|p| p.text().to_string().trim().to_string())
+                    .unwrap_or_default();
+                params.push(FnParam {
+                    name,
+                    ty,
+                    has_default: false,
+                });
+            }
+        }
+        let declared_ret = node
+            .children()
+            .find(|c| c.kind() == RET_TYPE)
+            .and_then(|r| r.children().find(|c| c.kind().is_type()))
+            .map(|t| self.lower_type(&t));
+        let ret = declared_ret.or(expected_fn.as_ref().map(|f| f.ret));
+        let index = {
+            let frame = self.frame();
+            frame.lambdas += 1;
+            frame.lambdas
+        };
+        let name = format!(
+            "{}#{index}",
+            self.frames
+                .last()
+                .map(|f| f.name.clone())
+                .unwrap_or_default()
+        );
+        self.frames.push(Frame {
+            file,
+            name: name.clone(),
+            locals: Vec::new(),
+            by_decl: HashMap::new(),
+            captures: Vec::new(),
+            ret,
+            returned: Vec::new(),
+            vars: outer_vars,
+            prelude: Vec::new(),
+            poisoned: false,
+            lambdas: 0,
+        });
+        let param_ids = self.declare_params(node, Some(&params));
+        let body = node.children().filter(|c| is_expr(c.kind())).last();
+        let block = match &body {
+            Some(body) => self.function_body(body),
+            None => Block::default(),
+        };
+        let frame = self.frames.pop().expect("pushed above");
+        let ret = match frame.ret {
+            Some(ret) => ret,
+            None => {
+                let mut ty = None;
+                for returned in frame.returned.clone() {
+                    ty = Some(match ty {
+                        None => returned,
+                        Some(previous) => match &body {
+                            Some(b) => self.join(b, previous, returned, Joined::Returns),
+                            None => previous,
+                        },
+                    });
+                }
+                ty.unwrap_or(self.sig.types.void)
+            }
+        };
+        let captures: Vec<Expr> = frame
+            .captures
+            .iter()
+            .map(|&(_, decl)| {
+                let (id, ty, _) = self.local(decl).expect("captured from an enclosing frame");
+                let span = self.span(file, trimmed_range(node));
+                Expr {
+                    kind: ExprKind::Local(id),
+                    ty,
+                    span,
+                }
+            })
+            .collect();
+        let poisoned = frame.poisoned;
+        let fid = self.add_function(Function {
+            name,
+            file,
+            def: None,
+            params: param_ids,
+            locals: frame.locals,
+            captures: frame.captures.iter().map(|&(id, _)| id).collect(),
+            ret,
+            body: block,
+            native: false,
+            poisoned,
+        });
+        let ty = self
+            .sig
+            .types
+            .intern(TypeKind::Function(FnType { params, ret }));
+        if poisoned {
+            self.poison();
+        }
+        self.make(
+            node,
+            ExprKind::MakeClosure {
+                function: fid,
+                captures,
+            },
+            ty,
+        )
+    }
+
+    fn object(&mut self, node: &SyntaxNode, expected: Option<TypeId>) -> Expr {
+        // The record type the literal is for: an expected named or
+        // anonymous record, or the one record member of an expected union.
+        let target = expected.and_then(|e| {
+            let types = &self.sig.types;
+            let records: Vec<TypeId> = types
+                .members(e)
+                .into_iter()
+                .filter(|&m| matches!(types.kind(m), TypeKind::Named(..) | TypeKind::Record(_)))
+                .collect();
+            (records.len() == 1).then(|| records[0])
+        });
+        let file = self.file();
+        let mut given: Vec<(String, Expr, Range<usize>)> = Vec::new();
+        let mut spreads: Vec<Expr> = Vec::new();
+        let target_fields = target.and_then(|t| self.sig.types.fields(t));
+        for field in node.children() {
+            match field.kind() {
+                OBJECT_FIELD => {
+                    let Some((name, key_range)) = object_key(&field) else {
+                        continue;
+                    };
+                    let field_ty = target_fields
+                        .as_ref()
+                        .and_then(|fields| fields.iter().find(|f| f.name == name))
+                        .map(|f| f.ty);
+                    let value_node = field.children().filter(|c| is_expr(c.kind())).last();
+                    let shorthand = !field.children_with_tokens().any(|e| e.kind() == COLON);
+                    let value = match (shorthand, value_node) {
+                        (true, _) => {
+                            let key = field.children().find(|c| c.kind() == NAME_REF);
+                            match key {
+                                Some(key) => {
+                                    let v = self.name(&key);
+                                    match field_ty {
+                                        Some(ty) => self.coerce(v, ty, &key),
+                                        None => v,
+                                    }
+                                }
+                                None => self.error_expr(&field),
+                            }
+                        }
+                        (false, Some(value)) => match field_ty {
+                            Some(ty) => self.check(&value, ty),
+                            None => {
+                                let v = self.infer(&value);
+                                let widened = self.sig.types.widen(v.ty);
+                                Expr { ty: widened, ..v }
+                            }
+                        },
+                        (false, None) => self.error_expr(&field),
+                    };
+                    if let Some((_, _, first)) = given.iter().find(|(n, _, _)| *n == name) {
+                        let first = first.clone();
+                        self.analysis.diagnostics.push(errors::duplicate_argument(
+                            file,
+                            key_range.clone(),
+                            &name,
+                            first,
+                        ));
+                    }
+                    given.push((name, value, key_range));
+                }
+                SPREAD_EXPR => {
+                    if let Some(source) = field.children().find(|c| is_expr(c.kind())) {
+                        let value = self.infer(&source);
+                        spreads.push(value);
+                    }
+                }
+                _ => {}
+            }
+        }
+        let Some(target) = target else {
+            // No record type expected: the literal's own anonymous type.
+            if !spreads.is_empty() {
+                self.poison();
+            }
+            let mut fields: Vec<Field> = given
+                .iter()
+                .map(|(name, value, _)| Field {
+                    name: name.clone(),
+                    ty: value.ty,
+                })
+                .collect();
+            for spread in &spreads {
+                for field in self.sig.types.fields(spread.ty).unwrap_or_default() {
+                    if !fields.iter().any(|f| f.name == field.name) {
+                        fields.push(field);
+                    }
+                }
+            }
+            let ty = self.sig.types.intern(TypeKind::Record(fields));
+            let order = self.sig.types.fields(ty).unwrap_or_default();
+            let values = order
+                .iter()
+                .filter_map(|f| {
+                    given
+                        .iter()
+                        .find(|(n, _, _)| *n == f.name)
+                        .map(|(_, v, _)| v.clone())
+                })
+                .collect();
+            return self.make(
+                node,
+                ExprKind::MakeRecord {
+                    tag: None,
+                    fields: values,
+                },
+                ty,
+            );
+        };
+        let fields = target_fields.unwrap_or_default();
+        let type_name = self.sig.types.display(target);
+        // Unknown fields.
+        for (name, _, range) in &given {
+            if !fields.iter().any(|f| f.name == *name) {
+                let known: Vec<String> = fields.iter().map(|f| f.name.clone()).collect();
+                let similar = known.iter().find(|k| close_enough(k, name)).cloned();
+                self.analysis.diagnostics.push(errors::unknown_field(
+                    file,
+                    range.clone(),
+                    &type_name,
+                    name,
+                    similar.as_deref(),
+                    &known,
+                ));
+            }
+        }
+        // Spreads must fit the type; their fields fill the rest.
+        for spread in &spreads {
+            if !self.sig.types.fits(spread.ty, target) && !self.sig.types.involves_error(spread.ty)
+            {
+                let source = self.sig.types.fields(spread.ty);
+                if source.is_none() {
+                    self.report_mismatch(node, spread.ty, target);
+                }
+            }
+        }
+        let spread_fields: Vec<String> = spreads
+            .iter()
+            .flat_map(|s| self.sig.types.fields(s.ty).unwrap_or_default())
+            .map(|f| f.name)
+            .collect();
+        let missing: Vec<(String, String)> = fields
+            .iter()
+            .filter(|f| {
+                !given.iter().any(|(n, _, _)| *n == f.name) && !spread_fields.contains(&f.name)
+            })
+            .map(|f| (f.name.clone(), self.sig.types.display(f.ty)))
+            .collect();
+        let involves_error = spreads.iter().any(|s| self.sig.types.involves_error(s.ty));
+        if !missing.is_empty() && !involves_error {
+            let range = trimmed_range(node);
+            let (insert_at, leading_comma) = match node
+                .children()
+                .filter(|c| matches!(c.kind(), OBJECT_FIELD | SPREAD_EXPR))
+                .last()
+            {
+                Some(last) => (trimmed_range(&last).end, true),
+                None => (range.start + 1, false),
+            };
+            self.analysis.diagnostics.push(errors::missing_fields(
+                file,
+                range,
+                &type_name,
+                &missing,
+                insert_at,
+                leading_comma,
+            ));
+        }
+        if !spreads.is_empty() {
+            // Field copies from spreads are lowered later.
+            self.poison();
+        }
+        let values: Vec<Expr> = fields
+            .iter()
+            .map(|f| {
+                given
+                    .iter()
+                    .find(|(n, _, _)| *n == f.name)
+                    .map(|(_, v, _)| v.clone())
+                    .unwrap_or_else(|| Expr {
+                        kind: ExprKind::Error,
+                        ty: f.ty,
+                        span: SpanId(0),
+                    })
+            })
+            .collect();
+        let tag = match self.sig.types.kind(target) {
+            TypeKind::Named(decl, _) => Some(*decl),
+            _ => None,
+        };
+        self.make(
+            node,
+            ExprKind::MakeRecord {
+                tag,
+                fields: values,
+            },
+            target,
+        )
+    }
+
+    fn array(&mut self, node: &SyntaxNode, expected: Option<TypeId>) -> Expr {
+        let elements: Vec<SyntaxNode> = node.children().filter(|c| is_expr(c.kind())).collect();
+        let expected_kind = expected.map(|e| self.sig.types.kind(e).clone());
+        if let Some(TypeKind::Tuple(items)) = &expected_kind {
+            if items.len() == elements.len() && !elements.iter().any(|e| e.kind() == SPREAD_EXPR) {
+                let values: Vec<Expr> = elements
+                    .iter()
+                    .zip(items)
+                    .map(|(e, &t)| self.check(e, t))
+                    .collect();
+                let ty = expected.expect("matched above");
+                return self.make(node, ExprKind::MakeTuple(values), ty);
+            }
+        }
+        let item_expected = match expected_kind {
+            Some(TypeKind::Array(item)) => Some(item),
+            _ => None,
+        };
+        let mut values = Vec::new();
+        let mut item_ty: Option<TypeId> = item_expected;
+        for element in &elements {
+            if element.kind() == SPREAD_EXPR {
+                // Concatenation is lowered later; the source must be an
+                // array of fitting items.
+                self.poison();
+                if let Some(source) = element.children().find(|c| is_expr(c.kind())) {
+                    let wanted = item_ty.map(|t| self.sig.types.array(t));
+                    let value = match wanted {
+                        Some(w) => self.check(&source, w),
+                        None => self.infer(&source),
+                    };
+                    if item_ty.is_none()
+                        && let TypeKind::Array(inner) = *self.sig.types.kind(value.ty)
+                    {
+                        item_ty = Some(inner);
+                    }
+                }
+                continue;
+            }
+            let value = match (item_expected, item_ty) {
+                (Some(t), _) => self.check(element, t),
+                (None, Some(previous)) => {
+                    let v = self.expr(element, Some(previous));
+                    let widened = self.sig.types.widen(v.ty);
+                    let joined = self.join(element, previous, widened, Joined::Elements);
+                    item_ty = Some(joined);
+                    v
+                }
+                (None, None) => {
+                    let v = self.infer(element);
+                    item_ty = Some(self.sig.types.widen(v.ty));
+                    v
+                }
+            };
+            values.push(value);
+        }
+        let item = item_ty.unwrap_or(self.sig.types.never);
+        let ty = self.sig.types.array(item);
+        self.make(node, ExprKind::MakeArray(values), ty)
+    }
+
+    // ---- calls ----
+
+    fn call(&mut self, node: &SyntaxNode, expected: Option<TypeId>) -> Expr {
+        let Some(callee) = node.children().find(|c| is_expr(c.kind())) else {
+            return self.error_expr(node);
+        };
+        let args: Vec<SyntaxNode> = node
+            .children()
+            .find(|c| c.kind() == ARG_LIST)
+            .map(|list| list.children().filter(|c| is_expr(c.kind())).collect())
+            .unwrap_or_default();
+        let file = self.file();
+        if callee.kind() == NAME_REF {
+            match self
+                .analysis
+                .resolution(file, name_range(&callee).start)
+                .cloned()
+            {
+                Some(Resolution::Def(def)) => {
+                    let kind = self.analysis.def(def).kind.clone();
+                    match kind {
+                        DefKind::Function => return self.direct_call(node, def, &args, expected),
+                        DefKind::Type => return self.construct(node, &callee, &args),
+                        _ => {}
+                    }
+                }
+                Some(Resolution::Local { range, .. })
+                    if self.sig.entries.contains_key(&(file, range.start)) =>
+                {
+                    return self.construct(node, &callee, &args);
+                }
+                Some(Resolution::Builtin) => {
+                    let name = name_text(&callee);
+                    if name == "panic" && args.len() == 1 && args[0].kind() != NAMED_ARG {
+                        let string = self.sig.types.string;
+                        let message = self.check(&args[0], string);
+                        let never = self.sig.types.never;
+                        return self.make(node, ExprKind::Panic(Box::new(message)), never);
+                    }
+                    // `ok`, `failure` and conversions are later stages'.
+                    for arg in &args {
+                        let value = arg
+                            .children()
+                            .filter(|c| is_expr(c.kind()))
+                            .last()
+                            .unwrap_or(arg.clone());
+                        if value.kind() != TYPE_ARG_EXPR {
+                            let _ = self.infer(&value);
+                        }
+                    }
+                    return self.error_expr(node);
+                }
+                _ => {}
+            }
+        }
+        if callee.kind() == FIELD_EXPR && !self.is_function_field(&callee) {
+            // `self` functions and associated functions are a later
+            // stage's; their arguments are still checked.
+            if let Some(base) = callee.children().next()
+                && !self.is_type_name(&base)
+            {
+                let _ = self.infer(&base);
+            }
+            for arg in &args {
+                let value = arg
+                    .children()
+                    .filter(|c| is_expr(c.kind()))
+                    .last()
+                    .unwrap_or(arg.clone());
+                if !matches!(value.kind(), TYPE_ARG_EXPR | LAMBDA_EXPR) {
+                    let _ = self.infer(&value);
+                }
+            }
+            return self.error_expr(node);
+        }
+        // A call through a function value.
+        let callee_value = self.infer(&callee);
+        let function = match self.sig.types.kind(callee_value.ty).clone() {
+            TypeKind::Function(f) => f,
+            TypeKind::Error => {
+                for arg in &args {
+                    if arg.kind() != LAMBDA_EXPR {
+                        let _ = self.infer(arg);
+                    }
+                }
+                return self.error_expr(node);
+            }
+            _ => {
+                let found = self.sig.types.display(callee_value.ty);
+                self.analysis.diagnostics.push(errors::not_callable(
+                    file,
+                    trimmed_range(&callee),
+                    &found,
+                ));
+                return self.error_expr(node);
+            }
+        };
+        if let Some(named) = args.iter().find(|a| a.kind() == NAMED_ARG) {
+            self.analysis
+                .diagnostics
+                .push(errors::named_on_value(file, trimmed_range(named)));
+            return self.error_expr(node);
+        }
+        if args.len() != function.params.len() {
+            let name = callee.text().to_string();
+            self.analysis.diagnostics.push(errors::arity(
+                file,
+                trimmed_range(node),
+                name.trim(),
+                function.params.len(),
+                args.len(),
+                None,
+            ));
+            return self.error_expr(node);
+        }
+        let values: Vec<Expr> = args
+            .iter()
+            .zip(&function.params)
+            .map(|(arg, param)| self.check(arg, param.ty))
+            .collect();
+        self.make(
+            node,
+            ExprKind::CallValue {
+                callee: Box::new(callee_value),
+                args: values,
+            },
+            function.ret,
+        )
+    }
+
+    /// Whether `x.f` names a function-typed field (called without a
+    /// receiver) rather than a `self` function.
+    fn is_function_field(&mut self, callee: &SyntaxNode) -> bool {
+        let Some(base) = callee.children().next() else {
+            return false;
+        };
+        if self.is_type_name(&base) {
+            return false;
+        }
+        let Some(name) = callee.children().filter(|c| c.kind() == NAME_REF).last() else {
+            return false;
+        };
+        let ty = match self.peek_type(&base) {
+            Some(ty) => ty,
+            None => return false,
+        };
+        let name = name_text(&name);
+        self.sig
+            .types
+            .fields(ty)
+            .and_then(|fields| fields.into_iter().find(|f| f.name == name))
+            .is_some_and(|f| matches!(self.sig.types.kind(f.ty), TypeKind::Function(_)))
+    }
+
+    fn direct_call(
+        &mut self,
+        node: &SyntaxNode,
+        def: DefId,
+        args: &[SyntaxNode],
+        expected: Option<TypeId>,
+    ) -> Expr {
+        let file = self.file();
+        let Some(function) = self.function_type(def) else {
+            return self.error_expr(node);
+        };
+        let callee_def = self.analysis.def(def).clone();
+        let declared = Some((callee_def.file, callee_def.name_range.clone()));
+        let name = callee_def.name.clone();
+        // Match arguments to parameters: positional first, then by name.
+        let mut slots: Vec<Option<SyntaxNode>> = vec![None; function.params.len()];
+        let mut given_at: Vec<Option<Range<usize>>> = vec![None; function.params.len()];
+        let mut ok = true;
+        let mut positional = 0;
+        for arg in args {
+            if arg.kind() == NAMED_ARG {
+                let Some(key) = arg.children().find(|c| c.kind() == NAME_REF) else {
+                    continue;
+                };
+                let key_name = name_text(&key);
+                let value = arg.children().filter(|c| is_expr(c.kind())).last();
+                match function.params.iter().position(|p| p.name == key_name) {
+                    Some(i) => {
+                        if let Some(first) = given_at[i].clone() {
+                            self.analysis.diagnostics.push(errors::duplicate_argument(
+                                file,
+                                trimmed_range(arg),
+                                &key_name,
+                                first,
+                            ));
+                            ok = false;
+                        } else {
+                            slots[i] = value;
+                            given_at[i] = Some(trimmed_range(arg));
+                        }
+                    }
+                    None => {
+                        let params: Vec<String> =
+                            function.params.iter().map(|p| p.name.clone()).collect();
+                        let similar = params.iter().find(|p| close_enough(p, &key_name)).cloned();
+                        self.analysis.diagnostics.push(errors::unknown_argument(
+                            file,
+                            name_range(&key),
+                            &name,
+                            &key_name,
+                            similar.as_deref(),
+                            &params,
+                        ));
+                        ok = false;
+                    }
+                }
+                continue;
+            }
+            if positional >= function.params.len() {
+                self.analysis.diagnostics.push(errors::arity(
+                    file,
+                    trimmed_range(arg),
+                    &name,
+                    function.params.len(),
+                    args.iter().filter(|a| a.kind() != NAMED_ARG).count(),
+                    declared.clone(),
+                ));
+                ok = false;
+                break;
+            }
+            slots[positional] = Some(arg.clone());
+            given_at[positional] = Some(trimmed_range(arg));
+            positional += 1;
+        }
+        for (i, param) in function.params.iter().enumerate() {
+            if slots[i].is_none() && !param.has_default && given_at[i].is_none() {
+                self.analysis.diagnostics.push(errors::missing_argument(
+                    file,
+                    trimmed_range(node),
+                    &name,
+                    &param.name,
+                    declared.clone(),
+                ));
+                ok = false;
+            }
+        }
+        if !ok {
+            for slot in slots.iter().flatten() {
+                if slot.kind() != LAMBDA_EXPR {
+                    let _ = self.infer(slot);
+                }
+            }
+            return self.error_expr(node);
+        }
+        // Type variables: worked out from the non-lambda arguments, then
+        // the lambdas are checked against the result.
+        let vars = self.sig.functions[&def].vars.clone();
+        let mut bound: HashMap<TypeParamId, TypeId> = HashMap::new();
+        let mut values: Vec<Option<Expr>> = vec![None; slots.len()];
+        for phase in [false, true] {
+            for (i, slot) in slots.iter().enumerate() {
+                let Some(arg) = slot else { continue };
+                if (arg.kind() == LAMBDA_EXPR) != phase {
+                    continue;
+                }
+                let param_ty = function.params[i].ty;
+                let wanted = self.sig.types.substitute(param_ty, &bound);
+                let value = if vars.is_empty() || !self.mentions_vars(wanted, &vars) {
+                    self.check(arg, wanted)
+                } else {
+                    let value = self.expr(arg, Some(wanted));
+                    let actual = self.sig.types.widen(value.ty);
+                    self.bind(wanted, actual, &mut bound);
+                    let wanted = self.sig.types.substitute(param_ty, &bound);
+                    self.coerce(value, wanted, arg)
+                };
+                values[i] = Some(value);
+            }
+        }
+        // A variable only the expected type determines.
+        let ret_generic = self.sig.types.substitute(function.ret, &bound);
+        if let Some(expected) = expected
+            && self.mentions_vars(ret_generic, &vars)
+        {
+            self.bind(ret_generic, expected, &mut bound);
+        }
+        for &var in &vars {
+            let param_ty = self.sig.types.intern(TypeKind::Param(var));
+            let used = function
+                .params
+                .iter()
+                .any(|p| self.mentions(p.ty, param_ty))
+                || self.mentions(function.ret, param_ty);
+            if used && !bound.contains_key(&var) {
+                let var_name = self.sig.types.display(param_ty);
+                self.analysis.diagnostics.push(errors::cannot_infer(
+                    file,
+                    trimmed_range(node),
+                    &var_name,
+                    &name,
+                ));
+                return self.error_expr(node);
+            }
+        }
+        let ret = self.sig.types.substitute(function.ret, &bound);
+        // Defaults for the parameters left out: a call to the default's
+        // function with the earlier arguments.
+        let mut temps: Vec<Stmt> = Vec::new();
+        let mut final_args: Vec<Expr> = Vec::new();
+        let any_default = values.iter().any(|v| v.is_none());
+        for (i, value) in values.into_iter().enumerate() {
+            let value = match value {
+                Some(v) => v,
+                None => match self.default_function(def, i) {
+                    Some(default) => {
+                        let ty = self.sig.types.substitute(function.params[i].ty, &bound);
+                        let span = self.span(file, trimmed_range(node));
+                        Expr {
+                            kind: ExprKind::Call {
+                                callee: default,
+                                args: final_args.clone(),
+                            },
+                            ty,
+                            span,
+                        }
+                    }
+                    None => self.error_expr(node),
+                },
+            };
+            if any_default {
+                // Evaluate arguments once, in order, before any default
+                // that may read them.
+                let temp = self.new_local(&format!("arg{i}"), value.ty, false);
+                let span = value.span;
+                let ty = value.ty;
+                temps.push(Stmt::Let(temp, value));
+                final_args.push(Expr {
+                    kind: ExprKind::Local(temp),
+                    ty,
+                    span,
+                });
+            } else {
+                final_args.push(value);
+            }
+        }
+        let fid = self.functions[&def];
+        let call = self.make(
+            node,
+            ExprKind::Call {
+                callee: fid,
+                args: final_args,
+            },
+            ret,
+        );
+        if temps.is_empty() {
+            return call;
+        }
+        let span = call.span;
+        Expr {
+            kind: ExprKind::Block(Block { stmts: temps }, Box::new(call)),
+            ty: ret,
+            span,
+        }
+    }
+
+    /// The function computing a parameter's default from the earlier
+    /// parameters, lowered in the callee's file the first time it's used.
+    fn default_function(&mut self, def: DefId, index: usize) -> Option<FunctionId> {
+        if let Some(&id) = self.defaults.get(&(def, index)) {
+            return Some(id);
+        }
+        let callee = self.analysis.def(def).clone();
+        let decl = self.decl(&callee)?;
+        let lambda = decl.children().find(|c| c.kind() == LAMBDA_EXPR)?;
+        let function = self.function_type(def)?;
+        let list = lambda.children().find(|c| c.kind() == PARAM_LIST)?;
+        let params: Vec<SyntaxNode> = list.children().filter(|c| c.kind() == PARAM).collect();
+        let default = params
+            .get(index)?
+            .children()
+            .find(|c| c.kind() == DEFAULT)?
+            .children()
+            .find(|c| is_expr(c.kind()))?;
+        let saved = std::mem::take(&mut self.frames);
+        let vars = TypeVars {
+            names: HashMap::new(),
+            open: false,
+        };
+        self.frames.push(Frame {
+            file: callee.file,
+            name: format!("{}#default.{}", callee.name, function.params[index].name),
+            locals: Vec::new(),
+            by_decl: HashMap::new(),
+            captures: Vec::new(),
+            ret: Some(function.params[index].ty),
+            returned: Vec::new(),
+            vars,
+            prelude: Vec::new(),
+            poisoned: false,
+            lambdas: 0,
+        });
+        let mut ids = Vec::new();
+        for (i, param) in params.iter().take(index).enumerate() {
+            let name = param
+                .children()
+                .find(|c| c.kind().is_declaration_pattern())
+                .and_then(|p| p.children().find(|c| c.kind() == NAME));
+            let local = self.new_local(&function.params[i].name, function.params[i].ty, false);
+            if let Some(name) = name {
+                self.frame().by_decl.insert(name_range(&name).start, local);
+            }
+            ids.push(local);
+        }
+        let value = self.check(&default, function.params[index].ty);
+        let frame = self.frames.pop().expect("pushed above");
+        self.frames = saved;
+        let id = self.add_function(Function {
+            name: frame.name,
+            file: callee.file,
+            def: None,
+            params: ids,
+            locals: frame.locals,
+            captures: Vec::new(),
+            ret: function.params[index].ty,
+            body: Block {
+                stmts: vec![Stmt::Return(Some(value))],
+            },
+            native: false,
+            poisoned: frame.poisoned,
+        });
+        self.defaults.insert((def, index), id);
+        Some(id)
+    }
+
+    fn mentions_vars(&self, ty: TypeId, vars: &[TypeParamId]) -> bool {
+        vars.iter().any(|&v| {
+            self.sig
+                .types
+                .members(ty)
+                .iter()
+                .any(|&m| self.mentions_param(m, v))
+        })
+    }
+
+    fn mentions(&self, ty: TypeId, param: TypeId) -> bool {
+        match self.sig.types.kind(param) {
+            TypeKind::Param(p) => self.mentions_param(ty, *p),
+            _ => false,
+        }
+    }
+
+    fn mentions_param(&self, ty: TypeId, param: TypeParamId) -> bool {
+        match self.sig.types.kind(ty) {
+            TypeKind::Param(p) => *p == param,
+            TypeKind::Text(t) | TypeKind::Array(t) | TypeKind::Set(t) => {
+                self.mentions_param(*t, param)
+            }
+            TypeKind::Map(k, v) => self.mentions_param(*k, param) || self.mentions_param(*v, param),
+            TypeKind::Tuple(items) | TypeKind::Union(items) | TypeKind::Named(_, items) => {
+                items.iter().any(|&t| self.mentions_param(t, param))
+            }
+            TypeKind::Record(fields) => fields.iter().any(|f| self.mentions_param(f.ty, param)),
+            TypeKind::Function(f) => {
+                self.mentions_param(f.ret, param)
+                    || f.params.iter().any(|p| self.mentions_param(p.ty, param))
+            }
+            _ => false,
+        }
+    }
+
+    /// Binds the type variables in `pattern` from the matching parts of
+    /// `actual`, first assignment winning.
+    fn bind(&mut self, pattern: TypeId, actual: TypeId, bound: &mut HashMap<TypeParamId, TypeId>) {
+        let (pk, ak) = (
+            self.sig.types.kind(pattern).clone(),
+            self.sig.types.kind(actual).clone(),
+        );
+        match (pk, ak) {
+            (TypeKind::Param(p), _) => {
+                bound.entry(p).or_insert(actual);
+            }
+            (TypeKind::Array(p), TypeKind::Array(a))
+            | (TypeKind::Set(p), TypeKind::Set(a))
+            | (TypeKind::Text(p), TypeKind::Text(a)) => self.bind(p, a, bound),
+            (TypeKind::Map(pk, pv), TypeKind::Map(ak, av)) => {
+                self.bind(pk, ak, bound);
+                self.bind(pv, av, bound);
+            }
+            (TypeKind::Tuple(ps), TypeKind::Tuple(as_))
+            | (TypeKind::Named(_, ps), TypeKind::Named(_, as_)) => {
+                for (p, a) in ps.into_iter().zip(as_) {
+                    self.bind(p, a, bound);
+                }
+            }
+            (TypeKind::Record(ps), _) => {
+                if let Some(fields) = self.sig.types.fields(actual) {
+                    for p in ps {
+                        if let Some(a) = fields.iter().find(|f| f.name == p.name) {
+                            self.bind(p.ty, a.ty, bound);
+                        }
+                    }
+                }
+            }
+            (TypeKind::Function(pf), TypeKind::Function(af)) => {
+                for (p, a) in pf.params.iter().zip(&af.params) {
+                    self.bind(p.ty, a.ty, bound);
+                }
+                self.bind(pf.ret, af.ret, bound);
+            }
+            (TypeKind::Union(ps), _) => {
+                // `$Item | null` against `User | null`: bind the variable
+                // to what's left once the other members are removed.
+                let actual_members = self.sig.types.members(actual);
+                let fixed: Vec<TypeId> = ps
+                    .iter()
+                    .copied()
+                    .filter(|&p| !matches!(self.sig.types.kind(p), TypeKind::Param(_)))
+                    .collect();
+                let rest: Vec<TypeId> = actual_members
+                    .into_iter()
+                    .filter(|a| !fixed.contains(a))
+                    .collect();
+                if let Some(&var) = ps
+                    .iter()
+                    .find(|&&p| matches!(self.sig.types.kind(p), TypeKind::Param(_)))
+                {
+                    let rest = self.sig.types.union(rest);
+                    self.bind(var, rest, bound);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// `User(value)`: builds a value of a named record type from a record
+    /// of its shape. An alias checks the value against the type it names.
+    fn construct(&mut self, node: &SyntaxNode, callee: &SyntaxNode, args: &[SyntaxNode]) -> Expr {
+        let file = self.file();
+        let ty = self.lower_type_name(callee);
+        if self.sig.types.involves_error(ty) {
+            for arg in args {
+                let _ = self.infer(arg);
+            }
+            return self.error_expr(node);
+        }
+        let type_name = self.sig.types.display(ty);
+        if args.len() != 1 || args[0].kind() == NAMED_ARG {
+            self.analysis.diagnostics.push(errors::arity(
+                file,
+                trimmed_range(node),
+                &type_name,
+                1,
+                args.len(),
+                None,
+            ));
+            return self.error_expr(node);
+        }
+        let arg = &args[0];
+        let TypeKind::Named(decl, _) = self.sig.types.kind(ty).clone() else {
+            // An alias: the value is checked against the type it names.
+            return self.check(arg, ty);
+        };
+        if arg.kind() == OBJECT_EXPR {
+            return self.check(arg, ty);
+        }
+        let value = self.infer(arg);
+        if self.sig.types.involves_error(value.ty) {
+            return self.error_expr(node);
+        }
+        if self.sig.types.fits(value.ty, ty) {
+            let text = arg.text().to_string();
+            self.analysis.diagnostics.push(errors::already_type(
+                file,
+                trimmed_range(arg),
+                text.trim(),
+                &type_name,
+                trimmed_range(node),
+            ));
+            return Expr { ty, ..value };
+        }
+        let shape = self.shape_of(ty);
+        if matches!(self.sig.types.kind(value.ty), TypeKind::Record(_))
+            && self.sig.types.fits(value.ty, shape)
+        {
+            // Copy the fields into a tagged record.
+            let fields = self.sig.types.fields(ty).unwrap_or_default();
+            let source_fields = self.sig.types.fields(value.ty).unwrap_or_default();
+            let temp = self.new_local("value", value.ty, false);
+            let span = value.span;
+            let source_ty = value.ty;
+            let values = fields
+                .iter()
+                .map(|f| {
+                    let index = source_fields
+                        .iter()
+                        .position(|s| s.name == f.name)
+                        .unwrap_or(0);
+                    let get = Expr {
+                        kind: ExprKind::GetField(
+                            Box::new(Expr {
+                                kind: ExprKind::Local(temp),
+                                ty: source_ty,
+                                span,
+                            }),
+                            FieldRef {
+                                index: index as u32,
+                                name: f.name.clone(),
+                            },
+                        ),
+                        ty: source_fields[index].ty,
+                        span,
+                    };
+                    if get.ty == f.ty {
+                        get
+                    } else {
+                        Expr {
+                            kind: ExprKind::Coerce(Box::new(get)),
+                            ty: f.ty,
+                            span,
+                        }
+                    }
+                })
+                .collect();
+            let record = self.make(
+                node,
+                ExprKind::MakeRecord {
+                    tag: Some(decl),
+                    fields: values,
+                },
+                ty,
+            );
+            return Expr {
+                kind: ExprKind::Block(
+                    Block {
+                        stmts: vec![Stmt::Let(temp, value)],
+                    },
+                    Box::new(record.clone()),
+                ),
+                ..record
+            };
+        }
+        let because = self.because(value.ty, ty);
+        let found = self.sig.types.display(value.ty);
+        self.analysis.diagnostics.push(errors::cannot_construct(
+            file,
+            trimmed_range(arg),
+            &type_name,
+            &found,
+            because,
+        ));
+        self.error_expr(node)
+    }
+
+    /// The type a name in callee position stands for.
+    fn lower_type_name(&mut self, callee: &SyntaxNode) -> TypeId {
+        let file = self.file();
+        // A path type node isn't there in value position: look the name
+        // up directly.
+        match self
+            .analysis
+            .resolution(file, name_range(callee).start)
+            .cloned()
+        {
+            Some(Resolution::Def(def)) => {
+                let def = self.analysis.def(def).clone();
+                match self
+                    .sig
+                    .entry(self.analysis, (def.file, def.name_range.start))
+                {
+                    Some(TypeEntry::Decl(decl)) if self.sig.types.decl(decl).params.is_empty() => {
+                        self.sig.types.intern(TypeKind::Named(decl, Vec::new()))
+                    }
+                    Some(TypeEntry::Alias(ty)) => ty,
+                    _ => self.sig.types.error,
+                }
+            }
+            Some(Resolution::Local {
+                file: decl_file,
+                range,
+            }) => match self.sig.entry(self.analysis, (decl_file, range.start)) {
+                Some(TypeEntry::Decl(decl)) if self.sig.types.decl(decl).params.is_empty() => {
+                    self.sig.types.intern(TypeKind::Named(decl, Vec::new()))
+                }
+                Some(TypeEntry::Alias(ty)) => ty,
+                _ => self.sig.types.error,
+            },
+            _ => self.sig.types.error,
+        }
+    }
+}
+
+/// What a join combines, for its error message.
+#[derive(Clone, Copy)]
+pub(crate) enum Joined {
+    Branches,
+    Elements,
+    Returns,
+}
+
+fn is_expr(kind: SyntaxKind) -> bool {
+    ast::Expr::can_cast(kind)
+}
+
+fn is_number(kind: &TypeKind) -> bool {
+    matches!(
+        kind,
+        TypeKind::Int(_) | TypeKind::Float(_) | TypeKind::Decimal
+    )
+}
+
+fn is_number_literal(node: &SyntaxNode) -> bool {
+    match node.kind() {
+        LITERAL => {
+            first_token(node).is_some_and(|t| matches!(t.kind(), INT_NUMBER | FRACTION_NUMBER))
+        }
+        PREFIX_EXPR => node
+            .children()
+            .next()
+            .is_some_and(|c| is_number_literal(&c)),
+        PAREN_EXPR => node
+            .children()
+            .next()
+            .is_some_and(|c| is_number_literal(&c)),
+        _ => false,
+    }
+}
+
+fn first_token(node: &SyntaxNode) -> Option<SyntaxToken> {
+    node.children_with_tokens()
+        .filter_map(|e| e.into_token())
+        .find(|t| !t.kind().is_trivia())
+}
+
+fn operator_token(node: &SyntaxNode) -> Option<SyntaxToken> {
+    node.children_with_tokens()
+        .filter_map(|e| e.into_token())
+        .find(|t| !t.kind().is_trivia())
+}
+
+/// An object literal field's name, and the range of its key.
+fn object_key(field: &SyntaxNode) -> Option<(String, Range<usize>)> {
+    let key = field
+        .children()
+        .find(|c| matches!(c.kind(), NAME_REF | LITERAL))?;
+    let range = trimmed_range(&key);
+    if key.kind() == NAME_REF {
+        return Some((name_text(&key), range));
+    }
+    let text = key.text().to_string();
+    Some((string_value(text.trim())?, range))
+}
+
+/// The value of a plain string literal, `'it\'s'` → `it's`.
+pub(crate) fn string_value(text: &str) -> Option<String> {
+    let inner = text.strip_prefix('\'')?.strip_suffix('\'')?;
+    let mut value = String::with_capacity(inner.len());
+    let mut chars = inner.chars();
+    while let Some(c) = chars.next() {
+        if c != '\\' {
+            value.push(c);
+            continue;
+        }
+        match chars.next()? {
+            'n' => value.push('\n'),
+            't' => value.push('\t'),
+            'r' => value.push('\r'),
+            'u' => {
+                let rest: String = chars.by_ref().take_while(|&c| c != '}').collect();
+                let digits = rest.strip_prefix('{')?;
+                value.push(char::from_u32(u32::from_str_radix(digits, 16).ok()?)?);
+            }
+            other => value.push(other),
+        }
+    }
+    Some(value)
+}
+
+/// The value of a whole-number literal: `42`, `-1`, `0xFF`, `1_000`.
+pub(crate) fn int_value(text: &str) -> Option<Lit> {
+    let (negative, digits) = match text.strip_prefix('-') {
+        Some(rest) => (true, rest.trim_start()),
+        None => (false, text),
+    };
+    let digits = digits.replace('_', "");
+    let (radix, digits) = match digits.get(..2) {
+        Some("0x") => (16, &digits[2..]),
+        Some("0o") => (8, &digits[2..]),
+        Some("0b") => (2, &digits[2..]),
+        _ => (10, digits.as_str()),
+    };
+    let magnitude = u128::from_str_radix(digits, radix).ok()?;
+    Some(Lit::Int {
+        negative: negative && magnitude != 0,
+        magnitude,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn literal_values() {
+        assert_eq!(string_value(r"'it\'s'").as_deref(), Some("it's"));
+        assert_eq!(string_value(r"'a\nb'").as_deref(), Some("a\nb"));
+        assert_eq!(string_value(r"'\u{1F600}'").as_deref(), Some("😀"));
+        assert_eq!(
+            int_value("0xFF"),
+            Some(Lit::Int {
+                negative: false,
+                magnitude: 255
+            })
+        );
+        assert_eq!(
+            int_value("-1_000"),
+            Some(Lit::Int {
+                negative: true,
+                magnitude: 1000
+            })
+        );
+        assert_eq!(int_value("1.5"), None);
+    }
+}

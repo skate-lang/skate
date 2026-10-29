@@ -99,6 +99,23 @@ impl SyntaxKind {
         matches!(self, SyntaxKind::WHITESPACE | SyntaxKind::COMMENT)
     }
 
+    /// A type expression: `User`, `string[]`, `A | B`, `{ id: integer }`.
+    pub fn is_type(self) -> bool {
+        use SyntaxKind::*;
+        matches!(
+            self,
+            PATH_TYPE
+                | RECORD_TYPE
+                | ARRAY_TYPE
+                | UNION_TYPE
+                | FUNCTION_TYPE
+                | LITERAL_TYPE
+                | PAREN_TYPE
+                | TYPE_VAR_TYPE
+                | META_TYPE
+        )
+    }
+
     /// The patterns a binding declaration, parameter or `for` loop can
     /// declare with. `Type.name` (`ASSOC_PAT`) is only valid at the top
     /// level of a file; later checks report it elsewhere.

@@ -1,0 +1,85 @@
+type User = { id: integer, name: string, nickname: string | null };
+type Admin extends User = { level: u8 };
+type Loop = Again;
+type Again = Loop;
+type Bad extends string = { x: integer };
+type Box = Map<string>;
+
+constant small: u8 = 300;
+constant whole: integer = 1.5;
+constant wrong: string = 42;
+constant mixed = 1 + 1.5;
+constant joined = 'a' + 1;
+constant compared = 'a' == 1;
+constant items = ['a', 1];
+constant pick = (true) ? 'yes' : 2;
+
+constant greet = (user: User): string => user.nam;
+
+constant make = (name: string): User => { id: 1, name };
+
+constant extra = (): User => User({ id: 1, name: 'ann', nickname: null, age: 3 });
+
+constant anonymous = (): User => {
+    constant draft = { id: 1, name: 'ann', nickname: null };
+    return draft;
+};
+
+constant again = (admin: Admin): Admin => Admin(admin);
+
+constant described = (user: User, prefix: string = 'user'): string => prefix;
+constant calls = (user: User): void => {
+    constant a = described();
+    constant b = described(user, 'x', 'y');
+    constant c = described(user, prefx = 'x');
+    constant d = described(user, prefix = 'a', prefix = 'b');
+    constant e = 5;
+    constant f = e(1);
+};
+
+constant typed = (step: (n: integer) => integer): integer => step(n = 1);
+
+constant noting = (): void => {
+    return 5;
+};
+
+constant needing = (): string => {
+    return;
+};
+
+constant guard = (n: integer): void => {
+    n + 1 if (n > 0);
+};
+
+constant conditions = (count: integer, name: string | null): void => {
+    if (count) {
+        return;
+    }
+    while (name) {
+        return;
+    }
+};
+
+constant assigning = (): void => {
+    constant fixed = 1;
+    fixed = 2;
+    mutable counter = 0;
+    constant bump = (): integer => {
+        counter = counter + 1;
+        return counter;
+    };
+    mutable handler = (x: integer): integer => x;
+};
+
+constant lambdas = (): void => {
+    constant f = (x) => x;
+};
+
+constant fallback = (name: string): string => name ?? 'anonymous';
+
+constant nothing = (): void => {};
+constant useNothing = (): void => {
+    constant x = nothing();
+};
+
+constant unannotated = (a) => a;

@@ -15,11 +15,15 @@
 //! next.
 
 mod builtins;
+mod check;
+mod check_errors;
 mod collect;
 mod cycles;
 mod forms;
+pub mod ir;
 mod program;
 mod resolve;
+mod signatures;
 pub mod types;
 
 use std::collections::HashMap;
@@ -85,6 +89,12 @@ pub struct Analysis {
     by_name: HashMap<String, Vec<DefId>>,
     /// Every resolved name: (file, start offset) → (name range, target).
     resolutions: HashMap<(FileId, usize), (Range<usize>, Resolution)>,
+    /// The program's types.
+    pub types: types::Types,
+    /// The program lowered to the typed IR.
+    pub module: ir::Module,
+    /// The type of each checked expression, by file and range.
+    expr_types: Vec<(FileId, Range<usize>, types::TypeId)>,
 }
 
 impl Analysis {
@@ -109,6 +119,11 @@ impl Analysis {
             .into_iter()
             .flatten()
             .map(|id| (*id, self.def(*id)))
+    }
+
+    /// What the name starting at `start` in `file` refers to.
+    pub(crate) fn resolution(&self, file: FileId, start: usize) -> Option<&Resolution> {
+        self.resolutions.get(&(file, start)).map(|(_, r)| r)
     }
 
     /// The name at `offset` in `file` and what it refers to.
@@ -181,6 +196,11 @@ pub fn analyze(program: &Program) -> Analysis {
     let calls = resolve::resolve(program, &parsed, &tables, &mut analysis);
     cycles::report(program, &tables, &calls, &mut analysis);
     resolve::report_unreachable(program, &tables, &mut analysis);
+    let mut signatures = signatures::collect(&parsed, &mut analysis);
+    let checked = check::check(program, &parsed, &mut analysis, &mut signatures);
+    analysis.types = signatures.types;
+    analysis.module = checked.module;
+    analysis.expr_types = checked.expr_types;
     analysis.diagnostics.sort_by_key(|diagnostic| {
         diagnostic
             .primary_span()

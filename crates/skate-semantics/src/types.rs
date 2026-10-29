@@ -169,7 +169,7 @@ pub struct TypeDecl {
     pub params: Vec<TypeParamId>,
     /// The types it extends, as written.
     pub parents: Vec<TypeId>,
-    /// Its own fields followed by inherited ones it doesn't redeclare.
+    /// Inherited fields (in the parents' order), then its own.
     pub fields: Vec<Field>,
     /// Itself and every type it extends, directly or not.
     pub ancestors: Vec<TypeDeclId>,

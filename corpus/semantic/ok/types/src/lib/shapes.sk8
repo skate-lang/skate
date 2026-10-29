@@ -1,0 +1,16 @@
+export type Point = { x: float, y: float };
+export type Shape = { name: string };
+export type Circle extends Shape = { center: Point, radius: float };
+
+export constant origin = Point({ x: 0.0, y: 0.0 });
+
+export constant distance = (a: Point, b: Point): float => {
+    constant dx = a.x - b.x;
+    constant dy = a.y - b.y;
+    return dx * dx + dy * dy;
+};
+
+export constant scale = (
+    circle: Circle,
+    factor: float,
+): Circle => Circle({ name: circle.name, center: circle.center, radius: circle.radius * factor });
