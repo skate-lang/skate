@@ -321,8 +321,10 @@ A test builds what it needs: there's no test context handed to it. For a databas
 
 ## 16. Tooling and diagnostics
 
-- `skate fmt` has no settings. `skate fix` applies only fixes that can't change what the code means. `skate lint` covers judgement calls, such as `${` in a template, which is valid text (`$19.99`) but often a JavaScript habit.
-- **Diagnostic levels:** **error** (the build fails), **warning** (from the linter, with reasoned per-line suppression) and **notice** (an informational hint that never fails a build).
+- `skate fmt` has no settings. `skate fix` applies only fixes that can't change what the code means (removing an unused import is one).
+- **`skate check` asks "is this valid Skate?"; `skate lint` asks "is it good Skate?"** It runs on a project with no errors and reports warnings about valid code that's probably wrong: unused imports, locals and private declarations; a pure call's value thrown away (`name.trim();`); `?? fail`, `?? continue` or `?? break` treating several kinds of failure alike; a `match` arm that can never match; changes to a loop's copy that are lost; `[ ]` on entries that can be `null`. Notices are hints, such as `${` in a template, which is valid text (`$19.99`) but often a JavaScript habit. The editors show both. There's no configuration file.
+- **A warning is allowed where it's intended with a comment naming its code and why:** `// allow L0002: kept for the next release`, on the line before or at the end of the line. An `allow` without a reason, or that allows nothing, is itself a warning.
+- **Diagnostic levels and codes:** **error** (`E…`; the build fails), **warning** (`L…`, from the linter) and **notice** (`N…`, a hint that never fails a build and needs no `allow`).
 - Diagnostics have stable codes, labelled spans and suggested code, in human-readable and JSON form. `skate explain <code>` explains any code.
 
 ## Quick reference

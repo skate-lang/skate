@@ -1,9 +1,11 @@
 # Skate
 
 Skate is a programming language for serving web pages and JSON APIs, with
-strict static typing. It is at an early stage: you can write Skate, with
-`skate check`, `fmt`, `fix` and `explain`, a language server, and editor
-support for Zed and VS Code, but programs don't run yet.
+strict static typing. It is at an early stage: `skate serve` runs web apps
+on Skate's bytecode VM, with SQLite, HTML and SQL templates and JSON, and
+`skate test` runs their tests. `skate check`, `lint`, `fmt`, `fix` and
+`explain`, a language server, and extensions for Zed and VS Code help
+write it. [`examples/v0.2`](examples/v0.2) is a small app to start from.
 
 [`docs/language.md`](docs/language.md) describes the language as it's
 currently designed, and [`docs/planned-features.md`](docs/planned-features.md)
@@ -30,6 +32,7 @@ each command is a small separate program over them.
 | `skate-runtime` | Web runtime: HTTP serving and the worker pool |
 | `skate-cli` | Flags, output and exit codes every program shares |
 | `skate` | The `skate` command, which dispatches to the programs below |
+| `skate-lint` | The lints (and the `skate lint` program) |
 | `skate-check`, `skate-fmt`, `skate-fix`, `skate-explain`, `skate-lsp`, `skate-test`, `skate-serve` | One program per command |
 
 The standard library is in `packages/skate/`, one file per `@skate` package
