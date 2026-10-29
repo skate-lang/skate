@@ -1,0 +1,277 @@
+//! Types as arguments: a type variable that only the return type mentions
+//! is declared `$Row: type` and passed as an argument (`db.one(User, q)`,
+//! `emptyList(string)`). Which arguments are types is decided by the
+//! callee's parameters. Also the `Data` property such parameters are
+//! often constrained by.
+
+use super::*;
+
+impl Checker<'_> {
+    /// Whether an argument is written as a type: a type's name, or a
+    /// type form such as `User[]` or `User | null`.
+    pub(super) fn is_type_argument(&self, arg: &SyntaxNode) -> bool {
+        match arg.kind() {
+            TYPE_ARG_EXPR => true,
+            NAME_REF => {
+                let file = self.file();
+                match self.analysis.resolution(file, name_range(arg).start) {
+                    Some(Resolution::Builtin) => {
+                        crate::builtins::TYPES.contains(&name_text(arg).as_str())
+                    }
+                    Some(Resolution::Def(def)) => self.analysis.def(*def).kind == DefKind::Type,
+                    Some(Resolution::Local { file, range }) => {
+                        self.sig.entries.contains_key(&(*file, range.start))
+                    }
+                    None => false,
+                }
+            }
+            _ => false,
+        }
+    }
+
+    /// The type passed for a `$Row: type` parameter, as an IR argument.
+    pub(super) fn type_argument(
+        &mut self,
+        arg: &SyntaxNode,
+        var: TypeParamId,
+        param: &str,
+        function: &str,
+    ) -> Option<Expr> {
+        if !self.is_type_argument(arg) {
+            let value = self.infer(arg);
+            if !self.sig.types.involves_error(value.ty) {
+                let file = self.file();
+                let found = self.sig.types.display(value.ty);
+                self.analysis.diagnostics.push(errors::value_for_type(
+                    file,
+                    trimmed_range(arg),
+                    param,
+                    function,
+                    &found,
+                ));
+            }
+            return None;
+        }
+        let ty = self.lower_type(arg);
+        if self.sig.types.involves_error(ty) {
+            return None;
+        }
+        let _ = var;
+        Some(self.make(arg, ExprKind::TypeArg(ty), ty))
+    }
+
+    /// A type written where a value is expected.
+    pub(super) fn type_for_value(&mut self, node: &SyntaxNode, param: &str, function: &str) {
+        let file = self.file();
+        let text = node.text().to_string();
+        self.analysis.diagnostics.push(errors::type_for_value(
+            file,
+            trimmed_range(node),
+            text.trim(),
+            param,
+            function,
+        ));
+    }
+
+    /// A call that leaves out its type argument: `db.one(query)` for
+    /// `db.one(User, query)`. Reported once, instead of a value where a
+    /// type goes and a missing last argument.
+    pub(super) fn missing_type_argument(
+        &mut self,
+        node: &SyntaxNode,
+        function: &FnType,
+        slots: &[Option<SyntaxNode>],
+        name: &str,
+    ) -> bool {
+        let Some(index) = function
+            .params
+            .iter()
+            .position(|p| matches!(self.sig.types.kind(p.ty), TypeKind::TypeArg(_)))
+        else {
+            return false;
+        };
+        let Some(given) = &slots[index] else {
+            return false;
+        };
+        if self.is_type_argument(given) {
+            return false;
+        }
+        let short = function
+            .params
+            .iter()
+            .zip(slots)
+            .skip(index + 1)
+            .any(|(p, s)| s.is_none() && !p.has_default);
+        if !short {
+            return false;
+        }
+        let file = self.file();
+        let param = &function.params[index].name;
+        let at = trimmed_range(given);
+        self.analysis
+            .diagnostics
+            .push(errors::missing_type_argument(
+                file,
+                trimmed_range(node),
+                at.start,
+                param,
+                name,
+            ));
+        true
+    }
+
+    /// Whether a function type has `$Row: type` parameters.
+    pub(super) fn takes_types(&self, ty: TypeId) -> bool {
+        match self.sig.types.kind(ty) {
+            TypeKind::Function(function) => function
+                .params
+                .iter()
+                .any(|p| matches!(self.sig.types.kind(p.ty), TypeKind::TypeArg(_))),
+            _ => false,
+        }
+    }
+
+    /// A type variable a top-level function's return type mentions but
+    /// no parameter determines: it has to be passed as a type.
+    pub(super) fn check_return_only(
+        &mut self,
+        def: &crate::Def,
+        lambda: &SyntaxNode,
+        signature: &crate::signatures::Signature,
+    ) {
+        let TypeKind::Function(function) = self.sig.types.kind(signature.ty).clone() else {
+            return;
+        };
+        for &var in &signature.vars {
+            let declared = function
+                .params
+                .iter()
+                .any(|p| self.mentions_param(p.ty, var) || self.bound_mentions(p.ty, var));
+            if declared || !self.mentions_param(function.ret, var) {
+                continue;
+            }
+            let param_ty = self.sig.types.intern(TypeKind::Param(var));
+            let shown = self.sig.types.display(param_ty);
+            // After `self`, where type parameters conventionally go.
+            let list = lambda.children().find(|c| c.kind() == PARAM_LIST);
+            let params: Vec<SyntaxNode> = list
+                .iter()
+                .flat_map(|l| l.children().filter(|c| c.kind() == PARAM))
+                .collect();
+            let after_self = params
+                .first()
+                .filter(|p| p.text().to_string().trim_start().starts_with("self"));
+            let (insert, text) = match (after_self, &list) {
+                (Some(first), _) => (trimmed_range(first).end, format!(", {shown}: type")),
+                (None, Some(list)) => {
+                    let at = trimmed_range(list).start + 1;
+                    let text = if params.is_empty() {
+                        format!("{shown}: type")
+                    } else {
+                        format!("{shown}: type, ")
+                    };
+                    (at, text)
+                }
+                (None, None) => continue,
+            };
+            let ret = lambda
+                .children()
+                .find(|c| c.kind() == RET_TYPE)
+                .map(|r| trimmed_range(&r))
+                .unwrap_or(def.name_range.clone());
+            self.analysis.diagnostics.push(errors::return_only_variable(
+                def.file, ret, &shown, &def.name, insert, &text,
+            ));
+        }
+    }
+
+    /// Whether a parameter's type variable's bound mentions `var`.
+    fn bound_mentions(&self, ty: TypeId, var: TypeParamId) -> bool {
+        match self.sig.types.kind(ty) {
+            TypeKind::Param(p) | TypeKind::TypeArg(p) => self
+                .sig
+                .types
+                .bounds
+                .get(p)
+                .is_some_and(|&b| self.mentions_param(b, var)),
+            _ => false,
+        }
+    }
+
+    /// What keeps a type from being plain data, if anything: the part
+    /// that's a function or a handle, with the field it's in.
+    pub(super) fn not_data(&mut self, ty: TypeId) -> Option<String> {
+        self.not_data_inner(ty, &mut Vec::new(), "")
+    }
+
+    fn not_data_inner(
+        &mut self,
+        ty: TypeId,
+        seen: &mut Vec<crate::types::TypeDeclId>,
+        path: &str,
+    ) -> Option<String> {
+        let at = |what: String| {
+            if path.is_empty() {
+                what
+            } else {
+                format!("`{path}` is {what}")
+            }
+        };
+        match self.sig.types.kind(ty).clone() {
+            TypeKind::Error
+            | TypeKind::Null
+            | TypeKind::Bool
+            | TypeKind::Int(_)
+            | TypeKind::Float(_)
+            | TypeKind::Decimal
+            | TypeKind::Literal(_)
+            | TypeKind::Never => None,
+            TypeKind::Text(params) if params == self.sig.types.empty_record => None,
+            TypeKind::Array(item) => self.not_data_inner(item, seen, &format!("{path}[]")),
+            TypeKind::Tuple(items) | TypeKind::Union(items) => items
+                .iter()
+                .find_map(|&item| self.not_data_inner(item, seen, path)),
+            TypeKind::Param(param) => {
+                let bound = self.sig.types.bounds.get(&param).copied();
+                match bound.map(|b| self.sig.types.kind(b).clone()) {
+                    Some(TypeKind::Data) => None,
+                    _ => {
+                        let shown = self.sig.types.display(ty);
+                        Some(at(format!(
+                            "`{shown}`, which isn't declared `extends Data`"
+                        )))
+                    }
+                }
+            }
+            TypeKind::Record(_) | TypeKind::Named(..) => {
+                let prefix = match self.sig.types.kind(ty) {
+                    TypeKind::Named(decl, _) => {
+                        if seen.contains(decl) {
+                            return None;
+                        }
+                        seen.push(*decl);
+                        self.sig.types.decl(*decl).name.clone()
+                    }
+                    _ => path.to_string(),
+                };
+                let fields = self.sig.types.fields(ty).unwrap_or_default();
+                fields.iter().find_map(|f| {
+                    let field_path = if prefix.is_empty() {
+                        f.name.clone()
+                    } else {
+                        format!("{prefix}.{}", f.name)
+                    };
+                    self.not_data_inner(f.ty, seen, &field_path)
+                })
+            }
+            _ => {
+                let shown = self.sig.types.display(ty);
+                let what = match self.sig.types.kind(ty) {
+                    TypeKind::Function(_) => format!("a function, `{shown}`"),
+                    _ => format!("`{shown}`, which isn't plain data"),
+                };
+                Some(at(what))
+            }
+        }
+    }
+}

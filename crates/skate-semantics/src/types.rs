@@ -167,6 +167,12 @@ pub enum TypeKind {
     Result(TypeId, TypeId),
     /// A type variable inside its declaration.
     Param(TypeParamId),
+    /// The parameter type of `$Row: type`: the argument is a type, which
+    /// the variable stands for.
+    TypeArg(TypeParamId),
+    /// The built-in `Data` property, only as a constraint: plain data,
+    /// with no functions or handles anywhere inside.
+    Data,
     /// An inference variable, only while one body is checked.
     Infer(u32),
 }
@@ -737,6 +743,8 @@ impl Types {
                 self.write_args(out, &[*value, *error]);
             }
             TypeKind::Param(param) => out.push_str(&self.param_names[param.0 as usize]),
+            TypeKind::TypeArg(_) => out.push_str("type"),
+            TypeKind::Data => out.push_str("Data"),
             TypeKind::Infer(_) => out.push('_'),
         }
     }

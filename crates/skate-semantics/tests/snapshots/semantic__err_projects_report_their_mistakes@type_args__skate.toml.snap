@@ -1,0 +1,73 @@
+---
+source: crates/skate-semantics/tests/semantic.rs
+expression: "render_human(&analysis.diagnostics, &program.files, false)"
+input_file: corpus/semantic/err/type_args/skate.toml
+---
+error[E0420]: nothing passed to `nothing` says what `$Item` is
+   ╭▸ src/index.sk8:10:34
+   │
+10 │ constant nothing = (text: string): $Item | null => null;
+   │                                  ━━━━━━━━━━━━━━ `$Item` appears only in the return type
+   │
+   ╰ note: A type variable in a parameter's type is worked out from the argument; one only in the return type is chosen by the caller, who passes it as a type: `nothing(User, …)`.
+help: declare `$Item` as a type parameter
+   ╭╴
+10 │ constant nothing = ($Item: type, text: string): $Item | null => null;
+   ╰╴                    ++++++++++++
+
+error[E0417]: `emptyList` takes a type here, not a value
+   ╭▸ src/index.sk8:15:39
+   │
+15 │     constant valueForType = emptyList('name');
+   │                                       ━━━━━━ a `string` value where `$Item` expects a type
+   │
+   ├ note: `$Item: type` is a type parameter: the call passes a type, such as `User`, `string[]` or `User | null`, and `emptyList` works with values of it.
+   ╰ help: pass a type's name; a type bigger than `T[]` or `T | null` needs an alias first, `type UserPage = Page<User>;`
+
+error[E0418]: `User` is a type, not a value
+   ╭▸ src/index.sk8:16:35
+   │
+16 │     constant typeForValue = greet(User);
+   │                                   ━━━━ a type
+   │
+   ├ note: `user` of `greet` takes a value; only `$Name: type` parameters take types.
+   ╰ help: to make a value of the type, construct one: `User({ … })`
+
+error[E0419]: this call to `decode` is missing the type for `$Row`
+   ╭▸ src/index.sk8:17:24
+   │
+17 │     constant missing = decode('{}');
+   │                        ┯━━━━━━┬━━━━
+   │                        │      │
+   │                        │      the type goes here
+   │                        no type for `$Row`
+   │
+   ├ note: `decode` returns values of a type the call chooses, so the type is passed first: `decode(User, …)`.
+   ╰ help: pass the type of value you want before the other arguments, such as `decode(User, …)`
+
+error[E0416]: `Handler` can't be `$Row` in this call to `decode`: it isn't plain data: `Handler.run` is a function, `() => void`
+   ╭▸ src/index.sk8:18:24
+   │
+18 │     constant notData = decode(Handler, '{}');
+   │                        ━━━━━━━━━━━━━━━━━━━━━ `$Row` is `Handler` here
+   │
+   ├ note: `decode` declares `$Row extends Data`, so it works on any type that has what the constraint lists, and only on those.
+   ╰ help: use a type of plain data (no functions or handles in any field), such as a row type with just the fields `Handler` stores
+
+error[E0421]: `decode` takes a type, so it can only be called directly
+   ╭▸ src/index.sk8:19:24
+   │
+19 │     constant asValue = decode;
+   │                        ━━━━━━ used as a value
+   │
+   ├ note: A function with `$Name: type` parameters is given its types where it's called; as a value, nothing would say which types it works with.
+   ╰ help: wrap the call in a lambda that passes the type: `(query) => decode(User, query)`
+
+error[E0418]: `User` is a type, not a value
+   ╭▸ src/index.sk8:20:21
+   │
+20 │     constant bare = User;
+   │                     ━━━━ a type
+   │
+   ├ note: Types are passed as arguments only to a function's `$Name: type` parameters; anywhere else a value is needed.
+   ╰ help: to make a value of the type, construct one: `User({ … })`

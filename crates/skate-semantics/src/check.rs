@@ -29,6 +29,7 @@ mod members;
 mod operators;
 mod patterns;
 mod results;
+mod type_args;
 use crate::collect::{close_enough, name_range, name_text};
 use crate::ir::{
     Block, Const, Expr, ExprKind, FieldRef, Function, FunctionId, Global, GlobalId, Local, LocalId,
@@ -243,6 +244,7 @@ impl Checker<'_> {
         }
         let signature = self.sig.functions[&id].clone();
         let function = self.function_type(id);
+        self.check_return_only(def, &lambda, &signature);
         self.expr_types
             .push((def.file, def.name_range.clone(), signature.ty));
         // Top-level functions are fully annotated.
@@ -1553,6 +1555,10 @@ impl Checker<'_> {
             CONTINUE_EXPR => self.diverge(node, Stmt::Continue),
             // Types as arguments are a later stage's.
             FAIL_EXPR => self.fail_expr(node),
+            TYPE_ARG_EXPR => {
+                self.type_for_value(node, "", "");
+                self.error_expr(node)
+            }
             _ => self.error_expr(node),
         }
     }
@@ -1693,9 +1699,13 @@ impl Checker<'_> {
         match self.analysis.resolution(file, at.start).cloned() {
             Some(Resolution::Local { range, .. }) => match self.local(range.start) {
                 Some((id, ty, _)) => self.make(node, ExprKind::Local(id), ty),
-                // A local type used as a value, or a pattern binding of a
-                // later stage.
-                None => self.error_expr(node),
+                None => {
+                    // A local type used as a value.
+                    if self.sig.entries.contains_key(&(file, range.start)) {
+                        self.type_for_value(node, "", "");
+                    }
+                    self.error_expr(node)
+                }
             },
             Some(Resolution::Def(def)) => {
                 let kind = self.analysis.def(def).kind.clone();
@@ -1703,7 +1713,21 @@ impl Checker<'_> {
                     DefKind::Function => {
                         let fid = self.functions[&def];
                         let ty = self.sig.functions[&def].ty;
+                        if self.takes_types(ty) {
+                            let file = self.file();
+                            let shown = self.analysis.def(def).name.clone();
+                            self.analysis.diagnostics.push(errors::type_taking_value(
+                                file,
+                                trimmed_range(node),
+                                &shown,
+                            ));
+                            return self.error_expr(node);
+                        }
                         self.make(node, ExprKind::Function(fid), ty)
+                    }
+                    DefKind::Type => {
+                        self.type_for_value(node, "", "");
+                        self.error_expr(node)
                     }
                     DefKind::Value => {
                         let ty = self.global_type(def);
@@ -3021,6 +3045,14 @@ impl Checker<'_> {
             given_at[positional] = Some(trimmed_range(arg));
             positional += 1;
         }
+        if ok && self.missing_type_argument(node, &function, &slots, &name) {
+            for slot in slots.iter().flatten() {
+                if slot.kind() != LAMBDA_EXPR && !self.is_type_argument(slot) {
+                    let _ = self.infer(slot);
+                }
+            }
+            return self.error_expr(node);
+        }
         for (i, param) in function.params.iter().enumerate() {
             if slots[i].is_none() && !param.has_default && given_at[i].is_none() {
                 self.analysis.diagnostics.push(errors::missing_argument(
@@ -3064,6 +3096,21 @@ impl Checker<'_> {
                     continue;
                 }
                 let param_ty = function.params[i].ty;
+                if let TypeKind::TypeArg(var) = *self.sig.types.kind(param_ty) {
+                    let Some(value) = self.type_argument(arg, var, &function.params[i].name, &name)
+                    else {
+                        return self.error_expr(node);
+                    };
+                    if let ExprKind::TypeArg(ty) = value.kind {
+                        bound.insert(var, ty);
+                    }
+                    values[i] = Some(value);
+                    continue;
+                }
+                if self.is_type_argument(arg) {
+                    self.type_for_value(arg, &function.params[i].name, &name);
+                    return self.error_expr(node);
+                }
                 let wanted = self.sig.types.substitute(param_ty, &bound);
                 let value = if vars.is_empty() || !self.mentions_vars(wanted, &vars) {
                     self.check(arg, wanted)
@@ -3093,12 +3140,18 @@ impl Checker<'_> {
         }
         for &var in &vars {
             let param_ty = self.sig.types.intern(TypeKind::Param(var));
+            // A variable only the return type mentions is reported where
+            // the function is declared.
             let used = function
                 .params
                 .iter()
-                .any(|p| self.mentions(p.ty, param_ty))
-                || self.mentions(function.ret, param_ty);
-            if used && !bound.contains_key(&var) {
+                .any(|p| self.mentions(p.ty, param_ty));
+            let unknown = match bound.get(&var) {
+                None => true,
+                // Bound only to itself, by an unannotated lambda.
+                Some(&ty) => self.mentions_param(ty, var),
+            };
+            if used && unknown {
                 let var_name = self.sig.types.display(param_ty);
                 self.analysis.diagnostics.push(errors::cannot_infer(
                     file,
@@ -3294,7 +3347,7 @@ impl Checker<'_> {
 
     fn mentions_param(&self, ty: TypeId, param: TypeParamId) -> bool {
         match self.sig.types.kind(ty) {
-            TypeKind::Param(p) => *p == param,
+            TypeKind::Param(p) | TypeKind::TypeArg(p) => *p == param,
             TypeKind::Text(t) | TypeKind::Array(t) | TypeKind::Set(t) | TypeKind::Iterator(t) => {
                 self.mentions_param(*t, param)
             }

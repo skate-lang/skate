@@ -1,0 +1,21 @@
+// Types as arguments, misused.
+
+type User = { name: string };
+type Handler = { path: string, run: () => void };
+
+constant decode = ($Row: type extends Data, text: string): $Row | null => null;
+constant emptyList = ($Item: type): $Item[] => [];
+
+// Only the return type mentions `$Item`.
+constant nothing = (text: string): $Item | null => null;
+
+constant greet = (user: User): string => user.name;
+
+export constant main = (): void => {
+    constant valueForType = emptyList('name');
+    constant typeForValue = greet(User);
+    constant missing = decode('{}');
+    constant notData = decode(Handler, '{}');
+    constant asValue = decode;
+    constant bare = User;
+};

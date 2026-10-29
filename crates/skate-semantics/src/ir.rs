@@ -274,6 +274,10 @@ pub enum ExprKind {
         hook: String,
         args: Vec<Expr>,
     },
+    /// A type passed as an argument (`db.one(User, query)`): what the
+    /// callee's `$Row: type` parameter stands for in this call. Bodies
+    /// stay polymorphic; natives such as decoders read it.
+    TypeArg(TypeId),
     /// A call through a function value.
     CallValue {
         callee: Box<Expr>,
@@ -612,6 +616,9 @@ impl Printer<'_> {
                 let _ = write!(self.out, "call_required r{}(", requirement.0);
                 self.list(args, depth);
                 self.out.push(')');
+            }
+            ExprKind::TypeArg(ty) => {
+                let _ = write!(self.out, "type {}", self.types.display(*ty));
             }
             ExprKind::CallHook { hook, args } => {
                 let _ = write!(self.out, "call_hook {hook}(");

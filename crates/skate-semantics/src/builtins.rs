@@ -4,7 +4,7 @@
 pub const TYPES: &[&str] = &[
     "string", "integer", "float", "decimal", "boolean", "void", "never", "s8", "s16", "s32", "s64",
     "s128", "u8", "u16", "u32", "u64", "u128", "f32", "f64", "Result", "Error", "Map", "Set",
-    "Iterator", "Text",
+    "Iterator", "Text", "Data",
 ];
 
 /// Built-in values and functions.

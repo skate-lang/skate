@@ -331,7 +331,11 @@ impl Signatures {
         vars: &mut TypeVars,
     ) -> TypeId {
         match node.kind() {
-            PATH_TYPE => self.path_type(analysis, file, node, vars),
+            PATH_TYPE | NAME_REF => self.path_type(analysis, file, node, vars),
+            TYPE_ARG_EXPR => match node.children().find(|c| c.kind().is_type()) {
+                Some(inner) => self.lower(analysis, file, &inner, vars),
+                None => self.types.error,
+            },
             PAREN_TYPE => match node.children().find(|c| c.kind().is_type()) {
                 Some(inner) => self.lower(analysis, file, &inner, vars),
                 None => self.types.error,
@@ -433,12 +437,31 @@ impl Signatures {
                     .find(|c| c.kind().is_declaration_pattern())
                     .map(|p| p.text().to_string().trim().to_string())
                     .unwrap_or_default();
-                let ty = param
+                let annotation = param
                     .children()
                     .find(|c| c.kind() == TYPE_ANNOTATION)
-                    .and_then(|a| a.children().find(|c| c.kind().is_type()))
-                    .map(|t| self.lower(analysis, file, &t, vars))
-                    .unwrap_or(self.types.error);
+                    .and_then(|a| a.children().find(|c| c.kind().is_type()));
+                let ty = match annotation {
+                    // `$Row: type extends Data`: a type passed as an
+                    // argument, which the variable stands for.
+                    Some(meta) if meta.kind() == META_TYPE && name.starts_with('$') => {
+                        let id = match vars.names.get(&name) {
+                            Some(&id) => id,
+                            None => {
+                                let id = self.types.add_param(&name);
+                                vars.names.insert(name.clone(), id);
+                                id
+                            }
+                        };
+                        if let Some(bound) = meta.children().find(|c| c.kind().is_type()) {
+                            let bound = self.lower(analysis, file, &bound, vars);
+                            self.types.bounds.insert(id, bound);
+                        }
+                        self.types.intern(TypeKind::TypeArg(id))
+                    }
+                    Some(t) => self.lower(analysis, file, &t, vars),
+                    None => self.types.error,
+                };
                 FnParam {
                     name,
                     ty,
@@ -455,8 +478,15 @@ impl Signatures {
         node: &SyntaxNode,
         vars: &mut TypeVars,
     ) -> TypeId {
-        let Some(name_ref) = node.children().find(|c| c.kind() == NAME_REF) else {
-            return self.types.error;
+        // A bare name is a type where a type argument is passed:
+        // `db.one(User, query)`.
+        let name_ref = if node.kind() == NAME_REF {
+            node.clone()
+        } else {
+            match node.children().find(|c| c.kind() == NAME_REF) {
+                Some(name_ref) => name_ref,
+                None => return self.types.error,
+            }
         };
         let name = name_text(&name_ref);
         let args: Vec<TypeId> = node
@@ -532,6 +562,7 @@ impl Signatures {
             "f32" => Some(self.types.intern(TypeKind::Float(FloatKind::F32))),
             "decimal" => Some(self.types.decimal),
             "boolean" => Some(self.types.boolean),
+            "Data" => Some(self.types.intern(TypeKind::Data)),
             "void" => Some(self.types.void),
             "never" => Some(self.types.never),
             "Self" => self

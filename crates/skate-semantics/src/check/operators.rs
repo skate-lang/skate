@@ -356,6 +356,11 @@ impl Checker<'_> {
             return None;
         }
         let actual = self.sig.types.widen(actual);
+        if matches!(self.sig.types.kind(bound), TypeKind::Data) {
+            return self
+                .not_data(actual)
+                .map(|why| format!("isn't plain data: {why}"));
+        }
         let missing: Vec<String> = self
             .bound_hooks(param)
             .into_iter()

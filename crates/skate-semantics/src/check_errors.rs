@@ -1116,7 +1116,11 @@ pub(crate) fn unsatisfied(
     Diagnostic::error("E0416", format!("`{actual}` can't be `{var}` in this call to `{function}`: it {problem}"))
         .primary(span(file, at), format!("`{var}` is `{actual}` here"))
         .note(format!("`{function}` declares `{var} extends {constraint}`, so it works on any type that has what the constraint lists, and only on those."))
-        .help(format!("pass values of a type that fits `{constraint}`, or give `{actual}` what it lacks (hooks go in the type's own file)"))
+        .help(if constraint == "Data" {
+            format!("use a type of plain data (no functions or handles in any field), such as a row type with just the fields `{actual}` stores")
+        } else {
+            format!("pass values of a type that fits `{constraint}`, or give `{actual}` what it lacks (hooks go in the type's own file)")
+        })
 }
 
 /// E0334: a record type in a text template without `@toString`.
@@ -1125,4 +1129,82 @@ pub(crate) fn no_to_string(file: FileId, at: Range<usize>, ty: &str) -> Diagnost
         .primary(span(file, at), format!("`{ty}` has no `@toString`"))
         .note("A template turns each hole's value into text. Built-in values know how; a record type says how with a `@toString` hook in its own file.")
         .help(format!("put one of its fields in the hole, or declare `export constant @toString = (self: {ty}): string => …;` in `{ty}`'s file"))
+}
+
+/// E0417: a value where a type argument goes.
+pub(crate) fn value_for_type(
+    file: FileId,
+    at: Range<usize>,
+    param: &str,
+    function: &str,
+    found: &str,
+) -> Diagnostic {
+    Diagnostic::error("E0417", format!("`{function}` takes a type here, not a value"))
+        .primary(span(file, at), format!("a `{found}` value where `{param}` expects a type"))
+        .note(format!("`{param}: type` is a type parameter: the call passes a type, such as `User`, `string[]` or `User | null`, and `{function}` works with values of it."))
+        .help("pass a type's name; a type bigger than `T[]` or `T | null` needs an alias first, `type UserPage = Page<User>;`")
+}
+
+/// E0418: a type where a value is expected.
+pub(crate) fn type_for_value(
+    file: FileId,
+    at: Range<usize>,
+    text: &str,
+    param: &str,
+    function: &str,
+) -> Diagnostic {
+    let mut diagnostic = Diagnostic::error("E0418", format!("`{text}` is a type, not a value"))
+        .primary(span(file, at), "a type");
+    diagnostic = if function.is_empty() {
+        diagnostic.note("Types are passed as arguments only to a function's `$Name: type` parameters; anywhere else a value is needed.")
+    } else {
+        diagnostic.note(format!(
+            "`{param}` of `{function}` takes a value; only `$Name: type` parameters take types."
+        ))
+    };
+    diagnostic.help(format!(
+        "to make a value of the type, construct one: `{text}({{ … }})`"
+    ))
+}
+
+/// E0419: a call that leaves out its type argument.
+pub(crate) fn missing_type_argument(
+    file: FileId,
+    at: Range<usize>,
+    insert: usize,
+    param: &str,
+    function: &str,
+) -> Diagnostic {
+    Diagnostic::error("E0419", format!("this call to `{function}` is missing the type for `{param}`"))
+        .primary(span(file, at), format!("no type for `{param}`"))
+        .secondary(span(file, insert..insert), "the type goes here")
+        .note(format!("`{function}` returns values of a type the call chooses, so the type is passed first: `{function}(User, …)`."))
+        .help(format!("pass the type of value you want before the other arguments, such as `{function}(User, …)`"))
+}
+
+/// E0420: a type variable only the return type mentions.
+pub(crate) fn return_only_variable(
+    file: FileId,
+    at: Range<usize>,
+    var: &str,
+    function: &str,
+    insert: usize,
+    text: &str,
+) -> Diagnostic {
+    Diagnostic::error("E0420", format!("nothing passed to `{function}` says what `{var}` is"))
+        .primary(span(file, at), format!("`{var}` appears only in the return type"))
+        .note(format!("A type variable in a parameter's type is worked out from the argument; one only in the return type is chosen by the caller, who passes it as a type: `{function}(User, …)`."))
+        .suggest(
+            format!("declare `{var}` as a type parameter"),
+            [Edit::insert(span(file, insert..insert), text)],
+            Applicability::NeedsReview,
+        )
+}
+
+/// E0421: a function with type parameters used as a value.
+pub(crate) fn type_taking_value(file: FileId, at: Range<usize>, function: &str) -> Diagnostic {
+    Diagnostic::error("E0421", format!("`{function}` takes a type, so it can only be called directly"))
+        .primary(span(file, at), "used as a value")
+        .note("A function with `$Name: type` parameters is given its types where it's called; as a value, nothing would say which types it works with.")
+        .help(format!("wrap the call in a lambda that passes the type: `(query) => {function}(User, query)`"))
 }
