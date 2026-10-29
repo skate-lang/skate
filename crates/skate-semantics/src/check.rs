@@ -3547,6 +3547,15 @@ impl Checker<'_> {
             // An alias: the value is checked against the type it names.
             return self.check(arg, ty);
         };
+        if self.sig.types.decl(decl).native {
+            let _ = self.infer(arg);
+            self.analysis.diagnostics.push(errors::native_construction(
+                file,
+                trimmed_range(node),
+                &type_name,
+            ));
+            return self.error_expr(node);
+        }
         if arg.kind() == OBJECT_EXPR {
             return self.check(arg, ty);
         }

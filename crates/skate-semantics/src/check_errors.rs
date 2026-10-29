@@ -1221,3 +1221,15 @@ pub(crate) fn type_taking_value(file: FileId, at: Range<usize>, function: &str) 
         .note("A function with `$Name: type` parameters is given its types where it's called; as a value, nothing would say which types it works with.")
         .help(format!("wrap the call in a lambda that passes the type: `(query) => {function}(User, query)`"))
 }
+
+/// E0335: building a value of a type the runtime implements.
+pub(crate) fn native_construction(file: FileId, at: Range<usize>, ty: &str) -> Diagnostic {
+    Diagnostic::error("E0335", format!("`{ty}` values can't be built in Skate code"))
+        .primary(span(file, at), "built here")
+        .note(format!(
+            "`{ty}` is implemented by the runtime: its values come from the runtime or the standard library, never from a record."
+        ))
+        .help(format!(
+            "take the `{ty}` you were given as a parameter, such as `main`'s, and pass it on"
+        ))
+}

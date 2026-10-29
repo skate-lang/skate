@@ -156,7 +156,9 @@ impl Signatures {
         }
         let body = node.children().filter(|c| c.kind().is_type()).last();
         let is_record = body.as_ref().is_some_and(|b| b.kind() == RECORD_TYPE);
-        if !is_record {
+        // `= native` (resolution allows the name only in std files).
+        let native = body.as_ref().is_some_and(|b| b.text() == "native");
+        if !is_record && !native {
             let ty = match &body {
                 Some(body) => self.lower(analysis, file, body, &mut vars),
                 None => self.types.error,
@@ -177,9 +179,13 @@ impl Signatures {
             local: node.parent().is_some_and(|p| p.kind() != SOURCE_FILE),
             requirements: Vec::new(),
             hooks: Vec::new(),
+            native,
         });
         self.types.decl_mut(id).ancestors.push(id);
         self.entries.insert(key, TypeEntry::Decl(id));
+        if native {
+            return TypeEntry::Decl(id);
+        }
         let mut parents = Vec::new();
         let mut inherited: Vec<Field> = Vec::new();
         let mut requirements: Vec<Requirement> = Vec::new();

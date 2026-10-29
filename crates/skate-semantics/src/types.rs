@@ -199,6 +199,9 @@ pub struct TypeDecl {
     /// The hooks it requires, `type Numeric = { @add, @compare }`
     /// (inherited ones first).
     pub hooks: Vec<String>,
+    /// `type Database = native;` in a std file: the runtime makes its
+    /// values; Skate code can't build one.
+    pub native: bool,
 }
 
 /// A required `self` function: `message: (self: Self) => string`.
@@ -781,6 +784,7 @@ mod tests {
             local: false,
             requirements: Vec::new(),
             hooks: Vec::new(),
+            native: false,
         });
         types.decl_mut(id).ancestors.push(id);
         id
