@@ -1,15 +1,16 @@
-//! Embeds the standard library's declaration files (`std/*.sk8` at the
-//! repository root) as the `@skate` packages, so `@skate.…` imports
-//! resolve without files on disk.
+//! Embeds the standard library's declaration files
+//! (`packages/skate/*.sk8` at the repository root) as the `@skate`
+//! packages, so `@skate.…` imports resolve without files on disk:
+//! `packages/skate/http.sk8` is `@skate.http`.
 
 use std::fmt::Write;
 use std::path::Path;
 
 fn main() {
-    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../std");
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../packages/skate");
     println!("cargo::rerun-if-changed={}", dir.display());
     let mut names: Vec<String> = std::fs::read_dir(&dir)
-        .expect("std directory")
+        .expect("packages/skate directory")
         .map(|entry| entry.expect("readable entry").path())
         .filter(|path| path.extension().is_some_and(|extension| extension == "sk8"))
         .map(|path| {

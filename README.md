@@ -32,6 +32,9 @@ each command is a small separate program over them.
 | `skate` | The `skate` command, which dispatches to the programs below |
 | `skate-check`, `skate-fmt`, `skate-fix`, `skate-explain`, `skate-lsp`, `skate-test`, `skate-serve` | One program per command |
 
+The standard library is in `packages/skate/`, one file per `@skate` package
+(`packages/skate/http.sk8` is `@skate.http`), embedded in the toolchain.
+
 `skate <command>` runs the program named `skate-<command>`, so new commands
 can be added as separate programs.
 
