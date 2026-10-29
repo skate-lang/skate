@@ -1315,7 +1315,13 @@ pub(crate) fn not_comparable(
     .note(format!(
         "`==` and `!=` compare values part by part, and {why}."
     ))
-    .help("compare the parts that can be compared, such as an `id` field")
+    .help(if whole != part {
+        "compare the parts that can be compared, such as an `id` field"
+    } else if part.starts_with("Iterator") {
+        "go through the items with a `for` loop and compare them one by one"
+    } else {
+        "compare what the functions produce, or give the values an identity to compare (an `id` or a name)"
+    })
 }
 
 /// E0330: a record or tuple indexed with a key that isn't a literal.
