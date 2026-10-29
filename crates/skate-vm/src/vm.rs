@@ -1339,10 +1339,16 @@ fn set_index(target: &mut Value, key: Value, value: Value) -> Result<(), Trap> {
                 None => {
                     return Err(Trap::new(
                         TrapKind::SetFailed,
-                        format!(
-                            "index {index} is past the end of an array of {}",
-                            items.len()
-                        ),
+                        match items.len() {
+                            0 => format!("can't write at index {index}: the array is empty"),
+                            1 => format!(
+                                "can't write at index {index}: the array has 1 item (index 0)"
+                            ),
+                            len => format!(
+                                "can't write at index {index}: the array has {len} items (indexes 0 to {})",
+                                len - 1
+                            ),
+                        },
                     ));
                 }
             }
