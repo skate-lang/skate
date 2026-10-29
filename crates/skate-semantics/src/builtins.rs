@@ -22,6 +22,8 @@ pub struct Foreign {
     pub replacement: Option<(&'static str, bool)>,
 }
 
+const SIGNED: &str = "Signed integer types are written with `s`: `s8`, `s16`, `s32`, `s64`, `s128` (`integer` is `s64`).";
+
 /// Names that are unknown in Skate but common elsewhere. Only names
 /// whose Skate spelling (or absence) is decided belong here.
 pub fn foreign(name: &str) -> Option<Foreign> {
@@ -41,7 +43,28 @@ pub fn foreign(name: &str) -> Option<Foreign> {
             "Skate's whole-number type is `integer`.",
             Some(("integer", true)),
         ),
-        "str" => ("Skate's text type is `string`.", Some(("string", true))),
+        "str" | "String" => ("Skate's text type is `string`.", Some(("string", true))),
+        "i8" => (SIGNED, Some(("s8", true))),
+        "i16" => (SIGNED, Some(("s16", true))),
+        "i32" => (SIGNED, Some(("s32", true))),
+        "i64" => (SIGNED, Some(("s64", true))),
+        "i128" => (SIGNED, Some(("s128", true))),
+        "isize" | "usize" => (
+            "Skate has no pointer-sized integer: use `integer` (64 bits), or a sized type such as `u32`.",
+            Some(("integer", false)),
+        ),
+        "long" | "Integer" | "Long" => (
+            "Skate's whole-number type is `integer`.",
+            Some(("integer", true)),
+        ),
+        "Boolean" => (
+            "Skate's truth-value type is `boolean`.",
+            Some(("boolean", true)),
+        ),
+        "float64" | "Double" => (
+            "Skate's floating-point type is `float` (64 bits).",
+            Some(("float", true)),
+        ),
         "bool" => (
             "Skate's truth-value type is `boolean`.",
             Some(("boolean", true)),

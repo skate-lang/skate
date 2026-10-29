@@ -1,5 +1,6 @@
 ---
 source: crates/skate-semantics/tests/semantic.rs
+assertion_line: 36
 expression: "render_human(&analysis.diagnostics, &program.files, false)"
 input_file: corpus/semantic/err/habits/skate.toml
 ---
@@ -161,4 +162,46 @@ help: write `integer`
    ╭╴
 20 - constant half = (n: int): number => n;
 20 + constant half = (n: int): integer => n;
+   ╰╴
+
+error[E0206]: unknown name `i32`
+   ╭▸ src/index.sk8:22:26
+   │
+22 │ constant sized = (count: i32, flag: Boolean): String => 'x';
+   │                          ━━━ not declared or imported
+   │
+   ├ note: Signed integer types are written with `s`: `s8`, `s16`, `s32`, `s64`, `s128` (`integer` is `s64`).
+   ╰ note: Every name in a file is declared in it, imported by name, or built in.
+help: write `s32` (`skate fix` can apply this)
+   ╭╴
+22 - constant sized = (count: i32, flag: Boolean): String => 'x';
+22 + constant sized = (count: s32, flag: Boolean): String => 'x';
+   ╰╴
+
+error[E0206]: unknown name `Boolean`
+   ╭▸ src/index.sk8:22:37
+   │
+22 │ constant sized = (count: i32, flag: Boolean): String => 'x';
+   │                                     ━━━━━━━ not declared or imported
+   │
+   ├ note: Skate's truth-value type is `boolean`.
+   ╰ note: Every name in a file is declared in it, imported by name, or built in.
+help: write `boolean` (`skate fix` can apply this)
+   ╭╴
+22 - constant sized = (count: i32, flag: Boolean): String => 'x';
+22 + constant sized = (count: i32, flag: boolean): String => 'x';
+   ╰╴
+
+error[E0206]: unknown name `String`
+   ╭▸ src/index.sk8:22:47
+   │
+22 │ constant sized = (count: i32, flag: Boolean): String => 'x';
+   │                                               ━━━━━━ not declared or imported
+   │
+   ├ note: Skate's text type is `string`.
+   ╰ note: Every name in a file is declared in it, imported by name, or built in.
+help: write `string` (`skate fix` can apply this)
+   ╭╴
+22 - constant sized = (count: i32, flag: Boolean): String => 'x';
+22 + constant sized = (count: i32, flag: Boolean): string => 'x';
    ╰╴
