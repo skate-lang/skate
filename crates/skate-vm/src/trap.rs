@@ -12,6 +12,8 @@ pub enum TrapKind {
     /// A write through `[ ]` that couldn't happen (past an array's end).
     SetFailed,
     StackOverflow,
+    /// The run took longer than its time limit.
+    Timeout,
     NativeDepth,
     /// A native the program needs isn't available.
     MissingNative,

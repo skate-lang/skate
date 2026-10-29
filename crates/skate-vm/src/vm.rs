@@ -8,6 +8,7 @@
 
 use std::collections::HashMap;
 use std::rc::Rc;
+use std::time::{Duration, Instant};
 
 use indexmap::{IndexMap, IndexSet};
 use rust_decimal::Decimal;
@@ -62,11 +63,15 @@ impl NativeTable {
     }
 }
 
-/// How deep calls may go.
+/// What a run may use: how deep calls may go and how long it may take.
+/// A run is one outermost [`Vm::call`] (a request, a test, a script)
+/// or one [`Vm::compute_globals`].
 #[derive(Debug, Clone, Copy)]
 pub struct Limits {
     pub max_frames: usize,
     pub max_native_depth: u32,
+    /// Wall-clock time; none means no limit.
+    pub time: Option<Duration>,
 }
 
 impl Default for Limits {
@@ -74,9 +79,15 @@ impl Default for Limits {
         Limits {
             max_frames: 10_000,
             max_native_depth: 64,
+            time: None,
         }
     }
 }
+
+/// Calls and backward jumps between looks at the clock: straight-line
+/// code can't run long without one, so a run stops soon after its
+/// deadline without reading the clock on every step.
+const CLOCK_EVERY: u32 = 1024;
 
 enum Slot<'c> {
     NotComputed,
@@ -119,6 +130,11 @@ pub struct Vm<'c> {
     computing: Vec<u32>,
     native_depth: u32,
     limits: Limits,
+    /// Runs in progress: entries from Rust, nested by natives.
+    runs: u32,
+    deadline: Option<Instant>,
+    /// Calls and backward jumps left until the clock is read.
+    countdown: u32,
 }
 
 impl<'c> Vm<'c> {
@@ -156,6 +172,9 @@ impl<'c> Vm<'c> {
             computing: Vec::new(),
             native_depth: 0,
             limits,
+            runs: 0,
+            deadline: None,
+            countdown: CLOCK_EVERY,
         }
     }
 
@@ -167,7 +186,53 @@ impl<'c> Vm<'c> {
 
     /// Runs a function with these arguments.
     pub fn call(&mut self, function: u32, args: Vec<Value>) -> Result<Value, Trap> {
-        self.call_with(function, args, None)
+        self.in_run(|vm| vm.call_with(function, args, None))
+    }
+
+    /// Runs `f` as part of a run, which starts the run's clock unless
+    /// one is going already.
+    fn in_run<T>(&mut self, f: impl FnOnce(&mut Self) -> Result<T, Trap>) -> Result<T, Trap> {
+        if self.runs == 0 {
+            self.deadline = self.limits.time.map(|time| Instant::now() + time);
+            self.countdown = CLOCK_EVERY;
+        }
+        self.runs += 1;
+        let result = f(self);
+        self.runs -= 1;
+        result
+    }
+
+    /// Stops a native's long loop when the run is out of time.
+    pub fn check_limits(&self) -> Result<(), Trap> {
+        match self.deadline {
+            Some(deadline) if Instant::now() >= deadline => Err(self.timeout()),
+            _ => Ok(()),
+        }
+    }
+
+    /// Counts a call or a backward jump, reading the clock every
+    /// `CLOCK_EVERY`.
+    #[inline]
+    fn tick(&mut self) -> Result<(), Trap> {
+        self.countdown -= 1;
+        if self.countdown == 0 {
+            self.countdown = CLOCK_EVERY;
+            return self.check_limits();
+        }
+        Ok(())
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn timeout(&self) -> Trap {
+        let time = self.limits.time.unwrap_or_default();
+        Trap::new(
+            TrapKind::Timeout,
+            format!(
+                "stopped after {}, the time limit for a run",
+                duration_text(time)
+            ),
+        )
     }
 
     /// Calls a function value (a closure) from a native.
@@ -216,6 +281,10 @@ impl<'c> Vm<'c> {
     /// Computes every top-level constant, in order (reading one not
     /// computed yet computes it first).
     pub fn compute_globals(&mut self) -> Result<Vec<Value>, Trap> {
+        self.in_run(Vm::compute_each_global)
+    }
+
+    fn compute_each_global(&mut self) -> Result<Vec<Value>, Trap> {
         for g in 0..self.globals.len() {
             if matches!(self.globals[g], Slot::NotComputed) {
                 self.globals[g] = Slot::Computing;
@@ -275,6 +344,7 @@ impl<'c> Vm<'c> {
         closure: Option<Rc<Closure>>,
         ret: Ret,
     ) -> Result<(), Trap> {
+        self.tick()?;
         let f = &self.code.functions[function as usize];
         if let Some(native) = f.native {
             let Some(native_fn) = self.natives[usize::from(native)] else {
@@ -585,15 +655,15 @@ impl<'c> Vm<'c> {
                     reg!(d) = Value::str(joined);
                 }
 
-                Op::Jump { off } => self.jump(off.0),
+                Op::Jump { off } => self.jump(off.0)?,
                 Op::JumpIfFalse { r, off } => {
                     if !truth(&reg!(r)) {
-                        self.jump(off.0);
+                        self.jump(off.0)?;
                     }
                 }
                 Op::JumpIfTrue { r, off } => {
                     if truth(&reg!(r)) {
-                        self.jump(off.0);
+                        self.jump(off.0)?;
                     }
                 }
                 Op::Return { r } => {
@@ -892,9 +962,15 @@ impl<'c> Vm<'c> {
         }
     }
 
-    fn jump(&mut self, off: i32) {
+    fn jump(&mut self, off: i32) -> Result<(), Trap> {
+        // A loop goes back. (Before jumping, so a trap is located at the
+        // jump.)
+        if off < 0 {
+            self.tick()?;
+        }
         let frame = self.frames.last_mut().expect("a running frame");
         frame.pc = (frame.pc as i64 + i64::from(off)) as usize;
+        Ok(())
     }
 
     fn take_window(&mut self, base: usize, window: Reg, count: usize) -> Vec<Value> {
@@ -1038,6 +1114,18 @@ fn cold_field_index(fields: &[skate_bytecode::FieldId], field: u16) -> usize {
 #[cold]
 fn internal(message: &str) -> Trap {
     Trap::new(TrapKind::Unreachable, format!("{message} (a compiler bug)"))
+}
+
+/// A duration as a person would say it: `250 ms`, `30 s`, `1.5 s`.
+fn duration_text(time: Duration) -> String {
+    let ms = time.as_millis();
+    if ms < 1000 {
+        format!("{ms} ms")
+    } else if ms % 1000 == 0 {
+        format!("{} s", ms / 1000)
+    } else {
+        format!("{:.1} s", time.as_secs_f64())
+    }
 }
 
 /// An arithmetic result that doesn't fit its type: `200 + 100` on `u8`s.
