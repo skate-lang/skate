@@ -15,8 +15,8 @@ load (`Database.configure` does no I/O); each request takes a connection
 from the runtime's pool and gives it back when it ends.
 
 Skate can't read environment variables yet, so instead of `BENCH_DB` the
-app opens `data.sqlite` where the server runs. `SkateStack` in
+app opens `data.sqlite` next to its `skate.toml`. `SkateStack` in
 `bench/run.py` writes a `skate.toml` in `bench/.work/products/skate/`
 (the source directory, the port and the workers), links `data.sqlite`
-there to the scenario's database, and runs `skate serve` from there. The
+there to the scenario's database, and serves that `skate.toml`. The
 `skate.toml` in this directory is for `skate check` and the editors.

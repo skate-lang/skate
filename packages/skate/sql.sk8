@@ -29,9 +29,10 @@ export constant message = (self: RowCountError): string => native;
 // `db.one(User, sql`INSERT INTO users (name) VALUES ({name}) RETURNING *`)`.
 export type Executed = { affectedRows: integer };
 
-// A database by URL, its scheme naming the driver: `'sqlite:./data.db'`,
-// or `'sqlite::memory:'` for a private database each request or test
-// starts empty.
+// A database by URL, its scheme naming the driver: `'sqlite:./data.db'`
+// (a relative path is relative to the project's `skate.toml`), or
+// `'sqlite::memory:'` for a private database each request or test starts
+// empty.
 export constant Database.configure = (url: string): Result<Database, ConfigurationError> => native;
 
 // Connects now, rather than on the first query; calling it again does

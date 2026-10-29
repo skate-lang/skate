@@ -65,6 +65,12 @@ describe('connecting', () => {
             'couldn\'t connect to sqlite:/no/such/directory/app.db: unable to open database file',
         );
     });
+    it('finds a relative path from the project, not the working directory', () => {
+        constant relative = Database.configure('sqlite:no-such-directory/app.db') ??
+            panic('settings');
+        constant message = said(connected(relative));
+        assert(message.contains('corpus/test/database/no-such-directory/app.db: '));
+    });
     it('connects to memory', () => {
         constant db = memory();
         assertEqual(db.connected, false);

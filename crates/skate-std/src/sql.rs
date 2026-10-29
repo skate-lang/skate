@@ -10,6 +10,7 @@
 
 use std::cell::RefCell;
 use std::collections::HashMap;
+use std::path::Path;
 use std::rc::Rc;
 use std::str::FromStr;
 use std::sync::Mutex;
@@ -103,10 +104,18 @@ fn configure(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
         );
         return Ok(Value::failure(error, Vec::new()));
     }
+    // A relative path is relative to the project, not to wherever the
+    // server happens to run.
+    let settings = match (url.strip_prefix("sqlite:"), vm.directory()) {
+        (Some(path), Some(directory)) if path != ":memory:" && Path::new(path).is_relative() => {
+            format!("sqlite:{}", directory.join(path).display())
+        }
+        _ => url,
+    };
     Ok(Value::Resource(Rc::new(Resource {
         id: NEXT.fetch_add(1, Ordering::Relaxed),
         kind: "Database".to_string(),
-        settings: url,
+        settings,
     })))
 }
 

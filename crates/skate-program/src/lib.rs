@@ -8,6 +8,8 @@
 pub mod json;
 pub mod testing;
 
+use std::path::PathBuf;
+
 use skate_bytecode::Code;
 use skate_diagnostics::{Diagnostic, Files, Level};
 use skate_semantics::types::TypeKind;
@@ -21,6 +23,8 @@ pub struct Loaded {
     /// The top-level constants, computed and frozen.
     pub globals: Vec<FrozenValue>,
     pub natives: NativeTable,
+    /// The project's directory, for relative paths in settings.
+    pub directory: PathBuf,
     /// The entrypoint's `main` as a server calls it, or why it can't be.
     pub web_main: Result<u32, String>,
 }
@@ -105,9 +109,9 @@ pub fn load_with_options(
     let code = skate_compile::compile(&program, &analysis, options);
     let web_main = web_main(&program, &analysis, &code);
     skate_bytecode::verify(&code).map_err(LoadError::Compiler)?;
-    let values = Vm::loading(&code, &natives, limits)
-        .compute_globals()
-        .map_err(LoadError::Trap)?;
+    let mut loading = Vm::loading(&code, &natives, limits);
+    loading.set_directory(project.root.clone());
+    let values = loading.compute_globals().map_err(LoadError::Trap)?;
     let globals = values
         .iter()
         .map(FrozenValue::freeze)
@@ -118,6 +122,7 @@ pub fn load_with_options(
         code,
         globals,
         natives,
+        directory: project.root.clone(),
         web_main,
     })
 }
@@ -210,8 +215,10 @@ impl Loaded {
 
     /// A VM over the loaded program, for one request, test file or run.
     pub fn session(&self, limits: Limits) -> Session<'_> {
+        let mut vm = Vm::session(&self.code, &self.natives, &self.globals, limits);
+        vm.set_directory(self.directory.clone());
         Session {
-            vm: Vm::session(&self.code, &self.natives, &self.globals, limits),
+            vm,
             code: &self.code,
             broken: None,
         }

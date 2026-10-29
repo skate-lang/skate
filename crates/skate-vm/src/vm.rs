@@ -152,6 +152,9 @@ pub struct Vm<'c> {
     host: Option<Box<dyn Any>>,
     /// URLs an HTML template blocked, for the host to log.
     blocked: Vec<BlockedUrl>,
+    /// The project's directory (where `skate.toml` is), which relative
+    /// paths in the program's settings are relative to.
+    directory: Option<std::path::PathBuf>,
 }
 
 /// A value an HTML template wrote as `about:invalid#blocked` because
@@ -206,6 +209,7 @@ impl<'c> Vm<'c> {
             countdown: CLOCK_EVERY,
             host: None,
             blocked: Vec::new(),
+            directory: None,
         }
     }
 
@@ -293,6 +297,16 @@ impl<'c> Vm<'c> {
     }
 
     /// Gives natives the host's state (see [`Vm::host_mut`]).
+    pub fn set_directory(&mut self, directory: std::path::PathBuf) {
+        self.directory = Some(directory);
+    }
+
+    /// The project's directory, if the host gave one: relative paths in
+    /// settings (`sqlite:data.db`) are relative to it.
+    pub fn directory(&self) -> Option<&std::path::Path> {
+        self.directory.as_deref()
+    }
+
     pub fn set_host(&mut self, host: Box<dyn Any>) {
         self.host = Some(host);
     }
