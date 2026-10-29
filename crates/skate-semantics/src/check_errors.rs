@@ -8,7 +8,7 @@ use skate_diagnostics::{Applicability, Diagnostic, Edit, FileId};
 use crate::collect::span;
 
 /// "a" or "an" before a type name.
-fn article(name: &str) -> &'static str {
+pub(crate) fn article(name: &str) -> &'static str {
     match name.chars().next().map(|c| c.to_ascii_lowercase()) {
         // `u` usually sounds like "you": a `User`, a `Url`.
         Some('a' | 'e' | 'i' | 'o') => "an",
@@ -584,4 +584,68 @@ pub(crate) fn mutable_function(
             [Edit::replace(span(file, keyword), "constant")],
             Applicability::NeedsReview,
         )
+}
+
+/// E0506: a `match` that doesn't cover every case.
+pub(crate) fn non_exhaustive(
+    file: FileId,
+    at: Range<usize>,
+    scrutinee: &str,
+    missing: &[String],
+    insert: Option<(usize, String)>,
+) -> Diagnostic {
+    let list = match missing {
+        [] => String::new(),
+        [one] => one.clone(),
+        [rest @ .., last] => format!("{} or {last}", rest.join(", ")),
+    };
+    let diagnostic = Diagnostic::error(
+        "E0506",
+        format!("this `match` doesn't cover {list}"),
+    )
+    .primary(span(file, at), format!("not every value of `{scrutinee}` has an arm"))
+    .note("A `match` handles every value its subject can have, so adding a case to a type points at every `match` that needs an arm for it.");
+    match insert {
+        Some((at, text)) => diagnostic.suggest(
+            "add the missing arms",
+            [Edit::insert(span(file, at..at), text)],
+            Applicability::NeedsReview,
+        ),
+        None => diagnostic.help(format!("add arms for {list}, or an `else` arm")),
+    }
+}
+
+/// E0507: a test or arm that can never match.
+pub(crate) fn impossible_test(
+    file: FileId,
+    at: Range<usize>,
+    pattern: &str,
+    found: &str,
+) -> Diagnostic {
+    Diagnostic::error(
+        "E0507",
+        format!("a `{found}` can never be {} `{pattern}`", article(pattern)),
+    )
+    .primary(span(file, at), "never matches")
+    .note("A test or `match` arm names one of the types (or values) the value can have: a member of its union, a subtype, or a literal of its kind.")
+    .help(format!("test for one of the alternatives of `{found}`, or remove this"))
+}
+
+/// E0508: an `is` binding where its name might have no value.
+pub(crate) fn misplaced_binding(file: FileId, at: Range<usize>, reason: &str) -> Diagnostic {
+    Diagnostic::error("E0508", "a name can't be bound here")
+        .primary(span(file, at), "binds a name")
+        .note(format!("A name bound with `is` is given its value when the test passes; {reason}."))
+        .help("bind it in an `if` or `while` condition (joined with `&&`), or use `match` with an arm `name: Type => …`")
+}
+
+/// E0509: a test for a generic type's arguments.
+pub(crate) fn unchecked_arguments(file: FileId, at: Range<usize>, type_name: &str) -> Diagnostic {
+    Diagnostic::error(
+        "E0509",
+        format!("type arguments of `{type_name}` can't be checked at run time"),
+    )
+    .primary(span(file, at), "tests a type argument")
+    .note(format!("A value carries the type it was built as, `{type_name}`, but not the types its type variables stood for, so a test can tell `{type_name}` from other types, not one `{type_name}<…>` from another."))
+    .help(format!("test for `{type_name}` without arguments where the value's type says which `{type_name}` it is"))
 }

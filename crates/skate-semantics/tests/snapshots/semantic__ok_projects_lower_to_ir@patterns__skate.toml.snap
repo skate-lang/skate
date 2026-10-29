@@ -1,0 +1,119 @@
+---
+source: crates/skate-semantics/tests/semantic.rs
+expression: ir
+input_file: corpus/semantic/ok/patterns/skate.toml
+---
+fn f9 route(path%0: string): integer {
+    return {
+        let matched%1: string = path%0
+        if(equal(matched%1, "/"), 1: integer, if(equal(matched%1, "/about"), 2: integer, if(true, 0: integer, unreachable)))
+    }
+}
+
+fn f10 settled(status%0: Status): boolean {
+    return {
+        let matched%1: Status = status%0
+        if(or(equal(matched%1, "paid"), equal(matched%1, "refunded")), true, if(equal(matched%1, "pending"), false, unreachable))
+    }
+}
+
+fn f11 describe(payment%0: Payment): string {
+    return {
+        let matched%1: Payment = payment%0
+        if(test(matched%1 is Card), {
+            let card%2: Card = downcast(matched%1 to Card)
+            card%2.lastFour#0
+        }, if(test(matched%1 is Transfer), "transfer", unreachable))
+    }
+}
+
+fn f12 greet(person%0: Person | null): string {
+    if and({
+        let tested%1: Person | null = person%0
+        and(test(tested%1 is Admin), {
+            let admin%2: Admin = downcast(tested%1 to Admin)
+            true
+        })
+    }, greater(admin%2.level#1, 2: integer)) {
+        return admin%2.name#0
+    } else {
+        if {
+            let tested%3: Person | null = person%0
+            and(test(tested%3 is Owner), {
+                let owner%4: Owner = downcast(tested%3 to Owner)
+                true
+            })
+        } {
+            return owner%4.name#0
+        } else {
+            if {
+                let tested%5: Person | null = person%0
+                test(tested%5 is null)
+            } {
+                return "nobody"
+            }
+        }
+    }
+    return "someone"
+}
+
+fn f13 staff(person%0: Person): string poisoned {
+    return {
+        let matched%1: Person = person%0
+        if(or(test(matched%1 is Admin), test(matched%1 is Owner)), {
+            let someone%2: Admin | Owner = downcast(matched%1 to Admin | Owner)
+            <error>
+        }, if(true, "visitor", unreachable))
+    }
+}
+
+fn f14 flag(on%0: boolean): string {
+    return {
+        let matched%1: boolean = on%0
+        if(equal(matched%1, true), "on", if(equal(matched%1, false), "off", unreachable))
+    }
+}
+
+fn f15 optional(name%0: string | null): string {
+    return {
+        let matched%1: string | null = name%0
+        if(test(matched%1 is null), "anonymous", if(true, "named", unreachable))
+    }
+}
+
+fn f16 pages(result%0: Page<Person> | Missing): integer {
+    if {
+        let tested%1: Page<Person> | Missing = result%0
+        and(test(tested%1 is Page), {
+            let page%2: Page<Person> = downcast(tested%1 to Page<Person>)
+            true
+        })
+    } {
+        return 1: integer
+    }
+    return 0: integer
+}
+
+fn f17 kind(value%0: string | null): string {
+    return if({
+        let tested%1: string | null = value%0
+        test(tested%1 is string)
+    }, "text", "none")
+}
+
+fn f18 statements(status%0: Status): integer {
+    let mutable total%1: integer = 0: integer
+    let matched%2: Status = status%0
+    if equal(matched%2, "paid") {
+        total%1 = 1: integer
+    } else {
+        if true {
+            total%1 = 2: integer
+        }
+    }
+    return total%1
+}
+
+fn f19 main(request%0: Request, output%1: Output): void {
+    let code%2: integer = call f9(request%0.path#1)
+}

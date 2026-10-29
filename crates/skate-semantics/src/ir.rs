@@ -217,9 +217,30 @@ pub enum ExprKind {
     /// Statements, then a value.
     Block(Block, Box<Expr>),
     Panic(Box<Expr>),
+    /// Whether a value of a union passes a test: `x is Admin`, a `match`
+    /// arm. Always `boolean`.
+    TypeTest(Box<Expr>, Test),
+    /// A value known (by a passed test) to have the expression's type,
+    /// which is narrower than the value's.
+    Downcast(Box<Expr>),
+    /// A place control never reaches: the fallback of an exhaustive
+    /// `match`.
+    Unreachable,
     /// Something that wasn't lowered (an error, or a construct of a later
     /// checker stage); its function is poisoned.
     Error,
+}
+
+/// What a type test checks.
+#[derive(Debug, Clone)]
+pub enum Test {
+    /// The value's runtime tag is this record type or one of its
+    /// subtypes.
+    Tag(TypeDeclId),
+    /// The value is of a built-in type: a number type, `string`,
+    /// `boolean`, an array, a function.
+    Kind(TypeId),
+    Null,
 }
 
 /// Writes the module as text, for `skate check --emit=ir` and snapshots.
@@ -514,6 +535,26 @@ impl Printer<'_> {
                 self.expr(message, depth);
                 self.out.push(')');
             }
+            ExprKind::TypeTest(value, test) => {
+                self.out.push_str("test(");
+                self.expr(value, depth);
+                match test {
+                    Test::Tag(decl) => {
+                        let _ = write!(self.out, " is {}", self.types.decl(*decl).name);
+                    }
+                    Test::Kind(ty) => {
+                        let _ = write!(self.out, " is {}", self.types.display(*ty));
+                    }
+                    Test::Null => self.out.push_str(" is null"),
+                }
+                self.out.push(')');
+            }
+            ExprKind::Downcast(value) => {
+                self.out.push_str("downcast(");
+                self.expr(value, depth);
+                let _ = write!(self.out, " to {})", self.types.display(expr.ty));
+            }
+            ExprKind::Unreachable => self.out.push_str("unreachable"),
             ExprKind::Error => self.out.push_str("<error>"),
         }
     }

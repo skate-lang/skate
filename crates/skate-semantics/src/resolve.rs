@@ -518,6 +518,20 @@ impl Resolver<'_> {
         }
         let mut diagnostic = Diagnostic::error("E0206", format!("unknown name `{name}`"))
             .primary(span(self.file, range.clone()), "not declared or imported");
+        // `x => …` in a `match`: the Rust habit of a catch-all binding.
+        let arm_pattern = node
+            .ancestors()
+            .skip_while(|n| n.kind() != TYPE_PAT)
+            .nth(1)
+            .is_some_and(|n| n.kind() == MATCH_ARM);
+        if arm_pattern && name.starts_with(|c: char| c.is_ascii_lowercase()) {
+            self.analysis.diagnostics.push(
+                diagnostic
+                    .note("A bare name in a `match` arm is a type the value is tested against. To match anything, write `else =>`; to test a type and name the value, write `name: Type =>`.")
+                    .help("for any other value, write `else =>`; to use the value itself in the arm, refer to the `match`'s subject"),
+            );
+            return;
+        }
         if let Some(label) = self.text_label(node, name) {
             self.analysis.diagnostics.push(
                 diagnostic

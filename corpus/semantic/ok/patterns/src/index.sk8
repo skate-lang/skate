@@ -1,0 +1,79 @@
+import @skate.http [Request, Output];
+
+type Status = 'pending' | 'paid' | 'refunded';
+type Card = { lastFour: string };
+type Transfer = { bank: string };
+type Payment = Card | Transfer;
+type Person = { name: string };
+type Admin extends Person = { level: integer };
+type Owner extends Person = { since: integer };
+type Page<$Item> = { items: $Item[] };
+type Missing = { path: string };
+
+constant route = (path: string): integer => match (path) {
+    '/' => 1,
+    '/about' => 2,
+    else => 0,
+};
+
+constant settled = (status: Status): boolean => match (status) {
+    'paid' | 'refunded' => true,
+    'pending' => false,
+};
+
+constant describe = (payment: Payment): string => match (payment) {
+    card: Card => card.lastFour,
+    Transfer => 'transfer',
+};
+
+constant greet = (person: Person | null): string => {
+    if (person is admin: Admin && admin.level > 2) {
+        return admin.name;
+    } else if (person is owner: Owner) {
+        return owner.name;
+    } else if (person is null) {
+        return 'nobody';
+    }
+    return 'someone';
+};
+
+constant staff = (person: Person): string => match (person) {
+    someone: Admin | Owner => someone.name,
+    else => 'visitor',
+};
+
+constant flag = (on: boolean): string => match (on) {
+    true => 'on',
+    false => 'off',
+};
+
+constant optional = (name: string | null): string => match (name) {
+    null => 'anonymous',
+    else => 'named',
+};
+
+constant pages = (result: Page<Person> | Missing): integer => {
+    if (result is page: Page) {
+        return 1;
+    }
+    return 0;
+};
+
+constant kind = (value: string | null): string => (value is string) ? 'text' : 'none';
+
+constant statements = (status: Status): integer => {
+    mutable total = 0;
+    match (status) {
+        'paid' => {
+            total = 1;
+        },
+        else => {
+            total = 2;
+        },
+    }
+    return total;
+};
+
+export constant main = (request: Request, output: Output): void => {
+    constant code = route(request.path);
+};

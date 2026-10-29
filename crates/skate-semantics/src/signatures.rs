@@ -282,12 +282,22 @@ impl Signatures {
                 None => self.types.error,
             },
             UNION_TYPE => {
-                let members: Vec<TypeId> = node
+                let parts: Vec<(SyntaxNode, TypeId)> = node
                     .children()
                     .filter(|c| c.kind().is_type())
-                    .map(|member| self.lower(analysis, file, &member, vars))
+                    .map(|member| {
+                        let ty = self.lower(analysis, file, &member, vars);
+                        (member, ty)
+                    })
                     .collect();
-                self.types.union(members)
+                let ty = self.types.union(parts.iter().map(|(_, t)| *t));
+                if let Some(problem) = union_problem(&self.types, ty) {
+                    analysis
+                        .diagnostics
+                        .push(invalid_union(&self.types, file, node, ty, problem));
+                    return self.types.error;
+                }
+                ty
             }
             LITERAL_TYPE => literal_type(&mut self.types, node),
             RECORD_TYPE => {
@@ -484,6 +494,53 @@ impl Signatures {
             _ => self.types.intern(TypeKind::Text(args[0])),
         }
     }
+}
+
+/// Why a union isn't allowed: its members (other than `null`) must be
+/// one type, literals of one kind, or named record types.
+pub(crate) fn union_problem(types: &Types, ty: TypeId) -> Option<(TypeId, TypeId)> {
+    let members: Vec<TypeId> = types
+        .members(ty)
+        .into_iter()
+        .filter(|&m| m != types.null)
+        .collect();
+    if members.len() < 2 {
+        return None;
+    }
+    let kind_of = |m: TypeId| -> u8 {
+        match types.kind(m) {
+            TypeKind::Literal(Lit::String(_)) => 1,
+            TypeKind::Literal(Lit::Int { .. }) => 2,
+            TypeKind::Literal(Lit::Bool(_)) => 3,
+            TypeKind::Named(..) => 4,
+            TypeKind::Error | TypeKind::Param(_) => 0,
+            _ => 5,
+        }
+    };
+    let first = members[0];
+    members
+        .iter()
+        .skip(1)
+        .find(|&&m| {
+            let (a, b) = (kind_of(first), kind_of(m));
+            a != 0 && b != 0 && (a != b || a == 5)
+        })
+        .map(|&m| (first, m))
+}
+
+fn invalid_union(
+    types: &Types,
+    file: FileId,
+    node: &SyntaxNode,
+    ty: TypeId,
+    (a, b): (TypeId, TypeId),
+) -> Diagnostic {
+    let (a, b) = (types.display(a), types.display(b));
+    let _ = ty;
+    Diagnostic::error("E0320", format!("a union can't mix `{a}` and `{b}`"))
+        .primary(span(file, trimmed_range(node)), "mixed union")
+        .note("A union is literals of one kind (`'paid' | 'refunded'`), or named record types (`Circle | Square`); any type can also be `| null`. Values of other mixes can't be told apart reliably with `is` and `match`.")
+        .help("give each alternative a named record type, such as `type Amount = { value: integer };`, and make the union of those")
 }
 
 /// `area: (self: Self) => float`: a member that subtypes provide as a

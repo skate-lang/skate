@@ -21,6 +21,8 @@ use skate_syntax::ast::{self, AstNode};
 use skate_syntax::{Parse, SyntaxNode, SyntaxToken, trimmed_range};
 
 use crate::check_errors as errors;
+
+mod patterns;
 use crate::collect::{close_enough, name_range, name_text};
 use crate::ir::{
     Block, Const, Expr, ExprKind, FieldRef, Function, FunctionId, Global, GlobalId, Local, LocalId,
@@ -812,6 +814,10 @@ impl Checker<'_> {
             return;
         };
         let guard = stmt.children().find(|c| c.kind() == POSTFIX_IF);
+        if value.kind() == MATCH_EXPR && guard.is_none() {
+            let _ = self.match_expr(&value, None, Some(out));
+            return;
+        }
         let lowered = self.statement_expr(&value);
         let Some(guard) = guard else {
             out.push(lowered);
@@ -1298,6 +1304,7 @@ impl Checker<'_> {
             ARRAY_EXPR => self.array(node, expected),
             TEMPLATE_LITERAL => self.template(node),
             IS_EXPR => self.is_test(node),
+            MATCH_EXPR => self.match_expr(node, expected, None),
             RETURN_EXPR => {
                 let stmt = self.return_stmt(node);
                 self.diverge(node, stmt)
@@ -1879,28 +1886,6 @@ impl Checker<'_> {
         self.sig.types.error
     }
 
-    fn is_test(&mut self, node: &SyntaxNode) -> Expr {
-        // The test itself is a later stage's; a binding's name gets its
-        // declared type so the code that uses it is checked.
-        if let Some(value) = node.children().find(|c| is_expr(c.kind())) {
-            let _ = self.infer(&value);
-        }
-        if let Some(binding) = node.children().find(|c| c.kind() == BINDING_PAT)
-            && let Some(name) = binding.children().find(|c| c.kind() == NAME)
-        {
-            let ty = binding
-                .children()
-                .find(|c| c.kind().is_type())
-                .map(|t| self.lower_type(&t))
-                .unwrap_or(self.sig.types.error);
-            let local = self.new_local(&name_text(&name), ty, false);
-            self.bind_name(&name, local);
-        }
-        self.poison();
-        let boolean = self.sig.types.boolean;
-        self.make(node, ExprKind::Error, boolean)
-    }
-
     fn template(&mut self, node: &SyntaxNode) -> Expr {
         let labelled = node.children().any(|c| c.kind() == NAME_REF);
         let parts: Vec<SyntaxNode> = node
@@ -1979,22 +1964,71 @@ impl Checker<'_> {
             }
             return self.error_expr(node);
         };
-        let mut ty = fields[index].ty;
-        let get = ExprKind::GetField(
-            Box::new(Expr {
-                ty: base_ty,
-                ..value
-            }),
-            FieldRef {
-                index: index as u32,
-                name,
-            },
-        );
-        if nullable {
-            // `a?.b`: the null test is lowered with `match`'s tests.
-            ty = self.sig.types.nullable(ty);
-            self.poison();
+        let field_ty = fields[index].ty;
+        let field = FieldRef {
+            index: index as u32,
+            name,
+        };
+        if !nullable {
+            let get = ExprKind::GetField(Box::new(value), field);
+            return self.make(node, get, field_ty);
         }
+        // `a?.b`: `null` when `a` is, else `a`'s field.
+        let ty = self.sig.types.nullable(field_ty);
+        let span = value.span;
+        let nullable_ty = value.ty;
+        let temp = self.new_local("value", nullable_ty, false);
+        let local = Expr {
+            kind: ExprKind::Local(temp),
+            ty: nullable_ty,
+            span,
+        };
+        let boolean = self.sig.types.boolean;
+        let null = self.sig.types.null;
+        let is_null = Expr {
+            kind: ExprKind::TypeTest(Box::new(local.clone()), crate::ir::Test::Null),
+            ty: boolean,
+            span,
+        };
+        let present = Expr {
+            kind: ExprKind::Downcast(Box::new(local)),
+            ty: base_ty,
+            span,
+        };
+        let get = Expr {
+            kind: ExprKind::GetField(Box::new(present), field),
+            ty: field_ty,
+            span,
+        };
+        let get = if field_ty == ty {
+            get
+        } else {
+            Expr {
+                kind: ExprKind::Coerce(Box::new(get)),
+                ty,
+                span,
+            }
+        };
+        let none = Expr {
+            kind: ExprKind::Coerce(Box::new(Expr {
+                kind: ExprKind::Null,
+                ty: null,
+                span,
+            })),
+            ty,
+            span,
+        };
+        let choose = Expr {
+            kind: ExprKind::If(Box::new(is_null), Box::new(none), Box::new(get)),
+            ty,
+            span,
+        };
+        let get = ExprKind::Block(
+            Block {
+                stmts: vec![Stmt::Let(temp, value)],
+            },
+            Box::new(choose),
+        );
         self.make(node, get, ty)
     }
 

@@ -1,0 +1,40 @@
+type Card = { lastFour: string };
+type Transfer = { bank: string };
+type Cash = { amount: integer };
+type Payment = Card | Transfer;
+type Person = { name: string };
+type Page<$Item> = { items: $Item[] };
+type Mixed = string | integer;
+type Odd = 'a' | Card;
+
+constant missing = (payment: Payment): string => match (payment) {
+    Card => 'card',
+};
+
+constant literals = (status: 'a' | 'b' | 'c'): integer => match (status) {
+    'a' => 1,
+};
+
+constant strings = (path: string): integer => match (path) {
+    '/' => 1,
+};
+
+constant impossible = (payment: Payment): boolean => payment is Cash;
+
+constant arguments = (page: Page<Person> | Card): boolean => page is Page<Person>;
+
+constant bindings = (payment: Payment): string => {
+    if (payment is card: Card || payment is Transfer) {
+        return 'x';
+    }
+    if ((payment is card: Card) == false) {
+        return 'y';
+    }
+    constant flag = payment is card: Card;
+    return 'z';
+};
+
+constant bare = (payment: Payment): string => match (payment) {
+    Card => 'card',
+    other => 'other',
+};

@@ -1,0 +1,767 @@
+//! `is` tests and `match`: patterns checked against the type of the value
+//! they test, bindings, exhaustiveness, and their lowering to type tests
+//! and `if` chains.
+
+use super::*;
+use crate::check_errors::{
+    impossible_test, misplaced_binding, non_exhaustive, unchecked_arguments,
+};
+use crate::ir::Test;
+
+/// One alternative of a pattern (`'paid' | 'refunded'` has two).
+#[derive(Clone, Debug)]
+enum Alt {
+    /// `else`: everything.
+    Else,
+    /// A type: a record type (tested by tag), a built-in type, `null`.
+    Type(TypeId),
+    /// A literal value, by equality.
+    Value(TypeId),
+    /// `[]` or `[first, ...rest]`: array shapes, lowered with indexing.
+    Array { empty: bool, rest: bool },
+}
+
+/// A pattern checked against the scrutinee's type.
+struct Checked {
+    alts: Vec<Alt>,
+    /// The name it binds, with the type the value has once matched.
+    binding: Option<(SyntaxNode, TypeId)>,
+    /// Names bound inside an array pattern: (name, element type).
+    array_names: Vec<(SyntaxNode, TypeId)>,
+}
+
+/// What a `match` must cover: each member of the scrutinee's type, with
+/// `boolean` split into `true` and `false`.
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Item {
+    Member(TypeId),
+    Bool(bool),
+}
+
+impl Checker<'_> {
+    /// The alternatives a value of type `scrutinee` can be told apart by.
+    fn items(&mut self, scrutinee: TypeId) -> Vec<Item> {
+        let mut items = Vec::new();
+        for member in self.sig.types.members(scrutinee) {
+            if member == self.sig.types.boolean {
+                items.push(Item::Bool(true));
+                items.push(Item::Bool(false));
+            } else if let TypeKind::Literal(Lit::Bool(value)) = self.sig.types.kind(member) {
+                items.push(Item::Bool(*value));
+            } else {
+                items.push(Item::Member(member));
+            }
+        }
+        items
+    }
+
+    /// The type a pattern names, read against the scrutinee: a generic
+    /// record type written without arguments takes them from the matching
+    /// member (`Page` on `Page<User> | NotFound`).
+    fn pattern_type(&mut self, node: &SyntaxNode, scrutinee: TypeId) -> TypeId {
+        let file = self.file();
+        match node.kind() {
+            PATH_TYPE => {
+                let Some(name) = node.children().find(|c| c.kind() == NAME_REF) else {
+                    return self.sig.types.error;
+                };
+                let decl = match self
+                    .analysis
+                    .resolution(file, name_range(&name).start)
+                    .cloned()
+                {
+                    Some(Resolution::Def(def)) => {
+                        let def = self.analysis.def(def).clone();
+                        self.sig
+                            .entry(self.analysis, (def.file, def.name_range.start))
+                    }
+                    Some(Resolution::Local { file: f, range }) => {
+                        self.sig.entry(self.analysis, (f, range.start))
+                    }
+                    _ => None,
+                };
+                if let Some(TypeEntry::Decl(decl)) = decl
+                    && !self.sig.types.decl(decl).params.is_empty()
+                {
+                    let type_name = self.sig.types.decl(decl).name.clone();
+                    if node.children().any(|c| c.kind() == GENERIC_ARG_LIST) {
+                        self.analysis.diagnostics.push(unchecked_arguments(
+                            file,
+                            trimmed_range(node),
+                            &type_name,
+                        ));
+                        return self.sig.types.error;
+                    }
+                    let member = self.sig.types.members(scrutinee).into_iter().find(|&m| {
+                        matches!(self.sig.types.kind(m), TypeKind::Named(d, _) if self.sig.types.decl(*d).ancestors.contains(&decl))
+                    });
+                    return match member {
+                        Some(m) => match self.sig.types.kind(m).clone() {
+                            TypeKind::Named(d, args) if d == decl => {
+                                self.sig.types.intern(TypeKind::Named(decl, args))
+                            }
+                            // A subtype of the generic type: its arguments
+                            // aren't known from here.
+                            _ => {
+                                self.analysis.diagnostics.push(unchecked_arguments(
+                                    file,
+                                    trimmed_range(node),
+                                    &type_name,
+                                ));
+                                self.sig.types.error
+                            }
+                        },
+                        None => {
+                            self.report_impossible(node, scrutinee, &type_name);
+                            self.sig.types.error
+                        }
+                    };
+                }
+                self.lower_type(node)
+            }
+            PAREN_TYPE => match node.children().find(|c| c.kind().is_type()) {
+                Some(inner) => self.pattern_type(&inner, scrutinee),
+                None => self.sig.types.error,
+            },
+            UNION_TYPE => {
+                let members: Vec<TypeId> = node
+                    .children()
+                    .filter(|c| c.kind().is_type())
+                    .map(|m| self.pattern_type(&m, scrutinee))
+                    .collect();
+                self.sig.types.union(members)
+            }
+            _ => self.lower_type(node),
+        }
+    }
+
+    fn report_impossible(&mut self, node: &SyntaxNode, scrutinee: TypeId, pattern: &str) {
+        let file = self.file();
+        let found = self.sig.types.display(scrutinee);
+        self.analysis
+            .diagnostics
+            .push(impossible_test(file, trimmed_range(node), pattern, &found));
+    }
+
+    /// Whether a value of type `scrutinee` can ever match `pattern`: some
+    /// member fits it, or it fits some member (a subtype test).
+    fn related(&mut self, pattern: TypeId, scrutinee: TypeId) -> bool {
+        let types = &mut self.sig.types;
+        if types.involves_error(pattern) || types.involves_error(scrutinee) {
+            return true;
+        }
+        let members = types.members(scrutinee);
+        types.members(pattern).into_iter().all(|p| {
+            members.iter().any(|&m| {
+                let (wp, wm) = (types.widen(p), types.widen(m));
+                types.fits(m, p) || types.fits(p, m) || wp == wm
+            })
+        })
+    }
+
+    /// Checks a pattern (an arm's, or the right side of `is`) against the
+    /// scrutinee's type.
+    fn check_pattern(&mut self, node: &SyntaxNode, scrutinee: TypeId) -> Checked {
+        let mut checked = Checked {
+            alts: Vec::new(),
+            binding: None,
+            array_names: Vec::new(),
+        };
+        match node.kind() {
+            ELSE_PAT => checked.alts.push(Alt::Else),
+            LITERAL_PAT => {
+                let ty = crate::signatures::literal_type(&mut self.sig.types, node);
+                self.literal_alts(node, ty, scrutinee, &mut checked.alts);
+            }
+            BINDING_PAT => {
+                let Some(name) = node.children().find(|c| c.kind() == NAME) else {
+                    return checked;
+                };
+                let ty = node
+                    .children()
+                    .find(|c| c.kind().is_type())
+                    .map(|t| self.type_alts(&t, scrutinee, &mut checked.alts))
+                    .unwrap_or(self.sig.types.error);
+                checked.binding = Some((name, ty));
+            }
+            TYPE_PAT => {
+                if let Some(ty) = node.children().find(|c| c.kind().is_type()) {
+                    self.type_alts(&ty, scrutinee, &mut checked.alts);
+                }
+            }
+            ARRAY_PAT => {
+                let item = match self.sig.types.members(scrutinee).into_iter().find_map(|m| {
+                    match self.sig.types.kind(m) {
+                        TypeKind::Array(item) => Some(*item),
+                        _ => None,
+                    }
+                }) {
+                    Some(item) => item,
+                    None => {
+                        if !self.sig.types.involves_error(scrutinee) {
+                            self.report_impossible(node, scrutinee, "an array");
+                        }
+                        self.sig.types.error
+                    }
+                };
+                let parts: Vec<SyntaxNode> = node.children().collect();
+                let rest = parts.iter().any(|p| p.kind() == REST_PAT);
+                let array = self.sig.types.array(item);
+                for part in &parts {
+                    if let Some(name) = part.children().find(|c| c.kind() == NAME) {
+                        let ty = if part.kind() == REST_PAT { array } else { item };
+                        checked.array_names.push((name, ty));
+                    }
+                }
+                checked.alts.push(Alt::Array {
+                    empty: parts.is_empty(),
+                    rest: rest && parts.len() == 2,
+                });
+            }
+            // A bare type written where a pattern is expected (`x is
+            // string`).
+            kind if kind.is_type() => {
+                self.type_alts(node, scrutinee, &mut checked.alts);
+            }
+            _ => {}
+        }
+        checked
+    }
+
+    /// The alternatives of a type pattern; returns the type a binding of
+    /// it has.
+    fn type_alts(&mut self, node: &SyntaxNode, scrutinee: TypeId, alts: &mut Vec<Alt>) -> TypeId {
+        let ty = self.pattern_type(node, scrutinee);
+        if self.sig.types.is_error(ty) {
+            alts.push(Alt::Type(ty));
+            return ty;
+        }
+        if !self.related(ty, scrutinee) {
+            let pattern = self.sig.types.display(ty);
+            self.report_impossible(node, scrutinee, &pattern);
+            alts.push(Alt::Type(self.sig.types.error));
+            return self.sig.types.error;
+        }
+        for member in self.sig.types.members(ty) {
+            if matches!(self.sig.types.kind(member), TypeKind::Literal(_)) {
+                alts.push(Alt::Value(member));
+            } else {
+                alts.push(Alt::Type(member));
+            }
+        }
+        ty
+    }
+
+    fn literal_alts(
+        &mut self,
+        node: &SyntaxNode,
+        ty: TypeId,
+        scrutinee: TypeId,
+        alts: &mut Vec<Alt>,
+    ) {
+        if ty == self.sig.types.null {
+            if !self.related(ty, scrutinee) {
+                self.report_impossible(node, scrutinee, "null");
+            }
+            alts.push(Alt::Type(ty));
+            return;
+        }
+        if !self.related(ty, scrutinee) {
+            let pattern = self.sig.types.display(ty);
+            self.report_impossible(node, scrutinee, &pattern);
+        }
+        alts.push(Alt::Value(ty));
+    }
+
+    /// Which items an alternative covers completely.
+    fn covers(&mut self, alt: &Alt, item: Item) -> bool {
+        match (alt, item) {
+            (Alt::Else, _) => true,
+            (Alt::Type(ty), Item::Member(m)) => self.sig.types.fits(m, *ty),
+            (Alt::Type(ty), Item::Bool(_)) => *ty == self.sig.types.boolean,
+            (Alt::Value(v), Item::Member(m)) => *v == m,
+            (Alt::Value(v), Item::Bool(b)) => {
+                matches!(self.sig.types.kind(*v), TypeKind::Literal(Lit::Bool(x)) if *x == b)
+            }
+            (Alt::Array { .. }, _) => false,
+        }
+    }
+
+    /// The runtime test for one alternative against the value in `local`.
+    fn alt_test(&mut self, alt: &Alt, local: LocalId, scrutinee: TypeId, span: SpanId) -> Expr {
+        let boolean = self.sig.types.boolean;
+        let value = Expr {
+            kind: ExprKind::Local(local),
+            ty: scrutinee,
+            span,
+        };
+        let kind = match alt {
+            Alt::Else => ExprKind::Const(Const::Bool(true)),
+            Alt::Type(ty) if self.sig.types.is_error(*ty) => {
+                self.poison();
+                ExprKind::Error
+            }
+            Alt::Type(ty) if self.sig.types.fits(scrutinee, *ty) => {
+                ExprKind::Const(Const::Bool(true))
+            }
+            Alt::Type(ty) if *ty == self.sig.types.null => {
+                ExprKind::TypeTest(Box::new(value), Test::Null)
+            }
+            Alt::Type(ty) => match self.sig.types.kind(*ty).clone() {
+                TypeKind::Named(decl, _) => ExprKind::TypeTest(Box::new(value), Test::Tag(decl)),
+                TypeKind::Error => {
+                    self.poison();
+                    ExprKind::Error
+                }
+                _ => ExprKind::TypeTest(Box::new(value), Test::Kind(*ty)),
+            },
+            Alt::Value(ty) => {
+                let constant = match self.sig.types.kind(*ty).clone() {
+                    TypeKind::Literal(Lit::String(text)) => Const::String(text),
+                    TypeKind::Literal(Lit::Int {
+                        negative,
+                        magnitude,
+                    }) => Const::Int {
+                        negative,
+                        magnitude,
+                    },
+                    TypeKind::Literal(Lit::Bool(b)) => Const::Bool(b),
+                    _ => {
+                        self.poison();
+                        return Expr {
+                            kind: ExprKind::Error,
+                            ty: boolean,
+                            span,
+                        };
+                    }
+                };
+                ExprKind::PrimOp(
+                    PrimOp::Equal,
+                    vec![
+                        value,
+                        Expr {
+                            kind: ExprKind::Const(constant),
+                            ty: *ty,
+                            span,
+                        },
+                    ],
+                )
+            }
+            Alt::Array { .. } => {
+                // Array shapes need indexing, lowered with it.
+                self.poison();
+                ExprKind::Error
+            }
+        };
+        Expr {
+            kind,
+            ty: boolean,
+            span,
+        }
+    }
+
+    /// The test for a whole pattern: its alternatives joined with `||`.
+    fn pattern_test(
+        &mut self,
+        checked: &Checked,
+        local: LocalId,
+        scrutinee: TypeId,
+        span: SpanId,
+    ) -> Expr {
+        let mut tests: Vec<Expr> = checked
+            .alts
+            .iter()
+            .map(|alt| self.alt_test(alt, local, scrutinee, span))
+            .collect();
+        let boolean = self.sig.types.boolean;
+        let mut test = tests.pop().unwrap_or(Expr {
+            kind: ExprKind::Const(Const::Bool(false)),
+            ty: boolean,
+            span,
+        });
+        while let Some(previous) = tests.pop() {
+            test = Expr {
+                kind: ExprKind::PrimOp(PrimOp::Or, vec![previous, test]),
+                ty: boolean,
+                span,
+            };
+        }
+        test
+    }
+
+    /// Declares a pattern's bindings, returning the statements that give
+    /// them their values (after the test passed).
+    fn bind_pattern(
+        &mut self,
+        checked: &Checked,
+        local: LocalId,
+        scrutinee: TypeId,
+        span: SpanId,
+    ) -> Vec<Stmt> {
+        let mut stmts = Vec::new();
+        if let Some((name, ty)) = &checked.binding {
+            let ty = *ty;
+            let id = self.new_local(&name_text(name), ty, false);
+            self.bind_name(name, id);
+            let value = Expr {
+                kind: ExprKind::Local(local),
+                ty: scrutinee,
+                span,
+            };
+            let value = if ty == scrutinee || self.sig.types.is_error(ty) {
+                value
+            } else {
+                Expr {
+                    kind: ExprKind::Downcast(Box::new(value)),
+                    ty,
+                    span,
+                }
+            };
+            stmts.push(Stmt::Let(id, value));
+        }
+        for (name, ty) in &checked.array_names {
+            let id = self.new_local(&name_text(name), *ty, false);
+            self.bind_name(name, id);
+        }
+        stmts
+    }
+
+    /// `x is Type` and `x is name: Type`: a boolean test; a binding is
+    /// given its value as part of the test, so the rest of an `&&` chain
+    /// and the governed block see it.
+    pub(super) fn is_test(&mut self, node: &SyntaxNode) -> Expr {
+        let Some(value_node) = node.children().find(|c| is_expr(c.kind())) else {
+            return self.error_expr(node);
+        };
+        let value = self.infer(&value_node);
+        let scrutinee = value.ty;
+        let Some(pattern) = node
+            .children()
+            .filter(|c| c.kind() == BINDING_PAT || c.kind().is_type())
+            .last()
+        else {
+            return self.error_expr(node);
+        };
+        let checked = self.check_pattern(&pattern, scrutinee);
+        if checked.binding.is_some() {
+            self.check_binding_place(node);
+        }
+        let file = self.file();
+        let span = self.span(file, trimmed_range(node));
+        let temp = self.new_local("tested", scrutinee, false);
+        let test = self.pattern_test(&checked, temp, scrutinee, span);
+        let binds = self.bind_pattern(&checked, temp, scrutinee, span);
+        let boolean = self.sig.types.boolean;
+        let test = if binds.is_empty() {
+            test
+        } else {
+            let truth = Expr {
+                kind: ExprKind::Const(Const::Bool(true)),
+                ty: boolean,
+                span,
+            };
+            Expr {
+                kind: ExprKind::PrimOp(
+                    PrimOp::And,
+                    vec![
+                        test,
+                        Expr {
+                            kind: ExprKind::Block(Block { stmts: binds }, Box::new(truth)),
+                            ty: boolean,
+                            span,
+                        },
+                    ],
+                ),
+                ty: boolean,
+                span,
+            }
+        };
+        self.make(
+            node,
+            ExprKind::Block(
+                Block {
+                    stmts: vec![Stmt::Let(temp, value)],
+                },
+                Box::new(test),
+            ),
+            boolean,
+        )
+    }
+
+    /// A binding under `||` in a condition might have no value. (The
+    /// parser already rejects bindings outside conditions and under
+    /// `== false`.)
+    fn check_binding_place(&mut self, node: &SyntaxNode) {
+        let mut current = node.clone();
+        let mut under_or = false;
+        while let Some(parent) = current.parent() {
+            match parent.kind() {
+                PAREN_EXPR => current = parent,
+                BIN_EXPR => match operator_token(&parent).map(|t| t.kind()) {
+                    Some(AMP2) => current = parent,
+                    Some(PIPE2) => {
+                        under_or = true;
+                        current = parent;
+                    }
+                    _ => return,
+                },
+                CONDITION if under_or => break,
+                _ => return,
+            }
+        }
+        if !under_or {
+            return;
+        }
+        let file = self.file();
+        let binding = node
+            .children()
+            .find(|c| c.kind() == BINDING_PAT)
+            .map(|b| trimmed_range(&b))
+            .unwrap_or_else(|| trimmed_range(node));
+        self.analysis.diagnostics.push(misplaced_binding(
+            file,
+            binding,
+            "under `||`, the other side may be what made the condition true, so the name might have no value",
+        ));
+    }
+
+    /// `match (x) { … }`: as an expression, or as a statement when
+    /// `out` is given (its arms may then be blocks).
+    pub(super) fn match_expr(
+        &mut self,
+        node: &SyntaxNode,
+        expected: Option<TypeId>,
+        out: Option<&mut Vec<Stmt>>,
+    ) -> Expr {
+        let Some(scrutinee_node) = node.children().find(|c| is_expr(c.kind())) else {
+            return self.error_expr(node);
+        };
+        let value = self.infer(&scrutinee_node);
+        let scrutinee = value.ty;
+        let file = self.file();
+        let span = self.span(file, trimmed_range(node));
+        let temp = self.new_local("matched", scrutinee, false);
+        let statement = out.is_some();
+        let mut arms: Vec<(Expr, Vec<Stmt>, Option<Expr>, Block)> = Vec::new();
+        let mut items = self.items(scrutinee);
+        let mut array_flags = (false, false);
+        let mut arm_types = Vec::new();
+        let mut has_else = false;
+        for arm in node.children().filter(|c| c.kind() == MATCH_ARM) {
+            let Some(pattern) = arm.children().find(|c| is_pattern(c.kind())) else {
+                continue;
+            };
+            let checked = self.check_pattern(&pattern, scrutinee);
+            for alt in &checked.alts {
+                match alt {
+                    Alt::Else => has_else = true,
+                    Alt::Array { empty, rest } => {
+                        array_flags.0 |= *empty;
+                        array_flags.1 |= *rest;
+                    }
+                    _ => {}
+                }
+                let alt = alt.clone();
+                let mut remaining = Vec::new();
+                for item in items {
+                    if !self.covers(&alt, item) {
+                        remaining.push(item);
+                    }
+                }
+                items = remaining;
+            }
+            let test = self.pattern_test(&checked, temp, scrutinee, span);
+            let binds = self.bind_pattern(&checked, temp, scrutinee, span);
+            let body = arm.children().filter(|c| is_expr(c.kind())).last();
+            let (value, block) = match body {
+                Some(body) if statement && body.kind() == BLOCK_EXPR => (None, self.block(&body)),
+                Some(body) if statement => {
+                    let stmt = self.statement_expr(&body);
+                    (None, Block { stmts: vec![stmt] })
+                }
+                Some(body) => {
+                    let value = match expected {
+                        Some(e) => self.check(&body, e),
+                        None => self.infer(&body),
+                    };
+                    arm_types.push((body.clone(), value.ty));
+                    (Some(value), Block::default())
+                }
+                None => (Some(self.error_expr(&arm)), Block::default()),
+            };
+            arms.push((test, binds, value, block));
+        }
+        // Arrays are covered by `[]` together with `[first, ...rest]`.
+        if array_flags.0 && array_flags.1 {
+            let types = &self.sig.types;
+            items.retain(|item| !matches!(item, Item::Member(m) if matches!(types.kind(*m), TypeKind::Array(_))));
+        }
+        if !has_else && !items.is_empty() && !self.sig.types.involves_error(scrutinee) {
+            self.report_missing(node, &items);
+        }
+        if statement {
+            let mut otherwise = Block::default();
+            for (test, binds, _, mut block) in arms.into_iter().rev() {
+                let mut stmts = binds;
+                stmts.append(&mut block.stmts);
+                otherwise = Block {
+                    stmts: vec![Stmt::If(test, Block { stmts }, otherwise)],
+                };
+            }
+            let mut stmts = vec![Stmt::Let(temp, value)];
+            stmts.append(&mut otherwise.stmts);
+            if let Some(out) = out {
+                out.append(&mut stmts);
+            }
+            let void = self.sig.types.void;
+            return Expr {
+                kind: ExprKind::Null,
+                ty: void,
+                span,
+            };
+        }
+        // The expression's type: the expected one, or the arms' joined.
+        let never = self.sig.types.never;
+        let ty = match expected {
+            Some(e) => e,
+            None => {
+                let mut ty: Option<TypeId> = None;
+                for (body, arm_ty) in arm_types {
+                    if arm_ty == never {
+                        continue;
+                    }
+                    ty = Some(match ty {
+                        None => arm_ty,
+                        Some(previous) => self.join(&body, previous, arm_ty, Joined::Branches),
+                    });
+                }
+                ty.unwrap_or(never)
+            }
+        };
+        let mut result = Expr {
+            kind: ExprKind::Unreachable,
+            ty,
+            span,
+        };
+        for (test, binds, value, _) in arms.into_iter().rev() {
+            let value = value.unwrap_or(Expr {
+                kind: ExprKind::Error,
+                ty,
+                span,
+            });
+            let value = if binds.is_empty() {
+                value
+            } else {
+                Expr {
+                    kind: ExprKind::Block(Block { stmts: binds }, Box::new(value)),
+                    ty,
+                    span,
+                }
+            };
+            result = Expr {
+                kind: ExprKind::If(Box::new(test), Box::new(value), Box::new(result)),
+                ty,
+                span,
+            };
+        }
+        let expr = Expr {
+            kind: ExprKind::Block(
+                Block {
+                    stmts: vec![Stmt::Let(temp, value)],
+                },
+                Box::new(result),
+            ),
+            ty,
+            span,
+        };
+        self.expr_types.push((file, trimmed_range(node), ty));
+        expr
+    }
+
+    fn report_missing(&mut self, node: &SyntaxNode, items: &[Item]) {
+        let file = self.file();
+        // What's missing, for the message, and the arms that add it: a
+        // type with too many values to list (`string`) needs `else`.
+        let mut patterns: Vec<String> = Vec::new();
+        let mut names: Vec<String> = Vec::new();
+        let mut needs_else = false;
+        for item in items {
+            match item {
+                Item::Bool(b) => {
+                    patterns.push(b.to_string());
+                    names.push(format!("`{b}`"));
+                }
+                Item::Member(m) => match self.sig.types.kind(*m) {
+                    TypeKind::Named(..) | TypeKind::Literal(_) | TypeKind::Null => {
+                        let text = self.sig.types.display(*m);
+                        names.push(format!("`{text}`"));
+                        patterns.push(text);
+                    }
+                    _ => {
+                        needs_else = true;
+                        names.push(format!("every `{}`", self.sig.types.display(*m)));
+                    }
+                },
+            }
+        }
+        if needs_else {
+            patterns.push("else".to_string());
+        }
+        let text = node
+            .ancestors()
+            .last()
+            .map(|r| r.text().to_string())
+            .unwrap_or_default();
+        let line_start = |at: usize| text[..at].rfind('\n').map(|i| i + 1).unwrap_or(0);
+        let close = node
+            .children_with_tokens()
+            .filter(|e| e.kind() == R_CURLY)
+            .last()
+            .map(|e| usize::from(e.text_range().start()));
+        let indent = node
+            .children()
+            .find(|c| c.kind() == MATCH_ARM)
+            .map(|arm| {
+                let start = usize::from(arm.text_range().start());
+                text[line_start(start)..start].to_string()
+            })
+            .unwrap_or_else(|| "    ".to_string());
+        // On a line of its own, the closing brace gets the new arms on the
+        // lines before it; otherwise they go just before it.
+        let insert = close.map(|close| {
+            let start = line_start(close);
+            if text[start..close].trim().is_empty() {
+                let arms: String = patterns
+                    .iter()
+                    .map(|p| format!("{indent}{p} => …,\n"))
+                    .collect();
+                (start, arms)
+            } else {
+                let arms: String = patterns.iter().map(|p| format!("{p} => …, ")).collect();
+                (close, arms)
+            }
+        });
+        let found = node
+            .children()
+            .find(|c| is_expr(c.kind()))
+            .map(|c| c.text().to_string().trim().to_string())
+            .unwrap_or_default();
+        // `match (x)`, not the whole body.
+        let head_end = node
+            .children_with_tokens()
+            .find(|e| e.kind() == R_PAREN)
+            .map(|e| usize::from(e.text_range().end()))
+            .unwrap_or(trimmed_range(node).end);
+        let head = trimmed_range(node).start..head_end;
+        self.analysis
+            .diagnostics
+            .push(non_exhaustive(file, head, &found, &names, insert));
+    }
+}
+
+fn is_pattern(kind: SyntaxKind) -> bool {
+    matches!(
+        kind,
+        LITERAL_PAT | TYPE_PAT | BINDING_PAT | ARRAY_PAT | ELSE_PAT | IDENT_PAT
+    )
+}

@@ -1,5 +1,6 @@
 ---
 source: crates/skate-semantics/tests/semantic.rs
+assertion_line: 39
 expression: ir
 input_file: corpus/semantic/ok/app/skate.toml
 ---
@@ -26,18 +27,36 @@ fn f11 about(request%0: Request): integer {
 }
 
 fn f12 page(user%0: User): integer poisoned {
-    if <error> {
+    if {
+        let tested%1: User = user%0
+        and(test(tested%1 is Admin), {
+            let admin%2: Admin = downcast(tested%1 to Admin)
+            true
+        })
+    } {
         return <error>
     } else {
-        if <error> {
-            return guest%2.visits#0
+        if {
+            let tested%3: User = user%0
+            and(test(tested%3 is Guest), {
+                let guest%4: Guest = downcast(tested%3 to Guest)
+                true
+            })
+        } {
+            return guest%4.visits#2
         }
     }
-    let value%4: User = user%0
-    let id%5: integer = value%4.id#0
-    let address%6: string = value%4.email#1
-    let label%7: <error> = <error>
-    return id%5
+    let value%6: User = user%0
+    let id%7: integer = value%6.id#0
+    let address%8: string = value%6.email#1
+    let label%11: string = {
+        let matched%9: User = user%0
+        if(test(matched%9 is Admin), {
+            let admin%10: Admin = downcast(matched%9 to Admin)
+            admin%10.name#2
+        }, if(test(matched%9 is Guest), "guest", if(true, address%8, unreachable)))
+    }
+    return id%7
 }
 
 fn f13 isEven(n%0: integer): boolean {
