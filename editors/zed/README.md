@@ -4,49 +4,16 @@ A Zed extension for Skate: syntax highlighting (from the tree-sitter
 grammar in `editors/tree-sitter-skate`), and live diagnostics, formatting
 and go-to-definition from `skate lsp`.
 
-## Installing for development
+Installing it and its settings: [`docs/editors.md`](../../docs/editors.md).
 
-1. Install the Skate programs, so Zed can find `skate` on your `PATH`:
-   `make && sudo make install` in the repository root (or set the path,
-   see below).
-2. Commit any grammar changes: Zed builds the grammar from a commit.
-3. Run `make zed-dev`. It assembles the extension in `target/zed-extension`,
-   with the grammar pointing at this checkout's current commit.
-4. In Zed, run `zed: install dev extension` and pick
-   `target/zed-extension`. Zed compiles the extension to WebAssembly and
-   builds the grammar. It adds the `wasm32-wasip2` target through rustup
-   but builds with whichever `cargo` is first on your `PATH`, so that must
-   be rustup's: with Homebrew, a standalone `rust` formula ahead of
-   rustup's tools fails with "can't find crate for `core`". Put
-   `$(brew --prefix rustup)/bin` first on `PATH` and restart Zed.
+## Development
 
-After changing the grammar, the queries or the extension, repeat steps 2–4
+`make zed-dev` assembles an installable copy in `target/zed-extension`,
+with the grammar pinned to this checkout's current commit: commit grammar
+changes first. After changing the grammar, the queries or the extension,
+run it again and `zed: install dev extension` again
 (`zed: rebuild dev extension` isn't enough when the grammar's commit
 changed).
-
-SQL and HTML inside `sql` and `html` templates are highlighted only when
-Zed's SQL and HTML extensions are installed.
-
-## Settings
-
-```json
-{
-  "languages": {
-    "Skate": {
-      "format_on_save": "on",
-      "formatter": "language_server"
-    }
-  },
-  "lsp": {
-    "skate": {
-      "binary": { "path": "/path/to/skate", "arguments": ["lsp"] }
-    }
-  }
-}
-```
-
-`lsp.skate.binary` is optional: by default the extension runs `skate lsp`
-from your `PATH`.
 
 ## Files
 

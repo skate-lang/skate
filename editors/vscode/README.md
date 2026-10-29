@@ -4,52 +4,10 @@ A VS Code extension for Skate: syntax highlighting (from a TextMate
 grammar, including SQL and HTML inside `sql` and `html` templates), and
 live diagnostics, formatting and go-to-definition from `skate lsp`.
 
-## Installing
-
-1. Install the Skate programs, so the extension can find `skate` on your
-   `PATH`: `make && sudo make install` in the repository root (or set the
-   path, see below).
-2. Build the extension in this directory (`editors/vscode`):
-
-   ```sh
-   npm install
-   npm run package
-   ```
-
-   This writes `skate-0.1.0.vsix`.
-3. Install it:
-
-   ```sh
-   code --install-extension skate-0.1.0.vsix
-   ```
-
-   or run `Extensions: Install from VSIX...` in VS Code.
-
-After changing the extension, repeat steps 2 and 3 and run
-`Developer: Reload Window`.
+Installing it and its settings: [`docs/editors.md`](../../docs/editors.md).
 
 Highlighting works without `skate`. When the extension can't find it, it
 says so once and offers to open the settings.
-
-## Settings
-
-```json
-{
-  "[skate]": {
-    "editor.formatOnSave": true
-  },
-  "skate.path": "/path/to/skate",
-  "skate.trace.server": "off"
-}
-```
-
-- `editor.formatOnSave` formats with `skate lsp` (the same as `skate fmt`)
-  on every save. It's off by default, as for every language in VS Code.
-- `skate.path` is optional: by default the extension runs `skate lsp` from
-  your `PATH`. VS Code started from the Dock or a launcher reads `PATH`
-  from your login shell, so `~/.local/bin` set there works too.
-- `skate.trace.server` (`off`, `messages` or `verbose`) logs the messages
-  between VS Code and the server in the "Skate" output channel.
 
 ## Templates
 

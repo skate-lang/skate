@@ -63,8 +63,9 @@ make uninstall PREFIX=~/.local   # removes them again
 
 ## Editors
 
-`editors/` holds the tree-sitter grammar and the Zed and VS Code
-extensions; each directory's README explains how to install it.
+Extensions for Zed and VS Code: [`docs/editors.md`](docs/editors.md)
+explains how to install them and keep them up to date. `editors/` holds
+the tree-sitter grammar and the extensions' sources.
 
 ## Checks before committing
 
