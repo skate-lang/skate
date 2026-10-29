@@ -159,3 +159,15 @@ fn files_outside_projects_get_a_syntax_check() {
     let output = check(&[corpus("ok").as_os_str()]);
     assert!(stderr(&output).contains("syntax only"));
 }
+
+#[test]
+fn emit_prints_the_ir_or_the_bytecode() {
+    let project = corpus("semantic/ok/loops");
+    let ir = check(&["--emit".as_ref(), "ir".as_ref(), project.as_os_str()]);
+    assert!(ir.status.success(), "{}", stderr(&ir));
+    assert!(String::from_utf8_lossy(&ir.stdout).contains("fn f"));
+    let bytecode = check(&["--emit".as_ref(), "bytecode".as_ref(), project.as_os_str()]);
+    assert!(bytecode.status.success(), "{}", stderr(&bytecode));
+    let text = String::from_utf8_lossy(&bytecode.stdout);
+    assert!(text.contains("frame=") && text.contains("Return"), "{text}");
+}
