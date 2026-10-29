@@ -133,6 +133,10 @@ impl<'a> Compiler<'a> {
             compiled.name = std::mem::take(&mut self.code.functions[id.0 as usize].name);
             self.code.functions[id.0 as usize] = compiled;
         }
+        for &(file, function) in &module.test_top_levels {
+            let file = self.file(file);
+            self.code.test_files.push((file, self.ids[&function]));
+        }
         for dispatch in &module.dispatch {
             let table = dispatch
                 .table

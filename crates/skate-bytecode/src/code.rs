@@ -36,6 +36,9 @@ pub struct Code {
     /// The standard library's record types by name, for natives that
     /// make their values (`OutOfRange`).
     pub std_types: Vec<(String, Tag)>,
+    /// Each test file (by index in `files`) and the function running its
+    /// top level.
+    pub test_files: Vec<(u32, FunctionId)>,
 }
 
 #[derive(Debug, Clone)]

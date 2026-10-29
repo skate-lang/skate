@@ -6,6 +6,7 @@
 //! registers, which becomes the start of the callee's frame; the result
 //! is left at the window's start.
 
+use std::any::Any;
 use std::collections::HashMap;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
@@ -143,6 +144,9 @@ pub struct Vm<'c> {
     baseline: usize,
     /// Calls and backward jumps left until the clock is read.
     countdown: u32,
+    /// State the program's host keeps for its natives (a test runner's
+    /// results), reached by type.
+    host: Option<Box<dyn Any>>,
 }
 
 impl<'c> Vm<'c> {
@@ -184,6 +188,7 @@ impl<'c> Vm<'c> {
             deadline: None,
             baseline: 0,
             countdown: CLOCK_EVERY,
+            host: None,
         }
     }
 
@@ -268,6 +273,38 @@ impl<'c> Vm<'c> {
                 duration_text(time)
             ),
         )
+    }
+
+    /// Gives natives the host's state (see [`Vm::host_mut`]).
+    pub fn set_host(&mut self, host: Box<dyn Any>) {
+        self.host = Some(host);
+    }
+
+    pub fn take_host(&mut self) -> Option<Box<dyn Any>> {
+        self.host.take()
+    }
+
+    /// The host's state, if it's a `T`.
+    pub fn host_mut<T: 'static>(&mut self) -> Option<&mut T> {
+        self.host.as_mut()?.downcast_mut()
+    }
+
+    /// How many calls are running: a trap's stack has one location per
+    /// call, innermost first.
+    pub fn depth(&self) -> usize {
+        self.frames.len()
+    }
+
+    /// Calls a function value as a run of its own, under fresh limits
+    /// (a test inside a test file's run).
+    pub fn call_value_as_run(&mut self, callee: &Value, args: Vec<Value>) -> Result<Value, Trap> {
+        let saved = (self.deadline, self.baseline, self.countdown);
+        self.deadline = self.limits.time.map(|time| Instant::now() + time);
+        self.baseline = heap::used();
+        self.countdown = CLOCK_EVERY;
+        let result = self.call_value(callee, args);
+        (self.deadline, self.baseline, self.countdown) = saved;
+        result
     }
 
     /// Calls a function value (a closure) from a native.

@@ -163,3 +163,28 @@ fn f74 title (src/index.sk8) params=0 captures=0 frame=0 not_compiled
 fn f75 internal (src/lib/users.sk8) params=0 captures=0 frame=1
     0  LoadInt r0, 1                        ; 9:21
     1  Return r0
+
+fn f76 top level#1#1 (src/users.test.sk8) params=0 captures=0 frame=4
+    0  LoadConst r3, "/"                    ; 6:30
+    1  Call r3, f68 findUser                ; 6:21
+    2  Move r1, r3
+    3  LoadNull r2                          ; 6:36
+    4  Call r1, f48 assertEqual             ; 6:9
+    5  Move r0, r1
+    6  ReturnNull
+
+fn f77 top level#1 (src/users.test.sk8) params=0 captures=0 frame=4
+    0  LoadConst r1, "finds nobody yet"     ; 5:8
+    1  MakeClosure r3, f76 top level#1#1    ; 5:28
+    2  Move r2, r3
+    3  Call r1, f46 it                      ; 5:5
+    4  Move r0, r1
+    5  ReturnNull
+
+fn f78 top level (src/users.test.sk8) params=0 captures=0 frame=4
+    0  LoadConst r1, "findUser"             ; 4:10
+    1  MakeClosure r3, f77 top level#1      ; 4:22
+    2  Move r2, r3
+    3  Call r1, f45 describe                ; 4:1
+    4  Move r0, r1
+    5  ReturnNull
