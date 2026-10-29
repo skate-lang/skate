@@ -1,0 +1,24 @@
+// `break` and `continue` need a loop around them, in the same function:
+// a lambda's body is outside the loops around the lambda.
+
+constant early = (): void => {
+    break;
+};
+
+constant skip = (ready: boolean): void => {
+    if (ready) {
+        continue;
+    }
+};
+
+constant inner = (items: integer[]): void => {
+    for (constant item in items) {
+        constant stop = (): void => {
+            break;
+        };
+        continue if (item > 1);
+    }
+    while (true) {
+        break;
+    }
+};

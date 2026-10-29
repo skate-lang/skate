@@ -52,6 +52,7 @@ pub(crate) fn resolve(
             in_type_decl: false,
             current: Vec::new(),
             depth: 0,
+            loops: vec![0],
             needs: &mut needs,
         };
         for item in parse.syntax_node().children() {
@@ -98,6 +99,10 @@ struct Resolver<'a> {
     /// called (0 for values, 1 for functions).
     current: Vec<DefId>,
     depth: u32,
+    /// How many loops surround the code being walked, one count for
+    /// each function it's in (the file's top level first): a lambda's
+    /// body is outside the loops around the lambda.
+    loops: Vec<u32>,
     needs: &'a mut HashMap<DefId, Needs>,
 }
 
@@ -729,11 +734,14 @@ impl Resolver<'_> {
                 }
             }
             IF_STMT | WHILE_STMT => {
+                let looping = node.kind() == WHILE_STMT;
                 // An `is` binding in the condition is visible in the block.
                 self.push();
+                self.enter_loop(looping);
                 for child in node.children().filter(|c| c.kind() != ELSE_BRANCH) {
                     self.walk(&child);
                 }
+                self.leave_loop(looping);
                 self.pop();
                 if let Some(branch) = node.children().find(|c| c.kind() == ELSE_BRANCH) {
                     self.walk(&branch);
@@ -752,9 +760,17 @@ impl Resolver<'_> {
                     self.declare_pattern(&pattern);
                 }
                 if let Some(block) = node.children().find(|c| c.kind() == BLOCK_EXPR) {
+                    self.enter_loop(true);
                     self.walk(&block);
+                    self.leave_loop(true);
                 }
                 self.pop();
+            }
+            BREAK_EXPR | CONTINUE_EXPR => {
+                if self.loops.last() == Some(&0) {
+                    self.outside_loop(node);
+                }
+                self.walk_children(node);
             }
             TERNARY_EXPR => {
                 let parts: Vec<SyntaxNode> = node.children().collect();
@@ -834,8 +850,44 @@ impl Resolver<'_> {
         }
     }
 
+    fn enter_loop(&mut self, looping: bool) {
+        if looping && let Some(loops) = self.loops.last_mut() {
+            *loops += 1;
+        }
+    }
+
+    fn leave_loop(&mut self, looping: bool) {
+        if looping && let Some(loops) = self.loops.last_mut() {
+            *loops -= 1;
+        }
+    }
+
+    /// E0519: `break` or `continue` with no loop around it, in a function
+    /// or at a file's top level.
+    fn outside_loop(&mut self, node: &SyntaxNode) {
+        let keyword = if node.kind() == BREAK_EXPR {
+            "break"
+        } else {
+            "continue"
+        };
+        let in_function = self.loops.len() > 1;
+        let diagnostic = Diagnostic::error(
+            "E0519",
+            format!("`{keyword}` can only appear inside a loop"),
+        )
+        .primary(span(self.file, trimmed_range(node)), "not inside a loop")
+        .note("`break` leaves the loop it's in and `continue` starts the loop's next round, so each needs a `for` or `while` around it. A lambda's body is a function of its own, outside any loop around the lambda.");
+        self.analysis.diagnostics.push(if in_function {
+            diagnostic
+                .help("move it into the loop it belongs to, or use `return` to leave the function")
+        } else {
+            diagnostic.help("move it into the loop it belongs to")
+        });
+    }
+
     fn lambda(&mut self, node: &SyntaxNode) {
         self.depth += 1;
+        self.loops.push(0);
         self.push();
         if let Some(params) = node.children().find(|c| c.kind() == PARAM_LIST) {
             for param in params.children().filter(|c| c.kind() == PARAM) {
@@ -863,6 +915,7 @@ impl Resolver<'_> {
             self.walk(&child);
         }
         self.pop();
+        self.loops.pop();
         self.depth -= 1;
     }
 }
