@@ -1,0 +1,42 @@
+// The same code as `findings`, written so that no warning is reported.
+// The `${…}` notice still is: a notice is a hint, and needs no `allow`.
+
+import @skate.sql [sql, Database, DatabaseError, RowCountError];
+import @skate.errors [DecodeError, MissingKey];
+
+type Card = { last4: string };
+type Transfer = { iban: string };
+type User = { name: string };
+
+export constant describe = (payment: Card | Transfer | null): string => match (payment) {
+    card: Card => `card {card.last4}`,
+    null => 'unpaid',
+    else => 'paid',
+};
+
+export constant userNames = (
+    db: Database,
+    ids: integer[],
+): Result<string[], DatabaseError | RowCountError | DecodeError> => {
+    mutable found: string[] = [];
+    for (constant id in ids) {
+        constant user = try db.oneOrNull(User, sql`SELECT name FROM users WHERE id = {id}`);
+        if (user is u: User) {
+            found.push(u.name);
+        }
+    }
+    return ok(found);
+};
+
+export constant tidy = (
+    names: string[],
+    nicknames: Map<string, string | null>,
+    who: string,
+): Result<string, MissingKey> => {
+    constant trimmed = names.map((name) => name.trim());
+    constant length = who.trim().length;
+    // A price: the `$` is meant.
+    constant price = `${length} for {trimmed.length}`;
+    constant known = try nicknames.lookup(who);
+    return ok(known ?? price);
+};

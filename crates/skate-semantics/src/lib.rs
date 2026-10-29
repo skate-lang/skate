@@ -17,6 +17,7 @@
 mod builtins;
 mod check;
 mod check_errors;
+mod check_lints;
 mod collect;
 mod cycles;
 mod forms;
@@ -88,6 +89,10 @@ pub enum Resolution {
 #[derive(Debug, Default)]
 pub struct Analysis {
     pub diagnostics: Vec<Diagnostic>,
+    /// Warnings the checker finds on the way, for `skate lint` (which
+    /// adds its own): they need the checker's types and coverage, but
+    /// aren't errors.
+    pub lints: Vec<Diagnostic>,
     pub defs: Vec<Def>,
     /// Definitions by name, in declaration order.
     by_name: HashMap<String, Vec<DefId>>,
@@ -130,6 +135,23 @@ impl Analysis {
     /// What the name starting at `start` in `file` refers to.
     pub(crate) fn resolution(&self, file: FileId, start: usize) -> Option<&Resolution> {
         self.resolutions.get(&(file, start)).map(|(_, r)| r)
+    }
+
+    /// Every resolved name: where it is (file, range) and what it
+    /// refers to.
+    pub fn resolutions(&self) -> impl Iterator<Item = (FileId, &Range<usize>, &Resolution)> {
+        self.resolutions
+            .iter()
+            .map(|((file, _), (range, resolution))| (*file, range, resolution))
+    }
+
+    /// The type of the expression or declared name at exactly `range`.
+    pub fn type_of(&self, file: FileId, range: &Range<usize>) -> Option<types::TypeId> {
+        self.expr_types
+            .iter()
+            .rev()
+            .find(|(f, r, _)| *f == file && r == range)
+            .map(|(_, _, ty)| *ty)
     }
 
     /// The name at `offset` in `file` and what it refers to.
@@ -219,10 +241,12 @@ pub fn analyze(program: &Program) -> Analysis {
     analysis.types = signatures.types;
     analysis.module = checked.module;
     analysis.expr_types = checked.expr_types;
-    analysis.diagnostics.sort_by_key(|diagnostic| {
+    let at = |diagnostic: &Diagnostic| {
         diagnostic
             .primary_span()
             .map(|span| (span.file, span.start))
-    });
+    };
+    analysis.diagnostics.sort_by_key(at);
+    analysis.lints.sort_by_key(at);
     analysis
 }

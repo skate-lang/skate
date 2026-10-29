@@ -300,6 +300,23 @@ impl Checker<'_> {
         }
     }
 
+    /// Whether an alternative can match none of the values still
+    /// unmatched: it neither covers nor narrows any item left.
+    fn reaches_nothing(&mut self, alt: &Alt, items: &[Item]) -> bool {
+        let boolean = self.sig.types.boolean;
+        items.iter().all(|&item| match (alt, item) {
+            (Alt::Else, _) => false,
+            (Alt::Array { .. }, _) => false,
+            (Alt::Type(ty) | Alt::Value(ty), Item::Bool(b)) => {
+                !(*ty == boolean
+                    || matches!(self.sig.types.kind(*ty), TypeKind::Literal(Lit::Bool(x)) if *x == b))
+            }
+            (Alt::Type(ty) | Alt::Value(ty), Item::Member(m)) => {
+                !(*ty == m || self.sig.types.fits(m, *ty) || self.sig.types.fits(*ty, m))
+            }
+        })
+    }
+
     /// The runtime test for one alternative against the value in `local`.
     fn alt_test(&mut self, alt: &Alt, local: LocalId, scrutinee: TypeId, span: SpanId) -> Expr {
         let boolean = self.sig.types.boolean;
@@ -565,6 +582,23 @@ impl Checker<'_> {
                 continue;
             };
             let checked = self.check_pattern(&pattern, scrutinee);
+            let dead = !checked.alts.is_empty()
+                && !self.sig.types.involves_error(scrutinee)
+                && checked
+                    .alts
+                    .iter()
+                    .all(|alt| self.reaches_nothing(alt, &items));
+            if dead {
+                self.analysis
+                    .lints
+                    .push(crate::check_lints::unreachable_arm(
+                        file,
+                        trimmed_range(&arm),
+                        arm_removal(&arm),
+                        pattern.text().to_string().trim(),
+                        has_else,
+                    ));
+            }
             for alt in &checked.alts {
                 match alt {
                     Alt::Else => has_else = true,
@@ -777,4 +811,31 @@ fn is_pattern(kind: SyntaxKind) -> bool {
         kind,
         LITERAL_PAT | TYPE_PAT | BINDING_PAT | ARRAY_PAT | ELSE_PAT | IDENT_PAT
     )
+}
+
+/// What removing a `match` arm takes: the arm and the comma after it,
+/// and the whole line when the arm is alone on it.
+fn arm_removal(arm: &SyntaxNode) -> Range<usize> {
+    let mut range = trimmed_range(arm);
+    let mut next = arm.next_sibling_or_token();
+    while let Some(element) = next {
+        match element.kind() {
+            WHITESPACE if !element.to_string().contains('\n') => {}
+            COMMA => range.end = element.text_range().end().into(),
+            _ => break,
+        }
+        next = element.next_sibling_or_token();
+    }
+    let root = arm.ancestors().last().expect("a root");
+    let text = root.text().to_string();
+    let line_start = text[..range.start].rfind('\n').map_or(0, |i| i + 1);
+    let rest = &text[range.end..];
+    let line_end = rest.find('\n').map(|i| range.end + i + 1);
+    if let Some(line_end) = line_end
+        && text[line_start..range.start].trim().is_empty()
+        && text[range.end..line_end].trim().is_empty()
+    {
+        range = line_start..line_end;
+    }
+    range
 }

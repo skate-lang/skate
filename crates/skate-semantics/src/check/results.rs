@@ -381,10 +381,33 @@ impl Checker<'_> {
         right: &SyntaxNode,
     ) -> Expr {
         let file = self.file();
-        let TypeKind::Result(value_ty, _) = *self.sig.types.kind(value.ty) else {
+        let TypeKind::Result(value_ty, error_ty) = *self.sig.types.kind(value.ty) else {
             return self.error_expr(node);
         };
         let mut fallback = self.infer(right);
+        let what = match right.kind() {
+            FAIL_EXPR => Some("fail"),
+            CONTINUE_EXPR => Some("continue"),
+            BREAK_EXPR => Some("break"),
+            _ => None,
+        };
+        let errors = self.sig.types.members(error_ty);
+        if let Some(what) = what
+            && errors.len() > 1
+            && !self.sig.types.involves_error(error_ty)
+        {
+            let shown: Vec<String> = errors.iter().map(|&e| self.sig.types.display(e)).collect();
+            let at = trimmed_range(node);
+            let operator = node
+                .children_with_tokens()
+                .find(|e| e.kind() == QUESTION2)
+                .map_or(at.clone(), |t| t.text_range().start().into()..at.end);
+            self.analysis
+                .lints
+                .push(crate::check_lints::every_failure_alike(
+                    file, operator, what, &shown,
+                ));
+        }
         let never = self.sig.types.never;
         if fallback.ty != never && !self.sig.types.involves_error(fallback.ty) {
             let left = node

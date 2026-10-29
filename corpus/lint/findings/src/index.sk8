@@ -1,0 +1,60 @@
+// Every lint, and the notice, found once; and the `allow` comments.
+
+import @skate.sql [sql, Database, RowCountError];
+import @skate.errors [DecodeError, OutOfRange];
+
+type Card = { last4: string };
+type Transfer = { iban: string };
+type User = { name: string };
+
+// L0002: private, and nothing uses it.
+constant helper = (): integer => 1;
+
+export constant describe = (payment: Card | Transfer | null): string => match (payment) {
+    null => 'unpaid',
+    else => 'paid',
+    // L0005: `else` already took everything.
+    card: Card => `card {card.last4}`,
+};
+
+export constant userNames = (db: Database, ids: integer[]): string[] => {
+    mutable found: string[] = [];
+    for (constant id in ids) {
+        // L0004: a broken database is skipped like a missing row.
+        constant user = db.one(User, sql`SELECT name FROM users WHERE id = {id}`) ?? continue;
+        found.push(user.name);
+    }
+    return found;
+};
+
+export constant tidy = (
+    names: string[],
+    nicknames: Map<string, string | null>,
+    who: string,
+): string => {
+    // L0006: each `name` is a copy.
+    for (mutable name in names) {
+        name = name.trim();
+    }
+    // L0003: `trim` changes nothing.
+    who.trim();
+    // L0002: never read.
+    constant unused = who.length;
+    constant length = names.length;
+    // N0001: shows a `$`.
+    constant price = `${length}`;
+    // L0007: a missing nickname and a `null` one look the same.
+    return nicknames[who] ?? price;
+};
+
+export constant allowed = (who: string): string => {
+    // allow L0002: kept to show an allowed warning
+    constant first = who.length;
+    constant second = who.length; // allow L0002: allowed at the end of its line
+    // L0008: no reason.
+    // allow L0002
+    constant third = who.length;
+    // L0008: nothing here to allow.
+    // allow L0003: left over
+    return who;
+};

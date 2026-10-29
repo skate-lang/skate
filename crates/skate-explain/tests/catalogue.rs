@@ -79,7 +79,7 @@ fn every_entry_is_complete() {
 /// `semantic`) the analysis of a small project. An example may hold several files,
 /// each starting with a `// file: src/path.sk8` line; otherwise it's one
 /// file, `src/index.sk8` (the entrypoint).
-fn codes_for(example: &str, semantic: bool) -> Vec<String> {
+fn codes_for(example: &str, semantic: bool, lints: bool) -> Vec<String> {
     let mut files: Vec<(String, String)> = Vec::new();
     for line in example.lines() {
         if let Some(path) = line.strip_prefix("// file: ") {
@@ -114,12 +114,21 @@ fn codes_for(example: &str, semantic: bool) -> Vec<String> {
     if !semantic {
         return codes;
     }
+    let analysis = skate_semantics::analyze(&program);
     codes.extend(
-        skate_semantics::analyze(&program)
+        analysis
             .diagnostics
             .iter()
             .map(|diagnostic| diagnostic.code.clone()),
     );
+    // Lints and notices read a valid program, as `skate lint` does.
+    if lints && codes.is_empty() {
+        codes.extend(
+            skate_lint::lint(&program, &analysis)
+                .into_iter()
+                .map(|d| d.code),
+        );
+    }
     codes
 }
 
@@ -147,7 +156,11 @@ fn wrong_examples_produce_their_code_and_right_examples_nothing() {
             if code.starts_with("E07") {
                 config_codes(example)
             } else {
-                codes_for(example, semantic)
+                codes_for(
+                    example,
+                    semantic,
+                    code.starts_with('L') || code.starts_with("N00"),
+                )
             }
         };
         let wrong_codes = codes_for(wrong, semantic);

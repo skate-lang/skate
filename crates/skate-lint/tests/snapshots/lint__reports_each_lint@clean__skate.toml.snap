@@ -1,0 +1,20 @@
+---
+source: crates/skate-lint/tests/lint.rs
+expression: "format!(\"exit {code}\\n{report}\")"
+input_file: corpus/lint/clean/skate.toml
+---
+exit 0
+notice[N0001]: `${length}` shows a `$` before the value
+   ╭▸ src/index.sk8:39:23
+   │
+39 │     constant price = `${length} for {trimmed.length}`;
+   │                       ━━━━━━━━━ a `$`, then the hole
+   │
+   ╰ note: In Skate a hole is just `{…}`; the `$` is text. That's what you want for a price (`${price}` shows `$19.99`), but `${…}` from JavaScript templates would show a stray `$`.
+help: if the `$` isn't meant to show, remove it
+   ╭╴
+39 -     constant price = `${length} for {trimmed.length}`;
+39 +     constant price = `{length} for {trimmed.length}`;
+   ╰╴
+
+linted 1 file: 1 notice

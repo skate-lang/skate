@@ -212,7 +212,25 @@ impl Checker<'_> {
             self.not_indexable(node, base_ty, "[ ]");
             return self.error_expr(node);
         };
+        let key_text = key.text().to_string();
         let key = self.check(key, access.key);
+        let null = self.sig.types.null;
+        if self.sig.types.members(access.value).contains(&null) {
+            let file = self.file();
+            let base_text = node
+                .children()
+                .find(|c| is_expr(c.kind()))
+                .map(|c| c.text().to_string())
+                .unwrap_or_default();
+            let element = self.sig.types.display(access.value);
+            self.analysis.lints.push(crate::check_lints::nullable_index(
+                file,
+                trimmed_range(node),
+                &element,
+                base_text.trim(),
+                key_text.trim(),
+            ));
+        }
         let result = self.get(node, &access, base, key);
         self.lenient(node, result, access.value)
     }

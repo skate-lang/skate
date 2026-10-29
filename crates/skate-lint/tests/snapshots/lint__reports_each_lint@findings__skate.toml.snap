@@ -1,0 +1,142 @@
+---
+source: crates/skate-lint/tests/lint.rs
+expression: "format!(\"exit {code}\\n{report}\")"
+input_file: corpus/lint/findings/skate.toml
+---
+exit 1
+warning[L0001]: `RowCountError` is imported but never used
+  ╭▸ src/index.sk8:3:35
+  │
+3 │ import @skate.sql [sql, Database, RowCountError];
+  │                                   ━━━━━━━━━━━━━ not used in this file
+  │
+  ╰ note: An import that nothing uses makes readers look for where it's needed, and often outlives the code that needed it.
+help: remove it (`skate fix` can apply this)
+  ╭╴
+3 - import @skate.sql [sql, Database, RowCountError];
+3 + import @skate.sql [sql, Database];
+  ╰╴
+
+warning[L0001]: `DecodeError` and `OutOfRange` are imported but never used
+  ╭▸ src/index.sk8:4:23
+  │
+4 │ import @skate.errors [DecodeError, OutOfRange];
+  │                       ┯━━━━━━━━━━  ────────── not used either
+  │                       │
+  │                       not used in this file
+  │
+  ╰ note: An import that nothing uses makes readers look for where it's needed, and often outlives the code that needed it.
+help: remove them (`skate fix` can apply this)
+  ╭╴
+4 - import @skate.errors [DecodeError, OutOfRange];
+5 - 
+  ╰╴
+
+warning[L0002]: the function `helper` is never used
+   ╭▸ src/index.sk8:11:10
+   │
+11 │ constant helper = (): integer => 1;
+   │          ━━━━━━ declared here, never used
+   │
+   ├ note: It isn't exported, so only this file could use it, and nothing in it does.
+   ╰ help: remove `helper`, or `export` it if another file should use it
+
+warning[L0005]: the arm `card: Card =>` can never match
+   ╭▸ src/index.sk8:17:5
+   │
+17 │     card: Card => `card {card.last4}`,
+   │     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ never reached
+   │
+   ╰ note: Arms are tried in order, and `else` before it already matches everything. An arm that never runs is usually a mistake in the order or in the pattern.
+help: remove the arm, or move it before the arm that covers it
+   ╭╴
+17 -     card: Card => `card {card.last4}`,
+   ╰╴
+
+warning[L0004]: this can fail with `ConnectError`, `QueryError`, `DecodeError` or `RowCountError`, and `?? continue` handles them all the same way
+   ╭▸ src/index.sk8:24:83
+   │
+24 │         constant user = db.one(User, sql`SELECT name FROM users WHERE id = {id}`) ?? continue;
+   │                                                                                   ━━━━━━━━━━━ every failure goes to `continue`
+   │
+   ├ note: When a call can fail in several ways, they usually deserve different handling: a missing row isn't a broken database. `?? …` can't tell them apart.
+   ╰ help: tell them apart with `.catch((error) => match (error) { … })`, so a failure you didn't expect isn't skipped silently
+
+warning[L0006]: the changes to `name` are lost
+   ╭▸ src/index.sk8:36:18
+   │
+36 │     for (mutable name in names) {
+   │                  ━━━━ changed in the loop, never read
+37 │         name = name.trim();
+   │         ──── changed here
+   │
+   ├ note: Values are copied: `name` is a copy of each item, so changing it doesn't change `names`, and nothing reads the copy afterwards.
+   ╰ help: make the changed items with `names.map((name) => …)` and keep the array it gives
+
+warning[L0003]: the `string` from `trim` is thrown away
+   ╭▸ src/index.sk8:40:5
+   │
+40 │     who.trim();
+   │     ━━━━━━━━━━ its value isn't used
+   │
+   ├ note: `trim` has no other effect: it doesn't change anything it's given or use a handle, so a call that drops its value does nothing.
+   ╰ help: use the value, such as `constant result = …;`, or remove the call
+
+warning[L0002]: `unused` is never used
+   ╭▸ src/index.sk8:42:14
+   │
+42 │     constant unused = who.length;
+   │              ━━━━━━ declared here, never read
+   │
+   ├ note: A value nobody reads is either left over from earlier code, or a sign that something meant to use it doesn't.
+   ╰ help: remove `unused`, or use it where it was meant to be used
+
+notice[N0001]: `${length}` shows a `$` before the value
+   ╭▸ src/index.sk8:45:23
+   │
+45 │     constant price = `${length}`;
+   │                       ━━━━━━━━━ a `$`, then the hole
+   │
+   ╰ note: In Skate a hole is just `{…}`; the `$` is text. That's what you want for a price (`${price}` shows `$19.99`), but `${…}` from JavaScript templates would show a stray `$`.
+help: if the `$` isn't meant to show, remove it
+   ╭╴
+45 -     constant price = `${length}`;
+45 +     constant price = `{length}`;
+   ╰╴
+
+warning[L0007]: `[ ]` gives `null` both for a missing entry and for an entry that is `null`
+   ╭▸ src/index.sk8:47:12
+   │
+47 │     return nicknames[who] ?? price;
+   │            ━━━━━━━━━━━━━━ the entries are `string | null`
+   │
+   ├ note: `x[k]` is the lenient read: `null` when there's nothing at `k`. When the entries can be `null` themselves, the two cases look the same.
+   ╰ help: use `nicknames.lookup(who)`, which fails with an error when there's no entry and gives the entry, `null` or not, when there is
+
+warning[L0008]: `// allow L0002` needs a reason after a `:`, so the next reader knows why
+   ╭▸ src/index.sk8:55:5
+   │
+55 │     // allow L0002
+   │     ━━━━━━━━━━━━━━ this `allow`
+   │
+   ╰ note: A lint is allowed with a comment naming its code and saying why: `// allow L0002: kept for the next release`, on the line before the warning or at the end of its line.
+
+warning[L0002]: `third` is never used
+   ╭▸ src/index.sk8:56:14
+   │
+56 │     constant third = who.length;
+   │              ━━━━━ declared here, never read
+   │
+   ├ note: A value nobody reads is either left over from earlier code, or a sign that something meant to use it doesn't.
+   ╰ help: remove `third`, or use it where it was meant to be used
+
+warning[L0008]: `// allow L0003` allows nothing here
+   ╭▸ src/index.sk8:58:5
+   │
+58 │     // allow L0003: left over
+   │     ━━━━━━━━━━━━━━━━━━━━━━━━━ nothing to allow
+   │
+   ├ note: The warning it was written for is gone, or is on another line: an `allow` covers the line after it, or its own line when it follows code.
+   ╰ help: remove the comment, or move it next to the warning
+
+linted 1 file: 12 warnings, 1 notice
