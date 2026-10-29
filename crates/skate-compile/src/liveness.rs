@@ -1,0 +1,226 @@
+//! Last uses: which reads of a local are the last before it's written
+//! again or the function ends, on every path. The emitter moves the value
+//! out there instead of copying it, so a value changed in a loop
+//! (`items[i] = v`, `total = add(total, x)`) stays unique and is changed
+//! in place rather than copied each time.
+//!
+//! A backwards pass over the structured body. A loop is analysed to a
+//! fixed point first (a local read anywhere in it is live across the
+//! whole loop unless written before the read), then once more to mark.
+//! Reads are identified by their node's address, which is stable while
+//! the function is compiled.
+
+use std::collections::{BTreeSet, HashSet};
+
+use skate_semantics::ir::{Block, Expr, ExprKind, Function, LocalId, Place, PrimOp, Stmt};
+
+type Live = BTreeSet<LocalId>;
+
+/// The reads of locals that are last uses.
+pub(crate) fn last_uses(function: &Function) -> HashSet<usize> {
+    let mut pass = Pass {
+        marks: HashSet::new(),
+        loops: Vec::new(),
+        marking: true,
+    };
+    pass.block(&function.body, Live::new());
+    pass.marks
+}
+
+struct Pass {
+    marks: HashSet<usize>,
+    /// For each enclosing loop: what's live at its head (where `continue`
+    /// goes) and after it (where `break` goes).
+    loops: Vec<(Live, Live)>,
+    marking: bool,
+}
+
+pub(crate) fn key(expr: &Expr) -> usize {
+    expr as *const Expr as usize
+}
+
+impl Pass {
+    fn block(&mut self, block: &Block, after: Live) -> Live {
+        let mut live = after;
+        for stmt in block.stmts.iter().rev() {
+            live = self.stmt(stmt, live);
+        }
+        live
+    }
+
+    fn stmt(&mut self, stmt: &Stmt, after: Live) -> Live {
+        match stmt {
+            Stmt::Let(local, value) => {
+                let mut live = after;
+                live.remove(local);
+                self.expr(value, live)
+            }
+            Stmt::Assign(Place::Local(local), value) => {
+                let mut live = after;
+                live.remove(local);
+                self.expr(value, live)
+            }
+            Stmt::Assign(place, value) => {
+                // The root stays live: its other parts are kept.
+                let mut live = after;
+                live.insert(root(place));
+                let live = self.expr(value, live);
+                let keys = keys(place);
+                self.exprs_rev(&keys, live)
+            }
+            Stmt::Expr(value) => self.expr(value, after),
+            Stmt::If(cond, then, otherwise) => {
+                let mut live = self.block(then, after.clone());
+                live.extend(self.block(otherwise, after));
+                self.expr(cond, live)
+            }
+            Stmt::Loop(body) => self.loop_body(body, after),
+            Stmt::Break => self
+                .loops
+                .last()
+                .map(|(_, after)| after.clone())
+                .unwrap_or_default(),
+            Stmt::Continue => self
+                .loops
+                .last()
+                .map(|(head, _)| head.clone())
+                .unwrap_or_default(),
+            Stmt::Return(Some(value)) => self.expr(value, Live::new()),
+            Stmt::Return(None) => Live::new(),
+        }
+    }
+
+    fn loop_body(&mut self, body: &Block, after: Live) -> Live {
+        let marking = self.marking;
+        self.marking = false;
+        let mut head = Live::new();
+        loop {
+            self.loops.push((head.clone(), after.clone()));
+            let mut next = self.block(body, head.clone());
+            self.loops.pop();
+            next.extend(head.iter().copied());
+            if next == head {
+                break;
+            }
+            head = next;
+        }
+        self.marking = marking;
+        self.loops.push((head.clone(), after));
+        let live = self.block(body, head.clone());
+        self.loops.pop();
+        live.union(&head).copied().collect()
+    }
+
+    /// `left`, then maybe `right`.
+    fn conditional(&mut self, left: &Expr, right: &Expr, after: Live) -> Live {
+        let mut live = self.expr(right, after.clone());
+        live.extend(after);
+        self.expr(left, live)
+    }
+
+    fn exprs_rev(&mut self, exprs: &[&Expr], after: Live) -> Live {
+        let mut live = after;
+        for expr in exprs.iter().rev() {
+            live = self.expr(expr, live);
+        }
+        live
+    }
+
+    fn expr(&mut self, expr: &Expr, after: Live) -> Live {
+        match &expr.kind {
+            ExprKind::Local(local) => {
+                let mut live = after;
+                if !live.contains(local) && self.marking {
+                    self.marks.insert(key(expr));
+                }
+                live.insert(*local);
+                live
+            }
+            // Only one branch runs.
+            ExprKind::If(cond, then, otherwise) => {
+                let mut live = self.expr(then, after.clone());
+                live.extend(self.expr(otherwise, after));
+                self.expr(cond, live)
+            }
+            // The right side may not run.
+            ExprKind::OrElse(left, right) => self.conditional(left, right, after),
+            ExprKind::PrimOp(PrimOp::And | PrimOp::Or, args) if args.len() == 2 => {
+                self.conditional(&args[0], &args[1], after)
+            }
+            ExprKind::Block(block, value) => {
+                let live = self.expr(value, after);
+                self.block(block, live)
+            }
+            // Control leaves the function.
+            ExprKind::Propagate(value, _) | ExprKind::Panic(value) => self.expr(value, Live::new()),
+            ExprKind::CallMutating { place, args, .. } => {
+                // The final `self` is written back to the place.
+                let mut live = after;
+                live.insert(root(place));
+                let args: Vec<&Expr> = args.iter().collect();
+                let live = self.exprs_rev(&args, live);
+                let keys = keys(place);
+                self.exprs_rev(&keys, live)
+            }
+            _ => {
+                let children = children(expr);
+                self.exprs_rev(&children, after)
+            }
+        }
+    }
+}
+
+/// The local a place writes into.
+pub(crate) fn root(place: &Place) -> LocalId {
+    match place {
+        Place::Local(local) => *local,
+        Place::Field(base, _) | Place::Index(base, _) => root(base),
+    }
+}
+
+/// A place's index expressions, from the root outwards.
+pub(crate) fn keys(place: &Place) -> Vec<&Expr> {
+    match place {
+        Place::Local(_) => Vec::new(),
+        Place::Field(base, _) => keys(base),
+        Place::Index(base, key) => {
+            let mut keys = keys(base);
+            keys.push(key);
+            keys
+        }
+    }
+}
+
+/// An expression's operands, in the order they're evaluated.
+pub(crate) fn children(expr: &Expr) -> Vec<&Expr> {
+    match &expr.kind {
+        ExprKind::MakeRecord { fields, .. } => fields.iter().collect(),
+        ExprKind::MakeArray(items) | ExprKind::MakeTuple(items) => items.iter().collect(),
+        ExprKind::Call { args, .. }
+        | ExprKind::CallRequired { args, .. }
+        | ExprKind::CallHook { args, .. }
+        | ExprKind::CallMutating { args, .. }
+        | ExprKind::PrimOp(_, args) => args.iter().collect(),
+        ExprKind::CallValue { callee, args } => {
+            let mut all = vec![&**callee];
+            all.extend(args.iter());
+            all
+        }
+        ExprKind::MakeClosure { captures, .. } => captures.iter().collect(),
+        ExprKind::GetField(value, _)
+        | ExprKind::Coerce(value)
+        | ExprKind::TypeTest(value, _)
+        | ExprKind::Downcast(value)
+        | ExprKind::MakeOk(value)
+        | ExprKind::MakeFailure(value, _)
+        | ExprKind::IsFailure(value)
+        | ExprKind::UnwrapOk(value)
+        | ExprKind::UnwrapFailure(value)
+        | ExprKind::Propagate(value, _)
+        | ExprKind::Panic(value) => vec![&**value],
+        ExprKind::If(a, b, c) => vec![&**a, &**b, &**c],
+        ExprKind::OrElse(a, b) => vec![&**a, &**b],
+        ExprKind::Block(_, value) => vec![&**value],
+        _ => Vec::new(),
+    }
+}

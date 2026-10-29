@@ -1,0 +1,920 @@
+//! One function's instructions, from its IR body.
+//!
+//! A destination-driven tree walk: `expr_into(expr, d)` leaves the value
+//! in register `d`. Locals have fixed registers (parameters, then
+//! captures, then the rest); temporaries are allocated above them and
+//! released after each statement. A local read straight into another
+//! register is a `Move` at its last use and a `Copy` otherwise; a local
+//! used as an operand is read in place.
+
+use std::collections::HashSet;
+
+use skate_bytecode::{
+    Capture, CmpOp, Constant, Count, DecimalBits, Function, Hint, HookId, Kind, Konst, Location,
+    Off, Op, Reg, RequirementId, Site, Width,
+};
+use skate_semantics::ir::{
+    self, Block, Const, Expr, ExprKind, FieldRef, LocalId, Place, PrimOp, SpanId, Stmt, Test,
+};
+use skate_semantics::types::{Lit, TypeId, TypeKind};
+
+use crate::liveness::{self, keys, root};
+use crate::{Compiler, Substitution, float_width, int_width, tag};
+
+pub(crate) fn function(
+    c: &mut Compiler<'_>,
+    f: &ir::Function,
+    substitution: &Substitution,
+) -> Function {
+    let mut regs = vec![u16::MAX; f.locals.len()];
+    let mut next = 0u16;
+    for &local in f.params.iter().chain(&f.captures) {
+        regs[local.0 as usize] = next;
+        next += 1;
+    }
+    for reg in regs.iter_mut().filter(|r| **r == u16::MAX) {
+        *reg = next;
+        next += 1;
+    }
+    let mut register_names = vec![String::new(); usize::from(next)];
+    for (i, local) in f.locals.iter().enumerate() {
+        register_names[usize::from(regs[i])] = local.name.clone();
+    }
+    let mutable_self = f
+        .params
+        .first()
+        .map(|p| &f.locals[p.0 as usize])
+        .is_some_and(|l| l.name == "self" && l.mutable);
+    let file = c.file(f.file);
+    let mut function = Function {
+        name: f.name.clone(),
+        file,
+        params: f.params.len() as u16,
+        captures: f.captures.len() as u16,
+        frame_size: next,
+        mutable_self,
+        ops: Vec::new(),
+        source_map: Vec::new(),
+        consts: 0..0,
+        sites: 0..0,
+        native: None,
+        not_compiled: false,
+        register_names,
+    };
+    if f.native {
+        function.native = Some(c.native(&c.native_symbol(f)));
+        return function;
+    }
+    if f.poisoned {
+        function.ops.push(Op::Unreachable {});
+        function.not_compiled = true;
+        return function;
+    }
+    let last_uses = if c.options.moves {
+        liveness::last_uses(f)
+    } else {
+        HashSet::new()
+    };
+    let mut emitter = Emitter {
+        c,
+        f,
+        substitution,
+        regs,
+        next,
+        max: next,
+        ops: Vec::new(),
+        consts: Vec::new(),
+        sites: Vec::new(),
+        source_map: Vec::new(),
+        span: None,
+        mapped: None,
+        loops: Vec::new(),
+        last_uses,
+    };
+    for (i, &capture) in f.captures.iter().enumerate() {
+        let d = emitter.reg(capture);
+        emitter.push(Op::GetCapture {
+            d,
+            c: Capture(i as u16),
+        });
+    }
+    emitter.block(&f.body);
+    if !emitter.ops.last().is_some_and(Op::ends_block) {
+        emitter.push(Op::ReturnNull {});
+    }
+    let Emitter {
+        ops,
+        consts,
+        sites,
+        source_map,
+        max,
+        c,
+        ..
+    } = emitter;
+    let start = c.code.constants.len() as u32;
+    c.code.constants.extend(consts);
+    function.consts = start..c.code.constants.len() as u32;
+    let start = c.code.sites.len() as u32;
+    c.code.sites.extend(sites);
+    function.sites = start..c.code.sites.len() as u32;
+    function.ops = ops;
+    function.source_map = source_map;
+    function.frame_size = max;
+    function
+}
+
+struct Emitter<'c, 'a> {
+    c: &'c mut Compiler<'a>,
+    f: &'c ir::Function,
+    substitution: &'c Substitution,
+    regs: Vec<u16>,
+    next: u16,
+    max: u16,
+    ops: Vec<Op>,
+    consts: Vec<Constant>,
+    sites: Vec<Location>,
+    source_map: Vec<(u32, Location)>,
+    /// The span of the expression being emitted, and the last one put in
+    /// the source map.
+    span: Option<SpanId>,
+    mapped: Option<SpanId>,
+    loops: Vec<LoopLabels>,
+    last_uses: HashSet<usize>,
+}
+
+struct LoopLabels {
+    head: usize,
+    breaks: Vec<usize>,
+}
+
+/// How an arithmetic or comparison operand type is handled.
+#[derive(Clone, Copy, PartialEq)]
+enum Num {
+    S64,
+    F64,
+    Dec,
+    Width(Width),
+    Str,
+    Other,
+}
+
+impl Emitter<'_, '_> {
+    // ---- registers, constants, instructions ----
+
+    fn reg(&self, local: LocalId) -> Reg {
+        Reg(self.regs[local.0 as usize])
+    }
+
+    fn temps(&mut self, count: u16) -> Reg {
+        let first = self.next;
+        self.next += count;
+        self.max = self.max.max(self.next);
+        Reg(first)
+    }
+
+    fn temp(&mut self) -> Reg {
+        self.temps(1)
+    }
+
+    fn push(&mut self, op: Op) -> usize {
+        if self.span != self.mapped
+            && let Some(span) = self.span
+        {
+            let location = self.c.location(span, &self.f.name);
+            if self
+                .source_map
+                .last()
+                .is_none_or(|(_, last)| *last != location)
+            {
+                self.source_map.push((self.ops.len() as u32, location));
+            }
+            self.mapped = self.span;
+        }
+        self.ops.push(op);
+        self.ops.len() - 1
+    }
+
+    fn constant(&mut self, constant: Constant) -> Konst {
+        if let Some(i) = self.consts.iter().position(|c| *c == constant) {
+            return Konst(i as u16);
+        }
+        self.consts.push(constant);
+        Konst(self.consts.len() as u16 - 1)
+    }
+
+    fn site(&mut self, span: SpanId) -> Site {
+        let location = self.c.location(span, &self.f.name);
+        self.sites.push(location);
+        Site(self.sites.len() as u16 - 1)
+    }
+
+    /// A jump whose target is set later with `patch`.
+    fn jump(&mut self, op: Op) -> usize {
+        self.push(op)
+    }
+
+    fn patch(&mut self, at: usize) {
+        let target = self.ops.len();
+        self.ops[at].set_jump(Off(target as i32 - at as i32 - 1));
+    }
+
+    fn jump_to(&mut self, target: usize) {
+        let at = self.ops.len();
+        self.push(Op::Jump {
+            off: Off(target as i32 - at as i32 - 1),
+        });
+    }
+
+    // ---- statements ----
+
+    fn block(&mut self, block: &Block) {
+        for stmt in &block.stmts {
+            let mark = self.next;
+            self.stmt(stmt);
+            self.next = mark;
+        }
+    }
+
+    fn stmt(&mut self, stmt: &Stmt) {
+        match stmt {
+            Stmt::Let(local, value) | Stmt::Assign(Place::Local(local), value) => {
+                let d = self.reg(*local);
+                self.expr_into(value, d);
+            }
+            Stmt::Assign(place, value) => {
+                let keys = self.keys(place);
+                let v = self.temp();
+                self.expr_into(value, v);
+                self.store(place, &keys, v);
+            }
+            Stmt::Expr(value) => {
+                let t = self.temp();
+                self.expr_into(value, t);
+            }
+            // `if (done) { break }`, and a `while` loop's test (`break`
+            // unless the condition holds): one jump out of the loop.
+            Stmt::If(cond, then, otherwise)
+                if !self.loops.is_empty()
+                    && ((otherwise.stmts.is_empty()
+                        && matches!(then.stmts[..], [Stmt::Break]))
+                        || (then.stmts.is_empty()
+                            && matches!(otherwise.stmts[..], [Stmt::Break]))) =>
+            {
+                let r = self.operand(cond);
+                let jump = if then.stmts.is_empty() {
+                    Op::JumpIfFalse { r, off: Off(0) }
+                } else {
+                    Op::JumpIfTrue { r, off: Off(0) }
+                };
+                let at = self.jump(jump);
+                if let Some(labels) = self.loops.last_mut() {
+                    labels.breaks.push(at);
+                }
+            }
+            Stmt::If(cond, then, otherwise) => {
+                let r = self.operand(cond);
+                let to_else = self.jump(Op::JumpIfFalse { r, off: Off(0) });
+                self.block(then);
+                if otherwise.stmts.is_empty() {
+                    self.patch(to_else);
+                } else {
+                    let to_end = self.jump(Op::Jump { off: Off(0) });
+                    self.patch(to_else);
+                    self.block(otherwise);
+                    self.patch(to_end);
+                }
+            }
+            Stmt::Loop(body) => {
+                let head = self.ops.len();
+                self.loops.push(LoopLabels {
+                    head,
+                    breaks: Vec::new(),
+                });
+                self.block(body);
+                self.jump_to(head);
+                let labels = self.loops.pop().expect("pushed above");
+                for at in labels.breaks {
+                    self.patch(at);
+                }
+            }
+            Stmt::Break => {
+                let at = self.jump(Op::Jump { off: Off(0) });
+                if let Some(labels) = self.loops.last_mut() {
+                    labels.breaks.push(at);
+                }
+            }
+            Stmt::Continue => {
+                if let Some(head) = self.loops.last().map(|l| l.head) {
+                    self.jump_to(head);
+                }
+            }
+            Stmt::Return(Some(value)) => {
+                let r = self.temp();
+                self.expr_into(value, r);
+                self.push(Op::Return { r });
+            }
+            Stmt::Return(None) => {
+                self.push(Op::ReturnNull {});
+            }
+        }
+    }
+
+    /// A place's index keys, evaluated from the root outwards.
+    fn keys(&mut self, place: &Place) -> Vec<Reg> {
+        keys(place)
+            .into_iter()
+            .map(|key| self.operand(key))
+            .collect()
+    }
+
+    /// Writes `v` into a place within a local: take the containers on
+    /// the way down (so each is unique), set the innermost part, and put
+    /// them back on the way up.
+    fn store(&mut self, place: &Place, keys: &[Reg], v: Reg) {
+        let mut steps = Vec::new();
+        let mut current = place;
+        let mut key_index = keys.len();
+        loop {
+            match current {
+                Place::Local(_) => break,
+                Place::Field(base, field) => {
+                    steps.push(Step::Field(field.clone()));
+                    current = base;
+                }
+                Place::Index(base, _) => {
+                    key_index -= 1;
+                    steps.push(Step::Index(keys[key_index]));
+                    current = base;
+                }
+            }
+        }
+        steps.reverse();
+        let root = self.reg(root(place));
+        if steps.is_empty() {
+            self.push(Op::Move { d: root, a: v });
+            return;
+        }
+        let mut containers = vec![root];
+        for step in &steps[..steps.len() - 1] {
+            let from = *containers.last().expect("the root");
+            let d = self.temp();
+            let op = match step {
+                Step::Field(field) => self.take_field(d, from, field),
+                Step::Index(k) => Op::IndexTake { d, a: from, k: *k },
+            };
+            self.push(op);
+            containers.push(d);
+        }
+        let mut value = v;
+        for (step, &container) in steps.iter().zip(&containers).rev() {
+            let op = match step {
+                Step::Field(field) => self.set_field(container, field, value),
+                Step::Index(k) => Op::IndexSet {
+                    a: container,
+                    k: *k,
+                    v: value,
+                },
+            };
+            self.push(op);
+            value = container;
+        }
+    }
+
+    fn take_field(&mut self, d: Reg, a: Reg, field: &FieldRef) -> Op {
+        match tuple_index(field) {
+            Some(index) => {
+                let k = self.temp();
+                self.push(Op::LoadInt { d: k, value: index });
+                Op::IndexTake { d, a, k }
+            }
+            None => Op::TakeField {
+                d,
+                a,
+                f: self.c.field(&field.name),
+                h: hint(field),
+            },
+        }
+    }
+
+    fn set_field(&mut self, a: Reg, field: &FieldRef, v: Reg) -> Op {
+        match tuple_index(field) {
+            Some(index) => {
+                let k = self.temp();
+                self.push(Op::LoadInt { d: k, value: index });
+                Op::IndexSet { a, k, v }
+            }
+            None => Op::SetField {
+                a,
+                f: self.c.field(&field.name),
+                h: hint(field),
+                v,
+            },
+        }
+    }
+
+    // ---- expressions ----
+
+    /// The register holding an expression's value: a local's own
+    /// register, or a temporary it's computed into.
+    fn operand(&mut self, expr: &Expr) -> Reg {
+        if let ExprKind::Local(local) = expr.kind {
+            return self.reg(local);
+        }
+        let t = self.temp();
+        self.expr_into(expr, t);
+        t
+    }
+
+    /// Arguments in a fresh window of at least `min` registers.
+    fn window(&mut self, args: &[Expr], min: u16) -> Reg {
+        let base = self.temps((args.len() as u16).max(min));
+        for (i, arg) in args.iter().enumerate() {
+            self.expr_into(arg, Reg(base.0 + i as u16));
+        }
+        base
+    }
+
+    fn result(&mut self, base: Reg, d: Reg) {
+        if base != d {
+            self.push(Op::Move { d, a: base });
+        }
+    }
+
+    fn expr_into(&mut self, expr: &Expr, d: Reg) {
+        let outer = self.span.replace(expr.span);
+        self.expr(expr, d);
+        self.span = outer;
+    }
+
+    fn expr(&mut self, expr: &Expr, d: Reg) {
+        match &expr.kind {
+            ExprKind::Const(constant) => self.constant_into(constant, expr.ty, d),
+            ExprKind::Null => {
+                self.push(Op::LoadNull { d });
+            }
+            ExprKind::Local(local) => {
+                let a = self.reg(*local);
+                if a != d {
+                    if self.last_uses.contains(&liveness::key(expr)) {
+                        self.push(Op::Move { d, a });
+                    } else {
+                        self.push(Op::Copy { d, a });
+                    }
+                }
+            }
+            ExprKind::Global(global) => {
+                self.push(Op::LoadGlobal {
+                    d,
+                    g: skate_bytecode::GlobalId(global.0),
+                });
+            }
+            ExprKind::Function(function) => {
+                let f = self.c.callee(*function, Vec::new());
+                self.push(Op::MakeClosure { base: d, f });
+            }
+            ExprKind::MakeRecord { tag: decl, fields } => {
+                let t = match decl {
+                    Some(decl) => tag(*decl),
+                    None => self.c.shape(expr.ty),
+                };
+                let base = self.window(fields, 1);
+                self.push(Op::MakeRecord { d, t, base });
+            }
+            ExprKind::GetField(value, field) => {
+                let a = self.operand(value);
+                match tuple_index(field) {
+                    Some(index) => {
+                        let i = self.temp();
+                        self.push(Op::LoadInt { d: i, value: index });
+                        self.push(Op::ArrayElement { d, a, i });
+                    }
+                    None => {
+                        let f = self.c.field(&field.name);
+                        self.push(Op::GetField {
+                            d,
+                            a,
+                            f,
+                            h: hint(field),
+                        });
+                    }
+                }
+            }
+            ExprKind::MakeArray(items) | ExprKind::MakeTuple(items) => {
+                let base = self.window(items, 1);
+                self.push(Op::MakeArray {
+                    d,
+                    base,
+                    count: Count(items.len() as u16),
+                });
+            }
+            ExprKind::Call { callee, args } => {
+                let type_args = args
+                    .iter()
+                    .filter_map(|a| match a.kind {
+                        ExprKind::TypeArg(ty) => Some(self.c.type_desc(ty, self.substitution)),
+                        _ => None,
+                    })
+                    .collect();
+                let f = self.c.callee(*callee, type_args);
+                let base = self.window(args, 1);
+                self.push(Op::Call { base, f });
+                self.result(base, d);
+            }
+            ExprKind::CallMutating {
+                callee,
+                place,
+                args,
+            } => {
+                let f = self.c.callee(*callee, Vec::new());
+                let base = self.temps((args.len() as u16).max(2));
+                // A receiver read from the binding it's written back to
+                // moves, so the callee changes it in place. It's read
+                // last; reading it has no effect of its own.
+                let moved = matches!(place, Place::Local(l)
+                    if matches!(args.first().map(|a| &a.kind), Some(ExprKind::Local(r)) if r == l));
+                for (i, arg) in args.iter().enumerate().skip(usize::from(moved)) {
+                    self.expr_into(arg, Reg(base.0 + i as u16));
+                }
+                if moved && let Place::Local(local) = place {
+                    let a = self.reg(*local);
+                    self.push(Op::Move { d: base, a });
+                }
+                self.push(Op::Call { base, f });
+                let keys = self.keys(place);
+                self.store(place, &keys, Reg(base.0 + 1));
+                self.result(base, d);
+            }
+            ExprKind::CallRequired { requirement, args } => {
+                let base = self.window(args, 1);
+                self.push(Op::CallRequired {
+                    base,
+                    req: RequirementId(requirement.0 as u16),
+                    count: Count(args.len() as u16),
+                });
+                self.result(base, d);
+            }
+            ExprKind::CallHook { hook, args } => {
+                let hook = HookId(self.c.hook(hook));
+                let base = self.window(args, 1);
+                self.push(Op::CallHook {
+                    base,
+                    hook,
+                    count: Count(args.len() as u16),
+                });
+                self.result(base, d);
+            }
+            ExprKind::CallValue { callee, args } => {
+                let c = self.temp();
+                self.expr_into(callee, c);
+                let base = self.window(args, 1);
+                self.push(Op::CallClosure {
+                    c,
+                    base,
+                    count: Count(args.len() as u16),
+                });
+                self.result(base, d);
+            }
+            ExprKind::MakeClosure { function, captures } => {
+                let f = self.c.callee(*function, Vec::new());
+                let base = self.temps(1 + captures.len() as u16);
+                for (i, capture) in captures.iter().enumerate() {
+                    self.expr_into(capture, Reg(base.0 + 1 + i as u16));
+                }
+                self.push(Op::MakeClosure { base, f });
+                self.result(base, d);
+            }
+            ExprKind::PrimOp(op, args) => self.prim_op(*op, args, expr.ty, d),
+            ExprKind::Coerce(value) | ExprKind::Downcast(value) => self.expr_into(value, d),
+            ExprKind::If(cond, then, otherwise) => {
+                let r = self.operand(cond);
+                let to_else = self.jump(Op::JumpIfFalse { r, off: Off(0) });
+                self.expr_into(then, d);
+                let to_end = self.jump(Op::Jump { off: Off(0) });
+                self.patch(to_else);
+                self.expr_into(otherwise, d);
+                self.patch(to_end);
+            }
+            ExprKind::OrElse(value, fallback) => {
+                self.expr_into(value, d);
+                let t = self.temp();
+                self.push(Op::IsNull { d: t, a: d });
+                let to_end = self.jump(Op::JumpIfFalse { r: t, off: Off(0) });
+                self.expr_into(fallback, d);
+                self.patch(to_end);
+            }
+            ExprKind::Block(block, value) => {
+                for stmt in &block.stmts {
+                    self.stmt(stmt);
+                }
+                self.expr_into(value, d);
+            }
+            ExprKind::Panic(message) => {
+                let r = self.operand(message);
+                self.push(Op::Panic { r });
+            }
+            ExprKind::TypeTest(value, test) => {
+                let a = self.operand(value);
+                let op = match test {
+                    Test::Tag(decl) => Op::IsTag {
+                        d,
+                        a,
+                        t: tag(*decl),
+                    },
+                    Test::Null => Op::IsNull { d, a },
+                    Test::Kind(ty) => Op::IsKind {
+                        d,
+                        a,
+                        kind: self.kind(*ty),
+                    },
+                };
+                self.push(op);
+            }
+            ExprKind::MakeOk(value) => {
+                let a = self.operand(value);
+                self.push(Op::MakeOk { d, a });
+            }
+            ExprKind::MakeFailure(value, span) => {
+                let a = self.operand(value);
+                let site = self.site(*span);
+                self.push(Op::MakeFailure { d, a, site });
+            }
+            ExprKind::IsFailure(value) => {
+                let a = self.operand(value);
+                self.push(Op::IsFailure { d, a });
+            }
+            ExprKind::UnwrapOk(value) => {
+                let a = self.operand(value);
+                self.push(Op::UnwrapOk { d, a });
+            }
+            ExprKind::UnwrapFailure(value) => {
+                let a = self.operand(value);
+                self.push(Op::UnwrapFailure { d, a });
+            }
+            ExprKind::Propagate(value, span) => {
+                let r = self.temp();
+                self.expr_into(value, r);
+                let site = self.site(*span);
+                self.push(Op::AppendTrace { r, site });
+                self.push(Op::Return { r });
+            }
+            ExprKind::TypeArg(ty) => {
+                let constant = self.c.constant_type(*ty, self.substitution);
+                let k = self.constant(constant);
+                self.push(Op::LoadConst { d, k });
+            }
+            ExprKind::Unreachable | ExprKind::Error => {
+                self.push(Op::Unreachable {});
+            }
+        }
+    }
+
+    fn constant_into(&mut self, constant: &Const, ty: TypeId, d: Reg) {
+        let num = self.num(ty);
+        match constant {
+            Const::Bool(value) => {
+                self.push(Op::LoadBool { d, value: *value });
+            }
+            Const::String(text) => {
+                let k = self.constant(Constant::Str(text.clone()));
+                self.push(Op::LoadConst { d, k });
+            }
+            Const::Int {
+                negative,
+                magnitude,
+            } => {
+                let value = if *negative {
+                    -(*magnitude as i128)
+                } else {
+                    *magnitude as i128
+                };
+                let constant = match num {
+                    Num::F64 | Num::Width(Width::F32 | Width::F64) => Constant::Float(value as f64),
+                    Num::Dec | Num::Width(Width::Decimal) => {
+                        let text = value.to_string();
+                        Constant::Decimal(DecimalBits::parse(&text).expect("checked range"))
+                    }
+                    Num::Width(Width::S128 | Width::U128) => Constant::Wide(value),
+                    _ => match i32::try_from(value) {
+                        Ok(small) => {
+                            self.push(Op::LoadInt { d, value: small });
+                            return;
+                        }
+                        Err(_) => match i64::try_from(value) {
+                            Ok(v) => Constant::Int(v),
+                            // A `u64` past `i64::MAX`, as bits.
+                            Err(_) => Constant::Int(value as u64 as i64),
+                        },
+                    },
+                };
+                let k = self.constant(constant);
+                self.push(Op::LoadConst { d, k });
+            }
+            Const::Fraction(text) => {
+                let constant = match num {
+                    Num::F64 | Num::Width(Width::F32 | Width::F64) => {
+                        Constant::Float(text.parse().unwrap_or(f64::NAN))
+                    }
+                    _ => Constant::Decimal(DecimalBits::parse(text).expect("checked range")),
+                };
+                let k = self.constant(constant);
+                self.push(Op::LoadConst { d, k });
+            }
+        }
+    }
+
+    fn prim_op(&mut self, op: PrimOp, args: &[Expr], ty: TypeId, d: Reg) {
+        match op {
+            PrimOp::And | PrimOp::Or => {
+                self.expr_into(&args[0], d);
+                let jump = if op == PrimOp::And {
+                    Op::JumpIfFalse { r: d, off: Off(0) }
+                } else {
+                    Op::JumpIfTrue { r: d, off: Off(0) }
+                };
+                let to_end = self.jump(jump);
+                self.expr_into(&args[1], d);
+                self.patch(to_end);
+                return;
+            }
+            PrimOp::Iterate
+            | PrimOp::IteratorDone
+            | PrimOp::IteratorNext
+            | PrimOp::MapFromRecord
+            | PrimOp::MapFromPairs
+            | PrimOp::SetFrom => {
+                let name = match op {
+                    PrimOp::Iterate => "iterate",
+                    PrimOp::IteratorDone => "iterator_done",
+                    PrimOp::IteratorNext => "iterator_next",
+                    PrimOp::MapFromRecord => "map_from_record",
+                    PrimOp::MapFromPairs => "map_from_pairs",
+                    _ => "set_from",
+                };
+                let n = skate_bytecode::NativeId(self.c.native(name));
+                let base = self.window(args, 1);
+                self.push(Op::CallNative {
+                    base,
+                    n,
+                    count: Count(args.len() as u16),
+                });
+                self.result(base, d);
+                return;
+            }
+            _ => {}
+        }
+        let operands: Vec<Reg> = args.iter().map(|a| self.operand(a)).collect();
+        let num = args.first().map_or(Num::Other, |a| self.num(a.ty));
+        let (a, b) = (operands[0], operands.get(1).copied().unwrap_or(operands[0]));
+        let op = match op {
+            PrimOp::Add
+            | PrimOp::Subtract
+            | PrimOp::Multiply
+            | PrimOp::Divide
+            | PrimOp::Remainder => arithmetic(op, num, d, a, b),
+            PrimOp::Negate => match num {
+                Num::S64 => Op::NegS64 { d, a },
+                Num::F64 => Op::NegF64 { d, a },
+                Num::Dec => Op::NegDec { d, a },
+                Num::Width(w) => Op::NegW { d, a, w },
+                _ => Op::Unreachable {},
+            },
+            PrimOp::Less | PrimOp::LessEqual | PrimOp::Greater | PrimOp::GreaterEqual => {
+                let cmp = match op {
+                    PrimOp::Less => CmpOp::Lt,
+                    PrimOp::LessEqual => CmpOp::Le,
+                    PrimOp::Greater => CmpOp::Gt,
+                    _ => CmpOp::Ge,
+                };
+                compare(cmp, num, d, a, b)
+            }
+            PrimOp::Equal => Op::Eq { d, a, b },
+            PrimOp::NotEqual => Op::Ne { d, a, b },
+            PrimOp::Length => Op::ArrayLen { d, a },
+            PrimOp::Element => Op::ArrayElement { d, a, i: b },
+            PrimOp::Get => Op::IndexGet { d, a, k: b },
+            PrimOp::Convert => {
+                let target = match self.c.types.kind(ty) {
+                    TypeKind::Result(value, _) => *value,
+                    _ => ty,
+                };
+                match (self.width(args[0].ty), self.width(target)) {
+                    (Some(from), Some(to)) => Op::Convert { d, a, from, to },
+                    _ => Op::Unreachable {},
+                }
+            }
+            _ => Op::Unreachable {},
+        };
+        self.push(op);
+    }
+
+    // ---- types ----
+
+    fn num(&self, ty: TypeId) -> Num {
+        let types = &self.c.types;
+        let kind = match types.kind(ty) {
+            TypeKind::Union(members) => members
+                .iter()
+                .map(|&m| types.kind(m))
+                .find(|k| !matches!(k, TypeKind::Null))
+                .unwrap_or(&TypeKind::Null),
+            kind => kind,
+        };
+        match kind {
+            TypeKind::Int(skate_semantics::types::IntKind::S64) => Num::S64,
+            TypeKind::Int(k) => Num::Width(int_width(*k)),
+            TypeKind::Float(skate_semantics::types::FloatKind::F64) => Num::F64,
+            TypeKind::Float(k) => Num::Width(float_width(*k)),
+            TypeKind::Decimal => Num::Dec,
+            TypeKind::Literal(Lit::Int { .. }) => Num::S64,
+            TypeKind::Text(_) | TypeKind::Literal(Lit::String(_)) => Num::Str,
+            _ => Num::Other,
+        }
+    }
+
+    fn width(&self, ty: TypeId) -> Option<Width> {
+        match self.num(ty) {
+            Num::S64 => Some(Width::S64),
+            Num::F64 => Some(Width::F64),
+            Num::Dec => Some(Width::Decimal),
+            Num::Width(w) => Some(w),
+            _ => None,
+        }
+    }
+
+    fn kind(&self, ty: TypeId) -> Kind {
+        match self.c.types.kind(ty) {
+            TypeKind::Bool | TypeKind::Literal(Lit::Bool(_)) => Kind::Bool,
+            TypeKind::Int(_) | TypeKind::Literal(Lit::Int { .. }) => Kind::Int,
+            TypeKind::Float(_) => Kind::Float,
+            TypeKind::Decimal => Kind::Decimal,
+            TypeKind::Text(_) | TypeKind::Literal(Lit::String(_)) => Kind::String,
+            TypeKind::Array(_) | TypeKind::Tuple(_) => Kind::Array,
+            TypeKind::Map(..) => Kind::Map,
+            TypeKind::Set(_) => Kind::Set,
+            _ => Kind::Function,
+        }
+    }
+}
+
+/// One step of a place below its root.
+enum Step {
+    Field(FieldRef),
+    Index(Reg),
+}
+
+/// A tuple's item, written as a field named by its position.
+fn tuple_index(field: &FieldRef) -> Option<i32> {
+    field
+        .name
+        .bytes()
+        .all(|b| b.is_ascii_digit())
+        .then(|| field.name.parse().ok())
+        .flatten()
+}
+
+fn hint(field: &FieldRef) -> Hint {
+    Hint(u8::try_from(field.index).unwrap_or(u8::MAX))
+}
+
+fn arithmetic(op: PrimOp, num: Num, d: Reg, a: Reg, b: Reg) -> Op {
+    match (op, num) {
+        (PrimOp::Add, Num::Str) => Op::ConcatStr { d, a, b },
+        (PrimOp::Add, Num::S64) => Op::AddS64 { d, a, b },
+        (PrimOp::Subtract, Num::S64) => Op::SubS64 { d, a, b },
+        (PrimOp::Multiply, Num::S64) => Op::MulS64 { d, a, b },
+        (PrimOp::Divide, Num::S64) => Op::DivS64 { d, a, b },
+        (PrimOp::Remainder, Num::S64) => Op::RemS64 { d, a, b },
+        (PrimOp::Add, Num::F64) => Op::AddF64 { d, a, b },
+        (PrimOp::Subtract, Num::F64) => Op::SubF64 { d, a, b },
+        (PrimOp::Multiply, Num::F64) => Op::MulF64 { d, a, b },
+        (PrimOp::Divide, Num::F64) => Op::DivF64 { d, a, b },
+        (PrimOp::Remainder, Num::F64) => Op::RemF64 { d, a, b },
+        (PrimOp::Add, Num::Dec) => Op::AddDec { d, a, b },
+        (PrimOp::Subtract, Num::Dec) => Op::SubDec { d, a, b },
+        (PrimOp::Multiply, Num::Dec) => Op::MulDec { d, a, b },
+        (PrimOp::Divide, Num::Dec) => Op::DivDec { d, a, b },
+        (PrimOp::Remainder, Num::Dec) => Op::RemDec { d, a, b },
+        (PrimOp::Add, Num::Width(w)) => Op::AddW { d, a, b, w },
+        (PrimOp::Subtract, Num::Width(w)) => Op::SubW { d, a, b, w },
+        (PrimOp::Multiply, Num::Width(w)) => Op::MulW { d, a, b, w },
+        (PrimOp::Divide, Num::Width(w)) => Op::DivW { d, a, b, w },
+        (PrimOp::Remainder, Num::Width(w)) => Op::RemW { d, a, b, w },
+        _ => Op::Unreachable {},
+    }
+}
+
+fn compare(op: CmpOp, num: Num, d: Reg, a: Reg, b: Reg) -> Op {
+    match num {
+        Num::S64 => Op::CmpS64 { d, a, b, op },
+        Num::F64 => Op::CmpF64 { d, a, b, op },
+        Num::Dec => Op::CmpDec { d, a, b, op },
+        Num::Str => Op::CmpStr { d, a, b, op },
+        Num::Width(w) => match op {
+            CmpOp::Lt => Op::LtW { d, a, b, w },
+            CmpOp::Le => Op::LeW { d, a, b, w },
+            CmpOp::Gt => Op::GtW { d, a, b, w },
+            CmpOp::Ge => Op::GeW { d, a, b, w },
+        },
+        Num::Other => Op::Unreachable {},
+    }
+}

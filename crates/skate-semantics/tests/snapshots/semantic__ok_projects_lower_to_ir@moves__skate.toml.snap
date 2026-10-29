@@ -1,0 +1,28 @@
+---
+source: crates/skate-semantics/tests/semantic.rs
+expression: ir
+input_file: corpus/semantic/ok/moves/skate.toml
+---
+fn f13 handOff(items%0: integer[]): integer[] {
+    let kept%1: integer[] = items%0
+    return kept%1
+}
+
+fn f14 keep(items%0: integer[]): integer[] {
+    let kept%1: integer[] = items%0
+    return items%0
+}
+
+fn f15 repeated(word%0: string, times%1: integer): string[] {
+    let mutable out%2: string[] = []: string[]
+    let mutable count%3: integer = 0: integer
+    loop {
+        if less(count%3, times%1) {
+        } else {
+            break
+        }
+        out%2 = [word%0]: string[]
+        count%3 = add(count%3, 1: integer)
+    }
+    return out%2
+}

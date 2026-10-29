@@ -1,0 +1,171 @@
+---
+source: crates/skate-compile/tests/compile.rs
+expression: "skate_bytecode::disassemble_files(&code, &keep)"
+input_file: corpus/semantic/ok/operators/skate.toml
+---
+fn f13 total (src/index.sk8) params=2 captures=0 frame=11
+    ; r0=prices r1=tax r2=sum r3=items r4=index r5=price
+    0  LoadInt r6, 0                        ; 6:34
+    1  MakeRecord r2, Money, r6             ; 6:25
+    2  Move r3, r0                          ; 7:28
+    3  LoadInt r4, 0                        ; 7:5
+    4  ArrayLen r7, r3
+    5  CmpS64 r6, r4, r7, >=
+    6  JumpIfTrue r6, -> 15
+    7  ArrayElement r5, r3, r4
+    8  LoadInt r6, 1
+    9  AddS64 r4, r4, r6
+   10  Move r6, r2                          ; 8:9
+   11  Move r7, r5                          ; 8:16
+   12  Call r6, f22 @add                    ; 8:9
+   13  Move r2, r6
+   14  Jump -> 4
+   15  Copy r7, r2                          ; 10:12
+   16  Move r9, r2                          ; 10:18
+   17  Move r10, r1                         ; 10:24
+   18  Call r9, f30 @multiply               ; 10:18
+   19  Move r8, r9
+   20  Call r7, f22 @add                    ; 10:12
+   21  Move r6, r7
+   22  Return r6
+
+fn f14 refund (src/index.sk8) params=1 captures=0 frame=3
+    ; r0=paid
+    0  Move r2, r0                          ; 13:51
+    1  Call r2, f27 @negate                 ; 13:50
+    2  Move r1, r2
+    3  Return r1
+
+fn f15 triple (src/index.sk8) params=1 captures=0 frame=6
+    ; r0=paid r1=operand r2=operand
+    0  LoadInt r1, 3                        ; 16:50
+    1  Move r2, r0                          ; 16:54
+    2  Move r4, r2
+    3  Move r5, r1                          ; 16:50
+    4  Call r4, f24 @multiply
+    5  Move r3, r4
+    6  Return r3
+
+fn f16 cheaper (src/index.sk8) params=2 captures=0 frame=8
+    ; r0=a r1=b
+    0  Copy r5, r0                          ; 18:59
+    1  Copy r6, r1                          ; 18:64
+    2  Call r5, f28 @compare                ; 18:59
+    3  Move r4, r5
+    4  LoadConst r7, "greater"
+    5  Ne r3, r4, r7
+    6  JumpIfFalse r3, -> 9                 ; 18:58
+    7  Move r2, r0                          ; 18:69
+    8  Jump -> 10                           ; 18:58
+    9  Move r2, r1                          ; 18:73
+   10  Return r2
+
+fn f17 over (src/index.sk8) params=2 captures=0 frame=7
+    ; r0=a r1=limit
+    0  Move r4, r1                          ; 21:61
+    1  Move r5, r0                          ; 21:69
+    2  Call r4, f28 @compare                ; 21:61
+    3  Move r3, r4
+    4  LoadConst r6, "greater"
+    5  Eq r2, r3, r6
+    6  Return r2
+
+fn f18 same (src/index.sk8) params=2 captures=0 frame=3
+    ; r0=a r1=b
+    0  Eq r2, r0, r1                        ; 23:57
+    1  Return r2
+
+fn f19 label (src/index.sk8) params=1 captures=0 frame=1 not_compiled
+    ; r0=price
+    0  Unreachable
+
+fn f20 share (src/index.sk8) params=2 captures=0 frame=5
+    ; r0=part r1=whole
+    0  Move r3, r0                          ; 27:65
+    1  Move r4, r1                          ; 27:72
+    2  Call r3, f25 @divide                 ; 27:65
+    3  Move r2, r3
+    4  Return r2
+
+fn f21 leftover (src/index.sk8) params=1 captures=0 frame=4
+    ; r0=amount
+    0  Move r2, r0                          ; 29:54
+    1  LoadInt r3, 3                        ; 29:63
+    2  Call r2, f26 @remainder              ; 29:54
+    3  Move r1, r2
+    4  Return r1
+
+fn f22 @add (src/lib/money.sk8) params=2 captures=0 frame=6
+    ; r0=left r1=right
+    0  GetField r4, r0, .cents, #0          ; 9:28
+    1  GetField r5, r1, .cents, #0          ; 9:41
+    2  AddS64 r3, r4, r5                    ; 9:28
+    3  MakeRecord r2, Money, r3             ; 9:19
+    4  Return r2
+
+fn f23 @subtract (src/lib/money.sk8) params=2 captures=0 frame=6
+    ; r0=left r1=right
+    0  GetField r4, r0, .cents, #0          ; 13:28
+    1  GetField r5, r1, .cents, #0          ; 13:41
+    2  SubS64 r3, r4, r5                    ; 13:28
+    3  MakeRecord r2, Money, r3             ; 13:19
+    4  Return r2
+
+fn f24 @multiply (src/lib/money.sk8) params=2 captures=0 frame=5
+    ; r0=left r1=times
+    0  GetField r4, r0, .cents, #0          ; 17:28
+    1  MulS64 r3, r4, r1
+    2  MakeRecord r2, Money, r3             ; 17:19
+    3  Return r2
+
+fn f25 @divide (src/lib/money.sk8) params=2 captures=0 frame=7
+    ; r0=left r1=right
+    0  GetField r4, r0, .cents, #0          ; 22:23
+    1  Convert r3, r4, s64, decimal         ; 22:15
+    2  GetField r6, r1, .cents, #0          ; 22:45
+    3  Convert r5, r6, s64, decimal         ; 22:37
+    4  DivDec r2, r3, r5                    ; 22:15
+    5  Return r2
+
+fn f26 @remainder (src/lib/money.sk8) params=2 captures=0 frame=5
+    ; r0=left r1=parts
+    0  GetField r4, r0, .cents, #0          ; 26:28
+    1  RemS64 r3, r4, r1
+    2  MakeRecord r2, Money, r3             ; 26:19
+    3  Return r2
+
+fn f27 @negate (src/lib/money.sk8) params=1 captures=0 frame=4
+    ; r0=value
+    0  GetField r3, r0, .cents, #0          ; 27:68
+    1  NegS64 r2, r3                        ; 27:67
+    2  MakeRecord r1, Money, r2             ; 27:58
+    3  Return r1
+
+fn f28 @compare (src/lib/money.sk8) params=2 captures=0 frame=6
+    ; r0=left r1=right
+    0  GetField r3, r0, .cents, #0          ; 30:9
+    1  GetField r4, r1, .cents, #0          ; 30:22
+    2  CmpS64 r2, r3, r4, <                 ; 30:9
+    3  JumpIfFalse r2, -> 6
+    4  LoadConst r5, "less"                 ; 31:16
+    5  Return r5
+    6  GetField r3, r0, .cents, #0          ; 33:9
+    7  GetField r4, r1, .cents, #0          ; 33:22
+    8  CmpS64 r2, r3, r4, >                 ; 33:9
+    9  JumpIfFalse r2, -> 12
+   10  LoadConst r5, "greater"              ; 34:16
+   11  Return r5
+   12  LoadConst r2, "equal"                ; 36:12
+   13  Return r2
+
+fn f29 @toString (src/lib/money.sk8) params=1 captures=0 frame=1 not_compiled
+    ; r0=self
+    0  Unreachable
+
+fn f30 @multiply (src/lib/rates.sk8) params=2 captures=0 frame=6
+    ; r0=amount r1=rate
+    0  GetField r4, r0, .cents, #0          ; 10:28
+    1  GetField r5, r1, .points, #0         ; 10:43
+    2  MulS64 r3, r4, r5                    ; 10:28
+    3  MakeRecord r2, Money, r3             ; 10:19
+    4  Return r2

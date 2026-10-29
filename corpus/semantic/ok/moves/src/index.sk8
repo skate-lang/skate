@@ -1,0 +1,25 @@
+// Where values move at their last use, and where they're copied.
+
+// `items` isn't used again: it moves.
+export constant handOff = (items: integer[]): integer[] => {
+    constant kept = items;
+    return kept;
+};
+
+// `items` is used again: it's copied.
+export constant keep = (items: integer[]): integer[] => {
+    constant kept = items;
+    return items;
+};
+
+// `word` is read on every pass of the loop: copied each time, and only
+// `out` moves at the end.
+export constant repeated = (word: string, times: integer): string[] => {
+    mutable out: string[] = [];
+    mutable count = 0;
+    while (count < times) {
+        out = [word];
+        count += 1;
+    }
+    return out;
+};

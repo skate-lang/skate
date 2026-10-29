@@ -1,0 +1,169 @@
+---
+source: crates/skate-compile/tests/compile.rs
+expression: "skate_bytecode::disassemble_files(&code, &keep)"
+input_file: corpus/semantic/ok/patterns/skate.toml
+---
+fn f13 route (src/index.sk8) params=1 captures=0 frame=8
+    ; r0=path r1=matched
+    0  Move r1, r0                          ; 13:52
+    1  LoadConst r4, "/"                    ; 13:45
+    2  Eq r3, r1, r4
+    3  JumpIfFalse r3, -> 6
+    4  LoadInt r2, 1                        ; 14:12
+    5  Jump -> 16                           ; 13:45
+    6  LoadConst r6, "/about"
+    7  Eq r5, r1, r6
+    8  JumpIfFalse r5, -> 11
+    9  LoadInt r2, 2                        ; 15:17
+   10  Jump -> 16                           ; 13:45
+   11  LoadBool r7, true
+   12  JumpIfFalse r7, -> 15
+   13  LoadInt r2, 0                        ; 16:13
+   14  Jump -> 16                           ; 13:45
+   15  Unreachable
+   16  Return r2
+
+fn f14 settled (src/index.sk8) params=1 captures=0 frame=8
+    ; r0=status r1=matched
+    0  Move r1, r0                          ; 19:56
+    1  LoadConst r4, "paid"                 ; 19:49
+    2  Eq r3, r1, r4
+    3  JumpIfTrue r3, -> 6
+    4  LoadConst r5, "refunded"
+    5  Eq r3, r1, r5
+    6  JumpIfFalse r3, -> 9
+    7  LoadBool r2, true                    ; 20:28
+    8  Jump -> 15                           ; 19:49
+    9  LoadConst r7, "pending"
+   10  Eq r6, r1, r7
+   11  JumpIfFalse r6, -> 14
+   12  LoadBool r2, false                   ; 21:18
+   13  Jump -> 15                           ; 19:49
+   14  Unreachable
+   15  Return r2
+
+fn f15 describe (src/index.sk8) params=1 captures=0 frame=6
+    ; r0=payment r1=matched r2=card
+    0  Move r1, r0                          ; 24:58
+    1  IsTag r4, r1, Card                   ; 24:51
+    2  JumpIfFalse r4, -> 6
+    3  Move r2, r1
+    4  GetField r3, r2, .lastFour, #0       ; 25:19
+    5  Jump -> 11                           ; 24:51
+    6  IsTag r5, r1, Transfer
+    7  JumpIfFalse r5, -> 10
+    8  LoadConst r3, "transfer"             ; 26:17
+    9  Jump -> 11                           ; 24:51
+   10  Unreachable
+   11  Return r3
+
+fn f16 greet (src/index.sk8) params=1 captures=0 frame=12
+    ; r0=person r1=tested r2=admin r3=tested r4=owner r5=tested
+    0  Copy r1, r0                          ; 30:9
+    1  IsTag r6, r1, Admin
+    2  JumpIfFalse r6, -> 5
+    3  Move r2, r1
+    4  LoadBool r6, true
+    5  JumpIfFalse r6, -> 9
+    6  GetField r7, r2, .level, #1          ; 30:35
+    7  LoadInt r8, 2                        ; 30:49
+    8  CmpS64 r6, r7, r8, >                 ; 30:35
+    9  JumpIfFalse r6, -> 13
+   10  GetField r9, r2, .name, #0           ; 31:16
+   11  Return r9
+   12  Jump -> 27
+   13  Copy r3, r0                          ; 32:16
+   14  IsTag r9, r3, Owner
+   15  JumpIfFalse r9, -> 18
+   16  Move r4, r3
+   17  LoadBool r9, true
+   18  JumpIfFalse r9, -> 22
+   19  GetField r10, r4, .name, #0          ; 33:16
+   20  Return r10
+   21  Jump -> 27
+   22  Move r5, r0                          ; 34:16
+   23  IsNull r10, r5
+   24  JumpIfFalse r10, -> 27
+   25  LoadConst r11, "nobody"              ; 35:16
+   26  Return r11
+   27  LoadConst r6, "someone"              ; 37:12
+   28  Return r6
+
+fn f17 staff (src/index.sk8) params=1 captures=0 frame=3 not_compiled
+    ; r0=person r1=matched r2=someone
+    0  Unreachable
+
+fn f18 flag (src/index.sk8) params=1 captures=0 frame=7
+    ; r0=on r1=matched
+    0  Move r1, r0                          ; 45:49
+    1  LoadBool r4, true                    ; 45:42
+    2  Eq r3, r1, r4
+    3  JumpIfFalse r3, -> 6
+    4  LoadConst r2, "on"                   ; 46:13
+    5  Jump -> 12                           ; 45:42
+    6  LoadBool r6, false
+    7  Eq r5, r1, r6
+    8  JumpIfFalse r5, -> 11
+    9  LoadConst r2, "off"                  ; 47:14
+   10  Jump -> 12                           ; 45:42
+   11  Unreachable
+   12  Return r2
+
+fn f19 optional (src/index.sk8) params=1 captures=0 frame=5
+    ; r0=name r1=matched
+    0  Move r1, r0                          ; 50:61
+    1  IsNull r3, r1                        ; 50:54
+    2  JumpIfFalse r3, -> 5
+    3  LoadConst r2, "anonymous"            ; 51:13
+    4  Jump -> 10                           ; 50:54
+    5  LoadBool r4, true
+    6  JumpIfFalse r4, -> 9
+    7  LoadConst r2, "named"                ; 52:13
+    8  Jump -> 10                           ; 50:54
+    9  Unreachable
+   10  Return r2
+
+fn f20 pages (src/index.sk8) params=1 captures=0 frame=5
+    ; r0=result r1=tested r2=page
+    0  Move r1, r0                          ; 56:9
+    1  IsTag r3, r1, Page
+    2  JumpIfFalse r3, -> 5
+    3  Move r2, r1
+    4  LoadBool r3, true
+    5  JumpIfFalse r3, -> 8
+    6  LoadInt r4, 1                        ; 57:16
+    7  Return r4
+    8  LoadInt r3, 0                        ; 59:12
+    9  Return r3
+
+fn f21 kind (src/index.sk8) params=1 captures=0 frame=4
+    ; r0=value r1=tested
+    0  Move r1, r0                          ; 62:52
+    1  IsKind r3, r1, string
+    2  JumpIfFalse r3, -> 5                 ; 62:51
+    3  LoadConst r2, "text"                 ; 62:71
+    4  Jump -> 6                            ; 62:51
+    5  LoadConst r2, "none"                 ; 62:80
+    6  Return r2
+
+fn f22 statements (src/index.sk8) params=1 captures=0 frame=6
+    ; r0=status r1=total r2=matched
+    0  LoadInt r1, 0                        ; 65:21
+    1  Move r2, r0                          ; 66:12
+    2  LoadConst r4, "paid"                 ; 66:5
+    3  Eq r3, r2, r4
+    4  JumpIfFalse r3, -> 7
+    5  LoadInt r1, 1                        ; 68:21
+    6  Jump -> 10
+    7  LoadBool r5, true                    ; 66:5
+    8  JumpIfFalse r5, -> 10
+    9  LoadInt r1, 2                        ; 71:21
+   10  Move r3, r1                          ; 74:12
+   11  Return r3
+
+fn f23 main (src/index.sk8) params=2 captures=0 frame=4
+    ; r0=request r1=output r2=code
+    0  GetField r3, r0, .path, #1           ; 78:27
+    1  Call r3, f13 route                   ; 78:21
+    2  Move r2, r3
+    3  ReturnNull

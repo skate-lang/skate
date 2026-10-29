@@ -1,1 +1,451 @@
-//! Compiles checked syntax trees to bytecode.
+//! Compiles the checked IR to bytecode.
+//!
+//! [`compile`] takes an analysed program and produces [`Code`]: every
+//! function lowered to instructions, and the tables they use (record
+//! layouts, field names, constants, trace sites, dispatch tables).
+//!
+//! Generic bodies stay polymorphic: they run on tagged values. Only
+//! functions with explicit type parameters (`$Row: type`) are
+//! instantiated, once per list of types they're called with, so a type
+//! built from a parameter (`$Row[]`) is a constant in each instance. The
+//! instances are found from the roots (every function without type
+//! parameters) through a worklist.
+
+mod emit;
+mod liveness;
+
+use std::collections::HashMap;
+
+use skate_bytecode::{
+    Code, Constant, Dispatch, FieldId, Function, FunctionId, Global, HookTable, KnownErrors,
+    Layout, Location, Tag, TypeDesc, Width,
+};
+use skate_diagnostics::FileId;
+use skate_semantics::ir::{self, Module};
+use skate_semantics::types::{FloatKind, IntKind, Lit, TypeDeclId, TypeId, TypeKind, Types};
+use skate_semantics::{Analysis, DefKind, Program};
+
+/// How to compile.
+#[derive(Debug, Clone)]
+pub struct Options {
+    /// Move a local into another register at its last use instead of
+    /// copying it, so a value changed in a loop stays unique. Off only to
+    /// measure what it does, or to rule it out when chasing a bug.
+    pub moves: bool,
+}
+
+impl Default for Options {
+    fn default() -> Self {
+        Options { moves: true }
+    }
+}
+
+/// Compiles an analysed program. The analysis must have no errors: a
+/// function the checker poisoned compiles to a single `Unreachable`.
+pub fn compile(program: &Program, analysis: &Analysis, options: &Options) -> Code {
+    let mut compiler = Compiler {
+        program,
+        analysis,
+        module: &analysis.module,
+        types: analysis.types.clone(),
+        options: options.clone(),
+        code: Code::default(),
+        files: HashMap::new(),
+        field_ids: HashMap::new(),
+        shapes: HashMap::new(),
+        natives: HashMap::new(),
+        hook_ids: HashMap::new(),
+        ids: HashMap::new(),
+        instances: HashMap::new(),
+        worklist: Vec::new(),
+    };
+    compiler.run();
+    compiler.code
+}
+
+/// The types an instance's type parameters stand for.
+pub(crate) type Substitution = HashMap<skate_semantics::types::TypeParamId, TypeDesc>;
+
+pub(crate) struct Compiler<'a> {
+    program: &'a Program,
+    analysis: &'a Analysis,
+    module: &'a Module,
+    /// A copy, so field types can be substituted.
+    types: Types,
+    options: Options,
+    code: Code,
+    files: HashMap<FileId, u32>,
+    field_ids: HashMap<String, FieldId>,
+    /// Anonymous shapes by their field names (sorted).
+    shapes: HashMap<Vec<String>, Tag>,
+    natives: HashMap<String, u16>,
+    hook_ids: HashMap<String, u16>,
+    /// Functions without type parameters: compiled once.
+    ids: HashMap<ir::FunctionId, FunctionId>,
+    /// Instances of functions with type parameters, by the types.
+    instances: HashMap<(ir::FunctionId, Vec<TypeDesc>), FunctionId>,
+    worklist: Vec<(ir::FunctionId, Substitution, FunctionId)>,
+}
+
+impl<'a> Compiler<'a> {
+    fn run(&mut self) {
+        self.layouts();
+        self.code.errors = KnownErrors {
+            out_of_range: self.std_tag("OutOfRange"),
+            missing_key: self.std_tag("MissingKey"),
+            index_out_of_range: self.std_tag("IndexOutOfRange"),
+        };
+        // Ids first, so calls can refer to functions compiled later.
+        let module = self.module;
+        for (i, function) in module.functions.iter().enumerate() {
+            let fid = ir::FunctionId(i as u32);
+            if self.takes_types(function) && !function.native {
+                continue;
+            }
+            let id = self.placeholder(function.name.clone(), function.file);
+            self.ids.insert(fid, id);
+            self.worklist.push((fid, Substitution::new(), id));
+        }
+        for global in &module.globals {
+            let init = self.ids[&global.init];
+            self.code.globals.push(Global {
+                name: global.name.clone(),
+                init,
+            });
+        }
+        let module = self.module;
+        while let Some((fid, substitution, id)) = self.worklist.pop() {
+            let function = &module.functions[fid.0 as usize];
+            let mut compiled = emit::function(self, function, &substitution);
+            // An instance keeps the name with its types.
+            compiled.name = std::mem::take(&mut self.code.functions[id.0 as usize].name);
+            self.code.functions[id.0 as usize] = compiled;
+        }
+        for dispatch in &module.dispatch {
+            let table = dispatch
+                .table
+                .iter()
+                .filter_map(|(decl, f)| Some((tag(*decl), *self.ids.get(f)?)))
+                .collect();
+            self.code.requirements.push(Dispatch {
+                name: dispatch.name.clone(),
+                table,
+            });
+        }
+    }
+
+    /// A function's slot, filled in when it's compiled.
+    fn placeholder(&mut self, name: String, file: FileId) -> FunctionId {
+        let file = self.file(file);
+        let id = FunctionId(self.code.functions.len() as u32);
+        self.code.functions.push(Function {
+            name,
+            file,
+            params: 0,
+            captures: 0,
+            frame_size: 0,
+            mutable_self: false,
+            ops: Vec::new(),
+            source_map: Vec::new(),
+            consts: 0..0,
+            sites: 0..0,
+            native: None,
+            not_compiled: true,
+            register_names: Vec::new(),
+        });
+        id
+    }
+
+    fn takes_types(&self, function: &ir::Function) -> bool {
+        function.params.iter().any(|p| {
+            matches!(
+                self.types.kind(function.locals[p.0 as usize].ty),
+                TypeKind::TypeArg(_)
+            )
+        })
+    }
+
+    /// The compiled function a call reaches: the function itself, or its
+    /// instance for the types passed (found or queued).
+    pub(crate) fn callee(&mut self, fid: ir::FunctionId, type_args: Vec<TypeDesc>) -> FunctionId {
+        if let Some(&id) = self.ids.get(&fid) {
+            return id;
+        }
+        let key = (fid, type_args);
+        if let Some(&id) = self.instances.get(&key) {
+            return id;
+        }
+        let module = self.module;
+        let function = &module.functions[fid.0 as usize];
+        let params: Vec<_> = function
+            .params
+            .iter()
+            .filter_map(
+                |p| match self.types.kind(function.locals[p.0 as usize].ty) {
+                    TypeKind::TypeArg(var) => Some(*var),
+                    _ => None,
+                },
+            )
+            .collect();
+        let shown: Vec<String> = key.1.iter().map(|t| self.describe(t)).collect();
+        let name = format!("{}<{}>", function.name, shown.join(", "));
+        let substitution: Substitution = params.into_iter().zip(key.1.iter().cloned()).collect();
+        let id = self.placeholder(name, function.file);
+        self.instances.insert(key, id);
+        self.worklist.push((fid, substitution, id));
+        id
+    }
+
+    fn describe(&self, ty: &TypeDesc) -> String {
+        match ty {
+            TypeDesc::Record { tag, .. } => self.code.layouts[usize::from(tag.0)].name.clone(),
+            TypeDesc::Array(item) => format!("{}[]", self.describe(item)),
+            TypeDesc::Union(members) => members
+                .iter()
+                .map(|m| self.describe(m))
+                .collect::<Vec<_>>()
+                .join(" | "),
+            TypeDesc::String => "string".to_string(),
+            TypeDesc::Bool => "boolean".to_string(),
+            TypeDesc::Null => "null".to_string(),
+            TypeDesc::Decimal => "decimal".to_string(),
+            TypeDesc::Int(w) | TypeDesc::Float(w) => width_name(*w),
+            other => format!("{other:?}"),
+        }
+    }
+
+    pub(crate) fn file(&mut self, file: FileId) -> u32 {
+        if let Some(&index) = self.files.get(&file) {
+            return index;
+        }
+        let index = self.code.files.len() as u32;
+        self.code
+            .files
+            .push(self.program.files.get(file).name.clone());
+        self.files.insert(file, index);
+        index
+    }
+
+    /// Where a span starts, for trace sites and source maps.
+    pub(crate) fn location(&mut self, span: ir::SpanId, function: &str) -> Location {
+        let (file, range) = self.module.span(span).clone();
+        let position = self.program.files.get(file).position(range.start);
+        Location {
+            file: self.file(file),
+            line: position.line as u32,
+            column: position.column as u32,
+            function: function.to_string(),
+        }
+    }
+
+    pub(crate) fn field(&mut self, name: &str) -> FieldId {
+        if let Some(&id) = self.field_ids.get(name) {
+            return id;
+        }
+        let id = FieldId(self.code.fields.len() as u16);
+        self.code.fields.push(name.to_string());
+        self.field_ids.insert(name.to_string(), id);
+        id
+    }
+
+    pub(crate) fn native(&mut self, name: &str) -> u16 {
+        if let Some(&id) = self.natives.get(name) {
+            return id;
+        }
+        let id = self.code.natives.len() as u16;
+        self.code.natives.push(name.to_string());
+        self.natives.insert(name.to_string(), id);
+        id
+    }
+
+    /// The table a `CallHook` of this name dispatches through.
+    pub(crate) fn hook(&mut self, name: &str) -> u16 {
+        if let Some(&id) = self.hook_ids.get(name) {
+            return id;
+        }
+        let table: Vec<(Tag, FunctionId)> = self
+            .module
+            .operator_hooks
+            .iter()
+            .filter(|h| h.name == name)
+            .filter_map(|h| Some((tag(h.decl), *self.ids.get(&h.function)?)))
+            .collect();
+        let id = self.code.hooks.len() as u16;
+        self.code.hooks.push(HookTable {
+            name: name.to_string(),
+            table,
+        });
+        self.hook_ids.insert(name.to_string(), id);
+        id
+    }
+
+    /// The symbol a `native` standard-library function is found by:
+    /// `@skate.http.Response.json`, `@skate.errors.SimpleError.message`.
+    pub(crate) fn native_symbol(&self, function: &ir::Function) -> String {
+        let module = &self.program.info(function.file).module;
+        let name = match function.def.map(|d| self.analysis.def(d)) {
+            Some(def) => match &def.kind {
+                DefKind::SelfFunction { type_name } => format!("{type_name}.{}", def.name),
+                _ => def.name.clone(),
+            },
+            None => function.name.clone(),
+        };
+        format!("{module}.{name}")
+    }
+
+    // ---- types ----
+
+    fn layouts(&mut self) {
+        let decls: Vec<_> = self.types.decls().map(|(id, d)| (id, d.clone())).collect();
+        for (_, decl) in &decls {
+            let fields = decl.fields.iter().map(|f| self.field(&f.name)).collect();
+            self.code.layouts.push(Layout {
+                name: decl.name.clone(),
+                fields,
+                ancestors: decl.ancestors.iter().map(|&a| tag(a)).collect(),
+                field_types: Vec::new(),
+                named: true,
+            });
+        }
+        // Field types refer to other layouts, so they come second.
+        for (id, decl) in &decls {
+            let params: Substitution = decl
+                .params
+                .iter()
+                .enumerate()
+                .map(|(i, &p)| (p, TypeDesc::Param(i as u16)))
+                .collect();
+            let field_types = decl
+                .fields
+                .iter()
+                .map(|f| self.type_desc(f.ty, &params))
+                .collect();
+            self.code.layouts[id.0 as usize].field_types = field_types;
+        }
+    }
+
+    fn std_tag(&self, name: &str) -> Option<Tag> {
+        self.types
+            .decls()
+            .find(|(_, d)| d.name == name && self.program.info(d.file).is_std)
+            .map(|(id, _)| tag(id))
+    }
+
+    /// The layout of an anonymous record type with these fields.
+    pub(crate) fn shape(&mut self, ty: TypeId) -> Tag {
+        let fields = match self.types.kind(ty) {
+            TypeKind::Record(fields) => fields.clone(),
+            _ => Vec::new(),
+        };
+        let names: Vec<String> = fields.iter().map(|f| f.name.clone()).collect();
+        if let Some(&tag) = self.shapes.get(&names) {
+            return tag;
+        }
+        let tag = Tag(self.code.layouts.len() as u16);
+        let field_ids = names.iter().map(|n| self.field(n)).collect();
+        self.code.layouts.push(Layout {
+            name: self.types.display(ty),
+            fields: field_ids,
+            ancestors: vec![tag],
+            field_types: Vec::new(),
+            named: false,
+        });
+        self.shapes.insert(names, tag);
+        let field_types = fields
+            .iter()
+            .map(|f| self.type_desc(f.ty, &Substitution::new()))
+            .collect();
+        self.code.layouts[usize::from(tag.0)].field_types = field_types;
+        tag
+    }
+
+    /// A type as natives see it, with an instance's type parameters
+    /// replaced.
+    pub(crate) fn type_desc(&mut self, ty: TypeId, substitution: &Substitution) -> TypeDesc {
+        match self.types.kind(ty).clone() {
+            TypeKind::Null => TypeDesc::Null,
+            TypeKind::Bool => TypeDesc::Bool,
+            TypeKind::Int(kind) => TypeDesc::Int(int_width(kind)),
+            TypeKind::Float(kind) => TypeDesc::Float(float_width(kind)),
+            TypeKind::Decimal => TypeDesc::Decimal,
+            TypeKind::Text(params) if params == self.types.empty_record => TypeDesc::String,
+            TypeKind::Literal(Lit::String(text)) => TypeDesc::StrLiteral(text),
+            TypeKind::Literal(Lit::Int {
+                negative,
+                magnitude,
+            }) => {
+                let value = magnitude as i128;
+                TypeDesc::IntLiteral(if negative { -value } else { value })
+            }
+            TypeKind::Literal(Lit::Bool(value)) => TypeDesc::BoolLiteral(value),
+            TypeKind::Array(item) => TypeDesc::Array(Box::new(self.type_desc(item, substitution))),
+            TypeKind::Tuple(items) => TypeDesc::Tuple(
+                items
+                    .iter()
+                    .map(|&t| self.type_desc(t, substitution))
+                    .collect(),
+            ),
+            TypeKind::Union(members) => TypeDesc::Union(
+                members
+                    .iter()
+                    .map(|&t| self.type_desc(t, substitution))
+                    .collect(),
+            ),
+            TypeKind::Map(key, value) => TypeDesc::Map(
+                Box::new(self.type_desc(key, substitution)),
+                Box::new(self.type_desc(value, substitution)),
+            ),
+            TypeKind::Set(item) => TypeDesc::Set(Box::new(self.type_desc(item, substitution))),
+            TypeKind::Named(decl, args) => TypeDesc::Record {
+                tag: tag(decl),
+                args: args
+                    .iter()
+                    .map(|&t| self.type_desc(t, substitution))
+                    .collect(),
+            },
+            TypeKind::Record(_) => TypeDesc::Record {
+                tag: self.shape(ty),
+                args: Vec::new(),
+            },
+            TypeKind::Param(param) => match substitution.get(&param) {
+                Some(desc) => desc.clone(),
+                None => TypeDesc::Other(self.types.display(ty)),
+            },
+            _ => TypeDesc::Other(self.types.display(ty)),
+        }
+    }
+
+    pub(crate) fn constant_type(&mut self, ty: TypeId, substitution: &Substitution) -> Constant {
+        Constant::Type(self.type_desc(ty, substitution))
+    }
+}
+
+pub(crate) fn tag(decl: TypeDeclId) -> Tag {
+    Tag(decl.0 as u16)
+}
+
+pub(crate) fn int_width(kind: IntKind) -> Width {
+    match kind {
+        IntKind::S8 => Width::S8,
+        IntKind::S16 => Width::S16,
+        IntKind::S32 => Width::S32,
+        IntKind::S64 => Width::S64,
+        IntKind::S128 => Width::S128,
+        IntKind::U8 => Width::U8,
+        IntKind::U16 => Width::U16,
+        IntKind::U32 => Width::U32,
+        IntKind::U64 => Width::U64,
+        IntKind::U128 => Width::U128,
+    }
+}
+
+pub(crate) fn float_width(kind: FloatKind) -> Width {
+    match kind {
+        FloatKind::F32 => Width::F32,
+        FloatKind::F64 => Width::F64,
+    }
+}
+
+fn width_name(width: Width) -> String {
+    width.name().to_string()
+}
