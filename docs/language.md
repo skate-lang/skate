@@ -104,6 +104,7 @@ constant listUsers = (db: Database): Result<Html, DatabaseError> => {
 ### Unions and absence
 
 - A union is either literals of one primitive kind (`'pending' | 'paid'`) or **named types** (`Circle | Square`). `null` can join any union. Unions are structural; their members stay nominal. Unions of mixed primitive types aren't allowed (**provisional**).
+- **A member every alternative has can be read through the union:** `payment.holder` on `Card | Transfer` when both have a `holder`, field or property. Its type is the union of what each gives, which must itself be a valid union; otherwise test first with `is` or `match`. A member of a value that can be `null` is read with `?.`.
 - **An optional value is `T | null`.** There's no `T?`.
 
 ### Requirements and abstract types

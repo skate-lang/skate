@@ -1,0 +1,10 @@
+// Reading through a union needs every member to have the member, with
+// types that make a union; a value that can be `null` needs `?.`.
+
+type Card = { lastFour: string, holder: string };
+type Transfer = { bank: string, holder: string, reference: integer };
+type Cash = { amount: decimal, reference: string };
+
+constant bank = (payment: Card | Transfer): string => payment.bank;
+constant reference = (payment: Transfer | Cash): string => payment.reference;
+constant holder = (card: Card | null): string => card.holder;

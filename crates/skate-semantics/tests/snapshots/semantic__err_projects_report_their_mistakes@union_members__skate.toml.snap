@@ -1,0 +1,34 @@
+---
+source: crates/skate-semantics/tests/semantic.rs
+expression: "render_human(&analysis.diagnostics, &program.files, false)"
+input_file: corpus/semantic/err/union_members/skate.toml
+---
+error[E0339]: not every member of `Card | Transfer` has `bank`
+  ╭▸ src/index.sk8:8:63
+  │
+8 │ constant bank = (payment: Card | Transfer): string => payment.bank;
+  │                                                               ━━━━ `Card` has no `bank`
+  │
+  ├ note: A field or property can be read through a union only when every member has it.
+  ╰ help: test which it is first, with `is` or `match`, and read `bank` where it's there
+
+error[E0339]: the members of `Transfer | Cash` give `reference` types that can't be mixed
+  ╭▸ src/index.sk8:9:68
+  │
+9 │ constant reference = (payment: Transfer | Cash): string => payment.reference;
+  │                                                                    ━━━━━━━━━ `integer` for some members, `string` for others
+  │
+  ├ note: Read through a union, a member's type is the union of what each member gives, and `integer | string`-style mixes aren't unions Skate has.
+  ╰ help: test which it is first, with `is` or `match`, and read `reference` from each
+
+error[E0338]: `card` might be `null`
+   ╭▸ src/index.sk8:10:50
+   │
+10 │ constant holder = (card: Card | null): string => card.holder;
+   │                                                  ━━━━ can be `null`
+   │
+   ╰ note: Reading a member of `null` has no answer. `?.` reads it when the value isn't `null`, and gives `null` when it is.
+help: read it with `?.`
+   ╭╴
+10 │ constant holder = (card: Card | null): string => card?.holder;
+   ╰╴                                                     +

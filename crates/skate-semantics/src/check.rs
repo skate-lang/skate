@@ -2425,6 +2425,9 @@ impl Checker<'_> {
                     self.check_visible(&name_node, def);
                     return self.property_read(node, &base, value, def, nullable, base_ty);
                 }
+                None if self.sig.types.members(base_ty).len() > 1 => {
+                    return self.union_read(node, &base, &name_node, value, nullable, base_ty);
+                }
                 Some(_) => {
                     let file = self.file();
                     self.analysis

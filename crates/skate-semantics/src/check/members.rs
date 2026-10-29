@@ -151,8 +151,229 @@ impl Checker<'_> {
         nullable: bool,
         present_ty: TypeId,
     ) -> Expr {
+        let base = base.clone();
+        self.null_safe(
+            node,
+            value,
+            nullable,
+            present_ty,
+            move |checker, present| {
+                checker.call_with(node, def, Some((present, base, None)), &[], None)
+            },
+        )
+    }
+
+    /// `value.name` where `value` is of a union: each member's field or
+    /// property of that name, which every member must have.
+    pub(super) fn union_read(
+        &mut self,
+        node: &SyntaxNode,
+        base: &SyntaxNode,
+        name_node: &SyntaxNode,
+        value: Expr,
+        nullable: bool,
+        union_ty: TypeId,
+    ) -> Expr {
+        let name = name_text(name_node);
+        let members = self.sig.types.members(union_ty);
+        let mut reads = Vec::new();
+        let mut missing = Vec::new();
+        for &member in &members {
+            let field =
+                self.sig.types.fields(member).and_then(|fields| {
+                    fields.into_iter().enumerate().find(|(_, f)| f.name == name)
+                });
+            match field {
+                Some((index, field)) => {
+                    reads.push((member, MemberRead::Field(index as u32, field.ty)))
+                }
+                None => match self.find_self_function(member, &name) {
+                    Some(def) if self.is_property(def) => {
+                        reads.push((member, MemberRead::Property(def)))
+                    }
+                    _ => missing.push(member),
+                },
+            }
+        }
+        let file = self.file();
+        let null = self.sig.types.null;
+        if missing == [null] {
+            let base_text = base.text().to_string();
+            self.analysis.diagnostics.push(errors::maybe_null(
+                file,
+                trimmed_range(base),
+                base_text.trim(),
+                name_range(name_node),
+            ));
+            return self.error_expr(node);
+        }
+        if !missing.is_empty() {
+            let union = self.sig.types.display(union_ty);
+            let lacking: Vec<String> = missing.iter().map(|&m| self.sig.types.display(m)).collect();
+            self.analysis.diagnostics.push(errors::not_on_every_member(
+                file,
+                name_range(name_node),
+                &name,
+                &union,
+                &lacking,
+            ));
+            return self.error_expr(node);
+        }
+        let read_ty = {
+            let mut types = Vec::new();
+            for (_, read) in &reads {
+                types.push(match read {
+                    MemberRead::Field(_, ty) => *ty,
+                    MemberRead::Property(def) => self.property_type(*def),
+                });
+            }
+            self.sig.types.union(types)
+        };
+        // The members' types for it must make a union of their own
+        // (`integer | string` can't be one).
+        if let Some((a, b)) = crate::signatures::union_problem(&self.sig.types, read_ty) {
+            let (a, b) = (self.sig.types.display(a), self.sig.types.display(b));
+            let union = self.sig.types.display(union_ty);
+            self.analysis.diagnostics.push(errors::member_types_differ(
+                file,
+                name_range(name_node),
+                &name,
+                &union,
+                (&a, &b),
+            ));
+            return self.error_expr(node);
+        }
+        let base = base.clone();
+        self.null_safe(node, value, nullable, union_ty, move |checker, present| {
+            checker.member_reads(node, &base, present, &name, &reads, read_ty)
+        })
+    }
+
+    /// Reads `name` from a value of a union, member by member: one field
+    /// read when every member has a field (found by name at run time),
+    /// otherwise a test of the value's type for each member.
+    fn member_reads(
+        &mut self,
+        node: &SyntaxNode,
+        base: &SyntaxNode,
+        value: Expr,
+        name: &str,
+        reads: &[(TypeId, MemberRead)],
+        ty: TypeId,
+    ) -> Expr {
+        let span = value.span;
+        if let Some(MemberRead::Field(index, _)) = reads.first().map(|(_, r)| r)
+            && reads
+                .iter()
+                .all(|(_, r)| matches!(r, MemberRead::Field(..)))
+        {
+            let get = Expr {
+                kind: ExprKind::GetField(
+                    Box::new(value),
+                    FieldRef {
+                        index: *index,
+                        name: name.to_string(),
+                    },
+                ),
+                ty,
+                span,
+            };
+            return self.make(node, get.kind, ty);
+        }
+        let temp = self.new_local("value", value.ty, false);
+        let local = Expr {
+            kind: ExprKind::Local(temp),
+            ty: value.ty,
+            span,
+        };
+        let boolean = self.sig.types.boolean;
+        let mut chain: Option<Expr> = None;
+        for (member, read) in reads.iter().rev() {
+            let present = Expr {
+                kind: ExprKind::Downcast(Box::new(local.clone())),
+                ty: *member,
+                span,
+            };
+            let read = match read {
+                MemberRead::Field(index, field_ty) => Expr {
+                    kind: ExprKind::GetField(
+                        Box::new(present),
+                        FieldRef {
+                            index: *index,
+                            name: name.to_string(),
+                        },
+                    ),
+                    ty: *field_ty,
+                    span,
+                },
+                MemberRead::Property(def) => {
+                    self.call_with(node, *def, Some((present, base.clone(), None)), &[], None)
+                }
+            };
+            let read = if read.ty == ty {
+                read
+            } else {
+                Expr {
+                    kind: ExprKind::Coerce(Box::new(read)),
+                    ty,
+                    span,
+                }
+            };
+            chain = Some(match (chain, self.sig.types.kind(*member).clone()) {
+                (Some(rest), TypeKind::Named(decl, _)) => Expr {
+                    kind: ExprKind::If(
+                        Box::new(Expr {
+                            kind: ExprKind::TypeTest(
+                                Box::new(local.clone()),
+                                crate::ir::Test::Tag(decl),
+                            ),
+                            ty: boolean,
+                            span,
+                        }),
+                        Box::new(read),
+                        Box::new(rest),
+                    ),
+                    ty,
+                    span,
+                },
+                // The last member needs no test; one that isn't a record
+                // type can only be last, being the only one with fields
+                // left to read.
+                _ => read,
+            });
+        }
+        let chain = chain.unwrap_or_else(|| self.error_expr(node));
+        self.make(
+            node,
+            ExprKind::Block(
+                Block {
+                    stmts: vec![Stmt::Let(temp, value)],
+                },
+                Box::new(chain),
+            ),
+            ty,
+        )
+    }
+
+    /// What a property gives.
+    fn property_type(&self, def: DefId) -> TypeId {
+        match self.sig.types.kind(self.sig.functions[&def].ty) {
+            TypeKind::Function(f) => f.ret,
+            _ => self.sig.types.error,
+        }
+    }
+
+    /// A read from `value`, or `null` when `value?.…` reads from `null`.
+    pub(super) fn null_safe(
+        &mut self,
+        node: &SyntaxNode,
+        value: Expr,
+        nullable: bool,
+        present_ty: TypeId,
+        read: impl FnOnce(&mut Self, Expr) -> Expr,
+    ) -> Expr {
         if !nullable {
-            return self.call_with(node, def, Some((value, base.clone(), None)), &[], None);
+            return read(self, value);
         }
         let span = value.span;
         let nullable_ty = value.ty;
@@ -167,7 +388,7 @@ impl Checker<'_> {
             ty: present_ty,
             span,
         };
-        let read = self.call_with(node, def, Some((present, base.clone(), None)), &[], None);
+        let read = read(self, present);
         let ty = self.sig.types.nullable(read.ty);
         let (boolean, null) = (self.sig.types.boolean, self.sig.types.null);
         let is_null = Expr {
@@ -198,13 +419,16 @@ impl Checker<'_> {
             ty,
             span,
         };
-        let block = ExprKind::Block(
-            Block {
-                stmts: vec![Stmt::Let(temp, value)],
-            },
-            Box::new(choose),
-        );
-        self.make(node, block, ty)
+        self.make(
+            node,
+            ExprKind::Block(
+                Block {
+                    stmts: vec![Stmt::Let(temp, value)],
+                },
+                Box::new(choose),
+            ),
+            ty,
+        )
     }
 
     /// The names of the `self` functions callable on a value of this
@@ -782,4 +1006,11 @@ impl Checker<'_> {
             }
         }
     }
+}
+
+/// What reading a name gives for one member of a union.
+enum MemberRead {
+    /// Its field: the position in the member's record, and its type.
+    Field(u32, TypeId),
+    Property(DefId),
 }

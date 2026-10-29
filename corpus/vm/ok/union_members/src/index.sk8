@@ -1,0 +1,35 @@
+// Fields and properties read through a union: every member has them.
+// Fields are found by name at run time; properties by the value's type.
+
+type Person = { name: string };
+type Admin extends Person = { level: integer, id: integer };
+type Owner extends Person = { since: integer, id: integer };
+type Robot = { name: string, model: string };
+
+property title = (self: Admin): string => 'Admin ' + self.name;
+property title = (self: Owner): string => 'Owner ' + self.name;
+property title = (self: Robot): string => 'Robot ' + self.model;
+
+constant names = (people: (Admin | Owner)[]): string[] => people.map((someone) => someone.name);
+constant ids = (people: (Admin | Owner)[]): integer[] => people.map((someone) => someone.id);
+constant titles = (all: (Admin | Owner | Robot)[]): string[] => all.map((member) => member.title);
+constant maybe = (someone: Admin | Owner | null): string | null => someone?.name;
+
+export constant main = (): {
+    names: string[],
+    ids: integer[],
+    titles: string[],
+    present: string | null,
+    absent: string | null,
+} => {
+    constant ada = Admin({ name: 'Ada', level: 3, id: 7 });
+    constant grace = Owner({ name: 'Grace', since: 1952, id: 8 });
+    constant robot = Robot({ name: 'R2', model: 'astromech' });
+    return {
+        names: names([ada, grace]),
+        ids: ids([ada, grace]),
+        titles: titles([ada, grace, robot]),
+        present: maybe(grace),
+        absent: maybe(null),
+    };
+};
