@@ -509,14 +509,23 @@ pub(crate) fn never_null(file: FileId, at: Range<usize>, found: &str) -> Diagnos
         .help("remove `??` and the fallback")
 }
 
-/// E0318: a top-level function missing an annotation.
+/// E0318: a top-level function missing an annotation: a parameter's
+/// type when `param` is given, or else the return type.
 pub(crate) fn needs_annotation(
     file: FileId,
     at: Range<usize>,
-    what: &str,
+    function: &str,
+    param: Option<&str>,
     insert: usize,
 ) -> Diagnostic {
-    Diagnostic::error("E0318", format!("a top-level function needs {what}"))
+    let (message, what) = match param {
+        Some(param) => (
+            format!("`{function}`'s parameter `{param}` needs a type"),
+            "a type",
+        ),
+        None => (format!("`{function}` needs a return type"), "a return type"),
+    };
+    Diagnostic::error("E0318", message)
         .primary(span(file, at), format!("needs {what}"))
         .note("Top-level functions are fully annotated, so each one can be checked and read on its own, and a change inside one never changes the types other files see.")
         .suggest(

@@ -305,10 +305,12 @@ impl Checker<'_> {
             for param in list.children().filter(|c| c.kind() == PARAM) {
                 if !param.children().any(|c| c.kind() == TYPE_ANNOTATION) {
                     let at = trimmed_range(&param);
+                    let param_name = param.text().to_string();
                     self.analysis.diagnostics.push(errors::needs_annotation(
                         file,
                         at.clone(),
-                        "a type for each parameter",
+                        &def.name,
+                        Some(param_name.trim()),
                         at.end,
                     ));
                 }
@@ -318,7 +320,8 @@ impl Checker<'_> {
                 self.analysis.diagnostics.push(errors::needs_annotation(
                     file,
                     trimmed_range(&list),
-                    "a return type",
+                    &def.name,
+                    None,
                     end,
                 ));
             }
