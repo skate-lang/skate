@@ -593,28 +593,28 @@ pub(crate) fn collect(parsed: &[(FileId, Parse)], analysis: &mut Analysis) -> Si
         })
         .map(|(id, def)| (DefId(id as u32), def.file, def.range.clone()))
         .collect();
-    let by_file: HashMap<FileId, &Parse> = parsed.iter().map(|(f, p)| (*f, p)).collect();
+    // Each top-level declaration's lambda, by where the declaration
+    // starts (computed once: trimming a range walks its tokens).
+    let mut lambdas: HashMap<(FileId, usize), SyntaxNode> = HashMap::new();
+    for (file, parse) in parsed {
+        for decl in parse
+            .syntax_node()
+            .children()
+            .filter(|c| c.kind() == BINDING_DECL)
+        {
+            if let Some(lambda) = decl.children().find(|c| c.kind() == LAMBDA_EXPR) {
+                lambdas.insert((*file, trimmed_range(&decl).start), lambda);
+            }
+        }
+    }
     for (def, file, range) in functions {
-        let Some(parse) = by_file.get(&file) else {
-            continue;
-        };
-        let Some(lambda) = declaration_lambda(parse, range) else {
+        let Some(lambda) = lambdas.get(&(file, range.start)).cloned() else {
             continue;
         };
         let signature = signatures.lambda_signature(analysis, file, &lambda);
         signatures.functions.insert(def, signature);
     }
     signatures
-}
-
-/// The lambda a top-level `constant name = (…) => …;` declares.
-fn declaration_lambda(parse: &Parse, range: Range<usize>) -> Option<SyntaxNode> {
-    parse
-        .syntax_node()
-        .children()
-        .find(|c| c.kind() == BINDING_DECL && trimmed_range(c) == range)?
-        .children()
-        .find(|c| c.kind() == LAMBDA_EXPR)
 }
 
 impl Signatures {
