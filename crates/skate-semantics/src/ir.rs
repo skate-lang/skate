@@ -357,7 +357,7 @@ pub enum ExprKind {
     /// A value written in an HTML template's slot, escaped for where the
     /// slot is: a `string`, or for a whole attribute a `boolean` or
     /// `null`. Gives the HTML text.
-    Escape(Box<Expr>, Slot),
+    Escape(Box<Expr>, Box<Slot>),
     /// A place control never reaches: the fallback of an exhaustive
     /// `match`.
     Unreachable,

@@ -5,6 +5,7 @@
 //! functions over the result. `skate serve`, `skate test` and the VM's
 //! tests all go through here.
 
+pub mod json;
 pub mod testing;
 
 use skate_bytecode::Code;
@@ -249,6 +250,11 @@ impl Session<'_> {
                 Err(trap)
             }
         }
+    }
+
+    /// The URLs HTML templates blocked since the last call, to log.
+    pub fn take_blocked_urls(&mut self) -> Vec<skate_vm::BlockedUrl> {
+        self.vm.take_blocked_urls()
     }
 
     /// The VM, for building values to call with.

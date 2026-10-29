@@ -77,6 +77,7 @@ impl Hole {
         Slot {
             context: self.context,
             whole: self.whole.clone(),
+            attribute: self.attribute.clone(),
         }
     }
 }
@@ -86,6 +87,8 @@ impl Hole {
 pub struct Slot {
     pub context: Context,
     pub whole: Option<WholeAttribute>,
+    /// The attribute it's in, as written, for messages.
+    pub attribute: Option<String>,
 }
 
 /// A value to write in a slot: text, or (for an attribute that is there

@@ -20,4 +20,4 @@ pub use trap::{FailureReport, Location, Trap, TrapKind};
 pub use value::{
     Closure, Dec, Failure, Handle, Iter, IterSource, Key, Record, Shared, Value, equal, unshare,
 };
-pub use vm::{Args, Limits, NativeFn, NativeTable, Vm};
+pub use vm::{Args, BlockedUrl, Limits, NativeFn, NativeTable, Vm};

@@ -136,7 +136,7 @@ impl Checker<'_> {
                 let string = self.sig.types.string;
                 let span = text.span;
                 Some(TemplatePart::Value(Expr {
-                    kind: ExprKind::Escape(Box::new(text), slot),
+                    kind: ExprKind::Escape(Box::new(text), Box::new(slot)),
                     ty: string,
                     span,
                 }))

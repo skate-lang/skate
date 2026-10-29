@@ -10,7 +10,7 @@ use skate_cli::{CommonArgs, Format, Output, exit};
 use skate_program::LoadError;
 use skate_program::testing::{FileReport, run_tests};
 use skate_semantics::Project;
-use skate_vm::{Limits, Location, Trap};
+use skate_vm::Limits;
 
 /// Run a project's tests
 ///
@@ -165,36 +165,13 @@ fn json_report(reports: &[FileReport]) -> Json {
                 "tests": report.tests.iter().map(|test| json!({
                     "name": test.name,
                     "passed": test.failure.is_none(),
-                    "failure": test.failure.as_ref().map(trap_json),
+                    "failure": test.failure.as_ref().map(skate_program::json::trap),
                 })).collect::<Vec<_>>(),
-                "stopped": report.stopped.as_ref().map(trap_json),
+                "stopped": report.stopped.as_ref().map(skate_program::json::trap),
             })
         })
         .collect();
     let failed: usize = reports.iter().map(FileReport::failed).sum();
     let total: usize = reports.iter().map(|r| r.tests.len()).sum();
     json!({ "files": files, "passed": total - failed, "failed": failed })
-}
-
-fn trap_json(trap: &Trap) -> Json {
-    json!({
-        "kind": format!("{:?}", trap.kind),
-        "message": trap.message,
-        "stack": trap.stack.iter().map(location_json).collect::<Vec<_>>(),
-        "failure": trap.failure.as_ref().map(|failure| json!({
-            "errorType": failure.error_type,
-            "message": failure.message,
-            "rendered": failure.rendered,
-            "trace": failure.trace.iter().map(location_json).collect::<Vec<_>>(),
-        })),
-    })
-}
-
-fn location_json(location: &Location) -> Json {
-    json!({
-        "file": location.file,
-        "line": location.line,
-        "column": location.column,
-        "function": location.function,
-    })
 }

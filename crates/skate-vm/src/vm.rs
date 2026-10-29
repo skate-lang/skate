@@ -148,6 +148,19 @@ pub struct Vm<'c> {
     /// State the program's host keeps for its natives (a test runner's
     /// results), reached by type.
     host: Option<Box<dyn Any>>,
+    /// URLs an HTML template blocked, for the host to log.
+    blocked: Vec<BlockedUrl>,
+}
+
+/// A value an HTML template wrote as `about:invalid#blocked` because
+/// its URL scheme isn't allowed.
+#[derive(Debug, Clone, PartialEq)]
+pub struct BlockedUrl {
+    pub at: Location,
+    /// The attribute, as written (`href`).
+    pub attribute: String,
+    /// The value's first 64 characters.
+    pub value: String,
 }
 
 impl<'c> Vm<'c> {
@@ -190,6 +203,7 @@ impl<'c> Vm<'c> {
             baseline: 0,
             countdown: CLOCK_EVERY,
             host: None,
+            blocked: Vec::new(),
         }
     }
 
@@ -426,6 +440,25 @@ impl<'c> Vm<'c> {
             .find(|(name, _)| name == type_name)
             .map(|(_, tag)| *tag);
         self.error_record(tag, values)
+    }
+
+    /// The URLs HTML templates blocked since the last call.
+    pub fn take_blocked_urls(&mut self) -> Vec<BlockedUrl> {
+        std::mem::take(&mut self.blocked)
+    }
+
+    #[cold]
+    fn blocked_url(&mut self, slot: SlotId, value: String) {
+        let attribute = self.code.slots[usize::from(slot.0)]
+            .attribute
+            .clone()
+            .unwrap_or_default();
+        let at = self.caller();
+        self.blocked.push(BlockedUrl {
+            at,
+            attribute,
+            value,
+        });
     }
 
     /// Where the running native was called from.
@@ -1068,11 +1101,19 @@ impl<'c> Vm<'c> {
                     let name = self.constant((f.consts.start + u32::from(k.0)) as usize);
                     let value = reg!(v).clone();
                     let markup = matches!(op, Op::TemplateFillMarkup { .. });
-                    template_fill(self.code, &mut reg!(t), name.as_str(), &value, markup);
+                    let blocked =
+                        template_fill(self.code, &mut reg!(t), name.as_str(), &value, markup);
+                    for (slot, value) in blocked {
+                        self.blocked_url(slot, value);
+                    }
                     self.check_memory()?;
                 }
                 Op::Escape { d, a, s } => {
-                    reg!(d) = escape(self.code, &reg!(a), s);
+                    let (escaped, blocked) = escape(self.code, &reg!(a), s);
+                    reg!(d) = escaped;
+                    if let Some(value) = blocked {
+                        self.blocked_url(s, value);
+                    }
                     self.check_memory()?;
                 }
                 Op::TemplateFinish { d, a } => reg!(d) = template_finish(&reg!(a))?,
@@ -1304,36 +1345,48 @@ fn template_append(target: &mut Value, part: &Value) {
     }
 }
 
+/// Fills a template's placeholders; returns the URLs it blocked, by
+/// slot.
 #[inline(never)]
-fn template_fill(code: &Code, target: &mut Value, name: &str, value: &Value, markup: bool) {
+fn template_fill(
+    code: &Code,
+    target: &mut Value,
+    name: &str,
+    value: &Value,
+    markup: bool,
+) -> Vec<(SlotId, String)> {
+    let mut blocked = Vec::new();
     if let Value::Template(template) = target {
         heap::edit(template).fill(name, |slot, out| {
             if markup || slot == SlotId::NONE {
                 out.push_str(value.as_str());
-            } else {
-                write_slot(code, slot, value, out);
+            } else if let Some(value) = write_slot(code, slot, value, out) {
+                blocked.push((slot, value));
             }
         });
     }
+    blocked
 }
 
-/// A value written in an HTML template's slot, escaped for it.
+/// A value written in an HTML template's slot, escaped for it, and the
+/// start of the value if it was a blocked URL.
 #[inline(never)]
-fn escape(code: &Code, value: &Value, slot: SlotId) -> Value {
+fn escape(code: &Code, value: &Value, slot: SlotId) -> (Value, Option<String>) {
     let mut out = String::new();
-    write_slot(code, slot, value, &mut out);
-    Value::str(out)
+    let blocked = write_slot(code, slot, value, &mut out);
+    (Value::str(out), blocked)
 }
 
-fn write_slot(code: &Code, slot: SlotId, value: &Value, out: &mut String) {
+/// Writes a value in a slot. A blocked URL is written as
+/// `about:invalid#blocked`; its first 64 characters come back.
+fn write_slot(code: &Code, slot: SlotId, value: &Value, out: &mut String) -> Option<String> {
     let fill = match value {
         Value::Bool(value) => Fill::Bool(*value),
         Value::Null => Fill::Null,
         other => Fill::Text(other.as_str()),
     };
-    // A blocked URL is written as `about:invalid#blocked`. Logging it
-    // waits for the request log.
-    let _ = code.slots[usize::from(slot.0)].write(fill, out);
+    let allowed = code.slots[usize::from(slot.0)].write(fill, out);
+    (!allowed).then(|| value.as_str().chars().take(64).collect())
 }
 
 #[inline(never)]
