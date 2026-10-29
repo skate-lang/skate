@@ -1138,34 +1138,34 @@ pub(crate) fn cannot_fail(
     }
 }
 
-/// E0514: `try` passing on errors the function doesn't declare.
+/// E0514: `try` passing on errors the function doesn't declare; `text`
+/// is the value `try` is applied to.
 pub(crate) fn errors_not_covered(
     file: FileId,
     at: Range<usize>,
     missing: &[String],
     declared: &str,
     fix: Option<(Range<usize>, String)>,
+    text: &str,
 ) -> Diagnostic {
-    let list = missing
-        .iter()
-        .map(|m| format!("`{m}`"))
-        .collect::<Vec<_>>()
-        .join(", ");
+    let list = listed(missing);
     let diagnostic = Diagnostic::error(
         "E0514",
         format!("`try` would pass on {list}, which this function can't return"),
     )
     .primary(span(file, at), format!("can fail with {list}"))
     .note(format!("`try` passes a failure up only when the function's error type includes it; this one's is `{declared}`."));
+    // The help renders before the suggestion, so it comes first.
+    let add = format!("add {list} to the return type");
+    let handle = format!("handle the failure here: `{text}.catch((error) => …)`");
     match fix {
-        Some((range, text)) => diagnostic.suggest(
-            "add them to the return type",
-            [Edit::replace(span(file, range), text)],
+        Some((range, fixed)) => diagnostic.help(handle).suggest(
+            format!("or {add}"),
+            [Edit::replace(span(file, range), fixed)],
             Applicability::NeedsReview,
         ),
-        None => diagnostic.help("add them to the return type"),
+        None => diagnostic.help(format!("{handle}, or {add}")),
     }
-    .help("or handle them here: `value.catch((error) => …)`")
 }
 
 /// E0515: `try` on a value that isn't a `Result`.

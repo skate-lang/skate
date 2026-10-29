@@ -250,7 +250,7 @@ impl Checker<'_> {
                     .filter(|&m| !self.sig.types.fits(m, declared))
                     .collect();
                 if !missing.is_empty() && !self.sig.types.involves_error(declared) {
-                    self.report_uncovered(node, &missing, declared);
+                    self.report_uncovered(node, operand, &missing, declared);
                 }
             }
             Target::Nowhere(ret) => {
@@ -316,7 +316,13 @@ impl Checker<'_> {
         )
     }
 
-    fn report_uncovered(&mut self, node: &SyntaxNode, missing: &[TypeId], declared: TypeId) {
+    fn report_uncovered(
+        &mut self,
+        node: &SyntaxNode,
+        operand: &SyntaxNode,
+        missing: &[TypeId],
+        declared: TypeId,
+    ) {
         let file = self.file();
         let names: Vec<String> = missing.iter().map(|&m| self.sig.types.display(m)).collect();
         let declared_text = self.sig.types.display(declared);
@@ -351,6 +357,7 @@ impl Checker<'_> {
             &names,
             &declared_text,
             fix,
+            &super::short_text(operand),
         ));
     }
 
