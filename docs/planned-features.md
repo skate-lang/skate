@@ -27,6 +27,9 @@ language as currently designed; this file lists what comes after it.
   (`:id`, `:id(\\d+)`, `*`, `{/:slug}?`): literals the compiler checks
   against the handler's parameters. Where they live (`@skate.http`, or a
   routing file in it) is decided with the pipeline.
+- **JSON that feels native** (a goal): member access on `Json` values
+  (`payload.user?.name`) and inline record types as type arguments
+  (`request.json({ name: string })`), building on `@skate.json`.
 - **Cookies**, designed with sessions, in `@skate.http`: `request.cookies`
   (a `Map`, parsed like `query`), `response.setCookie(name, value, …)` and
   `deleteCookie`, with secure defaults (`HttpOnly`, `Secure`,
