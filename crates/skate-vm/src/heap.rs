@@ -22,7 +22,7 @@ use std::rc::Rc;
 
 use indexmap::{IndexMap, IndexSet};
 
-use crate::value::{Closure, Failure, Key, Record, Value};
+use crate::value::{Closure, Failure, Key, Piece, Record, Template, Value};
 
 thread_local! {
     static USED: Cell<usize> = const { Cell::new(0) };
@@ -134,6 +134,19 @@ impl Footprint for IndexSet<Key> {
         for key in self.drain(..) {
             defer(key.0, out);
         }
+    }
+}
+
+impl Footprint for Template {
+    fn buffers(&self) -> usize {
+        self.pieces.capacity() * size_of::<Piece>()
+            + self
+                .pieces
+                .iter()
+                .map(|piece| match piece {
+                    Piece::Text(text) | Piece::Placeholder(text) => text.capacity(),
+                })
+                .sum::<usize>()
     }
 }
 

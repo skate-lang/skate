@@ -30,12 +30,8 @@ fn ok_projects_have_no_errors() {
 }
 
 /// Functions using something the checker doesn't lower yet, by project
-/// and function: text and `html` templates. Remove each once it lowers.
-const NOT_LOWERED_YET: &[(&str, &str)] = &[
-    ("app", "title"),
-    ("operators", "label"),
-    ("operators", "@toString"),
-];
+/// and function: `html` templates. Remove each once it lowers.
+const NOT_LOWERED_YET: &[(&str, &str)] = &[("app", "title")];
 
 /// A function that lowered with an error but no diagnostic would only fail
 /// when it runs: in a project without errors, none may be poisoned.

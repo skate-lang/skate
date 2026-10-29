@@ -209,6 +209,12 @@ pub enum PrimOp {
     IteratorDone,
     /// An iterator's next item, after `IteratorDone` said there is one.
     IteratorNext,
+    /// A built-in value (a number, `boolean`, `string` or `null`) as text:
+    /// what a template hole shows. `null` shows as nothing.
+    ToText,
+    /// `templates.join(separator)` on text templates with open
+    /// placeholders: one template, the separator between them.
+    TemplateJoin,
 }
 
 impl PrimOp {
@@ -238,6 +244,8 @@ impl PrimOp {
             PrimOp::Iterate => "iterate",
             PrimOp::IteratorDone => "iterator_done",
             PrimOp::IteratorNext => "iterator_next",
+            PrimOp::ToText => "to_text",
+            PrimOp::TemplateJoin => "template_join",
         }
     }
 }
@@ -336,12 +344,29 @@ pub enum ExprKind {
     /// second (`?? fail`, `.catch`): if it failed, its error return
     /// trace starts with the handled failure's.
     ContinueTrace(Box<Expr>, Box<Expr>),
+    /// A text template with open placeholders, in order: its text, the
+    /// values of its holes (each a `string`, or a template whose
+    /// placeholders it takes on) and its placeholders.
+    Template(Vec<TemplatePart>),
+    /// `template.render({ … })`: a template's placeholders filled, each
+    /// with a `string`; a `string`.
+    Render(Box<Expr>, Vec<(String, Expr)>),
     /// A place control never reaches: the fallback of an exhaustive
     /// `match`.
     Unreachable,
     /// Something that wasn't lowered (an error, or a construct of a later
     /// checker stage); its function is poisoned.
     Error,
+}
+
+/// A part of a text template with open placeholders.
+#[derive(Debug, Clone)]
+pub enum TemplatePart {
+    Text(String),
+    /// A `string`, or another template (its placeholders become this
+    /// one's).
+    Value(Expr),
+    Placeholder(String),
 }
 
 /// What a type test checks.
@@ -731,6 +756,33 @@ impl Printer<'_> {
                 self.out.push_str("propagate(");
                 self.expr(value, depth);
                 let _ = write!(self.out, ") @s{}", site.0);
+            }
+            ExprKind::Template(parts) => {
+                self.out.push_str("template(");
+                for (i, part) in parts.iter().enumerate() {
+                    if i > 0 {
+                        self.out.push_str(", ");
+                    }
+                    match part {
+                        TemplatePart::Text(text) => {
+                            let _ = write!(self.out, "{text:?}");
+                        }
+                        TemplatePart::Value(value) => self.expr(value, depth),
+                        TemplatePart::Placeholder(name) => {
+                            let _ = write!(self.out, "${name}");
+                        }
+                    }
+                }
+                self.out.push(')');
+            }
+            ExprKind::Render(template, values) => {
+                self.out.push_str("render(");
+                self.expr(template, depth);
+                for (name, value) in values {
+                    let _ = write!(self.out, ", {name}: ");
+                    self.expr(value, depth);
+                }
+                self.out.push(')');
             }
             ExprKind::ContinueTrace(value, from) => {
                 self.out.push_str("continue_trace(");

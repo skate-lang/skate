@@ -1,0 +1,80 @@
+---
+source: crates/skate-semantics/tests/semantic.rs
+expression: "render_human(&analysis.diagnostics, &program.files, false)"
+input_file: corpus/semantic/err/text_templates/skate.toml
+---
+error[E0600]: a `string[]` can't be shown in a text template
+   ╭▸ src/index.sk8:10:54
+   │
+10 │ constant tags = (items: string[]): string => `tags: {items}`;
+   │                                                      ━━━━━ this is a `string[]`
+   │
+   ├ note: A template hole shows text, numbers, `boolean`s, `null` (as nothing), and record types with a `@toString` hook.
+   ╰ help: join the items into text first: `{items.join(', ')}`
+
+error[E0334]: `Money` can't be shown in a text template
+   ╭▸ src/index.sk8:11:53
+   │
+11 │ constant price = (amount: Money): string => `costs {amount}`;
+   │                                                     ━━━━━━ `Money` has no `@toString`
+   │
+   ├ note: A template turns each hole's value into text. Built-in values know how; a record type says how with a `@toString` hook in its own file.
+   ╰ help: put one of its fields in the hole, or declare `export constant @toString = (self: Money): string => …;` in `Money`'s file
+
+error[E0602]: `render` is missing `name`
+   ╭▸ src/index.sk8:12:50
+   │
+12 │ constant missing = (): string => greeting.render({});
+   │                                                  ━━ the values for the placeholders
+   │
+   ├ note: `render` fills every open placeholder, by name, and nothing else.
+   ╰ help: add `name`: `{ name: … }`
+
+error[E0602]: `render` is given `age`, which the template doesn't have
+   ╭▸ src/index.sk8:13:48
+   │
+13 │ constant extra = (): string => greeting.render({ name: 'Ada', age: 36 });
+   │                                                ━━━━━━━━━━━━━━━━━━━━━━━━ the values for the placeholders
+   │
+   ├ note: `render` fills every open placeholder, by name, and nothing else.
+   ╰ help: remove `age`
+
+error[E0603]: `render` takes a record of the placeholders' values
+   ╭▸ src/index.sk8:14:52
+   │
+14 │ constant notRecord = (): string => greeting.render('Ada');
+   │                                                    ━━━━━ this is a `string`
+   │
+   ├ note: Each open placeholder is filled by the field of the same name.
+   ╰ help: pass a record: `.render({ name: … })`
+
+error[E0304]: expected `integer`, found `string`
+   ╭▸ src/index.sk8:15:51
+   │
+15 │ constant wrongType = (): string => counted.render({ count: 'three' });
+   │                                                   ━━━━━━━━━━━━━━━━━━ this is `string`
+   │
+   ├ note: `{$count}` is declared as a `integer`
+   ├ note: Skate never converts values implicitly: a value is used where its type fits.
+   ╰ help: pass a `integer` here, or change the type that's expected
+
+error[E0601]: the placeholder `{$count}` has two different types
+   ╭▸ src/index.sk8:17:28
+   │
+17 │ constant clash = counted + named;
+   │                            ━━━━━ `{$count}` is a `string` here
+   │
+   ├ note: Templates joined together share placeholders by name, so `{$count}` is one placeholder: here it's both `integer` and `string`.
+   ╰ help: rename one of them, or give both the same type
+
+error[E0604]: this template still has placeholders to fill
+   ╭▸ src/index.sk8:18:37
+   │
+18 │ constant unrendered = (): string => greeting;
+   │                                     ━━━━━━━━ `{$name}` not filled yet
+   │
+   ╰ note: A template with open placeholders becomes text once `render` gives each a value.
+help: fill them with `render`
+   ╭╴
+18 │ constant unrendered = (): string => greeting.render({ name: … });
+   ╰╴                                            ++++++++++++++++++++

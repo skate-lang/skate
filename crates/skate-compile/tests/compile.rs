@@ -86,6 +86,8 @@ fn the_corpus_covers_every_ir_node() {
             ExprKind::UnwrapFailure(_) => "UnwrapFailure",
             ExprKind::Propagate(..) => "Propagate",
             ExprKind::ContinueTrace(..) => "ContinueTrace",
+            ExprKind::Template(_) => "Template",
+            ExprKind::Render(..) => "Render",
             ExprKind::Unreachable => "Unreachable",
             ExprKind::Error => "Error",
         };
@@ -131,6 +133,18 @@ fn the_corpus_covers_every_ir_node() {
                 vec![&**a, &**b]
             }
             ExprKind::If(a, b, c) => vec![&**a, &**b, &**c],
+            ExprKind::Template(parts) => parts
+                .iter()
+                .filter_map(|part| match part {
+                    skate_semantics::ir::TemplatePart::Value(value) => Some(value),
+                    _ => None,
+                })
+                .collect(),
+            ExprKind::Render(template, values) => {
+                let mut all = vec![&**template];
+                all.extend(values.iter().map(|(_, value)| value));
+                all
+            }
             _ => Vec::new(),
         }
     }
@@ -236,6 +250,8 @@ fn the_corpus_covers_every_ir_node() {
         "UnwrapFailure",
         "Propagate",
         "ContinueTrace",
+        "Template",
+        "Render",
         "Unreachable",
         "Let",
         "Assign",

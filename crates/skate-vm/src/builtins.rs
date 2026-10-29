@@ -2,7 +2,7 @@
 //! and building maps and sets by conversion.
 
 use crate::trap::{Trap, TrapKind};
-use crate::value::{IterSource, Key, Value, unshare};
+use crate::value::{IterSource, Key, Piece, Template, Value, unshare};
 use crate::vm::{Args, NativeTable, Vm, iterator, new_map, new_set};
 
 pub(crate) fn register(table: &mut NativeTable) {
@@ -12,6 +12,34 @@ pub(crate) fn register(table: &mut NativeTable) {
     table.register("map_from_record", map_from_record);
     table.register("map_from_pairs", map_from_pairs);
     table.register("set_from", set_from);
+    table.register("template_join", template_join);
+}
+
+/// `templates.join(separator)`: one template, its placeholders all of
+/// theirs.
+fn template_join(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let separator = vm.arg(args, 1).as_str().to_string();
+    let Value::Array(items) = vm.take_arg(args, 0) else {
+        return Err(wrong("joined a value that isn't an array"));
+    };
+    let mut joined = Template::default();
+    for (i, item) in items.iter().enumerate() {
+        if i > 0 {
+            joined.push_text(&separator);
+        }
+        match item {
+            Value::Template(template) => {
+                for piece in &template.pieces {
+                    match piece {
+                        Piece::Text(text) => joined.push_text(text),
+                        placeholder => joined.pieces.push(placeholder.clone()),
+                    }
+                }
+            }
+            text => joined.push_text(text.as_str()),
+        }
+    }
+    Ok(Value::template(joined))
 }
 
 fn wrong(what: &str) -> Trap {

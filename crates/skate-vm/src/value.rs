@@ -51,6 +51,58 @@ pub enum Value {
     /// A type passed as an argument, for natives that decode into it.
     /// (Not counted: from the program's constants.)
     Type(Rc<TypeDesc>),
+    /// A text template with open placeholders. (Without any, a template
+    /// is a `Str`.)
+    Template(Shared<Template>),
+}
+
+/// A text template's parts, in order: text, and placeholders by name.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Hash)]
+pub struct Template {
+    pub pieces: Vec<Piece>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub enum Piece {
+    Text(String),
+    Placeholder(String),
+}
+
+impl Template {
+    /// Adds text, joined to text before it.
+    pub fn push_text(&mut self, text: &str) {
+        if text.is_empty() {
+            return;
+        }
+        match self.pieces.last_mut() {
+            Some(Piece::Text(last)) => last.push_str(text),
+            _ => self.pieces.push(Piece::Text(text.to_string())),
+        }
+    }
+
+    /// Fills the placeholders named `name` with text.
+    pub fn fill(&mut self, name: &str, text: &str) {
+        let pieces = std::mem::take(&mut self.pieces);
+        for piece in pieces {
+            match piece {
+                Piece::Placeholder(n) if n == name => self.push_text(text),
+                Piece::Text(t) => self.push_text(&t),
+                other => self.pieces.push(other),
+            }
+        }
+    }
+
+    /// The text, once no placeholders are left open.
+    pub fn finish(&self) -> Option<String> {
+        let mut out = String::new();
+        for piece in &self.pieces {
+            match piece {
+                Piece::Text(text) => out.push_str(text),
+                Piece::Placeholder(_) => return None,
+            }
+        }
+        Some(out)
+    }
 }
 
 const _: () = assert!(std::mem::size_of::<Value>() == 16);
@@ -231,6 +283,7 @@ fn hash_value<H: Hasher>(value: &Value, state: &mut H) {
     std::mem::discriminant(value).hash(state);
     match value {
         Value::Null | Value::Closure(_) | Value::Iterator(_) | Value::Type(_) => {}
+        Value::Template(template) => template.hash(state),
         Value::Bool(b) => b.hash(state),
         Value::Int(i) => i.hash(state),
         // `0.0 == -0.0`.
@@ -309,6 +362,7 @@ pub fn equal(a: &Value, b: &Value) -> bool {
         (Value::Closure(x), Value::Closure(y)) => Rc::ptr_eq(x, y),
         (Value::Iterator(x), Value::Iterator(y)) => Rc::ptr_eq(x, y),
         (Value::Type(x), Value::Type(y)) => x == y,
+        (Value::Template(x), Value::Template(y)) => ***x == ***y,
         _ => false,
     }
 }
@@ -344,6 +398,10 @@ impl Value {
 
     pub fn closure(function: u32, captures: Vec<Value>) -> Value {
         Value::Closure(shared(Closure { function, captures }))
+    }
+
+    pub fn template(template: Template) -> Value {
+        Value::Template(shared(template))
     }
 
     pub fn failure(error: Value, trace: Vec<u32>) -> Value {

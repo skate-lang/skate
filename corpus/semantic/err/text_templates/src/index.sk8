@@ -1,0 +1,18 @@
+// What templates reject: values that can't be shown, `render` without the
+// right placeholders, one placeholder with two types, and an unrendered
+// template used as text.
+
+type Money = { cents: integer };
+
+constant greeting = `Hello, {$name}!`;
+constant counted: Text<{ count: integer }> = `{$count} items`;
+
+constant tags = (items: string[]): string => `tags: {items}`;
+constant price = (amount: Money): string => `costs {amount}`;
+constant missing = (): string => greeting.render({});
+constant extra = (): string => greeting.render({ name: 'Ada', age: 36 });
+constant notRecord = (): string => greeting.render('Ada');
+constant wrongType = (): string => counted.render({ count: 'three' });
+constant named: Text<{ count: string }> = `{$count} named`;
+constant clash = counted + named;
+constant unrendered = (): string => greeting;

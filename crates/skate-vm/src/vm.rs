@@ -18,7 +18,7 @@ use skate_bytecode::{CmpOp, Code, Constant, Kind, Op, Reg, Width};
 use crate::frozen::FrozenValue;
 use crate::heap;
 use crate::trap::{FailureReport, Location, Trap, TrapKind};
-use crate::value::{Closure, Dec, Failure, IterSource, Key, Shared, Value, equal};
+use crate::value::{Closure, Dec, Failure, IterSource, Key, Piece, Shared, Template, Value, equal};
 
 /// A function implemented in Rust: the standard library's `native`
 /// declarations and the language's own operations.
@@ -995,6 +995,28 @@ impl<'c> Vm<'c> {
                     }
                 }
 
+                Op::ToText { d, a, w } => {
+                    reg!(d) = to_text(&reg!(a), w);
+                    self.check_memory()?;
+                }
+                Op::TemplateNew { d } => reg!(d) = Value::template(Template::default()),
+                Op::TemplateText { d, k } | Op::TemplateSlot { d, k } => {
+                    let name = self.constant((f.consts.start + u32::from(k.0)) as usize);
+                    let slot = matches!(op, Op::TemplateSlot { .. });
+                    template_add(&mut reg!(d), name.as_str(), slot);
+                }
+                Op::TemplateAppend { d, a } => {
+                    let part = reg!(a).clone();
+                    template_append(&mut reg!(d), &part);
+                    self.check_memory()?;
+                }
+                Op::TemplateFill { t, k, v } => {
+                    let name = self.constant((f.consts.start + u32::from(k.0)) as usize);
+                    let text = reg!(v).clone();
+                    template_fill(&mut reg!(t), name.as_str(), text.as_str());
+                    self.check_memory()?;
+                }
+                Op::TemplateFinish { d, a } => reg!(d) = template_finish(&reg!(a))?,
                 Op::MakeOk { d, a } => reg!(d) = Value::ok(reg!(a).clone()),
                 Op::MakeFailure { d, a, site } => {
                     let error = reg!(a).clone();
@@ -1181,6 +1203,63 @@ impl<'c> Vm<'c> {
 #[cold]
 fn cold_field_index(fields: &[skate_bytecode::FieldId], field: u16) -> usize {
     fields.iter().position(|f| f.0 == field).unwrap_or(0)
+}
+
+// Templates' instructions, out of the loop: their locals would otherwise
+// grow `run_loop`'s frame, which natives calling back into Skate nest.
+
+#[inline(never)]
+fn to_text(value: &Value, w: Width) -> Value {
+    Value::str(crate::render::text(value, w))
+}
+
+#[inline(never)]
+fn template_add(target: &mut Value, text: &str, placeholder: bool) {
+    if let Value::Template(template) = target {
+        let mut template = heap::edit(template);
+        if placeholder {
+            template.pieces.push(Piece::Placeholder(text.to_string()));
+        } else {
+            template.push_text(text);
+        }
+    }
+}
+
+#[inline(never)]
+fn template_append(target: &mut Value, part: &Value) {
+    let Value::Template(template) = target else {
+        return;
+    };
+    let mut template = heap::edit(template);
+    match part {
+        Value::Template(other) => {
+            for piece in &other.pieces {
+                match piece {
+                    Piece::Text(text) => template.push_text(text),
+                    placeholder => template.pieces.push(placeholder.clone()),
+                }
+            }
+        }
+        other => template.push_text(other.as_str()),
+    }
+}
+
+#[inline(never)]
+fn template_fill(target: &mut Value, name: &str, text: &str) {
+    if let Value::Template(template) = target {
+        heap::edit(template).fill(name, text);
+    }
+}
+
+#[inline(never)]
+fn template_finish(value: &Value) -> Result<Value, Trap> {
+    let text = match value {
+        Value::Template(template) => template.finish(),
+        Value::Str(text) => Some(text.to_string()),
+        _ => None,
+    };
+    text.map(Value::str)
+        .ok_or_else(|| internal("a template rendered with a placeholder left open"))
 }
 
 #[cold]
@@ -1621,6 +1700,7 @@ fn builtin_hook(name: &str, args: &[Value]) -> Result<Value, Trap> {
             Value::Decimal(d) => Ok(Value::Decimal(Dec::from_decimal(-d.decimal()))),
             _ => Err(internal("`-` on a value without `@negate`")),
         },
+        "@toString" => Ok(Value::str(crate::render::text(a, Width::S64))),
         "@compare" => {
             let ordering = match (a, b) {
                 (Value::Int(x), Value::Int(y)) => x.cmp(y),

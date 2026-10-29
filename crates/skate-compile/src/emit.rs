@@ -14,7 +14,8 @@ use skate_bytecode::{
     Off, Op, Reg, RequirementId, Site, Width,
 };
 use skate_semantics::ir::{
-    self, Block, Const, Expr, ExprKind, FieldRef, LocalId, Place, PrimOp, SpanId, Stmt, Test,
+    self, Block, Const, Expr, ExprKind, FieldRef, LocalId, Place, PrimOp, SpanId, Stmt,
+    TemplatePart, Test,
 };
 use skate_semantics::types::{Lit, TypeId, TypeKind};
 
@@ -708,6 +709,35 @@ impl Emitter<'_, '_> {
                 let a = self.operand(value);
                 self.push(Op::UnwrapFailure { d, a });
             }
+            ExprKind::Template(parts) => {
+                self.push(Op::TemplateNew { d });
+                for part in parts {
+                    match part {
+                        TemplatePart::Text(text) => {
+                            let k = self.constant(Constant::Str(text.clone()));
+                            self.push(Op::TemplateText { d, k });
+                        }
+                        TemplatePart::Value(value) => {
+                            let a = self.operand(value);
+                            self.push(Op::TemplateAppend { d, a });
+                        }
+                        TemplatePart::Placeholder(name) => {
+                            let k = self.constant(Constant::Str(name.clone()));
+                            self.push(Op::TemplateSlot { d, k });
+                        }
+                    }
+                }
+            }
+            ExprKind::Render(template, values) => {
+                let t = self.temp();
+                self.expr_into(template, t);
+                for (name, value) in values {
+                    let v = self.operand(value);
+                    let k = self.constant(Constant::Str(name.clone()));
+                    self.push(Op::TemplateFill { t, k, v });
+                }
+                self.push(Op::TemplateFinish { d, a: t });
+            }
             ExprKind::ContinueTrace(value, from) => {
                 self.expr_into(value, d);
                 let from = self.operand(from);
@@ -804,13 +834,15 @@ impl Emitter<'_, '_> {
             | PrimOp::IteratorNext
             | PrimOp::MapFromRecord
             | PrimOp::MapFromPairs
-            | PrimOp::SetFrom => {
+            | PrimOp::SetFrom
+            | PrimOp::TemplateJoin => {
                 let name = match op {
                     PrimOp::Iterate => "iterate",
                     PrimOp::IteratorDone => "iterator_done",
                     PrimOp::IteratorNext => "iterator_next",
                     PrimOp::MapFromRecord => "map_from_record",
                     PrimOp::MapFromPairs => "map_from_pairs",
+                    PrimOp::TemplateJoin => "template_join",
                     _ => "set_from",
                 };
                 let n = skate_bytecode::NativeId(self.c.native(name));
@@ -834,6 +866,11 @@ impl Emitter<'_, '_> {
             | PrimOp::Multiply
             | PrimOp::Divide
             | PrimOp::Remainder => arithmetic(op, num, d, a, b),
+            PrimOp::ToText => Op::ToText {
+                d,
+                a,
+                w: self.width(args[0].ty).unwrap_or(Width::S64),
+            },
             PrimOp::Negate => match num {
                 Num::S64 => Op::NegS64 { d, a },
                 Num::F64 => Op::NegF64 { d, a },

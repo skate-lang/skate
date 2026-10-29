@@ -29,6 +29,7 @@ mod members;
 mod operators;
 mod patterns;
 mod results;
+mod templates;
 mod type_args;
 use crate::collect::{close_enough, name_range, name_text};
 use crate::ir::{
@@ -1516,7 +1517,8 @@ impl Checker<'_> {
                 span,
             };
         }
-        if !self.bare_value(node, value.ty, expected) {
+        if !self.bare_value(node, value.ty, expected) && !self.unrendered(node, value.ty, expected)
+        {
             self.report_mismatch(node, value.ty, expected);
         }
         Expr {
@@ -2103,6 +2105,16 @@ impl Checker<'_> {
                 error,
             );
         }
+        // `+` on text templates with open placeholders joins them, merging
+        // the placeholders by name.
+        if prim == PrimOp::Add
+            && matches!(types.kind(lt), TypeKind::Text(_))
+            && matches!(types.kind(rt), TypeKind::Text(_))
+            && (self.open_placeholders(lt).is_some() || self.open_placeholders(rt).is_some())
+        {
+            return self.join_templates(node, left_value, right_value, right);
+        }
+        let types = &self.sig.types;
         // An operand that never produces a value (`return`, `panic(…)`):
         // the operation never happens, and that's reported where it is.
         if lt == types.never || rt == types.never {
@@ -2330,6 +2342,9 @@ impl Checker<'_> {
 
     fn template(&mut self, node: &SyntaxNode) -> Expr {
         let labelled = node.children().any(|c| c.kind() == NAME_REF);
+        if !labelled {
+            return self.text_template(node);
+        }
         let parts: Vec<SyntaxNode> = node
             .children()
             .filter(|c| matches!(c.kind(), TEMPLATE_HOLE | TEMPLATE_PLACEHOLDER))

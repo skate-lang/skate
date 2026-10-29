@@ -12,7 +12,9 @@
 
 use std::collections::{BTreeSet, HashSet};
 
-use skate_semantics::ir::{Block, Expr, ExprKind, Function, LocalId, Place, PrimOp, Stmt};
+use skate_semantics::ir::{
+    Block, Expr, ExprKind, Function, LocalId, Place, PrimOp, Stmt, TemplatePart,
+};
 
 type Live = BTreeSet<LocalId>;
 
@@ -227,6 +229,18 @@ pub(crate) fn children(expr: &Expr) -> Vec<&Expr> {
         ExprKind::Panic(message, Some(cause)) => vec![&**message, &**cause],
         ExprKind::If(a, b, c) => vec![&**a, &**b, &**c],
         ExprKind::OrElse(a, b) | ExprKind::ContinueTrace(a, b) => vec![&**a, &**b],
+        ExprKind::Template(parts) => parts
+            .iter()
+            .filter_map(|part| match part {
+                TemplatePart::Value(value) => Some(value),
+                _ => None,
+            })
+            .collect(),
+        ExprKind::Render(template, values) => {
+            let mut all = vec![&**template];
+            all.extend(values.iter().map(|(_, value)| value));
+            all
+        }
         ExprKind::Block(_, value) => vec![&**value],
         _ => Vec::new(),
     }

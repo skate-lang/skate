@@ -1385,3 +1385,118 @@ pub(crate) fn member_types_differ(
         "test which it is first, with `is` or `match`, and read `{name}` from each"
     ))
 }
+
+/// E0600: a value of a type text can't show in a template hole.
+pub(crate) fn not_shown(file: FileId, at: Range<usize>, ty: &str, hint: &str) -> Diagnostic {
+    Diagnostic::error("E0600", format!("a `{ty}` can't be shown in a text template"))
+        .primary(span(file, at), format!("this is a `{ty}`"))
+        .note("A template hole shows text, numbers, `boolean`s, `null` (as nothing), and record types with a `@toString` hook.")
+        .help(hint.to_string())
+}
+
+/// E0601: one placeholder name with two types that don't combine.
+pub(crate) fn placeholder_clash(
+    file: FileId,
+    at: Range<usize>,
+    name: &str,
+    first: &str,
+    second: &str,
+) -> Diagnostic {
+    Diagnostic::error("E0601", format!("the placeholder `{{${name}}}` has two different types"))
+        .primary(span(file, at), format!("`{{${name}}}` is a `{second}` here"))
+        .note(format!("Templates joined together share placeholders by name, so `{{${name}}}` is one placeholder: here it's both `{first}` and `{second}`."))
+        .help("rename one of them, or give both the same type")
+}
+
+/// E0602: `.render` given the wrong placeholder names.
+pub(crate) fn render_keys(
+    file: FileId,
+    at: Range<usize>,
+    missing: &[String],
+    extra: &[String],
+) -> Diagnostic {
+    let list = |names: &[String]| {
+        names
+            .iter()
+            .map(|n| format!("`{n}`"))
+            .collect::<Vec<_>>()
+            .join(", ")
+    };
+    let message = match (missing.is_empty(), extra.is_empty()) {
+        (false, true) => format!("`render` is missing {}", list(missing)),
+        (true, false) => format!(
+            "`render` is given {}, which the template doesn't have",
+            list(extra)
+        ),
+        _ => format!(
+            "`render` is missing {} and given {}",
+            list(missing),
+            list(extra)
+        ),
+    };
+    let mut diagnostic = Diagnostic::error("E0602", message)
+        .primary(span(file, at), "the values for the placeholders")
+        .note("`render` fills every open placeholder, by name, and nothing else.");
+    if !missing.is_empty() {
+        diagnostic = diagnostic.help(format!(
+            "add {}: `{{ {}: … }}`",
+            list(missing),
+            missing.join(": …, ")
+        ));
+    }
+    if !extra.is_empty() {
+        diagnostic = diagnostic.help(format!("remove {}", list(extra)));
+    }
+    diagnostic
+}
+
+/// E0603: `.render` given something that isn't a record of values.
+pub(crate) fn render_needs_record(
+    file: FileId,
+    at: Range<usize>,
+    found: &str,
+    names: &[String],
+) -> Diagnostic {
+    Diagnostic::error(
+        "E0603",
+        "`render` takes a record of the placeholders' values",
+    )
+    .primary(span(file, at), format!("this is a `{found}`"))
+    .note("Each open placeholder is filled by the field of the same name.")
+    .help(format!(
+        "pass a record: `.render({{ {} }})`",
+        names
+            .iter()
+            .map(|n| format!("{n}: …"))
+            .collect::<Vec<_>>()
+            .join(", ")
+    ))
+}
+
+/// E0604: a template with open placeholders used as text.
+pub(crate) fn unrendered(file: FileId, at: Range<usize>, names: &[String]) -> Diagnostic {
+    let placeholders = names
+        .iter()
+        .map(|n| format!("`{{${n}}}`"))
+        .collect::<Vec<_>>()
+        .join(", ");
+    let values = names
+        .iter()
+        .map(|n| format!("{n}: …"))
+        .collect::<Vec<_>>()
+        .join(", ");
+    Diagnostic::error("E0604", "this template still has placeholders to fill")
+        .primary(
+            span(file, at.clone()),
+            format!("{placeholders} not filled yet"),
+        )
+        .note("A template with open placeholders becomes text once `render` gives each a value.")
+        .suggest(
+            "fill them with `render`",
+            [Edit::insert(
+                span(file, at.end..at.end),
+                format!(".render({{ {values} }})"),
+            )],
+            Applicability::NeedsReview,
+        )
+}

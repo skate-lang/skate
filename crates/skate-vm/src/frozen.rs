@@ -9,7 +9,7 @@ use indexmap::{IndexMap, IndexSet};
 use skate_bytecode::TypeDesc;
 
 use crate::trap::{Trap, TrapKind};
-use crate::value::{Dec, Key, Value};
+use crate::value::{Dec, Key, Template, Value};
 
 #[derive(Debug, Clone)]
 pub enum FrozenValue {
@@ -37,6 +37,7 @@ pub enum FrozenValue {
     },
     Ok(Box<FrozenValue>),
     Type(TypeDesc),
+    Template(Template),
 }
 
 impl FrozenValue {
@@ -73,6 +74,7 @@ impl FrozenValue {
             },
             Value::Ok(inner) => FrozenValue::Ok(Box::new(FrozenValue::freeze(inner)?)),
             Value::Type(ty) => FrozenValue::Type((**ty).clone()),
+            Value::Template(template) => FrozenValue::Template((***template).clone()),
             Value::Iterator(_) => {
                 return Err(Trap::new(
                     TrapKind::CantFreeze,
@@ -107,6 +109,7 @@ impl FrozenValue {
             FrozenValue::Failure { error, trace } => Value::failure(error.thaw(), trace.clone()),
             FrozenValue::Ok(inner) => Value::ok(inner.thaw()),
             FrozenValue::Type(ty) => Value::Type(Rc::new(ty.clone())),
+            FrozenValue::Template(template) => Value::template(template.clone()),
         }
     }
 }

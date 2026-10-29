@@ -1,9 +1,29 @@
 //! Values written the way Skate code would write them, for tests,
 //! messages and error keys.
 
-use skate_bytecode::Code;
+use skate_bytecode::{Code, Width};
 
 use crate::value::Value;
+
+/// A built-in value as a text template shows it: text as itself, `null`
+/// as nothing, numbers in their shortest exact form (a `decimal` keeps
+/// its places: `1.50`). `w` is a number's type, for `u64` and `f32`.
+pub fn text(value: &Value, w: Width) -> String {
+    match value {
+        Value::Str(s) => s.to_string(),
+        Value::Null => String::new(),
+        Value::Bool(b) => b.to_string(),
+        Value::Int(i) if w == Width::U64 => (*i as u64).to_string(),
+        Value::Int(i) => i.to_string(),
+        Value::Wide(x) => x.to_string(),
+        Value::Float(f) if w == Width::F32 => (*f as f32).to_string(),
+        Value::Float(f) => f.to_string(),
+        Value::Decimal(d) => d.decimal().to_string(),
+        // The checker lets only built-in values reach here; anything else
+        // shows as Skate would write it rather than not at all.
+        other => format!("{other:?}"),
+    }
+}
 
 pub fn render(code: &Code, value: &Value) -> String {
     let mut out = String::new();
@@ -93,5 +113,19 @@ fn write(code: &Code, value: &Value, out: &mut String) {
         }
         Value::Iterator(_) => out.push_str("<iterator>"),
         Value::Type(_) => out.push_str("<type>"),
+        Value::Template(template) => {
+            out.push('`');
+            for piece in &template.pieces {
+                match piece {
+                    crate::value::Piece::Text(text) => out.push_str(text),
+                    crate::value::Piece::Placeholder(name) => {
+                        out.push_str("{$");
+                        out.push_str(name);
+                        out.push('}');
+                    }
+                }
+            }
+            out.push('`');
+        }
     }
 }

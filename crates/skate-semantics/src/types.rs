@@ -536,6 +536,14 @@ impl Types {
             return true;
         }
         let (sub_kind, sup_kind) = (self.kind(sub).clone(), self.kind(sup).clone());
+        // A shape of hooks only (`{ @toString }`, an open placeholder's
+        // type) asks for what a value can do; where it's used checks it.
+        if let TypeKind::Record(wanted) = &sup_kind
+            && !wanted.is_empty()
+            && wanted.iter().all(Field::is_hook)
+        {
+            return true;
+        }
         match (&sub_kind, &sup_kind) {
             (TypeKind::Error, _) | (_, TypeKind::Error) | (TypeKind::Never, _) => true,
             (TypeKind::Union(members), _) => members.iter().all(|&m| self.fits(m, sup)),
@@ -544,7 +552,20 @@ impl Types {
                 let widened = self.widen_literal(lit);
                 widened == sup
             }
-            (TypeKind::Text(a), TypeKind::Text(b)) => a == b,
+            // The same placeholders, each accepting what the wanted one
+            // is given: `Text<{ name: { @toString } }>` fits
+            // `Text<{ name: string }>`.
+            (TypeKind::Text(a), TypeKind::Text(b)) => {
+                let (Some(have), Some(wanted)) = (self.fields(*a), self.fields(*b)) else {
+                    return false;
+                };
+                have.len() == wanted.len()
+                    && wanted.iter().all(|w| {
+                        have.iter()
+                            .find(|h| h.name == w.name)
+                            .is_some_and(|h| self.fits(w.ty, h.ty))
+                    })
+            }
             (TypeKind::Array(a), TypeKind::Array(b))
             | (TypeKind::Set(a), TypeKind::Set(b))
             | (TypeKind::Iterator(a), TypeKind::Iterator(b)) => self.fits(*a, *b),

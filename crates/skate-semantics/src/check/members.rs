@@ -486,6 +486,22 @@ impl Checker<'_> {
         if name == "catch" && matches!(self.sig.types.kind(receiver_ty), TypeKind::Result(..)) {
             return self.catch_call(node, receiver, args);
         }
+        if name == "render" && self.open_placeholders(receiver_ty).is_some() {
+            return self.render_call(node, receiver, args);
+        }
+        if name == "join"
+            && let TypeKind::Array(item) = *self.sig.types.kind(receiver_ty)
+            && self.open_placeholders(item).is_some()
+            && let [separator] = args
+        {
+            let string = self.sig.types.string;
+            let separator = self.check(separator, string);
+            return self.make(
+                node,
+                ExprKind::PrimOp(PrimOp::TemplateJoin, vec![receiver, separator]),
+                item,
+            );
+        }
         if let TypeKind::Named(decl, _) = *self.sig.types.kind(receiver_ty)
             && let Some(start) = self.local_members.get(&(decl, name.clone())).copied()
             && let Some((local, ty, _)) = self.local(start)

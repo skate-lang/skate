@@ -333,6 +333,25 @@ define_ops! {
     /// A hook on values of a type variable, by their runtime types.
     CallHook { base: Reg, hook: HookId, count: Count }
 
+    /// A built-in value as a template shows it; `w` is its number type's
+    /// width (for `u64` and `f32`).
+    ToText { d: Reg, a: Reg, w: Width }
+
+    // ---- text templates with open placeholders ----
+    /// An empty template, to build up part by part.
+    TemplateNew { d: Reg }
+    /// Adds the constant text `k`.
+    TemplateText { d: Reg, k: Konst }
+    /// Adds a `string`, or another template's parts.
+    TemplateAppend { d: Reg, a: Reg }
+    /// Adds a placeholder named by the constant `k`.
+    TemplateSlot { d: Reg, k: Konst }
+    /// Fills the placeholders named by the constant `k` with the
+    /// `string` in `v`.
+    TemplateFill { t: Reg, k: Konst, v: Reg }
+    /// A template whose placeholders are all filled, as a `string`.
+    TemplateFinish { d: Reg, a: Reg }
+
     // ---- results and panics ----
     MakeOk { d: Reg, a: Reg }
     MakeFailure { d: Reg, a: Reg, site: Site }

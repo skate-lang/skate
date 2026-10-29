@@ -1,0 +1,45 @@
+// Text templates: holes show text, numbers, booleans, `null` (as
+// nothing) and record types through their `@toString`.
+
+type Money = { cents: integer };
+constant @toString = (self: Money): string => `{self.cents} cents`;
+
+type Status = 'paid' | 'pending';
+
+constant label = (
+    name: string,
+    nickname: string | null,
+    price: Money,
+    status: Status,
+): string => `{name} ({nickname}) owes {price}, {status}`;
+
+export constant plain = (): string[] => [
+    `plain text`,
+    ``,
+    `escapes: \` \{ \\ \n`,
+    `{1} + {2.50} = {3.50}, {true}, {u8(200)}`,
+    label('Ada', null, Money({ cents: 120 }), 'pending'),
+    label('Grace', 'Amazing', Money({ cents: 5 }), 'paid'),
+];
+
+// Placeholders: open until `.render` fills them; templates joined with
+// `+` or put in a hole share placeholders by name.
+constant greeting = `Hello, {$name}!`;
+constant signature = `-- {$name}, {$role}`;
+constant letter: Text<
+    { name: string, role: string, count: integer },
+> = `{greeting} You have {$count} messages. {signature}`;
+
+export constant placeholders = (): string[] => [
+    greeting.render({ name: 'Ada' }),
+    (greeting + ` ({$role})`).render({ name: 'Grace', role: 'admiral' }),
+    letter.render({ name: 'Ada', role: 'countess', count: 3 }),
+    greeting.render({ name: Money({ cents: 9 }) }),
+    [greeting, `Bye, {$name}.`].join(' ').render({ name: 'Ada' }),
+    ['a', 'b', 'c'].join(', '),
+];
+
+export constant main = (): {
+    plain: string[],
+    placeholders: string[],
+} => ({ plain: plain(), placeholders: placeholders() });
