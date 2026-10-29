@@ -3,7 +3,7 @@
 
 use skate_bytecode::{Code, Width};
 
-use crate::value::Value;
+use crate::value::{Json, Value};
 
 /// A built-in value as a text template shows it: text as itself, `null`
 /// as nothing, numbers in their shortest exact form (a `decimal` keeps
@@ -117,6 +117,11 @@ fn write(code: &Code, value: &Value, out: &mut String) {
             out.push_str(&format!("<{} {}>", resource.kind, resource.settings));
         }
         Value::Type(_) => out.push_str("<type>"),
+        Value::Json(_) => {
+            out.push_str("<json ");
+            json(value, out);
+            out.push('>');
+        }
         Value::Sql(query) => {
             out.push_str("sql`");
             for piece in &query.pieces {
@@ -154,6 +159,46 @@ fn write(code: &Code, value: &Value, out: &mut String) {
                 }
             }
             out.push('`');
+        }
+    }
+}
+
+/// A `Json` value as compact JSON text.
+fn json(value: &Value, out: &mut String) {
+    let Value::Json(node) = value else {
+        return out.push('?');
+    };
+    let string = |text: &str, out: &mut String| {
+        out.push('"');
+        out.push_str(&text.replace('\\', "\\\\").replace('"', "\\\""));
+        out.push('"');
+    };
+    match &***node {
+        Json::Null => out.push_str("null"),
+        Json::Bool(b) => out.push_str(if *b { "true" } else { "false" }),
+        Json::Number(text) => out.push_str(text),
+        Json::String(text) => string(text, out),
+        Json::Array(items) => {
+            out.push('[');
+            for (i, item) in items.iter().enumerate() {
+                if i > 0 {
+                    out.push(',');
+                }
+                json(item, out);
+            }
+            out.push(']');
+        }
+        Json::Object(members) => {
+            out.push('{');
+            for (i, (name, item)) in members.iter().enumerate() {
+                if i > 0 {
+                    out.push(',');
+                }
+                string(name, out);
+                out.push(':');
+                json(item, out);
+            }
+            out.push('}');
         }
     }
 }

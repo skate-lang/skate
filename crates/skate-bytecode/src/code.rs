@@ -243,6 +243,8 @@ pub enum TypeDesc {
     Union(Vec<TypeDesc>),
     Map(Box<TypeDesc>, Box<TypeDesc>),
     Set(Box<TypeDesc>),
+    /// `@skate.json`'s `Json`: any JSON value.
+    Json,
     /// Anything else (functions, handles): written as the checker
     /// writes it; natives that decode reject it.
     Other(String),

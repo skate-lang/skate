@@ -9,7 +9,7 @@ use indexmap::{IndexMap, IndexSet};
 use skate_bytecode::TypeDesc;
 
 use crate::trap::{Trap, TrapKind};
-use crate::value::{Dec, Key, Query, Resource, SqlPiece, Template, Value};
+use crate::value::{Dec, Json, Key, Query, Resource, SqlPiece, Template, Value};
 
 #[derive(Debug, Clone)]
 pub enum FrozenValue {
@@ -40,6 +40,7 @@ pub enum FrozenValue {
     Template(Template),
     Sql(Vec<FrozenSqlPiece>),
     Resource(Resource),
+    Json(Box<Json<FrozenValue>>),
 }
 
 #[derive(Debug, Clone)]
@@ -110,6 +111,7 @@ impl FrozenValue {
                 ));
             }
             Value::Resource(resource) => FrozenValue::Resource((**resource).clone()),
+            Value::Json(json) => FrozenValue::Json(Box::new(json.map(FrozenValue::freeze)?)),
             Value::Handle(_) => {
                 return Err(Trap::new(
                     TrapKind::CantFreeze,
@@ -146,6 +148,10 @@ impl FrozenValue {
             FrozenValue::Type(ty) => Value::Type(Rc::new(ty.clone())),
             FrozenValue::Template(template) => Value::template(template.clone()),
             FrozenValue::Resource(resource) => Value::Resource(Rc::new(resource.clone())),
+            FrozenValue::Json(json) => Value::json(
+                json.map(|v| Ok::<_, std::convert::Infallible>(v.thaw()))
+                    .unwrap_or_else(|never| match never {}),
+            ),
             FrozenValue::Sql(pieces) => Value::sql(Query {
                 pieces: pieces
                     .iter()

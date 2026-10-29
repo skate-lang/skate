@@ -143,6 +143,8 @@ pub enum Kind {
     Map,
     Set,
     Function,
+    /// `@skate.json`'s `Json`.
+    Json,
 }
 
 impl Kind {
@@ -157,6 +159,7 @@ impl Kind {
             Kind::Map => "map",
             Kind::Set => "set",
             Kind::Function => "function",
+            Kind::Json => "json",
         }
     }
 }

@@ -229,6 +229,7 @@ pub fn type_text(code: &Code, ty: &TypeDesc) -> String {
             .join(" | "),
         TypeDesc::Map(k, v) => format!("Map<{}, {}>", type_text(code, k), type_text(code, v)),
         TypeDesc::Set(item) => format!("Set<{}>", type_text(code, item)),
+        TypeDesc::Json => "Json".to_string(),
         TypeDesc::Other(text) => text.clone(),
     }
 }

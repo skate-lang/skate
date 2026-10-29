@@ -1668,6 +1668,7 @@ fn is_kind(value: &Value, kind: Kind) -> bool {
         Kind::Map => matches!(value, Value::Map(_)),
         Kind::Set => matches!(value, Value::Set(_)),
         Kind::Function => matches!(value, Value::Closure(_)),
+        Kind::Json => matches!(value, Value::Json(_)),
     }
 }
 

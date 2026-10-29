@@ -64,6 +64,42 @@ pub enum Value {
     /// take it share, compared by identity. (Not counted: small, and
     /// made by the host.)
     Handle(Rc<Handle>),
+    /// A `Json` value (`@skate.json`): JSON text read without a type.
+    Json(Shared<Json>),
+}
+
+/// What a `Json` value holds. `V` is how its items are held: `Value`s
+/// (each a `Value::Json`) while running, frozen values in a constant.
+#[derive(Debug, Clone)]
+pub enum Json<V = Value> {
+    Null,
+    Bool(bool),
+    /// The number's text as written, so no precision is lost before a
+    /// type is chosen for it.
+    Number(String),
+    String(String),
+    Array(Vec<V>),
+    /// Members in the text's order; names are unique.
+    Object(IndexMap<String, V>),
+}
+
+impl<V> Json<V> {
+    /// The same JSON with its items converted.
+    pub fn map<W, E>(&self, mut f: impl FnMut(&V) -> Result<W, E>) -> Result<Json<W>, E> {
+        Ok(match self {
+            Json::Null => Json::Null,
+            Json::Bool(b) => Json::Bool(*b),
+            Json::Number(text) => Json::Number(text.clone()),
+            Json::String(text) => Json::String(text.clone()),
+            Json::Array(items) => Json::Array(items.iter().map(&mut f).collect::<Result<_, E>>()?),
+            Json::Object(members) => Json::Object(
+                members
+                    .iter()
+                    .map(|(name, v)| Ok((name.clone(), f(v)?)))
+                    .collect::<Result<_, E>>()?,
+            ),
+        })
+    }
 }
 
 /// A SQL query in parts. Values are never part of its text: each is
@@ -417,6 +453,22 @@ fn hash_value<H: Hasher>(value: &Value, state: &mut H) {
         | Value::Iterator(_)
         | Value::Type(_)
         | Value::Handle(_) => {}
+        Value::Json(json) => match &***json {
+            Json::Null => {}
+            Json::Bool(b) => b.hash(state),
+            Json::Number(text) | Json::String(text) => text.hash(state),
+            Json::Array(items) => items.iter().for_each(|item| hash_value(item, state)),
+            Json::Object(members) => {
+                let mut sum: u64 = 0;
+                for (name, v) in members {
+                    let mut h = std::collections::hash_map::DefaultHasher::new();
+                    name.hash(&mut h);
+                    hash_value(v, &mut h);
+                    sum = sum.wrapping_add(h.finish());
+                }
+                sum.hash(state);
+            }
+        },
         Value::Resource(resource) => resource.id.hash(state),
         Value::Template(template) => template.hash(state),
         Value::Sql(query) => {
@@ -512,6 +564,22 @@ pub fn equal(a: &Value, b: &Value) -> bool {
         (Value::Type(x), Value::Type(y)) => x == y,
         (Value::Template(x), Value::Template(y)) => ***x == ***y,
         (Value::Sql(x), Value::Sql(y)) => ***x == ***y,
+        // As written: `1.0` and `1` are different JSON; members in any
+        // order.
+        (Value::Json(x), Value::Json(y)) => match (&***x, &***y) {
+            (Json::Array(a), Json::Array(b)) => {
+                a.len() == b.len() && a.iter().zip(b).all(|(a, b)| equal(a, b))
+            }
+            (Json::Object(a), Json::Object(b)) => {
+                a.len() == b.len()
+                    && a.iter()
+                        .all(|(k, v)| b.get(k).is_some_and(|other| equal(v, other)))
+            }
+            (Json::Null, Json::Null) => true,
+            (Json::Bool(a), Json::Bool(b)) => a == b,
+            (Json::Number(a), Json::Number(b)) | (Json::String(a), Json::String(b)) => a == b,
+            _ => false,
+        },
         _ => false,
     }
 }
@@ -554,6 +622,10 @@ impl Value {
         Value::Handle(Rc::new(Handle {
             state: RefCell::new(Box::new(state)),
         }))
+    }
+
+    pub fn json(json: Json) -> Value {
+        Value::Json(shared(json))
     }
 
     pub fn sql(query: Query) -> Value {

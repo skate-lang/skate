@@ -22,7 +22,7 @@ use std::rc::Rc;
 
 use indexmap::{IndexMap, IndexSet};
 
-use crate::value::{Closure, Failure, Key, Piece, Query, Record, SqlPiece, Template, Value};
+use crate::value::{Closure, Failure, Json, Key, Piece, Query, Record, SqlPiece, Template, Value};
 
 thread_local! {
     static USED: Cell<usize> = const { Cell::new(0) };
@@ -125,6 +125,31 @@ impl Footprint for IndexMap<Key, Value> {
     }
 }
 
+impl Footprint for Json {
+    fn buffers(&self) -> usize {
+        match self {
+            Json::Null | Json::Bool(_) => 0,
+            Json::Number(text) | Json::String(text) => text.capacity(),
+            Json::Array(items) => items.capacity() * size_of::<Value>(),
+            Json::Object(members) => {
+                members.capacity() * (size_of::<(String, Value)>() + INDEXED)
+                    + members.keys().map(String::capacity).sum::<usize>()
+            }
+        }
+    }
+
+    // Names stay, so the footprint stays what was counted.
+    fn take_children(&mut self, out: &mut Vec<Value>) {
+        match self {
+            Json::Array(items) => items.iter_mut().for_each(|v| defer(std::mem::take(v), out)),
+            Json::Object(members) => members
+                .values_mut()
+                .for_each(|v| defer(std::mem::take(v), out)),
+            _ => {}
+        }
+    }
+}
+
 impl Footprint for IndexSet<Key> {
     fn buffers(&self) -> usize {
         self.capacity() * (size_of::<Key>() + INDEXED)
@@ -196,6 +221,7 @@ fn defer(value: Value, out: &mut Vec<Value>) {
         Value::Closure(rc) => Rc::strong_count(rc) == 1,
         Value::Failure(rc) => Rc::strong_count(rc) == 1,
         Value::Ok(rc) => Rc::strong_count(rc) == 1,
+        Value::Json(rc) => Rc::strong_count(rc) == 1,
         _ => false,
     };
     if unique_container {
@@ -218,6 +244,7 @@ fn take_children(value: &mut Value, out: &mut Vec<Value>) {
         Value::Closure(rc) => from(rc, out),
         Value::Failure(rc) => from(rc, out),
         Value::Ok(rc) => from(rc, out),
+        Value::Json(rc) => from(rc, out),
         _ => {}
     }
 }
