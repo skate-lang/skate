@@ -11,7 +11,20 @@ fn run(config: &std::path::Path) -> Result<String, String> {
     run_with(config, Limits::default())
 }
 
+/// Runs on a thread with a worker's stack: each call back into Skate from
+/// a native (`map`) nests the interpreter loop, whose frame is large in
+/// debug builds.
 fn run_with(config: &std::path::Path, limits: Limits) -> Result<String, String> {
+    let config = config.to_path_buf();
+    std::thread::Builder::new()
+        .stack_size(16 * 1024 * 1024)
+        .spawn(move || run_on_this_thread(&config, limits))
+        .expect("a thread")
+        .join()
+        .expect("the run finished")
+}
+
+fn run_on_this_thread(config: &std::path::Path, limits: Limits) -> Result<String, String> {
     let project = Project::from_config(config).unwrap();
     let loaded = skate_program::load_with(&project, skate_std::natives(), limits)
         .map_err(|error| error.to_string())?;
