@@ -1,27 +1,243 @@
-//! Interned types. Only the skeleton exists for now, so definitions can
-//! carry a type from the start; the type checker fills in the kinds.
+//! Types: an interner that keeps one representation per type, the
+//! declarations of named types, subtyping (`fits`) and display.
+//!
+//! Types are normalised when they're interned, so equal types have equal
+//! ids: unions are flattened, sorted and deduplicated, `never` disappears
+//! from them and a one-member union is its member; record fields are
+//! sorted by name.
 
 use std::collections::HashMap;
+use std::fmt::Write as _;
+
+use skate_diagnostics::FileId;
 
 /// An interned type: equal types have equal ids.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct TypeId(u32);
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+/// A named type's declaration, in [`Types::decl`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct TypeDeclId(pub u32);
+
+/// A type variable (`$Item`) of one declaration.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct TypeParamId(pub u32);
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum IntKind {
+    S8,
+    S16,
+    S32,
+    S64,
+    S128,
+    U8,
+    U16,
+    U32,
+    U64,
+    U128,
+}
+
+impl IntKind {
+    pub const ALL: [IntKind; 10] = [
+        IntKind::S8,
+        IntKind::S16,
+        IntKind::S32,
+        IntKind::S64,
+        IntKind::S128,
+        IntKind::U8,
+        IntKind::U16,
+        IntKind::U32,
+        IntKind::U64,
+        IntKind::U128,
+    ];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            IntKind::S8 => "s8",
+            IntKind::S16 => "s16",
+            IntKind::S32 => "s32",
+            IntKind::S64 => "s64",
+            IntKind::S128 => "s128",
+            IntKind::U8 => "u8",
+            IntKind::U16 => "u16",
+            IntKind::U32 => "u32",
+            IntKind::U64 => "u64",
+            IntKind::U128 => "u128",
+        }
+    }
+
+    /// The smallest and largest values of the type.
+    pub fn range(self) -> (i128, u128) {
+        match self {
+            IntKind::S8 => (i8::MIN.into(), 127),
+            IntKind::S16 => (i16::MIN.into(), 32_767),
+            IntKind::S32 => (i32::MIN.into(), 2_147_483_647),
+            IntKind::S64 => (i64::MIN.into(), 9_223_372_036_854_775_807),
+            IntKind::S128 => (i128::MIN, i128::MAX as u128),
+            IntKind::U8 => (0, u8::MAX.into()),
+            IntKind::U16 => (0, u16::MAX.into()),
+            IntKind::U32 => (0, u32::MAX.into()),
+            IntKind::U64 => (0, u64::MAX.into()),
+            IntKind::U128 => (0, u128::MAX),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum FloatKind {
+    F32,
+    F64,
+}
+
+/// The value of a literal type: `'paid'`, `42`, `true`.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum Lit {
+    String(String),
+    /// A whole number, negative when `negative` is set (so `u128::MAX`
+    /// and `i128::MIN` both fit).
+    Int {
+        negative: bool,
+        magnitude: u128,
+    },
+    Bool(bool),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct Field {
+    pub name: String,
+    pub ty: TypeId,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct FnParam {
+    /// The parameter's name; function values carry none that matter.
+    pub name: String,
+    pub ty: TypeId,
+    pub has_default: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct FnType {
+    pub params: Vec<FnParam>,
+    pub ret: TypeId,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum TypeKind {
     /// The type of something that couldn't be checked; fits everything
     /// silently so one mistake gives one diagnostic.
     Error,
+    /// No values: `panic(…)`, `return`, the empty union.
+    Never,
+    /// Only as a return type: the function returns nothing.
+    Void,
+    Null,
+    Bool,
+    Int(IntKind),
+    Float(FloatKind),
+    Decimal,
+    /// A one-value type: `'paid'`, `42`, `true`.
+    Literal(Lit),
+    /// A text template with open placeholders `P` (an anonymous record).
+    /// `string` is `Text<{}>`.
+    Text(TypeId),
+    Array(TypeId),
+    Tuple(Vec<TypeId>),
+    /// An anonymous record; fields sorted by name.
+    Record(Vec<Field>),
+    /// A declared record type with its type arguments.
+    Named(TypeDeclId, Vec<TypeId>),
+    /// At least two members, sorted, no duplicates, no `never`, no nested
+    /// unions.
+    Union(Vec<TypeId>),
+    Function(FnType),
+    Map(TypeId, TypeId),
+    Set(TypeId),
+    /// A type variable inside its declaration.
+    Param(TypeParamId),
+    /// An inference variable, only while one body is checked.
+    Infer(u32),
 }
 
-#[derive(Debug, Default)]
-pub struct TypeInterner {
+/// A declared record type.
+#[derive(Debug, Clone)]
+pub struct TypeDecl {
+    pub name: String,
+    pub file: FileId,
+    /// Where the name is declared.
+    pub name_range: std::ops::Range<usize>,
+    pub params: Vec<TypeParamId>,
+    /// The types it extends, as written.
+    pub parents: Vec<TypeId>,
+    /// Its own fields followed by inherited ones it doesn't redeclare.
+    pub fields: Vec<Field>,
+    /// Itself and every type it extends, directly or not.
+    pub ancestors: Vec<TypeDeclId>,
+    /// Declared inside a function body.
+    pub local: bool,
+}
+
+/// The interner and the named types' declarations of one analysis.
+#[derive(Debug)]
+pub struct Types {
     kinds: Vec<TypeKind>,
     ids: HashMap<TypeKind, TypeId>,
+    decls: Vec<TypeDecl>,
+    /// Names of type variables, for display.
+    param_names: Vec<String>,
+    /// Alias names, preferred when displaying a type.
+    aliases: HashMap<TypeId, String>,
+    pub error: TypeId,
+    pub never: TypeId,
+    pub void: TypeId,
+    pub null: TypeId,
+    pub boolean: TypeId,
+    pub integer: TypeId,
+    pub float: TypeId,
+    pub decimal: TypeId,
+    pub string: TypeId,
+    pub empty_record: TypeId,
 }
 
-impl TypeInterner {
-    pub fn intern(&mut self, kind: TypeKind) -> TypeId {
+impl Default for Types {
+    fn default() -> Self {
+        Types::new()
+    }
+}
+
+impl Types {
+    pub fn new() -> Self {
+        let mut types = Types {
+            kinds: Vec::new(),
+            ids: HashMap::new(),
+            decls: Vec::new(),
+            param_names: Vec::new(),
+            aliases: HashMap::new(),
+            error: TypeId(0),
+            never: TypeId(0),
+            void: TypeId(0),
+            null: TypeId(0),
+            boolean: TypeId(0),
+            integer: TypeId(0),
+            float: TypeId(0),
+            decimal: TypeId(0),
+            string: TypeId(0),
+            empty_record: TypeId(0),
+        };
+        types.error = types.raw(TypeKind::Error);
+        types.never = types.raw(TypeKind::Never);
+        types.void = types.raw(TypeKind::Void);
+        types.null = types.raw(TypeKind::Null);
+        types.boolean = types.raw(TypeKind::Bool);
+        types.integer = types.raw(TypeKind::Int(IntKind::S64));
+        types.float = types.raw(TypeKind::Float(FloatKind::F64));
+        types.decimal = types.raw(TypeKind::Decimal);
+        types.empty_record = types.raw(TypeKind::Record(Vec::new()));
+        types.string = types.raw(TypeKind::Text(types.empty_record));
+        types
+    }
+
+    fn raw(&mut self, kind: TypeKind) -> TypeId {
         if let Some(&id) = self.ids.get(&kind) {
             return id;
         }
@@ -31,7 +247,553 @@ impl TypeInterner {
         id
     }
 
+    /// Interns a type, normalising it first.
+    pub fn intern(&mut self, kind: TypeKind) -> TypeId {
+        match kind {
+            TypeKind::Union(members) => self.union(members),
+            TypeKind::Record(mut fields) => {
+                fields.sort_by(|a, b| a.name.cmp(&b.name));
+                fields.dedup_by(|a, b| a.name == b.name);
+                self.raw(TypeKind::Record(fields))
+            }
+            kind => self.raw(kind),
+        }
+    }
+
+    /// The union of `members`: flattened, sorted, deduplicated, without
+    /// `never`; one member is that member, none is `never`.
+    pub fn union(&mut self, members: impl IntoIterator<Item = TypeId>) -> TypeId {
+        let mut flat = Vec::new();
+        for member in members {
+            match self.kind(member) {
+                TypeKind::Union(inner) => flat.extend(inner.iter().copied()),
+                TypeKind::Never => {}
+                _ => flat.push(member),
+            }
+        }
+        if flat.contains(&self.error) {
+            return self.error;
+        }
+        flat.sort();
+        flat.dedup();
+        match flat.len() {
+            0 => self.never,
+            1 => flat[0],
+            _ => self.raw(TypeKind::Union(flat)),
+        }
+    }
+
+    pub fn nullable(&mut self, ty: TypeId) -> TypeId {
+        self.union([ty, self.null])
+    }
+
+    pub fn array(&mut self, item: TypeId) -> TypeId {
+        self.raw(TypeKind::Array(item))
+    }
+
     pub fn kind(&self, id: TypeId) -> &TypeKind {
         &self.kinds[id.0 as usize]
+    }
+
+    pub fn add_decl(&mut self, decl: TypeDecl) -> TypeDeclId {
+        let id = TypeDeclId(u32::try_from(self.decls.len()).expect("fewer than 2^32 types"));
+        self.decls.push(decl);
+        id
+    }
+
+    pub fn decl(&self, id: TypeDeclId) -> &TypeDecl {
+        &self.decls[id.0 as usize]
+    }
+
+    pub fn decl_mut(&mut self, id: TypeDeclId) -> &mut TypeDecl {
+        &mut self.decls[id.0 as usize]
+    }
+
+    pub fn decls(&self) -> impl Iterator<Item = (TypeDeclId, &TypeDecl)> {
+        self.decls
+            .iter()
+            .enumerate()
+            .map(|(i, decl)| (TypeDeclId(i as u32), decl))
+    }
+
+    pub fn add_param(&mut self, name: &str) -> TypeParamId {
+        let id = TypeParamId(u32::try_from(self.param_names.len()).expect("few type variables"));
+        self.param_names.push(name.to_string());
+        id
+    }
+
+    /// Remembers `name` as the alias to show for `ty`, when the alias
+    /// names a union, record, tuple or function type (`type Plan = 'basic'
+    /// | 'pro'`). An alias of a simpler type (`type UserId = integer`)
+    /// would rename every use of that type, so it isn't shown.
+    pub fn name_alias(&mut self, ty: TypeId, name: &str) {
+        if matches!(
+            self.kind(ty),
+            TypeKind::Union(_) | TypeKind::Record(_) | TypeKind::Tuple(_) | TypeKind::Function(_)
+        ) && ty != self.empty_record
+        {
+            self.aliases.entry(ty).or_insert_with(|| name.to_string());
+        }
+    }
+
+    /// The members of a union, or the type itself.
+    pub fn members(&self, ty: TypeId) -> Vec<TypeId> {
+        match self.kind(ty) {
+            TypeKind::Union(members) => members.clone(),
+            _ => vec![ty],
+        }
+    }
+
+    pub fn is_error(&self, ty: TypeId) -> bool {
+        matches!(self.kind(ty), TypeKind::Error)
+    }
+
+    /// Whether the type is or contains `Error`: mismatches involving it
+    /// aren't reported.
+    pub fn involves_error(&self, ty: TypeId) -> bool {
+        match self.kind(ty) {
+            TypeKind::Error => true,
+            TypeKind::Text(inner) | TypeKind::Array(inner) | TypeKind::Set(inner) => {
+                self.involves_error(*inner)
+            }
+            TypeKind::Map(key, value) => self.involves_error(*key) || self.involves_error(*value),
+            TypeKind::Tuple(items) | TypeKind::Union(items) | TypeKind::Named(_, items) => {
+                items.iter().any(|&item| self.involves_error(item))
+            }
+            TypeKind::Record(fields) => fields.iter().any(|f| self.involves_error(f.ty)),
+            TypeKind::Function(function) => {
+                self.involves_error(function.ret)
+                    || function.params.iter().any(|p| self.involves_error(p.ty))
+            }
+            _ => false,
+        }
+    }
+
+    /// The fields of a record type, named or anonymous, with the type's
+    /// arguments substituted.
+    pub fn fields(&mut self, ty: TypeId) -> Option<Vec<Field>> {
+        match self.kind(ty).clone() {
+            TypeKind::Record(fields) => Some(fields),
+            TypeKind::Named(decl, args) => {
+                let decl = self.decl(decl).clone();
+                let map: HashMap<TypeParamId, TypeId> =
+                    decl.params.iter().copied().zip(args).collect();
+                Some(
+                    decl.fields
+                        .iter()
+                        .map(|field| Field {
+                            name: field.name.clone(),
+                            ty: self.substitute(field.ty, &map),
+                        })
+                        .collect(),
+                )
+            }
+            _ => None,
+        }
+    }
+
+    /// Replaces type variables by the types `map` gives them.
+    pub fn substitute(&mut self, ty: TypeId, map: &HashMap<TypeParamId, TypeId>) -> TypeId {
+        if map.is_empty() {
+            return ty;
+        }
+        let kind = self.kind(ty).clone();
+        let kind = match kind {
+            TypeKind::Param(param) => return map.get(&param).copied().unwrap_or(ty),
+            TypeKind::Text(inner) => TypeKind::Text(self.substitute(inner, map)),
+            TypeKind::Array(inner) => TypeKind::Array(self.substitute(inner, map)),
+            TypeKind::Set(inner) => TypeKind::Set(self.substitute(inner, map)),
+            TypeKind::Map(key, value) => {
+                TypeKind::Map(self.substitute(key, map), self.substitute(value, map))
+            }
+            TypeKind::Tuple(items) => {
+                TypeKind::Tuple(items.iter().map(|&t| self.substitute(t, map)).collect())
+            }
+            TypeKind::Union(items) => {
+                TypeKind::Union(items.iter().map(|&t| self.substitute(t, map)).collect())
+            }
+            TypeKind::Named(decl, args) => TypeKind::Named(
+                decl,
+                args.iter().map(|&t| self.substitute(t, map)).collect(),
+            ),
+            TypeKind::Record(fields) => TypeKind::Record(
+                fields
+                    .into_iter()
+                    .map(|f| Field {
+                        name: f.name,
+                        ty: self.substitute(f.ty, map),
+                    })
+                    .collect(),
+            ),
+            TypeKind::Function(function) => TypeKind::Function(FnType {
+                params: function
+                    .params
+                    .into_iter()
+                    .map(|p| FnParam {
+                        name: p.name,
+                        ty: self.substitute(p.ty, map),
+                        has_default: p.has_default,
+                    })
+                    .collect(),
+                ret: self.substitute(function.ret, map),
+            }),
+            _ => return ty,
+        };
+        self.intern(kind)
+    }
+
+    /// Whether a value of type `sub` can be used where `sup` is expected.
+    /// Value semantics make arrays, `Map` values, record fields and
+    /// returns covariant; parameters are contravariant.
+    pub fn fits(&mut self, sub: TypeId, sup: TypeId) -> bool {
+        if sub == sup {
+            return true;
+        }
+        let (sub_kind, sup_kind) = (self.kind(sub).clone(), self.kind(sup).clone());
+        match (&sub_kind, &sup_kind) {
+            (TypeKind::Error, _) | (_, TypeKind::Error) | (TypeKind::Never, _) => true,
+            (TypeKind::Union(members), _) => members.iter().all(|&m| self.fits(m, sup)),
+            (_, TypeKind::Union(members)) => members.iter().any(|&m| self.fits(sub, m)),
+            (TypeKind::Literal(lit), _) => {
+                let widened = self.widen_literal(lit);
+                widened == sup
+            }
+            (TypeKind::Text(a), TypeKind::Text(b)) => a == b,
+            (TypeKind::Array(a), TypeKind::Array(b)) | (TypeKind::Set(a), TypeKind::Set(b)) => {
+                self.fits(*a, *b)
+            }
+            (TypeKind::Map(ka, va), TypeKind::Map(kb, vb)) => ka == kb && self.fits(*va, *vb),
+            (TypeKind::Tuple(a), TypeKind::Tuple(b)) => {
+                a.len() == b.len() && a.iter().zip(b).all(|(&x, &y)| self.fits(x, y))
+            }
+            (TypeKind::Named(a, args_a), TypeKind::Named(b, args_b)) => {
+                self.decl(*a).ancestors.contains(b) && args_a == args_b
+            }
+            // A named record fits an anonymous shape that its fields
+            // satisfy; an anonymous record never becomes a named one.
+            (TypeKind::Record(_) | TypeKind::Named(..), TypeKind::Record(wanted)) => {
+                let Some(have) = self.fields(sub) else {
+                    return false;
+                };
+                wanted.iter().all(|w| {
+                    have.iter()
+                        .find(|h| h.name == w.name)
+                        .is_some_and(|h| self.fits(h.ty, w.ty))
+                })
+            }
+            (TypeKind::Function(a), TypeKind::Function(b)) => {
+                a.params.len() == b.params.len()
+                    && a.params
+                        .iter()
+                        .zip(&b.params)
+                        .all(|(x, y)| self.fits(y.ty, x.ty))
+                    && (b.ret == self.void || self.fits(a.ret, b.ret))
+            }
+            _ => false,
+        }
+    }
+
+    /// The primitive type a literal belongs to.
+    pub fn widen_literal(&mut self, lit: &Lit) -> TypeId {
+        match lit {
+            Lit::String(_) => self.string,
+            Lit::Int { .. } => self.integer,
+            Lit::Bool(_) => self.boolean,
+        }
+    }
+
+    /// A literal type widened to its primitive; other types unchanged.
+    pub fn widen(&mut self, ty: TypeId) -> TypeId {
+        match self.kind(ty).clone() {
+            TypeKind::Literal(lit) => self.widen_literal(&lit),
+            TypeKind::Union(members) => {
+                let widened: Vec<TypeId> = members.iter().map(|&m| self.widen(m)).collect();
+                self.union(widened)
+            }
+            _ => ty,
+        }
+    }
+
+    /// How the type is written in messages: `string`, `integer`, alias
+    /// names where known.
+    pub fn display(&self, ty: TypeId) -> String {
+        let mut out = String::new();
+        self.write(&mut out, ty, false);
+        out
+    }
+
+    fn write(&self, out: &mut String, ty: TypeId, in_union: bool) {
+        if let Some(alias) = self.aliases.get(&ty) {
+            out.push_str(alias);
+            return;
+        }
+        match self.kind(ty) {
+            TypeKind::Error => out.push_str("<error>"),
+            TypeKind::Never => out.push_str("never"),
+            TypeKind::Void => out.push_str("void"),
+            TypeKind::Null => out.push_str("null"),
+            TypeKind::Bool => out.push_str("boolean"),
+            TypeKind::Int(IntKind::S64) => out.push_str("integer"),
+            TypeKind::Int(kind) => out.push_str(kind.name()),
+            TypeKind::Float(FloatKind::F64) => out.push_str("float"),
+            TypeKind::Float(FloatKind::F32) => out.push_str("f32"),
+            TypeKind::Decimal => out.push_str("decimal"),
+            TypeKind::Literal(Lit::String(text)) => {
+                let _ = write!(out, "'{}'", text.replace('\'', "\\'"));
+            }
+            TypeKind::Literal(Lit::Int {
+                negative,
+                magnitude,
+            }) => {
+                let _ = write!(out, "{}{magnitude}", if *negative { "-" } else { "" });
+            }
+            TypeKind::Literal(Lit::Bool(value)) => {
+                let _ = write!(out, "{value}");
+            }
+            TypeKind::Text(params) if *params == self.empty_record => out.push_str("string"),
+            TypeKind::Text(params) => {
+                out.push_str("Text<");
+                self.write(out, *params, false);
+                out.push('>');
+            }
+            TypeKind::Array(item) => {
+                let needs_parens =
+                    matches!(self.kind(*item), TypeKind::Union(_) | TypeKind::Function(_))
+                        && !self.aliases.contains_key(item);
+                if needs_parens {
+                    out.push('(');
+                }
+                self.write(out, *item, false);
+                if needs_parens {
+                    out.push(')');
+                }
+                out.push_str("[]");
+            }
+            TypeKind::Tuple(items) => {
+                out.push('[');
+                for (i, item) in items.iter().enumerate() {
+                    if i > 0 {
+                        out.push_str(", ");
+                    }
+                    self.write(out, *item, false);
+                }
+                out.push(']');
+            }
+            TypeKind::Record(fields) if fields.is_empty() => out.push_str("{}"),
+            TypeKind::Record(fields) => {
+                out.push_str("{ ");
+                for (i, field) in fields.iter().enumerate() {
+                    if i > 0 {
+                        out.push_str(", ");
+                    }
+                    let _ = write!(out, "{}: ", field.name);
+                    self.write(out, field.ty, false);
+                }
+                out.push_str(" }");
+            }
+            TypeKind::Named(decl, args) => {
+                out.push_str(&self.decl(*decl).name);
+                self.write_args(out, args);
+            }
+            TypeKind::Union(members) => {
+                if in_union {
+                    out.push('(');
+                }
+                // `null` last, as people write it: `User | null`.
+                let mut ordered: Vec<TypeId> = members
+                    .iter()
+                    .copied()
+                    .filter(|&m| m != self.null)
+                    .collect();
+                if members.contains(&self.null) {
+                    ordered.push(self.null);
+                }
+                for (i, member) in ordered.iter().enumerate() {
+                    if i > 0 {
+                        out.push_str(" | ");
+                    }
+                    self.write(out, *member, true);
+                }
+                if in_union {
+                    out.push(')');
+                }
+            }
+            TypeKind::Function(function) => {
+                if in_union {
+                    out.push('(');
+                }
+                out.push('(');
+                for (i, param) in function.params.iter().enumerate() {
+                    if i > 0 {
+                        out.push_str(", ");
+                    }
+                    let _ = write!(out, "{}: ", param.name);
+                    self.write(out, param.ty, false);
+                }
+                out.push_str(") => ");
+                self.write(out, function.ret, false);
+                if in_union {
+                    out.push(')');
+                }
+            }
+            TypeKind::Map(key, value) => {
+                out.push_str("Map");
+                self.write_args(out, &[*key, *value]);
+            }
+            TypeKind::Set(item) => {
+                out.push_str("Set");
+                self.write_args(out, &[*item]);
+            }
+            TypeKind::Param(param) => out.push_str(&self.param_names[param.0 as usize]),
+            TypeKind::Infer(_) => out.push('_'),
+        }
+    }
+
+    fn write_args(&self, out: &mut String, args: &[TypeId]) {
+        if args.is_empty() {
+            return;
+        }
+        out.push('<');
+        for (i, arg) in args.iter().enumerate() {
+            if i > 0 {
+                out.push_str(", ");
+            }
+            self.write(out, *arg, false);
+        }
+        out.push('>');
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn decl(types: &mut Types, name: &str, fields: Vec<Field>) -> TypeDeclId {
+        let file = skate_diagnostics::Files::new().add("test.sk8", "");
+        let id = types.add_decl(TypeDecl {
+            name: name.to_string(),
+            file,
+            name_range: 0..0,
+            params: Vec::new(),
+            parents: Vec::new(),
+            fields,
+            ancestors: Vec::new(),
+            local: false,
+        });
+        types.decl_mut(id).ancestors.push(id);
+        id
+    }
+
+    fn string_lit(types: &mut Types, text: &str) -> TypeId {
+        types.intern(TypeKind::Literal(Lit::String(text.to_string())))
+    }
+
+    #[test]
+    fn unions_are_normalised() {
+        let mut types = Types::new();
+        let (s, n, i) = (types.string, types.null, types.integer);
+        let a = types.union([s, n]);
+        let b = types.union([n, s, s]);
+        assert_eq!(a, b);
+        let nested = types.union([a, i]);
+        let flat = types.union([s, i, n]);
+        assert_eq!(nested, flat);
+        let never = types.never;
+        assert_eq!(types.union([s, never]), s);
+        assert_eq!(types.union(Vec::new()), never);
+        assert_eq!(types.display(flat), "integer | string | null");
+    }
+
+    #[test]
+    fn records_are_sorted_by_field_name() {
+        let mut types = Types::new();
+        let (s, i) = (types.string, types.integer);
+        let a = types.intern(TypeKind::Record(vec![
+            Field {
+                name: "name".into(),
+                ty: s,
+            },
+            Field {
+                name: "id".into(),
+                ty: i,
+            },
+        ]));
+        let b = types.intern(TypeKind::Record(vec![
+            Field {
+                name: "id".into(),
+                ty: i,
+            },
+            Field {
+                name: "name".into(),
+                ty: s,
+            },
+        ]));
+        assert_eq!(a, b);
+        assert_eq!(types.display(a), "{ id: integer, name: string }");
+    }
+
+    #[test]
+    fn subtyping() {
+        let mut types = Types::new();
+        let (s, i, n) = (types.string, types.integer, types.null);
+        let name_field = Field {
+            name: "name".into(),
+            ty: s,
+        };
+        let user = decl(&mut types, "User", vec![name_field.clone()]);
+        let admin = decl(
+            &mut types,
+            "Admin",
+            vec![
+                name_field.clone(),
+                Field {
+                    name: "level".into(),
+                    ty: i,
+                },
+            ],
+        );
+        types.decl_mut(admin).ancestors.push(user);
+        let user_ty = types.intern(TypeKind::Named(user, Vec::new()));
+        let admin_ty = types.intern(TypeKind::Named(admin, Vec::new()));
+        assert!(types.fits(admin_ty, user_ty));
+        assert!(!types.fits(user_ty, admin_ty));
+        // Covariant arrays.
+        let admins = types.array(admin_ty);
+        let users = types.array(user_ty);
+        assert!(types.fits(admins, users));
+        // A named type fits a shape; an anonymous record never fits a
+        // named type.
+        let shape = types.intern(TypeKind::Record(vec![name_field]));
+        assert!(types.fits(user_ty, shape));
+        assert!(!types.fits(shape, user_ty));
+        // Literals fit their primitive and unions containing it.
+        let paid = string_lit(&mut types, "paid");
+        assert!(types.fits(paid, s));
+        let maybe = types.union([s, n]);
+        assert!(types.fits(paid, maybe));
+        assert!(!types.fits(maybe, s));
+        let never = types.never;
+        assert!(types.fits(never, user_ty));
+    }
+
+    #[test]
+    fn display_uses_familiar_names() {
+        let mut types = Types::new();
+        let (s, i, n) = (types.string, types.integer, types.null);
+        assert_eq!(types.display(s), "string");
+        assert_eq!(types.display(i), "integer");
+        let maybe = types.union([s, n]);
+        let list = types.array(maybe);
+        assert_eq!(types.display(list), "(string | null)[]");
+        let id = types.intern(TypeKind::Int(IntKind::S64));
+        assert_eq!(types.display(id), "integer");
+        // Aliases of unions are shown; aliases of primitives aren't.
+        let paid = string_lit(&mut types, "paid");
+        let pending = string_lit(&mut types, "pending");
+        let status = types.union([paid, pending]);
+        types.name_alias(status, "Status");
+        types.name_alias(i, "UserId");
+        assert_eq!(types.display(status), "Status");
+        assert_eq!(types.display(i), "integer");
     }
 }
