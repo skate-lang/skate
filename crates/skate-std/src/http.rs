@@ -19,6 +19,11 @@ pub(crate) const NATIVES: Natives = &[
     ("@skate.http.Response.status", response_status),
     ("@skate.http.Response.redirect", response_redirect),
     ("@skate.http.Output.send", send),
+    ("@skate.http.Request.json", request_json),
+    (
+        "@skate.http.UnsupportedMediaType.message",
+        unsupported_media_type_message,
+    ),
     ("@skate.test.mockOutput", mock_output),
     ("@skate.test.sentResponse", sent_response),
 ];
@@ -186,6 +191,59 @@ fn check_status(status: i64) -> Result<u16, Trap> {
             "{status} isn't an HTTP status: statuses are 100 to 599"
         ))),
     }
+}
+
+fn request_json(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let request = vm.arg(args, 0).clone();
+    let Value::Type(ty) = vm.arg(args, 1).clone() else {
+        return Err(wrong("`request.json` without a type"));
+    };
+    let content_type = match vm.field(&request, "headers") {
+        Value::Map(headers) => headers
+            .get(&Key(Value::str("content-type")))
+            .map(|v| v.as_str().to_string()),
+        _ => None,
+    };
+    if !content_type.as_deref().is_some_and(is_json) {
+        let error = vm.std_record(
+            "UnsupportedMediaType",
+            &[
+                ("expected", Value::str("application/json")),
+                ("contentType", content_type.map_or(Value::Null, Value::str)),
+            ],
+        );
+        return Ok(Value::failure(error, Vec::new()));
+    }
+    let body = vm.field(&request, "body").as_str().to_string();
+    Ok(crate::json::decode_text(vm, &ty, &body))
+}
+
+/// Whether a content type is JSON: `application/json` or a `+json`
+/// type, in any case, with any parameters.
+fn is_json(content_type: &str) -> bool {
+    let essence = content_type
+        .split(';')
+        .next()
+        .unwrap_or("")
+        .trim()
+        .to_ascii_lowercase();
+    let Some((kind, subtype)) = essence.split_once('/') else {
+        return false;
+    };
+    (kind == "application" && subtype == "json")
+        || (!kind.is_empty() && subtype.len() > "+json".len() && subtype.ends_with("+json"))
+}
+
+fn unsupported_media_type_message(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let error = vm.arg(args, 0);
+    let expected = vm.field(error, "expected").as_str().to_string();
+    Ok(Value::str(match vm.field(error, "contentType") {
+        Value::Str(found) => format!(
+            "the request's body should be `{expected}`, but its content type is `{}`",
+            found.as_str()
+        ),
+        _ => format!("the request's body should be `{expected}`, but it has no content type"),
+    }))
 }
 
 fn send(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {

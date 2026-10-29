@@ -1,6 +1,8 @@
 // Requests and responses for web mode.
 
+import @skate.errors [DecodeError];
 import @skate.html [Html];
+import @skate.json [InvalidJson];
 
 // The methods a request can have: `QUERY` (a `GET` with a body) is
 // still a draft. The server answers any other method with 501.
@@ -73,6 +75,24 @@ export constant Status.badGateway = 502;
 export constant Status.serviceUnavailable = 503;
 export constant Status.gatewayTimeout = 504;
 export constant Status.httpVersionNotSupported = 505;
+
+// The request's body isn't the kind of content asked for: `contentType`
+// is what the request said it is (`null` if it didn't say).
+export type UnsupportedMediaType extends Error, HttpError = {
+    expected: string,
+    contentType: string | null,
+};
+export constant message = (self: UnsupportedMediaType): string => native;
+export constant status = (self: UnsupportedMediaType): integer => Status.unsupportedMediaType;
+
+// The body read as JSON into a `$Body`, as `Json.decode($Body, body)`
+// does. The request must say its body is JSON: a `content-type` of
+// `application/json` or any `…+json` type, otherwise it's an
+// `UnsupportedMediaType`.
+export constant json = (
+    self: Request,
+    $Body: type extends Data,
+): Result<$Body, UnsupportedMediaType | InvalidJson | DecodeError> => native;
 
 // A handle to the HTTP connection; only `main` and streaming code use it.
 export type Output = native;

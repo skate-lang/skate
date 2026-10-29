@@ -1,5 +1,6 @@
 // Reading and writing JSON, typed and untyped.
 
+import @skate.http [Request];
 import @skate.json [Json];
 
 type Line = { sku: string, quantity: u8, price: decimal };
@@ -15,6 +16,17 @@ constant shown = (value: Json | null): string => match (value) {
     null => 'absent',
     json: Json => (json.isNull) ? 'null' : Json.encode(json),
 };
+
+constant request = (
+    contentType: string,
+    body: string,
+): Request => Request({
+    method: 'POST',
+    path: '/orders',
+    query: Map({}),
+    headers: Map({ 'content-type': contentType }),
+    body,
+});
 
 constant orderText = '{"id": 7, "lines": [{"sku": "A-1", "quantity": 2, "price": 1.50}], "status": "open", "extra": true}';
 
@@ -53,5 +65,10 @@ export constant main = (): string[] => {
         Json.encode(event),
         Json.encode(kept),
         Json.encode(Json.decode(Order, orderText) ?? panic('valid')),
+        describe(request('application/json; charset=utf-8', orderText).json(Order)),
+        describe(request('application/vnd.api+json', orderText).json(Order)),
+        describe(request('Application/JSON', orderText).json(Order)),
+        describe(request('text/plain', orderText).json(Order)),
+        describe(request('application/json', '[1,]').json(Order)),
     ];
 };
