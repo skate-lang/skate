@@ -56,6 +56,10 @@ pub enum Value {
     Template(Shared<Template>),
     /// A SQL query: text, bound values and placeholders.
     Sql(Shared<Query>),
+    /// A configured service handle (`Database`): what to connect to.
+    /// Immutable, so a top-level constant can hold one; connections are
+    /// the natives' business, per request. Compared by identity.
+    Resource(Rc<Resource>),
     /// A handle of a `native` type (`Output`): state the natives that
     /// take it share, compared by identity. (Not counted: small, and
     /// made by the host.)
@@ -150,6 +154,18 @@ impl PartialEq for Query {
                     _ => false,
                 })
     }
+}
+
+/// A configured service: made once by `Type.configure(…)`, shared by
+/// every request.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct Resource {
+    /// Unique in the process: what a request's connection is kept by.
+    pub id: u64,
+    /// The service's type, `Database`.
+    pub kind: String,
+    /// What to connect to, as the natives read it.
+    pub settings: String,
 }
 
 /// A native handle's state, which only its natives know the type of.
@@ -401,6 +417,7 @@ fn hash_value<H: Hasher>(value: &Value, state: &mut H) {
         | Value::Iterator(_)
         | Value::Type(_)
         | Value::Handle(_) => {}
+        Value::Resource(resource) => resource.id.hash(state),
         Value::Template(template) => template.hash(state),
         Value::Sql(query) => {
             for piece in &query.pieces {
@@ -491,6 +508,7 @@ pub fn equal(a: &Value, b: &Value) -> bool {
         (Value::Closure(x), Value::Closure(y)) => Rc::ptr_eq(x, y),
         (Value::Iterator(x), Value::Iterator(y)) => Rc::ptr_eq(x, y),
         (Value::Handle(x), Value::Handle(y)) => Rc::ptr_eq(x, y),
+        (Value::Resource(x), Value::Resource(y)) => x.id == y.id,
         (Value::Type(x), Value::Type(y)) => x == y,
         (Value::Template(x), Value::Template(y)) => ***x == ***y,
         (Value::Sql(x), Value::Sql(y)) => ***x == ***y,

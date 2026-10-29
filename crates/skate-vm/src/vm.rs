@@ -444,6 +444,12 @@ impl<'c> Vm<'c> {
         self.error_record(tag, values)
     }
 
+    /// When the running request or test must stop: a native that waits
+    /// never waits past it.
+    pub fn deadline(&self) -> Option<Instant> {
+        self.deadline
+    }
+
     /// The URLs HTML templates blocked since the last call.
     pub fn take_blocked_urls(&mut self) -> Vec<BlockedUrl> {
         std::mem::take(&mut self.blocked)

@@ -186,14 +186,18 @@ fn constant_text(code: &Code, constant: &Constant) -> String {
     }
 }
 
-fn type_text(code: &Code, ty: &TypeDesc) -> String {
+/// A type as Skate writes it.
+pub fn type_text(code: &Code, ty: &TypeDesc) -> String {
     match ty {
         TypeDesc::Null => "null".to_string(),
         TypeDesc::Bool => "boolean".to_string(),
+        // `integer` and `float` by the names Skate writes.
+        TypeDesc::Int(crate::op::Width::S64) => "integer".to_string(),
+        TypeDesc::Float(crate::op::Width::F64) => "float".to_string(),
         TypeDesc::Int(w) | TypeDesc::Float(w) => w.name().to_string(),
         TypeDesc::Decimal => "decimal".to_string(),
         TypeDesc::String => "string".to_string(),
-        TypeDesc::StrLiteral(text) => format!("{text:?}"),
+        TypeDesc::StrLiteral(text) => format!("'{text}'"),
         TypeDesc::IntLiteral(value) => value.to_string(),
         TypeDesc::BoolLiteral(value) => value.to_string(),
         TypeDesc::Array(item) => format!("{}[]", type_text(code, item)),

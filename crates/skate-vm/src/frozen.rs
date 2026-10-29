@@ -9,7 +9,7 @@ use indexmap::{IndexMap, IndexSet};
 use skate_bytecode::TypeDesc;
 
 use crate::trap::{Trap, TrapKind};
-use crate::value::{Dec, Key, Query, SqlPiece, Template, Value};
+use crate::value::{Dec, Key, Query, Resource, SqlPiece, Template, Value};
 
 #[derive(Debug, Clone)]
 pub enum FrozenValue {
@@ -39,6 +39,7 @@ pub enum FrozenValue {
     Type(TypeDesc),
     Template(Template),
     Sql(Vec<FrozenSqlPiece>),
+    Resource(Resource),
 }
 
 #[derive(Debug, Clone)]
@@ -108,6 +109,7 @@ impl FrozenValue {
                     "a top-level constant can't hold an iterator: it would be used up by the first request that read it",
                 ));
             }
+            Value::Resource(resource) => FrozenValue::Resource((**resource).clone()),
             Value::Handle(_) => {
                 return Err(Trap::new(
                     TrapKind::CantFreeze,
@@ -143,6 +145,7 @@ impl FrozenValue {
             FrozenValue::Ok(inner) => Value::ok(inner.thaw()),
             FrozenValue::Type(ty) => Value::Type(Rc::new(ty.clone())),
             FrozenValue::Template(template) => Value::template(template.clone()),
+            FrozenValue::Resource(resource) => Value::Resource(Rc::new(resource.clone())),
             FrozenValue::Sql(pieces) => Value::sql(Query {
                 pieces: pieces
                     .iter()

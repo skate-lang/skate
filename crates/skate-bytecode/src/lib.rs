@@ -11,7 +11,7 @@ pub use code::{
     Code, Constant, DecimalBits, Dispatch, Function, Global, HookTable, KnownErrors, Layout,
     Location, TypeDesc,
 };
-pub use disasm::{disassemble, disassemble_files};
+pub use disasm::{disassemble, disassemble_files, type_text};
 pub use op::{
     Capture, CmpOp, Count, FieldId, FunctionId, GlobalId, Hint, HookId, Kind, Konst, NativeId, Off,
     Op, Operand, Reg, RequirementId, Site, SlotId, Tag, Width,

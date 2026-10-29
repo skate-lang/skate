@@ -113,6 +113,9 @@ fn write(code: &Code, value: &Value, out: &mut String) {
         }
         Value::Iterator(_) => out.push_str("<iterator>"),
         Value::Handle(_) => out.push_str("<handle>"),
+        Value::Resource(resource) => {
+            out.push_str(&format!("<{} {}>", resource.kind, resource.settings));
+        }
         Value::Type(_) => out.push_str("<type>"),
         Value::Sql(query) => {
             out.push_str("sql`");
