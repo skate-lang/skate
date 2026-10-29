@@ -49,17 +49,9 @@ help: add `=` (`skate fix` can apply this)
 4 │ type User = { id: integer };
   ╰╴          +
 
-error[E0145]: a postfix `if` can't guard an assignment
-  ╭▸ missing_fixes.sk8:7:16
-  │
-7 │     count += 1 if (ready);
-  │                ━━━━━━━━━━ postfix `if`
-  │
-  ╰ note: A postfix `if` guards `return`, `fail`, `break` or `continue`: `return x if (done);`. To assign conditionally, use an `if` block: `if (ready) { count += 1; }`.
-
 
 ----- tree -----
-SOURCE_FILE@0..242
+SOURCE_FILE@0..154
   BINDING_DECL@0..36
     CONSTANT_KW@0..8 "constant"
     WHITESPACE@8..9 " "
@@ -193,67 +185,3 @@ SOURCE_FILE@0..242
       R_CURLY@151..152 "}"
     SEMICOLON@152..153 ";"
   WHITESPACE@153..154 "\n"
-  BINDING_DECL@154..241
-    CONSTANT_KW@154..162 "constant"
-    WHITESPACE@162..163 " "
-    IDENT_PAT@163..164
-      NAME@163..164
-        IDENT@163..164 "f"
-    WHITESPACE@164..165 " "
-    EQ@165..166 "="
-    WHITESPACE@166..167 " "
-    LAMBDA_EXPR@167..240
-      PARAM_LIST@167..183
-        L_PAREN@167..168 "("
-        PARAM@168..182
-          IDENT_PAT@168..173
-            NAME@168..173
-              IDENT@168..173 "ready"
-          TYPE_ANNOTATION@173..182
-            COLON@173..174 ":"
-            WHITESPACE@174..175 " "
-            PATH_TYPE@175..182
-              NAME_REF@175..182
-                IDENT@175..182 "boolean"
-        R_PAREN@182..183 ")"
-      WHITESPACE@183..184 " "
-      FAT_ARROW@184..186 "=>"
-      WHITESPACE@186..187 " "
-      BLOCK_EXPR@187..240
-        L_CURLY@187..188 "{"
-        WHITESPACE@188..193 "\n    "
-        BINDING_DECL@193..211
-          MUTABLE_KW@193..200 "mutable"
-          WHITESPACE@200..201 " "
-          IDENT_PAT@201..206
-            NAME@201..206
-              IDENT@201..206 "count"
-          WHITESPACE@206..207 " "
-          EQ@207..208 "="
-          WHITESPACE@208..209 " "
-          LITERAL@209..210
-            INT_NUMBER@209..210 "0"
-          SEMICOLON@210..211 ";"
-        WHITESPACE@211..216 "\n    "
-        ASSIGN_STMT@216..238
-          NAME_REF@216..221
-            IDENT@216..221 "count"
-          WHITESPACE@221..222 " "
-          PLUSEQ@222..224 "+="
-          WHITESPACE@224..225 " "
-          LITERAL@225..226
-            INT_NUMBER@225..226 "1"
-          WHITESPACE@226..227 " "
-          POSTFIX_IF@227..237
-            IF_KW@227..229 "if"
-            WHITESPACE@229..230 " "
-            CONDITION@230..237
-              L_PAREN@230..231 "("
-              NAME_REF@231..236
-                IDENT@231..236 "ready"
-              R_PAREN@236..237 ")"
-          SEMICOLON@237..238 ";"
-        WHITESPACE@238..239 "\n"
-        R_CURLY@239..240 "}"
-    SEMICOLON@240..241 ";"
-  WHITESPACE@241..242 "\n"

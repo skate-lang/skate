@@ -779,19 +779,8 @@ fn expr_stmt(p: &mut Parser<'_>) {
             p.error_expected("a value to assign");
             super::skip_to_statement_end(p);
         }
-        if p.at(IF_KW) {
-            let start = p.current_range().start;
-            opt_postfix_if(p);
-            p.error(
-                SyntaxError::new(
-                    "E0145",
-                    "a postfix `if` can't guard an assignment",
-                    start..p.after_previous().end,
-                    "postfix `if`",
-                )
-                .note("A postfix `if` guards `return`, `fail`, `break` or `continue`: `return x if (done);`. To assign conditionally, use an `if` block: `if (ready) { count += 1; }`."),
-            );
-        }
+        // The checker says what a postfix `if` can guard.
+        opt_postfix_if(p);
         semicolon(p, errors_before);
         m.complete(p, ASSIGN_STMT);
         return;

@@ -336,6 +336,9 @@ impl AssignStmt {
     pub fn value(&self) -> Option<Expr> {
         support::children(&self.syntax).nth(1)
     }
+    pub fn postfix_if(&self) -> Option<PostfixIf> {
+        support::child(&self.syntax)
+    }
     pub fn semicolon_token(&self) -> Option<SyntaxToken> {
         support::token(&self.syntax, SEMICOLON)
     }

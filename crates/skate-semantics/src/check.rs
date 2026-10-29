@@ -1019,20 +1019,7 @@ impl Checker<'_> {
             _ => true,
         };
         if !guarded {
-            let file = self.file();
-            let rewrite = guard.children().find(|c| c.kind() == CONDITION).map(|c| {
-                let cond_text = c.text().to_string();
-                let body = value.text().to_string();
-                (
-                    trimmed_range(stmt),
-                    format!("if {} {{ {body}; }}", cond_text.trim()),
-                )
-            });
-            self.analysis.diagnostics.push(errors::postfix_if(
-                file,
-                trimmed_range(&guard),
-                rewrite,
-            ));
+            self.unguardable(stmt, &guard, value.text().to_string().trim());
         }
         match cond {
             Some(cond) => out.push(Stmt::If(
@@ -1096,7 +1083,49 @@ impl Checker<'_> {
         }
     }
 
+    /// E0503: a postfix `if` on a statement that isn't control flow,
+    /// with the `if` block it should be; `body` is the statement's text
+    /// without the guard.
+    fn unguardable(&mut self, stmt: &SyntaxNode, guard: &SyntaxNode, body: &str) {
+        let file = self.file();
+        let rewrite = guard.children().find(|c| c.kind() == CONDITION).map(|c| {
+            let cond_text = c.text().to_string();
+            (
+                trimmed_range(stmt),
+                format!("if {} {{ {body}; }}", cond_text.trim()),
+            )
+        });
+        self.analysis
+            .diagnostics
+            .push(errors::postfix_if(file, trimmed_range(guard), rewrite));
+    }
+
     fn assign(&mut self, stmt: &SyntaxNode, out: &mut Vec<Stmt>) {
+        let Some(guard) = stmt.children().find(|c| c.kind() == POSTFIX_IF) else {
+            self.assign_unguarded(stmt, out);
+            return;
+        };
+        // An assignment can't be guarded; it's checked as the `if` block
+        // it should be.
+        let start = trimmed_range(stmt).start;
+        let end = trimmed_range(&guard).start;
+        let body = stmt.text().to_string();
+        let offset = usize::from(stmt.text_range().start());
+        let body = body[start - offset..end - offset].trim().to_string();
+        self.unguardable(stmt, &guard, &body);
+        let cond = guard
+            .children()
+            .find(|c| c.kind() == CONDITION)
+            .map(|c| self.condition(&c));
+        let mut inner = Vec::new();
+        self.assign_unguarded(stmt, &mut inner);
+        match cond {
+            Some(cond) => out.push(Stmt::If(cond, Block { stmts: inner }, Block::default())),
+            None => out.extend(inner),
+        }
+    }
+
+    fn assign_unguarded(&mut self, stmt: &SyntaxNode, out: &mut Vec<Stmt>) {
         let mut exprs = stmt.children().filter(|c| is_expr(c.kind()));
         let (Some(target), Some(value)) = (exprs.next(), exprs.next()) else {
             return;
