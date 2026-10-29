@@ -91,12 +91,12 @@ type Admin extends User = { permissions: string[] };
 
 ### Local types
 
-A `type` can be declared inside a function or any block. It behaves exactly like a top-level type, scoped to its block: it's nominal, and works with `is`, `match`, construction and `db.all(Row[], query)`. It can use the enclosing function's type variables. Its `self` functions, hooks and `Type.name` declarations are declared in the same block.
+A `type` can be declared inside a function or any block. It behaves exactly like a top-level type, scoped to its block: it's nominal, and works with `is`, `match`, construction and `db.all(Row, query)`. It can use the enclosing function's type variables. Its `self` functions, hooks and `Type.name` declarations are declared in the same block.
 
 ```sk8
 constant listUsers = (db: Database): Result<Html, DatabaseError> => {
     type Row = { id: integer, name: string };
-    constant rows = try db.all(Row[], sql`SELECT id, name FROM users`);
+    constant rows = try db.all(Row, sql`SELECT id, name FROM users`);
     return ok(html`<ul>{rows.map((row) => html`<li>{row.name}</li>`)}</ul>`);
 };
 ```
