@@ -18,6 +18,11 @@ describe('main', () => {
     it('sends JSON', () => {
         assertEqual(get('/user', Map({}))?.body, `\{"id":1,"name":"Ada","balance":12.50}`);
     });
+    it('sends JSON with another status', () => {
+        constant created = get('/users', Map({}));
+        assertEqual(created?.status, 201);
+        assertEqual(created?.body, `\{"id":2,"name":"Grace","balance":0.00}`);
+    });
     it('sends a status', () => {
         assertEqual(get('/created', Map({}))?.status, 201);
     });

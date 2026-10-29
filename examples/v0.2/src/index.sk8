@@ -3,7 +3,7 @@
 
 import @skate.http [Request, Response, Output, Status, HttpError, UnsupportedMediaType];
 import @skate.html [html, Html];
-import @skate.json [Json, InvalidJson];
+import @skate.json [InvalidJson];
 import @skate.sql [sql, Database, DatabaseError, RowCountError];
 import @skate.errors [DecodeError];
 
@@ -71,13 +71,7 @@ constant sign = (db: Database, request: Request): Result<Response, Failure> => {
         Entry,
         sql`INSERT INTO entries (name, message) VALUES ({entry.name.trim()}, {entry.message}) RETURNING id, name, message`,
     );
-    return ok(
-        Response({
-            status: Status.created,
-            headers: Map({ 'content-type': 'application/json' }),
-            body: Json.encode(signed),
-        }),
-    );
+    return ok(Response.json(signed, Status.created));
 };
 
 constant page = (entries: Entry[]): Html => html`<!DOCTYPE html>

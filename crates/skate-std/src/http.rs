@@ -152,9 +152,11 @@ fn response_html(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
 fn response_json(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let mut body = String::new();
     crate::json::encode(vm, vm.arg(args, 0), &mut body)?;
+    let status = vm.arg(args, 1).as_int();
+    check_status(status)?;
     Ok(response(
         vm,
-        200,
+        status,
         &[("content-type", "application/json")],
         body,
     ))

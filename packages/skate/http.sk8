@@ -98,7 +98,12 @@ export constant json = (
 export type Output = native;
 
 export constant Response.html = (body: Html<{}>): Response => native;
-export constant Response.json = (value: $Value extends Data): Response => native;
+// `value` as JSON, with `status` (200 by default):
+// `Response.json(order, Status.created)`.
+export constant Response.json = (
+    value: $Value extends Data,
+    status: integer = Status.ok,
+): Response => native;
 export constant Response.status = (code: integer): Response => native;
 // Sends the browser to `url`: 303 See Other by default, the right answer
 // to a form (the browser follows with a `GET`). `Status.temporaryRedirect`
