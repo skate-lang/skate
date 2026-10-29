@@ -1,0 +1,62 @@
+// HTML templates: each hole is escaped for where it is, `Html` in
+// element text is inserted as markup, and a `boolean` or `null` that is
+// a whole attribute value puts the attribute in or leaves it out.
+
+import @skate.html [html, Html];
+
+type User = { name: string, homepage: string, admin: boolean, nickname: string | null };
+
+constant badge = (user: User): Html => html`<span class="badge">{user.name}</span>`;
+
+constant card = (user: User): Html => html`<li title="{user.nickname}">
+    <a href="{user.homepage}">{badge(user)}</a>
+    <input type="checkbox" checked="{user.admin}" disabled="{false}">
+</li>`;
+
+constant users = [
+    User({
+        name: 'Ada & <Lovelace>',
+        homepage: 'https://ada.example/?a=1&b=2',
+        admin: true,
+        nickname: null,
+    }),
+    User({
+        name: '"Grace" O\'Hopper',
+        homepage: 'javascript:alert(1)',
+        admin: false,
+        nickname: 'Amazing',
+    }),
+];
+
+export constant holes = (): Html[] => [
+    html`<p>{'<script>alert(1)</script>'}</p>`,
+    html`<p title="{'" onmouseover="alert(1)'}">{1} + {2.50}, {true}, {null}</p>`,
+    html`<a href="/search?q={'a b&c=d#e'}&page={2}">search</a>`,
+    html`<a href="/users/{'ada/../x?y'}">path</a>`,
+    html`<a href="{' JaVa\tScRiPt:alert(1)'}?x=1">blocked</a>`,
+    html`<textarea name="bio">{'</textarea><script>'}</textarea>`,
+    html`<ul>{users.map((user) => card(user))}</ul>`,
+    html`<p>{null}{(users.length > 1) ? html`<b>many</b>` : null}</p>`,
+    html`<style>p \{ color: red; }</style><!-- \{kept} -->`,
+    html``,
+];
+
+// Placeholders: escaped for where they are when rendered.
+constant page = html`<!doctype html><title>{$title}</title><main data-id="{$id}">{$body}</main>`;
+constant link = html`<a href="{$url}" hidden="{$hidden}">{$label}</a>`;
+
+export constant placeholders = (): Html[] => [
+    page.render({ title: '<b>Home</b>', id: 7, body: html`<p>Welcome</p>` }),
+    page.render({ title: 'Plain', id: 8, body: '<i>not markup</i>' }),
+    link.render({ url: 'vbscript:x', hidden: true, label: 'one' }),
+    link.fill({ url: '/a?b' }).render({ hidden: null, label: html`<em>two</em>` }),
+    (html`<p>{$a}</p>` + html`<p>{$b}</p>`).render({ a: 'x', b: 'y' }),
+    [html`<li>{$item}</li>`, html`<li>{$item}!</li>`].join('').render({ item: '&' }),
+    [html`<br>`, html`<hr>`].join(''),
+    html`<p>one</p>` + html`<p>two</p>`,
+];
+
+export constant main = (): {
+    holes: Html[],
+    placeholders: Html[],
+} => ({ holes: holes(), placeholders: placeholders() });

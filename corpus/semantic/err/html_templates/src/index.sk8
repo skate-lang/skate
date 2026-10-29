@@ -1,0 +1,57 @@
+// What HTML templates reject, one template per mistake: broken
+// structure, holes where no escaping can make data safe, and markup where
+// only text can go.
+
+import @skate.html [html, Html];
+
+constant x = 'x';
+constant markup = html`<b>bold</b>`;
+
+// Structure.
+constant unclosed = html`<p>text`;
+constant crossed = html`<div><p>text</div>`;
+constant stray = html`text</span>`;
+constant voidEnd = html`<br></br>`;
+constant selfClosing = html`<div />`;
+constant component = html`<UserCard user="{x}"></UserCard>`;
+constant uppercase = html`<DIV>x</DIV>`;
+constant lessThan = html`<p>1 < 2</p>`;
+constant openComment = html`<!-- never closed`;
+constant badComment = html`<!-- a <!-- b -->`;
+constant twice = html`<p class="a" class="b"></p>`;
+constant openValue = html`<p class="a {x} b></p>`;
+constant cdata = html`<svg><![CDATA[x]]></svg>`;
+constant openTag = html`<div class="a"`;
+constant badAttribute = html`<div "x"></div>`;
+constant obsolete = html`<param name="x">`;
+
+// Holes in places that hold structure or code.
+constant unquoted = html`<p class={x}></p>`;
+constant tagName = html`<{x}>text`;
+constant attributeName = html`<input {x}>`;
+constant inScript = html`<script>let a = {x};</script>`;
+constant inStyle = html`<style>p \{ color: {x}; }</style>`;
+constant handler = html`<button onclick="go({x})">go</button>`;
+constant inlineStyle = html`<p style="color: {x}"></p>`;
+constant inComment = html`<!-- {x} -->`;
+constant urlList = html`<img srcset="{x} 2x">`;
+constant document = html`<iframe srcdoc="{x}"></iframe>`;
+constant decoding = html`<meta http-equiv="{x}">`;
+constant scheme = html`<a href="java{x}">link</a>`;
+constant joinedUrl = html`<a href="{x}{x}">link</a>`;
+
+// Markup where text goes, and values that can't be shown.
+constant inAttribute = html`<p title="{markup}"></p>`;
+constant inTextarea = html`<textarea>{markup}</textarea>`;
+constant list = html`<p>{['a', 'b']}</p>`;
+constant titled = html`<title>{$name}</title>`;
+constant markupForText = titled.render({ name: markup });
+
+// Where errors land: after escapes, after holes, across lines.
+constant escaped = html`<p data-x="\{\`\\">\{</p > 1 < 2`;
+constant afterHoles = html`<p>{x}</p><p>{x}</p><i>`;
+constant multiline = html`
+    <ul>
+        <li>{x}</li>
+        <li>{x}</ul>
+`;
