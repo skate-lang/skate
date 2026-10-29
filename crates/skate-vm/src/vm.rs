@@ -478,53 +478,27 @@ impl<'c> Vm<'c> {
                     reg!(d) = value.unwrap_or_default();
                 }
 
-                Op::AddS64 { d, a, b } => reg!(d) = s64(&reg!(a), &reg!(b), i64::checked_add)?,
-                Op::SubS64 { d, a, b } => reg!(d) = s64(&reg!(a), &reg!(b), i64::checked_sub)?,
-                Op::MulS64 { d, a, b } => reg!(d) = s64(&reg!(a), &reg!(b), i64::checked_mul)?,
-                Op::RemS64 { d, a, b } => {
-                    nonzero_int(&reg!(b))?;
-                    reg!(d) = s64(&reg!(a), &reg!(b), i64::checked_rem)?;
-                }
-                Op::DivS64 { d, a, b } => {
-                    let (x, y) = (int(&reg!(a)), int(&reg!(b)));
-                    reg!(d) = divide_ints(i128::from(x), i128::from(y))?;
-                }
-                Op::NegS64 { d, a } => {
-                    reg!(d) = Value::Int(int(&reg!(a)).checked_neg().ok_or_else(overflow)?)
-                }
+                Op::AddS64 { d, a, b } => reg!(d) = s64(&reg!(a), &reg!(b), Arith::Add)?,
+                Op::SubS64 { d, a, b } => reg!(d) = s64(&reg!(a), &reg!(b), Arith::Sub)?,
+                Op::MulS64 { d, a, b } => reg!(d) = s64(&reg!(a), &reg!(b), Arith::Mul)?,
+                Op::RemS64 { d, a, b } => reg!(d) = s64(&reg!(a), &reg!(b), Arith::Rem)?,
+                Op::DivS64 { d, a, b } => reg!(d) = s64(&reg!(a), &reg!(b), Arith::Div)?,
+                Op::NegS64 { d, a } => reg!(d) = s64(&Value::Int(0), &reg!(a), Arith::Neg)?,
                 Op::AddF64 { d, a, b } => reg!(d) = Value::Float(float(&reg!(a)) + float(&reg!(b))),
                 Op::SubF64 { d, a, b } => reg!(d) = Value::Float(float(&reg!(a)) - float(&reg!(b))),
                 Op::MulF64 { d, a, b } => reg!(d) = Value::Float(float(&reg!(a)) * float(&reg!(b))),
                 Op::DivF64 { d, a, b } => {
-                    let y = float(&reg!(b));
-                    if y == 0.0 {
-                        return Err(division_by_zero());
-                    }
-                    reg!(d) = Value::Float(float(&reg!(a)) / y);
+                    reg!(d) = sized(&reg!(a), &reg!(b), Width::F64, Arith::Div)?
                 }
                 Op::RemF64 { d, a, b } => {
-                    let y = float(&reg!(b));
-                    if y == 0.0 {
-                        return Err(division_by_zero());
-                    }
-                    reg!(d) = Value::Float(float(&reg!(a)) % y);
+                    reg!(d) = sized(&reg!(a), &reg!(b), Width::F64, Arith::Rem)?
                 }
                 Op::NegF64 { d, a } => reg!(d) = Value::Float(-float(&reg!(a))),
-                Op::AddDec { d, a, b } => reg!(d) = dec(&reg!(a), &reg!(b), Decimal::checked_add)?,
-                Op::SubDec { d, a, b } => reg!(d) = dec(&reg!(a), &reg!(b), Decimal::checked_sub)?,
-                Op::MulDec { d, a, b } => reg!(d) = dec(&reg!(a), &reg!(b), Decimal::checked_mul)?,
-                Op::DivDec { d, a, b } => {
-                    if decimal(&reg!(b)).is_zero() {
-                        return Err(division_by_zero());
-                    }
-                    reg!(d) = dec(&reg!(a), &reg!(b), Decimal::checked_div)?;
-                }
-                Op::RemDec { d, a, b } => {
-                    if decimal(&reg!(b)).is_zero() {
-                        return Err(division_by_zero());
-                    }
-                    reg!(d) = dec(&reg!(a), &reg!(b), Decimal::checked_rem)?;
-                }
+                Op::AddDec { d, a, b } => reg!(d) = dec(&reg!(a), &reg!(b), Arith::Add)?,
+                Op::SubDec { d, a, b } => reg!(d) = dec(&reg!(a), &reg!(b), Arith::Sub)?,
+                Op::MulDec { d, a, b } => reg!(d) = dec(&reg!(a), &reg!(b), Arith::Mul)?,
+                Op::DivDec { d, a, b } => reg!(d) = dec(&reg!(a), &reg!(b), Arith::Div)?,
+                Op::RemDec { d, a, b } => reg!(d) = dec(&reg!(a), &reg!(b), Arith::Rem)?,
                 Op::NegDec { d, a } => {
                     reg!(d) = Value::Decimal(Dec::from_decimal(-decimal(&reg!(a))))
                 }
@@ -533,7 +507,7 @@ impl<'c> Vm<'c> {
                 Op::MulW { d, a, b, w } => reg!(d) = sized(&reg!(a), &reg!(b), w, Arith::Mul)?,
                 Op::DivW { d, a, b, w } => reg!(d) = sized(&reg!(a), &reg!(b), w, Arith::Div)?,
                 Op::RemW { d, a, b, w } => reg!(d) = sized(&reg!(a), &reg!(b), w, Arith::Rem)?,
-                Op::NegW { d, a, w } => reg!(d) = sized(&Value::Int(0), &reg!(a), w, Arith::Sub)?,
+                Op::NegW { d, a, w } => reg!(d) = sized(&Value::Int(0), &reg!(a), w, Arith::Neg)?,
                 Op::Convert { d, a, from, to } => {
                     reg!(d) = match convert(&reg!(a), from, to) {
                         Some(value) => value,
@@ -1022,17 +996,51 @@ fn internal(message: &str) -> Trap {
     Trap::new(TrapKind::Unreachable, format!("{message} (a compiler bug)"))
 }
 
+/// An arithmetic result that doesn't fit its type: `200 + 100` on `u8`s.
 #[cold]
-fn overflow() -> Trap {
+#[inline(never)]
+fn overflow(a: &Value, b: &Value, w: Width, op: Arith) -> Trap {
+    let range = match int_range(w) {
+        Some((min, max)) => format!(" ({min} to {max})"),
+        None => String::new(),
+    };
+    let name = match w {
+        Width::S64 => "integer",
+        _ => w.name(),
+    };
     Trap::new(
         TrapKind::IntegerOverflow,
-        "the result doesn't fit its number type",
+        format!(
+            "`{}` is out of range for `{name}`{range}",
+            operation(a, b, w, op)
+        ),
     )
 }
 
 #[cold]
-fn division_by_zero() -> Trap {
-    Trap::new(TrapKind::DivisionByZero, "division by zero")
+#[inline(never)]
+fn division_by_zero(a: &Value, b: &Value, w: Width, op: Arith) -> Trap {
+    Trap::new(
+        TrapKind::DivisionByZero,
+        format!("`{}` divides by zero", operation(a, b, w, op)),
+    )
+}
+
+/// The operation as written: `200 + 100`, `-x`.
+fn operation(a: &Value, b: &Value, w: Width, op: Arith) -> String {
+    let number = |value: &Value| match value {
+        Value::Int(_) | Value::Wide(_) => wide(value, w).to_string(),
+        Value::Float(f) => f.to_string(),
+        Value::Decimal(d) => d.decimal().to_string(),
+        _ => String::from("?"),
+    };
+    match op {
+        Arith::Neg => match number(b) {
+            negative if negative.starts_with('-') => format!("-({negative})"),
+            positive => format!("-{positive}"),
+        },
+        _ => format!("{} {} {}", number(a), op.symbol(), number(b)),
+    }
 }
 
 fn record_tag(value: &Value) -> Result<u16, Trap> {
@@ -1074,33 +1082,52 @@ pub(crate) fn text(value: &Value) -> &str {
     }
 }
 
-fn nonzero_int(value: &Value) -> Result<(), Trap> {
-    if int(value) == 0 {
-        return Err(division_by_zero());
-    }
-    Ok(())
+fn s64(a: &Value, b: &Value, op: Arith) -> Result<Value, Trap> {
+    let (x, y) = (int(a), int(b));
+    let r = match op {
+        Arith::Add => x.checked_add(y),
+        Arith::Sub => x.checked_sub(y),
+        Arith::Mul => x.checked_mul(y),
+        Arith::Div => return divide_ints(a, b, Width::S64),
+        Arith::Rem if y == 0 => return Err(division_by_zero(a, b, Width::S64, op)),
+        // `MIN % -1` is 0, though `MIN / -1` overflows.
+        Arith::Rem => Some(x.wrapping_rem(y)),
+        Arith::Neg => y.checked_neg(),
+    };
+    r.map(Value::Int)
+        .ok_or_else(|| overflow(a, b, Width::S64, op))
 }
 
-fn s64(a: &Value, b: &Value, op: fn(i64, i64) -> Option<i64>) -> Result<Value, Trap> {
-    op(int(a), int(b)).map(Value::Int).ok_or_else(overflow)
+fn dec(a: &Value, b: &Value, op: Arith) -> Result<Value, Trap> {
+    let (x, y) = (decimal(a), decimal(b));
+    let r = match op {
+        Arith::Add => x.checked_add(y),
+        Arith::Sub => x.checked_sub(y),
+        Arith::Mul => x.checked_mul(y),
+        Arith::Div | Arith::Rem if y.is_zero() => {
+            return Err(division_by_zero(a, b, Width::Decimal, op));
+        }
+        Arith::Div => x.checked_div(y),
+        Arith::Rem => x.checked_rem(y),
+        Arith::Neg => Some(-y),
+    };
+    r.map(|d| Value::Decimal(Dec::from_decimal(d)))
+        .ok_or_else(|| overflow(a, b, Width::Decimal, op))
 }
 
-fn dec(a: &Value, b: &Value, op: fn(Decimal, Decimal) -> Option<Decimal>) -> Result<Value, Trap> {
-    op(decimal(a), decimal(b))
-        .map(|d| Value::Decimal(Dec::from_decimal(d)))
-        .ok_or_else(overflow)
-}
-
-fn divide_ints(x: i128, y: i128) -> Result<Value, Trap> {
+/// `/` on whole numbers of width `w`: a `decimal`.
+fn divide_ints(a: &Value, b: &Value, w: Width) -> Result<Value, Trap> {
+    let (x, y) = (wide(a, w), wide(b, w));
     if y == 0 {
-        return Err(division_by_zero());
+        return Err(division_by_zero(a, b, w, Arith::Div));
     }
-    let x = Decimal::try_from_i128_with_scale(x, 0).map_err(|_| overflow())?;
-    let y = Decimal::try_from_i128_with_scale(y, 0).map_err(|_| overflow())?;
+    let too_large = || overflow(a, b, Width::Decimal, Arith::Div);
+    let x = Decimal::try_from_i128_with_scale(x, 0).map_err(|_| too_large())?;
+    let y = Decimal::try_from_i128_with_scale(y, 0).map_err(|_| too_large())?;
     // Whole numbers have no scale to keep: `7 / 2` is `3.5`.
     x.checked_div(y)
         .map(|d| Value::Decimal(Dec::from_decimal(d.normalize())))
-        .ok_or_else(overflow)
+        .ok_or_else(too_large)
 }
 
 fn ordered(op: CmpOp, ordering: std::cmp::Ordering) -> bool {
@@ -1162,6 +1189,21 @@ enum Arith {
     Mul,
     Div,
     Rem,
+    /// Of the second operand.
+    Neg,
+}
+
+impl Arith {
+    fn symbol(self) -> &'static str {
+        match self {
+            Arith::Add => "+",
+            Arith::Sub => "-",
+            Arith::Mul => "*",
+            Arith::Div => "/",
+            Arith::Rem => "%",
+            Arith::Neg => "-",
+        }
+    }
 }
 
 /// A whole number of width `w`, widened.
@@ -1209,7 +1251,7 @@ fn sized(a: &Value, b: &Value, w: Width, op: Arith) -> Result<Value, Trap> {
         Width::F32 | Width::F64 => {
             let (x, y) = (float(a), float(b));
             if matches!(op, Arith::Div | Arith::Rem) && y == 0.0 {
-                return Err(division_by_zero());
+                return Err(division_by_zero(a, b, w, op));
             }
             let r = match op {
                 Arith::Add => x + y,
@@ -1217,6 +1259,7 @@ fn sized(a: &Value, b: &Value, w: Width, op: Arith) -> Result<Value, Trap> {
                 Arith::Mul => x * y,
                 Arith::Div => x / y,
                 Arith::Rem => x % y,
+                Arith::Neg => -y,
             };
             Ok(Value::Float(if w == Width::F32 {
                 f64::from(r as f32)
@@ -1224,29 +1267,21 @@ fn sized(a: &Value, b: &Value, w: Width, op: Arith) -> Result<Value, Trap> {
                 r
             }))
         }
-        Width::Decimal => match op {
-            Arith::Add => dec(a, b, Decimal::checked_add),
-            Arith::Sub => dec(a, b, Decimal::checked_sub),
-            Arith::Mul => dec(a, b, Decimal::checked_mul),
-            Arith::Div | Arith::Rem if decimal(b).is_zero() => Err(division_by_zero()),
-            Arith::Div => dec(a, b, Decimal::checked_div),
-            Arith::Rem => dec(a, b, Decimal::checked_rem),
-        },
+        Width::Decimal => dec(a, b, op),
+        Width::S64 => s64(a, b, op),
         _ => {
             let (x, y) = (wide(a, w), wide(b, w));
             let r = match op {
                 Arith::Add => x.checked_add(y),
                 Arith::Sub => x.checked_sub(y),
                 Arith::Mul => x.checked_mul(y),
-                Arith::Div => return divide_ints(x, y),
-                Arith::Rem => {
-                    if y == 0 {
-                        return Err(division_by_zero());
-                    }
-                    x.checked_rem(y)
-                }
+                Arith::Div => return divide_ints(a, b, w),
+                Arith::Rem if y == 0 => return Err(division_by_zero(a, b, w, op)),
+                Arith::Rem => Some(x.wrapping_rem(y)),
+                Arith::Neg => y.checked_neg(),
             };
-            r.and_then(|r| narrow(r, w)).ok_or_else(overflow)
+            r.and_then(|r| narrow(r, w))
+                .ok_or_else(|| overflow(a, b, w, op))
         }
     }
 }
@@ -1350,7 +1385,7 @@ fn builtin_hook(name: &str, args: &[Value]) -> Result<Value, Trap> {
         "@divide" => arith(Arith::Div),
         "@remainder" => arith(Arith::Rem),
         "@negate" => match a {
-            Value::Int(_) => sized(&Value::Int(0), a, Width::S64, Arith::Sub),
+            Value::Int(_) => s64(&Value::Int(0), a, Arith::Neg),
             Value::Float(f) => Ok(Value::Float(-f)),
             Value::Decimal(d) => Ok(Value::Decimal(Dec::from_decimal(-d.decimal()))),
             _ => Err(internal("`-` on a value without `@negate`")),
@@ -1386,4 +1421,97 @@ pub(crate) fn new_set() -> IndexSet<Key> {
 
 pub(crate) fn iterator(source: IterSource) -> Value {
     Value::Iterator(Rc::new(std::cell::RefCell::new(Iter { source, index: 0 })))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn number(x: i128, w: Width) -> Value {
+        narrow(x, w).expect("a value of the width")
+    }
+
+    fn message(result: Result<Value, Trap>) -> String {
+        result.expect_err("a trap").message
+    }
+
+    #[test]
+    fn every_integer_width_traps_past_its_range() {
+        let widths = [
+            Width::S8,
+            Width::S16,
+            Width::S32,
+            Width::S64,
+            Width::S128,
+            Width::U8,
+            Width::U16,
+            Width::U32,
+            Width::U64,
+            Width::U128,
+        ];
+        for w in widths {
+            let (min, max) = int_range(w).unwrap();
+            let one = number(1, w);
+            let name = if w == Width::S64 { "integer" } else { w.name() };
+            let range = format!("is out of range for `{name}` ({min} to {max})");
+            let trap = sized(&number(max, w), &one, w, Arith::Add).unwrap_err();
+            assert_eq!(trap.kind, TrapKind::IntegerOverflow);
+            assert_eq!(trap.message, format!("`{max} + 1` {range}"));
+            assert_eq!(
+                message(sized(&number(min, w), &one, w, Arith::Sub)),
+                format!("`{min} - 1` {range}")
+            );
+            assert_eq!(
+                message(sized(&number(max, w), &number(2, w), w, Arith::Mul)),
+                format!("`{max} * 2` {range}")
+            );
+            // In range, the same operations work.
+            assert!(sized(&number(max - 1, w), &one, w, Arith::Add).is_ok());
+        }
+    }
+
+    #[test]
+    fn negating_the_smallest_signed_value_traps() {
+        let trap = sized(&Value::Int(0), &Value::Int(-128), Width::S8, Arith::Neg).unwrap_err();
+        assert_eq!(
+            trap.message,
+            "`-(-128)` is out of range for `s8` (-128 to 127)"
+        );
+        let trap = s64(&Value::Int(0), &Value::Int(i64::MIN), Arith::Neg).unwrap_err();
+        assert_eq!(trap.kind, TrapKind::IntegerOverflow);
+    }
+
+    #[test]
+    fn the_smallest_value_remainder_minus_one_is_zero() {
+        let r = s64(&Value::Int(i64::MIN), &Value::Int(-1), Arith::Rem).unwrap();
+        assert!(matches!(r, Value::Int(0)));
+    }
+
+    #[test]
+    fn dividing_by_zero_traps_for_every_number_type() {
+        let zero_int = Value::Int(0);
+        let zero_dec = Value::Decimal(Dec::from_decimal(Decimal::ZERO));
+        let cases = [
+            (Width::S64, Value::Int(7), zero_int.clone()),
+            (Width::U8, Value::Int(7), zero_int.clone()),
+            (
+                Width::S128,
+                Value::Wide(Rc::new(7)),
+                Value::Wide(Rc::new(0)),
+            ),
+            (Width::F64, Value::Float(7.0), Value::Float(0.0)),
+            (
+                Width::Decimal,
+                Value::Decimal(Dec::from_decimal(7.into())),
+                zero_dec,
+            ),
+        ];
+        for (w, a, b) in cases {
+            for (op, symbol) in [(Arith::Div, "/"), (Arith::Rem, "%")] {
+                let trap = sized(&a, &b, w, op).unwrap_err();
+                assert_eq!(trap.kind, TrapKind::DivisionByZero, "{}", w.name());
+                assert_eq!(trap.message, format!("`7 {symbol} 0` divides by zero"));
+            }
+        }
+    }
 }
