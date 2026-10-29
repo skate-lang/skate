@@ -120,6 +120,26 @@ impl Checker<'_> {
         receiver: TypeId,
         name: &str,
     ) {
+        self.member_error(name_node, receiver, name, false);
+    }
+
+    /// E0325 for a pattern's field: only fields can be taken apart.
+    pub(super) fn unknown_field_error(
+        &mut self,
+        name_node: &SyntaxNode,
+        receiver: TypeId,
+        name: &str,
+    ) {
+        self.member_error(name_node, receiver, name, true);
+    }
+
+    fn member_error(
+        &mut self,
+        name_node: &SyntaxNode,
+        receiver: TypeId,
+        name: &str,
+        fields_only: bool,
+    ) {
         let file = self.file();
         let fields = self.sig.types.fields(receiver);
         let built_in = fields.is_none();
@@ -128,7 +148,9 @@ impl Checker<'_> {
             .iter()
             .map(|f| f.name.clone())
             .collect();
-        known.extend(self.self_functions_of(receiver));
+        if !fields_only {
+            known.extend(self.self_functions_of(receiver));
+        }
         let type_name = self.sig.types.display(receiver);
         self.analysis.diagnostics.push(unknown_member(
             file,
@@ -137,6 +159,7 @@ impl Checker<'_> {
             name,
             &known,
             built_in,
+            fields_only,
         ));
     }
 
@@ -819,6 +842,7 @@ impl Checker<'_> {
             name,
             &known,
             built_in,
+            false,
         ));
     }
 

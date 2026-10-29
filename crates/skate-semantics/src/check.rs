@@ -899,7 +899,7 @@ impl Checker<'_> {
                         Some(all) => match all.iter().position(|f| f.name == key_name) {
                             Some(i) => (i, all[i].ty),
                             None => {
-                                self.field_error(&key, ty, &key_name);
+                                self.unknown_field_error(&key, ty, &key_name);
                                 (0, self.sig.types.error)
                             }
                         },
@@ -1216,9 +1216,6 @@ impl Checker<'_> {
                                     name_range(&field),
                                     &name,
                                 ));
-                            }
-                            _ if self.sig.types.fields(base_ty).is_some() => {
-                                self.field_error(&field, base_ty, &name);
                             }
                             _ => self.unknown_member_error(&field, base_ty, &name),
                         }
@@ -2503,9 +2500,6 @@ impl Checker<'_> {
                             &name,
                         ));
                 }
-                None if fields.is_some() && !self.has_self_function(base_ty, &name) => {
-                    self.field_error(&name_node, base_ty, &name);
-                }
                 None => self.unknown_member_error(&name_node, base_ty, &name),
             }
             return self.error_expr(node);
@@ -2592,33 +2586,6 @@ impl Checker<'_> {
             }
             None => false,
         }
-    }
-
-    fn has_self_function(&self, ty: TypeId, name: &str) -> bool {
-        let TypeKind::Named(decl, _) = self.sig.types.kind(ty) else {
-            return false;
-        };
-        let type_name = &self.sig.types.decl(*decl).name;
-        self.analysis.defs.iter().any(|d| {
-            d.name == name
-                && matches!(&d.kind, DefKind::SelfFunction { type_name: t, .. } if t == type_name)
-        })
-    }
-
-    fn field_error(&mut self, name_node: &SyntaxNode, ty: TypeId, name: &str) {
-        let file = self.file();
-        let fields = self.sig.types.fields(ty).unwrap_or_default();
-        let known: Vec<String> = fields.iter().map(|f| f.name.clone()).collect();
-        let similar = known.iter().find(|k| close_enough(k, name)).cloned();
-        let type_name = self.sig.types.display(ty);
-        self.analysis.diagnostics.push(errors::no_such_field(
-            file,
-            name_range(name_node),
-            &type_name,
-            name,
-            similar.as_deref(),
-            &known,
-        ));
     }
 
     fn lambda(&mut self, node: &SyntaxNode, expected: Option<TypeId>) -> Expr {

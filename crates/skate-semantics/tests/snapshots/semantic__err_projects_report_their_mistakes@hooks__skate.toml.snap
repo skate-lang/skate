@@ -96,18 +96,17 @@ error[E0330]: `{ name: string }` can only be indexed with a literal key
    ├ note: The checker works out which part is read: a record's fields are fixed, so `['name']` takes the field's name as a literal.
    ╰ help: write the key as a literal, or use a `Map` for keys only known when the program runs
 
-error[E0307]: `{ name: string }` has no field `nme`
-   ╭▸ src/index.sk8:29:29
+error[E0325]: `{ name: string }` has no field `nme`
+   ╭▸ src/index.sk8:29:30
    │
 29 │     constant unknown = user['nme'];
-   │                             ━━━━━ not a field of `{ name: string }`
+   │                              ━━━ not a field of `{ name: string }`
    │
    ╰ note: Its fields are `name`.
 help: did you mean `name`?
    ╭╴
-29 -     constant unknown = user['nme'];
-29 +     constant unknown = user[name];
-   ╰╴
+29 │     constant unknown = user['name'];
+   ╰╴                              +
 
 error[E0332]: `integer` can't be indexed with `[ ]`
    ╭▸ src/index.sk8:30:23

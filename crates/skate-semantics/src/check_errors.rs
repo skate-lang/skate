@@ -129,44 +129,6 @@ pub(crate) fn unknown_field(
     }
 }
 
-/// E0307: reading a field a value's type doesn't have.
-pub(crate) fn no_such_field(
-    file: FileId,
-    at: Range<usize>,
-    type_name: &str,
-    field: &str,
-    similar: Option<&str>,
-    known: &[String],
-) -> Diagnostic {
-    let mut diagnostic =
-        Diagnostic::error("E0307", format!("`{type_name}` has no field `{field}`"))
-            .primary(
-                span(file, at.clone()),
-                format!("not a field of `{type_name}`"),
-            )
-            .note(if known.is_empty() {
-                format!("`{type_name}` has no fields.")
-            } else {
-                format!(
-                    "Its fields are {}.",
-                    known
-                        .iter()
-                        .map(|k| format!("`{k}`"))
-                        .collect::<Vec<_>>()
-                        .join(", ")
-                )
-            });
-    diagnostic = match similar {
-        Some(similar) => diagnostic.suggest(
-            format!("did you mean `{similar}`?"),
-            [Edit::replace(span(file, at), similar)],
-            Applicability::NeedsReview,
-        ),
-        None => diagnostic.help("check the field's name in the type's declaration"),
-    };
-    diagnostic
-}
-
 /// E0308: an anonymous value where a named type is expected.
 pub(crate) fn anonymous_for_named(
     file: FileId,
@@ -838,7 +800,8 @@ pub(crate) fn requirement_mismatch(
     .help(format!("make `{name}` a `{wanted}`"))
 }
 
-/// E0325: no field or `self` function by that name.
+/// E0325: no field, property or function by that name. `fields_only`
+/// is for a pattern, which can only take fields apart.
 pub(crate) fn unknown_member(
     file: FileId,
     at: Range<usize>,
@@ -846,19 +809,34 @@ pub(crate) fn unknown_member(
     name: &str,
     known: &[String],
     built_in: bool,
+    fields_only: bool,
 ) -> Diagnostic {
-    let diagnostic = Diagnostic::error(
-        "E0325",
-        format!("`{type_name}` has no `self` function or field `{name}`"),
-    )
-    .primary(span(file, at.clone()), "not found");
+    let (message, label) = if fields_only {
+        (
+            format!("`{type_name}` has no field `{name}`"),
+            format!("not a field of `{type_name}`"),
+        )
+    } else {
+        (
+            format!("`{type_name}` has no field, property or function `{name}`"),
+            format!("not a member of `{type_name}`"),
+        )
+    };
+    let diagnostic = Diagnostic::error("E0325", message).primary(span(file, at.clone()), label);
     let diagnostic = if known.is_empty() {
-        diagnostic.note(format!(
-            "`{type_name}` has no fields or `self` functions to call."
-        ))
+        diagnostic.note(if fields_only {
+            format!("`{type_name}` has no fields.")
+        } else {
+            format!("`{type_name}` has no fields, properties or functions to use.")
+        })
     } else {
         diagnostic.note(format!(
-            "What `{type_name}` has: {}.",
+            "{} {}.",
+            if fields_only {
+                String::from("Its fields are")
+            } else {
+                format!("What `{type_name}` has:")
+            },
             known
                 .iter()
                 .map(|k| format!("`{k}`"))
@@ -873,13 +851,17 @@ pub(crate) fn unknown_member(
             Applicability::NeedsReview,
         );
     }
+    if fields_only {
+        return diagnostic
+            .help("use one of its fields, or add the field to the type's declaration");
+    }
     if built_in {
         return diagnostic.help(format!(
-            "call one of these, or pass the value to a function of your own: `{name}(value)`"
+            "use one of these, or pass the value to a function of your own: `{name}(value)`"
         ));
     }
     diagnostic.help(format!(
-        "declare `{name}` in `{type_name}`'s file, or call a function that exists"
+        "declare `{name}` in `{type_name}`'s file, or use a member that exists"
     ))
 }
 

@@ -404,15 +404,17 @@ impl Checker<'_> {
                     }
                     None => {
                         let known: Vec<String> = fields.iter().map(|f| f.name.clone()).collect();
-                        let similar = known.iter().find(|k| close_enough(k, &name)).cloned();
                         let shown = self.sig.types.display(base_ty);
-                        self.analysis.diagnostics.push(errors::no_such_field(
+                        // The name inside the literal's quotes.
+                        let at = trimmed_range(key);
+                        self.analysis.diagnostics.push(errors::unknown_member(
                             file,
-                            trimmed_range(key),
+                            at.start + 1..at.end - 1,
                             &shown,
                             &name,
-                            similar.as_deref(),
                             &known,
+                            false,
+                            true,
                         ));
                         Some(None)
                     }
