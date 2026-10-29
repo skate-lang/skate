@@ -187,6 +187,20 @@ fn diagnostics_formatting_definition_and_symbols() {
     );
     assert_eq!(symbols[0]["name"], "a");
 
+    // HTML templates are parsed: an error inside one lands in the file.
+    let html = "import @skate.html [html, Html];\n\nconstant b = (x: string): Html => html`<script>{x}</script>`;\n";
+    client.notify(
+        "textDocument/didChange",
+        json!({ "textDocument": { "uri": uri, "version": 3 }, "contentChanges": [{ "text": html }] }),
+    );
+    let diagnostics = client.diagnostics_for(&uri);
+    assert_eq!(diagnostics.len(), 1, "{diagnostics:#?}");
+    assert_eq!(diagnostics[0]["code"], "E0635");
+    assert_eq!(
+        diagnostics[0]["range"]["start"],
+        json!({ "line": 2, "character": 47 })
+    );
+
     let _ = client.request("shutdown", Value::Null);
     client.notify("exit", Value::Null);
     let status = client.child.wait().unwrap();
