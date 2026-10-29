@@ -1,0 +1,112 @@
+// A guestbook: `GET /` lists the entries, `POST /entries` signs it with
+// JSON (`{"name": "Ada", "message": "Hello!"}`).
+
+import @skate.http [Request, Response, Output, Status, HttpError, UnsupportedMediaType];
+import @skate.html [html, Html];
+import @skate.json [Json, InvalidJson];
+import @skate.sql [sql, Database, DatabaseError, RowCountError];
+import @skate.errors [DecodeError];
+
+// The database, relative to where `skate serve` runs. Configuring does
+// no I/O: each request connects on its first query.
+constant guestbook = try Database.configure('sqlite:guestbook.sqlite');
+
+export type Entry = { id: integer, name: string, message: string };
+type NewEntry = { name: string, message: string };
+
+// What handling a request can fail with.
+type Failure = DatabaseError
+    | RowCountError
+    | DecodeError
+    | InvalidJson
+    | UnsupportedMediaType
+    | EmptyField;
+
+// A required field was blank.
+type EmptyField extends Error, HttpError = { field: string };
+constant message = (self: EmptyField): string => `\`{self.field}\` can't be empty`;
+constant status = (self: EmptyField): integer => Status.unprocessableContent;
+
+export constant main = (request: Request, output: Output): void => {
+    output.send(respond(guestbook, request));
+};
+
+// The response to `request`, using `db`: tests pass an in-memory one.
+export constant respond = (db: Database, request: Request): Response => {
+    constant handled: Result<Response, Failure> = match (request.path) {
+        '/' => home(db),
+        '/entries' => (request.method == 'POST')
+            ? sign(db, request)
+            : ok(Response.status(Status.methodNotAllowed)),
+        else => ok(Response.status(Status.notFound)),
+    };
+    return handled.catch((error) => ok(errorResponse(error)));
+};
+
+constant setUp = (db: Database): Result<void, DatabaseError> => {
+    try db.execute(
+        sql`CREATE TABLE IF NOT EXISTS entries (
+            id INTEGER PRIMARY KEY,
+            name TEXT NOT NULL,
+            message TEXT NOT NULL
+        )`,
+    );
+};
+
+constant home = (db: Database): Result<Response, Failure> => {
+    try setUp(db);
+    constant entries = try db.all(
+        Entry,
+        sql`SELECT id, name, message FROM entries ORDER BY id DESC`,
+    );
+    return ok(Response.html(page(entries)));
+};
+
+constant sign = (db: Database, request: Request): Result<Response, Failure> => {
+    constant entry = try request.json(NewEntry);
+    fail EmptyField({ field: 'name' }) if (entry.name.trim().length == 0);
+    fail EmptyField({ field: 'message' }) if (entry.message.trim().length == 0);
+    try setUp(db);
+    constant signed = try db.one(
+        Entry,
+        sql`INSERT INTO entries (name, message) VALUES ({entry.name.trim()}, {entry.message}) RETURNING id, name, message`,
+    );
+    return ok(
+        Response({
+            status: Status.created,
+            headers: Map({ 'content-type': 'application/json' }),
+            body: Json.encode(signed),
+        }),
+    );
+};
+
+constant page = (entries: Entry[]): Html => html`<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Guestbook</title></head>
+<body>
+    <h1>Guestbook</h1>
+    {(entries.length == 0) ? html`<p>Nobody has signed yet.</p>` : html`<ul>{entries.map(item)}</ul>`}
+</body>
+</html>`;
+
+constant item = (
+    entry: Entry,
+): Html => html`<li><strong>{entry.name}</strong>: {entry.message}</li>`;
+
+// A client's mistake gets its status and the message; anything else is
+// the server's, and gets a 500 without the details.
+constant errorResponse = (failed: Failure): Response => match (failed) {
+    e: InvalidJson => plainText(e.status(), e.message()),
+    e: UnsupportedMediaType => plainText(e.status(), e.message()),
+    e: EmptyField => plainText(e.status(), e.message()),
+    else => Response.status(Status.internalServerError),
+};
+
+constant plainText = (
+    status: integer,
+    message: string,
+): Response => Response({
+    status,
+    headers: Map({ 'content-type': 'text/plain; charset=utf-8' }),
+    body: message,
+});

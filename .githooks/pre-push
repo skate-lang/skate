@@ -12,7 +12,7 @@ output=$(cargo test --quiet --workspace 2>&1) || {
 
 # The tree-sitter grammar, when its tools are installed
 # (`npm install` in editors/tree-sitter-skate): the generated parser must
-# be up to date, its tests must pass, the shared corpus must parse
+# be up to date, its tests must pass, the shared corpus and the examples must parse
 # without errors, and every query must compile against the grammar.
 grammar=editors/tree-sitter-skate
 if [ -d "$grammar/node_modules" ]; then
@@ -21,7 +21,7 @@ if [ -d "$grammar/node_modules" ]; then
             npx tree-sitter generate >/dev/null 2>&1 &&
             git diff --quiet -- src &&
             npx tree-sitter test >/dev/null 2>&1 &&
-            npx tree-sitter parse --quiet ../../corpus/ok/*.sk8 >/dev/null 2>&1 &&
+            npx tree-sitter parse --quiet ../../corpus/ok/*.sk8 ../../examples/*/src/*.sk8 >/dev/null 2>&1 &&
             for query in queries/*.scm queries/zed/*.scm; do
                 npx tree-sitter query "$query" ../../corpus/ok/types.sk8 >/dev/null 2>&1 || exit 1
             done

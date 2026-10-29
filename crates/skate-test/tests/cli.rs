@@ -25,6 +25,18 @@ fn reports_passing_failing_and_stopped_files() {
 }
 
 #[test]
+fn the_examples_pass() {
+    let examples = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
+    for entry in std::fs::read_dir(examples).expect("examples/") {
+        let config = entry.expect("an entry").path().join("skate.toml");
+        if config.exists() {
+            let (report, code) = run(&config, &[]);
+            assert_eq!(code, 0, "{}:\n{report}", config.display());
+        }
+    }
+}
+
+#[test]
 fn json_lists_every_test_with_its_failure() {
     let project = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../corpus/test/mixed");
     let (report, code) = run(&project, &["--format=json"]);
