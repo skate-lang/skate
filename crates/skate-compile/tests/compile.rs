@@ -75,7 +75,8 @@ fn the_corpus_covers_every_ir_node() {
                 stmts(block, seen);
                 "Block"
             }
-            ExprKind::Panic(_) => "Panic",
+            ExprKind::Panic(_, None) => "Panic",
+            ExprKind::Panic(_, Some(_)) => "PanicWithCause",
             ExprKind::TypeTest(..) => "TypeTest",
             ExprKind::Downcast(_) => "Downcast",
             ExprKind::MakeOk(_) => "MakeOk",
@@ -84,6 +85,7 @@ fn the_corpus_covers_every_ir_node() {
             ExprKind::UnwrapOk(_) => "UnwrapOk",
             ExprKind::UnwrapFailure(_) => "UnwrapFailure",
             ExprKind::Propagate(..) => "Propagate",
+            ExprKind::ContinueTrace(..) => "ContinueTrace",
             ExprKind::Unreachable => "Unreachable",
             ExprKind::Error => "Error",
         };
@@ -113,7 +115,7 @@ fn the_corpus_covers_every_ir_node() {
             }
             ExprKind::GetField(v, _)
             | ExprKind::Coerce(v)
-            | ExprKind::Panic(v)
+            | ExprKind::Panic(v, None)
             | ExprKind::TypeTest(v, _)
             | ExprKind::Downcast(v)
             | ExprKind::MakeOk(v)
@@ -123,8 +125,12 @@ fn the_corpus_covers_every_ir_node() {
             | ExprKind::UnwrapFailure(v)
             | ExprKind::Propagate(v, _)
             | ExprKind::Block(_, v) => vec![&**v],
+            ExprKind::Panic(a, Some(b))
+            | ExprKind::OrElse(a, b)
+            | ExprKind::ContinueTrace(a, b) => {
+                vec![&**a, &**b]
+            }
             ExprKind::If(a, b, c) => vec![&**a, &**b, &**c],
-            ExprKind::OrElse(a, b) => vec![&**a, &**b],
             _ => Vec::new(),
         }
     }
@@ -220,6 +226,7 @@ fn the_corpus_covers_every_ir_node() {
         "OrElse",
         "Block",
         "Panic",
+        "PanicWithCause",
         "TypeTest",
         "Downcast",
         "MakeOk",
@@ -228,6 +235,7 @@ fn the_corpus_covers_every_ir_node() {
         "UnwrapOk",
         "UnwrapFailure",
         "Propagate",
+        "ContinueTrace",
         "Unreachable",
         "Let",
         "Assign",

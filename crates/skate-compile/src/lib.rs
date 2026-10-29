@@ -94,6 +94,11 @@ impl<'a> Compiler<'a> {
             out_of_range: self.std_tag("OutOfRange"),
             missing_key: self.std_tag("MissingKey"),
             index_out_of_range: self.std_tag("IndexOutOfRange"),
+            // Dispatch tables keep the IR's order.
+            message: self
+                .module
+                .error_message
+                .map(|r| skate_bytecode::RequirementId(r.0 as u16)),
         };
         // Ids first, so calls can refer to functions compiled later.
         let module = self.module;

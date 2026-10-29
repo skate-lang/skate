@@ -107,15 +107,16 @@ fn f20 translated (src/index.sk8) params=1 captures=0 frame=8
     1  Call r3, f15 find                    ; 38:29
     2  Move r1, r3
     3  IsFailure r4, r1
-    4  JumpIfFalse r4, -> 11
+    4  JumpIfFalse r4, -> 12
     5  MakeClosure r6, f26 translated#1     ; 38:44
     6  Move r5, r6
     7  UnwrapFailure r7, r1                 ; 38:29
     8  CallClosure r5, r7, 1
     9  Move r2, r7
-   10  Jump -> 12
-   11  Move r2, r1
-   12  Return r2
+   10  ContinueTrace r2, r1
+   11  Jump -> 13
+   12  Move r2, r1
+   13  Return r2
 
 fn f21 describe (src/index.sk8) params=1 captures=0 frame=13
     ; r0=id r1=matched r2=user r3=missing
@@ -174,7 +175,7 @@ fn f23 panicking (src/index.sk8) params=1 captures=0 frame=6
     3  IsFailure r4, r1
     4  JumpIfFalse r4, -> 8
     5  LoadConst r5, "missing user"         ; 54:63
-    6  Panic r5                             ; 54:57
+    6  PanicWithCause r5, r1                ; 54:57
     7  Jump -> 9                            ; 54:45
     8  UnwrapOk r2, r1
     9  Return r2

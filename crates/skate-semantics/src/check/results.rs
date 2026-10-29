@@ -365,7 +365,7 @@ impl Checker<'_> {
         let TypeKind::Result(value_ty, _) = *self.sig.types.kind(value.ty) else {
             return self.error_expr(node);
         };
-        let fallback = self.infer(right);
+        let mut fallback = self.infer(right);
         let never = self.sig.types.never;
         if fallback.ty != never && !self.sig.types.involves_error(fallback.ty) {
             let left = node
@@ -392,6 +392,19 @@ impl Checker<'_> {
             ty: boolean,
             span,
         };
+        match &mut fallback.kind {
+            // `?? panic(…)` keeps the failure as the panic's cause.
+            ExprKind::Panic(_, cause @ None) => *cause = Some(Box::new(local.clone())),
+            // `?? fail …` and `?? return <a Result>` continue its trace.
+            ExprKind::Block(block, _) => {
+                if let [Stmt::Return(Some(returned))] = block.stmts.as_mut_slice()
+                    && matches!(self.sig.types.kind(returned.ty), TypeKind::Result(..))
+                {
+                    continue_trace(returned, &local);
+                }
+            }
+            _ => {}
+        }
         let unwrap = Expr {
             kind: ExprKind::UnwrapOk(Box::new(local)),
             ty: value_ty,
@@ -504,6 +517,11 @@ impl Checker<'_> {
             ty: returned,
             span,
         };
+        // A handler that fails again continues the handled failure's trace.
+        let mut called = called;
+        if matches!(returned_kind, TypeKind::Result(..)) {
+            continue_trace(&mut called, &local);
+        }
         let called = if returned == ty {
             called
         } else {
@@ -583,4 +601,23 @@ impl Checker<'_> {
             text.trim(),
         ));
     }
+}
+
+/// Wraps a `Result` made while handling `handled` so a failure keeps the
+/// path `handled` travelled.
+fn continue_trace(result: &mut Expr, handled: &Expr) {
+    let (ty, span) = (result.ty, result.span);
+    let value = std::mem::replace(
+        result,
+        Expr {
+            kind: ExprKind::Null,
+            ty,
+            span,
+        },
+    );
+    *result = Expr {
+        kind: ExprKind::ContinueTrace(Box::new(value), Box::new(handled.clone())),
+        ty,
+        span,
+    };
 }

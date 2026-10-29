@@ -341,7 +341,12 @@ define_ops! {
     UnwrapFailure { d: Reg, a: Reg }
     /// Adds a step to a failure's error return trace.
     AppendTrace { r: Reg, site: Site }
+    /// If `r` is a failure, puts the trace of the failure in `from` (the
+    /// one being handled) before its own.
+    ContinueTrace { r: Reg, from: Reg }
     Panic { r: Reg }
+    /// A panic whose cause is the failure in `c` (`?? panic(…)`).
+    PanicWithCause { r: Reg, c: Reg }
 }
 
 const _: () = assert!(std::mem::size_of::<Op>() == 8);
@@ -377,6 +382,7 @@ impl Op {
                 | Op::ReturnNull {}
                 | Op::Unreachable {}
                 | Op::Panic { .. }
+                | Op::PanicWithCause { .. }
         )
     }
 }

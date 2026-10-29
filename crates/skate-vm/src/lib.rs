@@ -15,6 +15,6 @@ mod vm;
 
 pub use frozen::FrozenValue;
 pub use render::render;
-pub use trap::{Location, Trap, TrapKind};
+pub use trap::{FailureReport, Location, Trap, TrapKind};
 pub use value::{Closure, Dec, Failure, Key, Record, Value, equal};
 pub use vm::{Args, Limits, NativeFn, NativeTable, Vm};

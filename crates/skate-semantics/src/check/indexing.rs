@@ -292,7 +292,7 @@ impl Checker<'_> {
             span,
         };
         let panic = Expr {
-            kind: ExprKind::Panic(Box::new(message)),
+            kind: ExprKind::Panic(Box::new(message), None),
             ty: never,
             span,
         };

@@ -42,6 +42,8 @@ pub struct Module {
     /// Operator hooks whose operands are all one record type: what a
     /// `CallHook` on values of that type runs.
     pub operator_hooks: Vec<OperatorHook>,
+    /// `Error`'s `message`, for reporting a failure that stopped a run.
+    pub error_message: Option<RequirementId>,
 }
 
 #[derive(Debug)]
@@ -307,7 +309,9 @@ pub enum ExprKind {
     OrElse(Box<Expr>, Box<Expr>),
     /// Statements, then a value.
     Block(Block, Box<Expr>),
-    Panic(Box<Expr>),
+    /// `panic(message)`; after `??` on a `Result`, the failure that
+    /// caused it.
+    Panic(Box<Expr>, Option<Box<Expr>>),
     /// Whether a value of a union passes a test: `x is Admin`, a `match`
     /// arm. Always `boolean`.
     TypeTest(Box<Expr>, Test),
@@ -328,6 +332,10 @@ pub enum ExprKind {
     /// A failed `Result` passed on (by `try`), with the span added to its
     /// error return trace.
     Propagate(Box<Expr>, SpanId),
+    /// A `Result` (the first) made while handling the failure in the
+    /// second (`?? fail`, `.catch`): if it failed, its error return
+    /// trace starts with the handled failure's.
+    ContinueTrace(Box<Expr>, Box<Expr>),
     /// A place control never reaches: the fallback of an exhaustive
     /// `match`.
     Unreachable,
@@ -681,9 +689,13 @@ impl Printer<'_> {
                 self.indent(depth);
                 self.out.push('}');
             }
-            ExprKind::Panic(message) => {
+            ExprKind::Panic(message, cause) => {
                 self.out.push_str("panic(");
                 self.expr(message, depth);
+                if let Some(cause) = cause {
+                    self.out.push_str(", cause: ");
+                    self.expr(cause, depth);
+                }
                 self.out.push(')');
             }
             ExprKind::TypeTest(value, test) => {
@@ -719,6 +731,13 @@ impl Printer<'_> {
                 self.out.push_str("propagate(");
                 self.expr(value, depth);
                 let _ = write!(self.out, ") @s{}", site.0);
+            }
+            ExprKind::ContinueTrace(value, from) => {
+                self.out.push_str("continue_trace(");
+                self.expr(value, depth);
+                self.out.push_str(", from: ");
+                self.expr(from, depth);
+                self.out.push(')');
             }
             ExprKind::Error => self.out.push_str("<error>"),
         }

@@ -661,9 +661,14 @@ impl Emitter<'_, '_> {
                 }
                 self.expr_into(value, d);
             }
-            ExprKind::Panic(message) => {
+            ExprKind::Panic(message, None) => {
                 let r = self.operand(message);
                 self.push(Op::Panic { r });
+            }
+            ExprKind::Panic(message, Some(cause)) => {
+                let r = self.operand(message);
+                let c = self.operand(cause);
+                self.push(Op::PanicWithCause { r, c });
             }
             ExprKind::TypeTest(value, test) => {
                 let a = self.operand(value);
@@ -702,6 +707,11 @@ impl Emitter<'_, '_> {
             ExprKind::UnwrapFailure(value) => {
                 let a = self.operand(value);
                 self.push(Op::UnwrapFailure { d, a });
+            }
+            ExprKind::ContinueTrace(value, from) => {
+                self.expr_into(value, d);
+                let from = self.operand(from);
+                self.push(Op::ContinueTrace { r: d, from });
             }
             ExprKind::Propagate(value, span) => {
                 let r = self.temp();

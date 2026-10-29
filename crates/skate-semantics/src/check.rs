@@ -173,6 +173,9 @@ pub(crate) fn check(
             checker.global_type(*id);
         }
     }
+    if let Some(error) = checker.sig.error_decl {
+        checker.module.error_message = Some(checker.requirement_id(error, "message"));
+    }
     checker.fill_dispatch();
     checker.fill_operator_hooks();
     // Globals are created once their initialiser is checked, after the
@@ -2964,7 +2967,7 @@ impl Checker<'_> {
                         let string = self.sig.types.string;
                         let message = self.check(&args[0], string);
                         let never = self.sig.types.never;
-                        return self.make(node, ExprKind::Panic(Box::new(message)), never);
+                        return self.make(node, ExprKind::Panic(Box::new(message), None), never);
                     }
                     if crate::builtins::TYPES.contains(&name.as_str()) {
                         return self.conversion(node, &name, &args, expected);

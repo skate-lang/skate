@@ -15,7 +15,7 @@ use rust_decimal::prelude::ToPrimitive;
 use skate_bytecode::{CmpOp, Code, Constant, Kind, Op, Reg, Width};
 
 use crate::frozen::FrozenValue;
-use crate::trap::{Location, Trap, TrapKind};
+use crate::trap::{FailureReport, Location, Trap, TrapKind};
 use crate::value::{Closure, Dec, Failure, Iter, IterSource, Key, Record, Value, equal};
 
 /// A function implemented in Rust: the standard library's `native`
@@ -244,19 +244,11 @@ impl<'c> Vm<'c> {
         if let Value::Failure(failure) = &value
             && !global.result
         {
-            let error = crate::render::render(self.code, &failure.error);
             let mut trap = Trap::new(
                 TrapKind::TopLevelFailure,
-                format!(
-                    "computing the top-level constant `{}` failed: {error}",
-                    global.name
-                ),
+                format!("computing the top-level constant `{}` failed", global.name),
             );
-            trap.stack = failure
-                .trace
-                .iter()
-                .map(|&site| self.site_location(site))
-                .collect();
+            trap.failure = Some(Box::new(self.failure_report(failure)));
             return Err(trap);
         }
         Ok(value)
@@ -415,6 +407,42 @@ impl<'c> Vm<'c> {
                 column: 0,
                 function: f.name.clone(),
             },
+        }
+    }
+
+    /// A failure as a trap reports it, with what its error's `message`
+    /// says (unless that traps too).
+    #[cold]
+    fn failure_report(&mut self, failure: &Failure) -> FailureReport {
+        let error = &failure.error;
+        let tag = match error {
+            Value::Record(record) => Some(record.tag),
+            _ => None,
+        };
+        let function = tag.and_then(|tag| {
+            let message = self.code.errors.message?;
+            let dispatch = &self.code.requirements[usize::from(message.0)];
+            dispatch
+                .table
+                .iter()
+                .find(|(t, _)| t.0 == tag)
+                .map(|(_, f)| f.0)
+        });
+        let message = function
+            .and_then(|f| self.call_with(f, vec![error.clone()], None).ok())
+            .map(|value| text(&value).to_string());
+        FailureReport {
+            error_type: match tag {
+                Some(tag) => self.code.layouts[usize::from(tag)].name.clone(),
+                None => String::from("error"),
+            },
+            message,
+            rendered: crate::render::render(self.code, error),
+            trace: failure
+                .trace
+                .iter()
+                .map(|&site| self.site_location(site))
+                .collect(),
         }
     }
 
@@ -841,8 +869,24 @@ impl<'c> Vm<'c> {
                             .push(f.sites.start + u32::from(site.0));
                     }
                 }
+                Op::ContinueTrace { r, from } => {
+                    if let (Value::Failure(handled), Value::Failure(_)) = (&reg!(from), &reg!(r)) {
+                        let earlier = handled.trace.clone();
+                        if let Value::Failure(failure) = &mut reg!(r) {
+                            let failure = Rc::make_mut(failure);
+                            failure.trace.splice(0..0, earlier);
+                        }
+                    }
+                }
                 Op::Panic { r } => {
                     return Err(Trap::new(TrapKind::Panic, text(&reg!(r)).to_string()));
+                }
+                Op::PanicWithCause { r, c } => {
+                    let mut trap = Trap::new(TrapKind::Panic, text(&reg!(r)).to_string());
+                    if let Value::Failure(failure) = reg!(c).clone() {
+                        trap.failure = Some(Box::new(self.failure_report(&failure)));
+                    }
+                    return Err(trap);
                 }
             }
         }

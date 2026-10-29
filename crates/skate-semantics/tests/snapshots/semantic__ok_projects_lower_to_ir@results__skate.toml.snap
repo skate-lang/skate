@@ -5,6 +5,8 @@ input_file: corpus/semantic/ok/results/skate.toml
 ---
 global g0 settings: User = f27
 
+dispatch r0 Error.message: SimpleError => f0, OutOfRange => f1, MissingKey => f2, IndexOutOfRange => f3, NotFound => f13, Invalid => f14
+
 fn f13 message(self%0: NotFound): string {
     return "not found"
 }
@@ -72,7 +74,7 @@ fn f19 fallback(id%0: integer): User {
 fn f20 translated(id%0: integer): Result<User, Invalid> {
     return {
         let result%1: Result<User, NotFound> = call f15(id%0)
-        if(is_failure(result%1), coerce(call_value closure f26 [](unwrap_failure(result%1)) to Result<User, Invalid>), coerce(result%1 to Result<User, Invalid>))
+        if(is_failure(result%1), coerce(continue_trace(call_value closure f26 [](unwrap_failure(result%1)), from: result%1) to Result<User, Invalid>), coerce(result%1 to Result<User, Invalid>))
     }
 }
 
@@ -111,7 +113,7 @@ fn f22 loop(ids%0: integer[]): integer {
 fn f23 panicking(id%0: integer): User {
     return {
         let result%1: Result<User, NotFound> = call f15(id%0)
-        if(is_failure(result%1), panic("missing user"), unwrap_ok(result%1))
+        if(is_failure(result%1), panic("missing user", cause: result%1), unwrap_ok(result%1))
     }
 }
 

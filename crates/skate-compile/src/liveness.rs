@@ -152,7 +152,13 @@ impl Pass {
                 self.block(block, live)
             }
             // Control leaves the function.
-            ExprKind::Propagate(value, _) | ExprKind::Panic(value) => self.expr(value, Live::new()),
+            ExprKind::Propagate(value, _) | ExprKind::Panic(value, None) => {
+                self.expr(value, Live::new())
+            }
+            ExprKind::Panic(message, Some(cause)) => {
+                let live = self.expr(cause, Live::new());
+                self.expr(message, live)
+            }
             ExprKind::CallMutating { place, args, .. } => {
                 // The final `self` is written back to the place.
                 let mut live = after;
@@ -217,9 +223,10 @@ pub(crate) fn children(expr: &Expr) -> Vec<&Expr> {
         | ExprKind::UnwrapOk(value)
         | ExprKind::UnwrapFailure(value)
         | ExprKind::Propagate(value, _)
-        | ExprKind::Panic(value) => vec![&**value],
+        | ExprKind::Panic(value, None) => vec![&**value],
+        ExprKind::Panic(message, Some(cause)) => vec![&**message, &**cause],
         ExprKind::If(a, b, c) => vec![&**a, &**b, &**c],
-        ExprKind::OrElse(a, b) => vec![&**a, &**b],
+        ExprKind::OrElse(a, b) | ExprKind::ContinueTrace(a, b) => vec![&**a, &**b],
         ExprKind::Block(_, value) => vec![&**value],
         _ => Vec::new(),
     }

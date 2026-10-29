@@ -1,0 +1,35 @@
+// `?? panic(…)` keeps the failure as the panic's cause, with the path it
+// travelled: made by `fail`, passed on by `try`, replaced by `?? fail`,
+// and passed on by a `.catch` that returns `failure(…)`.
+
+type NotFound extends Error = { id: integer };
+constant message = (self: NotFound): string => 'no user ' + 'with this id';
+
+type Unavailable extends Error = { service: string };
+constant message = (self: Unavailable): string => 'the user service is unavailable';
+
+constant find = (id: integer): Result<string, NotFound> => {
+    fail NotFound({ id }) if (id < 0);
+    return ok('user');
+};
+
+constant load = (id: integer): Result<string, NotFound> => {
+    constant user = try find(id);
+    return ok(user);
+};
+
+constant fetch = (id: integer): Result<string, Unavailable> => {
+    constant user = load(id) ?? fail Unavailable({ service: 'users' });
+    return ok(user);
+};
+
+constant retry = (
+    id: integer,
+): Result<string, Unavailable> => fetch(id).catch((error) => failure(error));
+
+constant page = (id: integer): Result<string, Unavailable> => {
+    constant user = try retry(id);
+    return ok(user);
+};
+
+export constant main = (): string => page(-1) ?? panic('the page needs a user');

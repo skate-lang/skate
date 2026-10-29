@@ -44,6 +44,23 @@ pub struct Trap {
     pub message: String,
     /// Innermost call first.
     pub stack: Vec<Location>,
+    /// The failure that caused it: the one `?? panic(…)` was given, or a
+    /// top-level constant's.
+    pub failure: Option<Box<FailureReport>>,
+}
+
+/// A failed `Result`, as a trap reports it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct FailureReport {
+    /// The error's type: `NotFound`.
+    pub error_type: String,
+    /// What the error's `message` returned, unless it couldn't run.
+    pub message: Option<String>,
+    /// The error as Skate would write it.
+    pub rendered: String,
+    /// The error return trace: where it failed first, then each place
+    /// that passed it on.
+    pub trace: Vec<Location>,
 }
 
 impl Trap {
@@ -52,6 +69,7 @@ impl Trap {
             kind,
             message: message.into(),
             stack: Vec::new(),
+            failure: None,
         }
     }
 }
@@ -62,11 +80,7 @@ impl fmt::Display for Trap {
         // Deep recursion repeats one location thousands of times.
         let mut locations = self.stack.iter().peekable();
         while let Some(location) = locations.next() {
-            write!(
-                f,
-                "\n    at {} ({}:{}:{})",
-                location.function, location.file, location.line, location.column
-            )?;
+            write!(f, "\n    at {location}")?;
             let mut repeats = 0;
             while locations.next_if(|next| *next == location).is_some() {
                 repeats += 1;
@@ -75,6 +89,33 @@ impl fmt::Display for Trap {
                 write!(f, "\n    … the same call {repeats} more times")?;
             }
         }
+        if let Some(failure) = &self.failure {
+            write!(f, "\n{failure}")?;
+        }
         Ok(())
+    }
+}
+
+impl fmt::Display for FailureReport {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match &self.message {
+            Some(message) => write!(f, "caused by: {message} ({})", self.rendered)?,
+            None => write!(f, "caused by: {}", self.rendered)?,
+        }
+        for (i, location) in self.trace.iter().enumerate() {
+            let step = if i == 0 { "failed" } else { "passed on" };
+            write!(f, "\n    {step} at {location}")?;
+        }
+        Ok(())
+    }
+}
+
+impl fmt::Display for Location {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "{} ({}:{}:{})",
+            self.function, self.file, self.line, self.column
+        )
     }
 }

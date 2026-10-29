@@ -454,7 +454,7 @@ impl Checker<'_> {
         ));
     }
 
-    fn requirement_id(&mut self, decl: TypeDeclId, name: &str) -> RequirementId {
+    pub(super) fn requirement_id(&mut self, decl: TypeDeclId, name: &str) -> RequirementId {
         if let Some(i) = self
             .module
             .dispatch

@@ -4,7 +4,7 @@
 
 use std::ops::Range;
 
-use crate::op::{FieldId, FunctionId, Op, Tag};
+use crate::op::{FieldId, FunctionId, Op, RequirementId, Tag};
 
 #[derive(Debug, Default, Clone)]
 pub struct Code {
@@ -116,6 +116,8 @@ pub struct KnownErrors {
     pub out_of_range: Option<Tag>,
     pub missing_key: Option<Tag>,
     pub index_out_of_range: Option<Tag>,
+    /// `Error`'s `message`, to report a failure that stopped a run.
+    pub message: Option<RequirementId>,
 }
 
 /// A value in the constant pool.
