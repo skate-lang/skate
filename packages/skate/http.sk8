@@ -77,5 +77,12 @@ export constant Response.html = (body: Html<{}>): Response => native;
 export constant Response.json = (value: $Value extends Data): Response => native;
 export constant Response.status = (code: integer): Response => native;
 export constant Response.notFound = (): Response => native;
+// Sends the browser to `url`: 303 See Other by default, the right answer
+// to a form (the browser follows with a `GET`). `Status.temporaryRedirect`
+// and `Status.permanentRedirect` keep the method; any other status panics.
+export constant Response.redirect = (
+    url: string,
+    status: integer = Status.seeOther,
+): Response => native;
 
 export constant send = (self: Output, response: Response): void => native;

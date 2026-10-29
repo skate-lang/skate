@@ -21,6 +21,12 @@ describe('main', () => {
     it('sends a status', () => {
         assertEqual(get('/created', Map({}))?.status, 201);
     });
+    it('redirects', () => {
+        constant after = get('/old', Map({}));
+        assertEqual(after?.status, 303);
+        assertEqual(after?.headers?.['location'], '/new');
+        assertEqual(get('/moved', Map({}))?.status, 308);
+    });
     it('sends 404 for anything else', () => {
         assertEqual(get('/missing', Map({}))?.status, 404);
     });

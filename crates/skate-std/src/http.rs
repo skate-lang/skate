@@ -12,6 +12,7 @@ pub(crate) const NATIVES: Natives = &[
     ("@skate.http.Response.html", response_html),
     ("@skate.http.Response.json", response_json),
     ("@skate.http.Response.status", response_status),
+    ("@skate.http.Response.redirect", response_redirect),
     ("@skate.http.Response.notFound", response_not_found),
     ("@skate.http.Output.send", send),
     ("@skate.test.mockOutput", mock_output),
@@ -114,11 +115,11 @@ fn query_decode(text: &str) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
-fn response(vm: &Vm<'_>, status: i64, content_type: Option<&str>, body: String) -> Value {
-    let mut headers: IndexMap<Key, Value> = IndexMap::new();
-    if let Some(content_type) = content_type {
-        headers.insert(Key(Value::str("content-type")), Value::str(content_type));
-    }
+fn response(vm: &Vm<'_>, status: i64, headers: &[(&str, &str)], body: String) -> Value {
+    let headers: IndexMap<Key, Value> = headers
+        .iter()
+        .map(|(name, value)| (Key(Value::str(*name)), Value::str(*value)))
+        .collect();
     vm.std_record(
         "Response",
         &[
@@ -131,26 +132,54 @@ fn response(vm: &Vm<'_>, status: i64, content_type: Option<&str>, body: String) 
 
 fn response_html(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let body = vm.arg(args, 0).as_str().to_string();
-    Ok(response(vm, 200, Some("text/html; charset=utf-8"), body))
+    Ok(response(
+        vm,
+        200,
+        &[("content-type", "text/html; charset=utf-8")],
+        body,
+    ))
 }
 
 fn response_json(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let mut body = String::new();
     json(vm, vm.arg(args, 0), &mut body)?;
-    Ok(response(vm, 200, Some("application/json"), body))
+    Ok(response(
+        vm,
+        200,
+        &[("content-type", "application/json")],
+        body,
+    ))
 }
 
 fn response_status(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let status = vm.arg(args, 0).as_int();
     check_status(status)?;
-    Ok(response(vm, status, None, String::new()))
+    Ok(response(vm, status, &[], String::new()))
+}
+
+fn response_redirect(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let (url, status) = (
+        vm.arg(args, 0).as_str().to_string(),
+        vm.arg(args, 1).as_int(),
+    );
+    if !matches!(status, 301 | 302 | 303 | 307 | 308) {
+        return Err(panic(format!(
+            "{status} isn't a redirect status: use `Status.seeOther` (303, after a form), `Status.temporaryRedirect` (307) or `Status.permanentRedirect` (308)"
+        )));
+    }
+    if url.is_empty() || url.contains(['\r', '\n']) {
+        return Err(panic(format!(
+            "can't redirect to {url:?}: a redirect needs a URL on one line"
+        )));
+    }
+    Ok(response(vm, status, &[("location", &url)], String::new()))
 }
 
 fn response_not_found(vm: &mut Vm<'_>, _: Args) -> Result<Value, Trap> {
     Ok(response(
         vm,
         404,
-        Some("text/plain; charset=utf-8"),
+        &[("content-type", "text/plain; charset=utf-8")],
         "Not Found\n".to_string(),
     ))
 }

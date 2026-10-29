@@ -10,6 +10,8 @@ export constant main = (request: Request, output: Output): void => {
         '/' => Response.html(html`<h1>Hello {request.query['name'] ?? 'you'}</h1>`),
         '/user' => Response.json(User({ id: 1, name: 'Ada', balance: 12.50 })),
         '/created' => Response.status(Status.created),
+        '/old' => Response.redirect('/new'),
+        '/moved' => Response.redirect('/new', Status.permanentRedirect),
         else => Response.notFound(),
     };
     output.send(response);

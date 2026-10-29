@@ -3,7 +3,7 @@ source: crates/skate-compile/tests/compile.rs
 expression: "skate_bytecode::disassemble_files(&code, &keep)"
 input_file: corpus/semantic/ok/indexing/skate.toml
 ---
-fn f88 firstOr (src/index.sk8) params=2 captures=0 frame=7
+fn f89 firstOr (src/index.sk8) params=2 captures=0 frame=7
     ; r0=counts r1=fallback r2=entry
     0  LoadInt r4, 0                        ; 5:85
     1  IndexGet r2, r0, r4                  ; 5:78
@@ -17,7 +17,7 @@ fn f88 firstOr (src/index.sk8) params=2 captures=0 frame=7
     9  Move r3, r1                          ; 5:91
    10  Return r3
 
-fn f89 price (src/index.sk8) params=2 captures=0 frame=5
+fn f90 price (src/index.sk8) params=2 captures=0 frame=5
     ; r0=prices r1=name r2=entry
     0  IndexGet r2, r0, r1                  ; 10:22
     1  IsFailure r4, r2
@@ -27,18 +27,18 @@ fn f89 price (src/index.sk8) params=2 captures=0 frame=5
     5  UnwrapOk r3, r2
     6  Return r3
 
-fn f90 priceOf (src/index.sk8) params=2 captures=0 frame=3
+fn f91 priceOf (src/index.sk8) params=2 captures=0 frame=3
     ; r0=prices r1=name
     0  IndexGet r2, r0, r1                  ; 16:35
     1  Return r2
 
-fn f91 third (src/index.sk8) params=1 captures=0 frame=3
+fn f92 third (src/index.sk8) params=1 captures=0 frame=3
     ; r0=counts
     0  LoadInt r2, 2                        ; 18:96
     1  IndexGet r1, r0, r2                  ; 18:82
     2  Return r1
 
-fn f92 update (src/index.sk8) params=2 captures=0 frame=13
+fn f93 update (src/index.sk8) params=2 captures=0 frame=13
     ; r0=counts r1=prices r2=changed r3=entry r4=byName r5=grid
     0  Move r2, r0                          ; 21:23
     1  LoadInt r6, 0                        ; 22:13
@@ -72,12 +72,12 @@ fn f92 update (src/index.sk8) params=2 captures=0 frame=13
    29  Move r6, r2                          ; 28:12
    30  Return r6
 
-fn f93 nameOf (src/index.sk8) params=1 captures=0 frame=2
+fn f94 nameOf (src/index.sk8) params=1 captures=0 frame=2
     ; r0=user
     0  GetField r1, r0, .name, #1           ; 32:77
     1  Return r1
 
-fn f94 nested (src/index.sk8) params=1 captures=0 frame=12
+fn f95 nested (src/index.sk8) params=1 captures=0 frame=12
     ; r0=data r1=entry r2=value r3=entry
     0  LoadConst r5, "user"                 ; 36:19
     1  IndexGet r1, r0, r5                  ; 36:14
@@ -103,12 +103,12 @@ fn f94 nested (src/index.sk8) params=1 captures=0 frame=12
    21  LoadConst r4, "n/a"                  ; 36:40
    22  Return r4
 
-fn f95 shout (src/index.sk8) params=1 captures=0 frame=11
+fn f96 shout (src/index.sk8) params=1 captures=0 frame=11
     ; r0=lines r1=copy r2=entry r3=first r4=iterator r5=line
     0  Move r1, r0                          ; 39:20
     1  Copy r6, r1                          ; 40:22
     2  LoadInt r7, 0                        ; 40:27
-    3  Call r6, f96 @get                    ; 40:22
+    3  Call r6, f97 @get                    ; 40:22
     4  Move r2, r6
     5  IsFailure r8, r2
     6  JumpIfFalse r8, -> 9
@@ -122,11 +122,11 @@ fn f95 shout (src/index.sk8) params=1 captures=0 frame=11
    14  LoadConst r10, "!"                   ; 41:23
    15  ConcatStr r9, r3, r10                ; 41:15
    16  Move r7, r1                          ; 41:5
-   17  Call r7, f97 @set
+   17  Call r7, f98 @set
    18  Move r1, r8
    19  Move r6, r7
    20  Copy r6, r1                          ; 42:27
-   21  Call r6, f98 @iterate                ; 42:5
+   21  Call r6, f99 @iterate                ; 42:5
    22  Move r4, r6
    23  Copy r7, r4
    24  CallNative r7, native iterator_done, 1
@@ -142,13 +142,13 @@ fn f95 shout (src/index.sk8) params=1 captures=0 frame=11
    34  Move r6, r1                          ; 47:12
    35  Return r6
 
-fn f96 @get (src/lib/lines.sk8) params=2 captures=0 frame=4
+fn f97 @get (src/lib/lines.sk8) params=2 captures=0 frame=4
     ; r0=self r1=index
     0  GetField r3, r0, .all, #0            ; 10:39
     1  IndexGet r2, r3, r1
     2  Return r2
 
-fn f97 @set (src/lib/lines.sk8) params=3 captures=0 frame=5 mutable_self
+fn f98 @set (src/lib/lines.sk8) params=3 captures=0 frame=5 mutable_self
     ; r0=self r1=index r2=line
     0  Move r3, r2                          ; 13:23
     1  TakeField r4, r0, .all, #0
@@ -156,7 +156,7 @@ fn f97 @set (src/lib/lines.sk8) params=3 captures=0 frame=5 mutable_self
     3  SetField r0, .all, #0, r4
     4  ReturnNull
 
-fn f98 @iterate (src/lib/lines.sk8) params=1 captures=0 frame=2
+fn f99 @iterate (src/lib/lines.sk8) params=1 captures=0 frame=2
     ; r0=self
     0  GetField r1, r0, .source, #1         ; 16:63
     1  Return r1
