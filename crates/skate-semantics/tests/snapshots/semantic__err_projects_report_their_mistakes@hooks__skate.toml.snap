@@ -246,13 +246,13 @@ error[E0416]: `Rate` can't be `$Number` in this call to `total`: it has no `@add
    ├ note: `total` declares `$Number extends { @add }`, so it works on any type that has what the constraint lists, and only on those.
    ╰ help: pass values of a type that fits `{ @add }`, or give `Rate` what it lacks (hooks go in the type's own file)
 
-error[E0334]: `Rate` can't be shown in a text template
+error[E0600]: `Rate` can't be shown in a text template
    ╭▸ src/index.sk8:61:50
    │
 61 │ constant shown = (rate: Rate): string => `rate: {rate}`;
    │                                                  ━━━━ `Rate` has no `@toString`
    │
-   ├ note: A template turns each hole's value into text. Built-in values know how; a record type says how with a `@toString` hook in its own file.
+   ├ note: A template hole shows text, numbers, `boolean`s, `null` (as nothing), and record types with a `@toString` hook.
    ╰ help: put one of its fields in the hole, or declare `export constant @toString = (self: Rate): string => …;` in `Rate`'s file
 
 notice[N0200]: `lib.glue` isn't used: nothing imports it from the entrypoint

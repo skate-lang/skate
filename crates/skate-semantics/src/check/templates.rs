@@ -413,11 +413,17 @@ impl Checker<'_> {
         }
         let file = self.file();
         let shown = self.sig.types.display(ty);
-        let diagnostic = match kind {
-            TypeKind::Named(..) => errors::no_to_string(file, trimmed_range(node), &shown),
-            _ => errors::not_shown(file, trimmed_range(node), &shown, &kind_hint(&kind)),
+        let label = match kind {
+            TypeKind::Named(..) => format!("`{shown}` has no `@toString`"),
+            _ => format!("this is `{shown}`"),
         };
-        self.analysis.diagnostics.push(diagnostic);
+        self.analysis.diagnostics.push(errors::not_shown(
+            file,
+            trimmed_range(node),
+            &shown,
+            &label,
+            &kind_hint(&kind, &shown),
+        ));
         None
     }
 
@@ -503,8 +509,11 @@ impl Checker<'_> {
 }
 
 /// What to put in a hole instead of a value of this kind.
-fn kind_hint(kind: &TypeKind) -> String {
+fn kind_hint(kind: &TypeKind, shown: &str) -> String {
     match kind {
+        TypeKind::Named(..) => format!(
+            "put one of its fields in the hole, or declare `export constant @toString = (self: {shown}): string => …;` in `{shown}`'s file"
+        ),
         TypeKind::Array(_) => "join the items into text first: `{items.join(', ')}`".into(),
         TypeKind::Result(..) => {
             "take the value out first: `{try value}`, or handle the failure with `??`".into()

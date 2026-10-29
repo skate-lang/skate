@@ -1380,14 +1380,6 @@ pub(crate) fn unsatisfied(
         })
 }
 
-/// E0334: a record type in a text template without `@toString`.
-pub(crate) fn no_to_string(file: FileId, at: Range<usize>, ty: &str) -> Diagnostic {
-    Diagnostic::error("E0334", format!("`{ty}` can't be shown in a text template"))
-        .primary(span(file, at), format!("`{ty}` has no `@toString`"))
-        .note("A template turns each hole's value into text. Built-in values know how; a record type says how with a `@toString` hook in its own file.")
-        .help(format!("put one of its fields in the hole, or declare `export constant @toString = (self: {ty}): string => …;` in `{ty}`'s file"))
-}
-
 /// E0417: a value where a type argument goes.
 pub(crate) fn value_for_type(
     file: FileId,
@@ -1628,10 +1620,17 @@ pub(crate) fn member_types_differ(
     ))
 }
 
-/// E0600: a value of a type text can't show in a template hole.
-pub(crate) fn not_shown(file: FileId, at: Range<usize>, ty: &str, hint: &str) -> Diagnostic {
-    Diagnostic::error("E0600", format!("a `{ty}` can't be shown in a text template"))
-        .primary(span(file, at), format!("this is a `{ty}`"))
+/// E0600: a value of a type text can't show in a template hole;
+/// `label` says why, and `hint` what to show instead.
+pub(crate) fn not_shown(
+    file: FileId,
+    at: Range<usize>,
+    ty: &str,
+    label: &str,
+    hint: &str,
+) -> Diagnostic {
+    Diagnostic::error("E0600", format!("`{ty}` can't be shown in a text template"))
+        .primary(span(file, at), label.to_string())
         .note("A template hole shows text, numbers, `boolean`s, `null` (as nothing), and record types with a `@toString` hook.")
         .help(hint.to_string())
 }
