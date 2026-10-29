@@ -348,8 +348,9 @@ pub enum ExprKind {
     /// values of its holes (each a `string`, or a template whose
     /// placeholders it takes on) and its placeholders.
     Template(Vec<TemplatePart>),
-    /// `template.render({ … })`: a template's placeholders filled, each
-    /// with a `string`; a `string`.
+    /// `template.render({ … })` or `.fill({ … })`: these placeholders
+    /// filled, each with a `string`. A `string` when none are left open,
+    /// otherwise the template with the rest.
     Render(Box<Expr>, Vec<(String, Expr)>),
     /// A place control never reaches: the fallback of an exhaustive
     /// `match`.

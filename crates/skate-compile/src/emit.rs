@@ -736,7 +736,12 @@ impl Emitter<'_, '_> {
                     let k = self.constant(Constant::Str(name.clone()));
                     self.push(Op::TemplateFill { t, k, v });
                 }
-                self.push(Op::TemplateFinish { d, a: t });
+                // Every placeholder filled: text. (`fill` may leave some.)
+                if expr.ty == self.c.types.string {
+                    self.push(Op::TemplateFinish { d, a: t });
+                } else {
+                    self.push(Op::Move { d, a: t });
+                }
             }
             ExprKind::ContinueTrace(value, from) => {
                 self.expr_into(value, d);

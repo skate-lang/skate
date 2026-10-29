@@ -486,8 +486,19 @@ impl Checker<'_> {
         if name == "catch" && matches!(self.sig.types.kind(receiver_ty), TypeKind::Result(..)) {
             return self.catch_call(node, receiver, args);
         }
-        if name == "render" && self.open_placeholders(receiver_ty).is_some() {
-            return self.render_call(node, receiver, args);
+        if matches!(name.as_str(), "render" | "fill") {
+            if self.open_placeholders(receiver_ty).is_some() {
+                return self.render_call(node, &name, receiver, args);
+            }
+            if receiver_ty == self.sig.types.string {
+                self.check_args_loosely(args);
+                let call = trimmed_range(node);
+                let start = name_range(&name_node).start.saturating_sub(1);
+                self.analysis
+                    .diagnostics
+                    .push(errors::already_text(file, start..call.end, &name));
+                return self.error_expr(node);
+            }
         }
         if name == "join"
             && let TypeKind::Array(item) = *self.sig.types.kind(receiver_ty)

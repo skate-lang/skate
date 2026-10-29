@@ -30,12 +30,17 @@ constant letter: Text<
     { name: string, role: string, count: integer },
 > = `{greeting} You have {$count} messages. {signature}`;
 
+// Filled in stages: `fill` leaves the rest open, `render` finishes.
+constant welcomeEmail = `Welcome {$name}, your account will be ready on {$readyDate}.`;
+
 export constant placeholders = (): string[] => [
     greeting.render({ name: 'Ada' }),
     (greeting + ` ({$role})`).render({ name: 'Grace', role: 'admiral' }),
     letter.render({ name: 'Ada', role: 'countess', count: 3 }),
     greeting.render({ name: Money({ cents: 9 }) }),
     [greeting, `Bye, {$name}.`].join(' ').render({ name: 'Ada' }),
+    welcomeEmail.fill({ name: 'Alice' }).render({ readyDate: '2026-10-31' }),
+    welcomeEmail.fill({ name: 'Alice', readyDate: 'tomorrow' }),
     ['a', 'b', 'c'].join(', '),
 ];
 

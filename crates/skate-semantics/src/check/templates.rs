@@ -200,25 +200,29 @@ impl Checker<'_> {
     }
 
     /// `template.render({ … })`: every open placeholder given a value it
-    /// accepts, each shown as text.
+    /// accepts, each shown as text. `fill` gives some of them, leaving
+    /// the rest open.
     pub(super) fn render_call(
         &mut self,
         node: &SyntaxNode,
+        function: &str,
         template: Expr,
         args: &[SyntaxNode],
     ) -> Expr {
         let file = self.file();
+        let partial = function == "fill";
         let open = self.open_placeholders(template.ty).unwrap_or_default();
         let [arg] = args else {
             self.check_args_loosely(args);
-            self.analysis.diagnostics.push(errors::arity(
-                file,
-                trimmed_range(node),
-                "render",
-                1,
-                args.len(),
-                None,
-            ));
+            let names: Vec<String> = open.iter().map(|f| f.name.clone()).collect();
+            self.analysis
+                .diagnostics
+                .push(errors::render_without_values(
+                    file,
+                    trimmed_range(node),
+                    function,
+                    &names,
+                ));
             return self.error_expr(node);
         };
         let values = self.infer(arg);
@@ -236,7 +240,7 @@ impl Checker<'_> {
         };
         let missing: Vec<String> = open
             .iter()
-            .filter(|p| !given.iter().any(|g| g.name == p.name))
+            .filter(|p| !partial && !given.iter().any(|g| g.name == p.name))
             .map(|p| p.name.clone())
             .collect();
         let extra: Vec<String> = given
@@ -248,6 +252,7 @@ impl Checker<'_> {
             self.analysis.diagnostics.push(errors::render_keys(
                 file,
                 trimmed_range(arg),
+                function,
                 &missing,
                 &extra,
             ));
@@ -272,7 +277,7 @@ impl Checker<'_> {
                     trimmed_range(arg),
                     &wanted,
                     &found,
-                    Some(format!("`{{${}}}` is declared as a `{wanted}`", field.name)),
+                    Some(format!("`{{${}}}` is declared as `{wanted}`", field.name)),
                 ));
                 failed = true;
                 continue;
@@ -300,10 +305,21 @@ impl Checker<'_> {
         if failed {
             return self.error_expr(node);
         }
-        let string = self.sig.types.string;
+        // What's left open: nothing for `render`; for `fill`, what it
+        // wasn't given.
+        let rest: Vec<Field> = open
+            .into_iter()
+            .filter(|p| !given.iter().any(|g| g.name == p.name))
+            .collect();
+        let ty = if rest.is_empty() {
+            self.sig.types.string
+        } else {
+            let record = self.sig.types.intern(TypeKind::Record(rest));
+            self.sig.types.intern(TypeKind::Text(record))
+        };
         let render = Expr {
             kind: ExprKind::Render(Box::new(template), filled),
-            ty: string,
+            ty,
             span,
         };
         self.make(
@@ -314,7 +330,7 @@ impl Checker<'_> {
                 },
                 Box::new(render),
             ),
-            string,
+            ty,
         )
     }
 

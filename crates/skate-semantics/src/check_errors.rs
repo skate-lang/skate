@@ -1412,6 +1412,7 @@ pub(crate) fn placeholder_clash(
 pub(crate) fn render_keys(
     file: FileId,
     at: Range<usize>,
+    function: &str,
     missing: &[String],
     extra: &[String],
 ) -> Diagnostic {
@@ -1425,7 +1426,7 @@ pub(crate) fn render_keys(
     let message = match (missing.is_empty(), extra.is_empty()) {
         (false, true) => format!("`render` is missing {}", list(missing)),
         (true, false) => format!(
-            "`render` is given {}, which the template doesn't have",
+            "`{function}` is given {}, which the template doesn't have",
             list(extra)
         ),
         _ => format!(
@@ -1434,9 +1435,14 @@ pub(crate) fn render_keys(
             list(extra)
         ),
     };
+    let note = if function == "fill" {
+        "`fill` fills some of the template's open placeholders, by name; a name it doesn't have is usually misspelled."
+    } else {
+        "`render` fills every open placeholder, by name, and nothing else. To fill only some of them now, use `fill`."
+    };
     let mut diagnostic = Diagnostic::error("E0602", message)
         .primary(span(file, at), "the values for the placeholders")
-        .note("`render` fills every open placeholder, by name, and nothing else.");
+        .note(note);
     if !missing.is_empty() {
         diagnostic = diagnostic.help(format!(
             "add {}: `{{ {}: … }}`",
@@ -1497,6 +1503,39 @@ pub(crate) fn unrendered(file: FileId, at: Range<usize>, names: &[String]) -> Di
                 span(file, at.end..at.end),
                 format!(".render({{ {values} }})"),
             )],
+            Applicability::NeedsReview,
+        )
+}
+
+/// E0603: `render` or `fill` called without the record of values.
+pub(crate) fn render_without_values(
+    file: FileId,
+    at: Range<usize>,
+    function: &str,
+    names: &[String],
+) -> Diagnostic {
+    let values = names
+        .iter()
+        .map(|n| format!("{n}: …"))
+        .collect::<Vec<_>>()
+        .join(", ");
+    Diagnostic::error(
+        "E0603",
+        format!("`{function}` takes a record of the placeholders' values"),
+    )
+    .primary(span(file, at), "no values given")
+    .note("Each open placeholder is filled by the field of the same name.")
+    .help(format!("pass the values: `.{function}({{ {values} }})`"))
+}
+
+/// E0605: `render` or `fill` on text that has no placeholders.
+pub(crate) fn already_text(file: FileId, at: Range<usize>, function: &str) -> Diagnostic {
+    Diagnostic::error("E0605", "this has no placeholders to fill: it's already text")
+        .primary(span(file, at.clone()), format!("`{function}` has nothing to fill"))
+        .note("A template becomes text as soon as it has no open placeholders (`{$name}`), so there's nothing left for `render` or `fill` to do.")
+        .suggest(
+            format!("remove the `.{function}(…)`"),
+            [Edit::replace(span(file, at), "")],
             Applicability::NeedsReview,
         )
 }
