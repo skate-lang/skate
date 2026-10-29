@@ -11,13 +11,13 @@ export constant main = (request: Request, output: Output): void => {
     output.send(Response.status(page(user)));
 };
 
-constant home = (request: Request): integer => routes.length();
+constant home = (request: Request): integer => routes.length;
 
 constant about = (request: Request): integer => home(request);
 
 constant page = (user: User): integer => {
     if (user is admin: Admin) {
-        return admin.name.length();
+        return admin.name.length;
     } else if (user is guest: Guest) {
         return guest.visits;
     }
@@ -39,7 +39,7 @@ constant greeting = 'Hello';
 constant isEven = (n: integer): boolean => (n == 0) ? true : isOdd(n - 1);
 constant isOdd = (n: integer): boolean => (n == 0) ? false : isEven(n - 1);
 
-constant items = [];
+constant items: { hidden: boolean }[] = [];
 
 type Admin extends User = { name: string };
 type Guest extends User = { visits: integer };

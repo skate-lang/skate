@@ -249,6 +249,36 @@ fn reject_mutable(analysis: &mut Analysis, file: FileId, is_test: bool, item: &S
     );
 }
 
+/// Whether a declaration is `property name = …` (`property` is lexed as a
+/// name: it's a keyword only there).
+pub(crate) fn is_property(item: &SyntaxNode) -> bool {
+    item.children_with_tokens()
+        .filter_map(|element| element.into_token())
+        .find(|token| !token.kind().is_trivia() && token.kind() != EXPORT_KW)
+        .is_some_and(|token| token.kind() == IDENT && token.text() == "property")
+}
+
+/// E0216: `property` on a declaration that isn't a `self` function.
+fn not_a_property(
+    file: FileId,
+    at: Range<usize>,
+    name: &str,
+    value: Option<&SyntaxNode>,
+) -> Diagnostic {
+    let diagnostic = Diagnostic::error(
+        "E0216",
+        format!("`{name}` is declared with `property`, but it isn't a `self` function"),
+    )
+    .primary(span(file, at), "declared as a property")
+    .note("A property is read as `value.name`: it's a function whose only parameter is `self`, such as `property fullName = (self: User): string => …;`.");
+    match value {
+        Some(value) if value.kind() == LAMBDA_EXPR => diagnostic.help(
+            "make `self` its first parameter, typed with the type it describes: `(self: User)`",
+        ),
+        _ => diagnostic.help("declare a value with `constant`, or make it a function of `self`"),
+    }
+}
+
 fn has_token(node: &SyntaxNode, kind: skate_syntax::SyntaxKind) -> bool {
     node.children_with_tokens()
         .any(|element| element.kind() == kind)
@@ -321,10 +351,23 @@ fn collect_binding(
                 return;
             };
             let name = name_text(&name_node);
+            let property = is_property(item);
+            let self_function = value.as_ref().and_then(self_type);
+            if property && (self_function.is_none() || name.starts_with('@')) {
+                analysis.diagnostics.push(not_a_property(
+                    file,
+                    name_range(&name_node),
+                    &name,
+                    value.as_ref(),
+                ));
+            }
             let kind = if name.starts_with('@') {
                 DefKind::Hook
-            } else if let Some(type_name) = value.as_ref().and_then(self_type) {
-                DefKind::SelfFunction { type_name }
+            } else if let Some(type_name) = self_function {
+                DefKind::SelfFunction {
+                    type_name,
+                    property,
+                }
             } else if is_lambda {
                 DefKind::Function
             } else {
@@ -347,7 +390,7 @@ fn collect_binding(
             }
             match kind {
                 DefKind::Hook => {}
-                DefKind::SelfFunction { type_name } => {
+                DefKind::SelfFunction { type_name, .. } => {
                     if !in_std {
                         tables.own_type_checks.push(OwnTypeCheck {
                             file,

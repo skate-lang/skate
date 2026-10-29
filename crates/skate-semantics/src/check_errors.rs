@@ -316,7 +316,9 @@ pub(crate) fn not_assignable(
             [Edit::replace(span(keyword_file, keyword), "mutable")],
             Applicability::NeedsReview,
         ),
-        None => diagnostic.help("build a new value instead of changing this one"),
+        None => diagnostic.help(format!(
+            "copy it into a `mutable` binding and change that: `mutable changed = {name};`"
+        )),
     }
 }
 
@@ -1232,4 +1234,83 @@ pub(crate) fn native_construction(file: FileId, at: Range<usize>, ty: &str) -> D
         .help(format!(
             "take the `{ty}` you were given as a parameter, such as `main`'s, and pass it on"
         ))
+}
+
+/// E0336: a property with a parameter besides `self`.
+pub(crate) fn property_parameters(file: FileId, at: Range<usize>, name: &str) -> Diagnostic {
+    Diagnostic::error("E0336", format!("the property `{name}` takes a parameter besides `self`"))
+        .primary(span(file, at), "a property can't take these")
+        .note("A property is read without `()`, as `value.name`, so there's nowhere to pass an argument. Something that needs one is a function.")
+        .help(format!(
+            "declare `{name}` with `constant`, as a `self` function called with `()`"
+        ))
+}
+
+/// E0336: a property with `mutable self`.
+pub(crate) fn property_changes_self(file: FileId, at: Range<usize>, name: &str) -> Diagnostic {
+    Diagnostic::error("E0336", format!("the property `{name}` changes its value"))
+        .primary(span(file, at), "`mutable self`")
+        .note("Reading a property never changes the value it's read from. A function that changes its value is a `self` function with `mutable self`, called with `()`.")
+        .help(format!(
+            "declare `{name}` with `constant`, and give it a verb for a name"
+        ))
+}
+
+/// E0337: a property returning a `Result`.
+pub(crate) fn property_fails(file: FileId, at: Range<usize>, name: &str) -> Diagnostic {
+    Diagnostic::error("E0337", format!("the property `{name}` can fail"))
+        .primary(span(file, at), "returns a `Result`")
+        .note("A property is a fact about a value, read like a field: reading one can't fail. Something that can fail is a function, so its callers see `try` or `??` where it's used.")
+        .help(format!(
+            "declare it with `constant` as a function with a verb for a name, such as `load{}()`",
+            capitalised(name)
+        ))
+}
+
+fn capitalised(name: &str) -> String {
+    let mut chars = name.chars();
+    match chars.next() {
+        Some(first) => first.to_uppercase().chain(chars).collect(),
+        None => String::new(),
+    }
+}
+
+/// E0422: a property called like a function.
+pub(crate) fn property_called(
+    file: FileId,
+    at: Range<usize>,
+    name: &str,
+    parens: Range<usize>,
+) -> Diagnostic {
+    Diagnostic::error(
+        "E0422",
+        format!("`{name}` is a property, so it's read without `()`"),
+    )
+    .primary(span(file, at), "called like a function")
+    .note("A property is a fact about a value, read like a field: `items.length`, `user.fullName`.")
+    .suggest(
+        "remove the `()`",
+        [Edit::replace(span(file, parens), "")],
+        Applicability::Mechanical,
+    )
+}
+
+/// E0423: a `self` function read without calling it.
+pub(crate) fn function_without_call(file: FileId, at: Range<usize>, name: &str) -> Diagnostic {
+    Diagnostic::error("E0423", format!("`{name}` is a function, so it needs `()`"))
+        .primary(span(file, at.clone()), "read like a property")
+        .note("A `self` function is called with its arguments, `value.name(…)`; only a property is read without `()`.")
+        .suggest(
+            "call it",
+            [Edit::insert(span(file, at.end..at.end), "()")],
+            Applicability::NeedsReview,
+        )
+}
+
+/// E0424: an assignment to a property.
+pub(crate) fn property_assigned(file: FileId, at: Range<usize>, name: &str) -> Diagnostic {
+    Diagnostic::error("E0424", format!("`{name}` is a property, so it can only be read"))
+        .primary(span(file, at), "assigned to here")
+        .note("A property is computed from the value's fields each time it's read; there's nothing stored under its name to change.")
+        .help("assign the fields it's computed from instead")
 }

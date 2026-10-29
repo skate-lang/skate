@@ -3,8 +3,9 @@
 
 use super::*;
 use crate::check_errors::{
-    abstract_construction, not_exported, not_on_a_place, redefined_self_function,
-    requirement_mismatch, unknown_member,
+    abstract_construction, not_exported, not_on_a_place, property_called, property_changes_self,
+    property_fails, property_parameters, redefined_self_function, requirement_mismatch,
+    unknown_member,
 };
 use crate::ir::{Dispatch, RequirementId};
 use crate::types::TypeDeclId;
@@ -83,7 +84,7 @@ impl Checker<'_> {
     }
 
     /// The `self` function `name` callable on a value of type `receiver`.
-    fn find_self_function(&mut self, receiver: TypeId, name: &str) -> Option<DefId> {
+    pub(super) fn find_self_function(&mut self, receiver: TypeId, name: &str) -> Option<DefId> {
         if let TypeKind::Named(decl, _) = *self.sig.types.kind(receiver) {
             if let Some(found) = self.provider(decl, name) {
                 return Some(found);
@@ -110,6 +111,100 @@ impl Checker<'_> {
             }
         }
         None
+    }
+
+    /// E0325: a member a value doesn't have, with what it does have.
+    pub(super) fn unknown_member_error(
+        &mut self,
+        name_node: &SyntaxNode,
+        receiver: TypeId,
+        name: &str,
+    ) {
+        let file = self.file();
+        let fields = self.sig.types.fields(receiver);
+        let built_in = fields.is_none();
+        let mut known: Vec<String> = fields
+            .unwrap_or_default()
+            .iter()
+            .map(|f| f.name.clone())
+            .collect();
+        known.extend(self.self_functions_of(receiver));
+        let type_name = self.sig.types.display(receiver);
+        self.analysis.diagnostics.push(unknown_member(
+            file,
+            name_range(name_node),
+            &type_name,
+            name,
+            &known,
+            built_in,
+        ));
+    }
+
+    /// `value.name` for a property: a call of its `self` function, or
+    /// `null` when `value?.name` reads it from `null`.
+    pub(super) fn property_read(
+        &mut self,
+        node: &SyntaxNode,
+        base: &SyntaxNode,
+        value: Expr,
+        def: DefId,
+        nullable: bool,
+        present_ty: TypeId,
+    ) -> Expr {
+        if !nullable {
+            return self.call_with(node, def, Some((value, base.clone(), None)), &[], None);
+        }
+        let span = value.span;
+        let nullable_ty = value.ty;
+        let temp = self.new_local("value", nullable_ty, false);
+        let local = Expr {
+            kind: ExprKind::Local(temp),
+            ty: nullable_ty,
+            span,
+        };
+        let present = Expr {
+            kind: ExprKind::Downcast(Box::new(local.clone())),
+            ty: present_ty,
+            span,
+        };
+        let read = self.call_with(node, def, Some((present, base.clone(), None)), &[], None);
+        let ty = self.sig.types.nullable(read.ty);
+        let (boolean, null) = (self.sig.types.boolean, self.sig.types.null);
+        let is_null = Expr {
+            kind: ExprKind::TypeTest(Box::new(local), crate::ir::Test::Null),
+            ty: boolean,
+            span,
+        };
+        let read = if read.ty == ty {
+            read
+        } else {
+            Expr {
+                kind: ExprKind::Coerce(Box::new(read)),
+                ty,
+                span,
+            }
+        };
+        let none = Expr {
+            kind: ExprKind::Coerce(Box::new(Expr {
+                kind: ExprKind::Null,
+                ty: null,
+                span,
+            })),
+            ty,
+            span,
+        };
+        let choose = Expr {
+            kind: ExprKind::If(Box::new(is_null), Box::new(none), Box::new(read)),
+            ty,
+            span,
+        };
+        let block = ExprKind::Block(
+            Block {
+                stmts: vec![Stmt::Let(temp, value)],
+            },
+            Box::new(choose),
+        );
+        self.make(node, block, ty)
     }
 
     /// The names of the `self` functions callable on a value of this
@@ -158,6 +253,12 @@ impl Checker<'_> {
             self.check_args_loosely(args);
             return self.error_expr(node);
         }
+        // A `never` value can't exist: calling anything on it never runs.
+        if receiver_ty == self.sig.types.never {
+            self.check_args_loosely(args);
+            let never = self.sig.types.never;
+            return self.make(node, ExprKind::Unreachable, never);
+        }
         if name == "catch" && matches!(self.sig.types.kind(receiver_ty), TypeKind::Result(..)) {
             return self.catch_call(node, receiver, args);
         }
@@ -176,6 +277,17 @@ impl Checker<'_> {
         }
         if let Some(def) = self.find_self_function(receiver_ty, &name) {
             self.check_visible(&name_node, def);
+            if self.is_property(def) {
+                let call = trimmed_range(node);
+                self.analysis.diagnostics.push(property_called(
+                    file,
+                    name_range(&name_node).start..call.end,
+                    &name,
+                    name_range(&name_node).end..call.end,
+                ));
+                self.check_args_loosely(args);
+                return self.error_expr(node);
+            }
             let place = if self.sig.functions[&def].mutable_self {
                 match self.place(&base) {
                     Some((place, _)) => Some(place),
@@ -239,22 +351,7 @@ impl Checker<'_> {
             return self.call_value(node, callee, get, args);
         }
 
-        let built_in = fields.is_none();
-        let mut known: Vec<String> = fields
-            .unwrap_or_default()
-            .iter()
-            .map(|f| f.name.clone())
-            .collect();
-        known.extend(self.self_functions_of(receiver_ty));
-        let type_name = self.sig.types.display(receiver_ty);
-        self.analysis.diagnostics.push(unknown_member(
-            file,
-            name_range(&name_node),
-            &type_name,
-            &name,
-            &known,
-            built_in,
-        ));
+        self.unknown_member_error(&name_node, receiver_ty, &name);
         self.check_args_loosely(args);
         self.error_expr(node)
     }
@@ -346,7 +443,7 @@ impl Checker<'_> {
         }
     }
 
-    fn check_visible(&mut self, name_node: &SyntaxNode, def: DefId) {
+    pub(super) fn check_visible(&mut self, name_node: &SyntaxNode, def: DefId) {
         let file = self.file();
         let def = self.analysis.def(def).clone();
         if def.exported || def.file == file {
@@ -561,6 +658,66 @@ impl Checker<'_> {
     /// Rules on the `self` functions of record types: no redefining one a
     /// parent has, and a function providing a requirement must have its
     /// type.
+    /// Whether a `self` function is declared with `property`.
+    pub(super) fn is_property(&self, def: DefId) -> bool {
+        matches!(
+            self.analysis.def(def).kind,
+            DefKind::SelfFunction { property: true, .. }
+        )
+    }
+
+    /// A property's shape: only `self`, which it doesn't change, and a
+    /// value that can't be a failure.
+    pub(super) fn check_properties(&mut self) {
+        let defs: Vec<DefId> = (0..self.analysis.defs.len() as u32)
+            .map(DefId)
+            .filter(|&d| self.is_property(d))
+            .collect();
+        for def in defs {
+            let info = self.analysis.def(def).clone();
+            let Some(decl) = self.decl(&info) else {
+                continue;
+            };
+            let Some(lambda) = decl.children().find(|c| c.kind() == LAMBDA_EXPR) else {
+                continue;
+            };
+            let params: Vec<SyntaxNode> = lambda
+                .children()
+                .find(|c| c.kind() == PARAM_LIST)
+                .map(|list| list.children().filter(|c| c.kind() == PARAM).collect())
+                .unwrap_or_default();
+            if params.len() > 1 {
+                let first = trimmed_range(&params[1]);
+                let last = trimmed_range(&params[params.len() - 1]);
+                self.analysis.diagnostics.push(property_parameters(
+                    info.file,
+                    first.start..last.end,
+                    &info.name,
+                ));
+            }
+            if self.sig.functions[&def].mutable_self {
+                self.analysis.diagnostics.push(property_changes_self(
+                    info.file,
+                    trimmed_range(&params[0]),
+                    &info.name,
+                ));
+            }
+            let ty = self.sig.functions[&def].ty;
+            if let TypeKind::Function(function) = self.sig.types.kind(ty)
+                && matches!(self.sig.types.kind(function.ret), TypeKind::Result(..))
+            {
+                let at = lambda
+                    .children()
+                    .find(|c| c.kind() == RET_TYPE)
+                    .map(|annotation| trimmed_range(&annotation))
+                    .unwrap_or_else(|| info.name_range.clone());
+                self.analysis
+                    .diagnostics
+                    .push(property_fails(info.file, at, &info.name));
+            }
+        }
+    }
+
     pub(super) fn check_self_functions(&mut self) {
         let defs: Vec<DefId> = (0..self.analysis.defs.len() as u32)
             .map(DefId)

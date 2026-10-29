@@ -47,9 +47,59 @@ fn f64 about (src/index.sk8) params=1 captures=0 frame=3
     2  Move r1, r2
     3  Return r1
 
-fn f65 page (src/index.sk8) params=1 captures=0 frame=14 not_compiled
+fn f65 page (src/index.sk8) params=1 captures=0 frame=17
     ; r0=user r1=tested r2=admin r3=tested r4=guest r5=items r6=index r7=item r8=value r9=id r10=address r11=matched r12=admin r13=label
-    0  Unreachable
+    0  Copy r1, r0                          ; 19:9
+    1  IsTag r14, r1, Admin
+    2  JumpIfFalse r14, -> 5
+    3  Move r2, r1
+    4  LoadBool r14, true
+    5  JumpIfFalse r14, -> 11
+    6  GetField r16, r2, .name, #2          ; 20:16
+    7  Call r16, f49 length
+    8  Move r15, r16
+    9  Return r15
+   10  Jump -> 19
+   11  Copy r3, r0                          ; 21:16
+   12  IsTag r15, r3, Guest
+   13  JumpIfFalse r15, -> 16
+   14  Move r4, r3
+   15  LoadBool r15, true
+   16  JumpIfFalse r15, -> 19
+   17  GetField r16, r4, .visits, #2        ; 22:16
+   18  Return r16
+   19  LoadGlobal r5, g1 items              ; 24:27
+   20  LoadInt r6, 0                        ; 24:5
+   21  ArrayLen r15, r5
+   22  CmpS64 r14, r6, r15, >=
+   23  JumpIfTrue r14, -> 31
+   24  ArrayElement r7, r5, r6
+   25  LoadInt r14, 1
+   26  AddS64 r6, r6, r14
+   27  GetField r14, r7, .hidden, #0        ; 25:22
+   28  JumpIfFalse r14, -> 30
+   29  Jump -> 21
+   30  Jump -> 21
+   31  Copy r8, r0                          ; 27:41
+   32  GetField r9, r8, .id, #0
+   33  GetField r10, r8, .email, #1
+   34  Move r11, r0                         ; 28:29
+   35  IsTag r14, r11, Admin                ; 28:22
+   36  JumpIfFalse r14, -> 40
+   37  Move r12, r11
+   38  GetField r13, r12, .name, #2         ; 29:25
+   39  Jump -> 49                           ; 28:22
+   40  IsTag r15, r11, Guest
+   41  JumpIfFalse r15, -> 44
+   42  LoadConst r13, "guest"               ; 30:18
+   43  Jump -> 49                           ; 28:22
+   44  LoadBool r16, true
+   45  JumpIfFalse r16, -> 48
+   46  Move r13, r10                        ; 31:17
+   47  Jump -> 49                           ; 28:22
+   48  Unreachable
+   49  Move r14, r9                         ; 33:12
+   50  Return r14
 
 fn f66 isEven (src/index.sk8) params=1 captures=0 frame=6
     ; r0=n
@@ -100,7 +150,7 @@ fn f71 routes (src/index.sk8) params=0 captures=0 frame=3
     3  Return r0
 
 fn f72 items (src/index.sk8) params=0 captures=0 frame=2
-    0  MakeArray r0, r1, 0                  ; 42:18
+    0  MakeArray r0, r1, 0                  ; 42:41
     1  Return r0
 
 fn f73 greeting (src/index.sk8) params=0 captures=0 frame=1

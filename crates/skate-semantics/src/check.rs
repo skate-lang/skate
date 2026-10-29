@@ -165,6 +165,7 @@ pub(crate) fn check(
         }
     }
     checker.check_self_functions();
+    checker.check_properties();
     for (id, def) in &defs {
         let std = program.info(def.file).is_std;
         if checker.functions.contains_key(id) {
@@ -1141,24 +1142,37 @@ impl Checker<'_> {
                 let (place, base_ty) = self.place(&base)?;
                 let name = name_text(&field);
                 let fields = self.sig.types.fields(base_ty);
-                match fields {
-                    Some(fields) => match fields.iter().position(|f| f.name == name) {
-                        Some(index) => Some((
-                            Place::Field(
-                                Box::new(place),
-                                FieldRef {
-                                    index: index as u32,
-                                    name,
-                                },
-                            ),
-                            fields[index].ty,
-                        )),
-                        None => {
-                            self.field_error(&field, base_ty, &name);
-                            None
+                let index = fields
+                    .as_ref()
+                    .and_then(|fields| fields.iter().position(|f| f.name == name));
+                match (index, fields) {
+                    (Some(index), Some(fields)) => Some((
+                        Place::Field(
+                            Box::new(place),
+                            FieldRef {
+                                index: index as u32,
+                                name,
+                            },
+                        ),
+                        fields[index].ty,
+                    )),
+                    _ => {
+                        match self.find_self_function(base_ty, &name) {
+                            Some(def) if self.is_property(def) => {
+                                let file = self.file();
+                                self.analysis.diagnostics.push(errors::property_assigned(
+                                    file,
+                                    name_range(&field),
+                                    &name,
+                                ));
+                            }
+                            _ if self.sig.types.fields(base_ty).is_some() => {
+                                self.field_error(&field, base_ty, &name);
+                            }
+                            _ => self.unknown_member_error(&field, base_ty, &name),
                         }
-                    },
-                    None => None,
+                        None
+                    }
                 }
             }
             PAREN_EXPR => {
@@ -1197,9 +1211,14 @@ impl Checker<'_> {
         let token = parse_root
             .token_at_offset((decl as u32).into())
             .right_biased()?;
+        // The binding's own construct: a parameter has no keyword to
+        // change, and the enclosing declaration's isn't this binding's.
         let binding = token
             .parent_ancestors()
-            .find(|n| n.kind() == BINDING_DECL)?;
+            .find(|n| matches!(n.kind(), BINDING_DECL | FOR_STMT | PARAM | LAMBDA_EXPR))?;
+        if !matches!(binding.kind(), BINDING_DECL | FOR_STMT) {
+            return None;
+        }
         binding
             .children_with_tokens()
             .find(|e| e.kind() == CONSTANT_KW)
@@ -2388,18 +2407,42 @@ impl Checker<'_> {
                 base_ty = types.union(members.into_iter().filter(|&m| m != null));
             }
         }
-        let Some(fields) = types.fields(base_ty) else {
-            // Built-in types' members are `self` functions: a later
-            // stage's.
-            return self.error_expr(node);
-        };
-        let Some(index) = fields.iter().position(|f| f.name == name) else {
-            // A `self` function used as a value, or a missing field.
-            if !self.has_self_function(base_ty, &name) {
-                self.field_error(&name_node, base_ty, &name);
+        // A `never` value can't exist: anything read from it is code
+        // that never runs.
+        if base_ty == types.never {
+            let never = types.never;
+            return self.make(node, ExprKind::Unreachable, never);
+        }
+        let fields = types.fields(base_ty);
+        let index = fields
+            .as_ref()
+            .and_then(|fields| fields.iter().position(|f| f.name == name));
+        // Not a field: a property, a `self` function missing its `()`, or
+        // nothing.
+        let Some(index) = index else {
+            match self.find_self_function(base_ty, &name) {
+                Some(def) if self.is_property(def) => {
+                    self.check_visible(&name_node, def);
+                    return self.property_read(node, &base, value, def, nullable, base_ty);
+                }
+                Some(_) => {
+                    let file = self.file();
+                    self.analysis
+                        .diagnostics
+                        .push(errors::function_without_call(
+                            file,
+                            name_range(&name_node),
+                            &name,
+                        ));
+                }
+                None if fields.is_some() && !self.has_self_function(base_ty, &name) => {
+                    self.field_error(&name_node, base_ty, &name);
+                }
+                None => self.unknown_member_error(&name_node, base_ty, &name),
             }
             return self.error_expr(node);
         };
+        let fields = fields.unwrap_or_default();
         let field_ty = fields[index].ty;
         let field = FieldRef {
             index: index as u32,
@@ -2490,7 +2533,7 @@ impl Checker<'_> {
         let type_name = &self.sig.types.decl(*decl).name;
         self.analysis.defs.iter().any(|d| {
             d.name == name
-                && matches!(&d.kind, DefKind::SelfFunction { type_name: t } if t == type_name)
+                && matches!(&d.kind, DefKind::SelfFunction { type_name: t, .. } if t == type_name)
         })
     }
 

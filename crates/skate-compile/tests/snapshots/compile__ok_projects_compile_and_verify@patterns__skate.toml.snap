@@ -89,81 +89,101 @@ fn f65 greet (src/index.sk8) params=1 captures=0 frame=12
    27  LoadConst r6, "someone"              ; 37:12
    28  Return r6
 
-fn f66 staff (src/index.sk8) params=1 captures=0 frame=3 not_compiled
+fn f66 staff (src/index.sk8) params=1 captures=0 frame=7
     ; r0=person r1=matched r2=someone
-    0  Unreachable
+    0  Move r1, r0                          ; 40:53
+    1  IsTag r4, r1, Admin                  ; 40:46
+    2  JumpIfTrue r4, -> 4
+    3  IsTag r4, r1, Owner
+    4  JumpIfFalse r4, -> 10
+    5  Move r2, r1
+    6  Move r5, r2                          ; 41:45
+    7  Call r5, f67 describeStaff           ; 41:31
+    8  Move r3, r5
+    9  Jump -> 15                           ; 40:46
+   10  LoadBool r6, true
+   11  JumpIfFalse r6, -> 14
+   12  LoadConst r3, "visitor"              ; 42:13
+   13  Jump -> 15                           ; 40:46
+   14  Unreachable
+   15  Return r3
 
-fn f67 flag (src/index.sk8) params=1 captures=0 frame=7
+fn f67 describeStaff (src/index.sk8) params=1 captures=0 frame=2
+    ; r0=someone
+    0  LoadConst r1, "staff"                ; 45:62
+    1  Return r1
+
+fn f68 flag (src/index.sk8) params=1 captures=0 frame=7
     ; r0=on r1=matched
-    0  Move r1, r0                          ; 45:49
-    1  LoadBool r4, true                    ; 45:42
+    0  Move r1, r0                          ; 47:49
+    1  LoadBool r4, true                    ; 47:42
     2  Eq r3, r1, r4
     3  JumpIfFalse r3, -> 6
-    4  LoadConst r2, "on"                   ; 46:13
-    5  Jump -> 12                           ; 45:42
+    4  LoadConst r2, "on"                   ; 48:13
+    5  Jump -> 12                           ; 47:42
     6  LoadBool r6, false
     7  Eq r5, r1, r6
     8  JumpIfFalse r5, -> 11
-    9  LoadConst r2, "off"                  ; 47:14
-   10  Jump -> 12                           ; 45:42
+    9  LoadConst r2, "off"                  ; 49:14
+   10  Jump -> 12                           ; 47:42
    11  Unreachable
    12  Return r2
 
-fn f68 optional (src/index.sk8) params=1 captures=0 frame=5
+fn f69 optional (src/index.sk8) params=1 captures=0 frame=5
     ; r0=name r1=matched
-    0  Move r1, r0                          ; 50:61
-    1  IsNull r3, r1                        ; 50:54
+    0  Move r1, r0                          ; 52:61
+    1  IsNull r3, r1                        ; 52:54
     2  JumpIfFalse r3, -> 5
-    3  LoadConst r2, "anonymous"            ; 51:13
-    4  Jump -> 10                           ; 50:54
+    3  LoadConst r2, "anonymous"            ; 53:13
+    4  Jump -> 10                           ; 52:54
     5  LoadBool r4, true
     6  JumpIfFalse r4, -> 9
-    7  LoadConst r2, "named"                ; 52:13
-    8  Jump -> 10                           ; 50:54
+    7  LoadConst r2, "named"                ; 54:13
+    8  Jump -> 10                           ; 52:54
     9  Unreachable
    10  Return r2
 
-fn f69 pages (src/index.sk8) params=1 captures=0 frame=5
+fn f70 pages (src/index.sk8) params=1 captures=0 frame=5
     ; r0=result r1=tested r2=page
-    0  Move r1, r0                          ; 56:9
+    0  Move r1, r0                          ; 58:9
     1  IsTag r3, r1, Page
     2  JumpIfFalse r3, -> 5
     3  Move r2, r1
     4  LoadBool r3, true
     5  JumpIfFalse r3, -> 8
-    6  LoadInt r4, 1                        ; 57:16
+    6  LoadInt r4, 1                        ; 59:16
     7  Return r4
-    8  LoadInt r3, 0                        ; 59:12
+    8  LoadInt r3, 0                        ; 61:12
     9  Return r3
 
-fn f70 kind (src/index.sk8) params=1 captures=0 frame=4
+fn f71 kind (src/index.sk8) params=1 captures=0 frame=4
     ; r0=value r1=tested
-    0  Move r1, r0                          ; 62:52
+    0  Move r1, r0                          ; 64:52
     1  IsKind r3, r1, string
-    2  JumpIfFalse r3, -> 5                 ; 62:51
-    3  LoadConst r2, "text"                 ; 62:71
-    4  Jump -> 6                            ; 62:51
-    5  LoadConst r2, "none"                 ; 62:80
+    2  JumpIfFalse r3, -> 5                 ; 64:51
+    3  LoadConst r2, "text"                 ; 64:71
+    4  Jump -> 6                            ; 64:51
+    5  LoadConst r2, "none"                 ; 64:80
     6  Return r2
 
-fn f71 statements (src/index.sk8) params=1 captures=0 frame=6
+fn f72 statements (src/index.sk8) params=1 captures=0 frame=6
     ; r0=status r1=total r2=matched
-    0  LoadInt r1, 0                        ; 65:21
-    1  Move r2, r0                          ; 66:12
-    2  LoadConst r4, "paid"                 ; 66:5
+    0  LoadInt r1, 0                        ; 67:21
+    1  Move r2, r0                          ; 68:12
+    2  LoadConst r4, "paid"                 ; 68:5
     3  Eq r3, r2, r4
     4  JumpIfFalse r3, -> 7
-    5  LoadInt r1, 1                        ; 68:21
+    5  LoadInt r1, 1                        ; 70:21
     6  Jump -> 10
-    7  LoadBool r5, true                    ; 66:5
+    7  LoadBool r5, true                    ; 68:5
     8  JumpIfFalse r5, -> 10
-    9  LoadInt r1, 2                        ; 71:21
-   10  Move r3, r1                          ; 74:12
+    9  LoadInt r1, 2                        ; 73:21
+   10  Move r3, r1                          ; 76:12
    11  Return r3
 
-fn f72 main (src/index.sk8) params=2 captures=0 frame=4
+fn f73 main (src/index.sk8) params=2 captures=0 frame=4
     ; r0=request r1=output r2=code
-    0  GetField r3, r0, .path, #1           ; 78:27
-    1  Call r3, f62 route                   ; 78:21
+    0  GetField r3, r0, .path, #1           ; 80:27
+    1  Call r3, f62 route                   ; 80:21
     2  Move r2, r3
     3  ReturnNull

@@ -46,9 +46,11 @@ pub enum DefKind {
     Value,
     Type,
     /// A function whose first parameter is `self`, for the named type: only
-    /// callable as `value.name()`.
+    /// callable as `value.name()`, or read as `value.name` when it's
+    /// declared with `property`.
     SelfFunction {
         type_name: String,
+        property: bool,
     },
     /// `Type.name`, declared in the type's file.
     Associated {

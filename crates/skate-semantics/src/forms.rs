@@ -228,7 +228,7 @@ fn member_names(program: &Program, parsed: &[(FileId, Parse)], analysis: &mut An
             continue;
         }
         let (type_name, member, what) = match &def.kind {
-            DefKind::SelfFunction { type_name } if crate::collect::names_a_type(type_name) => {
+            DefKind::SelfFunction { type_name, .. } if crate::collect::names_a_type(type_name) => {
                 (type_name, def.name.clone(), "self function")
             }
             DefKind::Associated { type_name } => {

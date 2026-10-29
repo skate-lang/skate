@@ -486,7 +486,7 @@ impl Resolver<'_> {
         if let Some(id) = self_function {
             let def = self.analysis.def(id).clone();
             let type_name = match &def.kind {
-                DefKind::SelfFunction { type_name } => type_name.clone(),
+                DefKind::SelfFunction { type_name, .. } => type_name.clone(),
                 _ => String::new(),
             };
             let mut diagnostic = Diagnostic::error(

@@ -297,7 +297,7 @@ impl<'a> Compiler<'a> {
         let module = &self.program.info(function.file).module;
         let name = match function.def.map(|d| self.analysis.def(d)) {
             Some(def) => match &def.kind {
-                DefKind::SelfFunction { type_name } => format!("{type_name}.{}", def.name),
+                DefKind::SelfFunction { type_name, .. } => format!("{type_name}.{}", def.name),
                 _ => def.name.clone(),
             },
             None => function.name.clone(),
