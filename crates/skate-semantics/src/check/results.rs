@@ -76,6 +76,18 @@ impl Checker<'_> {
                 let _ = self.infer(arg);
                 self.error_expr(node)
             }
+            // `.catch((error) => ok(fallback))`: recovered, so the
+            // handler gives the value itself.
+            None if self.recovering == Some(self.frames.len()) => {
+                let value = self.infer(arg);
+                let ty = self.sig.types.widen(value.ty);
+                let span = value.span;
+                Expr {
+                    kind: value.kind,
+                    ty,
+                    span,
+                }
+            }
             _ => {
                 let value = self.infer(arg);
                 if !self.sig.types.involves_error(value.ty) {
@@ -467,7 +479,9 @@ impl Checker<'_> {
             }],
             ret: infer,
         }));
+        let saved = self.recovering.replace(self.frames.len() + 1);
         let handled = self.expr(handler, Some(expected));
+        self.recovering = saved;
         let TypeKind::Function(function) = self.sig.types.kind(handled.ty).clone() else {
             return self.error_expr(node);
         };

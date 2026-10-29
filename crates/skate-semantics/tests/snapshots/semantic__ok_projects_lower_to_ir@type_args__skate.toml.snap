@@ -3,30 +3,30 @@ source: crates/skate-semantics/tests/semantic.rs
 expression: ir
 input_file: corpus/semantic/ok/type_args/skate.toml
 ---
-dispatch r0 Error.message: SimpleError => f12, OutOfRange => f13, MissingKey => f14, IndexOutOfRange => f15, InvalidNumber => f16
+dispatch r0 Error.message: SimpleError => f12, OutOfRange => f13, MissingKey => f14, IndexOutOfRange => f15, InvalidNumber => f16, ConfigurationError => f17, ConnectError => f18, DecodeError => f19, QueryError => f48
 
-fn f64 emptyList($Item%0: type): $Item[] {
+fn f73 emptyList($Item%0: type): $Item[] {
     return []: $Item[]
 }
 
-fn f65 firstRow(store%0: Store, $Row%1: type): $Row | null {
-    return call f67(store%0, type $Row, "first")
+fn f74 firstRow(store%0: Store, $Row%1: type): $Row | null {
+    return call f76(store%0, type $Row, "first")
 }
 
-fn f66 run(store%0: Store): void {
-    let names%1: string[] = call f64(type string)
-    let groups%2: string[][] = call f64(type string[])
-    let maybe%3: (User | null)[] = call f64(type User | null)
-    let user%4: User | null = call f67(store%0, type User, "ada")
-    let users%5: User[] = call f68(store%0, type User)
-    let rows%6: Row[] = call f68(store%0, type Row)
-    let first%7: User | null = call f65(store%0, type User)
+fn f75 run(store%0: Store): void {
+    let names%1: string[] = call f73(type string)
+    let groups%2: string[][] = call f73(type string[])
+    let maybe%3: (User | null)[] = call f73(type User | null)
+    let user%4: User | null = call f76(store%0, type User, "ada")
+    let users%5: User[] = call f77(store%0, type User)
+    let rows%6: Row[] = call f77(store%0, type Row)
+    let first%7: User | null = call f74(store%0, type User)
 }
 
-fn f67 one(self%0: Store, $Row%1: type, key%2: string): $Row | null {
+fn f76 one(self%0: Store, $Row%1: type, key%2: string): $Row | null {
     return coerce(null to $Row | null)
 }
 
-fn f68 all(self%0: Store, $Row%1: type): $Row[] {
+fn f77 all(self%0: Store, $Row%1: type): $Row[] {
     return []: $Row[]
 }

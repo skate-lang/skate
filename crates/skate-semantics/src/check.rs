@@ -120,6 +120,9 @@ struct Checker<'a> {
     /// a function taking the earlier parameters.
     defaults: HashMap<(DefId, usize), FunctionId>,
     frames: Vec<Frame>,
+    /// The frame depth of the `.catch` handler being checked: there, an
+    /// `ok(value)` that nothing else gives an error type recovers.
+    recovering: Option<usize>,
     expr_types: Vec<(FileId, Range<usize>, TypeId)>,
     /// `self` functions and associated declarations of local types: where
     /// the local holding each is declared.
@@ -148,6 +151,7 @@ pub(crate) fn check(
         decls: HashMap::new(),
         defaults: HashMap::new(),
         frames: Vec::new(),
+        recovering: None,
         expr_types: Vec::new(),
         changed_by: None,
         local_members: HashMap::new(),
