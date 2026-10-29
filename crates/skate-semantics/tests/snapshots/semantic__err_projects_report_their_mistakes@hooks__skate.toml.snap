@@ -173,6 +173,18 @@ help: use `count` directly (`skate fix` can apply this)
 46 +     constant same = count;
    ╰╴
 
+error[E0208]: `shown` is already declared, and Skate doesn't allow shadowing
+   ╭▸ src/index.sk8:47:14
+   │
+47 │     constant shown = string(count);
+   │              ━━━━━ declared again here
+   ‡
+61 │ constant shown = (rate: Rate): string => `rate: {rate}`;
+   │          ───── already declared here
+   │
+   ├ note: Each name means one thing wherever it's visible, so a name can't be declared again inside its scope, including as a lambda parameter.
+   ╰ help: choose another name, such as a more specific one than `shown`
+
 error[E0333]: there's no conversion from `integer` to `string`
    ╭▸ src/index.sk8:47:22
    │
@@ -238,6 +250,15 @@ error[E0416]: `Rate` can't be `$Number` in this call to `total`: it has no `@add
    │
    ├ note: `total` declares `$Number extends { @add }`, so it works on any type that has what the constraint lists, and only on those.
    ╰ help: pass values of a type that fits `{ @add }`, or give `Rate` what it lacks (hooks go in the type's own file)
+
+error[E0334]: `Rate` can't be shown in a text template
+   ╭▸ src/index.sk8:61:50
+   │
+61 │ constant shown = (rate: Rate): string => `rate: {rate}`;
+   │                                                  ━━━━ `Rate` has no `@toString`
+   │
+   ├ note: A template turns each hole's value into text. Built-in values know how; a record type says how with a `@toString` hook in its own file.
+   ╰ help: put one of its fields in the hole, or declare `export constant @toString = (self: Rate): string => …;` in `Rate`'s file
 
 notice[N0200]: `lib.glue` isn't used: nothing imports it from the entrypoint
   ╭▸ src/lib/glue.sk8:1:1

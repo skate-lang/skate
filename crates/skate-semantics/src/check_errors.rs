@@ -1118,3 +1118,11 @@ pub(crate) fn unsatisfied(
         .note(format!("`{function}` declares `{var} extends {constraint}`, so it works on any type that has what the constraint lists, and only on those."))
         .help(format!("pass values of a type that fits `{constraint}`, or give `{actual}` what it lacks (hooks go in the type's own file)"))
 }
+
+/// E0334: a record type in a text template without `@toString`.
+pub(crate) fn no_to_string(file: FileId, at: Range<usize>, ty: &str) -> Diagnostic {
+    Diagnostic::error("E0334", format!("`{ty}` can't be shown in a text template"))
+        .primary(span(file, at), format!("`{ty}` has no `@toString`"))
+        .note("A template turns each hole's value into text. Built-in values know how; a record type says how with a `@toString` hook in its own file.")
+        .help(format!("put one of its fields in the hole, or declare `export constant @toString = (self: {ty}): string => …;` in `{ty}`'s file"))
+}

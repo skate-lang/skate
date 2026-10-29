@@ -2238,7 +2238,20 @@ impl Checker<'_> {
             // the holes' expressions are still checked.
             for hole in node.children().filter(|c| c.kind() == TEMPLATE_HOLE) {
                 if let Some(value) = hole.children().find(|c| is_expr(c.kind())) {
-                    let _ = self.infer(&value);
+                    let lowered = self.infer(&value);
+                    // A record type shows in text through its `@toString`.
+                    if !labelled
+                        && matches!(self.sig.types.kind(lowered.ty), TypeKind::Named(..))
+                        && self.own_hook("@toString", lowered.ty).is_none()
+                    {
+                        let file = self.file();
+                        let shown = self.sig.types.display(lowered.ty);
+                        self.analysis.diagnostics.push(errors::no_to_string(
+                            file,
+                            trimmed_range(&value),
+                            &shown,
+                        ));
+                    }
                 }
             }
             let has_placeholders = node.children().any(|c| c.kind() == TEMPLATE_PLACEHOLDER);
