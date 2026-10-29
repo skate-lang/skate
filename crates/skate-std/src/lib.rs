@@ -9,6 +9,7 @@ mod array;
 mod collections;
 mod errors;
 mod number;
+pub mod testing;
 mod text;
 
 use skate_vm::{NativeFn, NativeTable, Trap, TrapKind};
@@ -21,6 +22,7 @@ pub fn natives() -> NativeTable {
         .chain(collections::NATIVES)
         .chain(errors::NATIVES)
         .chain(number::NATIVES)
+        .chain(testing::NATIVES)
         .chain(text::NATIVES)
     {
         table.register(name, *native);

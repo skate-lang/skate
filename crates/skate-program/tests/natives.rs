@@ -27,8 +27,8 @@ fn every_std_native_is_implemented() {
     let missing: Vec<&String> = code
         .natives
         .iter()
-        // Web mode's and the test runner's natives come with them.
-        .filter(|name| !name.starts_with("@skate.http.") && !name.starts_with("@skate.test."))
+        // Web mode's natives come with it.
+        .filter(|name| !name.starts_with("@skate.http."))
         .filter(|name| natives.get(name).is_none())
         .collect();
     assert!(missing.is_empty(), "natives without a body: {missing:#?}");
