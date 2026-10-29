@@ -589,6 +589,16 @@ impl Resolver<'_> {
                     }
                 } else if let Some(similar) = self.similar(name) {
                     diagnostic = diagnostic.help(format!("did you mean `{similar}`?"));
+                } else {
+                    // A capitalised name is usually a type.
+                    let declaration = if name.starts_with(|c: char| c.is_uppercase()) {
+                        format!("type {name} = {{ … }};")
+                    } else {
+                        format!("constant {name} = …;")
+                    };
+                    diagnostic = diagnostic.help(format!(
+                        "declare it before this use (`{declaration}`), or import it from the file that exports it: `import lib.file [{name}];`"
+                    ));
                 }
             }
             many => {
