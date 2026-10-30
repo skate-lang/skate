@@ -79,7 +79,7 @@ A description of Skate as currently designed. Skate is young: this document will
 ### Records
 
 ```sk8
-type User = { id: Id<User>, email: string, displayName: string | null };
+type User = { id: string, email: string, displayName: string | null };
 type Admin extends User = { permissions: string[] };
 ```
 
@@ -201,7 +201,7 @@ for (constant order in orders) {
 - **Postfix `if`** guards a single `return`, `fail`, `continue`, `break` or call that never returns (such as `panic(…)`). It has no `else`, and can't guard an assignment.
 - **Ternary:** the condition is in parentheses, and ternaries don't nest.
 - **`match`** is exhaustive, with `else =>` as the catch-all and arms separated by commas. An arm can list alternatives with `|`; since literal types can form unions, `'paid' | 'refunded'` is simply the type holding either value. As a statement, its arms are blocks; as an expression, every arm is an expression. There's no `switch`.
-- **Loops:** `for (constant x in iterable)` (anything with an `@iterate` hook) and `while (condition)`. No C-style `for`, `do … while` or `loop`. Compound assignment `+=` `-=` `*=` `/=` `%=`; no `++` or `--`.
+- **Loops:** `for (constant x in iterable)` (anything with an `@iterate` hook) and `while (condition)`. No C-style `for`, `do … while` or `loop`. Compound assignment `+=` `-=` `*=` `%=`; **no `/=`**, because `integer / integer` is a `decimal`, so it could never work on the commonest number type — write `x = x / 2`. No `++` or `--`.
 
 ## 9. Errors
 
@@ -228,7 +228,7 @@ constant response = route.handle(context).catch((error) => ok(errorResponse(erro
 
 ## 10. Collections and lookup
 
-- Arrays `$Item[]`, `Map<$Key, $Value>`, `Set<$Item>` and lazy `Iterator<$Item>`. There is no tuple type: positions are never typed separately, and two things come back as a record (`(): { profile: Profile, orders: Order[] }`). A map's entries iterate as a pair today (`for (constant [key, value] in prices)`) and **(later)** become a `{ key, value }` record. Maps and sets keep insertion order, and both work with `for` (`for (constant [key, value] in prices)`) and as lazy iterators. `map`, `filter`, `reduce((total, item) => …, initial)` and the rest are eager on arrays and lazy on iterators. Arrays grow with `push` and `insert`, shrink with `pop`, `shift` and `remove(index)` (`pop` and `shift` give `null` when empty), and copy a range with `slice(start, end)`. Searching: `find` and `findIndex` with a test; `has`, `indexOf` and `lastIndexOf` with a value (`has` is the same word on `Map`s and `Set`s; `indexOf` gives `null` when absent, never `-1`). Strings have `contains`, and `indexOf` and `lastIndexOf` counting in characters. Emptiness is `length == 0` or `size == 0`: there's no `isEmpty`.
+- Arrays `$Item[]`, `Map<$Key, $Value>`, `Set<$Item>` and lazy `Iterator<$Item>`. There is no tuple type: positions are never typed separately, and two things come back as a record (`(): { profile: Profile, orders: Order[] }`). A map's entries iterate as a pair today (`for (constant [key, value] in prices)`) and **(later)** become a `{ key, value }` record. **Maps and sets keep insertion order, and that is a guarantee, not an implementation detail** — code may rely on it. Two things follow: `Map(record)` is ordered by field *name*, because a record value has no written order to keep (`Map(pairs)` and building one up with `set` keep the order you gave); and `remove` is **linear**, since keeping the order means closing the gap. Both work with `for` (`for (constant [key, value] in prices)`) and as lazy iterators. `map`, `filter`, `reduce((total, item) => …, initial)` and the rest are eager on arrays and lazy on iterators. Arrays grow with `push` and `insert`, shrink with `pop`, `shift` and `remove(index)` (`pop` and `shift` give `null` when empty), and copy a range with `slice(start, end)`. Searching: `find` and `findIndex` with a test; `has`, `indexOf` and `lastIndexOf` with a value (`has` is the same word on `Map`s and `Set`s; `indexOf` gives `null` when absent, never `-1`). Strings have `contains`, and `indexOf` and `lastIndexOf` counting in characters. Emptiness is `length == 0` or `size == 0`: there's no `isEmpty`.
 - **`x[k]` is lenient** (it returns `$Value | null`); **`x.lookup(k)` is precise** (it returns a `Result`: `Result<$Value, IndexOutOfRange>` for an array, `Result<$Value, MissingKey>` for a map, and what its `@get` declares for your own type). `x[k] = v` needs `x` to be `mutable`; writing past an array's end panics, as does `x[k] += v` when there's no entry to update.
 - Records use `.field`, or `['field']` with a literal key. Maps use `[key]` and `.lookup(key)`.
 - **Null-safe access** with `?.` and `?.[`: `data['user']?.['address']?.['city'] ?? 'n/a'`. `value?.f(…)` calls a `self` function only when `value` isn't `null` (the arguments aren't evaluated otherwise), and gives `null` when it is.
