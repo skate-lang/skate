@@ -178,37 +178,37 @@ fn f110 sorted (src/index.sk8) params=0 captures=0 frame=16
    44  Return r4
 
 fn f111 maps (src/index.sk8) params=0 captures=0 frame=28
-    ; r0=prices r1=pairs r2=entry
-    0  LoadConst r4, 1.50d                  ; 58:33
-    1  MakeRecord r3, { tea: decimal }, r4  ; 58:26
-    2  CallNative r3, native map_from_record, 1 ; 58:22
+    ; r0=prices r1=numbered r2=entry
+    0  LoadConst r4, 1.50d                  ; 61:33
+    1  MakeRecord r3, { tea: decimal }, r4  ; 61:26
+    2  CallNative r3, native map_from_record, 1 ; 61:22
     3  Move r0, r3
-    4  LoadConst r3, "cake"                 ; 59:12
-    5  LoadConst r4, 2.25d                  ; 59:22
+    4  LoadConst r3, "cake"                 ; 62:12
+    5  LoadConst r4, 2.25d                  ; 62:22
     6  IndexSet r0, r3, r4
-    7  LoadConst r5, "tea"                  ; 60:16
-    8  LoadConst r6, 1.75d                  ; 60:23
-    9  Move r4, r0                          ; 60:5
+    7  LoadConst r5, "tea"                  ; 63:16
+    8  LoadConst r6, 1.75d                  ; 63:23
+    9  Move r4, r0                          ; 63:5
    10  Call r4, f51 set
    11  Move r0, r5
    12  Move r3, r4
-   13  LoadInt r6, 1                        ; 61:28
-   14  LoadConst r7, "one"                  ; 61:31
-   15  MakeArray r4, r6, 2                  ; 61:27
-   16  LoadInt r8, 2                        ; 61:40
-   17  LoadConst r9, "two"                  ; 61:43
-   18  MakeArray r5, r8, 2                  ; 61:39
-   19  MakeArray r3, r4, 2                  ; 61:26
-   20  CallNative r3, native map_from_pairs, 1 ; 61:22
-   21  Move r1, r3
-   22  Copy r11, r0                         ; 62:14
+   13  MakeRecord r3, {}, r4                ; 64:46
+   14  CallNative r3, native map_from_record, 1
+   15  Move r1, r3
+   16  LoadInt r5, 1                        ; 65:18
+   17  LoadConst r6, "one"                  ; 65:21
+   18  Move r4, r1                          ; 65:5
+   19  Call r4, f51 set
+   20  Move r1, r5
+   21  Move r3, r4
+   22  Copy r11, r0                         ; 66:14
    23  Call r11, f49 size
    24  Move r10, r11
    25  ToText r9, r10, s64
-   26  LoadConst r12, "/"                   ; 62:12
+   26  LoadConst r12, "/"                   ; 66:12
    27  ConcatStr r8, r9, r12
-   28  LoadConst r15, "tea"                 ; 62:35
-   29  IndexGet r2, r0, r15                 ; 62:28
+   28  LoadConst r15, "tea"                 ; 66:35
+   29  IndexGet r2, r0, r15                 ; 66:28
    30  IsFailure r16, r2
    31  JumpIfFalse r16, -> 34
    32  LoadNull r14
@@ -216,86 +216,120 @@ fn f111 maps (src/index.sk8) params=0 captures=0 frame=28
    34  UnwrapOk r14, r2
    35  IsNull r17, r14
    36  JumpIfFalse r17, -> 38
-   37  LoadConst r14, 0.00d                 ; 62:45
-   38  ToText r13, r14, decimal             ; 62:28
-   39  ConcatStr r7, r8, r13                ; 62:12
+   37  LoadConst r14, 0.00d                 ; 66:45
+   38  ToText r13, r14, decimal             ; 66:28
+   39  ConcatStr r7, r8, r13                ; 66:12
    40  LoadConst r18, "/"
    41  ConcatStr r6, r7, r18
-   42  Move r21, r0                         ; 62:52
-   43  LoadConst r22, "cake"                ; 62:63
-   44  Call r21, f50 has                    ; 62:52
+   42  Move r21, r0                         ; 66:52
+   43  LoadConst r22, "cake"                ; 66:63
+   44  Call r21, f50 has                    ; 66:52
    45  Move r20, r21
    46  ToText r19, r20, s64
-   47  ConcatStr r5, r6, r19                ; 62:12
+   47  ConcatStr r5, r6, r19                ; 66:12
    48  LoadConst r23, "/"
    49  ConcatStr r4, r5, r23
-   50  Move r26, r1                         ; 62:73
-   51  LoadInt r27, 3                       ; 62:83
-   52  Call r26, f50 has                    ; 62:73
+   50  Move r26, r1                         ; 66:73
+   51  LoadInt r27, 3                       ; 66:86
+   52  Call r26, f50 has                    ; 66:73
    53  Move r25, r26
    54  ToText r24, r25, s64
-   55  ConcatStr r3, r4, r24                ; 62:12
+   55  ConcatStr r3, r4, r24                ; 66:12
    56  Return r3
 
-fn f112 sets (src/index.sk8) params=0 captures=0 frame=21
-    ; r0=tags
-    0  LoadConst r2, "b"                    ; 68:26
-    1  LoadConst r3, "a"                    ; 68:31
-    2  LoadConst r4, "b"                    ; 68:36
-    3  LoadConst r5, "c"                    ; 68:41
-    4  MakeArray r1, r2, 4                  ; 68:25
-    5  CallNative r1, native set_from, 1    ; 68:21
-    6  Move r0, r1
-    7  Copy r7, r0                          ; 69:14
-    8  Call r7, f65 size
-    9  Move r6, r7
-   10  ToText r5, r6, s64
-   11  LoadConst r8, "/"                    ; 69:12
-   12  ConcatStr r4, r5, r8
-   13  Copy r11, r0                         ; 69:26
-   14  LoadConst r12, "a"                   ; 69:35
-   15  Call r11, f66 has                    ; 69:26
-   16  Move r10, r11
-   17  ToText r9, r10, s64
-   18  ConcatStr r3, r4, r9                 ; 69:12
-   19  LoadConst r13, "/"
-   20  ConcatStr r2, r3, r13
-   21  Move r17, r0                         ; 69:42
-   22  LoadConst r20, "d"                   ; 69:58
-   23  MakeArray r19, r20, 1                ; 69:57
-   24  CallNative r19, native set_from, 1   ; 69:53
-   25  Move r18, r19
-   26  Call r17, f69 union                  ; 69:42
-   27  Move r16, r17
-   28  Call r16, f65 size
-   29  Move r15, r16
-   30  ToText r14, r15, s64
-   31  ConcatStr r1, r2, r14                ; 69:12
-   32  Return r1
+fn f112 sets (src/index.sk8) params=0 captures=0 frame=38
+    ; r0=tags r1=none r2=entries
+    0  LoadConst r4, "b"                    ; 74:26
+    1  LoadConst r5, "a"                    ; 74:31
+    2  LoadConst r6, "b"                    ; 74:36
+    3  LoadConst r7, "c"                    ; 74:41
+    4  MakeArray r3, r4, 4                  ; 74:25
+    5  CallNative r3, native set_from, 1    ; 74:21
+    6  Move r0, r3
+    7  MakeArray r3, r4, 0                  ; 75:33
+    8  CallNative r3, native set_from, 1
+    9  Move r1, r3
+   10  LoadConst r5, "a"                    ; 76:14
+   11  Move r4, r1                          ; 76:5
+   12  Call r4, f67 add
+   13  Move r1, r5
+   14  Move r3, r4
+   15  LoadConst r7, 1.50d                  ; 77:39
+   16  MakeRecord r6, { tea: decimal }, r7  ; 77:32
+   17  CallNative r6, native map_from_record, 1 ; 77:28
+   18  Move r4, r6
+   19  LoadConst r5, type { key: string, value: decimal }
+   20  CallNative r4, native map_entries, 2
+   21  Move r3, r4
+   22  CallNative r3, native set_from, 1    ; 77:24
+   23  Move r2, r3
+   24  Copy r13, r0                         ; 78:14
+   25  Call r13, f65 size
+   26  Move r12, r13
+   27  ToText r11, r12, s64
+   28  LoadConst r14, "/"                   ; 78:12
+   29  ConcatStr r10, r11, r14
+   30  Copy r17, r0                         ; 78:26
+   31  LoadConst r18, "a"                   ; 78:35
+   32  Call r17, f66 has                    ; 78:26
+   33  Move r16, r17
+   34  ToText r15, r16, s64
+   35  ConcatStr r9, r10, r15               ; 78:12
+   36  LoadConst r19, "/"
+   37  ConcatStr r8, r9, r19
+   38  Move r23, r0                         ; 78:42
+   39  LoadConst r26, "d"                   ; 78:58
+   40  MakeArray r25, r26, 1                ; 78:57
+   41  CallNative r25, native set_from, 1   ; 78:53
+   42  Move r24, r25
+   43  Call r23, f69 union                  ; 78:42
+   44  Move r22, r23
+   45  Call r22, f65 size
+   46  Move r21, r22
+   47  ToText r20, r21, s64
+   48  ConcatStr r7, r8, r20                ; 78:12
+   49  LoadConst r27, "/"
+   50  ConcatStr r6, r7, r27
+   51  Move r30, r1                         ; 78:72
+   52  Call r30, f65 size
+   53  Move r29, r30
+   54  ToText r28, r29, s64
+   55  ConcatStr r5, r6, r28                ; 78:12
+   56  LoadConst r31, "/"
+   57  ConcatStr r4, r5, r31
+   58  Move r34, r2                         ; 78:84
+   59  LoadConst r36, "tea"                 ; 78:103
+   60  LoadConst r37, 1.50d                 ; 78:117
+   61  MakeRecord r35, { key: string, value: decimal }, r36 ; 78:96
+   62  Call r34, f66 has                    ; 78:84
+   63  Move r33, r34
+   64  ToText r32, r33, s64
+   65  ConcatStr r3, r4, r32                ; 78:12
+   66  Return r3
 
 fn f113 main (src/index.sk8) params=0 captures=0 frame=20
-    0  Call r7, f109 grown                  ; 82:12
+    0  Call r7, f109 grown                  ; 91:12
     1  Move r1, r7
-    2  Call r8, f111 maps                   ; 84:11
+    2  Call r8, f111 maps                   ; 93:11
     3  Move r2, r8
-    4  LoadInt r10, 1                       ; 81:25
-    5  LoadInt r11, 2                       ; 81:28
-    6  LoadInt r12, 3                       ; 81:31
-    7  LoadInt r13, 4                       ; 81:34
-    8  MakeArray r9, r10, 4                 ; 81:24
-    9  Call r9, f108 searched               ; 81:15
+    4  LoadInt r10, 1                       ; 90:25
+    5  LoadInt r11, 2                       ; 90:28
+    6  LoadInt r12, 3                       ; 90:31
+    7  LoadInt r13, 4                       ; 90:34
+    8  MakeArray r9, r10, 4                 ; 90:24
+    9  Call r9, f108 searched               ; 90:15
    10  Move r3, r9
-   11  Call r14, f112 sets                  ; 85:11
+   11  Call r14, f112 sets                  ; 94:11
    12  Move r4, r14
-   13  Call r15, f110 sorted                ; 83:13
+   13  Call r15, f110 sorted                ; 92:13
    14  Move r5, r15
-   15  LoadInt r17, 1                       ; 80:31
-   16  LoadInt r18, 2                       ; 80:34
-   17  LoadInt r19, 3                       ; 80:37
-   18  MakeArray r16, r17, 3                ; 80:30
-   19  Call r16, f107 transformed           ; 80:18
+   15  LoadInt r17, 1                       ; 89:31
+   16  LoadInt r18, 2                       ; 89:34
+   17  LoadInt r19, 3                       ; 89:37
+   18  MakeArray r16, r17, 3                ; 89:30
+   19  Call r16, f107 transformed           ; 89:18
    20  Move r6, r16
-   21  MakeRecord r0, { grown: string, maps: string, searched: string, sets: string, sorted: string, transformed: string }, r1 ; 79:7
+   21  MakeRecord r0, { grown: string, maps: string, searched: string, sets: string, sorted: string, transformed: string }, r1 ; 88:7
    22  Return r0
 
 fn f116 shown#1 (src/index.sk8) params=1 captures=0 frame=2

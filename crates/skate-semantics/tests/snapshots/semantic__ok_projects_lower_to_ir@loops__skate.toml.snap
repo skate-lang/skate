@@ -23,17 +23,17 @@ fn f106 total(counts%0: integer[]): integer {
 fn f107 cheapest(prices%0: Map<string, decimal>): string {
     let mutable best%1: string = ""
     let mutable lowest%2: decimal = 1000.0: decimal
-    let iterator%3: Iterator<[string, decimal]> = iterate(prices%0)
+    let iterator%3: Iterator<{ key: string, value: decimal }> = map_entries(prices%0, type { key: string, value: decimal })
     loop {
         if iterator_done(iterator%3) {
             break
         }
-        let value%4: [string, decimal] = iterator_next(iterator%3)
-        let name%5: string = value%4.0#0
-        let price%6: decimal = value%4.1#1
-        if less(price%6, lowest%2) {
-            best%1 = name%5
-            lowest%2 = price%6
+        let value%4: { key: string, value: decimal } = iterator_next(iterator%3)
+        let key%5: string = value%4.key#0
+        let value%6: decimal = value%4.value#1
+        if less(value%6, lowest%2) {
+            best%1 = key%5
+            lowest%2 = value%6
         }
     }
     return best%1

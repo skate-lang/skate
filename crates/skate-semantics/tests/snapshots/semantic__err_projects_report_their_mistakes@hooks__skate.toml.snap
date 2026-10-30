@@ -23,7 +23,7 @@ error[E0327]: a `for` loop can't go through `integer`
 8 │     for (constant step in count) {
   │                           ━━━━━ this is `integer`
   │
-  ├ note: `for` goes through arrays, `Map`s (as `[key, value]` pairs), `Set`s, `Iterator`s, and values of types with an `@iterate` hook.
+  ├ note: `for` goes through arrays, `Map`s (as `{ key, value }` records), `Set`s, `Iterator`s, and values of types with an `@iterate` hook.
   ╰ help: loop over a collection, such as an array or a `Map`
 
 error[E0327]: a `for` loop can't go through `Rate`
@@ -32,7 +32,7 @@ error[E0327]: a `for` loop can't go through `Rate`
 15 │     for (constant step in rate) {
    │                           ━━━━ this is `Rate`
    │
-   ├ note: `for` goes through arrays, `Map`s (as `[key, value]` pairs), `Set`s, `Iterator`s, and values of types with an `@iterate` hook.
+   ├ note: `for` goes through arrays, `Map`s (as `{ key, value }` records), `Set`s, `Iterator`s, and values of types with an `@iterate` hook.
    ╰ help: loop over a collection, or give `Rate` an `@iterate` hook in its own file: `export constant @iterate = (self: Rate): Iterator<…> => …;`
 
 error[E0311]: `*` can't be used with `Money` and `Rate`
@@ -137,7 +137,7 @@ error[E0332]: `integer` can't be indexed with `[ ]`
 40 │     constant number = count[0];
    │                       ━━━━━━━━ this is `integer`
    │
-   ├ note: `[ ]` reads from arrays, `Map`s, records and tuples (with a literal key), and record types with a `@get` hook.
+   ├ note: `[ ]` reads from arrays, `Map`s, records (with a literal key), and record types with a `@get` hook.
    ╰ help: read from a collection instead
 
 error[E0332]: `integer[] | null` can't be indexed with `[ ]`: it may be `null`
@@ -158,7 +158,7 @@ error[E0332]: `integer` can't be written to with `x[key] = …`
 44 │     copy[0] = 1;
    │     ━━━━━━━ this is `integer`
    │
-   ├ note: Writing `x[key] = value` works on arrays, `Map`s, records and tuples (with a literal key), and record types with an `@set` hook.
+   ├ note: Writing `x[key] = value` works on arrays, `Map`s, records (with a literal key), and record types with an `@set` hook.
    ╰ help: write into a collection, or build a new value
 
 error[E0315]: `counts` is a constant, so it can't be changed
@@ -178,7 +178,7 @@ error[E0332]: `Shelf` can't be written to with `x[key] = …`
 53 │     copy[0] = 'book';
    │     ━━━━━━━ this is `Shelf`
    │
-   ├ note: Writing `x[key] = value` works on arrays, `Map`s, records and tuples (with a literal key), and record types with an `@set` hook.
+   ├ note: Writing `x[key] = value` works on arrays, `Map`s, records (with a literal key), and record types with an `@set` hook.
    ╰ help: give `Shelf` an `@set` hook in its own file: `export constant @set = (self: mutable Shelf, key: Key, value: Value): void => …;`
 
 error[E0333]: there's no conversion from `string` to `integer`
@@ -187,7 +187,7 @@ error[E0333]: there's no conversion from `string` to `integer`
 57 │     constant parsed = integer(text);
    │                       ━━━━━━━━━━━━━ `string` to `integer`
    │
-   ├ note: `TargetType(value)` converts between built-in types where the language defines how: between number types, and into a `Map` or a `Set` from a collection. Other conversions are named functions.
+   ├ note: `TargetType(value)` converts between built-in types where the language defines how: between number types, into a `Map` from a record, and into a `Set` from any collection. Other conversions are named functions.
    ╰ help: read a number from text with `.toInteger()` or `.toDecimal()`, which return a `Result`, not `integer(…)`
 
 error[E0313]: `count` is already an `integer`; pass it as is
@@ -221,7 +221,7 @@ error[E0333]: there's no conversion from `integer` to `string`
 59 │     constant shown = string(count);
    │                      ━━━━━━━━━━━━━ `integer` to `string`
    │
-   ├ note: `TargetType(value)` converts between built-in types where the language defines how: between number types, and into a `Map` or a `Set` from a collection. Other conversions are named functions.
+   ├ note: `TargetType(value)` converts between built-in types where the language defines how: between number types, into a `Map` from a record, and into a `Set` from any collection. Other conversions are named functions.
    ╰ help: put the value in a template: `` `{value}` ``
 
 error[E0309]: this number doesn't fit in `u8`

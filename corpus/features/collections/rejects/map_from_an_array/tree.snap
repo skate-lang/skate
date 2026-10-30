@@ -1,0 +1,103 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a `Map` is converted from a record, never from an array"
+---
+SOURCE_FILE@0..564
+  COMMENT@0..67 "// feature: a `Map` is converted from a record, never from an array"
+  WHITESPACE@67..68 "\n"
+  COMMENT@68..106 "// describes: \"Collections and lookup\""
+  WHITESPACE@106..107 "\n"
+  COMMENT@107..129 "// expect: error E0333"
+  WHITESPACE@129..131 "\n\n"
+  BINDING_DECL@131..563
+    COMMENT@131..202 "// Pairs were a map's other source while the language had a tuple type,"
+    WHITESPACE@202..203 "\n"
+    COMMENT@203..272 "// which typed `[1, 'one']`. Without one there is nothing an array of"
+    WHITESPACE@272..273 "\n"
+    COMMENT@273..345 "// pairs could be, so the array is turned down where it is passed rather"
+    WHITESPACE@345..346 "\n"
+    COMMENT@346..417 "// than reported as elements of different types, and the help names the"
+    WHITESPACE@417..418 "\n"
+    COMMENT@418..445 "// two ways a map is built."
+    WHITESPACE@445..446 "\n"
+    EXPORT_KW@446..452 "export"
+    WHITESPACE@452..453 " "
+    CONSTANT_KW@453..461 "constant"
+    WHITESPACE@461..462 " "
+    IDENT_PAT@462..466
+      NAME@462..466
+        IDENT@462..466 "main"
+    WHITESPACE@466..467 " "
+    EQ@467..468 "="
+    WHITESPACE@468..469 " "
+    LAMBDA_EXPR@469..562
+      PARAM_LIST@469..471
+        L_PAREN@469..470 "("
+        R_PAREN@470..471 ")"
+      RET_TYPE@471..480
+        COLON@471..472 ":"
+        WHITESPACE@472..473 " "
+        PATH_TYPE@473..480
+          NAME_REF@473..480
+            IDENT@473..480 "integer"
+      WHITESPACE@480..481 " "
+      FAT_ARROW@481..483 "=>"
+      WHITESPACE@483..484 " "
+      BLOCK_EXPR@484..562
+        L_CURLY@484..485 "{"
+        WHITESPACE@485..490 "\n    "
+        BINDING_DECL@490..537
+          CONSTANT_KW@490..498 "constant"
+          WHITESPACE@498..499 " "
+          IDENT_PAT@499..504
+            NAME@499..504
+              IDENT@499..504 "names"
+          WHITESPACE@504..505 " "
+          EQ@505..506 "="
+          WHITESPACE@506..507 " "
+          CALL_EXPR@507..536
+            NAME_REF@507..510
+              IDENT@507..510 "Map"
+            ARG_LIST@510..536
+              L_PAREN@510..511 "("
+              ARRAY_EXPR@511..535
+                L_BRACK@511..512 "["
+                ARRAY_EXPR@512..522
+                  L_BRACK@512..513 "["
+                  LITERAL@513..514
+                    INT_NUMBER@513..514 "1"
+                  COMMA@514..515 ","
+                  WHITESPACE@515..516 " "
+                  LITERAL@516..521
+                    STRING@516..521 "'one'"
+                  R_BRACK@521..522 "]"
+                COMMA@522..523 ","
+                WHITESPACE@523..524 " "
+                ARRAY_EXPR@524..534
+                  L_BRACK@524..525 "["
+                  LITERAL@525..526
+                    INT_NUMBER@525..526 "2"
+                  COMMA@526..527 ","
+                  WHITESPACE@527..528 " "
+                  LITERAL@528..533
+                    STRING@528..533 "'two'"
+                  R_BRACK@533..534 "]"
+                R_BRACK@534..535 "]"
+              R_PAREN@535..536 ")"
+          SEMICOLON@536..537 ";"
+        WHITESPACE@537..542 "\n    "
+        EXPR_STMT@542..560
+          RETURN_EXPR@542..559
+            RETURN_KW@542..548 "return"
+            WHITESPACE@548..549 " "
+            FIELD_EXPR@549..559
+              NAME_REF@549..554
+                IDENT@549..554 "names"
+              DOT@554..555 "."
+              NAME_REF@555..559
+                IDENT@555..559 "size"
+          SEMICOLON@559..560 ";"
+        WHITESPACE@560..561 "\n"
+        R_CURLY@561..562 "}"
+    SEMICOLON@562..563 ";"
+  WHITESPACE@563..564 "\n"

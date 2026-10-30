@@ -200,14 +200,6 @@ pub fn type_text(code: &Code, ty: &TypeDesc) -> String {
         TypeDesc::IntLiteral(value) => value.to_string(),
         TypeDesc::BoolLiteral(value) => value.to_string(),
         TypeDesc::Array(item) => format!("{}[]", type_text(code, item)),
-        TypeDesc::Tuple(items) => format!(
-            "[{}]",
-            items
-                .iter()
-                .map(|t| type_text(code, t))
-                .collect::<Vec<_>>()
-                .join(", ")
-        ),
         TypeDesc::Record { tag, args } => {
             let name = code
                 .layouts

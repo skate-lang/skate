@@ -336,9 +336,9 @@ impl Checker<'_> {
         )
     }
 
-    /// A record's or tuple's field named by a literal key: `None` when
-    /// the type isn't a record or tuple; `Some(None)` when it is, but the
-    /// key is wrong (reported).
+    /// A record's field named by a literal key: `None` when the type
+    /// isn't a record; `Some(None)` when it is, but the key is wrong
+    /// (reported).
     fn literal_field(
         &mut self,
         base_ty: TypeId,
@@ -347,45 +347,6 @@ impl Checker<'_> {
         let file = self.file();
         let key_text = (key.kind() == LITERAL).then(|| key.text().to_string());
         match self.sig.types.kind(base_ty).clone() {
-            TypeKind::Tuple(items) => {
-                let index = key_text
-                    .as_deref()
-                    .and_then(int_value)
-                    .and_then(|lit| match lit {
-                        Lit::Int {
-                            negative: false,
-                            magnitude,
-                        } => usize::try_from(magnitude).ok(),
-                        _ => None,
-                    });
-                let Some(index) = index else {
-                    let _ = self.infer(key);
-                    let shown = self.sig.types.display(base_ty);
-                    self.analysis.diagnostics.push(errors::dynamic_key(
-                        file,
-                        trimmed_range(key),
-                        &shown,
-                        "a tuple's items are read with a whole-number literal, `pair[0]`",
-                    ));
-                    return Some(None);
-                };
-                let Some(&ty) = items.get(index) else {
-                    let shown = self.sig.types.display(base_ty);
-                    self.analysis.diagnostics.push(errors::no_tuple_item(
-                        file,
-                        trimmed_range(key),
-                        &shown,
-                        index,
-                        items.len(),
-                    ));
-                    return Some(None);
-                };
-                let field = FieldRef {
-                    index: index as u32,
-                    name: index.to_string(),
-                };
-                Some(Some((field, ty)))
-            }
             TypeKind::Record(_) | TypeKind::Named(..) => {
                 // A record type with `@get` is indexed through it.
                 if self.own_hook("@get", base_ty).is_some() {

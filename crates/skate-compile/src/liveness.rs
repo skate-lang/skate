@@ -203,7 +203,7 @@ pub(crate) fn keys(place: &Place) -> Vec<&Expr> {
 pub(crate) fn children(expr: &Expr) -> Vec<&Expr> {
     match &expr.kind {
         ExprKind::MakeRecord { fields, .. } => fields.iter().collect(),
-        ExprKind::MakeArray(items) | ExprKind::MakeTuple(items) => items.iter().collect(),
+        ExprKind::MakeArray(items) => items.iter().collect(),
         ExprKind::Call { args, .. }
         | ExprKind::CallRequired { args, .. }
         | ExprKind::CallHook { args, .. }

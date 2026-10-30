@@ -11,10 +11,10 @@ export constant total = (counts: integer[]): integer => {
 export constant cheapest = (prices: Map<string, decimal>): string => {
     mutable best = '';
     mutable lowest = 1000.0;
-    for (constant [name, price] in prices) {
-        if (price < lowest) {
-            best = name;
-            lowest = price;
+    for (constant { key, value } in prices) {
+        if (value < lowest) {
+            best = key;
+            lowest = value;
         }
     }
     return best;

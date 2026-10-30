@@ -37,15 +37,15 @@ fn f109 shorthand(name%0: string, id%1: integer): string {
 
 fn f110 entry(prices%0: Map<string, decimal>): string {
     let mutable out%1: string = "none"
-    let iterator%2: Iterator<[string, decimal]> = iterate(prices%0)
+    let iterator%2: Iterator<{ key: string, value: decimal }> = map_entries(prices%0, type { key: string, value: decimal })
     loop {
         if iterator_done(iterator%2) {
             break
         }
-        let value%3: [string, decimal] = iterator_next(iterator%2)
-        let name%4: string = value%3.0#0
-        let price%5: decimal = value%3.1#1
-        out%1 = add(add(name%4, "="), to_text(price%5))
+        let value%3: { key: string, value: decimal } = iterator_next(iterator%2)
+        let key%4: string = value%3.key#0
+        let value%5: decimal = value%3.value#1
+        out%1 = add(add(key%4, "="), to_text(value%5))
     }
     return out%1
 }

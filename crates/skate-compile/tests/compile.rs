@@ -53,7 +53,6 @@ fn the_corpus_covers_every_ir_node() {
             ExprKind::MakeRecord { .. } => "MakeRecord",
             ExprKind::GetField(..) => "GetField",
             ExprKind::MakeArray(_) => "MakeArray",
-            ExprKind::MakeTuple(_) => "MakeTuple",
             ExprKind::Call { .. } => "Call",
             ExprKind::CallMutating { place, .. } => {
                 place_kinds(place, seen);
@@ -103,7 +102,6 @@ fn the_corpus_covers_every_ir_node() {
         match &e.kind {
             ExprKind::MakeRecord { fields: items, .. }
             | ExprKind::MakeArray(items)
-            | ExprKind::MakeTuple(items)
             | ExprKind::Call { args: items, .. }
             | ExprKind::CallMutating { args: items, .. }
             | ExprKind::CallRequired { args: items, .. }
@@ -228,7 +226,6 @@ fn the_corpus_covers_every_ir_node() {
         "MakeRecord",
         "GetField",
         "MakeArray",
-        "MakeTuple",
         "Call",
         "CallMutating",
         "CallRequired",
@@ -287,7 +284,7 @@ fn the_corpus_covers_every_ir_node() {
         "Or",
         "Convert",
         "MapFromRecord",
-        "MapFromPairs",
+        "MapEntries",
         "SetFrom",
         "Get",
         "Length",

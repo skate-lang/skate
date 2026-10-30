@@ -2,15 +2,17 @@
 //! and building maps and sets by conversion.
 
 use crate::trap::{Trap, TrapKind};
+use skate_bytecode::TypeDesc;
+
 use crate::value::{IterSource, Key, Piece, Query, Template, Value, unshare};
 use crate::vm::{Args, NativeTable, Vm, iterator, new_map, new_set};
 
 pub(crate) fn register(table: &mut NativeTable) {
     table.register("iterate", iterate);
+    table.register("map_entries", map_entries);
     table.register("iterator_done", iterator_done);
     table.register("iterator_next", iterator_next);
     table.register("map_from_record", map_from_record);
-    table.register("map_from_pairs", map_from_pairs);
     table.register("set_from", set_from);
     table.register("template_join", template_join);
     table.register("sql_join", sql_join);
@@ -76,16 +78,33 @@ fn wrong(what: &str) -> Trap {
     Trap::new(TrapKind::Unreachable, format!("{what} (a compiler bug)"))
 }
 
-/// An iterator over a collection: a map's entries, a set's items.
+/// An iterator over an array or a set. A map goes through
+/// [`map_entries`], which knows the record to build.
 fn iterate(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let source = match vm.take_arg(args, 0) {
         Value::Array(items) => IterSource::Array(items),
-        Value::Map(map) => IterSource::Map(map),
         Value::Set(set) => IterSource::Set(set),
         Value::Iterator(iter) => return Ok(Value::Iterator(iter)),
         _ => return Err(wrong("iterated over a value that isn't a collection")),
     };
     Ok(iterator(source))
+}
+
+/// A map's entries, as `{ key, value }` records of the layout the second
+/// argument names.
+fn map_entries(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let Value::Type(entry) = vm.arg(args, 1).clone() else {
+        return Err(wrong("read a map's entries without their record type"));
+    };
+    let TypeDesc::Record { tag, .. } = *entry else {
+        return Err(wrong(
+            "read a map's entries as something other than records",
+        ));
+    };
+    let Value::Map(map) = vm.take_arg(args, 0) else {
+        return Err(wrong("read the entries of a value that isn't a map"));
+    };
+    Ok(iterator(IterSource::Map(map, tag.0)))
 }
 
 fn iterator_done(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
@@ -125,37 +144,12 @@ fn map_from_record(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     Ok(Value::map(map))
 }
 
-/// `Map([[1, 'one']])`: a later pair replaces an earlier one.
-fn map_from_pairs(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
-    let Value::Array(pairs) = vm.take_arg(args, 0) else {
-        return Err(wrong(
-            "made a map from a value that isn't an array of pairs",
-        ));
-    };
-    let mut map = new_map();
-    for pair in unshare(pairs) {
-        let Value::Array(pair) = pair else {
-            return Err(wrong("a pair that isn't a tuple"));
-        };
-        let mut pair = unshare(pair).into_iter();
-        let (Some(key), Some(value)) = (pair.next(), pair.next()) else {
-            return Err(wrong("a pair without two items"));
-        };
-        map.insert(Key(key), value);
-    }
-    Ok(Value::map(map))
-}
-
 /// `Set(items)` from any iterable, dropping repeats.
 fn set_from(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let mut set = new_set();
     match vm.take_arg(args, 0) {
         Value::Array(items) => set.extend(unshare(items).into_iter().map(Key)),
         Value::Set(items) => return Ok(Value::Set(items)),
-        Value::Map(map) => set.extend(
-            map.iter()
-                .map(|(k, v)| Key(Value::array(vec![k.0.clone(), v.clone()]))),
-        ),
         Value::Iterator(iter) => {
             let mut iter = iter.borrow_mut();
             while let Some(item) = iter.next() {

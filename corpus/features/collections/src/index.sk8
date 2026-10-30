@@ -1,6 +1,6 @@
 // feature: arrays, maps and sets: transforming, searching, growing, shrinking and sorting
 // describes: "Collections and lookup"
-// expect: { grown: '1,2,3/3/1,2', maps: '2/1.75/true/false', searched: '4/1/null/true', sets: '3/true/4', sorted: 'ada,bo,cy/9,2,1', transformed: '2,4,6/2/12' }
+// expect: { grown: '1,2,3/3/1,2', maps: '2/1.75/true/false', searched: '4/1/null/true', sets: '3/true/4/1/true', sorted: 'ada,bo,cy/9,2,1', transformed: '2,4,6/2/12' }
 
 // `join` is a `self` function of `string[]`, so numbers are shown
 // first: a hole shows one number, not a list of them.
@@ -52,21 +52,30 @@ constant sorted = (): string => {
     return `{names.join(',')}/{products.map((product) => `{product.price}`).join(',')}`;
 };
 
-// Maps are built by conversion from a record or from pairs, not with a
-// literal of their own, and `size` says how many entries there are.
+// A map is built by converting a record, not with a literal of its
+// own, and `size` says how many entries there are. A record's fields
+// have names, so that only gives text keys: a map keyed by anything
+// else starts empty, typed from where it goes, and is filled with
+// `set`.
 constant maps = (): string => {
     mutable prices = Map({ tea: 1.50 });
     prices['cake'] = 2.25;
     prices.set('tea', 1.75);
-    constant pairs = Map([[1, 'one'], [2, 'two']]);
-    return `{prices.size}/{prices['tea'] ?? 0.00}/{prices.has('cake')}/{pairs.has(3)}`;
+    mutable numbered: Map<integer, string> = Map();
+    numbered.set(1, 'one');
+    return `{prices.size}/{prices['tea'] ?? 0.00}/{prices.has('cake')}/{numbered.has(3)}`;
 };
 
 // Sets are built the same way, from an array or any other iterable,
-// with duplicates dropped.
+// with duplicates dropped. `Set()` is the empty one, typed from where
+// it goes, and a `Map` converts through its entries, so a set of a
+// map's entries holds `{ key, value }` records.
 constant sets = (): string => {
     constant tags = Set(['b', 'a', 'b', 'c']);
-    return `{tags.size}/{tags.has('a')}/{tags.union(Set(['d'])).size}`;
+    mutable none: Set<string> = Set();
+    none.add('a');
+    constant entries = Set(Map({ tea: 1.50 }));
+    return `{tags.size}/{tags.has('a')}/{tags.union(Set(['d'])).size}/{none.size}/{entries.has({ key: 'tea', value: 1.50 })}`;
 };
 
 export constant main = (): {

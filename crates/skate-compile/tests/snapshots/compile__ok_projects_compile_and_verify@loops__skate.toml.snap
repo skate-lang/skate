@@ -20,30 +20,29 @@ fn f106 total (src/index.sk8) params=1 captures=0 frame=7
    12  Return r5
 
 fn f107 cheapest (src/index.sk8) params=1 captures=0 frame=9
-    ; r0=prices r1=best r2=lowest r3=iterator r4=value r5=name r6=price
+    ; r0=prices r1=best r2=lowest r3=iterator r4=value r5=key r6=value
     0  LoadConst r1, ""                     ; 12:20
     1  LoadConst r2, 1000.0d                ; 13:22
-    2  Move r7, r0                          ; 14:36
-    3  CallNative r7, native iterate, 1     ; 14:5
-    4  Move r3, r7
-    5  Copy r8, r3
-    6  CallNative r8, native iterator_done, 1
-    7  Move r7, r8
-    8  JumpIfTrue r7, -> 21
-    9  Copy r7, r3
-   10  CallNative r7, native iterator_next, 1
-   11  Move r4, r7
-   12  LoadInt r7, 0
-   13  ArrayElement r5, r4, r7
-   14  LoadInt r7, 1
-   15  ArrayElement r6, r4, r7
-   16  CmpDec r7, r6, r2, <                 ; 15:13
-   17  JumpIfFalse r7, -> 20
-   18  Move r1, r5                          ; 16:20
-   19  Move r2, r6                          ; 17:22
-   20  Jump -> 5
-   21  Move r7, r1                          ; 20:12
-   22  Return r7
+    2  Move r7, r0                          ; 14:37
+    3  LoadConst r8, type { key: string, value: decimal } ; 14:5
+    4  CallNative r7, native map_entries, 2
+    5  Move r3, r7
+    6  Copy r8, r3
+    7  CallNative r8, native iterator_done, 1
+    8  Move r7, r8
+    9  JumpIfTrue r7, -> 20
+   10  Copy r7, r3
+   11  CallNative r7, native iterator_next, 1
+   12  Move r4, r7
+   13  GetField r5, r4, .key, #0
+   14  GetField r6, r4, .value, #1
+   15  CmpDec r7, r6, r2, <                 ; 15:13
+   16  JumpIfFalse r7, -> 19
+   17  Move r1, r5                          ; 16:20
+   18  Move r2, r6                          ; 17:22
+   19  Jump -> 6
+   20  Move r7, r1                          ; 20:12
+   21  Return r7
 
 fn f108 hasTag (src/index.sk8) params=2 captures=0 frame=6
     ; r0=tags r1=wanted r2=iterator r3=tag

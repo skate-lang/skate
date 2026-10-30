@@ -188,11 +188,11 @@ pub enum PrimOp {
     Convert,
     /// `Map(record)`: a `Map` from a record's field names to their values.
     MapFromRecord,
-    /// `Map(pairs)`: a `Map` from an array of `[key, value]` tuples, a
-    /// later pair replacing an earlier one with the same key.
-    MapFromPairs,
-    /// `Set(items)` from an array, a `Set`, an `Iterator` or a `Map`
-    /// (its entries), dropping repeats.
+    /// A `Map`'s entries as an `Iterator<{ key, value }>`. Takes the
+    /// map and the entry record's type, which says what to build.
+    MapEntries,
+    /// `Set(items)` from an array, a `Set` or an `Iterator`, dropping
+    /// repeats.
     SetFrom,
     /// An array's element or a map's value by key, as a `Result` (the
     /// `@get` contract): `IndexOutOfRange` or `MissingKey` when absent.
@@ -202,8 +202,8 @@ pub enum PrimOp {
     /// An array's element at an index known to be in range (a `for`
     /// loop's).
     Element,
-    /// An `Iterator` over a `Map`'s entries (`[key, value]` tuples) or a
-    /// `Set`'s elements, in insertion order.
+    /// An `Iterator` over an array or a `Set`, in insertion order. A
+    /// `Map` goes through `MapEntries`, which builds its records.
     Iterate,
     /// Whether an iterator has no items left. Iterators are handles to
     /// state that `IteratorNext` advances; a `for` loop asks this before
@@ -241,7 +241,7 @@ impl PrimOp {
             PrimOp::Or => "or",
             PrimOp::Convert => "convert",
             PrimOp::MapFromRecord => "map_from_record",
-            PrimOp::MapFromPairs => "map_from_pairs",
+            PrimOp::MapEntries => "map_entries",
             PrimOp::SetFrom => "set_from",
             PrimOp::Get => "get",
             PrimOp::Length => "length",
@@ -272,7 +272,6 @@ pub enum ExprKind {
     },
     GetField(Box<Expr>, FieldRef),
     MakeArray(Vec<Expr>),
-    MakeTuple(Vec<Expr>),
     /// A direct call; arguments in declaration order, defaults filled in.
     Call {
         callee: FunctionId,
@@ -692,11 +691,6 @@ impl Printer<'_> {
                 self.out.push('[');
                 self.list(items, depth);
                 let _ = write!(self.out, "]: {}", self.types.display(expr.ty));
-            }
-            ExprKind::MakeTuple(items) => {
-                self.out.push_str("tuple(");
-                self.list(items, depth);
-                self.out.push(')');
             }
             ExprKind::Call { callee, args } => {
                 let _ = write!(self.out, "call f{}(", callee.0);

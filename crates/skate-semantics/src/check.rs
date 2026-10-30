@@ -880,8 +880,8 @@ impl Checker<'_> {
         self.destructure(&pattern, lowered, mutable, out);
     }
 
-    /// `constant { id, email as address } = user;` and `[a, b]` for
-    /// tuples: a local for the value, then one per part.
+    /// `constant { id, email as address } = user;`: a local for the
+    /// value, then one per part.
     fn destructure(
         &mut self,
         pattern: &SyntaxNode,
@@ -995,76 +995,39 @@ impl Checker<'_> {
                 }
             }
             ARRAY_PAT => {
-                let items = match self.sig.types.kind(ty).clone() {
-                    TypeKind::Tuple(items) => Some(items),
-                    _ => None,
-                };
-                if items.is_none() {
-                    // An array has no length until it runs, so there is
-                    // no saying what `[x, y]` would bind: a `match` arm
-                    // is where its shape is tested first.
-                    let file = self.file();
-                    let found = self.sig.types.display(ty);
-                    let names: Vec<String> = pattern
-                        .children()
-                        .filter_map(|p| p.children().find(|c| c.kind() == NAME))
-                        .map(|name| name_text(&name))
-                        .collect();
-                    // The value as it's written, for the `match` to
-                    // suggest: a declaration's initialiser.
-                    let written = pattern
-                        .parent()
-                        .filter(|p| p.kind() == BINDING_DECL)
-                        .and_then(|decl| decl.children().filter(|c| is_expr(c.kind())).last())
-                        .map(|value| value.text().to_string().trim().to_string());
-                    self.analysis.diagnostics.push(errors::array_destructured(
-                        file,
-                        trimmed_range(pattern),
-                        &found,
-                        &names,
-                        written.as_deref(),
-                    ));
-                    self.poison();
-                }
-                for (i, part) in pattern.children().enumerate() {
-                    if part.kind() == REST_PAT && items.is_some() {
-                        // A tuple's positions are all there is: there is
-                        // no rest to collect.
-                        let file = self.file();
-                        let found = self.sig.types.display(ty);
-                        self.analysis.diagnostics.push(errors::tuple_rest(
-                            file,
-                            trimmed_range(&part),
-                            &found,
-                        ));
-                        self.poison();
-                        continue;
-                    }
+                // Nothing is destructured by position: an array has no
+                // length until it runs, so there is no saying what
+                // `[x, y]` would bind, and a `match` arm is where its
+                // shape is tested first.
+                let file = self.file();
+                let found = self.sig.types.display(ty);
+                let names: Vec<String> = pattern
+                    .children()
+                    .filter_map(|p| p.children().find(|c| c.kind() == NAME))
+                    .map(|name| name_text(&name))
+                    .collect();
+                // The value as it's written, for the `match` to suggest:
+                // a declaration's initialiser.
+                let written = pattern
+                    .parent()
+                    .filter(|p| p.kind() == BINDING_DECL)
+                    .and_then(|decl| decl.children().filter(|c| is_expr(c.kind())).last())
+                    .map(|value| value.text().to_string().trim().to_string());
+                self.analysis.diagnostics.push(errors::array_destructured(
+                    file,
+                    trimmed_range(pattern),
+                    &found,
+                    &names,
+                    written.as_deref(),
+                ));
+                self.poison();
+                for part in pattern.children() {
                     let Some(name) = part.children().find(|c| c.kind() == NAME) else {
-                        self.poison();
                         continue;
                     };
-                    let part_ty = items
-                        .as_ref()
-                        .and_then(|items| items.get(i).copied())
-                        .unwrap_or(self.sig.types.error);
-                    let local = self.new_local(&name_text(&name), part_ty, mutable);
+                    let error = self.sig.types.error;
+                    let local = self.new_local(&name_text(&name), error, mutable);
                     self.bind_name(&name, local);
-                    // Tuple elements by position.
-                    out.push(Stmt::Let(
-                        local,
-                        Expr {
-                            kind: ExprKind::GetField(
-                                Box::new(source.clone()),
-                                FieldRef {
-                                    index: i as u32,
-                                    name: i.to_string(),
-                                },
-                            ),
-                            ty: part_ty,
-                            span,
-                        },
-                    ));
                 }
             }
             _ => self.poison(),
@@ -1585,6 +1548,15 @@ impl Checker<'_> {
                         },
                         iterator_ty,
                     ),
+                    // A map's entries are built as records, so the
+                    // iterator is given the record's type.
+                    Iteration::Map(entry) => expr(
+                        ExprKind::PrimOp(
+                            PrimOp::MapEntries,
+                            vec![value, expr(ExprKind::TypeArg(entry), entry)],
+                        ),
+                        iterator_ty,
+                    ),
                     _ => expr(ExprKind::PrimOp(PrimOp::Iterate, vec![value]), iterator_ty),
                 };
                 let iterator = self.new_local("iterator", iterator_ty, false);
@@ -1640,6 +1612,22 @@ impl Checker<'_> {
         out.push(Stmt::Loop(Block { stmts: head }));
     }
 
+    /// The `{ key, value }` record a map's entries iterate as. Fields
+    /// of an anonymous record are interned in name order, so `key` comes
+    /// first and the shape is the same one everywhere.
+    pub(super) fn entry_type(&mut self, key: TypeId, value: TypeId) -> TypeId {
+        self.sig.types.intern(TypeKind::Record(vec![
+            Field {
+                name: "key".to_string(),
+                ty: key,
+            },
+            Field {
+                name: "value".to_string(),
+                ty: value,
+            },
+        ]))
+    }
+
     /// How a `for` loop goes through a value of type `ty`, or `None`
     /// (reported) when it can't.
     fn iteration(&mut self, node: &SyntaxNode, ty: TypeId) -> Option<Iteration> {
@@ -1647,10 +1635,7 @@ impl Checker<'_> {
             TypeKind::Array(item) => Some(Iteration::Array(item)),
             TypeKind::Set(item) => Some(Iteration::Set(item)),
             TypeKind::Iterator(item) => Some(Iteration::Iterator(item)),
-            TypeKind::Map(key, value) => {
-                let entry = self.sig.types.intern(TypeKind::Tuple(vec![key, value]));
-                Some(Iteration::Map(entry))
-            }
+            TypeKind::Map(key, value) => Some(Iteration::Map(self.entry_type(key, value))),
             TypeKind::Error => None,
             TypeKind::Named(..) if self.iterate_hook(ty).is_some() => {
                 let (function, item) = self.iterate_hook(ty)?;
@@ -3639,17 +3624,6 @@ impl Checker<'_> {
     fn array(&mut self, node: &SyntaxNode, expected: Option<TypeId>) -> Expr {
         let elements: Vec<SyntaxNode> = node.children().filter(|c| is_expr(c.kind())).collect();
         let expected_kind = expected.map(|e| self.sig.types.kind(e).clone());
-        if let Some(TypeKind::Tuple(items)) = &expected_kind {
-            if items.len() == elements.len() && !elements.iter().any(|e| e.kind() == SPREAD_EXPR) {
-                let values: Vec<Expr> = elements
-                    .iter()
-                    .zip(items)
-                    .map(|(e, &t)| self.check(e, t))
-                    .collect();
-                let ty = expected.expect("matched above");
-                return self.make(node, ExprKind::MakeTuple(values), ty);
-            }
-        }
         let item_expected = match expected_kind {
             Some(TypeKind::Array(item)) => Some(item),
             _ => None,
@@ -4347,7 +4321,7 @@ impl Checker<'_> {
             TypeKind::Map(k, v) | TypeKind::Result(k, v) => {
                 self.mentions_param(*k, param) || self.mentions_param(*v, param)
             }
-            TypeKind::Tuple(items) | TypeKind::Union(items) | TypeKind::Named(_, items) => {
+            TypeKind::Union(items) | TypeKind::Named(_, items) => {
                 items.iter().any(|&t| self.mentions_param(t, param))
             }
             TypeKind::Record(fields) => fields.iter().any(|f| self.mentions_param(f.ty, param)),
@@ -4427,8 +4401,7 @@ impl Checker<'_> {
                 self.bind(pk, ak, bound);
                 self.bind(pv, av, bound);
             }
-            (TypeKind::Tuple(ps), TypeKind::Tuple(as_))
-            | (TypeKind::Named(_, ps), TypeKind::Named(_, as_)) => {
+            (TypeKind::Named(_, ps), TypeKind::Named(_, as_)) => {
                 for (p, a) in ps.into_iter().zip(as_) {
                     self.bind(p, a, bound);
                 }
@@ -4671,7 +4644,7 @@ struct Parts<'a> {
 enum Iteration {
     Array(TypeId),
     Set(TypeId),
-    /// A `Map`'s entries, `[key, value]` tuples.
+    /// A `Map`'s entries, `{ key, value }` records.
     Map(TypeId),
     Iterator(TypeId),
     /// A record type's `@iterate` hook, returning an `Iterator`.

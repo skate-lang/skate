@@ -382,34 +382,20 @@ impl Emitter<'_, '_> {
     }
 
     fn take_field(&mut self, d: Reg, a: Reg, field: &FieldRef) -> Op {
-        match tuple_index(field) {
-            Some(index) => {
-                let k = self.temp();
-                self.push(Op::LoadInt { d: k, value: index });
-                Op::IndexTake { d, a, k }
-            }
-            None => Op::TakeField {
-                d,
-                a,
-                f: self.c.field(&field.name),
-                h: hint(field),
-            },
+        Op::TakeField {
+            d,
+            a,
+            f: self.c.field(&field.name),
+            h: hint(field),
         }
     }
 
     fn set_field(&mut self, a: Reg, field: &FieldRef, v: Reg) -> Op {
-        match tuple_index(field) {
-            Some(index) => {
-                let k = self.temp();
-                self.push(Op::LoadInt { d: k, value: index });
-                Op::IndexSet { a, k, v }
-            }
-            None => Op::SetField {
-                a,
-                f: self.c.field(&field.name),
-                h: hint(field),
-                v,
-            },
+        Op::SetField {
+            a,
+            f: self.c.field(&field.name),
+            h: hint(field),
+            v,
         }
     }
 
@@ -483,24 +469,15 @@ impl Emitter<'_, '_> {
             }
             ExprKind::GetField(value, field) => {
                 let a = self.operand(value);
-                match tuple_index(field) {
-                    Some(index) => {
-                        let i = self.temp();
-                        self.push(Op::LoadInt { d: i, value: index });
-                        self.push(Op::ArrayElement { d, a, i });
-                    }
-                    None => {
-                        let f = self.c.field(&field.name);
-                        self.push(Op::GetField {
-                            d,
-                            a,
-                            f,
-                            h: hint(field),
-                        });
-                    }
-                }
+                let f = self.c.field(&field.name);
+                self.push(Op::GetField {
+                    d,
+                    a,
+                    f,
+                    h: hint(field),
+                });
             }
-            ExprKind::MakeArray(items) | ExprKind::MakeTuple(items) => {
+            ExprKind::MakeArray(items) => {
                 let base = self.window(items, 1);
                 self.push(Op::MakeArray {
                     d,
@@ -896,7 +873,7 @@ impl Emitter<'_, '_> {
             | PrimOp::IteratorDone
             | PrimOp::IteratorNext
             | PrimOp::MapFromRecord
-            | PrimOp::MapFromPairs
+            | PrimOp::MapEntries
             | PrimOp::SetFrom
             | PrimOp::TemplateJoin
             | PrimOp::SqlJoin => {
@@ -905,7 +882,7 @@ impl Emitter<'_, '_> {
                     PrimOp::IteratorDone => "iterator_done",
                     PrimOp::IteratorNext => "iterator_next",
                     PrimOp::MapFromRecord => "map_from_record",
-                    PrimOp::MapFromPairs => "map_from_pairs",
+                    PrimOp::MapEntries => "map_entries",
                     PrimOp::TemplateJoin => "template_join",
                     PrimOp::SqlJoin => "sql_join",
                     _ => "set_from",
@@ -1039,7 +1016,7 @@ impl Emitter<'_, '_> {
             TypeKind::Float(_) => Kind::Float,
             TypeKind::Decimal => Kind::Decimal,
             TypeKind::Text(_) | TypeKind::Literal(Lit::String(_)) => Kind::String,
-            TypeKind::Array(_) | TypeKind::Tuple(_) => Kind::Array,
+            TypeKind::Array(_) => Kind::Array,
             TypeKind::Map(..) => Kind::Map,
             TypeKind::Set(_) => Kind::Set,
             _ => Kind::Function,
@@ -1051,16 +1028,6 @@ impl Emitter<'_, '_> {
 enum Step {
     Field(FieldRef),
     Index(Reg),
-}
-
-/// A tuple's item, written as a field named by its position.
-fn tuple_index(field: &FieldRef) -> Option<i32> {
-    field
-        .name
-        .bytes()
-        .all(|b| b.is_ascii_digit())
-        .then(|| field.name.parse().ok())
-        .flatten()
 }
 
 fn hint(field: &FieldRef) -> Hint {

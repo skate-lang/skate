@@ -435,13 +435,6 @@ fn decode(vm: &Vm<'_>, ty: &TypeDesc, value: &Value, path: &str) -> Result<Value
             }
             Ok(Value::array(out))
         }
-        (TypeDesc::Tuple(types), Json::Array(items)) if types.len() == items.len() => {
-            let mut out = Vec::with_capacity(items.len());
-            for (i, (ty, element)) in types.iter().zip(items).enumerate() {
-                out.push(decode(vm, ty, element, &format!("{path}[{i}]"))?);
-            }
-            Ok(Value::array(out))
-        }
         (TypeDesc::Record { tag, args }, Json::Object(members)) => {
             let code = vm.code();
             let layout = &code.layouts[usize::from(tag.0)];
@@ -538,7 +531,6 @@ pub(crate) fn substitute(ty: &TypeDesc, args: &[TypeDesc]) -> TypeDesc {
             .cloned()
             .unwrap_or(TypeDesc::Null),
         TypeDesc::Union(members) => TypeDesc::Union(all(members)),
-        TypeDesc::Tuple(items) => TypeDesc::Tuple(all(items)),
         TypeDesc::Array(item) => TypeDesc::Array(Box::new(substitute(item, args))),
         TypeDesc::Record { tag, args: inner } => TypeDesc::Record {
             tag: *tag,
@@ -590,7 +582,7 @@ fn exact_decimal(text: &str) -> Option<Decimal> {
 }
 
 /// Plain data as JSON: records as objects (fields in declared order),
-/// arrays and tuples as arrays, `decimal`s as numbers with their places,
+/// arrays as arrays, `decimal`s as numbers with their places,
 /// `Json` values as they were read.
 pub fn encode(vm: &Vm<'_>, value: &Value, out: &mut String) -> Result<(), Trap> {
     match value {

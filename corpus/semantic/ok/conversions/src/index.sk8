@@ -16,7 +16,14 @@ export constant limit = u16(1000);
 
 export constant prices = Map({ apple: 1.20, pear: 0.95 });
 
-export constant names = Map([[1, 'one'], [2, 'two']]);
+// A map keyed by anything but text has no literal form: it starts
+// empty, with its type from the annotation, and `set` fills it.
+export constant names = (): Map<integer, string> => {
+    mutable out: Map<integer, string> = Map();
+    out.set(1, 'one');
+    out.set(2, 'two');
+    return out;
+};
 
 export constant tags = (words: string[]): Set<string> => Set(words);
 

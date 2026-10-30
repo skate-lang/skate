@@ -1,8 +1,8 @@
 //! Conversions between built-in types, `TargetType(value)`: numbers
 //! (widening gives the type, narrowing a `Result` that fails with
-//! `OutOfRange`) and collections (`Map(record)`, `Map(pairs)`,
-//! `Set(iterable)`). Conversions involving record types are ordinary
-//! named functions.
+//! `OutOfRange`) and collections (`Map(record)`, `Set(iterable)`, and
+//! `Map()`/`Set()` for an empty one). Conversions involving record
+//! types are ordinary named functions.
 
 use super::*;
 use crate::types::{FloatKind, IntKind};
@@ -63,6 +63,11 @@ impl Checker<'_> {
         expected: Option<TypeId>,
     ) -> Expr {
         let file = self.file();
+        // `Map()` and `Set()`: an empty collection, typed from where it
+        // is used, as `[]` is.
+        if args.is_empty() && matches!(name, "Map" | "Set") {
+            return self.empty_collection(node, name, expected);
+        }
         let [arg] = args else {
             self.analysis.diagnostics.push(errors::arity(
                 file,
@@ -145,6 +150,54 @@ impl Checker<'_> {
         self.make(node, ExprKind::PrimOp(PrimOp::Convert, vec![value]), ty)
     }
 
+    /// `Map()` and `Set()`. An empty collection has nothing to convert,
+    /// so its type comes from where it is used; with nothing to go on it
+    /// holds `never`, as `[]` is a `never[]`. It lowers to the
+    /// conversion of an empty source, which needs no operation of its
+    /// own: an empty record has no fields to become entries, and an
+    /// empty array no items to become members.
+    fn empty_collection(
+        &mut self,
+        node: &SyntaxNode,
+        name: &str,
+        expected: Option<TypeId>,
+    ) -> Expr {
+        let never = self.sig.types.never;
+        let file = self.file();
+        let span = self.span(file, trimmed_range(node));
+        if name == "Map" {
+            let ty = match expected.map(|e| self.sig.types.kind(e).clone()) {
+                Some(TypeKind::Map(key, value)) => self.sig.types.intern(TypeKind::Map(key, value)),
+                _ => self.sig.types.intern(TypeKind::Map(never, never)),
+            };
+            let empty = self.sig.types.empty_record;
+            let record = Expr {
+                kind: ExprKind::MakeRecord {
+                    tag: None,
+                    fields: Vec::new(),
+                },
+                ty: empty,
+                span,
+            };
+            return self.make(
+                node,
+                ExprKind::PrimOp(PrimOp::MapFromRecord, vec![record]),
+                ty,
+            );
+        }
+        let item = match expected.map(|e| self.sig.types.kind(e).clone()) {
+            Some(TypeKind::Set(item)) => item,
+            _ => never,
+        };
+        let ty = self.sig.types.intern(TypeKind::Set(item));
+        let items = Expr {
+            kind: ExprKind::MakeArray(Vec::new()),
+            ty: self.sig.types.array(item),
+            span,
+        };
+        self.make(node, ExprKind::PrimOp(PrimOp::SetFrom, vec![items]), ty)
+    }
+
     fn builtin_number(&mut self, name: &str) -> Option<TypeId> {
         let types = &mut self.sig.types;
         match name {
@@ -159,8 +212,7 @@ impl Checker<'_> {
         }
     }
 
-    /// `Map({ apple: 1.20 })` (string keys from a record's fields) and
-    /// `Map([[1, 'one']])` (from `[key, value]` pairs).
+    /// `Map({ apple: 1.20 })`: string keys from a record's fields.
     fn map_conversion(
         &mut self,
         node: &SyntaxNode,
@@ -206,70 +258,38 @@ impl Checker<'_> {
                 ty,
             );
         }
-        let pairs_expected = wanted.or_else(|| self.first_pair(arg)).map(|(key, value)| {
-            let pair = self.sig.types.intern(TypeKind::Tuple(vec![key, value]));
-            self.sig.types.array(pair)
-        });
-        let value = match pairs_expected {
-            Some(e) => self.check(arg, e),
-            None => self.infer(arg),
-        };
-        let pair = match *self.sig.types.kind(value.ty) {
-            TypeKind::Array(pair) => Some(pair),
-            _ => None,
-        };
-        let entry = pair.and_then(|p| match self.sig.types.kind(p) {
-            TypeKind::Tuple(items) if items.len() == 2 => Some((items[0], items[1])),
-            _ => None,
-        });
-        let Some((key, item)) = entry else {
-            if !self.sig.types.involves_error(value.ty) {
-                let found = self.sig.types.display(value.ty);
-                self.analysis.diagnostics.push(errors::no_conversion(
-                    file,
-                    trimmed_range(node),
-                    &found,
-                    "Map",
-                ));
-            }
-            return self.error_expr(node);
-        };
-        if let Some(part) = self.sig.types.incomparable_part(key) {
-            let (shown, part) = (self.sig.types.display(key), self.sig.types.display(part));
-            self.analysis.diagnostics.push(errors::not_comparable(
+        // A record is the only source: a `Map` with keys of another
+        // type is built empty, with `Map()`, and filled with `set`. An
+        // array is reported without inferring it, so an array of pairs
+        // is answered by this rather than by the mixed-element error its
+        // own elements would raise.
+        if arg.kind() == ARRAY_EXPR {
+            // `peek_type` keeps no diagnostics, so an array of pairs
+            // shows as the array it is rather than reporting its own
+            // mixed elements.
+            let found = match self.peek_type(arg) {
+                Some(ty) => self.sig.types.display(ty),
+                None => "array".to_string(),
+            };
+            self.analysis.diagnostics.push(errors::no_conversion(
                 file,
-                trimmed_range(arg),
-                "==",
-                &shown,
-                &part,
+                trimmed_range(node),
+                &found,
+                "Map",
             ));
             return self.error_expr(node);
         }
-        let ty = self.sig.types.intern(TypeKind::Map(key, item));
-        self.make(
-            node,
-            ExprKind::PrimOp(PrimOp::MapFromPairs, vec![value]),
-            ty,
-        )
-    }
-
-    /// The key and value types of `[[key, value], …]` written out, from
-    /// its first pair.
-    fn first_pair(&mut self, arg: &SyntaxNode) -> Option<(TypeId, TypeId)> {
-        if arg.kind() != ARRAY_EXPR {
-            return None;
+        let value = self.infer(arg);
+        if !self.sig.types.involves_error(value.ty) {
+            let found = self.sig.types.display(value.ty);
+            self.analysis.diagnostics.push(errors::no_conversion(
+                file,
+                trimmed_range(node),
+                &found,
+                "Map",
+            ));
         }
-        let first = arg.children().find(|c| is_expr(c.kind()))?;
-        if first.kind() != ARRAY_EXPR {
-            return None;
-        }
-        let parts: Vec<SyntaxNode> = first.children().filter(|c| is_expr(c.kind())).collect();
-        let [key, value] = parts.as_slice() else {
-            return None;
-        };
-        let key = self.peek_type(key)?;
-        let value = self.peek_type(value)?;
-        Some((self.sig.types.widen(key), self.sig.types.widen(value)))
+        self.error_expr(node)
     }
 
     /// Whether `node` is a record value (an object literal or anything
@@ -284,7 +304,8 @@ impl Checker<'_> {
     }
 
     /// `Set(items)` from any iterable: an array, a `Set`, an `Iterator`,
-    /// a `Map`'s entries or a type with `@iterate`.
+    /// a `Map`'s entries or a type with `@iterate`. A `Map` goes through
+    /// its entry iterator, so `set_from` never sees a map.
     fn set_conversion(
         &mut self,
         node: &SyntaxNode,
@@ -328,6 +349,27 @@ impl Checker<'_> {
                         callee,
                         args: vec![value],
                     },
+                    ty: iterator,
+                    span,
+                }
+            }
+            // A set of a map's entries holds the `{ key, value }`
+            // records its iteration builds.
+            Iteration::Map(entry) => {
+                let iterator = self.sig.types.intern(TypeKind::Iterator(entry));
+                let span = value.span;
+                Expr {
+                    kind: ExprKind::PrimOp(
+                        PrimOp::MapEntries,
+                        vec![
+                            value,
+                            Expr {
+                                kind: ExprKind::TypeArg(entry),
+                                ty: entry,
+                                span,
+                            },
+                        ],
+                    ),
                     ty: iterator,
                     span,
                 }

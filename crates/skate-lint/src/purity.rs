@@ -43,9 +43,7 @@ impl Purity<'_> {
             TypeKind::Array(inner) | TypeKind::Set(inner) | TypeKind::Iterator(inner) => {
                 self.holds_handle(*inner, seen)
             }
-            TypeKind::Tuple(items) | TypeKind::Union(items) => {
-                items.iter().any(|&t| self.holds_handle(t, seen))
-            }
+            TypeKind::Union(items) => items.iter().any(|&t| self.holds_handle(t, seen)),
             TypeKind::Map(a, b) | TypeKind::Result(a, b) => {
                 self.holds_handle(*a, seen) || self.holds_handle(*b, seen)
             }
@@ -96,9 +94,7 @@ impl Purity<'_> {
             | ExprKind::Panic(..) => true,
             ExprKind::MakeClosure { captures, .. } => all(captures),
             ExprKind::MakeRecord { fields, .. } => all(fields),
-            ExprKind::MakeArray(items)
-            | ExprKind::MakeTuple(items)
-            | ExprKind::PrimOp(_, items) => all(items),
+            ExprKind::MakeArray(items) | ExprKind::PrimOp(_, items) => all(items),
             ExprKind::GetField(inner, _)
             | ExprKind::Coerce(inner)
             | ExprKind::TypeTest(inner, _)

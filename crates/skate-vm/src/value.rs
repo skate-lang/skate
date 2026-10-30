@@ -33,7 +33,6 @@ pub enum Value {
     Float(f64),
     Decimal(Dec),
     Str(Shared<String>),
-    /// Arrays and tuples.
     Array(Shared<Vec<Value>>),
     Record(Shared<Record>),
     Map(Shared<IndexMap<Key, Value>>),
@@ -302,8 +301,9 @@ pub struct Iter {
 #[derive(Debug, Clone)]
 pub enum IterSource {
     Array(Shared<Vec<Value>>),
-    /// Entries, as `[key, value]` tuples.
-    Map(Shared<IndexMap<Key, Value>>),
+    /// Entries, as `{ key, value }` records of the layout `tag` (the
+    /// fields are in name order, so `key` is first).
+    Map(Shared<IndexMap<Key, Value>>, u16),
     MapKeys(Shared<IndexMap<Key, Value>>),
     MapValues(Shared<IndexMap<Key, Value>>),
     Set(Shared<IndexSet<Key>>),
@@ -314,7 +314,7 @@ impl Iter {
         self.index
             >= match &self.source {
                 IterSource::Array(items) => items.len(),
-                IterSource::Map(map) | IterSource::MapKeys(map) | IterSource::MapValues(map) => {
+                IterSource::Map(map, _) | IterSource::MapKeys(map) | IterSource::MapValues(map) => {
                     map.len()
                 }
                 IterSource::Set(set) => set.len(),
@@ -328,9 +328,9 @@ impl Iterator for Iter {
     fn next(&mut self) -> Option<Value> {
         let item = match &self.source {
             IterSource::Array(items) => items.get(self.index).cloned(),
-            IterSource::Map(map) => map
+            IterSource::Map(map, tag) => map
                 .get_index(self.index)
-                .map(|(k, v)| Value::array(vec![k.0.clone(), v.clone()])),
+                .map(|(k, v)| Value::record(*tag, vec![k.0.clone(), v.clone()])),
             IterSource::MapKeys(map) => map.get_index(self.index).map(|(k, _)| k.0.clone()),
             IterSource::MapValues(map) => map.get_index(self.index).map(|(_, v)| v.clone()),
             IterSource::Set(set) => set.get_index(self.index).map(|k| k.0.clone()),

@@ -228,7 +228,7 @@ impl Checker<'_> {
             | TypeKind::Never => None,
             TypeKind::Text(params) if params == self.sig.types.empty_record => None,
             TypeKind::Array(item) => self.not_data_inner(item, seen, &format!("{path}[]")),
-            TypeKind::Tuple(items) | TypeKind::Union(items) => items
+            TypeKind::Union(items) => items
                 .iter()
                 .find_map(|&item| self.not_data_inner(item, seen, path)),
             TypeKind::Param(param) => {

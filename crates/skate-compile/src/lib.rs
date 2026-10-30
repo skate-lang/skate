@@ -404,12 +404,6 @@ impl<'a> Compiler<'a> {
             }
             TypeKind::Literal(Lit::Bool(value)) => TypeDesc::BoolLiteral(value),
             TypeKind::Array(item) => TypeDesc::Array(Box::new(self.type_desc(item, substitution))),
-            TypeKind::Tuple(items) => TypeDesc::Tuple(
-                items
-                    .iter()
-                    .map(|&t| self.type_desc(t, substitution))
-                    .collect(),
-            ),
             TypeKind::Union(members) => TypeDesc::Union(
                 members
                     .iter()

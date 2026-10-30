@@ -94,29 +94,28 @@ fn f109 shorthand (src/index.sk8) params=2 captures=0 frame=9
     9  Return r3
 
 fn f110 entry (src/index.sk8) params=1 captures=0 frame=9
-    ; r0=prices r1=out r2=iterator r3=value r4=name r5=price
+    ; r0=prices r1=out r2=iterator r3=value r4=key r5=value
     0  LoadConst r1, "none"                 ; 41:19
-    1  Move r6, r0                          ; 42:36
-    2  CallNative r6, native iterate, 1     ; 42:5
-    3  Move r2, r6
-    4  Copy r7, r2
-    5  CallNative r7, native iterator_done, 1
-    6  Move r6, r7
-    7  JumpIfTrue r6, -> 20
-    8  Copy r6, r2
-    9  CallNative r6, native iterator_next, 1
-   10  Move r3, r6
-   11  LoadInt r6, 0
-   12  ArrayElement r4, r3, r6
-   13  LoadInt r6, 1
-   14  ArrayElement r5, r3, r6
-   15  LoadConst r7, "="                    ; 43:15
-   16  ConcatStr r6, r4, r7
-   17  ToText r8, r5, decimal               ; 43:24
-   18  ConcatStr r1, r6, r8                 ; 43:15
-   19  Jump -> 4
-   20  Move r6, r1                          ; 45:12
-   21  Return r6
+    1  Move r6, r0                          ; 42:37
+    2  LoadConst r7, type { key: string, value: decimal } ; 42:5
+    3  CallNative r6, native map_entries, 2
+    4  Move r2, r6
+    5  Copy r7, r2
+    6  CallNative r7, native iterator_done, 1
+    7  Move r6, r7
+    8  JumpIfTrue r6, -> 19
+    9  Copy r6, r2
+   10  CallNative r6, native iterator_next, 1
+   11  Move r3, r6
+   12  GetField r4, r3, .key, #0
+   13  GetField r5, r3, .value, #1
+   14  LoadConst r7, "="                    ; 43:15
+   15  ConcatStr r6, r4, r7
+   16  ToText r8, r5, decimal               ; 43:23
+   17  ConcatStr r1, r6, r8                 ; 43:15
+   18  Jump -> 5
+   19  Move r6, r1                          ; 45:12
+   20  Return r6
 
 fn f111 compound (src/index.sk8) params=0 captures=0 frame=7
     ; r0=total r1=price

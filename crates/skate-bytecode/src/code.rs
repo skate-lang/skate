@@ -17,7 +17,7 @@ pub struct Code {
     /// Field names by `FieldId`.
     pub fields: Vec<String>,
     /// Native functions by `NativeId`: the standard library's `native`
-    /// declarations and the language's own (`map_from_pairs`, …).
+    /// declarations and the language's own (`map_entries`, …).
     pub natives: Vec<String>,
     /// Every function's trace sites; each function has a window.
     pub sites: Vec<Location>,
@@ -229,7 +229,6 @@ pub enum TypeDesc {
     IntLiteral(i128),
     BoolLiteral(bool),
     Array(Box<TypeDesc>),
-    Tuple(Vec<TypeDesc>),
     /// A record type or shape, by layout, with the type's arguments (the
     /// layout has its fields' types, in terms of the parameters).
     Record {

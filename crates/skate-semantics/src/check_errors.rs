@@ -384,7 +384,7 @@ pub(crate) fn array_destructured(
         format!("`{found}` has no length until it runs, so it can't be destructured by position"),
     )
     .primary(span(file, at), format!("this expects {} items", names.len()))
-    .note("An array can hold any number of items, so a binding for each position would have no value when there are fewer. Only a tuple, whose positions are part of its type, destructures this way.")
+    .note("An array can hold any number of items, so a binding for each position would have no value when there are fewer. Nothing is taken apart by position: a `match` arm asks the shape first, and a record names its parts.")
     .help(format!(
         "test its shape in a `match`, which gives every case a value: `match ({scrutinee}) {{ [{arm}...rest] => …, else => … }}`"
     ))
@@ -424,14 +424,6 @@ pub(crate) fn no_slash_eq(
             "divide and assign: `x = x.quotient(2)` for whole numbers, `x = x / 2` for a `decimal` or `float`",
         ),
     }
-}
-
-/// E0346: a rest pattern where a tuple is destructured.
-pub(crate) fn tuple_rest(file: FileId, at: Range<usize>, found: &str) -> Diagnostic {
-    Diagnostic::error("E0346", format!("`{found}` has no rest to collect"))
-        .primary(span(file, at), "nothing is left for this")
-        .note("A tuple's positions are part of its type, so a pattern names every one of them: there is no unknown number of items left over.")
-        .help("name the positions instead, one for each of the tuple's")
 }
 
 /// E0308: an anonymous value where a named type is expected.
@@ -628,7 +620,7 @@ pub(crate) fn branches(
         ),
         Joined::Elements => (
             "array elements",
-            "An array holds values of one type. A fixed group of values of different types is a record, or a tuple with a type annotation.",
+            "An array holds values of one type. A fixed group of values of different types is a record, with a name for each.",
         ),
         Joined::Returns => ("returned values", "A function returns values of one type."),
         Joined::MapValues => (
@@ -1434,7 +1426,7 @@ pub(crate) fn not_iterable(
 ) -> Diagnostic {
     let diagnostic = Diagnostic::error("E0327", format!("a `for` loop can't go through `{found}`"))
         .primary(span(file, at), format!("this is `{found}`"))
-        .note("`for` goes through arrays, `Map`s (as `[key, value]` pairs), `Set`s, `Iterator`s, and values of types with an `@iterate` hook.");
+        .note("`for` goes through arrays, `Map`s (as `{ key, value }` records), `Set`s, `Iterator`s, and values of types with an `@iterate` hook.");
     if hookable {
         diagnostic.help(format!("loop over a collection, or give `{found}` an `@iterate` hook in its own file: `export constant @iterate = (self: {found}): Iterator<…> => …;`"))
     } else {
@@ -1515,7 +1507,7 @@ pub(crate) fn not_comparable(
     })
 }
 
-/// E0330: a record or tuple indexed with a key that isn't a literal.
+/// E0330: a record indexed with a key that isn't a literal.
 pub(crate) fn dynamic_key(file: FileId, at: Range<usize>, ty: &str, how: &str) -> Diagnostic {
     Diagnostic::error(
         "E0330",
@@ -1524,28 +1516,6 @@ pub(crate) fn dynamic_key(file: FileId, at: Range<usize>, ty: &str, how: &str) -
     .primary(span(file, at), "not a literal")
     .note(format!("The checker works out which part is read: {how}."))
     .help("write the key as a literal, or use a `Map` for keys only known when the program runs")
-}
-
-/// E0331: a tuple index past its last item.
-pub(crate) fn no_tuple_item(
-    file: FileId,
-    at: Range<usize>,
-    ty: &str,
-    index: usize,
-    count: usize,
-) -> Diagnostic {
-    Diagnostic::error("E0331", format!("`{ty}` has no item {index}"))
-        .primary(
-            span(file, at),
-            format!("the items are 0 to {}", count.saturating_sub(1)),
-        )
-        .note(format!(
-            "A tuple has a fixed number of items, here {count}, counted from 0."
-        ))
-        .help(format!(
-            "use an index from 0 to {}",
-            count.saturating_sub(1)
-        ))
 }
 
 /// E0332: `[ ]` on a value that has no keys.
@@ -1570,7 +1540,7 @@ pub(crate) fn not_indexable(
     }
     let (note, help) = if how == "[ ] =" {
         (
-            "Writing `x[key] = value` works on arrays, `Map`s, records and tuples (with a literal key), and record types with an `@set` hook.",
+            "Writing `x[key] = value` works on arrays, `Map`s, records (with a literal key), and record types with an `@set` hook.",
             if named {
                 format!(
                     "give `{ty}` an `@set` hook in its own file: `export constant @set = (self: mutable {ty}, key: Key, value: Value): void => …;`"
@@ -1581,7 +1551,7 @@ pub(crate) fn not_indexable(
         )
     } else {
         (
-            "`[ ]` reads from arrays, `Map`s, records and tuples (with a literal key), and record types with a `@get` hook.",
+            "`[ ]` reads from arrays, `Map`s, records (with a literal key), and record types with a `@get` hook.",
             if named {
                 format!(
                     "give `{ty}` a `@get` hook in its own file: `export constant @get = (self: {ty}, key: Key): Result<Value, MissingKey> => …;`"
@@ -1612,7 +1582,7 @@ pub(crate) fn no_conversion(
     let help = match target {
         "string" | "Text" => "put the value in a template: `` `{value}` ``".to_string(),
         "Map" => {
-            "pass a record, `Map({ apple: 1.20 })`, or `[key, value]` pairs, `Map([[1, 'one']])`"
+            "pass a record for text keys, `Map({ apple: 1.20 })`; for keys of another type start from `Map()` and add the entries with `set`"
                 .to_string()
         }
         "Set" => "pass an array or another collection, `Set([1, 2, 3])`".to_string(),
@@ -1627,7 +1597,7 @@ pub(crate) fn no_conversion(
     };
     Diagnostic::error("E0333", format!("there's no conversion from `{found}` to `{target}`"))
         .primary(span(file, at), format!("`{found}` to `{target}`"))
-        .note("`TargetType(value)` converts between built-in types where the language defines how: between number types, and into a `Map` or a `Set` from a collection. Other conversions are named functions.")
+        .note("`TargetType(value)` converts between built-in types where the language defines how: between number types, into a `Map` from a record, and into a `Set` from any collection. Other conversions are named functions.")
         .help(help)
 }
 

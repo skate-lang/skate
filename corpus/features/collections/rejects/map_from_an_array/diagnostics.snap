@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a `Map` is converted from a record, never from an array"
+---
+error[E0333]: there's no conversion from `array` to `Map`
+   ╭▸ src/index.sk8:11:22
+   │
+11 │     constant names = Map([[1, 'one'], [2, 'two']]);
+   │                      ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ `array` to `Map`
+   │
+   ├ note: `TargetType(value)` converts between built-in types where the language defines how: between number types, into a `Map` from a record, and into a `Set` from any collection. Other conversions are named functions.
+   ╰ help: pass a record for text keys, `Map({ apple: 1.20 })`; for keys of another type start from `Map()` and add the entries with `set`

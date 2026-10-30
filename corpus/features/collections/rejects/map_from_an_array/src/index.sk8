@@ -1,0 +1,13 @@
+// feature: a `Map` is converted from a record, never from an array
+// describes: "Collections and lookup"
+// expect: error E0333
+
+// Pairs were a map's other source while the language had a tuple type,
+// which typed `[1, 'one']`. Without one there is nothing an array of
+// pairs could be, so the array is turned down where it is passed rather
+// than reported as elements of different types, and the help names the
+// two ways a map is built.
+export constant main = (): integer => {
+    constant names = Map([[1, 'one'], [2, 'two']]);
+    return names.size;
+};

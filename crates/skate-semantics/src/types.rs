@@ -147,7 +147,6 @@ pub enum TypeKind {
     /// alone is `Sql<{}>`.
     Sql(TypeId),
     Array(TypeId),
-    Tuple(Vec<TypeId>),
     /// An anonymous record; fields sorted by name.
     Record(Vec<Field>),
     /// A declared record type with its type arguments.
@@ -364,13 +363,13 @@ impl Types {
     }
 
     /// Remembers `name` as the alias to show for `ty`, when the alias
-    /// names a union, record, tuple or function type (`type Plan = 'basic'
+    /// names a union, record or function type (`type Plan = 'basic'
     /// | 'pro'`). An alias of a simpler type (`type UserId = integer`)
     /// would rename every use of that type, so it isn't shown.
     pub fn name_alias(&mut self, ty: TypeId, name: &str) {
         if matches!(
             self.kind(ty),
-            TypeKind::Union(_) | TypeKind::Record(_) | TypeKind::Tuple(_) | TypeKind::Function(_)
+            TypeKind::Union(_) | TypeKind::Record(_) | TypeKind::Function(_)
         ) && ty != self.empty_record
         {
             self.aliases.entry(ty).or_insert_with(|| name.to_string());
@@ -403,7 +402,7 @@ impl Types {
             TypeKind::Map(key, value) | TypeKind::Result(key, value) => {
                 self.involves_error(*key) || self.involves_error(*value)
             }
-            TypeKind::Tuple(items) | TypeKind::Union(items) | TypeKind::Named(_, items) => {
+            TypeKind::Union(items) | TypeKind::Named(_, items) => {
                 items.iter().any(|&item| self.involves_error(item))
             }
             TypeKind::Record(fields) => fields.iter().any(|f| self.involves_error(f.ty)),
@@ -459,9 +458,7 @@ impl Types {
             TypeKind::Map(key, value) | TypeKind::Result(key, value) => self
                 .incomparable(key, seen)
                 .or_else(|| self.incomparable(value, seen)),
-            TypeKind::Tuple(items) | TypeKind::Union(items) => {
-                items.iter().find_map(|&item| self.incomparable(item, seen))
-            }
+            TypeKind::Union(items) => items.iter().find_map(|&item| self.incomparable(item, seen)),
             TypeKind::Record(_) | TypeKind::Named(..) => {
                 if let TypeKind::Named(decl, _) = *self.kind(ty) {
                     // A recursive type is as comparable as its other parts.
@@ -524,9 +521,6 @@ impl Types {
             }
             TypeKind::Result(value, error) => {
                 TypeKind::Result(self.substitute(value, map), self.substitute(error, map))
-            }
-            TypeKind::Tuple(items) => {
-                TypeKind::Tuple(items.iter().map(|&t| self.substitute(t, map)).collect())
             }
             TypeKind::Union(items) => {
                 TypeKind::Union(items.iter().map(|&t| self.substitute(t, map)).collect())
@@ -607,9 +601,6 @@ impl Types {
             (TypeKind::Map(ka, va), TypeKind::Map(kb, vb)) => ka == kb && self.fits(*va, *vb),
             (TypeKind::Result(va, ea), TypeKind::Result(vb, eb)) => {
                 self.fits(*va, *vb) && self.fits(*ea, *eb)
-            }
-            (TypeKind::Tuple(a), TypeKind::Tuple(b)) => {
-                a.len() == b.len() && a.iter().zip(b).all(|(&x, &y)| self.fits(x, y))
             }
             (TypeKind::Named(a, args_a), TypeKind::Named(b, args_b)) => {
                 self.decl(*a).ancestors.contains(b) && args_a == args_b
@@ -725,16 +716,6 @@ impl Types {
                     out.push(')');
                 }
                 out.push_str("[]");
-            }
-            TypeKind::Tuple(items) => {
-                out.push('[');
-                for (i, item) in items.iter().enumerate() {
-                    if i > 0 {
-                        out.push_str(", ");
-                    }
-                    self.write(out, *item, false);
-                }
-                out.push(']');
             }
             TypeKind::Record(fields) if fields.is_empty() => out.push_str("{}"),
             TypeKind::Record(fields) => {

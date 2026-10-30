@@ -22,19 +22,28 @@ export constant main = (): {
     prices['tea'] = 1.75;
     prices['jam'] = 3.00;
     mutable keys = '';
-    for (constant [name, price] in prices) {
-        keys = keys + name + ';';
+    for (constant { key, value as _price } in prices) {
+        keys = keys + key + ';';
     }
     constant tags = Set(['b', 'a', 'b']);
     mutable grid = [[0, 0], [0, 0]];
     grid[1][0] = 5;
+    // A map with keys that aren't strings is built empty and filled, so
+    // equality is compared between two built the same way in different
+    // orders.
+    mutable numbered: Map<integer, string> = Map();
+    numbered.set(1, 'one');
+    numbered.set(2, 'two');
+    mutable written: Map<integer, string> = Map();
+    written.set(2, 'two');
+    written.set(1, 'one');
     return {
         total,
         keys,
         first: counts[0],
         missing: counts[9],
         prices,
-        sameMaps: Map([[1, 'one'], [2, 'two']]) == Map([[2, 'two'], [1, 'one']]),
+        sameMaps: numbered == written,
         tags,
         sameSets: tags == Set(['a', 'b']),
         grid,

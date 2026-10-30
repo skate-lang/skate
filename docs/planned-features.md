@@ -69,6 +69,18 @@ language as currently designed; this file lists what comes after it.
   parameter names part of a function's interface, labels would also let
   you rename the local name without breaking callers. Precedent: Swift,
   Gleam.
+- **Named constructors for the other map sources.** `Map` is built by
+  converting a record (`Map({ apple: 1.20 })`), and that is now the only
+  conversion: `Map([[1, 'one'], [2, 'two']])` went with the tuple type,
+  since `[1, 'one']` can only be typed as a tuple. A map with keys of
+  another type is built empty and filled with `set`. Two named
+  constructors would bring the removed forms back without a second
+  meaning for `Map(…)`: `Map.fromArrayPairs(pairs)` from an array of
+  two-item arrays, and `Map.fromRecords(entries)` from an array of
+  `{ key, value }` records — the shape a map's entries iterate as, so the
+  second would round-trip. Owner's note when dropping the pair form.
+  Trigger: writing out `set` calls for a literal table becomes a
+  nuisance in real code.
 - **Typing an array by its length.** `string[3]`: homogeneous, fixed
   length. Asked about while removing tuples, and *not* a substitute for
   them — length typing and per-position typing are separable, and a tuple

@@ -1,5 +1,7 @@
 //! Values written the way Skate code would write them, for tests,
-//! messages and error keys.
+//! messages and error keys. A `Map` is the exception: its entries are
+//! shown as the `{ key, value }` records a `for` loop gives, since a
+//! map with keys that aren't strings has no literal form to show.
 
 use skate_bytecode::{Code, Width};
 
@@ -77,16 +79,20 @@ fn write(code: &Code, value: &Value, out: &mut String) {
             out.push_str(" }");
         }
         Value::Map(map) => {
+            // Entries in the shape a `for` loop gives them. A map with
+            // keys that aren't strings has no literal form, so this is
+            // the clearest shape rather than one that could be pasted
+            // back: `Map(…)` converts a record.
             out.push_str("Map([");
             for (i, (k, v)) in map.iter().enumerate() {
                 if i > 0 {
                     out.push_str(", ");
                 }
-                out.push('[');
+                out.push_str("{ key: ");
                 write(code, &k.0, out);
-                out.push_str(", ");
+                out.push_str(", value: ");
                 write(code, v, out);
-                out.push(']');
+                out.push_str(" }");
             }
             out.push_str("])");
         }
