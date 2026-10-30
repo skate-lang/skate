@@ -1,6 +1,6 @@
 // feature: what a text template's holes show, and how templates are combined
 // describes: "Templates and embedded languages"
-// expect: { combined: 'one and two', escapes: 'a `tick`, a {brace} and a \\', nothing: 'before|after', numbers: '7 2.50 1.5 true', own: 'Money(250)' }
+// expect: { combined: 'one and two', escapes: 'a `tick`, a {brace} and a \\', joined: '1, 2, 3 Money(250)/Money(75)', nothing: 'before|after', numbers: '7 2.50 1.5 true', own: 'Money(250)' }
 
 type Money = { cents: integer };
 
@@ -27,16 +27,26 @@ constant escapes = (): string => `a \`tick\`, a \{brace} and a \\`;
 // Templates combine through holes and with `+`.
 constant combined = (first: string, second: string): string => `{first} and ` + `{second}`;
 
+// An array isn't shown in a hole, so the items are turned into text and
+// joined. `join` belongs to `string[]`, so items that aren't text go
+// through a hole of their own first -- which is what E0600 suggests.
+constant joined = (
+    counts: integer[],
+    prices: Money[],
+): string => `{counts.map((item) => `{item}`).join(', ')} {prices.map((item) => `{item}`).join('/')}`;
+
 export constant main = (): {
     numbers: string,
     nothing: string,
     own: string,
     escapes: string,
     combined: string,
+    joined: string,
 } => ({
     numbers: numbers(7, 2.50, 1.5, true),
     nothing: nothing(null),
     own: `{Money({ cents: 250 })}`,
     escapes: escapes(),
     combined: combined('one', 'two'),
+    joined: joined([1, 2, 3], [Money({ cents: 250 }), Money({ cents: 75 })]),
 });

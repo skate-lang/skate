@@ -49,25 +49,71 @@ fn f110 combined (src/index.sk8) params=2 captures=0 frame=5
     2  ConcatStr r2, r3, r1
     3  Return r2
 
-fn f111 main (src/index.sk8) params=0 captures=0 frame=16
-    0  LoadConst r6, "one"                  ; 41:24
-    1  LoadConst r7, "two"                  ; 41:31
-    2  Call r6, f110 combined               ; 41:15
-    3  Move r1, r6
-    4  Call r8, f109 escapes                ; 40:14
-    5  Move r2, r8
-    6  LoadNull r9                          ; 38:22
-    7  Call r9, f108 nothing                ; 38:14
-    8  Move r3, r9
-    9  LoadInt r10, 7                       ; 37:22
-   10  LoadConst r11, 2.50d                 ; 37:25
-   11  LoadConst r12, 1.5                   ; 37:31
-   12  LoadBool r13, true                   ; 37:36
-   13  Call r10, f107 numbers               ; 37:14
-   14  Move r4, r10
-   15  LoadInt r15, 250                     ; 39:27
-   16  MakeRecord r14, Money, r15           ; 39:18
-   17  Call r14, f106 @toString             ; 39:10
-   18  Move r5, r14
-   19  MakeRecord r0, { combined: string, escapes: string, nothing: string, numbers: string, own: string }, r1 ; 36:7
-   20  Return r0
+fn f111 joined (src/index.sk8) params=2 captures=0 frame=17
+    ; r0=counts r1=prices
+    0  Move r7, r0                          ; 36:16
+    1  MakeClosure r9, f115 joined#1        ; 36:27
+    2  Move r8, r9
+    3  Call r7, f1 map                      ; 36:16
+    4  Move r5, r7
+    5  LoadConst r6, ", "                   ; 36:52
+    6  Call r5, f12 join                    ; 36:16
+    7  Move r4, r5
+    8  LoadConst r10, " "                   ; 36:14
+    9  ConcatStr r3, r4, r10
+   10  Move r14, r1                         ; 36:60
+   11  MakeClosure r16, f116 joined#2       ; 36:71
+   12  Move r15, r16
+   13  Call r14, f1 map                     ; 36:60
+   14  Move r12, r14
+   15  LoadConst r13, "/"                   ; 36:96
+   16  Call r12, f12 join                   ; 36:60
+   17  Move r11, r12
+   18  ConcatStr r2, r3, r11                ; 36:14
+   19  Return r2
+
+fn f112 main (src/index.sk8) params=0 captures=0 frame=26
+    0  LoadConst r7, "one"                  ; 50:24
+    1  LoadConst r8, "two"                  ; 50:31
+    2  Call r7, f110 combined               ; 50:15
+    3  Move r1, r7
+    4  Call r9, f109 escapes                ; 49:14
+    5  Move r2, r9
+    6  LoadInt r12, 1                       ; 51:21
+    7  LoadInt r13, 2                       ; 51:24
+    8  LoadInt r14, 3                       ; 51:27
+    9  MakeArray r10, r12, 3                ; 51:20
+   10  LoadInt r17, 250                     ; 51:47
+   11  MakeRecord r15, Money, r17           ; 51:38
+   12  LoadInt r18, 75                      ; 51:70
+   13  MakeRecord r16, Money, r18           ; 51:61
+   14  MakeArray r11, r15, 2                ; 51:31
+   15  Call r10, f111 joined                ; 51:13
+   16  Move r3, r10
+   17  LoadNull r19                         ; 47:22
+   18  Call r19, f108 nothing               ; 47:14
+   19  Move r4, r19
+   20  LoadInt r20, 7                       ; 46:22
+   21  LoadConst r21, 2.50d                 ; 46:25
+   22  LoadConst r22, 1.5                   ; 46:31
+   23  LoadBool r23, true                   ; 46:36
+   24  Call r20, f107 numbers               ; 46:14
+   25  Move r5, r20
+   26  LoadInt r25, 250                     ; 48:27
+   27  MakeRecord r24, Money, r25           ; 48:18
+   28  Call r24, f106 @toString             ; 48:10
+   29  Move r6, r24
+   30  MakeRecord r0, { combined: string, escapes: string, joined: string, nothing: string, numbers: string, own: string }, r1 ; 45:7
+   31  Return r0
+
+fn f115 joined#1 (src/index.sk8) params=1 captures=0 frame=2
+    ; r0=item
+    0  ToText r1, r0, s64                   ; 36:37
+    1  Return r1
+
+fn f116 joined#2 (src/index.sk8) params=1 captures=0 frame=3
+    ; r0=item
+    0  Move r2, r0                          ; 36:83
+    1  Call r2, f106 @toString              ; 36:81
+    2  Move r1, r2
+    3  Return r1

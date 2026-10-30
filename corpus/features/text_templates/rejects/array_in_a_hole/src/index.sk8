@@ -3,9 +3,20 @@
 // expect: error E0600
 
 // A hole shows one value, not a list of them, so an array, a map or a
-// `Result` is an error that says what to write instead.
-//
-// The code the diagnostic suggests here, `{items.join(', ')}`, only
-// compiles for a `string[]`: `join` is a `self` function of `string[]`
-// alone, so an `integer[]` has to be mapped to text first.
+// `Result` is an error that says what to write instead -- and what to
+// write depends on the items. `join` is a `self` function of `string[]`
+// alone, so items that aren't text are turned into text first, and
+// items that can't be shown at all leave nothing to join.
+type Money = { cents: integer };
+
+export constant @toString = (self: Money): string => `{self.cents}c`;
+
+type Plain = { n: integer };
+
 export constant main = (items: integer[]): string => `{items}`;
+
+export constant text = (items: string[]): string => `{items}`;
+
+export constant records = (items: Money[]): string => `{items}`;
+
+export constant unshowable = (items: Plain[]): string => `{items}`;

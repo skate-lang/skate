@@ -507,14 +507,77 @@ impl Checker<'_> {
             TypeKind::Named(..) => format!("`{shown}` has no `@toString`"),
             _ => format!("this is `{shown}`"),
         };
+        let hint = match kind {
+            TypeKind::Array(item) => self.array_hint(node, item),
+            _ => kind_hint(&kind, &shown),
+        };
         self.analysis.diagnostics.push(errors::not_shown(
             file,
             trimmed_range(node),
             &shown,
             &label,
-            &kind_hint(&kind, &shown),
+            &hint,
         ));
         None
+    }
+
+    /// Whether a value of this type can be shown in a hole at all: what
+    /// `shown_as_text` accepts, without lowering anything.
+    fn showable(&mut self, ty: TypeId) -> bool {
+        match self.sig.types.kind(ty).clone() {
+            TypeKind::Text(_)
+            | TypeKind::Literal(_)
+            | TypeKind::Int(_)
+            | TypeKind::Float(_)
+            | TypeKind::Decimal
+            | TypeKind::Bool
+            | TypeKind::Null => true,
+            TypeKind::Named(..) => self.own_hook("@toString", ty).is_some(),
+            TypeKind::Param(param) => self.bound_hooks(param).iter().any(|h| h == "@toString"),
+            TypeKind::Union(_) => {
+                let members = self.sig.types.members(ty);
+                members.into_iter().all(|member| self.showable(member))
+            }
+            _ => false,
+        }
+    }
+
+    /// What to put in a hole that holds an array. Joining the items is
+    /// the fix, but `join` belongs to `string[]` alone, so items that
+    /// aren't text have to be turned into text first -- and items that
+    /// can't be shown at all leave no code to suggest.
+    fn array_hint(&mut self, node: &SyntaxNode, item: TypeId) -> String {
+        let written = node.text().to_string();
+        let written = written.trim();
+        let string = self.sig.types.string;
+        if self.sig.types.fits(item, string) {
+            return format!("join the items into text first: `{{{written}.join(', ')}}`");
+        }
+        if self.showable(item) {
+            let each = self.free_name();
+            return format!(
+                "turn each item into text, then join them: `{{{written}.map(({each}) => `{{{each}}}`).join(', ')}}`"
+            );
+        }
+        let shown = self.sig.types.display(item);
+        format!(
+            "show the items you need in holes of their own: `{shown}` can't be shown in a hole either, so there is nothing to join"
+        )
+    }
+
+    /// A name for the suggested lambda's parameter that the function
+    /// doesn't already use: Skate has no shadowing, so a suggestion
+    /// written with a name that's taken wouldn't compile.
+    fn free_name(&self) -> &'static str {
+        ["item", "each", "shown"]
+            .into_iter()
+            .find(|name| {
+                !self
+                    .frames
+                    .iter()
+                    .any(|frame| frame.locals.iter().any(|local| local.name == *name))
+            })
+            .unwrap_or("item")
     }
 
     /// A union's value as text: literals of one kind and `T | null` (`null`
@@ -604,7 +667,6 @@ fn kind_hint(kind: &TypeKind, shown: &str) -> String {
         TypeKind::Named(..) => format!(
             "put one of its fields in the hole, or declare `export constant @toString = (self: {shown}): string => …;` in `{shown}`'s file"
         ),
-        TypeKind::Array(_) => "join the items into text first: `{items.join(', ')}`".into(),
         TypeKind::Result(..) => {
             "take the value out first: `{try value}`, or handle the failure with `??`".into()
         }
