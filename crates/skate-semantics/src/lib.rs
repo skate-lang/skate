@@ -258,35 +258,115 @@ pub fn analyze(program: &Program) -> Analysis {
     analysis
 }
 
-/// A poisoned function is one the VM will refuse, so a project with no
-/// errors must not contain one: `skate check` passing and the program
-/// then failing to run is the one outcome the checker must never allow.
-/// Every known gap reports its own diagnostic (E0800); reaching this
-/// means one didn't, which is a compiler bug, reported rather than
+/// A poisoned function is one the VM will refuse, so a function with no
+/// error reported on it must not be one: `skate check` passing and the
+/// program then failing to run is the one outcome the checker must never
+/// allow. Every known gap reports its own diagnostic (E0800); reaching
+/// this means one didn't, which is a compiler bug, reported rather than
 /// passed on.
+///
+/// Reported function by function, not program-wide: an error anywhere
+/// used to silence this, so a mistake in one file could hide an
+/// uncompilable function in another -- and `skate check <file>` would
+/// then print "no problems found" over it, having been asked about that
+/// file alone.
 fn report_unlowered(program: &Program, analysis: &mut Analysis) {
-    if analysis.diagnostics.iter().any(|d| d.level == Level::Error) {
-        return;
-    }
+    // Where the errors point, secondary labels included: a cycle, for
+    // one, is reported once for the whole group, with a label on each
+    // member. A function poisoned around one of these was poisoned by
+    // it, and that error is the report.
+    let errors: Vec<(FileId, usize)> = analysis
+        .diagnostics
+        .iter()
+        .filter(|d| d.level == Level::Error)
+        .flat_map(|d| {
+            d.labels
+                .iter()
+                .map(|label| (label.span.file, label.span.start))
+        })
+        .collect();
+    let explained = |file: FileId, range: &Range<usize>| {
+        errors
+            .iter()
+            .any(|&(f, at)| f == file && range.contains(&at))
+    };
     let unlowered: Vec<(FileId, Range<usize>, String)> = analysis
         .module
         .functions
         .iter()
         .filter(|f| f.poisoned && !program.info(f.file).is_std)
-        .map(|f| match f.def {
+        .filter_map(|f| match f.def {
             Some(def) => {
                 let def = analysis.def(def);
-                (def.file, def.name_range.clone(), f.name.clone())
+                (!explained(def.file, &def.range))
+                    .then(|| (def.file, def.name_range.clone(), f.name.clone()))
             }
             // A lambda poisons the function around it, so this is one
             // without a definition of its own: a test file's top level
-            // or a default argument. Report it at the top of its file.
-            None => (f.file, 0..0, f.name.clone()),
+            // or a default argument. It has no range to look in, so
+            // anything reported in its file counts as its report.
+            None => (!explained(f.file, &(0..usize::MAX))).then(|| (f.file, 0..0, f.name.clone())),
         })
         .collect();
     for (file, range, name) in unlowered {
         analysis
             .diagnostics
             .push(check_errors::unsupported_unknown(file, range, &name));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The backstop is reported per function, so that a mistake in one
+    /// file can't hide an uncompilable function in another: `skate check
+    /// src/index.sk8` is asked about one file, and would print "no
+    /// problems found" over the function the VM is going to refuse.
+    ///
+    /// No known gap is silent, so this poisons a function by hand to
+    /// stand for the next one that is.
+    #[test]
+    fn an_error_elsewhere_doesnt_hide_an_unlowerable_function() {
+        let mut program = Program::new();
+        let index = program.add_file("index", "src/index.sk8", "constant one = 1;\n".into());
+        let other = program.add_file(
+            "lib.other",
+            "src/lib/other.sk8",
+            "constant two: string = 2;\n".into(),
+        );
+        program.entrypoint = Some(index);
+        let mut analysis = analyze(&program);
+        let reported: Vec<&str> = analysis
+            .diagnostics
+            .iter()
+            .filter(|d| d.level == Level::Error)
+            .map(|d| d.code.as_str())
+            .collect();
+        assert_eq!(reported, ["E0304"], "only the other file's mistake");
+        assert!(
+            analysis
+                .diagnostics
+                .iter()
+                .all(|d| d.primary_span().is_some_and(|span| span.file == other)),
+            "and it is reported in that file alone"
+        );
+
+        let poisoned = analysis
+            .module
+            .functions
+            .iter_mut()
+            .find(|f| f.file == index)
+            .expect("the entrypoint's one function");
+        assert_eq!(poisoned.name, "one");
+        poisoned.poisoned = true;
+        report_unlowered(&program, &mut analysis);
+        let backstop: Vec<FileId> = analysis
+            .diagnostics
+            .iter()
+            .filter(|d| d.code == "E0800")
+            .filter_map(|d| d.primary_span().map(|span| span.file))
+            .collect();
+        assert_eq!(backstop, [index], "the poisoned function is reported");
     }
 }
