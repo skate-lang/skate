@@ -46,7 +46,9 @@ template_placeholders: open placeholders in a text template, filled later with `
 text_templates: what a text template's holes show, and how templates are combined -> { combined: 'one and two', escapes: 'a `tick`, a {brace} and a \\', nothing: 'before|after', numbers: '7 2.50 1.5 true', own: 'Money(250)' }
 text_templates/rejects/array_in_a_hole: an array in a hole is refused, with the way to turn it into text -> error E0600
 type_arguments: a type passed as an ordinary argument, for a variable that appears only in the return type -> { constrained: 0, decoded: 'Ada', nothing: 'none', pushed: 1, rows: 0 }
-unions: unions of named types and of literals, with `null` joining one, and members read through the union -> { holder: 'Ada/Bo', inherited: 'Ada/Bo', matched: '4242/Deutsche', nickname: 'Amazing/n/a', status: 'green/amber' }
+unions: unions of named types and of literals, with `null` joining one, and fields, properties and `self` functions read or called through the union -> { described: 'paid by card 4242/paid by Deutsche', dispatched: 'paid by card 4242/unpaid', generic: '7', greeted: 'hello Ada', holder: 'Ada/Bo', inherited: 'Ada/Bo', initial: 'ADA/DEUTSCHE', matched: '4242/Deutsche', nickname: 'Amazing/n/a', status: 'green/amber' }
+unions/rejects/differing_parameters: a `self` function called through a union needs the same parameters on every alternative -> error E0348
+unions/rejects/mutating_through_a_union: a `mutable self` function can't be called through a union -> error E0349
 void_results: `ok()` returns success from a `Result<void, …>` function -> { clean: 'yes', first: 'a name is needed', refused: 2, stopped: 'a name is needed' }
 void_results/rejects/ok_with_a_value: `ok` takes no argument when the function returns `Result<void, …>` -> error E0401
 void_results/rejects/stored_void_result: a `Result<void, …>` carries nothing, so `try` on one gives no value to bind -> error E0312

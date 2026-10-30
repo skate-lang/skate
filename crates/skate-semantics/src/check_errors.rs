@@ -1845,12 +1845,18 @@ pub(crate) fn not_on_every_member(
     name: &str,
     union: &str,
     lacking: &[String],
+    call: bool,
 ) -> Diagnostic {
     let list = lacking
         .iter()
         .map(|m| format!("`{m}`"))
         .collect::<Vec<_>>()
         .join(", ");
+    let (what, verb) = if call {
+        ("A `self` function can be called", "call")
+    } else {
+        ("A field or property can be read", "read")
+    };
     Diagnostic::error(
         "E0339",
         format!("not every member of `{union}` has `{name}`"),
@@ -1862,13 +1868,58 @@ pub(crate) fn not_on_every_member(
             if lacking.len() == 1 { "has" } else { "have" }
         ),
     )
-    .note("A field or property can be read through a union only when every member has it.")
+    .note(format!(
+        "{what} through a union only when every member has it."
+    ))
     .help(format!(
-        "test which it is first, with `is` or `match`, and read `{name}` where it's there"
+        "test which it is first, with `is` or `match`, and {verb} `{name}` where it's there"
     ))
 }
 
 /// E0339: a member read through a union whose members give types that
+/// E0348: a `self` function whose parameters differ between a union's
+/// alternatives.
+pub(crate) fn member_params_differ(
+    file: FileId,
+    at: Range<usize>,
+    name: &str,
+    union: &str,
+    first: (&str, &str),
+    other: (&str, &str),
+) -> Diagnostic {
+    Diagnostic::error(
+        "E0348",
+        format!("`{name}` takes different parameters on the members of `{union}`"),
+    )
+    .primary(
+        span(file, at),
+        format!("`{}` on `{}`, `{}` on `{}`", first.1, first.0, other.1, other.0),
+    )
+    .note("Called through a union, one call has to satisfy every alternative, so they need the same parameters: names as well as types, since a named argument picks its parameter by name. (What they *return* may differ, and the call's type is the union of the returns.)")
+    .help(format!(
+        "give `{name}` the same parameters on every alternative, or test which it is first with `is` or `match` and call it there"
+    ))
+}
+
+/// E0349: a `mutable self` function called through a union.
+pub(crate) fn mutating_through_union(
+    file: FileId,
+    at: Range<usize>,
+    name: &str,
+    union: &str,
+    member: &str,
+) -> Diagnostic {
+    Diagnostic::error(
+        "E0349",
+        format!("`{name}` changes its `self`, so it can't be called through `{union}`"),
+    )
+    .primary(span(file, at), format!("`mutable self` on `{member}`"))
+    .note("A `mutable self` function is given back its `self` and writes it where it came from. Through a union the value has to be narrowed to one alternative first, and there is nowhere to write the narrowed value back to.")
+    .help(format!(
+        "test which alternative it is with `is` or `match`, and call `{name}` on the binding that gives you"
+    ))
+}
+
 /// can't be one union.
 pub(crate) fn member_types_differ(
     file: FileId,
@@ -1876,7 +1927,13 @@ pub(crate) fn member_types_differ(
     name: &str,
     union: &str,
     types: (&str, &str),
+    call: bool,
 ) -> Diagnostic {
+    let (what, verb) = if call {
+        ("Called", "call")
+    } else {
+        ("Read", "read")
+    };
     Diagnostic::error(
         "E0339",
         format!("the members of `{union}` give `{name}` types that can't be mixed"),
@@ -1885,9 +1942,11 @@ pub(crate) fn member_types_differ(
         span(file, at),
         format!("`{}` for some members, `{}` for others", types.0, types.1),
     )
-    .note("Read through a union, a member's type is the union of what each member gives, and `integer | string`-style mixes aren't unions Skate has.")
+    .note(format!(
+        "{what} through a union, a member's type is the union of what each member gives, and `integer | string`-style mixes aren't unions Skate has."
+    ))
     .help(format!(
-        "test which it is first, with `is` or `match`, and read `{name}` from each"
+        "test which it is first, with `is` or `match`, and {verb} `{name}` from each"
     ))
 }
 

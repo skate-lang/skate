@@ -1,0 +1,277 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a `self` function called through a union needs the same parameters on every alternative"
+---
+SOURCE_FILE@0..762
+  COMMENT@0..99 "// feature: a `self` function called through a union needs the same parameters on every alternative"
+  WHITESPACE@99..100 "\n"
+  COMMENT@100..134 "// describes: \"Unions and absence\""
+  WHITESPACE@134..135 "\n"
+  COMMENT@135..157 "// expect: error E0348"
+  WHITESPACE@157..159 "\n\n"
+  TYPE_DECL@159..192
+    TYPE_KW@159..163 "type"
+    WHITESPACE@163..164 " "
+    NAME@164..169
+      IDENT@164..169 "Shelf"
+    WHITESPACE@169..170 " "
+    EQ@170..171 "="
+    WHITESPACE@171..172 " "
+    RECORD_TYPE@172..191
+      L_CURLY@172..173 "{"
+      WHITESPACE@173..174 " "
+      RECORD_TYPE_FIELD@174..189
+        NAME@174..179
+          IDENT@174..179 "books"
+        TYPE_ANNOTATION@179..189
+          COLON@179..180 ":"
+          WHITESPACE@180..181 " "
+          ARRAY_TYPE@181..189
+            PATH_TYPE@181..187
+              NAME_REF@181..187
+                IDENT@181..187 "string"
+            L_BRACK@187..188 "["
+            R_BRACK@188..189 "]"
+      WHITESPACE@189..190 " "
+      R_CURLY@190..191 "}"
+    SEMICOLON@191..192 ";"
+  WHITESPACE@192..193 "\n"
+  TYPE_DECL@193..227
+    TYPE_KW@193..197 "type"
+    WHITESPACE@197..198 " "
+    NAME@198..202
+      IDENT@198..202 "Rack"
+    WHITESPACE@202..203 " "
+    EQ@203..204 "="
+    WHITESPACE@204..205 " "
+    RECORD_TYPE@205..226
+      L_CURLY@205..206 "{"
+      WHITESPACE@206..207 " "
+      RECORD_TYPE_FIELD@207..224
+        NAME@207..214
+          IDENT@207..214 "bottles"
+        TYPE_ANNOTATION@214..224
+          COLON@214..215 ":"
+          WHITESPACE@215..216 " "
+          ARRAY_TYPE@216..224
+            PATH_TYPE@216..222
+              NAME_REF@216..222
+                IDENT@216..222 "string"
+            L_BRACK@222..223 "["
+            R_BRACK@223..224 "]"
+      WHITESPACE@224..225 " "
+      R_CURLY@225..226 "}"
+    SEMICOLON@226..227 ";"
+  WHITESPACE@227..229 "\n\n"
+  BINDING_DECL@229..569
+    COMMENT@229..301 "// One call has to suit whichever alternative the value turns out to be,"
+    WHITESPACE@301..302 "\n"
+    COMMENT@302..371 "// so the parameters have to agree -- names as well as types, since a"
+    WHITESPACE@371..372 "\n"
+    COMMENT@372..441 "// named argument picks its parameter by name. What they *return* may"
+    WHITESPACE@441..442 "\n"
+    COMMENT@442..489 "// differ, as long as the returns make a union."
+    WHITESPACE@489..490 "\n"
+    CONSTANT_KW@490..498 "constant"
+    WHITESPACE@498..499 " "
+    IDENT_PAT@499..501
+      NAME@499..501
+        IDENT@499..501 "at"
+    WHITESPACE@501..502 " "
+    EQ@502..503 "="
+    WHITESPACE@503..504 " "
+    LAMBDA_EXPR@504..568
+      PARAM_LIST@504..533
+        L_PAREN@504..505 "("
+        PARAM@505..516
+          IDENT_PAT@505..509
+            NAME@505..509
+              IDENT@505..509 "self"
+          TYPE_ANNOTATION@509..516
+            COLON@509..510 ":"
+            WHITESPACE@510..511 " "
+            PATH_TYPE@511..516
+              NAME_REF@511..516
+                IDENT@511..516 "Shelf"
+        COMMA@516..517 ","
+        WHITESPACE@517..518 " "
+        PARAM@518..532
+          IDENT_PAT@518..523
+            NAME@518..523
+              IDENT@518..523 "index"
+          TYPE_ANNOTATION@523..532
+            COLON@523..524 ":"
+            WHITESPACE@524..525 " "
+            PATH_TYPE@525..532
+              NAME_REF@525..532
+                IDENT@525..532 "integer"
+        R_PAREN@532..533 ")"
+      RET_TYPE@533..541
+        COLON@533..534 ":"
+        WHITESPACE@534..535 " "
+        PATH_TYPE@535..541
+          NAME_REF@535..541
+            IDENT@535..541 "string"
+      WHITESPACE@541..542 " "
+      FAT_ARROW@542..544 "=>"
+      WHITESPACE@544..545 " "
+      BIN_EXPR@545..568
+        INDEX_EXPR@545..562
+          FIELD_EXPR@545..555
+            NAME_REF@545..549
+              IDENT@545..549 "self"
+            DOT@549..550 "."
+            NAME_REF@550..555
+              IDENT@550..555 "books"
+          L_BRACK@555..556 "["
+          NAME_REF@556..561
+            IDENT@556..561 "index"
+          R_BRACK@561..562 "]"
+        WHITESPACE@562..563 " "
+        QUESTION2@563..565 "??"
+        WHITESPACE@565..566 " "
+        LITERAL@566..568
+          STRING@566..568 "''"
+    SEMICOLON@568..569 ";"
+  WHITESPACE@569..570 "\n"
+  BINDING_DECL@570..629
+    CONSTANT_KW@570..578 "constant"
+    WHITESPACE@578..579 " "
+    IDENT_PAT@579..581
+      NAME@579..581
+        IDENT@579..581 "at"
+    WHITESPACE@581..582 " "
+    EQ@582..583 "="
+    WHITESPACE@583..584 " "
+    LAMBDA_EXPR@584..628
+      PARAM_LIST@584..611
+        L_PAREN@584..585 "("
+        PARAM@585..595
+          IDENT_PAT@585..589
+            NAME@585..589
+              IDENT@585..589 "self"
+          TYPE_ANNOTATION@589..595
+            COLON@589..590 ":"
+            WHITESPACE@590..591 " "
+            PATH_TYPE@591..595
+              NAME_REF@591..595
+                IDENT@591..595 "Rack"
+        COMMA@595..596 ","
+        WHITESPACE@596..597 " "
+        PARAM@597..610
+          IDENT_PAT@597..602
+            NAME@597..602
+              IDENT@597..602 "label"
+          TYPE_ANNOTATION@602..610
+            COLON@602..603 ":"
+            WHITESPACE@603..604 " "
+            PATH_TYPE@604..610
+              NAME_REF@604..610
+                IDENT@604..610 "string"
+        R_PAREN@610..611 ")"
+      RET_TYPE@611..619
+        COLON@611..612 ":"
+        WHITESPACE@612..613 " "
+        PATH_TYPE@613..619
+          NAME_REF@613..619
+            IDENT@613..619 "string"
+      WHITESPACE@619..620 " "
+      FAT_ARROW@620..622 "=>"
+      WHITESPACE@622..623 " "
+      NAME_REF@623..628
+        IDENT@623..628 "label"
+    SEMICOLON@628..629 ";"
+  WHITESPACE@629..631 "\n\n"
+  BINDING_DECL@631..761
+    EXPORT_KW@631..637 "export"
+    WHITESPACE@637..638 " "
+    CONSTANT_KW@638..646 "constant"
+    WHITESPACE@646..647 " "
+    IDENT_PAT@647..651
+      NAME@647..651
+        IDENT@647..651 "main"
+    WHITESPACE@651..652 " "
+    EQ@652..653 "="
+    WHITESPACE@653..654 " "
+    LAMBDA_EXPR@654..760
+      PARAM_LIST@654..656
+        L_PAREN@654..655 "("
+        R_PAREN@655..656 ")"
+      RET_TYPE@656..664
+        COLON@656..657 ":"
+        WHITESPACE@657..658 " "
+        PATH_TYPE@658..664
+          NAME_REF@658..664
+            IDENT@658..664 "string"
+      WHITESPACE@664..665 " "
+      FAT_ARROW@665..667 "=>"
+      WHITESPACE@667..668 " "
+      BLOCK_EXPR@668..760
+        L_CURLY@668..669 "{"
+        WHITESPACE@669..674 "\n    "
+        BINDING_DECL@674..733
+          CONSTANT_KW@674..682 "constant"
+          WHITESPACE@682..683 " "
+          IDENT_PAT@683..689
+            NAME@683..689
+              IDENT@683..689 "holder"
+          TYPE_ANNOTATION@689..703
+            COLON@689..690 ":"
+            WHITESPACE@690..691 " "
+            UNION_TYPE@691..703
+              PATH_TYPE@691..696
+                NAME_REF@691..696
+                  IDENT@691..696 "Shelf"
+              WHITESPACE@696..697 " "
+              PIPE@697..698 "|"
+              WHITESPACE@698..699 " "
+              PATH_TYPE@699..703
+                NAME_REF@699..703
+                  IDENT@699..703 "Rack"
+          WHITESPACE@703..704 " "
+          EQ@704..705 "="
+          WHITESPACE@705..706 " "
+          CALL_EXPR@706..732
+            NAME_REF@706..711
+              IDENT@706..711 "Shelf"
+            ARG_LIST@711..732
+              L_PAREN@711..712 "("
+              OBJECT_EXPR@712..731
+                L_CURLY@712..713 "{"
+                WHITESPACE@713..714 " "
+                OBJECT_FIELD@714..729
+                  NAME_REF@714..719
+                    IDENT@714..719 "books"
+                  COLON@719..720 ":"
+                  WHITESPACE@720..721 " "
+                  ARRAY_EXPR@721..729
+                    L_BRACK@721..722 "["
+                    LITERAL@722..728
+                      STRING@722..728 "'Emma'"
+                    R_BRACK@728..729 "]"
+                WHITESPACE@729..730 " "
+                R_CURLY@730..731 "}"
+              R_PAREN@731..732 ")"
+          SEMICOLON@732..733 ";"
+        WHITESPACE@733..738 "\n    "
+        EXPR_STMT@738..758
+          RETURN_EXPR@738..757
+            RETURN_KW@738..744 "return"
+            WHITESPACE@744..745 " "
+            CALL_EXPR@745..757
+              FIELD_EXPR@745..754
+                NAME_REF@745..751
+                  IDENT@745..751 "holder"
+                DOT@751..752 "."
+                NAME_REF@752..754
+                  IDENT@752..754 "at"
+              ARG_LIST@754..757
+                L_PAREN@754..755 "("
+                LITERAL@755..756
+                  INT_NUMBER@755..756 "0"
+                R_PAREN@756..757 ")"
+          SEMICOLON@757..758 ";"
+        WHITESPACE@758..759 "\n"
+        R_CURLY@759..760 "}"
+    SEMICOLON@760..761 ";"
+  WHITESPACE@761..762 "\n"

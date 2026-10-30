@@ -11,6 +11,15 @@ use crate::check_errors::{
 use crate::ir::{Dispatch, RequirementId};
 use crate::types::TypeDeclId;
 
+/// A parameter as the union-call check compares it: a named argument
+/// picks its parameter by name, so the name is part of the shape.
+#[derive(PartialEq)]
+struct Param {
+    name: String,
+    ty: TypeId,
+    has_default: bool,
+}
+
 impl Checker<'_> {
     /// The `self` parameter's type of a `self` function.
     fn self_param(&self, def: DefId) -> Option<TypeId> {
@@ -262,6 +271,7 @@ impl Checker<'_> {
                 &name,
                 &union,
                 &lacking,
+                false,
             ));
             return self.error_expr(node);
         }
@@ -286,6 +296,7 @@ impl Checker<'_> {
                 &name,
                 &union,
                 (&a, &b),
+                false,
             ));
             return self.error_expr(node);
         }
@@ -293,6 +304,299 @@ impl Checker<'_> {
         self.null_safe(node, value, nullable, union_ty, move |checker, present| {
             checker.member_reads(node, &base, present, &name, &reads, read_ty)
         })
+    }
+
+    /// `shape.label()` on `Circle | Square`: a `self` function every
+    /// alternative provides, dispatched on the value's type exactly as a
+    /// property is. `None` when this isn't that, so the caller carries on
+    /// to its own error.
+    ///
+    /// The return type is the union of the alternatives' returns, which
+    /// is the rule a field and a property already follow, so E0339
+    /// refuses the mixes that aren't unions Skate has. The *parameters*
+    /// must be identical, because an argument has to satisfy every
+    /// alternative at once: the permissive rule is their intersection,
+    /// which cannot be reported well.
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn union_call(
+        &mut self,
+        node: &SyntaxNode,
+        base: &SyntaxNode,
+        name_node: &SyntaxNode,
+        receiver: Expr,
+        args: &[SyntaxNode],
+        union_ty: TypeId,
+        expected: Option<TypeId>,
+    ) -> Expr {
+        let name = name_text(name_node);
+        let members = self.sig.types.members(union_ty);
+        let mut providers: Vec<(TypeId, DefId)> = Vec::new();
+        let mut missing: Vec<TypeId> = Vec::new();
+        for &member in &members {
+            match self.find_self_function(member, &name) {
+                Some(def) => providers.push((member, def)),
+                None => missing.push(member),
+            }
+        }
+        let file = self.file();
+        if !missing.is_empty() {
+            let null = self.sig.types.null;
+            if missing == [null] {
+                let base_text = base.text().to_string();
+                self.analysis.diagnostics.push(errors::maybe_null(
+                    file,
+                    trimmed_range(base),
+                    base_text.trim(),
+                    name_range(name_node),
+                ));
+            } else {
+                let union = self.sig.types.display(union_ty);
+                let lacking: Vec<String> =
+                    missing.iter().map(|&m| self.sig.types.display(m)).collect();
+                self.analysis.diagnostics.push(errors::not_on_every_member(
+                    file,
+                    name_range(name_node),
+                    &name,
+                    &union,
+                    &lacking,
+                    true,
+                ));
+            }
+            self.check_args_loosely(args);
+            return self.error_expr(node);
+        }
+        // A property is read without `()`, whichever alternative it is
+        // on.
+        if providers.iter().any(|&(_, def)| self.is_property(def)) {
+            let call = trimmed_range(node);
+            self.analysis.diagnostics.push(property_called(
+                file,
+                name_range(name_node).start..call.end,
+                &name,
+                name_range(name_node).end..call.end,
+            ));
+            self.check_args_loosely(args);
+            return self.error_expr(node);
+        }
+        for &(member, def) in &providers {
+            if self.sig.functions[&def].mutable_self {
+                let (union, member) = (
+                    self.sig.types.display(union_ty),
+                    self.sig.types.display(member),
+                );
+                self.analysis
+                    .diagnostics
+                    .push(errors::mutating_through_union(
+                        file,
+                        name_range(name_node),
+                        &name,
+                        &union,
+                        &member,
+                    ));
+                self.check_args_loosely(args);
+                return self.error_expr(node);
+            }
+            self.check_visible(name_node, def);
+        }
+        // Every alternative's parameters must agree: names too, since a
+        // named argument picks a parameter by name. Each alternative's
+        // own type variables are renamed to the first's by position, so
+        // two declarations of `(items: $T[])` count as the same shape
+        // although their `$T`s are different variables.
+        let canonical = self.sig.functions[&providers[0].1].vars.clone();
+        let shapes: Vec<(TypeId, Vec<Param>)> = providers
+            .iter()
+            .map(|&(member, def)| {
+                let vars = self.sig.functions[&def].vars.clone();
+                let rename: HashMap<TypeParamId, TypeId> = vars
+                    .iter()
+                    .zip(&canonical)
+                    .map(|(&from, &to)| (from, self.sig.types.intern(TypeKind::Param(to))))
+                    .collect();
+                let params = match self.function_type(def) {
+                    Some(f) => f
+                        .params
+                        .iter()
+                        .skip(1)
+                        .map(|p| Param {
+                            name: p.name.clone(),
+                            ty: self.sig.types.substitute(p.ty, &rename),
+                            has_default: p.has_default,
+                        })
+                        .collect(),
+                    None => Vec::new(),
+                };
+                (member, params)
+            })
+            .collect();
+        if let Some((member, params)) = shapes.iter().find(|(_, p)| *p != shapes[0].1) {
+            let (union, first, other) = (
+                self.sig.types.display(union_ty),
+                self.sig.types.display(shapes[0].0),
+                self.sig.types.display(*member),
+            );
+            let shown = |params: &[Param], types: &mut crate::types::Types| {
+                let list: Vec<String> = params
+                    .iter()
+                    .map(|p| format!("{}: {}", p.name, types.display(p.ty)))
+                    .collect();
+                format!("({})", list.join(", "))
+            };
+            let other_params = shown(params, &mut self.sig.types);
+            let first_params = shown(&shapes[0].1, &mut self.sig.types);
+            self.analysis.diagnostics.push(errors::member_params_differ(
+                file,
+                name_range(name_node),
+                &name,
+                &union,
+                (&first, &first_params),
+                (&other, &other_params),
+            ));
+            self.check_args_loosely(args);
+            return self.error_expr(node);
+        }
+        // When every alternative uses the same declaration -- one
+        // inherited from a common parent -- there is nothing to dispatch
+        // on: the call is the one it would be without the union.
+        if let [(_, first), rest @ ..] = providers.as_slice()
+            && rest.iter().all(|&(_, def)| def == *first)
+        {
+            return self.call_with(
+                node,
+                *first,
+                Some((receiver, base.clone(), None)),
+                args,
+                expected,
+            );
+        }
+        // One call per alternative, on the value narrowed to it. The
+        // arguments are checked by each, which is why the parameters had
+        // to agree: only the first alternative's diagnostics are kept,
+        // since the rest would repeat them word for word.
+        let span = receiver.span;
+        let temp = self.new_local("value", union_ty, false);
+        let local = Expr {
+            kind: ExprKind::Local(temp),
+            ty: union_ty,
+            span,
+        };
+        let mut calls: Vec<(TypeId, Expr)> = Vec::new();
+        for (i, &(member, def)) in providers.iter().enumerate() {
+            let narrowed = Expr {
+                kind: ExprKind::Downcast(Box::new(local.clone())),
+                ty: member,
+                span,
+            };
+            let diagnostics = self.analysis.diagnostics.len();
+            let hover = self.expr_types.len();
+            let call = self.call_with(
+                node,
+                def,
+                Some((narrowed, base.clone(), None)),
+                args,
+                expected,
+            );
+            if i > 0 {
+                self.analysis.diagnostics.truncate(diagnostics);
+                self.expr_types.truncate(hover);
+            }
+            calls.push((member, call));
+        }
+        let ty = {
+            let types: Vec<TypeId> = calls.iter().map(|(_, call)| call.ty).collect();
+            self.sig.types.union(types)
+        };
+        if self.sig.types.involves_error(ty) {
+            return self.error_expr(node);
+        }
+        // The returns must make a union of their own: `integer | string`
+        // can't be one.
+        if let Some((a, b)) = crate::signatures::union_problem(&self.sig.types, ty) {
+            let (a, b) = (self.sig.types.display(a), self.sig.types.display(b));
+            let union = self.sig.types.display(union_ty);
+            self.analysis.diagnostics.push(errors::member_types_differ(
+                file,
+                name_range(name_node),
+                &name,
+                &union,
+                (&a, &b),
+                true,
+            ));
+            return self.error_expr(node);
+        }
+        let boolean = self.sig.types.boolean;
+        let mut chain: Option<Expr> = None;
+        for (member, call) in calls.into_iter().rev() {
+            let call = if call.ty == ty {
+                call
+            } else {
+                Expr {
+                    kind: ExprKind::Coerce(Box::new(call)),
+                    ty,
+                    span,
+                }
+            };
+            // Every alternative is a named record type: `union_dispatch`
+            // said so, which is what makes the tag test possible.
+            let TypeKind::Named(decl, _) = *self.sig.types.kind(member) else {
+                return self.error_expr(node);
+            };
+            chain = Some(match chain {
+                // The last alternative is whatever is left, so it needs
+                // no test.
+                None => call,
+                Some(rest) => Expr {
+                    kind: ExprKind::If(
+                        Box::new(Expr {
+                            kind: ExprKind::TypeTest(
+                                Box::new(local.clone()),
+                                crate::ir::Test::Tag(decl),
+                            ),
+                            ty: boolean,
+                            span,
+                        }),
+                        Box::new(call),
+                        Box::new(rest),
+                    ),
+                    ty,
+                    span,
+                },
+            });
+        }
+        let Some(chain) = chain else {
+            return self.error_expr(node);
+        };
+        self.make(
+            node,
+            ExprKind::Block(
+                Block {
+                    stmts: vec![Stmt::Let(temp, receiver)],
+                },
+                Box::new(chain),
+            ),
+            ty,
+        )
+    }
+
+    /// Whether `name` on a value of the union `ty` is a `self` function
+    /// dispatched over its alternatives: at least one provides it, and
+    /// every alternative is a named record type, so the value carries a
+    /// tag to dispatch on. (`null` is allowed, and reported as the
+    /// `null` it is.) A union of literals is not one of these, and its
+    /// provider -- a `self` function on the primitive -- is found before
+    /// this.
+    fn union_dispatch(&mut self, ty: TypeId, name: &str) -> bool {
+        let members = self.sig.types.members(ty);
+        if members.len() < 2 {
+            return false;
+        }
+        let null = self.sig.types.null;
+        members
+            .iter()
+            .all(|&m| m == null || matches!(self.sig.types.kind(m), TypeKind::Named(..)))
+            && members
+                .iter()
+                .any(|&m| self.find_self_function(m, name).is_some())
     }
 
     /// Reads `name` from a value of a union, member by member: one field
@@ -546,6 +850,13 @@ impl Checker<'_> {
                     checker.call_with(node, def, Some((present, base, None)), args, expected)
                 });
             }
+            // A `self` function every remaining alternative provides.
+            if self.union_dispatch(present_ty, &name) {
+                let (base, name_node) = (base.clone(), name_node.clone());
+                return self.null_safe(node, receiver, true, present_ty, |c, present| {
+                    c.union_call(node, &base, &name_node, present, args, present_ty, expected)
+                });
+            }
         }
         // A `never` value can't exist: calling anything on it never runs.
         if receiver_ty == self.sig.types.never {
@@ -737,6 +1048,19 @@ impl Checker<'_> {
                 .cloned()
         {
             return self.required_call(node, decl, requirement, receiver, args, expected);
+        }
+        // A `self` function every alternative of a union provides,
+        // dispatched on the value's type as a property is.
+        if self.union_dispatch(receiver_ty, &name) {
+            return self.union_call(
+                node,
+                &base,
+                &name_node,
+                receiver,
+                args,
+                receiver_ty,
+                expected,
+            );
         }
         // A field holding a function: called without a receiver.
         let fields = self.sig.types.fields(receiver_ty);

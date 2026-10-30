@@ -1,6 +1,6 @@
-// feature: unions of named types and of literals, with `null` joining one, and members read through the union
+// feature: unions of named types and of literals, with `null` joining one, and fields, properties and `self` functions read or called through the union
 // describes: "Unions and absence"
-// expect: { holder: 'Ada/Bo', inherited: 'Ada/Bo', matched: '4242/Deutsche', nickname: 'Amazing/n/a', status: 'green/amber' }
+// expect: { described: 'paid by card 4242/paid by Deutsche', dispatched: 'paid by card 4242/unpaid', generic: '7', greeted: 'hello Ada', holder: 'Ada/Bo', inherited: 'Ada/Bo', initial: 'ADA/DEUTSCHE', matched: '4242/Deutsche', nickname: 'Amazing/n/a', status: 'green/amber' }
 
 type Card = { holder: string, last4: string };
 type Transfer = { holder: string, bank: string };
@@ -8,12 +8,30 @@ type Payment = Card | Transfer;
 
 // A member every alternative has can be read through the union, and
 // its type is the union of what each gives -- here `string` from both.
-//
-// Only fields are found this way today. A `self` function or property
-// every alternative has is not: `shape.label()` on `Circle | Square`
-// is refused, though the documentation says a property is read like a
-// field.
 constant holder = (payment: Payment): string => payment.holder;
+
+// A `self` function and a property work the same way, dispatched on the
+// value's type. Their parameters have to agree across the alternatives;
+// what they return need not, as long as the returns make a union Skate
+// has (here one `string`, so there is nothing to mix).
+constant describe = (self: Card, prefix: string): string => `{prefix} card {self.last4}`;
+constant describe = (self: Transfer, prefix: string): string => `{prefix} {self.bank}`;
+
+property initial = (self: Card): string => self.holder.toUpperCase();
+property initial = (self: Transfer): string => self.bank.toUpperCase();
+
+constant described = (payment: Payment): string => payment.describe('paid by');
+
+// Through `?.`, the call happens only when the value isn't `null`.
+constant maybeDescribed = (
+    payment: Payment | null,
+): string => payment?.describe('paid by') ?? 'unpaid';
+
+// Each alternative's type variables are its own, so two declarations of
+// `(items: $Item[])` are the same shape although their variables are
+// different ones.
+constant firstOf = (self: Card, items: $Item[]): $Item | null => items[0];
+constant firstOf = (self: Transfer, items: $Item[]): $Item | null => items[0];
 
 type Person = { name: string };
 type Admin extends Person = { level: integer };
@@ -22,6 +40,13 @@ type Owner extends Person = { since: integer };
 // The same through a field the alternatives inherit from a common
 // parent.
 constant named = (someone: Admin | Owner): string => someone.name;
+
+// A `self` function the alternatives inherit from a common parent is
+// one declaration, so there is nothing to dispatch on and the call is
+// the one it would be without the union.
+constant greet = (self: Person): string => `hello {self.name}`;
+
+constant greeted = (someone: Admin | Owner): string => someone.greet();
 
 // A union of literals of one primitive kind is a type of its own.
 type Status = 'pending' | 'paid' | 'refunded';
@@ -43,7 +68,13 @@ export constant main = (): {
     inherited: string,
     status: string,
     nickname: string,
+    described: string,
+    dispatched: string,
+    initial: string,
+    generic: string,
+    greeted: string,
 } => {
+    constant first = Card({ holder: 'Ada', last4: '4242' });
     constant payments: Payment[] = [
         Card({ holder: 'Ada', last4: '4242' }),
         Transfer({ holder: 'Bo', bank: 'Deutsche' }),
@@ -62,6 +93,11 @@ export constant main = (): {
         );
     }
     return {
+        described: `{described(payments[0] ?? first)}/{described(payments[1] ?? first)}`,
+        dispatched: `{maybeDescribed(first)}/{maybeDescribed(null)}`,
+        initial: `{first.initial}/{Transfer({ holder: 'Bo', bank: 'Deutsche' }).initial}`,
+        generic: `{(payments[0] ?? first).firstOf([7, 8]) ?? 0}`,
+        greeted: `{greeted(Admin({ name: 'Ada', level: 1 }))}`,
         holder: holders.join('/'),
         matched: matched.join('/'),
         inherited: `{named(Admin({ name: 'Ada', level: 1 }))}/{named(Owner({ name: 'Bo', since: 2020 }))}`,

@@ -1,0 +1,23 @@
+// feature: a `mutable self` function can't be called through a union
+// describes: "Unions and absence"
+// expect: error E0349
+
+type Circle = { radius: float };
+type Square = { side: float };
+
+// A `mutable self` function is given its `self` back and written where
+// it came from. Narrowing a union gives a value, not a place, so there
+// would be nowhere to write it: reading through a union is fine, writing
+// is not.
+constant grow = (self: mutable Circle): void => {
+    self.radius = self.radius + 1.0;
+};
+constant grow = (self: mutable Square): void => {
+    self.side = self.side + 1.0;
+};
+
+export constant main = (): float => {
+    mutable shape: Circle | Square = Circle({ radius: 1.0 });
+    shape.grow();
+    return 0.0;
+};
