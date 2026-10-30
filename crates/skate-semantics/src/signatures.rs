@@ -188,6 +188,22 @@ impl Signatures {
         self.types.decl_mut(id).ancestors.push(id);
         self.entries.insert(key, TypeEntry::Decl(id));
         if native {
+            // A native type has no fields, and for now no parents: the
+            // runtime's handles carry no type tag, so a requirement this
+            // type promised to provide couldn't be dispatched. Reading
+            // the clause and quietly dropping it is the one outcome not
+            // allowed, so it's refused instead.
+            if let Some(clause) = node.children().find(|c| c.kind() == EXTENDS_CLAUSE) {
+                analysis.diagnostics.push(crate::check_errors::unsupported(
+                    file,
+                    trimmed_range(&clause),
+                    "`extends` on a native type",
+                    "a native type can't be given parents",
+                    Some(format!(
+                        "declare `{name}` without `extends` for now; a record type whose members are `native` can have parents"
+                    )),
+                ));
+            }
             return TypeEntry::Decl(id);
         }
         let mut parents = Vec::new();

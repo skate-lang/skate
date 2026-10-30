@@ -29,6 +29,40 @@ fn ok_projects_have_no_errors() {
     });
 }
 
+/// A native type may not have parents yet: the runtime's handles carry no
+/// type tag, so a requirement a native type claimed to provide could not
+/// be dispatched. The clause is refused rather than ignored — see
+/// `docs/planning/io-spec.md` §1.1, which wants `type Stdout extends
+/// Writer = native;` to work and lists what that needs first.
+///
+/// `= native` is legal only in a standard-library file, and the standard
+/// library is baked into the binary at build time, so no corpus project
+/// can declare one. That is why this case lives here rather than beside
+/// its siblings under `corpus/features/`.
+#[test]
+fn a_native_type_cannot_have_parents() {
+    let mut program = Program::new();
+    let id = program.add_file(
+        "@skate.sink",
+        "<@skate.sink>",
+        "export type Sink extends Error = native;\n".to_string(),
+    );
+    program
+        .infos
+        .iter_mut()
+        .find(|info| info.id == id)
+        .expect("the file was added")
+        .is_std = true;
+    let analysis = analyze(&program);
+    let problems: Vec<_> = analysis
+        .diagnostics
+        .iter()
+        .filter(|d| d.level != Level::Notice)
+        .cloned()
+        .collect();
+    insta::assert_snapshot!(render_human(&problems, &program.files, false));
+}
+
 /// `skate check` passing and the program then being refused by the VM is
 /// the one outcome the checker must never allow, so the invariant is
 /// asserted over every project in the repository, not just the corpus
