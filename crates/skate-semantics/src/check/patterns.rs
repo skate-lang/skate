@@ -219,6 +219,12 @@ impl Checker<'_> {
                         checked.array_names.push((name, ty));
                     }
                 }
+                self.unsupported(
+                    node,
+                    "an array pattern",
+                    "the compiler can't test an array's shape yet",
+                    Some("test `xs.length` and read the items by index".to_string()),
+                );
                 checked.alts.push(Alt::Array {
                     empty: parts.is_empty(),
                     rest: rest && parts.len() == 2,

@@ -2036,3 +2036,36 @@ pub(crate) fn already_text(file: FileId, at: Range<usize>, function: &str) -> Di
             Applicability::NeedsReview,
         )
 }
+
+/// E0800: code the checker accepts but the compiler can't lower yet.
+///
+/// `skate check` must never pass a function the VM will refuse, so every
+/// gap in lowering is reported here. `what` names the feature, `detail`
+/// labels the expression, and `instead` is what to write meanwhile.
+pub(crate) fn unsupported(
+    file: FileId,
+    at: Range<usize>,
+    what: &str,
+    detail: &str,
+    instead: Option<String>,
+) -> Diagnostic {
+    let diagnostic = Diagnostic::error("E0800", format!("{what} isn't supported yet"))
+        .primary(span(file, at), detail.to_string())
+        .note("`skate check` only accepts code the compiler can run, so an unfinished feature is an error here rather than a surprise when the program runs.");
+    match instead {
+        Some(instead) => diagnostic.help(instead),
+        None => diagnostic,
+    }
+}
+
+/// E0800 without a known cause: the function lowered with a gap that
+/// reported nothing. That's a compiler bug, but it's reported rather
+/// than passed on, so `skate check` stays honest.
+pub(crate) fn unsupported_unknown(file: FileId, at: Range<usize>, function: &str) -> Diagnostic {
+    Diagnostic::error(
+        "E0800",
+        format!("`{function}` uses something the compiler can't run yet"),
+    )
+    .primary(span(file, at), "this can't be compiled")
+    .note("`skate check` only accepts code the compiler can run. Which part is unsupported couldn't be determined, which is a bug in the compiler: please report this program.")
+}

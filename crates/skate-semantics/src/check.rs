@@ -570,6 +570,14 @@ impl Checker<'_> {
         let mut frame = self.frames.pop().expect("pushed above");
         self.frames = saved;
         if !simple {
+            let file = def.file;
+            self.analysis.diagnostics.push(errors::unsupported(
+                file,
+                trimmed_range(&pattern),
+                "destructuring at the top level",
+                "this pattern can't be compiled yet",
+                Some("bind the whole value here and destructure it inside a function".to_string()),
+            ));
             frame.poisoned = true;
         }
         let fid = self.add_function(Function {
@@ -696,6 +704,27 @@ impl Checker<'_> {
         if let Some(frame) = self.frames.last_mut() {
             frame.poisoned = true;
         }
+    }
+
+    /// Report a gap in lowering and poison the function. `skate check`
+    /// never passes code the compiler can't run, so an unfinished
+    /// feature is an error here instead of a refusal when it runs.
+    fn unsupported(
+        &mut self,
+        node: &SyntaxNode,
+        what: &str,
+        detail: &str,
+        instead: Option<String>,
+    ) {
+        let file = self.file();
+        self.analysis.diagnostics.push(errors::unsupported(
+            file,
+            trimmed_range(node),
+            what,
+            detail,
+            instead,
+        ));
+        self.poison();
     }
 
     fn error_expr(&mut self, node: &SyntaxNode) -> Expr {
@@ -969,7 +998,15 @@ impl Checker<'_> {
                     _ => None,
                 };
                 if items.is_none() {
-                    self.poison();
+                    self.unsupported(
+                        pattern,
+                        "destructuring an array",
+                        "only a tuple can be destructured by position",
+                        Some(
+                            "narrow it in a `match` instead: `match (xs) { [] => …, [first, ...rest] => … }`"
+                                .to_string(),
+                        ),
+                    );
                 }
                 for (i, part) in pattern.children().enumerate() {
                     let Some(name) = part.children().find(|c| c.kind() == NAME) else {
@@ -3044,7 +3081,15 @@ impl Checker<'_> {
                     // `fail` and `try` make it a `Result`; its returns
                     // aren't wrapped in `ok` in the IR yet.
                     let error = self.sig.types.union(frame.errors.clone());
-                    self.poison();
+                    self.unsupported(
+                        node,
+                        "a lambda that fails without a declared return type",
+                        "this lambda's `Result` return can't be compiled yet",
+                        Some(
+                            "declare its return type, or move the body into a named function"
+                                .to_string(),
+                        ),
+                    );
                     self.sig.types.intern(TypeKind::Result(value, error))
                 }
             }
@@ -3092,6 +3137,17 @@ impl Checker<'_> {
         )
     }
 
+    /// Record spread is checked but not lowered yet, in a record of any
+    /// type: one report per literal, at the first spread.
+    fn report_unsupported_spread(&mut self, node: &SyntaxNode) {
+        self.unsupported(
+            node,
+            "spreading a record",
+            "the compiler can't copy fields from a value yet",
+            Some("write the fields out: `{ id: user.id, email: email }`".to_string()),
+        );
+    }
+
     fn object(&mut self, node: &SyntaxNode, expected: Option<TypeId>) -> Expr {
         // The record type the literal is for: an expected named or
         // anonymous record, or the one record member of an expected union.
@@ -3106,68 +3162,74 @@ impl Checker<'_> {
         });
         let file = self.file();
         let mut given: Vec<(String, Expr, Range<usize>)> = Vec::new();
-        let mut spreads: Vec<Expr> = Vec::new();
+        let mut spreads: Vec<(Expr, SyntaxNode)> = Vec::new();
         let target_fields = target.and_then(|t| self.sig.types.fields(t));
         for field in node.children() {
-            match field.kind() {
-                OBJECT_FIELD => {
-                    let Some((name, key_range)) = object_key(&field) else {
-                        continue;
-                    };
-                    let field_ty = target_fields
-                        .as_ref()
-                        .and_then(|fields| fields.iter().find(|f| f.name == name))
-                        .map(|f| f.ty);
-                    let value_node = field.children().filter(|c| is_expr(c.kind())).last();
-                    let shorthand = !field.children_with_tokens().any(|e| e.kind() == COLON);
-                    let value = match (shorthand, value_node) {
-                        (true, _) => {
-                            let key = field.children().find(|c| c.kind() == NAME_REF);
-                            match key {
-                                Some(key) => {
-                                    let v = self.name(&key);
-                                    match field_ty {
-                                        Some(ty) => self.coerce(v, ty, &key),
-                                        None => v,
-                                    }
-                                }
-                                None => self.error_expr(&field),
+            // A spread is written as a field, and the parser keeps it
+            // inside the `OBJECT_FIELD` wrapper.
+            let spread = match field.kind() {
+                SPREAD_EXPR => Some(field.clone()),
+                OBJECT_FIELD => field.children().find(|c| c.kind() == SPREAD_EXPR),
+                _ => None,
+            };
+            if let Some(spread) = spread {
+                if let Some(source) = spread.children().find(|c| is_expr(c.kind())) {
+                    let value = self.infer(&source);
+                    spreads.push((value, spread));
+                }
+                continue;
+            }
+            if field.kind() != OBJECT_FIELD {
+                continue;
+            }
+            let Some((name, key_range)) = object_key(&field) else {
+                continue;
+            };
+            let field_ty = target_fields
+                .as_ref()
+                .and_then(|fields| fields.iter().find(|f| f.name == name))
+                .map(|f| f.ty);
+            let value_node = field.children().filter(|c| is_expr(c.kind())).last();
+            let shorthand = !field.children_with_tokens().any(|e| e.kind() == COLON);
+            let value = match (shorthand, value_node) {
+                (true, _) => {
+                    let key = field.children().find(|c| c.kind() == NAME_REF);
+                    match key {
+                        Some(key) => {
+                            let v = self.name(&key);
+                            match field_ty {
+                                Some(ty) => self.coerce(v, ty, &key),
+                                None => v,
                             }
                         }
-                        (false, Some(value)) => match field_ty {
-                            Some(ty) => self.check(&value, ty),
-                            None => {
-                                let v = self.infer(&value);
-                                let widened = self.sig.types.widen(v.ty);
-                                Expr { ty: widened, ..v }
-                            }
-                        },
-                        (false, None) => self.error_expr(&field),
-                    };
-                    if let Some((_, _, first)) = given.iter().find(|(n, _, _)| *n == name) {
-                        let first = first.clone();
-                        self.analysis.diagnostics.push(errors::duplicate_argument(
-                            file,
-                            key_range.clone(),
-                            &name,
-                            first,
-                        ));
-                    }
-                    given.push((name, value, key_range));
-                }
-                SPREAD_EXPR => {
-                    if let Some(source) = field.children().find(|c| is_expr(c.kind())) {
-                        let value = self.infer(&source);
-                        spreads.push(value);
+                        None => self.error_expr(&field),
                     }
                 }
-                _ => {}
+                (false, Some(value)) => match field_ty {
+                    Some(ty) => self.check(&value, ty),
+                    None => {
+                        let v = self.infer(&value);
+                        let widened = self.sig.types.widen(v.ty);
+                        Expr { ty: widened, ..v }
+                    }
+                },
+                (false, None) => self.error_expr(&field),
+            };
+            if let Some((_, _, first)) = given.iter().find(|(n, _, _)| *n == name) {
+                let first = first.clone();
+                self.analysis.diagnostics.push(errors::duplicate_argument(
+                    file,
+                    key_range.clone(),
+                    &name,
+                    first,
+                ));
             }
+            given.push((name, value, key_range));
         }
         let Some(target) = target else {
             // No record type expected: the literal's own anonymous type.
-            if !spreads.is_empty() {
-                self.poison();
+            if let Some((_, node)) = spreads.first().cloned() {
+                self.report_unsupported_spread(&node);
             }
             let mut fields: Vec<Field> = given
                 .iter()
@@ -3176,7 +3238,7 @@ impl Checker<'_> {
                     ty: value.ty,
                 })
                 .collect();
-            for spread in &spreads {
+            for (spread, _) in &spreads {
                 for field in self.sig.types.fields(spread.ty).unwrap_or_default() {
                     if !fields.iter().any(|f| f.name == field.name) {
                         fields.push(field);
@@ -3221,7 +3283,7 @@ impl Checker<'_> {
             }
         }
         // Spreads must fit the type; their fields fill the rest.
-        for spread in &spreads {
+        for (spread, _) in &spreads {
             if !self.sig.types.fits(spread.ty, target) && !self.sig.types.involves_error(spread.ty)
             {
                 let source = self.sig.types.fields(spread.ty);
@@ -3232,7 +3294,7 @@ impl Checker<'_> {
         }
         let spread_fields: Vec<String> = spreads
             .iter()
-            .flat_map(|s| self.sig.types.fields(s.ty).unwrap_or_default())
+            .flat_map(|(s, _)| self.sig.types.fields(s.ty).unwrap_or_default())
             .map(|f| f.name)
             .collect();
         let missing: Vec<(String, String)> = fields
@@ -3242,7 +3304,9 @@ impl Checker<'_> {
             })
             .map(|f| (f.name.clone(), self.sig.types.display(f.ty)))
             .collect();
-        let involves_error = spreads.iter().any(|s| self.sig.types.involves_error(s.ty));
+        let involves_error = spreads
+            .iter()
+            .any(|(s, _)| self.sig.types.involves_error(s.ty));
         if !missing.is_empty() && !involves_error {
             let range = trimmed_range(node);
             let (insert_at, leading_comma) = match node
@@ -3262,9 +3326,8 @@ impl Checker<'_> {
                 leading_comma,
             ));
         }
-        if !spreads.is_empty() {
-            // Field copies from spreads are lowered later.
-            self.poison();
+        if let Some((_, node)) = spreads.first().cloned() {
+            self.report_unsupported_spread(&node);
         }
         let values: Vec<Expr> = fields
             .iter()
@@ -3321,7 +3384,12 @@ impl Checker<'_> {
             if element.kind() == SPREAD_EXPR {
                 // Concatenation is lowered later; the source must be an
                 // array of fitting items.
-                self.poison();
+                self.unsupported(
+                    element,
+                    "spreading an array",
+                    "the compiler can't join arrays yet",
+                    Some("build the array with `push`, or write the items out".to_string()),
+                );
                 if let Some(source) = element.children().find(|c| is_expr(c.kind())) {
                     let wanted = item_ty.map(|t| self.sig.types.array(t));
                     let value = match wanted {
