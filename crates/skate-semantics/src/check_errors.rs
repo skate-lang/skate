@@ -1414,7 +1414,6 @@ pub(crate) fn no_operator_hook(
     symbol: &str,
     operands: &[String],
     owner: &str,
-    glue: Option<String>,
 ) -> Diagnostic {
     let (message, label, params) = match operands {
         [one] => (
@@ -1434,20 +1433,15 @@ pub(crate) fn no_operator_hook(
     } else {
         owner
     };
-    let diagnostic = Diagnostic::error("E0311", message)
+    Diagnostic::error("E0311", message)
         .primary(span(file, at), label)
         .note(format!(
             "An operator works on a record type through the type's `{hook}` hook, and there's none for {}.",
             if operands.len() == 1 { "this operand" } else { "these operands" }
-        ));
-    match glue {
-        Some(module) => diagnostic.help(format!(
-            "`{hook}` for these types is declared in `{module}`: import it with `import {module} [{hook}];`"
-        )),
-        None => diagnostic.help(format!(
+        ))
+        .help(format!(
             "declare the hook in `{owner}`'s file: `export constant {hook} = {params}: {ret} => …;`"
-        )),
-    }
+        ))
 }
 
 /// E0328: `==` on values that hold functions or iterators.

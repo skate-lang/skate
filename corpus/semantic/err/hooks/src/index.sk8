@@ -1,6 +1,8 @@
 // Iteration, indexing, operators and conversions that don't type-check.
 
 import lib.money [Money, Rate, Shelf];
+// A hook is never imported: it comes with its type.
+import lib.money [@add];
 
 constant notIterable = (count: integer): integer => {
     for (constant step in count) {
@@ -17,7 +19,8 @@ constant notIterableRate = (rate: Rate): integer => {
 };
 
 constant operators = (a: Money, rate: Rate): void => {
-    // Glue that isn't imported here.
+    // The `@multiply` for these two is declared in neither's file, so
+    // it was refused there and there's no hook for `Money * Rate`.
     constant taxed = a * rate;
     // No hook at all.
     constant halved = a / 2;

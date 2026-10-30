@@ -3,9 +3,10 @@
 //! operator, a `for` loop or an index uses.
 //!
 //! Operator hooks (`@add` … `@compare`) are identified by their name and
-//! both operand types. Declared in either operand type's file they apply
-//! everywhere; declared anywhere else they're glue, applying only in files
-//! that import them. Other hooks take `self` and live in its type's file.
+//! both operand types, and are declared in one of those types' own files.
+//! Other hooks take `self` and live in its type's file. So a hook always
+//! belongs to a type it works on, and what `a + b` means never depends on
+//! which files are imported.
 
 use std::collections::HashMap;
 use std::ops::Range;
@@ -57,9 +58,6 @@ pub(crate) struct Operator {
     pub operands: Vec<TypeId>,
     pub ret: TypeId,
     pub vars: Vec<TypeParamId>,
-    /// Declared outside both operand types' files: applies only where
-    /// imported.
-    pub glue: bool,
 }
 
 #[derive(Debug, Default)]
@@ -191,7 +189,25 @@ pub(crate) fn collect(
                     .push(builtin_operands(&place, name, &shown));
                 continue;
             }
-            let glue = !decls.iter().any(|&d| sig.types.decl(d).file == def.file);
+            if !decls.iter().any(|&d| sig.types.decl(d).file == def.file) {
+                let shown: Vec<String> = decls
+                    .iter()
+                    .map(|&d| sig.types.decl(d).name.clone())
+                    .collect();
+                // Both operands may be declared in the same file.
+                let mut files: Vec<String> = Vec::new();
+                for &decl in &decls {
+                    let file = sig.types.decl(decl).file;
+                    let name = program.files.get(file).name.clone();
+                    if !program.info(file).is_std && !files.contains(&name) {
+                        files.push(name);
+                    }
+                }
+                analysis
+                    .diagnostics
+                    .push(operator_not_own_file(&place, name, &shown, &files));
+                continue;
+            }
             let heads: Vec<Head> = params.iter().map(|&p| head(&sig.types, p)).collect();
             let key = (def.name.clone(), heads.clone());
             if let Some(&first) = seen.get(&key) {
@@ -223,7 +239,6 @@ pub(crate) fn collect(
                     operands: params,
                     ret: function.ret,
                     vars: signature.vars.clone(),
-                    glue,
                 });
             continue;
         }
@@ -523,6 +538,48 @@ fn not_own_file(
     diagnostic = match declared {
         Some(path) => diagnostic.help(format!("move this hook into `{path}`, or wrap the value in a type of your own and give that type the hook")),
         None => diagnostic.help(format!("wrap the value in a record type of your own, `type Wrapper = {{ value: {owner} }};`, and give that type the hook")),
+    };
+    diagnostic
+}
+
+/// E0413: an operator hook outside its operand types' files.
+fn operator_not_own_file(
+    place: &Place<'_>,
+    name: &str,
+    owners: &[String],
+    files: &[String],
+) -> Diagnostic {
+    let list = owners
+        .iter()
+        .map(|o| format!("`{o}`"))
+        .collect::<Vec<_>>()
+        .join(" and ");
+    let whose = match owners {
+        [one] => format!("`{one}`'s own file"),
+        [a, b, ..] => format!("`{a}`'s or `{b}`'s own file"),
+        [] => "its operand type's own file".to_string(),
+    };
+    let mut diagnostic = Diagnostic::error(
+        "E0413",
+        format!("`{name}` for {list} must be declared in {whose}"),
+    )
+    .primary(
+        span(place.file, place.params_range()),
+        format!("the operands are {list}"),
+    )
+    .secondary(span(place.file, place.name.clone()), "the hook")
+    .note("An operator hook belongs to a type it works on and lives in that type's file, so what `a + b` means never depends on which files are imported.");
+    diagnostic = match files {
+        [one] => diagnostic.help(format!(
+            "move this hook into `{one}`, or wrap an operand in a type of your own and give that type the hook"
+        )),
+        [a, b, ..] => diagnostic.help(format!(
+            "move this hook into `{a}` or `{b}`, whichever the operation belongs to"
+        )),
+        [] => diagnostic.help(format!(
+            "wrap an operand in a record type of your own, `type Wrapper = {{ value: {} }};`, and give that type the hook",
+            owners.first().map(String::as_str).unwrap_or("…")
+        )),
     };
     diagnostic
 }

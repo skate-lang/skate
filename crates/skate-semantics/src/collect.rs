@@ -811,7 +811,14 @@ fn resolve_import(
             continue;
         }
         if def.kind == DefKind::Hook {
-            analysis.imported_hooks.entry(file).or_default().push(id);
+            analysis.diagnostics.push(
+                Diagnostic::error("E0217", format!("`{name}` can't be imported"))
+                    .primary(span(file, name_range(&name_ref)), "a hook")
+                    .secondary(span(def.file, def.name_range.clone()), "declared here")
+                    .note("Hooks are never called by name and never imported. A hook belongs to a type it works on and is declared in that type's own file, so importing one could not change what an operator, a `for` loop or an index does.")
+                    .help(format!("remove `{name}` from the import list")),
+            );
+            poison(tables);
             continue;
         }
         // Without `as`, the declaration itself was already reported.

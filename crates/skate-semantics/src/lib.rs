@@ -104,8 +104,6 @@ pub struct Analysis {
     pub module: ir::Module,
     /// The type of each checked expression, by file and range.
     expr_types: Vec<(FileId, Range<usize>, types::TypeId)>,
-    /// The hooks each file imports (glue operator hooks).
-    imported_hooks: HashMap<FileId, Vec<DefId>>,
 }
 
 impl Analysis {

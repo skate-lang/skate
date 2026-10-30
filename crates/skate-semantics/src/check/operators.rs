@@ -29,28 +29,21 @@ pub(super) fn hook_name(op: SyntaxKind) -> Option<&'static str> {
 }
 
 impl Checker<'_> {
-    /// The operator hooks called `name` that apply in the current file:
-    /// a type's own everywhere, glue only where it's imported.
-    fn visible_operators(&self, name: &str) -> Vec<Operator> {
-        let file = self.file();
-        let imported = self.analysis.imported_hooks.get(&file);
+    /// The operator hooks called `name`. A hook is declared in one of its
+    /// operand types' files, so every one of them applies everywhere.
+    fn operators(&self, name: &str) -> Vec<Operator> {
         self.hooks
             .operators
             .get(name)
             .into_iter()
             .flatten()
-            .filter(|op| {
-                !op.glue
-                    || self.analysis.def(op.def).file == file
-                    || imported.is_some_and(|i| i.contains(&op.def))
-            })
             .cloned()
             .collect()
     }
 
     /// The `name` hook for operands of these types, if one applies.
     pub(super) fn operator_hook(&mut self, name: &str, operands: &[TypeId]) -> Option<Found> {
-        let candidates = self.visible_operators(name);
+        let candidates = self.operators(name);
         let mut orders = vec![false];
         if operands.len() == 2 && either_order(name) {
             orders.push(true);
@@ -107,7 +100,7 @@ impl Checker<'_> {
             return None;
         }
         let mut partners = Vec::new();
-        for op in self.visible_operators(name) {
+        for op in self.operators(name) {
             let [left, right] = op.operands[..] else {
                 continue;
             };
@@ -252,24 +245,6 @@ impl Checker<'_> {
             .iter()
             .map(|&t| self.sig.types.display(t))
             .collect();
-        // Glue that would apply if it were imported.
-        let glue = self
-            .hooks
-            .operators
-            .get(name)
-            .into_iter()
-            .flatten()
-            .find(|op| {
-                op.glue
-                    && op.operands.len() == operands.len()
-                    && op
-                        .operands
-                        .iter()
-                        .zip(operands)
-                        .all(|(&p, &a)| head(&self.sig.types, p) == head(&self.sig.types, a))
-            })
-            .map(|op| self.analysis.def(op.def).file);
-        let glue = glue.map(|f| self.program.info(f).module.clone());
         let owner = operands
             .iter()
             .find(|&&t| matches!(self.sig.types.kind(t), TypeKind::Named(..)))
@@ -282,7 +257,6 @@ impl Checker<'_> {
             symbol,
             &shown,
             &owner,
-            glue,
         ));
     }
 }
