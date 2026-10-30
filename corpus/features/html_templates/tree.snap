@@ -1,0 +1,763 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`html` templates, where a hole is escaped, encoded or dropped according to where it sits"
+---
+SOURCE_FILE@0..2420
+  COMMENT@0..100 "// feature: `html` templates, where a hole is escaped, encoded or dropped according to where it sits"
+  WHITESPACE@100..101 "\n"
+  COMMENT@101..149 "// describes: \"Templates and embedded languages\""
+  WHITESPACE@149..150 "\n"
+  COMMENT@150..510 "// expect: { attribute: '<p title=\"&#34;Grace&#34;\">ok</p>', blocked: '<a href=\"about:invalid#blocked\">x</a>', flags: '<input type=\"checkbox\" checked>', list: '<ul><li><span class=\"badge\">Ada &amp; &lt;Lovelace&gt;</span></li></ul>', rendered: '<main><p>hi</p></main>', text: '<p>Ada &amp; &lt;Lovelace&gt;</p>', url: '<a href=\"/search?q=a%20b%26c\">find</a>' }"
+  WHITESPACE@510..512 "\n\n"
+  IMPORT_DECL@512..544
+    IMPORT_KW@512..518 "import"
+    WHITESPACE@518..519 " "
+    IMPORT_PATH@519..530
+      NAME@519..525
+        HOOK_NAME@519..525 "@skate"
+      DOT@525..526 "."
+      NAME@526..530
+        IDENT@526..530 "html"
+    WHITESPACE@530..531 " "
+    IMPORT_LIST@531..543
+      L_BRACK@531..532 "["
+      IMPORT_ITEM@532..536
+        NAME_REF@532..536
+          IDENT@532..536 "Html"
+      COMMA@536..537 ","
+      WHITESPACE@537..538 " "
+      IMPORT_ITEM@538..542
+        NAME_REF@538..542
+          IDENT@538..542 "html"
+      R_BRACK@542..543 "]"
+    SEMICOLON@543..544 ";"
+  WHITESPACE@544..546 "\n\n"
+  BINDING_DECL@546..683
+    COMMENT@546..611 "// In element text, `& < >` are escaped, so data can never become"
+    WHITESPACE@611..612 "\n"
+    COMMENT@612..622 "// markup."
+    WHITESPACE@622..623 "\n"
+    CONSTANT_KW@623..631 "constant"
+    WHITESPACE@631..632 " "
+    IDENT_PAT@632..636
+      NAME@632..636
+        IDENT@632..636 "text"
+    WHITESPACE@636..637 " "
+    EQ@637..638 "="
+    WHITESPACE@638..639 " "
+    LAMBDA_EXPR@639..682
+      PARAM_LIST@639..653
+        L_PAREN@639..640 "("
+        PARAM@640..652
+          IDENT_PAT@640..644
+            NAME@640..644
+              IDENT@640..644 "name"
+          TYPE_ANNOTATION@644..652
+            COLON@644..645 ":"
+            WHITESPACE@645..646 " "
+            PATH_TYPE@646..652
+              NAME_REF@646..652
+                IDENT@646..652 "string"
+        R_PAREN@652..653 ")"
+      RET_TYPE@653..659
+        COLON@653..654 ":"
+        WHITESPACE@654..655 " "
+        PATH_TYPE@655..659
+          NAME_REF@655..659
+            IDENT@655..659 "Html"
+      WHITESPACE@659..660 " "
+      FAT_ARROW@660..662 "=>"
+      WHITESPACE@662..663 " "
+      TEMPLATE_LITERAL@663..682
+        NAME_REF@663..667
+          IDENT@663..667 "html"
+        TEMPLATE_START@667..668 "`"
+        TEMPLATE_FRAGMENT@668..671
+          TEMPLATE_TEXT@668..671 "<p>"
+        TEMPLATE_HOLE@671..677
+          HOLE_START@671..672 "{"
+          NAME_REF@672..676
+            IDENT@672..676 "name"
+          HOLE_END@676..677 "}"
+        TEMPLATE_FRAGMENT@677..681
+          TEMPLATE_TEXT@677..681 "</p>"
+        TEMPLATE_END@681..682 "`"
+    SEMICOLON@682..683 ";"
+  WHITESPACE@683..685 "\n\n"
+  BINDING_DECL@685..829
+    COMMENT@685..744 "// In a quoted attribute value, the quotes are escaped too."
+    WHITESPACE@744..745 "\n"
+    CONSTANT_KW@745..753 "constant"
+    WHITESPACE@753..754 " "
+    IDENT_PAT@754..763
+      NAME@754..763
+        IDENT@754..763 "attribute"
+    WHITESPACE@763..764 " "
+    EQ@764..765 "="
+    WHITESPACE@765..766 " "
+    LAMBDA_EXPR@766..828
+      PARAM_LIST@766..784
+        L_PAREN@766..767 "("
+        PARAM@767..783
+          IDENT_PAT@767..775
+            NAME@767..775
+              IDENT@767..775 "nickname"
+          TYPE_ANNOTATION@775..783
+            COLON@775..776 ":"
+            WHITESPACE@776..777 " "
+            PATH_TYPE@777..783
+              NAME_REF@777..783
+                IDENT@777..783 "string"
+        R_PAREN@783..784 ")"
+      RET_TYPE@784..790
+        COLON@784..785 ":"
+        WHITESPACE@785..786 " "
+        PATH_TYPE@786..790
+          NAME_REF@786..790
+            IDENT@786..790 "Html"
+      WHITESPACE@790..791 " "
+      FAT_ARROW@791..793 "=>"
+      WHITESPACE@793..794 " "
+      TEMPLATE_LITERAL@794..828
+        NAME_REF@794..798
+          IDENT@794..798 "html"
+        TEMPLATE_START@798..799 "`"
+        TEMPLATE_FRAGMENT@799..809
+          TEMPLATE_TEXT@799..809 "<p title=\""
+        TEMPLATE_HOLE@809..819
+          HOLE_START@809..810 "{"
+          NAME_REF@810..818
+            IDENT@810..818 "nickname"
+          HOLE_END@818..819 "}"
+        TEMPLATE_FRAGMENT@819..827
+          TEMPLATE_TEXT@819..827 "\">ok</p>"
+        TEMPLATE_END@827..828 "`"
+    SEMICOLON@828..829 ";"
+  WHITESPACE@829..831 "\n\n"
+  BINDING_DECL@831..977
+    COMMENT@831..893 "// After a `?`, a hole is percent-encoded rather than escaped."
+    WHITESPACE@893..894 "\n"
+    CONSTANT_KW@894..902 "constant"
+    WHITESPACE@902..903 " "
+    IDENT_PAT@903..906
+      NAME@903..906
+        IDENT@903..906 "url"
+    WHITESPACE@906..907 " "
+    EQ@907..908 "="
+    WHITESPACE@908..909 " "
+    LAMBDA_EXPR@909..976
+      PARAM_LIST@909..924
+        L_PAREN@909..910 "("
+        PARAM@910..923
+          IDENT_PAT@910..915
+            NAME@910..915
+              IDENT@910..915 "query"
+          TYPE_ANNOTATION@915..923
+            COLON@915..916 ":"
+            WHITESPACE@916..917 " "
+            PATH_TYPE@917..923
+              NAME_REF@917..923
+                IDENT@917..923 "string"
+        R_PAREN@923..924 ")"
+      RET_TYPE@924..930
+        COLON@924..925 ":"
+        WHITESPACE@925..926 " "
+        PATH_TYPE@926..930
+          NAME_REF@926..930
+            IDENT@926..930 "Html"
+      WHITESPACE@930..931 " "
+      FAT_ARROW@931..933 "=>"
+      WHITESPACE@933..934 " "
+      TEMPLATE_LITERAL@934..976
+        NAME_REF@934..938
+          IDENT@934..938 "html"
+        TEMPLATE_START@938..939 "`"
+        TEMPLATE_FRAGMENT@939..958
+          TEMPLATE_TEXT@939..958 "<a href=\"/search?q="
+        TEMPLATE_HOLE@958..965
+          HOLE_START@958..959 "{"
+          NAME_REF@959..964
+            IDENT@959..964 "query"
+          HOLE_END@964..965 "}"
+        TEMPLATE_FRAGMENT@965..975
+          TEMPLATE_TEXT@965..975 "\">find</a>"
+        TEMPLATE_END@975..976 "`"
+    SEMICOLON@976..977 ";"
+  WHITESPACE@977..979 "\n\n"
+  BINDING_DECL@979..1202
+    COMMENT@979..1046 "// A hole that is a whole URL attribute has its scheme checked, and"
+    WHITESPACE@1046..1047 "\n"
+    COMMENT@1047..1116 "// anything but `http`, `https`, `mailto`, `tel` or a relative URL is"
+    WHITESPACE@1116..1117 "\n"
+    COMMENT@1117..1129 "// replaced."
+    WHITESPACE@1129..1130 "\n"
+    CONSTANT_KW@1130..1138 "constant"
+    WHITESPACE@1138..1139 " "
+    IDENT_PAT@1139..1146
+      NAME@1139..1146
+        IDENT@1139..1146 "blocked"
+    WHITESPACE@1146..1147 " "
+    EQ@1147..1148 "="
+    WHITESPACE@1148..1149 " "
+    LAMBDA_EXPR@1149..1201
+      PARAM_LIST@1149..1163
+        L_PAREN@1149..1150 "("
+        PARAM@1150..1162
+          IDENT_PAT@1150..1154
+            NAME@1150..1154
+              IDENT@1150..1154 "link"
+          TYPE_ANNOTATION@1154..1162
+            COLON@1154..1155 ":"
+            WHITESPACE@1155..1156 " "
+            PATH_TYPE@1156..1162
+              NAME_REF@1156..1162
+                IDENT@1156..1162 "string"
+        R_PAREN@1162..1163 ")"
+      RET_TYPE@1163..1169
+        COLON@1163..1164 ":"
+        WHITESPACE@1164..1165 " "
+        PATH_TYPE@1165..1169
+          NAME_REF@1165..1169
+            IDENT@1165..1169 "Html"
+      WHITESPACE@1169..1170 " "
+      FAT_ARROW@1170..1172 "=>"
+      WHITESPACE@1172..1173 " "
+      TEMPLATE_LITERAL@1173..1201
+        NAME_REF@1173..1177
+          IDENT@1173..1177 "html"
+        TEMPLATE_START@1177..1178 "`"
+        TEMPLATE_FRAGMENT@1178..1187
+          TEMPLATE_TEXT@1178..1187 "<a href=\""
+        TEMPLATE_HOLE@1187..1193
+          HOLE_START@1187..1188 "{"
+          NAME_REF@1188..1192
+            IDENT@1188..1192 "link"
+          HOLE_END@1192..1193 "}"
+        TEMPLATE_FRAGMENT@1193..1200
+          TEMPLATE_TEXT@1193..1200 "\">x</a>"
+        TEMPLATE_END@1200..1201 "`"
+    SEMICOLON@1201..1202 ";"
+  WHITESPACE@1202..1204 "\n\n"
+  BINDING_DECL@1204..1451
+    COMMENT@1204..1269 "// A `boolean` or `null` hole as a whole attribute value puts the"
+    WHITESPACE@1269..1270 "\n"
+    COMMENT@1270..1303 "// attribute in or leaves it out."
+    WHITESPACE@1303..1304 "\n"
+    CONSTANT_KW@1304..1312 "constant"
+    WHITESPACE@1312..1313 " "
+    IDENT_PAT@1313..1318
+      NAME@1313..1318
+        IDENT@1313..1318 "flags"
+    WHITESPACE@1318..1319 " "
+    EQ@1319..1320 "="
+    WHITESPACE@1320..1321 " "
+    LAMBDA_EXPR@1321..1450
+      PARAM_LIST@1321..1369
+        L_PAREN@1321..1322 "("
+        WHITESPACE@1322..1327 "\n    "
+        PARAM@1327..1343
+          IDENT_PAT@1327..1334
+            NAME@1327..1334
+              IDENT@1327..1334 "checked"
+          TYPE_ANNOTATION@1334..1343
+            COLON@1334..1335 ":"
+            WHITESPACE@1335..1336 " "
+            PATH_TYPE@1336..1343
+              NAME_REF@1336..1343
+                IDENT@1336..1343 "boolean"
+        COMMA@1343..1344 ","
+        WHITESPACE@1344..1349 "\n    "
+        PARAM@1349..1366
+          IDENT_PAT@1349..1357
+            NAME@1349..1357
+              IDENT@1349..1357 "disabled"
+          TYPE_ANNOTATION@1357..1366
+            COLON@1357..1358 ":"
+            WHITESPACE@1358..1359 " "
+            PATH_TYPE@1359..1366
+              NAME_REF@1359..1366
+                IDENT@1359..1366 "boolean"
+        COMMA@1366..1367 ","
+        WHITESPACE@1367..1368 "\n"
+        R_PAREN@1368..1369 ")"
+      RET_TYPE@1369..1375
+        COLON@1369..1370 ":"
+        WHITESPACE@1370..1371 " "
+        PATH_TYPE@1371..1375
+          NAME_REF@1371..1375
+            IDENT@1371..1375 "Html"
+      WHITESPACE@1375..1376 " "
+      FAT_ARROW@1376..1378 "=>"
+      WHITESPACE@1378..1379 " "
+      TEMPLATE_LITERAL@1379..1450
+        NAME_REF@1379..1383
+          IDENT@1379..1383 "html"
+        TEMPLATE_START@1383..1384 "`"
+        TEMPLATE_FRAGMENT@1384..1416
+          TEMPLATE_TEXT@1384..1416 "<input type=\"checkbox\" checked=\""
+        TEMPLATE_HOLE@1416..1425
+          HOLE_START@1416..1417 "{"
+          NAME_REF@1417..1424
+            IDENT@1417..1424 "checked"
+          HOLE_END@1424..1425 "}"
+        TEMPLATE_FRAGMENT@1425..1437
+          TEMPLATE_TEXT@1425..1437 "\" disabled=\""
+        TEMPLATE_HOLE@1437..1447
+          HOLE_START@1437..1438 "{"
+          NAME_REF@1438..1446
+            IDENT@1438..1446 "disabled"
+          HOLE_END@1446..1447 "}"
+        TEMPLATE_FRAGMENT@1447..1449
+          TEMPLATE_TEXT@1447..1449 "\">"
+        TEMPLATE_END@1449..1450 "`"
+    SEMICOLON@1450..1451 ";"
+  WHITESPACE@1451..1453 "\n\n"
+  BINDING_DECL@1453..1691
+    COMMENT@1453..1521 "// There are no components: a reusable piece is a function returning"
+    WHITESPACE@1521..1522 "\n"
+    COMMENT@1522..1592 "// `Html`, called in a hole, where it goes in as markup rather than as"
+    WHITESPACE@1592..1593 "\n"
+    COMMENT@1593..1609 "// escaped text."
+    WHITESPACE@1609..1610 "\n"
+    CONSTANT_KW@1610..1618 "constant"
+    WHITESPACE@1618..1619 " "
+    IDENT_PAT@1619..1624
+      NAME@1619..1624
+        IDENT@1619..1624 "badge"
+    WHITESPACE@1624..1625 " "
+    EQ@1625..1626 "="
+    WHITESPACE@1626..1627 " "
+    LAMBDA_EXPR@1627..1690
+      PARAM_LIST@1627..1641
+        L_PAREN@1627..1628 "("
+        PARAM@1628..1640
+          IDENT_PAT@1628..1632
+            NAME@1628..1632
+              IDENT@1628..1632 "name"
+          TYPE_ANNOTATION@1632..1640
+            COLON@1632..1633 ":"
+            WHITESPACE@1633..1634 " "
+            PATH_TYPE@1634..1640
+              NAME_REF@1634..1640
+                IDENT@1634..1640 "string"
+        R_PAREN@1640..1641 ")"
+      RET_TYPE@1641..1647
+        COLON@1641..1642 ":"
+        WHITESPACE@1642..1643 " "
+        PATH_TYPE@1643..1647
+          NAME_REF@1643..1647
+            IDENT@1643..1647 "Html"
+      WHITESPACE@1647..1648 " "
+      FAT_ARROW@1648..1650 "=>"
+      WHITESPACE@1650..1651 " "
+      TEMPLATE_LITERAL@1651..1690
+        NAME_REF@1651..1655
+          IDENT@1651..1655 "html"
+        TEMPLATE_START@1655..1656 "`"
+        TEMPLATE_FRAGMENT@1656..1676
+          TEMPLATE_TEXT@1656..1676 "<span class=\"badge\">"
+        TEMPLATE_HOLE@1676..1682
+          HOLE_START@1676..1677 "{"
+          NAME_REF@1677..1681
+            IDENT@1677..1681 "name"
+          HOLE_END@1681..1682 "}"
+        TEMPLATE_FRAGMENT@1682..1689
+          TEMPLATE_TEXT@1682..1689 "</span>"
+        TEMPLATE_END@1689..1690 "`"
+    SEMICOLON@1690..1691 ";"
+  WHITESPACE@1691..1693 "\n\n"
+  BINDING_DECL@1693..1810
+    CONSTANT_KW@1693..1701 "constant"
+    WHITESPACE@1701..1702 " "
+    IDENT_PAT@1702..1706
+      NAME@1702..1706
+        IDENT@1702..1706 "list"
+    WHITESPACE@1706..1707 " "
+    EQ@1707..1708 "="
+    WHITESPACE@1708..1709 " "
+    LAMBDA_EXPR@1709..1809
+      PARAM_LIST@1709..1733
+        L_PAREN@1709..1710 "("
+        WHITESPACE@1710..1715 "\n    "
+        PARAM@1715..1730
+          IDENT_PAT@1715..1720
+            NAME@1715..1720
+              IDENT@1715..1720 "names"
+          TYPE_ANNOTATION@1720..1730
+            COLON@1720..1721 ":"
+            WHITESPACE@1721..1722 " "
+            ARRAY_TYPE@1722..1730
+              PATH_TYPE@1722..1728
+                NAME_REF@1722..1728
+                  IDENT@1722..1728 "string"
+              L_BRACK@1728..1729 "["
+              R_BRACK@1729..1730 "]"
+        COMMA@1730..1731 ","
+        WHITESPACE@1731..1732 "\n"
+        R_PAREN@1732..1733 ")"
+      RET_TYPE@1733..1739
+        COLON@1733..1734 ":"
+        WHITESPACE@1734..1735 " "
+        PATH_TYPE@1735..1739
+          NAME_REF@1735..1739
+            IDENT@1735..1739 "Html"
+      WHITESPACE@1739..1740 " "
+      FAT_ARROW@1740..1742 "=>"
+      WHITESPACE@1742..1743 " "
+      TEMPLATE_LITERAL@1743..1809
+        NAME_REF@1743..1747
+          IDENT@1743..1747 "html"
+        TEMPLATE_START@1747..1748 "`"
+        TEMPLATE_FRAGMENT@1748..1752
+          TEMPLATE_TEXT@1748..1752 "<ul>"
+        TEMPLATE_HOLE@1752..1803
+          HOLE_START@1752..1753 "{"
+          CALL_EXPR@1753..1802
+            FIELD_EXPR@1753..1762
+              NAME_REF@1753..1758
+                IDENT@1753..1758 "names"
+              DOT@1758..1759 "."
+              NAME_REF@1759..1762
+                IDENT@1759..1762 "map"
+            ARG_LIST@1762..1802
+              L_PAREN@1762..1763 "("
+              LAMBDA_EXPR@1763..1801
+                PARAM_LIST@1763..1769
+                  L_PAREN@1763..1764 "("
+                  PARAM@1764..1768
+                    IDENT_PAT@1764..1768
+                      NAME@1764..1768
+                        IDENT@1764..1768 "name"
+                  R_PAREN@1768..1769 ")"
+                WHITESPACE@1769..1770 " "
+                FAT_ARROW@1770..1772 "=>"
+                WHITESPACE@1772..1773 " "
+                TEMPLATE_LITERAL@1773..1801
+                  NAME_REF@1773..1777
+                    IDENT@1773..1777 "html"
+                  TEMPLATE_START@1777..1778 "`"
+                  TEMPLATE_FRAGMENT@1778..1782
+                    TEMPLATE_TEXT@1778..1782 "<li>"
+                  TEMPLATE_HOLE@1782..1795
+                    HOLE_START@1782..1783 "{"
+                    CALL_EXPR@1783..1794
+                      NAME_REF@1783..1788
+                        IDENT@1783..1788 "badge"
+                      ARG_LIST@1788..1794
+                        L_PAREN@1788..1789 "("
+                        NAME_REF@1789..1793
+                          IDENT@1789..1793 "name"
+                        R_PAREN@1793..1794 ")"
+                    HOLE_END@1794..1795 "}"
+                  TEMPLATE_FRAGMENT@1795..1800
+                    TEMPLATE_TEXT@1795..1800 "</li>"
+                  TEMPLATE_END@1800..1801 "`"
+              R_PAREN@1801..1802 ")"
+          HOLE_END@1802..1803 "}"
+        TEMPLATE_FRAGMENT@1803..1808
+          TEMPLATE_TEXT@1803..1808 "</ul>"
+        TEMPLATE_END@1808..1809 "`"
+    SEMICOLON@1809..1810 ";"
+  WHITESPACE@1810..1812 "\n\n"
+  BINDING_DECL@1812..1987
+    COMMENT@1812..1883 "// A placeholder in element text also takes `Html`, with the same rules"
+    WHITESPACE@1883..1884 "\n"
+    COMMENT@1884..1915 "// as a hole in the same place."
+    WHITESPACE@1915..1916 "\n"
+    CONSTANT_KW@1916..1924 "constant"
+    WHITESPACE@1924..1925 " "
+    IDENT_PAT@1925..1929
+      NAME@1925..1929
+        IDENT@1925..1929 "page"
+    WHITESPACE@1929..1930 " "
+    EQ@1930..1931 "="
+    WHITESPACE@1931..1932 " "
+    LAMBDA_EXPR@1932..1986
+      PARAM_LIST@1932..1934
+        L_PAREN@1932..1933 "("
+        R_PAREN@1933..1934 ")"
+      RET_TYPE@1934..1956
+        COLON@1934..1935 ":"
+        WHITESPACE@1935..1936 " "
+        PATH_TYPE@1936..1956
+          NAME_REF@1936..1940
+            IDENT@1936..1940 "Html"
+          GENERIC_ARG_LIST@1940..1956
+            LT@1940..1941 "<"
+            RECORD_TYPE@1941..1955
+              L_CURLY@1941..1942 "{"
+              WHITESPACE@1942..1943 " "
+              RECORD_TYPE_FIELD@1943..1953
+                NAME@1943..1947
+                  IDENT@1943..1947 "body"
+                TYPE_ANNOTATION@1947..1953
+                  COLON@1947..1948 ":"
+                  WHITESPACE@1948..1949 " "
+                  PATH_TYPE@1949..1953
+                    NAME_REF@1949..1953
+                      IDENT@1949..1953 "Html"
+              WHITESPACE@1953..1954 " "
+              R_CURLY@1954..1955 "}"
+            GT@1955..1956 ">"
+      WHITESPACE@1956..1957 " "
+      FAT_ARROW@1957..1959 "=>"
+      WHITESPACE@1959..1960 " "
+      TEMPLATE_LITERAL@1960..1986
+        NAME_REF@1960..1964
+          IDENT@1960..1964 "html"
+        TEMPLATE_START@1964..1965 "`"
+        TEMPLATE_FRAGMENT@1965..1971
+          TEMPLATE_TEXT@1965..1971 "<main>"
+        TEMPLATE_PLACEHOLDER@1971..1978
+          PLACEHOLDER@1971..1978 "{$body}"
+        TEMPLATE_FRAGMENT@1978..1985
+          TEMPLATE_TEXT@1978..1985 "</main>"
+        TEMPLATE_END@1985..1986 "`"
+    SEMICOLON@1986..1987 ";"
+  WHITESPACE@1987..1989 "\n\n"
+  BINDING_DECL@1989..2419
+    EXPORT_KW@1989..1995 "export"
+    WHITESPACE@1995..1996 " "
+    CONSTANT_KW@1996..2004 "constant"
+    WHITESPACE@2004..2005 " "
+    IDENT_PAT@2005..2009
+      NAME@2005..2009
+        IDENT@2005..2009 "main"
+    WHITESPACE@2009..2010 " "
+    EQ@2010..2011 "="
+    WHITESPACE@2011..2012 " "
+    LAMBDA_EXPR@2012..2418
+      PARAM_LIST@2012..2014
+        L_PAREN@2012..2013 "("
+        R_PAREN@2013..2014 ")"
+      RET_TYPE@2014..2143
+        COLON@2014..2015 ":"
+        WHITESPACE@2015..2016 " "
+        RECORD_TYPE@2016..2143
+          L_CURLY@2016..2017 "{"
+          WHITESPACE@2017..2022 "\n    "
+          RECORD_TYPE_FIELD@2022..2032
+            NAME@2022..2026
+              IDENT@2022..2026 "text"
+            TYPE_ANNOTATION@2026..2032
+              COLON@2026..2027 ":"
+              WHITESPACE@2027..2028 " "
+              PATH_TYPE@2028..2032
+                NAME_REF@2028..2032
+                  IDENT@2028..2032 "Html"
+          COMMA@2032..2033 ","
+          WHITESPACE@2033..2038 "\n    "
+          RECORD_TYPE_FIELD@2038..2053
+            NAME@2038..2047
+              IDENT@2038..2047 "attribute"
+            TYPE_ANNOTATION@2047..2053
+              COLON@2047..2048 ":"
+              WHITESPACE@2048..2049 " "
+              PATH_TYPE@2049..2053
+                NAME_REF@2049..2053
+                  IDENT@2049..2053 "Html"
+          COMMA@2053..2054 ","
+          WHITESPACE@2054..2059 "\n    "
+          RECORD_TYPE_FIELD@2059..2068
+            NAME@2059..2062
+              IDENT@2059..2062 "url"
+            TYPE_ANNOTATION@2062..2068
+              COLON@2062..2063 ":"
+              WHITESPACE@2063..2064 " "
+              PATH_TYPE@2064..2068
+                NAME_REF@2064..2068
+                  IDENT@2064..2068 "Html"
+          COMMA@2068..2069 ","
+          WHITESPACE@2069..2074 "\n    "
+          RECORD_TYPE_FIELD@2074..2087
+            NAME@2074..2081
+              IDENT@2074..2081 "blocked"
+            TYPE_ANNOTATION@2081..2087
+              COLON@2081..2082 ":"
+              WHITESPACE@2082..2083 " "
+              PATH_TYPE@2083..2087
+                NAME_REF@2083..2087
+                  IDENT@2083..2087 "Html"
+          COMMA@2087..2088 ","
+          WHITESPACE@2088..2093 "\n    "
+          RECORD_TYPE_FIELD@2093..2104
+            NAME@2093..2098
+              IDENT@2093..2098 "flags"
+            TYPE_ANNOTATION@2098..2104
+              COLON@2098..2099 ":"
+              WHITESPACE@2099..2100 " "
+              PATH_TYPE@2100..2104
+                NAME_REF@2100..2104
+                  IDENT@2100..2104 "Html"
+          COMMA@2104..2105 ","
+          WHITESPACE@2105..2110 "\n    "
+          RECORD_TYPE_FIELD@2110..2120
+            NAME@2110..2114
+              IDENT@2110..2114 "list"
+            TYPE_ANNOTATION@2114..2120
+              COLON@2114..2115 ":"
+              WHITESPACE@2115..2116 " "
+              PATH_TYPE@2116..2120
+                NAME_REF@2116..2120
+                  IDENT@2116..2120 "Html"
+          COMMA@2120..2121 ","
+          WHITESPACE@2121..2126 "\n    "
+          RECORD_TYPE_FIELD@2126..2140
+            NAME@2126..2134
+              IDENT@2126..2134 "rendered"
+            TYPE_ANNOTATION@2134..2140
+              COLON@2134..2135 ":"
+              WHITESPACE@2135..2136 " "
+              PATH_TYPE@2136..2140
+                NAME_REF@2136..2140
+                  IDENT@2136..2140 "Html"
+          COMMA@2140..2141 ","
+          WHITESPACE@2141..2142 "\n"
+          R_CURLY@2142..2143 "}"
+      WHITESPACE@2143..2144 " "
+      FAT_ARROW@2144..2146 "=>"
+      WHITESPACE@2146..2147 " "
+      PAREN_EXPR@2147..2418
+        L_PAREN@2147..2148 "("
+        OBJECT_EXPR@2148..2417
+          L_CURLY@2148..2149 "{"
+          WHITESPACE@2149..2154 "\n    "
+          OBJECT_FIELD@2154..2184
+            NAME_REF@2154..2158
+              IDENT@2154..2158 "text"
+            COLON@2158..2159 ":"
+            WHITESPACE@2159..2160 " "
+            CALL_EXPR@2160..2184
+              NAME_REF@2160..2164
+                IDENT@2160..2164 "text"
+              ARG_LIST@2164..2184
+                L_PAREN@2164..2165 "("
+                LITERAL@2165..2183
+                  STRING@2165..2183 "'Ada & <Lovelace>'"
+                R_PAREN@2183..2184 ")"
+          COMMA@2184..2185 ","
+          WHITESPACE@2185..2190 "\n    "
+          OBJECT_FIELD@2190..2221
+            NAME_REF@2190..2199
+              IDENT@2190..2199 "attribute"
+            COLON@2199..2200 ":"
+            WHITESPACE@2200..2201 " "
+            CALL_EXPR@2201..2221
+              NAME_REF@2201..2210
+                IDENT@2201..2210 "attribute"
+              ARG_LIST@2210..2221
+                L_PAREN@2210..2211 "("
+                LITERAL@2211..2220
+                  STRING@2211..2220 "'\"Grace\"'"
+                R_PAREN@2220..2221 ")"
+          COMMA@2221..2222 ","
+          WHITESPACE@2222..2227 "\n    "
+          OBJECT_FIELD@2227..2244
+            NAME_REF@2227..2230
+              IDENT@2227..2230 "url"
+            COLON@2230..2231 ":"
+            WHITESPACE@2231..2232 " "
+            CALL_EXPR@2232..2244
+              NAME_REF@2232..2235
+                IDENT@2232..2235 "url"
+              ARG_LIST@2235..2244
+                L_PAREN@2235..2236 "("
+                LITERAL@2236..2243
+                  STRING@2236..2243 "'a b&c'"
+                R_PAREN@2243..2244 ")"
+          COMMA@2244..2245 ","
+          WHITESPACE@2245..2250 "\n    "
+          OBJECT_FIELD@2250..2289
+            NAME_REF@2250..2257
+              IDENT@2250..2257 "blocked"
+            COLON@2257..2258 ":"
+            WHITESPACE@2258..2259 " "
+            CALL_EXPR@2259..2289
+              NAME_REF@2259..2266
+                IDENT@2259..2266 "blocked"
+              ARG_LIST@2266..2289
+                L_PAREN@2266..2267 "("
+                LITERAL@2267..2288
+                  STRING@2267..2288 "'javascript:alert(1)'"
+                R_PAREN@2288..2289 ")"
+          COMMA@2289..2290 ","
+          WHITESPACE@2290..2295 "\n    "
+          OBJECT_FIELD@2295..2320
+            NAME_REF@2295..2300
+              IDENT@2295..2300 "flags"
+            COLON@2300..2301 ":"
+            WHITESPACE@2301..2302 " "
+            CALL_EXPR@2302..2320
+              NAME_REF@2302..2307
+                IDENT@2302..2307 "flags"
+              ARG_LIST@2307..2320
+                L_PAREN@2307..2308 "("
+                LITERAL@2308..2312
+                  TRUE_KW@2308..2312 "true"
+                COMMA@2312..2313 ","
+                WHITESPACE@2313..2314 " "
+                LITERAL@2314..2319
+                  FALSE_KW@2314..2319 "false"
+                R_PAREN@2319..2320 ")"
+          COMMA@2320..2321 ","
+          WHITESPACE@2321..2326 "\n    "
+          OBJECT_FIELD@2326..2358
+            NAME_REF@2326..2330
+              IDENT@2326..2330 "list"
+            COLON@2330..2331 ":"
+            WHITESPACE@2331..2332 " "
+            CALL_EXPR@2332..2358
+              NAME_REF@2332..2336
+                IDENT@2332..2336 "list"
+              ARG_LIST@2336..2358
+                L_PAREN@2336..2337 "("
+                ARRAY_EXPR@2337..2357
+                  L_BRACK@2337..2338 "["
+                  LITERAL@2338..2356
+                    STRING@2338..2356 "'Ada & <Lovelace>'"
+                  R_BRACK@2356..2357 "]"
+                R_PAREN@2357..2358 ")"
+          COMMA@2358..2359 ","
+          WHITESPACE@2359..2364 "\n    "
+          OBJECT_FIELD@2364..2414
+            NAME_REF@2364..2372
+              IDENT@2364..2372 "rendered"
+            COLON@2372..2373 ":"
+            WHITESPACE@2373..2374 " "
+            CALL_EXPR@2374..2414
+              FIELD_EXPR@2374..2387
+                CALL_EXPR@2374..2380
+                  NAME_REF@2374..2378
+                    IDENT@2374..2378 "page"
+                  ARG_LIST@2378..2380
+                    L_PAREN@2378..2379 "("
+                    R_PAREN@2379..2380 ")"
+                DOT@2380..2381 "."
+                NAME_REF@2381..2387
+                  IDENT@2381..2387 "render"
+              ARG_LIST@2387..2414
+                L_PAREN@2387..2388 "("
+                OBJECT_EXPR@2388..2413
+                  L_CURLY@2388..2389 "{"
+                  WHITESPACE@2389..2390 " "
+                  OBJECT_FIELD@2390..2411
+                    NAME_REF@2390..2394
+                      IDENT@2390..2394 "body"
+                    COLON@2394..2395 ":"
+                    WHITESPACE@2395..2396 " "
+                    TEMPLATE_LITERAL@2396..2411
+                      NAME_REF@2396..2400
+                        IDENT@2396..2400 "html"
+                      TEMPLATE_START@2400..2401 "`"
+                      TEMPLATE_FRAGMENT@2401..2410
+                        TEMPLATE_TEXT@2401..2410 "<p>hi</p>"
+                      TEMPLATE_END@2410..2411 "`"
+                  WHITESPACE@2411..2412 " "
+                  R_CURLY@2412..2413 "}"
+                R_PAREN@2413..2414 ")"
+          COMMA@2414..2415 ","
+          WHITESPACE@2415..2416 "\n"
+          R_CURLY@2416..2417 "}"
+        R_PAREN@2417..2418 ")"
+    SEMICOLON@2418..2419 ";"
+  WHITESPACE@2419..2420 "\n"

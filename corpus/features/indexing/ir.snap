@@ -81,7 +81,45 @@ fn f110 safe(rows%0: string[][] | null): string {
     }, "none")
 }
 
-fn f111 main(): { byKey: string, lenient: string, precise: string, safe: string, written: string } {
+fn f111 nested(): string {
+    let mutable teams%0: Team[] = [Team { "red", ["Ada", "Bo"]: string[] }]: Team[]
+    let before%1: Team[] = teams%0
+    teams%0[0: integer].members#1[1: integer] = "Cy"
+    teams%0[0: integer].name#0 = "blue"
+    return add(add(add(add(or_else({
+        let value%3: Team | null = {
+            let entry%2: Result<Team, IndexOutOfRange> = get(teams%0, 0: integer)
+            if(is_failure(entry%2), coerce(null to Team | null), coerce(unwrap_ok(entry%2) to Team | null))
+        }
+        if(test(value%3 is null), coerce(null to string | null), coerce(downcast(value%3 to Team).name#0 to string | null))
+    }, "?"), ":"), or_else({
+        let value%6: string[] | null = {
+            let value%5: Team | null = {
+                let entry%4: Result<Team, IndexOutOfRange> = get(teams%0, 0: integer)
+                if(is_failure(entry%4), coerce(null to Team | null), coerce(unwrap_ok(entry%4) to Team | null))
+            }
+            if(test(value%5 is null), coerce(null to string[] | null), coerce(downcast(value%5 to Team).members#1 to string[] | null))
+        }
+        if(test(value%6 is null), coerce(null to string | null), {
+            let entry%7: Result<string, IndexOutOfRange> = get(downcast(value%6 to string[]), 1: integer)
+            if(is_failure(entry%7), coerce(null to string | null), coerce(unwrap_ok(entry%7) to string | null))
+        })
+    }, "?")), "/"), or_else({
+        let value%10: string[] | null = {
+            let value%9: Team | null = {
+                let entry%8: Result<Team, IndexOutOfRange> = get(before%1, 0: integer)
+                if(is_failure(entry%8), coerce(null to Team | null), coerce(unwrap_ok(entry%8) to Team | null))
+            }
+            if(test(value%9 is null), coerce(null to string[] | null), coerce(downcast(value%9 to Team).members#1 to string[] | null))
+        }
+        if(test(value%10 is null), coerce(null to string | null), {
+            let entry%11: Result<string, IndexOutOfRange> = get(downcast(value%10 to string[]), 1: integer)
+            if(is_failure(entry%11), coerce(null to string | null), coerce(unwrap_ok(entry%11) to string | null))
+        })
+    }, "?"))
+}
+
+fn f112 main(): { byKey: string, lenient: string, nested: string, precise: string, safe: string, written: string } {
     let prices%0: Map<string, decimal> = map_from_record(record { 1.20: decimal })
-    return record { call f108(Settings { "dark", "en" }), call f106(["a", "b"]: string[], prices%0), call f107(["a"]: string[], prices%0), add(add(call f110(coerce([["x", "y"]: string[]]: string[][] to string[][] | null)), "/"), call f110(coerce(null to string[][] | null))), call f109() }
+    return record { call f108(Settings { "dark", "en" }), call f106(["a", "b"]: string[], prices%0), call f111(), call f107(["a"]: string[], prices%0), add(add(call f110(coerce([["x", "y"]: string[]]: string[][] to string[][] | null)), "/"), call f110(coerce(null to string[][] | null))), call f109() }
 }

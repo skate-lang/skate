@@ -26,6 +26,10 @@ fn f111 negated(flag%0: boolean): string {
     return add(add(add(add(to_text(equal(flag%0, false)), "/"), to_text(equal(equal(flag%0, false), false))), "/"), to_text(and(equal(flag%0, false), true)))
 }
 
-fn f112 main(): { decimals: string, floats: string, integers: string, negated: string, strings: string, widths: string } {
-    return record { call f108(10.50: decimal, 0.25: decimal), call f107(7.5: float, 2.0: float), call f106(2: integer, 9: integer), call f111(false), call f110("apple", "banana"), call f109(200: u8, 7: u8) }
+fn f112 equality(a%0: Point, b%1: Point, name%2: string, other%3: string): string {
+    return add(add(add(add(add(add(to_text(equal(a%0, b%1)), "/"), to_text(not_equal(a%0, b%1))), "/"), to_text(equal(a%0.x#0, b%1.x#0))), "/"), to_text(not_equal(name%2, other%3)))
+}
+
+fn f113 main(): { decimals: string, equality: string, floats: string, integers: string, negated: string, strings: string, widths: string } {
+    return record { call f108(10.50: decimal, 0.25: decimal), call f112(Point { 1: integer, 2: integer }, Point { 1: integer, 3: integer }, "apple", "banana"), call f107(7.5: float, 2.0: float), call f106(2: integer, 9: integer), call f111(false), call f110("apple", "banana"), call f109(200: u8, 7: u8) }
 }

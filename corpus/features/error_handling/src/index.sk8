@@ -1,0 +1,81 @@
+// feature: `fail`, `try`, `??` and `.catch` on a `Result`, and an error union across two error types
+// describes: "Errors"
+// expect: { caught: 'recovered: no user 9', fallback: 'anonymous/Ada', handled: 'unavailable', passedOn: 'no user 9', stopped: 'not a number: x', tried: '2/4' }
+
+import @skate.errors [InvalidNumber];
+
+type NotFound extends Error = { id: integer };
+
+export constant message = (self: NotFound): string => `no user {self.id}`;
+
+type Unavailable extends Error = { service: string };
+
+export constant message = (self: Unavailable): string => `the {self.service} service is away`;
+
+// `fail e` is short for `return failure(e)`, and `skate fmt` writes the
+// short form.
+constant find = (id: integer): Result<string, NotFound> => {
+    fail NotFound({ id: id }) if (id > 1);
+    return ok('Ada');
+};
+
+// `try` passes a failure on to the caller, so its errors have to fit
+// the caller's error union.
+constant load = (id: integer): Result<string, NotFound> => {
+    constant name = try find(id);
+    return ok(`{name}`);
+};
+
+// A union of two concrete error types, where `??` replaces one failure
+// with another.
+constant fetch = (id: integer): Result<string, NotFound | Unavailable> => {
+    constant name = load(id) ?? fail Unavailable({ service: 'user' });
+    return ok(name);
+};
+
+// `.catch` returns `ok(…)` to recover, and the result has no failure
+// left: `Result<T, never>` is just `T`.
+constant recovered = (
+    id: integer,
+): string => load(id).catch((error) => ok(`recovered: {error.message()}`));
+
+// `??` on a value that may be `null` takes the right side as a value;
+// on a `Result` only control flow is allowed, which is why the one
+// above is `?? fail`.
+constant nameOr = (name: string | null): string => name ?? 'anonymous';
+
+// `tryMap` stops at the first failure and gives it to the caller.
+constant halves = (texts: string[]): Result<string, InvalidNumber> => {
+    constant numbers = try texts.tryMap((text) => text.toInteger());
+    return ok(numbers.map((number) => `{number}`).join('/'));
+};
+
+export constant main = (): {
+    passedOn: string,
+    handled: string,
+    caught: string,
+    fallback: string,
+    tried: string,
+    stopped: string,
+} => {
+    mutable passedOn = 'none';
+    if (load(9) is error: NotFound) {
+        passedOn = error.message();
+    }
+    mutable handled = 'none';
+    if (fetch(9) is Unavailable) {
+        handled = 'unavailable';
+    }
+    mutable stopped = 'none';
+    if (halves(['2', 'x']) is InvalidNumber) {
+        stopped = 'not a number: x';
+    }
+    return {
+        passedOn: passedOn,
+        handled: handled,
+        caught: recovered(9),
+        fallback: `{nameOr(null)}/{nameOr('Ada')}`,
+        tried: halves(['2', '4']) ?? panic('both parse'),
+        stopped: stopped,
+    };
+};

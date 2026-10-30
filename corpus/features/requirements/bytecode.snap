@@ -1,0 +1,114 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a type's `self`-function requirements, provided by its subtypes and dispatched through the abstract type"
+---
+fn f106 label (src/index.sk8) params=1 captures=0 frame=2
+    ; r0=self
+    0  LoadConst r1, "circle"               ; 15:51
+    1  Return r1
+
+fn f107 area (src/index.sk8) params=1 captures=0 frame=6
+    ; r0=self
+    0  GetField r3, r0, .radius, #0         ; 17:51
+    1  GetField r4, r0, .radius, #0         ; 17:65
+    2  MulS64 r2, r3, r4                    ; 17:51
+    3  LoadInt r5, 3                        ; 17:79
+    4  MulS64 r1, r2, r5                    ; 17:51
+    5  Return r1
+
+fn f108 label (src/index.sk8) params=1 captures=0 frame=2
+    ; r0=self
+    0  LoadConst r1, "square"               ; 19:51
+    1  Return r1
+
+fn f109 area (src/index.sk8) params=1 captures=0 frame=4
+    ; r0=self
+    0  GetField r2, r0, .side, #0           ; 21:51
+    1  GetField r3, r0, .side, #0           ; 21:63
+    2  MulS64 r1, r2, r3                    ; 21:51
+    3  Return r1
+
+fn f110 describe (src/index.sk8) params=1 captures=0 frame=9
+    ; r0=shape
+    0  Copy r4, r0                          ; 28:49
+    1  CallRequired r4, required label, 1
+    2  Move r3, r4
+    3  LoadConst r5, ":"                    ; 28:47
+    4  ConcatStr r2, r3, r5
+    5  Move r8, r0                          ; 28:65
+    6  CallRequired r8, required area, 1
+    7  Move r7, r8
+    8  ToText r6, r7, s64
+    9  ConcatStr r1, r2, r6                 ; 28:47
+   10  Return r1
+
+fn f111 widest (src/index.sk8) params=1 captures=0 frame=10
+    ; r0=shapes r1=best r2=area r3=items r4=index r5=shape
+    0  LoadConst r1, "none"                 ; 31:20
+    1  LoadInt r2, 0                        ; 32:20
+    2  Move r3, r0                          ; 33:28
+    3  LoadInt r4, 0                        ; 33:5
+    4  ArrayLen r7, r3
+    5  CmpS64 r6, r4, r7, >=
+    6  JumpIfTrue r6, -> 22
+    7  ArrayElement r5, r3, r4
+    8  LoadInt r6, 1
+    9  AddS64 r4, r4, r6
+   10  Copy r8, r5                          ; 34:13
+   11  CallRequired r8, required area, 1
+   12  Move r7, r8
+   13  CmpS64 r6, r7, r2, >
+   14  JumpIfFalse r6, -> 21
+   15  Copy r9, r5                          ; 35:20
+   16  CallRequired r9, required area, 1
+   17  Move r2, r9
+   18  Move r9, r5                          ; 36:20
+   19  CallRequired r9, required label, 1
+   20  Move r1, r9
+   21  Jump -> 4
+   22  Move r6, r1                          ; 39:12
+   23  Return r6
+
+fn f112 name (src/index.sk8) params=1 captures=0 frame=2
+    ; r0=self
+    0  GetField r1, r0, .first, #0          ; 46:50
+    1  Return r1
+
+fn f113 main (src/index.sk8) params=0 captures=0 frame=14
+    ; r0=shapes r1=described r2=items r3=index r4=shape r5=person
+    0  LoadInt r8, 2                        ; 49:50
+    1  MakeRecord r6, Circle, r8            ; 49:40
+    2  LoadInt r9, 3                        ; 49:71
+    3  MakeRecord r7, Square, r9            ; 49:63
+    4  MakeArray r0, r6, 2                  ; 49:32
+    5  MakeArray r1, r6, 0                  ; 50:35
+    6  Copy r2, r0                          ; 51:28
+    7  LoadInt r3, 0                        ; 51:5
+    8  ArrayLen r7, r2
+    9  CmpS64 r6, r3, r7, >=
+   10  JumpIfTrue r6, -> 22
+   11  ArrayElement r4, r2, r3
+   12  LoadInt r6, 1
+   13  AddS64 r3, r3, r6
+   14  Move r9, r4                          ; 52:33
+   15  Call r9, f110 describe               ; 52:24
+   16  Move r8, r9
+   17  Move r7, r1                          ; 52:9
+   18  Call r7, f14 push
+   19  Move r1, r8
+   20  Move r6, r7
+   21  Jump -> 8
+   22  LoadConst r6, "Ada"                  ; 54:46
+   23  MakeRecord r5, Person, r6            ; 54:37
+   24  Move r10, r5                         ; 55:74
+   25  CallRequired r10, required name, 1
+   26  Move r7, r10
+   27  Move r11, r1                         ; 55:22
+   28  LoadConst r12, "/"                   ; 55:37
+   29  Call r11, f12 join                   ; 55:22
+   30  Move r8, r11
+   31  Move r13, r0                         ; 55:58
+   32  Call r13, f111 widest                ; 55:51
+   33  Move r9, r13
+   34  MakeRecord r6, { named: string, shapes: string, widest: string }, r7 ; 55:12
+   35  Return r6

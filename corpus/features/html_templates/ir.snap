@@ -1,0 +1,46 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`html` templates, where a hole is escaped, encoded or dropped according to where it sits"
+---
+fn f106 text(name%0: string): Html {
+    return add(add("<p>", escape(name%0 @text)), "</p>")
+}
+
+fn f107 attribute(nickname%0: string): Html {
+    return add(add("<p", escape(nickname%0 @attribute whole " title")), ">ok</p>")
+}
+
+fn f108 url(query%0: string): Html {
+    return add(add("<a href=\"/search?q=", escape(query%0 @url_query)), "\">find</a>")
+}
+
+fn f109 blocked(link%0: string): Html {
+    return add(add("<a", escape(link%0 @url whole " href")), ">x</a>")
+}
+
+fn f110 flags(checked%0: boolean, disabled%1: boolean): Html {
+    return add(add(add("<input type=\"checkbox\"", escape(checked%0 @attribute whole " checked")), escape(disabled%1 @attribute whole " disabled")), ">")
+}
+
+fn f111 badge(name%0: string): Html {
+    return add(add("<span class=\"badge\">", escape(name%0 @text)), "</span>")
+}
+
+fn f112 list(names%0: string[]): Html {
+    return add(add("<ul>", template_join(call f1(names%0, coerce(closure f117 [] to (item: string) => Html)), "")), "</ul>")
+}
+
+fn f113 page(): Html<{ body: Html }> {
+    return coerce(template("<main>", $body @text, "</main>") to Html<{ body: Html }>)
+}
+
+fn f114 main(): { attribute: Html, blocked: Html, flags: Html, list: Html, rendered: Html, text: Html, url: Html } {
+    return record { call f107("\"Grace\""), call f109("javascript:alert(1)"), call f110(true, false), call f112(["Ada & <Lovelace>"]: string[]), {
+        let values%0: { body: Html } = record { "<p>hi</p>" }
+        render(call f113(), body: markup values%0.body#0)
+    }, call f106("Ada & <Lovelace>"), call f108("a b&c") }
+}
+
+fn f117 list#1(name%0: string): Html {
+    return add(add("<li>", call f111(name%0)), "</li>")
+}

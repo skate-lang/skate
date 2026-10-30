@@ -168,41 +168,145 @@ fn f110 safe (src/index.sk8) params=1 captures=0 frame=15
    27  LoadConst r5, "none"                 ; 54:72
    28  Return r5
 
-fn f111 main (src/index.sk8) params=0 captures=0 frame=27
+fn f111 nested (src/index.sk8) params=0 captures=0 frame=44
+    ; r0=teams r1=before r2=entry r3=value r4=entry r5=value r6=value r7=entry r8=entry r9=value r10=value r11=entry
+    0  LoadConst r13, "red"                 ; 63:35
+    1  LoadConst r15, "Ada"                 ; 63:52
+    2  LoadConst r16, "Bo"                  ; 63:59
+    3  MakeArray r14, r15, 2                ; 63:51
+    4  MakeRecord r12, Team, r13            ; 63:27
+    5  MakeArray r0, r12, 1                 ; 63:21
+    6  Copy r1, r0                          ; 64:23
+    7  LoadInt r12, 0                       ; 65:11
+    8  LoadInt r13, 1                       ; 65:22
+    9  LoadConst r14, "Cy"                  ; 65:27
+   10  IndexTake r15, r0, r12
+   11  TakeField r16, r15, .members, #1
+   12  IndexSet r16, r13, r14
+   13  SetField r15, .members, #1, r16
+   14  IndexSet r0, r12, r15
+   15  LoadInt r12, 0                       ; 66:11
+   16  LoadConst r13, "blue"                ; 66:21
+   17  IndexTake r14, r0, r12
+   18  SetField r14, .name, #0, r13
+   19  IndexSet r0, r12, r14
+   20  LoadInt r17, 0                       ; 67:20
+   21  IndexGet r2, r0, r17                 ; 67:14
+   22  IsFailure r18, r2
+   23  JumpIfFalse r18, -> 26
+   24  LoadNull r3
+   25  Jump -> 27
+   26  UnwrapOk r3, r2
+   27  IsNull r19, r3
+   28  JumpIfFalse r19, -> 31
+   29  LoadNull r16
+   30  Jump -> 33
+   31  Move r20, r3
+   32  GetField r16, r20, .name, #0
+   33  IsNull r21, r16
+   34  JumpIfFalse r21, -> 36
+   35  LoadConst r16, "?"                   ; 67:32
+   36  LoadConst r22, ":"                   ; 67:12
+   37  ConcatStr r15, r16, r22
+   38  LoadInt r24, 0                       ; 67:44
+   39  IndexGet r4, r0, r24                 ; 67:38
+   40  IsFailure r25, r4
+   41  JumpIfFalse r25, -> 44
+   42  LoadNull r5
+   43  Jump -> 45
+   44  UnwrapOk r5, r4
+   45  IsNull r26, r5
+   46  JumpIfFalse r26, -> 49
+   47  LoadNull r6
+   48  Jump -> 51
+   49  Move r27, r5
+   50  GetField r6, r27, .members, #1
+   51  IsNull r28, r6
+   52  JumpIfFalse r28, -> 55
+   53  LoadNull r23
+   54  Jump -> 63
+   55  Move r29, r6
+   56  LoadInt r30, 1                       ; 67:58
+   57  IndexGet r7, r29, r30                ; 67:38
+   58  IsFailure r31, r7
+   59  JumpIfFalse r31, -> 62
+   60  LoadNull r23
+   61  Jump -> 63
+   62  UnwrapOk r23, r7
+   63  IsNull r32, r23
+   64  JumpIfFalse r32, -> 66
+   65  LoadConst r23, "?"                   ; 67:64
+   66  ConcatStr r14, r15, r23              ; 67:12
+   67  LoadConst r33, "/"
+   68  ConcatStr r13, r14, r33
+   69  LoadInt r35, 0                       ; 67:77
+   70  IndexGet r8, r1, r35                 ; 67:70
+   71  IsFailure r36, r8
+   72  JumpIfFalse r36, -> 75
+   73  LoadNull r9
+   74  Jump -> 76
+   75  UnwrapOk r9, r8
+   76  IsNull r37, r9
+   77  JumpIfFalse r37, -> 80
+   78  LoadNull r10
+   79  Jump -> 82
+   80  Move r38, r9
+   81  GetField r10, r38, .members, #1
+   82  IsNull r39, r10
+   83  JumpIfFalse r39, -> 86
+   84  LoadNull r34
+   85  Jump -> 94
+   86  Move r40, r10
+   87  LoadInt r41, 1                       ; 67:91
+   88  IndexGet r11, r40, r41               ; 67:70
+   89  IsFailure r42, r11
+   90  JumpIfFalse r42, -> 93
+   91  LoadNull r34
+   92  Jump -> 94
+   93  UnwrapOk r34, r11
+   94  IsNull r43, r34
+   95  JumpIfFalse r43, -> 97
+   96  LoadConst r34, "?"                   ; 67:97
+   97  ConcatStr r12, r13, r34              ; 67:12
+   98  Return r12
+
+fn f112 main (src/index.sk8) params=0 captures=0 frame=29
     ; r0=prices
-    0  LoadConst r2, 1.20d                  ; 63:36
-    1  MakeRecord r1, { apple: decimal }, r2 ; 63:27
-    2  CallNative r1, native map_from_record, 1 ; 63:23
+    0  LoadConst r2, 1.20d                  ; 78:36
+    1  MakeRecord r1, { apple: decimal }, r2 ; 78:27
+    2  CallNative r1, native map_from_record, 1 ; 78:23
     3  Move r0, r1
-    4  LoadConst r8, "dark"                 ; 67:40
-    5  LoadConst r9, "en"                   ; 67:56
-    6  MakeRecord r7, Settings, r8          ; 67:31
-    7  Call r7, f108 byKey                  ; 67:16
-    8  Move r2, r7
-    9  LoadConst r12, "a"                   ; 65:27
-   10  LoadConst r13, "b"                   ; 65:32
-   11  MakeArray r10, r12, 2                ; 65:26
-   12  Copy r11, r0                         ; 65:38
-   13  Call r10, f106 lenient               ; 65:18
-   14  Move r3, r10
-   15  LoadConst r16, "a"                   ; 66:27
-   16  MakeArray r14, r16, 1                ; 66:26
-   17  Move r15, r0                         ; 66:33
-   18  Call r14, f107 precise               ; 66:18
-   19  Move r4, r14
-   20  LoadConst r21, "x"                   ; 69:24
-   21  LoadConst r22, "y"                   ; 69:29
-   22  MakeArray r20, r21, 2                ; 69:23
-   23  MakeArray r19, r20, 1                ; 69:22
-   24  Call r19, f110 safe                  ; 69:17
-   25  Move r18, r19
-   26  LoadConst r23, "/"                   ; 69:15
-   27  ConcatStr r17, r18, r23
-   28  LoadNull r25                         ; 69:43
-   29  Call r25, f110 safe                  ; 69:38
-   30  Move r24, r25
-   31  ConcatStr r5, r17, r24               ; 69:15
-   32  Call r26, f109 written               ; 68:18
-   33  Move r6, r26
-   34  MakeRecord r1, { byKey: string, lenient: string, precise: string, safe: string, written: string }, r2 ; 64:12
-   35  Return r1
+    4  LoadConst r9, "dark"                 ; 82:40
+    5  LoadConst r10, "en"                  ; 82:56
+    6  MakeRecord r8, Settings, r9          ; 82:31
+    7  Call r8, f108 byKey                  ; 82:16
+    8  Move r2, r8
+    9  LoadConst r13, "a"                   ; 80:27
+   10  LoadConst r14, "b"                   ; 80:32
+   11  MakeArray r11, r13, 2                ; 80:26
+   12  Copy r12, r0                         ; 80:38
+   13  Call r11, f106 lenient               ; 80:18
+   14  Move r3, r11
+   15  Call r15, f111 nested                ; 85:17
+   16  Move r4, r15
+   17  LoadConst r18, "a"                   ; 81:27
+   18  MakeArray r16, r18, 1                ; 81:26
+   19  Move r17, r0                         ; 81:33
+   20  Call r16, f107 precise               ; 81:18
+   21  Move r5, r16
+   22  LoadConst r23, "x"                   ; 84:24
+   23  LoadConst r24, "y"                   ; 84:29
+   24  MakeArray r22, r23, 2                ; 84:23
+   25  MakeArray r21, r22, 1                ; 84:22
+   26  Call r21, f110 safe                  ; 84:17
+   27  Move r20, r21
+   28  LoadConst r25, "/"                   ; 84:15
+   29  ConcatStr r19, r20, r25
+   30  LoadNull r27                         ; 84:43
+   31  Call r27, f110 safe                  ; 84:38
+   32  Move r26, r27
+   33  ConcatStr r6, r19, r26               ; 84:15
+   34  Call r28, f109 written               ; 83:18
+   35  Move r7, r28
+   36  MakeRecord r1, { byKey: string, lenient: string, nested: string, precise: string, safe: string, written: string }, r2 ; 79:12
+   37  Return r1

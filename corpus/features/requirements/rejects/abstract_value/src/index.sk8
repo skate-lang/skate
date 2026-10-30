@@ -1,0 +1,14 @@
+// feature: an abstract type has no literals, so a value can't be built from it
+// describes: "Requirements and abstract types"
+// expect: error E0322
+
+type Shape = { label: (self: Self) => string };
+
+type Circle extends Shape = { radius: integer };
+
+export constant label = (self: Circle): string => 'circle';
+
+export constant main = (): string => {
+    constant shape = Shape({});
+    return shape.label();
+};

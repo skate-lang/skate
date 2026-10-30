@@ -1,6 +1,6 @@
 // feature: `<`, `<=`, `>`, `>=` on every ordered type, and `== false` for negation
 // describes: "Operators"
-// expect: { decimals: 'false/false/true/true', floats: 'false/false/true/true', integers: 'true/true/false/false', negated: 'true/false/true', strings: 'true/true/false/false', widths: 'false/false/true/true' }
+// expect: { decimals: 'false/false/true/true', equality: 'false/true/true/true', floats: 'false/false/true/true', integers: 'true/true/false/false', negated: 'true/false/true', strings: 'true/true/false/false', widths: 'false/false/true/true' }
 
 // One function per ordered type: a comparison is a different
 // instruction for each, so each type needs its own.
@@ -22,6 +22,17 @@ constant negated = (
     flag: boolean,
 ): string => `{flag == false}/{(flag == false) == false}/{flag == false && true}`;
 
+type Point = { x: integer, y: integer };
+
+// `==` and `!=` are structural, and include the runtime type tag, so
+// two records of the same type with the same fields are equal.
+constant equality = (
+    a: Point,
+    b: Point,
+    name: string,
+    other: string,
+): string => `{a == b}/{a != b}/{a.x == b.x}/{name != other}`;
+
 export constant main = (): {
     integers: string,
     floats: string,
@@ -29,6 +40,7 @@ export constant main = (): {
     widths: string,
     strings: string,
     negated: string,
+    equality: string,
 } => ({
     integers: integers(2, 9),
     floats: floats(7.5, 2.0),
@@ -36,4 +48,5 @@ export constant main = (): {
     widths: widths(200, 7),
     strings: strings('apple', 'banana'),
     negated: negated(false),
+    equality: equality(Point({ x: 1, y: 2 }), Point({ x: 1, y: 3 }), 'apple', 'banana'),
 });

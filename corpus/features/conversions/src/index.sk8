@@ -1,0 +1,52 @@
+// feature: conversions between built-in types, widening to the type and narrowing to a `Result`
+// describes: "Primitives and numbers"
+// expect: { narrowing: '8/out of range', parsed: '42/not a number', typedLiteral: 200, widened: '7/3' }
+
+import @skate.errors [InvalidNumber, OutOfRange];
+
+// Widening returns the type itself: every `integer` is exactly a
+// `decimal`, so there is nothing to fail.
+constant widened = (count: integer): decimal => decimal(count);
+
+// Narrowing returns a `Result` that fails with `OutOfRange`, because
+// not every `integer` fits.
+constant narrowed = (count: integer): Result<u8, OutOfRange> => u8(count);
+
+// `integer` to `float` narrows too: a `float` holds whole numbers
+// exactly only up to 2^53, so the conversion can fail.
+constant asFloat = (count: integer): Result<float, OutOfRange> => float(count);
+
+// Reading text as a number is a `Result` as well.
+constant parsed = (text: string): Result<integer, InvalidNumber> => text.toInteger();
+
+export constant main = (): {
+    widened: string,
+    narrowing: string,
+    typedLiteral: u8,
+    parsed: string,
+} => {
+    mutable narrowing = 'none';
+    if (narrowed(8) is small: u8) {
+        narrowing = `{small}`;
+    }
+    if (narrowed(300) is OutOfRange) {
+        narrowing = `{narrowing}/out of range`;
+    }
+    mutable parsedText = 'none';
+    if (parsed('42') is answer: integer) {
+        parsedText = `{answer}`;
+    }
+    if (parsed('nope') is InvalidNumber) {
+        parsedText = `{parsedText}/not a number`;
+    }
+    return {
+        // A `float` shows its exact value, which for a whole number is
+        // the number itself.
+        widened: `{widened(7)}/{asFloat(3) ?? panic('3 is exact as a float')}`,
+        narrowing: narrowing,
+        // A number literal written as the target type is just a literal
+        // of that type, with nothing to fail.
+        typedLiteral: u8(200),
+        parsed: parsedText,
+    };
+};

@@ -1,0 +1,37 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`sql` templates, where a value is bound, a query is spliced in, and an identifier is quoted"
+---
+fn f106 byName(name%0: string): Sql {
+    return sql("SELECT * FROM users WHERE name = ", bind name%0)
+}
+
+fn f107 types(): Sql {
+    return sql("SELECT ", bind 1: integer, ", ", bind 2.50: decimal, ", ", bind true, ", ", bind null)
+}
+
+fn f108 sorted(column%0: string, direction%1: 'ASC' | 'DESC'): Sql {
+    return sql("SELECT * FROM users ORDER BY ", identifier column%0, " ", direction direction%1)
+}
+
+fn f109 conditions(): Sql[] {
+    return [sql("active = ", bind true), sql("role = ", bind "admin")]: Sql[]
+}
+
+fn f110 spliced(): Sql {
+    return sql(fragment sql("SELECT * FROM users WHERE "), fragment sql_join(call f109(), sql(" AND ")))
+}
+
+fn f111 recent(): Sql<{ limit: integer, since: string }> {
+    return coerce(sql("SELECT * FROM users WHERE created > ", $since, " LIMIT ", $limit) to Sql<{ limit: integer, since: string }>)
+}
+
+fn f112 main(): { bound: Sql, filled: Sql, identifier: Sql, spliced: Sql, types: Sql } {
+    return record { call f106("x' OR 1=1 --"), {
+        let values%1: { since: string } = record { "2026-01-01" }
+        render({
+            let values%0: { limit: integer } = record { 10: integer }
+            render(call f111(), limit: values%0.limit#0)
+        }, since: values%1.since#0)
+    }, call f108("na\"me", coerce("DESC" to 'ASC' | 'DESC')), call f110(), call f107() }
+}

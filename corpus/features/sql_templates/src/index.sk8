@@ -1,0 +1,45 @@
+// feature: `sql` templates, where a value is bound, a query is spliced in, and an identifier is quoted
+// describes: "Templates and embedded languages"
+// expect: { bound: sql`SELECT * FROM users WHERE name = {'x\' OR 1=1 --'}`, filled: sql`SELECT * FROM users WHERE created > {'2026-01-01'} LIMIT {10}`, identifier: sql`SELECT * FROM users ORDER BY "na""me" DESC`, spliced: sql`SELECT * FROM users WHERE active = {true} AND role = {'admin'}`, types: sql`SELECT {1}, {2.50}, {true}, {null}` }
+
+import @skate.sql [Sql, sql];
+
+// A value in a hole becomes a bound parameter, never part of the SQL
+// text, so a value that looks like SQL stays a value.
+constant byName = (name: string): Sql => sql`SELECT * FROM users WHERE name = {name}`;
+
+// Text, numbers, a `decimal`, a `boolean` and `null` can all be bound.
+constant types = (): Sql => sql`SELECT {1}, {2.50}, {true}, {null}`;
+
+// `"{x}"` is a quoted identifier, with `"` doubled, and after an
+// `ORDER BY` item a hole is a sort direction.
+constant sorted = (
+    column: string,
+    direction: 'ASC' | 'DESC',
+): Sql => sql`SELECT * FROM users ORDER BY "{column}" {direction}`;
+
+// Queries join with a query between them, never with text, and each
+// fragment brings its own values.
+constant conditions = (): Sql[] => [sql`active = {true}`, sql`role = {'admin'}`];
+
+constant spliced = (): Sql => sql`SELECT * FROM users WHERE ` + conditions().join(sql` AND `);
+
+// A query's placeholders are given when it runs, or earlier with
+// `fill`.
+constant recent = (): Sql<
+    { since: string, limit: integer },
+> => sql`SELECT * FROM users WHERE created > {$since} LIMIT {$limit}`;
+
+export constant main = (): {
+    bound: Sql,
+    types: Sql,
+    identifier: Sql,
+    spliced: Sql,
+    filled: Sql,
+} => ({
+    bound: byName('x\' OR 1=1 --'),
+    types: types(),
+    identifier: sorted('na"me', 'DESC'),
+    spliced: spliced(),
+    filled: recent().fill({ limit: 10 }).render({ since: '2026-01-01' }),
+});

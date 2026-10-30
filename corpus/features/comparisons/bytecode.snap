@@ -130,29 +130,62 @@ fn f111 negated (src/index.sk8) params=1 captures=0 frame=18
    18  ConcatStr r1, r2, r15                ; 23:14
    19  Return r1
 
-fn f112 main (src/index.sk8) params=0 captures=0 frame=18
-    0  LoadConst r7, 10.50d                 ; 35:24
-    1  LoadConst r8, 0.25d                  ; 35:31
-    2  Call r7, f108 decimals               ; 35:15
-    3  Move r1, r7
-    4  LoadConst r9, 7.5                    ; 34:20
-    5  LoadConst r10, 2.0                   ; 34:25
-    6  Call r9, f107 floats                 ; 34:13
-    7  Move r2, r9
-    8  LoadInt r11, 2                       ; 33:24
-    9  LoadInt r12, 9                       ; 33:27
-   10  Call r11, f106 integers              ; 33:15
-   11  Move r3, r11
-   12  LoadBool r13, false                  ; 38:22
-   13  Call r13, f111 negated               ; 38:14
-   14  Move r4, r13
-   15  LoadConst r14, "apple"               ; 37:22
-   16  LoadConst r15, "banana"              ; 37:31
-   17  Call r14, f110 strings               ; 37:14
-   18  Move r5, r14
-   19  LoadInt r16, 200                     ; 36:20
-   20  LoadInt r17, 7                       ; 36:25
-   21  Call r16, f109 widths                ; 36:13
-   22  Move r6, r16
-   23  MakeRecord r0, { decimals: string, floats: string, integers: string, negated: string, strings: string, widths: string }, r1 ; 32:7
-   24  Return r0
+fn f112 equality (src/index.sk8) params=4 captures=0 frame=23
+    ; r0=a r1=b r2=name r3=other
+    0  Eq r11, r0, r1                       ; 34:16
+    1  ToText r10, r11, s64
+    2  LoadConst r12, "/"                   ; 34:14
+    3  ConcatStr r9, r10, r12
+    4  Ne r14, r0, r1                       ; 34:25
+    5  ToText r13, r14, s64
+    6  ConcatStr r8, r9, r13                ; 34:14
+    7  LoadConst r15, "/"
+    8  ConcatStr r7, r8, r15
+    9  GetField r18, r0, .x, #0             ; 34:34
+   10  GetField r19, r1, .x, #0             ; 34:41
+   11  Eq r17, r18, r19                     ; 34:34
+   12  ToText r16, r17, s64
+   13  ConcatStr r6, r7, r16                ; 34:14
+   14  LoadConst r20, "/"
+   15  ConcatStr r5, r6, r20
+   16  Ne r22, r2, r3                       ; 34:47
+   17  ToText r21, r22, s64
+   18  ConcatStr r4, r5, r21                ; 34:14
+   19  Return r4
+
+fn f113 main (src/index.sk8) params=0 captures=0 frame=27
+    0  LoadConst r8, 10.50d                 ; 47:24
+    1  LoadConst r9, 0.25d                  ; 47:31
+    2  Call r8, f108 decimals               ; 47:15
+    3  Move r1, r8
+    4  LoadInt r14, 1                       ; 51:35
+    5  LoadInt r15, 2                       ; 51:41
+    6  MakeRecord r10, Point, r14           ; 51:30
+    7  LoadInt r16, 1                       ; 51:58
+    8  LoadInt r17, 3                       ; 51:64
+    9  MakeRecord r11, Point, r16           ; 51:53
+   10  LoadConst r12, "apple"               ; 51:70
+   11  LoadConst r13, "banana"              ; 51:79
+   12  Call r10, f112 equality              ; 51:15
+   13  Move r2, r10
+   14  LoadConst r18, 7.5                   ; 46:20
+   15  LoadConst r19, 2.0                   ; 46:25
+   16  Call r18, f107 floats                ; 46:13
+   17  Move r3, r18
+   18  LoadInt r20, 2                       ; 45:24
+   19  LoadInt r21, 9                       ; 45:27
+   20  Call r20, f106 integers              ; 45:15
+   21  Move r4, r20
+   22  LoadBool r22, false                  ; 50:22
+   23  Call r22, f111 negated               ; 50:14
+   24  Move r5, r22
+   25  LoadConst r23, "apple"               ; 49:22
+   26  LoadConst r24, "banana"              ; 49:31
+   27  Call r23, f110 strings               ; 49:14
+   28  Move r6, r23
+   29  LoadInt r25, 200                     ; 48:20
+   30  LoadInt r26, 7                       ; 48:25
+   31  Call r25, f109 widths                ; 48:13
+   32  Move r7, r25
+   33  MakeRecord r0, { decimals: string, equality: string, floats: string, integers: string, negated: string, strings: string, widths: string }, r1 ; 44:7
+   34  Return r0

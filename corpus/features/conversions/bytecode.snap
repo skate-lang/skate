@@ -1,0 +1,100 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "conversions between built-in types, widening to the type and narrowing to a `Result`"
+---
+fn f106 widened (src/index.sk8) params=1 captures=0 frame=2
+    ; r0=count
+    0  Convert r1, r0, s64, decimal         ; 9:49
+    1  Return r1
+
+fn f107 narrowed (src/index.sk8) params=1 captures=0 frame=2
+    ; r0=count
+    0  Convert r1, r0, s64, u8              ; 13:65
+    1  Return r1
+
+fn f108 asFloat (src/index.sk8) params=1 captures=0 frame=2
+    ; r0=count
+    0  Convert r1, r0, s64, f64             ; 17:67
+    1  Return r1
+
+fn f109 parsed (src/index.sk8) params=1 captures=0 frame=3
+    ; r0=text
+    0  Move r2, r0                          ; 20:69
+    1  Call r2, f97 toInteger
+    2  Move r1, r2
+    3  Return r1
+
+fn f110 main (src/index.sk8) params=0 captures=0 frame=24
+    ; r0=narrowing r1=tested r2=small r3=tested r4=parsedText r5=tested r6=answer r7=tested r8=result
+    0  LoadConst r0, "none"                 ; 28:25
+    1  LoadInt r10, 8                       ; 29:18
+    2  Call r10, f107 narrowed              ; 29:9
+    3  Move r1, r10
+    4  IsFailure r11, r1
+    5  LoadBool r9, false
+    6  JumpIfTrue r11, -> 9
+    7  UnwrapOk r12, r1
+    8  IsKind r9, r12, int
+    9  JumpIfFalse r9, -> 12
+   10  UnwrapOk r2, r1
+   11  LoadBool r9, true
+   12  JumpIfFalse r9, -> 14
+   13  ToText r0, r2, u8                    ; 30:21
+   14  LoadInt r10, 300                     ; 32:18
+   15  Call r10, f107 narrowed              ; 32:9
+   16  Move r3, r10
+   17  IsFailure r11, r3
+   18  LoadBool r9, false
+   19  JumpIfFalse r11, -> 22
+   20  UnwrapFailure r12, r3
+   21  IsTag r9, r12, OutOfRange
+   22  JumpIfFalse r9, -> 25
+   23  LoadConst r13, "/out of range"       ; 33:21
+   24  ConcatStr r0, r0, r13
+   25  LoadConst r4, "none"                 ; 35:26
+   26  LoadConst r10, "42"                  ; 36:16
+   27  Call r10, f109 parsed                ; 36:9
+   28  Move r5, r10
+   29  IsFailure r11, r5
+   30  LoadBool r9, false
+   31  JumpIfTrue r11, -> 34
+   32  UnwrapOk r12, r5
+   33  IsKind r9, r12, int
+   34  JumpIfFalse r9, -> 37
+   35  UnwrapOk r6, r5
+   36  LoadBool r9, true
+   37  JumpIfFalse r9, -> 39
+   38  ToText r4, r6, s64                   ; 37:22
+   39  LoadConst r10, "nope"                ; 39:16
+   40  Call r10, f109 parsed                ; 39:9
+   41  Move r7, r10
+   42  IsFailure r11, r7
+   43  LoadBool r9, false
+   44  JumpIfFalse r11, -> 47
+   45  UnwrapFailure r12, r7
+   46  IsTag r9, r12, InvalidNumber
+   47  JumpIfFalse r9, -> 50
+   48  LoadConst r13, "/not a number"       ; 40:22
+   49  ConcatStr r4, r4, r13
+   50  Move r10, r0                         ; 46:20
+   51  Move r11, r4                         ; 50:17
+   52  LoadInt r12, 200                     ; 49:26
+   53  LoadInt r17, 7                       ; 45:28
+   54  Call r17, f106 widened               ; 45:20
+   55  Move r16, r17
+   56  ToText r15, r16, decimal
+   57  LoadConst r18, "/"                   ; 45:18
+   58  ConcatStr r14, r15, r18
+   59  LoadInt r21, 3                       ; 45:41
+   60  Call r21, f108 asFloat               ; 45:33
+   61  Move r8, r21
+   62  IsFailure r22, r8
+   63  JumpIfFalse r22, -> 67
+   64  LoadConst r23, "3 is exact as a float" ; 45:53
+   65  PanicWithCause r23, r8               ; 45:47
+   66  Jump -> 68                           ; 45:33
+   67  UnwrapOk r20, r8
+   68  ToText r19, r20, f64
+   69  ConcatStr r13, r14, r19              ; 45:18
+   70  MakeRecord r9, { narrowing: string, parsed: string, typedLiteral: u8, widened: string }, r10 ; 42:12
+   71  Return r9

@@ -1,6 +1,6 @@
 // feature: `[ ]` reads and writes on arrays, maps and records, lenient beside the precise `lookup`
 // describes: "Collections and lookup"
-// expect: { byKey: 'dark', lenient: 'none/0.00/1.20', precise: 'out of range/no entry/1.20', safe: 'y/none', written: 'ac/3' }
+// expect: { byKey: 'dark', lenient: 'none/0.00/1.20', nested: 'blue:Cy/Bo', precise: 'out of range/no entry/1.20', safe: 'y/none', written: 'ac/3' }
 
 import @skate.errors [IndexOutOfRange, MissingKey];
 
@@ -53,12 +53,27 @@ constant written = (): string => {
 // `?.[` reads through a value that may be `null`, at any depth.
 constant safe = (rows: string[][] | null): string => rows?.[0]?.[1] ?? 'none';
 
+type Team = { name: string, members: string[] };
+
+// A write can name a place inside a value: the index and the field are
+// taken apart on the way in and put back on the way out, and value
+// semantics mean the copy taken before the write still has the old
+// members.
+constant nested = (): string => {
+    mutable teams = [Team({ name: 'red', members: ['Ada', 'Bo'] })];
+    constant before = teams;
+    teams[0].members[1] = 'Cy';
+    teams[0].name = 'blue';
+    return `{teams[0]?.name ?? '?'}:{teams[0]?.members?.[1] ?? '?'}/{before[0]?.members?.[1] ?? '?'}`;
+};
+
 export constant main = (): {
     lenient: string,
     precise: string,
     byKey: string,
     written: string,
     safe: string,
+    nested: string,
 } => {
     constant prices = Map({ apple: 1.20 });
     return {
@@ -67,5 +82,6 @@ export constant main = (): {
         byKey: byKey(Settings({ theme: 'dark', locale: 'en' })),
         written: written(),
         safe: `{safe([['x', 'y']])}/{safe(null)}`,
+        nested: nested(),
     };
 };
