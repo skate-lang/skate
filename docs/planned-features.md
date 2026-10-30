@@ -69,6 +69,15 @@ language as currently designed; this file lists what comes after it.
   parameter names part of a function's interface, labels would also let
   you rename the local name without breaking callers. Precedent: Swift,
   Gleam.
+- **Typing an array by its length.** `string[3]`: homogeneous, fixed
+  length. Asked about while removing tuples, and *not* a substitute for
+  them — length typing and per-position typing are separable, and a tuple
+  is the second. Its real payoff would be `arr[0]` yielding `T` instead of
+  `T | null`, which needs literal-index reasoning as well as the length in
+  the type. The uses are thin here: matrices, fixed buffers and RGB
+  triples, with `bytes` already covering fixed-size binary. Precedent:
+  Rust `[T; N]`, Zig `[N]T`; Go has them and slices dominate anyway.
+  Trigger: a real case that the `T | null` from indexing makes awkward.
 - **An expression form for "same type, one field changed".** A spread
   yields a structural type by design, so it can't preserve a named type or
   a type variable; the only way to change one field and keep the type is
