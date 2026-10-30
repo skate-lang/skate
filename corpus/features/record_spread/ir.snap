@@ -55,11 +55,18 @@ fn f111 demoted(admin%0: Admin): { email: string, id: integer, kept: integer, na
     }
 }
 
-fn f112 main(): string {
+fn f112 renamed(person%0: $Person, name%1: string): $Person {
+    let mutable updated%2: $Person = person%0
+    updated%2.name#2 = name%1
+    return updated%2
+}
+
+fn f113 main(): string {
     let ada%0: User = call f109(1: integer)
     let bo%1: User = call f106(ada%0, "bo@example.com")
     let grace%2: User = call f107(bo%1, "Grace")
     let counted%3: { email: string, id: integer, name: string, postCount: integer } = call f108(grace%2, 3: integer)
     let admin%4: Admin = Admin { 2: integer, "admin@example.com", "Bo", ["post", "edit"]: string[] }
-    return add(add(add(add(add(add(add(add(add(add(add(add(bo%1.email#1, "/"), grace%2.name#2), "/"), to_text(counted%3.id#1)), "/"), to_text(counted%3.postCount#3)), "/"), counted%3.name#2), "/"), call f110(1: integer)), "/"), to_text(call f111(admin%4).kept#2))
+    let stillAdmin%5: Admin = call f112(admin%4, "Cy")
+    return add(add(add(add(add(add(add(add(add(add(add(add(add(add(add(bo%1.email#1, "/"), grace%2.name#2), "/"), to_text(counted%3.id#1)), "/"), to_text(counted%3.postCount#3)), "/"), counted%3.name#2), "/"), call f110(1: integer)), "/"), to_text(call f111(admin%4).kept#2)), "/"), stillAdmin%5.name#2), to_text(call f0(stillAdmin%5.permissions#3)))
 }

@@ -320,7 +320,8 @@ pub(crate) fn spread_drops_fields(
             "drop {verb} on purpose: `constant {{ {kept}...plain{into} }} = {name};` and spread `plain{into}`"
         ))
         .help(format!(
-            "or keep the concrete type: take `{name}` as `$Value extends {into}` and return `$Value`"
+            "or keep every field: copy it and set the one that changes (`mutable updated = {name}; updated.… = …;`), which keeps `{name}` {} `{found}` — with a `$Value extends {into}` parameter and a `$Value` return, callers see that too",
+            article(found),
         ))
 }
 

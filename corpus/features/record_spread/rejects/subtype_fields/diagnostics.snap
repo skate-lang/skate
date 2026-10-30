@@ -10,4 +10,4 @@ error[E0342]: spreading an `Admin` into a `User` would drop the field `permissio
   │
   ├ note: `admin` is an `Admin` everywhere else in the program, and a `User` built from it keeps only `User`'s fields, so it would be lost without anything saying so.
   ├ help: drop it on purpose: `constant { permissions, ...plainUser } = admin;` and spread `plainUser`
-  ╰ help: or keep the concrete type: take `admin` as `$Value extends User` and return `$Value`
+  ╰ help: or keep every field: copy it and set the one that changes (`mutable updated = admin; updated.… = …;`), which keeps `admin` an `Admin` — with a `$Value extends User` parameter and a `$Value` return, callers see that too
