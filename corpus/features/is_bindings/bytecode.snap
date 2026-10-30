@@ -1,0 +1,74 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`is` type tests, with and without a binding"
+---
+fn f106 describe (src/index.sk8) params=1 captures=0 frame=15
+    ; r0=person r1=tested r2=admin r3=tested r4=guest r5=tested
+    0  Copy r1, r0                          ; 10:9
+    1  IsTag r6, r1, Admin
+    2  JumpIfFalse r6, -> 5
+    3  Move r2, r1
+    4  LoadBool r6, true
+    5  JumpIfFalse r6, -> 9
+    6  GetField r7, r2, .level, #1          ; 10:35
+    7  LoadInt r8, 0                        ; 10:49
+    8  CmpS64 r6, r7, r8, >                 ; 10:35
+    9  JumpIfFalse r6, -> 18
+   10  GetField r11, r2, .name, #0          ; 11:18
+   11  LoadConst r12, " is an admin at level " ; 11:16
+   12  ConcatStr r10, r11, r12
+   13  GetField r14, r2, .level, #1         ; 11:52
+   14  ToText r13, r14, s64
+   15  ConcatStr r9, r10, r13               ; 11:16
+   16  Return r9
+   17  Jump -> 34
+   18  Copy r3, r0                          ; 12:16
+   19  IsTag r9, r3, Guest
+   20  JumpIfFalse r9, -> 23
+   21  Move r4, r3
+   22  LoadBool r9, true
+   23  JumpIfFalse r9, -> 29
+   24  GetField r11, r4, .name, #0          ; 13:18
+   25  LoadConst r12, " is a guest"         ; 13:16
+   26  ConcatStr r10, r11, r12
+   27  Return r10
+   28  Jump -> 34
+   29  Move r5, r0                          ; 14:16
+   30  IsNull r10, r5
+   31  JumpIfFalse r10, -> 34
+   32  LoadConst r11, "nobody signed in"    ; 15:16
+   33  Return r11
+   34  LoadConst r6, "an admin without a level" ; 17:12
+   35  Return r6
+
+fn f107 main (src/index.sk8) params=0 captures=0 frame=11
+    ; r0=people r1=parts r2=items r3=index r4=person
+    0  LoadConst r8, "Ada"                  ; 22:36
+    1  LoadInt r9, 3                        ; 22:50
+    2  MakeRecord r5, Admin, r8             ; 22:28
+    3  LoadConst r10, "Bo"                  ; 22:70
+    4  MakeRecord r6, Guest, r10            ; 22:62
+    5  LoadNull r7                          ; 22:79
+    6  MakeArray r0, r5, 3                  ; 22:21
+    7  MakeArray r1, r5, 0                  ; 23:31
+    8  Move r2, r0                          ; 24:29
+    9  LoadInt r3, 0                        ; 24:5
+   10  ArrayLen r6, r2
+   11  CmpS64 r5, r3, r6, >=
+   12  JumpIfTrue r5, -> 24
+   13  ArrayElement r4, r2, r3
+   14  LoadInt r5, 1
+   15  AddS64 r3, r3, r5
+   16  Move r8, r4                          ; 25:29
+   17  Call r8, f106 describe               ; 25:20
+   18  Move r7, r8
+   19  Move r6, r1                          ; 25:9
+   20  Call r6, f14 push
+   21  Move r1, r7
+   22  Move r5, r6
+   23  Jump -> 10
+   24  Move r6, r1                          ; 27:12
+   25  LoadConst r7, "; "                   ; 27:23
+   26  Call r6, f12 join                    ; 27:12
+   27  Move r5, r6
+   28  Return r5

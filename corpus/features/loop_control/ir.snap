@@ -1,0 +1,53 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`break` and `continue`, in `for` and `while`"
+---
+fn f106 firstEven(numbers%0: integer[]): integer {
+    let mutable found%1: integer = 0: integer
+    let items%2: integer[] = numbers%0
+    let mutable index%3: integer = 0: integer
+    loop {
+        if greater_equal(index%3, length(items%2)) {
+            break
+        }
+        let number%4: integer = element(items%2, index%3)
+        index%3 = add(index%3, 1: integer)
+        if equal(remainder(number%4, 2: integer), 1: integer) {
+            continue
+        }
+        found%1 = number%4
+        break
+    }
+    return found%1
+}
+
+fn f107 main(): { firstEven: integer, skipped: integer, tries: integer } {
+    let numbers%0: integer[] = [7: integer, 3: integer, 9: integer, 4: integer, 6: integer]: integer[]
+    let mutable skipped%1: integer = 0: integer
+    let items%2: integer[] = numbers%0
+    let mutable index%3: integer = 0: integer
+    loop {
+        if greater_equal(index%3, length(items%2)) {
+            break
+        }
+        let number%4: integer = element(items%2, index%3)
+        index%3 = add(index%3, 1: integer)
+        if equal(remainder(number%4, 2: integer), 1: integer) {
+            skipped%1 = add(skipped%1, 1: integer)
+            continue
+        }
+        break
+    }
+    let mutable tries%5: integer = 0: integer
+    loop {
+        if true {
+        } else {
+            break
+        }
+        tries%5 = add(tries%5, 1: integer)
+        if equal(tries%5, 3: integer) {
+            break
+        }
+    }
+    return record { call f106(numbers%0), skipped%1, tries%5 }
+}

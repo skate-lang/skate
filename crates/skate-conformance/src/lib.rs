@@ -1,0 +1,337 @@
+//! The conformance corpus: one directory per language feature in
+//! `corpus/features`, each run through every stage of the pipeline.
+//!
+//! A feature is only as good as the stage it reaches. Parsing a form
+//! says nothing about whether the checker understands it, and checking
+//! it says nothing about whether it runs, so each case goes through all
+//! four stages and the stages read the same program:
+//!
+//! 1. **parse** — the tree, snapshotted;
+//! 2. **check** — no diagnostics (or the expected one), and the IR,
+//!    snapshotted;
+//! 3. **compile** — the bytecode, verified and snapshotted;
+//! 4. **run** — `main`'s result, compared against the value the case
+//!    declares.
+//!
+//! The declared result is the point: a snapshot shows that behaviour
+//! hasn't changed, not that it was ever right, so what a feature should
+//! produce is written by hand in the case and compared, never blessed.
+//!
+//! Each case also names the part of `docs/language.md` it proves, so
+//! renaming a section or describing a feature nothing covers shows up
+//! here rather than going unnoticed.
+
+use std::fmt::Write as _;
+use std::path::{Path, PathBuf};
+
+use skate_diagnostics::Level;
+use skate_semantics::{Analysis, Program, Project, analyze};
+
+/// What a case says should happen.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Expect {
+    /// `main` runs and its result renders as this text.
+    Value(String),
+    /// The checker reports this code, and the program isn't run.
+    Error(String),
+}
+
+/// One case: a project, the feature it covers, and what it should do.
+pub struct Case {
+    /// `record_spread`, or `record_spread/rejects/subtype` for a case
+    /// about code the language turns down.
+    pub name: String,
+    pub config: PathBuf,
+    pub source: PathBuf,
+    /// The feature in words, for a failure to name.
+    pub feature: String,
+    /// The headings of `docs/language.md` this case proves.
+    pub describes: Vec<String>,
+    pub expect: Expect,
+}
+
+impl Case {
+    pub fn directory(&self) -> &Path {
+        self.config.parent().expect("a project directory")
+    }
+
+    /// Whether the code this case turns down is turned down by the
+    /// parser rather than the checker.
+    pub fn rejects_at_parse(&self) -> bool {
+        match &self.expect {
+            Expect::Error(code) => code.starts_with("E00") || code.starts_with("E01"),
+            Expect::Value(_) => false,
+        }
+    }
+}
+
+/// The repository root, from this crate's manifest.
+pub fn root() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+}
+
+/// Every case in `corpus/features`, by name: a feature's own directory,
+/// then the `rejects/` cases beside it.
+pub fn cases() -> Vec<Case> {
+    let features = root().join("corpus/features");
+    let mut configs: Vec<PathBuf> = Vec::new();
+    let mut stack = vec![features.clone()];
+    while let Some(dir) = stack.pop() {
+        for entry in std::fs::read_dir(&dir).into_iter().flatten().flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                stack.push(path);
+            } else if path.file_name().is_some_and(|name| name == "skate.toml") {
+                configs.push(path);
+            }
+        }
+    }
+    let mut cases: Vec<Case> = configs
+        .into_iter()
+        .map(|config| read_case(&features, config))
+        .collect();
+    cases.sort_by(|a, b| a.name.cmp(&b.name));
+    cases
+}
+
+fn read_case(features: &Path, config: PathBuf) -> Case {
+    let directory = config.parent().expect("a project directory");
+    let name = directory
+        .strip_prefix(features)
+        .unwrap_or(directory)
+        .to_string_lossy()
+        .replace('\\', "/");
+    let source = directory.join("src/index.sk8");
+    let text = std::fs::read_to_string(&source)
+        .unwrap_or_else(|error| panic!("{}: {error}", source.display()));
+    let header = Header::read(&text)
+        .unwrap_or_else(|problem| panic!("{}: {problem}\n{HEADER_FORM}", source.display()));
+    Case {
+        name,
+        config,
+        source,
+        feature: header.feature,
+        describes: header.describes,
+        expect: header.expect,
+    }
+}
+
+/// The header every case opens with, shown when one is wrong.
+pub const HEADER_FORM: &str = "\nEvery case opens with a header:\n\n\
+    // feature: a short name for what this proves\n\
+    // describes: \"a heading in docs/language.md\" (several are fine)\n\
+    // expect: the text `main`'s result renders as, or `error E0123`\n";
+
+struct Header {
+    feature: String,
+    describes: Vec<String>,
+    expect: Expect,
+}
+
+impl Header {
+    /// Reads the `//` lines a case opens with. Anything missing or
+    /// unknown is a mistake in the case, not something to skip: a case
+    /// that doesn't say what it proves proves nothing.
+    fn read(text: &str) -> Result<Header, String> {
+        let mut feature = None;
+        let mut describes = Vec::new();
+        let mut expect = None;
+        for line in text.lines() {
+            let Some(comment) = line.strip_prefix("//") else {
+                break;
+            };
+            let comment = comment.trim();
+            let Some((key, value)) = comment.split_once(':') else {
+                continue;
+            };
+            let value = value.trim().to_string();
+            match key.trim() {
+                "feature" => feature = Some(value),
+                "describes" => describes.extend(quoted(&value)),
+                "expect" => expect = Some(value),
+                _ => {}
+            }
+        }
+        let feature = feature.ok_or("no `// feature:` line")?;
+        if feature.is_empty() {
+            return Err("the `// feature:` line is empty".to_string());
+        }
+        if describes.is_empty() {
+            return Err("no quoted heading on the `// describes:` line".to_string());
+        }
+        let expect = expect.ok_or("no `// expect:` line")?;
+        let expect = match expect.strip_prefix("error ") {
+            Some(code) => Expect::Error(code.trim().to_string()),
+            None if expect.is_empty() => return Err("the `// expect:` line is empty".to_string()),
+            None => Expect::Value(expect),
+        };
+        Ok(Header {
+            feature,
+            describes,
+            expect,
+        })
+    }
+}
+
+/// The double-quoted parts of a line.
+fn quoted(text: &str) -> Vec<String> {
+    let mut found = Vec::new();
+    let mut rest = text;
+    while let Some(open) = rest.find('"') {
+        rest = &rest[open + 1..];
+        match rest.find('"') {
+            Some(close) => {
+                found.push(rest[..close].to_string());
+                rest = &rest[close + 1..];
+            }
+            None => break,
+        }
+    }
+    found
+}
+
+/// The headings of `docs/language.md`, without their `#`s or numbers:
+/// what a case's `// describes:` line may name.
+pub fn documented_headings() -> Vec<String> {
+    let text = std::fs::read_to_string(root().join("docs/language.md"))
+        .expect("docs/language.md, beside the corpus it describes");
+    text.lines()
+        .filter(|line| line.starts_with('#'))
+        .map(|line| {
+            let heading = line.trim_start_matches('#').trim();
+            // "## 4. Values and bindings" is section 4.
+            match heading.split_once(". ") {
+                Some((number, rest)) if number.chars().all(|c| c.is_ascii_digit()) => rest.trim(),
+                _ => heading,
+            }
+            .to_string()
+        })
+        .collect()
+}
+
+/// Stage 1: the tree the case parses to. A case parses cleanly unless it
+/// is about a form the parser itself turns down, which the expected code
+/// says (`E00xx` and `E01xx` are the parser's).
+pub fn tree(case: &Case) -> String {
+    let text = std::fs::read_to_string(&case.source).expect("the case's source");
+    let parsed = skate_syntax::parse(&text);
+    if !case.rejects_at_parse() {
+        assert!(
+            parsed.errors().is_empty(),
+            "{}: should parse cleanly, got {:#?}",
+            case.name,
+            parsed.errors()
+        );
+    }
+    parsed.debug_tree()
+}
+
+/// Stage 2: the program, checked.
+pub fn analysed(case: &Case) -> (Program, Analysis) {
+    let project =
+        Project::from_config(&case.config).unwrap_or_else(|error| panic!("{}: {error}", case.name));
+    let program = Program::load(&project).unwrap_or_else(|error| panic!("{}: {error}", case.name));
+    let analysis = analyze(&program);
+    (program, analysis)
+}
+
+/// Everything wrong with the project, from both stages, the way `skate
+/// check` gathers it: the parser's diagnostics and the checker's.
+pub fn problems(program: &Program, analysis: &Analysis) -> Vec<skate_diagnostics::Diagnostic> {
+    let mut problems: Vec<skate_diagnostics::Diagnostic> = Vec::new();
+    for info in program.infos.iter().filter(|info| !info.is_std) {
+        let text = &program.files.get(info.id).text;
+        problems.extend(skate_syntax::parse(text).to_diagnostics(info.id));
+    }
+    problems.extend(analysis.diagnostics.iter().cloned());
+    problems.retain(|d| d.level != Level::Notice);
+    problems
+}
+
+/// The project's own problems, rendered as a person reads them.
+pub fn errors(program: &Program, analysis: &Analysis) -> String {
+    skate_diagnostics::render_human(&problems(program, analysis), &program.files, false)
+}
+
+/// The codes reported, in order.
+pub fn codes(program: &Program, analysis: &Analysis) -> Vec<String> {
+    problems(program, analysis)
+        .into_iter()
+        .map(|d| d.code)
+        .collect()
+}
+
+/// Stage 2's lowering: the IR of the case's own files.
+///
+/// The standard library's dispatch tables are left out: they belong to
+/// every program equally, so keeping them would churn every case's
+/// snapshot whenever the standard library changes.
+pub fn ir(program: &Program, analysis: &Analysis) -> String {
+    let text = skate_semantics::ir::pretty_files(&analysis.module, &analysis.types, &|file| {
+        !program.info(file).is_std
+    });
+    let own: Vec<&str> = text
+        .lines()
+        .skip_while(|line| line.starts_with("dispatch ") || line.is_empty())
+        .collect();
+    own.join("\n")
+}
+
+/// Stage 3: the bytecode of the case's own files, verified.
+pub fn bytecode(case: &Case, program: &Program, analysis: &Analysis) -> String {
+    let code = skate_compile::compile(program, analysis, &skate_compile::Options::default());
+    if let Err(error) = skate_bytecode::verify(&code) {
+        panic!(
+            "{}: the bytecode doesn't verify: {error}\n\n{}",
+            case.name,
+            skate_bytecode::disassemble(&code)
+        );
+    }
+    let std: Vec<String> = program
+        .infos
+        .iter()
+        .filter(|info| info.is_std)
+        .map(|info| program.files.get(info.id).name.clone())
+        .collect();
+    let files = code.files.clone();
+    let keep = |file: u32| !std.contains(&files[file as usize]);
+    skate_bytecode::disassemble_files(&code, &keep)
+}
+
+/// Stage 4: `main`'s result, rendered. Runs on a worker's stack, since a
+/// native calling back into Skate nests the interpreter loop.
+pub fn run(case: &Case) -> Result<String, String> {
+    let config = case.config.clone();
+    std::thread::Builder::new()
+        .stack_size(16 * 1024 * 1024)
+        .spawn(move || {
+            let limits = skate_vm::Limits::default();
+            let project = Project::from_config(&config).map_err(|error| error.to_string())?;
+            let loaded = skate_program::load_with(&project, skate_std::natives(), limits)
+                .map_err(|error| error.to_string())?;
+            let main = loaded
+                .entry_function("main")
+                .ok_or("no `main` in src/index.sk8")?;
+            let mut session = loaded.session(limits);
+            let value = session
+                .call(main, Vec::new())
+                .map_err(|trap| trap.to_string())?;
+            Ok(session.render(&value))
+        })
+        .expect("a thread")
+        .join()
+        .expect("the run finished")
+}
+
+/// A reminder of which cases cover a stage, for a report.
+pub fn summary(cases: &[Case]) -> String {
+    let mut text = String::new();
+    for case in cases {
+        let expect = match &case.expect {
+            Expect::Value(value) => value.clone(),
+            Expect::Error(code) => format!("error {code}"),
+        };
+        let _ = writeln!(text, "{}: {} -> {expect}", case.name, case.feature);
+    }
+    text
+}

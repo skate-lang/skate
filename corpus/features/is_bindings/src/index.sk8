@@ -1,0 +1,28 @@
+// feature: `is` type tests, with and without a binding
+// describes: "Type tests"
+// expect: 'Ada is an admin at level 3; Bo is a guest; nobody signed in'
+
+type Admin = { name: string, level: integer };
+type Guest = { name: string };
+type Person = Admin | Guest;
+
+constant describe = (person: Person | null): string => {
+    if (person is admin: Admin && admin.level > 0) {
+        return `{admin.name} is an admin at level {admin.level}`;
+    } else if (person is guest: Guest) {
+        return `{guest.name} is a guest`;
+    } else if (person is null) {
+        return 'nobody signed in';
+    }
+    return 'an admin without a level';
+};
+
+export constant main = (): string => {
+    constant people: (Person
+        | null)[] = [Admin({ name: 'Ada', level: 3 }), Guest({ name: 'Bo' }), null];
+    mutable parts: string[] = [];
+    for (constant person in people) {
+        parts.push(describe(person));
+    }
+    return parts.join('; ');
+};

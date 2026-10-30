@@ -1,0 +1,35 @@
+// feature: `break` and `continue`, in `for` and `while`
+// describes: "Control flow"
+// expect: { firstEven: 4, skipped: 3, tries: 3 }
+
+constant firstEven = (numbers: integer[]): integer => {
+    mutable found = 0;
+    for (constant number in numbers) {
+        if (number % 2 == 1) {
+            continue;
+        }
+        found = number;
+        break;
+    }
+    return found;
+};
+
+export constant main = (): { firstEven: integer, skipped: integer, tries: integer } => {
+    constant numbers = [7, 3, 9, 4, 6];
+    mutable skipped = 0;
+    for (constant number in numbers) {
+        if (number % 2 == 1) {
+            skipped += 1;
+            continue;
+        }
+        break;
+    }
+    mutable tries = 0;
+    while (true) {
+        tries += 1;
+        if (tries == 3) {
+            break;
+        }
+    }
+    return { firstEven: firstEven(numbers), skipped, tries };
+};

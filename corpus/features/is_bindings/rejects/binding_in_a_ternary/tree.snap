@@ -1,0 +1,121 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "an `is` binding outside the condition of `if` or `while`"
+---
+SOURCE_FILE@0..273
+  COMMENT@0..68 "// feature: an `is` binding outside the condition of `if` or `while`"
+  WHITESPACE@68..69 "\n"
+  COMMENT@69..95 "// describes: \"Type tests\""
+  WHITESPACE@95..96 "\n"
+  COMMENT@96..118 "// expect: error E0114"
+  WHITESPACE@118..120 "\n\n"
+  TYPE_DECL@120..166
+    TYPE_KW@120..124 "type"
+    WHITESPACE@124..125 " "
+    NAME@125..130
+      IDENT@125..130 "Admin"
+    WHITESPACE@130..131 " "
+    EQ@131..132 "="
+    WHITESPACE@132..133 " "
+    RECORD_TYPE@133..165
+      L_CURLY@133..134 "{"
+      WHITESPACE@134..135 " "
+      RECORD_TYPE_FIELD@135..147
+        NAME@135..139
+          IDENT@135..139 "name"
+        TYPE_ANNOTATION@139..147
+          COLON@139..140 ":"
+          WHITESPACE@140..141 " "
+          PATH_TYPE@141..147
+            NAME_REF@141..147
+              IDENT@141..147 "string"
+      COMMA@147..148 ","
+      WHITESPACE@148..149 " "
+      RECORD_TYPE_FIELD@149..163
+        NAME@149..154
+          IDENT@149..154 "level"
+        TYPE_ANNOTATION@154..163
+          COLON@154..155 ":"
+          WHITESPACE@155..156 " "
+          PATH_TYPE@156..163
+            NAME_REF@156..163
+              IDENT@156..163 "integer"
+      WHITESPACE@163..164 " "
+      R_CURLY@164..165 "}"
+    SEMICOLON@165..166 ";"
+  WHITESPACE@166..168 "\n\n"
+  BINDING_DECL@168..272
+    EXPORT_KW@168..174 "export"
+    WHITESPACE@174..175 " "
+    CONSTANT_KW@175..183 "constant"
+    WHITESPACE@183..184 " "
+    IDENT_PAT@184..189
+      NAME@184..189
+        IDENT@184..189 "level"
+    WHITESPACE@189..190 " "
+    EQ@190..191 "="
+    WHITESPACE@191..192 " "
+    LAMBDA_EXPR@192..271
+      PARAM_LIST@192..214
+        L_PAREN@192..193 "("
+        PARAM@193..213
+          IDENT_PAT@193..199
+            NAME@193..199
+              IDENT@193..199 "person"
+          TYPE_ANNOTATION@199..213
+            COLON@199..200 ":"
+            WHITESPACE@200..201 " "
+            UNION_TYPE@201..213
+              PATH_TYPE@201..206
+                NAME_REF@201..206
+                  IDENT@201..206 "Admin"
+              WHITESPACE@206..207 " "
+              PIPE@207..208 "|"
+              WHITESPACE@208..209 " "
+              LITERAL_TYPE@209..213
+                LITERAL@209..213
+                  NULL_KW@209..213 "null"
+        R_PAREN@213..214 ")"
+      RET_TYPE@214..223
+        COLON@214..215 ":"
+        WHITESPACE@215..216 " "
+        PATH_TYPE@216..223
+          NAME_REF@216..223
+            IDENT@216..223 "integer"
+      WHITESPACE@223..224 " "
+      FAT_ARROW@224..226 "=>"
+      WHITESPACE@226..229 "\n  "
+      TERNARY_EXPR@229..271
+        PAREN_EXPR@229..253
+          L_PAREN@229..230 "("
+          IS_EXPR@230..252
+            NAME_REF@230..236
+              IDENT@230..236 "person"
+            WHITESPACE@236..237 " "
+            IS_KW@237..239 "is"
+            WHITESPACE@239..240 " "
+            BINDING_PAT@240..252
+              NAME@240..245
+                IDENT@240..245 "admin"
+              COLON@245..246 ":"
+              WHITESPACE@246..247 " "
+              PATH_TYPE@247..252
+                NAME_REF@247..252
+                  IDENT@247..252 "Admin"
+          R_PAREN@252..253 ")"
+        WHITESPACE@253..254 " "
+        QUESTION@254..255 "?"
+        WHITESPACE@255..256 " "
+        FIELD_EXPR@256..267
+          NAME_REF@256..261
+            IDENT@256..261 "admin"
+          DOT@261..262 "."
+          NAME_REF@262..267
+            IDENT@262..267 "level"
+        WHITESPACE@267..268 " "
+        COLON@268..269 ":"
+        WHITESPACE@269..270 " "
+        LITERAL@270..271
+          INT_NUMBER@270..271 "0"
+    SEMICOLON@271..272 ";"
+  WHITESPACE@272..273 "\n"

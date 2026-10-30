@@ -1,0 +1,49 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`is` type tests, with and without a binding"
+---
+fn f106 describe(person%0: Admin | Guest | null): string {
+    if and({
+        let tested%1: Admin | Guest | null = person%0
+        and(test(tested%1 is Admin), {
+            let admin%2: Admin = downcast(tested%1 to Admin)
+            true
+        })
+    }, greater(admin%2.level#1, 0: integer)) {
+        return add(add(admin%2.name#0, " is an admin at level "), to_text(admin%2.level#1))
+    } else {
+        if {
+            let tested%3: Admin | Guest | null = person%0
+            and(test(tested%3 is Guest), {
+                let guest%4: Guest = downcast(tested%3 to Guest)
+                true
+            })
+        } {
+            return add(guest%4.name#0, " is a guest")
+        } else {
+            if {
+                let tested%5: Admin | Guest | null = person%0
+                test(tested%5 is null)
+            } {
+                return "nobody signed in"
+            }
+        }
+    }
+    return "an admin without a level"
+}
+
+fn f107 main(): string {
+    let people%0: (Admin | Guest | null)[] = [coerce(Admin { "Ada", 3: integer } to Admin | Guest | null), coerce(Guest { "Bo" } to Admin | Guest | null), coerce(null to Admin | Guest | null)]: (Admin | Guest | null)[]
+    let mutable parts%1: string[] = []: string[]
+    let items%2: (Admin | Guest | null)[] = people%0
+    let mutable index%3: integer = 0: integer
+    loop {
+        if greater_equal(index%3, length(items%2)) {
+            break
+        }
+        let person%4: Admin | Guest | null = element(items%2, index%3)
+        index%3 = add(index%3, 1: integer)
+        call_mutating f14(parts%1, call f106(person%4)) into parts%1
+    }
+    return call f12(parts%1, "; ")
+}

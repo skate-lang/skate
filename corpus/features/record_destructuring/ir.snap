@@ -1,0 +1,15 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "record destructuring, with `as` renaming and a rest pattern"
+---
+fn f106 label(user%0: User): string {
+    let value%1: User = user%0
+    let id%2: integer = value%1.id#0
+    let address%3: string = value%1.email#1
+    let rest%4: { name: string, role: string } = record { value%1.name#2, value%1.role#3 }
+    return add(add(add(add(add(add(to_text(id%2), "/"), address%3), "/"), rest%4.name#0), "/"), rest%4.role#1)
+}
+
+fn f107 main(): string {
+    return call f106(User { 1: integer, "ada@example.com", "Ada", "admin" })
+}

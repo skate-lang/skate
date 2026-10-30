@@ -1,0 +1,11 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "an `is` binding outside the condition of `if` or `while`"
+---
+error[E0114]: an `is` test can only bind a name inside a condition
+  ╭▸ src/index.sk8:8:14
+  │
+8 │   (person is admin: Admin) ? admin.level : 0;
+  │              ━━━━━ this name has nothing to be used in
+  │
+  ╰ note: A binding (`x is name: Type`) creates a constant for the block or expression it governs, so it's allowed only in the condition of `if` or `while`. A postfix `if` can't bind (its statement comes before the condition), and neither can a ternary; use a `match` expression to narrow: `match (x) { admin: Admin => …, else => … }`. To just test the type, drop the name: `x is Type`; to use the bound value, write an `if` block.
