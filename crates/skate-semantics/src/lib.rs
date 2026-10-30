@@ -33,7 +33,7 @@ use std::collections::HashMap;
 use std::ops::Range;
 
 pub use program::{FileInfo, Program, Project, STD_FILES};
-use skate_diagnostics::{Diagnostic, FileId};
+use skate_diagnostics::{Diagnostic, FileId, Level};
 
 /// Identifies a definition within one analysis.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -246,7 +246,41 @@ pub fn analyze(program: &Program) -> Analysis {
             .primary_span()
             .map(|span| (span.file, span.start))
     };
+    report_unlowered(program, &mut analysis);
     analysis.diagnostics.sort_by_key(at);
     analysis.lints.sort_by_key(at);
     analysis
+}
+
+/// A poisoned function is one the VM will refuse, so a project with no
+/// errors must not contain one: `skate check` passing and the program
+/// then failing to run is the one outcome the checker must never allow.
+/// Every known gap reports its own diagnostic (E0800); reaching this
+/// means one didn't, which is a compiler bug, reported rather than
+/// passed on.
+fn report_unlowered(program: &Program, analysis: &mut Analysis) {
+    if analysis.diagnostics.iter().any(|d| d.level == Level::Error) {
+        return;
+    }
+    let unlowered: Vec<(FileId, Range<usize>, String)> = analysis
+        .module
+        .functions
+        .iter()
+        .filter(|f| f.poisoned && !program.info(f.file).is_std)
+        .map(|f| match f.def {
+            Some(def) => {
+                let def = analysis.def(def);
+                (def.file, def.name_range.clone(), f.name.clone())
+            }
+            // A lambda poisons the function around it, so this is one
+            // without a definition of its own: a test file's top level
+            // or a default argument. Report it at the top of its file.
+            None => (f.file, 0..0, f.name.clone()),
+        })
+        .collect();
+    for (file, range, name) in unlowered {
+        analysis
+            .diagnostics
+            .push(check_errors::unsupported_unknown(file, range, &name));
+    }
 }

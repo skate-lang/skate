@@ -29,6 +29,54 @@ fn ok_projects_have_no_errors() {
     });
 }
 
+/// `skate check` passing and the program then being refused by the VM is
+/// the one outcome the checker must never allow, so the invariant is
+/// asserted over every project in the repository, not just the corpus
+/// written for the checker.
+#[test]
+fn a_project_without_errors_lowers_every_function() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let mut configs: Vec<std::path::PathBuf> = Vec::new();
+    for corpus in ["corpus", "examples"] {
+        let mut stack = vec![root.join(corpus)];
+        while let Some(dir) = stack.pop() {
+            for entry in std::fs::read_dir(&dir).into_iter().flatten().flatten() {
+                let path = entry.path();
+                if path.is_dir() {
+                    stack.push(path);
+                } else if path.file_name().is_some_and(|n| n == "skate.toml") {
+                    configs.push(path);
+                }
+            }
+        }
+    }
+    assert!(configs.len() > 20, "found only {} projects", configs.len());
+    for config in configs {
+        let Ok(project) = Project::from_config(&config) else {
+            continue;
+        };
+        let Ok(program) = Program::load(&project) else {
+            continue;
+        };
+        let analysis = analyze(&program);
+        if analysis.diagnostics.iter().any(|d| d.level == Level::Error) {
+            continue;
+        }
+        let poisoned: Vec<&str> = analysis
+            .module
+            .functions
+            .iter()
+            .filter(|f| f.poisoned && !program.info(f.file).is_std)
+            .map(|f| f.name.as_str())
+            .collect();
+        assert!(
+            poisoned.is_empty(),
+            "{} passes `skate check` but the VM would refuse {poisoned:?}",
+            config.display()
+        );
+    }
+}
+
 /// A function that lowered with an error but no diagnostic would only fail
 /// when it runs: in a project without errors, none may be poisoned.
 #[test]
