@@ -78,6 +78,18 @@ language as currently designed; this file lists what comes after it.
   triples, with `bytes` already covering fixed-size binary. Precedent:
   Rust `[T; N]`, Zig `[N]T`; Go has them and slices dominate anyway.
   Trigger: a real case that the `T | null` from indexing makes awkward.
+- **Generators (`yield`).** A function that suspends to produce values,
+  letting a user write a lazy iterator in Skate — the suspended frame
+  holds the state, so it needs no reference-identity feature. Rejected as
+  the *foundation* for lazy iterators (decision batch 7 #11): the pull
+  interface gets them without a new compiler feature, and because Skate
+  blocks, one `Iterator<T>` serves both a DB stream that waits and a `map`
+  that doesn't — where async languages must maintain two protocols. The
+  payoff would be implementor ergonomics only. Note for whoever revisits
+  it: generators are **not** async functions and colour nothing, so they
+  break no decided row — but frame suspension is how async arrived in
+  Python, JavaScript and C#, which is a reason for care. `yield` is not a
+  reserved word, so adopting this would break code using it as a name.
 - **An expression form for "same type, one field changed".** A spread
   yields a structural type by design, so it can't preserve a named type or
   a type variable; the only way to change one field and keep the type is
