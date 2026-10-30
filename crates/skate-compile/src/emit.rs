@@ -850,7 +850,6 @@ impl Emitter<'_, '_> {
                         let text = value.to_string();
                         Constant::Decimal(DecimalBits::parse(&text).expect("checked range"))
                     }
-                    Num::Width(Width::S128 | Width::U128) => Constant::Wide(value),
                     _ => match i32::try_from(value) {
                         Ok(small) => {
                             self.push(Op::LoadInt { d, value: small });

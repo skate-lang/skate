@@ -32,8 +32,6 @@ pub enum Value {
     /// `float`, and `f32` widened.
     Float(f64),
     Decimal(Dec),
-    /// `s128` and `u128`.
-    Wide(Shared<i128>),
     Str(Shared<String>),
     /// Arrays and tuples.
     Array(Shared<Vec<Value>>),
@@ -488,7 +486,6 @@ fn hash_value<H: Hasher>(value: &Value, state: &mut H) {
         Value::Float(f) => (if *f == 0.0 { 0.0f64 } else { *f }).to_bits().hash(state),
         // `1.0 == 1.00`.
         Value::Decimal(d) => d.decimal().normalize().hash(state),
-        Value::Wide(w) => w.hash(state),
         Value::Str(s) => s.hash(state),
         Value::Array(items) => {
             for item in items.iter() {
@@ -537,7 +534,6 @@ pub fn equal(a: &Value, b: &Value) -> bool {
         (Value::Int(x), Value::Int(y)) => x == y,
         (Value::Float(x), Value::Float(y)) => x == y,
         (Value::Decimal(x), Value::Decimal(y)) => x.decimal() == y.decimal(),
-        (Value::Wide(x), Value::Wide(y)) => ***x == ***y,
         (Value::Str(x), Value::Str(y)) => x.as_str() == y.as_str(),
         (Value::Array(x), Value::Array(y)) => {
             Rc::ptr_eq(x, y)
@@ -591,10 +587,6 @@ fn shared<T: heap::Footprint>(value: T) -> Shared<T> {
 impl Value {
     pub fn str(text: impl Into<String>) -> Value {
         Value::Str(shared(text.into()))
-    }
-
-    pub fn wide(x: i128) -> Value {
-        Value::Wide(shared(x))
     }
 
     pub fn array(items: Vec<Value>) -> Value {

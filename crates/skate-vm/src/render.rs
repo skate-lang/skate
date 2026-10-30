@@ -15,7 +15,6 @@ pub fn text(value: &Value, w: Width) -> String {
         Value::Bool(b) => b.to_string(),
         Value::Int(i) if w == Width::U64 => (*i as u64).to_string(),
         Value::Int(i) => i.to_string(),
-        Value::Wide(x) => x.to_string(),
         Value::Float(f) if w == Width::F32 => (*f as f32).to_string(),
         Value::Float(f) => f.to_string(),
         Value::Decimal(d) => d.decimal().to_string(),
@@ -46,7 +45,6 @@ fn write(code: &Code, value: &Value, out: &mut String) {
         Value::Int(i) => out.push_str(&i.to_string()),
         Value::Float(f) => out.push_str(&format!("{f:?}")),
         Value::Decimal(d) => out.push_str(&d.decimal().to_string()),
-        Value::Wide(w) => out.push_str(&w.to_string()),
         Value::Str(s) => {
             out.push('\'');
             out.push_str(&s.replace('\\', "\\\\").replace('\'', "\\'"));

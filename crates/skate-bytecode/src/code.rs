@@ -132,8 +132,6 @@ pub struct KnownErrors {
 #[derive(Debug, Clone, PartialEq)]
 pub enum Constant {
     Int(i64),
-    /// An `s128`, or a `u128` (as bits).
-    Wide(i128),
     Float(f64),
     Decimal(DecimalBits),
     Str(String),

@@ -53,7 +53,6 @@ fn wrong(what: &str) -> Trap {
 fn compare(a: &Value, b: &Value) -> Option<std::cmp::Ordering> {
     let whole = |v: &Value| match v {
         Value::Int(i) => Some(i128::from(*i)),
-        Value::Wide(w) => Some(***w),
         _ => None,
     };
     match (a, b) {

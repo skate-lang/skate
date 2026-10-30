@@ -456,12 +456,10 @@ pub(crate) fn int_width(kind: IntKind) -> Width {
         IntKind::S16 => Width::S16,
         IntKind::S32 => Width::S32,
         IntKind::S64 => Width::S64,
-        IntKind::S128 => Width::S128,
         IntKind::U8 => Width::U8,
         IntKind::U16 => Width::U16,
         IntKind::U32 => Width::U32,
         IntKind::U64 => Width::U64,
-        IntKind::U128 => Width::U128,
     }
 }
 

@@ -1233,7 +1233,6 @@ impl<'c> Vm<'c> {
         }
         let value = match &self.code.constants[index] {
             Constant::Int(i) => Value::Int(*i),
-            Constant::Wide(w) => Value::wide(*w),
             Constant::Float(f) => Value::Float(*f),
             Constant::Decimal(bits) => Value::Decimal(Dec::from_bits(*bits)),
             Constant::Str(s) => Value::str(s.clone()),
@@ -1555,7 +1554,7 @@ fn division_by_zero(a: &Value, b: &Value, w: Width, op: Arith) -> Trap {
 /// The operation as written: `200 + 100`, `-x`.
 fn operation(a: &Value, b: &Value, w: Width, op: Arith) -> String {
     let number = |value: &Value| match value {
-        Value::Int(_) | Value::Wide(_) => wide(value, w).to_string(),
+        Value::Int(_) => wide(value, w).to_string(),
         Value::Float(f) => f.to_string(),
         Value::Decimal(d) => d.decimal().to_string(),
         _ => String::from("?"),
@@ -1669,7 +1668,7 @@ fn ordered(op: CmpOp, ordering: std::cmp::Ordering) -> bool {
 fn is_kind(value: &Value, kind: Kind) -> bool {
     match kind {
         Kind::Bool => matches!(value, Value::Bool(_)),
-        Kind::Int => matches!(value, Value::Int(_) | Value::Wide(_)),
+        Kind::Int => matches!(value, Value::Int(_)),
         Kind::Float => matches!(value, Value::Float(_)),
         Kind::Decimal => matches!(value, Value::Decimal(_)),
         Kind::String => matches!(value, Value::Str(_)),
@@ -1744,7 +1743,6 @@ fn wide(value: &Value, w: Width) -> i128 {
     match value {
         Value::Int(i) if w == Width::U64 => i128::from(*i as u64),
         Value::Int(i) => i128::from(*i),
-        Value::Wide(x) => ***x,
         _ => 0,
     }
 }
@@ -1755,13 +1753,10 @@ fn int_range(w: Width) -> Option<(i128, i128)> {
         Width::S16 => (i16::MIN.into(), i16::MAX.into()),
         Width::S32 => (i32::MIN.into(), i32::MAX.into()),
         Width::S64 => (i64::MIN.into(), i64::MAX.into()),
-        Width::S128 => (i128::MIN, i128::MAX),
         Width::U8 => (0, u8::MAX.into()),
         Width::U16 => (0, u16::MAX.into()),
         Width::U32 => (0, u32::MAX.into()),
         Width::U64 => (0, u64::MAX.into()),
-        // u128 values past i128::MAX aren't representable yet.
-        Width::U128 => (0, i128::MAX),
         _ => return None,
     })
 }
@@ -1773,7 +1768,6 @@ fn narrow(x: i128, w: Width) -> Option<Value> {
         return None;
     }
     Some(match w {
-        Width::S128 | Width::U128 => Value::wide(x),
         Width::U64 => Value::Int(x as u64 as i64),
         _ => Value::Int(x as i64),
     })
@@ -1978,12 +1972,10 @@ mod tests {
             Width::S16,
             Width::S32,
             Width::S64,
-            Width::S128,
             Width::U8,
             Width::U16,
             Width::U32,
             Width::U64,
-            Width::U128,
         ];
         for w in widths {
             let (min, max) = int_range(w).unwrap();
@@ -2030,7 +2022,6 @@ mod tests {
         let cases = [
             (Width::S64, Value::Int(7), zero_int.clone()),
             (Width::U8, Value::Int(7), zero_int.clone()),
-            (Width::S128, Value::wide(7), Value::wide(0)),
             (Width::F64, Value::Float(7.0), Value::Float(0.0)),
             (
                 Width::Decimal,

@@ -29,26 +29,22 @@ pub enum IntKind {
     S16,
     S32,
     S64,
-    S128,
     U8,
     U16,
     U32,
     U64,
-    U128,
 }
 
 impl IntKind {
-    pub const ALL: [IntKind; 10] = [
+    pub const ALL: [IntKind; 8] = [
         IntKind::S8,
         IntKind::S16,
         IntKind::S32,
         IntKind::S64,
-        IntKind::S128,
         IntKind::U8,
         IntKind::U16,
         IntKind::U32,
         IntKind::U64,
-        IntKind::U128,
     ];
 
     pub fn name(self) -> &'static str {
@@ -57,12 +53,10 @@ impl IntKind {
             IntKind::S16 => "s16",
             IntKind::S32 => "s32",
             IntKind::S64 => "s64",
-            IntKind::S128 => "s128",
             IntKind::U8 => "u8",
             IntKind::U16 => "u16",
             IntKind::U32 => "u32",
             IntKind::U64 => "u64",
-            IntKind::U128 => "u128",
         }
     }
 
@@ -73,12 +67,10 @@ impl IntKind {
             IntKind::S16 => (i16::MIN.into(), 32_767),
             IntKind::S32 => (i32::MIN.into(), 2_147_483_647),
             IntKind::S64 => (i64::MIN.into(), 9_223_372_036_854_775_807),
-            IntKind::S128 => (i128::MIN, i128::MAX as u128),
             IntKind::U8 => (0, u8::MAX.into()),
             IntKind::U16 => (0, u16::MAX.into()),
             IntKind::U32 => (0, u32::MAX.into()),
             IntKind::U64 => (0, u64::MAX.into()),
-            IntKind::U128 => (0, u128::MAX),
         }
     }
 }

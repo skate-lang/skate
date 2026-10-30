@@ -256,7 +256,6 @@ fn bind(value: &Value) -> SqlValue {
         Value::Int(i) => SqlValue::Integer(*i),
         Value::Float(f) => SqlValue::Real(*f),
         Value::Decimal(d) => SqlValue::Text(d.decimal().to_string()),
-        Value::Wide(w) => SqlValue::Text(w.to_string()),
         other => SqlValue::Text(other.as_str().to_string()),
     }
 }

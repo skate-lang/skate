@@ -3,8 +3,8 @@
 /// Built-in types.
 pub const TYPES: &[&str] = &[
     "string", "integer", "float", "decimal", "boolean", "void", "never", "s8", "s16", "s32", "s64",
-    "s128", "u8", "u16", "u32", "u64", "u128", "f32", "f64", "Result", "Error", "Map", "Set",
-    "Iterator", "Text", "Data", "Ordering",
+    "u8", "u16", "u32", "u64", "f32", "f64", "Result", "Error", "Map", "Set", "Iterator", "Text",
+    "Data", "Ordering",
 ];
 
 /// Built-in values and functions.
@@ -22,7 +22,10 @@ pub struct Foreign {
     pub replacement: Option<(&'static str, bool)>,
 }
 
-const SIGNED: &str = "Signed integer types are written with `s`: `s8`, `s16`, `s32`, `s64`, `s128` (`integer` is `s64`).";
+const SIGNED: &str =
+    "Signed integer types are written with `s`: `s8`, `s16`, `s32`, `s64` (`integer` is `s64`).";
+
+const WIDE: &str = "Skate has no 128-bit integer: `integer` (`s64`) is the widest whole number, and `decimal` holds a 96-bit coefficient for money and other exact amounts.";
 
 /// Names that are unknown in Skate but common elsewhere. Only names
 /// whose Skate spelling (or absence) is decided belong here.
@@ -48,7 +51,7 @@ pub fn foreign(name: &str) -> Option<Foreign> {
         "i16" => (SIGNED, Some(("s16", true))),
         "i32" => (SIGNED, Some(("s32", true))),
         "i64" => (SIGNED, Some(("s64", true))),
-        "i128" => (SIGNED, Some(("s128", true))),
+        "i128" | "u128" => (WIDE, Some(("decimal", false))),
         "isize" | "usize" => (
             "Skate has no pointer-sized integer: use `integer` (64 bits), or a sized type such as `u32`.",
             Some(("integer", false)),

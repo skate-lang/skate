@@ -181,9 +181,7 @@ impl Checker<'_> {
             .iter()
             .all(|&member| match types.kind(member) {
                 TypeKind::Text(params) => *params == types.empty_record,
-                TypeKind::Int(kind) => {
-                    !matches!(kind, IntKind::U64 | IntKind::S128 | IntKind::U128)
-                }
+                TypeKind::Int(kind) => !matches!(kind, IntKind::U64),
                 TypeKind::Literal(_)
                 | TypeKind::Float(_)
                 | TypeKind::Decimal
@@ -196,12 +194,9 @@ impl Checker<'_> {
     fn unbindable_hint(&self, ty: TypeId) -> String {
         let types = &self.sig.types;
         let members = types.members(ty);
-        let wide = members.iter().any(|&m| {
-            matches!(
-                types.kind(m),
-                TypeKind::Int(IntKind::U64 | IntKind::S128 | IntKind::U128)
-            )
-        });
+        let wide = members
+            .iter()
+            .any(|&m| matches!(types.kind(m), TypeKind::Int(IntKind::U64)));
         if wide {
             return "a database integer has 64 bits with a sign: convert it, `try integer(value)`, or bind it as text".to_string();
         }

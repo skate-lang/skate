@@ -178,7 +178,6 @@ fn operand_text(code: &Code, function: &Function, pc: usize, operand: Operand) -
 fn constant_text(code: &Code, constant: &Constant) -> String {
     match constant {
         Constant::Int(value) => value.to_string(),
-        Constant::Wide(value) => value.to_string(),
         Constant::Float(value) => format!("{value:?}"),
         Constant::Decimal(value) => format!("{value}d"),
         Constant::Str(text) => format!("{text:?}"),

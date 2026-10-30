@@ -414,8 +414,9 @@ fn decode(vm: &Vm<'_>, ty: &TypeDesc, value: &Value, path: &str) -> Result<Value
         (TypeDesc::IntLiteral(literal), Json::Number(text)) => {
             match whole(text).filter(|n| n == literal) {
                 Some(n) if i64::try_from(n).is_ok() => Ok(Value::Int(n as i64)),
-                Some(n) => Ok(Value::wide(n)),
-                None => Err(mismatch()),
+                // The widest whole number is 64 bits, so a literal type
+                // outside that range has no value to decode into.
+                _ => Err(mismatch()),
             }
         }
         (TypeDesc::Float(_), Json::Number(text)) => text
@@ -567,15 +568,12 @@ fn integer(width: Width, text: &str) -> Option<Value> {
         Width::U16 => u16::try_from(n).is_ok(),
         Width::U32 => u32::try_from(n).is_ok(),
         Width::U64 => u64::try_from(n).is_ok(),
-        Width::S128 => true,
-        Width::U128 => n >= 0,
         _ => false,
     };
     if !fits {
         return None;
     }
     Some(match width {
-        Width::S128 | Width::U128 => Value::wide(n),
         // `u64` as its bits.
         Width::U64 => Value::Int(n as u64 as i64),
         _ => Value::Int(n as i64),
@@ -599,7 +597,6 @@ pub fn encode(vm: &Vm<'_>, value: &Value, out: &mut String) -> Result<(), Trap> 
         Value::Null => out.push_str("null"),
         Value::Bool(b) => out.push_str(if *b { "true" } else { "false" }),
         Value::Int(i) => out.push_str(&i.to_string()),
-        Value::Wide(w) => out.push_str(&w.to_string()),
         Value::Float(f) if f.is_finite() => out.push_str(&f.to_string()),
         Value::Float(f) => {
             return Err(panic(format!("{f} can't be written as JSON")));

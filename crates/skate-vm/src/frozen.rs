@@ -18,7 +18,6 @@ pub enum FrozenValue {
     Int(i64),
     Float(f64),
     Decimal(Dec),
-    Wide(i128),
     Str(String),
     Array(Vec<FrozenValue>),
     Record {
@@ -62,7 +61,6 @@ impl FrozenValue {
             Value::Int(i) => FrozenValue::Int(*i),
             Value::Float(f) => FrozenValue::Float(*f),
             Value::Decimal(d) => FrozenValue::Decimal(*d),
-            Value::Wide(w) => FrozenValue::Wide(***w),
             Value::Str(s) => FrozenValue::Str(s.to_string()),
             Value::Array(items) => FrozenValue::Array(all(&mut items.iter())?),
             Value::Record(record) => FrozenValue::Record {
@@ -129,7 +127,6 @@ impl FrozenValue {
             FrozenValue::Int(i) => Value::Int(*i),
             FrozenValue::Float(f) => Value::Float(*f),
             FrozenValue::Decimal(d) => Value::Decimal(*d),
-            FrozenValue::Wide(w) => Value::wide(*w),
             FrozenValue::Str(s) => Value::str(s.clone()),
             FrozenValue::Array(items) => Value::array(all(items)),
             FrozenValue::Record { tag, fields } => Value::record(*tag, all(fields)),

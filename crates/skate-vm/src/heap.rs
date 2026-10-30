@@ -249,12 +249,6 @@ fn take_children(value: &mut Value, out: &mut Vec<Value>) {
     }
 }
 
-impl Footprint for i128 {
-    fn buffers(&self) -> usize {
-        0
-    }
-}
-
 /// A payload whose size is in the count while it exists.
 #[derive(Debug)]
 pub struct Counted<T: Footprint>(T);
