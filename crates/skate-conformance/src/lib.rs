@@ -361,7 +361,17 @@ pub fn corpora() -> Vec<(&'static str, Vec<PathBuf>)> {
                 } else if path.file_name().is_some_and(|n| n == "skate.toml")
                     || (dir == "corpus/ok" && path.extension().is_some_and(|e| e == "sk8"))
                 {
-                    paths.push(path);
+                    // A rejection is parsed and checked, never run, so it
+                    // can't honour what the `features` gate promises: that
+                    // a kind a case reaches is parsed, checked, compiled
+                    // *and* executed. Counting one would let a waiver go
+                    // stale on a case that never runs.
+                    let rejected = path
+                        .components()
+                        .any(|c| c.as_os_str() == std::ffi::OsStr::new("rejects"));
+                    if !(dir == "corpus/features" && rejected) {
+                        paths.push(path);
+                    }
                 }
             }
         }
