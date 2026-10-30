@@ -274,9 +274,9 @@ export constant main = (request: Request, output: Output): void => {
 - **When a request goes wrong** (a panic, a failure passed to `panic`, a limit, or `main` not sending), the log gets the whole story with a short reference, and the client a 500. In production the 500 says only `Internal Server Error (ref 7f3a9c)`; with `--dev` it shows the details: an HTML page for a browser (the message, the code around it, the stack and the error return trace) and JSON for anything else. An HTML template's blocked URL is a warning in the log.
 - **Routes** follow the URL Pattern API (`:id`, `*`, `{/:slug}?`). Route tables are static.
 
-## 13. Concurrency
+## 13. Concurrency (later)
 
-**No async functions.** I/O goes through handles, and the runtime behind a handle decides whether waiting blocks a thread or yields to a scheduler, so the same libraries serve both modes. Concurrency comes from standard functions that return ordinary values, `parallel([…])` and `race([…])`, whose group owns timeouts and cancellation (**provisional**).
+**No async functions.** I/O goes through handles, and the runtime behind a handle decides whether waiting blocks a thread or yields to a scheduler, so the same libraries serve both modes. Concurrency comes from standard functions that return ordinary values, `parallel([…])` and `race([…])`, whose group owns timeouts and cancellation. **None of this exists**, and the names are provisional: a request runs on one VM, so nothing here can run Skate code simultaneously — what such functions could deliver is overlapped *waiting*, which is `Promise.all`'s semantics rather than parallelism. What may be passed in (handle operations the runtime can issue, or arbitrary functions, which would need a VM each) is undecided, and it decides whether `parallel` can be an honest name.
 
 ## 14. Tests
 
