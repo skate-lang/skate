@@ -998,17 +998,46 @@ impl Checker<'_> {
                     _ => None,
                 };
                 if items.is_none() {
-                    self.unsupported(
-                        pattern,
-                        "destructuring an array",
-                        "only a tuple can be destructured by position",
-                        Some(
-                            "narrow it in a `match` instead: `match (xs) { [] => …, [first, ...rest] => … }`"
-                                .to_string(),
-                        ),
-                    );
+                    // An array has no length until it runs, so there is
+                    // no saying what `[x, y]` would bind: a `match` arm
+                    // is where its shape is tested first.
+                    let file = self.file();
+                    let found = self.sig.types.display(ty);
+                    let names: Vec<String> = pattern
+                        .children()
+                        .filter_map(|p| p.children().find(|c| c.kind() == NAME))
+                        .map(|name| name_text(&name))
+                        .collect();
+                    // The value as it's written, for the `match` to
+                    // suggest: a declaration's initialiser.
+                    let written = pattern
+                        .parent()
+                        .filter(|p| p.kind() == BINDING_DECL)
+                        .and_then(|decl| decl.children().filter(|c| is_expr(c.kind())).last())
+                        .map(|value| value.text().to_string().trim().to_string());
+                    self.analysis.diagnostics.push(errors::array_destructured(
+                        file,
+                        trimmed_range(pattern),
+                        &found,
+                        &names,
+                        written.as_deref(),
+                    ));
+                    self.poison();
                 }
                 for (i, part) in pattern.children().enumerate() {
+                    if part.kind() == REST_PAT && items.is_some() {
+                        // A tuple's positions are all there is: there is
+                        // no rest to collect.
+                        let file = self.file();
+                        let found = self.sig.types.display(ty);
+                        self.analysis.diagnostics.push(errors::tuple_rest(
+                            file,
+                            trimmed_range(&part),
+                            &found,
+                        ));
+                        self.poison();
+                        continue;
+                    }
                     let Some(name) = part.children().find(|c| c.kind() == NAME) else {
                         self.poison();
                         continue;

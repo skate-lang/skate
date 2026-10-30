@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "an array of unknown length destructures only in a `match` pattern"
+---
+error[E0345]: `integer[]` has no length until it runs, so it can't be destructured by position
+  ╭▸ src/index.sk8:6:14
+  │
+6 │     constant [x, y] = xs;
+  │              ━━━━━━ this expects 2 items
+  │
+  ├ note: An array can hold any number of items, so a binding for each position would have no value when there are fewer. Only a tuple, whose positions are part of its type, destructures this way.
+  ╰ help: test its shape in a `match`, which gives every case a value: `match (xs) { [x, y, ...rest] => …, else => … }`

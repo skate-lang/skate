@@ -83,14 +83,14 @@ error[E0208]: `a` is declared twice in this parameter list
    ├ note: Each name means one thing within its scope, so it's declared only once there.
    ╰ help: choose another name for one of them
 
-error[E0800]: destructuring an array isn't supported yet
+error[E0345]: `integer[]` has no length until it runs, so it can't be destructured by position
    ╭▸ src/index.sk8:30:14
    │
 30 │     constant [first, first] = pairs;
-   │              ━━━━━━━━━━━━━━ only a tuple can be destructured by position
+   │              ━━━━━━━━━━━━━━ this expects 2 items
    │
-   ├ note: `skate check` only accepts code the compiler can run, so an unfinished feature is an error here rather than a surprise when the program runs.
-   ╰ help: narrow it in a `match` instead: `match (xs) { [] => …, [first, ...rest] => … }`
+   ├ note: An array can hold any number of items, so a binding for each position would have no value when there are fewer. Only a tuple, whose positions are part of its type, destructures this way.
+   ╰ help: test its shape in a `match`, which gives every case a value: `match (pairs) { [first, first, ...rest] => …, else => … }`
 
 error[E0208]: `first` is declared twice
    ╭▸ src/index.sk8:30:22

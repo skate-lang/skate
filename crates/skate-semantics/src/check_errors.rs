@@ -364,6 +364,39 @@ pub(crate) fn spread_not_spreadable(
         .help(format!("spread {} {parts}, or write the {what} out", article(parts)))
 }
 
+/// E0345: an array of unknown length destructured by position.
+pub(crate) fn array_destructured(
+    file: FileId,
+    at: Range<usize>,
+    found: &str,
+    names: &[String],
+    value: Option<&str>,
+) -> Diagnostic {
+    let arm: String = names
+        .iter()
+        .map(|name| format!("{name}, "))
+        .collect::<Vec<_>>()
+        .join("");
+    let scrutinee = value.unwrap_or("items");
+    Diagnostic::error(
+        "E0345",
+        format!("`{found}` has no length until it runs, so it can't be destructured by position"),
+    )
+    .primary(span(file, at), format!("this expects {} items", names.len()))
+    .note("An array can hold any number of items, so a binding for each position would have no value when there are fewer. Only a tuple, whose positions are part of its type, destructures this way.")
+    .help(format!(
+        "test its shape in a `match`, which gives every case a value: `match ({scrutinee}) {{ [{arm}...rest] => …, else => … }}`"
+    ))
+}
+
+/// E0346: a rest pattern where a tuple is destructured.
+pub(crate) fn tuple_rest(file: FileId, at: Range<usize>, found: &str) -> Diagnostic {
+    Diagnostic::error("E0346", format!("`{found}` has no rest to collect"))
+        .primary(span(file, at), "nothing is left for this")
+        .note("A tuple's positions are part of its type, so a pattern names every one of them: there is no unknown number of items left over.")
+        .help("name the positions instead, one for each of the tuple's")
+}
+
 /// E0308: an anonymous value where a named type is expected.
 pub(crate) fn anonymous_for_named(
     file: FileId,

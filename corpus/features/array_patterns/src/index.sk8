@@ -1,0 +1,47 @@
+// feature: array patterns in `match`, by shape, with the rest of the array bound
+// describes: "Control flow"
+// expect: 'none/one: a/two: ab/a and 2 more/10/empty/a+1/missing/nothing/a'
+
+// An array of unknown length is taken apart here and nowhere else: the
+// shapes together cover every length, so no `else` arm is needed.
+constant describe = (xs: string[]): string => match (xs) {
+    [] => 'none',
+    [only] => `one: {only}`,
+    [first, second] => `two: {first}{second}`,
+    [head, ...rest] => `{head} and {rest.length} more`,
+};
+
+// `...rest` is the array from its position on, so the arms walk it down
+// to the empty one.
+constant total = (xs: integer[]): integer => match (xs) {
+    [] => 0,
+    [first, ...rest] => first + total(rest),
+};
+
+// As a statement, the arms are blocks, and a shape's bindings are in
+// scope in its own block only.
+constant report = (xs: string[]): string => {
+    mutable out = 'none';
+    match (xs) {
+        [] => {
+            out = 'empty';
+        },
+        [first, ...rest] => {
+            out = `{first}+{rest.length}`;
+        },
+    }
+    return out;
+};
+
+// A value that may not be an array is asked that first, so a shape can
+// be one arm of a union.
+constant firstOf = (xs: string[] | null): string => match (xs) {
+    null => 'missing',
+    [] => 'nothing',
+    [first, ...rest] => first,
+};
+
+export constant main = (): string => {
+    constant three = ['a', 'b', 'c'];
+    return `{describe([])}/{describe(['a'])}/{describe(['a', 'b'])}/{describe(three)}/{total([1, 2, 3, 4])}/{report([])}/{report(['a', 'b'])}/{firstOf(null)}/{firstOf([])}/{firstOf(['a'])}`;
+};

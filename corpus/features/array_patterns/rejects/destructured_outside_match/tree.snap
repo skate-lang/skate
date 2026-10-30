@@ -1,0 +1,128 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "an array of unknown length destructures only in a `match` pattern"
+---
+SOURCE_FILE@0..282
+  COMMENT@0..77 "// feature: an array of unknown length destructures only in a `match` pattern"
+  WHITESPACE@77..78 "\n"
+  COMMENT@78..113 "// describes: \"Values and bindings\""
+  WHITESPACE@113..114 "\n"
+  COMMENT@114..136 "// expect: error E0345"
+  WHITESPACE@136..138 "\n\n"
+  BINDING_DECL@138..229
+    CONSTANT_KW@138..146 "constant"
+    WHITESPACE@146..147 " "
+    IDENT_PAT@147..150
+      NAME@147..150
+        IDENT@147..150 "sum"
+    WHITESPACE@150..151 " "
+    EQ@151..152 "="
+    WHITESPACE@152..153 " "
+    LAMBDA_EXPR@153..228
+      PARAM_LIST@153..168
+        L_PAREN@153..154 "("
+        PARAM@154..167
+          IDENT_PAT@154..156
+            NAME@154..156
+              IDENT@154..156 "xs"
+          TYPE_ANNOTATION@156..167
+            COLON@156..157 ":"
+            WHITESPACE@157..158 " "
+            ARRAY_TYPE@158..167
+              PATH_TYPE@158..165
+                NAME_REF@158..165
+                  IDENT@158..165 "integer"
+              L_BRACK@165..166 "["
+              R_BRACK@166..167 "]"
+        R_PAREN@167..168 ")"
+      RET_TYPE@168..177
+        COLON@168..169 ":"
+        WHITESPACE@169..170 " "
+        PATH_TYPE@170..177
+          NAME_REF@170..177
+            IDENT@170..177 "integer"
+      WHITESPACE@177..178 " "
+      FAT_ARROW@178..180 "=>"
+      WHITESPACE@180..181 " "
+      BLOCK_EXPR@181..228
+        L_CURLY@181..182 "{"
+        WHITESPACE@182..187 "\n    "
+        BINDING_DECL@187..208
+          CONSTANT_KW@187..195 "constant"
+          WHITESPACE@195..196 " "
+          ARRAY_PAT@196..202
+            L_BRACK@196..197 "["
+            IDENT_PAT@197..198
+              NAME@197..198
+                IDENT@197..198 "x"
+            COMMA@198..199 ","
+            WHITESPACE@199..200 " "
+            IDENT_PAT@200..201
+              NAME@200..201
+                IDENT@200..201 "y"
+            R_BRACK@201..202 "]"
+          WHITESPACE@202..203 " "
+          EQ@203..204 "="
+          WHITESPACE@204..205 " "
+          NAME_REF@205..207
+            IDENT@205..207 "xs"
+          SEMICOLON@207..208 ";"
+        WHITESPACE@208..213 "\n    "
+        EXPR_STMT@213..226
+          RETURN_EXPR@213..225
+            RETURN_KW@213..219 "return"
+            WHITESPACE@219..220 " "
+            BIN_EXPR@220..225
+              NAME_REF@220..221
+                IDENT@220..221 "x"
+              WHITESPACE@221..222 " "
+              PLUS@222..223 "+"
+              WHITESPACE@223..224 " "
+              NAME_REF@224..225
+                IDENT@224..225 "y"
+          SEMICOLON@225..226 ";"
+        WHITESPACE@226..227 "\n"
+        R_CURLY@227..228 "}"
+    SEMICOLON@228..229 ";"
+  WHITESPACE@229..231 "\n\n"
+  BINDING_DECL@231..281
+    EXPORT_KW@231..237 "export"
+    WHITESPACE@237..238 " "
+    CONSTANT_KW@238..246 "constant"
+    WHITESPACE@246..247 " "
+    IDENT_PAT@247..251
+      NAME@247..251
+        IDENT@247..251 "main"
+    WHITESPACE@251..252 " "
+    EQ@252..253 "="
+    WHITESPACE@253..254 " "
+    LAMBDA_EXPR@254..280
+      PARAM_LIST@254..256
+        L_PAREN@254..255 "("
+        R_PAREN@255..256 ")"
+      RET_TYPE@256..265
+        COLON@256..257 ":"
+        WHITESPACE@257..258 " "
+        PATH_TYPE@258..265
+          NAME_REF@258..265
+            IDENT@258..265 "integer"
+      WHITESPACE@265..266 " "
+      FAT_ARROW@266..268 "=>"
+      WHITESPACE@268..269 " "
+      CALL_EXPR@269..280
+        NAME_REF@269..272
+          IDENT@269..272 "sum"
+        ARG_LIST@272..280
+          L_PAREN@272..273 "("
+          ARRAY_EXPR@273..279
+            L_BRACK@273..274 "["
+            LITERAL@274..275
+              INT_NUMBER@274..275 "1"
+            COMMA@275..276 ","
+            WHITESPACE@276..277 " "
+            LITERAL@277..278
+              INT_NUMBER@277..278 "2"
+            R_BRACK@278..279 "]"
+          R_PAREN@279..280 ")"
+    SEMICOLON@280..281 ";"
+  WHITESPACE@281..282 "\n"

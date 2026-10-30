@@ -17,8 +17,14 @@ enum Alt {
     Type(TypeId),
     /// A literal value, by equality.
     Value(TypeId),
-    /// `[]` or `[first, ...rest]`: array shapes, lowered with indexing.
-    Array { empty: bool, rest: bool },
+    /// `[]`, `[first, second]` or `[first, ...rest]`: an array of this
+    /// shape — `fixed` elements, and with `rest` any number after them.
+    /// Tested by length, read by index.
+    Array {
+        array: TypeId,
+        fixed: usize,
+        rest: bool,
+    },
 }
 
 /// A pattern checked against the scrutinee's type.
@@ -26,8 +32,17 @@ struct Checked {
     alts: Vec<Alt>,
     /// The name it binds, with the type the value has once matched.
     binding: Option<(SyntaxNode, TypeId)>,
-    /// Names bound inside an array pattern: (name, element type).
-    array_names: Vec<(SyntaxNode, TypeId)>,
+    /// Names bound inside an array pattern, in the order written.
+    array_names: Vec<ArrayName>,
+}
+
+/// A name an array pattern binds: the element at `at`, or, for a rest
+/// pattern, the array from `at` on.
+struct ArrayName {
+    name: SyntaxNode,
+    ty: TypeId,
+    at: usize,
+    rest: bool,
 }
 
 /// What a `match` must cover: each member of the scrutinee's type, with
@@ -211,24 +226,69 @@ impl Checker<'_> {
                     }
                 };
                 let parts: Vec<SyntaxNode> = node.children().collect();
-                let rest = parts.iter().any(|p| p.kind() == REST_PAT);
                 let array = self.sig.types.array(item);
-                for part in &parts {
-                    if let Some(name) = part.children().find(|c| c.kind() == NAME) {
-                        let ty = if part.kind() == REST_PAT { array } else { item };
-                        checked.array_names.push((name, ty));
+                let mut fixed = 0;
+                let mut rest = false;
+                for (i, part) in parts.iter().enumerate() {
+                    let name = part.children().find(|c| c.kind() == NAME);
+                    match part.kind() {
+                        // The rest of the array: whatever is left after
+                        // the elements before it, so it comes last.
+                        REST_PAT if i + 1 == parts.len() => {
+                            rest = true;
+                            if let Some(name) = name {
+                                checked.array_names.push(ArrayName {
+                                    name,
+                                    ty: array,
+                                    at: fixed,
+                                    rest: true,
+                                });
+                            }
+                        }
+                        REST_PAT => self.unsupported(
+                            part,
+                            "a rest pattern before the elements after it",
+                            "the compiler can only collect the rest at the end",
+                            Some(format!(
+                                "move it last: `[{}, ...{}]`",
+                                parts[i + 1..]
+                                    .iter()
+                                    .map(|p| p.text().to_string())
+                                    .collect::<Vec<_>>()
+                                    .join(", "),
+                                name.as_ref().map(name_text).unwrap_or_default()
+                            )),
+                        ),
+                        IDENT_PAT => {
+                            if let Some(name) = name {
+                                checked.array_names.push(ArrayName {
+                                    name,
+                                    ty: item,
+                                    at: fixed,
+                                    rest: false,
+                                });
+                            }
+                            fixed += 1;
+                        }
+                        // What the parser couldn't read: reported there.
+                        ERROR => self.poison(),
+                        // `[{ id }, ...rest]`: a pattern of its own in
+                        // an element's place.
+                        _ => {
+                            self.unsupported(
+                                part,
+                                "a pattern inside an array pattern",
+                                "the compiler can only bind a name to an element yet",
+                                Some(
+                                    "bind the element to a name and match on it inside the arm"
+                                        .to_string(),
+                                ),
+                            );
+                            fixed += 1;
+                        }
                     }
                 }
-                self.unsupported(
-                    node,
-                    "an array pattern",
-                    "the compiler can't test an array's shape yet",
-                    Some("test `xs.length` and read the items by index".to_string()),
-                );
-                checked.alts.push(Alt::Array {
-                    empty: parts.is_empty(),
-                    rest: rest && parts.len() == 2,
-                });
+                checked.alts.push(Alt::Array { array, fixed, rest });
             }
             // A bare type written where a pattern is expected (`x is
             // string`).
@@ -302,6 +362,16 @@ impl Checker<'_> {
             (Alt::Value(v), Item::Bool(b)) => {
                 matches!(self.sig.types.kind(*v), TypeKind::Literal(Lit::Bool(x)) if *x == b)
             }
+            // `[...all]` is every array; any other shape leaves some
+            // length over, and the arms are weighed up together.
+            (
+                Alt::Array {
+                    fixed: 0,
+                    rest: true,
+                    ..
+                },
+                Item::Member(m),
+            ) => matches!(self.sig.types.kind(m), TypeKind::Array(_)),
             (Alt::Array { .. }, _) => false,
         }
     }
@@ -383,15 +453,73 @@ impl Checker<'_> {
                     ],
                 )
             }
-            Alt::Array { .. } => {
-                // Array shapes need indexing, lowered with it.
-                self.poison();
-                ExprKind::Error
+            // An array's shape is its length: exactly as many elements
+            // as the pattern writes out, or at least that many when it
+            // ends in `...rest`.
+            Alt::Array { array, fixed, rest } => {
+                let array = *array;
+                if self.sig.types.involves_error(array) {
+                    self.poison();
+                    return Expr {
+                        kind: ExprKind::Error,
+                        ty: boolean,
+                        span,
+                    };
+                }
+                let items = self.narrowed(value.clone(), scrutinee, array, span);
+                let length = Expr {
+                    kind: ExprKind::PrimOp(PrimOp::Length, vec![items]),
+                    ty: self.sig.types.integer,
+                    span,
+                };
+                let count = Expr {
+                    kind: ExprKind::Const(Const::Int {
+                        negative: false,
+                        magnitude: *fixed as u128,
+                    }),
+                    ty: self.sig.types.integer,
+                    span,
+                };
+                let op = if *rest {
+                    PrimOp::GreaterEqual
+                } else {
+                    PrimOp::Equal
+                };
+                let shape = Expr {
+                    kind: ExprKind::PrimOp(op, vec![length, count]),
+                    ty: boolean,
+                    span,
+                };
+                // A value that may not be an array at all is asked that
+                // first: `xs.length` makes no sense for a `null`.
+                if self.sig.types.fits(scrutinee, array) {
+                    shape.kind
+                } else {
+                    let is_array = Expr {
+                        kind: ExprKind::TypeTest(Box::new(value), Test::Kind(array)),
+                        ty: boolean,
+                        span,
+                    };
+                    ExprKind::PrimOp(PrimOp::And, vec![is_array, shape])
+                }
             }
         };
         Expr {
             kind,
             ty: boolean,
+            span,
+        }
+    }
+
+    /// A tested value as the type a passed test gives it: itself when
+    /// that is already its type, else an explicit `Downcast`.
+    fn narrowed(&mut self, value: Expr, from: TypeId, to: TypeId, span: SpanId) -> Expr {
+        if from == to || self.sig.types.is_error(to) {
+            return value;
+        }
+        Expr {
+            kind: ExprKind::Downcast(Box::new(value)),
+            ty: to,
             span,
         }
     }
@@ -455,9 +583,81 @@ impl Checker<'_> {
             };
             stmts.push(Stmt::Let(id, value));
         }
-        for (name, ty) in &checked.array_names {
-            let id = self.new_local(&name_text(name), *ty, false);
-            self.bind_name(name, id);
+        if checked.array_names.is_empty() {
+            return stmts;
+        }
+        let array = checked.alts.iter().find_map(|alt| match alt {
+            Alt::Array { array, .. } => Some(*array),
+            _ => None,
+        });
+        let Some(array) = array.filter(|&a| !self.sig.types.involves_error(a)) else {
+            // The pattern was reported; its names have no value.
+            for name in &checked.array_names {
+                let id = self.new_local(&name_text(&name.name), name.ty, false);
+                self.bind_name(&name.name, id);
+            }
+            self.poison();
+            return stmts;
+        };
+        // The array once, then its elements by position: the test has
+        // passed, so every position the pattern names is there.
+        let integer = self.sig.types.integer;
+        let value = Expr {
+            kind: ExprKind::Local(local),
+            ty: scrutinee,
+            span,
+        };
+        let items = self.narrowed(value, scrutinee, array, span);
+        let matched = self.new_local("items", array, false);
+        stmts.push(Stmt::Let(matched, items));
+        let whole = |ty: TypeId| Expr {
+            kind: ExprKind::Local(matched),
+            ty,
+            span,
+        };
+        let count = |at: usize| Expr {
+            kind: ExprKind::Const(Const::Int {
+                negative: false,
+                magnitude: at as u128,
+            }),
+            ty: integer,
+            span,
+        };
+        let slice = self
+            .find_self_function(array, "slice")
+            .and_then(|def| self.functions.get(&def).copied());
+        for name in &checked.array_names {
+            let id = self.new_local(&name_text(&name.name), name.ty, false);
+            self.bind_name(&name.name, id);
+            let value = if name.rest {
+                // `...rest` is the array from its position on, which is
+                // what `slice` gives.
+                let Some(slice) = slice else {
+                    // `slice` is the standard library's, always there.
+                    self.poison();
+                    continue;
+                };
+                let length = Expr {
+                    kind: ExprKind::PrimOp(PrimOp::Length, vec![whole(array)]),
+                    ty: integer,
+                    span,
+                };
+                Expr {
+                    kind: ExprKind::Call {
+                        callee: slice,
+                        args: vec![whole(array), count(name.at), length],
+                    },
+                    ty: array,
+                    span,
+                }
+            } else {
+                Expr {
+                    kind: ExprKind::PrimOp(PrimOp::Element, vec![whole(array), count(name.at)]),
+                    ty: name.ty,
+                    span,
+                }
+            };
+            stmts.push(Stmt::Let(id, value));
         }
         stmts
     }
@@ -580,7 +780,11 @@ impl Checker<'_> {
         let statement = out.is_some();
         let mut arms: Vec<(Expr, Vec<Stmt>, Option<Expr>, Block)> = Vec::new();
         let mut items = self.items(scrutinee);
-        let mut array_flags = (false, false);
+        // The array shapes the arms cover: the exact lengths, and the
+        // shortest `...rest` arm, which covers every length from there
+        // on.
+        let mut exact: Vec<usize> = Vec::new();
+        let mut from: Option<usize> = None;
         let mut arm_types = Vec::new();
         let mut has_else = false;
         for arm in node.children().filter(|c| c.kind() == MATCH_ARM) {
@@ -608,9 +812,12 @@ impl Checker<'_> {
             for alt in &checked.alts {
                 match alt {
                     Alt::Else => has_else = true,
-                    Alt::Array { empty, rest } => {
-                        array_flags.0 |= *empty;
-                        array_flags.1 |= *rest;
+                    Alt::Array { fixed, rest, .. } => {
+                        if *rest {
+                            from = Some(from.map_or(*fixed, |first: usize| first.min(*fixed)));
+                        } else {
+                            exact.push(*fixed);
+                        }
                     }
                     _ => {}
                 }
@@ -644,8 +851,10 @@ impl Checker<'_> {
             };
             arms.push((test, binds, value, block));
         }
-        // Arrays are covered by `[]` together with `[first, ...rest]`.
-        if array_flags.0 && array_flags.1 {
+        // Every array is covered when the shapes leave no length out:
+        // `[]` with `[first, ...rest]`, or `[]`, `[one]` and
+        // `[first, second, ...rest]`.
+        if from.is_some_and(|from| (0..from).all(|length| exact.contains(&length))) {
             let types = &self.sig.types;
             items.retain(|item| !matches!(item, Item::Member(m) if matches!(types.kind(*m), TypeKind::Array(_))));
         }
