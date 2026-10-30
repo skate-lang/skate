@@ -99,3 +99,17 @@ A case for every feature `docs/language.md` describes without a
 checker's diagnostics, `corpus/vm` for the runtime's behaviour under
 limits and failure. This corpus is for proving a feature works end to
 end.
+
+Five sections of `docs/language.md` have no case here, for reasons
+rather than oversight:
+
+- **Web runtime model.** A case is run by calling `main()` with no
+  arguments, so the entrypoint the server calls
+  (`main(request, output)`) can't be one. `corpus/test/web` covers it.
+- **Tests** and **Tooling and diagnostics** describe the tools, which
+  their own crates test (`corpus/test`, `corpus/lint`). The one part a
+  case can show is `// allow L0002: …`, which two cases use.
+- **Schemas and validation** and **Concurrency** describe features that
+  don't exist yet: there is no `ValidationError`, `validate`, `check`,
+  `parallel` or `race`, and a declared `@validate` hook is never called.
+  A case can only be written once they run.
