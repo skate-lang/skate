@@ -1,0 +1,77 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "array spread, joining arrays and items in the order they are written"
+---
+fn f106 joined(a%0: string[], b%1: string[]): string[] {
+    return {
+        let mutable items%2: string[] = []: string[]
+        let spread%3: string[] = a%0
+        let mutable index%4: integer = 0: integer
+        loop {
+            if greater_equal(index%4, length(spread%3)) {
+                break
+            }
+            call_mutating f14(items%2, element(spread%3, index%4)) into items%2
+            index%4 = add(index%4, 1: integer)
+        }
+        let spread%5: string[] = b%1
+        let mutable index%6: integer = 0: integer
+        loop {
+            if greater_equal(index%6, length(spread%5)) {
+                break
+            }
+            call_mutating f14(items%2, element(spread%5, index%6)) into items%2
+            index%6 = add(index%6, 1: integer)
+        }
+        items%2
+    }
+}
+
+fn f107 framed(middle%0: string[]): string[] {
+    return {
+        let mutable items%1: string[] = []: string[]
+        call_mutating f14(items%1, "first") into items%1
+        let spread%2: string[] = middle%0
+        let mutable index%3: integer = 0: integer
+        loop {
+            if greater_equal(index%3, length(spread%2)) {
+                break
+            }
+            call_mutating f14(items%1, element(spread%2, index%3)) into items%1
+            index%3 = add(index%3, 1: integer)
+        }
+        call_mutating f14(items%1, "last") into items%1
+        items%1
+    }
+}
+
+fn f108 doubled(xs%0: string[]): string[] {
+    return {
+        let mutable items%1: string[] = []: string[]
+        let spread%2: string[] = xs%0
+        let mutable index%3: integer = 0: integer
+        loop {
+            if greater_equal(index%3, length(spread%2)) {
+                break
+            }
+            call_mutating f14(items%1, element(spread%2, index%3)) into items%1
+            index%3 = add(index%3, 1: integer)
+        }
+        let spread%4: string[] = xs%0
+        let mutable index%5: integer = 0: integer
+        loop {
+            if greater_equal(index%5, length(spread%4)) {
+                break
+            }
+            call_mutating f14(items%1, element(spread%4, index%5)) into items%1
+            index%5 = add(index%5, 1: integer)
+        }
+        items%1
+    }
+}
+
+fn f109 main(): string {
+    let a%0: string[] = ["a", "b"]: string[]
+    let b%1: string[] = ["c"]: string[]
+    return add(add(add(add(add(add(call f12(call f106(a%0, b%1), ""), "/"), call f12(call f107(a%0), "")), "/"), call f12(call f108(b%1), "")), "/"), call f12(call f106(a%0, []: string[]), ""))
+}

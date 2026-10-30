@@ -287,6 +287,83 @@ pub(crate) fn unknown_field(
     }
 }
 
+/// E0342: a spread of a subtype into a record that has fewer fields.
+pub(crate) fn spread_drops_fields(
+    file: FileId,
+    at: Range<usize>,
+    name: &str,
+    found: &str,
+    into: &str,
+    dropped: &[String],
+) -> Diagnostic {
+    let names: Vec<String> = dropped.iter().map(|d| format!("`{d}`")).collect();
+    let (what, verb) = if dropped.len() == 1 {
+        (format!("field {}", names[0]), "it")
+    } else {
+        (format!("fields {}", names.join(", ")), "them")
+    };
+    let kept = format!("{}, ", dropped.join(", "));
+    Diagnostic::error(
+        "E0342",
+        format!(
+            "spreading {} `{found}` into {} `{into}` would drop the {what}",
+            article(found),
+            article(into)
+        ),
+    )
+        .primary(span(file, at), format!("`{found}` has more fields than `{into}`"))
+        .note(format!(
+            "`{name}` is {} `{found}` everywhere else in the program, and a `{into}` built from it keeps only `{into}`'s fields, so {verb} would be lost without anything saying so.",
+            article(found),
+        ))
+        .help(format!(
+            "drop {verb} on purpose: `constant {{ {kept}...plain{into} }} = {name};` and spread `plain{into}`"
+        ))
+        .help(format!(
+            "or keep the concrete type: take `{name}` as `$Value extends {into}` and return `$Value`"
+        ))
+}
+
+/// E0343: a spread whose field can't be the record's.
+pub(crate) fn spread_field_type(
+    file: FileId,
+    at: Range<usize>,
+    field: &str,
+    found: &str,
+    expected: &str,
+) -> Diagnostic {
+    Diagnostic::error(
+        "E0343",
+        format!("this spread's `{field}` is `{found}`, where `{expected}` is expected"),
+    )
+    .primary(span(file, at), format!("`{field}` is `{found}` here"))
+    .note("A spread fills the record's fields from the value's own, so each one has to be a value of the field's type.")
+    .help(format!(
+        "write `{field}` out with a value of `{expected}`, after the spread: `{{ ..., {field}: … }}`"
+    ))
+}
+
+/// E0344: a spread of a value with no fields or items to copy.
+pub(crate) fn spread_not_spreadable(
+    file: FileId,
+    at: Range<usize>,
+    found: &str,
+    in_record: bool,
+) -> Diagnostic {
+    let (what, parts) = if in_record {
+        ("fields", "record")
+    } else {
+        ("items", "array")
+    };
+    Diagnostic::error("E0344", format!("`{found}` has no {what} to spread"))
+        .primary(span(file, at), format!("this is `{found}`"))
+        .note(format!(
+            "`...` copies another {parts}'s {what} into this one, so the value after it has to be {} {parts}.",
+            article(parts)
+        ))
+        .help(format!("spread {} {parts}, or write the {what} out", article(parts)))
+}
+
 /// E0308: an anonymous value where a named type is expected.
 pub(crate) fn anonymous_for_named(
     file: FileId,

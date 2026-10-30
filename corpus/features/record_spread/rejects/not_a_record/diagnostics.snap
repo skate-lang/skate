@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: only a record has fields to spread into a record literal
+---
+error[E0344]: `integer` has no fields to spread
+  ╭▸ src/index.sk8:7:58
+  │
+7 │ constant make = (id: integer, email: string): User => ({ ...id, email: email });
+  │                                                          ━━━━━ this is `integer`
+  │
+  ├ note: `...` copies another record's fields into this one, so the value after it has to be a record.
+  ╰ help: spread a record, or write the fields out

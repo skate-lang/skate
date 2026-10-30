@@ -1,0 +1,60 @@
+// feature: record spread, as an annotated literal, a constructor argument and an anonymous record
+// describes: "Values and bindings"
+// expect: 'bo@example.com/Grace/1/3/Grace/new@example.com/ada@example.com/2'
+
+type User = { id: integer, email: string, name: string };
+type Admin extends User = { permissions: string[] };
+
+// Checked against the expected type: still a `User`, with one field
+// replaced and the rest copied from the value.
+constant withEmail = (user: User, email: string): User => ({ ...user, email: email });
+
+// The same literal as a constructor's argument.
+constant withName = (user: User, name: string): User => User({ ...user, name: name });
+
+// A field the expected type hasn't got makes a new anonymous record:
+// `User`'s fields and `postCount`.
+constant listed = (
+    user: User,
+    posts: integer,
+): {
+    email: string,
+    id: integer,
+    name: string,
+    postCount: integer,
+} => ({ ...user, postCount: posts });
+
+constant fetched = (id: integer): User => User({ id: id, email: 'ada@example.com', name: 'Ada' });
+
+// Whichever part of the literal comes last supplies the field, so the
+// first record takes `email` from the field and the second from the
+// spread. The source is read once, where it is written: `ir.snap` shows
+// the one `let spread = ...` each literal makes.
+constant lastWins = (id: integer): string => {
+    constant replaced = { ...fetched(id), email: 'new@example.com' };
+    constant kept = { email: 'new@example.com', ...fetched(id) };
+    return `{replaced.email}/{kept.email}`;
+};
+
+// Spreading an `Admin` into a `User` is a compile error, because it
+// would drop `permissions` with nothing saying so (see
+// `rejects/subtype_fields`). This is the fix that diagnostic suggests:
+// the fields go on purpose, and what is left is spread.
+constant demoted = (admin: Admin): { email: string, id: integer, kept: integer, name: string } => {
+    constant { permissions, ...plain } = admin;
+    return { ...plain, kept: permissions.length };
+};
+
+export constant main = (): string => {
+    constant ada = fetched(1);
+    constant bo = withEmail(ada, 'bo@example.com');
+    constant grace = withName(bo, 'Grace');
+    constant counted = listed(grace, 3);
+    constant admin = Admin({
+        id: 2,
+        email: 'admin@example.com',
+        name: 'Bo',
+        permissions: ['post', 'edit'],
+    });
+    return `{bo.email}/{grace.name}/{counted.id}/{counted.postCount}/{counted.name}/{lastWins(1)}/{demoted(admin).kept}`;
+};

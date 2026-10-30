@@ -1,0 +1,369 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "array spread, joining arrays and items in the order they are written"
+---
+SOURCE_FILE@0..749
+  COMMENT@0..80 "// feature: array spread, joining arrays and items in the order they are written"
+  WHITESPACE@80..81 "\n"
+  COMMENT@81..116 "// describes: \"Values and bindings\""
+  WHITESPACE@116..117 "\n"
+  COMMENT@117..151 "// expect: 'abc/firstablast/cc/ab'"
+  WHITESPACE@151..153 "\n\n"
+  BINDING_DECL@153..224
+    CONSTANT_KW@153..161 "constant"
+    WHITESPACE@161..162 " "
+    IDENT_PAT@162..168
+      NAME@162..168
+        IDENT@162..168 "joined"
+    WHITESPACE@168..169 " "
+    EQ@169..170 "="
+    WHITESPACE@170..171 " "
+    LAMBDA_EXPR@171..223
+      PARAM_LIST@171..197
+        L_PAREN@171..172 "("
+        PARAM@172..183
+          IDENT_PAT@172..173
+            NAME@172..173
+              IDENT@172..173 "a"
+          TYPE_ANNOTATION@173..183
+            COLON@173..174 ":"
+            WHITESPACE@174..175 " "
+            ARRAY_TYPE@175..183
+              PATH_TYPE@175..181
+                NAME_REF@175..181
+                  IDENT@175..181 "string"
+              L_BRACK@181..182 "["
+              R_BRACK@182..183 "]"
+        COMMA@183..184 ","
+        WHITESPACE@184..185 " "
+        PARAM@185..196
+          IDENT_PAT@185..186
+            NAME@185..186
+              IDENT@185..186 "b"
+          TYPE_ANNOTATION@186..196
+            COLON@186..187 ":"
+            WHITESPACE@187..188 " "
+            ARRAY_TYPE@188..196
+              PATH_TYPE@188..194
+                NAME_REF@188..194
+                  IDENT@188..194 "string"
+              L_BRACK@194..195 "["
+              R_BRACK@195..196 "]"
+        R_PAREN@196..197 ")"
+      RET_TYPE@197..207
+        COLON@197..198 ":"
+        WHITESPACE@198..199 " "
+        ARRAY_TYPE@199..207
+          PATH_TYPE@199..205
+            NAME_REF@199..205
+              IDENT@199..205 "string"
+          L_BRACK@205..206 "["
+          R_BRACK@206..207 "]"
+      WHITESPACE@207..208 " "
+      FAT_ARROW@208..210 "=>"
+      WHITESPACE@210..211 " "
+      ARRAY_EXPR@211..223
+        L_BRACK@211..212 "["
+        SPREAD_EXPR@212..216
+          DOT3@212..215 "..."
+          NAME_REF@215..216
+            IDENT@215..216 "a"
+        COMMA@216..217 ","
+        WHITESPACE@217..218 " "
+        SPREAD_EXPR@218..222
+          DOT3@218..221 "..."
+          NAME_REF@221..222
+            IDENT@221..222 "b"
+        R_BRACK@222..223 "]"
+    SEMICOLON@223..224 ";"
+  WHITESPACE@224..226 "\n\n"
+  BINDING_DECL@226..386
+    COMMENT@226..299 "// Items and spreads mix, and the result keeps the order they are written"
+    WHITESPACE@299..300 "\n"
+    COMMENT@300..306 "// in."
+    WHITESPACE@306..307 "\n"
+    CONSTANT_KW@307..315 "constant"
+    WHITESPACE@315..316 " "
+    IDENT_PAT@316..322
+      NAME@316..322
+        IDENT@316..322 "framed"
+    WHITESPACE@322..323 " "
+    EQ@323..324 "="
+    WHITESPACE@324..325 " "
+    LAMBDA_EXPR@325..385
+      PARAM_LIST@325..343
+        L_PAREN@325..326 "("
+        PARAM@326..342
+          IDENT_PAT@326..332
+            NAME@326..332
+              IDENT@326..332 "middle"
+          TYPE_ANNOTATION@332..342
+            COLON@332..333 ":"
+            WHITESPACE@333..334 " "
+            ARRAY_TYPE@334..342
+              PATH_TYPE@334..340
+                NAME_REF@334..340
+                  IDENT@334..340 "string"
+              L_BRACK@340..341 "["
+              R_BRACK@341..342 "]"
+        R_PAREN@342..343 ")"
+      RET_TYPE@343..353
+        COLON@343..344 ":"
+        WHITESPACE@344..345 " "
+        ARRAY_TYPE@345..353
+          PATH_TYPE@345..351
+            NAME_REF@345..351
+              IDENT@345..351 "string"
+          L_BRACK@351..352 "["
+          R_BRACK@352..353 "]"
+      WHITESPACE@353..354 " "
+      FAT_ARROW@354..356 "=>"
+      WHITESPACE@356..357 " "
+      ARRAY_EXPR@357..385
+        L_BRACK@357..358 "["
+        LITERAL@358..365
+          STRING@358..365 "'first'"
+        COMMA@365..366 ","
+        WHITESPACE@366..367 " "
+        SPREAD_EXPR@367..376
+          DOT3@367..370 "..."
+          NAME_REF@370..376
+            IDENT@370..376 "middle"
+        COMMA@376..377 ","
+        WHITESPACE@377..378 " "
+        LITERAL@378..384
+          STRING@378..384 "'last'"
+        R_BRACK@384..385 "]"
+    SEMICOLON@385..386 ";"
+  WHITESPACE@386..388 "\n\n"
+  BINDING_DECL@388..546
+    COMMENT@388..459 "// The same array twice: each spread reads its source once, where it is"
+    WHITESPACE@459..460 "\n"
+    COMMENT@460..483 "// written (`ir.snap`)."
+    WHITESPACE@483..484 "\n"
+    CONSTANT_KW@484..492 "constant"
+    WHITESPACE@492..493 " "
+    IDENT_PAT@493..500
+      NAME@493..500
+        IDENT@493..500 "doubled"
+    WHITESPACE@500..501 " "
+    EQ@501..502 "="
+    WHITESPACE@502..503 " "
+    LAMBDA_EXPR@503..545
+      PARAM_LIST@503..517
+        L_PAREN@503..504 "("
+        PARAM@504..516
+          IDENT_PAT@504..506
+            NAME@504..506
+              IDENT@504..506 "xs"
+          TYPE_ANNOTATION@506..516
+            COLON@506..507 ":"
+            WHITESPACE@507..508 " "
+            ARRAY_TYPE@508..516
+              PATH_TYPE@508..514
+                NAME_REF@508..514
+                  IDENT@508..514 "string"
+              L_BRACK@514..515 "["
+              R_BRACK@515..516 "]"
+        R_PAREN@516..517 ")"
+      RET_TYPE@517..527
+        COLON@517..518 ":"
+        WHITESPACE@518..519 " "
+        ARRAY_TYPE@519..527
+          PATH_TYPE@519..525
+            NAME_REF@519..525
+              IDENT@519..525 "string"
+          L_BRACK@525..526 "["
+          R_BRACK@526..527 "]"
+      WHITESPACE@527..528 " "
+      FAT_ARROW@528..530 "=>"
+      WHITESPACE@530..531 " "
+      ARRAY_EXPR@531..545
+        L_BRACK@531..532 "["
+        SPREAD_EXPR@532..537
+          DOT3@532..535 "..."
+          NAME_REF@535..537
+            IDENT@535..537 "xs"
+        COMMA@537..538 ","
+        WHITESPACE@538..539 " "
+        SPREAD_EXPR@539..544
+          DOT3@539..542 "..."
+          NAME_REF@542..544
+            IDENT@542..544 "xs"
+        R_BRACK@544..545 "]"
+    SEMICOLON@545..546 ";"
+  WHITESPACE@546..548 "\n\n"
+  BINDING_DECL@548..748
+    EXPORT_KW@548..554 "export"
+    WHITESPACE@554..555 " "
+    CONSTANT_KW@555..563 "constant"
+    WHITESPACE@563..564 " "
+    IDENT_PAT@564..568
+      NAME@564..568
+        IDENT@564..568 "main"
+    WHITESPACE@568..569 " "
+    EQ@569..570 "="
+    WHITESPACE@570..571 " "
+    LAMBDA_EXPR@571..747
+      PARAM_LIST@571..573
+        L_PAREN@571..572 "("
+        R_PAREN@572..573 ")"
+      RET_TYPE@573..581
+        COLON@573..574 ":"
+        WHITESPACE@574..575 " "
+        PATH_TYPE@575..581
+          NAME_REF@575..581
+            IDENT@575..581 "string"
+      WHITESPACE@581..582 " "
+      FAT_ARROW@582..584 "=>"
+      WHITESPACE@584..585 " "
+      BLOCK_EXPR@585..747
+        L_CURLY@585..586 "{"
+        WHITESPACE@586..591 "\n    "
+        BINDING_DECL@591..615
+          CONSTANT_KW@591..599 "constant"
+          WHITESPACE@599..600 " "
+          IDENT_PAT@600..601
+            NAME@600..601
+              IDENT@600..601 "a"
+          WHITESPACE@601..602 " "
+          EQ@602..603 "="
+          WHITESPACE@603..604 " "
+          ARRAY_EXPR@604..614
+            L_BRACK@604..605 "["
+            LITERAL@605..608
+              STRING@605..608 "'a'"
+            COMMA@608..609 ","
+            WHITESPACE@609..610 " "
+            LITERAL@610..613
+              STRING@610..613 "'b'"
+            R_BRACK@613..614 "]"
+          SEMICOLON@614..615 ";"
+        WHITESPACE@615..620 "\n    "
+        BINDING_DECL@620..639
+          CONSTANT_KW@620..628 "constant"
+          WHITESPACE@628..629 " "
+          IDENT_PAT@629..630
+            NAME@629..630
+              IDENT@629..630 "b"
+          WHITESPACE@630..631 " "
+          EQ@631..632 "="
+          WHITESPACE@632..633 " "
+          ARRAY_EXPR@633..638
+            L_BRACK@633..634 "["
+            LITERAL@634..637
+              STRING@634..637 "'c'"
+            R_BRACK@637..638 "]"
+          SEMICOLON@638..639 ";"
+        WHITESPACE@639..644 "\n    "
+        EXPR_STMT@644..745
+          RETURN_EXPR@644..744
+            RETURN_KW@644..650 "return"
+            WHITESPACE@650..651 " "
+            TEMPLATE_LITERAL@651..744
+              TEMPLATE_START@651..652 "`"
+              TEMPLATE_HOLE@652..675
+                HOLE_START@652..653 "{"
+                CALL_EXPR@653..674
+                  FIELD_EXPR@653..670
+                    CALL_EXPR@653..665
+                      NAME_REF@653..659
+                        IDENT@653..659 "joined"
+                      ARG_LIST@659..665
+                        L_PAREN@659..660 "("
+                        NAME_REF@660..661
+                          IDENT@660..661 "a"
+                        COMMA@661..662 ","
+                        WHITESPACE@662..663 " "
+                        NAME_REF@663..664
+                          IDENT@663..664 "b"
+                        R_PAREN@664..665 ")"
+                    DOT@665..666 "."
+                    NAME_REF@666..670
+                      IDENT@666..670 "join"
+                  ARG_LIST@670..674
+                    L_PAREN@670..671 "("
+                    LITERAL@671..673
+                      STRING@671..673 "''"
+                    R_PAREN@673..674 ")"
+                HOLE_END@674..675 "}"
+              TEMPLATE_FRAGMENT@675..676
+                TEMPLATE_TEXT@675..676 "/"
+              TEMPLATE_HOLE@676..696
+                HOLE_START@676..677 "{"
+                CALL_EXPR@677..695
+                  FIELD_EXPR@677..691
+                    CALL_EXPR@677..686
+                      NAME_REF@677..683
+                        IDENT@677..683 "framed"
+                      ARG_LIST@683..686
+                        L_PAREN@683..684 "("
+                        NAME_REF@684..685
+                          IDENT@684..685 "a"
+                        R_PAREN@685..686 ")"
+                    DOT@686..687 "."
+                    NAME_REF@687..691
+                      IDENT@687..691 "join"
+                  ARG_LIST@691..695
+                    L_PAREN@691..692 "("
+                    LITERAL@692..694
+                      STRING@692..694 "''"
+                    R_PAREN@694..695 ")"
+                HOLE_END@695..696 "}"
+              TEMPLATE_FRAGMENT@696..697
+                TEMPLATE_TEXT@696..697 "/"
+              TEMPLATE_HOLE@697..718
+                HOLE_START@697..698 "{"
+                CALL_EXPR@698..717
+                  FIELD_EXPR@698..713
+                    CALL_EXPR@698..708
+                      NAME_REF@698..705
+                        IDENT@698..705 "doubled"
+                      ARG_LIST@705..708
+                        L_PAREN@705..706 "("
+                        NAME_REF@706..707
+                          IDENT@706..707 "b"
+                        R_PAREN@707..708 ")"
+                    DOT@708..709 "."
+                    NAME_REF@709..713
+                      IDENT@709..713 "join"
+                  ARG_LIST@713..717
+                    L_PAREN@713..714 "("
+                    LITERAL@714..716
+                      STRING@714..716 "''"
+                    R_PAREN@716..717 ")"
+                HOLE_END@717..718 "}"
+              TEMPLATE_FRAGMENT@718..719
+                TEMPLATE_TEXT@718..719 "/"
+              TEMPLATE_HOLE@719..743
+                HOLE_START@719..720 "{"
+                CALL_EXPR@720..742
+                  FIELD_EXPR@720..738
+                    CALL_EXPR@720..733
+                      NAME_REF@720..726
+                        IDENT@720..726 "joined"
+                      ARG_LIST@726..733
+                        L_PAREN@726..727 "("
+                        NAME_REF@727..728
+                          IDENT@727..728 "a"
+                        COMMA@728..729 ","
+                        WHITESPACE@729..730 " "
+                        ARRAY_EXPR@730..732
+                          L_BRACK@730..731 "["
+                          R_BRACK@731..732 "]"
+                        R_PAREN@732..733 ")"
+                    DOT@733..734 "."
+                    NAME_REF@734..738
+                      IDENT@734..738 "join"
+                  ARG_LIST@738..742
+                    L_PAREN@738..739 "("
+                    LITERAL@739..741
+                      STRING@739..741 "''"
+                    R_PAREN@741..742 ")"
+                HOLE_END@742..743 "}"
+              TEMPLATE_END@743..744 "`"
+          SEMICOLON@744..745 ";"
+        WHITESPACE@745..746 "\n"
+        R_CURLY@746..747 "}"
+    SEMICOLON@747..748 ";"
+  WHITESPACE@748..749 "\n"

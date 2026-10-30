@@ -1,0 +1,13 @@
+// feature: a spread that would drop a subtype's fields is refused, with the two ways to say what to do instead
+// describes: "Values and bindings"
+// expect: error E0342
+
+type User = { id: integer, email: string };
+type Admin extends User = { permissions: string[] };
+
+constant withEmail = (admin: Admin, email: string): User => ({ ...admin, email: email });
+
+export constant main = (): string => {
+    constant admin = Admin({ id: 1, email: 'ada@example.com', permissions: ['post'] });
+    return withEmail(admin, 'bo@example.com').email;
+};

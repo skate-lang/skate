@@ -1,0 +1,250 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a spread that would drop a subtype's fields is refused, with the two ways to say what to do instead"
+---
+SOURCE_FILE@0..544
+  COMMENT@0..111 "// feature: a spread that would drop a subtype's fields is refused, with the two ways to say what to do instead"
+  WHITESPACE@111..112 "\n"
+  COMMENT@112..147 "// describes: \"Values and bindings\""
+  WHITESPACE@147..148 "\n"
+  COMMENT@148..170 "// expect: error E0342"
+  WHITESPACE@170..172 "\n\n"
+  TYPE_DECL@172..215
+    TYPE_KW@172..176 "type"
+    WHITESPACE@176..177 " "
+    NAME@177..181
+      IDENT@177..181 "User"
+    WHITESPACE@181..182 " "
+    EQ@182..183 "="
+    WHITESPACE@183..184 " "
+    RECORD_TYPE@184..214
+      L_CURLY@184..185 "{"
+      WHITESPACE@185..186 " "
+      RECORD_TYPE_FIELD@186..197
+        NAME@186..188
+          IDENT@186..188 "id"
+        TYPE_ANNOTATION@188..197
+          COLON@188..189 ":"
+          WHITESPACE@189..190 " "
+          PATH_TYPE@190..197
+            NAME_REF@190..197
+              IDENT@190..197 "integer"
+      COMMA@197..198 ","
+      WHITESPACE@198..199 " "
+      RECORD_TYPE_FIELD@199..212
+        NAME@199..204
+          IDENT@199..204 "email"
+        TYPE_ANNOTATION@204..212
+          COLON@204..205 ":"
+          WHITESPACE@205..206 " "
+          PATH_TYPE@206..212
+            NAME_REF@206..212
+              IDENT@206..212 "string"
+      WHITESPACE@212..213 " "
+      R_CURLY@213..214 "}"
+    SEMICOLON@214..215 ";"
+  WHITESPACE@215..216 "\n"
+  TYPE_DECL@216..268
+    TYPE_KW@216..220 "type"
+    WHITESPACE@220..221 " "
+    NAME@221..226
+      IDENT@221..226 "Admin"
+    WHITESPACE@226..227 " "
+    EXTENDS_CLAUSE@227..239
+      EXTENDS_KW@227..234 "extends"
+      WHITESPACE@234..235 " "
+      PATH_TYPE@235..239
+        NAME_REF@235..239
+          IDENT@235..239 "User"
+    WHITESPACE@239..240 " "
+    EQ@240..241 "="
+    WHITESPACE@241..242 " "
+    RECORD_TYPE@242..267
+      L_CURLY@242..243 "{"
+      WHITESPACE@243..244 " "
+      RECORD_TYPE_FIELD@244..265
+        NAME@244..255
+          IDENT@244..255 "permissions"
+        TYPE_ANNOTATION@255..265
+          COLON@255..256 ":"
+          WHITESPACE@256..257 " "
+          ARRAY_TYPE@257..265
+            PATH_TYPE@257..263
+              NAME_REF@257..263
+                IDENT@257..263 "string"
+            L_BRACK@263..264 "["
+            R_BRACK@264..265 "]"
+      WHITESPACE@265..266 " "
+      R_CURLY@266..267 "}"
+    SEMICOLON@267..268 ";"
+  WHITESPACE@268..270 "\n\n"
+  BINDING_DECL@270..359
+    CONSTANT_KW@270..278 "constant"
+    WHITESPACE@278..279 " "
+    IDENT_PAT@279..288
+      NAME@279..288
+        IDENT@279..288 "withEmail"
+    WHITESPACE@288..289 " "
+    EQ@289..290 "="
+    WHITESPACE@290..291 " "
+    LAMBDA_EXPR@291..358
+      PARAM_LIST@291..320
+        L_PAREN@291..292 "("
+        PARAM@292..304
+          IDENT_PAT@292..297
+            NAME@292..297
+              IDENT@292..297 "admin"
+          TYPE_ANNOTATION@297..304
+            COLON@297..298 ":"
+            WHITESPACE@298..299 " "
+            PATH_TYPE@299..304
+              NAME_REF@299..304
+                IDENT@299..304 "Admin"
+        COMMA@304..305 ","
+        WHITESPACE@305..306 " "
+        PARAM@306..319
+          IDENT_PAT@306..311
+            NAME@306..311
+              IDENT@306..311 "email"
+          TYPE_ANNOTATION@311..319
+            COLON@311..312 ":"
+            WHITESPACE@312..313 " "
+            PATH_TYPE@313..319
+              NAME_REF@313..319
+                IDENT@313..319 "string"
+        R_PAREN@319..320 ")"
+      RET_TYPE@320..326
+        COLON@320..321 ":"
+        WHITESPACE@321..322 " "
+        PATH_TYPE@322..326
+          NAME_REF@322..326
+            IDENT@322..326 "User"
+      WHITESPACE@326..327 " "
+      FAT_ARROW@327..329 "=>"
+      WHITESPACE@329..330 " "
+      PAREN_EXPR@330..358
+        L_PAREN@330..331 "("
+        OBJECT_EXPR@331..357
+          L_CURLY@331..332 "{"
+          WHITESPACE@332..333 " "
+          OBJECT_FIELD@333..341
+            SPREAD_EXPR@333..341
+              DOT3@333..336 "..."
+              NAME_REF@336..341
+                IDENT@336..341 "admin"
+          COMMA@341..342 ","
+          WHITESPACE@342..343 " "
+          OBJECT_FIELD@343..355
+            NAME_REF@343..348
+              IDENT@343..348 "email"
+            COLON@348..349 ":"
+            WHITESPACE@349..350 " "
+            NAME_REF@350..355
+              IDENT@350..355 "email"
+          WHITESPACE@355..356 " "
+          R_CURLY@356..357 "}"
+        R_PAREN@357..358 ")"
+    SEMICOLON@358..359 ";"
+  WHITESPACE@359..361 "\n\n"
+  BINDING_DECL@361..543
+    EXPORT_KW@361..367 "export"
+    WHITESPACE@367..368 " "
+    CONSTANT_KW@368..376 "constant"
+    WHITESPACE@376..377 " "
+    IDENT_PAT@377..381
+      NAME@377..381
+        IDENT@377..381 "main"
+    WHITESPACE@381..382 " "
+    EQ@382..383 "="
+    WHITESPACE@383..384 " "
+    LAMBDA_EXPR@384..542
+      PARAM_LIST@384..386
+        L_PAREN@384..385 "("
+        R_PAREN@385..386 ")"
+      RET_TYPE@386..394
+        COLON@386..387 ":"
+        WHITESPACE@387..388 " "
+        PATH_TYPE@388..394
+          NAME_REF@388..394
+            IDENT@388..394 "string"
+      WHITESPACE@394..395 " "
+      FAT_ARROW@395..397 "=>"
+      WHITESPACE@397..398 " "
+      BLOCK_EXPR@398..542
+        L_CURLY@398..399 "{"
+        WHITESPACE@399..404 "\n    "
+        BINDING_DECL@404..487
+          CONSTANT_KW@404..412 "constant"
+          WHITESPACE@412..413 " "
+          IDENT_PAT@413..418
+            NAME@413..418
+              IDENT@413..418 "admin"
+          WHITESPACE@418..419 " "
+          EQ@419..420 "="
+          WHITESPACE@420..421 " "
+          CALL_EXPR@421..486
+            NAME_REF@421..426
+              IDENT@421..426 "Admin"
+            ARG_LIST@426..486
+              L_PAREN@426..427 "("
+              OBJECT_EXPR@427..485
+                L_CURLY@427..428 "{"
+                WHITESPACE@428..429 " "
+                OBJECT_FIELD@429..434
+                  NAME_REF@429..431
+                    IDENT@429..431 "id"
+                  COLON@431..432 ":"
+                  WHITESPACE@432..433 " "
+                  LITERAL@433..434
+                    INT_NUMBER@433..434 "1"
+                COMMA@434..435 ","
+                WHITESPACE@435..436 " "
+                OBJECT_FIELD@436..460
+                  NAME_REF@436..441
+                    IDENT@436..441 "email"
+                  COLON@441..442 ":"
+                  WHITESPACE@442..443 " "
+                  LITERAL@443..460
+                    STRING@443..460 "'ada@example.com'"
+                COMMA@460..461 ","
+                WHITESPACE@461..462 " "
+                OBJECT_FIELD@462..483
+                  NAME_REF@462..473
+                    IDENT@462..473 "permissions"
+                  COLON@473..474 ":"
+                  WHITESPACE@474..475 " "
+                  ARRAY_EXPR@475..483
+                    L_BRACK@475..476 "["
+                    LITERAL@476..482
+                      STRING@476..482 "'post'"
+                    R_BRACK@482..483 "]"
+                WHITESPACE@483..484 " "
+                R_CURLY@484..485 "}"
+              R_PAREN@485..486 ")"
+          SEMICOLON@486..487 ";"
+        WHITESPACE@487..492 "\n    "
+        EXPR_STMT@492..540
+          RETURN_EXPR@492..539
+            RETURN_KW@492..498 "return"
+            WHITESPACE@498..499 " "
+            FIELD_EXPR@499..539
+              CALL_EXPR@499..533
+                NAME_REF@499..508
+                  IDENT@499..508 "withEmail"
+                ARG_LIST@508..533
+                  L_PAREN@508..509 "("
+                  NAME_REF@509..514
+                    IDENT@509..514 "admin"
+                  COMMA@514..515 ","
+                  WHITESPACE@515..516 " "
+                  LITERAL@516..532
+                    STRING@516..532 "'bo@example.com'"
+                  R_PAREN@532..533 ")"
+              DOT@533..534 "."
+              NAME_REF@534..539
+                IDENT@534..539 "email"
+          SEMICOLON@539..540 ";"
+        WHITESPACE@540..541 "\n"
+        R_CURLY@541..542 "}"
+    SEMICOLON@542..543 ";"
+  WHITESPACE@543..544 "\n"

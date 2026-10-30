@@ -1,0 +1,12 @@
+// feature: only an array has items to spread into an array literal
+// describes: "Values and bindings"
+// expect: error E0344
+
+type User = { id: integer, email: string };
+
+constant ids = (user: User): integer => {
+    constant items = [...user];
+    return items.length;
+};
+
+export constant main = (): integer => ids(User({ id: 1, email: 'ada@example.com' }));

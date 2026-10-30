@@ -1,0 +1,145 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "record spread, as an annotated literal, a constructor argument and an anonymous record"
+---
+fn f106 withEmail (src/index.sk8) params=2 captures=0 frame=8
+    ; r0=user r1=email r2=spread r3=email
+    0  Move r2, r0                          ; 10:65
+    1  Move r3, r1                          ; 10:78
+    2  GetField r5, r2, .id, #0             ; 10:60
+    3  Move r6, r3
+    4  GetField r7, r2, .name, #2
+    5  MakeRecord r4, User, r5
+    6  Return r4
+
+fn f107 withName (src/index.sk8) params=2 captures=0 frame=8
+    ; r0=user r1=name r2=spread r3=name
+    0  Move r2, r0                          ; 13:67
+    1  Move r3, r1                          ; 13:79
+    2  GetField r5, r2, .id, #0             ; 13:62
+    3  GetField r6, r2, .email, #1
+    4  Move r7, r3
+    5  MakeRecord r4, User, r5
+    6  Return r4
+
+fn f108 listed (src/index.sk8) params=2 captures=0 frame=9
+    ; r0=user r1=posts r2=spread r3=postCount
+    0  Move r2, r0                          ; 25:12
+    1  Move r3, r1                          ; 25:29
+    2  GetField r5, r2, .email, #1          ; 25:7
+    3  GetField r6, r2, .id, #0
+    4  GetField r7, r2, .name, #2
+    5  Move r8, r3
+    6  MakeRecord r4, { email: string, id: integer, name: string, postCount: integer }, r5
+    7  Return r4
+
+fn f109 fetched (src/index.sk8) params=1 captures=0 frame=5
+    ; r0=id
+    0  Move r2, r0                          ; 27:54
+    1  LoadConst r3, "ada@example.com"      ; 27:65
+    2  LoadConst r4, "Ada"                  ; 27:90
+    3  MakeRecord r1, User, r2              ; 27:48
+    4  Return r1
+
+fn f110 lastWins (src/index.sk8) params=1 captures=0 frame=12
+    ; r0=id r1=spread r2=email r3=replaced r4=email r5=spread r6=kept
+    0  Copy r7, r0                          ; 34:38
+    1  Call r7, f109 fetched                ; 34:30
+    2  Move r1, r7
+    3  LoadConst r2, "new@example.com"      ; 34:50
+    4  Move r8, r2                          ; 34:25
+    5  GetField r9, r1, .id, #0
+    6  GetField r10, r1, .name, #2
+    7  MakeRecord r3, { email: string, id: integer, name: string }, r8
+    8  LoadConst r4, "new@example.com"      ; 35:30
+    9  Move r7, r0                          ; 35:60
+   10  Call r7, f109 fetched                ; 35:52
+   11  Move r5, r7
+   12  GetField r8, r5, .email, #1          ; 35:21
+   13  GetField r9, r5, .id, #0
+   14  GetField r10, r5, .name, #2
+   15  MakeRecord r6, { email: string, id: integer, name: string }, r8
+   16  GetField r9, r3, .email, #0          ; 36:14
+   17  LoadConst r10, "/"                   ; 36:12
+   18  ConcatStr r8, r9, r10
+   19  GetField r11, r6, .email, #0         ; 36:31
+   20  ConcatStr r7, r8, r11                ; 36:12
+   21  Return r7
+
+fn f111 demoted (src/index.sk8) params=1 captures=0 frame=12
+    ; r0=admin r1=value r2=permissions r3=plain r4=spread r5=kept
+    0  Move r1, r0                          ; 44:42
+    1  GetField r2, r1, .permissions, #3
+    2  GetField r6, r1, .email, #1
+    3  GetField r7, r1, .id, #0
+    4  GetField r8, r1, .name, #2
+    5  MakeRecord r3, { email: string, id: integer, name: string }, r6
+    6  Move r4, r3                          ; 45:17
+    7  Move r7, r2                          ; 45:30
+    8  Call r7, f0 length
+    9  Move r5, r7
+   10  GetField r8, r4, .email, #0          ; 45:12
+   11  GetField r9, r4, .id, #1
+   12  Move r10, r5
+   13  GetField r11, r4, .name, #2
+   14  MakeRecord r6, { email: string, id: integer, kept: integer, name: string }, r8
+   15  Return r6
+
+fn f112 main (src/index.sk8) params=0 captures=0 frame=36
+    ; r0=ada r1=bo r2=grace r3=counted r4=admin
+    0  LoadInt r5, 1                        ; 49:28
+    1  Call r5, f109 fetched                ; 49:20
+    2  Move r0, r5
+    3  Move r5, r0                          ; 50:29
+    4  LoadConst r6, "bo@example.com"       ; 50:34
+    5  Call r5, f106 withEmail              ; 50:19
+    6  Move r1, r5
+    7  Copy r5, r1                          ; 51:31
+    8  LoadConst r6, "Grace"                ; 51:35
+    9  Call r5, f107 withName               ; 51:22
+   10  Move r2, r5
+   11  Copy r5, r2                          ; 52:31
+   12  LoadInt r6, 3                        ; 52:38
+   13  Call r5, f108 listed                 ; 52:24
+   14  Move r3, r5
+   15  LoadInt r5, 2                        ; 54:13
+   16  LoadConst r6, "admin@example.com"    ; 55:16
+   17  LoadConst r7, "Bo"                   ; 56:15
+   18  LoadConst r9, "post"                 ; 57:23
+   19  LoadConst r10, "edit"                ; 57:31
+   20  MakeArray r8, r9, 2                  ; 57:22
+   21  MakeRecord r4, Admin, r5             ; 53:28
+   22  GetField r17, r1, .email, #1         ; 59:14
+   23  LoadConst r18, "/"                   ; 59:12
+   24  ConcatStr r16, r17, r18
+   25  GetField r19, r2, .name, #2          ; 59:25
+   26  ConcatStr r15, r16, r19              ; 59:12
+   27  LoadConst r20, "/"
+   28  ConcatStr r14, r15, r20
+   29  GetField r22, r3, .id, #1            ; 59:38
+   30  ToText r21, r22, s64
+   31  ConcatStr r13, r14, r21              ; 59:12
+   32  LoadConst r23, "/"
+   33  ConcatStr r12, r13, r23
+   34  GetField r25, r3, .postCount, #3     ; 59:51
+   35  ToText r24, r25, s64
+   36  ConcatStr r11, r12, r24              ; 59:12
+   37  LoadConst r26, "/"
+   38  ConcatStr r10, r11, r26
+   39  GetField r27, r3, .name, #2          ; 59:71
+   40  ConcatStr r9, r10, r27               ; 59:12
+   41  LoadConst r28, "/"
+   42  ConcatStr r8, r9, r28
+   43  LoadInt r30, 1                       ; 59:95
+   44  Call r30, f110 lastWins              ; 59:86
+   45  Move r29, r30
+   46  ConcatStr r7, r8, r29                ; 59:12
+   47  LoadConst r31, "/"
+   48  ConcatStr r6, r7, r31
+   49  Move r35, r4                         ; 59:108
+   50  Call r35, f111 demoted               ; 59:100
+   51  Move r34, r35
+   52  GetField r33, r34, .kept, #2
+   53  ToText r32, r33, s64
+   54  ConcatStr r5, r6, r32                ; 59:12
+   55  Return r5

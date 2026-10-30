@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a spread whose field can't be the record's is refused rather than copied"
+---
+error[E0343]: this spread's `id` is `string`, where `integer` is expected
+  ╭▸ src/index.sk8:8:47
+  │
+8 │ constant publish = (draft: Draft): User => ({ ...draft });
+  │                                               ━━━━━━━━ `id` is `string` here
+  │
+  ├ note: A spread fills the record's fields from the value's own, so each one has to be a value of the field's type.
+  ╰ help: write `id` out with a value of `integer`, after the spread: `{ ..., id: … }`

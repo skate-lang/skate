@@ -39,7 +39,7 @@ use crate::ir::{
     Module, Place, PrimOp, SpanId, Stmt,
 };
 use crate::signatures::{Signatures, TypeEntry, TypeVars};
-use crate::types::{Field, FnParam, FnType, Lit, TypeId, TypeKind, TypeParamId};
+use crate::types::{Field, FnParam, FnType, Lit, TypeDeclId, TypeId, TypeKind, TypeParamId};
 use crate::{Analysis, DefId, DefKind, Program, Resolution};
 
 /// What checking the bodies produces.
@@ -3137,17 +3137,6 @@ impl Checker<'_> {
         )
     }
 
-    /// Record spread is checked but not lowered yet, in a record of any
-    /// type: one report per literal, at the first spread.
-    fn report_unsupported_spread(&mut self, node: &SyntaxNode) {
-        self.unsupported(
-            node,
-            "spreading a record",
-            "the compiler can't copy fields from a value yet",
-            Some("write the fields out: `{ id: user.id, email: email }`".to_string()),
-        );
-    }
-
     fn object(&mut self, node: &SyntaxNode, expected: Option<TypeId>) -> Expr {
         // The record type the literal is for: an expected named or
         // anonymous record, or the one record member of an expected union.
@@ -3163,6 +3152,10 @@ impl Checker<'_> {
         let file = self.file();
         let mut given: Vec<(String, Expr, Range<usize>)> = Vec::new();
         let mut spreads: Vec<(Expr, SyntaxNode)> = Vec::new();
+        // The parts in the order they're written, so a field can come
+        // from the last part that supplies it and every part is read
+        // once, in that order.
+        let mut order: Vec<Piece> = Vec::new();
         let target_fields = target.and_then(|t| self.sig.types.fields(t));
         for field in node.children() {
             // A spread is written as a field, and the parser keeps it
@@ -3175,6 +3168,7 @@ impl Checker<'_> {
             if let Some(spread) = spread {
                 if let Some(source) = spread.children().find(|c| is_expr(c.kind())) {
                     let value = self.infer(&source);
+                    order.push(Piece::Spread(spreads.len()));
                     spreads.push((value, spread));
                 }
                 continue;
@@ -3224,46 +3218,40 @@ impl Checker<'_> {
                     first,
                 ));
             }
+            order.push(Piece::Field(given.len()));
             given.push((name, value, key_range));
         }
         let Some(target) = target else {
-            // No record type expected: the literal's own anonymous type.
-            if let Some((_, node)) = spreads.first().cloned() {
-                self.report_unsupported_spread(&node);
+            // No record type expected: the literal's own anonymous type,
+            // with the fields its spreads bring. A part later in the
+            // literal replaces an earlier part's field, type and all.
+            for (spread, spread_node) in spreads.clone() {
+                self.check_spread_source(&spread_node, spread.ty, None, &[]);
             }
-            let mut fields: Vec<Field> = given
-                .iter()
-                .map(|(name, value, _)| Field {
-                    name: name.clone(),
-                    ty: value.ty,
-                })
-                .collect();
-            for (spread, _) in &spreads {
-                for field in self.sig.types.fields(spread.ty).unwrap_or_default() {
-                    if !fields.iter().any(|f| f.name == field.name) {
-                        fields.push(field);
+            let mut fields: Vec<Field> = Vec::new();
+            for piece in &order {
+                let supplied: Vec<Field> = match *piece {
+                    Piece::Field(i) => vec![Field {
+                        name: given[i].0.clone(),
+                        ty: given[i].1.ty,
+                    }],
+                    Piece::Spread(i) => self.sig.types.fields(spreads[i].0.ty).unwrap_or_default(),
+                };
+                for field in supplied {
+                    match fields.iter_mut().find(|f| f.name == field.name) {
+                        Some(known) => known.ty = field.ty,
+                        None => fields.push(field),
                     }
                 }
             }
             let ty = self.sig.types.intern(TypeKind::Record(fields));
-            let order = self.sig.types.fields(ty).unwrap_or_default();
-            let values = order
-                .iter()
-                .filter_map(|f| {
-                    given
-                        .iter()
-                        .find(|(n, _, _)| *n == f.name)
-                        .map(|(_, v, _)| v.clone())
-                })
-                .collect();
-            return self.make(
-                node,
-                ExprKind::MakeRecord {
-                    tag: None,
-                    fields: values,
-                },
-                ty,
-            );
+            let shape = self.sig.types.fields(ty).unwrap_or_default();
+            let parts = Parts {
+                given: &given,
+                spreads: &spreads,
+                order: &order,
+            };
+            return self.record_value(node, None, ty, &shape, &parts);
         };
         let fields = target_fields.unwrap_or_default();
         let type_name = self.sig.types.display(target);
@@ -3282,15 +3270,29 @@ impl Checker<'_> {
                 ));
             }
         }
-        // Spreads must fit the type; their fields fill the rest.
-        for (spread, _) in &spreads {
-            if !self.sig.types.fits(spread.ty, target) && !self.sig.types.involves_error(spread.ty)
-            {
-                let source = self.sig.types.fields(spread.ty);
-                if source.is_none() {
-                    self.report_mismatch(node, spread.ty, target);
-                }
-            }
+        // Spreads must fit the type field by field; their fields fill
+        // whatever the literal doesn't write out.
+        for i in 0..spreads.len() {
+            let (spread, spread_node) = spreads[i].clone();
+            // What a later part supplies, the spread doesn't: those
+            // fields of it are never read.
+            let after: Vec<String> = order
+                .iter()
+                .skip_while(|piece| !matches!(piece, Piece::Spread(j) if *j == i))
+                .skip(1)
+                .flat_map(|piece| match *piece {
+                    Piece::Field(j) => vec![given[j].0.clone()],
+                    Piece::Spread(j) => self
+                        .sig
+                        .types
+                        .fields(spreads[j].0.ty)
+                        .unwrap_or_default()
+                        .into_iter()
+                        .map(|f| f.name)
+                        .collect(),
+                })
+                .collect();
+            self.check_spread_source(&spread_node, spread.ty, Some(target), &after);
         }
         let spread_fields: Vec<String> = spreads
             .iter()
@@ -3304,10 +3306,13 @@ impl Checker<'_> {
             })
             .map(|f| (f.name.clone(), self.sig.types.display(f.ty)))
             .collect();
-        let involves_error = spreads
-            .iter()
-            .any(|(s, _)| self.sig.types.involves_error(s.ty));
-        if !missing.is_empty() && !involves_error {
+        // A spread that was itself reported says nothing about which
+        // fields are missing: whatever it would have supplied is
+        // unknown, so the fields are left for the fixed literal.
+        let unknown = spreads.iter().any(|(s, _)| {
+            self.sig.types.involves_error(s.ty) || self.sig.types.fields(s.ty).is_none()
+        });
+        if !missing.is_empty() && !unknown {
             let range = trimmed_range(node);
             let (insert_at, leading_comma) = match node
                 .children()
@@ -3326,23 +3331,6 @@ impl Checker<'_> {
                 leading_comma,
             ));
         }
-        if let Some((_, node)) = spreads.first().cloned() {
-            self.report_unsupported_spread(&node);
-        }
-        let values: Vec<Expr> = fields
-            .iter()
-            .map(|f| {
-                given
-                    .iter()
-                    .find(|(n, _, _)| *n == f.name)
-                    .map(|(_, v, _)| v.clone())
-                    .unwrap_or_else(|| Expr {
-                        kind: ExprKind::Error,
-                        ty: f.ty,
-                        span: SpanId(0),
-                    })
-            })
-            .collect();
         let tag = match self.sig.types.kind(target) {
             TypeKind::Named(decl, _) => Some(*decl),
             _ => None,
@@ -3350,14 +3338,220 @@ impl Checker<'_> {
         if !self.check_concrete(node, target) {
             return self.error_expr(node);
         }
-        self.make(
-            node,
-            ExprKind::MakeRecord {
+        let parts = Parts {
+            given: &given,
+            spreads: &spreads,
+            order: &order,
+        };
+        self.record_value(node, tag, target, &fields, &parts)
+    }
+
+    /// What a spread brings to a record literal: a record's fields, and
+    /// no field the record being built hasn't got.
+    ///
+    /// A spread of a subtype is refused rather than quietly narrowed:
+    /// `{ ...admin, email }` typed as a `User` would drop the fields
+    /// that make it an `Admin`, and an `Admin` is what the value still
+    /// is everywhere else in the program.
+    fn check_spread_source(
+        &mut self,
+        spread: &SyntaxNode,
+        source: TypeId,
+        target: Option<TypeId>,
+        overridden: &[String],
+    ) {
+        if self.sig.types.involves_error(source) {
+            return;
+        }
+        let file = self.file();
+        let Some(brought) = self.sig.types.fields(source) else {
+            let found = self.sig.types.display(source);
+            self.analysis
+                .diagnostics
+                .push(errors::spread_not_spreadable(
+                    file,
+                    trimmed_range(spread),
+                    &found,
+                    true,
+                ));
+            return;
+        };
+        let Some(target) = target else {
+            return;
+        };
+        let wanted = self.sig.types.fields(target).unwrap_or_default();
+        let shared = brought
+            .iter()
+            .filter(|f| wanted.iter().any(|w| w.name == f.name))
+            .count();
+        // A value with nothing in common with the record is the wrong
+        // type altogether, not a spread that drops a field or two.
+        if shared == 0 && !wanted.is_empty() {
+            self.report_mismatch(spread, source, target);
+            return;
+        }
+        let dropped: Vec<String> = brought
+            .iter()
+            .filter(|f| !wanted.iter().any(|w| w.name == f.name))
+            .map(|f| f.name.clone())
+            .collect();
+        if !dropped.is_empty() {
+            let found = self.sig.types.display(source);
+            let into = self.sig.types.display(target);
+            let name = spread
+                .children()
+                .find(|c| is_expr(c.kind()))
+                .map(|e| e.text().to_string().trim().to_string())
+                .unwrap_or_else(|| "value".to_string());
+            self.analysis.diagnostics.push(errors::spread_drops_fields(
+                file,
+                trimmed_range(spread),
+                &name,
+                &found,
+                &into,
+                &dropped,
+            ));
+        }
+        for field in &brought {
+            let Some(want) = wanted.iter().find(|w| w.name == field.name) else {
+                continue;
+            };
+            if self.sig.types.fits(field.ty, want.ty) || overridden.contains(&field.name) {
+                continue;
+            }
+            let (found, expected) = (
+                self.sig.types.display(field.ty),
+                self.sig.types.display(want.ty),
+            );
+            self.analysis.diagnostics.push(errors::spread_field_type(
+                file,
+                trimmed_range(spread),
+                &field.name,
+                &found,
+                &expected,
+            ));
+        }
+    }
+
+    /// A record from an object literal's parts: the fields in the
+    /// record type's order, each from the last part that supplies it.
+    ///
+    /// With a spread, every part goes into a temporary first, in the
+    /// order it's written: a spread source may be a call, and it is read
+    /// once, before the parts after it.
+    fn record_value(
+        &mut self,
+        node: &SyntaxNode,
+        tag: Option<TypeDeclId>,
+        ty: TypeId,
+        fields: &[Field],
+        parts: &Parts<'_>,
+    ) -> Expr {
+        let (given, spreads, order) = (parts.given, parts.spreads, parts.order);
+        let missing = |ty: TypeId| Expr {
+            kind: ExprKind::Error,
+            ty,
+            span: SpanId(0),
+        };
+        if spreads.is_empty() {
+            let values: Vec<Expr> = fields
+                .iter()
+                .map(|f| {
+                    given
+                        .iter()
+                        .find(|(n, _, _)| *n == f.name)
+                        .map(|(_, v, _)| v.clone())
+                        .unwrap_or_else(|| missing(f.ty))
+                })
+                .collect();
+            return self.make(
+                node,
+                ExprKind::MakeRecord {
+                    tag,
+                    fields: values,
+                },
+                ty,
+            );
+        }
+        let file = self.file();
+        let span = self.span(file, trimmed_range(node));
+        let mut stmts: Vec<Stmt> = Vec::new();
+        // The temporary holding each part, by its place in `order`.
+        let mut parts: Vec<(LocalId, TypeId)> = Vec::new();
+        for piece in order {
+            let (name, value) = match *piece {
+                Piece::Spread(i) => ("spread", spreads[i].0.clone()),
+                Piece::Field(i) => (given[i].0.as_str(), given[i].1.clone()),
+            };
+            let part_ty = value.ty;
+            let local = self.new_local(name, part_ty, false);
+            stmts.push(Stmt::Let(local, value));
+            parts.push((local, part_ty));
+        }
+        let mut values: Vec<Expr> = Vec::new();
+        for field in fields {
+            let mut value = None;
+            for (at, piece) in order.iter().enumerate().rev() {
+                let (local, part_ty) = parts[at];
+                let part = Expr {
+                    kind: ExprKind::Local(local),
+                    ty: part_ty,
+                    span,
+                };
+                match *piece {
+                    Piece::Field(i) if given[i].0 == field.name => {
+                        value = Some(part);
+                    }
+                    Piece::Spread(i) => {
+                        let brought = self.sig.types.fields(spreads[i].0.ty).unwrap_or_default();
+                        let found = brought.iter().position(|f| f.name == field.name);
+                        if let Some(index) = found {
+                            value = Some(Expr {
+                                kind: ExprKind::GetField(
+                                    Box::new(part),
+                                    FieldRef {
+                                        index: index as u32,
+                                        name: field.name.clone(),
+                                    },
+                                ),
+                                ty: brought[index].ty,
+                                span,
+                            });
+                        }
+                    }
+                    _ => {}
+                }
+                if value.is_some() {
+                    break;
+                }
+            }
+            let value = value.unwrap_or_else(|| missing(field.ty));
+            values.push(self.as_wider(value, field.ty));
+        }
+        let record = Expr {
+            kind: ExprKind::MakeRecord {
                 tag,
                 fields: values,
             },
-            target,
-        )
+            ty,
+            span,
+        };
+        self.make(node, ExprKind::Block(Block { stmts }, Box::new(record)), ty)
+    }
+
+    /// A value as a record's field: an explicit `Coerce` where the
+    /// field's type is the wider one. A type that doesn't fit at all was
+    /// reported where it was found, and stands as it is.
+    fn as_wider(&mut self, value: Expr, ty: TypeId) -> Expr {
+        if value.ty == ty || !self.sig.types.fits(value.ty, ty) {
+            return value;
+        }
+        let span = value.span;
+        Expr {
+            kind: ExprKind::Coerce(Box::new(value)),
+            ty,
+            span,
+        }
     }
 
     fn array(&mut self, node: &SyntaxNode, expected: Option<TypeId>) -> Expr {
@@ -3378,30 +3572,50 @@ impl Checker<'_> {
             Some(TypeKind::Array(item)) => Some(item),
             _ => None,
         };
-        let mut values = Vec::new();
+        // The parts in the order they're written: an item, or a spread's
+        // whole array.
+        let mut values: Vec<(bool, Expr)> = Vec::new();
         let mut item_ty: Option<TypeId> = item_expected;
         for element in &elements {
             if element.kind() == SPREAD_EXPR {
-                // Concatenation is lowered later; the source must be an
-                // array of fitting items.
-                self.unsupported(
-                    element,
-                    "spreading an array",
-                    "the compiler can't join arrays yet",
-                    Some("build the array with `push`, or write the items out".to_string()),
-                );
-                if let Some(source) = element.children().find(|c| is_expr(c.kind())) {
-                    let wanted = item_ty.map(|t| self.sig.types.array(t));
-                    let value = match wanted {
-                        Some(w) => self.check(&source, w),
-                        None => self.infer(&source),
-                    };
-                    if item_ty.is_none()
-                        && let TypeKind::Array(inner) = *self.sig.types.kind(value.ty)
-                    {
-                        item_ty = Some(inner);
+                // The source is an array; its items join the ones the
+                // literal writes out.
+                let Some(source) = element.children().find(|c| is_expr(c.kind())) else {
+                    continue;
+                };
+                let value = match item_expected {
+                    Some(t) => {
+                        let wanted = self.sig.types.array(t);
+                        self.check(&source, wanted)
                     }
+                    None => self.infer(&source),
+                };
+                match *self.sig.types.kind(value.ty) {
+                    TypeKind::Array(inner) => {
+                        item_ty = Some(match item_ty {
+                            None => inner,
+                            Some(previous) if previous == inner => previous,
+                            Some(previous) => {
+                                let widened = self.sig.types.widen(inner);
+                                self.join(&source, previous, widened, Joined::Elements)
+                            }
+                        });
+                    }
+                    _ if !self.sig.types.involves_error(value.ty) => {
+                        let file = self.file();
+                        let found = self.sig.types.display(value.ty);
+                        self.analysis
+                            .diagnostics
+                            .push(errors::spread_not_spreadable(
+                                file,
+                                trimmed_range(element),
+                                &found,
+                                false,
+                            ));
+                    }
+                    _ => {}
                 }
+                values.push((true, value));
                 continue;
             }
             let value = match (item_expected, item_ty) {
@@ -3419,11 +3633,139 @@ impl Checker<'_> {
                     v
                 }
             };
-            values.push(value);
+            values.push((false, value));
         }
         let item = item_ty.unwrap_or(self.sig.types.never);
         let ty = self.sig.types.array(item);
-        self.make(node, ExprKind::MakeArray(values), ty)
+        if !values.iter().any(|(spread, _)| *spread) {
+            let items = values.into_iter().map(|(_, value)| value).collect();
+            return self.make(node, ExprKind::MakeArray(items), ty);
+        }
+        self.array_value(node, ty, item, values)
+    }
+
+    /// An array from a literal with a spread: an empty array, then every
+    /// part added in the order it's written — a spread's items one by
+    /// one, since how many there are is only known when it runs.
+    fn array_value(
+        &mut self,
+        node: &SyntaxNode,
+        ty: TypeId,
+        item: TypeId,
+        values: Vec<(bool, Expr)>,
+    ) -> Expr {
+        let file = self.file();
+        let span = self.span(file, trimmed_range(node));
+        let expr = |kind: ExprKind, ty: TypeId| Expr { kind, ty, span };
+        let Some(push) = self
+            .find_self_function(ty, "push")
+            .and_then(|def| self.functions.get(&def).copied())
+        else {
+            // `push` is the standard library's, and it is always there.
+            self.poison();
+            return expr(ExprKind::Error, ty);
+        };
+        let (integer, boolean) = (self.sig.types.integer, self.sig.types.boolean);
+        let out = self.new_local("items", ty, true);
+        let mut stmts = vec![Stmt::Let(out, expr(ExprKind::MakeArray(Vec::new()), ty))];
+        let zero = || {
+            ExprKind::Const(Const::Int {
+                negative: false,
+                magnitude: 0,
+            })
+        };
+        for (spread, value) in values {
+            let items = expr(ExprKind::Local(out), ty);
+            if !spread {
+                let value = self.as_wider(value, item);
+                stmts.push(Stmt::Expr(expr(
+                    ExprKind::CallMutating {
+                        callee: push,
+                        place: Place::Local(out),
+                        args: vec![items, value],
+                    },
+                    self.sig.types.void,
+                )));
+                continue;
+            }
+            // The source once, then its items by index: the same shape a
+            // `for` loop over an array lowers to.
+            let source_ty = value.ty;
+            let source = self.new_local("spread", source_ty, false);
+            let index = self.new_local("index", integer, true);
+            stmts.push(Stmt::Let(source, value));
+            stmts.push(Stmt::Let(index, expr(zero(), integer)));
+            let length = expr(
+                ExprKind::PrimOp(
+                    PrimOp::Length,
+                    vec![expr(ExprKind::Local(source), source_ty)],
+                ),
+                integer,
+            );
+            let done = expr(
+                ExprKind::PrimOp(
+                    PrimOp::GreaterEqual,
+                    vec![expr(ExprKind::Local(index), integer), length],
+                ),
+                boolean,
+            );
+            let element_ty = match *self.sig.types.kind(source_ty) {
+                TypeKind::Array(inner) => inner,
+                _ => item,
+            };
+            let element = expr(
+                ExprKind::PrimOp(
+                    PrimOp::Element,
+                    vec![
+                        expr(ExprKind::Local(source), source_ty),
+                        expr(ExprKind::Local(index), integer),
+                    ],
+                ),
+                element_ty,
+            );
+            let element = self.as_wider(element, item);
+            let step = expr(
+                ExprKind::PrimOp(
+                    PrimOp::Add,
+                    vec![
+                        expr(ExprKind::Local(index), integer),
+                        expr(
+                            ExprKind::Const(Const::Int {
+                                negative: false,
+                                magnitude: 1,
+                            }),
+                            integer,
+                        ),
+                    ],
+                ),
+                integer,
+            );
+            stmts.push(Stmt::Loop(Block {
+                stmts: vec![
+                    Stmt::If(
+                        done,
+                        Block {
+                            stmts: vec![Stmt::Break],
+                        },
+                        Block::default(),
+                    ),
+                    Stmt::Expr(expr(
+                        ExprKind::CallMutating {
+                            callee: push,
+                            place: Place::Local(out),
+                            args: vec![items, element],
+                        },
+                        self.sig.types.void,
+                    )),
+                    Stmt::Assign(Place::Local(index), step),
+                ],
+            }));
+        }
+        self.make(
+            node,
+            ExprKind::Block(Block { stmts }, Box::new(expr(ExprKind::Local(out), ty))),
+            ty,
+        )
     }
 
     // ---- calls ----
@@ -4224,6 +4566,23 @@ pub(crate) enum Joined {
     Elements,
     Returns,
     MapValues,
+}
+
+/// A part of an object literal, in the order it is written: a spread, or
+/// a field, by its place in the literal's own list. The last part that
+/// supplies a field is the one the record takes it from.
+#[derive(Clone, Copy)]
+enum Piece {
+    Spread(usize),
+    Field(usize),
+}
+
+/// An object literal's parts: its fields, its spreads, and the order
+/// they are written in.
+struct Parts<'a> {
+    given: &'a [(String, Expr, Range<usize>)],
+    spreads: &'a [(Expr, SyntaxNode)],
+    order: &'a [Piece],
 }
 
 /// What a `for` loop iterates over, with the item type.

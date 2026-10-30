@@ -1,0 +1,10 @@
+// feature: a field no spread supplies is still missing, and only that field is asked for
+// describes: "Values and bindings"
+// expect: error E0305
+
+type Name = { first: string, last: string };
+type User = { id: integer, first: string, last: string };
+
+constant make = (name: Name): User => ({ ...name });
+
+export constant main = (): string => make(Name({ first: 'Ada', last: 'Lovelace' })).first;

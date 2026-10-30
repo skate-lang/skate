@@ -1,0 +1,13 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a spread that would drop a subtype's fields is refused, with the two ways to say what to do instead"
+---
+error[E0342]: spreading an `Admin` into a `User` would drop the field `permissions`
+  ╭▸ src/index.sk8:8:64
+  │
+8 │ constant withEmail = (admin: Admin, email: string): User => ({ ...admin, email: email });
+  │                                                                ━━━━━━━━ `Admin` has more fields than `User`
+  │
+  ├ note: `admin` is an `Admin` everywhere else in the program, and a `User` built from it keeps only `User`'s fields, so it would be lost without anything saying so.
+  ├ help: drop it on purpose: `constant { permissions, ...plainUser } = admin;` and spread `plainUser`
+  ╰ help: or keep the concrete type: take `admin` as `$Value extends User` and return `$Value`

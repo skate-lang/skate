@@ -1,0 +1,19 @@
+// feature: array spread, joining arrays and items in the order they are written
+// describes: "Values and bindings"
+// expect: 'abc/firstablast/cc/ab'
+
+constant joined = (a: string[], b: string[]): string[] => [...a, ...b];
+
+// Items and spreads mix, and the result keeps the order they are written
+// in.
+constant framed = (middle: string[]): string[] => ['first', ...middle, 'last'];
+
+// The same array twice: each spread reads its source once, where it is
+// written (`ir.snap`).
+constant doubled = (xs: string[]): string[] => [...xs, ...xs];
+
+export constant main = (): string => {
+    constant a = ['a', 'b'];
+    constant b = ['c'];
+    return `{joined(a, b).join('')}/{framed(a).join('')}/{doubled(b).join('')}/{joined(a, []).join('')}`;
+};

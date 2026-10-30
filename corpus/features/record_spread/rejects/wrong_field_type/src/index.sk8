@@ -1,0 +1,10 @@
+// feature: a spread whose field can't be the record's is refused rather than copied
+// describes: "Values and bindings"
+// expect: error E0343
+
+type Draft = { id: string, email: string };
+type User = { id: integer, email: string };
+
+constant publish = (draft: Draft): User => ({ ...draft });
+
+export constant main = (): integer => publish(Draft({ id: '1', email: 'ada@example.com' })).id;
