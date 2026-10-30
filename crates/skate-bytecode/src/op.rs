@@ -299,8 +299,6 @@ define_ops! {
     /// Structural `==`, runtime tags included.
     Eq { d: Reg, a: Reg, b: Reg }
     Ne { d: Reg, a: Reg, b: Reg }
-    EqConst { d: Reg, a: Reg, k: Konst }
-    Not { d: Reg, a: Reg }
     ConcatStr { d: Reg, a: Reg, b: Reg }
 
     // ---- control flow ----

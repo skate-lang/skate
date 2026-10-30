@@ -8,12 +8,8 @@
 #
 # A waiver that is no longer needed fails the suite, so this list can
 # only shrink: every line is a case somebody still has to write.
-
-# --- instructions nothing compiles to ----------------------------------
-# Both are implemented in the VM and both are dead: the compiler names
-# neither, anywhere, so no program can reach them. What to do with an
-# instruction nothing emits -- wire it up or take it out of the bytecode
-# -- is the owner's call, so they stay waived rather than being tested
-# through a form that doesn't produce them.
-emit Not -- the compiler emits it nowhere at all, so it is dead: `== false` lowers to `Eq` against a `false` constant, not to `Not`
-emit EqConst -- the compiler emits it nowhere at all, so it is dead: either wire up the comparison-against-a-constant it was meant for, or delete the instruction
+#
+# It is empty. Every node kind the grammar generates is reached by a case
+# that parses, checks, compiles and runs, and every instruction the
+# compiler emits is run by one. Keep it that way: a new syntax kind or
+# instruction without a case fails the suite here, which is the point.

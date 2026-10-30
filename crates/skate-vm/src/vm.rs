@@ -835,11 +835,6 @@ impl<'c> Vm<'c> {
                 }
                 Op::Eq { d, a, b } => reg!(d) = Value::Bool(equal(&reg!(a), &reg!(b))),
                 Op::Ne { d, a, b } => reg!(d) = Value::Bool(!equal(&reg!(a), &reg!(b))),
-                Op::EqConst { d, a, k } => {
-                    let constant = self.constant((f.consts.start + u32::from(k.0)) as usize);
-                    reg!(d) = Value::Bool(equal(&reg!(a), &constant));
-                }
-                Op::Not { d, a } => reg!(d) = Value::Bool(!truth(&reg!(a))),
                 Op::ConcatStr { d, a, b } => {
                     let joined = format!("{}{}", text(&reg!(a)), text(&reg!(b)));
                     reg!(d) = Value::str(joined);
