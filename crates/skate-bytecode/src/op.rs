@@ -220,6 +220,11 @@ macro_rules! define_ops {
         }
 
         impl Op {
+            /// Every instruction's name, in declaration order. A test
+            /// asserts that the corpus emits all of them, so an
+            /// instruction nothing compiles to shows up as a gap.
+            pub const NAMES: &'static [&'static str] = &[$( stringify!($name), )*];
+
             /// The instruction's name, as the disassembler writes it.
             pub fn name(&self) -> &'static str {
                 match self {

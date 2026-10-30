@@ -71,6 +71,26 @@ Read the snapshots before committing them. They are the record of what
 the compiler does with your feature, and nobody else will check them for
 you.
 
+## Coverage
+
+How much of the language the corpus reaches is measured, not asserted,
+against the tables the compiler generates anyway: the node kinds of the
+grammar (`SyntaxKind::NODES`) and the instructions of the bytecode
+(`Op::NAMES`). Two gates:
+
+- **every node kind needs a case here**, because a case here is run
+  through all four stages — if it reaches a kind, that kind is parsed,
+  checked, compiled and executed;
+- **every instruction must be emitted** by some project in some corpus.
+
+What a feature case compiles to, a feature case runs, so "instructions a
+test actually executes" needs no counter in the interpreter: it's the
+instructions the feature corpus emits, and the matrix reports it.
+
+Gaps live in `not-covered.txt`, one line each with a reason. A waiver
+that is no longer needed **fails** the suite, so the list can only
+shrink — every line in it is a case somebody still has to write.
+
 ## What belongs here
 
 A case for every feature `docs/language.md` describes without a

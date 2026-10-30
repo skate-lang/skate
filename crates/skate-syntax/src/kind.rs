@@ -60,6 +60,15 @@ macro_rules! syntax_kinds {
                 false $(|| matches!(self, SyntaxKind::$node))*
             }
 
+            /// Every node kind the grammar can produce. A test asserts
+            /// that the corpus reaches all of them, so a form added to
+            /// the grammar and never tested shows up as a gap.
+            pub const NODES: &'static [SyntaxKind] = &[$(SyntaxKind::$node,)*];
+
+            /// Every keyword, so a word added to the language and never
+            /// used in the corpus shows up the same way.
+            pub const KEYWORDS: &'static [SyntaxKind] = &[$(SyntaxKind::$kw,)*];
+
             /// The keyword or reserved-word kind for `text`, if it is one.
             pub fn from_word(text: &str) -> Option<SyntaxKind> {
                 match text {

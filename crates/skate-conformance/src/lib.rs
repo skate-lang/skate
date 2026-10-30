@@ -335,3 +335,93 @@ pub fn summary(cases: &[Case]) -> String {
     }
     text
 }
+
+// ---- coverage ----
+
+/// Every project in the repository that a stage can be measured over,
+/// grouped by the corpus it belongs to. Coverage is only meaningful
+/// across corpora: a form can be thoroughly parsed and never run, which
+/// is how four decided features shipped unrunnable.
+pub fn corpora() -> Vec<(&'static str, Vec<PathBuf>)> {
+    let root = root();
+    let mut found = Vec::new();
+    for (name, dir) in [
+        ("parse", "corpus/ok"),
+        ("check", "corpus/semantic/ok"),
+        ("run", "corpus/vm/ok"),
+        ("features", "corpus/features"),
+    ] {
+        let mut paths: Vec<PathBuf> = Vec::new();
+        let mut stack = vec![root.join(dir)];
+        while let Some(path) = stack.pop() {
+            for entry in std::fs::read_dir(&path).into_iter().flatten().flatten() {
+                let path = entry.path();
+                if path.is_dir() {
+                    stack.push(path);
+                } else if path.file_name().is_some_and(|n| n == "skate.toml")
+                    || (dir == "corpus/ok" && path.extension().is_some_and(|e| e == "sk8"))
+                {
+                    paths.push(path);
+                }
+            }
+        }
+        paths.sort();
+        found.push((name, paths));
+    }
+    found
+}
+
+/// The node kinds a file's tree contains.
+pub fn node_kinds(text: &str) -> std::collections::BTreeSet<&'static str> {
+    fn walk(node: &skate_syntax::SyntaxNode, seen: &mut std::collections::BTreeSet<&'static str>) {
+        if let Some(name) = kind_name(node.kind()) {
+            seen.insert(name);
+        }
+        for child in node.children() {
+            walk(&child, seen);
+        }
+    }
+    let mut seen = std::collections::BTreeSet::new();
+    walk(&skate_syntax::parse(text).syntax_node(), &mut seen);
+    seen
+}
+
+/// A node kind's name, from the grammar's own table.
+pub fn kind_name(kind: skate_syntax::SyntaxKind) -> Option<&'static str> {
+    NODE_NAMES
+        .iter()
+        .find(|(k, _)| *k == kind)
+        .map(|(_, name)| *name)
+}
+
+/// Every node kind with its name, built once from the generated table.
+static NODE_NAMES: std::sync::LazyLock<Vec<(skate_syntax::SyntaxKind, &'static str)>> =
+    std::sync::LazyLock::new(|| {
+        skate_syntax::SyntaxKind::NODES
+            .iter()
+            .map(|&kind| (kind, &*Box::leak(format!("{kind:?}").into_boxed_str())))
+            .collect()
+    });
+
+/// The instruction names a compiled project contains, for the project's
+/// own files: an instruction the compiler never emits is a gap.
+pub fn emitted_ops(program: &Program, analysis: &Analysis) -> std::collections::BTreeSet<String> {
+    let code = skate_compile::compile(program, analysis, &skate_compile::Options::default());
+    let std: Vec<String> = program
+        .infos
+        .iter()
+        .filter(|info| info.is_std)
+        .map(|info| program.files.get(info.id).name.clone())
+        .collect();
+    let mut seen = std::collections::BTreeSet::new();
+    for function in &code.functions {
+        let file = code.files.get(function.file as usize);
+        if file.is_some_and(|name| std.contains(name)) {
+            continue;
+        }
+        for op in &function.ops {
+            seen.insert(op.name().to_string());
+        }
+    }
+    seen
+}
