@@ -1,0 +1,39 @@
+// feature: how the pieces are written: number bases, digit separators, both quotes, and keywords as keys
+// describes: "Syntax basics"
+// expect: { bases: '255/255/255/10000000', keys: 'card/GET', quotes: 'same/it\'s', trailing: 3 }
+
+// `_` may separate digits, and the base prefixes are `0x`, `0o` and
+// `0b`. They are all one type: a whole number literal is an `integer`
+// unless the context asks for another.
+constant bases = (): string => `{0xFF}/{0o377}/{0b1111_1111}/{10_000_000}`;
+
+// `'…'` and `"…"` mean the same thing, and neither interpolates. The
+// second of these was written `"same"` and `skate fmt` rewrote it: `'`
+// is the canonical quote, and a `'` inside one is escaped.
+constant quotes = (): string => {
+    constant single = 'same';
+    constant double = 'same';
+    return (single == double) ? `{single}/{'it\'s'}` : 'different';
+};
+
+// A keyword can be a name where it is always reached through `.`: a
+// field name, and an object key.
+type Element = { class: string, method: string };
+
+constant keys = (): string => {
+    constant element = Element({ class: 'card', method: 'GET' });
+    return `{element.class}/{element.method}`;
+};
+
+// Trailing commas are allowed everywhere; `skate fmt` adds them to a
+// multi-line list and removes them from a single-line one, which is
+// why this array lost the ones it was written with while the record
+// type below keeps its last comma.
+constant trailing = (): integer => [1, 2, 3].length;
+
+export constant main = (): {
+    bases: string,
+    quotes: string,
+    keys: string,
+    trailing: integer,
+} => ({ bases: bases(), quotes: quotes(), keys: keys(), trailing: trailing() });

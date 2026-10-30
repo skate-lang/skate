@@ -1,0 +1,87 @@
+// feature: hooks the language calls for you: the operators, `[ ]` and `for`
+// describes: "Functions"
+// expect: { arithmetic: '250/50/300/75/50/-150', compared: 'true/false/true', indexed: 'a/c/out of range', walked: '3,2,1' }
+
+import @skate.errors [IndexOutOfRange];
+
+type Money = { cents: integer };
+
+// An operator hook takes its operands and is never called by name:
+// write `a + b`, not `a.@add(b)`. A type's own hooks apply wherever its
+// values are, whether or not they are exported.
+constant @add = (left: Money, right: Money): Money => Money({ cents: left.cents + right.cents });
+
+constant @subtract = (
+    left: Money,
+    right: Money,
+): Money => Money({ cents: left.cents - right.cents });
+
+// The two operands needn't have the same type, and `2 * a` finds the
+// same hook as `a * 2`.
+constant @multiply = (left: Money, times: integer): Money => Money({ cents: left.cents * times });
+
+constant @divide = (left: Money, by: integer): Money => Money({ cents: left.cents.quotient(by) });
+
+constant @remainder = (left: Money, by: integer): Money => Money({ cents: left.cents % by });
+
+constant @negate = (value: Money): Money => Money({ cents: -value.cents });
+
+// One `@compare` hook gives `<`, `<=`, `>` and `>=`, and answers an
+// `Ordering`. No operator hook returns a `Result`.
+constant @compare = (left: Money, right: Money): Ordering => left.cents.compare(right.cents);
+
+// `@get` and `@set` give a type its own `[ ]`. `@get` returns a
+// `Result`, so `shelf[i]` is lenient (`null` when it fails) and
+// `shelf.lookup(i)` is precise.
+type Shelf = { books: string[] };
+
+constant @get = (
+    self: Shelf,
+    index: integer,
+): Result<string, IndexOutOfRange> => self.books.lookup(index);
+
+constant @set = (self: mutable Shelf, index: integer, book: string): void => {
+    self.books[index] = book;
+};
+
+// `@iterate` is what `for` walks. It answers an `Iterator`, which a set
+// or a map can give.
+type Countdown = { from: integer };
+
+constant @iterate = (self: Countdown): Iterator<integer> => {
+    mutable steps: integer[] = [];
+    mutable at = self.from;
+    while (at > 0) {
+        steps.push(at);
+        at -= 1;
+    }
+    return Set(steps).values();
+};
+
+export constant main = (): {
+    arithmetic: string,
+    compared: string,
+    indexed: string,
+    walked: string,
+} => {
+    constant a = Money({ cents: 150 });
+    constant b = Money({ cents: 100 });
+    mutable shelf = Shelf({ books: ['a', 'b'] });
+    shelf[1] = 'c';
+    mutable steps: string[] = [];
+    for (constant step in Countdown({ from: 3 })) {
+        steps.push(`{step}`);
+    }
+    mutable indexed = `{shelf[0] ?? '?'}/{shelf[1] ?? '?'}`;
+    if (shelf.lookup(9) is IndexOutOfRange) {
+        indexed = `{indexed}/out of range`;
+    }
+    return {
+        arithmetic: `{(a + b).cents}/{(a - b).cents}/{(2 * a).cents}/{(a / 2).cents}/{(a % 100).cents}/{(-a).cents}`,
+        // A hook is only ever reached through the operator it is
+        // for, so there is no `a.@compare(b)` to write.
+        compared: `{a > b}/{a <= b}/{b < a}`,
+        indexed: indexed,
+        walked: steps.join(','),
+    };
+};
