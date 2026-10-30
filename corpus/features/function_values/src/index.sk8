@@ -1,0 +1,47 @@
+// feature: function-typed parameters and fields, lambdas as values, and what a closure captures
+// describes: "Functions"
+// expect: { captured: '1/5', handlers: 'HI/hi', made: 7, twice: 3 }
+
+// A function-typed parameter: the type is written as the lambda is,
+// with the parameters in parentheses and the result after `=>`.
+constant applyTwice = (value: integer, step: (x: integer) => integer): integer => step(step(value));
+
+// A function-typed field. `handler.run(input)` has no `self` function to
+// find, so it calls the field.
+type Handler = { label: string, run: (input: string) => string };
+
+constant runAll = (
+    handlers: Handler[],
+    input: string,
+): string => handlers.map((handler) => `{handler.run(input)}`).join('/');
+
+// A function that returns a function, which closes over the argument.
+constant adder = (by: integer): (x: integer) => integer => (x) => x + by;
+
+// A closure captures the value a variable had when it was made, so a
+// later assignment doesn't reach it.
+constant captured = (): string => {
+    mutable count = 1;
+    constant show = (): string => `{count}`;
+    count = 5;
+    return `{show()}/{count}`;
+};
+
+export constant main = (): {
+    twice: integer,
+    made: integer,
+    handlers: string,
+    captured: string,
+} => {
+    constant plusTwo = adder(2);
+    constant handlers = [
+        Handler({ label: 'shout', run: (input) => input.trim().toUpperCase() }),
+        Handler({ label: 'trim', run: (input) => input.trim() }),
+    ];
+    return {
+        twice: applyTwice(1, (x) => x + 1),
+        made: plusTwo(5),
+        handlers: runAll(handlers, ' hi '),
+        captured: captured(),
+    };
+};

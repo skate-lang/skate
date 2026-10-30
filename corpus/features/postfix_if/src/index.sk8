@@ -1,0 +1,51 @@
+// feature: postfix `if`, guarding a `return`, a `fail`, a `continue`, a `break` and a `panic`
+// describes: "Control flow"
+// expect: { clamped: '0/42/100', guarded: 7, refused: 'a name is needed', sum: 12 }
+
+import @skate.errors [SimpleError];
+
+// A guard reads as the sentence it is: leave with this value when the
+// condition holds.
+constant clamp = (value: integer): integer => {
+    return 0 if (value < 0);
+    return 100 if (value > 100);
+    return value;
+};
+
+// `fail` is guarded the same way.
+constant check = (name: string): Result<string, SimpleError> => {
+    fail SimpleError({ description: 'a name is needed' }) if (name.trim().length == 0);
+    return ok(name.trim());
+};
+
+// `continue` and `break` in a loop.
+constant sumSmall = (numbers: integer[]): integer => {
+    mutable total = 0;
+    for (constant number in numbers) {
+        continue if (number % 2 == 1);
+        break if (number > 10);
+        total += number;
+    }
+    return total;
+};
+
+// A call that never returns can be guarded too. This one's condition is
+// false for every count the program passes, so the guard holds the
+// panic back and the value comes through.
+constant guarded = (count: integer): integer => {
+    panic('a count is never negative') if (count < 0);
+    return count;
+};
+
+export constant main = (): { clamped: string, refused: string, sum: integer, guarded: integer } => {
+    mutable refused = 'none';
+    if (check('  ') is error: SimpleError) {
+        refused = error.message();
+    }
+    return {
+        clamped: `{clamp(-5)}/{clamp(42)}/{clamp(500)}`,
+        refused: refused,
+        sum: sumSmall([2, 3, 4, 6, 12, 8]),
+        guarded: guarded(7),
+    };
+};

@@ -1,0 +1,69 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "type variables inferred from the arguments, `extends` constraints, and a generic type"
+---
+fn f106 first(items%0: $Item[]): $Item | null {
+    return {
+        let entry%1: Result<$Item, IndexOutOfRange> = get(items%0, 0: integer)
+        if(is_failure(entry%1), coerce(null to $Item | null), coerce(unwrap_ok(entry%1) to $Item | null))
+    }
+}
+
+fn f107 counted(items%0: integer[]): Page<integer> {
+    return Page { items%0, call f0(items%0) }
+}
+
+fn f108 paged(items%0: $Item[]): Page<$Item> {
+    return Page { items%0, call f0(items%0) }
+}
+
+fn f109 itemsOf(page%0: Page<$Item>): $Item[] {
+    return page%0.items#0
+}
+
+fn f110 @compare(self%0: Money, other%1: Money): 'less' | 'equal' | 'greater' {
+    return call f62(self%0.cents#0, other%1.cents#0)
+}
+
+fn f111 largest(items%0: $Item[]): $Item | null {
+    let mutable best%2: $Item = or_else({
+        let entry%1: Result<$Item, IndexOutOfRange> = get(items%0, 0: integer)
+        if(is_failure(entry%1), coerce(null to $Item | null), coerce(unwrap_ok(entry%1) to $Item | null))
+    }, {
+        return coerce(null to $Item | null)
+        null
+    })
+    let items%3: $Item[] = items%0
+    let mutable index%4: integer = 0: integer
+    loop {
+        if greater_equal(index%4, length(items%3)) {
+            break
+        }
+        let item%5: $Item = element(items%3, index%4)
+        index%4 = add(index%4, 1: integer)
+        if equal(call_hook @compare(item%5, best%2), "greater") {
+            best%2 = item%5
+        }
+    }
+    return coerce(best%2 to $Item | null)
+}
+
+fn f112 larger(a%0: $Item, b%1: $Item): $Item {
+    return if(equal(call_hook @compare(a%0, b%1), "greater"), a%0, b%1)
+}
+
+fn f113 nameOf(value%0: $Item): string {
+    return value%0.name#0
+}
+
+fn f114 main(): { first: string, largest: integer, missing: string, named: string, paged: string, picked: integer, third: integer, total: integer } {
+    let page%0: Page<integer> = call f107([1: integer, 2: integer, 3: integer]: integer[])
+    let coins%1: Money[] = [Money { 5: integer }, Money { 9: integer }, Money { 1: integer }]: Money[]
+    return record { or_else(call f106(["a", "b"]: string[]), "none"), or_else(call f111(coins%1), Money { 0: integer }).cents#0, or_else(call f106([]: never[]), "none"), call f113(User { "Ada", 1: integer }), or_else({
+        let entry%3: Result<string, IndexOutOfRange> = get(call f108(["x"]: string[]).items#0, 0: integer)
+        if(is_failure(entry%3), coerce(null to string | null), coerce(unwrap_ok(entry%3) to string | null))
+    }, "none"), call f112(Money { 4: integer }, Money { 2: integer }).cents#0, or_else({
+        let entry%2: Result<integer, IndexOutOfRange> = get(call f109(page%0), 2: integer)
+        if(is_failure(entry%2), coerce(null to integer | null), coerce(unwrap_ok(entry%2) to integer | null))
+    }, 0: integer), page%0.total#1 }
+}

@@ -1,0 +1,47 @@
+// feature: a type passed as an ordinary argument, for a variable that appears only in the return type
+// describes: "Generics"
+// expect: { constrained: 0, decoded: 'Ada', nothing: 'none', pushed: 1, rows: 0 }
+
+import @skate.json [InvalidJson, Json];
+import @skate.errors [DecodeError];
+
+type User = { name: string, id: integer };
+
+// There is nothing to infer `$Item` from, since it appears only in the
+// return type, so it is declared as a `$Item: type` parameter and the
+// type is passed at the call. There are no `<…>` type arguments.
+constant emptyList = ($Item: type): $Item[] => [];
+
+constant noneOf = ($Item: type): $Item | null => null;
+
+// A type parameter can be constrained, here to data that can be decoded
+// and encoded.
+constant listOf = ($Item: type extends Data, count: integer): $Item[] => [];
+
+// The standard library's own use of the same rule: the type says what
+// the text should decode to.
+constant decode = (
+    text: string,
+): Result<User[], DecodeError | InvalidJson> => ok(try Json.decode(User[], text));
+
+export constant main = (): {
+    pushed: integer,
+    rows: integer,
+    nothing: string,
+    constrained: integer,
+    decoded: string,
+} => {
+    // A bare type reads as a name; `User[]` and `string | null` can't,
+    // so the parser takes them as types in an argument's place.
+    mutable names = emptyList(string);
+    names.push('a');
+    constant rows = emptyList(User[]);
+    constant users = decode('[{"name":"Ada","id":1}]').catch((error) => ok([]));
+    return {
+        pushed: names.length,
+        rows: rows.length,
+        nothing: noneOf(string | null) ?? 'none',
+        constrained: listOf(integer, 2).length,
+        decoded: users[0]?.name ?? 'none',
+    };
+};

@@ -1,0 +1,81 @@
+// feature: `match` on types and literals, with alternatives, an `else` arm, and as a statement
+// describes: "Control flow"
+// expect: { colours: 'green/amber/grey', kinds: 'round:12/straight:0/straight:0', results: 'missing/found', statement: 'round/other' }
+
+type Circle = { radius: integer };
+type Square = { side: integer };
+type Line = { length: integer };
+type Shape = Circle | Square | Line;
+
+// A type on its own is an arm that tests the type and binds nothing.
+// Alternatives are listed with `|`, and these three arms cover the
+// union, so no catch-all is needed.
+constant kind = (shape: Shape): string => match (shape) {
+    Circle => 'round',
+    Square | Line => 'straight',
+};
+
+// `else` is the catch-all, so the arms before it needn't cover
+// everything. A name before the type binds the narrowed value.
+constant area = (shape: Shape): integer => match (shape) {
+    circle: Circle => circle.radius * circle.radius * 3,
+    else => 0,
+};
+
+// Literal types form unions, so `'paid' | 'refunded'` is simply the
+// type holding either value.
+type Status = 'pending' | 'paid' | 'refunded' | 'void';
+
+constant colour = (status: Status): string => match (status) {
+    'paid' | 'refunded' => 'green',
+    'pending' => 'amber',
+    else => 'grey',
+};
+
+type NotFound extends Error = { id: integer };
+
+export constant message = (self: NotFound): string => `no user {self.id}`;
+
+constant find = (id: integer): Result<string, NotFound> => {
+    fail NotFound({ id: id }) if (id < 1);
+    return ok('found');
+};
+
+// On a `Result`, the arms test the success and the error type.
+constant describe = (id: integer): string => match (find(id)) {
+    name: string => name,
+    NotFound => 'missing',
+};
+
+// As a statement, every arm is a block.
+constant statement = (shape: Shape): string => {
+    mutable out = '';
+    match (shape) {
+        Circle => {
+            out = 'round';
+        },
+        else => {
+            out = 'other';
+        },
+    }
+    return out;
+};
+
+export constant main = (): {
+    kinds: string,
+    colours: string,
+    results: string,
+    statement: string,
+} => {
+    constant shapes: Shape[] = [Circle({ radius: 2 }), Square({ side: 3 }), Line({ length: 4 })];
+    mutable kinds: string[] = [];
+    for (constant shape in shapes) {
+        kinds.push(`{kind(shape)}:{area(shape)}`);
+    }
+    return {
+        kinds: kinds.join('/'),
+        colours: `{colour('paid')}/{colour('pending')}/{colour('void')}`,
+        results: `{describe(0)}/{describe(1)}`,
+        statement: `{statement(Circle({ radius: 1 }))}/{statement(Square({ side: 1 }))}`,
+    };
+};

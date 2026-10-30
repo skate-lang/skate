@@ -1,0 +1,115 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "open placeholders in a text template, filled later with `render` and `fill`"
+---
+fn f106 letter (src/index.sk8) params=0 captures=0 frame=1
+    0  TemplateNew r0                       ; 7:62
+    1  TemplateText r0, "Dear "
+    2  TemplateSlot r0, "name", text
+    3  TemplateText r0, ", see you on "
+    4  TemplateSlot r0, "day", text
+    5  TemplateText r0, "."
+    6  Return r0
+
+fn f107 greet (src/index.sk8) params=1 captures=0 frame=7
+    ; r0=who r1=template r2=values
+    0  TemplateNew r1                       ; 12:49
+    1  TemplateText r1, "hello "
+    2  TemplateSlot r1, "name", text
+    3  Move r4, r0                          ; 13:36
+    4  MakeRecord r2, { name: string }, r4  ; 13:28
+    5  Move r5, r1                          ; 13:12
+    6  GetField r6, r2, .name, #0           ; 13:28
+    7  TemplateFill r5, "name", r6
+    8  TemplateFinish r3, r5
+    9  Return r3
+
+fn f108 mixed (src/index.sk8) params=1 captures=0 frame=7
+    ; r0=count r1=template r2=values
+    0  TemplateNew r1                       ; 19:25
+    1  ToText r3, r0, s64                   ; 19:27
+    2  TemplateAppend r1, r3                ; 19:25
+    3  TemplateText r1, " left for "
+    4  TemplateSlot r1, "name", text
+    5  LoadConst r4, "Ada"                  ; 20:36
+    6  MakeRecord r2, { name: string }, r4  ; 20:28
+    7  Move r5, r1                          ; 20:12
+    8  GetField r6, r2, .name, #0           ; 20:28
+    9  TemplateFill r5, "name", r6
+   10  TemplateFinish r3, r5
+   11  Return r3
+
+fn f109 counted (src/index.sk8) params=0 captures=0 frame=7
+    ; r0=template r1=values
+    0  TemplateNew r0                       ; 26:51
+    1  TemplateSlot r0, "count", text
+    2  TemplateText r0, " items"
+    3  LoadInt r3, 3                        ; 27:37
+    4  MakeRecord r1, { count: integer }, r3 ; 27:28
+    5  Move r4, r0                          ; 27:12
+    6  GetField r6, r1, .count, #0          ; 27:28
+    7  ToText r5, r6, s64
+    8  TemplateFill r4, "count", r5
+    9  TemplateFinish r2, r4
+   10  Return r2
+
+fn f110 partly (src/index.sk8) params=0 captures=0 frame=10
+    ; r0=values r1=values
+    0  LoadConst r3, "Friday"               ; 32:78
+    1  MakeRecord r1, { day: string }, r3   ; 32:71
+    2  LoadConst r5, "Ada"                  ; 32:55
+    3  MakeRecord r0, { name: string }, r5  ; 32:47
+    4  Call r7, f106 letter                 ; 32:33
+    5  Move r6, r7
+    6  GetField r8, r0, .name, #0           ; 32:47
+    7  TemplateFill r6, "name", r8
+    8  Move r4, r6
+    9  GetField r9, r1, .day, #0            ; 32:71
+   10  TemplateFill r4, "day", r9
+   11  TemplateFinish r2, r4
+   12  Return r2
+
+fn f111 joined (src/index.sk8) params=0 captures=0 frame=8
+    ; r0=both r1=values
+    0  TemplateNew r0                       ; 36:21
+    1  TemplateNew r2
+    2  TemplateSlot r2, "first", text
+    3  TemplateText r2, " and "
+    4  TemplateAppend r0, r2
+    5  TemplateNew r3                       ; 36:39
+    6  TemplateSlot r3, "second", text
+    7  TemplateAppend r0, r3                ; 36:21
+    8  LoadConst r3, "one"                  ; 37:33
+    9  LoadConst r4, "two"                  ; 37:48
+   10  MakeRecord r1, { first: string, second: string }, r3 ; 37:24
+   11  Move r5, r0                          ; 37:12
+   12  GetField r6, r1, .first, #0          ; 37:24
+   13  TemplateFill r5, "first", r6
+   14  GetField r7, r1, .second, #1
+   15  TemplateFill r5, "second", r7
+   16  TemplateFinish r2, r5
+   17  Return r2
+
+fn f112 plain (src/index.sk8) params=1 captures=0 frame=2
+    ; r0=text
+    0  Move r1, r0                          ; 41:46
+    1  Return r1
+
+fn f113 main (src/index.sk8) params=0 captures=0 frame=13
+    0  Call r7, f109 counted                ; 53:14
+    1  Move r1, r7
+    2  Call r8, f111 joined                 ; 55:13
+    3  Move r2, r8
+    4  LoadInt r9, 2                        ; 52:18
+    5  Call r9, f108 mixed                  ; 52:12
+    6  Move r3, r9
+    7  Call r10, f110 partly                ; 54:13
+    8  Move r4, r10
+    9  LoadConst r11, "here"                ; 56:18
+   10  Call r11, f112 plain                 ; 56:12
+   11  Move r5, r11
+   12  LoadConst r12, "Bo"                  ; 51:19
+   13  Call r12, f107 greet                 ; 51:13
+   14  Move r6, r12
+   15  MakeRecord r0, { counted: string, joined: string, mixed: string, partly: string, plain: string, simple: string }, r1 ; 50:7
+   16  Return r0

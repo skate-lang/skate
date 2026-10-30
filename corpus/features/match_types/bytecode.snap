@@ -1,0 +1,197 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`match` on types and literals, with alternatives, an `else` arm, and as a statement"
+---
+fn f106 kind (src/index.sk8) params=1 captures=0 frame=5
+    ; r0=shape r1=matched
+    0  Move r1, r0                          ; 13:50
+    1  IsTag r3, r1, Circle                 ; 13:43
+    2  JumpIfFalse r3, -> 5
+    3  LoadConst r2, "round"                ; 14:15
+    4  Jump -> 12                           ; 13:43
+    5  IsTag r4, r1, Square
+    6  JumpIfTrue r4, -> 8
+    7  IsTag r4, r1, Line
+    8  JumpIfFalse r4, -> 11
+    9  LoadConst r2, "straight"             ; 15:22
+   10  Jump -> 12                           ; 13:43
+   11  Unreachable
+   12  Return r2
+
+fn f107 area (src/index.sk8) params=1 captures=0 frame=10
+    ; r0=shape r1=matched r2=circle
+    0  Move r1, r0                          ; 20:51
+    1  IsTag r4, r1, Circle                 ; 20:44
+    2  JumpIfFalse r4, -> 10
+    3  Move r2, r1
+    4  GetField r6, r2, .radius, #0         ; 21:23
+    5  GetField r7, r2, .radius, #0         ; 21:39
+    6  MulS64 r5, r6, r7                    ; 21:23
+    7  LoadInt r8, 3                        ; 21:55
+    8  MulS64 r3, r5, r8                    ; 21:23
+    9  Jump -> 15                           ; 20:44
+   10  LoadBool r9, true
+   11  JumpIfFalse r9, -> 14
+   12  LoadInt r3, 0                        ; 22:13
+   13  Jump -> 15                           ; 20:44
+   14  Unreachable
+   15  Return r3
+
+fn f108 colour (src/index.sk8) params=1 captures=0 frame=9
+    ; r0=status r1=matched
+    0  Move r1, r0                          ; 29:54
+    1  LoadConst r4, "paid"                 ; 29:47
+    2  Eq r3, r1, r4
+    3  JumpIfTrue r3, -> 6
+    4  LoadConst r5, "refunded"
+    5  Eq r3, r1, r5
+    6  JumpIfFalse r3, -> 9
+    7  LoadConst r2, "green"                ; 30:28
+    8  Jump -> 19                           ; 29:47
+    9  LoadConst r7, "pending"
+   10  Eq r6, r1, r7
+   11  JumpIfFalse r6, -> 14
+   12  LoadConst r2, "amber"                ; 31:18
+   13  Jump -> 19                           ; 29:47
+   14  LoadBool r8, true
+   15  JumpIfFalse r8, -> 18
+   16  LoadConst r2, "grey"                 ; 32:13
+   17  Jump -> 19                           ; 29:47
+   18  Unreachable
+   19  Return r2
+
+fn f109 message (src/index.sk8) params=1 captures=0 frame=5
+    ; r0=self
+    0  LoadConst r2, "no user "             ; 37:55
+    1  GetField r4, r0, .id, #0             ; 37:65
+    2  ToText r3, r4, s64
+    3  ConcatStr r1, r2, r3                 ; 37:55
+    4  Return r1
+
+fn f110 find (src/index.sk8) params=1 captures=0 frame=7
+    ; r0=id
+    0  LoadInt r2, 1                        ; 40:40
+    1  CmpS64 r1, r0, r2, <                 ; 40:35
+    2  JumpIfFalse r1, -> 8
+    3  Move r6, r0                          ; 40:25
+    4  MakeRecord r5, NotFound, r6          ; 40:19
+    5  MakeFailure r4, r5, site 40:5        ; 40:5
+    6  Return r4
+    7  LoadNull r3
+    8  LoadConst r2, "found"                ; 41:15
+    9  MakeOk r1, r2                        ; 41:12
+   10  Return r1
+
+fn f111 describe (src/index.sk8) params=1 captures=0 frame=11
+    ; r0=id r1=matched r2=name
+    0  Move r4, r0                          ; 45:58
+    1  Call r4, f110 find                   ; 45:53
+    2  Move r1, r4
+    3  IsFailure r6, r1                     ; 45:46
+    4  LoadBool r5, false
+    5  JumpIfTrue r6, -> 8
+    6  UnwrapOk r7, r1
+    7  IsKind r5, r7, string
+    8  JumpIfFalse r5, -> 12
+    9  UnwrapOk r2, r1
+   10  Move r3, r2                          ; 46:21
+   11  Jump -> 21                           ; 45:46
+   12  IsFailure r9, r1
+   13  LoadBool r8, false
+   14  JumpIfFalse r9, -> 17
+   15  UnwrapFailure r10, r1
+   16  IsTag r8, r10, NotFound
+   17  JumpIfFalse r8, -> 20
+   18  LoadConst r3, "missing"              ; 47:17
+   19  Jump -> 21                           ; 45:46
+   20  Unreachable
+   21  Return r3
+
+fn f112 statement (src/index.sk8) params=1 captures=0 frame=5
+    ; r0=shape r1=out r2=matched
+    0  LoadConst r1, ""                     ; 52:19
+    1  Move r2, r0                          ; 53:12
+    2  IsTag r3, r2, Circle                 ; 53:5
+    3  JumpIfFalse r3, -> 6
+    4  LoadConst r1, "round"                ; 55:19
+    5  Jump -> 9
+    6  LoadBool r4, true                    ; 53:5
+    7  JumpIfFalse r4, -> 9
+    8  LoadConst r1, "other"                ; 58:19
+    9  Move r3, r1                          ; 61:12
+   10  Return r3
+
+fn f113 main (src/index.sk8) params=0 captures=0 frame=37
+    ; r0=shapes r1=kinds r2=items r3=index r4=shape
+    0  LoadInt r8, 2                        ; 70:50
+    1  MakeRecord r5, Circle, r8            ; 70:40
+    2  LoadInt r9, 3                        ; 70:71
+    3  MakeRecord r6, Square, r9            ; 70:63
+    4  LoadInt r10, 4                       ; 70:92
+    5  MakeRecord r7, Line, r10             ; 70:82
+    6  MakeArray r0, r5, 3                  ; 70:32
+    7  MakeArray r1, r5, 0                  ; 71:31
+    8  Move r2, r0                          ; 72:28
+    9  LoadInt r3, 0                        ; 72:5
+   10  ArrayLen r6, r2
+   11  CmpS64 r5, r3, r6, >=
+   12  JumpIfTrue r5, -> 31
+   13  ArrayElement r4, r2, r3
+   14  LoadInt r5, 1
+   15  AddS64 r3, r3, r5
+   16  Copy r10, r4                         ; 73:27
+   17  Call r10, f106 kind                  ; 73:22
+   18  Move r9, r10
+   19  LoadConst r11, ":"                   ; 73:20
+   20  ConcatStr r8, r9, r11
+   21  Move r14, r4                         ; 73:41
+   22  Call r14, f107 area                  ; 73:36
+   23  Move r13, r14
+   24  ToText r12, r13, s64
+   25  ConcatStr r7, r8, r12                ; 73:20
+   26  Move r6, r1                          ; 73:9
+   27  Call r6, f14 push
+   28  Move r1, r7
+   29  Move r5, r6
+   30  Jump -> 10
+   31  LoadConst r14, "paid"                ; 77:27
+   32  Call r14, f108 colour                ; 77:20
+   33  Move r13, r14
+   34  LoadConst r15, "/"                   ; 77:18
+   35  ConcatStr r12, r13, r15
+   36  LoadConst r17, "pending"             ; 77:44
+   37  Call r17, f108 colour                ; 77:37
+   38  Move r16, r17
+   39  ConcatStr r11, r12, r16              ; 77:18
+   40  LoadConst r18, "/"
+   41  ConcatStr r10, r11, r18
+   42  LoadConst r20, "void"                ; 77:64
+   43  Call r20, f108 colour                ; 77:57
+   44  Move r19, r20
+   45  ConcatStr r6, r10, r19               ; 77:18
+   46  Move r21, r1                         ; 76:16
+   47  LoadConst r22, "/"                   ; 76:27
+   48  Call r21, f12 join                   ; 76:16
+   49  Move r7, r21
+   50  LoadInt r25, 0                       ; 78:29
+   51  Call r25, f111 describe              ; 78:20
+   52  Move r24, r25
+   53  LoadConst r26, "/"                   ; 78:18
+   54  ConcatStr r23, r24, r26
+   55  LoadInt r28, 1                       ; 78:43
+   56  Call r28, f111 describe              ; 78:34
+   57  Move r27, r28
+   58  ConcatStr r8, r23, r27               ; 78:18
+   59  LoadInt r32, 1                       ; 79:49
+   60  MakeRecord r31, Circle, r32          ; 79:39
+   61  Call r31, f112 statement             ; 79:22
+   62  Move r30, r31
+   63  LoadConst r33, "/"                   ; 79:20
+   64  ConcatStr r29, r30, r33
+   65  LoadInt r36, 1                       ; 79:82
+   66  MakeRecord r35, Square, r36          ; 79:74
+   67  Call r35, f112 statement             ; 79:57
+   68  Move r34, r35
+   69  ConcatStr r9, r29, r34               ; 79:20
+   70  MakeRecord r5, { colours: string, kinds: string, results: string, statement: string }, r6 ; 75:12
+   71  Return r5

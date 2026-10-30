@@ -1,0 +1,71 @@
+// feature: `[ ]` reads and writes on arrays, maps and records, lenient beside the precise `lookup`
+// describes: "Collections and lookup"
+// expect: { byKey: 'dark', lenient: 'none/0.00/1.20', precise: 'out of range/no entry/1.20', safe: 'y/none', written: 'ac/3' }
+
+import @skate.errors [IndexOutOfRange, MissingKey];
+
+type Settings = { theme: string, locale: string };
+
+// `x[k]` is lenient: it gives `$Value | null`, so a missing item or key
+// is `null` and `??` supplies the rest.
+constant lenient = (items: string[], prices: Map<string, decimal>): string => {
+    constant third = items[2] ?? 'none';
+    constant pear = prices['pear'] ?? 0.00;
+    constant apple = prices['apple'] ?? 0.00;
+    return `{third}/{pear}/{apple}`;
+};
+
+// `x.lookup(k)` is precise: a `Result`, whose error says which
+// collection it came from.
+constant precise = (items: string[], prices: Map<string, decimal>): string => {
+    constant ninth: Result<string, IndexOutOfRange> = items.lookup(9);
+    constant pear: Result<decimal, MissingKey> = prices.lookup('pear');
+    constant apple: Result<decimal, MissingKey> = prices.lookup('apple');
+    mutable out = 'found';
+    if (ninth is IndexOutOfRange) {
+        out = 'out of range';
+    }
+    if (pear is MissingKey) {
+        out = `{out}/no entry`;
+    }
+    if (apple is price: decimal) {
+        out = `{out}/{price}`;
+    }
+    return out;
+};
+
+// A record's fields are read with `['field']` as well as `.field`, with
+// a literal key.
+constant byKey = (settings: Settings): string => settings['theme'];
+
+// Writing through `[ ]` needs a `mutable` binding, and `+=` reads and
+// writes the one entry. Writing past an array's end panics instead of
+// growing it: that case is `corpus/vm/err/array_write`, since a panic
+// stops the run rather than giving `main` a result.
+constant written = (): string => {
+    mutable items = ['a', 'b'];
+    items[1] = 'c';
+    mutable counts = Map({ apple: 1 });
+    counts['apple'] += 2;
+    return `{items.join('')}/{counts['apple'] ?? 0}`;
+};
+
+// `?.[` reads through a value that may be `null`, at any depth.
+constant safe = (rows: string[][] | null): string => rows?.[0]?.[1] ?? 'none';
+
+export constant main = (): {
+    lenient: string,
+    precise: string,
+    byKey: string,
+    written: string,
+    safe: string,
+} => {
+    constant prices = Map({ apple: 1.20 });
+    return {
+        lenient: lenient(['a', 'b'], prices),
+        precise: precise(['a'], prices),
+        byKey: byKey(Settings({ theme: 'dark', locale: 'en' })),
+        written: written(),
+        safe: `{safe([['x', 'y']])}/{safe(null)}`,
+    };
+};

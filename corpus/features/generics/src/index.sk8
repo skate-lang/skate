@@ -1,0 +1,78 @@
+// feature: type variables inferred from the arguments, `extends` constraints, and a generic type
+// describes: "Generics"
+// expect: { first: 'a', largest: 9, missing: 'none', named: 'Ada', paged: 'x', picked: 4, third: 3, total: 3 }
+
+// A type variable is declared by use: `$Item` appears in a parameter's
+// type, so it is inferred from the argument, with no `<…>` at the call.
+constant first = (items: $Item[]): $Item | null => items[0];
+
+// A generic type. The variable is declared in the `<…>` list and stands
+// for a type wherever the body names it.
+type Page<$Item> = { items: $Item[], total: integer };
+
+// `Page<integer>` is a named record type, so an untyped literal where
+// it is expected is tagged with it.
+constant counted = (items: integer[]): Page<integer> => ({ items: items, total: items.length });
+
+// The same, with the variable still open: the page's item type comes
+// from the argument.
+constant paged = (items: $Item[]): Page<$Item> => ({ items: items, total: items.length });
+
+// Reading a field through the generic type, with the variable bound by
+// the argument.
+constant itemsOf = (page: Page<$Item>): $Item[] => page.items;
+
+// A bundle of hooks, for reuse as a constraint.
+type Ordered = { @compare };
+
+type Money = { cents: integer };
+
+export constant @compare = (self: Money, other: Money): Ordering => self.cents.compare(other.cents);
+
+// `>` works on `$Item` inside the function because the constraint names
+// `@compare`, and only for types that have one. The constraint goes
+// where the variable is first written, which inside an array type needs
+// parentheses around it.
+constant largest = (items: ($Item extends Ordered)[]): $Item | null => {
+    mutable best = items[0] ?? return null;
+    for (constant item in items) {
+        if (item > best) {
+            best = item;
+        }
+    }
+    return best;
+};
+
+constant larger = (a: $Item extends Ordered, b: $Item): $Item => (a > b) ? a : b;
+
+// An anonymous constraint: any type with these members, which a named
+// type satisfies structurally.
+constant nameOf = (value: $Item extends { name: string }): string => value.name;
+
+type User = { name: string, id: integer };
+
+export constant main = (): {
+    first: string,
+    missing: string,
+    total: integer,
+    third: integer,
+    paged: string,
+    largest: integer,
+    picked: integer,
+    named: string,
+} => {
+    constant page = counted([1, 2, 3]);
+    constant coins = [Money({ cents: 5 }), Money({ cents: 9 }), Money({ cents: 1 })];
+    return {
+        first: first(['a', 'b']) ?? 'none',
+        // The same function at another item type, and with nothing to
+        // take: a type variable binds to whatever the call passes.
+        missing: first([]) ?? 'none',
+        total: page.total,
+        third: itemsOf(page)[2] ?? 0,
+        paged: paged(['x']).items[0] ?? 'none',
+        largest: (largest(coins) ?? Money({ cents: 0 })).cents,
+        picked: larger(Money({ cents: 4 }), Money({ cents: 2 })).cents,
+        named: nameOf(User({ name: 'Ada', id: 1 })),
+    };
+};

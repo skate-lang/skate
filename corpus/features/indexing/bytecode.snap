@@ -1,0 +1,208 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`[ ]` reads and writes on arrays, maps and records, lenient beside the precise `lookup`"
+---
+fn f106 lenient (src/index.sk8) params=2 captures=0 frame=16
+    ; r0=items r1=prices r2=entry r3=third r4=entry r5=pear r6=entry r7=apple
+    0  LoadInt r8, 2                        ; 12:28
+    1  IndexGet r2, r0, r8                  ; 12:22
+    2  IsFailure r9, r2
+    3  JumpIfFalse r9, -> 6
+    4  LoadNull r3
+    5  Jump -> 7
+    6  UnwrapOk r3, r2
+    7  IsNull r10, r3
+    8  JumpIfFalse r10, -> 10
+    9  LoadConst r3, "none"                 ; 12:34
+   10  LoadConst r8, "pear"                 ; 13:28
+   11  IndexGet r4, r1, r8                  ; 13:21
+   12  IsFailure r9, r4
+   13  JumpIfFalse r9, -> 16
+   14  LoadNull r5
+   15  Jump -> 17
+   16  UnwrapOk r5, r4
+   17  IsNull r10, r5
+   18  JumpIfFalse r10, -> 20
+   19  LoadConst r5, 0.00d                  ; 13:39
+   20  LoadConst r8, "apple"                ; 14:29
+   21  IndexGet r6, r1, r8                  ; 14:22
+   22  IsFailure r9, r6
+   23  JumpIfFalse r9, -> 26
+   24  LoadNull r7
+   25  Jump -> 27
+   26  UnwrapOk r7, r6
+   27  IsNull r10, r7
+   28  JumpIfFalse r10, -> 30
+   29  LoadConst r7, 0.00d                  ; 14:41
+   30  LoadConst r12, "/"                   ; 15:12
+   31  ConcatStr r11, r3, r12
+   32  ToText r13, r5, decimal              ; 15:22
+   33  ConcatStr r10, r11, r13              ; 15:12
+   34  LoadConst r14, "/"
+   35  ConcatStr r9, r10, r14
+   36  ToText r15, r7, decimal              ; 15:29
+   37  ConcatStr r8, r9, r15                ; 15:12
+   38  Return r8
+
+fn f107 precise (src/index.sk8) params=2 captures=0 frame=16
+    ; r0=items r1=prices r2=ninth r3=pear r4=apple r5=out r6=tested r7=tested r8=tested r9=price
+    0  LoadInt r10, 9                       ; 21:68
+    1  IndexGet r2, r0, r10                 ; 21:55
+    2  LoadConst r10, "pear"                ; 22:64
+    3  IndexGet r3, r1, r10                 ; 22:50
+    4  LoadConst r10, "apple"               ; 23:65
+    5  IndexGet r4, r1, r10                 ; 23:51
+    6  LoadConst r5, "found"                ; 24:19
+    7  Move r6, r2                          ; 25:9
+    8  IsFailure r11, r6
+    9  LoadBool r10, false
+   10  JumpIfFalse r11, -> 13
+   11  UnwrapFailure r12, r6
+   12  IsTag r10, r12, IndexOutOfRange
+   13  JumpIfFalse r10, -> 15
+   14  LoadConst r5, "out of range"         ; 26:15
+   15  Move r7, r3                          ; 28:9
+   16  IsFailure r11, r7
+   17  LoadBool r10, false
+   18  JumpIfFalse r11, -> 21
+   19  UnwrapFailure r12, r7
+   20  IsTag r10, r12, MissingKey
+   21  JumpIfFalse r10, -> 24
+   22  LoadConst r13, "/no entry"           ; 29:15
+   23  ConcatStr r5, r5, r13
+   24  Move r8, r4                          ; 31:9
+   25  IsFailure r11, r8
+   26  LoadBool r10, false
+   27  JumpIfTrue r11, -> 30
+   28  UnwrapOk r12, r8
+   29  IsKind r10, r12, decimal
+   30  JumpIfFalse r10, -> 33
+   31  UnwrapOk r9, r8
+   32  LoadBool r10, true
+   33  JumpIfFalse r10, -> 38
+   34  LoadConst r14, "/"                   ; 32:15
+   35  ConcatStr r13, r5, r14
+   36  ToText r15, r9, decimal              ; 32:23
+   37  ConcatStr r5, r13, r15               ; 32:15
+   38  Move r10, r5                         ; 34:12
+   39  Return r10
+
+fn f108 byKey (src/index.sk8) params=1 captures=0 frame=2
+    ; r0=settings
+    0  GetField r1, r0, .theme, #0          ; 39:50
+    1  Return r1
+
+fn f109 written (src/index.sk8) params=0 captures=0 frame=15
+    ; r0=items r1=counts r2=entry r3=entry
+    0  LoadConst r4, "a"                    ; 46:22
+    1  LoadConst r5, "b"                    ; 46:27
+    2  MakeArray r0, r4, 2                  ; 46:21
+    3  LoadInt r4, 1                        ; 47:11
+    4  LoadConst r5, "c"                    ; 47:16
+    5  IndexSet r0, r4, r5
+    6  LoadInt r5, 1                        ; 48:35
+    7  MakeRecord r4, { apple: decimal }, r5 ; 48:26
+    8  CallNative r4, native map_from_record, 1 ; 48:22
+    9  Move r1, r4
+   10  LoadConst r4, "apple"                ; 49:12
+   11  LoadConst r7, "apple"
+   12  IndexGet r2, r1, r7                  ; 49:5
+   13  IsFailure r8, r2
+   14  JumpIfFalse r8, -> 18
+   15  LoadConst r9, "no entry to update at this key"
+   16  Panic r9
+   17  Jump -> 19
+   18  UnwrapOk r6, r2
+   19  LoadInt r10, 2                       ; 49:24
+   20  AddS64 r5, r6, r10                   ; 49:5
+   21  IndexSet r1, r4, r5
+   22  Move r7, r0                          ; 50:14
+   23  LoadConst r8, ""                     ; 50:25
+   24  Call r7, f12 join                    ; 50:14
+   25  Move r6, r7
+   26  LoadConst r9, "/"                    ; 50:12
+   27  ConcatStr r5, r6, r9
+   28  LoadConst r12, "apple"               ; 50:38
+   29  IndexGet r3, r1, r12                 ; 50:31
+   30  IsFailure r13, r3
+   31  JumpIfFalse r13, -> 34
+   32  LoadNull r11
+   33  Jump -> 35
+   34  UnwrapOk r11, r3
+   35  IsNull r14, r11
+   36  JumpIfFalse r14, -> 38
+   37  LoadInt r11, 0                       ; 50:50
+   38  ToText r10, r11, s64                 ; 50:31
+   39  ConcatStr r4, r5, r10                ; 50:12
+   40  Return r4
+
+fn f110 safe (src/index.sk8) params=1 captures=0 frame=15
+    ; r0=rows r1=value r2=entry r3=value r4=entry
+    0  Move r1, r0                          ; 54:54
+    1  IsNull r6, r1
+    2  JumpIfFalse r6, -> 5
+    3  LoadNull r3
+    4  Jump -> 13
+    5  Move r7, r1
+    6  LoadInt r8, 0                        ; 54:61
+    7  IndexGet r2, r7, r8                  ; 54:54
+    8  IsFailure r9, r2
+    9  JumpIfFalse r9, -> 12
+   10  LoadNull r3
+   11  Jump -> 13
+   12  UnwrapOk r3, r2
+   13  IsNull r10, r3
+   14  JumpIfFalse r10, -> 17
+   15  LoadNull r5
+   16  Jump -> 25
+   17  Move r11, r3
+   18  LoadInt r12, 1                       ; 54:66
+   19  IndexGet r4, r11, r12                ; 54:54
+   20  IsFailure r13, r4
+   21  JumpIfFalse r13, -> 24
+   22  LoadNull r5
+   23  Jump -> 25
+   24  UnwrapOk r5, r4
+   25  IsNull r14, r5
+   26  JumpIfFalse r14, -> 28
+   27  LoadConst r5, "none"                 ; 54:72
+   28  Return r5
+
+fn f111 main (src/index.sk8) params=0 captures=0 frame=27
+    ; r0=prices
+    0  LoadConst r2, 1.20d                  ; 63:36
+    1  MakeRecord r1, { apple: decimal }, r2 ; 63:27
+    2  CallNative r1, native map_from_record, 1 ; 63:23
+    3  Move r0, r1
+    4  LoadConst r8, "dark"                 ; 67:40
+    5  LoadConst r9, "en"                   ; 67:56
+    6  MakeRecord r7, Settings, r8          ; 67:31
+    7  Call r7, f108 byKey                  ; 67:16
+    8  Move r2, r7
+    9  LoadConst r12, "a"                   ; 65:27
+   10  LoadConst r13, "b"                   ; 65:32
+   11  MakeArray r10, r12, 2                ; 65:26
+   12  Copy r11, r0                         ; 65:38
+   13  Call r10, f106 lenient               ; 65:18
+   14  Move r3, r10
+   15  LoadConst r16, "a"                   ; 66:27
+   16  MakeArray r14, r16, 1                ; 66:26
+   17  Move r15, r0                         ; 66:33
+   18  Call r14, f107 precise               ; 66:18
+   19  Move r4, r14
+   20  LoadConst r21, "x"                   ; 69:24
+   21  LoadConst r22, "y"                   ; 69:29
+   22  MakeArray r20, r21, 2                ; 69:23
+   23  MakeArray r19, r20, 1                ; 69:22
+   24  Call r19, f110 safe                  ; 69:17
+   25  Move r18, r19
+   26  LoadConst r23, "/"                   ; 69:15
+   27  ConcatStr r17, r18, r23
+   28  LoadNull r25                         ; 69:43
+   29  Call r25, f110 safe                  ; 69:38
+   30  Move r24, r25
+   31  ConcatStr r5, r17, r24               ; 69:15
+   32  Call r26, f109 written               ; 68:18
+   33  Move r6, r26
+   34  MakeRecord r1, { byKey: string, lenient: string, precise: string, safe: string, written: string }, r2 ; 64:12
+   35  Return r1

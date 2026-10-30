@@ -1,0 +1,28 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "associated functions and constants, declared as `Type.name` and called on the type"
+---
+global g2 Circle.unit: Circle = f112
+
+dispatch r0 Error.message: SimpleError => f20, OutOfRange => f21, MissingKey => f22, IndexOutOfRange => f23, InvalidNumber => f24, ConfigurationError => f25, ConnectError => f26, DecodeError => f27, UnsupportedMediaType => f28, InvalidJson => f37, QueryError => f73, RowCountError => f74
+
+fn f106 Circle.fromDiameter(diameter%0: decimal): Circle {
+    return Circle { divide(diameter%0, 2.0: decimal) }
+}
+
+fn f107 Circle.empty(): Circle {
+    return call f106(0.00: decimal)
+}
+
+fn f108 Routes.match(routes%0: Routes, path%1: string): boolean {
+    return call f89(path%1, routes%0.prefix#0)
+}
+
+fn f109 main(): { fromDiameter: string, matched: string, unit: string, zero: string } {
+    let routes%0: Routes = Routes { "/users" }
+    return record { to_text(call f106(5.0: decimal).radius#0), add(add(to_text(call f108(routes%0, "/users/1")), "/"), to_text(call f108(routes%0, "/posts"))), to_text(g2.radius#0), to_text(call f107().radius#0) }
+}
+
+fn f112 Circle.unit(): Circle {
+    return Circle { 1.00: decimal }
+}

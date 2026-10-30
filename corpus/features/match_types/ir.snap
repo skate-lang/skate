@@ -1,0 +1,80 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`match` on types and literals, with alternatives, an `else` arm, and as a statement"
+---
+fn f106 kind(shape%0: Shape): string {
+    return {
+        let matched%1: Shape = shape%0
+        if(test(matched%1 is Circle), "round", if(or(test(matched%1 is Square), test(matched%1 is Line)), "straight", unreachable))
+    }
+}
+
+fn f107 area(shape%0: Shape): integer {
+    return {
+        let matched%1: Shape = shape%0
+        if(test(matched%1 is Circle), {
+            let circle%2: Circle = downcast(matched%1 to Circle)
+            multiply(multiply(circle%2.radius#0, circle%2.radius#0), 3: integer)
+        }, if(true, 0: integer, unreachable))
+    }
+}
+
+fn f108 colour(status%0: Status): string {
+    return {
+        let matched%1: Status = status%0
+        if(or(equal(matched%1, "paid"), equal(matched%1, "refunded")), "green", if(equal(matched%1, "pending"), "amber", if(true, "grey", unreachable)))
+    }
+}
+
+fn f109 message(self%0: NotFound): string {
+    return add("no user ", to_text(self%0.id#0))
+}
+
+fn f110 find(id%0: integer): Result<string, NotFound> {
+    if less(id%0, 1: integer) {
+        {
+            return failure(NotFound { id%0 }) @s29
+            null
+        }
+    }
+    return ok("found")
+}
+
+fn f111 describe(id%0: integer): string {
+    return {
+        let matched%1: Result<string, NotFound> = call f110(id%0)
+        if(test(matched%1 is string), {
+            let name%2: string = downcast(matched%1 to string)
+            name%2
+        }, if(test(matched%1 is NotFound), "missing", unreachable))
+    }
+}
+
+fn f112 statement(shape%0: Shape): string {
+    let mutable out%1: string = ""
+    let matched%2: Shape = shape%0
+    if test(matched%2 is Circle) {
+        out%1 = "round"
+    } else {
+        if true {
+            out%1 = "other"
+        }
+    }
+    return out%1
+}
+
+fn f113 main(): { colours: string, kinds: string, results: string, statement: string } {
+    let shapes%0: Shape[] = [coerce(Circle { 2: integer } to Shape), coerce(Square { 3: integer } to Shape), coerce(Line { 4: integer } to Shape)]: Shape[]
+    let mutable kinds%1: string[] = []: string[]
+    let items%2: Shape[] = shapes%0
+    let mutable index%3: integer = 0: integer
+    loop {
+        if greater_equal(index%3, length(items%2)) {
+            break
+        }
+        let shape%4: Shape = element(items%2, index%3)
+        index%3 = add(index%3, 1: integer)
+        call_mutating f14(kinds%1, add(add(call f106(shape%4), ":"), to_text(call f107(shape%4)))) into kinds%1
+    }
+    return record { add(add(add(add(call f108(coerce("paid" to Status)), "/"), call f108(coerce("pending" to Status))), "/"), call f108(coerce("void" to Status))), call f12(kinds%1, "/"), add(add(call f111(0: integer), "/"), call f111(1: integer)), add(add(call f112(coerce(Circle { 1: integer } to Shape)), "/"), call f112(coerce(Square { 1: integer } to Shape))) }
+}

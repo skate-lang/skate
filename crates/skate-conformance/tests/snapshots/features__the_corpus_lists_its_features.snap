@@ -7,17 +7,26 @@ array_patterns: array patterns in `match`, by shape, with the rest of the array 
 array_patterns/rejects/destructured_outside_match: an array of unknown length destructures only in a `match` pattern -> error E0345
 array_spread: array spread, joining arrays and items in the order they are written -> 'abc/firstablast/cc/ab'
 array_spread/rejects/not_an_array: only an array has items to spread into an array literal -> error E0344
+associated_declarations: associated functions and constants, declared as `Type.name` and called on the type -> { fromDiameter: '2.50', matched: 'true/false', unit: '1.00', zero: '0' }
 comparisons: `<`, `<=`, `>`, `>=` on every ordered type, and `== false` for negation -> { decimals: 'false/false/true/true', floats: 'false/false/true/true', integers: 'true/true/false/false', negated: 'true/false/true', strings: 'true/true/false/false', widths: 'false/false/true/true' }
+function_values: function-typed parameters and fields, lambdas as values, and what a closure captures -> { captured: '1/5', handlers: 'HI/hi', made: 7, twice: 3 }
+generics: type variables inferred from the arguments, `extends` constraints, and a generic type -> { first: 'a', largest: 9, missing: 'none', named: 'Ada', paged: 'x', picked: 4, third: 3, total: 3 }
+generics/rejects/generic_type_constructed: a generic type can't be constructed by name, which is a gap in lowering rather than a rule -> error E0800
+indexing: `[ ]` reads and writes on arrays, maps and records, lenient beside the precise `lookup` -> { byKey: 'dark', lenient: 'none/0.00/1.20', precise: 'out of range/no entry/1.20', safe: 'y/none', written: 'ac/3' }
 is_bindings: `is` type tests, with and without a binding -> 'Ada is an admin at level 3; Bo is a guest; nobody signed in'
 is_bindings/rejects/binding_in_a_ternary: an `is` binding outside the condition of `if` or `while` -> error E0114
 loop_control: `break` and `continue`, in `for` and `while` -> { firstEven: 4, skipped: 3, tries: 3 }
+match_types: `match` on types and literals, with alternatives, an `else` arm, and as a statement -> { colours: 'green/amber/grey', kinds: 'round:12/straight:0/straight:0', results: 'missing/found', statement: 'round/other' }
 named_arguments: named arguments and defaults at a call -> 'Ada:3 Bo:1 Cy:7 Dee:1'
+postfix_if: postfix `if`, guarding a `return`, a `fail`, a `continue`, a `break` and a `panic` -> { clamped: '0/42/100', guarded: 7, refused: 'a name is needed', sum: 12 }
 record_destructuring: record destructuring, with `as` renaming and a rest pattern -> '1/ada@example.com/Ada/admin'
 record_spread: record spread, as an annotated literal, a constructor argument and an anonymous record -> 'bo@example.com/Grace/1/3/Grace/new@example.com/ada@example.com/2/Cy2'
 record_spread/rejects/field_still_missing: a field no spread supplies is still missing, and only that field is asked for -> error E0305
 record_spread/rejects/not_a_record: only a record has fields to spread into a record literal -> error E0344
 record_spread/rejects/subtype_fields: a spread that would drop a subtype's fields is refused, with the two ways to say what to do instead -> error E0342
 record_spread/rejects/wrong_field_type: a spread whose field can't be the record's is refused rather than copied -> error E0343
+template_placeholders: open placeholders in a text template, filled later with `render` and `fill` -> { counted: '3 items', joined: 'one and two', mixed: '2 left for Ada', partly: 'Dear Ada, see you on Friday.', plain: 'here', simple: 'hello Bo' }
+type_arguments: a type passed as an ordinary argument, for a variable that appears only in the return type -> { constrained: 0, decoded: 'Ada', nothing: 'none', pushed: 1, rows: 0 }
 void_results: `ok()` returns success from a `Result<void, …>` function -> { clean: 'yes', first: 'a name is needed', refused: 2, stopped: 'a name is needed' }
 void_results/rejects/ok_with_a_value: `ok` takes no argument when the function returns `Result<void, …>` -> error E0401
 void_results/rejects/stored_void_result: a `Result<void, …>` carries nothing, so `try` on one gives no value to bind -> error E0312

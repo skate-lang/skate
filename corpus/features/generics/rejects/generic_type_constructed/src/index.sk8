@@ -1,0 +1,20 @@
+// feature: a generic type can't be constructed by name, which is a gap in lowering rather than a rule
+// describes: "Generics"
+// expect: error E0800
+
+// `TypeName(value)` is how a record type is constructed, but with a
+// generic type the compiler has nothing to bind `$Item` to and lowers
+// the whole function to an error, so `skate check` refuses it. The
+// diagnostic is the backstop that says a gap reported nothing, so when
+// this is lowered the case should become one that runs.
+//
+// The ways to make a value of a generic type that do work are in the
+// case beside this one: an untyped literal where the type is expected
+// (`(): Page<integer> => ({ … })`), and a subtype that fixes the
+// variable.
+type Page<$Item> = { items: $Item[], total: integer };
+
+export constant main = (): integer => {
+    constant page = Page({ items: [1, 2], total: 2 });
+    return page.total;
+};

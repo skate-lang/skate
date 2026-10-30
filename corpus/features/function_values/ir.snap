@@ -1,0 +1,52 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "function-typed parameters and fields, lambdas as values, and what a closure captures"
+---
+fn f106 applyTwice(value%0: integer, step%1: (x: integer) => integer): integer {
+    return call_value step%1(call_value step%1(value%0))
+}
+
+fn f107 runAll(handlers%0: Handler[], input%1: string): string {
+    return call f12(call f1(handlers%0, coerce(closure f113 [input%1] to (item: Handler) => string)), "/")
+}
+
+fn f108 adder(by%0: integer): (x: integer) => integer {
+    return closure f114 [by%0]
+}
+
+fn f109 captured(): string {
+    let mutable count%0: integer = 1: integer
+    let show%1: () => string = closure f115 [count%0]
+    count%0 = 5: integer
+    return add(add(call_value show%1(), "/"), to_text(count%0))
+}
+
+fn f110 main(): { captured: string, handlers: string, made: integer, twice: integer } {
+    let plusTwo%0: (x: integer) => integer = call f108(2: integer)
+    let handlers%1: Handler[] = [Handler { "shout", closure f116 [] }, Handler { "trim", closure f117 [] }]: Handler[]
+    return record { call f109(), call f107(handlers%1, " hi "), call_value plusTwo%0(5: integer), call f106(1: integer, closure f118 []) }
+}
+
+fn f113 runAll#1(handler%0: Handler): string captures [input%1: string] {
+    return call_value handler%0.run#1(input%1)
+}
+
+fn f114 adder#1(x%0: integer): integer captures [by%1: integer] {
+    return add(x%0, by%1)
+}
+
+fn f115 captured#1(): string captures [count%0: integer] {
+    return to_text(count%0)
+}
+
+fn f116 main#1(input%0: string): string {
+    return call f86(call f85(input%0))
+}
+
+fn f117 main#2(input%0: string): string {
+    return call f85(input%0)
+}
+
+fn f118 main#3(x%0: integer): integer {
+    return add(x%0, 1: integer)
+}
