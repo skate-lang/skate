@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a `Result<void, …>` carries nothing, so `try` on one gives no value to bind"
+---
+error[E0312]: this returns nothing, so it can't be used as a value
+   ╭▸ src/index.sk8:15:24
+   │
+15 │     constant nothing = try record('Ada');
+   │                        ━━━━━━━━━━━━━━━━━ returns `void`
+   │
+   ├ note: A function returning `void` is called for what it does; there's no value to keep or pass on.
+   ╰ help: call it as a statement of its own

@@ -56,6 +56,36 @@ impl Checker<'_> {
         expected: Option<TypeId>,
     ) -> Expr {
         let file = self.file();
+        // `Result<void, E>` has no value to carry, so success is `ok()`:
+        // the wrapped value is a placeholder no Skate code can read,
+        // since `void` isn't a value.
+        let wants_void = matches!(
+            expected.map(|e| self.sig.types.kind(e).clone()),
+            Some(TypeKind::Result(value, _)) if self.sig.types.kind(value) == &TypeKind::Void
+        );
+        if wants_void {
+            let ty = expected.expect("a Result was expected");
+            if !args.is_empty() {
+                let mut given = self.sig.types.error;
+                for arg in args {
+                    let inferred = self.infer(arg);
+                    if given == self.sig.types.error {
+                        given = self.sig.types.widen(inferred.ty);
+                    }
+                }
+                let (returns, value) = (self.sig.types.display(ty), self.sig.types.display(given));
+                self.analysis.diagnostics.push(errors::ok_takes_no_value(
+                    file,
+                    trimmed_range(node),
+                    &returns,
+                    &value,
+                ));
+                return self.error_expr(node);
+            }
+            let void = self.sig.types.void;
+            let placeholder = self.make(node, ExprKind::Null, void);
+            return self.make(node, ExprKind::MakeOk(Box::new(placeholder)), ty);
+        }
         let Some(arg) = args.first().filter(|_| args.len() == 1) else {
             self.analysis.diagnostics.push(errors::arity(
                 file,

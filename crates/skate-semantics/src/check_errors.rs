@@ -601,6 +601,29 @@ fn listed(names: &[String]) -> String {
 /// E0401: the wrong number of arguments. `missing` are the indexes of
 /// the parameters with no argument; when it's empty and fewer than
 /// all were `found`, it's the ones after them.
+/// E0401 for `ok(value)` where the function returns `Result<void, …>`.
+///
+/// The generic arity message would say "`ok` takes no arguments", which
+/// is true here and false everywhere else, so this says why — and names
+/// the other likely fix, since a value passed to `ok` usually means the
+/// return type is wrong rather than the call.
+pub(crate) fn ok_takes_no_value(
+    file: FileId,
+    at: Range<usize>,
+    returns: &str,
+    value: &str,
+) -> Diagnostic {
+    Diagnostic::error("E0401", "`ok` takes no argument here")
+        .primary(
+            span(file, at),
+            format!("this function returns `{returns}`, which carries no value"),
+        )
+        .note("A `Result<void, …>` says a function can fail but has nothing to return, so success is `ok()` with nothing in it.")
+        .help(format!(
+            "write `ok()` — or, to return the value, declare the function as `Result<{value}, …>`"
+        ))
+}
+
 pub(crate) fn arity(
     file: FileId,
     at: Range<usize>,

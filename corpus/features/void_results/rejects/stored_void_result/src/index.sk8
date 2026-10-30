@@ -1,0 +1,17 @@
+// feature: a `Result<void, …>` carries nothing, so `try` on one gives no value to bind
+// describes: "Errors"
+// expect: error E0312
+
+import @skate.errors [SimpleError];
+
+constant record = (name: string): Result<void, SimpleError> => {
+    if (name.length == 0) {
+        fail SimpleError({ description: 'a name is needed' });
+    }
+    return ok();
+};
+
+export constant main = (): Result<string, SimpleError> => {
+    constant nothing = try record('Ada');
+    return ok('stored');
+};

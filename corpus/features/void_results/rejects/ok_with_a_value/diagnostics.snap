@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`ok` takes no argument when the function returns `Result<void, …>`"
+---
+error[E0401]: `ok` takes no argument here
+   ╭▸ src/index.sk8:11:12
+   │
+11 │     return ok(name);
+   │            ━━━━━━━━ this function returns `Result<void, SimpleError>`, which carries no value
+   │
+   ├ note: A `Result<void, …>` says a function can fail but has nothing to return, so success is `ok()` with nothing in it.
+   ╰ help: write `ok()` — or, to return the value, declare the function as `Result<string, …>`

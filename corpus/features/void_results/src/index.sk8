@@ -1,0 +1,45 @@
+// feature: `ok()` returns success from a `Result<void, …>` function
+// describes: "Errors"
+// expect: { clean: 'yes', first: 'a name is needed', refused: 2, stopped: 'a name is needed' }
+
+import @skate.errors [SimpleError];
+
+// A function whose whole outcome is success or failure: there is no
+// value to carry, so success is `ok()` with nothing in it.
+constant check = (name: string): Result<void, SimpleError> => {
+    if (name.trim().length == 0) {
+        fail SimpleError({ description: 'a name is needed' });
+    }
+    return ok();
+};
+
+// `try` on a `Result<void, …>` yields nothing, so the call stands on its
+// own as a statement and a failure leaves the function at once.
+constant checkAll = (names: string[]): Result<void, SimpleError> => {
+    for (constant name in names) {
+        try check(name);
+    }
+    return ok();
+};
+
+export constant main = (): { refused: integer, first: string, stopped: string, clean: string } => {
+    mutable refused = 0;
+    mutable first = '';
+    for (constant name in ['Ada', '  ', 'Grace', '']) {
+        if (check(name) is error: SimpleError) {
+            refused += 1;
+            if (first.length == 0) {
+                first = error.message();
+            }
+        }
+    }
+    mutable stopped = 'none';
+    if (checkAll(['Ada', '', 'Grace']) is error: SimpleError) {
+        stopped = error.message();
+    }
+    mutable clean = 'yes';
+    if (checkAll(['Ada', 'Grace']) is SimpleError) {
+        clean = 'no';
+    }
+    return { refused: refused, first: first, stopped: stopped, clean: clean };
+};

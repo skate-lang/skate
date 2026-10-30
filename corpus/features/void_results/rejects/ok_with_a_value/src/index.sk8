@@ -1,0 +1,12 @@
+// feature: `ok` takes no argument when the function returns `Result<void, …>`
+// describes: "Errors"
+// expect: error E0401
+
+import @skate.errors [SimpleError];
+
+export constant record = (name: string): Result<void, SimpleError> => {
+    if (name.length == 0) {
+        fail SimpleError({ description: 'a name is needed' });
+    }
+    return ok(name);
+};

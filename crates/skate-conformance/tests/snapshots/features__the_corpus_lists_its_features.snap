@@ -7,3 +7,6 @@ is_bindings/rejects/binding_in_a_ternary: an `is` binding outside the condition 
 loop_control: `break` and `continue`, in `for` and `while` -> { firstEven: 4, skipped: 3, tries: 3 }
 named_arguments: named arguments and defaults at a call -> 'Ada:3 Bo:1 Cy:7 Dee:1'
 record_destructuring: record destructuring, with `as` renaming and a rest pattern -> '1/ada@example.com/Ada/admin'
+void_results: `ok()` returns success from a `Result<void, …>` function -> { clean: 'yes', first: 'a name is needed', refused: 2, stopped: 'a name is needed' }
+void_results/rejects/ok_with_a_value: `ok` takes no argument when the function returns `Result<void, …>` -> error E0401
+void_results/rejects/stored_void_result: a `Result<void, …>` carries nothing, so `try` on one gives no value to bind -> error E0312
