@@ -1,0 +1,86 @@
+// feature: arrays, maps and sets: transforming, searching, growing, shrinking and sorting
+// describes: "Collections and lookup"
+// expect: { grown: '1,2,3/3/1,2', maps: '2/1.75/true/false', searched: '4/1/null/true', sets: '3/true/4', sorted: 'ada,bo,cy/9,2,1', transformed: '2,4,6/2/12' }
+
+// `join` is a `self` function of `string[]`, so numbers are shown
+// first: a hole shows one number, not a list of them.
+constant shown = (numbers: integer[]): string => numbers.map((number) => `{number}`).join(',');
+
+// `map`, `filter` and `reduce` are eager on an array: each gives a new
+// array or value, and the array they read is unchanged.
+constant transformed = (numbers: integer[]): string => {
+    constant doubled = numbers.map((number) => number * 2);
+    constant evens = numbers.filter((number) => number % 2 == 0);
+    constant total = doubled.reduce((sum, number) => sum + number, 0);
+    return `{shown(doubled)}/{shown(evens)}/{total}`;
+};
+
+// Searching: `find` takes a test, `indexOf` a value and gives `null`
+// when it isn't there -- never `-1`.
+constant searched = (numbers: integer[]): string => {
+    constant big = numbers.find((number) => number > 3) ?? 0;
+    constant at = numbers.indexOf(2);
+    constant missing = numbers.indexOf(99);
+    return `{big}/{at ?? -1}/{(missing == null) ? 'null' : 'found'}/{numbers.has(3)}`;
+};
+
+// An array grows with `push`, shrinks with `pop`, and copies a range
+// with `slice`. Changing one needs a `mutable` binding; emptiness is
+// `length == 0`, as there is no `isEmpty`.
+constant grown = (): string => {
+    mutable items = [1, 2];
+    items.push(3);
+    constant all = shown(items);
+    constant last = items.pop() ?? 0;
+    return `{all}/{last}/{shown(items.slice(0, 2))}`;
+};
+
+// Sorting is in place and stable. Numbers and strings sort on their
+// own; anything else takes a comparison answering an `Ordering`, with
+// `a` and `b` swapped for the reverse order.
+type Product = { name: string, price: integer };
+
+constant sorted = (): string => {
+    mutable names = ['cy', 'ada', 'bo'];
+    names.sort();
+    mutable products = [
+        Product({ name: 'a', price: 2 }),
+        Product({ name: 'b', price: 9 }),
+        Product({ name: 'c', price: 1 }),
+    ];
+    products.sort((a, b) => b.price.compare(a.price));
+    return `{names.join(',')}/{products.map((product) => `{product.price}`).join(',')}`;
+};
+
+// Maps are built by conversion from a record or from pairs, not with a
+// literal of their own, and `size` says how many entries there are.
+constant maps = (): string => {
+    mutable prices = Map({ tea: 1.50 });
+    prices['cake'] = 2.25;
+    prices.set('tea', 1.75);
+    constant pairs = Map([[1, 'one'], [2, 'two']]);
+    return `{prices.size}/{prices['tea'] ?? 0.00}/{prices.has('cake')}/{pairs.has(3)}`;
+};
+
+// Sets are built the same way, from an array or any other iterable,
+// with duplicates dropped.
+constant sets = (): string => {
+    constant tags = Set(['b', 'a', 'b', 'c']);
+    return `{tags.size}/{tags.has('a')}/{tags.union(Set(['d'])).size}`;
+};
+
+export constant main = (): {
+    transformed: string,
+    searched: string,
+    grown: string,
+    sorted: string,
+    maps: string,
+    sets: string,
+} => ({
+    transformed: transformed([1, 2, 3]),
+    searched: searched([1, 2, 3, 4]),
+    grown: grown(),
+    sorted: sorted(),
+    maps: maps(),
+    sets: sets(),
+});

@@ -1,0 +1,31 @@
+// feature: importing names from another file by its dotted path, with `as` renaming
+// describes: "Files and imports"
+// expect: { imported: 'Ada <ada@example.com>', renamed: 'admin', shared: 2, typed: 'Bo' }
+
+// A file is named by its dotted path from the source root, and the
+// names it uses are listed in brackets: no wildcards, no default
+// export, and no relative paths.
+import lib.users [User, loadUser as load, adminRole as renamedRole];
+import lib.counts [count];
+
+// A type imported from another file is the same nominal type there and
+// here, and its `self` functions come with it.
+constant typed = (user: User): string => user.name;
+
+export constant main = (): {
+    imported: string,
+    renamed: string,
+    typed: string,
+    shared: integer,
+} => {
+    constant ada = load(1);
+    return {
+        // A `self` function needs no import: it comes with its type.
+        imported: ada.label(),
+        renamed: renamedRole,
+        typed: typed(User({ name: 'Bo', email: 'bo@example.com' })),
+        // A top-level constant in another file is computed once, so
+        // both reads see the one value.
+        shared: count + count,
+    };
+};

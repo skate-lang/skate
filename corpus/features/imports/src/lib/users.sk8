@@ -1,0 +1,18 @@
+// The file `lib.users`, imported by its dotted path. Only what is
+// marked `export` can be imported.
+
+export type User = { name: string, email: string };
+
+export constant adminRole = 'admin';
+
+// A `self` function is declared where its type is, and comes with the
+// type wherever it goes.
+export constant label = (self: User): string => `{self.name} <{self.email}>`;
+
+export constant loadUser = (id: integer): User => User({ name: 'Ada', email: 'ada@example.com' });
+
+// Not exported, so no other file can name it -- which is what the
+// warning below is allowed for. A warning is allowed where it is
+// intended with a comment naming its code and why.
+// allow L0002: here to show that a name without `export` stays in its file
+constant secret = 'kept here';

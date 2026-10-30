@@ -1,0 +1,52 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "unions of named types and of literals, with `null` joining one, and members read through the union"
+---
+fn f106 holder(payment%0: Payment): string {
+    return payment%0.holder#0
+}
+
+fn f107 named(someone%0: Admin | Owner): string {
+    return someone%0.name#0
+}
+
+fn f108 colour(status%0: Status): string {
+    return {
+        let matched%1: Status = status%0
+        if(or(equal(matched%1, "paid"), equal(matched%1, "refunded")), "green", if(equal(matched%1, "pending"), "amber", unreachable))
+    }
+}
+
+fn f109 nickname(user%0: User): string {
+    return or_else({
+        let value%1: string | null = user%0.nickname#1
+        if(test(value%1 is null), coerce(null to string | null), coerce(call f85(downcast(value%1 to string)) to string | null))
+    }, "n/a")
+}
+
+fn f110 main(): { holder: string, inherited: string, matched: string, nickname: string, status: string } {
+    let payments%0: Payment[] = [coerce(Card { "Ada", "4242" } to Payment), coerce(Transfer { "Bo", "Deutsche" } to Payment)]: Payment[]
+    let mutable holders%1: string[] = []: string[]
+    let mutable matched%2: string[] = []: string[]
+    let items%3: Payment[] = payments%0
+    let mutable index%4: integer = 0: integer
+    loop {
+        if greater_equal(index%4, length(items%3)) {
+            break
+        }
+        let payment%5: Payment = element(items%3, index%4)
+        index%4 = add(index%4, 1: integer)
+        call_mutating f14(holders%1, call f106(payment%5)) into holders%1
+        call_mutating f14(matched%2, {
+            let matched%6: Payment = payment%5
+            if(test(matched%6 is Card), {
+                let card%7: Card = downcast(matched%6 to Card)
+                card%7.last4#1
+            }, if(test(matched%6 is Transfer), {
+                let transfer%8: Transfer = downcast(matched%6 to Transfer)
+                transfer%8.bank#1
+            }, unreachable))
+        }) into matched%2
+    }
+    return record { call f12(holders%1, "/"), add(add(call f107(coerce(Admin { "Ada", 1: integer } to Admin | Owner)), "/"), call f107(coerce(Owner { "Bo", 2020: integer } to Admin | Owner))), call f12(matched%2, "/"), add(add(call f109(User { "Grace", coerce(" Amazing " to string | null) }), "/"), call f109(User { "Ada", coerce(null to string | null) })), add(add(call f108(coerce("paid" to Status)), "/"), call f108(coerce("pending" to Status))) }
+}

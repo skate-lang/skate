@@ -1,0 +1,70 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "an array in a hole is refused, with the way to turn it into text"
+---
+SOURCE_FILE@0..546
+  COMMENT@0..76 "// feature: an array in a hole is refused, with the way to turn it into text"
+  WHITESPACE@76..77 "\n"
+  COMMENT@77..125 "// describes: \"Templates and embedded languages\""
+  WHITESPACE@125..126 "\n"
+  COMMENT@126..148 "// expect: error E0600"
+  WHITESPACE@148..150 "\n\n"
+  BINDING_DECL@150..545
+    COMMENT@150..220 "// A hole shows one value, not a list of them, so an array, a map or a"
+    WHITESPACE@220..221 "\n"
+    COMMENT@221..277 "// `Result` is an error that says what to write instead."
+    WHITESPACE@277..278 "\n"
+    COMMENT@278..280 "//"
+    WHITESPACE@280..281 "\n"
+    COMMENT@281..349 "// The code the diagnostic suggests here, `{items.join(', ')}`, only"
+    WHITESPACE@349..350 "\n"
+    COMMENT@350..421 "// compiles for a `string[]`: `join` is a `self` function of `string[]`"
+    WHITESPACE@421..422 "\n"
+    COMMENT@422..481 "// alone, so an `integer[]` has to be mapped to text first."
+    WHITESPACE@481..482 "\n"
+    EXPORT_KW@482..488 "export"
+    WHITESPACE@488..489 " "
+    CONSTANT_KW@489..497 "constant"
+    WHITESPACE@497..498 " "
+    IDENT_PAT@498..502
+      NAME@498..502
+        IDENT@498..502 "main"
+    WHITESPACE@502..503 " "
+    EQ@503..504 "="
+    WHITESPACE@504..505 " "
+    LAMBDA_EXPR@505..544
+      PARAM_LIST@505..523
+        L_PAREN@505..506 "("
+        PARAM@506..522
+          IDENT_PAT@506..511
+            NAME@506..511
+              IDENT@506..511 "items"
+          TYPE_ANNOTATION@511..522
+            COLON@511..512 ":"
+            WHITESPACE@512..513 " "
+            ARRAY_TYPE@513..522
+              PATH_TYPE@513..520
+                NAME_REF@513..520
+                  IDENT@513..520 "integer"
+              L_BRACK@520..521 "["
+              R_BRACK@521..522 "]"
+        R_PAREN@522..523 ")"
+      RET_TYPE@523..531
+        COLON@523..524 ":"
+        WHITESPACE@524..525 " "
+        PATH_TYPE@525..531
+          NAME_REF@525..531
+            IDENT@525..531 "string"
+      WHITESPACE@531..532 " "
+      FAT_ARROW@532..534 "=>"
+      WHITESPACE@534..535 " "
+      TEMPLATE_LITERAL@535..544
+        TEMPLATE_START@535..536 "`"
+        TEMPLATE_HOLE@536..543
+          HOLE_START@536..537 "{"
+          NAME_REF@537..542
+            IDENT@537..542 "items"
+          HOLE_END@542..543 "}"
+        TEMPLATE_END@543..544 "`"
+    SEMICOLON@544..545 ";"
+  WHITESPACE@545..546 "\n"

@@ -1,0 +1,42 @@
+// feature: what a text template's holes show, and how templates are combined
+// describes: "Templates and embedded languages"
+// expect: { combined: 'one and two', escapes: 'a `tick`, a {brace} and a \\', nothing: 'before|after', numbers: '7 2.50 1.5 true', own: 'Money(250)' }
+
+type Money = { cents: integer };
+
+// `@toString` is the hook a text template calls to show a value of
+// your own type.
+export constant @toString = (self: Money): string => `Money({self.cents})`;
+
+// Numbers show exactly: a `decimal` keeps its places, a `float` shows
+// its shortest exact form, and a `boolean` shows as `true` or `false`.
+constant numbers = (
+    count: integer,
+    price: decimal,
+    ratio: float,
+    ready: boolean,
+): string => `{count} {price} {ratio} {ready}`;
+
+// `null` shows as nothing at all.
+constant nothing = (missing: string | null): string => `before{missing}|after`;
+
+// The only escapes are a backtick, `\{` and a backslash; a `}` outside
+// a hole is literal.
+constant escapes = (): string => `a \`tick\`, a \{brace} and a \\`;
+
+// Templates combine through holes and with `+`.
+constant combined = (first: string, second: string): string => `{first} and ` + `{second}`;
+
+export constant main = (): {
+    numbers: string,
+    nothing: string,
+    own: string,
+    escapes: string,
+    combined: string,
+} => ({
+    numbers: numbers(7, 2.50, 1.5, true),
+    nothing: nothing(null),
+    own: `{Money({ cents: 250 })}`,
+    escapes: escapes(),
+    combined: combined('one', 'two'),
+});

@@ -1,0 +1,27 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "what a text template's holes show, and how templates are combined"
+---
+fn f106 @toString(self%0: Money): string {
+    return add(add("Money(", to_text(self%0.cents#0)), ")")
+}
+
+fn f107 numbers(count%0: integer, price%1: decimal, ratio%2: float, ready%3: boolean): string {
+    return add(add(add(add(add(add(to_text(count%0), " "), to_text(price%1)), " "), to_text(ratio%2)), " "), to_text(ready%3))
+}
+
+fn f108 nothing(missing%0: string | null): string {
+    return add(add("before", to_text(missing%0)), "|after")
+}
+
+fn f109 escapes(): string {
+    return "a `tick`, a {brace} and a \\"
+}
+
+fn f110 combined(first%0: string, second%1: string): string {
+    return add(add(first%0, " and "), second%1)
+}
+
+fn f111 main(): { combined: string, escapes: string, nothing: string, numbers: string, own: string } {
+    return record { call f110("one", "two"), call f109(), call f108(coerce(null to string | null)), call f107(7: integer, 2.50: decimal, 1.5: float, true), call f106(Money { 250: integer }) }
+}

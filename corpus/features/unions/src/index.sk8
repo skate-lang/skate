@@ -1,0 +1,71 @@
+// feature: unions of named types and of literals, with `null` joining one, and members read through the union
+// describes: "Unions and absence"
+// expect: { holder: 'Ada/Bo', inherited: 'Ada/Bo', matched: '4242/Deutsche', nickname: 'Amazing/n/a', status: 'green/amber' }
+
+type Card = { holder: string, last4: string };
+type Transfer = { holder: string, bank: string };
+type Payment = Card | Transfer;
+
+// A member every alternative has can be read through the union, and
+// its type is the union of what each gives -- here `string` from both.
+//
+// Only fields are found this way today. A `self` function or property
+// every alternative has is not: `shape.label()` on `Circle | Square`
+// is refused, though the documentation says a property is read like a
+// field.
+constant holder = (payment: Payment): string => payment.holder;
+
+type Person = { name: string };
+type Admin extends Person = { level: integer };
+type Owner extends Person = { since: integer };
+
+// The same through a field the alternatives inherit from a common
+// parent.
+constant named = (someone: Admin | Owner): string => someone.name;
+
+// A union of literals of one primitive kind is a type of its own.
+type Status = 'pending' | 'paid' | 'refunded';
+
+constant colour = (status: Status): string => match (status) {
+    'paid' | 'refunded' => 'green',
+    'pending' => 'amber',
+};
+
+type User = { name: string, nickname: string | null };
+
+// An optional value is `T | null`; there is no `T?`. A member of a
+// value that can be `null` is read with `?.`, and `??` gives the rest.
+constant nickname = (user: User): string => user.nickname?.trim() ?? 'n/a';
+
+export constant main = (): {
+    holder: string,
+    matched: string,
+    inherited: string,
+    status: string,
+    nickname: string,
+} => {
+    constant payments: Payment[] = [
+        Card({ holder: 'Ada', last4: '4242' }),
+        Transfer({ holder: 'Bo', bank: 'Deutsche' }),
+    ];
+    mutable holders: string[] = [];
+    mutable matched: string[] = [];
+    for (constant payment in payments) {
+        holders.push(holder(payment));
+        // The union's members stay nominal, so `match` can still ask
+        // which one it is.
+        matched.push(
+            match (payment) {
+                card: Card => card.last4,
+                transfer: Transfer => transfer.bank,
+            },
+        );
+    }
+    return {
+        holder: holders.join('/'),
+        matched: matched.join('/'),
+        inherited: `{named(Admin({ name: 'Ada', level: 1 }))}/{named(Owner({ name: 'Bo', since: 2020 }))}`,
+        status: `{colour('paid')}/{colour('pending')}`,
+        nickname: `{nickname(User({ name: 'Grace', nickname: ' Amazing ' }))}/{nickname(User({ name: 'Ada', nickname: null }))}`,
+    };
+};

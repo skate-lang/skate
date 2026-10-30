@@ -8,6 +8,8 @@ array_patterns/rejects/destructured_outside_match: an array of unknown length de
 array_spread: array spread, joining arrays and items in the order they are written -> 'abc/firstablast/cc/ab'
 array_spread/rejects/not_an_array: only an array has items to spread into an array literal -> error E0344
 associated_declarations: associated functions and constants, declared as `Type.name` and called on the type -> { fromDiameter: '2.50', matched: 'true/false', unit: '1.00', zero: '0' }
+bindings: `constant` and `mutable` bindings, and the value semantics of records, arrays and maps -> { compound: '5/2.50', copiedArray: '1,2/1,2,3', copiedMap: '1/2', copiedRecord: 'Ada/Bo', entry: 'tea=1.50', shorthand: 'Ada:1' }
+collections: arrays, maps and sets: transforming, searching, growing, shrinking and sorting -> { grown: '1,2,3/3/1,2', maps: '2/1.75/true/false', searched: '4/1/null/true', sets: '3/true/4', sorted: 'ada,bo,cy/9,2,1', transformed: '2,4,6/2/12' }
 comparisons: `<`, `<=`, `>`, `>=` on every ordered type, and `== false` for negation -> { decimals: 'false/false/true/true', equality: 'false/true/true/true', floats: 'false/false/true/true', integers: 'true/true/false/false', negated: 'true/false/true', strings: 'true/true/false/false', widths: 'false/false/true/true' }
 conversions: conversions between built-in types, widening to the type and narrowing to a `Result` -> { narrowing: '8/out of range', parsed: '42/not a number', typedLiteral: 200, widened: '7/3' }
 error_handling: `fail`, `try`, `??` and `.catch` on a `Result`, and an error union across two error types -> { caught: 'recovered: no user 9', fallback: 'anonymous/Ada', handled: 'unavailable', passedOn: 'no user 9', stopped: 'not a number: x', tried: '2/4' }
@@ -15,13 +17,16 @@ function_values: function-typed parameters and fields, lambdas as values, and wh
 generics: type variables inferred from the arguments, `extends` constraints, and a generic type -> { first: 'a', largest: 9, missing: 'none', named: 'Ada', paged: 'x', picked: 4, third: 3, total: 3 }
 generics/rejects/generic_type_constructed: a generic type can't be constructed by name, which is a gap in lowering rather than a rule -> error E0800
 html_templates: `html` templates, where a hole is escaped, encoded or dropped according to where it sits -> { attribute: '<p title="&#34;Grace&#34;">ok</p>', blocked: '<a href="about:invalid#blocked">x</a>', flags: '<input type="checkbox" checked>', list: '<ul><li><span class="badge">Ada &amp; &lt;Lovelace&gt;</span></li></ul>', rendered: '<main><p>hi</p></main>', text: '<p>Ada &amp; &lt;Lovelace&gt;</p>', url: '<a href="/search?q=a%20b%26c">find</a>' }
+imports: importing names from another file by its dotted path, with `as` renaming -> { imported: 'Ada <ada@example.com>', renamed: 'admin', shared: 2, typed: 'Bo' }
 indexing: `[ ]` reads and writes on arrays, maps and records, lenient beside the precise `lookup` -> { byKey: 'dark', lenient: 'none/0.00/1.20', nested: 'blue:Cy/Bo', precise: 'out of range/no entry/1.20', safe: 'y/none', written: 'ac/3' }
 is_bindings: `is` type tests, with and without a binding -> 'Ada is an admin at level 3; Bo is a guest; nobody signed in'
 is_bindings/rejects/binding_in_a_ternary: an `is` binding outside the condition of `if` or `while` -> error E0114
+local_types: a `type` declared inside a function, nominal and scoped to its block -> { boxed: 'seven', narrowed: '3', rows: '1:a/2:b', typed: '5c' }
 loop_control: `break` and `continue`, in `for` and `while` -> { firstEven: 4, skipped: 3, tries: 3 }
 match_types: `match` on types and literals, with alternatives, an `else` arm, and as a statement -> { colours: 'green/amber/grey', kinds: 'round:12/straight:0/straight:0', results: 'missing/found', statement: 'round/other' }
 named_arguments: named arguments and defaults at a call -> 'Ada:3 Bo:1 Cy:7 Dee:1'
 postfix_if: postfix `if`, guarding a `return`, a `fail`, a `continue`, a `break` and a `panic` -> { clamped: '0/42/100', guarded: 7, refused: 'a name is needed', sum: 12 }
+precedence: how the operators bind: arithmetic, `&&` before `||`, chained `??`, the ternary and prefixes -> { arithmetic: '14/20/-7', chained: 'first/second/none', logic: 'true/false/false', parenthesised: 'true/false', ternary: 'some/none' }
 record_destructuring: record destructuring, with `as` renaming and a rest pattern -> '1/ada@example.com/Ada/admin'
 record_spread: record spread, as an annotated literal, a constructor argument and an anonymous record -> 'bo@example.com/Grace/1/3/Grace/new@example.com/ada@example.com/2/Cy2'
 record_spread/rejects/field_still_missing: a field no spread supplies is still missing, and only that field is asked for -> error E0305
@@ -30,9 +35,13 @@ record_spread/rejects/subtype_fields: a spread that would drop a subtype's field
 record_spread/rejects/wrong_field_type: a spread whose field can't be the record's is refused rather than copied -> error E0343
 requirements: a type's `self`-function requirements, provided by its subtypes and dispatched through the abstract type -> { named: 'Ada', shapes: 'circle:12/square:9', widest: 'circle' }
 requirements/rejects/abstract_value: an abstract type has no literals, so a value can't be built from it -> error E0322
+self_functions: `self` functions and properties, called with `.` on a value of their type -> { chained: 'ADA L', length: 5, property: 'Ada L', self: 'AL', subtype: 'Ada L is an admin' }
 sql_templates: `sql` templates, where a value is bound, a query is spliced in, and an identifier is quoted -> { bound: sql`SELECT * FROM users WHERE name = {'x\' OR 1=1 --'}`, filled: sql`SELECT * FROM users WHERE created > {'2026-01-01'} LIMIT {10}`, identifier: sql`SELECT * FROM users ORDER BY "na""me" DESC`, spliced: sql`SELECT * FROM users WHERE active = {true} AND role = {'admin'}`, types: sql`SELECT {1}, {2.50}, {true}, {null}` }
 template_placeholders: open placeholders in a text template, filled later with `render` and `fill` -> { counted: '3 items', joined: 'one and two', mixed: '2 left for Ada', partly: 'Dear Ada, see you on Friday.', plain: 'here', simple: 'hello Bo' }
+text_templates: what a text template's holes show, and how templates are combined -> { combined: 'one and two', escapes: 'a `tick`, a {brace} and a \\', nothing: 'before|after', numbers: '7 2.50 1.5 true', own: 'Money(250)' }
+text_templates/rejects/array_in_a_hole: an array in a hole is refused, with the way to turn it into text -> error E0600
 type_arguments: a type passed as an ordinary argument, for a variable that appears only in the return type -> { constrained: 0, decoded: 'Ada', nothing: 'none', pushed: 1, rows: 0 }
+unions: unions of named types and of literals, with `null` joining one, and members read through the union -> { holder: 'Ada/Bo', inherited: 'Ada/Bo', matched: '4242/Deutsche', nickname: 'Amazing/n/a', status: 'green/amber' }
 void_results: `ok()` returns success from a `Result<void, …>` function -> { clean: 'yes', first: 'a name is needed', refused: 2, stopped: 'a name is needed' }
 void_results/rejects/ok_with_a_value: `ok` takes no argument when the function returns `Result<void, …>` -> error E0401
 void_results/rejects/stored_void_result: a `Result<void, …>` carries nothing, so `try` on one gives no value to bind -> error E0312

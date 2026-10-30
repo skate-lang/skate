@@ -1,0 +1,136 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "unions of named types and of literals, with `null` joining one, and members read through the union"
+---
+fn f106 holder (src/index.sk8) params=1 captures=0 frame=2
+    ; r0=payment
+    0  GetField r1, r0, .holder, #0         ; 16:49
+    1  Return r1
+
+fn f107 named (src/index.sk8) params=1 captures=0 frame=2
+    ; r0=someone
+    0  GetField r1, r0, .name, #0           ; 24:54
+    1  Return r1
+
+fn f108 colour (src/index.sk8) params=1 captures=0 frame=8
+    ; r0=status r1=matched
+    0  Move r1, r0                          ; 29:54
+    1  LoadConst r4, "paid"                 ; 29:47
+    2  Eq r3, r1, r4
+    3  JumpIfTrue r3, -> 6
+    4  LoadConst r5, "refunded"
+    5  Eq r3, r1, r5
+    6  JumpIfFalse r3, -> 9
+    7  LoadConst r2, "green"                ; 30:28
+    8  Jump -> 15                           ; 29:47
+    9  LoadConst r7, "pending"
+   10  Eq r6, r1, r7
+   11  JumpIfFalse r6, -> 14
+   12  LoadConst r2, "amber"                ; 31:18
+   13  Jump -> 15                           ; 29:47
+   14  Unreachable
+   15  Return r2
+
+fn f109 nickname (src/index.sk8) params=1 captures=0 frame=6
+    ; r0=user r1=value
+    0  GetField r1, r0, .nickname, #1       ; 38:45
+    1  IsNull r3, r1
+    2  JumpIfFalse r3, -> 5
+    3  LoadNull r2
+    4  Jump -> 8
+    5  Move r4, r1
+    6  Call r4, f85 trim
+    7  Move r2, r4
+    8  IsNull r5, r2
+    9  JumpIfFalse r5, -> 11
+   10  LoadConst r2, "n/a"                  ; 38:70
+   11  Return r2
+
+fn f110 main (src/index.sk8) params=0 captures=0 frame=45
+    ; r0=payments r1=holders r2=matched r3=items r4=index r5=payment r6=matched r7=card r8=transfer
+    0  LoadConst r11, "Ada"                 ; 48:24
+    1  LoadConst r12, "4242"                ; 48:38
+    2  MakeRecord r9, Card, r11             ; 48:14
+    3  LoadConst r13, "Bo"                  ; 49:28
+    4  LoadConst r14, "Deutsche"            ; 49:40
+    5  MakeRecord r10, Transfer, r13        ; 49:18
+    6  MakeArray r0, r9, 2                  ; 47:36
+    7  MakeArray r1, r9, 0                  ; 51:33
+    8  MakeArray r2, r9, 0                  ; 52:33
+    9  Move r3, r0                          ; 53:30
+   10  LoadInt r4, 0                        ; 53:5
+   11  ArrayLen r10, r3
+   12  CmpS64 r9, r4, r10, >=
+   13  JumpIfTrue r9, -> 41
+   14  ArrayElement r5, r3, r4
+   15  LoadInt r9, 1
+   16  AddS64 r4, r4, r9
+   17  Copy r12, r5                         ; 54:29
+   18  Call r12, f106 holder                ; 54:22
+   19  Move r11, r12
+   20  Move r10, r1                         ; 54:9
+   21  Call r10, f14 push
+   22  Move r1, r11
+   23  Move r9, r10
+   24  Move r6, r5                          ; 58:20
+   25  IsTag r12, r6, Card                  ; 58:13
+   26  JumpIfFalse r12, -> 30
+   27  Move r7, r6
+   28  GetField r11, r7, .last4, #1         ; 59:31
+   29  Jump -> 36                           ; 58:13
+   30  IsTag r13, r6, Transfer
+   31  JumpIfFalse r13, -> 35
+   32  Move r8, r6
+   33  GetField r11, r8, .bank, #1          ; 60:39
+   34  Jump -> 36                           ; 58:13
+   35  Unreachable
+   36  Move r10, r2                         ; 57:9
+   37  Call r10, f14 push
+   38  Move r2, r11
+   39  Move r9, r10
+   40  Jump -> 11
+   41  Move r15, r1                         ; 65:17
+   42  LoadConst r16, "/"                   ; 65:30
+   43  Call r15, f12 join                   ; 65:17
+   44  Move r10, r15
+   45  LoadConst r20, "Ada"                 ; 67:42
+   46  LoadInt r21, 1                       ; 67:56
+   47  MakeRecord r19, Admin, r20           ; 67:34
+   48  Call r19, f107 named                 ; 67:22
+   49  Move r18, r19
+   50  LoadConst r22, "/"                   ; 67:20
+   51  ConcatStr r17, r18, r22
+   52  LoadConst r25, "Bo"                  ; 67:84
+   53  LoadInt r26, 2020                    ; 67:97
+   54  MakeRecord r24, Owner, r25           ; 67:76
+   55  Call r24, f107 named                 ; 67:64
+   56  Move r23, r24
+   57  ConcatStr r11, r17, r23              ; 67:20
+   58  Move r27, r2                         ; 66:18
+   59  LoadConst r28, "/"                   ; 66:31
+   60  Call r27, f12 join                   ; 66:18
+   61  Move r12, r27
+   62  LoadConst r32, "Grace"               ; 69:43
+   63  LoadConst r33, " Amazing "           ; 69:62
+   64  MakeRecord r31, User, r32            ; 69:35
+   65  Call r31, f109 nickname              ; 69:21
+   66  Move r30, r31
+   67  LoadConst r34, "/"                   ; 69:19
+   68  ConcatStr r29, r30, r34
+   69  LoadConst r37, "Ada"                 ; 69:102
+   70  LoadNull r38                         ; 69:119
+   71  MakeRecord r36, User, r37            ; 69:94
+   72  Call r36, f109 nickname              ; 69:80
+   73  Move r35, r36
+   74  ConcatStr r13, r29, r35              ; 69:19
+   75  LoadConst r41, "paid"                ; 68:26
+   76  Call r41, f108 colour                ; 68:19
+   77  Move r40, r41
+   78  LoadConst r42, "/"                   ; 68:17
+   79  ConcatStr r39, r40, r42
+   80  LoadConst r44, "pending"             ; 68:43
+   81  Call r44, f108 colour                ; 68:36
+   82  Move r43, r44
+   83  ConcatStr r14, r39, r43              ; 68:17
+   84  MakeRecord r9, { holder: string, inherited: string, matched: string, nickname: string, status: string }, r10 ; 64:12
+   85  Return r9

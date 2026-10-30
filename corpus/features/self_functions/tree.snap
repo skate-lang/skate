@@ -1,0 +1,605 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`self` functions and properties, called with `.` on a value of their type"
+---
+SOURCE_FILE@0..1737
+  COMMENT@0..85 "// feature: `self` functions and properties, called with `.` on a value of their type"
+  WHITESPACE@85..86 "\n"
+  COMMENT@86..111 "// describes: \"Functions\""
+  WHITESPACE@111..112 "\n"
+  COMMENT@112..215 "// expect: { chained: 'ADA L', length: 5, property: 'Ada L', self: 'AL', subtype: 'Ada L is an admin' }"
+  WHITESPACE@215..217 "\n\n"
+  TYPE_DECL@217..261
+    TYPE_KW@217..221 "type"
+    WHITESPACE@221..222 " "
+    NAME@222..226
+      IDENT@222..226 "User"
+    WHITESPACE@226..227 " "
+    EQ@227..228 "="
+    WHITESPACE@228..229 " "
+    RECORD_TYPE@229..260
+      L_CURLY@229..230 "{"
+      WHITESPACE@230..231 " "
+      RECORD_TYPE_FIELD@231..244
+        NAME@231..236
+          IDENT@231..236 "first"
+        TYPE_ANNOTATION@236..244
+          COLON@236..237 ":"
+          WHITESPACE@237..238 " "
+          PATH_TYPE@238..244
+            NAME_REF@238..244
+              IDENT@238..244 "string"
+      COMMA@244..245 ","
+      WHITESPACE@245..246 " "
+      RECORD_TYPE_FIELD@246..258
+        NAME@246..250
+          IDENT@246..250 "last"
+        TYPE_ANNOTATION@250..258
+          COLON@250..251 ":"
+          WHITESPACE@251..252 " "
+          PATH_TYPE@252..258
+            NAME_REF@252..258
+              IDENT@252..258 "string"
+      WHITESPACE@258..259 " "
+      R_CURLY@259..260 "}"
+    SEMICOLON@260..261 ";"
+  WHITESPACE@261..262 "\n"
+  TYPE_DECL@262..307
+    TYPE_KW@262..266 "type"
+    WHITESPACE@266..267 " "
+    NAME@267..272
+      IDENT@267..272 "Admin"
+    WHITESPACE@272..273 " "
+    EXTENDS_CLAUSE@273..285
+      EXTENDS_KW@273..280 "extends"
+      WHITESPACE@280..281 " "
+      PATH_TYPE@281..285
+        NAME_REF@281..285
+          IDENT@281..285 "User"
+    WHITESPACE@285..286 " "
+    EQ@286..287 "="
+    WHITESPACE@287..288 " "
+    RECORD_TYPE@288..306
+      L_CURLY@288..289 "{"
+      WHITESPACE@289..290 " "
+      RECORD_TYPE_FIELD@290..304
+        NAME@290..295
+          IDENT@290..295 "level"
+        TYPE_ANNOTATION@295..304
+          COLON@295..296 ":"
+          WHITESPACE@296..297 " "
+          PATH_TYPE@297..304
+            NAME_REF@297..304
+              IDENT@297..304 "integer"
+      WHITESPACE@304..305 " "
+      R_CURLY@305..306 "}"
+    SEMICOLON@306..307 ";"
+  WHITESPACE@307..309 "\n\n"
+  BINDING_DECL@309..587
+    COMMENT@309..377 "// A `self` function has `self` as its first parameter and is called"
+    WHITESPACE@377..378 "\n"
+    COMMENT@378..448 "// with `.`. It comes with the type wherever the type goes, whether or"
+    WHITESPACE@448..449 "\n"
+    COMMENT@449..471 "// not it is exported."
+    WHITESPACE@471..472 "\n"
+    CONSTANT_KW@472..480 "constant"
+    WHITESPACE@480..481 " "
+    IDENT_PAT@481..489
+      NAME@481..489
+        IDENT@481..489 "initials"
+    WHITESPACE@489..490 " "
+    EQ@490..491 "="
+    WHITESPACE@491..492 " "
+    LAMBDA_EXPR@492..586
+      PARAM_LIST@492..511
+        L_PAREN@492..493 "("
+        WHITESPACE@493..498 "\n    "
+        PARAM@498..508
+          IDENT_PAT@498..502
+            NAME@498..502
+              IDENT@498..502 "self"
+          TYPE_ANNOTATION@502..508
+            COLON@502..503 ":"
+            WHITESPACE@503..504 " "
+            PATH_TYPE@504..508
+              NAME_REF@504..508
+                IDENT@504..508 "User"
+        COMMA@508..509 ","
+        WHITESPACE@509..510 "\n"
+        R_PAREN@510..511 ")"
+      RET_TYPE@511..519
+        COLON@511..512 ":"
+        WHITESPACE@512..513 " "
+        PATH_TYPE@513..519
+          NAME_REF@513..519
+            IDENT@513..519 "string"
+      WHITESPACE@519..520 " "
+      FAT_ARROW@520..522 "=>"
+      WHITESPACE@522..523 " "
+      TEMPLATE_LITERAL@523..586
+        TEMPLATE_START@523..524 "`"
+        TEMPLATE_HOLE@524..555
+          HOLE_START@524..525 "{"
+          BIN_EXPR@525..554
+            INDEX_EXPR@525..548
+              CALL_EXPR@525..545
+                FIELD_EXPR@525..541
+                  FIELD_EXPR@525..535
+                    NAME_REF@525..529
+                      IDENT@525..529 "self"
+                    DOT@529..530 "."
+                    NAME_REF@530..535
+                      IDENT@530..535 "first"
+                  DOT@535..536 "."
+                  NAME_REF@536..541
+                    IDENT@536..541 "split"
+                ARG_LIST@541..545
+                  L_PAREN@541..542 "("
+                  LITERAL@542..544
+                    STRING@542..544 "''"
+                  R_PAREN@544..545 ")"
+              L_BRACK@545..546 "["
+              LITERAL@546..547
+                INT_NUMBER@546..547 "0"
+              R_BRACK@547..548 "]"
+            WHITESPACE@548..549 " "
+            QUESTION2@549..551 "??"
+            WHITESPACE@551..552 " "
+            LITERAL@552..554
+              STRING@552..554 "''"
+          HOLE_END@554..555 "}"
+        TEMPLATE_HOLE@555..585
+          HOLE_START@555..556 "{"
+          BIN_EXPR@556..584
+            INDEX_EXPR@556..578
+              CALL_EXPR@556..575
+                FIELD_EXPR@556..571
+                  FIELD_EXPR@556..565
+                    NAME_REF@556..560
+                      IDENT@556..560 "self"
+                    DOT@560..561 "."
+                    NAME_REF@561..565
+                      IDENT@561..565 "last"
+                  DOT@565..566 "."
+                  NAME_REF@566..571
+                    IDENT@566..571 "split"
+                ARG_LIST@571..575
+                  L_PAREN@571..572 "("
+                  LITERAL@572..574
+                    STRING@572..574 "''"
+                  R_PAREN@574..575 ")"
+              L_BRACK@575..576 "["
+              LITERAL@576..577
+                INT_NUMBER@576..577 "0"
+              R_BRACK@577..578 "]"
+            WHITESPACE@578..579 " "
+            QUESTION2@579..581 "??"
+            WHITESPACE@581..582 " "
+            LITERAL@582..584
+              STRING@582..584 "''"
+          HOLE_END@584..585 "}"
+        TEMPLATE_END@585..586 "`"
+    SEMICOLON@586..587 ";"
+  WHITESPACE@587..589 "\n\n"
+  BINDING_DECL@589..803
+    COMMENT@589..661 "// A property is a fact about a value, read without `()`. It is a `self`"
+    WHITESPACE@661..662 "\n"
+    COMMENT@662..724 "// function with no other parameter, declared with `property`."
+    WHITESPACE@724..725 "\n"
+    EXPORT_KW@725..731 "export"
+    WHITESPACE@731..732 " "
+    IDENT@732..740 "property"
+    WHITESPACE@740..741 " "
+    IDENT_PAT@741..749
+      NAME@741..749
+        IDENT@741..749 "fullName"
+    WHITESPACE@749..750 " "
+    EQ@750..751 "="
+    WHITESPACE@751..752 " "
+    LAMBDA_EXPR@752..802
+      PARAM_LIST@752..764
+        L_PAREN@752..753 "("
+        PARAM@753..763
+          IDENT_PAT@753..757
+            NAME@753..757
+              IDENT@753..757 "self"
+          TYPE_ANNOTATION@757..763
+            COLON@757..758 ":"
+            WHITESPACE@758..759 " "
+            PATH_TYPE@759..763
+              NAME_REF@759..763
+                IDENT@759..763 "User"
+        R_PAREN@763..764 ")"
+      RET_TYPE@764..772
+        COLON@764..765 ":"
+        WHITESPACE@765..766 " "
+        PATH_TYPE@766..772
+          NAME_REF@766..772
+            IDENT@766..772 "string"
+      WHITESPACE@772..773 " "
+      FAT_ARROW@773..775 "=>"
+      WHITESPACE@775..776 " "
+      TEMPLATE_LITERAL@776..802
+        TEMPLATE_START@776..777 "`"
+        TEMPLATE_HOLE@777..789
+          HOLE_START@777..778 "{"
+          FIELD_EXPR@778..788
+            NAME_REF@778..782
+              IDENT@778..782 "self"
+            DOT@782..783 "."
+            NAME_REF@783..788
+              IDENT@783..788 "first"
+          HOLE_END@788..789 "}"
+        TEMPLATE_FRAGMENT@789..790
+          TEMPLATE_TEXT@789..790 " "
+        TEMPLATE_HOLE@790..801
+          HOLE_START@790..791 "{"
+          FIELD_EXPR@791..800
+            NAME_REF@791..795
+              IDENT@791..795 "self"
+            DOT@795..796 "."
+            NAME_REF@796..800
+              IDENT@796..800 "last"
+          HOLE_END@800..801 "}"
+        TEMPLATE_END@801..802 "`"
+    SEMICOLON@802..803 ";"
+  WHITESPACE@803..805 "\n\n"
+  BINDING_DECL@805..1005
+    COMMENT@805..869 "// A subtype's values carry the parent's `self` functions, and a"
+    WHITESPACE@869..870 "\n"
+    COMMENT@870..922 "// function declared for the subtype is found first."
+    WHITESPACE@922..923 "\n"
+    EXPORT_KW@923..929 "export"
+    WHITESPACE@929..930 " "
+    CONSTANT_KW@930..938 "constant"
+    WHITESPACE@938..939 " "
+    IDENT_PAT@939..947
+      NAME@939..947
+        IDENT@939..947 "describe"
+    WHITESPACE@947..948 " "
+    EQ@948..949 "="
+    WHITESPACE@949..950 " "
+    LAMBDA_EXPR@950..1004
+      PARAM_LIST@950..963
+        L_PAREN@950..951 "("
+        PARAM@951..962
+          IDENT_PAT@951..955
+            NAME@951..955
+              IDENT@951..955 "self"
+          TYPE_ANNOTATION@955..962
+            COLON@955..956 ":"
+            WHITESPACE@956..957 " "
+            PATH_TYPE@957..962
+              NAME_REF@957..962
+                IDENT@957..962 "Admin"
+        R_PAREN@962..963 ")"
+      RET_TYPE@963..971
+        COLON@963..964 ":"
+        WHITESPACE@964..965 " "
+        PATH_TYPE@965..971
+          NAME_REF@965..971
+            IDENT@965..971 "string"
+      WHITESPACE@971..972 " "
+      FAT_ARROW@972..974 "=>"
+      WHITESPACE@974..975 " "
+      TEMPLATE_LITERAL@975..1004
+        TEMPLATE_START@975..976 "`"
+        TEMPLATE_HOLE@976..991
+          HOLE_START@976..977 "{"
+          FIELD_EXPR@977..990
+            NAME_REF@977..981
+              IDENT@977..981 "self"
+            DOT@981..982 "."
+            NAME_REF@982..990
+              IDENT@982..990 "fullName"
+          HOLE_END@990..991 "}"
+        TEMPLATE_FRAGMENT@991..1003
+          TEMPLATE_TEXT@991..1003 " is an admin"
+        TEMPLATE_END@1003..1004 "`"
+    SEMICOLON@1004..1005 ";"
+  WHITESPACE@1005..1007 "\n\n"
+  BINDING_DECL@1007..1154
+    COMMENT@1007..1077 "// The built-in types' own `self` functions need no import, and chain."
+    WHITESPACE@1077..1078 "\n"
+    CONSTANT_KW@1078..1086 "constant"
+    WHITESPACE@1086..1087 " "
+    IDENT_PAT@1087..1092
+      NAME@1087..1092
+        IDENT@1087..1092 "shout"
+    WHITESPACE@1092..1093 " "
+    EQ@1093..1094 "="
+    WHITESPACE@1094..1095 " "
+    LAMBDA_EXPR@1095..1153
+      PARAM_LIST@1095..1107
+        L_PAREN@1095..1096 "("
+        PARAM@1096..1106
+          IDENT_PAT@1096..1100
+            NAME@1096..1100
+              IDENT@1096..1100 "user"
+          TYPE_ANNOTATION@1100..1106
+            COLON@1100..1101 ":"
+            WHITESPACE@1101..1102 " "
+            PATH_TYPE@1102..1106
+              NAME_REF@1102..1106
+                IDENT@1102..1106 "User"
+        R_PAREN@1106..1107 ")"
+      RET_TYPE@1107..1115
+        COLON@1107..1108 ":"
+        WHITESPACE@1108..1109 " "
+        PATH_TYPE@1109..1115
+          NAME_REF@1109..1115
+            IDENT@1109..1115 "string"
+      WHITESPACE@1115..1116 " "
+      FAT_ARROW@1116..1118 "=>"
+      WHITESPACE@1118..1119 " "
+      CALL_EXPR@1119..1153
+        FIELD_EXPR@1119..1151
+          CALL_EXPR@1119..1139
+            FIELD_EXPR@1119..1137
+              FIELD_EXPR@1119..1132
+                NAME_REF@1119..1123
+                  IDENT@1119..1123 "user"
+                DOT@1123..1124 "."
+                NAME_REF@1124..1132
+                  IDENT@1124..1132 "fullName"
+              DOT@1132..1133 "."
+              NAME_REF@1133..1137
+                IDENT@1133..1137 "trim"
+            ARG_LIST@1137..1139
+              L_PAREN@1137..1138 "("
+              R_PAREN@1138..1139 ")"
+          DOT@1139..1140 "."
+          NAME_REF@1140..1151
+            IDENT@1140..1151 "toUpperCase"
+        ARG_LIST@1151..1153
+          L_PAREN@1151..1152 "("
+          R_PAREN@1152..1153 ")"
+    SEMICOLON@1153..1154 ";"
+  WHITESPACE@1154..1156 "\n\n"
+  BINDING_DECL@1156..1736
+    EXPORT_KW@1156..1162 "export"
+    WHITESPACE@1162..1163 " "
+    CONSTANT_KW@1163..1171 "constant"
+    WHITESPACE@1171..1172 " "
+    IDENT_PAT@1172..1176
+      NAME@1172..1176
+        IDENT@1172..1176 "main"
+    WHITESPACE@1176..1177 " "
+    EQ@1177..1178 "="
+    WHITESPACE@1178..1179 " "
+    LAMBDA_EXPR@1179..1735
+      PARAM_LIST@1179..1181
+        L_PAREN@1179..1180 "("
+        R_PAREN@1180..1181 ")"
+      RET_TYPE@1181..1289
+        COLON@1181..1182 ":"
+        WHITESPACE@1182..1183 " "
+        RECORD_TYPE@1183..1289
+          L_CURLY@1183..1184 "{"
+          WHITESPACE@1184..1189 "\n    "
+          RECORD_TYPE_FIELD@1189..1201
+            NAME@1189..1193
+              IDENT@1189..1193 "self"
+            TYPE_ANNOTATION@1193..1201
+              COLON@1193..1194 ":"
+              WHITESPACE@1194..1195 " "
+              PATH_TYPE@1195..1201
+                NAME_REF@1195..1201
+                  IDENT@1195..1201 "string"
+          COMMA@1201..1202 ","
+          WHITESPACE@1202..1207 "\n    "
+          RECORD_TYPE_FIELD@1207..1223
+            NAME@1207..1215
+              IDENT@1207..1215 "property"
+            TYPE_ANNOTATION@1215..1223
+              COLON@1215..1216 ":"
+              WHITESPACE@1216..1217 " "
+              PATH_TYPE@1217..1223
+                NAME_REF@1217..1223
+                  IDENT@1217..1223 "string"
+          COMMA@1223..1224 ","
+          WHITESPACE@1224..1229 "\n    "
+          RECORD_TYPE_FIELD@1229..1244
+            NAME@1229..1236
+              IDENT@1229..1236 "subtype"
+            TYPE_ANNOTATION@1236..1244
+              COLON@1236..1237 ":"
+              WHITESPACE@1237..1238 " "
+              PATH_TYPE@1238..1244
+                NAME_REF@1238..1244
+                  IDENT@1238..1244 "string"
+          COMMA@1244..1245 ","
+          WHITESPACE@1245..1250 "\n    "
+          RECORD_TYPE_FIELD@1250..1265
+            NAME@1250..1257
+              IDENT@1250..1257 "chained"
+            TYPE_ANNOTATION@1257..1265
+              COLON@1257..1258 ":"
+              WHITESPACE@1258..1259 " "
+              PATH_TYPE@1259..1265
+                NAME_REF@1259..1265
+                  IDENT@1259..1265 "string"
+          COMMA@1265..1266 ","
+          WHITESPACE@1266..1271 "\n    "
+          RECORD_TYPE_FIELD@1271..1286
+            NAME@1271..1277
+              IDENT@1271..1277 "length"
+            TYPE_ANNOTATION@1277..1286
+              COLON@1277..1278 ":"
+              WHITESPACE@1278..1279 " "
+              PATH_TYPE@1279..1286
+                NAME_REF@1279..1286
+                  IDENT@1279..1286 "integer"
+          COMMA@1286..1287 ","
+          WHITESPACE@1287..1288 "\n"
+          R_CURLY@1288..1289 "}"
+      WHITESPACE@1289..1290 " "
+      FAT_ARROW@1290..1292 "=>"
+      WHITESPACE@1292..1293 " "
+      BLOCK_EXPR@1293..1735
+        L_CURLY@1293..1294 "{"
+        WHITESPACE@1294..1299 "\n    "
+        BINDING_DECL@1299..1359
+          CONSTANT_KW@1299..1307 "constant"
+          WHITESPACE@1307..1308 " "
+          IDENT_PAT@1308..1311
+            NAME@1308..1311
+              IDENT@1308..1311 "ada"
+          WHITESPACE@1311..1312 " "
+          EQ@1312..1313 "="
+          WHITESPACE@1313..1314 " "
+          CALL_EXPR@1314..1358
+            NAME_REF@1314..1319
+              IDENT@1314..1319 "Admin"
+            ARG_LIST@1319..1358
+              L_PAREN@1319..1320 "("
+              OBJECT_EXPR@1320..1357
+                L_CURLY@1320..1321 "{"
+                WHITESPACE@1321..1322 " "
+                OBJECT_FIELD@1322..1334
+                  NAME_REF@1322..1327
+                    IDENT@1322..1327 "first"
+                  COLON@1327..1328 ":"
+                  WHITESPACE@1328..1329 " "
+                  LITERAL@1329..1334
+                    STRING@1329..1334 "'Ada'"
+                COMMA@1334..1335 ","
+                WHITESPACE@1335..1336 " "
+                OBJECT_FIELD@1336..1345
+                  NAME_REF@1336..1340
+                    IDENT@1336..1340 "last"
+                  COLON@1340..1341 ":"
+                  WHITESPACE@1341..1342 " "
+                  LITERAL@1342..1345
+                    STRING@1342..1345 "'L'"
+                COMMA@1345..1346 ","
+                WHITESPACE@1346..1347 " "
+                OBJECT_FIELD@1347..1355
+                  NAME_REF@1347..1352
+                    IDENT@1347..1352 "level"
+                  COLON@1352..1353 ":"
+                  WHITESPACE@1353..1354 " "
+                  LITERAL@1354..1355
+                    INT_NUMBER@1354..1355 "3"
+                WHITESPACE@1355..1356 " "
+                R_CURLY@1356..1357 "}"
+              R_PAREN@1357..1358 ")"
+          SEMICOLON@1358..1359 ";"
+        WHITESPACE@1359..1364 "\n    "
+        BINDING_DECL@1364..1457
+          COMMENT@1364..1426 "// An `Admin` is a `User`, so the parent's property reads too."
+          WHITESPACE@1426..1431 "\n    "
+          CONSTANT_KW@1431..1439 "constant"
+          WHITESPACE@1439..1440 " "
+          IDENT_PAT@1440..1444
+            NAME@1440..1444
+              IDENT@1440..1444 "user"
+          TYPE_ANNOTATION@1444..1450
+            COLON@1444..1445 ":"
+            WHITESPACE@1445..1446 " "
+            PATH_TYPE@1446..1450
+              NAME_REF@1446..1450
+                IDENT@1446..1450 "User"
+          WHITESPACE@1450..1451 " "
+          EQ@1451..1452 "="
+          WHITESPACE@1452..1453 " "
+          NAME_REF@1453..1456
+            IDENT@1453..1456 "ada"
+          SEMICOLON@1456..1457 ";"
+        WHITESPACE@1457..1462 "\n    "
+        EXPR_STMT@1462..1733
+          RETURN_EXPR@1462..1732
+            RETURN_KW@1462..1468 "return"
+            WHITESPACE@1468..1469 " "
+            OBJECT_EXPR@1469..1732
+              L_CURLY@1469..1470 "{"
+              WHITESPACE@1470..1479 "\n        "
+              OBJECT_FIELD@1479..1500
+                NAME_REF@1479..1483
+                  IDENT@1479..1483 "self"
+                COLON@1483..1484 ":"
+                WHITESPACE@1484..1485 " "
+                CALL_EXPR@1485..1500
+                  FIELD_EXPR@1485..1498
+                    NAME_REF@1485..1489
+                      IDENT@1485..1489 "user"
+                    DOT@1489..1490 "."
+                    NAME_REF@1490..1498
+                      IDENT@1490..1498 "initials"
+                  ARG_LIST@1498..1500
+                    L_PAREN@1498..1499 "("
+                    R_PAREN@1499..1500 ")"
+              COMMA@1500..1501 ","
+              WHITESPACE@1501..1510 "\n        "
+              OBJECT_FIELD@1510..1533
+                NAME_REF@1510..1518
+                  IDENT@1510..1518 "property"
+                COLON@1518..1519 ":"
+                WHITESPACE@1519..1520 " "
+                FIELD_EXPR@1520..1533
+                  NAME_REF@1520..1524
+                    IDENT@1520..1524 "user"
+                  DOT@1524..1525 "."
+                  NAME_REF@1525..1533
+                    IDENT@1525..1533 "fullName"
+              COMMA@1533..1534 ","
+              WHITESPACE@1534..1543 "\n        "
+              OBJECT_FIELD@1543..1566
+                NAME_REF@1543..1550
+                  IDENT@1543..1550 "subtype"
+                COLON@1550..1551 ":"
+                WHITESPACE@1551..1552 " "
+                CALL_EXPR@1552..1566
+                  FIELD_EXPR@1552..1564
+                    NAME_REF@1552..1555
+                      IDENT@1552..1555 "ada"
+                    DOT@1555..1556 "."
+                    NAME_REF@1556..1564
+                      IDENT@1556..1564 "describe"
+                  ARG_LIST@1564..1566
+                    L_PAREN@1564..1565 "("
+                    R_PAREN@1565..1566 ")"
+              COMMA@1566..1567 ","
+              WHITESPACE@1567..1576 "\n        "
+              OBJECT_FIELD@1576..1596
+                NAME_REF@1576..1583
+                  IDENT@1576..1583 "chained"
+                COLON@1583..1584 ":"
+                WHITESPACE@1584..1585 " "
+                CALL_EXPR@1585..1596
+                  NAME_REF@1585..1590
+                    IDENT@1585..1590 "shout"
+                  ARG_LIST@1590..1596
+                    L_PAREN@1590..1591 "("
+                    NAME_REF@1591..1595
+                      IDENT@1591..1595 "user"
+                    R_PAREN@1595..1596 ")"
+              COMMA@1596..1597 ","
+              WHITESPACE@1597..1606 "\n        "
+              OBJECT_FIELD@1606..1725
+                COMMENT@1606..1669 "// `length` is the built-in property of a string, counting code"
+                WHITESPACE@1669..1678 "\n        "
+                COMMENT@1678..1688 "// points."
+                WHITESPACE@1688..1697 "\n        "
+                NAME_REF@1697..1703
+                  IDENT@1697..1703 "length"
+                COLON@1703..1704 ":"
+                WHITESPACE@1704..1705 " "
+                FIELD_EXPR@1705..1725
+                  FIELD_EXPR@1705..1718
+                    NAME_REF@1705..1709
+                      IDENT@1705..1709 "user"
+                    DOT@1709..1710 "."
+                    NAME_REF@1710..1718
+                      IDENT@1710..1718 "fullName"
+                  DOT@1718..1719 "."
+                  NAME_REF@1719..1725
+                    IDENT@1719..1725 "length"
+              COMMA@1725..1726 ","
+              WHITESPACE@1726..1731 "\n    "
+              R_CURLY@1731..1732 "}"
+          SEMICOLON@1732..1733 ";"
+        WHITESPACE@1733..1734 "\n"
+        R_CURLY@1734..1735 "}"
+    SEMICOLON@1735..1736 ";"
+  WHITESPACE@1736..1737 "\n"

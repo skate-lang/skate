@@ -1,0 +1,76 @@
+// feature: `constant` and `mutable` bindings, and the value semantics of records, arrays and maps
+// describes: "Values and bindings"
+// expect: { compound: '5/2.50', copiedArray: '1,2/1,2,3', copiedMap: '1/2', copiedRecord: 'Ada/Bo', entry: 'tea=1.50', shorthand: 'Ada:1' }
+
+type User = { id: integer, name: string };
+
+// Assignment copies: the copy is a value of its own, so changing one
+// doesn't reach the other. There are no references in the language.
+constant copiedRecord = (): string => {
+    mutable first = User({ id: 1, name: 'Ada' });
+    mutable second = first;
+    second.name = 'Bo';
+    return `{first.name}/{second.name}`;
+};
+
+constant copiedArray = (): string => {
+    mutable first = [1, 2];
+    mutable second = first;
+    second.push(3);
+    constant shown = (items: integer[]): string => items.map((item) => `{item}`).join(',');
+    return `{shown(first)}/{shown(second)}`;
+};
+
+constant copiedMap = (): string => {
+    mutable first = Map({ tea: 1 });
+    mutable second = first;
+    second['tea'] = 2;
+    return `{first['tea'] ?? 0}/{second['tea'] ?? 0}`;
+};
+
+// An object literal has a shorthand: `{ name }` is `{ name: name }`.
+constant shorthand = (name: string, id: integer): string => {
+    constant user = User({ id, name });
+    return `{user.name}:{user.id}`;
+};
+
+// A map's entry is a tuple, whose positions are part of its type, so
+// it destructures by position. An array can't: it has no length until
+// it runs.
+constant entry = (prices: Map<string, decimal>): string => {
+    mutable out = 'none';
+    for (constant [name, price] in prices) {
+        out = `{name}={price}`;
+    }
+    return out;
+};
+
+// Compound assignment on a `mutable` binding. `/=` is written on the
+// `decimal` here because `integer / integer` is a `decimal`, which an
+// `integer` binding has nowhere to go.
+constant compound = (): string => {
+    mutable total = 10;
+    total += 5;
+    total -= 2;
+    total *= 2;
+    total %= 7;
+    mutable price = 10.00;
+    price /= 4.00;
+    return `{total}/{price}`;
+};
+
+export constant main = (): {
+    copiedRecord: string,
+    copiedArray: string,
+    copiedMap: string,
+    shorthand: string,
+    entry: string,
+    compound: string,
+} => ({
+    copiedRecord: copiedRecord(),
+    copiedArray: copiedArray(),
+    copiedMap: copiedMap(),
+    shorthand: shorthand('Ada', 1),
+    entry: entry(Map({ tea: 1.50 })),
+    compound: compound(),
+});
