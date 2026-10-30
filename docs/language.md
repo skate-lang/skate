@@ -70,11 +70,11 @@ A description of Skate as currently designed. Skate is young: this document will
 
 ### Primitives and numbers
 
-`boolean`, `string` (UTF-8; `.length` counts code points, `.byteLength` bytes), `void` (return type only), `never` (no values), sized integers `s8`–`s128` and `u8`–`u128`, `f32` and `f64`, the aliases `integer` (`s64`) and `float` (`f64`), and the exact **`decimal`**.
+`boolean`, `string` (UTF-8; `.length` counts code points, `.byteLength` bytes), `void` (return type only), `never` (no values), sized integers `s8`–`s64` and `u8`–`u64`, `f32` and `f64`, the aliases `integer` (`s64`) and `float` (`f64`), and the exact **`decimal`**.
 
 - **Literals take the expected type.** Without one, a whole number is an `integer` and a fractional one is a `decimal` (**provisional**); floats come from an annotation (`constant pi: float = 3.14159;`).
 - `7 / 2` is `3.5`; `.quotient()` truncates. Overflow and division by zero panic. **No implicit conversions.**
-- **Conversions between built-in types are written `TargetType(value)`**: widening returns the type (`decimal(count)`), narrowing returns a `Result` that fails with `OutOfRange` (`try u8(count)`). A conversion widens only when every value of the source is exactly a value of the target, so `float(count)` from an `integer` is narrowing (a `float` holds whole numbers exactly only up to 2⁵³). A number literal is written as the target type directly: `u8(200)` is a `u8`. Conversions involving your own types are named functions, usually associated functions on the target type: `Fahrenheit.fromCelsius(reading)`. Truncating and overflowing arithmetic are named: `u8.truncate(x)`, `a.wrappingAdd(b)`, `a.saturatingAdd(b)`, `a.checkedAdd(b)`.
+- **Conversions between built-in types are written `TargetType(value)`**: widening returns the type (`decimal(count)`), narrowing returns a `Result` that fails with `OutOfRange` (`try u8(count)`). A conversion widens only when every value of the source is exactly a value of the target, so `float(count)` from an `integer` is narrowing (a `float` holds whole numbers exactly only up to 2⁵³). A number literal is written as the target type directly: `u8(200)` is a `u8`. Conversions involving your own types are named functions, usually associated functions on the target type: `Fahrenheit.fromCelsius(reading)`. There are no variant arithmetic operations: **overflow panics, and lossy narrowing is `try u8(x)`** — one rule, with no wrapping, saturating or checked alternatives.
 
 ### Records
 
