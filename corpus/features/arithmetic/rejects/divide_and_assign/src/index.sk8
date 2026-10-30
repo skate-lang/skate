@@ -1,0 +1,39 @@
+// feature: there is no `/=`, and the fix it suggests depends on the type
+// describes: "Control flow"
+// expect: error E0347
+
+// A whole number is told to use the truncating `quotient`, a narrower
+// one the explicit conversion, and a `decimal` or `float` just to write
+// the assignment out. An element reads back as `integer | null`, so no
+// one rewrite fits it.
+constant whole = (start: integer): integer => {
+    mutable count = start;
+    count /= 2;
+    return count;
+};
+
+constant narrow = (start: u8): u8 => {
+    mutable count = start;
+    count /= 2;
+    return count;
+};
+
+constant exact = (start: decimal): decimal => {
+    mutable amount = start;
+    amount /= 2.0;
+    return amount;
+};
+
+constant approximate = (start: float): float => {
+    mutable ratio = start;
+    ratio /= 2.0;
+    return ratio;
+};
+
+constant element = (start: integer[]): integer => {
+    mutable counts = start;
+    counts[0] /= 2;
+    return counts.length;
+};
+
+export constant main = (): integer => whole(10);

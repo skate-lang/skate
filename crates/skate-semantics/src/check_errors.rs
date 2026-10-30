@@ -390,6 +390,42 @@ pub(crate) fn array_destructured(
     ))
 }
 
+/// E0347: `/=`, which Skate doesn't have.
+pub(crate) fn no_slash_eq(
+    file: FileId,
+    at: Range<usize>,
+    found: &str,
+    rewrite: Option<String>,
+    semicolon: bool,
+    element: bool,
+) -> Diagnostic {
+    let mut diagnostic = Diagnostic::error("E0347", "Skate has no `/=`")
+        .primary(span(file, at.clone()), format!("`/=` on `{found}`"))
+        .note("`+=`, `-=`, `*=` and `%=` give a value of the operand's own type, so they can write it back. Division doesn't: `integer / integer` is a `decimal`, so `x /= 2` could never work on the commonest number type, and an operator that works for four of the five arithmetic operators was the special case.");
+    if element {
+        diagnostic = diagnostic.note(format!(
+            "Reading the element back gives `{found} | null`, since an element may be absent, so the rewrite has to say what an absent one divides to."
+        ));
+    }
+    match rewrite {
+        Some(rewrite) => diagnostic.suggest(
+            format!("divide and assign: `{rewrite}`"),
+            [Edit::replace(
+                span(file, at),
+                if semicolon {
+                    format!("{rewrite};")
+                } else {
+                    rewrite
+                },
+            )],
+            Applicability::NeedsReview,
+        ),
+        None => diagnostic.help(
+            "divide and assign: `x = x.quotient(2)` for whole numbers, `x = x / 2` for a `decimal` or `float`",
+        ),
+    }
+}
+
 /// E0346: a rest pattern where a tuple is destructured.
 pub(crate) fn tuple_rest(file: FileId, at: Range<usize>, found: &str) -> Diagnostic {
     Diagnostic::error("E0346", format!("`{found}` has no rest to collect"))

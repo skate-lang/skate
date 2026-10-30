@@ -45,9 +45,9 @@ constant entry = (prices: Map<string, decimal>): string => {
     return out;
 };
 
-// Compound assignment on a `mutable` binding. `/=` is written on the
-// `decimal` here because `integer / integer` is a `decimal`, which an
-// `integer` binding has nowhere to go.
+// Compound assignment on a `mutable` binding. There are four: Skate has
+// no `/=`, because `integer / integer` is a `decimal`, which an
+// `integer` binding has nowhere to put. Division is written out.
 constant compound = (): string => {
     mutable total = 10;
     total += 5;
@@ -55,7 +55,7 @@ constant compound = (): string => {
     total *= 2;
     total %= 7;
     mutable price = 10.00;
-    price /= 4.00;
+    price = price / 4.00;
     return `{total}/{price}`;
 };
 

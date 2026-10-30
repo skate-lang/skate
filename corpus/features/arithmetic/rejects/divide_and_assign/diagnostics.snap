@@ -1,0 +1,65 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "there is no `/=`, and the fix it suggests depends on the type"
+---
+error[E0347]: Skate has no `/=`
+   ╭▸ src/index.sk8:11:5
+   │
+11 │     count /= 2;
+   │     ━━━━━━━━━━━ `/=` on `integer`
+   │
+   ╰ note: `+=`, `-=`, `*=` and `%=` give a value of the operand's own type, so they can write it back. Division doesn't: `integer / integer` is a `decimal`, so `x /= 2` could never work on the commonest number type, and an operator that works for four of the five arithmetic operators was the special case.
+help: divide and assign: `count = count.quotient(2)`
+   ╭╴
+11 -     count /= 2;
+11 +     count = count.quotient(2);
+   ╰╴
+
+error[E0347]: Skate has no `/=`
+   ╭▸ src/index.sk8:17:5
+   │
+17 │     count /= 2;
+   │     ━━━━━━━━━━━ `/=` on `u8`
+   │
+   ╰ note: `+=`, `-=`, `*=` and `%=` give a value of the operand's own type, so they can write it back. Division doesn't: `integer / integer` is a `decimal`, so `x /= 2` could never work on the commonest number type, and an operator that works for four of the five arithmetic operators was the special case.
+help: divide and assign: `count = try u8(count / 2)`
+   ╭╴
+17 -     count /= 2;
+17 +     count = try u8(count / 2);
+   ╰╴
+
+error[E0347]: Skate has no `/=`
+   ╭▸ src/index.sk8:23:5
+   │
+23 │     amount /= 2.0;
+   │     ━━━━━━━━━━━━━━ `/=` on `decimal`
+   │
+   ╰ note: `+=`, `-=`, `*=` and `%=` give a value of the operand's own type, so they can write it back. Division doesn't: `integer / integer` is a `decimal`, so `x /= 2` could never work on the commonest number type, and an operator that works for four of the five arithmetic operators was the special case.
+help: divide and assign: `amount = amount / 2.0`
+   ╭╴
+23 -     amount /= 2.0;
+23 +     amount = amount / 2.0;
+   ╰╴
+
+error[E0347]: Skate has no `/=`
+   ╭▸ src/index.sk8:29:5
+   │
+29 │     ratio /= 2.0;
+   │     ━━━━━━━━━━━━━ `/=` on `float`
+   │
+   ╰ note: `+=`, `-=`, `*=` and `%=` give a value of the operand's own type, so they can write it back. Division doesn't: `integer / integer` is a `decimal`, so `x /= 2` could never work on the commonest number type, and an operator that works for four of the five arithmetic operators was the special case.
+help: divide and assign: `ratio = ratio / 2.0`
+   ╭╴
+29 -     ratio /= 2.0;
+29 +     ratio = ratio / 2.0;
+   ╰╴
+
+error[E0347]: Skate has no `/=`
+   ╭▸ src/index.sk8:35:5
+   │
+35 │     counts[0] /= 2;
+   │     ━━━━━━━━━━━━━━━ `/=` on `integer`
+   │
+   ├ note: `+=`, `-=`, `*=` and `%=` give a value of the operand's own type, so they can write it back. Division doesn't: `integer / integer` is a `decimal`, so `x /= 2` could never work on the commonest number type, and an operator that works for four of the five arithmetic operators was the special case.
+   ├ note: Reading the element back gives `integer | null`, since an element may be absent, so the rewrite has to say what an absent one divides to.
+   ╰ help: divide and assign: `x = x.quotient(2)` for whole numbers, `x = x / 2` for a `decimal` or `float`

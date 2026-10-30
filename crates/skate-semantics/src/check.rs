@@ -39,7 +39,9 @@ use crate::ir::{
     Module, Place, PrimOp, SpanId, Stmt,
 };
 use crate::signatures::{Signatures, TypeEntry, TypeVars};
-use crate::types::{Field, FnParam, FnType, Lit, TypeDeclId, TypeId, TypeKind, TypeParamId};
+use crate::types::{
+    Field, FnParam, FnType, IntKind, Lit, TypeDeclId, TypeId, TypeKind, TypeParamId,
+};
 use crate::{Analysis, DefId, DefKind, Program, Resolution};
 
 /// What checking the bodies produces.
@@ -1215,6 +1217,13 @@ impl Checker<'_> {
                     EQ | PLUSEQ | MINUSEQ | STAREQ | SLASHEQ | PERCENTEQ
                 )
             });
+        if op.as_ref().is_some_and(|t| t.kind() == SLASHEQ) {
+            let current = self.infer(&target);
+            let _ = self.infer(&value);
+            self.no_slash_eq(stmt, &target, &value, current.ty);
+            self.poison();
+            return;
+        }
         if target.kind() == INDEX_EXPR {
             let op = op
                 .as_ref()
@@ -1224,7 +1233,6 @@ impl Checker<'_> {
                     PLUSEQ => PLUS,
                     MINUSEQ => MINUS,
                     STAREQ => STAR,
-                    SLASHEQ => SLASH,
                     _ => PERCENT,
                 });
             self.index_assign(stmt, &target, &value, op, out);
@@ -1243,7 +1251,6 @@ impl Checker<'_> {
                     PLUSEQ => PLUS,
                     MINUSEQ => MINUS,
                     STAREQ => STAR,
-                    SLASHEQ => SLASH,
                     _ => PERCENT,
                 };
                 let current = self.infer(&target);
@@ -1252,6 +1259,52 @@ impl Checker<'_> {
             }
         };
         out.push(Stmt::Assign(place, lowered));
+    }
+
+    /// E0347: `x /= y`. Skate has no `/=`, and the fix depends on what
+    /// `x` is: whole numbers divide into a `decimal`, so the truncating
+    /// `quotient` is what `x /= y` was meant to do, while a `decimal` or
+    /// `float` divides into its own type and can just be reassigned.
+    fn no_slash_eq(
+        &mut self,
+        stmt: &SyntaxNode,
+        target: &SyntaxNode,
+        value: &SyntaxNode,
+        ty: TypeId,
+    ) {
+        let file = self.file();
+        let left = target.text().to_string().trim().to_string();
+        let right = value.text().to_string().trim().to_string();
+        // An element read gives `T | null`, which is about the absent
+        // element, not about `/=`.
+        let null = self.sig.types.null;
+        let members = self.sig.types.members(ty);
+        let element = members.contains(&null);
+        let ty = self
+            .sig
+            .types
+            .union(members.into_iter().filter(|&m| m != null));
+        let found = self.sig.types.display(ty);
+        let rewrite = match self.sig.types.kind(ty) {
+            // An element has to say what an absent one divides to first,
+            // so there is no one rewrite for it.
+            _ if element => None,
+            TypeKind::Int(IntKind::S64) => Some(format!("{left} = {left}.quotient({right})")),
+            // `quotient` is `integer`'s; a narrower width goes through the
+            // explicit conversion, which returns a `Result`.
+            TypeKind::Int(_) => Some(format!("{left} = try {found}({left} / {right})")),
+            TypeKind::Decimal | TypeKind::Float(_) => Some(format!("{left} = {left} / {right}")),
+            _ => None,
+        };
+        let semicolon = stmt.children_with_tokens().any(|e| e.kind() == SEMICOLON);
+        self.analysis.diagnostics.push(errors::no_slash_eq(
+            file,
+            trimmed_range(stmt),
+            &found,
+            rewrite,
+            semicolon,
+            element,
+        ));
     }
 
     /// Where an assignment writes, and the type it holds.

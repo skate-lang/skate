@@ -193,7 +193,7 @@ for (constant order in orders) {
 - **Postfix `if`** guards a single `return`, `fail`, `continue`, `break` or call that never returns (such as `panic(…)`). It has no `else`, and can't guard an assignment.
 - **Ternary:** the condition is in parentheses, and ternaries don't nest.
 - **`match`** is exhaustive, with `else =>` as the catch-all and arms separated by commas. An arm can list alternatives with `|`; since literal types can form unions, `'paid' | 'refunded'` is simply the type holding either value. As a statement, its arms are blocks; as an expression, every arm is an expression. There's no `switch`.
-- **Loops:** `for (constant x in iterable)` (anything with an `@iterate` hook) and `while (condition)`. No C-style `for`, `do … while` or `loop`. Compound assignment `+=` `-=` `*=` `%=`; **no `/=`**, because `integer / integer` is a `decimal`, so it could never work on the commonest number type — write `x = x / 2`. No `++` or `--`.
+- **Loops:** `for (constant x in iterable)` (anything with an `@iterate` hook) and `while (condition)`. No C-style `for`, `do … while` or `loop`. Compound assignment `+=` `-=` `*=` `%=`; **no `/=`** (E0347), because `integer / integer` is a `decimal`, so it could never work on the commonest number type — write `x = x.quotient(2)` for a whole number, `x = x / 2` for a `decimal` or `float`. No `++` or `--`.
 
 ## 9. Errors
 
@@ -342,7 +342,7 @@ A test builds what it needs: there's no test context handed to it. For a databas
 | `??` | Fallback for `null` or a failed `Result` |
 | `try` | Pass a failure on to the caller |
 | `?.` `?.[` | Null-safe access |
-| `=` and `+= -= *= /= %=` | Assignment and compound assignment, on `mutable` bindings |
+| `=` and `+= -= *= %=` | Assignment and compound assignment, on `mutable` bindings (there is no `/=`) |
 | `=>` | Lambda body; `match` arm |
 | `...` | Spread and rest |
 | `\|` | Union of types; alternatives in a `match` arm |
