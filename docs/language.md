@@ -146,7 +146,7 @@ type Page<$Item> = { items: $Item[], total: integer };
 ### Special types
 
 - **`Data`** means plain data that can be decoded and encoded automatically: numbers, strings, booleans, literal types, `null`, and arrays, unions and records of those. It's a property every such type has without declaring it, used as a constraint (`$Row: type extends Data`); a type with a function, `Map`, `Set`, `Iterator` or handle anywhere inside isn't `Data`. `Json` (any JSON value, below) is `Data` too. **`Secret<$Value>`** can be decoded but is never encoded, and is redacted in logs. `==` is always structural, including the runtime type tag.
-- **Resource handles** (`Database`, `Logger`, …) are opaque standard-library types. Copying one shares the resource, and they're lazy (§13).
+- **Resource handles** (`Database`, `Logger`, …) are opaque standard-library types. Copying one shares the resource, and they're lazy (§12).
 - **Databases:** `Database.configure('sqlite:./data.db')` does no I/O (an unknown driver is a `ConfigurationError`); the first query of a request connects (or `db.connect()` does it up front), and the connection is released when the request or test ends (or sooner, by `db.disconnect()`; the next query connects again). `db.connected` says whether the request holds a connection now, without any I/O. A relative path is relative to the project's `skate.toml`, wherever the server runs. `'sqlite::memory:'` is a private database that each request or test starts empty. `db.execute(query)` gives `{ affectedRows }`; `db.all(Row, query)`, `db.one(Row, query)` and `db.oneOrNull(Row, query)` read each row as a `Row`: a record type's fields from the columns of the same names (other columns are ignored), or the one column for a plain type (`db.one(integer, sql`SELECT count(*) …`)`). `one` needs exactly one row and `oneOrNull` at most one (giving `null` for none); otherwise it's a `RowCountError`. Generated values come back through `RETURNING`, not a last-insert id: `db.one(User, sql`INSERT INTO users (name) VALUES ({name}) RETURNING *`)` gives the whole row, defaults included. A column that doesn't fit is a `DecodeError` naming it; nothing is half-filled. A `decimal` is stored as text.
 - **JSON:** `Json.decode(Order, text)` reads JSON text as an `Order` and `Json.encode(order)` writes it (`import @skate.json [Json];`). Decoding is strict: field names match exactly, a missing field is an error unless the field allows `null`, and extra members are ignored. A `decimal` is read exactly from the number's text, and an integer must be whole and in range. A mismatch is a `DecodeError` with a path (`$.lines[0].price`); text that isn't JSON is an **`InvalidJson`** with a line, column and reason (an `HttpError`, 400). Encoding writes records as objects, fields in declared order. **`Json` is also a value**, for JSON whose shape isn't known: `Json.decode(Json, text)`, or a field `payload: Json`. It's taken apart with `get(key)` and `at(index)` (`Json | null`: `null` when the member or item isn't there) and `asString()`, `asDecimal()`, `asBoolean()`, `asArray()` and `asMap()` (`null` for another kind of value); `isNull` says whether it's JSON's `null`: `event.get('user')?.get('name')?.asString() ?? 'anonymous'`.
 
@@ -164,7 +164,7 @@ constant emails = users.filter((user) => user.active).map((user) => user.email);
 - **`self` functions** have `self` as their first parameter and are called with `.`: `circle.area()`. They're declared where their type is declared (the type's file, or the block of a local type), and come with the type wherever it goes. `x.f(args)` calls a `self` function if there is one, otherwise a function-typed field.
 - **Properties** are facts about a value, read without `()`: `items.length`, `user.fullName`. They're declared with `property` and are otherwise `self` functions with no other parameter: `export property fullName = (self: User): string => self.first + ' ' + self.last;`. A property can't return a `Result` or change its value, and it shares the one-name-per-member rule with fields and `self` functions. Built-in types have `length` (strings, arrays), `byteLength` (strings) and `size` (maps, sets). Functions are named with verbs; properties with nouns. (Property setters are planned, together with private fields.)
 - **Associated functions and constants** belong to a type: `export constant Circle.fromDiameter = (…) => …;`, called as `Circle.fromDiameter(4.0)`.
-- **Hooks** (`@name`) are functions the language calls for you: `@add` `@subtract` `@multiply` `@divide` `@remainder` `@negate` `@compare` for operators, `@toString` for text templates, `@iterate` for `for`, `@get`/`@set` for `[ ]`, and `@encode`/`@decode` and `@validate` for data. **Hooks are never called by name**: write `a + b`, not `a.@add(b)`. Their shapes are fixed: an operator hook takes its operands (`@compare` returns an `Ordering`, `'less' | 'equal' | 'greater'`, and none returns a `Result`); `@toString` is `(self: T): string`, `@iterate` `(self: T): Iterator<Item>`, `@get` `(self: T, key: K): Result<V, MissingKey | IndexOutOfRange>` and `@set` `(self: mutable T, key: K, value: V): void`. A type's own hooks apply wherever its values are, whether or not they're exported; an operator hook declared outside both operand types' files is glue, applying only in files that import it (`import lib.rates [@multiply];`).
+- **Hooks** (`@name`) are functions the language calls for you: `@add` `@subtract` `@multiply` `@divide` `@remainder` `@negate` `@compare` for operators, `@toString` for text templates, `@iterate` for `for`, and `@get`/`@set` for `[ ]`. **Hooks are never called by name**: write `a + b`, not `a.@add(b)`. Their shapes are fixed: an operator hook takes its operands (`@compare` returns an `Ordering`, `'less' | 'equal' | 'greater'`, and none returns a `Result`); `@toString` is `(self: T): string`, `@iterate` `(self: T): Iterator<Item>`, `@get` `(self: T, key: K): Result<V, MissingKey | IndexOutOfRange>` and `@set` `(self: mutable T, key: K, value: V): void`. There is no hook for decoding or validation: a validated type is built by an associated function returning a `Result` (`Email.parse(text)`), so a value of the type is valid by construction. A type's own hooks apply wherever its values are, whether or not they're exported; an operator hook declared outside both operand types' files is glue, applying only in files that import it (`import lib.rates [@multiply];`).
 
 ## 7. Files and imports
 
@@ -250,22 +250,7 @@ constant response = route.handle(context).catch((error) => ok(errorResponse(erro
 - **Placeholders are escaped like holes** in the same place. One in element text also takes `Html` (its type is `Html | { @toString }`); anywhere else it takes text only: `page.render({ title: 'Home', body: html`<p>Welcome</p>` })`.
 - **The HTML parse is strict:** it never repairs markup the way browsers do. Every element is closed, a bare `<` in text is written `&lt;`, tag names are lowercase, and comments are kept as written.
 
-## 12. Schemas and validation
-
-- **The type is the schema.** Decoding untrusted data (`request.json(SignupInput)`, `Json.decode(T, text)`, `db.all(T, query)`) checks the shape against the type, then constrained fields, then the type's **`@validate`** hook for rules across fields. **`@decode`** maps the data's shape (renaming `created_at` to `createdAt`, defaults, transformations).
-- Failures are a standard **`ValidationError`**, listing issues by field path. It's an `HttpError` with status 422.
-
-```sk8
-export constant @validate = (self: SignupInput): Result<SignupInput, ValidationError> => {
-    return validate(self, [
-        check('email', isEmail(self.email), 'not a valid email address'),
-        check('age', self.age >= 13, 'must be 13 or older'),
-    ]);
-};
-constant input = try request.json(SignupInput);
-```
-
-## 13. Web runtime model
+## 12. Web runtime model
 
 ```sk8
 // src/index.sk8, the entrypoint
@@ -297,11 +282,11 @@ export constant main = (request: Request, output: Output): void => {
 - **When a request goes wrong** (a panic, a failure passed to `panic`, a limit, or `main` not sending), the log gets the whole story with a short reference, and the client a 500. In production the 500 says only `Internal Server Error (ref 7f3a9c)`; with `--dev` it shows the details: an HTML page for a browser (the message, the code around it, the stack and the error return trace) and JSON for anything else. An HTML template's blocked URL is a warning in the log.
 - **Routes** follow the URL Pattern API (`:id`, `*`, `{/:slug}?`). Route tables are static.
 
-## 14. Concurrency
+## 13. Concurrency
 
 **No async functions.** I/O goes through handles, and the runtime behind a handle decides whether waiting blocks a thread or yields to a scheduler, so the same libraries serve both modes. Concurrency comes from standard functions that return ordinary values, `parallel([…])` and `race([…])`, whose group owns timeouts and cancellation (**provisional**).
 
-## 15. Tests
+## 14. Tests
 
 ```sk8
 import @skate.test [describe, it, assertEqual];
@@ -319,7 +304,7 @@ A test calls `main` like the server does, with a `Request` it builds (`Request({
 
 A test builds what it needs: there's no test context handed to it. For a database, `Database.configure('sqlite::memory:')` gives each test a fresh, private one, and shared setup (the schema, a context for calling handlers) lives in ordinary helper functions.
 
-## 16. Tooling and diagnostics
+## 15. Tooling and diagnostics
 
 - `skate fmt` has no settings. `skate fix` applies only fixes that can't change what the code means (removing an unused import is one).
 - **`skate check` asks "is this valid Skate?"; `skate lint` asks "is it good Skate?"** It runs on a project with no errors and reports warnings about valid code that's probably wrong: unused imports, locals and private declarations; a pure call's value thrown away (`name.trim();`); `?? fail`, `?? continue` or `?? break` treating several kinds of failure alike; a `match` arm that can never match; changes to a loop's copy that are lost; `[ ]` on entries that can be `null`. Notices are hints, such as `${` in a template, which is valid text (`$19.99`) but often a JavaScript habit. The editors show both. There's no configuration file.

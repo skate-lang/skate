@@ -109,7 +109,10 @@ rather than oversight:
 - **Tests** and **Tooling and diagnostics** describe the tools, which
   their own crates test (`corpus/test`, `corpus/lint`). The one part a
   case can show is `// allow L0002: …`, which two cases use.
-- **Schemas and validation** and **Concurrency** describe features that
-  don't exist yet: there is no `ValidationError`, `validate`, `check`,
-  `parallel` or `race`, and a declared `@validate` hook is never called.
-  A case can only be written once they run.
+- **Concurrency** describes features that don't exist yet: there is no
+  `parallel` or `race`. A case can only be written once they run.
+  (*Schemas and validation* was in this list until the section was
+  removed: `@validate`, `@decode` and `@encode` were never checked, a
+  declared `@validate` hook was accepted and silently skipped, and a
+  validated type is built by an associated function returning a
+  `Result` instead.)
