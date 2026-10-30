@@ -98,9 +98,6 @@ const HOOKS: &[&str] = &[
     "@iterate",
     "@get",
     "@set",
-    "@encode",
-    "@decode",
-    "@validate",
 ];
 
 /// Reports a hook name that isn't one of the language's hooks (`@from`,
@@ -130,7 +127,7 @@ pub(super) fn check_hook_name(p: &mut Parser<'_>) {
             range.clone(),
             "unknown hook",
         )
-        .note("Hooks are the functions the language calls for you: `@add`, `@subtract`, `@multiply`, `@divide`, `@remainder`, `@negate` and `@compare` for operators, and `@toString`, `@iterate`, `@get`, `@set`, `@encode`, `@decode` and `@validate`.");
+        .note("Hooks are the functions the language calls for you: `@add`, `@subtract`, `@multiply`, `@divide`, `@remainder`, `@negate` and `@compare` for operators, and `@toString`, `@iterate`, `@get` and `@set`.");
         if matches!(hook.as_str(), "@equals" | "@eq" | "@equal") {
             error =
                 error.note("`==` compares values field by field and can't be changed by a hook.");

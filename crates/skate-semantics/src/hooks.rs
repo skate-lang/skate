@@ -403,7 +403,6 @@ fn own_hook_shape(
             }
             (ret != types.void).then(|| (format!("returns `{shown}`"), wanted))
         }
-        // `@encode`, `@decode` and `@validate` are checked with decoding.
         _ => None,
     }
 }
@@ -430,10 +429,9 @@ fn example(name: &str, ty: &str) -> String {
         "@set" => format!("(self: mutable {ty}, index: integer, item: …): void"),
         "@negate" => format!("(value: {ty}): {ty}"),
         "@compare" => format!("(left: {ty}, right: {ty}): 'less' | 'equal' | 'greater'"),
-        _ if BINARY.iter().any(|(n, _)| *n == name) => {
-            format!("(left: {ty}, right: {ty}): {ty}")
-        }
-        _ => format!("(self: {ty}): Result<{ty}, ValidationError>"),
+        // Every hook name is one of the above; the parser reports any
+        // other (E0164), so this shape is never shown.
+        _ => format!("(left: {ty}, right: {ty}): {ty}"),
     };
     format!("export constant {name} = {shape} => …;")
 }

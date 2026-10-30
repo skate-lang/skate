@@ -71,7 +71,8 @@ describe('signing', () => {
     });
     // A `DecodeError` is shared with database rows, where a mismatch is
     // the server's fault, so it isn't an `HttpError` and `errorResponse`
-    // answers 500. (A `ValidationError` with 422 is planned.)
+    // answers 500. Validation of a decoded value is the handler's own
+    // work, which is where the 422 above comes from.
     it('refuses JSON of the wrong shape as a server error', () => {
         assertEqual(post(memory(), '{"name": "Ada"}').status, 500);
     });
