@@ -1,0 +1,50 @@
+// feature: `Data` and `Json`: plain data encoded and decoded, and JSON whose shape isn't known
+// describes: "Special types"
+// expect: { decoded: '7/1/hi', encoded: '{"id":7,"note":null,"lines":[{"sku":"A-1","quantity":2}]}', refused: 'missing a field', walked: 'Ana/absent/no' }
+
+import @skate.json [InvalidJson, Json];
+import @skate.errors [DecodeError];
+
+type Line = { sku: string, quantity: integer };
+type Order = { id: integer, note: string | null, lines: Line[] };
+
+// A type whose parts are all plain data is `Data` without declaring it,
+// so it can be encoded. Records are written as objects, with their
+// fields in declared order.
+constant encoded = (order: Order): string => Json.encode(order);
+
+// Decoding is strict: field names match exactly, extra members are
+// ignored, and a missing field is an error unless the field allows
+// `null`.
+constant decoded = (text: string): string => match (Json.decode(Order, text)) {
+    order: Order => `{order.id}/{order.lines.length}/{order.note ?? 'none'}`,
+    DecodeError => 'missing a field',
+    // Text that isn't JSON at all is a different error, and `match` is
+    // exhaustive, so it needs an arm of its own.
+    InvalidJson => 'not JSON',
+};
+
+// `Json` is also a value, for JSON whose shape isn't known: it is taken
+// apart with `get` and `at`, which give `null` when the member or item
+// isn't there, and read with `asString` and the rest.
+constant walked = (text: string): string => {
+    constant event = Json.decode(Json, text) ?? panic('the text is valid JSON');
+    constant name = event.get('user')?.get('name')?.asString() ?? 'anonymous';
+    constant second = event.get('tags')?.at(1);
+    constant absent = event.get('missing')?.asString() ?? 'no';
+    return `{name}/{(second == null) ? 'absent' : 'there'}/{absent}`;
+};
+
+export constant main = (): {
+    encoded: string,
+    decoded: string,
+    refused: string,
+    walked: string,
+} => ({
+    encoded: encoded(Order({ id: 7, note: null, lines: [Line({ sku: 'A-1', quantity: 2 })] })),
+    // The extra member is ignored, and `note` is given as text.
+    decoded: decoded('{"id":7,"lines":[{"sku":"A-1","quantity":2}],"note":"hi","extra":true}'),
+    // `lines` is missing, and it doesn't allow `null`.
+    refused: decoded('{"id":7,"note":null}'),
+    walked: walked('{"user":{"name":"Ana","tags":["a",null]},"tags":["x"]}'),
+});

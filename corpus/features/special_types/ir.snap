@@ -1,0 +1,44 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`Data` and `Json`: plain data encoded and decoded, and JSON whose shape isn't known"
+---
+fn f106 encoded(order%0: Order): string {
+    return call f40(order%0)
+}
+
+fn f107 decoded(text%0: string): string {
+    return {
+        let matched%1: Result<Order, DecodeError | InvalidJson> = call f39(type Order, text%0)
+        if(test(matched%1 is Order), {
+            let order%2: Order = downcast(matched%1 to Order)
+            add(add(add(add(to_text(order%2.id#0), "/"), to_text(call f0(order%2.lines#2))), "/"), or_else(order%2.note#1, "none"))
+        }, if(test(matched%1 is DecodeError), "missing a field", if(test(matched%1 is InvalidJson), "not JSON", unreachable)))
+    }
+}
+
+fn f108 walked(text%0: string): string {
+    let event%2: Json = {
+        let result%1: Result<Json, DecodeError | InvalidJson> = call f39(type Json, text%0)
+        if(is_failure(result%1), panic("the text is valid JSON", cause: result%1), unwrap_ok(result%1))
+    }
+    let name%5: string = or_else({
+        let value%4: Json | null = {
+            let value%3: Json | null = call f41(event%2, "user")
+            if(test(value%3 is null), coerce(null to Json | null), call f41(downcast(value%3 to Json), "name"))
+        }
+        if(test(value%4 is null), coerce(null to string | null), call f43(downcast(value%4 to Json)))
+    }, "anonymous")
+    let second%7: Json | null = {
+        let value%6: Json | null = call f41(event%2, "tags")
+        if(test(value%6 is null), coerce(null to Json | null), call f42(downcast(value%6 to Json), 1: integer))
+    }
+    let absent%9: string = or_else({
+        let value%8: Json | null = call f41(event%2, "missing")
+        if(test(value%8 is null), coerce(null to string | null), call f43(downcast(value%8 to Json)))
+    }, "no")
+    return add(add(add(add(name%5, "/"), if(equal(second%7, null), "absent", "there")), "/"), absent%9)
+}
+
+fn f109 main(): { decoded: string, encoded: string, refused: string, walked: string } {
+    return record { call f107("{\"id\":7,\"lines\":[{\"sku\":\"A-1\",\"quantity\":2}],\"note\":\"hi\",\"extra\":true}"), call f106(Order { 7: integer, coerce(null to string | null), [Line { "A-1", 2: integer }]: Line[] }), call f107("{\"id\":7,\"note\":null}"), call f108("{\"user\":{\"name\":\"Ana\",\"tags\":[\"a\",null]},\"tags\":[\"x\"]}") }
+}

@@ -1,0 +1,155 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`Data` and `Json`: plain data encoded and decoded, and JSON whose shape isn't known"
+---
+fn f106 encoded (src/index.sk8) params=1 captures=0 frame=3
+    ; r0=order
+    0  Move r2, r0                          ; 14:58
+    1  Call r2, f40 Json.encode             ; 14:46
+    2  Move r1, r2
+    3  Return r1
+
+fn f107 decoded (src/index.sk8) params=1 captures=0 frame=27
+    ; r0=text r1=matched r2=order
+    0  LoadConst r4, type Order             ; 19:65
+    1  Move r5, r0                          ; 19:72
+    2  Call r4, f39 Json.decode             ; 19:53
+    3  Move r1, r4
+    4  IsFailure r7, r1                     ; 19:46
+    5  LoadBool r6, false
+    6  JumpIfTrue r7, -> 9
+    7  UnwrapOk r8, r1
+    8  IsTag r6, r8, Order
+    9  JumpIfFalse r6, -> 28
+   10  UnwrapOk r2, r1
+   11  GetField r13, r2, .id, #0            ; 20:23
+   12  ToText r12, r13, s64
+   13  LoadConst r14, "/"                   ; 20:21
+   14  ConcatStr r11, r12, r14
+   15  GetField r17, r2, .lines, #2         ; 20:34
+   16  Call r17, f0 length
+   17  Move r16, r17
+   18  ToText r15, r16, s64
+   19  ConcatStr r10, r11, r15              ; 20:21
+   20  LoadConst r18, "/"
+   21  ConcatStr r9, r10, r18
+   22  GetField r19, r2, .note, #1          ; 20:55
+   23  IsNull r20, r19
+   24  JumpIfFalse r20, -> 26
+   25  LoadConst r19, "none"                ; 20:69
+   26  ConcatStr r3, r9, r19                ; 20:21
+   27  Jump -> 45                           ; 19:46
+   28  IsFailure r22, r1
+   29  LoadBool r21, false
+   30  JumpIfFalse r22, -> 33
+   31  UnwrapFailure r23, r1
+   32  IsTag r21, r23, DecodeError
+   33  JumpIfFalse r21, -> 36
+   34  LoadConst r3, "missing a field"      ; 21:20
+   35  Jump -> 45                           ; 19:46
+   36  IsFailure r25, r1
+   37  LoadBool r24, false
+   38  JumpIfFalse r25, -> 41
+   39  UnwrapFailure r26, r1
+   40  IsTag r24, r26, InvalidJson
+   41  JumpIfFalse r24, -> 44
+   42  LoadConst r3, "not JSON"             ; 24:20
+   43  Jump -> 45                           ; 19:46
+   44  Unreachable
+   45  Return r3
+
+fn f108 walked (src/index.sk8) params=1 captures=0 frame=19
+    ; r0=text r1=result r2=event r3=value r4=value r5=name r6=value r7=second r8=value r9=absent
+    0  LoadConst r10, type Json             ; 31:34
+    1  Move r11, r0                         ; 31:40
+    2  Call r10, f39 Json.decode            ; 31:22
+    3  Move r1, r10
+    4  IsFailure r12, r1
+    5  JumpIfFalse r12, -> 9
+    6  LoadConst r13, "the text is valid JSON" ; 31:55
+    7  PanicWithCause r13, r1               ; 31:49
+    8  Jump -> 10                           ; 31:22
+    9  UnwrapOk r2, r1
+   10  Copy r10, r2                         ; 32:21
+   11  LoadConst r11, "user"                ; 32:31
+   12  Call r10, f41 get                    ; 32:21
+   13  Move r3, r10
+   14  IsNull r12, r3
+   15  JumpIfFalse r12, -> 18
+   16  LoadNull r4
+   17  Jump -> 22
+   18  Move r13, r3
+   19  LoadConst r14, "name"                ; 32:44
+   20  Call r13, f41 get                    ; 32:21
+   21  Move r4, r13
+   22  IsNull r15, r4
+   23  JumpIfFalse r15, -> 26
+   24  LoadNull r5
+   25  Jump -> 29
+   26  Move r16, r4
+   27  Call r16, f43 asString
+   28  Move r5, r16
+   29  IsNull r17, r5
+   30  JumpIfFalse r17, -> 32
+   31  LoadConst r5, "anonymous"            ; 32:67
+   32  Copy r10, r2                         ; 33:23
+   33  LoadConst r11, "tags"                ; 33:33
+   34  Call r10, f41 get                    ; 33:23
+   35  Move r6, r10
+   36  IsNull r12, r6
+   37  JumpIfFalse r12, -> 40
+   38  LoadNull r7
+   39  Jump -> 44
+   40  Move r13, r6
+   41  LoadInt r14, 1                       ; 33:45
+   42  Call r13, f42 at                     ; 33:23
+   43  Move r7, r13
+   44  Move r10, r2                         ; 34:23
+   45  LoadConst r11, "missing"             ; 34:33
+   46  Call r10, f41 get                    ; 34:23
+   47  Move r8, r10
+   48  IsNull r12, r8
+   49  JumpIfFalse r12, -> 52
+   50  LoadNull r9
+   51  Jump -> 55
+   52  Move r13, r8
+   53  Call r13, f43 asString
+   54  Move r9, r13
+   55  IsNull r14, r9
+   56  JumpIfFalse r14, -> 58
+   57  LoadConst r9, "no"                   ; 34:59
+   58  LoadConst r14, "/"                   ; 35:12
+   59  ConcatStr r13, r5, r14
+   60  LoadNull r17                         ; 35:32
+   61  Eq r16, r7, r17                      ; 35:22
+   62  JumpIfFalse r16, -> 65               ; 35:21
+   63  LoadConst r15, "absent"              ; 35:40
+   64  Jump -> 66                           ; 35:21
+   65  LoadConst r15, "there"               ; 35:51
+   66  ConcatStr r12, r13, r15              ; 35:12
+   67  LoadConst r18, "/"
+   68  ConcatStr r11, r12, r18
+   69  ConcatStr r10, r11, r9
+   70  Return r10
+
+fn f109 main (src/index.sk8) params=0 captures=0 frame=15
+    0  LoadConst r5, "{\"id\":7,\"lines\":[{\"sku\":\"A-1\",\"quantity\":2}],\"note\":\"hi\",\"extra\":true}" ; 46:22
+    1  Call r5, f107 decoded                ; 46:14
+    2  Move r1, r5
+    3  LoadInt r7, 7                        ; 44:34
+    4  LoadNull r8                          ; 44:43
+    5  LoadConst r11, "A-1"                 ; 44:69
+    6  LoadInt r12, 2                       ; 44:86
+    7  MakeRecord r10, Line, r11            ; 44:62
+    8  MakeArray r9, r10, 1                 ; 44:56
+    9  MakeRecord r6, Order, r7             ; 44:28
+   10  Call r6, f106 encoded                ; 44:14
+   11  Move r2, r6
+   12  LoadConst r13, "{\"id\":7,\"note\":null}" ; 48:22
+   13  Call r13, f107 decoded               ; 48:14
+   14  Move r3, r13
+   15  LoadConst r14, "{\"user\":{\"name\":\"Ana\",\"tags\":[\"a\",null]},\"tags\":[\"x\"]}" ; 49:20
+   16  Call r14, f108 walked                ; 49:13
+   17  Move r4, r14
+   18  MakeRecord r0, { decoded: string, encoded: string, refused: string, walked: string }, r1 ; 43:7
+   19  Return r0
