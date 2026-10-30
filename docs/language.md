@@ -117,14 +117,6 @@ export constant message = (self: NotFound): string => `not found: {self.id}`;
 
 A type can list `self` functions and hooks that its subtypes must provide: a member whose function type starts with `self` is such a requirement. Fields have no `constant` or `mutable` of their own: a field can change when the value is held in a `mutable` binding. A type that doesn't provide its own requirements is **abstract**: it has no literals, and a value of the type holds one of its subtypes. That covers what interfaces do elsewhere, with ordinary subtyping.
 
-### Constrained types (later)
-
-```sk8
-type Percent = integer where (value >= 0 && value <= 100);
-```
-
-A new nominal type over a primitive. The condition is ordinary Skate code, checked where values enter the type (`try Percent(x)`, decoding, literals); operations return the base type.
-
 ### Type tests
 
 - `is` tests a value against any member of its union, and **never changes a variable's type**. To work with the narrowed value, bind a new name: `if (user.displayName is name: string) { greet(name); }`. Bindings are allowed only in `if` and `while` conditions (and their `&&` chains); elsewhere, use a `match` expression. On a `Result`, `is` and `match` test the success and error types.
