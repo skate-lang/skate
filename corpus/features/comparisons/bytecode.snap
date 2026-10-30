@@ -1,0 +1,158 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`<`, `<=`, `>`, `>=` on every ordered type, and `== false` for negation"
+---
+fn f106 integers (src/index.sk8) params=2 captures=0 frame=19
+    ; r0=a r1=b
+    0  CmpS64 r9, r0, r1, <                 ; 7:59
+    1  ToText r8, r9, s64
+    2  LoadConst r10, "/"                   ; 7:57
+    3  ConcatStr r7, r8, r10
+    4  CmpS64 r12, r0, r1, <=               ; 7:67
+    5  ToText r11, r12, s64
+    6  ConcatStr r6, r7, r11                ; 7:57
+    7  LoadConst r13, "/"
+    8  ConcatStr r5, r6, r13
+    9  CmpS64 r15, r0, r1, >                ; 7:76
+   10  ToText r14, r15, s64
+   11  ConcatStr r4, r5, r14                ; 7:57
+   12  LoadConst r16, "/"
+   13  ConcatStr r3, r4, r16
+   14  CmpS64 r18, r0, r1, >=               ; 7:84
+   15  ToText r17, r18, s64
+   16  ConcatStr r2, r3, r17                ; 7:57
+   17  Return r2
+
+fn f107 floats (src/index.sk8) params=2 captures=0 frame=19
+    ; r0=a r1=b
+    0  CmpF64 r9, r0, r1, <                 ; 9:53
+    1  ToText r8, r9, s64
+    2  LoadConst r10, "/"                   ; 9:51
+    3  ConcatStr r7, r8, r10
+    4  CmpF64 r12, r0, r1, <=               ; 9:61
+    5  ToText r11, r12, s64
+    6  ConcatStr r6, r7, r11                ; 9:51
+    7  LoadConst r13, "/"
+    8  ConcatStr r5, r6, r13
+    9  CmpF64 r15, r0, r1, >                ; 9:70
+   10  ToText r14, r15, s64
+   11  ConcatStr r4, r5, r14                ; 9:51
+   12  LoadConst r16, "/"
+   13  ConcatStr r3, r4, r16
+   14  CmpF64 r18, r0, r1, >=               ; 9:78
+   15  ToText r17, r18, s64
+   16  ConcatStr r2, r3, r17                ; 9:51
+   17  Return r2
+
+fn f108 decimals (src/index.sk8) params=2 captures=0 frame=19
+    ; r0=a r1=b
+    0  CmpDec r9, r0, r1, <                 ; 11:59
+    1  ToText r8, r9, s64
+    2  LoadConst r10, "/"                   ; 11:57
+    3  ConcatStr r7, r8, r10
+    4  CmpDec r12, r0, r1, <=               ; 11:67
+    5  ToText r11, r12, s64
+    6  ConcatStr r6, r7, r11                ; 11:57
+    7  LoadConst r13, "/"
+    8  ConcatStr r5, r6, r13
+    9  CmpDec r15, r0, r1, >                ; 11:76
+   10  ToText r14, r15, s64
+   11  ConcatStr r4, r5, r14                ; 11:57
+   12  LoadConst r16, "/"
+   13  ConcatStr r3, r4, r16
+   14  CmpDec r18, r0, r1, >=               ; 11:84
+   15  ToText r17, r18, s64
+   16  ConcatStr r2, r3, r17                ; 11:57
+   17  Return r2
+
+fn f109 widths (src/index.sk8) params=2 captures=0 frame=19
+    ; r0=a r1=b
+    0  LtW r9, r0, r1, u8                   ; 13:47
+    1  ToText r8, r9, s64
+    2  LoadConst r10, "/"                   ; 13:45
+    3  ConcatStr r7, r8, r10
+    4  LeW r12, r0, r1, u8                  ; 13:55
+    5  ToText r11, r12, s64
+    6  ConcatStr r6, r7, r11                ; 13:45
+    7  LoadConst r13, "/"
+    8  ConcatStr r5, r6, r13
+    9  GtW r15, r0, r1, u8                  ; 13:64
+   10  ToText r14, r15, s64
+   11  ConcatStr r4, r5, r14                ; 13:45
+   12  LoadConst r16, "/"
+   13  ConcatStr r3, r4, r16
+   14  GeW r18, r0, r1, u8                  ; 13:72
+   15  ToText r17, r18, s64
+   16  ConcatStr r2, r3, r17                ; 13:45
+   17  Return r2
+
+fn f110 strings (src/index.sk8) params=2 captures=0 frame=19
+    ; r0=a r1=b
+    0  CmpStr r9, r0, r1, <                 ; 16:56
+    1  ToText r8, r9, s64
+    2  LoadConst r10, "/"                   ; 16:54
+    3  ConcatStr r7, r8, r10
+    4  CmpStr r12, r0, r1, <=               ; 16:64
+    5  ToText r11, r12, s64
+    6  ConcatStr r6, r7, r11                ; 16:54
+    7  LoadConst r13, "/"
+    8  ConcatStr r5, r6, r13
+    9  CmpStr r15, r0, r1, >                ; 16:73
+   10  ToText r14, r15, s64
+   11  ConcatStr r4, r5, r14                ; 16:54
+   12  LoadConst r16, "/"
+   13  ConcatStr r3, r4, r16
+   14  CmpStr r18, r0, r1, >=               ; 16:81
+   15  ToText r17, r18, s64
+   16  ConcatStr r2, r3, r17                ; 16:54
+   17  Return r2
+
+fn f111 negated (src/index.sk8) params=1 captures=0 frame=18
+    ; r0=flag
+    0  LoadBool r7, false                   ; 23:24
+    1  Eq r6, r0, r7                        ; 23:16
+    2  ToText r5, r6, s64
+    3  LoadConst r8, "/"                    ; 23:14
+    4  ConcatStr r4, r5, r8
+    5  LoadBool r12, false                  ; 23:41
+    6  Eq r11, r0, r12                      ; 23:33
+    7  LoadBool r13, false                  ; 23:51
+    8  Eq r10, r11, r13                     ; 23:32
+    9  ToText r9, r10, s64
+   10  ConcatStr r3, r4, r9                 ; 23:14
+   11  LoadConst r14, "/"
+   12  ConcatStr r2, r3, r14
+   13  LoadBool r17, false                  ; 23:67
+   14  Eq r16, r0, r17                      ; 23:59
+   15  JumpIfFalse r16, -> 17
+   16  LoadBool r16, true                   ; 23:76
+   17  ToText r15, r16, s64                 ; 23:59
+   18  ConcatStr r1, r2, r15                ; 23:14
+   19  Return r1
+
+fn f112 main (src/index.sk8) params=0 captures=0 frame=18
+    0  LoadConst r7, 10.50d                 ; 35:24
+    1  LoadConst r8, 0.25d                  ; 35:31
+    2  Call r7, f108 decimals               ; 35:15
+    3  Move r1, r7
+    4  LoadConst r9, 7.5                    ; 34:20
+    5  LoadConst r10, 2.0                   ; 34:25
+    6  Call r9, f107 floats                 ; 34:13
+    7  Move r2, r9
+    8  LoadInt r11, 2                       ; 33:24
+    9  LoadInt r12, 9                       ; 33:27
+   10  Call r11, f106 integers              ; 33:15
+   11  Move r3, r11
+   12  LoadBool r13, false                  ; 38:22
+   13  Call r13, f111 negated               ; 38:14
+   14  Move r4, r13
+   15  LoadConst r14, "apple"               ; 37:22
+   16  LoadConst r15, "banana"              ; 37:31
+   17  Call r14, f110 strings               ; 37:14
+   18  Move r5, r14
+   19  LoadInt r16, 200                     ; 36:20
+   20  LoadInt r17, 7                       ; 36:25
+   21  Call r16, f109 widths                ; 36:13
+   22  Move r6, r16
+   23  MakeRecord r0, { decimals: string, floats: string, integers: string, negated: string, strings: string, widths: string }, r1 ; 32:7
+   24  Return r0

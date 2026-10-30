@@ -25,24 +25,10 @@ features INDEX_EXPR -- no case indexes an array or a map
 features TEMPLATE_PLACEHOLDER -- no case uses an open placeholder (`{$name}`)
 
 # --- instructions nothing compiles to ----------------------------------
-# Found by this test on its first run. Each is implemented in the VM and
-# reachable from the compiler, but no project in any corpus produces it,
-# so nothing executes it.
-emit DivF64 -- no project divides floats
-emit RemF64 -- no project takes a float remainder
-emit NegF64 -- no project negates a float
-emit CmpF64 -- no project compares floats with `<`, `<=` or `>=`
-emit AddDec -- no project adds decimals
-emit SubDec -- no project subtracts decimals
-emit RemDec -- no project takes a decimal remainder
-emit NegDec -- no project negates a decimal
-emit CmpStr -- no project compares strings with `<`, `<=` or `>=`
-emit SubW -- no project subtracts at a declared width (`AddW` is reached)
-emit DivW -- no project divides at a declared width
-emit RemW -- no project takes a remainder at a declared width
-emit NegW -- no project negates at a declared width
-emit LtW -- no project compares with `<` at a declared width
-emit LeW -- no project compares with `<=` at a declared width
-emit GeW -- no project compares with `>=` at a declared width
-emit Not -- no project writes `== false`, which is what lowers to it
+# Both are implemented in the VM and both are dead: the compiler names
+# neither, anywhere, so no program can reach them. What to do with an
+# instruction nothing emits -- wire it up or take it out of the bytecode
+# -- is the owner's call, so they stay waived rather than being tested
+# through a form that doesn't produce them.
+emit Not -- the compiler emits it nowhere at all, so it is dead: `== false` lowers to `Eq` against a `false` constant, not to `Not`
 emit EqConst -- the compiler emits it nowhere at all, so it is dead: either wire up the comparison-against-a-constant it was meant for, or delete the instruction

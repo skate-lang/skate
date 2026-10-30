@@ -7,28 +7,12 @@ features: 64/75 node kinds
 parse: 75/75 node kinds
 run: 57/75 node kinds
 
-every corpus: 78/96 instructions
-run by a feature case: 33/96 instructions
+every corpus: 94/96 instructions
+run by a feature case: 62/96 instructions
 
-waived (29):
-  emit AddDec -- no project adds decimals
-  emit CmpF64 -- no project compares floats with `<`, `<=` or `>=`
-  emit CmpStr -- no project compares strings with `<`, `<=` or `>=`
-  emit DivF64 -- no project divides floats
-  emit DivW -- no project divides at a declared width
+waived (13):
   emit EqConst -- the compiler emits it nowhere at all, so it is dead: either wire up the comparison-against-a-constant it was meant for, or delete the instruction
-  emit GeW -- no project compares with `>=` at a declared width
-  emit LeW -- no project compares with `<=` at a declared width
-  emit LtW -- no project compares with `<` at a declared width
-  emit NegDec -- no project negates a decimal
-  emit NegF64 -- no project negates a float
-  emit NegW -- no project negates at a declared width
-  emit Not -- no project writes `== false`, which is what lowers to it
-  emit RemDec -- no project takes a decimal remainder
-  emit RemF64 -- no project takes a float remainder
-  emit RemW -- no project takes a remainder at a declared width
-  emit SubDec -- no project subtracts decimals
-  emit SubW -- no project subtracts at a declared width (`AddW` is reached)
+  emit Not -- the compiler emits it nowhere at all, so it is dead: `== false` lowers to `Eq` against a `false` constant, not to `Not`
   features ASSOC_PAT -- no case declares an associated function
   features ELSE_PAT -- no case uses an `else` arm
   features FUNCTION_TYPE -- no case declares a function-typed parameter

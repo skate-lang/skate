@@ -1,0 +1,39 @@
+// feature: `<`, `<=`, `>`, `>=` on every ordered type, and `== false` for negation
+// describes: "Operators"
+// expect: { decimals: 'false/false/true/true', floats: 'false/false/true/true', integers: 'true/true/false/false', negated: 'true/false/true', strings: 'true/true/false/false', widths: 'false/false/true/true' }
+
+// One function per ordered type: a comparison is a different
+// instruction for each, so each type needs its own.
+constant integers = (a: integer, b: integer): string => `{a < b}/{a <= b}/{a > b}/{a >= b}`;
+
+constant floats = (a: float, b: float): string => `{a < b}/{a <= b}/{a > b}/{a >= b}`;
+
+constant decimals = (a: decimal, b: decimal): string => `{a < b}/{a <= b}/{a > b}/{a >= b}`;
+
+constant widths = (a: u8, b: u8): string => `{a < b}/{a <= b}/{a > b}/{a >= b}`;
+
+// Strings compare by code point, so 'apple' comes before 'banana'.
+constant strings = (a: string, b: string): string => `{a < b}/{a <= b}/{a > b}/{a >= b}`;
+
+// There is no `!`: `x == false` is how a boolean is negated, and it
+// composes, so `(x == false) == false` is `x` again. `==` binds tighter
+// than `&&`, so the last one is `(flag == false) && true`.
+constant negated = (
+    flag: boolean,
+): string => `{flag == false}/{(flag == false) == false}/{flag == false && true}`;
+
+export constant main = (): {
+    integers: string,
+    floats: string,
+    decimals: string,
+    widths: string,
+    strings: string,
+    negated: string,
+} => ({
+    integers: integers(2, 9),
+    floats: floats(7.5, 2.0),
+    decimals: decimals(10.50, 0.25),
+    widths: widths(200, 7),
+    strings: strings('apple', 'banana'),
+    negated: negated(false),
+});

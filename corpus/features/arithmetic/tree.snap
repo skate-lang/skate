@@ -1,0 +1,679 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`+`, `-`, `*`, `/`, `%` and negation on each kind of number"
+---
+SOURCE_FILE@0..1656
+  COMMENT@0..71 "// feature: `+`, `-`, `*`, `/`, `%` and negation on each kind of number"
+  WHITESPACE@71..72 "\n"
+  COMMENT@72..110 "// describes: \"Primitives and numbers\""
+  WHITESPACE@110..111 "\n"
+  COMMENT@111..268 "// expect: { decimals: '10.75/10.25/2.6250/42/0.00/-10.50', floats: '9.5/5.5/15/3.75/1.5/-7.5', integers: '22/12/85/3.4/2/-17', widths: '32/16/192/3/0/-24' }"
+  WHITESPACE@268..270 "\n\n"
+  BINDING_DECL@270..620
+    COMMENT@270..339 "// Every operand is a parameter, so each operation is done at runtime"
+    WHITESPACE@339..340 "\n"
+    COMMENT@340..380 "// rather than written out as a literal."
+    WHITESPACE@380..381 "\n"
+    COMMENT@381..383 "//"
+    WHITESPACE@383..384 "\n"
+    COMMENT@384..449 "// `7 / 2` is `3.5`: dividing whole numbers gives a `decimal`, so"
+    WHITESPACE@449..450 "\n"
+    COMMENT@450..505 "// `17 / 5` is exactly `3.4` and never a truncated `3`."
+    WHITESPACE@505..506 "\n"
+    CONSTANT_KW@506..514 "constant"
+    WHITESPACE@514..515 " "
+    IDENT_PAT@515..523
+      NAME@515..523
+        IDENT@515..523 "integers"
+    WHITESPACE@523..524 " "
+    EQ@524..525 "="
+    WHITESPACE@525..526 " "
+    LAMBDA_EXPR@526..619
+      PARAM_LIST@526..561
+        L_PAREN@526..527 "("
+        WHITESPACE@527..532 "\n    "
+        PARAM@532..542
+          IDENT_PAT@532..533
+            NAME@532..533
+              IDENT@532..533 "a"
+          TYPE_ANNOTATION@533..542
+            COLON@533..534 ":"
+            WHITESPACE@534..535 " "
+            PATH_TYPE@535..542
+              NAME_REF@535..542
+                IDENT@535..542 "integer"
+        COMMA@542..543 ","
+        WHITESPACE@543..548 "\n    "
+        PARAM@548..558
+          IDENT_PAT@548..549
+            NAME@548..549
+              IDENT@548..549 "b"
+          TYPE_ANNOTATION@549..558
+            COLON@549..550 ":"
+            WHITESPACE@550..551 " "
+            PATH_TYPE@551..558
+              NAME_REF@551..558
+                IDENT@551..558 "integer"
+        COMMA@558..559 ","
+        WHITESPACE@559..560 "\n"
+        R_PAREN@560..561 ")"
+      RET_TYPE@561..569
+        COLON@561..562 ":"
+        WHITESPACE@562..563 " "
+        PATH_TYPE@563..569
+          NAME_REF@563..569
+            IDENT@563..569 "string"
+      WHITESPACE@569..570 " "
+      FAT_ARROW@570..572 "=>"
+      WHITESPACE@572..573 " "
+      TEMPLATE_LITERAL@573..619
+        TEMPLATE_START@573..574 "`"
+        TEMPLATE_HOLE@574..581
+          HOLE_START@574..575 "{"
+          BIN_EXPR@575..580
+            NAME_REF@575..576
+              IDENT@575..576 "a"
+            WHITESPACE@576..577 " "
+            PLUS@577..578 "+"
+            WHITESPACE@578..579 " "
+            NAME_REF@579..580
+              IDENT@579..580 "b"
+          HOLE_END@580..581 "}"
+        TEMPLATE_FRAGMENT@581..582
+          TEMPLATE_TEXT@581..582 "/"
+        TEMPLATE_HOLE@582..589
+          HOLE_START@582..583 "{"
+          BIN_EXPR@583..588
+            NAME_REF@583..584
+              IDENT@583..584 "a"
+            WHITESPACE@584..585 " "
+            MINUS@585..586 "-"
+            WHITESPACE@586..587 " "
+            NAME_REF@587..588
+              IDENT@587..588 "b"
+          HOLE_END@588..589 "}"
+        TEMPLATE_FRAGMENT@589..590
+          TEMPLATE_TEXT@589..590 "/"
+        TEMPLATE_HOLE@590..597
+          HOLE_START@590..591 "{"
+          BIN_EXPR@591..596
+            NAME_REF@591..592
+              IDENT@591..592 "a"
+            WHITESPACE@592..593 " "
+            STAR@593..594 "*"
+            WHITESPACE@594..595 " "
+            NAME_REF@595..596
+              IDENT@595..596 "b"
+          HOLE_END@596..597 "}"
+        TEMPLATE_FRAGMENT@597..598
+          TEMPLATE_TEXT@597..598 "/"
+        TEMPLATE_HOLE@598..605
+          HOLE_START@598..599 "{"
+          BIN_EXPR@599..604
+            NAME_REF@599..600
+              IDENT@599..600 "a"
+            WHITESPACE@600..601 " "
+            SLASH@601..602 "/"
+            WHITESPACE@602..603 " "
+            NAME_REF@603..604
+              IDENT@603..604 "b"
+          HOLE_END@604..605 "}"
+        TEMPLATE_FRAGMENT@605..606
+          TEMPLATE_TEXT@605..606 "/"
+        TEMPLATE_HOLE@606..613
+          HOLE_START@606..607 "{"
+          BIN_EXPR@607..612
+            NAME_REF@607..608
+              IDENT@607..608 "a"
+            WHITESPACE@608..609 " "
+            PERCENT@609..610 "%"
+            WHITESPACE@610..611 " "
+            NAME_REF@611..612
+              IDENT@611..612 "b"
+          HOLE_END@612..613 "}"
+        TEMPLATE_FRAGMENT@613..614
+          TEMPLATE_TEXT@613..614 "/"
+        TEMPLATE_HOLE@614..618
+          HOLE_START@614..615 "{"
+          PREFIX_EXPR@615..617
+            MINUS@615..616 "-"
+            NAME_REF@616..617
+              IDENT@616..617 "a"
+          HOLE_END@617..618 "}"
+        TEMPLATE_END@618..619 "`"
+    SEMICOLON@619..620 ";"
+  WHITESPACE@620..622 "\n\n"
+  BINDING_DECL@622..858
+    COMMENT@622..689 "// A literal takes the type the context expects, so `7.5` here is a"
+    WHITESPACE@689..690 "\n"
+    COMMENT@690..760 "// `float` rather than the `decimal` a fractional literal defaults to."
+    WHITESPACE@760..761 "\n"
+    CONSTANT_KW@761..769 "constant"
+    WHITESPACE@769..770 " "
+    IDENT_PAT@770..776
+      NAME@770..776
+        IDENT@770..776 "floats"
+    WHITESPACE@776..777 " "
+    EQ@777..778 "="
+    WHITESPACE@778..779 " "
+    LAMBDA_EXPR@779..857
+      PARAM_LIST@779..799
+        L_PAREN@779..780 "("
+        PARAM@780..788
+          IDENT_PAT@780..781
+            NAME@780..781
+              IDENT@780..781 "a"
+          TYPE_ANNOTATION@781..788
+            COLON@781..782 ":"
+            WHITESPACE@782..783 " "
+            PATH_TYPE@783..788
+              NAME_REF@783..788
+                IDENT@783..788 "float"
+        COMMA@788..789 ","
+        WHITESPACE@789..790 " "
+        PARAM@790..798
+          IDENT_PAT@790..791
+            NAME@790..791
+              IDENT@790..791 "b"
+          TYPE_ANNOTATION@791..798
+            COLON@791..792 ":"
+            WHITESPACE@792..793 " "
+            PATH_TYPE@793..798
+              NAME_REF@793..798
+                IDENT@793..798 "float"
+        R_PAREN@798..799 ")"
+      RET_TYPE@799..807
+        COLON@799..800 ":"
+        WHITESPACE@800..801 " "
+        PATH_TYPE@801..807
+          NAME_REF@801..807
+            IDENT@801..807 "string"
+      WHITESPACE@807..808 " "
+      FAT_ARROW@808..810 "=>"
+      WHITESPACE@810..811 " "
+      TEMPLATE_LITERAL@811..857
+        TEMPLATE_START@811..812 "`"
+        TEMPLATE_HOLE@812..819
+          HOLE_START@812..813 "{"
+          BIN_EXPR@813..818
+            NAME_REF@813..814
+              IDENT@813..814 "a"
+            WHITESPACE@814..815 " "
+            PLUS@815..816 "+"
+            WHITESPACE@816..817 " "
+            NAME_REF@817..818
+              IDENT@817..818 "b"
+          HOLE_END@818..819 "}"
+        TEMPLATE_FRAGMENT@819..820
+          TEMPLATE_TEXT@819..820 "/"
+        TEMPLATE_HOLE@820..827
+          HOLE_START@820..821 "{"
+          BIN_EXPR@821..826
+            NAME_REF@821..822
+              IDENT@821..822 "a"
+            WHITESPACE@822..823 " "
+            MINUS@823..824 "-"
+            WHITESPACE@824..825 " "
+            NAME_REF@825..826
+              IDENT@825..826 "b"
+          HOLE_END@826..827 "}"
+        TEMPLATE_FRAGMENT@827..828
+          TEMPLATE_TEXT@827..828 "/"
+        TEMPLATE_HOLE@828..835
+          HOLE_START@828..829 "{"
+          BIN_EXPR@829..834
+            NAME_REF@829..830
+              IDENT@829..830 "a"
+            WHITESPACE@830..831 " "
+            STAR@831..832 "*"
+            WHITESPACE@832..833 " "
+            NAME_REF@833..834
+              IDENT@833..834 "b"
+          HOLE_END@834..835 "}"
+        TEMPLATE_FRAGMENT@835..836
+          TEMPLATE_TEXT@835..836 "/"
+        TEMPLATE_HOLE@836..843
+          HOLE_START@836..837 "{"
+          BIN_EXPR@837..842
+            NAME_REF@837..838
+              IDENT@837..838 "a"
+            WHITESPACE@838..839 " "
+            SLASH@839..840 "/"
+            WHITESPACE@840..841 " "
+            NAME_REF@841..842
+              IDENT@841..842 "b"
+          HOLE_END@842..843 "}"
+        TEMPLATE_FRAGMENT@843..844
+          TEMPLATE_TEXT@843..844 "/"
+        TEMPLATE_HOLE@844..851
+          HOLE_START@844..845 "{"
+          BIN_EXPR@845..850
+            NAME_REF@845..846
+              IDENT@845..846 "a"
+            WHITESPACE@846..847 " "
+            PERCENT@847..848 "%"
+            WHITESPACE@848..849 " "
+            NAME_REF@849..850
+              IDENT@849..850 "b"
+          HOLE_END@850..851 "}"
+        TEMPLATE_FRAGMENT@851..852
+          TEMPLATE_TEXT@851..852 "/"
+        TEMPLATE_HOLE@852..856
+          HOLE_START@852..853 "{"
+          PREFIX_EXPR@853..855
+            MINUS@853..854 "-"
+            NAME_REF@854..855
+              IDENT@854..855 "a"
+          HOLE_END@855..856 "}"
+        TEMPLATE_END@856..857 "`"
+    SEMICOLON@857..858 ";"
+  WHITESPACE@858..860 "\n\n"
+  BINDING_DECL@860..1107
+    COMMENT@860..929 "// A `decimal` keeps its places: two places times two places is four,"
+    WHITESPACE@929..930 "\n"
+    COMMENT@930..992 "// and a remainder keeps the places of the value it came from."
+    WHITESPACE@992..993 "\n"
+    CONSTANT_KW@993..1001 "constant"
+    WHITESPACE@1001..1002 " "
+    IDENT_PAT@1002..1010
+      NAME@1002..1010
+        IDENT@1002..1010 "decimals"
+    WHITESPACE@1010..1011 " "
+    EQ@1011..1012 "="
+    WHITESPACE@1012..1013 " "
+    LAMBDA_EXPR@1013..1106
+      PARAM_LIST@1013..1048
+        L_PAREN@1013..1014 "("
+        WHITESPACE@1014..1019 "\n    "
+        PARAM@1019..1029
+          IDENT_PAT@1019..1020
+            NAME@1019..1020
+              IDENT@1019..1020 "a"
+          TYPE_ANNOTATION@1020..1029
+            COLON@1020..1021 ":"
+            WHITESPACE@1021..1022 " "
+            PATH_TYPE@1022..1029
+              NAME_REF@1022..1029
+                IDENT@1022..1029 "decimal"
+        COMMA@1029..1030 ","
+        WHITESPACE@1030..1035 "\n    "
+        PARAM@1035..1045
+          IDENT_PAT@1035..1036
+            NAME@1035..1036
+              IDENT@1035..1036 "b"
+          TYPE_ANNOTATION@1036..1045
+            COLON@1036..1037 ":"
+            WHITESPACE@1037..1038 " "
+            PATH_TYPE@1038..1045
+              NAME_REF@1038..1045
+                IDENT@1038..1045 "decimal"
+        COMMA@1045..1046 ","
+        WHITESPACE@1046..1047 "\n"
+        R_PAREN@1047..1048 ")"
+      RET_TYPE@1048..1056
+        COLON@1048..1049 ":"
+        WHITESPACE@1049..1050 " "
+        PATH_TYPE@1050..1056
+          NAME_REF@1050..1056
+            IDENT@1050..1056 "string"
+      WHITESPACE@1056..1057 " "
+      FAT_ARROW@1057..1059 "=>"
+      WHITESPACE@1059..1060 " "
+      TEMPLATE_LITERAL@1060..1106
+        TEMPLATE_START@1060..1061 "`"
+        TEMPLATE_HOLE@1061..1068
+          HOLE_START@1061..1062 "{"
+          BIN_EXPR@1062..1067
+            NAME_REF@1062..1063
+              IDENT@1062..1063 "a"
+            WHITESPACE@1063..1064 " "
+            PLUS@1064..1065 "+"
+            WHITESPACE@1065..1066 " "
+            NAME_REF@1066..1067
+              IDENT@1066..1067 "b"
+          HOLE_END@1067..1068 "}"
+        TEMPLATE_FRAGMENT@1068..1069
+          TEMPLATE_TEXT@1068..1069 "/"
+        TEMPLATE_HOLE@1069..1076
+          HOLE_START@1069..1070 "{"
+          BIN_EXPR@1070..1075
+            NAME_REF@1070..1071
+              IDENT@1070..1071 "a"
+            WHITESPACE@1071..1072 " "
+            MINUS@1072..1073 "-"
+            WHITESPACE@1073..1074 " "
+            NAME_REF@1074..1075
+              IDENT@1074..1075 "b"
+          HOLE_END@1075..1076 "}"
+        TEMPLATE_FRAGMENT@1076..1077
+          TEMPLATE_TEXT@1076..1077 "/"
+        TEMPLATE_HOLE@1077..1084
+          HOLE_START@1077..1078 "{"
+          BIN_EXPR@1078..1083
+            NAME_REF@1078..1079
+              IDENT@1078..1079 "a"
+            WHITESPACE@1079..1080 " "
+            STAR@1080..1081 "*"
+            WHITESPACE@1081..1082 " "
+            NAME_REF@1082..1083
+              IDENT@1082..1083 "b"
+          HOLE_END@1083..1084 "}"
+        TEMPLATE_FRAGMENT@1084..1085
+          TEMPLATE_TEXT@1084..1085 "/"
+        TEMPLATE_HOLE@1085..1092
+          HOLE_START@1085..1086 "{"
+          BIN_EXPR@1086..1091
+            NAME_REF@1086..1087
+              IDENT@1086..1087 "a"
+            WHITESPACE@1087..1088 " "
+            SLASH@1088..1089 "/"
+            WHITESPACE@1089..1090 " "
+            NAME_REF@1090..1091
+              IDENT@1090..1091 "b"
+          HOLE_END@1091..1092 "}"
+        TEMPLATE_FRAGMENT@1092..1093
+          TEMPLATE_TEXT@1092..1093 "/"
+        TEMPLATE_HOLE@1093..1100
+          HOLE_START@1093..1094 "{"
+          BIN_EXPR@1094..1099
+            NAME_REF@1094..1095
+              IDENT@1094..1095 "a"
+            WHITESPACE@1095..1096 " "
+            PERCENT@1096..1097 "%"
+            WHITESPACE@1097..1098 " "
+            NAME_REF@1098..1099
+              IDENT@1098..1099 "b"
+          HOLE_END@1099..1100 "}"
+        TEMPLATE_FRAGMENT@1100..1101
+          TEMPLATE_TEXT@1100..1101 "/"
+        TEMPLATE_HOLE@1101..1105
+          HOLE_START@1101..1102 "{"
+          PREFIX_EXPR@1102..1104
+            MINUS@1102..1103 "-"
+            NAME_REF@1103..1104
+              IDENT@1103..1104 "a"
+          HOLE_END@1104..1105 "}"
+        TEMPLATE_END@1105..1106 "`"
+    SEMICOLON@1106..1107 ";"
+  WHITESPACE@1107..1109 "\n\n"
+  BINDING_DECL@1109..1404
+    COMMENT@1109..1179 "// The same operators at a declared width, which the compiler emits as"
+    WHITESPACE@1179..1180 "\n"
+    COMMENT@1180..1252 "// its own set of instructions. The width is signed so that negation has"
+    WHITESPACE@1252..1253 "\n"
+    COMMENT@1253..1310 "// a value to give: `-x` on a `u8` would be out of range."
+    WHITESPACE@1310..1311 "\n"
+    CONSTANT_KW@1311..1319 "constant"
+    WHITESPACE@1319..1320 " "
+    IDENT_PAT@1320..1326
+      NAME@1320..1326
+        IDENT@1320..1326 "widths"
+    WHITESPACE@1326..1327 " "
+    EQ@1327..1328 "="
+    WHITESPACE@1328..1329 " "
+    LAMBDA_EXPR@1329..1403
+      PARAM_LIST@1329..1345
+        L_PAREN@1329..1330 "("
+        PARAM@1330..1336
+          IDENT_PAT@1330..1331
+            NAME@1330..1331
+              IDENT@1330..1331 "a"
+          TYPE_ANNOTATION@1331..1336
+            COLON@1331..1332 ":"
+            WHITESPACE@1332..1333 " "
+            PATH_TYPE@1333..1336
+              NAME_REF@1333..1336
+                IDENT@1333..1336 "s16"
+        COMMA@1336..1337 ","
+        WHITESPACE@1337..1338 " "
+        PARAM@1338..1344
+          IDENT_PAT@1338..1339
+            NAME@1338..1339
+              IDENT@1338..1339 "b"
+          TYPE_ANNOTATION@1339..1344
+            COLON@1339..1340 ":"
+            WHITESPACE@1340..1341 " "
+            PATH_TYPE@1341..1344
+              NAME_REF@1341..1344
+                IDENT@1341..1344 "s16"
+        R_PAREN@1344..1345 ")"
+      RET_TYPE@1345..1353
+        COLON@1345..1346 ":"
+        WHITESPACE@1346..1347 " "
+        PATH_TYPE@1347..1353
+          NAME_REF@1347..1353
+            IDENT@1347..1353 "string"
+      WHITESPACE@1353..1354 " "
+      FAT_ARROW@1354..1356 "=>"
+      WHITESPACE@1356..1357 " "
+      TEMPLATE_LITERAL@1357..1403
+        TEMPLATE_START@1357..1358 "`"
+        TEMPLATE_HOLE@1358..1365
+          HOLE_START@1358..1359 "{"
+          BIN_EXPR@1359..1364
+            NAME_REF@1359..1360
+              IDENT@1359..1360 "a"
+            WHITESPACE@1360..1361 " "
+            PLUS@1361..1362 "+"
+            WHITESPACE@1362..1363 " "
+            NAME_REF@1363..1364
+              IDENT@1363..1364 "b"
+          HOLE_END@1364..1365 "}"
+        TEMPLATE_FRAGMENT@1365..1366
+          TEMPLATE_TEXT@1365..1366 "/"
+        TEMPLATE_HOLE@1366..1373
+          HOLE_START@1366..1367 "{"
+          BIN_EXPR@1367..1372
+            NAME_REF@1367..1368
+              IDENT@1367..1368 "a"
+            WHITESPACE@1368..1369 " "
+            MINUS@1369..1370 "-"
+            WHITESPACE@1370..1371 " "
+            NAME_REF@1371..1372
+              IDENT@1371..1372 "b"
+          HOLE_END@1372..1373 "}"
+        TEMPLATE_FRAGMENT@1373..1374
+          TEMPLATE_TEXT@1373..1374 "/"
+        TEMPLATE_HOLE@1374..1381
+          HOLE_START@1374..1375 "{"
+          BIN_EXPR@1375..1380
+            NAME_REF@1375..1376
+              IDENT@1375..1376 "a"
+            WHITESPACE@1376..1377 " "
+            STAR@1377..1378 "*"
+            WHITESPACE@1378..1379 " "
+            NAME_REF@1379..1380
+              IDENT@1379..1380 "b"
+          HOLE_END@1380..1381 "}"
+        TEMPLATE_FRAGMENT@1381..1382
+          TEMPLATE_TEXT@1381..1382 "/"
+        TEMPLATE_HOLE@1382..1389
+          HOLE_START@1382..1383 "{"
+          BIN_EXPR@1383..1388
+            NAME_REF@1383..1384
+              IDENT@1383..1384 "a"
+            WHITESPACE@1384..1385 " "
+            SLASH@1385..1386 "/"
+            WHITESPACE@1386..1387 " "
+            NAME_REF@1387..1388
+              IDENT@1387..1388 "b"
+          HOLE_END@1388..1389 "}"
+        TEMPLATE_FRAGMENT@1389..1390
+          TEMPLATE_TEXT@1389..1390 "/"
+        TEMPLATE_HOLE@1390..1397
+          HOLE_START@1390..1391 "{"
+          BIN_EXPR@1391..1396
+            NAME_REF@1391..1392
+              IDENT@1391..1392 "a"
+            WHITESPACE@1392..1393 " "
+            PERCENT@1393..1394 "%"
+            WHITESPACE@1394..1395 " "
+            NAME_REF@1395..1396
+              IDENT@1395..1396 "b"
+          HOLE_END@1396..1397 "}"
+        TEMPLATE_FRAGMENT@1397..1398
+          TEMPLATE_TEXT@1397..1398 "/"
+        TEMPLATE_HOLE@1398..1402
+          HOLE_START@1398..1399 "{"
+          PREFIX_EXPR@1399..1401
+            MINUS@1399..1400 "-"
+            NAME_REF@1400..1401
+              IDENT@1400..1401 "a"
+          HOLE_END@1401..1402 "}"
+        TEMPLATE_END@1402..1403 "`"
+    SEMICOLON@1403..1404 ";"
+  WHITESPACE@1404..1406 "\n\n"
+  BINDING_DECL@1406..1655
+    EXPORT_KW@1406..1412 "export"
+    WHITESPACE@1412..1413 " "
+    CONSTANT_KW@1413..1421 "constant"
+    WHITESPACE@1421..1422 " "
+    IDENT_PAT@1422..1426
+      NAME@1422..1426
+        IDENT@1422..1426 "main"
+    WHITESPACE@1426..1427 " "
+    EQ@1427..1428 "="
+    WHITESPACE@1428..1429 " "
+    LAMBDA_EXPR@1429..1654
+      PARAM_LIST@1429..1431
+        L_PAREN@1429..1430 "("
+        R_PAREN@1430..1431 ")"
+      RET_TYPE@1431..1520
+        COLON@1431..1432 ":"
+        WHITESPACE@1432..1433 " "
+        RECORD_TYPE@1433..1520
+          L_CURLY@1433..1434 "{"
+          WHITESPACE@1434..1439 "\n    "
+          RECORD_TYPE_FIELD@1439..1455
+            NAME@1439..1447
+              IDENT@1439..1447 "integers"
+            TYPE_ANNOTATION@1447..1455
+              COLON@1447..1448 ":"
+              WHITESPACE@1448..1449 " "
+              PATH_TYPE@1449..1455
+                NAME_REF@1449..1455
+                  IDENT@1449..1455 "string"
+          COMMA@1455..1456 ","
+          WHITESPACE@1456..1461 "\n    "
+          RECORD_TYPE_FIELD@1461..1475
+            NAME@1461..1467
+              IDENT@1461..1467 "floats"
+            TYPE_ANNOTATION@1467..1475
+              COLON@1467..1468 ":"
+              WHITESPACE@1468..1469 " "
+              PATH_TYPE@1469..1475
+                NAME_REF@1469..1475
+                  IDENT@1469..1475 "string"
+          COMMA@1475..1476 ","
+          WHITESPACE@1476..1481 "\n    "
+          RECORD_TYPE_FIELD@1481..1497
+            NAME@1481..1489
+              IDENT@1481..1489 "decimals"
+            TYPE_ANNOTATION@1489..1497
+              COLON@1489..1490 ":"
+              WHITESPACE@1490..1491 " "
+              PATH_TYPE@1491..1497
+                NAME_REF@1491..1497
+                  IDENT@1491..1497 "string"
+          COMMA@1497..1498 ","
+          WHITESPACE@1498..1503 "\n    "
+          RECORD_TYPE_FIELD@1503..1517
+            NAME@1503..1509
+              IDENT@1503..1509 "widths"
+            TYPE_ANNOTATION@1509..1517
+              COLON@1509..1510 ":"
+              WHITESPACE@1510..1511 " "
+              PATH_TYPE@1511..1517
+                NAME_REF@1511..1517
+                  IDENT@1511..1517 "string"
+          COMMA@1517..1518 ","
+          WHITESPACE@1518..1519 "\n"
+          R_CURLY@1519..1520 "}"
+      WHITESPACE@1520..1521 " "
+      FAT_ARROW@1521..1523 "=>"
+      WHITESPACE@1523..1524 " "
+      PAREN_EXPR@1524..1654
+        L_PAREN@1524..1525 "("
+        OBJECT_EXPR@1525..1653
+          L_CURLY@1525..1526 "{"
+          WHITESPACE@1526..1531 "\n    "
+          OBJECT_FIELD@1531..1556
+            NAME_REF@1531..1539
+              IDENT@1531..1539 "integers"
+            COLON@1539..1540 ":"
+            WHITESPACE@1540..1541 " "
+            CALL_EXPR@1541..1556
+              NAME_REF@1541..1549
+                IDENT@1541..1549 "integers"
+              ARG_LIST@1549..1556
+                L_PAREN@1549..1550 "("
+                LITERAL@1550..1552
+                  INT_NUMBER@1550..1552 "17"
+                COMMA@1552..1553 ","
+                WHITESPACE@1553..1554 " "
+                LITERAL@1554..1555
+                  INT_NUMBER@1554..1555 "5"
+                R_PAREN@1555..1556 ")"
+          COMMA@1556..1557 ","
+          WHITESPACE@1557..1562 "\n    "
+          OBJECT_FIELD@1562..1586
+            NAME_REF@1562..1568
+              IDENT@1562..1568 "floats"
+            COLON@1568..1569 ":"
+            WHITESPACE@1569..1570 " "
+            CALL_EXPR@1570..1586
+              NAME_REF@1570..1576
+                IDENT@1570..1576 "floats"
+              ARG_LIST@1576..1586
+                L_PAREN@1576..1577 "("
+                LITERAL@1577..1580
+                  FRACTION_NUMBER@1577..1580 "7.5"
+                COMMA@1580..1581 ","
+                WHITESPACE@1581..1582 " "
+                LITERAL@1582..1585
+                  FRACTION_NUMBER@1582..1585 "2.0"
+                R_PAREN@1585..1586 ")"
+          COMMA@1586..1587 ","
+          WHITESPACE@1587..1592 "\n    "
+          OBJECT_FIELD@1592..1623
+            NAME_REF@1592..1600
+              IDENT@1592..1600 "decimals"
+            COLON@1600..1601 ":"
+            WHITESPACE@1601..1602 " "
+            CALL_EXPR@1602..1623
+              NAME_REF@1602..1610
+                IDENT@1602..1610 "decimals"
+              ARG_LIST@1610..1623
+                L_PAREN@1610..1611 "("
+                LITERAL@1611..1616
+                  FRACTION_NUMBER@1611..1616 "10.50"
+                COMMA@1616..1617 ","
+                WHITESPACE@1617..1618 " "
+                LITERAL@1618..1622
+                  FRACTION_NUMBER@1618..1622 "0.25"
+                R_PAREN@1622..1623 ")"
+          COMMA@1623..1624 ","
+          WHITESPACE@1624..1629 "\n    "
+          OBJECT_FIELD@1629..1650
+            NAME_REF@1629..1635
+              IDENT@1629..1635 "widths"
+            COLON@1635..1636 ":"
+            WHITESPACE@1636..1637 " "
+            CALL_EXPR@1637..1650
+              NAME_REF@1637..1643
+                IDENT@1637..1643 "widths"
+              ARG_LIST@1643..1650
+                L_PAREN@1643..1644 "("
+                LITERAL@1644..1646
+                  INT_NUMBER@1644..1646 "24"
+                COMMA@1646..1647 ","
+                WHITESPACE@1647..1648 " "
+                LITERAL@1648..1649
+                  INT_NUMBER@1648..1649 "8"
+                R_PAREN@1649..1650 ")"
+          COMMA@1650..1651 ","
+          WHITESPACE@1651..1652 "\n"
+          R_CURLY@1652..1653 "}"
+        R_PAREN@1653..1654 ")"
+    SEMICOLON@1654..1655 ";"
+  WHITESPACE@1655..1656 "\n"

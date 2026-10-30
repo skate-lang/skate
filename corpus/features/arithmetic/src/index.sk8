@@ -1,0 +1,41 @@
+// feature: `+`, `-`, `*`, `/`, `%` and negation on each kind of number
+// describes: "Primitives and numbers"
+// expect: { decimals: '10.75/10.25/2.6250/42/0.00/-10.50', floats: '9.5/5.5/15/3.75/1.5/-7.5', integers: '22/12/85/3.4/2/-17', widths: '32/16/192/3/0/-24' }
+
+// Every operand is a parameter, so each operation is done at runtime
+// rather than written out as a literal.
+//
+// `7 / 2` is `3.5`: dividing whole numbers gives a `decimal`, so
+// `17 / 5` is exactly `3.4` and never a truncated `3`.
+constant integers = (
+    a: integer,
+    b: integer,
+): string => `{a + b}/{a - b}/{a * b}/{a / b}/{a % b}/{-a}`;
+
+// A literal takes the type the context expects, so `7.5` here is a
+// `float` rather than the `decimal` a fractional literal defaults to.
+constant floats = (a: float, b: float): string => `{a + b}/{a - b}/{a * b}/{a / b}/{a % b}/{-a}`;
+
+// A `decimal` keeps its places: two places times two places is four,
+// and a remainder keeps the places of the value it came from.
+constant decimals = (
+    a: decimal,
+    b: decimal,
+): string => `{a + b}/{a - b}/{a * b}/{a / b}/{a % b}/{-a}`;
+
+// The same operators at a declared width, which the compiler emits as
+// its own set of instructions. The width is signed so that negation has
+// a value to give: `-x` on a `u8` would be out of range.
+constant widths = (a: s16, b: s16): string => `{a + b}/{a - b}/{a * b}/{a / b}/{a % b}/{-a}`;
+
+export constant main = (): {
+    integers: string,
+    floats: string,
+    decimals: string,
+    widths: string,
+} => ({
+    integers: integers(17, 5),
+    floats: floats(7.5, 2.0),
+    decimals: decimals(10.50, 0.25),
+    widths: widths(24, 8),
+});
