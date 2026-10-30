@@ -108,7 +108,7 @@ rather than oversight:
   (`main(request, output)`) can't be one. `corpus/test/web` covers it.
 - **Tests** and **Tooling and diagnostics** describe the tools, which
   their own crates test (`corpus/test`, `corpus/lint`). The one part a
-  case can show is `// allow L0002: …`, which two cases use.
+  case can show is `// allow L0002: …`, which one case uses.
 - **Concurrency** describes features that don't exist yet: there is no
   `parallel` or `race`. A case can only be written once they run.
   (*Schemas and validation* was in this list until the section was

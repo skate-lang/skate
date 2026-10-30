@@ -40,3 +40,12 @@ export constant tidy = (
     constant known = try nicknames.lookup(who);
     return ok(known ?? price);
 };
+
+export constant money = (cents: integer): string => {
+    type Money = { cents: integer };
+    // A dot-call is the only use a `self` function can have, and it
+    // needs the receiver's type to find, so the checker is what records
+    // it: nothing here is unused.
+    constant label = (self: Money): string => `{self.cents}c`;
+    return Money({ cents: cents }).label();
+};

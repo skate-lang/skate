@@ -819,7 +819,7 @@ impl Checker<'_> {
         };
         let name = name_text(&name_node);
         if self.is_type_name(&base) {
-            return self.associated_call(node, &base, &name, args, expected);
+            return self.associated_call(node, &base, &name_node, args, expected);
         }
         let receiver = self.infer(&base);
         let receiver_ty = receiver.ty;
@@ -935,9 +935,13 @@ impl Checker<'_> {
             );
         }
         if let TypeKind::Named(decl, _) = *self.sig.types.kind(receiver_ty)
-            && let Some(start) = self.local_members.get(&(decl, name.clone())).copied()
-            && let Some((local, ty, _)) = self.local(start)
+            && let Some(declared) = self.local_members.get(&(decl, name.clone())).cloned()
+            && let Some((local, ty, _)) = self.local(declared.start)
         {
+            // Resolution can't reach a member name -- it needs the
+            // receiver's type -- so the only record that this local is
+            // used is the one made here.
+            self.resolve_member(&name_node, declared);
             let function = self.make(callee, ExprKind::Local(local), ty);
             return self.call_value_with(node, callee, function, Some(receiver), args);
         }
@@ -1197,14 +1201,31 @@ impl Checker<'_> {
     }
 
     /// A local type's associated declaration `Type.name`, as a value.
-    fn local_associated(&mut self, base: &SyntaxNode, name: &str) -> Option<Expr> {
+    fn local_associated(&mut self, base: &SyntaxNode, name_node: &SyntaxNode) -> Option<Expr> {
         let owner = self.lower_type_name(base);
         let TypeKind::Named(decl, _) = *self.sig.types.kind(owner) else {
             return None;
         };
-        let start = self.local_members.get(&(decl, name.to_string())).copied()?;
-        let (local, ty, _) = self.local(start)?;
+        let name = name_text(name_node);
+        let declared = self.local_members.get(&(decl, name)).cloned()?;
+        let (local, ty, _) = self.local(declared.start)?;
+        self.resolve_member(name_node, declared);
         Some(self.make(base, ExprKind::Local(local), ty))
+    }
+
+    /// Records that the member name at `name_node` refers to a local, so
+    /// that going to its definition -- and the unused-value lint -- find
+    /// it like any other use of the name.
+    fn resolve_member(&mut self, name_node: &SyntaxNode, declared: Range<usize>) {
+        let file = self.file();
+        self.analysis.resolve(
+            file,
+            name_range(name_node),
+            Resolution::Local {
+                file,
+                range: declared,
+            },
+        );
     }
 
     /// The associated declaration `Type.name`.
@@ -1221,26 +1242,21 @@ impl Checker<'_> {
         &mut self,
         node: &SyntaxNode,
         base: &SyntaxNode,
-        name: &str,
+        name_node: &SyntaxNode,
         args: &[SyntaxNode],
         expected: Option<TypeId>,
     ) -> Expr {
-        let Some(def) = self.associated(base, name) else {
-            if let Some(value) = self.local_associated(base, name) {
+        let name = name_text(name_node);
+        let Some(def) = self.associated(base, &name) else {
+            if let Some(value) = self.local_associated(base, name_node) {
                 let callee = node.children().next().unwrap_or(node.clone());
                 return self.call_value(node, &callee, value, args);
             }
-            self.report_unknown_associated(base, name);
+            self.report_unknown_associated(base, &name);
             self.check_args_loosely(args);
             return self.error_expr(node);
         };
-        if let Some(name_node) = node
-            .children()
-            .next()
-            .and_then(|callee| callee.children().filter(|c| c.kind() == NAME_REF).last())
-        {
-            self.check_visible(&name_node, def);
-        }
+        self.check_visible(name_node, def);
         if self.functions.contains_key(&def) {
             return self.call_with(node, def, None, args, expected);
         }
@@ -1256,13 +1272,14 @@ impl Checker<'_> {
         &mut self,
         node: &SyntaxNode,
         base: &SyntaxNode,
-        name: &str,
+        name_node: &SyntaxNode,
     ) -> Expr {
-        let Some(def) = self.associated(base, name) else {
-            if let Some(value) = self.local_associated(base, name) {
+        let name = name_text(name_node);
+        let Some(def) = self.associated(base, &name) else {
+            if let Some(value) = self.local_associated(base, name_node) {
                 return value;
             }
-            self.report_unknown_associated(base, name);
+            self.report_unknown_associated(base, &name);
             return self.error_expr(node);
         };
         self.associated_value(node, def)

@@ -39,58 +39,58 @@ fn f106 rows (src/index.sk8) params=0 captures=0 frame=13
 
 fn f107 typed (src/index.sk8) params=0 captures=0 frame=5
     ; r0=label
-    0  MakeClosure r1, f113 typed#1         ; 22:22
+    0  MakeClosure r1, f113 typed#1         ; 21:22
     1  Move r0, r1
-    2  Move r2, r0                          ; 23:12
-    3  LoadInt r4, 5                        ; 23:27
-    4  MakeRecord r3, Money, r4             ; 23:18
-    5  CallClosure r2, r3, 1                ; 23:12
+    2  Move r2, r0                          ; 22:12
+    3  LoadInt r4, 5                        ; 22:27
+    4  MakeRecord r3, Money, r4             ; 22:18
+    5  CallClosure r2, r3, 1                ; 22:12
     6  Move r1, r3
     7  Return r1
 
 fn f108 narrowed (src/index.sk8) params=1 captures=0 frame=7
     ; r0=value r1=wrapped r2=tested r3=other
-    0  Move r4, r0                          ; 29:41
-    1  MakeRecord r1, Wrapped, r4           ; 29:32
-    2  Move r2, r1                          ; 30:9
+    0  Move r4, r0                          ; 28:41
+    1  MakeRecord r1, Wrapped, r4           ; 28:32
+    2  Move r2, r1                          ; 29:9
     3  LoadBool r4, true
     4  JumpIfFalse r4, -> 7
     5  Move r3, r2
     6  LoadBool r4, true
     7  JumpIfFalse r4, -> 11
-    8  GetField r6, r3, .value, #0          ; 31:18
-    9  ToText r5, r6, s64                   ; 31:16
+    8  GetField r6, r3, .value, #0          ; 30:18
+    9  ToText r5, r6, s64                   ; 30:16
    10  Return r5
-   11  LoadConst r4, "not wrapped"          ; 33:12
+   11  LoadConst r4, "not wrapped"          ; 32:12
    12  Return r4
 
 fn f109 boxed (src/index.sk8) params=2 captures=0 frame=5
     ; r0=item r1=label r2=box
-    0  Move r3, r0                          ; 39:32
-    1  Move r4, r1                          ; 39:45
-    2  MakeRecord r2, Box, r3               ; 39:24
-    3  GetField r3, r2, .label, #1          ; 40:12
+    0  Move r3, r0                          ; 38:32
+    1  Move r4, r1                          ; 38:45
+    2  MakeRecord r2, Box, r3               ; 38:24
+    3  GetField r3, r2, .label, #1          ; 39:12
     4  Return r3
 
 fn f110 main (src/index.sk8) params=0 captures=0 frame=10
-    0  LoadInt r5, 7                        ; 48:75
-    1  LoadConst r6, "seven"                ; 48:78
-    2  Call r5, f109 boxed                  ; 48:69
+    0  LoadInt r5, 7                        ; 47:75
+    1  LoadConst r6, "seven"                ; 47:78
+    2  Call r5, f109 boxed                  ; 47:69
     3  Move r1, r5
-    4  LoadInt r7, 3                        ; 48:58
-    5  Call r7, f108 narrowed               ; 48:49
+    4  LoadInt r7, 3                        ; 47:58
+    5  Call r7, f108 narrowed               ; 47:49
     6  Move r2, r7
-    7  Call r8, f106 rows                   ; 48:15
+    7  Call r8, f106 rows                   ; 47:15
     8  Move r3, r8
-    9  Call r9, f107 typed                  ; 48:30
+    9  Call r9, f107 typed                  ; 47:30
    10  Move r4, r9
-   11  MakeRecord r0, { boxed: string, narrowed: string, rows: string, typed: string }, r1 ; 48:7
+   11  MakeRecord r0, { boxed: string, narrowed: string, rows: string, typed: string }, r1 ; 47:7
    12  Return r0
 
 fn f113 typed#1 (src/index.sk8) params=1 captures=0 frame=5
     ; r0=self
-    0  GetField r3, r0, .cents, #0          ; 22:49
+    0  GetField r3, r0, .cents, #0          ; 21:49
     1  ToText r2, r3, s64
-    2  LoadConst r4, "c"                    ; 22:47
+    2  LoadConst r4, "c"                    ; 21:47
     3  ConcatStr r1, r2, r4
     4  Return r1

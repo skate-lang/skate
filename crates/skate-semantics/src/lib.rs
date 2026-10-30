@@ -130,6 +130,14 @@ impl Analysis {
             .map(|id| (*id, self.def(*id)))
     }
 
+    /// Records what the name at `range` refers to. Name resolution fills
+    /// most of these in; the checker adds the ones that need a type to
+    /// find, so every use of a name is in one place.
+    pub(crate) fn resolve(&mut self, file: FileId, range: Range<usize>, resolution: Resolution) {
+        self.resolutions
+            .insert((file, range.start), (range, resolution));
+    }
+
     /// What the name starting at `start` in `file` refers to.
     pub(crate) fn resolution(&self, file: FileId, start: usize) -> Option<&Resolution> {
         self.resolutions.get(&(file, start)).map(|(_, r)| r)

@@ -126,9 +126,9 @@ struct Checker<'a> {
     /// `ok(value)` that nothing else gives an error type recovers.
     recovering: Option<usize>,
     expr_types: Vec<(FileId, Range<usize>, TypeId)>,
-    /// `self` functions and associated declarations of local types: where
-    /// the local holding each is declared.
-    local_members: HashMap<(crate::types::TypeDeclId, String), usize>,
+    /// `self` functions and associated declarations of local types: the
+    /// range of the name the local holding each is declared with.
+    local_members: HashMap<(crate::types::TypeDeclId, String), Range<usize>>,
     /// The `mutable self` function whose receiver is being worked out as
     /// a place, so an error says what changes it.
     changed_by: Option<String>,
@@ -854,7 +854,7 @@ impl Checker<'_> {
                     && self.sig.types.decl(decl).local
                 {
                     self.local_members
-                        .insert((decl, name_text(&name)), name_range(&name).start);
+                        .insert((decl, name_text(&name)), name_range(&name));
                 }
             }
             return;
@@ -871,8 +871,7 @@ impl Checker<'_> {
                 self.bind_name(&name, local);
                 out.push(Stmt::Let(local, lowered));
                 if let TypeKind::Named(decl, _) = *self.sig.types.kind(owner) {
-                    self.local_members
-                        .insert((decl, member), name_range(&name).start);
+                    self.local_members.insert((decl, member), name_range(&name));
                 }
             }
             return;
@@ -2875,8 +2874,7 @@ impl Checker<'_> {
             return self.error_expr(node);
         };
         if self.is_type_name(&base) {
-            let name = name_text(&name_node);
-            return self.associated_field(node, &base, &name);
+            return self.associated_field(node, &base, &name_node);
         }
         let null_safe = node
             .children_with_tokens()

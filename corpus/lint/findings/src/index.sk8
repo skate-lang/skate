@@ -58,3 +58,10 @@ export constant allowed = (who: string): string => {
     // allow L0003: left over
     return who;
 };
+
+export constant money = (cents: integer): string => {
+    type Money = { cents: integer };
+    // L0002: a local type's `self` function that nothing calls.
+    constant label = (self: Money): string => `{self.cents}c`;
+    return `{Money({ cents: cents }).cents}c`;
+};

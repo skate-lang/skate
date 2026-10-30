@@ -402,9 +402,7 @@ impl Resolver<'_> {
     }
 
     fn record(&mut self, range: Range<usize>, resolution: Resolution) {
-        self.analysis
-            .resolutions
-            .insert((self.file, range.start), (range, resolution));
+        self.analysis.resolve(self.file, range, resolution);
     }
 
     /// Resolves a name reference; `called` when it's the callee of a call.
