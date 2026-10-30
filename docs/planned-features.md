@@ -69,6 +69,16 @@ language as currently designed; this file lists what comes after it.
   parameter names part of a function's interface, labels would also let
   you rename the local name without breaking callers. Precedent: Swift,
   Gleam.
+- **An expression form for "same type, one field changed".** A spread
+  yields a structural type by design, so it can't preserve a named type or
+  a type variable; the only way to change one field and keep the type is
+  `mutable updated = person; updated.name = n;`, which can't appear in a
+  lambda body, a `match` arm or the right of `??`. Two additive answers:
+  a `with`-style member on records (C# 9's `person with { Name = name }`,
+  Kotlin's `copy`, OCaml's `{ r with field = v }`), or row polymorphism,
+  which would also let a generic function return the caller's concrete
+  type. Trigger: real code reaching for it and finding only the mutable
+  copy. See the decided row *Spread from a subtype*.
 - **Field defaults in type declarations.**
   `type Settings = { theme: string = 'light', pageSize: integer = 20 };`,
   so that `Settings({ pageSize: 50 })` fills in the missing fields.
