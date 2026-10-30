@@ -1,0 +1,14 @@
+// feature: constructing a generic type whose variable nothing fixes
+// describes: "Generics"
+// expect: error E0350
+
+// `TypeName(value)` works out the type arguments from the value's
+// fields, so a variable no field names has nothing to come from. The
+// type it is used as would fix it (`constant t: Tagged<integer> = …`),
+// and here nothing does.
+type Tagged<$Mark> = { name: string };
+
+export constant main = (): string => {
+    constant tagged = Tagged({ name: 'x' });
+    return tagged.name;
+};

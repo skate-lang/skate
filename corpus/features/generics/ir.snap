@@ -1,6 +1,6 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "type variables inferred from the arguments, `extends` constraints, and a generic type"
+description: "type variables inferred from the arguments, `extends` constraints, and a generic type read and constructed"
 ---
 fn f106 first(items%0: $Item[]): $Item | null {
     return {
@@ -21,11 +21,23 @@ fn f109 itemsOf(page%0: Page<$Item>): $Item[] {
     return page%0.items#0
 }
 
-fn f110 @compare(self%0: Money, other%1: Money): 'less' | 'equal' | 'greater' {
+fn f110 titled(title%0: string): Page<string> {
+    return Page { [title%0]: string[], 1: integer }
+}
+
+fn f111 blank(): Page<integer> {
+    return Page { []: integer[], 0: integer }
+}
+
+fn f112 blankOrNone(wanted%0: boolean): Page<string> | null {
+    return if(wanted%0, coerce(Page { []: string[], 0: integer } to Page<string> | null), coerce(null to Page<string> | null))
+}
+
+fn f113 @compare(self%0: Money, other%1: Money): 'less' | 'equal' | 'greater' {
     return call f62(self%0.cents#0, other%1.cents#0)
 }
 
-fn f111 largest(items%0: $Item[]): $Item | null {
+fn f114 largest(items%0: $Item[]): $Item | null {
     let mutable best%2: $Item = or_else({
         let entry%1: Result<$Item, IndexOutOfRange> = get(items%0, 0: integer)
         if(is_failure(entry%1), coerce(null to $Item | null), coerce(unwrap_ok(entry%1) to $Item | null))
@@ -48,21 +60,30 @@ fn f111 largest(items%0: $Item[]): $Item | null {
     return coerce(best%2 to $Item | null)
 }
 
-fn f112 larger(a%0: $Item, b%1: $Item): $Item {
+fn f115 larger(a%0: $Item, b%1: $Item): $Item {
     return if(equal(call_hook @compare(a%0, b%1), "greater"), a%0, b%1)
 }
 
-fn f113 nameOf(value%0: $Item): string {
+fn f116 nameOf(value%0: $Item): string {
     return value%0.name#0
 }
 
-fn f114 main(): { first: string, largest: integer, missing: string, named: string, paged: string, picked: integer, third: integer, total: integer } {
+fn f117 main(): { constructed: string, first: string, largest: integer, missing: string, named: string, paged: string, picked: integer, third: integer, total: integer } {
     let page%0: Page<integer> = call f107([1: integer, 2: integer, 3: integer]: integer[])
     let coins%1: Money[] = [Money { 5: integer }, Money { 9: integer }, Money { 1: integer }]: Money[]
-    return record { or_else(call f106(["a", "b"]: string[]), "none"), or_else(call f111(coins%1), Money { 0: integer }).cents#0, or_else(call f106([]: never[]), "none"), call f113(User { "Ada", 1: integer }), or_else({
+    return record { add(add(add(add(add(add(or_else({
+        let entry%4: Result<string, IndexOutOfRange> = get(call f110("Emma").items#0, 0: integer)
+        if(is_failure(entry%4), coerce(null to string | null), coerce(unwrap_ok(entry%4) to string | null))
+    }, "-"), "/"), to_text(call f111().total#1)), "/"), to_text(or_else({
+        let value%5: Page<string> | null = call f112(true)
+        if(test(value%5 is null), coerce(null to integer | null), coerce(downcast(value%5 to Page<string>).total#1 to integer | null))
+    }, -1: integer))), "/"), to_text(or_else({
+        let value%6: Page<string> | null = call f112(false)
+        if(test(value%6 is null), coerce(null to integer | null), coerce(downcast(value%6 to Page<string>).total#1 to integer | null))
+    }, -1: integer))), or_else(call f106(["a", "b"]: string[]), "none"), or_else(call f114(coins%1), Money { 0: integer }).cents#0, or_else(call f106([]: never[]), "none"), call f116(User { "Ada", 1: integer }), or_else({
         let entry%3: Result<string, IndexOutOfRange> = get(call f108(["x"]: string[]).items#0, 0: integer)
         if(is_failure(entry%3), coerce(null to string | null), coerce(unwrap_ok(entry%3) to string | null))
-    }, "none"), call f112(Money { 4: integer }, Money { 2: integer }).cents#0, or_else({
+    }, "none"), call f115(Money { 4: integer }, Money { 2: integer }).cents#0, or_else({
         let entry%2: Result<integer, IndexOutOfRange> = get(call f109(page%0), 2: integer)
         if(is_failure(entry%2), coerce(null to integer | null), coerce(unwrap_ok(entry%2) to integer | null))
     }, 0: integer), page%0.total#1 }

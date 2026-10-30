@@ -1877,6 +1877,44 @@ pub(crate) fn not_on_every_member(
 }
 
 /// E0339: a member read through a union whose members give types that
+/// E0350: a generic type constructed without fixing one of its
+/// variables.
+pub(crate) fn cannot_infer_argument(
+    file: FileId,
+    at: Range<usize>,
+    var: &str,
+    type_name: &str,
+    fields: &[String],
+) -> Diagnostic {
+    let list = fields
+        .iter()
+        .map(|f| format!("`{f}`"))
+        .collect::<Vec<_>>()
+        .join(", ");
+    let diagnostic = Diagnostic::error(
+        "E0350",
+        format!("can't tell what `{var}` is in this `{type_name}`"),
+    )
+    .primary(span(file, at), format!("`{var}` isn't determined"));
+    if fields.is_empty() {
+        return diagnostic
+            .note(format!(
+                "`{type_name}`'s `{var}` is named by no field, so the value can't say what it is."
+            ))
+            .help(format!(
+                "annotate where the value goes, `constant value: {type_name}<…> = …;`, or give `{type_name}` a field that uses `{var}`"
+            ));
+    }
+    diagnostic
+        .note(format!(
+            "A type argument is worked out from the value's fields: {list} {} `{var}` here, and nothing in the value says what it is.",
+            if fields.len() == 1 { "names" } else { "name" }
+        ))
+        .help(format!(
+            "annotate where the value goes, `constant value: {type_name}<…> = …;`, or give the fields values that fix `{var}`"
+        ))
+}
+
 /// E0348: a `self` function whose parameters differ between a union's
 /// alternatives.
 pub(crate) fn member_params_differ(

@@ -3846,14 +3846,16 @@ impl Checker<'_> {
                     let kind = self.analysis.def(def).kind.clone();
                     match kind {
                         DefKind::Function => return self.direct_call(node, def, &args, expected),
-                        DefKind::Type => return self.construct(node, &callee, &args),
+                        DefKind::Type => {
+                            return self.construct(node, &callee, &args, expected);
+                        }
                         _ => {}
                     }
                 }
                 Some(Resolution::Local { range, .. })
                     if self.sig.entries.contains_key(&(file, range.start)) =>
                 {
-                    return self.construct(node, &callee, &args);
+                    return self.construct(node, &callee, &args, expected);
                 }
                 Some(Resolution::Builtin) => {
                     let name = name_text(&callee);
@@ -4448,16 +4450,33 @@ impl Checker<'_> {
 
     /// `User(value)`: builds a value of a named record type from a record
     /// of its shape. An alias checks the value against the type it names.
-    fn construct(&mut self, node: &SyntaxNode, callee: &SyntaxNode, args: &[SyntaxNode]) -> Expr {
+    fn construct(
+        &mut self,
+        node: &SyntaxNode,
+        callee: &SyntaxNode,
+        args: &[SyntaxNode],
+        expected: Option<TypeId>,
+    ) -> Expr {
         let file = self.file();
-        let ty = self.lower_type_name(callee);
-        if self.sig.types.involves_error(ty) {
+        let mut ty = self.lower_type_name(callee);
+        // A generic record type: `lower_type_name` has no arguments to
+        // give it, and they come from the value below.
+        let generic = match self.type_entry_at(callee) {
+            Some(TypeEntry::Decl(decl)) if !self.sig.types.decl(decl).params.is_empty() => {
+                Some(decl)
+            }
+            _ => None,
+        };
+        if generic.is_none() && self.sig.types.involves_error(ty) {
             for arg in args {
                 let _ = self.infer(arg);
             }
             return self.error_expr(node);
         }
-        let type_name = self.sig.types.display(ty);
+        let type_name = match generic {
+            Some(decl) => self.sig.types.decl(decl).name.clone(),
+            None => self.sig.types.display(ty),
+        };
         if args.len() != 1 || args[0].kind() == NAMED_ARG {
             self.analysis.diagnostics.push(errors::arity(
                 file,
@@ -4469,6 +4488,13 @@ impl Checker<'_> {
             return self.error_expr(node);
         }
         let arg = &args[0];
+        if let Some(decl) = generic {
+            match self.constructed_type(node, callee, decl, arg, expected) {
+                Some(resolved) => ty = resolved,
+                None => return self.error_expr(node),
+            }
+        }
+        let type_name = self.sig.types.display(ty);
         let TypeKind::Named(decl, _) = self.sig.types.kind(ty).clone() else {
             // An alias: the value is checked against the type it names.
             return self.check(arg, ty);
@@ -4578,9 +4604,19 @@ impl Checker<'_> {
 
     /// The type a name in callee position stands for.
     fn lower_type_name(&mut self, callee: &SyntaxNode) -> TypeId {
+        match self.type_entry_at(callee) {
+            Some(TypeEntry::Decl(decl)) if self.sig.types.decl(decl).params.is_empty() => {
+                self.sig.types.intern(TypeKind::Named(decl, Vec::new()))
+            }
+            Some(TypeEntry::Alias(ty)) => ty,
+            _ => self.sig.types.error,
+        }
+    }
+
+    /// The type a name in value position refers to. A path type node
+    /// isn't there in value position, so the name is looked up directly.
+    fn type_entry_at(&mut self, callee: &SyntaxNode) -> Option<TypeEntry> {
         let file = self.file();
-        // A path type node isn't there in value position: look the name
-        // up directly.
         match self
             .analysis
             .resolution(file, name_range(callee).start)
@@ -4588,29 +4624,100 @@ impl Checker<'_> {
         {
             Some(Resolution::Def(def)) => {
                 let def = self.analysis.def(def).clone();
-                match self
-                    .sig
+                self.sig
                     .entry(self.analysis, (def.file, def.name_range.start))
-                {
-                    Some(TypeEntry::Decl(decl)) if self.sig.types.decl(decl).params.is_empty() => {
-                        self.sig.types.intern(TypeKind::Named(decl, Vec::new()))
-                    }
-                    Some(TypeEntry::Alias(ty)) => ty,
-                    _ => self.sig.types.error,
-                }
             }
             Some(Resolution::Local {
                 file: decl_file,
                 range,
-            }) => match self.sig.entry(self.analysis, (decl_file, range.start)) {
-                Some(TypeEntry::Decl(decl)) if self.sig.types.decl(decl).params.is_empty() => {
-                    self.sig.types.intern(TypeKind::Named(decl, Vec::new()))
-                }
-                Some(TypeEntry::Alias(ty)) => ty,
-                _ => self.sig.types.error,
-            },
-            _ => self.sig.types.error,
+            }) => self.sig.entry(self.analysis, (decl_file, range.start)),
+            _ => None,
         }
+    }
+
+    /// The type arguments of `decl` for `TypeName(value)`, worked out
+    /// from the value's own fields: `Page({ items: [1], total: 1 })` is a
+    /// `Page<integer>` because `items` is an `integer[]` where the
+    /// declaration has `$Item[]`. An expected type naming the same
+    /// declaration fixes them first, which is what says `$Item` is an
+    /// `integer` in `constant page: Page<integer> = Page({ items: [], … })`.
+    fn constructed_type(
+        &mut self,
+        node: &SyntaxNode,
+        callee: &SyntaxNode,
+        decl: TypeDeclId,
+        arg: &SyntaxNode,
+        expected: Option<TypeId>,
+    ) -> Option<TypeId> {
+        let params = self.sig.types.decl(decl).params.clone();
+        let mut bound: HashMap<TypeParamId, TypeId> = HashMap::new();
+        // The expected type may be the type itself or, since there is no
+        // `T?`, one alternative of a union with `null`.
+        if let Some(expected) = expected {
+            let members = self.sig.types.members(expected);
+            let same = members
+                .into_iter()
+                .find_map(|m| match self.sig.types.kind(m).clone() {
+                    TypeKind::Named(wanted, args) if wanted == decl => Some(args),
+                    _ => None,
+                });
+            if let Some(args) = same {
+                for (&param, arg) in params.iter().zip(args) {
+                    bound.insert(param, arg);
+                }
+            }
+        }
+        if bound.len() < params.len() {
+            // The value's type, without keeping its lowering: it is
+            // checked again once the arguments are known.
+            let Some(found) = self.peek_type(arg) else {
+                let _ = self.infer(arg);
+                return None;
+            };
+            let open: Vec<TypeId> = params
+                .iter()
+                .map(|&p| self.sig.types.intern(TypeKind::Param(p)))
+                .collect();
+            let open_ty = self.sig.types.intern(TypeKind::Named(decl, open));
+            let shape = self.shape_of(open_ty);
+            self.bind(shape, found, &mut bound);
+        }
+        let mut args = Vec::with_capacity(params.len());
+        for &param in &params {
+            match bound.get(&param) {
+                Some(&ty) if !self.mentions_param(ty, param) => {
+                    let widened = self.sig.types.widen(ty);
+                    args.push(widened);
+                }
+                _ => {
+                    let file = self.file();
+                    let param_ty = self.sig.types.intern(TypeKind::Param(param));
+                    let (var, name) = (
+                        self.sig.types.display(param_ty),
+                        self.sig.types.decl(decl).name.clone(),
+                    );
+                    let declared = self.sig.types.decl(decl).fields.clone();
+                    let fields: Vec<String> = declared
+                        .iter()
+                        .filter(|f| self.mentions(f.ty, param_ty))
+                        .map(|f| f.name.clone())
+                        .collect();
+                    self.analysis
+                        .diagnostics
+                        .push(errors::cannot_infer_argument(
+                            file,
+                            trimmed_range(callee),
+                            &var,
+                            &name,
+                            &fields,
+                        ));
+                    let _ = self.infer(arg);
+                    let _ = node;
+                    return None;
+                }
+            }
+        }
+        Some(self.sig.types.intern(TypeKind::Named(decl, args)))
     }
 }
 

@@ -1,0 +1,119 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: constructing a generic type whose variable nothing fixes
+---
+SOURCE_FILE@0..506
+  COMMENT@0..68 "// feature: constructing a generic type whose variable nothing fixes"
+  WHITESPACE@68..69 "\n"
+  COMMENT@69..93 "// describes: \"Generics\""
+  WHITESPACE@93..94 "\n"
+  COMMENT@94..116 "// expect: error E0350"
+  WHITESPACE@116..118 "\n\n"
+  TYPE_DECL@118..393
+    COMMENT@118..184 "// `TypeName(value)` works out the type arguments from the value's"
+    WHITESPACE@184..185 "\n"
+    COMMENT@185..254 "// fields, so a variable no field names has nothing to come from. The"
+    WHITESPACE@254..255 "\n"
+    COMMENT@255..328 "// type it is used as would fix it (`constant t: Tagged<integer> = …`),"
+    WHITESPACE@328..329 "\n"
+    COMMENT@329..354 "// and here nothing does."
+    WHITESPACE@354..355 "\n"
+    TYPE_KW@355..359 "type"
+    WHITESPACE@359..360 " "
+    NAME@360..366
+      IDENT@360..366 "Tagged"
+    GENERIC_PARAM_LIST@366..373
+      LT@366..367 "<"
+      GENERIC_PARAM@367..372
+        TYPE_VAR@367..372 "$Mark"
+      GT@372..373 ">"
+    WHITESPACE@373..374 " "
+    EQ@374..375 "="
+    WHITESPACE@375..376 " "
+    RECORD_TYPE@376..392
+      L_CURLY@376..377 "{"
+      WHITESPACE@377..378 " "
+      RECORD_TYPE_FIELD@378..390
+        NAME@378..382
+          IDENT@378..382 "name"
+        TYPE_ANNOTATION@382..390
+          COLON@382..383 ":"
+          WHITESPACE@383..384 " "
+          PATH_TYPE@384..390
+            NAME_REF@384..390
+              IDENT@384..390 "string"
+      WHITESPACE@390..391 " "
+      R_CURLY@391..392 "}"
+    SEMICOLON@392..393 ";"
+  WHITESPACE@393..395 "\n\n"
+  BINDING_DECL@395..505
+    EXPORT_KW@395..401 "export"
+    WHITESPACE@401..402 " "
+    CONSTANT_KW@402..410 "constant"
+    WHITESPACE@410..411 " "
+    IDENT_PAT@411..415
+      NAME@411..415
+        IDENT@411..415 "main"
+    WHITESPACE@415..416 " "
+    EQ@416..417 "="
+    WHITESPACE@417..418 " "
+    LAMBDA_EXPR@418..504
+      PARAM_LIST@418..420
+        L_PAREN@418..419 "("
+        R_PAREN@419..420 ")"
+      RET_TYPE@420..428
+        COLON@420..421 ":"
+        WHITESPACE@421..422 " "
+        PATH_TYPE@422..428
+          NAME_REF@422..428
+            IDENT@422..428 "string"
+      WHITESPACE@428..429 " "
+      FAT_ARROW@429..431 "=>"
+      WHITESPACE@431..432 " "
+      BLOCK_EXPR@432..504
+        L_CURLY@432..433 "{"
+        WHITESPACE@433..438 "\n    "
+        BINDING_DECL@438..478
+          CONSTANT_KW@438..446 "constant"
+          WHITESPACE@446..447 " "
+          IDENT_PAT@447..453
+            NAME@447..453
+              IDENT@447..453 "tagged"
+          WHITESPACE@453..454 " "
+          EQ@454..455 "="
+          WHITESPACE@455..456 " "
+          CALL_EXPR@456..477
+            NAME_REF@456..462
+              IDENT@456..462 "Tagged"
+            ARG_LIST@462..477
+              L_PAREN@462..463 "("
+              OBJECT_EXPR@463..476
+                L_CURLY@463..464 "{"
+                WHITESPACE@464..465 " "
+                OBJECT_FIELD@465..474
+                  NAME_REF@465..469
+                    IDENT@465..469 "name"
+                  COLON@469..470 ":"
+                  WHITESPACE@470..471 " "
+                  LITERAL@471..474
+                    STRING@471..474 "'x'"
+                WHITESPACE@474..475 " "
+                R_CURLY@475..476 "}"
+              R_PAREN@476..477 ")"
+          SEMICOLON@477..478 ";"
+        WHITESPACE@478..483 "\n    "
+        EXPR_STMT@483..502
+          RETURN_EXPR@483..501
+            RETURN_KW@483..489 "return"
+            WHITESPACE@489..490 " "
+            FIELD_EXPR@490..501
+              NAME_REF@490..496
+                IDENT@490..496 "tagged"
+              DOT@496..497 "."
+              NAME_REF@497..501
+                IDENT@497..501 "name"
+          SEMICOLON@501..502 ";"
+        WHITESPACE@502..503 "\n"
+        R_CURLY@503..504 "}"
+    SEMICOLON@504..505 ";"
+  WHITESPACE@505..506 "\n"

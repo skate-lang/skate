@@ -1,6 +1,6 @@
-// feature: type variables inferred from the arguments, `extends` constraints, and a generic type
+// feature: type variables inferred from the arguments, `extends` constraints, and a generic type read and constructed
 // describes: "Generics"
-// expect: { first: 'a', largest: 9, missing: 'none', named: 'Ada', paged: 'x', picked: 4, third: 3, total: 3 }
+// expect: { constructed: 'Emma/0/0/-1', first: 'a', largest: 9, missing: 'none', named: 'Ada', paged: 'x', picked: 4, third: 3, total: 3 }
 
 // A type variable is declared by use: `$Item` appears in a parameter's
 // type, so it is inferred from the argument, with no `<…>` at the call.
@@ -21,6 +21,19 @@ constant paged = (items: $Item[]): Page<$Item> => ({ items: items, total: items.
 // Reading a field through the generic type, with the variable bound by
 // the argument.
 constant itemsOf = (page: Page<$Item>): $Item[] => page.items;
+
+// Constructed by name: the arguments come from the value's own fields,
+// so `items` being a `string[]` makes this a `Page<string>`.
+constant titled = (title: string): Page<string> => Page({ items: [title], total: 1 });
+
+// Where the value can't say -- an empty array fixes nothing -- the type
+// it is used as does, including one alternative of a union (there is no
+// `T?`, so `| null` is how an optional is written).
+constant blank = (): Page<integer> => Page({ items: [], total: 0 });
+
+constant blankOrNone = (
+    wanted: boolean,
+): Page<string> | null => (wanted) ? Page({ items: [], total: 0 }) : null;
 
 // A bundle of hooks, for reuse as a constraint.
 type Ordered = { @compare };
@@ -60,6 +73,7 @@ export constant main = (): {
     largest: integer,
     picked: integer,
     named: string,
+    constructed: string,
 } => {
     constant page = counted([1, 2, 3]);
     constant coins = [Money({ cents: 5 }), Money({ cents: 9 }), Money({ cents: 1 })];
@@ -74,5 +88,6 @@ export constant main = (): {
         largest: (largest(coins) ?? Money({ cents: 0 })).cents,
         picked: larger(Money({ cents: 4 }), Money({ cents: 2 })).cents,
         named: nameOf(User({ name: 'Ada', id: 1 })),
+        constructed: `{titled('Emma').items[0] ?? '-'}/{blank().total}/{blankOrNone(true)?.total ?? -1}/{blankOrNone(false)?.total ?? -1}`,
     };
 };
