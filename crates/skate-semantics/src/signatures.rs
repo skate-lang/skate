@@ -605,6 +605,7 @@ impl Signatures {
             "float" | "f64" => Some(self.types.float),
             "f32" => Some(self.types.intern(TypeKind::Float(FloatKind::F32))),
             "decimal" => Some(self.types.decimal),
+            "bytes" => Some(self.types.bytes),
             "boolean" => Some(self.types.boolean),
             "Data" => Some(self.types.intern(TypeKind::Data)),
             "Ordering" => Some(self.types.ordering()),

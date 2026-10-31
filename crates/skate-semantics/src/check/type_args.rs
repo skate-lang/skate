@@ -267,6 +267,12 @@ impl Checker<'_> {
                     self.not_data_inner(f.ty, seen, &field_path)
                 })
             }
+            // `bytes` is deliberately not plain data: JSON has no byte
+            // type, so allowing it would silently choose an encoding.
+            TypeKind::Bytes => Some(at(
+                "`bytes`, which isn't plain data: JSON has no byte type, so the encoding is written out (`data.toBase64()`)"
+                    .to_string(),
+            )),
             _ => {
                 let shown = self.sig.types.display(ty);
                 let what = match self.sig.types.kind(ty) {

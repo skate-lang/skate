@@ -135,6 +135,8 @@ pub enum TypeKind {
     Int(IntKind),
     Float(FloatKind),
     Decimal,
+    /// Bytes: an immutable, compact sequence of `u8`, beside `string`.
+    Bytes,
     /// A one-value type: `'paid'`, `42`, `true`.
     Literal(Lit),
     /// A text template with open placeholders `P` (an anonymous record).
@@ -231,6 +233,7 @@ pub struct Types {
     pub float: TypeId,
     pub decimal: TypeId,
     pub string: TypeId,
+    pub bytes: TypeId,
     pub empty_record: TypeId,
     /// `@skate.json`'s `Json`: a `native` type that is plain data.
     pub json_decl: Option<TypeDeclId>,
@@ -260,6 +263,7 @@ impl Types {
             float: TypeId(0),
             decimal: TypeId(0),
             string: TypeId(0),
+            bytes: TypeId(0),
             empty_record: TypeId(0),
             json_decl: None,
         };
@@ -271,6 +275,7 @@ impl Types {
         types.integer = types.raw(TypeKind::Int(IntKind::S64));
         types.float = types.raw(TypeKind::Float(FloatKind::F64));
         types.decimal = types.raw(TypeKind::Decimal);
+        types.bytes = types.raw(TypeKind::Bytes);
         types.empty_record = types.raw(TypeKind::Record(Vec::new()));
         types.string = types.raw(TypeKind::Text(types.empty_record));
         types
@@ -674,6 +679,7 @@ impl Types {
             TypeKind::Float(FloatKind::F64) => out.push_str("float"),
             TypeKind::Float(FloatKind::F32) => out.push_str("f32"),
             TypeKind::Decimal => out.push_str("decimal"),
+            TypeKind::Bytes => out.push_str("bytes"),
             TypeKind::Literal(Lit::String(text)) => {
                 let _ = write!(out, "'{}'", text.replace('\'', "\\'"));
             }
