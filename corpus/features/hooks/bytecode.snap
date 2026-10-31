@@ -2,7 +2,7 @@
 source: crates/skate-conformance/tests/features.rs
 description: "hooks the language calls for you: the operators, `[ ]` and `for`"
 ---
-fn f134 @add (src/index.sk8) params=2 captures=0 frame=6
+fn f131 @add (src/index.sk8) params=2 captures=0 frame=6
     ; r0=left r1=right
     0  GetField r4, r0, .cents, #0          ; 12:70
     1  GetField r5, r1, .cents, #0          ; 12:83
@@ -10,7 +10,7 @@ fn f134 @add (src/index.sk8) params=2 captures=0 frame=6
     3  MakeRecord r2, Money, r3             ; 12:61
     4  Return r2
 
-fn f135 @subtract (src/index.sk8) params=2 captures=0 frame=6
+fn f132 @subtract (src/index.sk8) params=2 captures=0 frame=6
     ; r0=left r1=right
     0  GetField r4, r0, .cents, #0          ; 17:28
     1  GetField r5, r1, .cents, #0          ; 17:41
@@ -18,51 +18,51 @@ fn f135 @subtract (src/index.sk8) params=2 captures=0 frame=6
     3  MakeRecord r2, Money, r3             ; 17:19
     4  Return r2
 
-fn f136 @multiply (src/index.sk8) params=2 captures=0 frame=5
+fn f133 @multiply (src/index.sk8) params=2 captures=0 frame=5
     ; r0=left r1=times
     0  GetField r4, r0, .cents, #0          ; 21:77
     1  MulS64 r3, r4, r1
     2  MakeRecord r2, Money, r3             ; 21:68
     3  Return r2
 
-fn f137 @divide (src/index.sk8) params=2 captures=0 frame=6
+fn f134 @divide (src/index.sk8) params=2 captures=0 frame=6
     ; r0=left r1=by
     0  GetField r4, r0, .cents, #0          ; 23:72
     1  Move r5, r1                          ; 23:92
-    2  Call r4, f85 quotient                ; 23:72
+    2  Call r4, f82 quotient                ; 23:72
     3  Move r3, r4
     4  MakeRecord r2, Money, r3             ; 23:63
     5  Return r2
 
-fn f138 @remainder (src/index.sk8) params=2 captures=0 frame=5
+fn f135 @remainder (src/index.sk8) params=2 captures=0 frame=5
     ; r0=left r1=by
     0  GetField r4, r0, .cents, #0          ; 25:75
     1  RemS64 r3, r4, r1
     2  MakeRecord r2, Money, r3             ; 25:66
     3  Return r2
 
-fn f139 @negate (src/index.sk8) params=1 captures=0 frame=4
+fn f136 @negate (src/index.sk8) params=1 captures=0 frame=4
     ; r0=value
     0  GetField r3, r0, .cents, #0          ; 27:61
     1  NegS64 r2, r3                        ; 27:60
     2  MakeRecord r1, Money, r2             ; 27:51
     3  Return r1
 
-fn f140 @compare (src/index.sk8) params=2 captures=0 frame=5
+fn f137 @compare (src/index.sk8) params=2 captures=0 frame=5
     ; r0=left r1=right
     0  GetField r3, r0, .cents, #0          ; 31:62
     1  GetField r4, r1, .cents, #0          ; 31:81
-    2  Call r3, f89 compare                 ; 31:62
+    2  Call r3, f86 compare                 ; 31:62
     3  Move r2, r3
     4  Return r2
 
-fn f141 @get (src/index.sk8) params=2 captures=0 frame=4
+fn f138 @get (src/index.sk8) params=2 captures=0 frame=4
     ; r0=self r1=index
     0  GetField r3, r0, .books, #0          ; 41:39
     1  IndexGet r2, r3, r1
     2  Return r2
 
-fn f142 @set (src/index.sk8) params=3 captures=0 frame=5 mutable_self
+fn f139 @set (src/index.sk8) params=3 captures=0 frame=5 mutable_self
     ; r0=self r1=index r2=book
     0  Move r3, r2                          ; 44:25
     1  TakeField r4, r0, .books, #0
@@ -70,7 +70,7 @@ fn f142 @set (src/index.sk8) params=3 captures=0 frame=5 mutable_self
     3  SetField r0, .books, #0, r4
     4  ReturnNull
 
-fn f143 @iterate (src/index.sk8) params=1 captures=0 frame=6
+fn f140 @iterate (src/index.sk8) params=1 captures=0 frame=6
     ; r0=self r1=steps r2=at
     0  MakeArray r1, r3, 0                  ; 52:32
     1  GetField r2, r0, .from, #0           ; 53:18
@@ -88,11 +88,11 @@ fn f143 @iterate (src/index.sk8) params=1 captures=0 frame=6
    13  Move r5, r1                          ; 58:16
    14  CallNative r5, native set_from, 1    ; 58:12
    15  Move r4, r5
-   16  Call r4, f99 values
+   16  Call r4, f96 values
    17  Move r3, r4
    18  Return r3
 
-fn f144 main (src/index.sk8) params=0 captures=0 frame=85
+fn f141 main (src/index.sk8) params=0 captures=0 frame=85
     ; r0=a r1=b r2=shelf r3=steps r4=iterator r5=step r6=entry r7=entry r8=indexed r9=tested r10=operand r11=operand
     0  LoadInt r12, 150                     ; 67:33
     1  MakeRecord r0, Money, r12            ; 67:24
@@ -105,13 +105,13 @@ fn f144 main (src/index.sk8) params=0 captures=0 frame=85
     8  LoadInt r14, 1                       ; 70:11
     9  LoadConst r15, "c"                   ; 70:16
    10  Move r13, r2                         ; 70:5
-   11  Call r13, f142 @set
+   11  Call r13, f139 @set
    12  Move r2, r14
    13  Move r12, r13
    14  MakeArray r3, r12, 0                 ; 71:31
    15  LoadInt r13, 3                       ; 72:45
    16  MakeRecord r12, Countdown, r13       ; 72:37
-   17  Call r12, f143 @iterate              ; 72:5
+   17  Call r12, f140 @iterate              ; 72:5
    18  Move r4, r12
    19  Copy r13, r4
    20  CallNative r13, native iterator_done, 1
@@ -128,7 +128,7 @@ fn f144 main (src/index.sk8) params=0 captures=0 frame=85
    31  Jump -> 19
    32  Copy r14, r2                         ; 75:25
    33  LoadInt r15, 0                       ; 75:31
-   34  Call r14, f141 @get                  ; 75:25
+   34  Call r14, f138 @get                  ; 75:25
    35  Move r6, r14
    36  IsFailure r16, r6
    37  JumpIfFalse r16, -> 40
@@ -142,7 +142,7 @@ fn f144 main (src/index.sk8) params=0 captures=0 frame=85
    45  ConcatStr r12, r13, r18
    46  Copy r20, r2                         ; 75:43
    47  LoadInt r21, 1                       ; 75:49
-   48  Call r20, f141 @get                  ; 75:43
+   48  Call r20, f138 @get                  ; 75:43
    49  Move r7, r20
    50  IsFailure r22, r7
    51  JumpIfFalse r22, -> 54
@@ -155,7 +155,7 @@ fn f144 main (src/index.sk8) params=0 captures=0 frame=85
    58  ConcatStr r8, r12, r19               ; 75:23
    59  Move r13, r2                         ; 76:9
    60  LoadInt r14, 9                       ; 76:22
-   61  Call r13, f141 @get                  ; 76:9
+   61  Call r13, f138 @get                  ; 76:9
    62  Move r9, r13
    63  IsFailure r15, r9
    64  LoadBool r12, false
@@ -167,7 +167,7 @@ fn f144 main (src/index.sk8) params=0 captures=0 frame=85
    70  ConcatStr r8, r8, r17
    71  Copy r29, r0                         ; 80:24
    72  Copy r30, r1                         ; 80:28
-   73  Call r29, f134 @add                  ; 80:24
+   73  Call r29, f131 @add                  ; 80:24
    74  Move r28, r29
    75  GetField r27, r28, .cents, #0        ; 80:23
    76  ToText r26, r27, s64
@@ -175,7 +175,7 @@ fn f144 main (src/index.sk8) params=0 captures=0 frame=85
    78  ConcatStr r25, r26, r31
    79  Copy r35, r0                         ; 80:40
    80  Copy r36, r1                         ; 80:44
-   81  Call r35, f135 @subtract             ; 80:40
+   81  Call r35, f132 @subtract             ; 80:40
    82  Move r34, r35
    83  GetField r33, r34, .cents, #0        ; 80:39
    84  ToText r32, r33, s64
@@ -186,7 +186,7 @@ fn f144 main (src/index.sk8) params=0 captures=0 frame=85
    89  Copy r11, r0                         ; 80:60
    90  Move r41, r11
    91  Move r42, r10                        ; 80:56
-   92  Call r41, f136 @multiply
+   92  Call r41, f133 @multiply
    93  Move r40, r41
    94  GetField r39, r40, .cents, #0        ; 80:55
    95  ToText r38, r39, s64
@@ -195,7 +195,7 @@ fn f144 main (src/index.sk8) params=0 captures=0 frame=85
    98  ConcatStr r21, r22, r43
    99  Copy r47, r0                         ; 80:72
   100  LoadInt r48, 2                       ; 80:76
-  101  Call r47, f137 @divide               ; 80:72
+  101  Call r47, f134 @divide               ; 80:72
   102  Move r46, r47
   103  GetField r45, r46, .cents, #0        ; 80:71
   104  ToText r44, r45, s64
@@ -204,7 +204,7 @@ fn f144 main (src/index.sk8) params=0 captures=0 frame=85
   107  ConcatStr r19, r20, r49
   108  Copy r53, r0                         ; 80:88
   109  LoadInt r54, 100                     ; 80:92
-  110  Call r53, f138 @remainder            ; 80:88
+  110  Call r53, f135 @remainder            ; 80:88
   111  Move r52, r53
   112  GetField r51, r52, .cents, #0        ; 80:87
   113  ToText r50, r51, s64
@@ -212,14 +212,14 @@ fn f144 main (src/index.sk8) params=0 captures=0 frame=85
   115  LoadConst r55, "/"
   116  ConcatStr r17, r18, r55
   117  Copy r59, r0                         ; 80:107
-  118  Call r59, f139 @negate               ; 80:106
+  118  Call r59, f136 @negate               ; 80:106
   119  Move r58, r59
   120  GetField r57, r58, .cents, #0        ; 80:105
   121  ToText r56, r57, s64
   122  ConcatStr r13, r17, r56              ; 80:21
   123  Copy r66, r0                         ; 83:21
   124  Copy r67, r1                         ; 83:25
-  125  Call r66, f140 @compare              ; 83:21
+  125  Call r66, f137 @compare              ; 83:21
   126  Move r65, r66
   127  LoadConst r68, "greater"
   128  Eq r64, r65, r68
@@ -228,7 +228,7 @@ fn f144 main (src/index.sk8) params=0 captures=0 frame=85
   131  ConcatStr r62, r63, r69
   132  Copy r73, r0                         ; 83:29
   133  Copy r74, r1                         ; 83:34
-  134  Call r73, f140 @compare              ; 83:29
+  134  Call r73, f137 @compare              ; 83:29
   135  Move r72, r73
   136  LoadConst r75, "greater"
   137  Ne r71, r72, r75
@@ -238,7 +238,7 @@ fn f144 main (src/index.sk8) params=0 captures=0 frame=85
   141  ConcatStr r60, r61, r76
   142  Move r80, r1                         ; 83:38
   143  Move r81, r0                         ; 83:42
-  144  Call r80, f140 @compare              ; 83:38
+  144  Call r80, f137 @compare              ; 83:38
   145  Move r79, r80
   146  LoadConst r82, "less"
   147  Eq r78, r79, r82

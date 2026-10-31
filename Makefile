@@ -21,7 +21,7 @@ BINDIR := $(patsubst ~%,$(HOME)%,$(PREFIX))/bin
 # Every crate with a src/main.rs is a program to install.
 PROGRAMS := $(patsubst crates/%/src/main.rs,%,$(wildcard crates/*/src/main.rs))
 
-.PHONY: build install uninstall hooks zed-dev bench bench-checker bench-vm
+.PHONY: build install uninstall test lint hooks zed-dev bench bench-checker bench-vm
 
 build:
 	cargo build --release
@@ -38,6 +38,16 @@ install:
 
 uninstall:
 	rm -f $(addprefix "$(BINDIR)"/,$(PROGRAMS))
+
+# The suite as the hooks run it: `--all-targets` leaves out doc tests,
+# which no crate has and which cost more than every test put together.
+test:
+	cargo test --workspace --all-targets
+
+# Clippy in its own target directory, so it doesn't fight `cargo test`
+# over the same fingerprints.
+lint:
+	CARGO_TARGET_DIR=target/clippy cargo clippy --workspace --all-targets -- -D warnings
 
 hooks:
 	git config core.hooksPath .githooks

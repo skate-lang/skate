@@ -2,7 +2,7 @@
 # Runs the test suite before every push, printing its output only when
 # something fails. Skip once with `git push --no-verify`.
 
-output=$(cargo test --quiet --workspace 2>&1) || {
+output=$(cargo test --quiet --workspace --all-targets 2>&1) || {
     printf '%s\n' "$output" >&2
     printf '\npre-push: tests failed (see above).\n' >&2
     printf '  Fix them and push again.\n' >&2

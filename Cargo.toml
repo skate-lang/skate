@@ -8,6 +8,16 @@ edition = "2024"
 rust-version = "1.85"
 publish = false
 
+# Backtraces keep their file and line numbers, but the full DWARF goes:
+# linking the 21 test binaries dominated every rebuild (118 seconds of
+# system time after touching one file in the checker).
+[profile.dev]
+debug = "line-tables-only"
+
+# The tests build dependencies too, and their debuginfo is never read.
+[profile.dev.package."*"]
+debug = false
+
 [workspace.lints.rust]
 unsafe_code = "forbid"
 

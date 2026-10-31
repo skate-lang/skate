@@ -2,7 +2,7 @@
 source: crates/skate-conformance/tests/features.rs
 description: "the message shape: `Headers` and `Query` as multi-maps, a `Url` taken apart, a `bytes` body read as text, and headers changed by deriving a copy"
 ---
-fn f134 headers (src/index.sk8) params=0 captures=0 frame=5
+fn f131 headers (src/index.sk8) params=0 captures=0 frame=5
     0  LoadConst r3, "application/json"     ; 10:61
     1  LoadConst r4, "abc"                  ; 10:92
     2  MakeRecord r2, { Content-Type: string, x-trace: string }, r3 ; 10:43
@@ -12,7 +12,7 @@ fn f134 headers (src/index.sk8) params=0 captures=0 frame=5
     6  Move r0, r1
     7  Return r0
 
-fn f135 address (src/index.sk8) params=0 captures=0 frame=11
+fn f132 address (src/index.sk8) params=0 captures=0 frame=11
     0  LoadConst r1, "http"                 ; 15:13
     1  LoadConst r2, "example.test"         ; 16:11
     2  LoadInt r3, 80                       ; 17:11
@@ -28,14 +28,14 @@ fn f135 address (src/index.sk8) params=0 captures=0 frame=11
    12  MakeRecord r0, Url, r1               ; 14:35
    13  Return r0
 
-fn f136 described (src/index.sk8) params=1 captures=0 frame=8
+fn f133 described (src/index.sk8) params=1 captures=0 frame=8
     ; r0=message r1=result
     0  Move r3, r0                          ; 31:14
     1  Call r3, f48 text
     2  Move r1, r3
     3  IsFailure r4, r1
     4  JumpIfFalse r4, -> 11
-    5  MakeClosure r6, f140 described#1     ; 31:35
+    5  MakeClosure r6, f137 described#1     ; 31:35
     6  Move r5, r6
     7  UnwrapFailure r7, r1                 ; 31:14
     8  CallClosure r5, r7, 1
@@ -44,150 +44,182 @@ fn f136 described (src/index.sk8) params=1 captures=0 frame=8
    11  UnwrapOk r2, r1
    12  Return r2
 
-fn f137 main (src/index.sk8) params=0 captures=0 frame=85
-    ; r0=request r1=twice r2=plain r3=result
-    0  Call r8, f134 headers                ; 49:18
-    1  Move r4, r8
-    2  LoadConst r9, "hi"                   ; 50:21
-    3  CallNative r9, native bytes_from_text, 1 ; 50:15
-    4  Move r5, r9
-    5  LoadConst r6, "GET"                  ; 47:17
-    6  Call r10, f135 address               ; 48:14
-    7  Move r7, r10
-    8  MakeRecord r0, Request, r4           ; 46:32
-    9  Copy r7, r0                          ; 55:22
-   10  LoadConst r8, "set-cookie"           ; 55:40
-   11  LoadConst r9, "a"                    ; 55:54
-   12  Call r7, f56 addHeader               ; 55:22
-   13  Move r4, r7
-   14  LoadConst r5, "set-cookie"           ; 55:69
-   15  LoadConst r6, "b"                    ; 55:83
-   16  Call r4, f56 addHeader               ; 55:22
-   17  Move r1, r4
-   18  Copy r4, r0                          ; 56:22
-   19  LoadConst r5, "content-type"         ; 56:40
-   20  LoadConst r6, "text/plain"           ; 56:56
-   21  Call r4, f55 setHeader               ; 56:22
-   22  Move r2, r4
-   23  GetField r18, r1, .headers, #0       ; 60:16
-   24  LoadConst r19, "set-cookie"          ; 60:34
-   25  Call r18, f38 all                    ; 60:16
-   26  Move r16, r18
-   27  LoadConst r17, "/"                   ; 60:53
-   28  Call r16, f12 join                   ; 60:16
-   29  Move r5, r16
-   30  Copy r20, r0                         ; 69:25
-   31  Call r20, f136 described             ; 69:15
-   32  Move r6, r20
-   33  GetField r21, r0, .headers, #0       ; 58:17
-   34  LoadConst r22, "CONTENT-TYPE"        ; 58:37
-   35  Call r21, f37 get                    ; 58:17
-   36  Move r7, r21
-   37  IsNull r23, r7
-   38  JumpIfFalse r23, -> 40
-   39  LoadConst r7, "none"                 ; 58:56
-   40  GetField r26, r1, .headers, #0       ; 63:15
-   41  Call r26, f40 keys
-   42  Move r24, r26
-   43  LoadConst r25, ","                   ; 63:41
-   44  Call r24, f12 join                   ; 63:15
-   45  Move r8, r24
-   46  GetField r31, r0, .headers, #0       ; 59:20
-   47  LoadConst r32, "accept"              ; 59:40
-   48  Call r31, f37 get                    ; 59:20
-   49  Move r30, r31
-   50  IsNull r33, r30
-   51  JumpIfFalse r33, -> 53
-   52  LoadConst r30, "none"                ; 59:53
-   53  LoadConst r34, "/"                   ; 59:18
-   54  ConcatStr r29, r30, r34
-   55  GetField r37, r0, .headers, #0       ; 59:62
-   56  LoadConst r38, "accept"              ; 59:82
-   57  Call r37, f39 has                    ; 59:62
-   58  Move r36, r37
-   59  ToText r35, r36, s64
-   60  ConcatStr r28, r29, r35              ; 59:18
-   61  LoadConst r39, "/"
-   62  ConcatStr r27, r28, r39
-   63  GetField r43, r0, .headers, #0       ; 59:94
-   64  LoadConst r44, "accept"              ; 59:114
-   65  Call r43, f38 all                    ; 59:94
-   66  Move r42, r43
-   67  Call r42, f0 length
-   68  Move r41, r42
-   69  ToText r40, r41, s64
-   70  ConcatStr r9, r27, r40               ; 59:18
-   71  MakeRecord r50, {}, r51              ; 73:34
-   72  CallNative r50, native map_from_record, 1 ; 73:26
-   73  Move r49, r50
-   74  Call r49, f41 Headers.from
-   75  Move r46, r49
-   76  LoadConst r52, "ff"                  ; 74:37
-   77  Call r52, f22 bytes.fromHex          ; 74:23
-   78  Move r3, r52
-   79  IsFailure r53, r3
-   80  JumpIfFalse r53, -> 84
-   81  LoadConst r54, "one hex pair"        ; 74:52
-   82  PanicWithCause r54, r3               ; 74:46
-   83  Jump -> 85                           ; 74:23
-   84  UnwrapOk r47, r3
-   85  LoadInt r48, 200                     ; 72:25
-   86  MakeRecord r45, Response, r46        ; 71:22
-   87  Call r45, f136 described             ; 70:18
-   88  Move r10, r45
-   89  Copy r59, r0                         ; 65:20
-   90  LoadConst r60, "x-trace"             ; 65:41
-   91  Call r59, f57 removeHeader           ; 65:20
-   92  Move r58, r59
-   93  GetField r56, r58, .headers, #0
-   94  LoadConst r57, "x-trace"             ; 65:64
-   95  Call r56, f39 has                    ; 65:20
-   96  Move r55, r56
-   97  ToText r11, r55, s64                 ; 65:18
-   98  GetField r61, r2, .headers, #0       ; 64:19
-   99  LoadConst r62, "content-type"        ; 64:37
-  100  Call r61, f37 get                    ; 64:19
-  101  Move r12, r61
-  102  IsNull r63, r12
-  103  JumpIfFalse r63, -> 105
-  104  LoadConst r12, "none"                ; 64:56
-  105  GetField r64, r0, .url, #3           ; 68:18
-  106  Call r64, f47 @toString              ; 68:16
-  107  Move r13, r64
-  108  LoadConst r69, "new"                 ; 67:39
-  109  MakeRecord r68, { filter[]: string }, r69 ; 67:25
-  110  CallNative r68, native map_from_record, 1 ; 67:19
-  111  Move r67, r68
-  112  Call r67, f46 Query.from
-  113  Move r65, r67
-  114  LoadConst r66, "filter"              ; 67:52
-  115  Call r65, f42 get                    ; 67:19
-  116  Move r14, r65
-  117  IsNull r70, r14
-  118  JumpIfFalse r70, -> 120
-  119  LoadConst r14, "none"                ; 67:65
-  120  GetField r75, r0, .url, #3           ; 66:16
-  121  GetField r74, r75, .path, #3
-  122  LoadConst r76, "|"                   ; 66:14
-  123  ConcatStr r73, r74, r76
-  124  GetField r78, r0, .url, #3           ; 66:35
-  125  GetField r77, r78, .rawPath, #4
-  126  ConcatStr r72, r73, r77              ; 66:14
-  127  LoadConst r79, "|"
-  128  ConcatStr r71, r72, r79
-  129  GetField r83, r0, .url, #3           ; 66:57
-  130  GetField r81, r83, .query, #5
-  131  LoadConst r82, "tag"                 ; 66:79
-  132  Call r81, f42 get                    ; 66:57
-  133  Move r80, r81
-  134  IsNull r84, r80
-  135  JumpIfFalse r84, -> 137
-  136  LoadConst r80, "none"                ; 66:89
-  137  ConcatStr r15, r71, r80              ; 66:14
-  138  MakeRecord r4, { added: string, body: string, folded: string, keys: string, missing: string, notText: string, removed: string, replaced: string, shown: string, stripped: string, url: string }, r5 ; 57:12
-  139  Return r4
+fn f134 main (src/index.sk8) params=0 captures=0 frame=95
+    ; r0=request r1=twice r2=plain r3=chained r4=result
+    0  Call r9, f131 headers                ; 50:18
+    1  Move r5, r9
+    2  LoadConst r10, "hi"                  ; 51:21
+    3  CallNative r10, native bytes_from_text, 1 ; 51:15
+    4  Move r6, r10
+    5  LoadConst r7, "GET"                  ; 48:17
+    6  Call r11, f132 address               ; 49:14
+    7  Move r8, r11
+    8  MakeRecord r0, Request, r5           ; 47:32
+    9  Copy r8, r0                          ; 58:22
+   10  LoadConst r9, "set-cookie"           ; 58:40
+   11  LoadConst r10, "a"                   ; 58:54
+   12  Call r8, f56 addHeader               ; 58:22
+   13  Move r5, r8
+   14  LoadConst r6, "set-cookie"           ; 58:69
+   15  LoadConst r7, "b"                    ; 58:83
+   16  Call r5, f56 addHeader               ; 58:22
+   17  Move r1, r5
+   18  Copy r5, r0                          ; 59:22
+   19  LoadConst r6, "content-type"         ; 59:40
+   20  LoadConst r7, "text/plain"           ; 59:56
+   21  Call r5, f55 setHeader               ; 59:22
+   22  Move r2, r5
+   23  MakeRecord r17, {}, r18              ; 62:26
+   24  CallNative r17, native map_from_record, 1 ; 62:18
+   25  Move r16, r17
+   26  Call r16, f41 Headers.from
+   27  Move r13, r16
+   28  LoadConst r19, ""                    ; 63:21
+   29  CallNative r19, native bytes_from_text, 1 ; 63:15
+   30  Move r14, r19
+   31  LoadInt r15, 201                     ; 61:17
+   32  MakeRecord r10, Response, r13        ; 60:33
+   33  LoadConst r11, "content-type"        ; 65:9
+   34  LoadConst r12, "text/plain"          ; 66:9
+   35  Call r10, f55 setHeader              ; 60:24
+   36  Move r7, r10
+   37  LoadConst r8, "set-cookie"           ; 67:17
+   38  LoadConst r9, "a"                    ; 67:31
+   39  Call r7, f56 addHeader               ; 60:24
+   40  Move r5, r7
+   41  LoadConst r6, "content-type"         ; 67:49
+   42  Call r5, f57 removeHeader            ; 60:24
+   43  Move r3, r5
+   44  GetField r20, r1, .headers, #0       ; 71:16
+   45  LoadConst r21, "set-cookie"          ; 71:34
+   46  Call r20, f38 all                    ; 71:16
+   47  Move r18, r20
+   48  LoadConst r19, "/"                   ; 71:53
+   49  Call r18, f12 join                   ; 71:16
+   50  Move r6, r18
+   51  Copy r22, r0                         ; 81:25
+   52  Call r22, f133 described             ; 81:15
+   53  Move r7, r22
+   54  GetField r25, r3, .status, #2        ; 75:20
+   55  ToText r24, r25, s64
+   56  LoadConst r26, "/"                   ; 75:18
+   57  ConcatStr r23, r24, r26
+   58  GetField r30, r3, .headers, #0       ; 75:37
+   59  Call r30, f40 keys
+   60  Move r28, r30
+   61  LoadConst r29, ","                   ; 75:65
+   62  Call r28, f12 join                   ; 75:37
+   63  Move r27, r28
+   64  ConcatStr r8, r23, r27               ; 75:18
+   65  GetField r31, r0, .headers, #0       ; 69:17
+   66  LoadConst r32, "CONTENT-TYPE"        ; 69:37
+   67  Call r31, f37 get                    ; 69:17
+   68  Move r9, r31
+   69  IsNull r33, r9
+   70  JumpIfFalse r33, -> 72
+   71  LoadConst r9, "none"                 ; 69:56
+   72  GetField r36, r1, .headers, #0       ; 74:15
+   73  Call r36, f40 keys
+   74  Move r34, r36
+   75  LoadConst r35, ","                   ; 74:41
+   76  Call r34, f12 join                   ; 74:15
+   77  Move r10, r34
+   78  GetField r41, r0, .headers, #0       ; 70:20
+   79  LoadConst r42, "accept"              ; 70:40
+   80  Call r41, f37 get                    ; 70:20
+   81  Move r40, r41
+   82  IsNull r43, r40
+   83  JumpIfFalse r43, -> 85
+   84  LoadConst r40, "none"                ; 70:53
+   85  LoadConst r44, "/"                   ; 70:18
+   86  ConcatStr r39, r40, r44
+   87  GetField r47, r0, .headers, #0       ; 70:62
+   88  LoadConst r48, "accept"              ; 70:82
+   89  Call r47, f39 has                    ; 70:62
+   90  Move r46, r47
+   91  ToText r45, r46, s64
+   92  ConcatStr r38, r39, r45              ; 70:18
+   93  LoadConst r49, "/"
+   94  ConcatStr r37, r38, r49
+   95  GetField r53, r0, .headers, #0       ; 70:94
+   96  LoadConst r54, "accept"              ; 70:114
+   97  Call r53, f38 all                    ; 70:94
+   98  Move r52, r53
+   99  Call r52, f0 length
+  100  Move r51, r52
+  101  ToText r50, r51, s64
+  102  ConcatStr r11, r37, r50              ; 70:18
+  103  MakeRecord r60, {}, r61              ; 85:34
+  104  CallNative r60, native map_from_record, 1 ; 85:26
+  105  Move r59, r60
+  106  Call r59, f41 Headers.from
+  107  Move r56, r59
+  108  LoadConst r62, "ff"                  ; 86:37
+  109  Call r62, f22 bytes.fromHex          ; 86:23
+  110  Move r4, r62
+  111  IsFailure r63, r4
+  112  JumpIfFalse r63, -> 116
+  113  LoadConst r64, "one hex pair"        ; 86:52
+  114  PanicWithCause r64, r4               ; 86:46
+  115  Jump -> 117                          ; 86:23
+  116  UnwrapOk r57, r4
+  117  LoadInt r58, 200                     ; 84:25
+  118  MakeRecord r55, Response, r56        ; 83:22
+  119  Call r55, f133 described             ; 82:18
+  120  Move r12, r55
+  121  Copy r69, r0                         ; 77:20
+  122  LoadConst r70, "x-trace"             ; 77:41
+  123  Call r69, f57 removeHeader           ; 77:20
+  124  Move r68, r69
+  125  GetField r66, r68, .headers, #0
+  126  LoadConst r67, "x-trace"             ; 77:64
+  127  Call r66, f39 has                    ; 77:20
+  128  Move r65, r66
+  129  ToText r13, r65, s64                 ; 77:18
+  130  GetField r71, r2, .headers, #0       ; 76:19
+  131  LoadConst r72, "content-type"        ; 76:37
+  132  Call r71, f37 get                    ; 76:19
+  133  Move r14, r71
+  134  IsNull r73, r14
+  135  JumpIfFalse r73, -> 137
+  136  LoadConst r14, "none"                ; 76:56
+  137  GetField r74, r0, .url, #3           ; 80:18
+  138  Call r74, f47 @toString              ; 80:16
+  139  Move r15, r74
+  140  LoadConst r79, "new"                 ; 79:39
+  141  MakeRecord r78, { filter[]: string }, r79 ; 79:25
+  142  CallNative r78, native map_from_record, 1 ; 79:19
+  143  Move r77, r78
+  144  Call r77, f46 Query.from
+  145  Move r75, r77
+  146  LoadConst r76, "filter"              ; 79:52
+  147  Call r75, f42 get                    ; 79:19
+  148  Move r16, r75
+  149  IsNull r80, r16
+  150  JumpIfFalse r80, -> 152
+  151  LoadConst r16, "none"                ; 79:65
+  152  GetField r85, r0, .url, #3           ; 78:16
+  153  GetField r84, r85, .path, #3
+  154  LoadConst r86, "|"                   ; 78:14
+  155  ConcatStr r83, r84, r86
+  156  GetField r88, r0, .url, #3           ; 78:35
+  157  GetField r87, r88, .rawPath, #4
+  158  ConcatStr r82, r83, r87              ; 78:14
+  159  LoadConst r89, "|"
+  160  ConcatStr r81, r82, r89
+  161  GetField r93, r0, .url, #3           ; 78:57
+  162  GetField r91, r93, .query, #5
+  163  LoadConst r92, "tag"                 ; 78:79
+  164  Call r91, f42 get                    ; 78:57
+  165  Move r90, r91
+  166  IsNull r94, r90
+  167  JumpIfFalse r94, -> 169
+  168  LoadConst r90, "none"                ; 78:89
+  169  ConcatStr r17, r81, r90              ; 78:14
+  170  MakeRecord r5, { added: string, body: string, chained: string, folded: string, keys: string, missing: string, notText: string, removed: string, replaced: string, shown: string, stripped: string, url: string }, r6 ; 68:12
+  171  Return r5
 
-fn f140 described#1 (src/index.sk8) params=1 captures=0 frame=3
+fn f137 described#1 (src/index.sk8) params=1 captures=0 frame=3
     ; r0=error
     0  Move r2, r0                          ; 31:49
     1  Call r2, f30 message

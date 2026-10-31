@@ -3,53 +3,53 @@ source: crates/skate-compile/tests/compile.rs
 expression: "skate_bytecode::disassemble_files(&code, &keep)"
 input_file: corpus/semantic/ok/app/skate.toml
 ---
-global g2 routes = f145
-global g4 items = f147
-global g5 greeting = f148
-global g6 title = f149
-global g7 internal = f150
+global g2 routes = f142
+global g4 items = f144
+global g5 greeting = f145
+global g6 title = f146
+global g7 internal = f147
 
-fn f134 main (src/index.sk8) params=2 captures=0 frame=10
+fn f131 main (src/index.sk8) params=2 captures=0 frame=10
     ; r0=request r1=output r2=user
     0  GetField r4, r0, .url, #3            ; 10:28
     1  GetField r3, r4, .path, #3
-    2  Call r3, f140 findUser               ; 10:21
+    2  Call r3, f137 findUser               ; 10:21
     3  Move r2, r3
     4  IsNull r5, r2
     5  JumpIfFalse r5, -> 14
     6  Move r7, r1                          ; 11:16
     7  LoadGlobal r9, g3 Status.notFound    ; 11:44
-    8  Call r9, f63 Response.status         ; 11:28
+    8  Call r9, f60 Response.status         ; 11:28
     9  Move r8, r9
-   10  Call r7, f65 send                    ; 11:16
+   10  Call r7, f62 send                    ; 11:16
    11  Move r6, r7
    12  Return r6                            ; 11:9
    13  LoadNull r2
    14  Move r4, r1                          ; 12:5
    15  Move r7, r2                          ; 12:38
-   16  Call r7, f137 page                   ; 12:33
+   16  Call r7, f134 page                   ; 12:33
    17  Move r6, r7
-   18  Call r6, f63 Response.status         ; 12:17
+   18  Call r6, f60 Response.status         ; 12:17
    19  Move r5, r6
-   20  Call r4, f65 send                    ; 12:5
+   20  Call r4, f62 send                    ; 12:5
    21  Move r3, r4
    22  ReturnNull
 
-fn f135 home (src/index.sk8) params=1 captures=0 frame=3
+fn f132 home (src/index.sk8) params=1 captures=0 frame=3
     ; r0=request
     0  LoadGlobal r2, g2 routes             ; 15:48
     1  Call r2, f0 length
     2  Move r1, r2
     3  Return r1
 
-fn f136 about (src/index.sk8) params=1 captures=0 frame=3
+fn f133 about (src/index.sk8) params=1 captures=0 frame=3
     ; r0=request
     0  Move r2, r0                          ; 17:54
-    1  Call r2, f135 home                   ; 17:49
+    1  Call r2, f132 home                   ; 17:49
     2  Move r1, r2
     3  Return r1
 
-fn f137 page (src/index.sk8) params=1 captures=0 frame=17
+fn f134 page (src/index.sk8) params=1 captures=0 frame=17
     ; r0=user r1=tested r2=admin r3=tested r4=guest r5=items r6=index r7=item r8=value r9=id r10=address r11=matched r12=admin r13=label
     0  Copy r1, r0                          ; 20:9
     1  IsTag r14, r1, Admin
@@ -58,7 +58,7 @@ fn f137 page (src/index.sk8) params=1 captures=0 frame=17
     4  LoadBool r14, true
     5  JumpIfFalse r14, -> 11
     6  GetField r16, r2, .name, #2          ; 21:16
-    7  Call r16, f110 length
+    7  Call r16, f107 length
     8  Move r15, r16
     9  Return r15
    10  Jump -> 19
@@ -103,7 +103,7 @@ fn f137 page (src/index.sk8) params=1 captures=0 frame=17
    49  Move r14, r9                         ; 34:12
    50  Return r14
 
-fn f138 isEven (src/index.sk8) params=1 captures=0 frame=6
+fn f135 isEven (src/index.sk8) params=1 captures=0 frame=6
     ; r0=n
     0  LoadInt r3, 0                        ; 40:50
     1  Eq r2, r0, r3                        ; 40:45
@@ -112,11 +112,11 @@ fn f138 isEven (src/index.sk8) params=1 captures=0 frame=6
     4  Jump -> 9                            ; 40:44
     5  LoadInt r5, 1                        ; 40:72
     6  SubS64 r4, r0, r5                    ; 40:68
-    7  Call r4, f139 isOdd                  ; 40:62
+    7  Call r4, f136 isOdd                  ; 40:62
     8  Move r1, r4
     9  Return r1
 
-fn f139 isOdd (src/index.sk8) params=1 captures=0 frame=6
+fn f136 isOdd (src/index.sk8) params=1 captures=0 frame=6
     ; r0=n
     0  LoadInt r3, 0                        ; 41:49
     1  Eq r2, r0, r3                        ; 41:44
@@ -125,41 +125,41 @@ fn f139 isOdd (src/index.sk8) params=1 captures=0 frame=6
     4  Jump -> 9                            ; 41:43
     5  LoadInt r5, 1                        ; 41:73
     6  SubS64 r4, r0, r5                    ; 41:69
-    7  Call r4, f138 isEven                 ; 41:62
+    7  Call r4, f135 isEven                 ; 41:62
     8  Move r1, r4
     9  Return r1
 
-fn f140 findUser (src/lib/users.sk8) params=1 captures=0 frame=2
+fn f137 findUser (src/lib/users.sk8) params=1 captures=0 frame=2
     ; r0=path
     0  LoadNull r1                          ; 3:59
     1  Return r1
 
-fn f141 describe (src/lib/users.sk8) params=1 captures=0 frame=2
+fn f138 describe (src/lib/users.sk8) params=1 captures=0 frame=2
     ; r0=self
     0  GetField r1, r0, .email, #1          ; 5:52
     1  Return r1
 
-fn f142 User.anonymous (src/lib/users.sk8) params=0 captures=0 frame=3
+fn f139 User.anonymous (src/lib/users.sk8) params=0 captures=0 frame=3
     0  LoadInt r1, 0                        ; 7:57
     1  LoadConst r2, ""                     ; 7:67
     2  MakeRecord r0, User, r1              ; 7:51
     3  Return r0
 
-fn f145 routes (src/index.sk8) params=0 captures=0 frame=3
-    0  MakeClosure r1, f135 home            ; 7:20
-    1  MakeClosure r2, f136 about           ; 7:26
+fn f142 routes (src/index.sk8) params=0 captures=0 frame=3
+    0  MakeClosure r1, f132 home            ; 7:20
+    1  MakeClosure r2, f133 about           ; 7:26
     2  MakeArray r0, r1, 2                  ; 7:19
     3  Return r0
 
-fn f147 items (src/index.sk8) params=0 captures=0 frame=2
+fn f144 items (src/index.sk8) params=0 captures=0 frame=2
     0  MakeArray r0, r1, 0                  ; 43:41
     1  Return r0
 
-fn f148 greeting (src/index.sk8) params=0 captures=0 frame=1
+fn f145 greeting (src/index.sk8) params=0 captures=0 frame=1
     0  LoadConst r0, "Hello"                ; 38:21
     1  Return r0
 
-fn f149 title (src/index.sk8) params=0 captures=0 frame=6
+fn f146 title (src/index.sk8) params=0 captures=0 frame=6
     0  LoadConst r2, "<h1>"                 ; 37:18
     1  LoadGlobal r4, g5 greeting           ; 37:28
     2  Escape r3, r4, Text
@@ -168,31 +168,31 @@ fn f149 title (src/index.sk8) params=0 captures=0 frame=6
     5  ConcatStr r0, r1, r5
     6  Return r0
 
-fn f150 internal (src/lib/users.sk8) params=0 captures=0 frame=1
+fn f147 internal (src/lib/users.sk8) params=0 captures=0 frame=1
     0  LoadInt r0, 1                        ; 9:21
     1  Return r0
 
-fn f151 top level#1#1 (src/users.test.sk8) params=0 captures=0 frame=4
+fn f148 top level#1#1 (src/users.test.sk8) params=0 captures=0 frame=4
     0  LoadConst r3, "/"                    ; 6:30
-    1  Call r3, f140 findUser               ; 6:21
+    1  Call r3, f137 findUser               ; 6:21
     2  Move r1, r3
     3  LoadNull r2                          ; 6:36
-    4  Call r1, f130 assertEqual            ; 6:9
+    4  Call r1, f127 assertEqual            ; 6:9
     5  Move r0, r1
     6  ReturnNull
 
-fn f152 top level#1 (src/users.test.sk8) params=0 captures=0 frame=4
+fn f149 top level#1 (src/users.test.sk8) params=0 captures=0 frame=4
     0  LoadConst r1, "finds nobody yet"     ; 5:8
-    1  MakeClosure r3, f151 top level#1#1   ; 5:28
+    1  MakeClosure r3, f148 top level#1#1   ; 5:28
     2  Move r2, r3
-    3  Call r1, f128 it                     ; 5:5
+    3  Call r1, f125 it                     ; 5:5
     4  Move r0, r1
     5  ReturnNull
 
-fn f153 top level (src/users.test.sk8) params=0 captures=0 frame=4
+fn f150 top level (src/users.test.sk8) params=0 captures=0 frame=4
     0  LoadConst r1, "findUser"             ; 4:10
-    1  MakeClosure r3, f152 top level#1     ; 4:22
+    1  MakeClosure r3, f149 top level#1     ; 4:22
     2  Move r2, r3
-    3  Call r1, f127 describe               ; 4:1
+    3  Call r1, f124 describe               ; 4:1
     4  Move r0, r1
     5  ReturnNull

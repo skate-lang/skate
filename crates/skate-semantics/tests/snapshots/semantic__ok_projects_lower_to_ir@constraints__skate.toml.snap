@@ -3,20 +3,20 @@ source: crates/skate-semantics/tests/semantic.rs
 expression: ir
 input_file: corpus/semantic/ok/constraints/skate.toml
 ---
-dispatch r0 Error.message: SimpleError => f26, OutOfRange => f27, MissingKey => f28, IndexOutOfRange => f29, InvalidUtf8 => f30, InvalidHex => f31, InvalidBase64 => f32, InvalidNumber => f33, ConfigurationError => f34, ConnectError => f35, DecodeError => f36, UnsupportedMediaType => f49, InvalidForm => f51, InvalidJson => f67, QueryError => f100, RowCountError => f101
+dispatch r0 Error.message: SimpleError => f26, OutOfRange => f27, MissingKey => f28, IndexOutOfRange => f29, InvalidUtf8 => f30, InvalidHex => f31, InvalidBase64 => f32, InvalidNumber => f33, ConfigurationError => f34, ConnectError => f35, DecodeError => f36, UnsupportedMediaType => f49, InvalidForm => f51, InvalidJson => f64, QueryError => f97, RowCountError => f98
 
-fn f134 @add(left%0: Money, right%1: Money): Money {
+fn f131 @add(left%0: Money, right%1: Money): Money {
     return Money { add(left%0.cents#0, right%1.cents#0) }
 }
 
-fn f135 @compare(left%0: Money, right%1: Money): 'less' | 'equal' | 'greater' {
+fn f132 @compare(left%0: Money, right%1: Money): 'less' | 'equal' | 'greater' {
     if less(left%0.cents#0, right%1.cents#0) {
         return coerce("less" to 'less' | 'equal' | 'greater')
     }
     return if(equal(left%0.cents#0, right%1.cents#0), coerce("equal" to 'less' | 'equal' | 'greater'), coerce("greater" to 'less' | 'equal' | 'greater'))
 }
 
-fn f136 sum(items%0: $Number[], start%1: $Number): $Number {
+fn f133 sum(items%0: $Number[], start%1: $Number): $Number {
     let mutable total%2: $Number = start%1
     let items%3: $Number[] = items%0
     let mutable index%4: integer = 0: integer
@@ -31,11 +31,11 @@ fn f136 sum(items%0: $Number[], start%1: $Number): $Number {
     return total%2
 }
 
-fn f137 largest(a%0: $Item, b%1: $Item): $Item {
+fn f134 largest(a%0: $Item, b%1: $Item): $Item {
     return if(equal(call_hook @compare(a%0, b%1), "greater"), a%0, b%1)
 }
 
-fn f138 firstName(people%0: $Person[]): string {
+fn f135 firstName(people%0: $Person[]): string {
     return or_else({
         let value%2: $Person | null = {
             let entry%1: Result<$Person, IndexOutOfRange> = get(people%0, 0: integer)
@@ -45,10 +45,10 @@ fn f138 firstName(people%0: $Person[]): string {
     }, "")
 }
 
-fn f139 totals(): void {
-    let cents%0: integer = call f136([1: integer, 2: integer, 3: integer]: integer[], 0: integer)
-    let money%1: Money = call f136([Money { 1: integer }]: Money[], Money { 0: integer })
-    let word%2: string = call f136(["a", "b"]: string[], "")
-    let bigger%3: Money = call f137(Money { 1: integer }, Money { 2: integer })
-    let who%4: string = call f138([record { 36: integer, "Ada" }]: { age: integer, name: string }[])
+fn f136 totals(): void {
+    let cents%0: integer = call f133([1: integer, 2: integer, 3: integer]: integer[], 0: integer)
+    let money%1: Money = call f133([Money { 1: integer }]: Money[], Money { 0: integer })
+    let word%2: string = call f133(["a", "b"]: string[], "")
+    let bigger%3: Money = call f134(Money { 1: integer }, Money { 2: integer })
+    let who%4: string = call f135([record { 36: integer, "Ada" }]: { age: integer, name: string }[])
 }

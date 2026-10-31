@@ -2,17 +2,17 @@
 source: crates/skate-conformance/tests/features.rs
 description: "`message.form(Type)`, a urlencoded body read into a record type"
 ---
-global g2 urlencoded: string = f139
+global g2 urlencoded: string = f136
 
-dispatch r0 Error.message: SimpleError => f26, OutOfRange => f27, MissingKey => f28, IndexOutOfRange => f29, InvalidUtf8 => f30, InvalidHex => f31, InvalidBase64 => f32, InvalidNumber => f33, ConfigurationError => f34, ConnectError => f35, DecodeError => f36, UnsupportedMediaType => f49, InvalidForm => f51, InvalidJson => f67, QueryError => f100, RowCountError => f101
+dispatch r0 Error.message: SimpleError => f26, OutOfRange => f27, MissingKey => f28, IndexOutOfRange => f29, InvalidUtf8 => f30, InvalidHex => f31, InvalidBase64 => f32, InvalidNumber => f33, ConfigurationError => f34, ConnectError => f35, DecodeError => f36, UnsupportedMediaType => f49, InvalidForm => f51, InvalidJson => f64, QueryError => f97, RowCountError => f98
 
-fn f134 posted(body%0: string, contentType%1: string): Request {
+fn f131 posted(body%0: string, contentType%1: string): Request {
     return Request { call f41(map_from_record(record { contentType%1 })), bytes_from_text(body%0), coerce("POST" to Method), Url { "http", "example.test", 80: integer, "/entries", "/entries", call f46(map_from_record(record {  })), "" } }
 }
 
-fn f135 read(body%0: string, contentType%1: string): string {
+fn f132 read(body%0: string, contentType%1: string): string {
     return {
-        let matched%2: Result<Signing, DecodeError | UnsupportedMediaType | InvalidForm> = call f53(coerce(call f134(body%0, contentType%1) to Message), type Signing)
+        let matched%2: Result<Signing, DecodeError | UnsupportedMediaType | InvalidForm> = call f53(coerce(call f131(body%0, contentType%1) to Message), type Signing)
         if(test(matched%2 is UnsupportedMediaType), {
             let e%3: UnsupportedMediaType = downcast(matched%2 to UnsupportedMediaType)
             call f49(e%3)
@@ -29,10 +29,10 @@ fn f135 read(body%0: string, contentType%1: string): string {
     }
 }
 
-fn f136 main(): { escaped: string, missing: string, multipart: string, notANumber: string, repeated: string, torn: string } {
-    return record { call f135("name=Ada&message=caf%C3%A9&votes=3&tags=solo", g2), call f135("name=Ada&votes=1&tags=a", g2), call f135("name=Ada&message=x&votes=1&tags=a", "multipart/form-data"), call f135("name=Ada&message=x&votes=lots&tags=a", g2), call f135("name=Ada&message=Hello+there&votes=3&tags[]=a&tags[]=b", g2), call f135("name=Ada&message=%zz&votes=1&tags=a", g2) }
+fn f133 main(): { escaped: string, missing: string, multipart: string, notANumber: string, repeated: string, torn: string } {
+    return record { call f132("name=Ada&message=caf%C3%A9&votes=3&tags=solo", g2), call f132("name=Ada&votes=1&tags=a", g2), call f132("name=Ada&message=x&votes=1&tags=a", "multipart/form-data"), call f132("name=Ada&message=x&votes=lots&tags=a", g2), call f132("name=Ada&message=Hello+there&votes=3&tags[]=a&tags[]=b", g2), call f132("name=Ada&message=%zz&votes=1&tags=a", g2) }
 }
 
-fn f139 urlencoded(): string {
+fn f136 urlencoded(): string {
     return "application/x-www-form-urlencoded"
 }

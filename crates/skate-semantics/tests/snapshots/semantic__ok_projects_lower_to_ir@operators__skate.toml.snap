@@ -3,11 +3,11 @@ source: crates/skate-semantics/tests/semantic.rs
 expression: ir
 input_file: corpus/semantic/ok/operators/skate.toml
 ---
-global g2 receipt: Text<{ amount: { @toString } }> = f155
+global g2 receipt: Text<{ amount: { @toString } }> = f152
 
-dispatch r0 Error.message: SimpleError => f26, OutOfRange => f27, MissingKey => f28, IndexOutOfRange => f29, InvalidUtf8 => f30, InvalidHex => f31, InvalidBase64 => f32, InvalidNumber => f33, ConfigurationError => f34, ConnectError => f35, DecodeError => f36, UnsupportedMediaType => f49, InvalidForm => f51, InvalidJson => f67, QueryError => f100, RowCountError => f101
+dispatch r0 Error.message: SimpleError => f26, OutOfRange => f27, MissingKey => f28, IndexOutOfRange => f29, InvalidUtf8 => f30, InvalidHex => f31, InvalidBase64 => f32, InvalidNumber => f33, ConfigurationError => f34, ConnectError => f35, DecodeError => f36, UnsupportedMediaType => f49, InvalidForm => f51, InvalidJson => f64, QueryError => f97, RowCountError => f98
 
-fn f134 total(prices%0: Money[], tax%1: Percent): Money {
+fn f131 total(prices%0: Money[], tax%1: Percent): Money {
     let mutable sum%2: Money = Money { 0: integer }
     let items%3: Money[] = prices%0
     let mutable index%4: integer = 0: integer
@@ -17,79 +17,79 @@ fn f134 total(prices%0: Money[], tax%1: Percent): Money {
         }
         let price%5: Money = element(items%3, index%4)
         index%4 = add(index%4, 1: integer)
-        sum%2 = call f144(sum%2, price%5)
+        sum%2 = call f141(sum%2, price%5)
     }
-    return call f144(sum%2, call f152(sum%2, tax%1))
+    return call f141(sum%2, call f149(sum%2, tax%1))
 }
 
-fn f135 refund(paid%0: Money): Money {
-    return call f149(paid%0)
+fn f132 refund(paid%0: Money): Money {
+    return call f146(paid%0)
 }
 
-fn f136 triple(paid%0: Money): Money {
+fn f133 triple(paid%0: Money): Money {
     return {
         let operand%1: integer = 3: integer
         let operand%2: Money = paid%0
-        call f146(operand%2, operand%1)
+        call f143(operand%2, operand%1)
     }
 }
 
-fn f137 cheaper(a%0: Money, b%1: Money): Money {
-    return if(not_equal(call f150(a%0, b%1), "greater"), a%0, b%1)
+fn f134 cheaper(a%0: Money, b%1: Money): Money {
+    return if(not_equal(call f147(a%0, b%1), "greater"), a%0, b%1)
 }
 
-fn f138 over(a%0: Money, limit%1: Money): boolean {
-    return equal(call f150(limit%1, a%0), "greater")
+fn f135 over(a%0: Money, limit%1: Money): boolean {
+    return equal(call f147(limit%1, a%0), "greater")
 }
 
-fn f139 same(a%0: Money, b%1: Money): boolean {
+fn f136 same(a%0: Money, b%1: Money): boolean {
     return equal(a%0, b%1)
 }
 
-fn f140 label(price%0: Money): string {
-    return add("costs ", call f151(price%0))
+fn f137 label(price%0: Money): string {
+    return add("costs ", call f148(price%0))
 }
 
-fn f141 share(part%0: Money, whole%1: Money): decimal {
-    return call f147(part%0, whole%1)
+fn f138 share(part%0: Money, whole%1: Money): decimal {
+    return call f144(part%0, whole%1)
 }
 
-fn f142 leftover(amount%0: Money): Money {
-    return call f148(amount%0, 3: integer)
+fn f139 leftover(amount%0: Money): Money {
+    return call f145(amount%0, 3: integer)
 }
 
-fn f143 printed(paid%0: Money): string {
+fn f140 printed(paid%0: Money): string {
     return {
         let values%1: { amount: Money } = record { paid%0 }
-        render(g2, amount: call f151(values%1.amount#0))
+        render(g2, amount: call f148(values%1.amount#0))
     }
 }
 
-fn f144 @add(left%0: Money, right%1: Money): Money {
+fn f141 @add(left%0: Money, right%1: Money): Money {
     return Money { add(left%0.cents#0, right%1.cents#0) }
 }
 
-fn f145 @subtract(left%0: Money, right%1: Money): Money {
+fn f142 @subtract(left%0: Money, right%1: Money): Money {
     return Money { subtract(left%0.cents#0, right%1.cents#0) }
 }
 
-fn f146 @multiply(left%0: Money, times%1: integer): Money {
+fn f143 @multiply(left%0: Money, times%1: integer): Money {
     return Money { multiply(left%0.cents#0, times%1) }
 }
 
-fn f147 @divide(left%0: Money, right%1: Money): decimal {
+fn f144 @divide(left%0: Money, right%1: Money): decimal {
     return divide(convert(left%0.cents#0), convert(right%1.cents#0))
 }
 
-fn f148 @remainder(left%0: Money, parts%1: integer): Money {
+fn f145 @remainder(left%0: Money, parts%1: integer): Money {
     return Money { remainder(left%0.cents#0, parts%1) }
 }
 
-fn f149 @negate(value%0: Money): Money {
+fn f146 @negate(value%0: Money): Money {
     return Money { negate(value%0.cents#0) }
 }
 
-fn f150 @compare(left%0: Money, right%1: Money): 'less' | 'equal' | 'greater' {
+fn f147 @compare(left%0: Money, right%1: Money): 'less' | 'equal' | 'greater' {
     if less(left%0.cents#0, right%1.cents#0) {
         return coerce("less" to 'less' | 'equal' | 'greater')
     }
@@ -99,14 +99,14 @@ fn f150 @compare(left%0: Money, right%1: Money): 'less' | 'equal' | 'greater' {
     return coerce("equal" to 'less' | 'equal' | 'greater')
 }
 
-fn f151 @toString(self%0: Money): string {
+fn f148 @toString(self%0: Money): string {
     return add(to_text(self%0.cents#0), " cents")
 }
 
-fn f152 @multiply(amount%0: Money, rate%1: Percent): Money {
+fn f149 @multiply(amount%0: Money, rate%1: Percent): Money {
     return Money { multiply(amount%0.cents#0, rate%1.points#0) }
 }
 
-fn f155 receipt(): Text<{ amount: { @toString } }> {
+fn f152 receipt(): Text<{ amount: { @toString } }> {
     return template("paid ", $amount)
 }

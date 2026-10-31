@@ -3,17 +3,17 @@ source: crates/skate-semantics/tests/semantic.rs
 expression: ir
 input_file: corpus/semantic/ok/conversions/skate.toml
 ---
-global g2 limit: u16 = f140
-global g3 prices: Map<string, decimal> = f141
-global g4 entries: Set<{ key: string, value: decimal }> = f142
+global g2 limit: u16 = f137
+global g3 prices: Map<string, decimal> = f138
+global g4 entries: Set<{ key: string, value: decimal }> = f139
 
-dispatch r0 Error.message: SimpleError => f26, OutOfRange => f27, MissingKey => f28, IndexOutOfRange => f29, InvalidUtf8 => f30, InvalidHex => f31, InvalidBase64 => f32, InvalidNumber => f33, ConfigurationError => f34, ConnectError => f35, DecodeError => f36, UnsupportedMediaType => f49, InvalidForm => f51, InvalidJson => f67, QueryError => f100, RowCountError => f101
+dispatch r0 Error.message: SimpleError => f26, OutOfRange => f27, MissingKey => f28, IndexOutOfRange => f29, InvalidUtf8 => f30, InvalidHex => f31, InvalidBase64 => f32, InvalidNumber => f33, ConfigurationError => f34, ConnectError => f35, DecodeError => f36, UnsupportedMediaType => f49, InvalidForm => f51, InvalidJson => f64, QueryError => f97, RowCountError => f98
 
-fn f134 average(total%0: integer, count%1: u8): decimal {
+fn f131 average(total%0: integer, count%1: u8): decimal {
     return divide(convert(total%0), convert(count%1))
 }
 
-fn f135 level(score%0: integer): Result<u8, OutOfRange> {
+fn f132 level(score%0: integer): Result<u8, OutOfRange> {
     let small%2: u8 = {
         let result%1: Result<u8, OutOfRange> = convert(score%0)
         if is_failure(result%1) {
@@ -24,25 +24,25 @@ fn f135 level(score%0: integer): Result<u8, OutOfRange> {
     return ok(small%2)
 }
 
-fn f136 names(): Map<integer, string> {
+fn f133 names(): Map<integer, string> {
     let mutable out%0: Map<integer, string> = map_from_record(record {  })
-    call_mutating f81(out%0, 1: integer, "one") into out%0
-    call_mutating f81(out%0, 2: integer, "two") into out%0
+    call_mutating f78(out%0, 1: integer, "one") into out%0
+    call_mutating f78(out%0, 2: integer, "two") into out%0
     return out%0
 }
 
-fn f137 tags(words%0: string[]): Set<string> {
+fn f134 tags(words%0: string[]): Set<string> {
     return set_from(words%0)
 }
 
-fn f140 limit(): u16 {
+fn f137 limit(): u16 {
     return 1000: u16
 }
 
-fn f141 prices(): Map<string, decimal> {
+fn f138 prices(): Map<string, decimal> {
     return map_from_record(record { 1.20: decimal, 0.95: decimal })
 }
 
-fn f142 entries(): Set<{ key: string, value: decimal }> {
+fn f139 entries(): Set<{ key: string, value: decimal }> {
     return set_from(map_entries(g3, type { key: string, value: decimal }))
 }

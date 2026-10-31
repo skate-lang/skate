@@ -2,15 +2,15 @@
 source: crates/skate-conformance/tests/features.rs
 description: "`fail`, `try`, `??` and `.catch` on a `Result`, and an error union across two error types"
 ---
-fn f134 message(self%0: NotFound): string {
+fn f131 message(self%0: NotFound): string {
     return add("no user ", to_text(self%0.id#0))
 }
 
-fn f135 message(self%0: Unavailable): string {
+fn f132 message(self%0: Unavailable): string {
     return add(add("the ", self%0.service#0), " service is away")
 }
 
-fn f136 find(id%0: integer): Result<string, NotFound> {
+fn f133 find(id%0: integer): Result<string, NotFound> {
     if greater(id%0, 1: integer) {
         {
             return failure(NotFound { id%0 }) @s15
@@ -20,9 +20,9 @@ fn f136 find(id%0: integer): Result<string, NotFound> {
     return ok("Ada")
 }
 
-fn f137 load(id%0: integer): Result<string, NotFound> {
+fn f134 load(id%0: integer): Result<string, NotFound> {
     let name%2: string = {
-        let result%1: Result<string, NotFound> = call f136(id%0)
+        let result%1: Result<string, NotFound> = call f133(id%0)
         if is_failure(result%1) {
             return propagate(result%1) @s25
         }
@@ -31,9 +31,9 @@ fn f137 load(id%0: integer): Result<string, NotFound> {
     return ok(name%2)
 }
 
-fn f138 fetch(id%0: integer): Result<string, NotFound | Unavailable> {
+fn f135 fetch(id%0: integer): Result<string, NotFound | Unavailable> {
     let name%2: string = {
-        let result%1: Result<string, NotFound> = call f137(id%0)
+        let result%1: Result<string, NotFound> = call f134(id%0)
         if(is_failure(result%1), {
             return continue_trace(failure(coerce(Unavailable { "user" } to NotFound | Unavailable)) @s35, from: result%1)
             null
@@ -42,14 +42,14 @@ fn f138 fetch(id%0: integer): Result<string, NotFound | Unavailable> {
     return ok(name%2)
 }
 
-fn f139 recovered(id%0: integer): string {
+fn f136 recovered(id%0: integer): string {
     return {
-        let result%1: Result<string, NotFound> = call f137(id%0)
-        if(is_failure(result%1), call_value closure f146 [](unwrap_failure(result%1)), unwrap_ok(result%1))
+        let result%1: Result<string, NotFound> = call f134(id%0)
+        if(is_failure(result%1), call_value closure f143 [](unwrap_failure(result%1)), unwrap_ok(result%1))
     }
 }
 
-fn f140 describe(result%0: Result<string, NotFound>): string {
+fn f137 describe(result%0: Result<string, NotFound>): string {
     return {
         let matched%1: Result<string, NotFound> = result%0
         if(test(matched%1 is Error), {
@@ -59,60 +59,60 @@ fn f140 describe(result%0: Result<string, NotFound>): string {
     }
 }
 
-fn f141 nameOr(name%0: string | null): string {
+fn f138 nameOr(name%0: string | null): string {
     return or_else(name%0, "anonymous")
 }
 
-fn f142 halves(texts%0: string[]): Result<string, InvalidNumber> {
+fn f139 halves(texts%0: string[]): Result<string, InvalidNumber> {
     let numbers%2: integer[] = {
-        let result%1: Result<integer[], InvalidNumber> = call f11(texts%0, coerce(closure f147 [] to (item: string) => Result<integer, InvalidNumber>))
+        let result%1: Result<integer[], InvalidNumber> = call f11(texts%0, coerce(closure f144 [] to (item: string) => Result<integer, InvalidNumber>))
         if is_failure(result%1) {
             return propagate(result%1) @s64
         }
         unwrap_ok(result%1)
     }
-    return ok(call f12(call f1(numbers%2, coerce(closure f148 [] to (item: integer) => string)), "/"))
+    return ok(call f12(call f1(numbers%2, coerce(closure f145 [] to (item: integer) => string)), "/"))
 }
 
-fn f143 main(): { caught: string, described: string, fallback: string, handled: string, passedOn: string, stopped: string, tried: string } {
+fn f140 main(): { caught: string, described: string, fallback: string, handled: string, passedOn: string, stopped: string, tried: string } {
     let mutable passedOn%0: string = "none"
     if {
-        let tested%1: Result<string, NotFound> = call f137(9: integer)
+        let tested%1: Result<string, NotFound> = call f134(9: integer)
         and(test(tested%1 is NotFound), {
             let error%2: NotFound = downcast(tested%1 to NotFound)
             true
         })
     } {
-        passedOn%0 = call f134(error%2)
+        passedOn%0 = call f131(error%2)
     }
     let mutable handled%3: string = "none"
     if {
-        let tested%4: Result<string, NotFound | Unavailable> = call f138(9: integer)
+        let tested%4: Result<string, NotFound | Unavailable> = call f135(9: integer)
         test(tested%4 is Unavailable)
     } {
         handled%3 = "unavailable"
     }
     let mutable stopped%5: string = "none"
     if {
-        let tested%6: Result<string, InvalidNumber> = call f142(["2", "x"]: string[])
+        let tested%6: Result<string, InvalidNumber> = call f139(["2", "x"]: string[])
         test(tested%6 is InvalidNumber)
     } {
         stopped%5 = "not a number: x"
     }
-    return record { call f139(9: integer), call f140(call f137(9: integer)), add(add(call f141(coerce(null to string | null)), "/"), call f141(coerce("Ada" to string | null))), handled%3, passedOn%0, stopped%5, {
-        let result%7: Result<string, InvalidNumber> = call f142(["2", "4"]: string[])
+    return record { call f136(9: integer), call f137(call f134(9: integer)), add(add(call f138(coerce(null to string | null)), "/"), call f138(coerce("Ada" to string | null))), handled%3, passedOn%0, stopped%5, {
+        let result%7: Result<string, InvalidNumber> = call f139(["2", "4"]: string[])
         if(is_failure(result%7), panic("both parse", cause: result%7), unwrap_ok(result%7))
     } }
 }
 
-fn f146 recovered#1(error%0: NotFound): string {
-    return add("recovered: ", call f134(error%0))
+fn f143 recovered#1(error%0: NotFound): string {
+    return add("recovered: ", call f131(error%0))
 }
 
-fn f147 halves#1(text%0: string): Result<integer, InvalidNumber> {
-    return call f124(text%0)
+fn f144 halves#1(text%0: string): Result<integer, InvalidNumber> {
+    return call f121(text%0)
 }
 
-fn f148 halves#2(number%0: integer): string {
+fn f145 halves#2(number%0: integer): string {
     return to_text(number%0)
 }

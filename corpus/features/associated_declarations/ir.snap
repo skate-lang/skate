@@ -2,27 +2,27 @@
 source: crates/skate-conformance/tests/features.rs
 description: "associated functions and constants, declared as `Type.name` and called on the type"
 ---
-global g2 Circle.unit: Circle = f140
+global g2 Circle.unit: Circle = f137
 
-dispatch r0 Error.message: SimpleError => f26, OutOfRange => f27, MissingKey => f28, IndexOutOfRange => f29, InvalidUtf8 => f30, InvalidHex => f31, InvalidBase64 => f32, InvalidNumber => f33, ConfigurationError => f34, ConnectError => f35, DecodeError => f36, UnsupportedMediaType => f49, InvalidForm => f51, InvalidJson => f67, QueryError => f100, RowCountError => f101
+dispatch r0 Error.message: SimpleError => f26, OutOfRange => f27, MissingKey => f28, IndexOutOfRange => f29, InvalidUtf8 => f30, InvalidHex => f31, InvalidBase64 => f32, InvalidNumber => f33, ConfigurationError => f34, ConnectError => f35, DecodeError => f36, UnsupportedMediaType => f49, InvalidForm => f51, InvalidJson => f64, QueryError => f97, RowCountError => f98
 
-fn f134 Circle.fromDiameter(diameter%0: decimal): Circle {
+fn f131 Circle.fromDiameter(diameter%0: decimal): Circle {
     return Circle { divide(diameter%0, 2.0: decimal) }
 }
 
-fn f135 Circle.empty(): Circle {
-    return call f134(0.00: decimal)
+fn f132 Circle.empty(): Circle {
+    return call f131(0.00: decimal)
 }
 
-fn f136 Routes.match(routes%0: Routes, path%1: string): boolean {
-    return call f116(path%1, routes%0.prefix#0)
+fn f133 Routes.match(routes%0: Routes, path%1: string): boolean {
+    return call f113(path%1, routes%0.prefix#0)
 }
 
-fn f137 main(): { fromDiameter: string, matched: string, unit: string, zero: string } {
+fn f134 main(): { fromDiameter: string, matched: string, unit: string, zero: string } {
     let routes%0: Routes = Routes { "/users" }
-    return record { to_text(call f134(5.0: decimal).radius#0), add(add(to_text(call f136(routes%0, "/users/1")), "/"), to_text(call f136(routes%0, "/posts"))), to_text(g2.radius#0), to_text(call f135().radius#0) }
+    return record { to_text(call f131(5.0: decimal).radius#0), add(add(to_text(call f133(routes%0, "/users/1")), "/"), to_text(call f133(routes%0, "/posts"))), to_text(g2.radius#0), to_text(call f132().radius#0) }
 }
 
-fn f140 Circle.unit(): Circle {
+fn f137 Circle.unit(): Circle {
     return Circle { 1.00: decimal }
 }
