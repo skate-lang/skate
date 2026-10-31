@@ -46,6 +46,18 @@ fn main() -> ExitCode {
             return ExitCode::from(exit::FAILURE);
         }
     };
+    // Nothing checked is never a pass. It read as one -- "checked 0
+    // files: no problems found" -- for a path with no `.sk8` under it,
+    // which is a false negative to build a conclusion on.
+    if checked.file_count == 0 {
+        let named: Vec<String> = args
+            .paths
+            .iter()
+            .map(|path| path.display().to_string())
+            .collect();
+        eprintln!("error: no `.sk8` files to check under {}", named.join(", "));
+        return ExitCode::from(exit::FAILURE);
+    }
 
     let count = |level: Level| {
         checked

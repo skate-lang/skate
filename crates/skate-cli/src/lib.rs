@@ -106,10 +106,12 @@ pub fn report(
     }
 }
 
-/// The `.sk8` files named by command-line paths: a file is taken as given
-/// (whatever its extension); a directory is searched recursively for
-/// `.sk8` files, skipping hidden directories and `target`. Each path's
-/// files are sorted, so output is stable.
+/// The `.sk8` files named by command-line paths: a `skate.toml` means
+/// the project beside it, as it does to `skate serve` and `skate test`;
+/// any other file is taken as given (whatever its extension); a
+/// directory is searched recursively for `.sk8` files, skipping hidden
+/// directories and `target`. Each path's files are sorted, so output is
+/// stable.
 pub fn sk8_files(paths: &[std::path::PathBuf]) -> Result<Vec<std::path::PathBuf>, String> {
     use std::path::{Path, PathBuf};
 
@@ -136,6 +138,16 @@ pub fn sk8_files(paths: &[std::path::PathBuf]) -> Result<Vec<std::path::PathBuf>
         let metadata = std::fs::metadata(path)
             .map_err(|error| format!("couldn't read {}: {error}", path.display()))?;
         if metadata.is_file() {
+            // `skate check skate.toml` used to check nothing and say so
+            // as a success: the config file isn't one of the project's
+            // sources, so nothing matched it. It names the project.
+            if path.file_name().is_some_and(|name| name == "skate.toml") {
+                let mut found = Vec::new();
+                collect(path.parent().unwrap_or(Path::new(".")), &mut found)?;
+                found.sort();
+                all.extend(found);
+                continue;
+            }
             all.push(path.clone());
             continue;
         }
