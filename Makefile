@@ -8,6 +8,7 @@
 # `install` only copies what `make` built, so it never runs cargo as root.
 #   make uninstall [PREFIX=...]      removes exactly those programs
 #   make hooks                       runs fmt/clippy on commit, tests on push
+#   make grammar                     checks the tree-sitter grammar and queries
 #   make zed-dev                     builds a Zed dev extension in target/zed-extension
 #   make bench [STACKS=php] [DURATION=10s] ...
 #                                    runs the web benchmarks (see bench/README.md)
@@ -21,7 +22,7 @@ BINDIR := $(patsubst ~%,$(HOME)%,$(PREFIX))/bin
 # Every crate with a src/main.rs is a program to install.
 PROGRAMS := $(patsubst crates/%/src/main.rs,%,$(wildcard crates/*/src/main.rs))
 
-.PHONY: build install uninstall test lint hooks zed-dev bench bench-checker bench-vm
+.PHONY: build install uninstall test lint hooks grammar zed-dev bench bench-checker bench-vm
 
 build:
 	cargo build --release
@@ -48,6 +49,16 @@ test:
 # over the same fingerprints.
 lint:
 	CARGO_TARGET_DIR=target/clippy cargo clippy --workspace --all-targets -- -D warnings
+
+# The tree-sitter grammar as a second witness over the same feature
+# corpus the compiler's own stages read: every case parses with no ERROR
+# or MISSING node, every leaf is highlighted, and every query still
+# matches the grammar. It regenerates the parser first, so a change to
+# grammar.js shows up as a change to src/ that wants committing.
+#
+# Needs `npm install` in editors/tree-sitter-skate.
+grammar:
+	cd editors/tree-sitter-skate && npm run --silent check-corpus
 
 hooks:
 	git config core.hooksPath .githooks
