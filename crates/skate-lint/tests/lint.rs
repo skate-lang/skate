@@ -39,7 +39,7 @@ fn json_uses_the_shared_document() {
         .filter_map(|d| d["code"].as_str())
         .collect();
     for code in [
-        "L0001", "L0002", "L0003", "L0004", "L0005", "L0006", "L0007", "L0008", "N0001",
+        "L0001", "L0002", "L0003", "L0004", "L0005", "L0006", "L0007", "L0008", "L0009", "N0001",
     ] {
         assert!(codes.contains(&code), "{code} missing from {codes:?}");
     }

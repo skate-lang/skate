@@ -3941,6 +3941,24 @@ impl Checker<'_> {
         let callee_def = self.analysis.def(def).clone();
         let declared = Some((callee_def.file, callee_def.name_range.clone()));
         let name = callee_def.name.clone();
+        if name == "bytes.fromHex"
+            && self.program.info(callee_def.file).is_std
+            && let [literal] = args
+            && literal.kind() == LITERAL
+        {
+            let text = literal.text().to_string();
+            // An escape would put the quoted text and the value out of
+            // step, so the span couldn't point at the character.
+            if !text.contains('\\')
+                && let Some(value) = string_value(text.trim())
+            {
+                let quoted = trimmed_range(literal);
+                let inner = quoted.start + 1..quoted.end - 1;
+                if let Some(lint) = crate::check_lints::hex_separators(file, inner, &value) {
+                    self.analysis.lints.push(lint);
+                }
+            }
+        }
         let offset = usize::from(receiver.is_some());
         let signature = errors::Signature {
             named: true,

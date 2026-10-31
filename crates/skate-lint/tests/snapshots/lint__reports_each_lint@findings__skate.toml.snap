@@ -113,39 +113,48 @@ warning[L0007]: `[ ]` gives `null` both for a missing entry and for an entry tha
    ├ note: `x[k]` is the lenient read: `null` when there's nothing at `k`. When the entries can be `null` themselves, the two cases look the same.
    ╰ help: use `nicknames.lookup(who)`, which fails with an error when there's no entry and gives the entry, `null` or not, when there is
 
-warning[L0008]: `// allow L0002` needs a reason after a `:`, so the next reader knows why
-   ╭▸ src/index.sk8:55:5
+warning[L0009]: `bytes.fromHex('89:50:4e:47')` always fails: `:` isn't a hex digit
+   ╭▸ src/index.sk8:51:59
    │
-55 │     // allow L0002
+51 │ export constant signature = (): bytes => bytes.fromHex('89:50:4e:47') ?? panic('a literal');
+   │                                                           ━ not a hex digit
+   │
+   ├ note: `fromHex` reads pairs of hex digits, with ASCII whitespace allowed between bytes and nothing else. Every digit of an address is also a hex digit, so a reader that took any separator would turn `10.0.0.1` into three bytes without complaining.
+   ╰ help: if this is an address rather than bytes, read it with an address parser: dotted or colon-separated groups aren't hex
+
+warning[L0008]: `// allow L0002` needs a reason after a `:`, so the next reader knows why
+   ╭▸ src/index.sk8:58:5
+   │
+58 │     // allow L0002
    │     ━━━━━━━━━━━━━━ this `allow`
    │
    ╰ note: A lint is allowed with a comment naming its code and saying why: `// allow L0002: kept for the next release`, on the line before the warning or at the end of its line.
 
 warning[L0002]: `third` is never used
-   ╭▸ src/index.sk8:56:14
+   ╭▸ src/index.sk8:59:14
    │
-56 │     constant third = who.length;
+59 │     constant third = who.length;
    │              ━━━━━ declared here, never read
    │
    ├ note: A value nobody reads is either left over from earlier code, or a sign that something meant to use it doesn't.
    ╰ help: remove `third`, or use it where it was meant to be used
 
 warning[L0008]: `// allow L0003` allows nothing here
-   ╭▸ src/index.sk8:58:5
+   ╭▸ src/index.sk8:61:5
    │
-58 │     // allow L0003: left over
+61 │     // allow L0003: left over
    │     ━━━━━━━━━━━━━━━━━━━━━━━━━ nothing to allow
    │
    ├ note: The warning it was written for is gone, or is on another line: an `allow` covers the line after it, or its own line when it follows code.
    ╰ help: remove the comment, or move it next to the warning
 
 warning[L0002]: `label` is never used
-   ╭▸ src/index.sk8:65:14
+   ╭▸ src/index.sk8:68:14
    │
-65 │     constant label = (self: Money): string => `{self.cents}c`;
+68 │     constant label = (self: Money): string => `{self.cents}c`;
    │              ━━━━━ declared here, never read
    │
    ├ note: A value nobody reads is either left over from earlier code, or a sign that something meant to use it doesn't.
    ╰ help: remove `label`, or use it where it was meant to be used
 
-linted 1 file: 13 warnings, 1 notice
+linted 1 file: 14 warnings, 1 notice

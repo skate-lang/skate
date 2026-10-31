@@ -47,6 +47,9 @@ export constant tidy = (
     return nicknames[who] ?? price;
 };
 
+// L0009: a colon between hex bytes, so the call can only fail.
+export constant signature = (): bytes => bytes.fromHex('89:50:4e:47') ?? panic('a literal');
+
 export constant allowed = (who: string): string => {
     // allow L0002: kept to show an allowed warning
     constant first = who.length;

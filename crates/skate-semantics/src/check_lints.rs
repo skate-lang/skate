@@ -81,3 +81,59 @@ pub(crate) fn nullable_index(
     .note("`x[k]` is the lenient read: `null` when there's nothing at `k`. When the entries can be `null` themselves, the two cases look the same.")
     .help(format!("use `{base}.lookup({key})`, which fails with an error when there's no entry and gives the entry, `null` or not, when there is"))
 }
+
+/// L0009: `bytes.fromHex` on a literal that holds a character which is
+/// neither a hex digit nor whitespace, so the call always fails.
+/// `inner` spans the text between the quotes. `None` when the literal
+/// is hex (whether or not the digits pair up, which is the reader's
+/// business and reported at run time).
+///
+/// The runtime `InvalidHex` message says the same thing for text that
+/// didn't come from a literal: `std::errors::invalid_hex`.
+pub(crate) fn hex_separators(file: FileId, inner: Range<usize>, text: &str) -> Option<Diagnostic> {
+    let (offset, found) = text
+        .char_indices()
+        .find(|(_, c)| !c.is_ascii_hexdigit() && !c.is_ascii_whitespace())?;
+    let start = inner.start + offset;
+    let at = span(file, start..start + found.len_utf8());
+    // Every digit of an address is also a hex digit, so a reader that
+    // allowed any separator would read `10.0.0.1` as three bytes.
+    let groups = |separator: char| {
+        let parts: Vec<&str> = text.split(separator).collect();
+        parts.len() > 1 && parts.iter().all(|p| !p.is_empty())
+    };
+    let address = groups('.') || groups(':');
+    let diagnostic = Diagnostic::warning(
+        "L0009",
+        format!("`bytes.fromHex('{text}')` always fails: `{found}` isn't a hex digit"),
+    )
+    .primary(at, "not a hex digit")
+    .note("`fromHex` reads pairs of hex digits, with ASCII whitespace allowed between bytes and nothing else. Every digit of an address is also a hex digit, so a reader that took any separator would turn `10.0.0.1` into three bytes without complaining.");
+    Some(if address {
+        diagnostic.help(
+            "if this is an address rather than bytes, read it with an address parser: dotted or colon-separated groups aren't hex",
+        )
+    } else {
+        // Shown, never applied: a call that always fails becoming one
+        // that succeeds is a change in behaviour, not a tidy-up.
+        let spaced = spaced(text);
+        diagnostic.suggest(
+            format!("write the separators as spaces: `'{spaced}'`"),
+            [Edit::replace(span(file, inner), spaced)],
+            Applicability::NeedsReview,
+        )
+    })
+}
+
+/// The literal with each run of separators written as one space.
+fn spaced(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for character in text.chars() {
+        if character.is_ascii_hexdigit() {
+            out.push(character);
+        } else if !out.ends_with(' ') {
+            out.push(' ');
+        }
+    }
+    out.trim().to_string()
+}
