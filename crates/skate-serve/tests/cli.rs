@@ -330,6 +330,10 @@ export constant main = (request: Request, response: Response): Response => {
         '/empty' => {
             return response.setStatus(204);
         },
+        '/read' => {
+            constant user = response.getJson(Named) ?? return response.setStatus(415);
+            return response.text(user.name);
+        },
         '/link' => {
             return response.html(html`<a href=\"{request.url.query.get('to') ?? ''}\">go</a>`);
         },
@@ -338,6 +342,8 @@ export constant main = (request: Request, response: Response): Response => {
         },
     }
 };
+
+type Named = { name: string };
 ";
 
 /// The `(ref …)` in a body or log line.
@@ -376,6 +382,15 @@ fn production_errors_show_only_a_reference() {
         server.log()
     );
 
+    // A body turned down for its content type says nothing here: in
+    // production that line is one any stranger could ask for.
+    assert_eq!(server.get("/read").0, 415);
+    assert!(
+        !server.log().contains("the body wasn't read as"),
+        "{}",
+        server.log()
+    );
+
     // A blocked URL is a warning in the log; the page has the inert URL.
     let (status, body) = server.get("/link?to=javascript:alert(1)");
     assert_eq!(
@@ -384,7 +399,7 @@ fn production_errors_show_only_a_reference() {
     );
     assert!(
         server.log().contains(
-            "warning: blocked a URL in `href` at src/index.sk8:25:49 (in `main`): \"javascript:alert(1)\""
+            "warning: blocked a URL in `href` at src/index.sk8:29:49 (in `main`): \"javascript:alert(1)\""
         ),
         "{}",
         server.log()
@@ -397,6 +412,18 @@ fn development_errors_show_the_details() {
     let dir = tempfile::tempdir().unwrap();
     project(dir.path(), "[server]\naddress = '127.0.0.1:0'\n", ERRORS);
     let server = start_with(dir.path(), &["--dev"]);
+
+    // A body turned down for its content type is a note in the log, so
+    // the operator sees why a client's request didn't work -- a missing
+    // `content-type` being the commonest reason a `curl` doesn't.
+    assert_eq!(server.get("/read").0, 415);
+    assert!(
+        server
+            .log()
+            .contains("the body wasn't read as `application/json` because it said nothing"),
+        "{}",
+        server.log()
+    );
 
     // A browser gets a page: the message, the code, the traces.
     let (status, page) = server.get_with("/failure", "Accept: text/html,*/*\r\n");

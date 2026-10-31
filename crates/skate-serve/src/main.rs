@@ -215,6 +215,30 @@ impl Handler for Program {
                 blocked.value
             );
         }
+        // A body turned down for its content type: the client has its
+        // 415, but the operator would otherwise see nothing, and a
+        // missing `content-type` is the commonest reason a `curl` or a
+        // `fetch` doesn't work. Development only -- in production this
+        // is a line any stranger could ask for.
+        if self.dev {
+            for refused in session.take_refused_bodies() {
+                let at = &refused.at;
+                let found = match &refused.found {
+                    Some(found) => format!("it said `{found}`"),
+                    None => String::from("it said nothing"),
+                };
+                eprintln!(
+                    "skate serve: {} {}: note: the body wasn't read as `{}` because {found}, at {}:{}:{} (in `{}`)",
+                    request.method,
+                    request.target,
+                    refused.expected,
+                    at.file,
+                    at.line,
+                    at.column,
+                    at.function
+                );
+            }
+        }
         let problem = match result {
             Err(trap) => Problem::Stopped(trap),
             // A handler declared `Result<Response, …>` may give up

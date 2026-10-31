@@ -152,6 +152,7 @@ pub struct Vm<'c> {
     host: Option<Box<dyn Any>>,
     /// URLs an HTML template blocked, for the host to log.
     blocked: Vec<BlockedUrl>,
+    refused: Vec<RefusedBody>,
     /// The project's directory (where `skate.toml` is), which relative
     /// paths in the program's settings are relative to.
     directory: Option<std::path::PathBuf>,
@@ -160,6 +161,16 @@ pub struct Vm<'c> {
 /// A value an HTML template wrote as `about:invalid#blocked` because
 /// its URL scheme isn't allowed.
 #[derive(Debug, Clone, PartialEq)]
+/// A body a reader turned down because the request didn't say it was
+/// the kind it reads. Logged for the operator in development.
+pub struct RefusedBody {
+    pub at: Location,
+    /// The content type the reader wanted.
+    pub expected: String,
+    /// What the request said, or `None` when it said nothing.
+    pub found: Option<String>,
+}
+
 pub struct BlockedUrl {
     pub at: Location,
     /// The attribute, as written (`href`).
@@ -209,6 +220,7 @@ impl<'c> Vm<'c> {
             countdown: CLOCK_EVERY,
             host: None,
             blocked: Vec::new(),
+            refused: Vec::new(),
             directory: None,
         }
     }
@@ -467,6 +479,22 @@ impl<'c> Vm<'c> {
     /// The URLs HTML templates blocked since the last call.
     pub fn take_blocked_urls(&mut self) -> Vec<BlockedUrl> {
         std::mem::take(&mut self.blocked)
+    }
+
+    /// A body a reader turned down since the last call: the client
+    /// didn't say what it was sending. The client gets a 415 either
+    /// way; this is for the operator, who otherwise sees nothing.
+    pub fn take_refused_bodies(&mut self) -> Vec<RefusedBody> {
+        std::mem::take(&mut self.refused)
+    }
+
+    /// Records one, for a native that refused a body over its type.
+    pub fn refuse_body(&mut self, expected: &str, found: Option<&str>) {
+        self.refused.push(RefusedBody {
+            at: self.caller(),
+            expected: expected.to_string(),
+            found: found.map(str::to_string),
+        });
     }
 
     #[cold]

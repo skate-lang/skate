@@ -530,6 +530,7 @@ fn message_json(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     };
     let content_type = header(vm, &request, "content-type");
     if !content_type.as_deref().is_some_and(is_json) {
+        vm.refuse_body("application/json", content_type.as_deref());
         let error = vm.std_record(
             "UnsupportedMediaType",
             &[
@@ -584,6 +585,7 @@ fn message_form(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     if !content_type.as_deref().is_some_and(is_urlencoded) {
         // `multipart/form-data` lands here too, deliberately: an upload
         // must stream to disk, which waits for `@skate.io`.
+        vm.refuse_body(URLENCODED, content_type.as_deref());
         let error = vm.std_record(
             "UnsupportedMediaType",
             &[

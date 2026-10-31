@@ -279,6 +279,11 @@ impl<'l> Session<'l> {
         self.vm.take_blocked_urls()
     }
 
+    /// Bodies a reader turned down for their content type, to log.
+    pub fn take_refused_bodies(&mut self) -> Vec<skate_vm::RefusedBody> {
+        self.vm.take_refused_bodies()
+    }
+
     /// The VM, for building values to call with.
     pub fn vm(&self) -> &Vm<'_> {
         &self.vm
