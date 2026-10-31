@@ -14,6 +14,7 @@ use crate::{Analysis, Def, DefId, DefKind, Program, builtins};
 /// imported.
 pub(crate) const NEVER_IMPORTED: &[&str] = &[
     "@skate.array",
+    "@skate.bytes",
     "@skate.iterator",
     "@skate.map",
     "@skate.number",

@@ -67,6 +67,12 @@ impl Footprint for String {
     }
 }
 
+impl Footprint for Vec<u8> {
+    fn buffers(&self) -> usize {
+        self.capacity()
+    }
+}
+
 impl Footprint for Vec<Value> {
     fn buffers(&self) -> usize {
         self.capacity() * size_of::<Value>()

@@ -86,6 +86,8 @@ impl Checker<'_> {
         match name {
             "Map" => return self.map_conversion(node, arg, expected),
             "Set" => return self.set_conversion(node, arg, expected),
+            "bytes" => return self.bytes_conversion(node, arg),
+            "string" => return self.text_conversion(node, arg),
             _ => {}
         }
         let target = self.builtin_number(name);
@@ -148,6 +150,61 @@ impl Checker<'_> {
             self.sig.types.intern(TypeKind::Result(target, error))
         };
         self.make(node, ExprKind::PrimOp(PrimOp::Convert, vec![value]), ty)
+    }
+
+    /// `bytes(text)`: the text's UTF-8 bytes, which never fails.
+    fn bytes_conversion(&mut self, node: &SyntaxNode, arg: &SyntaxNode) -> Expr {
+        let string = self.sig.types.string;
+        let value = self.infer(arg);
+        if self.sig.types.involves_error(value.ty) {
+            return self.error_expr(node);
+        }
+        if !self.sig.types.fits(value.ty, string) {
+            let found = self.sig.types.display(value.ty);
+            let file = self.file();
+            self.analysis.diagnostics.push(errors::no_conversion(
+                file,
+                trimmed_range(node),
+                &found,
+                "bytes",
+            ));
+            return self.error_expr(node);
+        }
+        let bytes = self.sig.types.bytes;
+        self.make(
+            node,
+            ExprKind::PrimOp(PrimOp::BytesFromText, vec![value]),
+            bytes,
+        )
+    }
+
+    /// `string(data)`: the bytes read as text, which fails when they
+    /// aren't UTF-8 -- so it is a narrowing conversion, like `try u8(n)`.
+    fn text_conversion(&mut self, node: &SyntaxNode, arg: &SyntaxNode) -> Expr {
+        let bytes = self.sig.types.bytes;
+        let value = self.infer(arg);
+        if self.sig.types.involves_error(value.ty) {
+            return self.error_expr(node);
+        }
+        if value.ty != bytes {
+            let found = self.sig.types.display(value.ty);
+            let file = self.file();
+            self.analysis.diagnostics.push(errors::no_conversion(
+                file,
+                trimmed_range(node),
+                &found,
+                "string",
+            ));
+            return self.error_expr(node);
+        }
+        let string = self.sig.types.string;
+        let error = self.hooks.invalid_utf8.unwrap_or(self.sig.types.error);
+        let ty = self.sig.types.intern(TypeKind::Result(string, error));
+        self.make(
+            node,
+            ExprKind::PrimOp(PrimOp::TextFromBytes, vec![value]),
+            ty,
+        )
     }
 
     /// `Map()` and `Set()`. An empty collection has nothing to convert,

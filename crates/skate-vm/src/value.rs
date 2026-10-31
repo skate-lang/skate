@@ -33,6 +33,8 @@ pub enum Value {
     Float(f64),
     Decimal(Dec),
     Str(Shared<String>),
+    /// `bytes`: an immutable, compact sequence of `u8`, beside `Str`.
+    Bytes(Shared<Vec<u8>>),
     Array(Shared<Vec<Value>>),
     Record(Shared<Record>),
     Map(Shared<IndexMap<Key, Value>>),
@@ -451,6 +453,7 @@ fn hash_value<H: Hasher>(value: &Value, state: &mut H) {
         | Value::Iterator(_)
         | Value::Type(_)
         | Value::Handle(_) => {}
+        Value::Bytes(data) => data.hash(state),
         Value::Json(json) => match &***json {
             Json::Null => {}
             Json::Bool(b) => b.hash(state),
@@ -535,6 +538,7 @@ pub fn equal(a: &Value, b: &Value) -> bool {
         (Value::Float(x), Value::Float(y)) => x == y,
         (Value::Decimal(x), Value::Decimal(y)) => x.decimal() == y.decimal(),
         (Value::Str(x), Value::Str(y)) => x.as_str() == y.as_str(),
+        (Value::Bytes(x), Value::Bytes(y)) => x.as_slice() == y.as_slice(),
         (Value::Array(x), Value::Array(y)) => {
             Rc::ptr_eq(x, y)
                 || (x.len() == y.len() && x.iter().zip(y.iter()).all(|(a, b)| equal(a, b)))
@@ -607,6 +611,10 @@ impl Value {
 
     pub fn closure(function: u32, captures: Vec<Value>) -> Value {
         Value::Closure(shared(Closure { function, captures }))
+    }
+
+    pub fn bytes(data: Vec<u8>) -> Value {
+        Value::Bytes(shared(data))
     }
 
     /// A new handle holding `state`.

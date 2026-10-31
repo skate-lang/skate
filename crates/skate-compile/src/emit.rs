@@ -874,6 +874,8 @@ impl Emitter<'_, '_> {
             | PrimOp::IteratorNext
             | PrimOp::MapFromRecord
             | PrimOp::MapEntries
+            | PrimOp::BytesFromText
+            | PrimOp::TextFromBytes
             | PrimOp::SetFrom
             | PrimOp::TemplateJoin
             | PrimOp::SqlJoin => {
@@ -882,6 +884,8 @@ impl Emitter<'_, '_> {
                     PrimOp::IteratorDone => "iterator_done",
                     PrimOp::IteratorNext => "iterator_next",
                     PrimOp::MapFromRecord => "map_from_record",
+                    PrimOp::BytesFromText => "bytes_from_text",
+                    PrimOp::TextFromBytes => "text_from_bytes",
                     PrimOp::MapEntries => "map_entries",
                     PrimOp::TemplateJoin => "template_join",
                     PrimOp::SqlJoin => "sql_join",

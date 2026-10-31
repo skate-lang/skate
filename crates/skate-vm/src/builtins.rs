@@ -14,8 +14,35 @@ pub(crate) fn register(table: &mut NativeTable) {
     table.register("iterator_next", iterator_next);
     table.register("map_from_record", map_from_record);
     table.register("set_from", set_from);
+    table.register("bytes_from_text", bytes_from_text);
+    table.register("text_from_bytes", text_from_bytes);
     table.register("template_join", template_join);
     table.register("sql_join", sql_join);
+}
+
+/// `bytes(text)`: the text's UTF-8 bytes. A `string` is UTF-8 already,
+/// so this never fails.
+fn bytes_from_text(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let Value::Str(text) = vm.take_arg(args, 0) else {
+        return Err(wrong("made bytes from a value that isn't text"));
+    };
+    Ok(Value::bytes(text.as_bytes().to_vec()))
+}
+
+/// `string(data)`: the bytes as text, or an `InvalidUtf8` naming the
+/// first byte that isn't part of a valid sequence.
+fn text_from_bytes(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let Value::Bytes(data) = vm.take_arg(args, 0) else {
+        return Err(wrong("read text from a value that isn't bytes"));
+    };
+    match std::str::from_utf8(&data) {
+        Ok(text) => Ok(Value::ok(Value::str(text))),
+        Err(error) => {
+            let at = i64::try_from(error.valid_up_to()).unwrap_or(i64::MAX);
+            let failed = vm.std_record("InvalidUtf8", &[("byte", Value::Int(at))]);
+            Ok(Value::failure(failed, Vec::new()))
+        }
+    }
 }
 
 /// `queries.join(separator)`: one query, the separator (itself a query,

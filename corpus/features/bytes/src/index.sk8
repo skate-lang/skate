@@ -1,0 +1,25 @@
+// feature: `bytes`, an immutable sequence of bytes beside `string`, and the conversions both ways
+// describes: "Primitives and numbers"
+// expect: { agrees: 'true', length: '8', text: 'hi café' }
+
+import @skate.errors [InvalidUtf8];
+
+// `bytes(text)` takes the text's UTF-8 bytes and never fails, because a
+// `string` is UTF-8 already. `length` counts bytes, so it agrees with
+// `string.byteLength` on the same text.
+constant counted = (text: string): integer => bytes(text).length;
+
+// `string(data)` is the other way, and it can fail: bytes needn't be
+// UTF-8, so the conversion narrows and gives a `Result`, as `try u8(n)`
+// does for a number that may not fit.
+constant readable = (data: bytes): Result<string, InvalidUtf8> => ok(try string(data));
+
+export constant main = (): { length: string, text: string, agrees: string } => {
+    constant written = 'hi café';
+    constant data = bytes(written);
+    return {
+        length: `{counted(written)}`,
+        text: readable(data) ?? panic('text that came from a string is UTF-8'),
+        agrees: `{data.length == written.byteLength}`,
+    };
+};

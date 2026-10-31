@@ -2,39 +2,39 @@
 source: crates/skate-conformance/tests/features.rs
 description: named arguments and defaults at a call
 ---
-fn f103 entry(name%0: string, level%1: integer, loud%2: boolean): string {
+fn f105 entry(name%0: string, level%1: integer, loud%2: boolean): string {
     let text%3: string = add(add(name%0, ":"), to_text(level%1))
-    return if(loud%2, call f83(text%3), text%3)
+    return if(loud%2, call f85(text%3), text%3)
 }
 
-fn f104 main(): string {
+fn f106 main(): string {
     return call f12([{
         let arg0%0: string = "Ada"
         let arg1%1: integer = 3: integer
-        let arg2%2: boolean = call f107(arg0%0, arg1%1)
-        call f103(arg0%0, arg1%1, arg2%2)
+        let arg2%2: boolean = call f109(arg0%0, arg1%1)
+        call f105(arg0%0, arg1%1, arg2%2)
     }, {
         let arg0%3: string = "Bo"
-        let arg1%4: integer = call f108(arg0%3)
-        let arg2%5: boolean = call f107(arg0%3, arg1%4)
-        call f103(arg0%3, arg1%4, arg2%5)
+        let arg1%4: integer = call f110(arg0%3)
+        let arg2%5: boolean = call f109(arg0%3, arg1%4)
+        call f105(arg0%3, arg1%4, arg2%5)
     }, {
         let arg0%6: string = "Cy"
         let arg1%7: integer = 7: integer
-        let arg2%8: boolean = call f107(arg0%6, arg1%7)
-        call f103(arg0%6, arg1%7, arg2%8)
+        let arg2%8: boolean = call f109(arg0%6, arg1%7)
+        call f105(arg0%6, arg1%7, arg2%8)
     }, {
         let arg0%9: string = "Dee"
-        let arg1%10: integer = call f108(arg0%9)
+        let arg1%10: integer = call f110(arg0%9)
         let arg2%11: boolean = false
-        call f103(arg0%9, arg1%10, arg2%11)
+        call f105(arg0%9, arg1%10, arg2%11)
     }]: string[], " ")
 }
 
-fn f107 entry#default.loud(name%0: string, level%1: integer): boolean {
+fn f109 entry#default.loud(name%0: string, level%1: integer): boolean {
     return false
 }
 
-fn f108 entry#default.level(name%0: string): integer {
+fn f110 entry#default.level(name%0: string): integer {
     return 1: integer
 }

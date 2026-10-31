@@ -2,12 +2,12 @@
 source: crates/skate-conformance/tests/features.rs
 description: "unions of named types and of literals, with `null` joining one, and fields, properties and `self` functions read or called through the union"
 ---
-fn f103 holder (src/index.sk8) params=1 captures=0 frame=2
+fn f105 holder (src/index.sk8) params=1 captures=0 frame=2
     ; r0=payment
     0  GetField r1, r0, .holder, #0         ; 11:49
     1  Return r1
 
-fn f104 describe (src/index.sk8) params=2 captures=0 frame=6
+fn f106 describe (src/index.sk8) params=2 captures=0 frame=6
     ; r0=self r1=prefix
     0  LoadConst r4, " card "               ; 17:61
     1  ConcatStr r3, r1, r4
@@ -15,7 +15,7 @@ fn f104 describe (src/index.sk8) params=2 captures=0 frame=6
     3  ConcatStr r2, r3, r5                 ; 17:61
     4  Return r2
 
-fn f105 describe (src/index.sk8) params=2 captures=0 frame=6
+fn f107 describe (src/index.sk8) params=2 captures=0 frame=6
     ; r0=self r1=prefix
     0  LoadConst r4, " "                    ; 18:65
     1  ConcatStr r3, r1, r4
@@ -23,37 +23,37 @@ fn f105 describe (src/index.sk8) params=2 captures=0 frame=6
     3  ConcatStr r2, r3, r5                 ; 18:65
     4  Return r2
 
-fn f106 initial (src/index.sk8) params=1 captures=0 frame=3
+fn f108 initial (src/index.sk8) params=1 captures=0 frame=3
     ; r0=self
     0  GetField r2, r0, .holder, #0         ; 20:44
-    1  Call r2, f83 toUpperCase
+    1  Call r2, f85 toUpperCase
     2  Move r1, r2
     3  Return r1
 
-fn f107 initial (src/index.sk8) params=1 captures=0 frame=3
+fn f109 initial (src/index.sk8) params=1 captures=0 frame=3
     ; r0=self
     0  GetField r2, r0, .bank, #1           ; 21:48
-    1  Call r2, f83 toUpperCase
+    1  Call r2, f85 toUpperCase
     2  Move r1, r2
     3  Return r1
 
-fn f108 described (src/index.sk8) params=1 captures=0 frame=8
+fn f110 described (src/index.sk8) params=1 captures=0 frame=8
     ; r0=payment r1=value
     0  Move r1, r0                          ; 23:52
     1  IsTag r3, r1, Card
     2  JumpIfFalse r3, -> 8
     3  Move r4, r1
     4  LoadConst r5, "paid by"              ; 23:69
-    5  Call r4, f104 describe               ; 23:52
+    5  Call r4, f106 describe               ; 23:52
     6  Move r2, r4
     7  Jump -> 12
     8  Move r6, r1
     9  LoadConst r7, "paid by"              ; 23:69
-   10  Call r6, f105 describe               ; 23:52
+   10  Call r6, f107 describe               ; 23:52
    11  Move r2, r6
    12  Return r2
 
-fn f109 maybeDescribed (src/index.sk8) params=1 captures=0 frame=11
+fn f111 maybeDescribed (src/index.sk8) params=1 captures=0 frame=11
     ; r0=payment r1=value r2=value
     0  Move r1, r0                          ; 28:14
     1  IsNull r4, r1
@@ -65,19 +65,19 @@ fn f109 maybeDescribed (src/index.sk8) params=1 captures=0 frame=11
     7  JumpIfFalse r5, -> 13
     8  Move r6, r2
     9  LoadConst r7, "paid by"              ; 28:32
-   10  Call r6, f104 describe               ; 28:14
+   10  Call r6, f106 describe               ; 28:14
    11  Move r3, r6
    12  Jump -> 17
    13  Move r8, r2
    14  LoadConst r9, "paid by"              ; 28:32
-   15  Call r8, f105 describe               ; 28:14
+   15  Call r8, f107 describe               ; 28:14
    16  Move r3, r8
    17  IsNull r10, r3
    18  JumpIfFalse r10, -> 20
    19  LoadConst r3, "unpaid"               ; 28:46
    20  Return r3
 
-fn f110 firstOf (src/index.sk8) params=2 captures=0 frame=6
+fn f112 firstOf (src/index.sk8) params=2 captures=0 frame=6
     ; r0=self r1=items r2=entry
     0  LoadInt r4, 0                        ; 33:72
     1  IndexGet r2, r1, r4                  ; 33:66
@@ -88,7 +88,7 @@ fn f110 firstOf (src/index.sk8) params=2 captures=0 frame=6
     6  UnwrapOk r3, r2
     7  Return r3
 
-fn f111 firstOf (src/index.sk8) params=2 captures=0 frame=6
+fn f113 firstOf (src/index.sk8) params=2 captures=0 frame=6
     ; r0=self r1=items r2=entry
     0  LoadInt r4, 0                        ; 34:76
     1  IndexGet r2, r1, r4                  ; 34:70
@@ -99,26 +99,26 @@ fn f111 firstOf (src/index.sk8) params=2 captures=0 frame=6
     6  UnwrapOk r3, r2
     7  Return r3
 
-fn f112 named (src/index.sk8) params=1 captures=0 frame=2
+fn f114 named (src/index.sk8) params=1 captures=0 frame=2
     ; r0=someone
     0  GetField r1, r0, .name, #0           ; 42:54
     1  Return r1
 
-fn f113 greet (src/index.sk8) params=1 captures=0 frame=4
+fn f115 greet (src/index.sk8) params=1 captures=0 frame=4
     ; r0=self
     0  LoadConst r2, "hello "               ; 47:44
     1  GetField r3, r0, .name, #0           ; 47:52
     2  ConcatStr r1, r2, r3                 ; 47:44
     3  Return r1
 
-fn f114 greeted (src/index.sk8) params=1 captures=0 frame=3
+fn f116 greeted (src/index.sk8) params=1 captures=0 frame=3
     ; r0=someone
     0  Move r2, r0                          ; 49:56
-    1  Call r2, f113 greet
+    1  Call r2, f115 greet
     2  Move r1, r2
     3  Return r1
 
-fn f115 colour (src/index.sk8) params=1 captures=0 frame=8
+fn f117 colour (src/index.sk8) params=1 captures=0 frame=8
     ; r0=status r1=matched
     0  Move r1, r0                          ; 54:54
     1  LoadConst r4, "paid"                 ; 54:47
@@ -137,7 +137,7 @@ fn f115 colour (src/index.sk8) params=1 captures=0 frame=8
    14  Unreachable
    15  Return r2
 
-fn f116 nickname (src/index.sk8) params=1 captures=0 frame=6
+fn f118 nickname (src/index.sk8) params=1 captures=0 frame=6
     ; r0=user r1=value
     0  GetField r1, r0, .nickname, #1       ; 63:45
     1  IsNull r3, r1
@@ -145,14 +145,14 @@ fn f116 nickname (src/index.sk8) params=1 captures=0 frame=6
     3  LoadNull r2
     4  Jump -> 8
     5  Move r4, r1
-    6  Call r4, f82 trim
+    6  Call r4, f84 trim
     7  Move r2, r4
     8  IsNull r5, r2
     9  JumpIfFalse r5, -> 11
    10  LoadConst r2, "n/a"                  ; 63:70
    11  Return r2
 
-fn f117 main (src/index.sk8) params=0 captures=0 frame=98
+fn f119 main (src/index.sk8) params=0 captures=0 frame=98
     ; r0=first r1=payments r2=holders r3=matched r4=items r5=index r6=payment r7=matched r8=card r9=transfer r10=entry r11=entry r12=entry r13=value
     0  LoadConst r14, "Ada"                 ; 77:37
     1  LoadConst r15, "4242"                ; 77:51
@@ -175,7 +175,7 @@ fn f117 main (src/index.sk8) params=0 captures=0 frame=98
    18  LoadInt r14, 1
    19  AddS64 r5, r5, r14
    20  Copy r17, r6                         ; 85:29
-   21  Call r17, f103 holder                ; 85:22
+   21  Call r17, f105 holder                ; 85:22
    22  Move r16, r17
    23  Move r15, r2                         ; 85:9
    24  Call r15, f14 push
@@ -208,7 +208,7 @@ fn f117 main (src/index.sk8) params=0 captures=0 frame=98
    51  IsNull r30, r27
    52  JumpIfFalse r30, -> 54
    53  Copy r27, r0                         ; 96:47
-   54  Call r27, f108 described             ; 96:22
+   54  Call r27, f110 described             ; 96:22
    55  Move r26, r27
    56  LoadConst r31, "/"                   ; 96:20
    57  ConcatStr r25, r26, r31
@@ -222,16 +222,16 @@ fn f117 main (src/index.sk8) params=0 captures=0 frame=98
    65  IsNull r36, r33
    66  JumpIfFalse r36, -> 68
    67  Copy r33, r0                         ; 96:81
-   68  Call r33, f108 described             ; 96:56
+   68  Call r33, f110 described             ; 96:56
    69  Move r32, r33
    70  ConcatStr r15, r25, r32              ; 96:20
    71  Copy r39, r0                         ; 97:38
-   72  Call r39, f109 maybeDescribed        ; 97:23
+   72  Call r39, f111 maybeDescribed        ; 97:23
    73  Move r38, r39
    74  LoadConst r40, "/"                   ; 97:21
    75  ConcatStr r37, r38, r40
    76  LoadNull r42                         ; 97:62
-   77  Call r42, f109 maybeDescribed        ; 97:47
+   77  Call r42, f111 maybeDescribed        ; 97:47
    78  Move r41, r42
    79  ConcatStr r16, r37, r41              ; 97:21
    80  LoadInt r44, 0                       ; 99:30
@@ -250,14 +250,14 @@ fn f117 main (src/index.sk8) params=0 captures=0 frame=98
    93  LoadInt r50, 7                       ; 99:52
    94  LoadInt r51, 8                       ; 99:55
    95  MakeArray r49, r50, 2                ; 99:51
-   96  Call r48, f110 firstOf               ; 99:20
+   96  Call r48, f112 firstOf               ; 99:20
    97  Move r43, r48
    98  Jump -> 105                          ; 99:21
    99  Move r52, r13
   100  LoadInt r54, 7                       ; 99:52
   101  LoadInt r55, 8                       ; 99:55
   102  MakeArray r53, r54, 2                ; 99:51
-  103  Call r52, f111 firstOf               ; 99:20
+  103  Call r52, f113 firstOf               ; 99:20
   104  Move r43, r52
   105  IsNull r56, r43
   106  JumpIfFalse r56, -> 108
@@ -266,7 +266,7 @@ fn f117 main (src/index.sk8) params=0 captures=0 frame=98
   109  LoadConst r58, "Ada"                 ; 100:42
   110  LoadInt r59, 1                       ; 100:56
   111  MakeRecord r57, Admin, r58           ; 100:34
-  112  Call r57, f114 greeted               ; 100:18
+  112  Call r57, f116 greeted               ; 100:18
   113  Move r18, r57
   114  Move r60, r2                         ; 101:17
   115  LoadConst r61, "/"                   ; 101:30
@@ -275,25 +275,25 @@ fn f117 main (src/index.sk8) params=0 captures=0 frame=98
   118  LoadConst r65, "Ada"                 ; 103:42
   119  LoadInt r66, 1                       ; 103:56
   120  MakeRecord r64, Admin, r65           ; 103:34
-  121  Call r64, f112 named                 ; 103:22
+  121  Call r64, f114 named                 ; 103:22
   122  Move r63, r64
   123  LoadConst r67, "/"                   ; 103:20
   124  ConcatStr r62, r63, r67
   125  LoadConst r70, "Bo"                  ; 103:84
   126  LoadInt r71, 2020                    ; 103:97
   127  MakeRecord r69, Owner, r70           ; 103:76
-  128  Call r69, f112 named                 ; 103:64
+  128  Call r69, f114 named                 ; 103:64
   129  Move r68, r69
   130  ConcatStr r20, r62, r68              ; 103:20
   131  Move r74, r0                         ; 98:20
-  132  Call r74, f106 initial
+  132  Call r74, f108 initial
   133  Move r73, r74
   134  LoadConst r75, "/"                   ; 98:18
   135  ConcatStr r72, r73, r75
   136  LoadConst r78, "Bo"                  ; 98:55
   137  LoadConst r79, "Deutsche"            ; 98:67
   138  MakeRecord r77, Transfer, r78        ; 98:45
-  139  Call r77, f107 initial               ; 98:36
+  139  Call r77, f109 initial               ; 98:36
   140  Move r76, r77
   141  ConcatStr r21, r72, r76              ; 98:18
   142  Move r80, r3                         ; 102:18
@@ -303,23 +303,23 @@ fn f117 main (src/index.sk8) params=0 captures=0 frame=98
   146  LoadConst r85, "Grace"               ; 105:43
   147  LoadConst r86, " Amazing "           ; 105:62
   148  MakeRecord r84, User, r85            ; 105:35
-  149  Call r84, f116 nickname              ; 105:21
+  149  Call r84, f118 nickname              ; 105:21
   150  Move r83, r84
   151  LoadConst r87, "/"                   ; 105:19
   152  ConcatStr r82, r83, r87
   153  LoadConst r90, "Ada"                 ; 105:102
   154  LoadNull r91                         ; 105:119
   155  MakeRecord r89, User, r90            ; 105:94
-  156  Call r89, f116 nickname              ; 105:80
+  156  Call r89, f118 nickname              ; 105:80
   157  Move r88, r89
   158  ConcatStr r23, r82, r88              ; 105:19
   159  LoadConst r94, "paid"                ; 104:26
-  160  Call r94, f115 colour                ; 104:19
+  160  Call r94, f117 colour                ; 104:19
   161  Move r93, r94
   162  LoadConst r95, "/"                   ; 104:17
   163  ConcatStr r92, r93, r95
   164  LoadConst r97, "pending"             ; 104:43
-  165  Call r97, f115 colour                ; 104:36
+  165  Call r97, f117 colour                ; 104:36
   166  Move r96, r97
   167  ConcatStr r24, r92, r96              ; 104:17
   168  MakeRecord r14, { described: string, dispatched: string, generic: string, greeted: string, holder: string, inherited: string, initial: string, matched: string, nickname: string, status: string }, r15 ; 95:12

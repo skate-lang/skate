@@ -6,6 +6,7 @@
 //! return a value or a trap.
 
 mod array;
+mod bytes;
 mod collections;
 mod errors;
 pub mod http;
@@ -22,6 +23,7 @@ pub fn natives() -> NativeTable {
     let mut table = NativeTable::new();
     for (name, native) in array::NATIVES
         .iter()
+        .chain(bytes::NATIVES)
         .chain(collections::NATIVES)
         .chain(errors::NATIVES)
         .chain(http::NATIVES)

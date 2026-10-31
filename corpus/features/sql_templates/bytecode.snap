@@ -2,14 +2,14 @@
 source: crates/skate-conformance/tests/features.rs
 description: "`sql` templates, where a value is bound, a query is spliced in, and an identifier is quoted"
 ---
-fn f103 byName (src/index.sk8) params=1 captures=0 frame=2
+fn f105 byName (src/index.sk8) params=1 captures=0 frame=2
     ; r0=name
     0  SqlNew r1                            ; 9:42
     1  SqlText r1, "SELECT * FROM users WHERE name = "
     2  SqlBind r1, r0
     3  Return r1
 
-fn f104 types (src/index.sk8) params=0 captures=0 frame=5
+fn f106 types (src/index.sk8) params=0 captures=0 frame=5
     0  SqlNew r0                            ; 12:29
     1  SqlText r0, "SELECT "
     2  LoadInt r1, 1                        ; 12:41
@@ -25,7 +25,7 @@ fn f104 types (src/index.sk8) params=0 captures=0 frame=5
    12  SqlBind r0, r4                       ; 12:29
    13  Return r0
 
-fn f105 sorted (src/index.sk8) params=2 captures=0 frame=3
+fn f107 sorted (src/index.sk8) params=2 captures=0 frame=3
     ; r0=column r1=direction
     0  SqlNew r2                            ; 19:11
     1  SqlText r2, "SELECT * FROM users ORDER BY "
@@ -34,7 +34,7 @@ fn f105 sorted (src/index.sk8) params=2 captures=0 frame=3
     4  SqlDirection r2, r1
     5  Return r2
 
-fn f106 conditions (src/index.sk8) params=0 captures=0 frame=5
+fn f108 conditions (src/index.sk8) params=0 captures=0 frame=5
     0  SqlNew r1                            ; 23:37
     1  SqlText r1, "active = "
     2  LoadBool r3, true                    ; 23:51
@@ -46,12 +46,12 @@ fn f106 conditions (src/index.sk8) params=0 captures=0 frame=5
     8  MakeArray r0, r1, 2                  ; 23:36
     9  Return r0
 
-fn f107 spliced (src/index.sk8) params=0 captures=0 frame=6
+fn f109 spliced (src/index.sk8) params=0 captures=0 frame=6
     0  SqlNew r0                            ; 25:31
     1  SqlNew r1
     2  SqlText r1, "SELECT * FROM users WHERE "
     3  SqlAppend r0, r1
-    4  Call r5, f106 conditions             ; 25:65
+    4  Call r5, f108 conditions             ; 25:65
     5  Move r3, r5
     6  SqlNew r4                            ; 25:83
     7  SqlText r4, " AND "
@@ -60,7 +60,7 @@ fn f107 spliced (src/index.sk8) params=0 captures=0 frame=6
    10  SqlAppend r0, r2                     ; 25:31
    11  Return r0
 
-fn f108 recent (src/index.sk8) params=0 captures=0 frame=1
+fn f110 recent (src/index.sk8) params=0 captures=0 frame=1
     0  SqlNew r0                            ; 31:6
     1  SqlText r0, "SELECT * FROM users WHERE created > "
     2  SqlSlot r0, "since"
@@ -68,16 +68,16 @@ fn f108 recent (src/index.sk8) params=0 captures=0 frame=1
     4  SqlSlot r0, "limit"
     5  Return r0
 
-fn f109 main (src/index.sk8) params=0 captures=0 frame=20
+fn f111 main (src/index.sk8) params=0 captures=0 frame=20
     ; r0=values r1=values
     0  LoadConst r8, "x' OR 1=1 --"         ; 40:19
-    1  Call r8, f103 byName                 ; 40:12
+    1  Call r8, f105 byName                 ; 40:12
     2  Move r3, r8
     3  LoadConst r9, "2026-01-01"           ; 44:58
     4  MakeRecord r1, { since: string }, r9 ; 44:49
     5  LoadInt r11, 10                      ; 44:36
     6  MakeRecord r0, { limit: integer }, r11 ; 44:27
-    7  Call r13, f108 recent                ; 44:13
+    7  Call r13, f110 recent                ; 44:13
     8  Move r12, r13
     9  GetField r14, r0, .limit, #0         ; 44:27
    10  TemplateFill r12, "limit", r14
@@ -87,11 +87,11 @@ fn f109 main (src/index.sk8) params=0 captures=0 frame=20
    14  Move r4, r10
    15  LoadConst r16, "na\"me"              ; 42:24
    16  LoadConst r17, "DESC"                ; 42:33
-   17  Call r16, f105 sorted                ; 42:17
+   17  Call r16, f107 sorted                ; 42:17
    18  Move r5, r16
-   19  Call r18, f107 spliced               ; 43:14
+   19  Call r18, f109 spliced               ; 43:14
    20  Move r6, r18
-   21  Call r19, f104 types                 ; 41:12
+   21  Call r19, f106 types                 ; 41:12
    22  Move r7, r19
    23  MakeRecord r2, { bound: Sql, filled: Sql, identifier: Sql, spliced: Sql, types: Sql }, r3 ; 39:7
    24  Return r2

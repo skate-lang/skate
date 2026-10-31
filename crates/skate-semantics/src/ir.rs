@@ -188,6 +188,10 @@ pub enum PrimOp {
     Convert,
     /// `Map(record)`: a `Map` from a record's field names to their values.
     MapFromRecord,
+    /// `bytes(text)`: the text's UTF-8 bytes.
+    BytesFromText,
+    /// `string(data)`: the bytes as text, or an `InvalidUtf8`.
+    TextFromBytes,
     /// A `Map`'s entries as an `Iterator<{ key, value }>`. Takes the
     /// map and the entry record's type, which says what to build.
     MapEntries,
@@ -241,6 +245,8 @@ impl PrimOp {
             PrimOp::Or => "or",
             PrimOp::Convert => "convert",
             PrimOp::MapFromRecord => "map_from_record",
+            PrimOp::BytesFromText => "bytes_from_text",
+            PrimOp::TextFromBytes => "text_from_bytes",
             PrimOp::MapEntries => "map_entries",
             PrimOp::SetFrom => "set_from",
             PrimOp::Get => "get",

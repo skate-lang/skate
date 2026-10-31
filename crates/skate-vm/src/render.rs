@@ -52,6 +52,15 @@ fn write(code: &Code, value: &Value, out: &mut String) {
             out.push_str(&s.replace('\\', "\\\\").replace('\'', "\\'"));
             out.push('\'');
         }
+        // No literal syntax, so this can't render back as source. Hex
+        // is exact, short, and what `toHex` would give.
+        Value::Bytes(data) => {
+            out.push_str("bytes.fromHex('");
+            for byte in data.iter() {
+                out.push_str(&format!("{byte:02x}"));
+            }
+            out.push_str("')");
+        }
         Value::Array(items) => {
             out.push('[');
             list(&mut items.iter(), out);

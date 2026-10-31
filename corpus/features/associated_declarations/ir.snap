@@ -2,27 +2,27 @@
 source: crates/skate-conformance/tests/features.rs
 description: "associated functions and constants, declared as `Type.name` and called on the type"
 ---
-global g2 Circle.unit: Circle = f109
+global g2 Circle.unit: Circle = f111
 
-dispatch r0 Error.message: SimpleError => f20, OutOfRange => f21, MissingKey => f22, IndexOutOfRange => f23, InvalidNumber => f24, ConfigurationError => f25, ConnectError => f26, DecodeError => f27, UnsupportedMediaType => f28, InvalidJson => f37, QueryError => f70, RowCountError => f71
+dispatch r0 Error.message: SimpleError => f21, OutOfRange => f22, MissingKey => f23, IndexOutOfRange => f24, InvalidUtf8 => f25, InvalidNumber => f26, ConfigurationError => f27, ConnectError => f28, DecodeError => f29, UnsupportedMediaType => f30, InvalidJson => f39, QueryError => f72, RowCountError => f73
 
-fn f103 Circle.fromDiameter(diameter%0: decimal): Circle {
+fn f105 Circle.fromDiameter(diameter%0: decimal): Circle {
     return Circle { divide(diameter%0, 2.0: decimal) }
 }
 
-fn f104 Circle.empty(): Circle {
-    return call f103(0.00: decimal)
+fn f106 Circle.empty(): Circle {
+    return call f105(0.00: decimal)
 }
 
-fn f105 Routes.match(routes%0: Routes, path%1: string): boolean {
-    return call f86(path%1, routes%0.prefix#0)
+fn f107 Routes.match(routes%0: Routes, path%1: string): boolean {
+    return call f88(path%1, routes%0.prefix#0)
 }
 
-fn f106 main(): { fromDiameter: string, matched: string, unit: string, zero: string } {
+fn f108 main(): { fromDiameter: string, matched: string, unit: string, zero: string } {
     let routes%0: Routes = Routes { "/users" }
-    return record { to_text(call f103(5.0: decimal).radius#0), add(add(to_text(call f105(routes%0, "/users/1")), "/"), to_text(call f105(routes%0, "/posts"))), to_text(g2.radius#0), to_text(call f104().radius#0) }
+    return record { to_text(call f105(5.0: decimal).radius#0), add(add(to_text(call f107(routes%0, "/users/1")), "/"), to_text(call f107(routes%0, "/posts"))), to_text(g2.radius#0), to_text(call f106().radius#0) }
 }
 
-fn f109 Circle.unit(): Circle {
+fn f111 Circle.unit(): Circle {
     return Circle { 1.00: decimal }
 }

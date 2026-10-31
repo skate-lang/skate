@@ -16,6 +16,7 @@ pub(crate) const NATIVES: Natives = &[
     ),
     ("@skate.errors.ConnectError.message", connect_error),
     ("@skate.errors.DecodeError.message", decode_error),
+    ("@skate.errors.InvalidUtf8.message", invalid_utf8),
 ];
 
 fn configuration_error(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
@@ -58,6 +59,14 @@ fn out_of_range(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
 fn missing_key(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let key = text_field(vm, args, "key");
     Ok(Value::str(format!("there's no entry for the key `{key}`")))
+}
+
+fn invalid_utf8(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let error = vm.arg(args, 0);
+    let byte = vm.field(error, "byte").as_int();
+    Ok(Value::str(format!(
+        "the bytes aren't valid UTF-8: the first byte that isn't part of a character is at {byte}"
+    )))
 }
 
 fn index_out_of_range(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {

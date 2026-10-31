@@ -1,0 +1,331 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`bytes`, an immutable sequence of bytes beside `string`, and the conversions both ways"
+---
+SOURCE_FILE@0..1108
+  COMMENT@0..98 "// feature: `bytes`, an immutable sequence of bytes beside `string`, and the conversions both ways"
+  WHITESPACE@98..99 "\n"
+  COMMENT@99..137 "// describes: \"Primitives and numbers\""
+  WHITESPACE@137..138 "\n"
+  COMMENT@138..198 "// expect: { agrees: 'true', length: '8', text: 'hi café' }"
+  WHITESPACE@198..200 "\n\n"
+  IMPORT_DECL@200..235
+    IMPORT_KW@200..206 "import"
+    WHITESPACE@206..207 " "
+    IMPORT_PATH@207..220
+      NAME@207..213
+        HOOK_NAME@207..213 "@skate"
+      DOT@213..214 "."
+      NAME@214..220
+        IDENT@214..220 "errors"
+    WHITESPACE@220..221 " "
+    IMPORT_LIST@221..234
+      L_BRACK@221..222 "["
+      IMPORT_ITEM@222..233
+        NAME_REF@222..233
+          IDENT@222..233 "InvalidUtf8"
+      R_BRACK@233..234 "]"
+    SEMICOLON@234..235 ";"
+  WHITESPACE@235..237 "\n\n"
+  BINDING_DECL@237..487
+    COMMENT@237..309 "// `bytes(text)` takes the text's UTF-8 bytes and never fails, because a"
+    WHITESPACE@309..310 "\n"
+    COMMENT@310..380 "// `string` is UTF-8 already. `length` counts bytes, so it agrees with"
+    WHITESPACE@380..381 "\n"
+    COMMENT@381..421 "// `string.byteLength` on the same text."
+    WHITESPACE@421..422 "\n"
+    CONSTANT_KW@422..430 "constant"
+    WHITESPACE@430..431 " "
+    IDENT_PAT@431..438
+      NAME@431..438
+        IDENT@431..438 "counted"
+    WHITESPACE@438..439 " "
+    EQ@439..440 "="
+    WHITESPACE@440..441 " "
+    LAMBDA_EXPR@441..486
+      PARAM_LIST@441..455
+        L_PAREN@441..442 "("
+        PARAM@442..454
+          IDENT_PAT@442..446
+            NAME@442..446
+              IDENT@442..446 "text"
+          TYPE_ANNOTATION@446..454
+            COLON@446..447 ":"
+            WHITESPACE@447..448 " "
+            PATH_TYPE@448..454
+              NAME_REF@448..454
+                IDENT@448..454 "string"
+        R_PAREN@454..455 ")"
+      RET_TYPE@455..464
+        COLON@455..456 ":"
+        WHITESPACE@456..457 " "
+        PATH_TYPE@457..464
+          NAME_REF@457..464
+            IDENT@457..464 "integer"
+      WHITESPACE@464..465 " "
+      FAT_ARROW@465..467 "=>"
+      WHITESPACE@467..468 " "
+      FIELD_EXPR@468..486
+        CALL_EXPR@468..479
+          NAME_REF@468..473
+            IDENT@468..473 "bytes"
+          ARG_LIST@473..479
+            L_PAREN@473..474 "("
+            NAME_REF@474..478
+              IDENT@474..478 "text"
+            R_PAREN@478..479 ")"
+        DOT@479..480 "."
+        NAME_REF@480..486
+          IDENT@480..486 "length"
+    SEMICOLON@486..487 ";"
+  WHITESPACE@487..489 "\n\n"
+  BINDING_DECL@489..758
+    COMMENT@489..558 "// `string(data)` is the other way, and it can fail: bytes needn't be"
+    WHITESPACE@558..559 "\n"
+    COMMENT@559..631 "// UTF-8, so the conversion narrows and gives a `Result`, as `try u8(n)`"
+    WHITESPACE@631..632 "\n"
+    COMMENT@632..670 "// does for a number that may not fit."
+    WHITESPACE@670..671 "\n"
+    CONSTANT_KW@671..679 "constant"
+    WHITESPACE@679..680 " "
+    IDENT_PAT@680..688
+      NAME@680..688
+        IDENT@680..688 "readable"
+    WHITESPACE@688..689 " "
+    EQ@689..690 "="
+    WHITESPACE@690..691 " "
+    LAMBDA_EXPR@691..757
+      PARAM_LIST@691..704
+        L_PAREN@691..692 "("
+        PARAM@692..703
+          IDENT_PAT@692..696
+            NAME@692..696
+              IDENT@692..696 "data"
+          TYPE_ANNOTATION@696..703
+            COLON@696..697 ":"
+            WHITESPACE@697..698 " "
+            PATH_TYPE@698..703
+              NAME_REF@698..703
+                IDENT@698..703 "bytes"
+        R_PAREN@703..704 ")"
+      RET_TYPE@704..733
+        COLON@704..705 ":"
+        WHITESPACE@705..706 " "
+        PATH_TYPE@706..733
+          NAME_REF@706..712
+            IDENT@706..712 "Result"
+          GENERIC_ARG_LIST@712..733
+            LT@712..713 "<"
+            PATH_TYPE@713..719
+              NAME_REF@713..719
+                IDENT@713..719 "string"
+            COMMA@719..720 ","
+            WHITESPACE@720..721 " "
+            PATH_TYPE@721..732
+              NAME_REF@721..732
+                IDENT@721..732 "InvalidUtf8"
+            GT@732..733 ">"
+      WHITESPACE@733..734 " "
+      FAT_ARROW@734..736 "=>"
+      WHITESPACE@736..737 " "
+      CALL_EXPR@737..757
+        NAME_REF@737..739
+          IDENT@737..739 "ok"
+        ARG_LIST@739..757
+          L_PAREN@739..740 "("
+          PREFIX_EXPR@740..756
+            TRY_KW@740..743 "try"
+            WHITESPACE@743..744 " "
+            CALL_EXPR@744..756
+              NAME_REF@744..750
+                IDENT@744..750 "string"
+              ARG_LIST@750..756
+                L_PAREN@750..751 "("
+                NAME_REF@751..755
+                  IDENT@751..755 "data"
+                R_PAREN@755..756 ")"
+          R_PAREN@756..757 ")"
+    SEMICOLON@757..758 ";"
+  WHITESPACE@758..760 "\n\n"
+  BINDING_DECL@760..1107
+    EXPORT_KW@760..766 "export"
+    WHITESPACE@766..767 " "
+    CONSTANT_KW@767..775 "constant"
+    WHITESPACE@775..776 " "
+    IDENT_PAT@776..780
+      NAME@776..780
+        IDENT@776..780 "main"
+    WHITESPACE@780..781 " "
+    EQ@781..782 "="
+    WHITESPACE@782..783 " "
+    LAMBDA_EXPR@783..1106
+      PARAM_LIST@783..785
+        L_PAREN@783..784 "("
+        R_PAREN@784..785 ")"
+      RET_TYPE@785..835
+        COLON@785..786 ":"
+        WHITESPACE@786..787 " "
+        RECORD_TYPE@787..835
+          L_CURLY@787..788 "{"
+          WHITESPACE@788..789 " "
+          RECORD_TYPE_FIELD@789..803
+            NAME@789..795
+              IDENT@789..795 "length"
+            TYPE_ANNOTATION@795..803
+              COLON@795..796 ":"
+              WHITESPACE@796..797 " "
+              PATH_TYPE@797..803
+                NAME_REF@797..803
+                  IDENT@797..803 "string"
+          COMMA@803..804 ","
+          WHITESPACE@804..805 " "
+          RECORD_TYPE_FIELD@805..817
+            NAME@805..809
+              IDENT@805..809 "text"
+            TYPE_ANNOTATION@809..817
+              COLON@809..810 ":"
+              WHITESPACE@810..811 " "
+              PATH_TYPE@811..817
+                NAME_REF@811..817
+                  IDENT@811..817 "string"
+          COMMA@817..818 ","
+          WHITESPACE@818..819 " "
+          RECORD_TYPE_FIELD@819..833
+            NAME@819..825
+              IDENT@819..825 "agrees"
+            TYPE_ANNOTATION@825..833
+              COLON@825..826 ":"
+              WHITESPACE@826..827 " "
+              PATH_TYPE@827..833
+                NAME_REF@827..833
+                  IDENT@827..833 "string"
+          WHITESPACE@833..834 " "
+          R_CURLY@834..835 "}"
+      WHITESPACE@835..836 " "
+      FAT_ARROW@836..838 "=>"
+      WHITESPACE@838..839 " "
+      BLOCK_EXPR@839..1106
+        L_CURLY@839..840 "{"
+        WHITESPACE@840..845 "\n    "
+        BINDING_DECL@845..875
+          CONSTANT_KW@845..853 "constant"
+          WHITESPACE@853..854 " "
+          IDENT_PAT@854..861
+            NAME@854..861
+              IDENT@854..861 "written"
+          WHITESPACE@861..862 " "
+          EQ@862..863 "="
+          WHITESPACE@863..864 " "
+          LITERAL@864..874
+            STRING@864..874 "'hi café'"
+          SEMICOLON@874..875 ";"
+        WHITESPACE@875..880 "\n    "
+        BINDING_DECL@880..911
+          CONSTANT_KW@880..888 "constant"
+          WHITESPACE@888..889 " "
+          IDENT_PAT@889..893
+            NAME@889..893
+              IDENT@889..893 "data"
+          WHITESPACE@893..894 " "
+          EQ@894..895 "="
+          WHITESPACE@895..896 " "
+          CALL_EXPR@896..910
+            NAME_REF@896..901
+              IDENT@896..901 "bytes"
+            ARG_LIST@901..910
+              L_PAREN@901..902 "("
+              NAME_REF@902..909
+                IDENT@902..909 "written"
+              R_PAREN@909..910 ")"
+          SEMICOLON@910..911 ";"
+        WHITESPACE@911..916 "\n    "
+        EXPR_STMT@916..1104
+          RETURN_EXPR@916..1103
+            RETURN_KW@916..922 "return"
+            WHITESPACE@922..923 " "
+            OBJECT_EXPR@923..1103
+              L_CURLY@923..924 "{"
+              WHITESPACE@924..933 "\n        "
+              OBJECT_FIELD@933..961
+                NAME_REF@933..939
+                  IDENT@933..939 "length"
+                COLON@939..940 ":"
+                WHITESPACE@940..941 " "
+                TEMPLATE_LITERAL@941..961
+                  TEMPLATE_START@941..942 "`"
+                  TEMPLATE_HOLE@942..960
+                    HOLE_START@942..943 "{"
+                    CALL_EXPR@943..959
+                      NAME_REF@943..950
+                        IDENT@943..950 "counted"
+                      ARG_LIST@950..959
+                        L_PAREN@950..951 "("
+                        NAME_REF@951..958
+                          IDENT@951..958 "written"
+                        R_PAREN@958..959 ")"
+                    HOLE_END@959..960 "}"
+                  TEMPLATE_END@960..961 "`"
+              COMMA@961..962 ","
+              WHITESPACE@962..971 "\n        "
+              OBJECT_FIELD@971..1041
+                NAME_REF@971..975
+                  IDENT@971..975 "text"
+                COLON@975..976 ":"
+                WHITESPACE@976..977 " "
+                BIN_EXPR@977..1041
+                  CALL_EXPR@977..991
+                    NAME_REF@977..985
+                      IDENT@977..985 "readable"
+                    ARG_LIST@985..991
+                      L_PAREN@985..986 "("
+                      NAME_REF@986..990
+                        IDENT@986..990 "data"
+                      R_PAREN@990..991 ")"
+                  WHITESPACE@991..992 " "
+                  QUESTION2@992..994 "??"
+                  WHITESPACE@994..995 " "
+                  CALL_EXPR@995..1041
+                    NAME_REF@995..1000
+                      IDENT@995..1000 "panic"
+                    ARG_LIST@1000..1041
+                      L_PAREN@1000..1001 "("
+                      LITERAL@1001..1040
+                        STRING@1001..1040 "'text that came from a string is UTF-8'"
+                      R_PAREN@1040..1041 ")"
+              COMMA@1041..1042 ","
+              WHITESPACE@1042..1051 "\n        "
+              OBJECT_FIELD@1051..1096
+                NAME_REF@1051..1057
+                  IDENT@1051..1057 "agrees"
+                COLON@1057..1058 ":"
+                WHITESPACE@1058..1059 " "
+                TEMPLATE_LITERAL@1059..1096
+                  TEMPLATE_START@1059..1060 "`"
+                  TEMPLATE_HOLE@1060..1095
+                    HOLE_START@1060..1061 "{"
+                    BIN_EXPR@1061..1094
+                      FIELD_EXPR@1061..1072
+                        NAME_REF@1061..1065
+                          IDENT@1061..1065 "data"
+                        DOT@1065..1066 "."
+                        NAME_REF@1066..1072
+                          IDENT@1066..1072 "length"
+                      WHITESPACE@1072..1073 " "
+                      EQ2@1073..1075 "=="
+                      WHITESPACE@1075..1076 " "
+                      FIELD_EXPR@1076..1094
+                        NAME_REF@1076..1083
+                          IDENT@1076..1083 "written"
+                        DOT@1083..1084 "."
+                        NAME_REF@1084..1094
+                          IDENT@1084..1094 "byteLength"
+                    HOLE_END@1094..1095 "}"
+                  TEMPLATE_END@1095..1096 "`"
+              COMMA@1096..1097 ","
+              WHITESPACE@1097..1102 "\n    "
+              R_CURLY@1102..1103 "}"
+          SEMICOLON@1103..1104 ";"
+        WHITESPACE@1104..1105 "\n"
+        R_CURLY@1105..1106 "}"
+    SEMICOLON@1106..1107 ";"
+  WHITESPACE@1107..1108 "\n"

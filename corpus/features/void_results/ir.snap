@@ -2,8 +2,8 @@
 source: crates/skate-conformance/tests/features.rs
 description: "`ok()` returns success from a `Result<void, …>` function"
 ---
-fn f103 check(name%0: string): Result<void, SimpleError> {
-    if equal(call f80(call f82(name%0)), 0: integer) {
+fn f105 check(name%0: string): Result<void, SimpleError> {
+    if equal(call f82(call f84(name%0)), 0: integer) {
         {
             return failure(SimpleError { "a name is needed" }) @s11
             null
@@ -12,7 +12,7 @@ fn f103 check(name%0: string): Result<void, SimpleError> {
     return ok(null)
 }
 
-fn f104 checkAll(names%0: string[]): Result<void, SimpleError> {
+fn f106 checkAll(names%0: string[]): Result<void, SimpleError> {
     let items%1: string[] = names%0
     let mutable index%2: integer = 0: integer
     loop {
@@ -22,7 +22,7 @@ fn f104 checkAll(names%0: string[]): Result<void, SimpleError> {
         let name%3: string = element(items%1, index%2)
         index%2 = add(index%2, 1: integer)
         {
-            let result%4: Result<void, SimpleError> = call f103(name%3)
+            let result%4: Result<void, SimpleError> = call f105(name%3)
             if is_failure(result%4) {
                 return propagate(result%4) @s20
             }
@@ -32,7 +32,7 @@ fn f104 checkAll(names%0: string[]): Result<void, SimpleError> {
     return ok(null)
 }
 
-fn f105 main(): { clean: string, first: string, refused: integer, stopped: string } {
+fn f107 main(): { clean: string, first: string, refused: integer, stopped: string } {
     let mutable refused%0: integer = 0: integer
     let mutable first%1: string = ""
     let items%2: string[] = ["Ada", "  ", "Grace", ""]: string[]
@@ -44,31 +44,31 @@ fn f105 main(): { clean: string, first: string, refused: integer, stopped: strin
         let name%4: string = element(items%2, index%3)
         index%3 = add(index%3, 1: integer)
         if {
-            let tested%5: Result<void, SimpleError> = call f103(name%4)
+            let tested%5: Result<void, SimpleError> = call f105(name%4)
             and(test(tested%5 is SimpleError), {
                 let error%6: SimpleError = downcast(tested%5 to SimpleError)
                 true
             })
         } {
             refused%0 = add(refused%0, 1: integer)
-            if equal(call f80(first%1), 0: integer) {
-                first%1 = call f20(error%6)
+            if equal(call f82(first%1), 0: integer) {
+                first%1 = call f21(error%6)
             }
         }
     }
     let mutable stopped%7: string = "none"
     if {
-        let tested%8: Result<void, SimpleError> = call f104(["Ada", "", "Grace"]: string[])
+        let tested%8: Result<void, SimpleError> = call f106(["Ada", "", "Grace"]: string[])
         and(test(tested%8 is SimpleError), {
             let error%9: SimpleError = downcast(tested%8 to SimpleError)
             true
         })
     } {
-        stopped%7 = call f20(error%9)
+        stopped%7 = call f21(error%9)
     }
     let mutable clean%10: string = "yes"
     if {
-        let tested%11: Result<void, SimpleError> = call f104(["Ada", "Grace"]: string[])
+        let tested%11: Result<void, SimpleError> = call f106(["Ada", "Grace"]: string[])
         test(tested%11 is SimpleError)
     } {
         clean%10 = "no"

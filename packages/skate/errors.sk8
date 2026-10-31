@@ -18,6 +18,11 @@ export constant message = (self: MissingKey): string => native;
 export type IndexOutOfRange extends Error = { index: integer, length: integer };
 export constant message = (self: IndexOutOfRange): string => native;
 
+// Bytes that aren't valid UTF-8, so they can't be read as a `string`:
+// `byte` is where the first bad one is.
+export type InvalidUtf8 extends Error = { byte: integer };
+export constant message = (self: InvalidUtf8): string => native;
+
 // Text that isn't the number it was read as: `'12a'.toInteger()`.
 export type InvalidNumber extends Error = { text: string, target: string };
 export constant message = (self: InvalidNumber): string => native;

@@ -2,40 +2,40 @@
 source: crates/skate-conformance/tests/features.rs
 description: "`self` functions and properties, called with `.` on a value of their type"
 ---
-fn f103 initials(self%0: User): string {
+fn f105 initials(self%0: User): string {
     return add(or_else({
         let entry%4: Result<string, IndexOutOfRange> = get({
             let arg0%1: string = self%0.first#0
             let arg1%2: string = ""
-            let arg2%3: integer | null = call f110(arg0%1, arg1%2)
-            call f90(arg0%1, arg1%2, arg2%3)
+            let arg2%3: integer | null = call f112(arg0%1, arg1%2)
+            call f92(arg0%1, arg1%2, arg2%3)
         }, 0: integer)
         if(is_failure(entry%4), coerce(null to string | null), coerce(unwrap_ok(entry%4) to string | null))
     }, ""), or_else({
         let entry%8: Result<string, IndexOutOfRange> = get({
             let arg0%5: string = self%0.last#1
             let arg1%6: string = ""
-            let arg2%7: integer | null = call f110(arg0%5, arg1%6)
-            call f90(arg0%5, arg1%6, arg2%7)
+            let arg2%7: integer | null = call f112(arg0%5, arg1%6)
+            call f92(arg0%5, arg1%6, arg2%7)
         }, 0: integer)
         if(is_failure(entry%8), coerce(null to string | null), coerce(unwrap_ok(entry%8) to string | null))
     }, ""))
 }
 
-fn f104 fullName(self%0: User): string {
+fn f106 fullName(self%0: User): string {
     return add(add(self%0.first#0, " "), self%0.last#1)
 }
 
-fn f105 describe(self%0: Admin): string {
-    return add(call f104(coerce(self%0 to User)), " is an admin")
+fn f107 describe(self%0: Admin): string {
+    return add(call f106(coerce(self%0 to User)), " is an admin")
 }
 
-fn f106 shout(user%0: User): string {
-    return call f83(call f82(call f104(user%0)))
+fn f108 shout(user%0: User): string {
+    return call f85(call f84(call f106(user%0)))
 }
 
-fn f107 main(): { chained: string, length: integer, property: string, self: string, subtype: string } {
+fn f109 main(): { chained: string, length: integer, property: string, self: string, subtype: string } {
     let ada%0: Admin = Admin { "Ada", "L", 3: integer }
     let user%1: User = coerce(ada%0 to User)
-    return record { call f106(user%1), call f80(call f104(user%1)), call f104(user%1), call f103(user%1), call f105(ada%0) }
+    return record { call f108(user%1), call f82(call f106(user%1)), call f106(user%1), call f105(user%1), call f107(ada%0) }
 }

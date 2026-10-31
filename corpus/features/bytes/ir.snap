@@ -1,0 +1,26 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`bytes`, an immutable sequence of bytes beside `string`, and the conversions both ways"
+---
+fn f105 counted(text%0: string): integer {
+    return call f20(bytes_from_text(text%0))
+}
+
+fn f106 readable(data%0: bytes): Result<string, InvalidUtf8> {
+    return ok({
+        let result%1: Result<string, InvalidUtf8> = text_from_bytes(data%0)
+        if is_failure(result%1) {
+            return propagate(result%1) @s9
+        }
+        unwrap_ok(result%1)
+    })
+}
+
+fn f107 main(): { agrees: string, length: string, text: string } {
+    let written%0: string = "hi café"
+    let data%1: bytes = bytes_from_text(written%0)
+    return record { to_text(equal(call f20(data%1), call f83(written%0))), to_text(call f105(written%0)), {
+        let result%2: Result<string, InvalidUtf8> = call f106(data%1)
+        if(is_failure(result%2), panic("text that came from a string is UTF-8", cause: result%2), unwrap_ok(result%2))
+    } }
+}
