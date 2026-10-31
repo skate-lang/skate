@@ -103,6 +103,20 @@ language as currently designed; this file lists what comes after it.
   second would round-trip. Owner's note when dropping the pair form.
   Trigger: writing out `set` calls for a literal table becomes a
   nuisance in real code.
+- **A byte literal.** `b'89504e47'` or similar: hex validated when the
+  file is compiled, so it needs no `?? panic(…)`. Today the only way to
+  write a byte that isn't UTF-8 is `bytes.fromHex('ff') ?? panic(…)`,
+  and the `?? panic` is noise on text the compiler could have checked.
+  Deliberately not built with the type: three compiler-known tokenizers
+  (`sql`, `html`, templates) are already a lot, and the uses are narrow
+  — file signatures, protocol frames, crypto fixtures. Precedent: Python
+  `b'…'`, Rust `b"…"`. Trigger: `?? panic` on hex literals accumulating
+  in tests.
+- **Base64url.** The URL-safe alphabet (`-` and `_`), usually unpadded,
+  which JWTs and URL parameters use. Most likely
+  `data.toBase64(urlSafe = true)` and the same argument on
+  `bytes.fromBase64`, rather than a second pair of names — decided when
+  a use case lands. Trigger: a JWT or a URL parameter carrying bytes.
 - **Typing an array by its length.** `string[3]`: homogeneous, fixed
   length. Asked about while removing tuples, and *not* a substitute for
   them — length typing and per-position typing are separable, and a tuple
