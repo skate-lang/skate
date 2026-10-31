@@ -1,17 +1,11 @@
 // Numbers' `self` functions, without imports.
 
-import @skate.errors [OutOfRange];
-
 // Floats to two places, from their exact values.
 constant floats = (values: float[]): string[] => values.map((value) => value.toFixed(2));
 
 export constant main = (): {
     quotient: integer,
     negative: integer,
-    wrapped: integer,
-    saturated: integer,
-    checked: Result<integer, OutOfRange>,
-    overflowed: Result<integer, OutOfRange>,
     rounded: decimal,
     half: decimal,
     fixed: string,
@@ -21,10 +15,6 @@ export constant main = (): {
 } => ({
     quotient: 7.quotient(2),
     negative: (-7).quotient(2),
-    wrapped: 9223372036854775807.wrappingAdd(1),
-    saturated: 9223372036854775807.saturatingAdd(1),
-    checked: 1.checkedAdd(2),
-    overflowed: 9223372036854775807.checkedAdd(1),
     rounded: 2.345.round(2),
     half: 2.5.round(0),
     fixed: 12.5.toFixed(2),

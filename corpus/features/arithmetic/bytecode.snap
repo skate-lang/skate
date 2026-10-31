@@ -2,7 +2,7 @@
 source: crates/skate-conformance/tests/features.rs
 description: "`+`, `-`, `*`, `/`, `%` and negation on each kind of number"
 ---
-fn f106 integers (src/index.sk8) params=2 captures=0 frame=29
+fn f103 integers (src/index.sk8) params=2 captures=0 frame=29
     ; r0=a r1=b
     0  AddS64 r13, r0, r1                   ; 13:16
     1  ToText r12, r13, s64
@@ -33,7 +33,7 @@ fn f106 integers (src/index.sk8) params=2 captures=0 frame=29
    26  ConcatStr r2, r3, r27                ; 13:14
    27  Return r2
 
-fn f107 floats (src/index.sk8) params=2 captures=0 frame=29
+fn f104 floats (src/index.sk8) params=2 captures=0 frame=29
     ; r0=a r1=b
     0  AddF64 r13, r0, r1                   ; 17:53
     1  ToText r12, r13, f64
@@ -64,7 +64,7 @@ fn f107 floats (src/index.sk8) params=2 captures=0 frame=29
    26  ConcatStr r2, r3, r27                ; 17:51
    27  Return r2
 
-fn f108 decimals (src/index.sk8) params=2 captures=0 frame=29
+fn f105 decimals (src/index.sk8) params=2 captures=0 frame=29
     ; r0=a r1=b
     0  AddDec r13, r0, r1                   ; 24:16
     1  ToText r12, r13, decimal
@@ -95,7 +95,7 @@ fn f108 decimals (src/index.sk8) params=2 captures=0 frame=29
    26  ConcatStr r2, r3, r27                ; 24:14
    27  Return r2
 
-fn f109 quotients (src/index.sk8) params=4 captures=0 frame=16
+fn f106 quotients (src/index.sk8) params=4 captures=0 frame=16
     ; r0=amount r1=whole r2=places r3=third
     0  DivDec r9, r0, r1                    ; 36:16
     1  ToText r8, r9, decimal
@@ -111,7 +111,7 @@ fn f109 quotients (src/index.sk8) params=4 captures=0 frame=16
    11  ConcatStr r4, r5, r14                ; 36:14
    12  Return r4
 
-fn f110 widths (src/index.sk8) params=2 captures=0 frame=29
+fn f107 widths (src/index.sk8) params=2 captures=0 frame=29
     ; r0=a r1=b
     0  AddW r13, r0, r1, s16                ; 41:49
     1  ToText r12, r13, s16
@@ -142,28 +142,28 @@ fn f110 widths (src/index.sk8) params=2 captures=0 frame=29
    26  ConcatStr r2, r3, r27                ; 41:47
    27  Return r2
 
-fn f111 main (src/index.sk8) params=0 captures=0 frame=18
+fn f108 main (src/index.sk8) params=0 captures=0 frame=18
     0  LoadConst r6, 10.50d                 ; 52:24
     1  LoadConst r7, 0.25d                  ; 52:31
-    2  Call r6, f108 decimals               ; 52:15
+    2  Call r6, f105 decimals               ; 52:15
     3  Move r1, r6
     4  LoadConst r8, 7.5                    ; 51:20
     5  LoadConst r9, 2.0                    ; 51:25
-    6  Call r8, f107 floats                 ; 51:13
+    6  Call r8, f104 floats                 ; 51:13
     7  Move r2, r8
     8  LoadInt r10, 17                      ; 50:24
     9  LoadInt r11, 5                       ; 50:28
-   10  Call r10, f106 integers              ; 50:15
+   10  Call r10, f103 integers              ; 50:15
    11  Move r3, r10
    12  LoadConst r12, 10.00d                ; 53:26
    13  LoadConst r13, 4d                    ; 53:33
    14  LoadConst r14, 2.00d                 ; 53:36
    15  LoadConst r15, 3d                    ; 53:42
-   16  Call r12, f109 quotients             ; 53:16
+   16  Call r12, f106 quotients             ; 53:16
    17  Move r4, r12
    18  LoadInt r16, 24                      ; 54:20
    19  LoadInt r17, 8                       ; 54:24
-   20  Call r16, f110 widths                ; 54:13
+   20  Call r16, f107 widths                ; 54:13
    21  Move r5, r16
    22  MakeRecord r0, { decimals: string, floats: string, integers: string, quotients: string, widths: string }, r1 ; 49:7
    23  Return r0

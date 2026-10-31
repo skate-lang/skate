@@ -2,22 +2,22 @@
 source: crates/skate-conformance/tests/features.rs
 description: "`constant` and `mutable` bindings, and the value semantics of records, arrays and maps"
 ---
-fn f106 copiedRecord(): string {
+fn f103 copiedRecord(): string {
     let mutable first%0: User = User { 1: integer, "Ada" }
     let mutable second%1: User = first%0
     second%1.name#1 = "Bo"
     return add(add(first%0.name#1, "/"), second%1.name#1)
 }
 
-fn f107 copiedArray(): string {
+fn f104 copiedArray(): string {
     let mutable first%0: integer[] = [1: integer, 2: integer]: integer[]
     let mutable second%1: integer[] = first%0
     call_mutating f14(second%1, 3: integer) into second%1
-    let shown%2: (items: integer[]) => string = closure f116 []
+    let shown%2: (items: integer[]) => string = closure f113 []
     return add(add(call_value shown%2(first%0), "/"), call_value shown%2(second%1))
 }
 
-fn f108 copiedMap(): string {
+fn f105 copiedMap(): string {
     let mutable first%0: Map<string, integer> = map_from_record(record { 1: integer })
     let mutable second%1: Map<string, integer> = first%0
     second%1["tea"] = 2: integer
@@ -30,12 +30,12 @@ fn f108 copiedMap(): string {
     }, 0: integer)))
 }
 
-fn f109 shorthand(name%0: string, id%1: integer): string {
+fn f106 shorthand(name%0: string, id%1: integer): string {
     let user%2: User = User { id%1, name%0 }
     return add(add(user%2.name#1, ":"), to_text(user%2.id#0))
 }
 
-fn f110 entry(prices%0: Map<string, decimal>): string {
+fn f107 entry(prices%0: Map<string, decimal>): string {
     let mutable out%1: string = "none"
     let iterator%2: Iterator<{ key: string, value: decimal }> = map_entries(prices%0, type { key: string, value: decimal })
     loop {
@@ -50,7 +50,7 @@ fn f110 entry(prices%0: Map<string, decimal>): string {
     return out%1
 }
 
-fn f111 compound(): string {
+fn f108 compound(): string {
     let mutable total%0: integer = 10: integer
     total%0 = add(total%0, 5: integer)
     total%0 = subtract(total%0, 2: integer)
@@ -61,14 +61,14 @@ fn f111 compound(): string {
     return add(add(to_text(total%0), "/"), to_text(price%1))
 }
 
-fn f112 main(): { compound: string, copiedArray: string, copiedMap: string, copiedRecord: string, entry: string, shorthand: string } {
-    return record { call f111(), call f107(), call f108(), call f106(), call f110(map_from_record(record { 1.50: decimal })), call f109("Ada", 1: integer) }
+fn f109 main(): { compound: string, copiedArray: string, copiedMap: string, copiedRecord: string, entry: string, shorthand: string } {
+    return record { call f108(), call f104(), call f105(), call f103(), call f107(map_from_record(record { 1.50: decimal })), call f106("Ada", 1: integer) }
 }
 
-fn f115 copiedArray#1#1(item%0: integer): string {
+fn f112 copiedArray#1#1(item%0: integer): string {
     return to_text(item%0)
 }
 
-fn f116 copiedArray#1(items%0: integer[]): string {
-    return call f12(call f1(items%0, closure f115 []), ",")
+fn f113 copiedArray#1(items%0: integer[]): string {
+    return call f12(call f1(items%0, closure f112 []), ",")
 }

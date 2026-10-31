@@ -2,34 +2,34 @@
 source: crates/skate-conformance/tests/features.rs
 description: "`<`, `<=`, `>`, `>=` on every ordered type, and `== false` for negation"
 ---
-fn f106 integers(a%0: integer, b%1: integer): string {
+fn f103 integers(a%0: integer, b%1: integer): string {
     return add(add(add(add(add(add(to_text(less(a%0, b%1)), "/"), to_text(less_equal(a%0, b%1))), "/"), to_text(greater(a%0, b%1))), "/"), to_text(greater_equal(a%0, b%1)))
 }
 
-fn f107 floats(a%0: float, b%1: float): string {
+fn f104 floats(a%0: float, b%1: float): string {
     return add(add(add(add(add(add(to_text(less(a%0, b%1)), "/"), to_text(less_equal(a%0, b%1))), "/"), to_text(greater(a%0, b%1))), "/"), to_text(greater_equal(a%0, b%1)))
 }
 
-fn f108 decimals(a%0: decimal, b%1: decimal): string {
+fn f105 decimals(a%0: decimal, b%1: decimal): string {
     return add(add(add(add(add(add(to_text(less(a%0, b%1)), "/"), to_text(less_equal(a%0, b%1))), "/"), to_text(greater(a%0, b%1))), "/"), to_text(greater_equal(a%0, b%1)))
 }
 
-fn f109 widths(a%0: u8, b%1: u8): string {
+fn f106 widths(a%0: u8, b%1: u8): string {
     return add(add(add(add(add(add(to_text(less(a%0, b%1)), "/"), to_text(less_equal(a%0, b%1))), "/"), to_text(greater(a%0, b%1))), "/"), to_text(greater_equal(a%0, b%1)))
 }
 
-fn f110 strings(a%0: string, b%1: string): string {
+fn f107 strings(a%0: string, b%1: string): string {
     return add(add(add(add(add(add(to_text(less(a%0, b%1)), "/"), to_text(less_equal(a%0, b%1))), "/"), to_text(greater(a%0, b%1))), "/"), to_text(greater_equal(a%0, b%1)))
 }
 
-fn f111 negated(flag%0: boolean): string {
+fn f108 negated(flag%0: boolean): string {
     return add(add(add(add(to_text(equal(flag%0, false)), "/"), to_text(equal(equal(flag%0, false), false))), "/"), to_text(and(equal(flag%0, false), true)))
 }
 
-fn f112 equality(a%0: Point, b%1: Point, name%2: string, other%3: string): string {
+fn f109 equality(a%0: Point, b%1: Point, name%2: string, other%3: string): string {
     return add(add(add(add(add(add(to_text(equal(a%0, b%1)), "/"), to_text(not_equal(a%0, b%1))), "/"), to_text(equal(a%0.x#0, b%1.x#0))), "/"), to_text(not_equal(name%2, other%3)))
 }
 
-fn f113 main(): { decimals: string, equality: string, floats: string, integers: string, negated: string, strings: string, widths: string } {
-    return record { call f108(10.50: decimal, 0.25: decimal), call f112(Point { 1: integer, 2: integer }, Point { 1: integer, 3: integer }, "apple", "banana"), call f107(7.5: float, 2.0: float), call f106(2: integer, 9: integer), call f111(false), call f110("apple", "banana"), call f109(200: u8, 7: u8) }
+fn f110 main(): { decimals: string, equality: string, floats: string, integers: string, negated: string, strings: string, widths: string } {
+    return record { call f105(10.50: decimal, 0.25: decimal), call f109(Point { 1: integer, 2: integer }, Point { 1: integer, 3: integer }, "apple", "banana"), call f104(7.5: float, 2.0: float), call f103(2: integer, 9: integer), call f108(false), call f107("apple", "banana"), call f106(200: u8, 7: u8) }
 }

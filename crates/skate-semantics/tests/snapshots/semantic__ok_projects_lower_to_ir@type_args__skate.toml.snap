@@ -3,30 +3,30 @@ source: crates/skate-semantics/tests/semantic.rs
 expression: ir
 input_file: corpus/semantic/ok/type_args/skate.toml
 ---
-dispatch r0 Error.message: SimpleError => f20, OutOfRange => f21, MissingKey => f22, IndexOutOfRange => f23, InvalidNumber => f24, ConfigurationError => f25, ConnectError => f26, DecodeError => f27, UnsupportedMediaType => f28, InvalidJson => f37, QueryError => f73, RowCountError => f74
+dispatch r0 Error.message: SimpleError => f20, OutOfRange => f21, MissingKey => f22, IndexOutOfRange => f23, InvalidNumber => f24, ConfigurationError => f25, ConnectError => f26, DecodeError => f27, UnsupportedMediaType => f28, InvalidJson => f37, QueryError => f70, RowCountError => f71
 
-fn f106 emptyList($Item%0: type): $Item[] {
+fn f103 emptyList($Item%0: type): $Item[] {
     return []: $Item[]
 }
 
-fn f107 firstRow(store%0: Store, $Row%1: type): $Row | null {
-    return call f109(store%0, type $Row, "first")
+fn f104 firstRow(store%0: Store, $Row%1: type): $Row | null {
+    return call f106(store%0, type $Row, "first")
 }
 
-fn f108 run(store%0: Store): void {
-    let names%1: string[] = call f106(type string)
-    let groups%2: string[][] = call f106(type string[])
-    let maybe%3: (User | null)[] = call f106(type User | null)
-    let user%4: User | null = call f109(store%0, type User, "ada")
-    let users%5: User[] = call f110(store%0, type User)
-    let rows%6: Row[] = call f110(store%0, type Row)
-    let first%7: User | null = call f107(store%0, type User)
+fn f105 run(store%0: Store): void {
+    let names%1: string[] = call f103(type string)
+    let groups%2: string[][] = call f103(type string[])
+    let maybe%3: (User | null)[] = call f103(type User | null)
+    let user%4: User | null = call f106(store%0, type User, "ada")
+    let users%5: User[] = call f107(store%0, type User)
+    let rows%6: Row[] = call f107(store%0, type Row)
+    let first%7: User | null = call f104(store%0, type User)
 }
 
-fn f109 one(self%0: Store, $Row%1: type, key%2: string): $Row | null {
+fn f106 one(self%0: Store, $Row%1: type, key%2: string): $Row | null {
     return coerce(null to $Row | null)
 }
 
-fn f110 all(self%0: Store, $Row%1: type): $Row[] {
+fn f107 all(self%0: Store, $Row%1: type): $Row[] {
     return []: $Row[]
 }

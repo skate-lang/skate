@@ -2,27 +2,27 @@
 source: crates/skate-conformance/tests/features.rs
 description: "a type's `self`-function requirements, provided by its subtypes and dispatched through the abstract type"
 ---
-fn f106 label(self%0: Circle): string {
+fn f103 label(self%0: Circle): string {
     return "circle"
 }
 
-fn f107 area(self%0: Circle): integer {
+fn f104 area(self%0: Circle): integer {
     return multiply(multiply(self%0.radius#0, self%0.radius#0), 3: integer)
 }
 
-fn f108 label(self%0: Square): string {
+fn f105 label(self%0: Square): string {
     return "square"
 }
 
-fn f109 area(self%0: Square): integer {
+fn f106 area(self%0: Square): integer {
     return multiply(self%0.side#0, self%0.side#0)
 }
 
-fn f110 describe(shape%0: Shape): string {
+fn f107 describe(shape%0: Shape): string {
     return add(add(call_required r0(shape%0), ":"), to_text(call_required r1(shape%0)))
 }
 
-fn f111 widest(shapes%0: Shape[]): string {
+fn f108 widest(shapes%0: Shape[]): string {
     let mutable best%1: string = "none"
     let mutable area%2: integer = 0: integer
     let items%3: Shape[] = shapes%0
@@ -41,11 +41,11 @@ fn f111 widest(shapes%0: Shape[]): string {
     return best%1
 }
 
-fn f112 name(self%0: Person): string {
+fn f109 name(self%0: Person): string {
     return self%0.first#0
 }
 
-fn f113 main(): { named: string, shapes: string, widest: string } {
+fn f110 main(): { named: string, shapes: string, widest: string } {
     let shapes%0: Shape[] = [coerce(Circle { 2: integer } to Shape), coerce(Square { 3: integer } to Shape)]: Shape[]
     let mutable described%1: string[] = []: string[]
     let items%2: Shape[] = shapes%0
@@ -56,8 +56,8 @@ fn f113 main(): { named: string, shapes: string, widest: string } {
         }
         let shape%4: Shape = element(items%2, index%3)
         index%3 = add(index%3, 1: integer)
-        call_mutating f14(described%1, call f110(shape%4)) into described%1
+        call_mutating f14(described%1, call f107(shape%4)) into described%1
     }
     let person%5: Named = coerce(Person { "Ada" } to Named)
-    return record { call_required r2(person%5), call f12(described%1, "/"), call f111(shapes%0) }
+    return record { call_required r2(person%5), call f12(described%1, "/"), call f108(shapes%0) }
 }

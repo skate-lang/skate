@@ -7,9 +7,6 @@ use crate::{Natives, panic};
 
 pub(crate) const NATIVES: Natives = &[
     ("@skate.number.integer.quotient", quotient),
-    ("@skate.number.integer.wrappingAdd", wrapping_add),
-    ("@skate.number.integer.saturatingAdd", saturating_add),
-    ("@skate.number.integer.checkedAdd", checked_add),
     ("@skate.number.decimal.round", round),
     ("@skate.number.decimal.toFixed", to_fixed),
     ("@skate.number.float.toFixed", float_to_fixed),
@@ -35,34 +32,6 @@ fn quotient(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
             TrapKind::IntegerOverflow,
             format!("`{x}.quotient({y})` is out of range for `integer`"),
         )
-    })
-}
-
-fn wrapping_add(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
-    let (x, y) = ints(vm, args);
-    Ok(Value::Int(x.wrapping_add(y)))
-}
-
-fn saturating_add(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
-    let (x, y) = ints(vm, args);
-    Ok(Value::Int(x.saturating_add(y)))
-}
-
-fn checked_add(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
-    let (x, y) = ints(vm, args);
-    Ok(match x.checked_add(y) {
-        Some(sum) => Value::Int(sum),
-        None => {
-            let sum = i128::from(x) + i128::from(y);
-            let error = vm.std_record(
-                "OutOfRange",
-                &[
-                    ("value", Value::str(sum.to_string())),
-                    ("target", Value::str("integer")),
-                ],
-            );
-            Value::failure(error, Vec::new())
-        }
     })
 }
 

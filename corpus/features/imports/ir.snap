@@ -2,37 +2,37 @@
 source: crates/skate-conformance/tests/features.rs
 description: "importing names from another file by its dotted path, with `as` renaming"
 ---
-global g2 adminRole: string = f112
-global g3 count: integer = f113
-global g4 secret: string = f114
+global g2 adminRole: string = f109
+global g3 count: integer = f110
+global g4 secret: string = f111
 
-dispatch r0 Error.message: SimpleError => f20, OutOfRange => f21, MissingKey => f22, IndexOutOfRange => f23, InvalidNumber => f24, ConfigurationError => f25, ConnectError => f26, DecodeError => f27, UnsupportedMediaType => f28, InvalidJson => f37, QueryError => f73, RowCountError => f74
+dispatch r0 Error.message: SimpleError => f20, OutOfRange => f21, MissingKey => f22, IndexOutOfRange => f23, InvalidNumber => f24, ConfigurationError => f25, ConnectError => f26, DecodeError => f27, UnsupportedMediaType => f28, InvalidJson => f37, QueryError => f70, RowCountError => f71
 
-fn f106 typed(user%0: User): string {
+fn f103 typed(user%0: User): string {
     return user%0.name#0
 }
 
-fn f107 main(): { imported: string, renamed: string, shared: integer, typed: string } {
-    let ada%0: User = call f109(1: integer)
-    return record { call f108(ada%0), g2, add(g3, g3), call f106(User { "Bo", "bo@example.com" }) }
+fn f104 main(): { imported: string, renamed: string, shared: integer, typed: string } {
+    let ada%0: User = call f106(1: integer)
+    return record { call f105(ada%0), g2, add(g3, g3), call f103(User { "Bo", "bo@example.com" }) }
 }
 
-fn f108 label(self%0: User): string {
+fn f105 label(self%0: User): string {
     return add(add(add(self%0.name#0, " <"), self%0.email#1), ">")
 }
 
-fn f109 loadUser(id%0: integer): User {
+fn f106 loadUser(id%0: integer): User {
     return User { "Ada", "ada@example.com" }
 }
 
-fn f112 adminRole(): string {
+fn f109 adminRole(): string {
     return "admin"
 }
 
-fn f113 count(): integer {
+fn f110 count(): integer {
     return 1: integer
 }
 
-fn f114 secret(): string {
+fn f111 secret(): string {
     return "kept here"
 }

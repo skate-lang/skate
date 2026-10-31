@@ -2,7 +2,7 @@
 source: crates/skate-conformance/tests/features.rs
 description: "`constant` and `mutable` bindings, and the value semantics of records, arrays and maps"
 ---
-fn f106 copiedRecord (src/index.sk8) params=0 captures=0 frame=7
+fn f103 copiedRecord (src/index.sk8) params=0 captures=0 frame=7
     ; r0=first r1=second
     0  LoadInt r2, 1                        ; 10:32
     1  LoadConst r3, "Ada"                  ; 10:41
@@ -17,7 +17,7 @@ fn f106 copiedRecord (src/index.sk8) params=0 captures=0 frame=7
    10  ConcatStr r2, r3, r6                 ; 13:12
    11  Return r2
 
-fn f107 copiedArray (src/index.sk8) params=0 captures=0 frame=12
+fn f104 copiedArray (src/index.sk8) params=0 captures=0 frame=12
     ; r0=first r1=second r2=shown
     0  LoadInt r3, 1                        ; 17:22
     1  LoadInt r4, 2                        ; 17:25
@@ -28,7 +28,7 @@ fn f107 copiedArray (src/index.sk8) params=0 captures=0 frame=12
     6  Call r4, f14 push
     7  Move r1, r5
     8  Move r3, r4
-    9  MakeClosure r3, f116 copiedArray#1   ; 20:22
+    9  MakeClosure r3, f113 copiedArray#1   ; 20:22
    10  Move r2, r3
    11  Copy r6, r2                          ; 21:14
    12  Move r7, r0                          ; 21:20
@@ -43,7 +43,7 @@ fn f107 copiedArray (src/index.sk8) params=0 captures=0 frame=12
    21  ConcatStr r3, r4, r9                 ; 21:12
    22  Return r3
 
-fn f108 copiedMap (src/index.sk8) params=0 captures=0 frame=17
+fn f105 copiedMap (src/index.sk8) params=0 captures=0 frame=17
     ; r0=first r1=second r2=entry r3=entry
     0  LoadInt r5, 1                        ; 25:32
     1  MakeRecord r4, { tea: decimal }, r5  ; 25:25
@@ -80,7 +80,7 @@ fn f108 copiedMap (src/index.sk8) params=0 captures=0 frame=17
    32  ConcatStr r4, r5, r12                ; 28:12
    33  Return r4
 
-fn f109 shorthand (src/index.sk8) params=2 captures=0 frame=9
+fn f106 shorthand (src/index.sk8) params=2 captures=0 frame=9
     ; r0=name r1=id r2=user
     0  Move r3, r1                          ; 33:28
     1  Move r4, r0                          ; 33:32
@@ -93,7 +93,7 @@ fn f109 shorthand (src/index.sk8) params=2 captures=0 frame=9
     8  ConcatStr r3, r4, r7                 ; 34:12
     9  Return r3
 
-fn f110 entry (src/index.sk8) params=1 captures=0 frame=9
+fn f107 entry (src/index.sk8) params=1 captures=0 frame=9
     ; r0=prices r1=out r2=iterator r3=value r4=key r5=value
     0  LoadConst r1, "none"                 ; 41:19
     1  Move r6, r0                          ; 42:37
@@ -117,7 +117,7 @@ fn f110 entry (src/index.sk8) params=1 captures=0 frame=9
    19  Move r6, r1                          ; 45:12
    20  Return r6
 
-fn f111 compound (src/index.sk8) params=0 captures=0 frame=7
+fn f108 compound (src/index.sk8) params=0 captures=0 frame=7
     ; r0=total r1=price
     0  LoadInt r0, 10                       ; 52:21
     1  LoadInt r2, 5                        ; 53:14
@@ -138,37 +138,37 @@ fn f111 compound (src/index.sk8) params=0 captures=0 frame=7
    16  ConcatStr r2, r3, r6                 ; 59:12
    17  Return r2
 
-fn f112 main (src/index.sk8) params=0 captures=0 frame=16
-    0  Call r7, f111 compound               ; 75:15
+fn f109 main (src/index.sk8) params=0 captures=0 frame=16
+    0  Call r7, f108 compound               ; 75:15
     1  Move r1, r7
-    2  Call r8, f107 copiedArray            ; 71:18
+    2  Call r8, f104 copiedArray            ; 71:18
     3  Move r2, r8
-    4  Call r9, f108 copiedMap              ; 72:16
+    4  Call r9, f105 copiedMap              ; 72:16
     5  Move r3, r9
-    6  Call r10, f106 copiedRecord          ; 70:19
+    6  Call r10, f103 copiedRecord          ; 70:19
     7  Move r4, r10
     8  LoadConst r13, 1.50d                 ; 74:29
     9  MakeRecord r12, { tea: decimal }, r13 ; 74:22
    10  CallNative r12, native map_from_record, 1 ; 74:18
    11  Move r11, r12
-   12  Call r11, f110 entry                 ; 74:12
+   12  Call r11, f107 entry                 ; 74:12
    13  Move r5, r11
    14  LoadConst r14, "Ada"                 ; 73:26
    15  LoadInt r15, 1                       ; 73:33
-   16  Call r14, f109 shorthand             ; 73:16
+   16  Call r14, f106 shorthand             ; 73:16
    17  Move r6, r14
    18  MakeRecord r0, { compound: string, copiedArray: string, copiedMap: string, copiedRecord: string, entry: string, shorthand: string }, r1 ; 69:7
    19  Return r0
 
-fn f115 copiedArray#1#1 (src/index.sk8) params=1 captures=0 frame=2
+fn f112 copiedArray#1#1 (src/index.sk8) params=1 captures=0 frame=2
     ; r0=item
     0  ToText r1, r0, s64                   ; 20:72
     1  Return r1
 
-fn f116 copiedArray#1 (src/index.sk8) params=1 captures=0 frame=7
+fn f113 copiedArray#1 (src/index.sk8) params=1 captures=0 frame=7
     ; r0=items
     0  Move r4, r0                          ; 20:52
-    1  MakeClosure r6, f115 copiedArray#1#1 ; 20:62
+    1  MakeClosure r6, f112 copiedArray#1#1 ; 20:62
     2  Move r5, r6
     3  Call r4, f1 map                      ; 20:52
     4  Move r2, r4

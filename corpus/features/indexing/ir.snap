@@ -2,7 +2,7 @@
 source: crates/skate-conformance/tests/features.rs
 description: "`[ ]` reads and writes on arrays, maps and records, lenient beside the precise `lookup`"
 ---
-fn f106 lenient(items%0: string[], prices%1: Map<string, decimal>): string {
+fn f103 lenient(items%0: string[], prices%1: Map<string, decimal>): string {
     let third%3: string = or_else({
         let entry%2: Result<string, IndexOutOfRange> = get(items%0, 2: integer)
         if(is_failure(entry%2), coerce(null to string | null), coerce(unwrap_ok(entry%2) to string | null))
@@ -18,7 +18,7 @@ fn f106 lenient(items%0: string[], prices%1: Map<string, decimal>): string {
     return add(add(add(add(third%3, "/"), to_text(pear%5)), "/"), to_text(apple%7))
 }
 
-fn f107 precise(items%0: string[], prices%1: Map<string, decimal>): string {
+fn f104 precise(items%0: string[], prices%1: Map<string, decimal>): string {
     let ninth%2: Result<string, IndexOutOfRange> = get(items%0, 9: integer)
     let pear%3: Result<decimal, MissingKey> = get(prices%1, "pear")
     let apple%4: Result<decimal, MissingKey> = get(prices%1, "apple")
@@ -47,11 +47,11 @@ fn f107 precise(items%0: string[], prices%1: Map<string, decimal>): string {
     return out%5
 }
 
-fn f108 byKey(settings%0: Settings): string {
+fn f105 byKey(settings%0: Settings): string {
     return settings%0.theme#0
 }
 
-fn f109 written(): string {
+fn f106 written(): string {
     let mutable items%0: string[] = ["a", "b"]: string[]
     items%0[1: integer] = "c"
     let mutable counts%1: Map<string, integer> = map_from_record(record { 1: integer })
@@ -65,7 +65,7 @@ fn f109 written(): string {
     }, 0: integer)))
 }
 
-fn f110 safe(rows%0: string[][] | null): string {
+fn f107 safe(rows%0: string[][] | null): string {
     return or_else({
         let value%3: string[] | null = {
             let value%1: string[][] | null = rows%0
@@ -81,7 +81,7 @@ fn f110 safe(rows%0: string[][] | null): string {
     }, "none")
 }
 
-fn f111 nested(): string {
+fn f108 nested(): string {
     let mutable teams%0: Team[] = [Team { "red", ["Ada", "Bo"]: string[] }]: Team[]
     let before%1: Team[] = teams%0
     teams%0[0: integer].members#1[1: integer] = "Cy"
@@ -119,7 +119,7 @@ fn f111 nested(): string {
     }, "?"))
 }
 
-fn f112 main(): { byKey: string, lenient: string, nested: string, precise: string, safe: string, written: string } {
+fn f109 main(): { byKey: string, lenient: string, nested: string, precise: string, safe: string, written: string } {
     let prices%0: Map<string, decimal> = map_from_record(record { 1.20: decimal })
-    return record { call f108(Settings { "dark", "en" }), call f106(["a", "b"]: string[], prices%0), call f111(), call f107(["a"]: string[], prices%0), add(add(call f110(coerce([["x", "y"]: string[]]: string[][] to string[][] | null)), "/"), call f110(coerce(null to string[][] | null))), call f109() }
+    return record { call f105(Settings { "dark", "en" }), call f103(["a", "b"]: string[], prices%0), call f108(), call f104(["a"]: string[], prices%0), add(add(call f107(coerce([["x", "y"]: string[]]: string[][] to string[][] | null)), "/"), call f107(coerce(null to string[][] | null))), call f106() }
 }
