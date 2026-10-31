@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "an entry whose value doesn't fit the map's type is refused at that entry"
+---
+error[E0304]: expected `decimal`, found `string`
+   ╭▸ src/index.sk8:11:31
+   │
+11 │ > => Map({ tea: 1.50, coffee: 'free', cocoa: 2.00 });
+   │                               ━━━━━━ this is `string`
+   │
+   ├ note: Skate never converts values implicitly: a value is used where its type fits.
+   ╰ help: convert it: `'free'.toDecimal()`, which returns a `Result`, since the text may not be a number

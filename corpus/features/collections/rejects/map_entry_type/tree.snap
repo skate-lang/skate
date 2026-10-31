@@ -1,0 +1,93 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "an entry whose value doesn't fit the map's type is refused at that entry"
+---
+SOURCE_FILE@0..450
+  COMMENT@0..84 "// feature: an entry whose value doesn't fit the map's type is refused at that entry"
+  WHITESPACE@84..85 "\n"
+  COMMENT@85..123 "// describes: \"Collections and lookup\""
+  WHITESPACE@123..124 "\n"
+  COMMENT@124..146 "// expect: error E0304"
+  WHITESPACE@146..148 "\n\n"
+  BINDING_DECL@148..449
+    COMMENT@148..217 "// `Map(record)` takes its value type from where the map goes, so one"
+    WHITESPACE@217..218 "\n"
+    COMMENT@218..289 "// entry out of several can be the wrong type; the diagnostic points at"
+    WHITESPACE@289..290 "\n"
+    COMMENT@290..336 "// that entry rather than at the whole record."
+    WHITESPACE@336..337 "\n"
+    EXPORT_KW@337..343 "export"
+    WHITESPACE@343..344 " "
+    CONSTANT_KW@344..352 "constant"
+    WHITESPACE@352..353 " "
+    IDENT_PAT@353..359
+      NAME@353..359
+        IDENT@353..359 "prices"
+    WHITESPACE@359..360 " "
+    EQ@360..361 "="
+    WHITESPACE@361..362 " "
+    LAMBDA_EXPR@362..448
+      PARAM_LIST@362..364
+        L_PAREN@362..363 "("
+        R_PAREN@363..364 ")"
+      RET_TYPE@364..397
+        COLON@364..365 ":"
+        WHITESPACE@365..366 " "
+        PATH_TYPE@366..397
+          NAME_REF@366..369
+            IDENT@366..369 "Map"
+          GENERIC_ARG_LIST@369..397
+            LT@369..370 "<"
+            WHITESPACE@370..375 "\n    "
+            PATH_TYPE@375..381
+              NAME_REF@375..381
+                IDENT@375..381 "string"
+            COMMA@381..382 ","
+            WHITESPACE@382..387 "\n    "
+            PATH_TYPE@387..394
+              NAME_REF@387..394
+                IDENT@387..394 "decimal"
+            COMMA@394..395 ","
+            WHITESPACE@395..396 "\n"
+            GT@396..397 ">"
+      WHITESPACE@397..398 " "
+      FAT_ARROW@398..400 "=>"
+      WHITESPACE@400..401 " "
+      CALL_EXPR@401..448
+        NAME_REF@401..404
+          IDENT@401..404 "Map"
+        ARG_LIST@404..448
+          L_PAREN@404..405 "("
+          OBJECT_EXPR@405..447
+            L_CURLY@405..406 "{"
+            WHITESPACE@406..407 " "
+            OBJECT_FIELD@407..416
+              NAME_REF@407..410
+                IDENT@407..410 "tea"
+              COLON@410..411 ":"
+              WHITESPACE@411..412 " "
+              LITERAL@412..416
+                FRACTION_NUMBER@412..416 "1.50"
+            COMMA@416..417 ","
+            WHITESPACE@417..418 " "
+            OBJECT_FIELD@418..432
+              NAME_REF@418..424
+                IDENT@418..424 "coffee"
+              COLON@424..425 ":"
+              WHITESPACE@425..426 " "
+              LITERAL@426..432
+                STRING@426..432 "'free'"
+            COMMA@432..433 ","
+            WHITESPACE@433..434 " "
+            OBJECT_FIELD@434..445
+              NAME_REF@434..439
+                IDENT@434..439 "cocoa"
+              COLON@439..440 ":"
+              WHITESPACE@440..441 " "
+              LITERAL@441..445
+                FRACTION_NUMBER@441..445 "2.00"
+            WHITESPACE@445..446 " "
+            R_CURLY@446..447 "}"
+          R_PAREN@447..448 ")"
+    SEMICOLON@448..449 ";"
+  WHITESPACE@449..450 "\n"

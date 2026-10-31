@@ -342,7 +342,11 @@ impl Checker<'_> {
                         if !self.sig.types.fits(field.ty, item)
                             && !self.sig.types.involves_error(field.ty)
                         {
-                            self.report_mismatch(arg, field.ty, item);
+                            // At the entry that doesn't fit, not at the
+                            // whole record: the record may hold many,
+                            // and only one of them is wrong.
+                            let at = entry_value(arg, &field.name);
+                            self.report_mismatch(at.as_ref().unwrap_or(arg), field.ty, item);
                         }
                     }
                     item
@@ -482,4 +486,14 @@ impl Checker<'_> {
         };
         self.make(node, ExprKind::PrimOp(PrimOp::SetFrom, vec![value]), ty)
     }
+}
+
+/// The node holding the value of a record literal's field, for a
+/// diagnostic that should point at one entry rather than all of them.
+fn entry_value(record: &SyntaxNode, name: &str) -> Option<SyntaxNode> {
+    record
+        .children()
+        .filter(|c| c.kind() == OBJECT_FIELD)
+        .find(|field| super::object_key(field).is_some_and(|(found, _)| found == name))
+        .and_then(|field| field.children().filter(|c| is_expr(c.kind())).last())
 }
