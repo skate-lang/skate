@@ -73,7 +73,7 @@ fn f117 recovered (src/index.sk8) params=1 captures=0 frame=8
     2  Move r1, r3
     3  IsFailure r4, r1
     4  JumpIfFalse r4, -> 11
-    5  MakeClosure r6, f123 recovered#1     ; 40:29
+    5  MakeClosure r6, f124 recovered#1     ; 40:29
     6  Move r5, r6
     7  UnwrapFailure r7, r1                 ; 40:14
     8  CallClosure r5, r7, 1
@@ -82,44 +82,65 @@ fn f117 recovered (src/index.sk8) params=1 captures=0 frame=8
    11  UnwrapOk r2, r1
    12  Return r2
 
-fn f118 nameOr (src/index.sk8) params=1 captures=0 frame=3
+fn f118 describe (src/index.sk8) params=1 captures=0 frame=9
+    ; r0=result r1=matched r2=error
+    0  Move r1, r0                          ; 45:74
+    1  IsFailure r5, r1                     ; 45:67
+    2  LoadBool r4, false
+    3  JumpIfFalse r5, -> 6
+    4  UnwrapFailure r6, r1
+    5  IsTag r4, r6, Error
+    6  JumpIfFalse r4, -> 12
+    7  UnwrapFailure r2, r1
+    8  Move r7, r2                          ; 46:21
+    9  CallRequired r7, required message, 1
+   10  Move r3, r7
+   11  Jump -> 17                           ; 45:67
+   12  LoadBool r8, true
+   13  JumpIfFalse r8, -> 16
+   14  LoadConst r3, "found"                ; 47:13
+   15  Jump -> 17                           ; 45:67
+   16  Unreachable
+   17  Return r3
+
+fn f119 nameOr (src/index.sk8) params=1 captures=0 frame=3
     ; r0=name
-    0  Move r1, r0                          ; 45:52
+    0  Move r1, r0                          ; 53:52
     1  IsNull r2, r1
     2  JumpIfFalse r2, -> 4
-    3  LoadConst r1, "anonymous"            ; 45:60
+    3  LoadConst r1, "anonymous"            ; 53:60
     4  Return r1
 
-fn f119 halves (src/index.sk8) params=1 captures=0 frame=10
+fn f120 halves (src/index.sk8) params=1 captures=0 frame=10
     ; r0=texts r1=result r2=numbers
-    0  Move r3, r0                          ; 49:28
-    1  MakeClosure r5, f124 halves#1        ; 49:41
+    0  Move r3, r0                          ; 57:28
+    1  MakeClosure r5, f125 halves#1        ; 57:41
     2  Move r4, r5
-    3  Call r3, f11 tryMap                  ; 49:28
+    3  Call r3, f11 tryMap                  ; 57:28
     4  Move r1, r3
-    5  IsFailure r6, r1                     ; 49:24
+    5  IsFailure r6, r1                     ; 57:24
     6  JumpIfFalse r6, -> 11
     7  Move r8, r1
-    8  AppendTrace r8, site 49:24
+    8  AppendTrace r8, site 57:24
     9  Return r8
    10  Return r7
    11  UnwrapOk r2, r1
-   12  Move r7, r2                          ; 50:15
-   13  MakeClosure r9, f125 halves#2        ; 50:27
+   12  Move r7, r2                          ; 58:15
+   13  MakeClosure r9, f126 halves#2        ; 58:27
    14  Move r8, r9
-   15  Call r7, f1 map                      ; 50:15
+   15  Call r7, f1 map                      ; 58:15
    16  Move r5, r7
-   17  LoadConst r6, "/"                    ; 50:56
-   18  Call r5, f12 join                    ; 50:15
+   17  LoadConst r6, "/"                    ; 58:56
+   18  Call r5, f12 join                    ; 58:15
    19  Move r4, r5
-   20  MakeOk r3, r4                        ; 50:12
+   20  MakeOk r3, r4                        ; 58:12
    21  Return r3
 
-fn f120 main (src/index.sk8) params=0 captures=0 frame=27
+fn f121 main (src/index.sk8) params=0 captures=0 frame=30
     ; r0=passedOn r1=tested r2=error r3=handled r4=tested r5=stopped r6=tested r7=result
-    0  LoadConst r0, "none"                 ; 61:24
-    1  LoadInt r9, 9                        ; 62:14
-    2  Call r9, f115 load                   ; 62:9
+    0  LoadConst r0, "none"                 ; 70:24
+    1  LoadInt r9, 9                        ; 71:14
+    2  Call r9, f115 load                   ; 71:9
     3  Move r1, r9
     4  IsFailure r10, r1
     5  LoadBool r8, false
@@ -130,12 +151,12 @@ fn f120 main (src/index.sk8) params=0 captures=0 frame=27
    10  UnwrapFailure r2, r1
    11  LoadBool r8, true
    12  JumpIfFalse r8, -> 16
-   13  Move r12, r2                         ; 63:20
+   13  Move r12, r2                         ; 72:20
    14  Call r12, f112 message
    15  Move r0, r12
-   16  LoadConst r3, "none"                 ; 65:23
-   17  LoadInt r9, 9                        ; 66:15
-   18  Call r9, f116 fetch                  ; 66:9
+   16  LoadConst r3, "none"                 ; 74:23
+   17  LoadInt r9, 9                        ; 75:15
+   18  Call r9, f116 fetch                  ; 75:9
    19  Move r4, r9
    20  IsFailure r10, r4
    21  LoadBool r8, false
@@ -143,12 +164,12 @@ fn f120 main (src/index.sk8) params=0 captures=0 frame=27
    23  UnwrapFailure r11, r4
    24  IsTag r8, r11, Unavailable
    25  JumpIfFalse r8, -> 27
-   26  LoadConst r3, "unavailable"          ; 67:19
-   27  LoadConst r5, "none"                 ; 69:23
-   28  LoadConst r10, "2"                   ; 70:17
-   29  LoadConst r11, "x"                   ; 70:22
-   30  MakeArray r9, r10, 2                 ; 70:16
-   31  Call r9, f119 halves                 ; 70:9
+   26  LoadConst r3, "unavailable"          ; 76:19
+   27  LoadConst r5, "none"                 ; 78:23
+   28  LoadConst r10, "2"                   ; 79:17
+   29  LoadConst r11, "x"                   ; 79:22
+   30  MakeArray r9, r10, 2                 ; 79:16
+   31  Call r9, f120 halves                 ; 79:9
    32  Move r6, r9
    33  IsFailure r12, r6
    34  LoadBool r8, false
@@ -156,37 +177,42 @@ fn f120 main (src/index.sk8) params=0 captures=0 frame=27
    36  UnwrapFailure r13, r6
    37  IsTag r8, r13, InvalidNumber
    38  JumpIfFalse r8, -> 40
-   39  LoadConst r5, "not a number: x"      ; 71:19
-   40  LoadInt r15, 9                       ; 76:27
-   41  Call r15, f117 recovered             ; 76:17
-   42  Move r9, r15
-   43  LoadNull r18                         ; 77:28
-   44  Call r18, f118 nameOr                ; 77:21
+   39  LoadConst r5, "not a number: x"      ; 80:19
+   40  LoadInt r16, 9                       ; 86:27
+   41  Call r16, f117 recovered             ; 86:17
+   42  Move r9, r16
+   43  LoadInt r18, 9                       ; 83:34
+   44  Call r18, f115 load                  ; 83:29
    45  Move r17, r18
-   46  LoadConst r19, "/"                   ; 77:19
-   47  ConcatStr r16, r17, r19
-   48  LoadConst r21, "Ada"                 ; 77:43
-   49  Call r21, f118 nameOr                ; 77:36
+   46  Call r17, f118 describe              ; 83:20
+   47  Move r10, r17
+   48  LoadNull r21                         ; 87:28
+   49  Call r21, f119 nameOr                ; 87:21
    50  Move r20, r21
-   51  ConcatStr r10, r16, r20              ; 77:19
-   52  Move r11, r3                         ; 75:18
-   53  Move r12, r0                         ; 74:19
-   54  Move r13, r5                         ; 79:18
-   55  LoadConst r23, "2"                   ; 78:24
-   56  LoadConst r24, "4"                   ; 78:29
-   57  MakeArray r22, r23, 2                ; 78:23
-   58  Call r22, f119 halves                ; 78:16
-   59  Move r7, r22
-   60  IsFailure r25, r7
-   61  JumpIfFalse r25, -> 65
-   62  LoadConst r26, "both parse"          ; 78:44
-   63  PanicWithCause r26, r7               ; 78:38
-   64  Jump -> 66                           ; 78:16
-   65  UnwrapOk r14, r7
-   66  MakeRecord r8, { caught: string, fallback: string, handled: string, passedOn: string, stopped: string, tried: string }, r9 ; 73:12
-   67  Return r8
+   51  LoadConst r22, "/"                   ; 87:19
+   52  ConcatStr r19, r20, r22
+   53  LoadConst r24, "Ada"                 ; 87:43
+   54  Call r24, f119 nameOr                ; 87:36
+   55  Move r23, r24
+   56  ConcatStr r11, r19, r23              ; 87:19
+   57  Move r12, r3                         ; 85:18
+   58  Move r13, r0                         ; 84:19
+   59  Move r14, r5                         ; 89:18
+   60  LoadConst r26, "2"                   ; 88:24
+   61  LoadConst r27, "4"                   ; 88:29
+   62  MakeArray r25, r26, 2                ; 88:23
+   63  Call r25, f120 halves                ; 88:16
+   64  Move r7, r25
+   65  IsFailure r28, r7
+   66  JumpIfFalse r28, -> 70
+   67  LoadConst r29, "both parse"          ; 88:44
+   68  PanicWithCause r29, r7               ; 88:38
+   69  Jump -> 71                           ; 88:16
+   70  UnwrapOk r15, r7
+   71  MakeRecord r8, { caught: string, described: string, fallback: string, handled: string, passedOn: string, stopped: string, tried: string }, r9 ; 82:12
+   72  Return r8
 
-fn f123 recovered#1 (src/index.sk8) params=1 captures=0 frame=5
+fn f124 recovered#1 (src/index.sk8) params=1 captures=0 frame=5
     ; r0=error
     0  LoadConst r2, "recovered: "          ; 40:43
     1  Move r4, r0                          ; 40:56
@@ -195,14 +221,14 @@ fn f123 recovered#1 (src/index.sk8) params=1 captures=0 frame=5
     4  ConcatStr r1, r2, r3                 ; 40:43
     5  Return r1
 
-fn f124 halves#1 (src/index.sk8) params=1 captures=0 frame=3
+fn f125 halves#1 (src/index.sk8) params=1 captures=0 frame=3
     ; r0=text
-    0  Move r2, r0                          ; 49:51
+    0  Move r2, r0                          ; 57:51
     1  Call r2, f103 toInteger
     2  Move r1, r2
     3  Return r1
 
-fn f125 halves#2 (src/index.sk8) params=1 captures=0 frame=2
+fn f126 halves#2 (src/index.sk8) params=1 captures=0 frame=2
     ; r0=number
-    0  ToText r1, r0, s64                   ; 50:39
+    0  ToText r1, r0, s64                   ; 58:39
     1  Return r1

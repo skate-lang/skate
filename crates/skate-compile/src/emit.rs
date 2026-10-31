@@ -985,7 +985,11 @@ impl Emitter<'_, '_> {
         let TypeKind::Result(_, error) = *self.c.types.kind(result) else {
             return None;
         };
-        Some(self.c.types.fits(target, error) && !self.c.types.is_error(target))
+        // Either direction: an arm may narrow to one member of the error
+        // union (`error: DecodeError`) or widen to a requirement every
+        // member implements (`error: Error`).
+        let on_error = self.c.types.fits(target, error) || self.c.types.fits(error, target);
+        Some(on_error && !self.c.types.is_error(target))
     }
 
     /// For a type test on a value of a `Result` type: which side it

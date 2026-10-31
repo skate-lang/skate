@@ -1,6 +1,6 @@
 // feature: `fail`, `try`, `??` and `.catch` on a `Result`, and an error union across two error types
 // describes: "Errors"
-// expect: { caught: 'recovered: no user 9', fallback: 'anonymous/Ada', handled: 'unavailable', passedOn: 'no user 9', stopped: 'not a number: x', tried: '2/4' }
+// expect: { caught: 'recovered: no user 9', described: 'no user 9', fallback: 'anonymous/Ada', handled: 'unavailable', passedOn: 'no user 9', stopped: 'not a number: x', tried: '2/4' }
 
 import @skate.errors [InvalidNumber];
 
@@ -39,6 +39,14 @@ constant recovered = (
     id: integer,
 ): string => load(id).catch((error) => ok(`recovered: {error.message()}`));
 
+// An arm may also widen the failure to `Error`, the requirement every
+// error type implements, rather than name the concrete type: what it
+// binds is still the failure, not the value.
+constant describe = (result: Result<string, NotFound>): string => match (result) {
+    error: Error => error.message(),
+    else => 'found',
+};
+
 // `??` on a value that may be `null` takes the right side as a value;
 // on a `Result` only control flow is allowed, which is why the one
 // above is `?? fail`.
@@ -51,6 +59,7 @@ constant halves = (texts: string[]): Result<string, InvalidNumber> => {
 };
 
 export constant main = (): {
+    described: string,
     passedOn: string,
     handled: string,
     caught: string,
@@ -71,6 +80,7 @@ export constant main = (): {
         stopped = 'not a number: x';
     }
     return {
+        described: describe(load(9)),
         passedOn: passedOn,
         handled: handled,
         caught: recovered(9),
