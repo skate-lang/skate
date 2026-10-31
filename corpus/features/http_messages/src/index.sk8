@@ -24,11 +24,12 @@ constant address = (): Url => Url({
 // `Request` and `Response` share a `Message` parent holding the headers
 // and the body, so a function that needs no more than those two takes a
 // `Message` and is given either.
-// A body is bytes, so reading it as text can fail: `.catch` turns the
-// failure into what it says instead.
+// A body is bytes, so reading it as text can fail. The language's own
+// conversion does it -- there is no member for what `string(…)` already
+// says -- and `.catch` turns the failure into what it says instead.
 constant described = (
     message: Message,
-): string => message.text().catch((error) => ok(error.message()));
+): string => string(message.body).catch((error) => ok(error.message()));
 
 export constant main = (): {
     added: string,

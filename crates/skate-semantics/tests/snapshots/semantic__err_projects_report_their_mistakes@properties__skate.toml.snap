@@ -48,6 +48,15 @@ error[E0216]: `double` is declared with `property`, but it isn't a `self` functi
    ├ note: A property is read as `value.name`: it's a function whose only parameter is `self`, such as `property fullName = (self: User): string => …;`.
    ╰ help: make `self` its first parameter, typed with the type it describes: `(self: User)`
 
+error[E0710]: `main` isn't a shape the server can call
+   ╭▸ src/index.sk8:15:17
+   │
+15 │ export constant main = (user: User): string => {
+   │                 ━━━━ this is `(user: User): string`
+   │
+   ├ note: The server hands `main` the request and a seed response carrying the project's defaults, and sends back the response it returns. Returning it, rather than sending it, is what makes exactly one response per request a matter of the type rather than of the code's paths.
+   ╰ help: write `export constant main = (request: Request, response: Response): Response => …;`, or `: Result<Response, SomeError>` when it can give up
+
 error[E0315]: `user` is a constant, so it can't be changed
    ╭▸ src/index.sk8:16:5
    │

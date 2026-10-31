@@ -74,10 +74,10 @@ export constant main = (): string[] => {
         Json.encode(event),
         Json.encode(kept),
         Json.encode(Json.decode(Order, orderText) ?? panic('valid')),
-        describe(request('application/json; charset=utf-8', orderText).json(Order)),
-        describe(request('application/vnd.api+json', orderText).json(Order)),
-        describe(request('Application/JSON', orderText).json(Order)),
-        describe(request('text/plain', orderText).json(Order)),
-        describe(request('application/json', '[1,]').json(Order)),
+        describe(request('application/json; charset=utf-8', orderText).getJson(Order)),
+        describe(request('application/vnd.api+json', orderText).getJson(Order)),
+        describe(request('Application/JSON', orderText).getJson(Order)),
+        describe(request('text/plain', orderText).getJson(Order)),
+        describe(request('application/json', '[1,]').getJson(Order)),
     ];
 };

@@ -17,10 +17,9 @@ use skate_vm::{Location, Trap};
 
 /// What went wrong with a request.
 pub(crate) enum Problem {
-    /// `main` stopped: a panic, a failure passed to `panic`, a limit.
+    /// `main` stopped: a panic, a failure passed to `panic`, a limit,
+    /// or a failure it returned without handling.
     Stopped(Trap),
-    /// `main` returned without sending a response.
-    NotSent,
 }
 
 /// A short, likely unique reference: six hex digits.
@@ -32,24 +31,15 @@ pub(crate) fn reference() -> String {
 }
 
 /// The log entry: what went wrong, where, with the whole trace.
-pub(crate) fn log(request: &Request, problem: &Problem, reference: &str, sent: bool) {
+pub(crate) fn log(request: &Request, problem: &Problem, reference: &str) {
     let mut entry = format!(
         "skate serve: {} {} failed (ref {reference})",
         request.method, request.target
     );
-    if sent {
-        entry.push_str(", after its response was sent");
-    }
     entry.push_str(":\n");
-    match problem {
-        Problem::Stopped(trap) => {
-            for line in trap.to_string().lines() {
-                entry.push_str(&format!("    {line}\n"));
-            }
-        }
-        Problem::NotSent => entry.push_str(
-            "    `main` returned without sending a response; call `output.send(response)` on every path\n",
-        ),
+    let Problem::Stopped(trap) = problem;
+    for line in trap.to_string().lines() {
+        entry.push_str(&format!("    {line}\n"));
     }
     eprint!("{entry}");
 }
@@ -79,13 +69,8 @@ pub(crate) fn response(
             body: page(request, problem, reference, loaded).into_bytes(),
         };
     }
-    let details = match problem {
-        Problem::Stopped(trap) => skate_program::json::trap(trap),
-        Problem::NotSent => json!({
-            "kind": "NotSent",
-            "message": "`main` returned without sending a response",
-        }),
-    };
+    let Problem::Stopped(trap) = problem;
+    let details = skate_program::json::trap(trap);
     let body = json!({
         "error": "Internal Server Error",
         "reference": reference,
@@ -102,13 +87,8 @@ pub(crate) fn response(
 /// The development error page.
 fn page(request: &Request, problem: &Problem, reference: &str, loaded: &Loaded) -> String {
     let mut body = String::new();
-    let (title, message) = match problem {
-        Problem::Stopped(trap) => (kind(trap), trap.message.clone()),
-        Problem::NotSent => (
-            "No response".to_string(),
-            "`main` returned without sending a response. Call `output.send(response)` on every path through `main`.".to_string(),
-        ),
-    };
+    let Problem::Stopped(trap) = problem;
+    let (title, message) = (kind(trap), trap.message.clone());
     body.push_str(&format!(
         "<h1>{}</h1>\n<p class=\"message\">{}</p>\n",
         text(&title),
@@ -120,7 +100,7 @@ fn page(request: &Request, problem: &Problem, reference: &str, loaded: &Loaded) 
         text(&request.target),
         text(reference)
     ));
-    if let Problem::Stopped(trap) = problem {
+    {
         if let Some(top) = trap.stack.first() {
             body.push_str(&excerpt(top, loaded));
         }

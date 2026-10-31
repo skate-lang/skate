@@ -15,11 +15,12 @@ fn project(dir: &Path, config: &str, index: &str) {
 }
 
 /// Answers with the request's path.
-const INDEX: &str = "import @skate.http [Request, Response, Output];
+const INDEX: &str = "import @skate.http [Request, Response];
 
-export constant main = (request: Request, output: Output): void => {
-    output.send(Response.json(request.url.path));
-};
+export constant main = (
+    request: Request,
+    response: Response,
+): Response => response.json(request.url.path);
 ";
 
 struct Server {
@@ -116,6 +117,16 @@ impl Server {
     }
 }
 
+/// A test that fails before `stop()` used to leave its server running,
+/// and the orphan held the pipe the test's output went through -- so
+/// `cargo test` looked hung long after it had finished.
+impl Drop for Server {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
 #[test]
 fn serves_concurrent_requests_on_tcp() {
     let dir = tempfile::tempdir().unwrap();
@@ -205,28 +216,34 @@ fn refuses_to_start_with_errors_in_the_settings() {
     assert!(stderr.contains("did you mean `address`?"), "{stderr}");
 }
 
-const ROUTES: &str = "import @skate.http [Request, Response, Output, Status];
+const ROUTES: &str = "import @skate.http [Request, Response, Status];
 import @skate.html [html];
+import @skate.errors [SimpleError];
 
 type User = { id: integer, name: string, balance: decimal };
 
-export constant main = (request: Request, output: Output): void => {
+export constant main = (
+    request: Request,
+    response: Response,
+): Result<Response, SimpleError> => {
     match (request.url.path) {
         '/' => {
-            output.send(Response.html(html`<h1>Hello {request.url.query.get('name') ?? 'you'}</h1>`));
+            return ok(response.html(html`<h1>Hello {request.url.query.get('name') ?? 'you'}</h1>`));
         },
         '/user' => {
-            output.send(Response.json(User({ id: 1, name: 'Ada', balance: 12.50 })));
+            return ok(response.json(User({ id: 1, name: 'Ada', balance: 12.50 })));
         },
         '/created' => {
-            output.send(Response.status(201));
+            return ok(response.setStatus(201));
         },
-        '/silent' => {},
+        '/failed' => {
+            return failure(SimpleError({ description: 'the handler gave up' }));
+        },
         '/broken' => {
             panic('the handler broke');
         },
         else => {
-            output.send(Response.status(Status.notFound));
+            return ok(response.setStatus(Status.notFound));
         },
     }
 };
@@ -254,14 +271,16 @@ fn main_answers_each_request() {
     );
     assert_eq!(server.request("QUERY", "/created", "").0, 201);
 
-    // Nothing sent, or stopped before sending: 500, and the log says why.
-    assert_eq!(server.get("/silent").0, 500);
+    // A failure returned rather than handled, or a panic: 500, and the
+    // log says which and what it said.
+    assert_eq!(server.get("/failed").0, 500);
     assert_eq!(server.get("/broken").0, 500);
     let log = server.log();
     assert!(
-        log.contains("`main` returned without sending a response"),
+        log.contains("the handler returned a failure it didn't handle"),
         "{log}"
     );
+    assert!(log.contains("the handler gave up"), "{log}");
     assert!(log.contains("GET /broken failed (ref "), "{log}");
     assert!(log.contains("the handler broke"), "{log}");
     assert!(log.contains("at main (src/index.sk8:"), "{log}");
@@ -275,17 +294,20 @@ fn refuses_to_start_without_a_main_to_call() {
         "export constant greeting = 'hello';\n",
     );
     assert!(stderr.contains("doesn't export a `main`"), "{stderr}");
+    // A `main` of the wrong shape is now caught by the checker, before
+    // the server looks at it: E0710 rather than a refusal at load.
     let stderr = refused(
         "[server]\naddress = '127.0.0.1:0'\n",
         "export constant main = (path: string): string => path;\n",
     );
+    assert!(stderr.contains("E0710"), "{stderr}");
     assert!(
-        stderr.contains("`main` is `(path: string): string`"),
+        stderr.contains("isn't a shape the server can call"),
         "{stderr}"
     );
 }
 
-const ERRORS: &str = "import @skate.http [Request, Response, Output, Status];
+const ERRORS: &str = "import @skate.http [Request, Response, Status];
 import @skate.html [html];
 import @skate.errors [SimpleError];
 
@@ -296,24 +318,23 @@ constant load = (id: string): Result<string, SimpleError> => {
     return ok(user);
 };
 
-export constant main = (request: Request, output: Output): void => {
+export constant main = (request: Request, response: Response): Response => {
     match (request.url.path) {
         '/panic' => {
             panic('the handler broke');
         },
         '/failure' => {
             constant user = load('7') ?? panic('no user to show');
-            output.send(Response.json(user));
+            return response.json(user);
         },
-        '/late' => {
-            output.send(Response.status(204));
-            panic('after sending');
+        '/empty' => {
+            return response.setStatus(204);
         },
         '/link' => {
-            output.send(Response.html(html`<a href=\"{request.url.query.get('to') ?? ''}\">go</a>`));
+            return response.html(html`<a href=\"{request.url.query.get('to') ?? ''}\">go</a>`);
         },
         else => {
-            output.send(Response.status(Status.notFound));
+            return response.setStatus(Status.notFound);
         },
     }
 };
@@ -345,11 +366,12 @@ fn production_errors_show_only_a_reference() {
         "{log}"
     );
 
-    // After the response went out, there's only the log.
-    assert_eq!(server.get("/late").0, 204);
+    // Nothing can fail after the response went out: the server sends
+    // what `main` returned, so there is no "after" to fail in. What
+    // used to be the `/late` route can't be written any more.
+    assert_eq!(server.get("/empty").0, 204);
     assert!(
-        server.log().contains("GET /late failed (ref ")
-            && server.log().contains("after its response was sent"),
+        !server.log().contains("after its response was sent"),
         "{}",
         server.log()
     );
@@ -362,7 +384,7 @@ fn production_errors_show_only_a_reference() {
     );
     assert!(
         server.log().contains(
-            "warning: blocked a URL in `href` at src/index.sk8:26:54 (in `main`): \"javascript:alert(1)\""
+            "warning: blocked a URL in `href` at src/index.sk8:25:49 (in `main`): \"javascript:alert(1)\""
         ),
         "{}",
         server.log()

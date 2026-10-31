@@ -1,4 +1,4 @@
-import @skate.http [Request, Output];
+import @skate.http [Request, Response];
 import lib.shapes [Shape, Circle, Square, Counter];
 
 type Handler = { run: (count: integer) => integer };
@@ -31,8 +31,9 @@ constant local = (n: integer): integer => {
     return row.double();
 };
 
-export constant main = (request: Request, output: Output): void => {
+export constant main = (request: Request, response: Response): Response => {
     constant c = Circle({ name: 'c', radius: 2.0 });
     constant s = Square({ name: 's', side: 2.0 });
     constant sum = total([c, s], c);
+    return response;
 };

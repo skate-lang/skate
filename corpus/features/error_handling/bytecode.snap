@@ -2,7 +2,7 @@
 source: crates/skate-conformance/tests/features.rs
 description: "`fail`, `try`, `??` and `.catch` on a `Result`, and an error union across two error types"
 ---
-fn f131 message (src/index.sk8) params=1 captures=0 frame=5
+fn f129 message (src/index.sk8) params=1 captures=0 frame=5
     ; r0=self
     0  LoadConst r2, "no user "             ; 9:55
     1  GetField r4, r0, .id, #0             ; 9:65
@@ -10,7 +10,7 @@ fn f131 message (src/index.sk8) params=1 captures=0 frame=5
     3  ConcatStr r1, r2, r3                 ; 9:55
     4  Return r1
 
-fn f132 message (src/index.sk8) params=1 captures=0 frame=6
+fn f130 message (src/index.sk8) params=1 captures=0 frame=6
     ; r0=self
     0  LoadConst r3, "the "                 ; 13:58
     1  GetField r4, r0, .service, #0        ; 13:64
@@ -19,7 +19,7 @@ fn f132 message (src/index.sk8) params=1 captures=0 frame=6
     4  ConcatStr r1, r2, r5
     5  Return r1
 
-fn f133 find (src/index.sk8) params=1 captures=0 frame=7
+fn f131 find (src/index.sk8) params=1 captures=0 frame=7
     ; r0=id
     0  LoadInt r2, 1                        ; 18:40
     1  CmpS64 r1, r0, r2, >                 ; 18:35
@@ -33,10 +33,10 @@ fn f133 find (src/index.sk8) params=1 captures=0 frame=7
     9  MakeOk r1, r2                        ; 19:12
    10  Return r1
 
-fn f134 load (src/index.sk8) params=1 captures=0 frame=7
+fn f132 load (src/index.sk8) params=1 captures=0 frame=7
     ; r0=id r1=result r2=name
     0  Move r3, r0                          ; 25:30
-    1  Call r3, f133 find                   ; 25:25
+    1  Call r3, f131 find                   ; 25:25
     2  Move r1, r3
     3  IsFailure r4, r1                     ; 25:21
     4  JumpIfFalse r4, -> 9
@@ -48,10 +48,10 @@ fn f134 load (src/index.sk8) params=1 captures=0 frame=7
    10  MakeOk r3, r2                        ; 26:12
    11  Return r3
 
-fn f135 fetch (src/index.sk8) params=1 captures=0 frame=8
+fn f133 fetch (src/index.sk8) params=1 captures=0 frame=8
     ; r0=id r1=result r2=name
     0  Move r3, r0                          ; 32:26
-    1  Call r3, f134 load                   ; 32:21
+    1  Call r3, f132 load                   ; 32:21
     2  Move r1, r3
     3  IsFailure r4, r1
     4  JumpIfFalse r4, -> 12
@@ -66,14 +66,14 @@ fn f135 fetch (src/index.sk8) params=1 captures=0 frame=8
    13  MakeOk r3, r2                        ; 33:12
    14  Return r3
 
-fn f136 recovered (src/index.sk8) params=1 captures=0 frame=8
+fn f134 recovered (src/index.sk8) params=1 captures=0 frame=8
     ; r0=id r1=result
     0  Move r3, r0                          ; 40:19
-    1  Call r3, f134 load                   ; 40:14
+    1  Call r3, f132 load                   ; 40:14
     2  Move r1, r3
     3  IsFailure r4, r1
     4  JumpIfFalse r4, -> 11
-    5  MakeClosure r6, f143 recovered#1     ; 40:29
+    5  MakeClosure r6, f141 recovered#1     ; 40:29
     6  Move r5, r6
     7  UnwrapFailure r7, r1                 ; 40:14
     8  CallClosure r5, r7, 1
@@ -82,7 +82,7 @@ fn f136 recovered (src/index.sk8) params=1 captures=0 frame=8
    11  UnwrapOk r2, r1
    12  Return r2
 
-fn f137 describe (src/index.sk8) params=1 captures=0 frame=9
+fn f135 describe (src/index.sk8) params=1 captures=0 frame=9
     ; r0=result r1=matched r2=error
     0  Move r1, r0                          ; 45:74
     1  IsFailure r5, r1                     ; 45:67
@@ -103,7 +103,7 @@ fn f137 describe (src/index.sk8) params=1 captures=0 frame=9
    16  Unreachable
    17  Return r3
 
-fn f138 nameOr (src/index.sk8) params=1 captures=0 frame=3
+fn f136 nameOr (src/index.sk8) params=1 captures=0 frame=3
     ; r0=name
     0  Move r1, r0                          ; 53:52
     1  IsNull r2, r1
@@ -111,10 +111,10 @@ fn f138 nameOr (src/index.sk8) params=1 captures=0 frame=3
     3  LoadConst r1, "anonymous"            ; 53:60
     4  Return r1
 
-fn f139 halves (src/index.sk8) params=1 captures=0 frame=10
+fn f137 halves (src/index.sk8) params=1 captures=0 frame=10
     ; r0=texts r1=result r2=numbers
     0  Move r3, r0                          ; 57:28
-    1  MakeClosure r5, f144 halves#1        ; 57:41
+    1  MakeClosure r5, f142 halves#1        ; 57:41
     2  Move r4, r5
     3  Call r3, f11 tryMap                  ; 57:28
     4  Move r1, r3
@@ -126,7 +126,7 @@ fn f139 halves (src/index.sk8) params=1 captures=0 frame=10
    10  Return r7
    11  UnwrapOk r2, r1
    12  Move r7, r2                          ; 58:15
-   13  MakeClosure r9, f145 halves#2        ; 58:27
+   13  MakeClosure r9, f143 halves#2        ; 58:27
    14  Move r8, r9
    15  Call r7, f1 map                      ; 58:15
    16  Move r5, r7
@@ -136,11 +136,11 @@ fn f139 halves (src/index.sk8) params=1 captures=0 frame=10
    20  MakeOk r3, r4                        ; 58:12
    21  Return r3
 
-fn f140 main (src/index.sk8) params=0 captures=0 frame=30
+fn f138 main (src/index.sk8) params=0 captures=0 frame=30
     ; r0=passedOn r1=tested r2=error r3=handled r4=tested r5=stopped r6=tested r7=result
     0  LoadConst r0, "none"                 ; 70:24
     1  LoadInt r9, 9                        ; 71:14
-    2  Call r9, f134 load                   ; 71:9
+    2  Call r9, f132 load                   ; 71:9
     3  Move r1, r9
     4  IsFailure r10, r1
     5  LoadBool r8, false
@@ -152,11 +152,11 @@ fn f140 main (src/index.sk8) params=0 captures=0 frame=30
    11  LoadBool r8, true
    12  JumpIfFalse r8, -> 16
    13  Move r12, r2                         ; 72:20
-   14  Call r12, f131 message
+   14  Call r12, f129 message
    15  Move r0, r12
    16  LoadConst r3, "none"                 ; 74:23
    17  LoadInt r9, 9                        ; 75:15
-   18  Call r9, f135 fetch                  ; 75:9
+   18  Call r9, f133 fetch                  ; 75:9
    19  Move r4, r9
    20  IsFailure r10, r4
    21  LoadBool r8, false
@@ -169,7 +169,7 @@ fn f140 main (src/index.sk8) params=0 captures=0 frame=30
    28  LoadConst r10, "2"                   ; 79:17
    29  LoadConst r11, "x"                   ; 79:22
    30  MakeArray r9, r10, 2                 ; 79:16
-   31  Call r9, f139 halves                 ; 79:9
+   31  Call r9, f137 halves                 ; 79:9
    32  Move r6, r9
    33  IsFailure r12, r6
    34  LoadBool r8, false
@@ -179,20 +179,20 @@ fn f140 main (src/index.sk8) params=0 captures=0 frame=30
    38  JumpIfFalse r8, -> 40
    39  LoadConst r5, "not a number: x"      ; 80:19
    40  LoadInt r16, 9                       ; 86:27
-   41  Call r16, f136 recovered             ; 86:17
+   41  Call r16, f134 recovered             ; 86:17
    42  Move r9, r16
    43  LoadInt r18, 9                       ; 83:34
-   44  Call r18, f134 load                  ; 83:29
+   44  Call r18, f132 load                  ; 83:29
    45  Move r17, r18
-   46  Call r17, f137 describe              ; 83:20
+   46  Call r17, f135 describe              ; 83:20
    47  Move r10, r17
    48  LoadNull r21                         ; 87:28
-   49  Call r21, f138 nameOr                ; 87:21
+   49  Call r21, f136 nameOr                ; 87:21
    50  Move r20, r21
    51  LoadConst r22, "/"                   ; 87:19
    52  ConcatStr r19, r20, r22
    53  LoadConst r24, "Ada"                 ; 87:43
-   54  Call r24, f138 nameOr                ; 87:36
+   54  Call r24, f136 nameOr                ; 87:36
    55  Move r23, r24
    56  ConcatStr r11, r19, r23              ; 87:19
    57  Move r12, r3                         ; 85:18
@@ -201,7 +201,7 @@ fn f140 main (src/index.sk8) params=0 captures=0 frame=30
    60  LoadConst r26, "2"                   ; 88:24
    61  LoadConst r27, "4"                   ; 88:29
    62  MakeArray r25, r26, 2                ; 88:23
-   63  Call r25, f139 halves                ; 88:16
+   63  Call r25, f137 halves                ; 88:16
    64  Move r7, r25
    65  IsFailure r28, r7
    66  JumpIfFalse r28, -> 70
@@ -212,23 +212,23 @@ fn f140 main (src/index.sk8) params=0 captures=0 frame=30
    71  MakeRecord r8, { caught: string, described: string, fallback: string, handled: string, passedOn: string, stopped: string, tried: string }, r9 ; 82:12
    72  Return r8
 
-fn f143 recovered#1 (src/index.sk8) params=1 captures=0 frame=5
+fn f141 recovered#1 (src/index.sk8) params=1 captures=0 frame=5
     ; r0=error
     0  LoadConst r2, "recovered: "          ; 40:43
     1  Move r4, r0                          ; 40:56
-    2  Call r4, f131 message
+    2  Call r4, f129 message
     3  Move r3, r4
     4  ConcatStr r1, r2, r3                 ; 40:43
     5  Return r1
 
-fn f144 halves#1 (src/index.sk8) params=1 captures=0 frame=3
+fn f142 halves#1 (src/index.sk8) params=1 captures=0 frame=3
     ; r0=text
     0  Move r2, r0                          ; 57:51
-    1  Call r2, f121 toInteger
+    1  Call r2, f120 toInteger
     2  Move r1, r2
     3  Return r1
 
-fn f145 halves#2 (src/index.sk8) params=1 captures=0 frame=2
+fn f143 halves#2 (src/index.sk8) params=1 captures=0 frame=2
     ; r0=number
     0  ToText r1, r0, s64                   ; 58:39
     1  Return r1

@@ -19,6 +19,9 @@ pub enum TrapKind {
     /// A Rust panic: a bug in a native or in the VM.
     Internal,
     NativeDepth,
+    /// A handler returned a failure it never handled: the request gets
+    /// a 500, and the log says what the error says.
+    Unhandled,
     /// A native the program needs isn't available.
     MissingNative,
     /// Code the compiler marked as never running did run, or a function

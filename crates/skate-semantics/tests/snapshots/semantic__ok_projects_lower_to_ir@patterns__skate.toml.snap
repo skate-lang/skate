@@ -3,23 +3,23 @@ source: crates/skate-semantics/tests/semantic.rs
 expression: ir
 input_file: corpus/semantic/ok/patterns/skate.toml
 ---
-dispatch r0 Error.message: SimpleError => f26, OutOfRange => f27, MissingKey => f28, IndexOutOfRange => f29, InvalidUtf8 => f30, InvalidHex => f31, InvalidBase64 => f32, InvalidNumber => f33, ConfigurationError => f34, ConnectError => f35, DecodeError => f36, UnsupportedMediaType => f49, InvalidForm => f51, InvalidJson => f64, QueryError => f97, RowCountError => f98
+dispatch r0 Error.message: SimpleError => f26, OutOfRange => f27, MissingKey => f28, IndexOutOfRange => f29, InvalidUtf8 => f30, InvalidHex => f31, InvalidBase64 => f32, InvalidNumber => f33, ConfigurationError => f34, ConnectError => f35, DecodeError => f36, UnsupportedMediaType => f48, InvalidForm => f50, InvalidJson => f63, QueryError => f96, RowCountError => f97
 
-fn f131 route(path%0: string): integer {
+fn f129 route(path%0: string): integer {
     return {
         let matched%1: string = path%0
         if(equal(matched%1, "/"), 1: integer, if(equal(matched%1, "/about"), 2: integer, if(true, 0: integer, unreachable)))
     }
 }
 
-fn f132 settled(status%0: Status): boolean {
+fn f130 settled(status%0: Status): boolean {
     return {
         let matched%1: Status = status%0
         if(or(equal(matched%1, "paid"), equal(matched%1, "refunded")), true, if(equal(matched%1, "pending"), false, unreachable))
     }
 }
 
-fn f133 describe(payment%0: Payment): string {
+fn f131 describe(payment%0: Payment): string {
     return {
         let matched%1: Payment = payment%0
         if(test(matched%1 is Card), {
@@ -29,7 +29,7 @@ fn f133 describe(payment%0: Payment): string {
     }
 }
 
-fn f134 greet(person%0: Person | null): string {
+fn f132 greet(person%0: Person | null): string {
     if and({
         let tested%1: Person | null = person%0
         and(test(tested%1 is Admin), {
@@ -59,7 +59,7 @@ fn f134 greet(person%0: Person | null): string {
     return "someone"
 }
 
-fn f135 staff(person%0: Person): string {
+fn f133 staff(person%0: Person): string {
     return {
         let matched%1: Person = person%0
         if(or(test(matched%1 is Admin), test(matched%1 is Owner)), {
@@ -69,21 +69,21 @@ fn f135 staff(person%0: Person): string {
     }
 }
 
-fn f136 flag(on%0: boolean): string {
+fn f134 flag(on%0: boolean): string {
     return {
         let matched%1: boolean = on%0
         if(equal(matched%1, true), "on", if(equal(matched%1, false), "off", unreachable))
     }
 }
 
-fn f137 optional(name%0: string | null): string {
+fn f135 optional(name%0: string | null): string {
     return {
         let matched%1: string | null = name%0
         if(test(matched%1 is null), "anonymous", if(true, "named", unreachable))
     }
 }
 
-fn f138 pages(result%0: Page<Person> | Missing): integer {
+fn f136 pages(result%0: Page<Person> | Missing): integer {
     if {
         let tested%1: Page<Person> | Missing = result%0
         and(test(tested%1 is Page), {
@@ -96,14 +96,14 @@ fn f138 pages(result%0: Page<Person> | Missing): integer {
     return 0: integer
 }
 
-fn f139 kind(value%0: string | null): string {
+fn f137 kind(value%0: string | null): string {
     return if({
         let tested%1: string | null = value%0
         test(tested%1 is string)
     }, "text", "none")
 }
 
-fn f140 statements(status%0: Status): integer {
+fn f138 statements(status%0: Status): integer {
     let mutable total%1: integer = 0: integer
     let matched%2: Status = status%0
     if equal(matched%2, "paid") {
@@ -116,6 +116,7 @@ fn f140 statements(status%0: Status): integer {
     return total%1
 }
 
-fn f141 main(request%0: Request, output%1: Output): void {
-    let code%2: integer = call f131(request%0.url#3.path#3)
+fn f139 main(request%0: Request, response%1: Response): Response {
+    let code%2: integer = call f129(request%0.url#3.path#3)
+    return call f60(response%1, code%2)
 }

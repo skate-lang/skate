@@ -2,6 +2,15 @@
 source: crates/skate-conformance/tests/features.rs
 description: "an array in a hole is refused, with the way to turn it into text"
 ---
+error[E0710]: `main` isn't a shape the server can call
+   ╭▸ src/index.sk8:16:17
+   │
+16 │ export constant main = (items: integer[]): string => `{items}`;
+   │                 ━━━━ this is `(items: integer[]): string`
+   │
+   ├ note: The server hands `main` the request and a seed response carrying the project's defaults, and sends back the response it returns. Returning it, rather than sending it, is what makes exactly one response per request a matter of the type rather than of the code's paths.
+   ╰ help: write `export constant main = (request: Request, response: Response): Response => …;`, or `: Result<Response, SomeError>` when it can give up
+
 error[E0600]: `integer[]` can't be shown in a template
    ╭▸ src/index.sk8:16:56
    │

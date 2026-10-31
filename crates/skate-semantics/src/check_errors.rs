@@ -2333,3 +2333,27 @@ pub(crate) fn unsupported_unknown(file: FileId, at: Range<usize>, function: &str
     .primary(span(file, at), "this can't be compiled")
     .note("`skate check` only accepts code the compiler can run. Which part is unsupported couldn't be determined, which is a bug in the compiler: please report this program.")
 }
+
+/// E0710: the entrypoint's `main` isn't a shape the server calls.
+pub(crate) fn entrypoint_shape(
+    file: FileId,
+    at: Range<usize>,
+    params: &str,
+    ret: &str,
+) -> Diagnostic {
+    Diagnostic::error("E0710", "`main` isn't a shape the server can call")
+        .primary(span(file, at), format!("this is `({params}): {ret}`"))
+        .note("The server hands `main` the request and a seed response carrying the project's defaults, and sends back the response it returns. Returning it, rather than sending it, is what makes exactly one response per request a matter of the type rather than of the code's paths.")
+        .help(
+            "write `export constant main = (request: Request, response: Response): Response => …;`, or `: Result<Response, SomeError>` when it can give up",
+        )
+}
+
+/// E0351: a function that can end without returning the value its type
+/// promises.
+pub(crate) fn missing_return(file: FileId, at: Range<usize>, ret: &str) -> Diagnostic {
+    Diagnostic::error("E0351", "this function can end without returning a value")
+        .primary(span(file, at), format!("it promises a `{ret}`"))
+        .note("Every path through a function that returns something has to return it. A path that just ends would have to give back `null`, which isn't a value of the type.")
+        .help("return a value on the path that doesn't, or give the function a type that says it may be absent")
+}

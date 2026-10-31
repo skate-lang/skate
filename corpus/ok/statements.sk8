@@ -1,11 +1,11 @@
-export constant main = (request: Request, output: Output): void => {
-    constant route = routes.match(request) ?? return output.send(Response.status(Status.notFound));
+export constant main = (request: Request, response: Response): Response => {
+    constant route = routes.match(request) ?? return response.setStatus(Status.notFound);
     if (request.method == 'POST') {
         handlePost(request);
     } else if (request.method == 'GET') {
         handleGet(request);
     } else {
-        output.send(Response.status(405));
+        return response.setStatus(405);
     }
     if (person is admin: Admin) {
         grant(admin.permissions);
@@ -41,9 +41,9 @@ export constant main = (request: Request, output: Output): void => {
         'prod' => prodLogger,
         else => devLogger,
     }.info('starting');
-    return output.send(Response.forbidden()) if (blocked);
+    return response.setStatus(Status.forbidden) if (blocked);
     fail NotFound({ id }) if (id < 1);
     panic('unreachable') if (broken);
     { id: 1, email: 'object literal statement' };
-    output.send(response);
+    return response;
 };

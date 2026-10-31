@@ -2,10 +2,8 @@
 
 mod problem;
 
-use std::cell::RefCell;
 use std::path::PathBuf;
 use std::process::ExitCode;
-use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -14,7 +12,6 @@ use skate_cli::{CommonArgs, Output, exit};
 use skate_program::{LoadError, Loaded};
 use skate_runtime::{Current, Handler, Reply, Request, Response, Settings};
 use skate_semantics::Project;
-use skate_std::http::Sent;
 use skate_vm::Limits;
 
 use problem::Problem;
@@ -199,17 +196,11 @@ impl Handler for Program {
             &request.headers,
             &request.body,
         );
-        // `output.send` replies at once; code after it keeps running.
-        let reply = Rc::new(RefCell::new(reply));
-        let sink = Rc::clone(&reply);
-        let output = skate_std::http::output(Some(Box::new(move |sent: Sent| {
-            sink.borrow_mut().send(Response {
-                status: sent.status,
-                headers: sent.headers,
-                body: sent.body,
-            });
-        })));
-        let result = session.call(self.main, vec![value, output]);
+        // `main` is handed a seed response carrying the server's
+        // defaults and returns the one to send, so there is no way to
+        // answer twice and no way to answer not at all.
+        let seed = skate_std::http::seed(session.vm());
+        let result = session.call(self.main, vec![value, seed]);
         for blocked in session.take_blocked_urls() {
             let at = &blocked.at;
             eprintln!(
@@ -224,18 +215,26 @@ impl Handler for Program {
                 blocked.value
             );
         }
-        let sent = reply.borrow().sent();
         let problem = match result {
             Err(trap) => Problem::Stopped(trap),
-            Ok(_) if !sent => Problem::NotSent,
-            Ok(_) => return,
+            // A handler declared `Result<Response, …>` may give up
+            // rather than answer; that is a 500 with what it says.
+            Ok(value) => match session.vm_mut().unhandled(&value) {
+                Some(trap) => Problem::Stopped(trap),
+                None => {
+                    let answer = skate_std::http::sent(session.vm(), &value);
+                    reply.send(Response {
+                        status: answer.status,
+                        headers: answer.headers,
+                        body: answer.body,
+                    });
+                    return;
+                }
+            },
         };
         let reference = problem::reference();
-        problem::log(&request, &problem, &reference, sent);
-        if !sent {
-            let response =
-                problem::response(&request, &problem, &reference, self.dev, &self.loaded);
-            reply.borrow_mut().send(response);
-        }
+        problem::log(&request, &problem, &reference);
+        let response = problem::response(&request, &problem, &reference, self.dev, &self.loaded);
+        reply.send(response);
     }
 }

@@ -1,19 +1,20 @@
-// A small web app: `main` routes by path and sends one response.
+// A small web app: `main` routes by path and returns one response,
+// derived from the seed response the server hands it.
 
-import @skate.http [Output, Request, Response, Status];
+import @skate.http [Request, Response, Status];
 import @skate.html [html];
 
 type User = { id: integer, name: string, balance: decimal };
 
-export constant main = (request: Request, output: Output): void => {
-    constant response = match (request.url.path) {
-        '/' => Response.html(html`<h1>Hello {request.url.query.get('name') ?? 'you'}</h1>`),
-        '/user' => Response.json(User({ id: 1, name: 'Ada', balance: 12.50 })),
-        '/created' => Response.status(Status.created),
-        '/users' => Response.json(User({ id: 2, name: 'Grace', balance: 0.00 }), Status.created),
-        '/old' => Response.redirect('/new'),
-        '/moved' => Response.redirect('/new', Status.permanentRedirect),
-        else => Response.status(Status.notFound),
-    };
-    output.send(response);
+export constant main = (
+    request: Request,
+    response: Response,
+): Response => match (request.url.path) {
+    '/' => response.html(html`<h1>Hello {request.url.query.get('name') ?? 'you'}</h1>`),
+    '/user' => response.json(User({ id: 1, name: 'Ada', balance: 12.50 })),
+    '/created' => response.setStatus(Status.created),
+    '/users' => response.json(User({ id: 2, name: 'Grace', balance: 0.00 }), Status.created),
+    '/old' => response.redirect('/new'),
+    '/moved' => response.redirect('/new', Status.permanentRedirect),
+    else => response.setStatus(Status.notFound),
 };

@@ -2,21 +2,21 @@
 source: crates/skate-conformance/tests/features.rs
 description: "a type passed as an ordinary argument, for a variable that appears only in the return type"
 ---
-fn f131 emptyList($Item%0: type): $Item[] {
+fn f129 emptyList($Item%0: type): $Item[] {
     return []: $Item[]
 }
 
-fn f132 noneOf($Item%0: type): $Item | null {
+fn f130 noneOf($Item%0: type): $Item | null {
     return coerce(null to $Item | null)
 }
 
-fn f133 listOf($Item%0: type, count%1: integer): $Item[] {
+fn f131 listOf($Item%0: type, count%1: integer): $Item[] {
     return []: $Item[]
 }
 
-fn f134 decode(text%0: string): Result<User[], DecodeError | InvalidJson> {
+fn f132 decode(text%0: string): Result<User[], DecodeError | InvalidJson> {
     return ok({
-        let result%1: Result<User[], DecodeError | InvalidJson> = call f66(type User[], text%0)
+        let result%1: Result<User[], DecodeError | InvalidJson> = call f65(type User[], text%0)
         if is_failure(result%1) {
             return propagate(result%1) @s11
         }
@@ -24,23 +24,23 @@ fn f134 decode(text%0: string): Result<User[], DecodeError | InvalidJson> {
     })
 }
 
-fn f135 main(): { constrained: integer, decoded: string, nothing: string, pushed: integer, rows: integer } {
-    let mutable names%0: string[] = call f131(type string)
+fn f133 main(): { constrained: integer, decoded: string, nothing: string, pushed: integer, rows: integer } {
+    let mutable names%0: string[] = call f129(type string)
     call_mutating f14(names%0, "a") into names%0
-    let rows%1: User[][] = call f131(type User[])
+    let rows%1: User[][] = call f129(type User[])
     let users%3: User[] = {
-        let result%2: Result<User[], DecodeError | InvalidJson> = call f134("[{\"name\":\"Ada\",\"id\":1}]")
-        if(is_failure(result%2), coerce(call_value closure f138 [](unwrap_failure(result%2)) to User[]), unwrap_ok(result%2))
+        let result%2: Result<User[], DecodeError | InvalidJson> = call f132("[{\"name\":\"Ada\",\"id\":1}]")
+        if(is_failure(result%2), coerce(call_value closure f136 [](unwrap_failure(result%2)) to User[]), unwrap_ok(result%2))
     }
-    return record { call f0(call f133(type integer, 2: integer)), or_else({
+    return record { call f0(call f131(type integer, 2: integer)), or_else({
         let value%5: User | null = {
             let entry%4: Result<User, IndexOutOfRange> = get(users%3, 0: integer)
             if(is_failure(entry%4), coerce(null to User | null), coerce(unwrap_ok(entry%4) to User | null))
         }
         if(test(value%5 is null), coerce(null to string | null), coerce(downcast(value%5 to User).name#0 to string | null))
-    }, "none"), or_else(call f132(type string | null), "none"), call f0(names%0), call f0(rows%1) }
+    }, "none"), or_else(call f130(type string | null), "none"), call f0(names%0), call f0(rows%1) }
 }
 
-fn f138 main#1(error%0: DecodeError | InvalidJson): never[] {
+fn f136 main#1(error%0: DecodeError | InvalidJson): never[] {
     return []: never[]
 }

@@ -2,6 +2,15 @@
 source: crates/skate-conformance/tests/features.rs
 description: "bytes are read by key and never written: `data[i] = b` is refused"
 ---
+error[E0710]: `main` isn't a shape the server can call
+  ╭▸ src/index.sk8:9:17
+  │
+9 │ export constant main = (data: bytes): integer => {
+  │                 ━━━━ this is `(data: bytes): integer`
+  │
+  ├ note: The server hands `main` the request and a seed response carrying the project's defaults, and sends back the response it returns. Returning it, rather than sending it, is what makes exactly one response per request a matter of the type rather than of the code's paths.
+  ╰ help: write `export constant main = (request: Request, response: Response): Response => …;`, or `: Result<Response, SomeError>` when it can give up
+
 error[E0332]: `bytes` can't be written to with `x[key] = …`
    ╭▸ src/index.sk8:11:5
    │

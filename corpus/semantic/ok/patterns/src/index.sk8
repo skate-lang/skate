@@ -1,4 +1,4 @@
-import @skate.http [Request, Output];
+import @skate.http [Request, Response];
 
 type Status = 'pending' | 'paid' | 'refunded';
 type Card = { lastFour: string };
@@ -74,6 +74,7 @@ constant statements = (status: Status): integer => {
     return total;
 };
 
-export constant main = (request: Request, output: Output): void => {
+export constant main = (request: Request, response: Response): Response => {
     constant code = route(request.url.path);
+    return response.setStatus(code);
 };

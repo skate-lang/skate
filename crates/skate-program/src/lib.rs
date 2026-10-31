@@ -128,10 +128,13 @@ pub fn load_with_options(
 }
 
 /// The signature the server calls `main` with.
-const MAIN: &str = "export constant main = (request: Request, output: Output): void => { … };";
+const MAIN: &str =
+    "export constant main = (request: Request, response: Response): Response => { … };";
 
-/// The entrypoint's exported `main`, if it takes a `Request` and an
-/// `Output` (from `@skate.http`) and returns nothing: its function.
+/// The entrypoint's exported `main`, if it takes a `Request` and a seed
+/// `Response` (from `@skate.http`) and returns a response: its
+/// function. The shape is also checked by `skate check` (E0710), so
+/// reaching an error here means the project was never checked.
 fn web_main(
     program: &Program,
     analysis: &skate_semantics::Analysis,
@@ -165,10 +168,14 @@ fn web_main(
         .iter()
         .map(|&p| function.locals[p.0 as usize].ty)
         .collect();
+    // A handler that can give up returns `Result<Response, …>`; the
+    // server answers 500 for a failure it didn't handle.
+    let returns_response = is_http(function.ret, "Response")
+        || matches!(*types.kind(function.ret), TypeKind::Result(value, _) if is_http(value, "Response"));
     let fits = params.len() == 2
         && is_http(params[0], "Request")
-        && is_http(params[1], "Output")
-        && function.ret == types.void;
+        && is_http(params[1], "Response")
+        && returns_response;
     if !fits {
         let shown: Vec<String> = function
             .params
@@ -179,7 +186,7 @@ fn web_main(
             })
             .collect();
         return Err(format!(
-            "the server calls `main` with a `Request` and an `Output`, but {entry_name}'s `main` is `({}): {}`; write `{MAIN}`",
+            "the server calls `main` with a `Request` and a seed `Response`, but {entry_name}'s `main` is `({}): {}`; write `{MAIN}`",
             shown.join(", "),
             types.display(function.ret)
         ));
@@ -240,7 +247,7 @@ impl Drop for Session<'_> {
     }
 }
 
-impl Session<'_> {
+impl<'l> Session<'l> {
     /// Runs a function. A Rust panic inside (a bug in a native or in the
     /// VM) comes back as an `Internal` trap rather than unwinding into
     /// the caller, and every later call returns it too.
@@ -275,6 +282,12 @@ impl Session<'_> {
     /// The VM, for building values to call with.
     pub fn vm(&self) -> &Vm<'_> {
         &self.vm
+    }
+
+    /// The session's VM, for a host that reads a returned value back:
+    /// a failure's report needs to call the error's `message`.
+    pub fn vm_mut(&mut self) -> &mut Vm<'l> {
+        &mut self.vm
     }
 
     /// Gives the natives the host's state, such as a test runner's.

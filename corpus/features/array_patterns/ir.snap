@@ -2,7 +2,7 @@
 source: crates/skate-conformance/tests/features.rs
 description: "array patterns in `match`, by shape, with the rest of the array bound"
 ---
-fn f131 describe(xs%0: string[]): string {
+fn f129 describe(xs%0: string[]): string {
     return {
         let matched%1: string[] = xs%0
         if(equal(length(matched%1), 0: integer), "none", if(equal(length(matched%1), 1: integer), {
@@ -23,19 +23,19 @@ fn f131 describe(xs%0: string[]): string {
     }
 }
 
-fn f132 total(xs%0: integer[]): integer {
+fn f130 total(xs%0: integer[]): integer {
     return {
         let matched%1: integer[] = xs%0
         if(equal(length(matched%1), 0: integer), 0: integer, if(greater_equal(length(matched%1), 1: integer), {
             let items%2: integer[] = matched%1
             let first%3: integer = element(items%2, 0: integer)
             let rest%4: integer[] = call f13(items%2, 1: integer, length(items%2))
-            add(first%3, call f132(rest%4))
+            add(first%3, call f130(rest%4))
         }, unreachable))
     }
 }
 
-fn f133 report(xs%0: string[]): string {
+fn f131 report(xs%0: string[]): string {
     let mutable out%1: string = "none"
     let matched%2: string[] = xs%0
     if equal(length(matched%2), 0: integer) {
@@ -51,7 +51,7 @@ fn f133 report(xs%0: string[]): string {
     return out%1
 }
 
-fn f134 firstOf(xs%0: string[] | null): string {
+fn f132 firstOf(xs%0: string[] | null): string {
     return {
         let matched%1: string[] | null = xs%0
         if(test(matched%1 is null), "missing", if(and(test(matched%1 is string[]), equal(length(downcast(matched%1 to string[])), 0: integer)), "nothing", if(and(test(matched%1 is string[]), greater_equal(length(downcast(matched%1 to string[])), 1: integer)), {
@@ -63,7 +63,7 @@ fn f134 firstOf(xs%0: string[] | null): string {
     }
 }
 
-fn f135 main(): string {
+fn f133 main(): string {
     let three%0: string[] = ["a", "b", "c"]: string[]
-    return add(add(add(add(add(add(add(add(add(add(add(add(add(add(add(add(add(add(call f131([]: string[]), "/"), call f131(["a"]: string[])), "/"), call f131(["a", "b"]: string[])), "/"), call f131(three%0)), "/"), to_text(call f132([1: integer, 2: integer, 3: integer, 4: integer]: integer[]))), "/"), call f133([]: string[])), "/"), call f133(["a", "b"]: string[])), "/"), call f134(coerce(null to string[] | null))), "/"), call f134(coerce([]: never[] to string[] | null))), "/"), call f134(coerce(["a"]: string[] to string[] | null)))
+    return add(add(add(add(add(add(add(add(add(add(add(add(add(add(add(add(add(add(call f129([]: string[]), "/"), call f129(["a"]: string[])), "/"), call f129(["a", "b"]: string[])), "/"), call f129(three%0)), "/"), to_text(call f130([1: integer, 2: integer, 3: integer, 4: integer]: integer[]))), "/"), call f131([]: string[])), "/"), call f131(["a", "b"]: string[])), "/"), call f132(coerce(null to string[] | null))), "/"), call f132(coerce([]: never[] to string[] | null))), "/"), call f132(coerce(["a"]: string[] to string[] | null)))
 }

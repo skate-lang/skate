@@ -179,11 +179,11 @@ constant emails = users.filter((user) => user.active).map((user) => user.email);
 <!-- fragment: statements with no enclosing function -->
 ```sk8
 if (user.active == false) {
-    return Response.status(Status.forbidden);
+    return response.setStatus(Status.forbidden);
 } else if (user.locked) {
-    return Response.redirect('/unlock');
+    return response.redirect('/unlock');
 }
-return Response.status(Status.notFound) if (post == null);       // postfix if
+return response.setStatus(Status.notFound) if (post == null);    // postfix if
 constant label = (count > 0) ? 'some' : 'none';                 // ternary
 constant badge = match (status) {                               // match as an expression
     'paid' | 'refunded' => 'green',
@@ -254,29 +254,30 @@ constant response = route.handle(context).catch((error) => ok(errorResponse(erro
 
 ## 12. Web runtime model
 
-<!-- fragment: the old web entry point, which the queued `@skate.http` redesign rewrites -->
+<!-- fragment: routing isn't designed, so `routes` and `Context` here stand for an app's own -->
 ```sk8
 // src/index.sk8, the entrypoint
-export type Context = { request: Request, db: Database, logger: Logger };
+export type Context = { request: Request, db: Database };
 
 // checked once, at startup; nothing connects until the first query
 constant database = Database.configure('sqlite:./data.db') ?? panic('invalid database settings');
 
-export constant main = (request: Request, output: Output): void => {
-    constant route = routes.match(request) ?? return output.send(Response.status(Status.notFound));
-    constant context = Context({ request, db: database, logger: consoleLogger() });
-    constant response = route.handle(context).catch((error) => ok(errorResponse(error)));
-    output.send(response);
-    // code here runs after the client has the response
+export constant main = (request: Request, response: Response): Response => {
+    constant route = routes.match(request) ?? return response.setStatus(Status.notFound);
+    constant context = Context({ request, db: database });
+    constant handled = route.handle(context, response);
+    return handled.catch((error) => ok(errorResponse(error, response)));
 };
 ```
 
 - **`skate serve [--dev] [path/to/skate.toml]`.** The source root defaults to `src/` next to `skate.toml`, and the entrypoint to `index.sk8` there. Every file the entrypoint can reach is compiled at startup, and the top-level values are computed; the server refuses to start if either fails, showing why.
 - **`skate.toml` settings are all optional** (an empty file works): `[project] source`, `entrypoint`; `[server] address` (`'127.0.0.1:8080'` by default, or a Unix socket `'unix:/run/app.sock'`), `workers` (a number, or `{ minimum, maximum }`; by default the CPU cores), `queue = { capacity = 256, wait = '10s' }`, `shutdown_timeout = '30s'`; `[limits] time = '30s'`, `memory = '128MB'`, `body = '8MB'`. Durations and sizes are text with a unit. `skate config --example` prints the annotated file, and `skate check` reports unknown or misspelt settings.
-- The entrypoint exports **`main(request, output)`**, called once per request. Requests share nothing, and web mode is fully synchronous.
-- **`output`** is the connection: `output.send(response)` sends the response at once (code after it keeps running; sending a second time panics, naming where the first was sent), and `output.start`/`output.write` stream. A write waits while the client is slow, and fails with an `OutputError` if the client has gone, so streaming code writes `try output.write(…)`. Handlers return `Response` values. A `main` that finishes without sending, or stops, gets a 500, and the server logs why.
-- **`Request`** is a plain record: `method` (a **`Method`**: `'GET' | 'HEAD' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'OPTIONS' | 'QUERY'`; the server answers any other method with 501 without calling `main`, and `request.method == 'POTS'` is a compile error), `path` (without the query string), `query` (decoded, `+` as a space), `headers` (lowercase names) and `body` (text; a body that isn't UTF-8 is refused with 400). **`request.json(Order)`** decodes a JSON body as `Json.decode` does, once the request says it's JSON (`content-type: application/json`, or any `…+json` type); otherwise it's an **`UnsupportedMediaType`** (an `HttpError`, 415). **`Response.html(page)`**, **`Response.json(value)`** (any plain data; a `decimal` is a number with its places, `12.50`; another status as a second argument: `Response.json(order, Status.created)`), **`Response.status(code)`** and **`Response.redirect(url)`** (303 See Other unless another redirect status is given) build responses. Status codes have names as associated constants on **`Status`**: `Response.status(Status.notImplemented)`; they're plain `integer`s (every standard code, named after its RFC 9110 reason phrase).
-- `skate serve` refuses to start unless the entrypoint exports `main = (request: Request, output: Output): void`.
+- The entrypoint exports **`main(request, response)`**, called once per request, and **returns the response to send**. Requests share nothing, and web mode is fully synchronous.
+- **The response is handed to `main` and returned by it.** The seed response carries the project's defaults, and the helpers derive a new one from the one held: **`response.html(page)`**, **`response.json(value[, status])`**, **`response.text(content)`**, **`response.setStatus(code)`** and **`response.redirect(url[, status])`** (303 See Other by default, the right answer to a form). Headers derive the same way: `setHeader`, `addHeader`, `removeHeader`. Each gives back the type it was called on, so they chain. There is no `send`: returning the response is what makes **exactly one response per request** a matter of the type rather than of the paths through the code, and a `main` that can give up returns `Result<Response, …>`, which the server answers with 500 when a failure reaches it.
+- **`Request` and `Response` share a `Message`**, `{ headers: Headers, body: bytes }`, so reading a body is declared once and a function that needs no more than those two takes a `Message` and is given either. A `Request` adds `method` (a **`Method`**: `'GET' | 'HEAD' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'OPTIONS' | 'QUERY'`; the server answers any other method with 501 without calling `main`, and `request.method == 'POTS'` is a compile error) and **`url`** (a `Url`: `scheme`, `host`, `port`, `path` *decoded*, `rawPath` as it arrived, `query`, `rawQuery`, and a `@toString` that writes it back). A `Response` adds `status`.
+- **`Headers` and `Query` are read-only multi-maps**, read with `get` (the first value), `all` (every one), `has` and `keys`, because a header may repeat and `set-cookie` must. There is no `[ ]`: indexing would quietly give the first of several. Header names fold to lowercase and are matched without case; query names are case-sensitive, and a trailing `[]` is stripped from one, so `?filter[]=a&filter=b` reads under one name. Both are written from a record, as a `Map` is: `Headers({ 'content-type': 'application/json' })`.
+- **A body is `bytes`**, so a generated image or PDF is as expressible as a page, and text is read from it with `string(message.body)`, which returns a `Result` because bytes needn't be UTF-8. **`request.getJson(Order)`** decodes a JSON body as `Json.decode` does, and **`request.getForm(Signing)`** a urlencoded one, reading each value into its field's type the way `Json.decode` reads text into one; a name given more than once fills an array field. Either fails with **`UnsupportedMediaType`** (an `HttpError`, 415) unless the request says which it is — `multipart/form-data`, which a file input needs, waits for uploads and is refused until then — and a urlencoded body with a torn `%` escape is an **`InvalidForm`**. Status codes have names as associated constants on **`Status`**: `response.setStatus(Status.notImplemented)`; they're plain `integer`s (every standard code, named after its RFC 9110 reason phrase).
+- **`skate check` refuses a `main` of another shape** (E0710), so a clean check isn't followed by a refusal when the server loads the program.
 - **The context is a type the app declares.** Standard-library features take explicit arguments, never a particular context.
 - **Service handles are configured, then connect lazily.** `Type.configure(settings)` builds a handle without any I/O (it fails only on bad settings; a database URL's scheme picks the driver), and the connection is made on first use. `handle.connect()` connects now, for a route that wants every resource checked before it starts: `try parallel([() => context.db.connect(), () => context.mailer.connect()]);`. Sessions load (and lock) on first access.
 - **Workers:** a pool of OS threads, a bounded queue (503 when full), and per-request limits on time and memory. The limits belong to a *run*, not to HTTP: the same ones bound a request, a test and computing the top-level constants at load. **The memory limit counts live Skate data** (the values the run has made and still holds), not the process's memory: a database's own memory and the server's buffers aren't in it.

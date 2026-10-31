@@ -10,16 +10,7 @@
 
 // Everything from the standard library is imported by name, so every
 // name in a file is either declared in it, imported or built in.
-import @skate.http [
-    Headers,
-    HttpError,
-    InvalidForm,
-    Output,
-    Request,
-    Response,
-    Status,
-    UnsupportedMediaType,
-];
+import @skate.http [HttpError, InvalidForm, Request, Response, Status, UnsupportedMediaType];
 import @skate.html [html, Html];
 import @skate.json [InvalidJson];
 import @skate.sql [sql, Database, DatabaseError, RowCountError];
@@ -62,28 +53,31 @@ type EmptyField extends Error, HttpError = { field: string };
 constant message = (self: EmptyField): string => `\`{self.field}\` can't be empty`;
 constant status = (self: EmptyField): integer => Status.unprocessableContent;
 
-// The server calls `main` once per request. It sends exactly one
-// response through `output`; sending a second would panic.
-export constant main = (request: Request, output: Output): void => {
-    output.send(respond(guestbook, request));
-};
+// The server calls `main` once per request, handing it the request and
+// a seed response that carries the project's defaults, and sends back
+// whatever `main` returns. Exactly one response per request is
+// therefore a matter of the type, not of the paths through the code.
+export constant main = (
+    request: Request,
+    response: Response,
+): Response => respond(guestbook, request, response);
 
 // The response to `request`. The database is a parameter rather than
 // the `guestbook` constant, so tests can pass a private in-memory one.
-export constant respond = (db: Database, request: Request): Response => {
+export constant respond = (db: Database, request: Request, response: Response): Response => {
     // `match` is an expression: each arm gives a value, and `else`
     // catches the paths the other arms don't. `ok(…)` wraps a value as a
     // successful `Result`, so every arm has the same type.
     constant handled: Result<Response, Failure> = match (request.url.path) {
-        '/' => home(db),
+        '/' => home(db, response),
         '/entries' => (request.method == 'POST')
-            ? sign(db, request)
-            : ok(Response.status(Status.methodNotAllowed)),
-        else => ok(Response.status(Status.notFound)),
+            ? sign(db, request, response)
+            : ok(response.setStatus(Status.methodNotAllowed)),
+        else => ok(response.setStatus(Status.notFound)),
     };
     // `.catch` turns a failure into a value: here, every failure becomes
     // an error response, so `respond` itself can't fail.
-    return handled.catch((error) => ok(errorResponse(error)));
+    return handled.catch((error) => ok(errorResponse(error, response)));
 };
 
 // Creates the table the first time. `sql` templates never put values
@@ -100,26 +94,28 @@ constant setUp = (db: Database): Result<void, DatabaseError> => {
 
 // `GET /`: every entry, read into `Entry` records. A column that didn't
 // fit its field would be a `DecodeError`; nothing is half-filled.
-constant home = (db: Database): Result<Response, Failure> => {
+constant home = (db: Database, response: Response): Result<Response, Failure> => {
     try setUp(db);
     constant entries = try db.all(
         Entry,
         sql`SELECT id, name, message FROM entries ORDER BY id DESC`,
     );
-    return ok(Response.html(page(entries)));
+    // The helpers derive from the response held, rather than building
+    // one, so the seed's defaults can't be stepped around.
+    return ok(response.html(page(entries)));
 };
 
 // `POST /entries`: sign the guestbook, from the page's form or from
 // JSON. The two differ only in how the body is read and what the answer
 // is: a browser gets a redirect back to the page, an API client gets
 // the entry it created.
-constant sign = (db: Database, request: Request): Result<Response, Failure> => {
+constant sign = (db: Database, request: Request, response: Response): Result<Response, Failure> => {
     constant fromForm = isForm(request);
-    // `request.form(NewEntry)` reads a urlencoded body and
-    // `request.json(NewEntry)` a JSON one. Both fail with
+    // `request.getForm(NewEntry)` reads a urlencoded body and
+    // `request.getJson(NewEntry)` a JSON one. Both fail with
     // `UnsupportedMediaType` unless the request says which it is, and
     // with `DecodeError` for a body of the wrong shape.
-    constant entry = (fromForm) ? try request.form(NewEntry) : try request.json(NewEntry);
+    constant entry = (fromForm) ? try request.getForm(NewEntry) : try request.getJson(NewEntry);
     // `fail` returns a failure; a trailing `if (…)` makes any one
     // control-flow statement conditional.
     fail EmptyField({ field: 'name' }) if (entry.name.trim().length == 0);
@@ -133,17 +129,19 @@ constant sign = (db: Database, request: Request): Result<Response, Failure> => {
     );
     // 303 See Other after a form, so the browser follows with a `GET`
     // and reloading the page doesn't sign again.
-    return ok((fromForm) ? Response.redirect('/') : Response.json(signed, Status.created));
+    return ok((fromForm) ? response.redirect('/') : response.json(signed, Status.created));
 };
 
 // Whether the request says its body is a form. A browser's `<form>`
-// sends `application/x-www-form-urlencoded` unless it says otherwise.
-constant isForm = (
-    request: Request,
-): boolean => request.headers.get(
-    'content-type',
-)?.startsWith('application/x-www-form-urlencoded') ??
-    false;
+// sends `application/x-www-form-urlencoded` unless it says otherwise,
+// and `multipart/form-data` when it has a file input -- which counts as
+// a form here so that `getForm` refuses it by name, rather than the
+// JSON reader telling a form to send JSON.
+constant isForm = (request: Request): boolean => {
+    constant kind = request.headers.get('content-type') ?? '';
+    return kind.startsWith('application/x-www-form-urlencoded') ||
+        kind.startsWith('multipart/form-data');
+};
 
 // The page. `html` templates are parsed when the program is checked, so
 // a missing closing tag is a compile error, and every hole is escaped
@@ -173,22 +171,18 @@ constant item = (
 // A client's mistake gets its status and the message; anything else is
 // the server's, and gets a bare 500, so no details leak. `e: InvalidJson
 // =>` matches by type and names the value with that type in the arm.
-constant errorResponse = (failed: Failure): Response => match (failed) {
-    e: InvalidJson => plainText(e.status(), e.message()),
-    e: InvalidForm => plainText(e.status(), e.message()),
-    e: UnsupportedMediaType => plainText(e.status(), e.message()),
-    e: EmptyField => plainText(e.status(), e.message()),
-    else => Response.status(Status.internalServerError),
+constant errorResponse = (failed: Failure, response: Response): Response => match (failed) {
+    e: InvalidJson => plainText(response, e.status(), e.message()),
+    e: InvalidForm => plainText(response, e.status(), e.message()),
+    e: UnsupportedMediaType => plainText(response, e.status(), e.message()),
+    e: EmptyField => plainText(response, e.status(), e.message()),
+    else => response.setStatus(Status.internalServerError),
 };
 
-// A response is a plain record: a status, the headers and the body. A
-// body is `bytes`, so text goes in through `bytes(…)`.
-// `{ status, … }` is short for `{ status: status, … }`.
+// `text` sets the body and the content type that goes with it, and
+// `setStatus` the status: each gives back a new response, so they chain.
 constant plainText = (
+    response: Response,
     status: integer,
     message: string,
-): Response => Response({
-    status,
-    headers: Headers({ 'content-type': 'text/plain; charset=utf-8' }),
-    body: bytes(message),
-});
+): Response => response.text(message).setStatus(status);

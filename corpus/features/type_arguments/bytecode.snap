@@ -2,11 +2,11 @@
 source: crates/skate-conformance/tests/features.rs
 description: "a type passed as an ordinary argument, for a variable that appears only in the return type"
 ---
-fn f131 decode (src/index.sk8) params=1 captures=0 frame=9
+fn f129 decode (src/index.sk8) params=1 captures=0 frame=9
     ; r0=text r1=result
     0  LoadConst r4, type User[]            ; 25:68
     1  Move r5, r0                          ; 25:76
-    2  Call r4, f66 Json.decode             ; 25:56
+    2  Call r4, f65 Json.decode             ; 25:56
     3  Move r1, r4
     4  IsFailure r6, r1                     ; 25:52
     5  JumpIfFalse r6, -> 10
@@ -18,10 +18,10 @@ fn f131 decode (src/index.sk8) params=1 captures=0 frame=9
    11  MakeOk r2, r3                        ; 25:49
    12  Return r2
 
-fn f132 main (src/index.sk8) params=0 captures=0 frame=24
+fn f130 main (src/index.sk8) params=0 captures=0 frame=24
     ; r0=names r1=rows r2=result r3=users r4=entry r5=value
     0  LoadConst r6, type string            ; 36:31
-    1  Call r6, f136 emptyList<string>      ; 36:21
+    1  Call r6, f134 emptyList<string>      ; 36:21
     2  Move r0, r6
     3  LoadConst r8, "a"                    ; 37:16
     4  Move r7, r0                          ; 37:5
@@ -29,14 +29,14 @@ fn f132 main (src/index.sk8) params=0 captures=0 frame=24
     6  Move r0, r8
     7  Move r6, r7
     8  LoadConst r6, type User[]            ; 38:31
-    9  Call r6, f137 emptyList<User[]>      ; 38:21
+    9  Call r6, f135 emptyList<User[]>      ; 38:21
    10  Move r1, r6
    11  LoadConst r6, "[{\"name\":\"Ada\",\"id\":1}]" ; 39:29
-   12  Call r6, f131 decode                 ; 39:22
+   12  Call r6, f129 decode                 ; 39:22
    13  Move r2, r6
    14  IsFailure r7, r2
    15  JumpIfFalse r7, -> 22
-   16  MakeClosure r9, f135 main#1          ; 39:62
+   16  MakeClosure r9, f133 main#1          ; 39:62
    17  Move r8, r9
    18  UnwrapFailure r10, r2                ; 39:22
    19  CallClosure r8, r10, 1
@@ -45,7 +45,7 @@ fn f132 main (src/index.sk8) params=0 captures=0 frame=24
    22  UnwrapOk r3, r2
    23  LoadConst r13, type integer          ; 44:29
    24  LoadInt r14, 2                       ; 44:38
-   25  Call r13, f138 listOf<s64>           ; 44:22
+   25  Call r13, f136 listOf<s64>           ; 44:22
    26  Move r12, r13
    27  Call r12, f0 length
    28  Move r7, r12
@@ -66,7 +66,7 @@ fn f132 main (src/index.sk8) params=0 captures=0 frame=24
    43  JumpIfFalse r19, -> 45
    44  LoadConst r8, "none"                 ; 45:36
    45  LoadConst r20, type null | string    ; 43:25
-   46  Call r20, f139 noneOf<null | string> ; 43:18
+   46  Call r20, f137 noneOf<null | string> ; 43:18
    47  Move r9, r20
    48  IsNull r21, r9
    49  JumpIfFalse r21, -> 51
@@ -80,27 +80,27 @@ fn f132 main (src/index.sk8) params=0 captures=0 frame=24
    57  MakeRecord r6, { constrained: integer, decoded: string, nothing: string, pushed: integer, rows: integer }, r7 ; 40:12
    58  Return r6
 
-fn f135 main#1 (src/index.sk8) params=1 captures=0 frame=3
+fn f133 main#1 (src/index.sk8) params=1 captures=0 frame=3
     ; r0=error
     0  MakeArray r1, r2, 0                  ; 39:76
     1  Return r1
 
-fn f136 emptyList<string> (src/index.sk8) params=1 captures=0 frame=3
+fn f134 emptyList<string> (src/index.sk8) params=1 captures=0 frame=3
     ; r0=$Item
     0  MakeArray r1, r2, 0                  ; 13:48
     1  Return r1
 
-fn f137 emptyList<User[]> (src/index.sk8) params=1 captures=0 frame=3
+fn f135 emptyList<User[]> (src/index.sk8) params=1 captures=0 frame=3
     ; r0=$Item
     0  MakeArray r1, r2, 0                  ; 13:48
     1  Return r1
 
-fn f138 listOf<s64> (src/index.sk8) params=2 captures=0 frame=4
+fn f136 listOf<s64> (src/index.sk8) params=2 captures=0 frame=4
     ; r0=$Item r1=count
     0  MakeArray r2, r3, 0                  ; 19:74
     1  Return r2
 
-fn f139 noneOf<null | string> (src/index.sk8) params=1 captures=0 frame=2
+fn f137 noneOf<null | string> (src/index.sk8) params=1 captures=0 frame=2
     ; r0=$Item
     0  LoadNull r1                          ; 15:50
     1  Return r1

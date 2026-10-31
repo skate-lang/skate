@@ -3,7 +3,7 @@ constant grouped = (1 + 2) * 3;
 constant negative = -count + -1.5;
 constant comparisons = a < b && c >= d || e == f && g != h;
 constant fallback = user.displayName ?? user.email ?? 'anonymous';
-constant control = lookup(id) ?? return Response.status(Status.notFound);
+constant control = lookup(id) ?? return response.setStatus(Status.notFound);
 constant failing = load(id) ?? fail NotFound({ id });
 constant precise = x ?? return y + 1;
 constant label = (count > 1) ? 'items' : 'item';
@@ -63,7 +63,7 @@ constant shout = match (status) {
 }.toUpperCase();
 constant handler = (context: Context): Result<Response, Error> => {
     constant user = try loadUser(context.db, context.request.id);
-    return ok(Response.html(userPage(user)));
+    return ok(context.response.html(userPage(user)));
 };
 constant d = (x) ? (y) : 3;
 constant e = (x) ? ((y) ? 1 : 2) : 3;

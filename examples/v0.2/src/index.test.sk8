@@ -7,7 +7,7 @@
 
 import @skate.http [Headers, Response];
 import @skate.sql [Database];
-import @skate.test [describe, it, assert, assertEqual, mockOutput, request, sentResponse];
+import @skate.test [describe, it, assert, assertEqual, request, response];
 import index [main, respond];
 
 // A private, empty database. Connections are released after each `it`,
@@ -16,8 +16,12 @@ import index [main, respond];
 constant memory = (): Database => Database.configure('sqlite::memory:') ?? panic('settings');
 
 // `request(method, url)` builds the request the server would, taking the
-// URL apart into a path and a query.
-constant get = (db: Database, path: string): Response => respond(db, request('GET', path));
+// URL apart into a path and a query, and `response()` the seed response
+// the server hands `main`.
+constant get = (
+    db: Database,
+    path: string,
+): Response => respond(db, request('GET', path), response());
 
 constant post = (
     db: Database,
@@ -30,11 +34,13 @@ constant post = (
         headers = Headers({ 'content-type': 'application/json' }),
         body = bytes(body),
     ),
+    response(),
 );
 
-// A body is `bytes`, so a test that reads it as text says so. These
-// bodies are text the handler wrote, so a failure would be a bug.
-constant text = (response: Response): string => response.text() ?? panic('the body is text');
+// A body is `bytes`, so a test that reads it as text says so with the
+// language's own conversion. These bodies are text the handler wrote,
+// so a failure would be a bug.
+constant text = (sent: Response): string => string(sent.body) ?? panic('the body is text');
 
 // `assertEqual(actual, expected)` compares with `==`, and on failure
 // shows both values.
@@ -91,6 +97,7 @@ describe('signing', () => {
                 headers = Headers({ 'content-type': 'text/plain' }),
                 body = bytes('hi'),
             ),
+            response(),
         );
         assertEqual(refused.status, 415);
     });
@@ -111,6 +118,7 @@ describe('signing from the page\'s form', () => {
                 headers = Headers({ 'content-type': 'application/x-www-form-urlencoded' }),
                 body = bytes('name=Ada&message=Hello+there'),
             ),
+            response(),
         );
         // 303 after a form, so reloading the page doesn't sign again.
         assertEqual(signed.status, 303);
@@ -126,6 +134,7 @@ describe('signing from the page\'s form', () => {
                 headers = Headers({ 'content-type': 'application/x-www-form-urlencoded' }),
                 body = bytes('name=Ada&message=++'),
             ),
+            response(),
         );
         assertEqual(refused.status, 422);
     });
@@ -134,12 +143,10 @@ describe('signing from the page\'s form', () => {
     });
 });
 
-// `main` sends its response through an `Output`. `mockOutput()` is one
-// with no connection, and `sentResponse` reads back what was sent.
+// `main` returns its response, so a test reads the returned value
+// rather than asking a mock what was sent.
 describe('main', () => {
     it('sends 404 for an unknown page', () => {
-        constant output = mockOutput();
-        main(request('GET', '/missing'), output);
-        assertEqual(sentResponse(output)?.status, 404);
+        assertEqual(main(request('GET', '/missing'), response()).status, 404);
     });
 });

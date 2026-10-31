@@ -1,6 +1,6 @@
 // Requests and responses for web mode.
 
-import @skate.errors [DecodeError, InvalidUtf8];
+import @skate.errors [DecodeError];
 import @skate.html [Html];
 import @skate.json [InvalidJson];
 
@@ -77,15 +77,11 @@ export type Request extends Message = { method: Method, url: Url };
 
 export type Response extends Message = { status: integer };
 
-// The body as text. A body is bytes, and bytes needn't be UTF-8, so
-// this can fail -- which is why it isn't a field.
-export constant text = (self: Message): Result<string, InvalidUtf8> => native;
-
 // An error that maps to an HTTP status, such as 404 for a missing page:
 // `type NotFound extends Error, HttpError = { … };`.
 export type HttpError = { status: (self: Self) => integer };
 
-// Status codes by name: `Response.status(Status.notImplemented)`. They're
+// Status codes by name: `response.setStatus(Status.notImplemented)`. They're
 // plain `integer`s, so any other code works too. The standard codes
 // (RFC 9110, and 429 from RFC 6585), named after their reason phrases.
 export type Status = integer;
@@ -165,7 +161,7 @@ export constant status = (self: InvalidForm): integer => Status.badRequest;
 // `'x'` fails with a `DecodeError` naming the field. A name given more
 // than once fills an array field, and a trailing `[]` is stripped from a
 // name, so `tag[]=a&tag[]=b` and `tag=a&tag=b` are the same.
-export constant form = (
+export constant getForm = (
     self: Message,
     $Form: type extends Data,
 ): Result<$Form, UnsupportedMediaType | InvalidForm | DecodeError> => native;
@@ -174,7 +170,7 @@ export constant form = (
 // does. The request must say its body is JSON: a `content-type` of
 // `application/json` or any `…+json` type, otherwise it's an
 // `UnsupportedMediaType`.
-export constant json = (
+export constant getJson = (
     self: Message,
     $Body: type extends Data,
 ): Result<$Body, UnsupportedMediaType | InvalidJson | DecodeError> => native;
@@ -191,23 +187,30 @@ export constant setHeader = (self: $M extends Message, name: string, value: stri
 export constant addHeader = (self: $M extends Message, name: string, value: string): $M => native;
 export constant removeHeader = (self: $M extends Message, name: string): $M => native;
 
-// A handle to the HTTP connection; only `main` and streaming code use it.
-export type Output = native;
+// The response `main` returns, derived from the one it was given: the
+// body, the content type that goes with it, and the status. They derive
+// rather than construct so that the seed response `main` is handed --
+// which carries the server's defaults -- can't be stepped around.
 
-export constant Response.html = (body: Html<{}>): Response => native;
-// `value` as JSON, with `status` (200 by default):
-// `Response.json(order, Status.created)`.
-export constant Response.json = (
+// The page as the body, with `text/html; charset=utf-8`.
+export constant html = (self: Response, body: Html<{}>): Response => native;
+// `value` as JSON, with `application/json`. `status` keeps the one the
+// response already has: `response.json(order, Status.created)`.
+export constant json = (
+    self: Response,
     value: $Value extends Data,
-    status: integer = Status.ok,
+    status: integer = self.status,
 ): Response => native;
-export constant Response.status = (code: integer): Response => native;
+// `content` as the body, with `text/plain; charset=utf-8`.
+export constant text = (self: Response, content: string): Response => native;
+// The same response with another status. Named as `setHeader` is, since
+// `status` is the field it changes.
+export constant setStatus = (self: Response, code: integer): Response => native;
 // Sends the browser to `url`: 303 See Other by default, the right answer
 // to a form (the browser follows with a `GET`). `Status.temporaryRedirect`
 // and `Status.permanentRedirect` keep the method; any other status panics.
-export constant Response.redirect = (
+export constant redirect = (
+    self: Response,
     url: string,
     status: integer = Status.seeOther,
 ): Response => native;
-
-export constant send = (self: Output, response: Response): void => native;

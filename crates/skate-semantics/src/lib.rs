@@ -25,11 +25,14 @@ mod hooks;
 pub mod ir;
 mod program;
 mod resolve;
+mod returns;
 mod signatures;
 mod sql;
 pub mod types;
 
 use std::collections::HashMap;
+
+use crate::types::TypeId;
 use std::ops::Range;
 
 pub use builtins::TYPES as BUILTIN_TYPES;
@@ -253,6 +256,8 @@ pub fn analyze(program: &Program) -> Analysis {
             .primary_span()
             .map(|span| (span.file, span.start))
     };
+    returns::check(&mut analysis);
+    check_entrypoint(program, &mut analysis);
     report_unlowered(program, &mut analysis);
     analysis.diagnostics.sort_by_key(at);
     analysis.lints.sort_by_key(at);
@@ -370,4 +375,73 @@ mod tests {
             .collect();
         assert_eq!(backstop, [index], "the poisoned function is reported");
     }
+}
+
+/// E0710: the entrypoint's `main` must be one of the shapes the server
+/// calls. It was checked when the server loaded the program, which sat
+/// badly beside the rule that a clean `skate check` is never followed by
+/// a refusal at run time.
+///
+/// Only a `main` that takes parameters is judged. Which entry point a
+/// project is run from isn't known here -- `skate serve`, `skate run`
+/// and `skate test` decide that -- so a `main` taking nothing is a
+/// script's or a test's and says nothing about the server. A web
+/// project whose `main` takes nothing is therefore still refused when
+/// the server loads it.
+fn check_entrypoint(program: &Program, analysis: &mut Analysis) {
+    let Some(entry) = program.entrypoint else {
+        return;
+    };
+    let Some(function) = analysis.module.functions.iter().find(|f| {
+        f.file == entry
+            && f.def
+                .map(|d| analysis.def(d))
+                .is_some_and(|d| d.name == "main" && d.exported)
+    }) else {
+        return;
+    };
+    let types = &analysis.types;
+    let is_http = |ty: TypeId, name: &str| match types.kind(ty) {
+        crate::types::TypeKind::Named(decl, _) => {
+            let decl = types.decl(*decl);
+            decl.name == name && program.info(decl.file).module == "@skate.http"
+        }
+        _ => false,
+    };
+    let params: Vec<TypeId> = function
+        .params
+        .iter()
+        .map(|&p| function.locals[p.0 as usize].ty)
+        .collect();
+    // `(request, response): Response`, or the same returning a
+    // `Result<Response, …>` when the handler can give up.
+    let returns_response = is_http(function.ret, "Response")
+        || matches!(*types.kind(function.ret), crate::types::TypeKind::Result(value, _) if is_http(value, "Response"));
+    let fits = params.len() == 2
+        && is_http(params[0], "Request")
+        && is_http(params[1], "Response")
+        && returns_response;
+    if fits || params.is_empty() {
+        return;
+    }
+    let shown: Vec<String> = function
+        .params
+        .iter()
+        .map(|&p| {
+            let local = &function.locals[p.0 as usize];
+            format!("{}: {}", local.name, types.display(local.ty))
+        })
+        .collect();
+    let file = program.files.get(entry).name.clone();
+    let _ = file;
+    let range = analysis
+        .def(function.def.expect("a named function"))
+        .name_range
+        .clone();
+    analysis.diagnostics.push(check_errors::entrypoint_shape(
+        entry,
+        range,
+        &shown.join(", "),
+        &types.display(function.ret),
+    ));
 }
