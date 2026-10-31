@@ -5,6 +5,9 @@
 
 pub mod doc;
 mod format;
+mod meaning;
+
+pub use meaning::meaning;
 
 use skate_syntax::SyntaxError;
 

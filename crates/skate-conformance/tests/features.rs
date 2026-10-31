@@ -93,6 +93,52 @@ fn cases_compile_and_verify() {
     }
 }
 
+/// The formatter reads every syntactic element too, so the corpus holds
+/// it to three properties: reformatting doesn't change the tree, it
+/// settles in one pass, and a case is already in the form it produces.
+/// The third keeps the corpus canonical, so a case can be read as the
+/// recommended way to write the feature.
+#[test]
+fn the_formatter_leaves_every_case_as_it_found_it() {
+    for case in &cases() {
+        let source = std::fs::read_to_string(&case.source).expect("the case's source");
+        let formatted = match skate_format::format(&source) {
+            Ok(formatted) => formatted,
+            // Code the parser turns down isn't formatted: the caller
+            // reports the errors instead.
+            Err(errors) => {
+                assert!(
+                    case.rejects_at_parse(),
+                    "{}: the formatter refused a case that should parse: {errors:#?}",
+                    case.name
+                );
+                continue;
+            }
+        };
+        assert_eq!(
+            skate_format::meaning(&formatted),
+            skate_format::meaning(&source),
+            "{}: formatting changed what the case means",
+            case.name
+        );
+        assert_eq!(
+            skate_format::format(&formatted).expect("formatted code parses"),
+            formatted,
+            "{}: formatting isn't settled after one pass",
+            case.name
+        );
+        assert_eq!(
+            formatted,
+            source,
+            "{}: the case isn't in the form the formatter produces.\n\
+             Run `skate fmt {}`, so the case reads as the recommended \
+             way to write the feature.",
+            case.name,
+            case.directory().display()
+        );
+    }
+}
+
 /// The stage the others exist for: the declared result is compared, never
 /// snapshotted, so a case can't quietly bless the wrong answer.
 #[test]

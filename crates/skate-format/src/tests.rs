@@ -42,67 +42,6 @@ fn every_corpus_file_is_stable_and_keeps_its_comments() {
     });
 }
 
-/// A description of a tree's meaning: node kinds and significant token
-/// texts, with the formatter's allowed rewrites normalised away (quote
-/// style, quotes on plain object keys, commas, `{ return x; }` lambda
-/// bodies, `return failure(x)`).
-fn meaning(text: &str) -> String {
-    use skate_syntax::SyntaxKind::*;
-    fn walk(node: &skate_syntax::SyntaxNode, out: &mut String) {
-        match node.kind() {
-            BLOCK_EXPR if node.parent().is_some_and(|p| p.kind() == LAMBDA_EXPR) => {
-                if let Some(value) = crate::format::lone_return_value(node) {
-                    return walk(&value, out);
-                }
-            }
-            RETURN_EXPR => {
-                if let Some(argument) = crate::format::failure_argument(node) {
-                    out.push_str("(FAIL_EXPR fail ");
-                    walk(&argument, out);
-                    out.push(')');
-                    return;
-                }
-            }
-            _ => {}
-        }
-        out.push('(');
-        out.push_str(&format!("{:?}", node.kind()));
-        let key_position = node.kind() == OBJECT_FIELD;
-        for (i, element) in node
-            .children_with_tokens()
-            .filter(|e| !e.kind().is_trivia() && e.kind() != COMMA)
-            .enumerate()
-        {
-            out.push(' ');
-            match element {
-                rowan::NodeOrToken::Node(child) => {
-                    let is_key_literal = key_position && i == 0 && child.kind() == LITERAL;
-                    if is_key_literal {
-                        let raw = child.text().to_string();
-                        out.push_str(&format!("(KEY {})", raw.trim_matches(['\'', '"'])));
-                    } else {
-                        walk(&child, out);
-                    }
-                }
-                rowan::NodeOrToken::Token(token) if token.kind() == STRING => {
-                    out.push_str(&crate::format::single_quoted(&format!(
-                        "\"{}\"",
-                        &token.text()[1..token.text().len() - 1]
-                    )));
-                }
-                rowan::NodeOrToken::Token(token) if node.kind() == NAME_REF && key_position => {
-                    out.push_str(token.text());
-                }
-                rowan::NodeOrToken::Token(token) => out.push_str(token.text()),
-            }
-        }
-        out.push(')');
-    }
-    let mut out = String::new();
-    walk(&skate_syntax::parse(text).syntax_node(), &mut out);
-    out
-}
-
 #[test]
 fn formatting_never_changes_meaning() {
     insta::glob!("../../../corpus/ok", "*.sk8", |path| {
@@ -115,6 +54,40 @@ fn formatting_never_changes_meaning() {
             path.display()
         );
     });
+}
+
+/// A list of one was reported as exploding onto its own lines. It
+/// doesn't now, and nothing pinned that, so this does -- for every kind
+/// of list, because the printer treats them alike and a regression in
+/// one would be a regression in all.
+#[test]
+fn a_list_of_one_stays_on_its_line() {
+    for text in [
+        "constant a = (value: integer): integer => value;\n",
+        "constant b = compute(value);\n",
+        "constant c = [value];\n",
+        "constant d = { id: value };\n",
+        "constant e = items.map((item: Item): string => item.name);\n",
+        "constant f = (callback: (item: Item) => string): string => callback(first);\n",
+        "constant g = emptyList($Item);\n",
+        "constant h = (one: integer = 1): integer => one;\n",
+        "type K = { only: integer };\n",
+    ] {
+        assert_eq!(fmt(text), text, "a list of one was reformatted");
+    }
+}
+
+/// The other half of that rule: a list too long for the line breaks one
+/// item to a line and gains a trailing comma, so adding an item is a
+/// one-line diff.
+#[test]
+fn a_list_too_long_for_the_line_breaks_with_a_trailing_comma() {
+    assert_eq!(
+        fmt(
+            "constant two = (first: integer, secondParameterWithAVeryLongName: string, third: SomeLongTypeNameHere): integer => first;\n"
+        ),
+        "constant two = (\n    first: integer,\n    secondParameterWithAVeryLongName: string,\n    third: SomeLongTypeNameHere,\n): integer => first;\n"
+    );
 }
 
 #[test]
