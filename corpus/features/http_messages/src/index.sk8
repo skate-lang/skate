@@ -1,6 +1,6 @@
 // feature: the message shape: `Headers` and `Query` as multi-maps, a `Url` taken apart, a `bytes` body read as text, and headers changed by deriving a copy
 // describes: "Web runtime model"
-// expect: { added: 'a/b', body: 'hi', folded: 'application/json', missing: 'none/false/0', notText: 'the bytes aren\'t valid UTF-8: the first byte that isn\'t part of a character is at 0', removed: 'false', replaced: 'text/plain', shown: 'http://example.test/caf%C3%A9?tag=a', stripped: 'new', url: '/café|/caf%C3%A9|a' }
+// expect: { added: 'a/b', body: 'hi', folded: 'application/json', keys: 'content-type,x-trace,set-cookie', missing: 'none/false/0', notText: 'the bytes aren\'t valid UTF-8: the first byte that isn\'t part of a character is at 0', removed: 'false', replaced: 'text/plain', shown: 'http://example.test/caf%C3%A9?tag=a', stripped: 'new', url: '/café|/caf%C3%A9|a' }
 
 import @skate.http [Headers, Message, Query, Request, Response, Url];
 
@@ -33,6 +33,7 @@ constant described = (
 export constant main = (): {
     added: string,
     body: string,
+    keys: string,
     folded: string,
     missing: string,
     notText: string,
@@ -57,6 +58,9 @@ export constant main = (): {
         folded: request.headers.get('CONTENT-TYPE') ?? 'none',
         missing: `{request.headers.get('accept') ?? 'none'}/{request.headers.has('accept')}/{request.headers.all('accept').length}`,
         added: twice.headers.all('set-cookie').join('/'),
+        // `keys` is named as a `Map`'s is: a repeated name is one key,
+        // in the order it first arrived.
+        keys: twice.headers.keys().join(','),
         replaced: plain.headers.get('content-type') ?? 'none',
         removed: `{request.removeHeader('x-trace').headers.has('x-trace')}`,
         url: `{request.url.path}|{request.url.rawPath}|{request.url.query.get('tag') ?? 'none'}`,

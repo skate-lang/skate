@@ -17,12 +17,12 @@ pub(crate) const NATIVES: Natives = &[
     ("@skate.http.Headers.get", headers_get),
     ("@skate.http.Headers.all", headers_all),
     ("@skate.http.Headers.has", headers_has),
-    ("@skate.http.Headers.names", headers_names),
+    ("@skate.http.Headers.keys", headers_keys),
     ("@skate.http.Headers.from", headers_from),
     ("@skate.http.Query.get", query_get),
     ("@skate.http.Query.all", query_all),
     ("@skate.http.Query.has", query_has),
-    ("@skate.http.Query.names", query_names),
+    ("@skate.http.Query.keys", query_keys),
     ("@skate.http.Query.from", query_from),
     // A hook's symbol carries no type name, so one std file holds one
     // `@toString`.
@@ -122,9 +122,9 @@ fn present(vm: &mut Vm<'_>, args: Args, kind: Fields) -> Result<Value, Trap> {
     Ok(Value::Bool(!under(vm, args, kind).is_empty()))
 }
 
-fn each_name(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+fn each_key(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let Value::Map(by_name) = vm.arg(args, 0) else {
-        return Err(wrong("read the names of something that isn't a multi-map"));
+        return Err(wrong("read the keys of something that isn't a multi-map"));
     };
     Ok(Value::array(
         by_name.keys().map(|key| key.0.clone()).collect(),
@@ -156,8 +156,8 @@ fn headers_has(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     present(vm, args, Fields::Headers)
 }
 
-fn headers_names(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
-    each_name(vm, args)
+fn headers_keys(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    each_key(vm, args)
 }
 
 fn headers_from(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
@@ -176,8 +176,8 @@ fn query_has(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     present(vm, args, Fields::Query)
 }
 
-fn query_names(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
-    each_name(vm, args)
+fn query_keys(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    each_key(vm, args)
 }
 
 fn query_from(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {

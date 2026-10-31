@@ -22,8 +22,10 @@ export constant get = (self: Headers, name: string): string | null => native;
 export constant all = (self: Headers, name: string): string[] => native;
 // Whether anything was sent under `name`.
 export constant has = (self: Headers, name: string): boolean => native;
-// Every name, lowercase, in the order it first arrived.
-export constant names = (self: Headers): string[] => native;
+// Every name it holds, lowercase, in the order it first arrived. Named
+// as a `Map`'s is: headers are keyed, and `get` and `has` already read
+// like a map's.
+export constant keys = (self: Headers): string[] => native;
 
 // Written from a record, as a `Map` is: `Headers({ 'content-type':
 // 'application/json' })`.
@@ -43,8 +45,8 @@ export constant get = (self: Query, name: string): string | null => native;
 export constant all = (self: Query, name: string): string[] => native;
 // Whether anything was given for `name`.
 export constant has = (self: Query, name: string): boolean => native;
-// Every name, in the order it first arrived.
-export constant names = (self: Query): string[] => native;
+// Every name it holds, in the order it first arrived.
+export constant keys = (self: Query): string[] => native;
 
 // Written from a record, as a `Map` is: `Query({ tag: 'new' })`.
 constant Query.from = (entries: Map<string, string>): Query => native;
