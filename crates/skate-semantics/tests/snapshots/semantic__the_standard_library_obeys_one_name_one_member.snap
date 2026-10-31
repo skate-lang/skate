@@ -1,0 +1,28 @@
+---
+source: crates/skate-semantics/tests/semantic.rs
+expression: "render_human(&problems, &program.files, false)"
+---
+error[E0215]: `Crate` already has `label` from `Parcel`
+  ╭▸ <@skate.parcel>:2:38
+  │
+2 │ export type Crate extends Parcel = { label: string };
+  │                                      ━━━━━ a field with the same name
+  ‡
+8 │ export constant label = (self: $P extends Parcel, text: string): $P => native;
+  │                 ───── `Parcel`'s `label`, which `Crate` inherits
+  │
+  ├ note: Each name on a type means one thing: a field, a `self` function or an associated declaration.
+  ├ note: `Crate` extends `Parcel`, so it has `Parcel`'s `label` too. With both, `label` read on a `Crate` is the field, while the same value passed to anything that declares a `Parcel` gets the self function -- so one value would answer `label` two ways, and which one a reader gets is decided by the type the use site names.
+  ╰ help: rename the field: `Parcel`'s `label` is in the standard library, so the field is the side that can change
+
+error[E0215]: `Parcel` already has a field named `weight`
+  ╭▸ <@skate.parcel>:5:17
+  │
+1 │ export type Parcel = { weight: integer };
+  │                        ────── the field
+  ‡
+5 │ export constant weight = (self: Parcel): integer => native;
+  │                 ━━━━━━ a self function with the same name
+  │
+  ├ note: Each name on a type means one thing: a field, a `self` function or an associated declaration. Otherwise `value.name` and `Type.name` would be ambiguous to read.
+  ╰ help: give the function a verb name, such as `getWeight`

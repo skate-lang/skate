@@ -63,6 +63,60 @@ fn a_native_type_cannot_have_parents() {
     insta::assert_snapshot!(render_human(&problems, &program.files, false));
 }
 
+/// One name, one member -- E0215 -- holds inside the standard library
+/// too. It did not: the pass skipped every std file, so a `self`
+/// function could be declared beside a field of its own type and the
+/// field would win at the call site, leaving a member no program could
+/// call. It nearly shipped that way, and only a hand-written call found
+/// it.
+///
+/// Both halves here need a standard-library file: `= native` bodies and
+/// `self: $P extends Parcel` (a `self` function for a type's subtypes)
+/// are legal only in one, and the standard library is baked into the
+/// binary at build time, so no corpus project can declare either. That
+/// is why this case lives here rather than beside its siblings under
+/// `corpus/features/self_functions/`.
+#[test]
+fn the_standard_library_obeys_one_name_one_member() {
+    let mut program = Program::new();
+    let id = program.add_file(
+        "@skate.parcel",
+        "<@skate.parcel>",
+        concat!(
+            "export type Parcel = { weight: integer };\n",
+            "export type Crate extends Parcel = { label: string };\n",
+            "\n",
+            "// Beside `Parcel`'s own field.\n",
+            "export constant weight = (self: Parcel): integer => native;\n",
+            "\n",
+            "// Declared once for every subtype, so `Crate`'s field is taken too.\n",
+            "export constant label = (self: $P extends Parcel, text: string): $P => native;\n",
+        )
+        .to_string(),
+    );
+    program
+        .infos
+        .iter_mut()
+        .find(|info| info.id == id)
+        .expect("the file was added")
+        .is_std = true;
+    let analysis = analyze(&program);
+    let problems: Vec<_> = analysis
+        .diagnostics
+        .iter()
+        .filter(|d| d.level != Level::Notice)
+        .cloned()
+        .collect();
+    let codes: Vec<&str> = problems.iter().map(|d| d.code.as_str()).collect();
+    assert_eq!(
+        codes,
+        ["E0215", "E0215"],
+        "both collisions are reported:\n{}",
+        render_human(&problems, &program.files, false)
+    );
+    insta::assert_snapshot!(render_human(&problems, &program.files, false));
+}
+
 /// `skate check` passing and the program then being refused by the VM is
 /// the one outcome the checker must never allow, so the invariant is
 /// asserted over every project in the repository, not just the corpus

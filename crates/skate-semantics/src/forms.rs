@@ -179,6 +179,27 @@ struct TypeShape {
     parents: Vec<String>,
 }
 
+/// A member declared on a type: where it is written, and what to call it
+/// in a message.
+struct Member {
+    file: FileId,
+    at: Range<usize>,
+    what: &'static str,
+}
+
+/// The declared type a `self` function belongs to. `self: $M extends
+/// Message` belongs to `Message`: it is declared once for every message
+/// type, so its name is taken on all of them. `None` for a `self` that
+/// is a built-in or structural type (`$Item[]`, `User | null`), which
+/// has no record shape to collide with.
+fn self_type_name(type_name: &str) -> Option<&str> {
+    let name = match type_name.split_once(" extends ") {
+        Some((variable, bound)) if variable.trim().starts_with('$') => bound.trim(),
+        _ => type_name.trim(),
+    };
+    crate::collect::names_a_type(name).then_some(name)
+}
+
 fn child_of_kind(node: &SyntaxNode, kind: SyntaxKind) -> Option<SyntaxNode> {
     node.children().find(|c| c.kind() == kind)
 }
@@ -221,28 +242,49 @@ fn member_names(program: &Program, parsed: &[(FileId, Parse)], analysis: &mut An
                 .push((*file, TypeShape { fields, parents }));
         }
     }
+    // Every member each type declares, so a field can be checked against
+    // the ones its type inherits. The standard library is included: its
+    // types are read by every program, and a name taken twice there is a
+    // name no program can rely on.
+    let mut members: HashMap<(String, String), Member> = HashMap::new();
     let mut seen: HashMap<(String, String), (FileId, Range<usize>, &'static str)> = HashMap::new();
     let mut found = Vec::new();
     for def in &analysis.defs {
-        if program.info(def.file).is_std {
-            continue;
-        }
         let (type_name, member, what) = match &def.kind {
-            DefKind::SelfFunction { type_name, .. } if crate::collect::names_a_type(type_name) => {
-                (type_name, def.name.clone(), "self function")
-            }
+            DefKind::SelfFunction {
+                type_name,
+                property,
+            } => match self_type_name(type_name) {
+                Some(owner) => (
+                    owner.to_string(),
+                    def.name.clone(),
+                    if *property {
+                        "property"
+                    } else {
+                        "self function"
+                    },
+                ),
+                None => continue,
+            },
             DefKind::Associated { type_name } => {
                 let member = def
                     .name
                     .strip_prefix(&format!("{type_name}."))
                     .unwrap_or(&def.name)
                     .to_string();
-                (type_name, member, "associated declaration")
+                (type_name.clone(), member, "associated declaration")
             }
             _ => continue,
         };
+        members
+            .entry((type_name.clone(), member.clone()))
+            .or_insert(Member {
+                file: def.file,
+                at: def.name_range.clone(),
+                what,
+            });
         let here = (def.file, def.name_range.clone());
-        let field = field_of(&shapes, def.file, type_name, &member);
+        let field = field_of(&shapes, def.file, &type_name, &member);
         if let Some((file, range)) = field.clone() {
             found.push((
                 here.clone(),
@@ -273,6 +315,84 @@ fn member_names(program: &Program, parsed: &[(FileId, Parse)], analysis: &mut An
             }
         }
     }
+    // The other direction: a field that takes the name of a member its
+    // type inherits. `field_of` only ever looks from a member outwards to
+    // its type's parents, so without this a parent's `self` function and
+    // a child's field both stand, and one value answers the name two
+    // ways -- the field on a read, the function on a call.
+    let mut inherited = Vec::new();
+    let mut shadowed: Vec<(&String, &FileId, &TypeShape)> = shapes
+        .iter()
+        .flat_map(|(name, candidates)| {
+            candidates
+                .iter()
+                .map(move |(file, shape)| (name, file, shape))
+        })
+        .collect();
+    shadowed.sort_by(|a, b| (a.1, a.0).cmp(&(b.1, b.0)));
+    for (type_name, file, shape) in shadowed {
+        for (field, field_file, field_at) in &shape.fields {
+            // A member of this type's own is the other direction's
+            // business, and one mistake gets one message.
+            if members.contains_key(&(type_name.clone(), field.clone())) {
+                continue;
+            }
+            let Some((parent, member)) = ancestors_of(&shapes, *file, type_name)
+                .into_iter()
+                .find_map(|parent| {
+                    members
+                        .get(&(parent.clone(), field.clone()))
+                        .map(|member| (parent, member))
+                })
+            else {
+                continue;
+            };
+            inherited.push((
+                (*field_file, field_at.clone()),
+                type_name.clone(),
+                field.clone(),
+                parent,
+                member.what,
+                member.file,
+                member.at.clone(),
+            ));
+        }
+    }
+    for ((file, range), type_name, member, parent, what, other_file, other_range) in inherited {
+        let parent_article = crate::check_errors::article(&parent);
+        let mut diagnostic = Diagnostic::error(
+                "E0215",
+                format!("`{type_name}` already has `{member}` from `{parent}`"),
+            )
+            .primary(span(file, range), "a field with the same name")
+            .secondary(
+                span(other_file, other_range),
+                format!("`{parent}`'s `{member}`, which `{type_name}` inherits"),
+            )
+            .note("Each name on a type means one thing: a field, a `self` function or an associated declaration.")
+            .note(format!(
+                "`{type_name}` extends `{parent}`, so it has `{parent}`'s `{member}` too. With both, `{member}` read on a `{type_name}` is the field, while the same value passed to anything that declares {parent_article} `{parent}` gets the {what} -- so one value would answer `{member}` two ways, and which one a reader gets is decided by the type the use site names."
+            ))
+            // Whose name can move: the standard library's own members
+            // can't, and `{parent}` can't gain a requirement either, so
+            // advice to change them would be advice nobody can take.
+            .help(if program.info(other_file).is_std {
+                format!(
+                    "rename the field: `{parent}`'s `{member}` is in the standard library, so the field is the side that can change"
+                )
+            } else {
+                format!(
+                    "rename one of them, such as `cached{}` for a field that holds what `{member}` works out",
+                    capitalised(&member)
+                )
+            });
+        if !program.info(other_file).is_std {
+            diagnostic = diagnostic.help(format!(
+                "or, if `{type_name}` is meant to answer `{member}` its own way, make `{member}` a requirement of `{parent}` (`{member}: (self: Self) => …`) and give `{type_name}` a `self` function that provides it"
+            ));
+        }
+        analysis.diagnostics.push(diagnostic);
+    }
     for ((file, range), type_name, member, what, other, other_file, other_range) in found {
         let mut diagnostic = Diagnostic::error(
             "E0215",
@@ -289,6 +409,45 @@ fn member_names(program: &Program, parsed: &[(FileId, Parse)], analysis: &mut An
         });
         analysis.diagnostics.push(diagnostic);
     }
+}
+
+/// The types `type_name` extends, transitively, nearest first and not
+/// including itself. A name declared in several files is looked up in
+/// `file` first, as `field_of` does.
+fn ancestors_of(
+    shapes: &HashMap<String, Vec<(FileId, TypeShape)>>,
+    file: FileId,
+    type_name: &str,
+) -> Vec<String> {
+    let mut queue: Vec<String> = shape_in(shapes, file, type_name)
+        .map(|shape| shape.parents.clone())
+        .unwrap_or_default();
+    let mut visited = HashSet::new();
+    let mut found = Vec::new();
+    while let Some(name) = queue.pop() {
+        if name == type_name || !visited.insert(name.clone()) {
+            continue;
+        }
+        if let Some(shape) = shape_in(shapes, file, &name) {
+            queue.extend(shape.parents.iter().cloned());
+        }
+        found.push(name);
+    }
+    found
+}
+
+/// The shape of `type_name`, preferring the declaration in `file`.
+fn shape_in<'a>(
+    shapes: &'a HashMap<String, Vec<(FileId, TypeShape)>>,
+    file: FileId,
+    type_name: &str,
+) -> Option<&'a TypeShape> {
+    let candidates = shapes.get(type_name)?;
+    candidates
+        .iter()
+        .find(|(declared, _)| *declared == file)
+        .or_else(|| candidates.first())
+        .map(|(_, shape)| shape)
 }
 
 /// The field `member` of `type_name` (declared in `file`, where its
