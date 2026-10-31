@@ -1,6 +1,6 @@
 // feature: `Data` and `Json`: plain data encoded and decoded, and JSON whose shape isn't known
 // describes: "Special types"
-// expect: { decoded: '7/1/hi', encoded: '{"id":7,"note":null,"lines":[{"sku":"A-1","quantity":2}]}', refused: 'missing a field', walked: 'Ana/absent/no' }
+// expect: { decoded: '7/1/hi', encoded: '{"id":7,"note":null,"lines":[{"sku":"A-1","quantity":2}]}', refused: 'missing a field', walked: 'Ana/absent/no/1/true/not an array' }
 
 import @skate.json [InvalidJson, Json];
 import @skate.errors [DecodeError];
@@ -32,7 +32,12 @@ constant walked = (text: string): string => {
     constant name = event.get('user')?.get('name')?.asString() ?? 'anonymous';
     constant second = event.get('tags')?.at(1);
     constant absent = event.get('missing')?.asString() ?? 'no';
-    return `{name}/{(second == null) ? 'absent' : 'there'}/{absent}`;
+    // `asArray` and `asBoolean` read the two shapes the others don't:
+    // each gives `null` when the value is of another kind.
+    constant tags = event.get('tags')?.asArray() ?? [];
+    constant live = event.get('live')?.asBoolean() ?? false;
+    constant wrong = event.get('user')?.asArray();
+    return `{name}/{(second == null) ? 'absent' : 'there'}/{absent}/{tags.length}/{live}/{(wrong == null) ? 'not an array' : 'an array'}`;
 };
 
 export constant main = (): {
@@ -46,5 +51,5 @@ export constant main = (): {
     decoded: decoded('{"id":7,"lines":[{"sku":"A-1","quantity":2}],"note":"hi","extra":true}'),
     // `lines` is missing, and it doesn't allow `null`.
     refused: decoded('{"id":7,"note":null}'),
-    walked: walked('{"user":{"name":"Ana","tags":["a",null]},"tags":["x"]}'),
+    walked: walked('{"user":{"name":"Ana","tags":["a",null]},"tags":["x"],"live":true}'),
 });
