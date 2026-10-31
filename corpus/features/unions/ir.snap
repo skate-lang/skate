@@ -2,84 +2,84 @@
 source: crates/skate-conformance/tests/features.rs
 description: "unions of named types and of literals, with `null` joining one, and fields, properties and `self` functions read or called through the union"
 ---
-fn f112 holder(payment%0: Payment): string {
+fn f122 holder(payment%0: Payment): string {
     return payment%0.holder#0
 }
 
-fn f113 describe(self%0: Card, prefix%1: string): string {
+fn f123 describe(self%0: Card, prefix%1: string): string {
     return add(add(prefix%1, " card "), self%0.last4#1)
 }
 
-fn f114 describe(self%0: Transfer, prefix%1: string): string {
+fn f124 describe(self%0: Transfer, prefix%1: string): string {
     return add(add(prefix%1, " "), self%0.bank#1)
 }
 
-fn f115 initial(self%0: Card): string {
-    return call f92(self%0.holder#0)
+fn f125 initial(self%0: Card): string {
+    return call f102(self%0.holder#0)
 }
 
-fn f116 initial(self%0: Transfer): string {
-    return call f92(self%0.bank#1)
+fn f126 initial(self%0: Transfer): string {
+    return call f102(self%0.bank#1)
 }
 
-fn f117 described(payment%0: Payment): string {
+fn f127 described(payment%0: Payment): string {
     return {
         let value%1: Payment = payment%0
-        if(test(value%1 is Card), call f113(downcast(value%1 to Card), "paid by"), call f114(downcast(value%1 to Transfer), "paid by"))
+        if(test(value%1 is Card), call f123(downcast(value%1 to Card), "paid by"), call f124(downcast(value%1 to Transfer), "paid by"))
     }
 }
 
-fn f118 maybeDescribed(payment%0: Card | Transfer | null): string {
+fn f128 maybeDescribed(payment%0: Card | Transfer | null): string {
     return or_else({
         let value%1: Card | Transfer | null = payment%0
         if(test(value%1 is null), coerce(null to string | null), coerce({
             let value%2: Payment = downcast(value%1 to Payment)
-            if(test(value%2 is Card), call f113(downcast(value%2 to Card), "paid by"), call f114(downcast(value%2 to Transfer), "paid by"))
+            if(test(value%2 is Card), call f123(downcast(value%2 to Card), "paid by"), call f124(downcast(value%2 to Transfer), "paid by"))
         } to string | null))
     }, "unpaid")
 }
 
-fn f119 firstOf(self%0: Card, items%1: $Item[]): $Item | null {
+fn f129 firstOf(self%0: Card, items%1: $Item[]): $Item | null {
     return {
         let entry%2: Result<$Item, IndexOutOfRange> = get(items%1, 0: integer)
         if(is_failure(entry%2), coerce(null to $Item | null), coerce(unwrap_ok(entry%2) to $Item | null))
     }
 }
 
-fn f120 firstOf(self%0: Transfer, items%1: $Item[]): $Item | null {
+fn f130 firstOf(self%0: Transfer, items%1: $Item[]): $Item | null {
     return {
         let entry%2: Result<$Item, IndexOutOfRange> = get(items%1, 0: integer)
         if(is_failure(entry%2), coerce(null to $Item | null), coerce(unwrap_ok(entry%2) to $Item | null))
     }
 }
 
-fn f121 named(someone%0: Admin | Owner): string {
+fn f131 named(someone%0: Admin | Owner): string {
     return someone%0.name#0
 }
 
-fn f122 greet(self%0: Person): string {
+fn f132 greet(self%0: Person): string {
     return add("hello ", self%0.name#0)
 }
 
-fn f123 greeted(someone%0: Admin | Owner): string {
-    return call f122(coerce(someone%0 to Person))
+fn f133 greeted(someone%0: Admin | Owner): string {
+    return call f132(coerce(someone%0 to Person))
 }
 
-fn f124 colour(status%0: Status): string {
+fn f134 colour(status%0: Status): string {
     return {
         let matched%1: Status = status%0
         if(or(equal(matched%1, "paid"), equal(matched%1, "refunded")), "green", if(equal(matched%1, "pending"), "amber", unreachable))
     }
 }
 
-fn f125 nickname(user%0: User): string {
+fn f135 nickname(user%0: User): string {
     return or_else({
         let value%1: string | null = user%0.nickname#1
-        if(test(value%1 is null), coerce(null to string | null), coerce(call f91(downcast(value%1 to string)) to string | null))
+        if(test(value%1 is null), coerce(null to string | null), coerce(call f101(downcast(value%1 to string)) to string | null))
     }, "n/a")
 }
 
-fn f126 main(): { described: string, dispatched: string, generic: string, greeted: string, holder: string, inherited: string, initial: string, matched: string, nickname: string, status: string } {
+fn f136 main(): { described: string, dispatched: string, generic: string, greeted: string, holder: string, inherited: string, initial: string, matched: string, nickname: string, status: string } {
     let first%0: Card = Card { "Ada", "4242" }
     let payments%1: Payment[] = [coerce(Card { "Ada", "4242" } to Payment), coerce(Transfer { "Bo", "Deutsche" } to Payment)]: Payment[]
     let mutable holders%2: string[] = []: string[]
@@ -92,7 +92,7 @@ fn f126 main(): { described: string, dispatched: string, generic: string, greete
         }
         let payment%6: Payment = element(items%4, index%5)
         index%5 = add(index%5, 1: integer)
-        call_mutating f14(holders%2, call f112(payment%6)) into holders%2
+        call_mutating f14(holders%2, call f122(payment%6)) into holders%2
         call_mutating f14(matched%3, {
             let matched%7: Payment = payment%6
             if(test(matched%7 is Card), {
@@ -104,17 +104,17 @@ fn f126 main(): { described: string, dispatched: string, generic: string, greete
             }, unreachable))
         }) into matched%3
     }
-    return record { add(add(call f117(or_else({
+    return record { add(add(call f127(or_else({
         let entry%10: Result<Payment, IndexOutOfRange> = get(payments%1, 0: integer)
         if(is_failure(entry%10), coerce(null to Card | Transfer | null), coerce(unwrap_ok(entry%10) to Card | Transfer | null))
-    }, first%0)), "/"), call f117(or_else({
+    }, first%0)), "/"), call f127(or_else({
         let entry%11: Result<Payment, IndexOutOfRange> = get(payments%1, 1: integer)
         if(is_failure(entry%11), coerce(null to Card | Transfer | null), coerce(unwrap_ok(entry%11) to Card | Transfer | null))
-    }, first%0))), add(add(call f118(coerce(first%0 to Card | Transfer | null)), "/"), call f118(coerce(null to Card | Transfer | null))), to_text(or_else({
+    }, first%0))), add(add(call f128(coerce(first%0 to Card | Transfer | null)), "/"), call f128(coerce(null to Card | Transfer | null))), to_text(or_else({
         let value%13: Payment = or_else({
             let entry%12: Result<Payment, IndexOutOfRange> = get(payments%1, 0: integer)
             if(is_failure(entry%12), coerce(null to Card | Transfer | null), coerce(unwrap_ok(entry%12) to Card | Transfer | null))
         }, first%0)
-        if(test(value%13 is Card), call f119(downcast(value%13 to Card), [7: integer, 8: integer]: integer[]), call f120(downcast(value%13 to Transfer), [7: integer, 8: integer]: integer[]))
-    }, 0: integer)), call f123(coerce(Admin { "Ada", 1: integer } to Admin | Owner)), call f12(holders%2, "/"), add(add(call f121(coerce(Admin { "Ada", 1: integer } to Admin | Owner)), "/"), call f121(coerce(Owner { "Bo", 2020: integer } to Admin | Owner))), add(add(call f115(first%0), "/"), call f116(Transfer { "Bo", "Deutsche" })), call f12(matched%3, "/"), add(add(call f125(User { "Grace", coerce(" Amazing " to string | null) }), "/"), call f125(User { "Ada", coerce(null to string | null) })), add(add(call f124(coerce("paid" to Status)), "/"), call f124(coerce("pending" to Status))) }
+        if(test(value%13 is Card), call f129(downcast(value%13 to Card), [7: integer, 8: integer]: integer[]), call f130(downcast(value%13 to Transfer), [7: integer, 8: integer]: integer[]))
+    }, 0: integer)), call f133(coerce(Admin { "Ada", 1: integer } to Admin | Owner)), call f12(holders%2, "/"), add(add(call f131(coerce(Admin { "Ada", 1: integer } to Admin | Owner)), "/"), call f131(coerce(Owner { "Bo", 2020: integer } to Admin | Owner))), add(add(call f125(first%0), "/"), call f126(Transfer { "Bo", "Deutsche" })), call f12(matched%3, "/"), add(add(call f135(User { "Grace", coerce(" Amazing " to string | null) }), "/"), call f135(User { "Ada", coerce(null to string | null) })), add(add(call f134(coerce("paid" to Status)), "/"), call f134(coerce("pending" to Status))) }
 }

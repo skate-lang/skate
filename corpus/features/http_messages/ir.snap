@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`Headers` and `Query`, the multi-maps a message's names are read from"
+---
+fn f122 headers(): Headers {
+    return call f41(map_from_record(record { "application/json", "abc" }))
+}
+
+fn f123 main(): { every: string, folded: string, missing: string, names: string, plain: string, stripped: string } {
+    let query%0: Query = call f46(map_from_record(record { "new", "a" }))
+    return record { call f12(call f38(call f41(map_from_record(record { "text/html" })), "content-type"), "/"), or_else(call f37(call f122(), "CONTENT-TYPE"), "none"), add(add(add(add(or_else(call f37(call f122(), "accept"), "none"), "/"), to_text(call f39(call f122(), "accept"))), "/"), to_text(call f0(call f38(call f122(), "accept")))), call f12(call f40(call f122()), ","), or_else(call f42(query%0, "tag"), "none"), or_else(call f42(query%0, "filter"), "none") }
+}

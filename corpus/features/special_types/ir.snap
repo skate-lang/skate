@@ -2,13 +2,13 @@
 source: crates/skate-conformance/tests/features.rs
 description: "`Data` and `Json`: plain data encoded and decoded, and JSON whose shape isn't known"
 ---
-fn f112 encoded(order%0: Order): string {
-    return call f49(order%0)
+fn f122 encoded(order%0: Order): string {
+    return call f59(order%0)
 }
 
-fn f113 decoded(text%0: string): string {
+fn f123 decoded(text%0: string): string {
     return {
-        let matched%1: Result<Order, DecodeError | InvalidJson> = call f48(type Order, text%0)
+        let matched%1: Result<Order, DecodeError | InvalidJson> = call f58(type Order, text%0)
         if(test(matched%1 is Order), {
             let order%2: Order = downcast(matched%1 to Order)
             add(add(add(add(to_text(order%2.id#0), "/"), to_text(call f0(order%2.lines#2))), "/"), or_else(order%2.note#1, "none"))
@@ -16,41 +16,41 @@ fn f113 decoded(text%0: string): string {
     }
 }
 
-fn f114 walked(text%0: string): string {
+fn f124 walked(text%0: string): string {
     let event%2: Json = {
-        let result%1: Result<Json, DecodeError | InvalidJson> = call f48(type Json, text%0)
+        let result%1: Result<Json, DecodeError | InvalidJson> = call f58(type Json, text%0)
         if(is_failure(result%1), panic("the text is valid JSON", cause: result%1), unwrap_ok(result%1))
     }
     let name%5: string = or_else({
         let value%4: Json | null = {
-            let value%3: Json | null = call f50(event%2, "user")
-            if(test(value%3 is null), coerce(null to Json | null), call f50(downcast(value%3 to Json), "name"))
+            let value%3: Json | null = call f60(event%2, "user")
+            if(test(value%3 is null), coerce(null to Json | null), call f60(downcast(value%3 to Json), "name"))
         }
-        if(test(value%4 is null), coerce(null to string | null), call f52(downcast(value%4 to Json)))
+        if(test(value%4 is null), coerce(null to string | null), call f62(downcast(value%4 to Json)))
     }, "anonymous")
     let second%7: Json | null = {
-        let value%6: Json | null = call f50(event%2, "tags")
-        if(test(value%6 is null), coerce(null to Json | null), call f51(downcast(value%6 to Json), 1: integer))
+        let value%6: Json | null = call f60(event%2, "tags")
+        if(test(value%6 is null), coerce(null to Json | null), call f61(downcast(value%6 to Json), 1: integer))
     }
     let absent%9: string = or_else({
-        let value%8: Json | null = call f50(event%2, "missing")
-        if(test(value%8 is null), coerce(null to string | null), call f52(downcast(value%8 to Json)))
+        let value%8: Json | null = call f60(event%2, "missing")
+        if(test(value%8 is null), coerce(null to string | null), call f62(downcast(value%8 to Json)))
     }, "no")
     let tags%11: Json[] = or_else({
-        let value%10: Json | null = call f50(event%2, "tags")
-        if(test(value%10 is null), coerce(null to Json[] | null), call f55(downcast(value%10 to Json)))
+        let value%10: Json | null = call f60(event%2, "tags")
+        if(test(value%10 is null), coerce(null to Json[] | null), call f65(downcast(value%10 to Json)))
     }, []: Json[])
     let live%13: boolean = or_else({
-        let value%12: Json | null = call f50(event%2, "live")
-        if(test(value%12 is null), coerce(null to boolean | null), call f54(downcast(value%12 to Json)))
+        let value%12: Json | null = call f60(event%2, "live")
+        if(test(value%12 is null), coerce(null to boolean | null), call f64(downcast(value%12 to Json)))
     }, false)
     let wrong%15: Json[] | null = {
-        let value%14: Json | null = call f50(event%2, "user")
-        if(test(value%14 is null), coerce(null to Json[] | null), call f55(downcast(value%14 to Json)))
+        let value%14: Json | null = call f60(event%2, "user")
+        if(test(value%14 is null), coerce(null to Json[] | null), call f65(downcast(value%14 to Json)))
     }
     return add(add(add(add(add(add(add(add(add(add(name%5, "/"), if(equal(second%7, null), "absent", "there")), "/"), absent%9), "/"), to_text(call f0(tags%11))), "/"), to_text(live%13)), "/"), if(equal(wrong%15, null), "not an array", "an array"))
 }
 
-fn f115 main(): { decoded: string, encoded: string, refused: string, walked: string } {
-    return record { call f113("{\"id\":7,\"lines\":[{\"sku\":\"A-1\",\"quantity\":2}],\"note\":\"hi\",\"extra\":true}"), call f112(Order { 7: integer, coerce(null to string | null), [Line { "A-1", 2: integer }]: Line[] }), call f113("{\"id\":7,\"note\":null}"), call f114("{\"user\":{\"name\":\"Ana\",\"tags\":[\"a\",null]},\"tags\":[\"x\"],\"live\":true}") }
+fn f125 main(): { decoded: string, encoded: string, refused: string, walked: string } {
+    return record { call f123("{\"id\":7,\"lines\":[{\"sku\":\"A-1\",\"quantity\":2}],\"note\":\"hi\",\"extra\":true}"), call f122(Order { 7: integer, coerce(null to string | null), [Line { "A-1", 2: integer }]: Line[] }), call f123("{\"id\":7,\"note\":null}"), call f124("{\"user\":{\"name\":\"Ana\",\"tags\":[\"a\",null]},\"tags\":[\"x\"],\"live\":true}") }
 }

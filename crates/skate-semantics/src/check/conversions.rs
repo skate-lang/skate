@@ -269,6 +269,53 @@ impl Checker<'_> {
         }
     }
 
+    /// `Headers({ 'content-type': 'application/json' })` and
+    /// `Query({ tag: 'new' })`. Both are `native` types, so nothing in
+    /// Skate could write one otherwise -- which a test and, later, an
+    /// HTTP client both need. A record's fields become the entries, one
+    /// value each; repeats go through the message's `addHeader`. A
+    /// `Map<string, string>` is taken as well, for entries that are
+    /// computed. `None` when `decl` is another native type, which
+    /// `construct` then reports as unbuildable.
+    pub(super) fn multi_map(
+        &mut self,
+        node: &SyntaxNode,
+        decl: TypeDeclId,
+        arg: &SyntaxNode,
+        type_name: &str,
+    ) -> Option<Expr> {
+        let file = self.sig.types.decl(decl).file;
+        if !matches!(type_name, "Headers" | "Query")
+            || self.program.info(file).module != "@skate.http"
+        {
+            return None;
+        }
+        let wanted = format!("{type_name}.from");
+        let def = self
+            .analysis
+            .defs
+            .iter()
+            .position(|d| d.name == wanted && matches!(d.kind, DefKind::Associated { .. }))
+            .map(|i| DefId(i as u32))?;
+        let callee = self.functions.get(&def).copied()?;
+        let string = self.sig.types.string;
+        let entries = self.sig.types.intern(TypeKind::Map(string, string));
+        let value = if arg.kind() == OBJECT_EXPR || self.peek_is_record(arg) {
+            self.map_conversion(node, arg, Some(entries))
+        } else {
+            self.check(arg, entries)
+        };
+        let ty = self.sig.types.intern(TypeKind::Named(decl, Vec::new()));
+        Some(self.make(
+            node,
+            ExprKind::Call {
+                callee,
+                args: vec![value],
+            },
+            ty,
+        ))
+    }
+
     /// `Map({ apple: 1.20 })`: string keys from a record's fields.
     fn map_conversion(
         &mut self,

@@ -1,0 +1,12 @@
+// feature: a header value that isn't text is refused where it is written
+// describes: "Web runtime model"
+// expect: error E0304
+
+// Header and query values are text, so a number is refused -- and the
+// diagnostic points at the entry rather than at the whole record.
+import @skate.http [Headers];
+
+export constant main = (): Headers => Headers({
+    'content-type': 'text/html',
+    'content-length': 12,
+});

@@ -8,6 +8,47 @@ import @skate.json [InvalidJson];
 // still a draft. The server answers any other method with 501.
 export type Method = 'GET' | 'HEAD' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'OPTIONS' | 'QUERY';
 
+// A message's header names and values. A name may repeat -- and
+// `set-cookie` must, since it can't be joined with commas -- so `get`
+// gives the first value and `all` gives every one. Names are lowercase
+// and matched without case. Headers are read here and changed through
+// the message they belong to, with `setHeader`, `addHeader` and
+// `removeHeader`, so there is one way to change one.
+export type Headers = native;
+
+// The first value sent under `name`, or `null` when there is none.
+export constant get = (self: Headers, name: string): string | null => native;
+// Every value sent under `name`, in the order they arrived.
+export constant all = (self: Headers, name: string): string[] => native;
+// Whether anything was sent under `name`.
+export constant has = (self: Headers, name: string): boolean => native;
+// Every name, lowercase, in the order it first arrived.
+export constant names = (self: Headers): string[] => native;
+
+// Written from a record, as a `Map` is: `Headers({ 'content-type':
+// 'application/json' })`.
+constant Headers.from = (entries: Map<string, string>): Headers => native;
+
+// A URL's query parameters. A name may repeat (`?tag=a&tag=b`), so `get`
+// gives the first value and `all` gives every one. **A trailing `[]` is
+// stripped from a name**, so `?filter[]=a&filter[]=b` and
+// `?filter=a&filter=b` both give `all('filter')` two values. Names are
+// case-sensitive, unlike header names, which is why this is its own
+// type.
+export type Query = native;
+
+// The first value given for `name`, or `null` when there is none.
+export constant get = (self: Query, name: string): string | null => native;
+// Every value given for `name`, in the order they arrived.
+export constant all = (self: Query, name: string): string[] => native;
+// Whether anything was given for `name`.
+export constant has = (self: Query, name: string): boolean => native;
+// Every name, in the order it first arrived.
+export constant names = (self: Query): string[] => native;
+
+// Written from a record, as a `Map` is: `Query({ tag: 'new' })`.
+constant Query.from = (entries: Map<string, string>): Query => native;
+
 export type Request = {
     method: Method,
     path: string,

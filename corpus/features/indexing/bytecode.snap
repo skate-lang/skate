@@ -2,7 +2,7 @@
 source: crates/skate-conformance/tests/features.rs
 description: "`[ ]` reads and writes on arrays, maps and records, lenient beside the precise `lookup`"
 ---
-fn f112 lenient (src/index.sk8) params=2 captures=0 frame=16
+fn f122 lenient (src/index.sk8) params=2 captures=0 frame=16
     ; r0=items r1=prices r2=entry r3=third r4=entry r5=pear r6=entry r7=apple
     0  LoadInt r8, 2                        ; 12:28
     1  IndexGet r2, r0, r8                  ; 12:22
@@ -44,7 +44,7 @@ fn f112 lenient (src/index.sk8) params=2 captures=0 frame=16
    37  ConcatStr r8, r9, r15                ; 15:12
    38  Return r8
 
-fn f113 precise (src/index.sk8) params=2 captures=0 frame=16
+fn f123 precise (src/index.sk8) params=2 captures=0 frame=16
     ; r0=items r1=prices r2=ninth r3=pear r4=apple r5=out r6=tested r7=tested r8=tested r9=price
     0  LoadInt r10, 9                       ; 21:68
     1  IndexGet r2, r0, r10                 ; 21:55
@@ -87,12 +87,12 @@ fn f113 precise (src/index.sk8) params=2 captures=0 frame=16
    38  Move r10, r5                         ; 34:12
    39  Return r10
 
-fn f114 byKey (src/index.sk8) params=1 captures=0 frame=2
+fn f124 byKey (src/index.sk8) params=1 captures=0 frame=2
     ; r0=settings
     0  GetField r1, r0, .theme, #0          ; 39:50
     1  Return r1
 
-fn f115 written (src/index.sk8) params=0 captures=0 frame=15
+fn f125 written (src/index.sk8) params=0 captures=0 frame=15
     ; r0=items r1=counts r2=entry r3=entry
     0  LoadConst r4, "a"                    ; 46:22
     1  LoadConst r5, "b"                    ; 46:27
@@ -136,7 +136,7 @@ fn f115 written (src/index.sk8) params=0 captures=0 frame=15
    39  ConcatStr r4, r5, r10                ; 50:12
    40  Return r4
 
-fn f116 safe (src/index.sk8) params=1 captures=0 frame=15
+fn f126 safe (src/index.sk8) params=1 captures=0 frame=15
     ; r0=rows r1=value r2=entry r3=value r4=entry
     0  Move r1, r0                          ; 54:54
     1  IsNull r6, r1
@@ -168,7 +168,7 @@ fn f116 safe (src/index.sk8) params=1 captures=0 frame=15
    27  LoadConst r5, "none"                 ; 54:72
    28  Return r5
 
-fn f117 nested (src/index.sk8) params=0 captures=0 frame=44
+fn f127 nested (src/index.sk8) params=0 captures=0 frame=44
     ; r0=teams r1=before r2=entry r3=value r4=entry r5=value r6=value r7=entry r8=entry r9=value r10=value r11=entry
     0  LoadConst r13, "red"                 ; 63:35
     1  LoadConst r15, "Ada"                 ; 63:52
@@ -270,7 +270,7 @@ fn f117 nested (src/index.sk8) params=0 captures=0 frame=44
    97  ConcatStr r12, r13, r34              ; 67:12
    98  Return r12
 
-fn f118 main (src/index.sk8) params=0 captures=0 frame=29
+fn f128 main (src/index.sk8) params=0 captures=0 frame=29
     ; r0=prices
     0  LoadConst r2, 1.20d                  ; 78:36
     1  MakeRecord r1, { apple: decimal }, r2 ; 78:27
@@ -279,34 +279,34 @@ fn f118 main (src/index.sk8) params=0 captures=0 frame=29
     4  LoadConst r9, "dark"                 ; 82:40
     5  LoadConst r10, "en"                  ; 82:56
     6  MakeRecord r8, Settings, r9          ; 82:31
-    7  Call r8, f114 byKey                  ; 82:16
+    7  Call r8, f124 byKey                  ; 82:16
     8  Move r2, r8
     9  LoadConst r13, "a"                   ; 80:27
    10  LoadConst r14, "b"                   ; 80:32
    11  MakeArray r11, r13, 2                ; 80:26
    12  Copy r12, r0                         ; 80:38
-   13  Call r11, f112 lenient               ; 80:18
+   13  Call r11, f122 lenient               ; 80:18
    14  Move r3, r11
-   15  Call r15, f117 nested                ; 85:17
+   15  Call r15, f127 nested                ; 85:17
    16  Move r4, r15
    17  LoadConst r18, "a"                   ; 81:27
    18  MakeArray r16, r18, 1                ; 81:26
    19  Move r17, r0                         ; 81:33
-   20  Call r16, f113 precise               ; 81:18
+   20  Call r16, f123 precise               ; 81:18
    21  Move r5, r16
    22  LoadConst r23, "x"                   ; 84:24
    23  LoadConst r24, "y"                   ; 84:29
    24  MakeArray r22, r23, 2                ; 84:23
    25  MakeArray r21, r22, 1                ; 84:22
-   26  Call r21, f116 safe                  ; 84:17
+   26  Call r21, f126 safe                  ; 84:17
    27  Move r20, r21
    28  LoadConst r25, "/"                   ; 84:15
    29  ConcatStr r19, r20, r25
    30  LoadNull r27                         ; 84:43
-   31  Call r27, f116 safe                  ; 84:38
+   31  Call r27, f126 safe                  ; 84:38
    32  Move r26, r27
    33  ConcatStr r6, r19, r26               ; 84:15
-   34  Call r28, f115 written               ; 83:18
+   34  Call r28, f125 written               ; 83:18
    35  Move r7, r28
    36  MakeRecord r1, { byKey: string, lenient: string, nested: string, precise: string, safe: string, written: string }, r2 ; 79:12
    37  Return r1

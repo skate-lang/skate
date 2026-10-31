@@ -1,0 +1,16 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a header value that isn't text is refused where it is written"
+---
+error[E0304]: expected `string`, found `integer`
+   ╭▸ src/index.sk8:9:47
+   │
+ 9 │   export constant main = (): Headers => Headers({
+   │ ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+10 │ ┃     'content-type': 'text/html',
+11 │ ┃     'content-length': 12,
+12 │ ┃ });
+   │ ┗━┛ this is `integer`
+   │
+   ├ note: Skate never converts values implicitly: a value is used where its type fits.
+   ╰ help: put it in a template: `` `{value}` ``

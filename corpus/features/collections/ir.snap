@@ -2,92 +2,92 @@
 source: crates/skate-conformance/tests/features.rs
 description: "arrays, maps and sets: transforming, searching, growing, shrinking and sorting"
 ---
-fn f112 shown(numbers%0: integer[]): string {
-    return call f12(call f1(numbers%0, coerce(closure f122 [] to (item: integer) => string)), ",")
+fn f122 shown(numbers%0: integer[]): string {
+    return call f12(call f1(numbers%0, coerce(closure f132 [] to (item: integer) => string)), ",")
 }
 
-fn f113 transformed(numbers%0: integer[]): string {
-    let doubled%1: integer[] = call f1(numbers%0, coerce(closure f123 [] to (item: integer) => integer))
-    let evens%2: integer[] = call f2(numbers%0, coerce(closure f124 [] to (item: integer) => boolean))
-    let total%3: integer = call f3(doubled%1, coerce(closure f125 [] to (total: integer, item: integer) => integer), 0: integer)
-    return add(add(add(add(call f112(doubled%1), "/"), call f112(evens%2)), "/"), to_text(total%3))
+fn f123 transformed(numbers%0: integer[]): string {
+    let doubled%1: integer[] = call f1(numbers%0, coerce(closure f133 [] to (item: integer) => integer))
+    let evens%2: integer[] = call f2(numbers%0, coerce(closure f134 [] to (item: integer) => boolean))
+    let total%3: integer = call f3(doubled%1, coerce(closure f135 [] to (total: integer, item: integer) => integer), 0: integer)
+    return add(add(add(add(call f122(doubled%1), "/"), call f122(evens%2)), "/"), to_text(total%3))
 }
 
-fn f114 searched(numbers%0: integer[]): string {
-    let big%1: integer = or_else(call f4(numbers%0, coerce(closure f126 [] to (item: integer) => boolean)), 0: integer)
+fn f124 searched(numbers%0: integer[]): string {
+    let big%1: integer = or_else(call f4(numbers%0, coerce(closure f136 [] to (item: integer) => boolean)), 0: integer)
     let at%2: integer | null = call f6(numbers%0, 2: integer)
     let missing%3: integer | null = call f6(numbers%0, 99: integer)
     return add(add(add(add(add(add(to_text(big%1), "/"), to_text(or_else(at%2, -1: integer))), "/"), if(equal(missing%3, null), "null", "found")), "/"), to_text(call f8(numbers%0, 3: integer)))
 }
 
-fn f115 grown(): string {
+fn f125 grown(): string {
     let mutable items%0: integer[] = [1: integer, 2: integer]: integer[]
     call_mutating f14(items%0, 3: integer) into items%0
-    let all%1: string = call f112(items%0)
+    let all%1: string = call f122(items%0)
     let last%2: integer = or_else(call_mutating f15(items%0) into items%0, 0: integer)
-    return add(add(add(add(all%1, "/"), to_text(last%2)), "/"), call f112(call f13(items%0, 0: integer, 2: integer)))
+    return add(add(add(add(all%1, "/"), to_text(last%2)), "/"), call f122(call f13(items%0, 0: integer, 2: integer)))
 }
 
-fn f116 sorted(): string {
+fn f126 sorted(): string {
     let mutable names%0: string[] = ["cy", "ada", "bo"]: string[]
     {
         let arg0%1: string[] = names%0
-        let arg1%2: ((a: string, b: string) => 'less' | 'equal' | 'greater') | null = call f127(arg0%1)
+        let arg1%2: ((a: string, b: string) => 'less' | 'equal' | 'greater') | null = call f137(arg0%1)
         call_mutating f19(arg0%1, arg1%2) into names%0
     }
     let mutable products%3: Product[] = [Product { "a", 2: integer }, Product { "b", 9: integer }, Product { "c", 1: integer }]: Product[]
-    call_mutating f19(products%3, coerce(closure f128 [] to ((a: Product, b: Product) => 'less' | 'equal' | 'greater') | null)) into products%3
-    return add(add(call f12(names%0, ","), "/"), call f12(call f1(products%3, coerce(closure f129 [] to (item: Product) => string)), ","))
+    call_mutating f19(products%3, coerce(closure f138 [] to ((a: Product, b: Product) => 'less' | 'equal' | 'greater') | null)) into products%3
+    return add(add(call f12(names%0, ","), "/"), call f12(call f1(products%3, coerce(closure f139 [] to (item: Product) => string)), ","))
 }
 
-fn f117 maps(): string {
+fn f127 maps(): string {
     let mutable prices%0: Map<string, decimal> = map_from_record(record { 1.50: decimal })
     prices%0["cake"] = 2.25: decimal
-    call_mutating f60(prices%0, "tea", 1.75: decimal) into prices%0
+    call_mutating f70(prices%0, "tea", 1.75: decimal) into prices%0
     let mutable numbered%1: Map<integer, string> = map_from_record(record {  })
-    call_mutating f60(numbered%1, 1: integer, "one") into numbered%1
-    return add(add(add(add(add(add(to_text(call f58(prices%0)), "/"), to_text(or_else({
+    call_mutating f70(numbered%1, 1: integer, "one") into numbered%1
+    return add(add(add(add(add(add(to_text(call f68(prices%0)), "/"), to_text(or_else({
         let entry%2: Result<decimal, MissingKey> = get(prices%0, "tea")
         if(is_failure(entry%2), coerce(null to decimal | null), coerce(unwrap_ok(entry%2) to decimal | null))
-    }, 0.00: decimal))), "/"), to_text(call f59(prices%0, "cake"))), "/"), to_text(call f59(numbered%1, 3: integer)))
+    }, 0.00: decimal))), "/"), to_text(call f69(prices%0, "cake"))), "/"), to_text(call f69(numbered%1, 3: integer)))
 }
 
-fn f118 sets(): string {
+fn f128 sets(): string {
     let tags%0: Set<string> = set_from(["b", "a", "b", "c"]: string[])
     let mutable none%1: Set<string> = set_from([]: string[])
-    call_mutating f73(none%1, "a") into none%1
+    call_mutating f83(none%1, "a") into none%1
     let entries%2: Set<{ key: string, value: decimal }> = set_from(map_entries(map_from_record(record { 1.50: decimal }), type { key: string, value: decimal }))
-    return add(add(add(add(add(add(add(add(to_text(call f71(tags%0)), "/"), to_text(call f72(tags%0, "a"))), "/"), to_text(call f71(call f75(tags%0, set_from(["d"]: string[]))))), "/"), to_text(call f71(none%1))), "/"), to_text(call f72(entries%2, record { "tea", 1.50: decimal })))
+    return add(add(add(add(add(add(add(add(to_text(call f81(tags%0)), "/"), to_text(call f82(tags%0, "a"))), "/"), to_text(call f81(call f85(tags%0, set_from(["d"]: string[]))))), "/"), to_text(call f81(none%1))), "/"), to_text(call f82(entries%2, record { "tea", 1.50: decimal })))
 }
 
-fn f119 main(): { grown: string, maps: string, searched: string, sets: string, sorted: string, transformed: string } {
-    return record { call f115(), call f117(), call f114([1: integer, 2: integer, 3: integer, 4: integer]: integer[]), call f118(), call f116(), call f113([1: integer, 2: integer, 3: integer]: integer[]) }
+fn f129 main(): { grown: string, maps: string, searched: string, sets: string, sorted: string, transformed: string } {
+    return record { call f125(), call f127(), call f124([1: integer, 2: integer, 3: integer, 4: integer]: integer[]), call f128(), call f126(), call f123([1: integer, 2: integer, 3: integer]: integer[]) }
 }
 
-fn f122 shown#1(number%0: integer): string {
+fn f132 shown#1(number%0: integer): string {
     return to_text(number%0)
 }
 
-fn f123 transformed#1(number%0: integer): integer {
+fn f133 transformed#1(number%0: integer): integer {
     return multiply(number%0, 2: integer)
 }
 
-fn f124 transformed#2(number%0: integer): boolean {
+fn f134 transformed#2(number%0: integer): boolean {
     return equal(remainder(number%0, 2: integer), 0: integer)
 }
 
-fn f125 transformed#3(sum%0: integer, number%1: integer): integer {
+fn f135 transformed#3(sum%0: integer, number%1: integer): integer {
     return add(sum%0, number%1)
 }
 
-fn f126 searched#1(number%0: integer): boolean {
+fn f136 searched#1(number%0: integer): boolean {
     return greater(number%0, 3: integer)
 }
 
-fn f128 sorted#1(a%0: Product, b%1: Product): 'less' | 'equal' | 'greater' {
-    return call f68(b%1.price#1, a%0.price#1)
+fn f138 sorted#1(a%0: Product, b%1: Product): 'less' | 'equal' | 'greater' {
+    return call f78(b%1.price#1, a%0.price#1)
 }
 
-fn f129 sorted#2(product%0: Product): string {
+fn f139 sorted#2(product%0: Product): string {
     return to_text(product%0.price#1)
 }

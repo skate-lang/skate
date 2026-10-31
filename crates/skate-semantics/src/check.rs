@@ -4531,6 +4531,14 @@ impl Checker<'_> {
             return self.check(arg, ty);
         };
         if self.sig.types.decl(decl).native {
+            // `Headers({ … })` and `Query({ … })` are conversions the
+            // compiler knows, as `Map(record)` is: a native multi-map
+            // would otherwise be unwritable from Skate, which a test
+            // and an HTTP client both need. The record's fields become
+            // the entries.
+            if let Some(converted) = self.multi_map(node, decl, arg, &type_name) {
+                return converted;
+            }
             let _ = self.infer(arg);
             self.analysis.diagnostics.push(errors::native_construction(
                 file,
@@ -4929,7 +4937,7 @@ fn operator_token(node: &SyntaxNode) -> Option<SyntaxToken> {
 }
 
 /// An object literal field's name, and the range of its key.
-fn object_key(field: &SyntaxNode) -> Option<(String, Range<usize>)> {
+pub(crate) fn object_key(field: &SyntaxNode) -> Option<(String, Range<usize>)> {
     let key = field
         .children()
         .find(|c| matches!(c.kind(), NAME_REF | LITERAL))?;

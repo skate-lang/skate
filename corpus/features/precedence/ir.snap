@@ -2,26 +2,26 @@
 source: crates/skate-conformance/tests/features.rs
 description: "how the operators bind: arithmetic, `&&` before `||`, chained `??`, the ternary and prefixes"
 ---
-fn f112 arithmetic(money%0: Money): string {
+fn f122 arithmetic(money%0: Money): string {
     return add(add(add(add(to_text(add(2: integer, multiply(3: integer, 4: integer))), "/"), to_text(multiply(add(2: integer, 3: integer), 4: integer))), "/"), to_text(negate(money%0.cents#0)))
 }
 
-fn f113 logic(a%0: boolean, b%1: boolean, c%2: boolean): string {
+fn f123 logic(a%0: boolean, b%1: boolean, c%2: boolean): string {
     return add(add(add(add(to_text(or(a%0, and(b%1, c%2))), "/"), to_text(and(or(a%0, b%1), c%2))), "/"), to_text(or(equal(a%0, false), c%2)))
 }
 
-fn f114 chained(first%0: string | null, second%1: string | null): string {
+fn f124 chained(first%0: string | null, second%1: string | null): string {
     return or_else(first%0, or_else(second%1, "none"))
 }
 
-fn f115 parenthesised(count%0: integer | null): string {
+fn f125 parenthesised(count%0: integer | null): string {
     return add(add(to_text(greater(or_else(count%0, 0: integer), 5: integer)), "/"), to_text(and(greater(or_else(count%0, 0: integer), 5: integer), equal(count%0, null))))
 }
 
-fn f116 ternary(count%0: integer): string {
+fn f126 ternary(count%0: integer): string {
     return if(greater(count%0, 0: integer), "some", "none")
 }
 
-fn f117 main(): { arithmetic: string, chained: string, logic: string, parenthesised: string, ternary: string } {
-    return record { call f112(Money { 7: integer }), add(add(add(add(call f114(coerce("first" to string | null), coerce(null to string | null)), "/"), call f114(coerce(null to string | null), coerce("second" to string | null))), "/"), call f114(coerce(null to string | null), coerce(null to string | null))), call f113(true, false, false), call f115(coerce(9: integer to integer | null)), add(add(call f116(1: integer), "/"), call f116(0: integer)) }
+fn f127 main(): { arithmetic: string, chained: string, logic: string, parenthesised: string, ternary: string } {
+    return record { call f122(Money { 7: integer }), add(add(add(add(call f124(coerce("first" to string | null), coerce(null to string | null)), "/"), call f124(coerce(null to string | null), coerce("second" to string | null))), "/"), call f124(coerce(null to string | null), coerce(null to string | null))), call f123(true, false, false), call f125(coerce(9: integer to integer | null)), add(add(call f126(1: integer), "/"), call f126(0: integer)) }
 }

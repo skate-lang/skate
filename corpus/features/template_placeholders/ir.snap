@@ -2,11 +2,11 @@
 source: crates/skate-conformance/tests/features.rs
 description: "open placeholders in a text template, filled later with `render` and `fill`"
 ---
-fn f112 letter(): Text<{ day: string, name: string }> {
+fn f122 letter(): Text<{ day: string, name: string }> {
     return coerce(template("Dear ", $name, ", see you on ", $day, ".") to Text<{ day: string, name: string }>)
 }
 
-fn f113 greet(who%0: string): string {
+fn f123 greet(who%0: string): string {
     let template%1: Text<{ name: string }> = coerce(template("hello ", $name) to Text<{ name: string }>)
     return {
         let values%2: { name: string } = record { who%0 }
@@ -14,7 +14,7 @@ fn f113 greet(who%0: string): string {
     }
 }
 
-fn f114 mixed(count%0: integer): string {
+fn f124 mixed(count%0: integer): string {
     let template%1: Text<{ name: { @toString } }> = template(to_text(count%0), " left for ", $name)
     return {
         let values%2: { name: string } = record { "Ada" }
@@ -22,7 +22,7 @@ fn f114 mixed(count%0: integer): string {
     }
 }
 
-fn f115 counted(): string {
+fn f125 counted(): string {
     let template%0: Text<{ count: integer }> = coerce(template($count, " items") to Text<{ count: integer }>)
     return {
         let values%1: { count: integer } = record { 3: integer }
@@ -30,17 +30,17 @@ fn f115 counted(): string {
     }
 }
 
-fn f116 partly(): string {
+fn f126 partly(): string {
     return {
         let values%1: { day: string } = record { "Friday" }
         render({
             let values%0: { name: string } = record { "Ada" }
-            render(call f112(), name: values%0.name#0)
+            render(call f122(), name: values%0.name#0)
         }, day: values%1.day#0)
     }
 }
 
-fn f117 joined(): string {
+fn f127 joined(): string {
     let both%0: Text<{ first: { @toString }, second: { @toString } }> = template(template($first, " and "), template($second))
     return {
         let values%1: { first: string, second: string } = record { "one", "two" }
@@ -48,10 +48,10 @@ fn f117 joined(): string {
     }
 }
 
-fn f118 plain(text%0: string): string {
+fn f128 plain(text%0: string): string {
     return text%0
 }
 
-fn f119 main(): { counted: string, joined: string, mixed: string, partly: string, plain: string, simple: string } {
-    return record { call f115(), call f117(), call f114(2: integer), call f116(), call f118("here"), call f113("Bo") }
+fn f129 main(): { counted: string, joined: string, mixed: string, partly: string, plain: string, simple: string } {
+    return record { call f125(), call f127(), call f124(2: integer), call f126(), call f128("here"), call f123("Bo") }
 }

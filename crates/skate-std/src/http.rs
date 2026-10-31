@@ -14,6 +14,16 @@ pub const METHODS: &[&str] = &[
 ];
 
 pub(crate) const NATIVES: Natives = &[
+    ("@skate.http.Headers.get", headers_get),
+    ("@skate.http.Headers.all", headers_all),
+    ("@skate.http.Headers.has", headers_has),
+    ("@skate.http.Headers.names", headers_names),
+    ("@skate.http.Headers.from", headers_from),
+    ("@skate.http.Query.get", query_get),
+    ("@skate.http.Query.all", query_all),
+    ("@skate.http.Query.has", query_has),
+    ("@skate.http.Query.names", query_names),
+    ("@skate.http.Query.from", query_from),
     ("@skate.http.Response.html", response_html),
     ("@skate.http.Response.json", response_json),
     ("@skate.http.Response.status", response_status),
@@ -27,6 +37,139 @@ pub(crate) const NATIVES: Natives = &[
     ("@skate.test.mockOutput", mock_output),
     ("@skate.test.sentResponse", sent_response),
 ];
+
+/// `Headers` and `Query` are multi-maps: a name may repeat, and the
+/// order values arrived in is the order they are given back. Both are
+/// `native` types in Skate, so the representation here is private: a
+/// `Map` from the name to the array of its values. The two differ only
+/// in how a name is read -- header names fold to lowercase, query names
+/// are taken as they are, less a trailing `[]`.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Fields {
+    Headers,
+    Query,
+}
+
+impl Fields {
+    /// The name as it is stored and looked up.
+    fn name(self, name: &str) -> String {
+        match self {
+            // RFC 9110: header names are case-insensitive.
+            Fields::Headers => name.to_ascii_lowercase(),
+            // `?filter[]=a` and `?filter=a` are the same name, so the
+            // client's syntax never reaches the handler's key. Nested
+            // `filter[x]` stays literal.
+            Fields::Query => name.strip_suffix("[]").unwrap_or(name).to_string(),
+        }
+    }
+}
+
+/// A multi-map value from name/value pairs, in order.
+pub(crate) fn fields(pairs: impl IntoIterator<Item = (String, String)>, kind: Fields) -> Value {
+    let mut by_name: IndexMap<Key, Value> = IndexMap::new();
+    for (name, value) in pairs {
+        let key = Key(Value::str(kind.name(&name)));
+        match by_name.get_mut(&key) {
+            Some(Value::Array(values)) => {
+                skate_vm::heap::edit(values).push(Value::str(value));
+            }
+            _ => {
+                by_name.insert(key, Value::array(vec![Value::str(value)]));
+            }
+        }
+    }
+    Value::map(by_name)
+}
+
+/// The values stored under the name a native was given.
+fn under(vm: &Vm<'_>, args: Args, kind: Fields) -> Vec<String> {
+    let name = kind.name(vm.arg(args, 1).as_str());
+    let Value::Map(by_name) = vm.arg(args, 0) else {
+        return Vec::new();
+    };
+    match by_name.get(&Key(Value::str(name))) {
+        Some(Value::Array(values)) => values.iter().map(|v| v.as_str().to_string()).collect(),
+        _ => Vec::new(),
+    }
+}
+
+fn first(vm: &mut Vm<'_>, args: Args, kind: Fields) -> Result<Value, Trap> {
+    Ok(match under(vm, args, kind).first() {
+        Some(value) => Value::str(value.as_str()),
+        None => Value::Null,
+    })
+}
+
+fn every(vm: &mut Vm<'_>, args: Args, kind: Fields) -> Result<Value, Trap> {
+    let values = under(vm, args, kind);
+    Ok(Value::array(values.iter().map(Value::str).collect()))
+}
+
+fn present(vm: &mut Vm<'_>, args: Args, kind: Fields) -> Result<Value, Trap> {
+    Ok(Value::Bool(!under(vm, args, kind).is_empty()))
+}
+
+fn each_name(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let Value::Map(by_name) = vm.arg(args, 0) else {
+        return Err(wrong("read the names of something that isn't a multi-map"));
+    };
+    Ok(Value::array(
+        by_name.keys().map(|key| key.0.clone()).collect(),
+    ))
+}
+
+/// `Headers({ … })` and `Query({ … })`: one value per name, the record's
+/// fields having become a `Map` on the way in.
+fn from_map(vm: &mut Vm<'_>, args: Args, kind: Fields) -> Result<Value, Trap> {
+    let Value::Map(entries) = vm.arg(args, 0) else {
+        return Err(wrong("built a multi-map from something that isn't a map"));
+    };
+    let pairs: Vec<(String, String)> = entries
+        .iter()
+        .map(|(name, value)| (name.0.as_str().to_string(), value.as_str().to_string()))
+        .collect();
+    Ok(fields(pairs, kind))
+}
+
+fn headers_get(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    first(vm, args, Fields::Headers)
+}
+
+fn headers_all(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    every(vm, args, Fields::Headers)
+}
+
+fn headers_has(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    present(vm, args, Fields::Headers)
+}
+
+fn headers_names(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    each_name(vm, args)
+}
+
+fn headers_from(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    from_map(vm, args, Fields::Headers)
+}
+
+fn query_get(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    first(vm, args, Fields::Query)
+}
+
+fn query_all(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    every(vm, args, Fields::Query)
+}
+
+fn query_has(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    present(vm, args, Fields::Query)
+}
+
+fn query_names(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    each_name(vm, args)
+}
+
+fn query_from(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    from_map(vm, args, Fields::Query)
+}
 
 /// A response `main` sent.
 #[derive(Debug, Clone, PartialEq, Eq)]
