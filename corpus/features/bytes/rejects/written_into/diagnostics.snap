@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "bytes are read by key and never written: `data[i] = b` is refused"
+---
+error[E0332]: `bytes` can't be written to with `x[key] = …`
+   ╭▸ src/index.sk8:11:5
+   │
+11 │     copy[0] = 255;
+   │     ━━━━━━━ this is `bytes`
+   │
+   ├ note: `bytes` is a value, not a buffer: it never changes in place, which is what lets one body be read by any number of callers without copying it.
+   ╰ help: build new bytes instead, with `slice` and `+`: `data.slice(0, at) + replacement + data.slice(at + 1)`

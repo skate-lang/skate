@@ -1,0 +1,61 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "bytes in a hole are refused, naming the two encodings that can't fail"
+---
+SOURCE_FILE@0..391
+  COMMENT@0..81 "// feature: bytes in a hole are refused, naming the two encodings that can't fail"
+  WHITESPACE@81..82 "\n"
+  COMMENT@82..130 "// describes: \"Templates and embedded languages\""
+  WHITESPACE@130..131 "\n"
+  COMMENT@131..153 "// expect: error E0600"
+  WHITESPACE@153..155 "\n\n"
+  BINDING_DECL@155..390
+    COMMENT@155..221 "// Bytes aren't text, and the reading that would make them text is"
+    WHITESPACE@221..222 "\n"
+    COMMENT@222..292 "// UTF-8, which can fail. So a hole names the two encodings that can't"
+    WHITESPACE@292..293 "\n"
+    COMMENT@293..332 "// fail beside the conversion that can."
+    WHITESPACE@332..333 "\n"
+    EXPORT_KW@333..339 "export"
+    WHITESPACE@339..340 " "
+    CONSTANT_KW@340..348 "constant"
+    WHITESPACE@348..349 " "
+    IDENT_PAT@349..353
+      NAME@349..353
+        IDENT@349..353 "main"
+    WHITESPACE@353..354 " "
+    EQ@354..355 "="
+    WHITESPACE@355..356 " "
+    LAMBDA_EXPR@356..389
+      PARAM_LIST@356..369
+        L_PAREN@356..357 "("
+        PARAM@357..368
+          IDENT_PAT@357..361
+            NAME@357..361
+              IDENT@357..361 "data"
+          TYPE_ANNOTATION@361..368
+            COLON@361..362 ":"
+            WHITESPACE@362..363 " "
+            PATH_TYPE@363..368
+              NAME_REF@363..368
+                IDENT@363..368 "bytes"
+        R_PAREN@368..369 ")"
+      RET_TYPE@369..377
+        COLON@369..370 ":"
+        WHITESPACE@370..371 " "
+        PATH_TYPE@371..377
+          NAME_REF@371..377
+            IDENT@371..377 "string"
+      WHITESPACE@377..378 " "
+      FAT_ARROW@378..380 "=>"
+      WHITESPACE@380..381 " "
+      TEMPLATE_LITERAL@381..389
+        TEMPLATE_START@381..382 "`"
+        TEMPLATE_HOLE@382..388
+          HOLE_START@382..383 "{"
+          NAME_REF@383..387
+            IDENT@383..387 "data"
+          HOLE_END@387..388 "}"
+        TEMPLATE_END@388..389 "`"
+    SEMICOLON@389..390 ";"
+  WHITESPACE@390..391 "\n"

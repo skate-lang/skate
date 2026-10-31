@@ -75,6 +75,13 @@ impl Checker<'_> {
                 error: self.hooks.missing_key.unwrap_or(error),
                 hook: None,
             }),
+            // `bytes` is indexed like an array of `u8`.
+            TypeKind::Bytes => Some(Access {
+                key: self.sig.types.integer,
+                value: self.sig.types.intern(TypeKind::Int(IntKind::U8)),
+                error: self.hooks.index_out_of_range.unwrap_or(error),
+                hook: None,
+            }),
             TypeKind::Named(..) => {
                 let hook = self.own_hook("@get", ty)?;
                 let TypeKind::Result(value, error) = *self.sig.types.kind(hook.ret) else {
@@ -499,6 +506,15 @@ impl Checker<'_> {
             let current = (op.is_some()).then(|| self.infer(target));
             let lowered = self.assigned_value(stmt, value, op, current, ty);
             out.push(Stmt::Assign(place, lowered));
+            return;
+        }
+        // `bytes` is read by key and never written: it has `@get`'s
+        // behaviour without `@set`'s.
+        if matches!(self.sig.types.kind(base_ty), TypeKind::Bytes) {
+            let _ = self.infer(&key);
+            let _ = self.infer(value);
+            self.not_indexable(target, base_ty, "[ ] =");
+            self.poison();
             return;
         }
         let Some(access) = self.access(base_ty) else {

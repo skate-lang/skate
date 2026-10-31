@@ -1,8 +1,8 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "`bytes`, an immutable sequence of bytes beside `string`, and the conversions both ways"
+description: "`bytes`, an immutable sequence of bytes beside `string`: the conversions both ways, counting, indexing, slicing and joining"
 ---
-fn f105 counted (src/index.sk8) params=1 captures=0 frame=4
+fn f112 counted (src/index.sk8) params=1 captures=0 frame=4
     ; r0=text
     0  Move r3, r0                          ; 10:53
     1  CallNative r3, native bytes_from_text, 1 ; 10:47
@@ -11,7 +11,7 @@ fn f105 counted (src/index.sk8) params=1 captures=0 frame=4
     4  Move r1, r2
     5  Return r1
 
-fn f106 readable (src/index.sk8) params=1 captures=0 frame=8
+fn f113 readable (src/index.sk8) params=1 captures=0 frame=8
     ; r0=data r1=result
     0  Move r4, r0                          ; 15:81
     1  CallNative r4, native text_from_bytes, 1 ; 15:74
@@ -26,32 +26,116 @@ fn f106 readable (src/index.sk8) params=1 captures=0 frame=8
    10  MakeOk r2, r3                        ; 15:67
    11  Return r2
 
-fn f107 main (src/index.sk8) params=0 captures=0 frame=17
-    ; r0=written r1=data r2=result
-    0  LoadConst r0, "hi café"             ; 18:24
-    1  Copy r3, r0                          ; 19:27
-    2  CallNative r3, native bytes_from_text, 1 ; 19:21
-    3  Move r1, r3
-    4  Copy r9, r1                          ; 23:19
-    5  Call r9, f20 length
-    6  Move r8, r9
-    7  Copy r11, r0                         ; 23:34
-    8  Call r11, f83 byteLength
-    9  Move r10, r11
-   10  Eq r7, r8, r10                       ; 23:19
-   11  ToText r4, r7, s64                   ; 23:17
-   12  Move r13, r0                         ; 21:27
-   13  Call r13, f105 counted               ; 21:19
-   14  Move r12, r13
-   15  ToText r5, r12, s64                  ; 21:17
-   16  Move r14, r1                         ; 22:24
-   17  Call r14, f106 readable              ; 22:15
-   18  Move r2, r14
-   19  IsFailure r15, r2
-   20  JumpIfFalse r15, -> 24
-   21  LoadConst r16, "text that came from a string is UTF-8" ; 22:39
-   22  PanicWithCause r16, r2               ; 22:33
-   23  Jump -> 25                           ; 22:15
-   24  UnwrapOk r6, r2
-   25  MakeRecord r3, { agrees: string, length: string, text: string }, r4 ; 20:12
-   26  Return r3
+fn f114 byteAt (src/index.sk8) params=2 captures=0 frame=13
+    ; r0=data r1=index r2=matched r3=error r4=byte
+    0  IndexGet r2, r0, r1                  ; 20:67
+    1  IsFailure r7, r2                     ; 20:60
+    2  LoadBool r6, false
+    3  JumpIfFalse r7, -> 6
+    4  UnwrapFailure r8, r2
+    5  IsTag r6, r8, IndexOutOfRange
+    6  JumpIfFalse r6, -> 12
+    7  UnwrapFailure r3, r2
+    8  Move r9, r3                          ; 21:31
+    9  Call r9, f29 message
+   10  Move r5, r9
+   11  Jump -> 22                           ; 20:60
+   12  IsFailure r11, r2
+   13  LoadBool r10, false
+   14  JumpIfTrue r11, -> 17
+   15  UnwrapOk r12, r2
+   16  IsKind r10, r12, int
+   17  JumpIfFalse r10, -> 21
+   18  UnwrapOk r4, r2
+   19  ToText r5, r4, u8                    ; 22:17
+   20  Jump -> 22                           ; 20:60
+   21  Unreachable
+   22  Return r5
+
+fn f115 main (src/index.sk8) params=0 captures=0 frame=57
+    ; r0=written r1=data r2=result r3=entry r4=arg0 r5=arg1 r6=arg2 r7=result r8=result
+    0  LoadConst r0, "hi café"             ; 37:24
+    1  Copy r9, r0                          ; 38:27
+    2  CallNative r9, native bytes_from_text, 1 ; 38:21
+    3  Move r1, r9
+    4  Copy r22, r1                         ; 42:19
+    5  Call r22, f20 length
+    6  Move r21, r22
+    7  Copy r24, r0                         ; 42:34
+    8  Call r24, f90 byteLength
+    9  Move r23, r24
+   10  Eq r20, r21, r23                     ; 42:19
+   11  ToText r10, r20, s64                 ; 42:17
+   12  Copy r25, r1                         ; 43:23
+   13  LoadInt r26, 0                       ; 43:29
+   14  Call r25, f114 byteAt                ; 43:16
+   15  Move r11, r25
+   16  Copy r27, r1                         ; 44:23
+   17  LoadInt r28, 1                       ; 44:29
+   18  Call r27, f114 byteAt                ; 44:16
+   19  Move r12, r27
+   20  LoadConst r31, "!"                   ; 50:39
+   21  CallNative r31, native bytes_from_text, 1 ; 50:33
+   22  Move r30, r31
+   23  ConcatBytes r29, r1, r30             ; 50:26
+   24  Call r29, f113 readable              ; 50:17
+   25  Move r8, r29
+   26  IsFailure r32, r8
+   27  JumpIfFalse r32, -> 31
+   28  LoadConst r33, "still UTF-8"         ; 50:54
+   29  PanicWithCause r33, r8               ; 50:48
+   30  Jump -> 32                           ; 50:17
+   31  UnwrapOk r13, r8
+   32  Copy r35, r0                         ; 40:27
+   33  Call r35, f112 counted               ; 40:19
+   34  Move r34, r35
+   35  ToText r14, r34, s64                 ; 40:17
+   36  Copy r36, r1                         ; 45:25
+   37  LoadInt r37, 99                      ; 45:31
+   38  Call r36, f114 byteAt                ; 45:18
+   39  Move r15, r36
+   40  LoadInt r40, 99                      ; 46:22
+   41  IndexGet r3, r1, r40                 ; 46:17
+   42  IsFailure r41, r3
+   43  JumpIfFalse r41, -> 46
+   44  LoadNull r39
+   45  Jump -> 47
+   46  UnwrapOk r39, r3
+   47  LoadNull r42                         ; 46:29
+   48  Eq r38, r39, r42                     ; 46:17
+   49  ToText r16, r38, s64                 ; 46:15
+   50  Move r45, r0                         ; 51:31
+   51  CallNative r45, native bytes_from_text, 1 ; 51:25
+   52  Move r44, r45
+   53  Eq r43, r1, r44                      ; 51:17
+   54  ToText r17, r43, s64                 ; 51:15
+   55  Copy r4, r1                          ; 49:26
+   56  LoadInt r5, 3                        ; 49:37
+   57  Copy r47, r4                         ; 49:26
+   58  Copy r48, r5                         ; 49:37
+   59  Call r47, f118 slice#default.end     ; 49:26
+   60  Move r6, r47
+   61  Move r49, r4
+   62  Move r50, r5                         ; 49:37
+   63  Move r51, r6                         ; 49:26
+   64  Call r49, f21 slice
+   65  Move r46, r49
+   66  Call r46, f113 readable              ; 49:17
+   67  Move r7, r46
+   68  IsFailure r52, r7
+   69  JumpIfFalse r52, -> 73
+   70  LoadConst r53, "a whole character"   ; 49:50
+   71  PanicWithCause r53, r7               ; 49:44
+   72  Jump -> 74                           ; 49:17
+   73  UnwrapOk r18, r7
+   74  Move r54, r1                         ; 41:24
+   75  Call r54, f113 readable              ; 41:15
+   76  Move r2, r54
+   77  IsFailure r55, r2
+   78  JumpIfFalse r55, -> 82
+   79  LoadConst r56, "text that came from a string is UTF-8" ; 41:39
+   80  PanicWithCause r56, r2               ; 41:33
+   81  Jump -> 83                           ; 41:15
+   82  UnwrapOk r19, r2
+   83  MakeRecord r9, { agrees: string, first: string, found: string, joined: string, length: string, missing: string, past: string, same: string, sliced: string, text: string }, r10 ; 39:12
+   84  Return r9

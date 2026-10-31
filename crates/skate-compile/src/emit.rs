@@ -156,6 +156,7 @@ enum Num {
     Dec,
     Width(Width),
     Str,
+    Bytes,
     Other,
 }
 
@@ -973,6 +974,7 @@ impl Emitter<'_, '_> {
             TypeKind::Decimal => Num::Dec,
             TypeKind::Literal(Lit::Int { .. }) => Num::S64,
             TypeKind::Text(_) | TypeKind::Html(_) | TypeKind::Literal(Lit::String(_)) => Num::Str,
+            TypeKind::Bytes => Num::Bytes,
             _ => Num::Other,
         }
     }
@@ -1023,6 +1025,7 @@ impl Emitter<'_, '_> {
             TypeKind::Array(_) => Kind::Array,
             TypeKind::Map(..) => Kind::Map,
             TypeKind::Set(_) => Kind::Set,
+            TypeKind::Bytes => Kind::Bytes,
             _ => Kind::Function,
         }
     }
@@ -1041,6 +1044,7 @@ fn hint(field: &FieldRef) -> Hint {
 fn arithmetic(op: PrimOp, num: Num, d: Reg, a: Reg, b: Reg) -> Op {
     match (op, num) {
         (PrimOp::Add, Num::Str) => Op::ConcatStr { d, a, b },
+        (PrimOp::Add, Num::Bytes) => Op::ConcatBytes { d, a, b },
         (PrimOp::Add, Num::S64) => Op::AddS64 { d, a, b },
         (PrimOp::Subtract, Num::S64) => Op::SubS64 { d, a, b },
         (PrimOp::Multiply, Num::S64) => Op::MulS64 { d, a, b },
@@ -1077,6 +1081,6 @@ fn compare(op: CmpOp, num: Num, d: Reg, a: Reg, b: Reg) -> Op {
             CmpOp::Gt => Op::GtW { d, a, b, w },
             CmpOp::Ge => Op::GeW { d, a, b, w },
         },
-        Num::Other => Op::Unreachable {},
+        Num::Bytes | Num::Other => Op::Unreachable {},
     }
 }

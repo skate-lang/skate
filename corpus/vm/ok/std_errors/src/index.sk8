@@ -12,10 +12,16 @@ constant narrow = (n: integer): Result<integer, Error> => {
     return ok(integer(small));
 };
 
+constant empty: integer[] = [];
+
 export constant main = (): string[] => [
     describe(failure(SimpleError({ description: 'something broke' }))),
     describe(narrow(300)),
     describe(Map({ a: 1 }).lookup('b')),
+    // All three shapes of the index message: nothing there, one index,
+    // a range.
     describe([1, 2].lookup(5)),
+    describe(empty.lookup(0)),
+    describe([7].lookup(1)),
     describe('x1'.toInteger()),
 ];

@@ -2,12 +2,12 @@
 source: crates/skate-conformance/tests/features.rs
 description: "`ok()` returns success from a `Result<void, …>` function"
 ---
-fn f105 check (src/index.sk8) params=1 captures=0 frame=10
+fn f112 check (src/index.sk8) params=1 captures=0 frame=10
     ; r0=name
     0  Move r4, r0                          ; 10:9
-    1  Call r4, f84 trim
+    1  Call r4, f91 trim
     2  Move r3, r4
-    3  Call r3, f82 length
+    3  Call r3, f89 length
     4  Move r2, r3
     5  LoadInt r5, 0                        ; 10:31
     6  Eq r1, r2, r5                        ; 10:9
@@ -21,7 +21,7 @@ fn f105 check (src/index.sk8) params=1 captures=0 frame=10
    14  MakeOk r1, r2
    15  Return r1
 
-fn f106 checkAll (src/index.sk8) params=1 captures=0 frame=10
+fn f113 checkAll (src/index.sk8) params=1 captures=0 frame=10
     ; r0=names r1=items r2=index r3=name r4=result
     0  Move r1, r0                          ; 19:27
     1  LoadInt r2, 0                        ; 19:5
@@ -32,7 +32,7 @@ fn f106 checkAll (src/index.sk8) params=1 captures=0 frame=10
     6  LoadInt r5, 1
     7  AddS64 r2, r2, r5
     8  Move r6, r3                          ; 20:19
-    9  Call r6, f105 check                  ; 20:13
+    9  Call r6, f112 check                  ; 20:13
    10  Move r4, r6
    11  IsFailure r7, r4                     ; 20:9
    12  JumpIfFalse r7, -> 17
@@ -46,7 +46,7 @@ fn f106 checkAll (src/index.sk8) params=1 captures=0 frame=10
    20  MakeOk r5, r6
    21  Return r5
 
-fn f107 main (src/index.sk8) params=0 captures=0 frame=21
+fn f114 main (src/index.sk8) params=0 captures=0 frame=21
     ; r0=refused r1=first r2=items r3=index r4=name r5=tested r6=error r7=stopped r8=tested r9=error r10=clean r11=tested
     0  LoadInt r0, 0                        ; 26:23
     1  LoadConst r1, ""                     ; 27:21
@@ -63,7 +63,7 @@ fn f107 main (src/index.sk8) params=0 captures=0 frame=21
    12  LoadInt r12, 1
    13  AddS64 r3, r3, r12
    14  Move r13, r4                         ; 29:19
-   15  Call r13, f105 check                 ; 29:13
+   15  Call r13, f112 check                 ; 29:13
    16  Move r5, r13
    17  IsFailure r14, r5
    18  LoadBool r12, false
@@ -77,13 +77,13 @@ fn f107 main (src/index.sk8) params=0 captures=0 frame=21
    26  LoadInt r16, 1                       ; 30:24
    27  AddS64 r0, r0, r16                   ; 30:13
    28  Copy r18, r1                         ; 31:17
-   29  Call r18, f82 length
+   29  Call r18, f89 length
    30  Move r17, r18
    31  LoadInt r19, 0                       ; 31:33
    32  Eq r16, r17, r19                     ; 31:17
    33  JumpIfFalse r16, -> 37
    34  Copy r20, r6                         ; 32:25
-   35  Call r20, f21 message
+   35  Call r20, f26 message
    36  Move r1, r20
    37  Jump -> 8
    38  LoadConst r7, "none"                 ; 36:23
@@ -91,7 +91,7 @@ fn f107 main (src/index.sk8) params=0 captures=0 frame=21
    40  LoadConst r15, ""                    ; 37:26
    41  LoadConst r16, "Grace"               ; 37:30
    42  MakeArray r13, r14, 3                ; 37:18
-   43  Call r13, f106 checkAll              ; 37:9
+   43  Call r13, f113 checkAll              ; 37:9
    44  Move r8, r13
    45  IsFailure r17, r8
    46  LoadBool r12, false
@@ -103,13 +103,13 @@ fn f107 main (src/index.sk8) params=0 captures=0 frame=21
    52  LoadBool r12, true
    53  JumpIfFalse r12, -> 57
    54  Move r19, r9                         ; 38:19
-   55  Call r19, f21 message
+   55  Call r19, f26 message
    56  Move r7, r19
    57  LoadConst r10, "yes"                 ; 40:21
    58  LoadConst r14, "Ada"                 ; 41:19
    59  LoadConst r15, "Grace"               ; 41:26
    60  MakeArray r13, r14, 2                ; 41:18
-   61  Call r13, f106 checkAll              ; 41:9
+   61  Call r13, f113 checkAll              ; 41:9
    62  Move r11, r13
    63  IsFailure r16, r11
    64  LoadBool r12, false

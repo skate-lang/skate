@@ -270,6 +270,9 @@ fn builtin_has_hook(kind: &TypeKind, hook: &str) -> bool {
         TypeKind::Int(_) => hook != "@divide" && !matches!(hook, "@iterate" | "@get" | "@set"),
         TypeKind::Float(_) | TypeKind::Decimal => !matches!(hook, "@iterate" | "@get" | "@set"),
         TypeKind::Text(_) => matches!(hook, "@add" | "@compare" | "@toString"),
+        // `bytes` concatenates and is indexed; it has no text form, and
+        // comparing bytes in order has no use yet.
+        TypeKind::Bytes => matches!(hook, "@add" | "@get"),
         TypeKind::Bool => hook == "@toString",
         TypeKind::Array(_) | TypeKind::Map(..) => matches!(hook, "@iterate" | "@get" | "@set"),
         TypeKind::Set(_) | TypeKind::Iterator(_) => hook == "@iterate",

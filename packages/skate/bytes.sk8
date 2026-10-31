@@ -2,5 +2,28 @@
 // `u8` beside `string`. Built in: never imported. `bytes(text)` and
 // `string(data)` are conversions, built into the language.
 
+import @skate.errors [InvalidBase64, InvalidHex];
+
 // How many bytes there are. `bytes(text).length` is `text.byteLength`.
 export property length = (self: bytes): integer => native;
+
+// The bytes from `start` up to (not including) `end`, as new bytes.
+// An `end` past the last byte stops there; a negative index panics.
+export constant slice = (self: bytes, start: integer, end: integer = self.length): bytes => native;
+
+// Bytes written as pairs of hexadecimal digits: `bytes.fromHex('89 50 4e 47')`.
+// ASCII whitespace may separate bytes and nothing else may, because
+// every digit of an address is also a hex digit, so a permissive reader
+// would turn `10.0.0.1` into three bytes without complaining.
+export constant bytes.fromHex = (hex: string): Result<bytes, InvalidHex> => native;
+
+// The bytes as pairs of lowercase hexadecimal digits, with nothing
+// between them.
+export constant toHex = (self: bytes): string => native;
+
+// Bytes written as base64: the standard alphabet, padded with `=`, and
+// nothing else allowed, not even a line break.
+export constant bytes.fromBase64 = (text: string): Result<bytes, InvalidBase64> => native;
+
+// The bytes as base64: the standard alphabet, padded with `=`.
+export constant toBase64 = (self: bytes): string => native;

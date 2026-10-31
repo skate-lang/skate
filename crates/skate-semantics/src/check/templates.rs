@@ -667,11 +667,10 @@ fn kind_hint(kind: &TypeKind, shown: &str) -> String {
         TypeKind::Named(..) => format!(
             "put one of its fields in the hole, or declare `export constant @toString = (self: {shown}): string => …;` in `{shown}`'s file"
         ),
-        // Bytes aren't text: UTF-8 is the only reading that gives any,
-        // and it can fail. (`toHex`/`toBase64` belong here once they
-        // exist -- see the `bytes` story.)
+        // Bytes aren't text: reading them as UTF-8 can fail, so the
+        // encodings that can't are offered beside it.
         TypeKind::Bytes => {
-            "read the bytes as text first, which can fail: `{string(data) ?? '…'}`".into()
+            "write them as `{data.toHex()}` or `{data.toBase64()}`, or read them as text first, which can fail: `{string(data) ?? '…'}`".into()
         }
         TypeKind::Result(..) => {
             "take the value out first: `{try value}`, or handle the failure with `??`".into()

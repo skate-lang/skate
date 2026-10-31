@@ -840,6 +840,12 @@ impl<'c> Vm<'c> {
                     reg!(d) = Value::str(joined);
                     self.check_memory()?;
                 }
+                Op::ConcatBytes { d, a, b } => {
+                    let mut joined = bytes(&reg!(a)).to_vec();
+                    joined.extend_from_slice(bytes(&reg!(b)));
+                    reg!(d) = Value::bytes(joined);
+                    self.check_memory()?;
+                }
 
                 Op::Jump { off } => self.jump(off.0)?,
                 Op::JumpIfFalse { r, off } => {
@@ -952,6 +958,9 @@ impl<'c> Vm<'c> {
                             .ok()
                             .and_then(|i| items.get(i).cloned()),
                         Value::Map(map) => map.get(&Key(reg!(k).clone())).cloned(),
+                        Value::Bytes(data) => usize::try_from(int(&reg!(k)))
+                            .ok()
+                            .and_then(|i| data.get(i).map(|&b| Value::Int(b.into()))),
                         _ => None,
                     };
                     reg!(d) = match found {
@@ -1292,6 +1301,13 @@ impl<'c> Vm<'c> {
                     ("length", Value::Int(items.len() as i64)),
                 ],
             ),
+            Value::Bytes(data) => self.error_record(
+                errors.index_out_of_range,
+                &[
+                    ("index", key.clone()),
+                    ("length", Value::Int(data.len() as i64)),
+                ],
+            ),
             _ => {
                 let shown = match key {
                     Value::Str(text) => text.to_string(),
@@ -1607,6 +1623,13 @@ pub(crate) fn text(value: &Value) -> &str {
     }
 }
 
+fn bytes(value: &Value) -> &[u8] {
+    match value {
+        Value::Bytes(data) => data,
+        _ => &[],
+    }
+}
+
 fn s64(a: &Value, b: &Value, op: Arith) -> Result<Value, Trap> {
     let (x, y) = (int(a), int(b));
     let r = match op {
@@ -1710,6 +1733,7 @@ fn is_kind(value: &Value, kind: Kind) -> bool {
         Kind::Map => matches!(value, Value::Map(_)),
         Kind::Set => matches!(value, Value::Set(_)),
         Kind::Function => matches!(value, Value::Closure(_)),
+        Kind::Bytes => matches!(value, Value::Bytes(_)),
         Kind::Json => matches!(value, Value::Json(_)),
     }
 }

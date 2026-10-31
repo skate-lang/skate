@@ -139,6 +139,7 @@ pub enum Kind {
     Map,
     Set,
     Function,
+    Bytes,
     /// `@skate.json`'s `Json`.
     Json,
 }
@@ -155,6 +156,7 @@ impl Kind {
             Kind::Map => "map",
             Kind::Set => "set",
             Kind::Function => "function",
+            Kind::Bytes => "bytes",
             Kind::Json => "json",
         }
     }
@@ -296,6 +298,8 @@ define_ops! {
     Eq { d: Reg, a: Reg, b: Reg }
     Ne { d: Reg, a: Reg, b: Reg }
     ConcatStr { d: Reg, a: Reg, b: Reg }
+    /// `a + b` on `bytes`: the two sequences joined.
+    ConcatBytes { d: Reg, a: Reg, b: Reg }
 
     // ---- control flow ----
     Jump { off: Off }

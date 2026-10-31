@@ -1,0 +1,99 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "bytes are read by key and never written: `data[i] = b` is refused"
+---
+SOURCE_FILE@0..482
+  COMMENT@0..77 "// feature: bytes are read by key and never written: `data[i] = b` is refused"
+  WHITESPACE@77..78 "\n"
+  COMMENT@78..116 "// describes: \"Primitives and numbers\""
+  WHITESPACE@116..117 "\n"
+  COMMENT@117..139 "// expect: error E0332"
+  WHITESPACE@139..141 "\n\n"
+  BINDING_DECL@141..481
+    COMMENT@141..207 "// `bytes` is a value, so it never changes in place even through a"
+    WHITESPACE@207..208 "\n"
+    COMMENT@208..273 "// `mutable` binding -- that is what lets one body be read by any"
+    WHITESPACE@273..274 "\n"
+    COMMENT@274..339 "// number of callers without copying it. New bytes are built with"
+    WHITESPACE@339..340 "\n"
+    COMMENT@340..359 "// `slice` and `+`."
+    WHITESPACE@359..360 "\n"
+    EXPORT_KW@360..366 "export"
+    WHITESPACE@366..367 " "
+    CONSTANT_KW@367..375 "constant"
+    WHITESPACE@375..376 " "
+    IDENT_PAT@376..380
+      NAME@376..380
+        IDENT@376..380 "main"
+    WHITESPACE@380..381 " "
+    EQ@381..382 "="
+    WHITESPACE@382..383 " "
+    LAMBDA_EXPR@383..480
+      PARAM_LIST@383..396
+        L_PAREN@383..384 "("
+        PARAM@384..395
+          IDENT_PAT@384..388
+            NAME@384..388
+              IDENT@384..388 "data"
+          TYPE_ANNOTATION@388..395
+            COLON@388..389 ":"
+            WHITESPACE@389..390 " "
+            PATH_TYPE@390..395
+              NAME_REF@390..395
+                IDENT@390..395 "bytes"
+        R_PAREN@395..396 ")"
+      RET_TYPE@396..405
+        COLON@396..397 ":"
+        WHITESPACE@397..398 " "
+        PATH_TYPE@398..405
+          NAME_REF@398..405
+            IDENT@398..405 "integer"
+      WHITESPACE@405..406 " "
+      FAT_ARROW@406..408 "=>"
+      WHITESPACE@408..409 " "
+      BLOCK_EXPR@409..480
+        L_CURLY@409..410 "{"
+        WHITESPACE@410..415 "\n    "
+        BINDING_DECL@415..435
+          MUTABLE_KW@415..422 "mutable"
+          WHITESPACE@422..423 " "
+          IDENT_PAT@423..427
+            NAME@423..427
+              IDENT@423..427 "copy"
+          WHITESPACE@427..428 " "
+          EQ@428..429 "="
+          WHITESPACE@429..430 " "
+          NAME_REF@430..434
+            IDENT@430..434 "data"
+          SEMICOLON@434..435 ";"
+        WHITESPACE@435..440 "\n    "
+        ASSIGN_STMT@440..454
+          INDEX_EXPR@440..447
+            NAME_REF@440..444
+              IDENT@440..444 "copy"
+            L_BRACK@444..445 "["
+            LITERAL@445..446
+              INT_NUMBER@445..446 "0"
+            R_BRACK@446..447 "]"
+          WHITESPACE@447..448 " "
+          EQ@448..449 "="
+          WHITESPACE@449..450 " "
+          LITERAL@450..453
+            INT_NUMBER@450..453 "255"
+          SEMICOLON@453..454 ";"
+        WHITESPACE@454..459 "\n    "
+        EXPR_STMT@459..478
+          RETURN_EXPR@459..477
+            RETURN_KW@459..465 "return"
+            WHITESPACE@465..466 " "
+            FIELD_EXPR@466..477
+              NAME_REF@466..470
+                IDENT@466..470 "copy"
+              DOT@470..471 "."
+              NAME_REF@471..477
+                IDENT@471..477 "length"
+          SEMICOLON@477..478 ";"
+        WHITESPACE@478..479 "\n"
+        R_CURLY@479..480 "}"
+    SEMICOLON@480..481 ";"
+  WHITESPACE@481..482 "\n"

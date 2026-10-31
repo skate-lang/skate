@@ -52,8 +52,8 @@ fn write(code: &Code, value: &Value, out: &mut String) {
             out.push_str(&s.replace('\\', "\\\\").replace('\'', "\\'"));
             out.push('\'');
         }
-        // No literal syntax, so this can't render back as source. Hex
-        // is exact, short, and what `toHex` would give.
+        // No literal syntax, so this renders as the call that would
+        // make it: exact, short, and the same digits as `toHex`.
         Value::Bytes(data) => {
             out.push_str("bytes.fromHex('");
             for byte in data.iter() {

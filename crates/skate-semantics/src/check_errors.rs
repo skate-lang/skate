@@ -1538,7 +1538,12 @@ pub(crate) fn not_indexable(
                 Applicability::Mechanical,
             );
     }
-    let (note, help) = if how == "[ ] =" {
+    let (note, help) = if how == "[ ] =" && ty == "bytes" {
+        (
+            "`bytes` is a value, not a buffer: it never changes in place, which is what lets one body be read by any number of callers without copying it.",
+            "build new bytes instead, with `slice` and `+`: `data.slice(0, at) + replacement + data.slice(at + 1)`".to_string(),
+        )
+    } else if how == "[ ] =" {
         (
             "Writing `x[key] = value` works on arrays, `Map`s, records (with a literal key), and record types with an `@set` hook.",
             if named {

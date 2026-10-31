@@ -2675,7 +2675,10 @@ impl Checker<'_> {
             }
         } else if lt == rt
             && op == PLUS
-            && matches!(types.kind(lt), TypeKind::Text(_) | TypeKind::Html(_))
+            && matches!(
+                types.kind(lt),
+                TypeKind::Text(_) | TypeKind::Html(_) | TypeKind::Bytes
+            )
         {
             lt
         } else {

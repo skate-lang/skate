@@ -1,0 +1,50 @@
+// feature: hexadecimal and base64 both ways: `bytes.fromHex`, `toHex`, `bytes.fromBase64`, `toBase64`
+// describes: "Primitives and numbers"
+// expect: { bad: '\'de-ad\' isn\'t hexadecimal: `-` at 2 is neither a hex digit nor a space, and only whitespace may separate bytes', decoded: 'hello', notUtf8: 'the bytes aren\'t valid UTF-8: the first byte that isn\'t part of a character is at 0', padded: 'aGk=', roundTrip: '89504e47', truncated: '\'aGk\' isn\'t base64: it is 3 characters, and base64 comes in groups of four, padded with `=`' }
+
+import @skate.errors [InvalidBase64, InvalidHex, InvalidUtf8];
+
+// Hex is how a byte that isn't text is written in source: a `string`
+// is UTF-8, so `'\u{ff}'` is two characters' worth of bytes, never the
+// single byte `0xff`.
+constant parsed = (hex: string): Result<bytes, InvalidHex> => ok(try bytes.fromHex(hex));
+
+// Why each conversion fails, as the error itself says it.
+constant hexProblem = (hex: string): string => match (bytes.fromHex(hex)) {
+    error: InvalidHex => error.message(),
+    data: bytes => data.toHex(),
+};
+
+constant base64Problem = (text: string): string => match (bytes.fromBase64(text)) {
+    error: InvalidBase64 => error.message(),
+    data: bytes => data.toBase64(),
+};
+
+// `string(data)` can fail, and hex is what makes the failure reachable:
+// bytes made from a `string` are UTF-8 already.
+constant readable = (data: bytes): string => match (string(data)) {
+    error: InvalidUtf8 => error.message(),
+    text: string => text,
+};
+
+export constant main = (): {
+    bad: string,
+    decoded: string,
+    notUtf8: string,
+    padded: string,
+    roundTrip: string,
+    truncated: string,
+} => {
+    // `fromHex` allows ASCII whitespace between bytes; `toHex` writes
+    // lowercase digits with nothing between them.
+    constant signature = parsed('89 50 4E 47') ?? panic('four hex pairs');
+    return {
+        roundTrip: signature.toHex(),
+        bad: hexProblem('de-ad'),
+        notUtf8: readable(parsed('ff') ?? panic('one hex pair')),
+        // Base64 is the standard alphabet, padded with `=`.
+        padded: bytes('hi').toBase64(),
+        decoded: readable(bytes.fromBase64('aGVsbG8=') ?? panic('padded base64')),
+        truncated: base64Problem('aGk'),
+    };
+};

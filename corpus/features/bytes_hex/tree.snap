@@ -1,0 +1,698 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "hexadecimal and base64 both ways: `bytes.fromHex`, `toHex`, `bytes.fromBase64`, `toBase64`"
+---
+SOURCE_FILE@0..2253
+  COMMENT@0..102 "// feature: hexadecimal and base64 both ways: `bytes.fromHex`, `toHex`, `bytes.fromBase64`, `toBase64`"
+  WHITESPACE@102..103 "\n"
+  COMMENT@103..141 "// describes: \"Primitives and numbers\""
+  WHITESPACE@141..142 "\n"
+  COMMENT@142..541 "// expect: { bad: '\\'de-ad\\' isn\\'t hexadecimal: `-` at 2 is neither a hex digit nor a space, and only whitespace may separate bytes', decoded: 'hello', notUtf8: 'the bytes aren\\'t valid UTF-8: the first byte that isn\\'t part of a character is at 0', padded: 'aGk=', roundTrip: '89504e47', truncated: '\\'aGk\\' isn\\'t base64: it is 3 characters, and base64 comes in groups of four, padded with `=`' }"
+  WHITESPACE@541..543 "\n\n"
+  IMPORT_DECL@543..605
+    IMPORT_KW@543..549 "import"
+    WHITESPACE@549..550 " "
+    IMPORT_PATH@550..563
+      NAME@550..556
+        HOOK_NAME@550..556 "@skate"
+      DOT@556..557 "."
+      NAME@557..563
+        IDENT@557..563 "errors"
+    WHITESPACE@563..564 " "
+    IMPORT_LIST@564..604
+      L_BRACK@564..565 "["
+      IMPORT_ITEM@565..578
+        NAME_REF@565..578
+          IDENT@565..578 "InvalidBase64"
+      COMMA@578..579 ","
+      WHITESPACE@579..580 " "
+      IMPORT_ITEM@580..590
+        NAME_REF@580..590
+          IDENT@580..590 "InvalidHex"
+      COMMA@590..591 ","
+      WHITESPACE@591..592 " "
+      IMPORT_ITEM@592..603
+        NAME_REF@592..603
+          IDENT@592..603 "InvalidUtf8"
+      R_BRACK@603..604 "]"
+    SEMICOLON@604..605 ";"
+  WHITESPACE@605..607 "\n\n"
+  BINDING_DECL@607..861
+    COMMENT@607..676 "// Hex is how a byte that isn't text is written in source: a `string`"
+    WHITESPACE@676..677 "\n"
+    COMMENT@677..748 "// is UTF-8, so `'\\u{ff}'` is two characters' worth of bytes, never the"
+    WHITESPACE@748..749 "\n"
+    COMMENT@749..771 "// single byte `0xff`."
+    WHITESPACE@771..772 "\n"
+    CONSTANT_KW@772..780 "constant"
+    WHITESPACE@780..781 " "
+    IDENT_PAT@781..787
+      NAME@781..787
+        IDENT@781..787 "parsed"
+    WHITESPACE@787..788 " "
+    EQ@788..789 "="
+    WHITESPACE@789..790 " "
+    LAMBDA_EXPR@790..860
+      PARAM_LIST@790..803
+        L_PAREN@790..791 "("
+        PARAM@791..802
+          IDENT_PAT@791..794
+            NAME@791..794
+              IDENT@791..794 "hex"
+          TYPE_ANNOTATION@794..802
+            COLON@794..795 ":"
+            WHITESPACE@795..796 " "
+            PATH_TYPE@796..802
+              NAME_REF@796..802
+                IDENT@796..802 "string"
+        R_PAREN@802..803 ")"
+      RET_TYPE@803..830
+        COLON@803..804 ":"
+        WHITESPACE@804..805 " "
+        PATH_TYPE@805..830
+          NAME_REF@805..811
+            IDENT@805..811 "Result"
+          GENERIC_ARG_LIST@811..830
+            LT@811..812 "<"
+            PATH_TYPE@812..817
+              NAME_REF@812..817
+                IDENT@812..817 "bytes"
+            COMMA@817..818 ","
+            WHITESPACE@818..819 " "
+            PATH_TYPE@819..829
+              NAME_REF@819..829
+                IDENT@819..829 "InvalidHex"
+            GT@829..830 ">"
+      WHITESPACE@830..831 " "
+      FAT_ARROW@831..833 "=>"
+      WHITESPACE@833..834 " "
+      CALL_EXPR@834..860
+        NAME_REF@834..836
+          IDENT@834..836 "ok"
+        ARG_LIST@836..860
+          L_PAREN@836..837 "("
+          PREFIX_EXPR@837..859
+            TRY_KW@837..840 "try"
+            WHITESPACE@840..841 " "
+            CALL_EXPR@841..859
+              FIELD_EXPR@841..854
+                NAME_REF@841..846
+                  IDENT@841..846 "bytes"
+                DOT@846..847 "."
+                NAME_REF@847..854
+                  IDENT@847..854 "fromHex"
+              ARG_LIST@854..859
+                L_PAREN@854..855 "("
+                NAME_REF@855..858
+                  IDENT@855..858 "hex"
+                R_PAREN@858..859 ")"
+          R_PAREN@859..860 ")"
+    SEMICOLON@860..861 ";"
+  WHITESPACE@861..863 "\n\n"
+  BINDING_DECL@863..1075
+    COMMENT@863..921 "// Why each conversion fails, as the error itself says it."
+    WHITESPACE@921..922 "\n"
+    CONSTANT_KW@922..930 "constant"
+    WHITESPACE@930..931 " "
+    IDENT_PAT@931..941
+      NAME@931..941
+        IDENT@931..941 "hexProblem"
+    WHITESPACE@941..942 " "
+    EQ@942..943 "="
+    WHITESPACE@943..944 " "
+    LAMBDA_EXPR@944..1074
+      PARAM_LIST@944..957
+        L_PAREN@944..945 "("
+        PARAM@945..956
+          IDENT_PAT@945..948
+            NAME@945..948
+              IDENT@945..948 "hex"
+          TYPE_ANNOTATION@948..956
+            COLON@948..949 ":"
+            WHITESPACE@949..950 " "
+            PATH_TYPE@950..956
+              NAME_REF@950..956
+                IDENT@950..956 "string"
+        R_PAREN@956..957 ")"
+      RET_TYPE@957..965
+        COLON@957..958 ":"
+        WHITESPACE@958..959 " "
+        PATH_TYPE@959..965
+          NAME_REF@959..965
+            IDENT@959..965 "string"
+      WHITESPACE@965..966 " "
+      FAT_ARROW@966..968 "=>"
+      WHITESPACE@968..969 " "
+      MATCH_EXPR@969..1074
+        MATCH_KW@969..974 "match"
+        WHITESPACE@974..975 " "
+        L_PAREN@975..976 "("
+        CALL_EXPR@976..994
+          FIELD_EXPR@976..989
+            NAME_REF@976..981
+              IDENT@976..981 "bytes"
+            DOT@981..982 "."
+            NAME_REF@982..989
+              IDENT@982..989 "fromHex"
+          ARG_LIST@989..994
+            L_PAREN@989..990 "("
+            NAME_REF@990..993
+              IDENT@990..993 "hex"
+            R_PAREN@993..994 ")"
+        R_PAREN@994..995 ")"
+        WHITESPACE@995..996 " "
+        L_CURLY@996..997 "{"
+        WHITESPACE@997..1002 "\n    "
+        MATCH_ARM@1002..1038
+          BINDING_PAT@1002..1019
+            NAME@1002..1007
+              IDENT@1002..1007 "error"
+            COLON@1007..1008 ":"
+            WHITESPACE@1008..1009 " "
+            PATH_TYPE@1009..1019
+              NAME_REF@1009..1019
+                IDENT@1009..1019 "InvalidHex"
+          WHITESPACE@1019..1020 " "
+          FAT_ARROW@1020..1022 "=>"
+          WHITESPACE@1022..1023 " "
+          CALL_EXPR@1023..1038
+            FIELD_EXPR@1023..1036
+              NAME_REF@1023..1028
+                IDENT@1023..1028 "error"
+              DOT@1028..1029 "."
+              NAME_REF@1029..1036
+                IDENT@1029..1036 "message"
+            ARG_LIST@1036..1038
+              L_PAREN@1036..1037 "("
+              R_PAREN@1037..1038 ")"
+        COMMA@1038..1039 ","
+        WHITESPACE@1039..1044 "\n    "
+        MATCH_ARM@1044..1071
+          BINDING_PAT@1044..1055
+            NAME@1044..1048
+              IDENT@1044..1048 "data"
+            COLON@1048..1049 ":"
+            WHITESPACE@1049..1050 " "
+            PATH_TYPE@1050..1055
+              NAME_REF@1050..1055
+                IDENT@1050..1055 "bytes"
+          WHITESPACE@1055..1056 " "
+          FAT_ARROW@1056..1058 "=>"
+          WHITESPACE@1058..1059 " "
+          CALL_EXPR@1059..1071
+            FIELD_EXPR@1059..1069
+              NAME_REF@1059..1063
+                IDENT@1059..1063 "data"
+              DOT@1063..1064 "."
+              NAME_REF@1064..1069
+                IDENT@1064..1069 "toHex"
+            ARG_LIST@1069..1071
+              L_PAREN@1069..1070 "("
+              R_PAREN@1070..1071 ")"
+        COMMA@1071..1072 ","
+        WHITESPACE@1072..1073 "\n"
+        R_CURLY@1073..1074 "}"
+    SEMICOLON@1074..1075 ";"
+  WHITESPACE@1075..1077 "\n\n"
+  BINDING_DECL@1077..1244
+    CONSTANT_KW@1077..1085 "constant"
+    WHITESPACE@1085..1086 " "
+    IDENT_PAT@1086..1099
+      NAME@1086..1099
+        IDENT@1086..1099 "base64Problem"
+    WHITESPACE@1099..1100 " "
+    EQ@1100..1101 "="
+    WHITESPACE@1101..1102 " "
+    LAMBDA_EXPR@1102..1243
+      PARAM_LIST@1102..1116
+        L_PAREN@1102..1103 "("
+        PARAM@1103..1115
+          IDENT_PAT@1103..1107
+            NAME@1103..1107
+              IDENT@1103..1107 "text"
+          TYPE_ANNOTATION@1107..1115
+            COLON@1107..1108 ":"
+            WHITESPACE@1108..1109 " "
+            PATH_TYPE@1109..1115
+              NAME_REF@1109..1115
+                IDENT@1109..1115 "string"
+        R_PAREN@1115..1116 ")"
+      RET_TYPE@1116..1124
+        COLON@1116..1117 ":"
+        WHITESPACE@1117..1118 " "
+        PATH_TYPE@1118..1124
+          NAME_REF@1118..1124
+            IDENT@1118..1124 "string"
+      WHITESPACE@1124..1125 " "
+      FAT_ARROW@1125..1127 "=>"
+      WHITESPACE@1127..1128 " "
+      MATCH_EXPR@1128..1243
+        MATCH_KW@1128..1133 "match"
+        WHITESPACE@1133..1134 " "
+        L_PAREN@1134..1135 "("
+        CALL_EXPR@1135..1157
+          FIELD_EXPR@1135..1151
+            NAME_REF@1135..1140
+              IDENT@1135..1140 "bytes"
+            DOT@1140..1141 "."
+            NAME_REF@1141..1151
+              IDENT@1141..1151 "fromBase64"
+          ARG_LIST@1151..1157
+            L_PAREN@1151..1152 "("
+            NAME_REF@1152..1156
+              IDENT@1152..1156 "text"
+            R_PAREN@1156..1157 ")"
+        R_PAREN@1157..1158 ")"
+        WHITESPACE@1158..1159 " "
+        L_CURLY@1159..1160 "{"
+        WHITESPACE@1160..1165 "\n    "
+        MATCH_ARM@1165..1204
+          BINDING_PAT@1165..1185
+            NAME@1165..1170
+              IDENT@1165..1170 "error"
+            COLON@1170..1171 ":"
+            WHITESPACE@1171..1172 " "
+            PATH_TYPE@1172..1185
+              NAME_REF@1172..1185
+                IDENT@1172..1185 "InvalidBase64"
+          WHITESPACE@1185..1186 " "
+          FAT_ARROW@1186..1188 "=>"
+          WHITESPACE@1188..1189 " "
+          CALL_EXPR@1189..1204
+            FIELD_EXPR@1189..1202
+              NAME_REF@1189..1194
+                IDENT@1189..1194 "error"
+              DOT@1194..1195 "."
+              NAME_REF@1195..1202
+                IDENT@1195..1202 "message"
+            ARG_LIST@1202..1204
+              L_PAREN@1202..1203 "("
+              R_PAREN@1203..1204 ")"
+        COMMA@1204..1205 ","
+        WHITESPACE@1205..1210 "\n    "
+        MATCH_ARM@1210..1240
+          BINDING_PAT@1210..1221
+            NAME@1210..1214
+              IDENT@1210..1214 "data"
+            COLON@1214..1215 ":"
+            WHITESPACE@1215..1216 " "
+            PATH_TYPE@1216..1221
+              NAME_REF@1216..1221
+                IDENT@1216..1221 "bytes"
+          WHITESPACE@1221..1222 " "
+          FAT_ARROW@1222..1224 "=>"
+          WHITESPACE@1224..1225 " "
+          CALL_EXPR@1225..1240
+            FIELD_EXPR@1225..1238
+              NAME_REF@1225..1229
+                IDENT@1225..1229 "data"
+              DOT@1229..1230 "."
+              NAME_REF@1230..1238
+                IDENT@1230..1238 "toBase64"
+            ARG_LIST@1238..1240
+              L_PAREN@1238..1239 "("
+              R_PAREN@1239..1240 ")"
+        COMMA@1240..1241 ","
+        WHITESPACE@1241..1242 "\n"
+        R_CURLY@1242..1243 "}"
+    SEMICOLON@1243..1244 ";"
+  WHITESPACE@1244..1246 "\n\n"
+  BINDING_DECL@1246..1507
+    COMMENT@1246..1318 "// `string(data)` can fail, and hex is what makes the failure reachable:"
+    WHITESPACE@1318..1319 "\n"
+    COMMENT@1319..1367 "// bytes made from a `string` are UTF-8 already."
+    WHITESPACE@1367..1368 "\n"
+    CONSTANT_KW@1368..1376 "constant"
+    WHITESPACE@1376..1377 " "
+    IDENT_PAT@1377..1385
+      NAME@1377..1385
+        IDENT@1377..1385 "readable"
+    WHITESPACE@1385..1386 " "
+    EQ@1386..1387 "="
+    WHITESPACE@1387..1388 " "
+    LAMBDA_EXPR@1388..1506
+      PARAM_LIST@1388..1401
+        L_PAREN@1388..1389 "("
+        PARAM@1389..1400
+          IDENT_PAT@1389..1393
+            NAME@1389..1393
+              IDENT@1389..1393 "data"
+          TYPE_ANNOTATION@1393..1400
+            COLON@1393..1394 ":"
+            WHITESPACE@1394..1395 " "
+            PATH_TYPE@1395..1400
+              NAME_REF@1395..1400
+                IDENT@1395..1400 "bytes"
+        R_PAREN@1400..1401 ")"
+      RET_TYPE@1401..1409
+        COLON@1401..1402 ":"
+        WHITESPACE@1402..1403 " "
+        PATH_TYPE@1403..1409
+          NAME_REF@1403..1409
+            IDENT@1403..1409 "string"
+      WHITESPACE@1409..1410 " "
+      FAT_ARROW@1410..1412 "=>"
+      WHITESPACE@1412..1413 " "
+      MATCH_EXPR@1413..1506
+        MATCH_KW@1413..1418 "match"
+        WHITESPACE@1418..1419 " "
+        L_PAREN@1419..1420 "("
+        CALL_EXPR@1420..1432
+          NAME_REF@1420..1426
+            IDENT@1420..1426 "string"
+          ARG_LIST@1426..1432
+            L_PAREN@1426..1427 "("
+            NAME_REF@1427..1431
+              IDENT@1427..1431 "data"
+            R_PAREN@1431..1432 ")"
+        R_PAREN@1432..1433 ")"
+        WHITESPACE@1433..1434 " "
+        L_CURLY@1434..1435 "{"
+        WHITESPACE@1435..1440 "\n    "
+        MATCH_ARM@1440..1477
+          BINDING_PAT@1440..1458
+            NAME@1440..1445
+              IDENT@1440..1445 "error"
+            COLON@1445..1446 ":"
+            WHITESPACE@1446..1447 " "
+            PATH_TYPE@1447..1458
+              NAME_REF@1447..1458
+                IDENT@1447..1458 "InvalidUtf8"
+          WHITESPACE@1458..1459 " "
+          FAT_ARROW@1459..1461 "=>"
+          WHITESPACE@1461..1462 " "
+          CALL_EXPR@1462..1477
+            FIELD_EXPR@1462..1475
+              NAME_REF@1462..1467
+                IDENT@1462..1467 "error"
+              DOT@1467..1468 "."
+              NAME_REF@1468..1475
+                IDENT@1468..1475 "message"
+            ARG_LIST@1475..1477
+              L_PAREN@1475..1476 "("
+              R_PAREN@1476..1477 ")"
+        COMMA@1477..1478 ","
+        WHITESPACE@1478..1483 "\n    "
+        MATCH_ARM@1483..1503
+          BINDING_PAT@1483..1495
+            NAME@1483..1487
+              IDENT@1483..1487 "text"
+            COLON@1487..1488 ":"
+            WHITESPACE@1488..1489 " "
+            PATH_TYPE@1489..1495
+              NAME_REF@1489..1495
+                IDENT@1489..1495 "string"
+          WHITESPACE@1495..1496 " "
+          FAT_ARROW@1496..1498 "=>"
+          WHITESPACE@1498..1499 " "
+          NAME_REF@1499..1503
+            IDENT@1499..1503 "text"
+        COMMA@1503..1504 ","
+        WHITESPACE@1504..1505 "\n"
+        R_CURLY@1505..1506 "}"
+    SEMICOLON@1506..1507 ";"
+  WHITESPACE@1507..1509 "\n\n"
+  BINDING_DECL@1509..2252
+    EXPORT_KW@1509..1515 "export"
+    WHITESPACE@1515..1516 " "
+    CONSTANT_KW@1516..1524 "constant"
+    WHITESPACE@1524..1525 " "
+    IDENT_PAT@1525..1529
+      NAME@1525..1529
+        IDENT@1525..1529 "main"
+    WHITESPACE@1529..1530 " "
+    EQ@1530..1531 "="
+    WHITESPACE@1531..1532 " "
+    LAMBDA_EXPR@1532..2251
+      PARAM_LIST@1532..1534
+        L_PAREN@1532..1533 "("
+        R_PAREN@1533..1534 ")"
+      RET_TYPE@1534..1664
+        COLON@1534..1535 ":"
+        WHITESPACE@1535..1536 " "
+        RECORD_TYPE@1536..1664
+          L_CURLY@1536..1537 "{"
+          WHITESPACE@1537..1542 "\n    "
+          RECORD_TYPE_FIELD@1542..1553
+            NAME@1542..1545
+              IDENT@1542..1545 "bad"
+            TYPE_ANNOTATION@1545..1553
+              COLON@1545..1546 ":"
+              WHITESPACE@1546..1547 " "
+              PATH_TYPE@1547..1553
+                NAME_REF@1547..1553
+                  IDENT@1547..1553 "string"
+          COMMA@1553..1554 ","
+          WHITESPACE@1554..1559 "\n    "
+          RECORD_TYPE_FIELD@1559..1574
+            NAME@1559..1566
+              IDENT@1559..1566 "decoded"
+            TYPE_ANNOTATION@1566..1574
+              COLON@1566..1567 ":"
+              WHITESPACE@1567..1568 " "
+              PATH_TYPE@1568..1574
+                NAME_REF@1568..1574
+                  IDENT@1568..1574 "string"
+          COMMA@1574..1575 ","
+          WHITESPACE@1575..1580 "\n    "
+          RECORD_TYPE_FIELD@1580..1595
+            NAME@1580..1587
+              IDENT@1580..1587 "notUtf8"
+            TYPE_ANNOTATION@1587..1595
+              COLON@1587..1588 ":"
+              WHITESPACE@1588..1589 " "
+              PATH_TYPE@1589..1595
+                NAME_REF@1589..1595
+                  IDENT@1589..1595 "string"
+          COMMA@1595..1596 ","
+          WHITESPACE@1596..1601 "\n    "
+          RECORD_TYPE_FIELD@1601..1615
+            NAME@1601..1607
+              IDENT@1601..1607 "padded"
+            TYPE_ANNOTATION@1607..1615
+              COLON@1607..1608 ":"
+              WHITESPACE@1608..1609 " "
+              PATH_TYPE@1609..1615
+                NAME_REF@1609..1615
+                  IDENT@1609..1615 "string"
+          COMMA@1615..1616 ","
+          WHITESPACE@1616..1621 "\n    "
+          RECORD_TYPE_FIELD@1621..1638
+            NAME@1621..1630
+              IDENT@1621..1630 "roundTrip"
+            TYPE_ANNOTATION@1630..1638
+              COLON@1630..1631 ":"
+              WHITESPACE@1631..1632 " "
+              PATH_TYPE@1632..1638
+                NAME_REF@1632..1638
+                  IDENT@1632..1638 "string"
+          COMMA@1638..1639 ","
+          WHITESPACE@1639..1644 "\n    "
+          RECORD_TYPE_FIELD@1644..1661
+            NAME@1644..1653
+              IDENT@1644..1653 "truncated"
+            TYPE_ANNOTATION@1653..1661
+              COLON@1653..1654 ":"
+              WHITESPACE@1654..1655 " "
+              PATH_TYPE@1655..1661
+                NAME_REF@1655..1661
+                  IDENT@1655..1661 "string"
+          COMMA@1661..1662 ","
+          WHITESPACE@1662..1663 "\n"
+          R_CURLY@1663..1664 "}"
+      WHITESPACE@1664..1665 " "
+      FAT_ARROW@1665..1667 "=>"
+      WHITESPACE@1667..1668 " "
+      BLOCK_EXPR@1668..2251
+        L_CURLY@1668..1669 "{"
+        WHITESPACE@1669..1674 "\n    "
+        BINDING_DECL@1674..1866
+          COMMENT@1674..1740 "// `fromHex` allows ASCII whitespace between bytes; `toHex` writes"
+          WHITESPACE@1740..1745 "\n    "
+          COMMENT@1745..1791 "// lowercase digits with nothing between them."
+          WHITESPACE@1791..1796 "\n    "
+          CONSTANT_KW@1796..1804 "constant"
+          WHITESPACE@1804..1805 " "
+          IDENT_PAT@1805..1814
+            NAME@1805..1814
+              IDENT@1805..1814 "signature"
+          WHITESPACE@1814..1815 " "
+          EQ@1815..1816 "="
+          WHITESPACE@1816..1817 " "
+          BIN_EXPR@1817..1865
+            CALL_EXPR@1817..1838
+              NAME_REF@1817..1823
+                IDENT@1817..1823 "parsed"
+              ARG_LIST@1823..1838
+                L_PAREN@1823..1824 "("
+                LITERAL@1824..1837
+                  STRING@1824..1837 "'89 50 4E 47'"
+                R_PAREN@1837..1838 ")"
+            WHITESPACE@1838..1839 " "
+            QUESTION2@1839..1841 "??"
+            WHITESPACE@1841..1842 " "
+            CALL_EXPR@1842..1865
+              NAME_REF@1842..1847
+                IDENT@1842..1847 "panic"
+              ARG_LIST@1847..1865
+                L_PAREN@1847..1848 "("
+                LITERAL@1848..1864
+                  STRING@1848..1864 "'four hex pairs'"
+                R_PAREN@1864..1865 ")"
+          SEMICOLON@1865..1866 ";"
+        WHITESPACE@1866..1871 "\n    "
+        EXPR_STMT@1871..2249
+          RETURN_EXPR@1871..2248
+            RETURN_KW@1871..1877 "return"
+            WHITESPACE@1877..1878 " "
+            OBJECT_EXPR@1878..2248
+              L_CURLY@1878..1879 "{"
+              WHITESPACE@1879..1888 "\n        "
+              OBJECT_FIELD@1888..1916
+                NAME_REF@1888..1897
+                  IDENT@1888..1897 "roundTrip"
+                COLON@1897..1898 ":"
+                WHITESPACE@1898..1899 " "
+                CALL_EXPR@1899..1916
+                  FIELD_EXPR@1899..1914
+                    NAME_REF@1899..1908
+                      IDENT@1899..1908 "signature"
+                    DOT@1908..1909 "."
+                    NAME_REF@1909..1914
+                      IDENT@1909..1914 "toHex"
+                  ARG_LIST@1914..1916
+                    L_PAREN@1914..1915 "("
+                    R_PAREN@1915..1916 ")"
+              COMMA@1916..1917 ","
+              WHITESPACE@1917..1926 "\n        "
+              OBJECT_FIELD@1926..1950
+                NAME_REF@1926..1929
+                  IDENT@1926..1929 "bad"
+                COLON@1929..1930 ":"
+                WHITESPACE@1930..1931 " "
+                CALL_EXPR@1931..1950
+                  NAME_REF@1931..1941
+                    IDENT@1931..1941 "hexProblem"
+                  ARG_LIST@1941..1950
+                    L_PAREN@1941..1942 "("
+                    LITERAL@1942..1949
+                      STRING@1942..1949 "'de-ad'"
+                    R_PAREN@1949..1950 ")"
+              COMMA@1950..1951 ","
+              WHITESPACE@1951..1960 "\n        "
+              OBJECT_FIELD@1960..2016
+                NAME_REF@1960..1967
+                  IDENT@1960..1967 "notUtf8"
+                COLON@1967..1968 ":"
+                WHITESPACE@1968..1969 " "
+                CALL_EXPR@1969..2016
+                  NAME_REF@1969..1977
+                    IDENT@1969..1977 "readable"
+                  ARG_LIST@1977..2016
+                    L_PAREN@1977..1978 "("
+                    BIN_EXPR@1978..2015
+                      CALL_EXPR@1978..1990
+                        NAME_REF@1978..1984
+                          IDENT@1978..1984 "parsed"
+                        ARG_LIST@1984..1990
+                          L_PAREN@1984..1985 "("
+                          LITERAL@1985..1989
+                            STRING@1985..1989 "'ff'"
+                          R_PAREN@1989..1990 ")"
+                      WHITESPACE@1990..1991 " "
+                      QUESTION2@1991..1993 "??"
+                      WHITESPACE@1993..1994 " "
+                      CALL_EXPR@1994..2015
+                        NAME_REF@1994..1999
+                          IDENT@1994..1999 "panic"
+                        ARG_LIST@1999..2015
+                          L_PAREN@1999..2000 "("
+                          LITERAL@2000..2014
+                            STRING@2000..2014 "'one hex pair'"
+                          R_PAREN@2014..2015 ")"
+                    R_PAREN@2015..2016 ")"
+              COMMA@2016..2017 ","
+              WHITESPACE@2017..2026 "\n        "
+              OBJECT_FIELD@2026..2117
+                COMMENT@2026..2078 "// Base64 is the standard alphabet, padded with `=`."
+                WHITESPACE@2078..2087 "\n        "
+                NAME_REF@2087..2093
+                  IDENT@2087..2093 "padded"
+                COLON@2093..2094 ":"
+                WHITESPACE@2094..2095 " "
+                CALL_EXPR@2095..2117
+                  FIELD_EXPR@2095..2115
+                    CALL_EXPR@2095..2106
+                      NAME_REF@2095..2100
+                        IDENT@2095..2100 "bytes"
+                      ARG_LIST@2100..2106
+                        L_PAREN@2100..2101 "("
+                        LITERAL@2101..2105
+                          STRING@2101..2105 "'hi'"
+                        R_PAREN@2105..2106 ")"
+                    DOT@2106..2107 "."
+                    NAME_REF@2107..2115
+                      IDENT@2107..2115 "toBase64"
+                  ARG_LIST@2115..2117
+                    L_PAREN@2115..2116 "("
+                    R_PAREN@2116..2117 ")"
+              COMMA@2117..2118 ","
+              WHITESPACE@2118..2127 "\n        "
+              OBJECT_FIELD@2127..2200
+                NAME_REF@2127..2134
+                  IDENT@2127..2134 "decoded"
+                COLON@2134..2135 ":"
+                WHITESPACE@2135..2136 " "
+                CALL_EXPR@2136..2200
+                  NAME_REF@2136..2144
+                    IDENT@2136..2144 "readable"
+                  ARG_LIST@2144..2200
+                    L_PAREN@2144..2145 "("
+                    BIN_EXPR@2145..2199
+                      CALL_EXPR@2145..2173
+                        FIELD_EXPR@2145..2161
+                          NAME_REF@2145..2150
+                            IDENT@2145..2150 "bytes"
+                          DOT@2150..2151 "."
+                          NAME_REF@2151..2161
+                            IDENT@2151..2161 "fromBase64"
+                        ARG_LIST@2161..2173
+                          L_PAREN@2161..2162 "("
+                          LITERAL@2162..2172
+                            STRING@2162..2172 "'aGVsbG8='"
+                          R_PAREN@2172..2173 ")"
+                      WHITESPACE@2173..2174 " "
+                      QUESTION2@2174..2176 "??"
+                      WHITESPACE@2176..2177 " "
+                      CALL_EXPR@2177..2199
+                        NAME_REF@2177..2182
+                          IDENT@2177..2182 "panic"
+                        ARG_LIST@2182..2199
+                          L_PAREN@2182..2183 "("
+                          LITERAL@2183..2198
+                            STRING@2183..2198 "'padded base64'"
+                          R_PAREN@2198..2199 ")"
+                    R_PAREN@2199..2200 ")"
+              COMMA@2200..2201 ","
+              WHITESPACE@2201..2210 "\n        "
+              OBJECT_FIELD@2210..2241
+                NAME_REF@2210..2219
+                  IDENT@2210..2219 "truncated"
+                COLON@2219..2220 ":"
+                WHITESPACE@2220..2221 " "
+                CALL_EXPR@2221..2241
+                  NAME_REF@2221..2234
+                    IDENT@2221..2234 "base64Problem"
+                  ARG_LIST@2234..2241
+                    L_PAREN@2234..2235 "("
+                    LITERAL@2235..2240
+                      STRING@2235..2240 "'aGk'"
+                    R_PAREN@2240..2241 ")"
+              COMMA@2241..2242 ","
+              WHITESPACE@2242..2247 "\n    "
+              R_CURLY@2247..2248 "}"
+          SEMICOLON@2248..2249 ";"
+        WHITESPACE@2249..2250 "\n"
+        R_CURLY@2250..2251 "}"
+    SEMICOLON@2251..2252 ";"
+  WHITESPACE@2252..2253 "\n"

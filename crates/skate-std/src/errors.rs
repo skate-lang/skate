@@ -17,6 +17,8 @@ pub(crate) const NATIVES: Natives = &[
     ("@skate.errors.ConnectError.message", connect_error),
     ("@skate.errors.DecodeError.message", decode_error),
     ("@skate.errors.InvalidUtf8.message", invalid_utf8),
+    ("@skate.errors.InvalidHex.message", invalid_hex),
+    ("@skate.errors.InvalidBase64.message", invalid_base64),
 ];
 
 fn configuration_error(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
@@ -69,15 +71,79 @@ fn invalid_utf8(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     )))
 }
 
+/// Whether the text reads as an address rather than as hex: every digit
+/// of `10.0.0.1` is also a hex digit, so a reader that allowed any
+/// separator would turn it into bytes. The lint that says the same
+/// thing about a literal is `check_lints::hex_separators`.
+fn looks_like_an_address(text: &str) -> bool {
+    let groups = |separator: char| {
+        let parts: Vec<&str> = text.split(separator).collect();
+        parts.len() > 1 && parts.iter().all(|p| !p.is_empty())
+    };
+    groups('.') || groups(':')
+}
+
+fn invalid_hex(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let error = vm.arg(args, 0);
+    let text = vm.field(error, "text").as_str().to_string();
+    let at = vm.field(error, "at").as_int();
+    let character = usize::try_from(at).ok().and_then(|at| text.chars().nth(at));
+    let reason = match character {
+        // A hex digit at the position that stopped the reader is a
+        // digit with no partner: `fromHex` reads whole bytes.
+        Some(found) if found.is_ascii_hexdigit() => {
+            format!("the digit `{found}` at {at} has no second digit, so it isn't a whole byte")
+        }
+        Some(found) => format!(
+            "`{found}` at {at} is neither a hex digit nor a space, and only whitespace may separate bytes"
+        ),
+        None => String::from("it isn't pairs of hex digits"),
+    };
+    let address = if looks_like_an_address(&text) {
+        " (this reads like an address, which has its own parser)"
+    } else {
+        ""
+    };
+    Ok(Value::str(format!(
+        "'{text}' isn't hexadecimal: {reason}{address}"
+    )))
+}
+
+fn invalid_base64(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let error = vm.arg(args, 0);
+    let text = vm.field(error, "text").as_str().to_string();
+    let at = vm.field(error, "at").as_int();
+    let length = text.chars().count();
+    let character = usize::try_from(at).ok().and_then(|at| text.chars().nth(at));
+    // A position holding a character base64 does use is the stray-bits
+    // case: the text is well formed but says more than the padding
+    // leaves room for.
+    let base64 = |c: char| c.is_ascii_alphanumeric() || c == '+' || c == '/';
+    let reason = match character {
+        _ if usize::try_from(at).is_ok_and(|at| at == length) => format!(
+            "it is {length} characters, and base64 comes in groups of four, padded with `=`"
+        ),
+        Some('=') => format!("the padding at {at} is more than the two `=` base64 can end with"),
+        Some(found) if base64(found) => format!(
+            "`{found}` at {at} carries bits the padding leaves no room for, so it means nothing"
+        ),
+        Some(found) => format!("`{found}` at {at} isn't a base64 character"),
+        None => String::from("it isn't base64"),
+    };
+    Ok(Value::str(format!("'{text}' isn't base64: {reason}")))
+}
+
 fn index_out_of_range(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let error = vm.arg(args, 0);
     let index = vm.field(error, "index").as_int();
     let length = vm.field(error, "length").as_int();
+    // An array and a `bytes` share this error, so the message names
+    // neither: it says which indexes there were.
     Ok(Value::str(match length {
-        0 => format!("index {index} is out of range: the array is empty"),
-        1 => format!("index {index} is out of range: the array has 1 item (index 0)"),
+        0 => format!("index {index} is out of range: there is nothing to index"),
+        1 => format!("index {index} is out of range: 0 is the only index"),
         _ => format!(
-            "index {index} is out of range: the array has {length} items (indexes 0 to {})",
+            "index {index} is out of range: the indexes are 0 to {}",
             length - 1
         ),
     }))

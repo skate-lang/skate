@@ -1,8 +1,8 @@
-// feature: `bytes`, an immutable sequence of bytes beside `string`, and the conversions both ways
+// feature: `bytes`, an immutable sequence of bytes beside `string`: the conversions both ways, counting, indexing, slicing and joining
 // describes: "Primitives and numbers"
-// expect: { agrees: 'true', length: '8', text: 'hi café' }
+// expect: { agrees: 'true', first: '104', found: '105', joined: 'hi café!', length: '8', missing: 'index 99 is out of range: the indexes are 0 to 7', past: 'true', same: 'true', sliced: 'café', text: 'hi café' }
 
-import @skate.errors [InvalidUtf8];
+import @skate.errors [IndexOutOfRange, InvalidUtf8];
 
 // `bytes(text)` takes the text's UTF-8 bytes and never fails, because a
 // `string` is UTF-8 already. `length` counts bytes, so it agrees with
@@ -14,12 +14,40 @@ constant counted = (text: string): integer => bytes(text).length;
 // does for a number that may not fit.
 constant readable = (data: bytes): Result<string, InvalidUtf8> => ok(try string(data));
 
-export constant main = (): { length: string, text: string, agrees: string } => {
+// Bytes are indexed as an array of `u8` is: `data.lookup(index)` fails
+// with the array's error past the end, and `data[index]` is the lenient
+// form, `u8 | null`.
+constant byteAt = (data: bytes, index: integer): string => match (data.lookup(index)) {
+    error: IndexOutOfRange => error.message(),
+    byte: u8 => `{byte}`,
+};
+
+export constant main = (): {
+    agrees: string,
+    first: string,
+    found: string,
+    joined: string,
+    length: string,
+    missing: string,
+    past: string,
+    same: string,
+    sliced: string,
+    text: string,
+} => {
     constant written = 'hi café';
     constant data = bytes(written);
     return {
         length: `{counted(written)}`,
         text: readable(data) ?? panic('text that came from a string is UTF-8'),
         agrees: `{data.length == written.byteLength}`,
+        first: byteAt(data, 0),
+        found: byteAt(data, 1),
+        missing: byteAt(data, 99),
+        past: `{data[99] == null}`,
+        // `slice` takes the array's rules, byte for byte, and `+` joins
+        // two sequences as it joins two strings.
+        sliced: readable(data.slice(3)) ?? panic('a whole character'),
+        joined: readable(data + bytes('!')) ?? panic('still UTF-8'),
+        same: `{data == bytes(written)}`,
     };
 };

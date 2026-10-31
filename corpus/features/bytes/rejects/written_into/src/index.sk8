@@ -1,0 +1,13 @@
+// feature: bytes are read by key and never written: `data[i] = b` is refused
+// describes: "Primitives and numbers"
+// expect: error E0332
+
+// `bytes` is a value, so it never changes in place even through a
+// `mutable` binding -- that is what lets one body be read by any
+// number of callers without copying it. New bytes are built with
+// `slice` and `+`.
+export constant main = (data: bytes): integer => {
+    mutable copy = data;
+    copy[0] = 255;
+    return copy.length;
+};
