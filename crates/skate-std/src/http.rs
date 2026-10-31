@@ -4,7 +4,7 @@
 //! handle without a connection.
 
 use indexmap::IndexMap;
-use skate_vm::{Args, Key, Location, Trap, Value, Vm};
+use skate_vm::{Args, Json, Key, Location, Trap, Value, Vm};
 
 use crate::{Natives, panic, wrong};
 
@@ -40,6 +40,8 @@ pub(crate) const NATIVES: Natives = &[
     ("@skate.http.Response.redirect", response_redirect),
     ("@skate.http.Output.send", send),
     ("@skate.http.Message.json", message_json),
+    ("@skate.http.Message.form", message_form),
+    ("@skate.http.InvalidForm.message", invalid_form_message),
     (
         "@skate.http.UnsupportedMediaType.message",
         unsupported_media_type_message,
@@ -543,6 +545,153 @@ fn header(vm: &Vm<'_>, message: &Value, name: &str) -> Option<String> {
         Some(Value::Array(values)) => values.first().map(|v| v.as_str().to_string()),
         _ => None,
     }
+}
+
+/// `message.form(Type)`: a urlencoded body read into a record type.
+/// Form values are text, so each is read into its field's type the way
+/// `Json.decode` reads text into one -- which is what `form_shape`
+/// below arranges before the JSON decoder checks it.
+fn message_form(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let message = vm.arg(args, 0).clone();
+    let Value::Type(ty) = vm.arg(args, 1).clone() else {
+        return Err(wrong("`message.form` without a type"));
+    };
+    const URLENCODED: &str = "application/x-www-form-urlencoded";
+    let content_type = header(vm, &message, "content-type");
+    if !content_type.as_deref().is_some_and(is_urlencoded) {
+        // `multipart/form-data` lands here too, deliberately: an upload
+        // must stream to disk, which waits for `@skate.io`.
+        let error = vm.std_record(
+            "UnsupportedMediaType",
+            &[
+                ("expected", Value::str(URLENCODED)),
+                ("contentType", content_type.map_or(Value::Null, Value::str)),
+            ],
+        );
+        return Ok(Value::failure(error, Vec::new()));
+    }
+    let Value::Bytes(body) = vm.field(&message, "body") else {
+        return Err(wrong("read a form from a body that isn't bytes"));
+    };
+    let pairs = match form_pairs(&body) {
+        Ok(pairs) => pairs,
+        Err((reason, at)) => {
+            let error = vm.std_record(
+                "InvalidForm",
+                &[
+                    ("reason", Value::str(reason)),
+                    ("at", Value::Int(i64::try_from(at).unwrap_or(i64::MAX))),
+                ],
+            );
+            return Ok(Value::failure(error, Vec::new()));
+        }
+    };
+    let shape = form_shape(pairs);
+    Ok(crate::json::decode_form(vm, &ty, &shape))
+}
+
+/// A urlencoded body's name/value pairs, escapes undone. Strict on
+/// purpose: a `%` that isn't followed by two hex digits, or bytes that
+/// aren't UTF-8 once decoded, are refused rather than passed through
+/// mangled, which is what a lenient reader does.
+fn form_pairs(body: &[u8]) -> Result<Vec<(String, String)>, (&'static str, usize)> {
+    let mut pairs = Vec::new();
+    let mut at = 0;
+    for part in body.split(|&byte| byte == b'&') {
+        let start = at;
+        at += part.len() + 1;
+        if part.is_empty() {
+            continue;
+        }
+        let (name, value) = match part.iter().position(|&byte| byte == b'=') {
+            Some(i) => (&part[..i], &part[i + 1..]),
+            None => (part, &part[part.len()..]),
+        };
+        let name = form_decode(name, start)?;
+        let value = form_decode(value, start + part.len() - value.len())?;
+        pairs.push((name, value));
+    }
+    Ok(pairs)
+}
+
+/// One name or value: `+` is a space and `%XX` a byte.
+fn form_decode(part: &[u8], start: usize) -> Result<String, (&'static str, usize)> {
+    let mut out = Vec::with_capacity(part.len());
+    let mut i = 0;
+    while i < part.len() {
+        match part[i] {
+            b'+' => out.push(b' '),
+            b'%' => {
+                let hex = part
+                    .get(i + 1..i + 3)
+                    .filter(|pair| pair.iter().all(u8::is_ascii_hexdigit))
+                    .ok_or((
+                        "a `%` escape needs two hexadecimal digits after it",
+                        start + i,
+                    ))?;
+                let hex = std::str::from_utf8(hex).unwrap_or("00");
+                out.push(u8::from_str_radix(hex, 16).unwrap_or(0));
+                i += 2;
+            }
+            byte => out.push(byte),
+        }
+        i += 1;
+    }
+    String::from_utf8(out).map_err(|error| {
+        (
+            "the form's bytes aren't UTF-8 text",
+            start + error.utf8_error().valid_up_to(),
+        )
+    })
+}
+
+/// The form's pairs as the JSON the decoder expects: a member per name,
+/// its text as a string -- or an array of strings where the name was
+/// given more than once, or where the field it fills is an array. A
+/// trailing `[]` is stripped from a name, as it is from a query
+/// parameter.
+fn form_shape(pairs: Vec<(String, String)>) -> Value {
+    let mut members: IndexMap<String, Vec<String>> = IndexMap::new();
+    for (name, value) in pairs {
+        let name = name.strip_suffix("[]").unwrap_or(&name).to_string();
+        members.entry(name).or_default().push(value);
+    }
+    let object = members
+        .into_iter()
+        .map(|(name, values)| {
+            let value = match values.as_slice() {
+                [only] => Value::json(Json::String(only.clone())),
+                _ => Value::json(Json::Array(
+                    values
+                        .into_iter()
+                        .map(|value| Value::json(Json::String(value)))
+                        .collect(),
+                )),
+            };
+            (name, value)
+        })
+        .collect();
+    Value::json(Json::Object(object))
+}
+
+fn invalid_form_message(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let error = vm.arg(args, 0);
+    let reason = vm.field(error, "reason").as_str().to_string();
+    let at = vm.field(error, "at").as_int();
+    Ok(Value::str(format!(
+        "the body isn't a urlencoded form: {reason}, at {at}"
+    )))
+}
+
+/// Whether a content type is a urlencoded form, in any case, with any
+/// parameters.
+fn is_urlencoded(content_type: &str) -> bool {
+    content_type
+        .split(';')
+        .next()
+        .unwrap_or("")
+        .trim()
+        .eq_ignore_ascii_case("application/x-www-form-urlencoded")
 }
 
 /// Whether a content type is JSON: `application/json` or a `+json`

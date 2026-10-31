@@ -1,7 +1,8 @@
 // A guestbook, as a tour of Skate's web mode.
 //
 // - `GET /` shows every entry, newest first, as an HTML page.
-// - `POST /entries` signs the guestbook with a JSON body:
+// - `POST /entries` signs the guestbook, from the page's form or from a
+//   JSON body:
 //   `curl -d '{"name": "Ada", "message": "Hello!"}' -H 'content-type: application/json' localhost:8080/entries`
 //
 // Run it with `skate serve --dev examples/v0.2/skate.toml`, and its tests
@@ -9,7 +10,16 @@
 
 // Everything from the standard library is imported by name, so every
 // name in a file is either declared in it, imported or built in.
-import @skate.http [Headers, Request, Response, Output, Status, HttpError, UnsupportedMediaType];
+import @skate.http [
+    Headers,
+    HttpError,
+    InvalidForm,
+    Output,
+    Request,
+    Response,
+    Status,
+    UnsupportedMediaType,
+];
 import @skate.html [html, Html];
 import @skate.json [InvalidJson];
 import @skate.sql [sql, Database, DatabaseError, RowCountError];
@@ -40,6 +50,7 @@ type Failure = DatabaseError
     | RowCountError
     | DecodeError
     | InvalidJson
+    | InvalidForm
     | UnsupportedMediaType
     | EmptyField;
 
@@ -98,12 +109,17 @@ constant home = (db: Database): Result<Response, Failure> => {
     return ok(Response.html(page(entries)));
 };
 
-// `POST /entries`: sign the guestbook.
+// `POST /entries`: sign the guestbook, from the page's form or from
+// JSON. The two differ only in how the body is read and what the answer
+// is: a browser gets a redirect back to the page, an API client gets
+// the entry it created.
 constant sign = (db: Database, request: Request): Result<Response, Failure> => {
-    // Reads the body as a `NewEntry`. It fails with `UnsupportedMediaType`
-    // unless the request says it's JSON, with `InvalidJson` for text that
-    // isn't JSON, and with `DecodeError` for JSON of the wrong shape.
-    constant entry = try request.json(NewEntry);
+    constant fromForm = isForm(request);
+    // `request.form(NewEntry)` reads a urlencoded body and
+    // `request.json(NewEntry)` a JSON one. Both fail with
+    // `UnsupportedMediaType` unless the request says which it is, and
+    // with `DecodeError` for a body of the wrong shape.
+    constant entry = (fromForm) ? try request.form(NewEntry) : try request.json(NewEntry);
     // `fail` returns a failure; a trailing `if (…)` makes any one
     // control-flow statement conditional.
     fail EmptyField({ field: 'name' }) if (entry.name.trim().length == 0);
@@ -115,8 +131,19 @@ constant sign = (db: Database, request: Request): Result<Response, Failure> => {
         Entry,
         sql`INSERT INTO entries (name, message) VALUES ({entry.name.trim()}, {entry.message}) RETURNING id, name, message`,
     );
-    return ok(Response.json(signed, Status.created));
+    // 303 See Other after a form, so the browser follows with a `GET`
+    // and reloading the page doesn't sign again.
+    return ok((fromForm) ? Response.redirect('/') : Response.json(signed, Status.created));
 };
+
+// Whether the request says its body is a form. A browser's `<form>`
+// sends `application/x-www-form-urlencoded` unless it says otherwise.
+constant isForm = (
+    request: Request,
+): boolean => request.headers.get(
+    'content-type',
+)?.startsWith('application/x-www-form-urlencoded') ??
+    false;
 
 // The page. `html` templates are parsed when the program is checked, so
 // a missing closing tag is a compile error, and every hole is escaped
@@ -128,6 +155,11 @@ constant page = (entries: Entry[]): Html => html`<!DOCTYPE html>
 <head><meta charset="utf-8"><title>Guestbook</title></head>
 <body>
     <h1>Guestbook</h1>
+    <form method="post" action="/entries">
+        <label>Name <input name="name" required></label>
+        <label>Message <input name="message" required></label>
+        <button type="submit">Sign</button>
+    </form>
     {(entries.length == 0) ? html`<p>Nobody has signed yet.</p>` : html`<ul>{entries.map(item)}</ul>`}
 </body>
 </html>`;
@@ -143,6 +175,7 @@ constant item = (
 // =>` matches by type and names the value with that type in the arm.
 constant errorResponse = (failed: Failure): Response => match (failed) {
     e: InvalidJson => plainText(e.status(), e.message()),
+    e: InvalidForm => plainText(e.status(), e.message()),
     e: UnsupportedMediaType => plainText(e.status(), e.message()),
     e: EmptyField => plainText(e.status(), e.message()),
     else => Response.status(Status.internalServerError),

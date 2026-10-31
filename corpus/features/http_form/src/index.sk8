@@ -1,0 +1,70 @@
+// feature: `message.form(Type)`, a urlencoded body read into a record type
+// describes: "Web runtime model"
+// expect: { escaped: 'Ada/café/3/solo', missing: '`$.message` should be `string`, but it\'s missing', multipart: 'the request\'s body should be `application/x-www-form-urlencoded`, but its content type is `multipart/form-data`', notANumber: '`$.votes` should be `integer`, but it\'s the string "lots"', repeated: 'Ada/Hello there/3/a,b', torn: 'the body isn\'t a urlencoded form: a `%` escape needs two hexadecimal digits after it, at 17' }
+
+import @skate.http [Headers, InvalidForm, Query, Request, UnsupportedMediaType, Url];
+import @skate.errors [DecodeError];
+
+// A form's fields are a record type, as a JSON body's are: the type is
+// the shape the handler expects.
+type Signing = { name: string, message: string, votes: integer, tags: string[] };
+
+constant posted = (
+    body: string,
+    contentType: string,
+): Request => Request({
+    method: 'POST',
+    url: Url({
+        scheme: 'http',
+        host: 'example.test',
+        port: 80,
+        path: '/entries',
+        rawPath: '/entries',
+        query: Query({}),
+        rawQuery: '',
+    }),
+    headers: Headers({ 'content-type': contentType }),
+    body: bytes(body),
+});
+
+// Each way it can go: read, or one of the three failures the signature
+// names.
+constant read = (
+    body: string,
+    contentType: string,
+): string => match (posted(body, contentType).form(Signing)) {
+    e: UnsupportedMediaType => e.message(),
+    e: InvalidForm => e.message(),
+    e: DecodeError => e.message(),
+    signed: Signing => `{signed.name}/{signed.message}/{signed.votes}/{signed.tags.join(',')}`,
+};
+
+constant urlencoded = 'application/x-www-form-urlencoded';
+
+export constant main = (): {
+    escaped: string,
+    missing: string,
+    multipart: string,
+    notANumber: string,
+    repeated: string,
+    torn: string,
+} => {
+    return {
+        // `+` is a space, a name given twice fills an array, and a
+        // trailing `[]` is stripped from the name.
+        repeated: read('name=Ada&message=Hello+there&votes=3&tags[]=a&tags[]=b', urlencoded),
+        // `%XX` is a byte; a name given once fills an array of one.
+        escaped: read('name=Ada&message=caf%C3%A9&votes=3&tags=solo', urlencoded),
+        // Form values are text, so each is read into its field's type:
+        // `'3'` fits `integer` above, and text that isn't a number
+        // fails with a `DecodeError` naming the field.
+        notANumber: read('name=Ada&message=x&votes=lots&tags=a', urlencoded),
+        missing: read('name=Ada&votes=1&tags=a', urlencoded),
+        // A file input needs `multipart/form-data`, which waits for
+        // uploads, so it is refused by name rather than half-read.
+        multipart: read('name=Ada&message=x&votes=1&tags=a', 'multipart/form-data'),
+        // Strict about escapes: a lenient reader would pass `%zz`
+        // through as text and mangle the value in silence.
+        torn: read('name=Ada&message=%zz&votes=1&tags=a', urlencoded),
+    };
+};

@@ -2,7 +2,7 @@
 source: crates/skate-conformance/tests/features.rs
 description: "how the operators bind: arithmetic, `&&` before `||`, chained `??`, the ternary and prefixes"
 ---
-fn f131 arithmetic (src/index.sk8) params=1 captures=0 frame=22
+fn f134 arithmetic (src/index.sk8) params=1 captures=0 frame=22
     ; r0=money
     0  LoadInt r7, 2                        ; 10:51
     1  LoadInt r9, 3                        ; 10:55
@@ -27,7 +27,7 @@ fn f131 arithmetic (src/index.sk8) params=1 captures=0 frame=22
    20  ConcatStr r1, r2, r19                ; 10:49
    21  Return r1
 
-fn f132 logic (src/index.sk8) params=3 captures=0 frame=16
+fn f135 logic (src/index.sk8) params=3 captures=0 frame=16
     ; r0=a r1=b r2=c
     0  Copy r8, r0                          ; 17:16
     1  JumpIfTrue r8, -> 5
@@ -54,7 +54,7 @@ fn f132 logic (src/index.sk8) params=3 captures=0 frame=16
    22  ConcatStr r3, r4, r13                ; 17:14
    23  Return r3
 
-fn f133 chained (src/index.sk8) params=2 captures=0 frame=5
+fn f136 chained (src/index.sk8) params=2 captures=0 frame=5
     ; r0=first r1=second
     0  Move r2, r0                          ; 24:14
     1  IsNull r3, r2
@@ -65,7 +65,7 @@ fn f133 chained (src/index.sk8) params=2 captures=0 frame=5
     6  LoadConst r2, "none"                 ; 24:33
     7  Return r2
 
-fn f134 parenthesised (src/index.sk8) params=1 captures=0 frame=15
+fn f137 parenthesised (src/index.sk8) params=1 captures=0 frame=15
     ; r0=count
     0  Copy r5, r0                          ; 31:17
     1  IsNull r6, r5
@@ -89,7 +89,7 @@ fn f134 parenthesised (src/index.sk8) params=1 captures=0 frame=15
    19  ConcatStr r1, r2, r9                 ; 31:14
    20  Return r1
 
-fn f135 ternary (src/index.sk8) params=1 captures=0 frame=4
+fn f138 ternary (src/index.sk8) params=1 captures=0 frame=4
     ; r0=count
     0  LoadInt r3, 0                        ; 34:57
     1  CmpS64 r2, r0, r3, >                 ; 34:49
@@ -99,44 +99,44 @@ fn f135 ternary (src/index.sk8) params=1 captures=0 frame=4
     5  LoadConst r1, "none"                 ; 34:71
     6  Return r1
 
-fn f136 main (src/index.sk8) params=0 captures=0 frame=32
+fn f139 main (src/index.sk8) params=0 captures=0 frame=32
     0  LoadInt r7, 7                        ; 43:43
     1  MakeRecord r6, Money, r7             ; 43:34
-    2  Call r6, f131 arithmetic             ; 43:17
+    2  Call r6, f134 arithmetic             ; 43:17
     3  Move r1, r6
     4  LoadConst r12, "first"               ; 45:24
     5  LoadNull r13                         ; 45:33
-    6  Call r12, f133 chained               ; 45:16
+    6  Call r12, f136 chained               ; 45:16
     7  Move r11, r12
     8  LoadConst r14, "/"                   ; 45:14
     9  ConcatStr r10, r11, r14
    10  LoadNull r16                         ; 45:49
    11  LoadConst r17, "second"              ; 45:55
-   12  Call r16, f133 chained               ; 45:41
+   12  Call r16, f136 chained               ; 45:41
    13  Move r15, r16
    14  ConcatStr r9, r10, r15               ; 45:14
    15  LoadConst r18, "/"
    16  ConcatStr r8, r9, r18
    17  LoadNull r20                         ; 45:75
    18  LoadNull r21                         ; 45:81
-   19  Call r20, f133 chained               ; 45:67
+   19  Call r20, f136 chained               ; 45:67
    20  Move r19, r20
    21  ConcatStr r2, r8, r19                ; 45:14
    22  LoadBool r22, true                   ; 44:18
    23  LoadBool r23, false                  ; 44:24
    24  LoadBool r24, false                  ; 44:31
-   25  Call r22, f132 logic                 ; 44:12
+   25  Call r22, f135 logic                 ; 44:12
    26  Move r3, r22
    27  LoadInt r25, 9                       ; 46:34
-   28  Call r25, f134 parenthesised         ; 46:20
+   28  Call r25, f137 parenthesised         ; 46:20
    29  Move r4, r25
    30  LoadInt r28, 1                       ; 47:24
-   31  Call r28, f135 ternary               ; 47:16
+   31  Call r28, f138 ternary               ; 47:16
    32  Move r27, r28
    33  LoadConst r29, "/"                   ; 47:14
    34  ConcatStr r26, r27, r29
    35  LoadInt r31, 0                       ; 47:37
-   36  Call r31, f135 ternary               ; 47:29
+   36  Call r31, f138 ternary               ; 47:29
    37  Move r30, r31
    38  ConcatStr r5, r26, r30               ; 47:14
    39  MakeRecord r0, { arithmetic: string, chained: string, logic: string, parenthesised: string, ternary: string }, r1 ; 42:7

@@ -146,6 +146,28 @@ export type UnsupportedMediaType extends Error, HttpError = {
 export constant message = (self: UnsupportedMediaType): string => native;
 export constant status = (self: UnsupportedMediaType): integer => Status.unsupportedMediaType;
 
+// A urlencoded body that isn't: a `%` escape that isn't two hex digits,
+// or bytes that aren't UTF-8 once the escapes are undone. `reason` says
+// which, and `at` is the character the reader stopped at.
+export type InvalidForm extends Error, HttpError = { reason: string, at: integer };
+export constant message = (self: InvalidForm): string => native;
+export constant status = (self: InvalidForm): integer => Status.badRequest;
+
+// The body read as an HTML form into a `$Form`. The request must say
+// its body is a form (`content-type: application/x-www-form-urlencoded`);
+// `multipart/form-data`, which a file input needs, waits for uploads and
+// is refused until then.
+//
+// Form values arrive as text, so they are read into the field's type as
+// `Json.decode` reads text into one: `'42'` fits an `integer` field and
+// `'x'` fails with a `DecodeError` naming the field. A name given more
+// than once fills an array field, and a trailing `[]` is stripped from a
+// name, so `tag[]=a&tag[]=b` and `tag=a&tag=b` are the same.
+export constant form = (
+    self: Message,
+    $Form: type extends Data,
+): Result<$Form, UnsupportedMediaType | InvalidForm | DecodeError> => native;
+
 // The body read as JSON into a `$Body`, as `Json.decode($Body, body)`
 // does. The request must say its body is JSON: a `content-type` of
 // `application/json` or any `…+json` type, otherwise it's an

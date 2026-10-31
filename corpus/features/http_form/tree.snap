@@ -1,0 +1,810 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`message.form(Type)`, a urlencoded body read into a record type"
+---
+SOURCE_FILE@0..3044
+  COMMENT@0..75 "// feature: `message.form(Type)`, a urlencoded body read into a record type"
+  WHITESPACE@75..76 "\n"
+  COMMENT@76..109 "// describes: \"Web runtime model\""
+  WHITESPACE@109..110 "\n"
+  COMMENT@110..552 "// expect: { escaped: 'Ada/café/3/solo', missing: '`$.message` should be `string`, but it\\'s missing', multipart: 'the request\\'s body should be `application/x-www-form-urlencoded`, but its content type is `multipart/form-data`', notANumber: '`$.votes` should be `integer`, but it\\'s the string \"lots\"', repeated: 'Ada/Hello there/3/a,b', torn: 'the body isn\\'t a urlencoded form: a `%` escape needs two hexadecimal digits after it, at 17' }"
+  WHITESPACE@552..554 "\n\n"
+  IMPORT_DECL@554..639
+    IMPORT_KW@554..560 "import"
+    WHITESPACE@560..561 " "
+    IMPORT_PATH@561..572
+      NAME@561..567
+        HOOK_NAME@561..567 "@skate"
+      DOT@567..568 "."
+      NAME@568..572
+        IDENT@568..572 "http"
+    WHITESPACE@572..573 " "
+    IMPORT_LIST@573..638
+      L_BRACK@573..574 "["
+      IMPORT_ITEM@574..581
+        NAME_REF@574..581
+          IDENT@574..581 "Headers"
+      COMMA@581..582 ","
+      WHITESPACE@582..583 " "
+      IMPORT_ITEM@583..594
+        NAME_REF@583..594
+          IDENT@583..594 "InvalidForm"
+      COMMA@594..595 ","
+      WHITESPACE@595..596 " "
+      IMPORT_ITEM@596..601
+        NAME_REF@596..601
+          IDENT@596..601 "Query"
+      COMMA@601..602 ","
+      WHITESPACE@602..603 " "
+      IMPORT_ITEM@603..610
+        NAME_REF@603..610
+          IDENT@603..610 "Request"
+      COMMA@610..611 ","
+      WHITESPACE@611..612 " "
+      IMPORT_ITEM@612..632
+        NAME_REF@612..632
+          IDENT@612..632 "UnsupportedMediaType"
+      COMMA@632..633 ","
+      WHITESPACE@633..634 " "
+      IMPORT_ITEM@634..637
+        NAME_REF@634..637
+          IDENT@634..637 "Url"
+      R_BRACK@637..638 "]"
+    SEMICOLON@638..639 ";"
+  WHITESPACE@639..640 "\n"
+  IMPORT_DECL@640..675
+    IMPORT_KW@640..646 "import"
+    WHITESPACE@646..647 " "
+    IMPORT_PATH@647..660
+      NAME@647..653
+        HOOK_NAME@647..653 "@skate"
+      DOT@653..654 "."
+      NAME@654..660
+        IDENT@654..660 "errors"
+    WHITESPACE@660..661 " "
+    IMPORT_LIST@661..674
+      L_BRACK@661..662 "["
+      IMPORT_ITEM@662..673
+        NAME_REF@662..673
+          IDENT@662..673 "DecodeError"
+      R_BRACK@673..674 "]"
+    SEMICOLON@674..675 ";"
+  WHITESPACE@675..677 "\n\n"
+  TYPE_DECL@677..864
+    COMMENT@677..748 "// A form's fields are a record type, as a JSON body's are: the type is"
+    WHITESPACE@748..749 "\n"
+    COMMENT@749..782 "// the shape the handler expects."
+    WHITESPACE@782..783 "\n"
+    TYPE_KW@783..787 "type"
+    WHITESPACE@787..788 " "
+    NAME@788..795
+      IDENT@788..795 "Signing"
+    WHITESPACE@795..796 " "
+    EQ@796..797 "="
+    WHITESPACE@797..798 " "
+    RECORD_TYPE@798..863
+      L_CURLY@798..799 "{"
+      WHITESPACE@799..800 " "
+      RECORD_TYPE_FIELD@800..812
+        NAME@800..804
+          IDENT@800..804 "name"
+        TYPE_ANNOTATION@804..812
+          COLON@804..805 ":"
+          WHITESPACE@805..806 " "
+          PATH_TYPE@806..812
+            NAME_REF@806..812
+              IDENT@806..812 "string"
+      COMMA@812..813 ","
+      WHITESPACE@813..814 " "
+      RECORD_TYPE_FIELD@814..829
+        NAME@814..821
+          IDENT@814..821 "message"
+        TYPE_ANNOTATION@821..829
+          COLON@821..822 ":"
+          WHITESPACE@822..823 " "
+          PATH_TYPE@823..829
+            NAME_REF@823..829
+              IDENT@823..829 "string"
+      COMMA@829..830 ","
+      WHITESPACE@830..831 " "
+      RECORD_TYPE_FIELD@831..845
+        NAME@831..836
+          IDENT@831..836 "votes"
+        TYPE_ANNOTATION@836..845
+          COLON@836..837 ":"
+          WHITESPACE@837..838 " "
+          PATH_TYPE@838..845
+            NAME_REF@838..845
+              IDENT@838..845 "integer"
+      COMMA@845..846 ","
+      WHITESPACE@846..847 " "
+      RECORD_TYPE_FIELD@847..861
+        NAME@847..851
+          IDENT@847..851 "tags"
+        TYPE_ANNOTATION@851..861
+          COLON@851..852 ":"
+          WHITESPACE@852..853 " "
+          ARRAY_TYPE@853..861
+            PATH_TYPE@853..859
+              NAME_REF@853..859
+                IDENT@853..859 "string"
+            L_BRACK@859..860 "["
+            R_BRACK@860..861 "]"
+      WHITESPACE@861..862 " "
+      R_CURLY@862..863 "}"
+    SEMICOLON@863..864 ";"
+  WHITESPACE@864..866 "\n\n"
+  BINDING_DECL@866..1252
+    CONSTANT_KW@866..874 "constant"
+    WHITESPACE@874..875 " "
+    IDENT_PAT@875..881
+      NAME@875..881
+        IDENT@875..881 "posted"
+    WHITESPACE@881..882 " "
+    EQ@882..883 "="
+    WHITESPACE@883..884 " "
+    LAMBDA_EXPR@884..1251
+      PARAM_LIST@884..930
+        L_PAREN@884..885 "("
+        WHITESPACE@885..890 "\n    "
+        PARAM@890..902
+          IDENT_PAT@890..894
+            NAME@890..894
+              IDENT@890..894 "body"
+          TYPE_ANNOTATION@894..902
+            COLON@894..895 ":"
+            WHITESPACE@895..896 " "
+            PATH_TYPE@896..902
+              NAME_REF@896..902
+                IDENT@896..902 "string"
+        COMMA@902..903 ","
+        WHITESPACE@903..908 "\n    "
+        PARAM@908..927
+          IDENT_PAT@908..919
+            NAME@908..919
+              IDENT@908..919 "contentType"
+          TYPE_ANNOTATION@919..927
+            COLON@919..920 ":"
+            WHITESPACE@920..921 " "
+            PATH_TYPE@921..927
+              NAME_REF@921..927
+                IDENT@921..927 "string"
+        COMMA@927..928 ","
+        WHITESPACE@928..929 "\n"
+        R_PAREN@929..930 ")"
+      RET_TYPE@930..939
+        COLON@930..931 ":"
+        WHITESPACE@931..932 " "
+        PATH_TYPE@932..939
+          NAME_REF@932..939
+            IDENT@932..939 "Request"
+      WHITESPACE@939..940 " "
+      FAT_ARROW@940..942 "=>"
+      WHITESPACE@942..943 " "
+      CALL_EXPR@943..1251
+        NAME_REF@943..950
+          IDENT@943..950 "Request"
+        ARG_LIST@950..1251
+          L_PAREN@950..951 "("
+          OBJECT_EXPR@951..1250
+            L_CURLY@951..952 "{"
+            WHITESPACE@952..957 "\n    "
+            OBJECT_FIELD@957..971
+              NAME_REF@957..963
+                IDENT@957..963 "method"
+              COLON@963..964 ":"
+              WHITESPACE@964..965 " "
+              LITERAL@965..971
+                STRING@965..971 "'POST'"
+            COMMA@971..972 ","
+            WHITESPACE@972..977 "\n    "
+            OBJECT_FIELD@977..1169
+              NAME_REF@977..980
+                IDENT@977..980 "url"
+              COLON@980..981 ":"
+              WHITESPACE@981..982 " "
+              CALL_EXPR@982..1169
+                NAME_REF@982..985
+                  IDENT@982..985 "Url"
+                ARG_LIST@985..1169
+                  L_PAREN@985..986 "("
+                  OBJECT_EXPR@986..1168
+                    L_CURLY@986..987 "{"
+                    WHITESPACE@987..996 "\n        "
+                    OBJECT_FIELD@996..1010
+                      NAME_REF@996..1002
+                        IDENT@996..1002 "scheme"
+                      COLON@1002..1003 ":"
+                      WHITESPACE@1003..1004 " "
+                      LITERAL@1004..1010
+                        STRING@1004..1010 "'http'"
+                    COMMA@1010..1011 ","
+                    WHITESPACE@1011..1020 "\n        "
+                    OBJECT_FIELD@1020..1040
+                      NAME_REF@1020..1024
+                        IDENT@1020..1024 "host"
+                      COLON@1024..1025 ":"
+                      WHITESPACE@1025..1026 " "
+                      LITERAL@1026..1040
+                        STRING@1026..1040 "'example.test'"
+                    COMMA@1040..1041 ","
+                    WHITESPACE@1041..1050 "\n        "
+                    OBJECT_FIELD@1050..1058
+                      NAME_REF@1050..1054
+                        IDENT@1050..1054 "port"
+                      COLON@1054..1055 ":"
+                      WHITESPACE@1055..1056 " "
+                      LITERAL@1056..1058
+                        INT_NUMBER@1056..1058 "80"
+                    COMMA@1058..1059 ","
+                    WHITESPACE@1059..1068 "\n        "
+                    OBJECT_FIELD@1068..1084
+                      NAME_REF@1068..1072
+                        IDENT@1068..1072 "path"
+                      COLON@1072..1073 ":"
+                      WHITESPACE@1073..1074 " "
+                      LITERAL@1074..1084
+                        STRING@1074..1084 "'/entries'"
+                    COMMA@1084..1085 ","
+                    WHITESPACE@1085..1094 "\n        "
+                    OBJECT_FIELD@1094..1113
+                      NAME_REF@1094..1101
+                        IDENT@1094..1101 "rawPath"
+                      COLON@1101..1102 ":"
+                      WHITESPACE@1102..1103 " "
+                      LITERAL@1103..1113
+                        STRING@1103..1113 "'/entries'"
+                    COMMA@1113..1114 ","
+                    WHITESPACE@1114..1123 "\n        "
+                    OBJECT_FIELD@1123..1139
+                      NAME_REF@1123..1128
+                        IDENT@1123..1128 "query"
+                      COLON@1128..1129 ":"
+                      WHITESPACE@1129..1130 " "
+                      CALL_EXPR@1130..1139
+                        NAME_REF@1130..1135
+                          IDENT@1130..1135 "Query"
+                        ARG_LIST@1135..1139
+                          L_PAREN@1135..1136 "("
+                          OBJECT_EXPR@1136..1138
+                            L_CURLY@1136..1137 "{"
+                            R_CURLY@1137..1138 "}"
+                          R_PAREN@1138..1139 ")"
+                    COMMA@1139..1140 ","
+                    WHITESPACE@1140..1149 "\n        "
+                    OBJECT_FIELD@1149..1161
+                      NAME_REF@1149..1157
+                        IDENT@1149..1157 "rawQuery"
+                      COLON@1157..1158 ":"
+                      WHITESPACE@1158..1159 " "
+                      LITERAL@1159..1161
+                        STRING@1159..1161 "''"
+                    COMMA@1161..1162 ","
+                    WHITESPACE@1162..1167 "\n    "
+                    R_CURLY@1167..1168 "}"
+                  R_PAREN@1168..1169 ")"
+            COMMA@1169..1170 ","
+            WHITESPACE@1170..1175 "\n    "
+            OBJECT_FIELD@1175..1224
+              NAME_REF@1175..1182
+                IDENT@1175..1182 "headers"
+              COLON@1182..1183 ":"
+              WHITESPACE@1183..1184 " "
+              CALL_EXPR@1184..1224
+                NAME_REF@1184..1191
+                  IDENT@1184..1191 "Headers"
+                ARG_LIST@1191..1224
+                  L_PAREN@1191..1192 "("
+                  OBJECT_EXPR@1192..1223
+                    L_CURLY@1192..1193 "{"
+                    WHITESPACE@1193..1194 " "
+                    OBJECT_FIELD@1194..1221
+                      LITERAL@1194..1208
+                        STRING@1194..1208 "'content-type'"
+                      COLON@1208..1209 ":"
+                      WHITESPACE@1209..1210 " "
+                      NAME_REF@1210..1221
+                        IDENT@1210..1221 "contentType"
+                    WHITESPACE@1221..1222 " "
+                    R_CURLY@1222..1223 "}"
+                  R_PAREN@1223..1224 ")"
+            COMMA@1224..1225 ","
+            WHITESPACE@1225..1230 "\n    "
+            OBJECT_FIELD@1230..1247
+              NAME_REF@1230..1234
+                IDENT@1230..1234 "body"
+              COLON@1234..1235 ":"
+              WHITESPACE@1235..1236 " "
+              CALL_EXPR@1236..1247
+                NAME_REF@1236..1241
+                  IDENT@1236..1241 "bytes"
+                ARG_LIST@1241..1247
+                  L_PAREN@1241..1242 "("
+                  NAME_REF@1242..1246
+                    IDENT@1242..1246 "body"
+                  R_PAREN@1246..1247 ")"
+            COMMA@1247..1248 ","
+            WHITESPACE@1248..1249 "\n"
+            R_CURLY@1249..1250 "}"
+          R_PAREN@1250..1251 ")"
+    SEMICOLON@1251..1252 ";"
+  WHITESPACE@1252..1254 "\n\n"
+  BINDING_DECL@1254..1672
+    COMMENT@1254..1325 "// Each way it can go: read, or one of the three failures the signature"
+    WHITESPACE@1325..1326 "\n"
+    COMMENT@1326..1335 "// names."
+    WHITESPACE@1335..1336 "\n"
+    CONSTANT_KW@1336..1344 "constant"
+    WHITESPACE@1344..1345 " "
+    IDENT_PAT@1345..1349
+      NAME@1345..1349
+        IDENT@1345..1349 "read"
+    WHITESPACE@1349..1350 " "
+    EQ@1350..1351 "="
+    WHITESPACE@1351..1352 " "
+    LAMBDA_EXPR@1352..1671
+      PARAM_LIST@1352..1398
+        L_PAREN@1352..1353 "("
+        WHITESPACE@1353..1358 "\n    "
+        PARAM@1358..1370
+          IDENT_PAT@1358..1362
+            NAME@1358..1362
+              IDENT@1358..1362 "body"
+          TYPE_ANNOTATION@1362..1370
+            COLON@1362..1363 ":"
+            WHITESPACE@1363..1364 " "
+            PATH_TYPE@1364..1370
+              NAME_REF@1364..1370
+                IDENT@1364..1370 "string"
+        COMMA@1370..1371 ","
+        WHITESPACE@1371..1376 "\n    "
+        PARAM@1376..1395
+          IDENT_PAT@1376..1387
+            NAME@1376..1387
+              IDENT@1376..1387 "contentType"
+          TYPE_ANNOTATION@1387..1395
+            COLON@1387..1388 ":"
+            WHITESPACE@1388..1389 " "
+            PATH_TYPE@1389..1395
+              NAME_REF@1389..1395
+                IDENT@1389..1395 "string"
+        COMMA@1395..1396 ","
+        WHITESPACE@1396..1397 "\n"
+        R_PAREN@1397..1398 ")"
+      RET_TYPE@1398..1406
+        COLON@1398..1399 ":"
+        WHITESPACE@1399..1400 " "
+        PATH_TYPE@1400..1406
+          NAME_REF@1400..1406
+            IDENT@1400..1406 "string"
+      WHITESPACE@1406..1407 " "
+      FAT_ARROW@1407..1409 "=>"
+      WHITESPACE@1409..1410 " "
+      MATCH_EXPR@1410..1671
+        MATCH_KW@1410..1415 "match"
+        WHITESPACE@1415..1416 " "
+        L_PAREN@1416..1417 "("
+        CALL_EXPR@1417..1456
+          FIELD_EXPR@1417..1447
+            CALL_EXPR@1417..1442
+              NAME_REF@1417..1423
+                IDENT@1417..1423 "posted"
+              ARG_LIST@1423..1442
+                L_PAREN@1423..1424 "("
+                NAME_REF@1424..1428
+                  IDENT@1424..1428 "body"
+                COMMA@1428..1429 ","
+                WHITESPACE@1429..1430 " "
+                NAME_REF@1430..1441
+                  IDENT@1430..1441 "contentType"
+                R_PAREN@1441..1442 ")"
+            DOT@1442..1443 "."
+            NAME_REF@1443..1447
+              IDENT@1443..1447 "form"
+          ARG_LIST@1447..1456
+            L_PAREN@1447..1448 "("
+            NAME_REF@1448..1455
+              IDENT@1448..1455 "Signing"
+            R_PAREN@1455..1456 ")"
+        R_PAREN@1456..1457 ")"
+        WHITESPACE@1457..1458 " "
+        L_CURLY@1458..1459 "{"
+        WHITESPACE@1459..1464 "\n    "
+        MATCH_ARM@1464..1502
+          BINDING_PAT@1464..1487
+            NAME@1464..1465
+              IDENT@1464..1465 "e"
+            COLON@1465..1466 ":"
+            WHITESPACE@1466..1467 " "
+            PATH_TYPE@1467..1487
+              NAME_REF@1467..1487
+                IDENT@1467..1487 "UnsupportedMediaType"
+          WHITESPACE@1487..1488 " "
+          FAT_ARROW@1488..1490 "=>"
+          WHITESPACE@1490..1491 " "
+          CALL_EXPR@1491..1502
+            FIELD_EXPR@1491..1500
+              NAME_REF@1491..1492
+                IDENT@1491..1492 "e"
+              DOT@1492..1493 "."
+              NAME_REF@1493..1500
+                IDENT@1493..1500 "message"
+            ARG_LIST@1500..1502
+              L_PAREN@1500..1501 "("
+              R_PAREN@1501..1502 ")"
+        COMMA@1502..1503 ","
+        WHITESPACE@1503..1508 "\n    "
+        MATCH_ARM@1508..1537
+          BINDING_PAT@1508..1522
+            NAME@1508..1509
+              IDENT@1508..1509 "e"
+            COLON@1509..1510 ":"
+            WHITESPACE@1510..1511 " "
+            PATH_TYPE@1511..1522
+              NAME_REF@1511..1522
+                IDENT@1511..1522 "InvalidForm"
+          WHITESPACE@1522..1523 " "
+          FAT_ARROW@1523..1525 "=>"
+          WHITESPACE@1525..1526 " "
+          CALL_EXPR@1526..1537
+            FIELD_EXPR@1526..1535
+              NAME_REF@1526..1527
+                IDENT@1526..1527 "e"
+              DOT@1527..1528 "."
+              NAME_REF@1528..1535
+                IDENT@1528..1535 "message"
+            ARG_LIST@1535..1537
+              L_PAREN@1535..1536 "("
+              R_PAREN@1536..1537 ")"
+        COMMA@1537..1538 ","
+        WHITESPACE@1538..1543 "\n    "
+        MATCH_ARM@1543..1572
+          BINDING_PAT@1543..1557
+            NAME@1543..1544
+              IDENT@1543..1544 "e"
+            COLON@1544..1545 ":"
+            WHITESPACE@1545..1546 " "
+            PATH_TYPE@1546..1557
+              NAME_REF@1546..1557
+                IDENT@1546..1557 "DecodeError"
+          WHITESPACE@1557..1558 " "
+          FAT_ARROW@1558..1560 "=>"
+          WHITESPACE@1560..1561 " "
+          CALL_EXPR@1561..1572
+            FIELD_EXPR@1561..1570
+              NAME_REF@1561..1562
+                IDENT@1561..1562 "e"
+              DOT@1562..1563 "."
+              NAME_REF@1563..1570
+                IDENT@1563..1570 "message"
+            ARG_LIST@1570..1572
+              L_PAREN@1570..1571 "("
+              R_PAREN@1571..1572 ")"
+        COMMA@1572..1573 ","
+        WHITESPACE@1573..1578 "\n    "
+        MATCH_ARM@1578..1668
+          BINDING_PAT@1578..1593
+            NAME@1578..1584
+              IDENT@1578..1584 "signed"
+            COLON@1584..1585 ":"
+            WHITESPACE@1585..1586 " "
+            PATH_TYPE@1586..1593
+              NAME_REF@1586..1593
+                IDENT@1586..1593 "Signing"
+          WHITESPACE@1593..1594 " "
+          FAT_ARROW@1594..1596 "=>"
+          WHITESPACE@1596..1597 " "
+          TEMPLATE_LITERAL@1597..1668
+            TEMPLATE_START@1597..1598 "`"
+            TEMPLATE_HOLE@1598..1611
+              HOLE_START@1598..1599 "{"
+              FIELD_EXPR@1599..1610
+                NAME_REF@1599..1605
+                  IDENT@1599..1605 "signed"
+                DOT@1605..1606 "."
+                NAME_REF@1606..1610
+                  IDENT@1606..1610 "name"
+              HOLE_END@1610..1611 "}"
+            TEMPLATE_FRAGMENT@1611..1612
+              TEMPLATE_TEXT@1611..1612 "/"
+            TEMPLATE_HOLE@1612..1628
+              HOLE_START@1612..1613 "{"
+              FIELD_EXPR@1613..1627
+                NAME_REF@1613..1619
+                  IDENT@1613..1619 "signed"
+                DOT@1619..1620 "."
+                NAME_REF@1620..1627
+                  IDENT@1620..1627 "message"
+              HOLE_END@1627..1628 "}"
+            TEMPLATE_FRAGMENT@1628..1629
+              TEMPLATE_TEXT@1628..1629 "/"
+            TEMPLATE_HOLE@1629..1643
+              HOLE_START@1629..1630 "{"
+              FIELD_EXPR@1630..1642
+                NAME_REF@1630..1636
+                  IDENT@1630..1636 "signed"
+                DOT@1636..1637 "."
+                NAME_REF@1637..1642
+                  IDENT@1637..1642 "votes"
+              HOLE_END@1642..1643 "}"
+            TEMPLATE_FRAGMENT@1643..1644
+              TEMPLATE_TEXT@1643..1644 "/"
+            TEMPLATE_HOLE@1644..1667
+              HOLE_START@1644..1645 "{"
+              CALL_EXPR@1645..1666
+                FIELD_EXPR@1645..1661
+                  FIELD_EXPR@1645..1656
+                    NAME_REF@1645..1651
+                      IDENT@1645..1651 "signed"
+                    DOT@1651..1652 "."
+                    NAME_REF@1652..1656
+                      IDENT@1652..1656 "tags"
+                  DOT@1656..1657 "."
+                  NAME_REF@1657..1661
+                    IDENT@1657..1661 "join"
+                ARG_LIST@1661..1666
+                  L_PAREN@1661..1662 "("
+                  LITERAL@1662..1665
+                    STRING@1662..1665 "','"
+                  R_PAREN@1665..1666 ")"
+              HOLE_END@1666..1667 "}"
+            TEMPLATE_END@1667..1668 "`"
+        COMMA@1668..1669 ","
+        WHITESPACE@1669..1670 "\n"
+        R_CURLY@1670..1671 "}"
+    SEMICOLON@1671..1672 ";"
+  WHITESPACE@1672..1674 "\n\n"
+  BINDING_DECL@1674..1732
+    CONSTANT_KW@1674..1682 "constant"
+    WHITESPACE@1682..1683 " "
+    IDENT_PAT@1683..1693
+      NAME@1683..1693
+        IDENT@1683..1693 "urlencoded"
+    WHITESPACE@1693..1694 " "
+    EQ@1694..1695 "="
+    WHITESPACE@1695..1696 " "
+    LITERAL@1696..1731
+      STRING@1696..1731 "'application/x-www-form-urlencoded'"
+    SEMICOLON@1731..1732 ";"
+  WHITESPACE@1732..1734 "\n\n"
+  BINDING_DECL@1734..3043
+    EXPORT_KW@1734..1740 "export"
+    WHITESPACE@1740..1741 " "
+    CONSTANT_KW@1741..1749 "constant"
+    WHITESPACE@1749..1750 " "
+    IDENT_PAT@1750..1754
+      NAME@1750..1754
+        IDENT@1750..1754 "main"
+    WHITESPACE@1754..1755 " "
+    EQ@1755..1756 "="
+    WHITESPACE@1756..1757 " "
+    LAMBDA_EXPR@1757..3042
+      PARAM_LIST@1757..1759
+        L_PAREN@1757..1758 "("
+        R_PAREN@1758..1759 ")"
+      RET_TYPE@1759..1893
+        COLON@1759..1760 ":"
+        WHITESPACE@1760..1761 " "
+        RECORD_TYPE@1761..1893
+          L_CURLY@1761..1762 "{"
+          WHITESPACE@1762..1767 "\n    "
+          RECORD_TYPE_FIELD@1767..1782
+            NAME@1767..1774
+              IDENT@1767..1774 "escaped"
+            TYPE_ANNOTATION@1774..1782
+              COLON@1774..1775 ":"
+              WHITESPACE@1775..1776 " "
+              PATH_TYPE@1776..1782
+                NAME_REF@1776..1782
+                  IDENT@1776..1782 "string"
+          COMMA@1782..1783 ","
+          WHITESPACE@1783..1788 "\n    "
+          RECORD_TYPE_FIELD@1788..1803
+            NAME@1788..1795
+              IDENT@1788..1795 "missing"
+            TYPE_ANNOTATION@1795..1803
+              COLON@1795..1796 ":"
+              WHITESPACE@1796..1797 " "
+              PATH_TYPE@1797..1803
+                NAME_REF@1797..1803
+                  IDENT@1797..1803 "string"
+          COMMA@1803..1804 ","
+          WHITESPACE@1804..1809 "\n    "
+          RECORD_TYPE_FIELD@1809..1826
+            NAME@1809..1818
+              IDENT@1809..1818 "multipart"
+            TYPE_ANNOTATION@1818..1826
+              COLON@1818..1819 ":"
+              WHITESPACE@1819..1820 " "
+              PATH_TYPE@1820..1826
+                NAME_REF@1820..1826
+                  IDENT@1820..1826 "string"
+          COMMA@1826..1827 ","
+          WHITESPACE@1827..1832 "\n    "
+          RECORD_TYPE_FIELD@1832..1850
+            NAME@1832..1842
+              IDENT@1832..1842 "notANumber"
+            TYPE_ANNOTATION@1842..1850
+              COLON@1842..1843 ":"
+              WHITESPACE@1843..1844 " "
+              PATH_TYPE@1844..1850
+                NAME_REF@1844..1850
+                  IDENT@1844..1850 "string"
+          COMMA@1850..1851 ","
+          WHITESPACE@1851..1856 "\n    "
+          RECORD_TYPE_FIELD@1856..1872
+            NAME@1856..1864
+              IDENT@1856..1864 "repeated"
+            TYPE_ANNOTATION@1864..1872
+              COLON@1864..1865 ":"
+              WHITESPACE@1865..1866 " "
+              PATH_TYPE@1866..1872
+                NAME_REF@1866..1872
+                  IDENT@1866..1872 "string"
+          COMMA@1872..1873 ","
+          WHITESPACE@1873..1878 "\n    "
+          RECORD_TYPE_FIELD@1878..1890
+            NAME@1878..1882
+              IDENT@1878..1882 "torn"
+            TYPE_ANNOTATION@1882..1890
+              COLON@1882..1883 ":"
+              WHITESPACE@1883..1884 " "
+              PATH_TYPE@1884..1890
+                NAME_REF@1884..1890
+                  IDENT@1884..1890 "string"
+          COMMA@1890..1891 ","
+          WHITESPACE@1891..1892 "\n"
+          R_CURLY@1892..1893 "}"
+      WHITESPACE@1893..1894 " "
+      FAT_ARROW@1894..1896 "=>"
+      WHITESPACE@1896..1897 " "
+      BLOCK_EXPR@1897..3042
+        L_CURLY@1897..1898 "{"
+        WHITESPACE@1898..1903 "\n    "
+        EXPR_STMT@1903..3040
+          RETURN_EXPR@1903..3039
+            RETURN_KW@1903..1909 "return"
+            WHITESPACE@1909..1910 " "
+            OBJECT_EXPR@1910..3039
+              L_CURLY@1910..1911 "{"
+              WHITESPACE@1911..1920 "\n        "
+              OBJECT_FIELD@1920..2124
+                COMMENT@1920..1979 "// `+` is a space, a name given twice fills an array, and a"
+                WHITESPACE@1979..1988 "\n        "
+                COMMENT@1988..2031 "// trailing `[]` is stripped from the name."
+                WHITESPACE@2031..2040 "\n        "
+                NAME_REF@2040..2048
+                  IDENT@2040..2048 "repeated"
+                COLON@2048..2049 ":"
+                WHITESPACE@2049..2050 " "
+                CALL_EXPR@2050..2124
+                  NAME_REF@2050..2054
+                    IDENT@2050..2054 "read"
+                  ARG_LIST@2054..2124
+                    L_PAREN@2054..2055 "("
+                    LITERAL@2055..2111
+                      STRING@2055..2111 "'name=Ada&message=Hello+there&votes=3&tags[]=a&tags[]=b'"
+                    COMMA@2111..2112 ","
+                    WHITESPACE@2112..2113 " "
+                    NAME_REF@2113..2123
+                      IDENT@2113..2123 "urlencoded"
+                    R_PAREN@2123..2124 ")"
+              COMMA@2124..2125 ","
+              WHITESPACE@2125..2134 "\n        "
+              OBJECT_FIELD@2134..2276
+                COMMENT@2134..2194 "// `%XX` is a byte; a name given once fills an array of one."
+                WHITESPACE@2194..2203 "\n        "
+                NAME_REF@2203..2210
+                  IDENT@2203..2210 "escaped"
+                COLON@2210..2211 ":"
+                WHITESPACE@2211..2212 " "
+                CALL_EXPR@2212..2276
+                  NAME_REF@2212..2216
+                    IDENT@2212..2216 "read"
+                  ARG_LIST@2216..2276
+                    L_PAREN@2216..2217 "("
+                    LITERAL@2217..2263
+                      STRING@2217..2263 "'name=Ada&message=caf%C3%A9&votes=3&tags=solo'"
+                    COMMA@2263..2264 ","
+                    WHITESPACE@2264..2265 " "
+                    NAME_REF@2265..2275
+                      IDENT@2265..2275 "urlencoded"
+                    R_PAREN@2275..2276 ")"
+              COMMA@2276..2277 ","
+              WHITESPACE@2277..2286 "\n        "
+              OBJECT_FIELD@2286..2550
+                COMMENT@2286..2349 "// Form values are text, so each is read into its field's type:"
+                WHITESPACE@2349..2358 "\n        "
+                COMMENT@2358..2417 "// `'3'` fits `integer` above, and text that isn't a number"
+                WHITESPACE@2417..2426 "\n        "
+                COMMENT@2426..2473 "// fails with a `DecodeError` naming the field."
+                WHITESPACE@2473..2482 "\n        "
+                NAME_REF@2482..2492
+                  IDENT@2482..2492 "notANumber"
+                COLON@2492..2493 ":"
+                WHITESPACE@2493..2494 " "
+                CALL_EXPR@2494..2550
+                  NAME_REF@2494..2498
+                    IDENT@2494..2498 "read"
+                  ARG_LIST@2498..2550
+                    L_PAREN@2498..2499 "("
+                    LITERAL@2499..2537
+                      STRING@2499..2537 "'name=Ada&message=x&votes=lots&tags=a'"
+                    COMMA@2537..2538 ","
+                    WHITESPACE@2538..2539 " "
+                    NAME_REF@2539..2549
+                      IDENT@2539..2549 "urlencoded"
+                    R_PAREN@2549..2550 ")"
+              COMMA@2550..2551 ","
+              WHITESPACE@2551..2560 "\n        "
+              OBJECT_FIELD@2560..2612
+                NAME_REF@2560..2567
+                  IDENT@2560..2567 "missing"
+                COLON@2567..2568 ":"
+                WHITESPACE@2568..2569 " "
+                CALL_EXPR@2569..2612
+                  NAME_REF@2569..2573
+                    IDENT@2569..2573 "read"
+                  ARG_LIST@2573..2612
+                    L_PAREN@2573..2574 "("
+                    LITERAL@2574..2599
+                      STRING@2574..2599 "'name=Ada&votes=1&tags=a'"
+                    COMMA@2599..2600 ","
+                    WHITESPACE@2600..2601 " "
+                    NAME_REF@2601..2611
+                      IDENT@2601..2611 "urlencoded"
+                    R_PAREN@2611..2612 ")"
+              COMMA@2612..2613 ","
+              WHITESPACE@2613..2622 "\n        "
+              OBJECT_FIELD@2622..2834
+                COMMENT@2622..2682 "// A file input needs `multipart/form-data`, which waits for"
+                WHITESPACE@2682..2691 "\n        "
+                COMMENT@2691..2750 "// uploads, so it is refused by name rather than half-read."
+                WHITESPACE@2750..2759 "\n        "
+                NAME_REF@2759..2768
+                  IDENT@2759..2768 "multipart"
+                COLON@2768..2769 ":"
+                WHITESPACE@2769..2770 " "
+                CALL_EXPR@2770..2834
+                  NAME_REF@2770..2774
+                    IDENT@2770..2774 "read"
+                  ARG_LIST@2774..2834
+                    L_PAREN@2774..2775 "("
+                    LITERAL@2775..2810
+                      STRING@2775..2810 "'name=Ada&message=x&votes=1&tags=a'"
+                    COMMA@2810..2811 ","
+                    WHITESPACE@2811..2812 " "
+                    LITERAL@2812..2833
+                      STRING@2812..2833 "'multipart/form-data'"
+                    R_PAREN@2833..2834 ")"
+              COMMA@2834..2835 ","
+              WHITESPACE@2835..2844 "\n        "
+              OBJECT_FIELD@2844..3032
+                COMMENT@2844..2902 "// Strict about escapes: a lenient reader would pass `%zz`"
+                WHITESPACE@2902..2911 "\n        "
+                COMMENT@2911..2962 "// through as text and mangle the value in silence."
+                WHITESPACE@2962..2971 "\n        "
+                NAME_REF@2971..2975
+                  IDENT@2971..2975 "torn"
+                COLON@2975..2976 ":"
+                WHITESPACE@2976..2977 " "
+                CALL_EXPR@2977..3032
+                  NAME_REF@2977..2981
+                    IDENT@2977..2981 "read"
+                  ARG_LIST@2981..3032
+                    L_PAREN@2981..2982 "("
+                    LITERAL@2982..3019
+                      STRING@2982..3019 "'name=Ada&message=%zz&votes=1&tags=a'"
+                    COMMA@3019..3020 ","
+                    WHITESPACE@3020..3021 " "
+                    NAME_REF@3021..3031
+                      IDENT@3021..3031 "urlencoded"
+                    R_PAREN@3031..3032 ")"
+              COMMA@3032..3033 ","
+              WHITESPACE@3033..3038 "\n    "
+              R_CURLY@3038..3039 "}"
+          SEMICOLON@3039..3040 ";"
+        WHITESPACE@3040..3041 "\n"
+        R_CURLY@3041..3042 "}"
+    SEMICOLON@3042..3043 ";"
+  WHITESPACE@3043..3044 "\n"

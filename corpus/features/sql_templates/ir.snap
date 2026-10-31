@@ -2,36 +2,36 @@
 source: crates/skate-conformance/tests/features.rs
 description: "`sql` templates, where a value is bound, a query is spliced in, and an identifier is quoted"
 ---
-fn f131 byName(name%0: string): Sql {
+fn f134 byName(name%0: string): Sql {
     return sql("SELECT * FROM users WHERE name = ", bind name%0)
 }
 
-fn f132 types(): Sql {
+fn f135 types(): Sql {
     return sql("SELECT ", bind 1: integer, ", ", bind 2.50: decimal, ", ", bind true, ", ", bind null)
 }
 
-fn f133 sorted(column%0: string, direction%1: 'ASC' | 'DESC'): Sql {
+fn f136 sorted(column%0: string, direction%1: 'ASC' | 'DESC'): Sql {
     return sql("SELECT * FROM users ORDER BY ", identifier column%0, " ", direction direction%1)
 }
 
-fn f134 conditions(): Sql[] {
+fn f137 conditions(): Sql[] {
     return [sql("active = ", bind true), sql("role = ", bind "admin")]: Sql[]
 }
 
-fn f135 spliced(): Sql {
-    return sql(fragment sql("SELECT * FROM users WHERE "), fragment sql_join(call f134(), sql(" AND ")))
+fn f138 spliced(): Sql {
+    return sql(fragment sql("SELECT * FROM users WHERE "), fragment sql_join(call f137(), sql(" AND ")))
 }
 
-fn f136 recent(): Sql<{ limit: integer, since: string }> {
+fn f139 recent(): Sql<{ limit: integer, since: string }> {
     return coerce(sql("SELECT * FROM users WHERE created > ", $since, " LIMIT ", $limit) to Sql<{ limit: integer, since: string }>)
 }
 
-fn f137 main(): { bound: Sql, filled: Sql, identifier: Sql, spliced: Sql, types: Sql } {
-    return record { call f131("x' OR 1=1 --"), {
+fn f140 main(): { bound: Sql, filled: Sql, identifier: Sql, spliced: Sql, types: Sql } {
+    return record { call f134("x' OR 1=1 --"), {
         let values%1: { since: string } = record { "2026-01-01" }
         render({
             let values%0: { limit: integer } = record { 10: integer }
-            render(call f136(), limit: values%0.limit#0)
+            render(call f139(), limit: values%0.limit#0)
         }, since: values%1.since#0)
-    }, call f133("na\"me", coerce("DESC" to 'ASC' | 'DESC')), call f135(), call f132() }
+    }, call f136("na\"me", coerce("DESC" to 'ASC' | 'DESC')), call f138(), call f135() }
 }

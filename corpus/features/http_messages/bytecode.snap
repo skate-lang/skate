@@ -2,7 +2,7 @@
 source: crates/skate-conformance/tests/features.rs
 description: "the message shape: `Headers` and `Query` as multi-maps, a `Url` taken apart, a `bytes` body read as text, and headers changed by deriving a copy"
 ---
-fn f131 headers (src/index.sk8) params=0 captures=0 frame=5
+fn f134 headers (src/index.sk8) params=0 captures=0 frame=5
     0  LoadConst r3, "application/json"     ; 10:61
     1  LoadConst r4, "abc"                  ; 10:92
     2  MakeRecord r2, { Content-Type: string, x-trace: string }, r3 ; 10:43
@@ -12,7 +12,7 @@ fn f131 headers (src/index.sk8) params=0 captures=0 frame=5
     6  Move r0, r1
     7  Return r0
 
-fn f132 address (src/index.sk8) params=0 captures=0 frame=11
+fn f135 address (src/index.sk8) params=0 captures=0 frame=11
     0  LoadConst r1, "http"                 ; 15:13
     1  LoadConst r2, "example.test"         ; 16:11
     2  LoadInt r3, 80                       ; 17:11
@@ -28,14 +28,14 @@ fn f132 address (src/index.sk8) params=0 captures=0 frame=11
    12  MakeRecord r0, Url, r1               ; 14:35
    13  Return r0
 
-fn f133 described (src/index.sk8) params=1 captures=0 frame=8
+fn f136 described (src/index.sk8) params=1 captures=0 frame=8
     ; r0=message r1=result
     0  Move r3, r0                          ; 31:14
     1  Call r3, f48 text
     2  Move r1, r3
     3  IsFailure r4, r1
     4  JumpIfFalse r4, -> 11
-    5  MakeClosure r6, f137 described#1     ; 31:35
+    5  MakeClosure r6, f140 described#1     ; 31:35
     6  Move r5, r6
     7  UnwrapFailure r7, r1                 ; 31:14
     8  CallClosure r5, r7, 1
@@ -44,30 +44,30 @@ fn f133 described (src/index.sk8) params=1 captures=0 frame=8
    11  UnwrapOk r2, r1
    12  Return r2
 
-fn f134 main (src/index.sk8) params=0 captures=0 frame=81
+fn f137 main (src/index.sk8) params=0 captures=0 frame=81
     ; r0=request r1=twice r2=plain r3=result
-    0  Call r8, f131 headers                ; 48:18
+    0  Call r8, f134 headers                ; 48:18
     1  Move r4, r8
     2  LoadConst r9, "hi"                   ; 49:21
     3  CallNative r9, native bytes_from_text, 1 ; 49:15
     4  Move r5, r9
     5  LoadConst r6, "GET"                  ; 46:17
-    6  Call r10, f132 address               ; 47:14
+    6  Call r10, f135 address               ; 47:14
     7  Move r7, r10
     8  MakeRecord r0, Request, r4           ; 45:32
     9  Copy r7, r0                          ; 54:22
    10  LoadConst r8, "set-cookie"           ; 54:40
    11  LoadConst r9, "a"                    ; 54:54
-   12  Call r7, f53 addHeader               ; 54:22
+   12  Call r7, f56 addHeader               ; 54:22
    13  Move r4, r7
    14  LoadConst r5, "set-cookie"           ; 54:69
    15  LoadConst r6, "b"                    ; 54:83
-   16  Call r4, f53 addHeader               ; 54:22
+   16  Call r4, f56 addHeader               ; 54:22
    17  Move r1, r4
    18  Copy r4, r0                          ; 55:22
    19  LoadConst r5, "content-type"         ; 55:40
    20  LoadConst r6, "text/plain"           ; 55:56
-   21  Call r4, f52 setHeader               ; 55:22
+   21  Call r4, f55 setHeader               ; 55:22
    22  Move r2, r4
    23  GetField r17, r1, .headers, #0       ; 59:16
    24  LoadConst r18, "set-cookie"          ; 59:34
@@ -77,7 +77,7 @@ fn f134 main (src/index.sk8) params=0 captures=0 frame=81
    28  Call r15, f12 join                   ; 59:16
    29  Move r5, r15
    30  Copy r19, r0                         ; 65:25
-   31  Call r19, f133 described             ; 65:15
+   31  Call r19, f136 described             ; 65:15
    32  Move r6, r19
    33  GetField r20, r0, .headers, #0       ; 57:17
    34  LoadConst r21, "CONTENT-TYPE"        ; 57:37
@@ -127,11 +127,11 @@ fn f134 main (src/index.sk8) params=0 captures=0 frame=81
    78  UnwrapOk r43, r3
    79  LoadInt r44, 200                     ; 68:25
    80  MakeRecord r41, Response, r42        ; 67:22
-   81  Call r41, f133 described             ; 66:18
+   81  Call r41, f136 described             ; 66:18
    82  Move r9, r41
    83  Copy r55, r0                         ; 61:20
    84  LoadConst r56, "x-trace"             ; 61:41
-   85  Call r55, f54 removeHeader           ; 61:20
+   85  Call r55, f57 removeHeader           ; 61:20
    86  Move r54, r55
    87  GetField r52, r54, .headers, #0
    88  LoadConst r53, "x-trace"             ; 61:64
@@ -181,7 +181,7 @@ fn f134 main (src/index.sk8) params=0 captures=0 frame=81
   132  MakeRecord r4, { added: string, body: string, folded: string, missing: string, notText: string, removed: string, replaced: string, shown: string, stripped: string, url: string }, r5 ; 56:12
   133  Return r4
 
-fn f137 described#1 (src/index.sk8) params=1 captures=0 frame=3
+fn f140 described#1 (src/index.sk8) params=1 captures=0 frame=3
     ; r0=error
     0  Move r2, r0                          ; 31:49
     1  Call r2, f30 message

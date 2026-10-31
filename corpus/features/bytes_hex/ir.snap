@@ -2,17 +2,17 @@
 source: crates/skate-conformance/tests/features.rs
 description: "hexadecimal and base64 both ways: `bytes.fromHex`, `toHex`, `bytes.fromBase64`, `toBase64`"
 ---
-fn f131 parsed(hex%0: string): Result<bytes, InvalidHex> {
+fn f134 parsed(hex%0: string): Result<bytes, InvalidHex> {
     return ok({
         let result%1: Result<bytes, InvalidHex> = call f22(hex%0)
         if is_failure(result%1) {
-            return propagate(result%1) @s6
+            return propagate(result%1) @s7
         }
         unwrap_ok(result%1)
     })
 }
 
-fn f132 hexProblem(hex%0: string): string {
+fn f135 hexProblem(hex%0: string): string {
     return {
         let matched%1: Result<bytes, InvalidHex> = call f22(hex%0)
         if(test(matched%1 is InvalidHex), {
@@ -25,7 +25,7 @@ fn f132 hexProblem(hex%0: string): string {
     }
 }
 
-fn f133 base64Problem(text%0: string): string {
+fn f136 base64Problem(text%0: string): string {
     return {
         let matched%1: Result<bytes, InvalidBase64> = call f24(text%0)
         if(test(matched%1 is InvalidBase64), {
@@ -38,7 +38,7 @@ fn f133 base64Problem(text%0: string): string {
     }
 }
 
-fn f134 readable(data%0: bytes): string {
+fn f137 readable(data%0: bytes): string {
     return {
         let matched%1: Result<string, InvalidUtf8> = text_from_bytes(data%0)
         if(test(matched%1 is InvalidUtf8), {
@@ -51,16 +51,16 @@ fn f134 readable(data%0: bytes): string {
     }
 }
 
-fn f135 main(): { bad: string, decoded: string, notUtf8: string, padded: string, roundTrip: string, truncated: string } {
+fn f138 main(): { bad: string, decoded: string, notUtf8: string, padded: string, roundTrip: string, truncated: string } {
     let signature%1: bytes = {
-        let result%0: Result<bytes, InvalidHex> = call f131("89 50 4E 47")
+        let result%0: Result<bytes, InvalidHex> = call f134("89 50 4E 47")
         if(is_failure(result%0), panic("four hex pairs", cause: result%0), unwrap_ok(result%0))
     }
-    return record { call f132("de-ad"), call f134({
+    return record { call f135("de-ad"), call f137({
         let result%3: Result<bytes, InvalidBase64> = call f24("aGVsbG8=")
         if(is_failure(result%3), panic("padded base64", cause: result%3), unwrap_ok(result%3))
-    }), call f134({
-        let result%2: Result<bytes, InvalidHex> = call f131("ff")
+    }), call f137({
+        let result%2: Result<bytes, InvalidHex> = call f134("ff")
         if(is_failure(result%2), panic("one hex pair", cause: result%2), unwrap_ok(result%2))
-    }), call f25(bytes_from_text("hi")), call f23(signature%1), call f133("aGk") }
+    }), call f25(bytes_from_text("hi")), call f23(signature%1), call f136("aGk") }
 }

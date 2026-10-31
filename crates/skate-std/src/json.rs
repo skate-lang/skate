@@ -379,9 +379,76 @@ fn invalid_json(vm: &Vm<'_>, text: &str, invalid: Invalid) -> Value {
 /// `InvalidJson` or a `DecodeError`).
 pub fn decode_text(vm: &Vm<'_>, ty: &TypeDesc, text: &str) -> Value {
     match parse(text) {
-        Ok(json) => decode(vm, ty, &json, "$").unwrap_or_else(|failure| failure),
+        Ok(json) => decode(vm, ty, &json, "$", Source::Json).unwrap_or_else(|failure| failure),
         Err(invalid) => invalid_json(vm, text, invalid),
     }
+}
+
+/// A `Json` tree already in hand, read as a value of `ty`: what
+/// `decode_text` does once it has parsed. A urlencoded form uses it,
+/// having built its tree from the form's pairs.
+pub fn decode_form(vm: &Vm<'_>, ty: &TypeDesc, value: &Value) -> Value {
+    decode(vm, ty, value, "$", Source::Form).unwrap_or_else(|failure| failure)
+}
+
+/// Where the tree came from. JSON says what each value is -- `1` is a
+/// number and `"1"` is a string -- while a form's values are all text,
+/// so there the field's type says how to read its text.
+#[derive(Clone, Copy, PartialEq)]
+enum Source {
+    Json,
+    Form,
+}
+
+/// A form value retyped for the field it fills: text read as the number
+/// or boolean the type wants, and one value filling a one-item array.
+/// `None` leaves it as it is, so the mismatch names the text.
+fn as_form_value(ty: &TypeDesc, json: &Json) -> Option<Json> {
+    match (ty, json) {
+        (
+            TypeDesc::Int(_) | TypeDesc::IntLiteral(_) | TypeDesc::Float(_) | TypeDesc::Decimal,
+            Json::String(text),
+        ) if looks_numeric(text) => Some(Json::Number(text.clone())),
+        (TypeDesc::Bool | TypeDesc::BoolLiteral(_), Json::String(text))
+            if text == "true" || text == "false" =>
+        {
+            Some(Json::Bool(text == "true"))
+        }
+        // A name given once fills an array of one: `tag=a` and
+        // `tag=a&tag=b` differ only in how many values arrived.
+        (TypeDesc::Array(_), Json::String(_) | Json::Number(_) | Json::Bool(_)) => {
+            Some(Json::Array(vec![Value::json(json.clone())]))
+        }
+        _ => None,
+    }
+}
+
+/// Whether the text is shaped like a JSON number, so that reading it as
+/// one would be reading it rather than guessing.
+fn looks_numeric(text: &str) -> bool {
+    let mut chars = text.chars().peekable();
+    if chars.peek() == Some(&'-') {
+        chars.next();
+    }
+    let mut digits = 0;
+    let mut rest = String::new();
+    for c in chars {
+        if c.is_ascii_digit() && rest.is_empty() {
+            digits += 1;
+        } else {
+            rest.push(c);
+        }
+    }
+    if digits == 0 {
+        return false;
+    }
+    // A fraction and an exponent, each optional, and nothing else.
+    let rest = rest.strip_prefix('.').map_or(rest.as_str(), |fraction| {
+        fraction.trim_start_matches(|c: char| c.is_ascii_digit())
+    });
+    let rest = rest.strip_prefix(['e', 'E']).unwrap_or(rest);
+    let rest = rest.strip_prefix(['+', '-']).unwrap_or(rest);
+    rest.chars().all(|c| c.is_ascii_digit())
 }
 
 fn node(value: &Value) -> &Json {
@@ -394,14 +461,25 @@ fn node(value: &Value) -> &Json {
 /// A `Json` tree read as a value of `ty`. A mismatch is a failed
 /// `DecodeError` naming where it is (`$.tags[2]`); nothing is
 /// half-filled.
-fn decode(vm: &Vm<'_>, ty: &TypeDesc, value: &Value, path: &str) -> Result<Value, Value> {
+fn decode(
+    vm: &Vm<'_>,
+    ty: &TypeDesc,
+    value: &Value,
+    path: &str,
+    from: Source,
+) -> Result<Value, Value> {
     let json = node(value);
     let mismatch = || decode_error(vm, path, ty, &found(json));
+    if from == Source::Form
+        && let Some(retyped) = as_form_value(ty, json)
+    {
+        return decode(vm, ty, &Value::json(retyped), path, from);
+    }
     match (ty, json) {
         (TypeDesc::Json, _) => Ok(value.clone()),
         (TypeDesc::Union(members), _) => members
             .iter()
-            .find_map(|member| decode(vm, member, value, path).ok())
+            .find_map(|member| decode(vm, member, value, path, from).ok())
             .ok_or_else(mismatch),
         (TypeDesc::Null, Json::Null) => Ok(Value::Null),
         (TypeDesc::Bool, Json::Bool(b)) => Ok(Value::Bool(*b)),
@@ -431,7 +509,7 @@ fn decode(vm: &Vm<'_>, ty: &TypeDesc, value: &Value, path: &str) -> Result<Value
         (TypeDesc::Array(item), Json::Array(items)) => {
             let mut out = Vec::with_capacity(items.len());
             for (i, element) in items.iter().enumerate() {
-                out.push(decode(vm, item, element, &format!("{path}[{i}]"))?);
+                out.push(decode(vm, item, element, &format!("{path}[{i}]"), from)?);
             }
             Ok(Value::array(out))
         }
@@ -444,7 +522,7 @@ fn decode(vm: &Vm<'_>, ty: &TypeDesc, value: &Value, path: &str) -> Result<Value
                 let field_ty = substitute(field_ty, args);
                 let field_path = member_path(path, name);
                 match members.get(name.as_str()) {
-                    Some(member) => fields.push(decode(vm, &field_ty, member, &field_path)?),
+                    Some(member) => fields.push(decode(vm, &field_ty, member, &field_path, from)?),
                     None if allows_null(&field_ty) => fields.push(Value::Null),
                     None => return Err(decode_error(vm, &field_path, &field_ty, "missing")),
                 }

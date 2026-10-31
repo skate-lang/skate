@@ -99,6 +99,41 @@ describe('signing', () => {
     });
 });
 
+// The page's own form posts urlencoded, which is what a browser sends.
+describe('signing from the page\'s form', () => {
+    it('redirects back to the page', () => {
+        constant db = memory();
+        constant signed = respond(
+            db,
+            request(
+                'POST',
+                '/entries',
+                headers = Headers({ 'content-type': 'application/x-www-form-urlencoded' }),
+                body = bytes('name=Ada&message=Hello+there'),
+            ),
+        );
+        // 303 after a form, so reloading the page doesn't sign again.
+        assertEqual(signed.status, 303);
+        assertEqual(signed.headers.get('location'), '/');
+        assert(text(get(db, '/')).contains('<strong>Ada</strong>: Hello there'));
+    });
+    it('refuses a blank field as the JSON route does', () => {
+        constant refused = respond(
+            memory(),
+            request(
+                'POST',
+                '/entries',
+                headers = Headers({ 'content-type': 'application/x-www-form-urlencoded' }),
+                body = bytes('name=Ada&message=++'),
+            ),
+        );
+        assertEqual(refused.status, 422);
+    });
+    it('shows the form on the page', () => {
+        assert(text(get(memory(), '/')).contains('<form method="post" action="/entries">'));
+    });
+});
+
 // `main` sends its response through an `Output`. `mockOutput()` is one
 // with no connection, and `sentResponse` reads back what was sent.
 describe('main', () => {
