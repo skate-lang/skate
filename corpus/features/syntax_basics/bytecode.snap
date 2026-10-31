@@ -2,7 +2,7 @@
 source: crates/skate-conformance/tests/features.rs
 description: "how the pieces are written: number bases, digit separators, both quotes, and keywords as keys"
 ---
-fn f122 bases (src/index.sk8) params=0 captures=0 frame=17
+fn f131 bases (src/index.sk8) params=0 captures=0 frame=17
     0  LoadInt r7, 255                      ; 8:34
     1  ToText r6, r7, s64
     2  LoadConst r8, "/"                    ; 8:32
@@ -22,7 +22,7 @@ fn f122 bases (src/index.sk8) params=0 captures=0 frame=17
    16  ConcatStr r0, r1, r15                ; 8:32
    17  Return r0
 
-fn f123 quotes (src/index.sk8) params=0 captures=0 frame=7
+fn f132 quotes (src/index.sk8) params=0 captures=0 frame=7
     ; r0=single r1=double
     0  LoadConst r0, "same"                 ; 14:23
     1  LoadConst r1, "same"                 ; 15:23
@@ -36,7 +36,7 @@ fn f123 quotes (src/index.sk8) params=0 captures=0 frame=7
     9  LoadConst r2, "different"            ; 16:56
    10  Return r2
 
-fn f124 keys (src/index.sk8) params=0 captures=0 frame=6
+fn f133 keys (src/index.sk8) params=0 captures=0 frame=6
     ; r0=element
     0  LoadConst r1, "card"                 ; 24:41
     1  LoadConst r2, "GET"                  ; 24:57
@@ -48,7 +48,7 @@ fn f124 keys (src/index.sk8) params=0 captures=0 frame=6
     7  ConcatStr r1, r2, r5                 ; 25:12
     8  Return r1
 
-fn f125 trailing (src/index.sk8) params=0 captures=0 frame=5
+fn f134 trailing (src/index.sk8) params=0 captures=0 frame=5
     0  LoadInt r2, 1                        ; 32:37
     1  LoadInt r3, 2                        ; 32:40
     2  LoadInt r4, 3                        ; 32:43
@@ -57,14 +57,14 @@ fn f125 trailing (src/index.sk8) params=0 captures=0 frame=5
     5  Move r0, r1
     6  Return r0
 
-fn f126 main (src/index.sk8) params=0 captures=0 frame=9
-    0  Call r5, f122 bases                  ; 39:16
+fn f135 main (src/index.sk8) params=0 captures=0 frame=9
+    0  Call r5, f131 bases                  ; 39:16
     1  Move r1, r5
-    2  Call r6, f124 keys                   ; 39:49
+    2  Call r6, f133 keys                   ; 39:49
     3  Move r2, r6
-    4  Call r7, f123 quotes                 ; 39:33
+    4  Call r7, f132 quotes                 ; 39:33
     5  Move r3, r7
-    6  Call r8, f125 trailing               ; 39:67
+    6  Call r8, f134 trailing               ; 39:67
     7  Move r4, r8
     8  MakeRecord r0, { bases: string, keys: string, quotes: string, trailing: integer }, r1 ; 39:7
     9  Return r0

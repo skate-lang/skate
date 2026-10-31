@@ -2,7 +2,7 @@
 source: crates/skate-conformance/tests/features.rs
 description: "postfix `if`, guarding a `return`, a `fail`, a `continue`, a `break` and a `panic`"
 ---
-fn f122 clamp(value%0: integer): integer {
+fn f131 clamp(value%0: integer): integer {
     if less(value%0, 0: integer) {
         return 0: integer
     }
@@ -12,17 +12,17 @@ fn f122 clamp(value%0: integer): integer {
     return value%0
 }
 
-fn f123 check(name%0: string): Result<string, SimpleError> {
-    if equal(call f99(call f101(name%0)), 0: integer) {
+fn f132 check(name%0: string): Result<string, SimpleError> {
+    if equal(call f107(call f109(name%0)), 0: integer) {
         {
             return failure(SimpleError { "a name is needed" }) @s15
             null
         }
     }
-    return ok(call f101(name%0))
+    return ok(call f109(name%0))
 }
 
-fn f124 sumSmall(numbers%0: integer[]): integer {
+fn f133 sumSmall(numbers%0: integer[]): integer {
     let mutable total%1: integer = 0: integer
     let items%2: integer[] = numbers%0
     let mutable index%3: integer = 0: integer
@@ -43,17 +43,17 @@ fn f124 sumSmall(numbers%0: integer[]): integer {
     return total%1
 }
 
-fn f125 guarded(count%0: integer): integer {
+fn f134 guarded(count%0: integer): integer {
     if less(count%0, 0: integer) {
         panic("a count is never negative")
     }
     return count%0
 }
 
-fn f126 main(): { clamped: string, guarded: integer, refused: string, sum: integer } {
+fn f135 main(): { clamped: string, guarded: integer, refused: string, sum: integer } {
     let mutable refused%0: string = "none"
     if {
-        let tested%1: Result<string, SimpleError> = call f123("  ")
+        let tested%1: Result<string, SimpleError> = call f132("  ")
         and(test(tested%1 is SimpleError), {
             let error%2: SimpleError = downcast(tested%1 to SimpleError)
             true
@@ -61,5 +61,5 @@ fn f126 main(): { clamped: string, guarded: integer, refused: string, sum: integ
     } {
         refused%0 = call f26(error%2)
     }
-    return record { add(add(add(add(to_text(call f122(-5: integer)), "/"), to_text(call f122(42: integer))), "/"), to_text(call f122(500: integer))), call f125(7: integer), refused%0, call f124([2: integer, 3: integer, 4: integer, 6: integer, 12: integer, 8: integer]: integer[]) }
+    return record { add(add(add(add(to_text(call f131(-5: integer)), "/"), to_text(call f131(42: integer))), "/"), to_text(call f131(500: integer))), call f134(7: integer), refused%0, call f133([2: integer, 3: integer, 4: integer, 6: integer, 12: integer, 8: integer]: integer[]) }
 }

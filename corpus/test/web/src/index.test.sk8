@@ -1,39 +1,40 @@
-import @skate.http [Request, Response];
-import @skate.test [describe, it, assertEqual, mockOutput, sentResponse];
+import @skate.http [Response];
+import @skate.test [describe, it, assertEqual, mockOutput, request, sentResponse];
 import index [main];
 
-constant get = (path: string, query: Map<string, string>): Response | null => {
+constant get = (url: string): Response | null => {
     constant output = mockOutput();
-    main(Request({ method: 'GET', path, query, headers: Map({}), body: '' }), output);
+    main(request('GET', url), output);
     return sentResponse(output);
 };
 
 describe('main', () => {
     it('greets with an escaped name', () => {
-        constant response = get('/', Map({ name: '<b>' }));
+        constant response = get('/?name=<b>');
         assertEqual(response?.status, 200);
-        assertEqual(response?.body, '<h1>Hello &lt;b&gt;</h1>');
-        assertEqual(response?.headers?.['content-type'], 'text/html; charset=utf-8');
+        assertEqual(response?.body, bytes('<h1>Hello &lt;b&gt;</h1>'));
+        assertEqual(response?.headers?.get('content-type'), 'text/html; charset=utf-8');
     });
     it('sends JSON', () => {
-        assertEqual(get('/user', Map({}))?.body, `\{"id":1,"name":"Ada","balance":12.50}`);
+        // A body is bytes, so the text it should be is written as bytes.
+        assertEqual(get('/user')?.body, bytes(`\{"id":1,"name":"Ada","balance":12.50}`));
     });
     it('sends JSON with another status', () => {
-        constant created = get('/users', Map({}));
+        constant created = get('/users');
         assertEqual(created?.status, 201);
-        assertEqual(created?.body, `\{"id":2,"name":"Grace","balance":0.00}`);
+        assertEqual(created?.body, bytes(`\{"id":2,"name":"Grace","balance":0.00}`));
     });
     it('sends a status', () => {
-        assertEqual(get('/created', Map({}))?.status, 201);
+        assertEqual(get('/created')?.status, 201);
     });
     it('redirects', () => {
-        constant after = get('/old', Map({}));
+        constant after = get('/old');
         assertEqual(after?.status, 303);
-        assertEqual(after?.headers?.['location'], '/new');
-        assertEqual(get('/moved', Map({}))?.status, 308);
+        assertEqual(after?.headers?.get('location'), '/new');
+        assertEqual(get('/moved')?.status, 308);
     });
     it('sends 404 for anything else', () => {
-        assertEqual(get('/missing', Map({}))?.status, 404);
+        assertEqual(get('/missing')?.status, 404);
     });
     it('has sent nothing before main runs', () => {
         assertEqual(sentResponse(mockOutput()), null);

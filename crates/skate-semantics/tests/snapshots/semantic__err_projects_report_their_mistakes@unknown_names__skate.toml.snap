@@ -77,31 +77,33 @@ error[E0206]: unknown name `g`
   ├ note: Every name in a file is declared in it, imported by name, or built in.
   ╰ help: did you mean `G`?
 
-error[E0206]: unknown name `text`
+error[E0211]: `text` is a `self` function and can only be called on a value
    ╭▸ src/index.sk8:10:21
    │
 10 │ constant greeting = text`hello`;
-   │                     ━━━━ not declared or imported
+   │                     ━━━━ used as a plain name
    │
-   ╰ note: Bare backticks are the text template; there is no `text` label.
-help: remove `text` (`skate fix` can apply this)
-   ╭╴
-10 - constant greeting = text`hello`;
-10 + constant greeting = `hello`;
-   ╰╴
+   ⸬  <@skate.http>:80:17
+   │
+80 │ export constant text = (self: Message): Result<string, InvalidUtf8> => native;
+   │                 ──── declared with `self: Message`
+   │
+   ├ note: A function whose first parameter is `self` is called with a dot: `value.name(…)`.
+   ╰ help: a `self` function isn't a value; wrap it in a lambda: `(value: Message) => value.text()`
 
-error[E0206]: unknown name `text`
+error[E0211]: `text` is a `self` function and can only be called on a value
    ╭▸ src/index.sk8:11:19
    │
 11 │ constant spaced = text `hello`;
-   │                   ━━━━ not declared or imported
+   │                   ━━━━ used as a plain name
    │
-   ╰ note: Bare backticks are the text template; there is no `text` label.
-help: remove `text` (`skate fix` can apply this)
-   ╭╴
-11 - constant spaced = text `hello`;
-11 + constant spaced = `hello`;
-   ╰╴
+   ⸬  <@skate.http>:80:17
+   │
+80 │ export constant text = (self: Message): Result<string, InvalidUtf8> => native;
+   │                 ──── declared with `self: Message`
+   │
+   ├ note: A function whose first parameter is `self` is called with a dot: `value.name(…)`.
+   ╰ help: a `self` function isn't a value; wrap it in a lambda: `(value: Message) => value.text()`
 
 error[E0211]: `shout` is a `self` function and can only be called on a value
    ╭▸ src/index.sk8:12:15

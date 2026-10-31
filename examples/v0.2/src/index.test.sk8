@@ -2,12 +2,12 @@
 // every `*.test.sk8` file; top-level `describe` and `it` calls declare
 // the tests, and only test files may have top-level calls.
 //
-// The tests call `respond` directly with requests they build, so no
-// server or network is involved.
+// The tests call `respond` directly with requests the harness builds, so
+// no server or network is involved.
 
-import @skate.http [Request, Response, Method];
+import @skate.http [Headers, Response];
 import @skate.sql [Database];
-import @skate.test [describe, it, assert, assertEqual, mockOutput, sentResponse];
+import @skate.test [describe, it, assert, assertEqual, mockOutput, request, sentResponse];
 import index [main, respond];
 
 // A private, empty database. Connections are released after each `it`,
@@ -15,26 +15,26 @@ import index [main, respond];
 // unwraps the `Result`: the test stops if the settings were wrong.
 constant memory = (): Database => Database.configure('sqlite::memory:') ?? panic('settings');
 
-// A request as the server would build it. `Request` is a plain record.
-constant request = (
-    method: Method,
-    path: string,
-    contentType: string,
-    body: string,
-): Request => Request({
-    method,
-    path,
-    query: Map({}),
-    headers: Map({ 'content-type': contentType }),
-    body,
-});
-
-constant get = (db: Database, path: string): Response => respond(db, request('GET', path, '', ''));
+// `request(method, url)` builds the request the server would, taking the
+// URL apart into a path and a query.
+constant get = (db: Database, path: string): Response => respond(db, request('GET', path));
 
 constant post = (
     db: Database,
     body: string,
-): Response => respond(db, request('POST', '/entries', 'application/json', body));
+): Response => respond(
+    db,
+    request(
+        'POST',
+        '/entries',
+        headers = Headers({ 'content-type': 'application/json' }),
+        body = bytes(body),
+    ),
+);
+
+// A body is `bytes`, so a test that reads it as text says so. These
+// bodies are text the handler wrote, so a failure would be a bug.
+constant text = (response: Response): string => response.text() ?? panic('the body is text');
 
 // `assertEqual(actual, expected)` compares with `==`, and on failure
 // shows both values.
@@ -42,16 +42,17 @@ describe('the guestbook page', () => {
     it('says when nobody has signed', () => {
         constant page = get(memory(), '/');
         assertEqual(page.status, 200);
-        assertEqual(page.headers['content-type'], 'text/html; charset=utf-8');
-        assert(page.body.contains('Nobody has signed yet.'));
+        assertEqual(page.headers.get('content-type'), 'text/html; charset=utf-8');
+        assert(text(page).contains('Nobody has signed yet.'));
     });
     it('lists entries, newest first and escaped', () => {
         constant db = memory();
         post(db, '{"name": "Ada", "message": "First!"}');
         post(db, '{"name": "<b>Grace</b>", "message": "Tom & Jerry"}');
-        constant body = get(db, '/').body;
         assert(
-            body.contains(
+            text(
+                get(db, '/'),
+            ).contains(
                 '<ul><li><strong>&lt;b&gt;Grace&lt;/b&gt;</strong>: Tom &amp; Jerry</li><li><strong>Ada</strong>: First!</li></ul>',
             ),
         );
@@ -62,12 +63,12 @@ describe('signing', () => {
     it('answers with the new entry', () => {
         constant signed = post(memory(), '{"name": " Ada ", "message": "Hello"}');
         assertEqual(signed.status, 201);
-        assertEqual(signed.body, '{"id":1,"name":"Ada","message":"Hello"}');
+        assertEqual(signed.body, bytes('{"id":1,"name":"Ada","message":"Hello"}'));
     });
     it('refuses blank fields', () => {
         constant refused = post(memory(), '{"name": "Ada", "message": "  "}');
         assertEqual(refused.status, 422);
-        assertEqual(refused.body, '`message` can\'t be empty');
+        assertEqual(text(refused), '`message` can\'t be empty');
     });
     // A `DecodeError` is shared with database rows, where a mismatch is
     // the server's fault, so it isn't an `HttpError` and `errorResponse`
@@ -79,10 +80,18 @@ describe('signing', () => {
     it('refuses text that isn\'t JSON', () => {
         constant refused = post(memory(), '{"name": "Ada",}');
         assertEqual(refused.status, 400);
-        assert(refused.body.startsWith('invalid JSON at line 1, column 16'));
+        assert(text(refused).startsWith('invalid JSON at line 1, column 16'));
     });
     it('refuses a body that isn\'t JSON', () => {
-        constant refused = respond(memory(), request('POST', '/entries', 'text/plain', 'hi'));
+        constant refused = respond(
+            memory(),
+            request(
+                'POST',
+                '/entries',
+                headers = Headers({ 'content-type': 'text/plain' }),
+                body = bytes('hi'),
+            ),
+        );
         assertEqual(refused.status, 415);
     });
     it('takes only POST', () => {
@@ -95,7 +104,7 @@ describe('signing', () => {
 describe('main', () => {
     it('sends 404 for an unknown page', () => {
         constant output = mockOutput();
-        main(request('GET', '/missing', '', ''), output);
+        main(request('GET', '/missing'), output);
         assertEqual(sentResponse(output)?.status, 404);
     });
 });

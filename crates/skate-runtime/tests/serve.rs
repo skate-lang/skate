@@ -21,7 +21,13 @@ impl Handler for Echo {
         std::thread::sleep(self.pause);
         reply.send(Response::text(
             200,
-            format!("{} {} {}", request.method, request.target, request.body),
+            format!(
+                "{} {} {}",
+                request.method,
+                request.target,
+                // A body is bytes now; this echo shows it as text.
+                String::from_utf8_lossy(&request.body)
+            ),
         ));
     }
 }
@@ -194,7 +200,7 @@ fn workers_are_added_while_requests_wait() {
 }
 
 #[test]
-fn bodies_over_the_limit_and_not_text_are_refused() {
+fn bodies_over_the_limit_are_refused() {
     let running = server(
         local(),
         Workers::Fixed(1),
@@ -202,6 +208,20 @@ fn bodies_over_the_limit_and_not_text_are_refused() {
         Duration::ZERO,
     );
     assert_eq!(send(&running.bound, "POST", "/", &"x".repeat(2000)).0, 413);
+    running.stop();
+}
+
+/// A body is bytes, so one that isn't UTF-8 reaches the handler. The
+/// server used to answer 400 for it, which was the rule the `bytes`
+/// type was meant to retire.
+#[test]
+fn a_body_that_isnt_text_reaches_the_handler() {
+    let running = server(
+        local(),
+        Workers::Fixed(1),
+        queue(4, Duration::from_secs(5)),
+        Duration::ZERO,
+    );
     let Bound::Tcp(address) = &running.bound else {
         unreachable!()
     };
@@ -213,7 +233,7 @@ fn bodies_over_the_limit_and_not_text_are_refused() {
         .unwrap();
     let mut response = String::new();
     stream.read_to_string(&mut response).unwrap();
-    assert!(response.starts_with("HTTP/1.1 400"), "{response}");
+    assert!(response.starts_with("HTTP/1.1 200"), "{response}");
     running.stop();
 }
 

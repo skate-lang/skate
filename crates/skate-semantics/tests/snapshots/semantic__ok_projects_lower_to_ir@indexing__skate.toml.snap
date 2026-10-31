@@ -3,31 +3,31 @@ source: crates/skate-semantics/tests/semantic.rs
 expression: ir
 input_file: corpus/semantic/ok/indexing/skate.toml
 ---
-dispatch r0 Error.message: SimpleError => f26, OutOfRange => f27, MissingKey => f28, IndexOutOfRange => f29, InvalidUtf8 => f30, InvalidHex => f31, InvalidBase64 => f32, InvalidNumber => f33, ConfigurationError => f34, ConnectError => f35, DecodeError => f36, UnsupportedMediaType => f47, InvalidJson => f56, QueryError => f89, RowCountError => f90
+dispatch r0 Error.message: SimpleError => f26, OutOfRange => f27, MissingKey => f28, IndexOutOfRange => f29, InvalidUtf8 => f30, InvalidHex => f31, InvalidBase64 => f32, InvalidNumber => f33, ConfigurationError => f34, ConnectError => f35, DecodeError => f36, UnsupportedMediaType => f49, InvalidJson => f64, QueryError => f97, RowCountError => f98
 
-fn f122 firstOr(counts%0: integer[], fallback%1: integer): integer {
+fn f131 firstOr(counts%0: integer[], fallback%1: integer): integer {
     return or_else({
         let entry%2: Result<integer, IndexOutOfRange> = get(counts%0, 0: integer)
         if(is_failure(entry%2), coerce(null to integer | null), coerce(unwrap_ok(entry%2) to integer | null))
     }, fallback%1)
 }
 
-fn f123 price(prices%0: Map<string, decimal>, name%1: string): decimal | null {
+fn f132 price(prices%0: Map<string, decimal>, name%1: string): decimal | null {
     return {
         let entry%2: Result<decimal, MissingKey> = get(prices%0, name%1)
         if(is_failure(entry%2), coerce(null to decimal | null), coerce(unwrap_ok(entry%2) to decimal | null))
     }
 }
 
-fn f124 priceOf(prices%0: Map<string, decimal>, name%1: string): Result<decimal, MissingKey> {
+fn f133 priceOf(prices%0: Map<string, decimal>, name%1: string): Result<decimal, MissingKey> {
     return get(prices%0, name%1)
 }
 
-fn f125 third(counts%0: integer[]): Result<integer, IndexOutOfRange> {
+fn f134 third(counts%0: integer[]): Result<integer, IndexOutOfRange> {
     return get(counts%0, 2: integer)
 }
 
-fn f126 update(counts%0: integer[], prices%1: Map<string, decimal>): integer[] {
+fn f135 update(counts%0: integer[], prices%1: Map<string, decimal>): integer[] {
     let mutable changed%2: integer[] = counts%0
     changed%2[0: integer] = 1: integer
     changed%2[1: integer] = add({
@@ -41,11 +41,11 @@ fn f126 update(counts%0: integer[], prices%1: Map<string, decimal>): integer[] {
     return changed%2
 }
 
-fn f127 nameOf(user%0: { email: string, name: string }): string {
+fn f136 nameOf(user%0: { email: string, name: string }): string {
     return user%0.name#1
 }
 
-fn f128 nested(data%0: Map<string, Map<string, string>>): string {
+fn f137 nested(data%0: Map<string, Map<string, string>>): string {
     return or_else({
         let value%2: Map<string, string> | null = {
             let entry%1: Result<Map<string, string>, MissingKey> = get(data%0, "user")
@@ -58,14 +58,14 @@ fn f128 nested(data%0: Map<string, Map<string, string>>): string {
     }, "n/a")
 }
 
-fn f129 shout(lines%0: Lines): Lines {
+fn f138 shout(lines%0: Lines): Lines {
     let mutable copy%1: Lines = lines%0
     let first%3: string = or_else({
-        let entry%2: Result<string, IndexOutOfRange> = call f130(copy%1, 0: integer)
+        let entry%2: Result<string, IndexOutOfRange> = call f139(copy%1, 0: integer)
         if(is_failure(entry%2), coerce(null to string | null), coerce(unwrap_ok(entry%2) to string | null))
     }, "")
-    call_mutating f131(copy%1, 0: integer, add(first%3, "!")) into copy%1
-    let iterator%4: Iterator<string> = call f132(copy%1)
+    call_mutating f140(copy%1, 0: integer, add(first%3, "!")) into copy%1
+    let iterator%4: Iterator<string> = call f141(copy%1)
     loop {
         if iterator_done(iterator%4) {
             break
@@ -78,14 +78,14 @@ fn f129 shout(lines%0: Lines): Lines {
     return copy%1
 }
 
-fn f130 @get(self%0: Lines, index%1: integer): Result<string, IndexOutOfRange> {
+fn f139 @get(self%0: Lines, index%1: integer): Result<string, IndexOutOfRange> {
     return get(self%0.all#0, index%1)
 }
 
-fn f131 @set(mutable self%0: Lines, index%1: integer, line%2: string): void {
+fn f140 @set(mutable self%0: Lines, index%1: integer, line%2: string): void {
     self%0.all#0[index%1] = line%2
 }
 
-fn f132 @iterate(self%0: Lines): Iterator<string> {
+fn f141 @iterate(self%0: Lines): Iterator<string> {
     return self%0.source#1
 }

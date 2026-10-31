@@ -1,6 +1,6 @@
 // Reading and writing JSON, typed and untyped.
 
-import @skate.http [Request];
+import @skate.http [Headers, Query, Request, Url];
 import @skate.json [Json, InvalidJson];
 
 type Line = { sku: string, quantity: u8, price: decimal };
@@ -22,10 +22,17 @@ constant request = (
     body: string,
 ): Request => Request({
     method: 'POST',
-    path: '/orders',
-    query: Map({}),
-    headers: Map({ 'content-type': contentType }),
-    body,
+    url: Url({
+        scheme: 'http',
+        host: 'example.test',
+        port: 80,
+        path: '/orders',
+        rawPath: '/orders',
+        query: Query({}),
+        rawQuery: '',
+    }),
+    headers: Headers({ 'content-type': contentType }),
+    body: bytes(body),
 });
 
 constant orderText = '{"id": 7, "lines": [{"sku": "A-1", "quantity": 2, "price": 1.50}], "status": "open", "extra": true}';

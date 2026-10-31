@@ -206,7 +206,7 @@ impl Handler for Program {
             sink.borrow_mut().send(Response {
                 status: sent.status,
                 headers: sent.headers,
-                body: sent.body.into_bytes(),
+                body: sent.body,
             });
         })));
         let result = session.call(self.main, vec![value, output]);

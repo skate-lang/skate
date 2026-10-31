@@ -1,35 +1,74 @@
-// feature: `Headers` and `Query`, the multi-maps a message's names are read from
+// feature: the message shape: `Headers` and `Query` as multi-maps, a `Url` taken apart, a `bytes` body read as text, and headers changed by deriving a copy
 // describes: "Web runtime model"
-// expect: { every: 'text/html', folded: 'application/json', missing: 'none/false/0', names: 'content-type,x-trace', plain: 'a', stripped: 'new' }
+// expect: { added: 'a/b', body: 'hi', folded: 'application/json', missing: 'none/false/0', notText: 'the bytes aren\'t valid UTF-8: the first byte that isn\'t part of a character is at 0', removed: 'false', replaced: 'text/plain', shown: 'http://example.test/caf%C3%A9?tag=a', stripped: 'new', url: '/café|/caf%C3%A9|a' }
 
-import @skate.http [Headers, Query];
+import @skate.http [Headers, Message, Query, Request, Response, Url];
 
-// Both are written from a record, as a `Map` is -- they are the
-// runtime's own types, so nothing else in Skate could write one. Both
-// hold more than one value per name, which is what the server's
-// repeated headers and repeated query parameters need.
+// `Headers` and `Query` are the runtime's own types, so they are
+// written from a record as a `Map` is. Both hold more than one value
+// per name, which repeated headers and repeated parameters need.
 constant headers = (): Headers => Headers({ 'Content-Type': 'application/json', 'x-trace': 'abc' });
 
+// A `Url` is an ordinary record, so a test or a client can write one.
+// `path` is decoded and `rawPath` is as it arrived.
+constant address = (): Url => Url({
+    scheme: 'http',
+    host: 'example.test',
+    port: 80,
+    path: '/café',
+    rawPath: '/caf%C3%A9',
+    query: Query({ tag: 'a' }),
+    rawQuery: 'tag=a',
+});
+
+// `Request` and `Response` share a `Message` parent holding the headers
+// and the body, so a function that needs no more than those two takes a
+// `Message` and is given either.
+// A body is bytes, so reading it as text can fail: `.catch` turns the
+// failure into what it says instead.
+constant described = (
+    message: Message,
+): string => message.text().catch((error) => ok(error.message()));
+
 export constant main = (): {
-    every: string,
+    added: string,
+    body: string,
     folded: string,
     missing: string,
-    names: string,
-    plain: string,
+    notText: string,
+    removed: string,
+    replaced: string,
+    shown: string,
     stripped: string,
+    url: string,
 } => {
-    constant query = Query({ 'filter[]': 'new', tag: 'a' });
+    constant request = Request({
+        method: 'GET',
+        url: address(),
+        headers: headers(),
+        body: bytes('hi'),
+    });
+    // The header helpers derive a copy: `self`, not `mutable self`, so
+    // the request they were called on is unchanged. They are the only
+    // way to write a repeated header from Skate.
+    constant twice = request.addHeader('set-cookie', 'a').addHeader('set-cookie', 'b');
+    constant plain = request.setHeader('content-type', 'text/plain');
     return {
-        // Header names fold to lowercase and are matched without case.
-        folded: headers().get('CONTENT-TYPE') ?? 'none',
-        names: headers().names().join(','),
-        // Nothing under the name: `null`, `false`, and no values.
-        missing: `{headers().get('accept') ?? 'none'}/{headers().has('accept')}/{headers().all('accept').length}`,
-        every: Headers({ 'content-type': 'text/html' }).all('content-type').join('/'),
-        // A trailing `[]` is stripped from a query name, so
-        // `?filter[]=new` and `?filter=new` read the same. Query names
-        // are case-sensitive, unlike header names.
-        stripped: query.get('filter') ?? 'none',
-        plain: query.get('tag') ?? 'none',
+        folded: request.headers.get('CONTENT-TYPE') ?? 'none',
+        missing: `{request.headers.get('accept') ?? 'none'}/{request.headers.has('accept')}/{request.headers.all('accept').length}`,
+        added: twice.headers.all('set-cookie').join('/'),
+        replaced: plain.headers.get('content-type') ?? 'none',
+        removed: `{request.removeHeader('x-trace').headers.has('x-trace')}`,
+        url: `{request.url.path}|{request.url.rawPath}|{request.url.query.get('tag') ?? 'none'}`,
+        stripped: Query({ 'filter[]': 'new' }).get('filter') ?? 'none',
+        shown: `{request.url}`,
+        body: described(request),
+        notText: described(
+            Response({
+                status: 200,
+                headers: Headers({}),
+                body: bytes.fromHex('ff') ?? panic('one hex pair'),
+            }),
+        ),
     };
 };

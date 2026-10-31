@@ -239,12 +239,9 @@ async fn respond(
         }
         Ok(Ok(collected)) => collected.to_bytes(),
     };
-    let Ok(body) = String::from_utf8(body.to_vec()) else {
-        return reply(Response::text(
-            400,
-            "Bad Request: the body isn't UTF-8 text\n",
-        ));
-    };
+    // A body is bytes: `message.text()` reads it as text and says so
+    // when it isn't UTF-8, so the server no longer refuses one.
+    let body = body.to_vec();
     let request = Request {
         method: parts.method.to_string(),
         target: parts

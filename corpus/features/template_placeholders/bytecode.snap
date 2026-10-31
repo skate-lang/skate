@@ -2,7 +2,7 @@
 source: crates/skate-conformance/tests/features.rs
 description: "open placeholders in a text template, filled later with `render` and `fill`"
 ---
-fn f122 letter (src/index.sk8) params=0 captures=0 frame=1
+fn f131 letter (src/index.sk8) params=0 captures=0 frame=1
     0  TemplateNew r0                       ; 7:62
     1  TemplateText r0, "Dear "
     2  TemplateSlot r0, "name", text
@@ -11,7 +11,7 @@ fn f122 letter (src/index.sk8) params=0 captures=0 frame=1
     5  TemplateText r0, "."
     6  Return r0
 
-fn f123 greet (src/index.sk8) params=1 captures=0 frame=7
+fn f132 greet (src/index.sk8) params=1 captures=0 frame=7
     ; r0=who r1=template r2=values
     0  TemplateNew r1                       ; 12:49
     1  TemplateText r1, "hello "
@@ -24,7 +24,7 @@ fn f123 greet (src/index.sk8) params=1 captures=0 frame=7
     8  TemplateFinish r3, r5
     9  Return r3
 
-fn f124 mixed (src/index.sk8) params=1 captures=0 frame=7
+fn f133 mixed (src/index.sk8) params=1 captures=0 frame=7
     ; r0=count r1=template r2=values
     0  TemplateNew r1                       ; 19:25
     1  ToText r3, r0, s64                   ; 19:27
@@ -39,7 +39,7 @@ fn f124 mixed (src/index.sk8) params=1 captures=0 frame=7
    10  TemplateFinish r3, r5
    11  Return r3
 
-fn f125 counted (src/index.sk8) params=0 captures=0 frame=7
+fn f134 counted (src/index.sk8) params=0 captures=0 frame=7
     ; r0=template r1=values
     0  TemplateNew r0                       ; 26:51
     1  TemplateSlot r0, "count", text
@@ -53,13 +53,13 @@ fn f125 counted (src/index.sk8) params=0 captures=0 frame=7
     9  TemplateFinish r2, r4
    10  Return r2
 
-fn f126 partly (src/index.sk8) params=0 captures=0 frame=10
+fn f135 partly (src/index.sk8) params=0 captures=0 frame=10
     ; r0=values r1=values
     0  LoadConst r3, "Friday"               ; 32:78
     1  MakeRecord r1, { day: string }, r3   ; 32:71
     2  LoadConst r5, "Ada"                  ; 32:55
     3  MakeRecord r0, { name: string }, r5  ; 32:47
-    4  Call r7, f122 letter                 ; 32:33
+    4  Call r7, f131 letter                 ; 32:33
     5  Move r6, r7
     6  GetField r8, r0, .name, #0           ; 32:47
     7  TemplateFill r6, "name", r8
@@ -69,7 +69,7 @@ fn f126 partly (src/index.sk8) params=0 captures=0 frame=10
    11  TemplateFinish r2, r4
    12  Return r2
 
-fn f127 joined (src/index.sk8) params=0 captures=0 frame=8
+fn f136 joined (src/index.sk8) params=0 captures=0 frame=8
     ; r0=both r1=values
     0  TemplateNew r0                       ; 36:21
     1  TemplateNew r2
@@ -90,26 +90,26 @@ fn f127 joined (src/index.sk8) params=0 captures=0 frame=8
    16  TemplateFinish r2, r5
    17  Return r2
 
-fn f128 plain (src/index.sk8) params=1 captures=0 frame=2
+fn f137 plain (src/index.sk8) params=1 captures=0 frame=2
     ; r0=text
     0  Move r1, r0                          ; 41:46
     1  Return r1
 
-fn f129 main (src/index.sk8) params=0 captures=0 frame=13
-    0  Call r7, f125 counted                ; 53:14
+fn f138 main (src/index.sk8) params=0 captures=0 frame=13
+    0  Call r7, f134 counted                ; 53:14
     1  Move r1, r7
-    2  Call r8, f127 joined                 ; 55:13
+    2  Call r8, f136 joined                 ; 55:13
     3  Move r2, r8
     4  LoadInt r9, 2                        ; 52:18
-    5  Call r9, f124 mixed                  ; 52:12
+    5  Call r9, f133 mixed                  ; 52:12
     6  Move r3, r9
-    7  Call r10, f126 partly                ; 54:13
+    7  Call r10, f135 partly                ; 54:13
     8  Move r4, r10
     9  LoadConst r11, "here"                ; 56:18
-   10  Call r11, f128 plain                 ; 56:12
+   10  Call r11, f137 plain                 ; 56:12
    11  Move r5, r11
    12  LoadConst r12, "Bo"                  ; 51:19
-   13  Call r12, f123 greet                 ; 51:13
+   13  Call r12, f132 greet                 ; 51:13
    14  Move r6, r12
    15  MakeRecord r0, { counted: string, joined: string, mixed: string, partly: string, plain: string, simple: string }, r1 ; 50:7
    16  Return r0

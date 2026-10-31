@@ -9,7 +9,7 @@
 
 // Everything from the standard library is imported by name, so every
 // name in a file is either declared in it, imported or built in.
-import @skate.http [Request, Response, Output, Status, HttpError, UnsupportedMediaType];
+import @skate.http [Headers, Request, Response, Output, Status, HttpError, UnsupportedMediaType];
 import @skate.html [html, Html];
 import @skate.json [InvalidJson];
 import @skate.sql [sql, Database, DatabaseError, RowCountError];
@@ -63,7 +63,7 @@ export constant respond = (db: Database, request: Request): Response => {
     // `match` is an expression: each arm gives a value, and `else`
     // catches the paths the other arms don't. `ok(…)` wraps a value as a
     // successful `Result`, so every arm has the same type.
-    constant handled: Result<Response, Failure> = match (request.path) {
+    constant handled: Result<Response, Failure> = match (request.url.path) {
         '/' => home(db),
         '/entries' => (request.method == 'POST')
             ? sign(db, request)
@@ -148,13 +148,14 @@ constant errorResponse = (failed: Failure): Response => match (failed) {
     else => Response.status(Status.internalServerError),
 };
 
-// A response is a plain record: any status, headers and body.
+// A response is a plain record: a status, the headers and the body. A
+// body is `bytes`, so text goes in through `bytes(…)`.
 // `{ status, … }` is short for `{ status: status, … }`.
 constant plainText = (
     status: integer,
     message: string,
 ): Response => Response({
     status,
-    headers: Map({ 'content-type': 'text/plain; charset=utf-8' }),
-    body: message,
+    headers: Headers({ 'content-type': 'text/plain; charset=utf-8' }),
+    body: bytes(message),
 });

@@ -497,6 +497,26 @@ impl<'c> Vm<'c> {
     }
 
     /// A record's field by name; `null` if it has none by that name.
+    /// A copy of the record with one field replaced, keeping its type
+    /// and its other fields. For a native that derives a value from the
+    /// one it was given, as a message's header helpers do.
+    pub fn with_field(&self, record: &Value, name: &str, value: Value) -> Value {
+        let Value::Record(record) = record else {
+            return Value::Null;
+        };
+        let layout = &self.code.layouts[usize::from(record.tag)];
+        let Some(at) = layout
+            .fields
+            .iter()
+            .position(|f| self.code.fields[usize::from(f.0)] == name)
+        else {
+            return Value::Record(record.clone());
+        };
+        let mut fields = record.fields.clone();
+        fields[at] = value;
+        Value::record(record.tag, fields)
+    }
+
     pub fn field(&self, record: &Value, name: &str) -> Value {
         let Value::Record(record) = record else {
             return Value::Null;

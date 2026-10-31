@@ -18,7 +18,7 @@ fn project(dir: &Path, config: &str, index: &str) {
 const INDEX: &str = "import @skate.http [Request, Response, Output];
 
 export constant main = (request: Request, output: Output): void => {
-    output.send(Response.json(request.path));
+    output.send(Response.json(request.url.path));
 };
 ";
 
@@ -211,9 +211,9 @@ import @skate.html [html];
 type User = { id: integer, name: string, balance: decimal };
 
 export constant main = (request: Request, output: Output): void => {
-    match (request.path) {
+    match (request.url.path) {
         '/' => {
-            output.send(Response.html(html`<h1>Hello {request.query['name'] ?? 'you'}</h1>`));
+            output.send(Response.html(html`<h1>Hello {request.url.query.get('name') ?? 'you'}</h1>`));
         },
         '/user' => {
             output.send(Response.json(User({ id: 1, name: 'Ada', balance: 12.50 })));
@@ -297,7 +297,7 @@ constant load = (id: string): Result<string, SimpleError> => {
 };
 
 export constant main = (request: Request, output: Output): void => {
-    match (request.path) {
+    match (request.url.path) {
         '/panic' => {
             panic('the handler broke');
         },
@@ -310,7 +310,7 @@ export constant main = (request: Request, output: Output): void => {
             panic('after sending');
         },
         '/link' => {
-            output.send(Response.html(html`<a href=\"{request.query['to'] ?? ''}\">go</a>`));
+            output.send(Response.html(html`<a href=\"{request.url.query.get('to') ?? ''}\">go</a>`));
         },
         else => {
             output.send(Response.status(Status.notFound));

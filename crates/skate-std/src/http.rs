@@ -24,16 +24,27 @@ pub(crate) const NATIVES: Natives = &[
     ("@skate.http.Query.has", query_has),
     ("@skate.http.Query.names", query_names),
     ("@skate.http.Query.from", query_from),
+    // A hook's symbol carries no type name, so one std file holds one
+    // `@toString`.
+    ("@skate.http.@toString", url_to_string),
+    ("@skate.http.Message.text", message_text),
+    ("@skate.http.Request.setHeader", set_header),
+    ("@skate.http.Request.addHeader", add_header),
+    ("@skate.http.Request.removeHeader", remove_header),
+    ("@skate.http.Response.setHeader", set_header),
+    ("@skate.http.Response.addHeader", add_header),
+    ("@skate.http.Response.removeHeader", remove_header),
     ("@skate.http.Response.html", response_html),
     ("@skate.http.Response.json", response_json),
     ("@skate.http.Response.status", response_status),
     ("@skate.http.Response.redirect", response_redirect),
     ("@skate.http.Output.send", send),
-    ("@skate.http.Request.json", request_json),
+    ("@skate.http.Message.json", message_json),
     (
         "@skate.http.UnsupportedMediaType.message",
         unsupported_media_type_message,
     ),
+    ("@skate.test.request", test_request),
     ("@skate.test.mockOutput", mock_output),
     ("@skate.test.sentResponse", sent_response),
 ];
@@ -176,7 +187,7 @@ fn query_from(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
 pub struct Sent {
     pub status: u16,
     pub headers: Vec<(String, String)>,
-    pub body: String,
+    pub body: Vec<u8>,
 }
 
 /// Where a sent response goes: the connection, or nowhere for a test.
@@ -204,55 +215,109 @@ pub fn sent(output: &Value) -> Option<Sent> {
     state.sent.as_ref().map(|(sent, _)| sent.clone())
 }
 
-/// A `Request` value: `target` is the path with its query string.
-/// Header names are lowercase; one sent twice keeps both values, joined
-/// by `, `.
+/// A `Request` value: `target` is the path with its query string, as
+/// it arrived. Header names are lowercased and a repeat keeps both
+/// values, which is what `Headers` is for.
 pub fn request(
     vm: &Vm<'_>,
     method: &str,
     target: &str,
     headers: &[(String, String)],
-    body: &str,
+    body: &[u8],
 ) -> Value {
-    let (path, query) = target.split_once('?').unwrap_or((target, ""));
-    let mut parameters: IndexMap<Key, Value> = IndexMap::new();
-    for pair in query.split('&').filter(|pair| !pair.is_empty()) {
-        let (name, value) = pair.split_once('=').unwrap_or((pair, ""));
-        parameters.insert(
-            Key(Value::str(query_decode(name))),
-            Value::str(query_decode(value)),
-        );
-    }
-    let mut by_name: IndexMap<Key, Value> = IndexMap::new();
-    for (name, value) in headers {
-        let key = Key(Value::str(name.to_ascii_lowercase()));
-        let joined = match by_name.get(&key) {
-            Some(earlier) => format!("{}, {value}", earlier.as_str()),
-            None => value.clone(),
-        };
-        by_name.insert(key, Value::str(joined));
-    }
+    let host = headers
+        .iter()
+        .find(|(name, _)| name.eq_ignore_ascii_case("host"))
+        .map(|(_, value)| value.as_str())
+        .unwrap_or("");
     vm.std_record(
         "Request",
         &[
             ("method", Value::str(method)),
-            ("path", Value::str(path)),
-            ("query", Value::map(parameters)),
-            ("headers", Value::map(by_name)),
-            ("body", Value::str(body)),
+            ("url", url(vm, target, host)),
+            ("headers", fields(headers.iter().cloned(), Fields::Headers)),
+            ("body", Value::bytes(body.to_vec())),
         ],
     )
+}
+
+/// A `Url` value from the request target and the `host` header. The
+/// server speaks HTTP without TLS (a proxy terminates it), so the
+/// scheme is `http` until a trusted-proxy setting can say otherwise.
+fn url(vm: &Vm<'_>, target: &str, host_header: &str) -> Value {
+    let (raw_path, raw_query) = target.split_once('?').unwrap_or((target, ""));
+    let (host, port) = match host_header.rsplit_once(':') {
+        // An IPv6 host is bracketed, so a colon inside it isn't a port.
+        Some((host, port)) if !host.ends_with(']') => match port.parse::<i64>() {
+            Ok(port) => (host, port),
+            Err(_) => (host_header, 80),
+        },
+        _ => (host_header, 80),
+    };
+    let parameters = raw_query
+        .split('&')
+        .filter(|pair| !pair.is_empty())
+        .map(|pair| {
+            let (name, value) = pair.split_once('=').unwrap_or((pair, ""));
+            (query_decode(name), query_decode(value))
+        });
+    vm.std_record(
+        "Url",
+        &[
+            ("scheme", Value::str("http")),
+            ("host", Value::str(host)),
+            ("port", Value::Int(port)),
+            ("path", Value::str(path_decode(raw_path))),
+            ("rawPath", Value::str(raw_path)),
+            ("query", fields(parameters, Fields::Query)),
+            ("rawQuery", Value::str(raw_query)),
+        ],
+    )
+}
+
+/// `scheme://host[:port]path[?query]`, as it would be written.
+fn url_to_string(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let url = vm.arg(args, 0).clone();
+    let text = |name: &str| vm.field(&url, name).as_str().to_string();
+    let (scheme, host, port) = (
+        text("scheme"),
+        text("host"),
+        vm.field(&url, "port").as_int(),
+    );
+    let mut out = format!("{scheme}://{host}");
+    // The scheme's own port is left out, as every URL writer leaves it.
+    if !matches!((scheme.as_str(), port), ("http", 80) | ("https", 443)) {
+        out.push_str(&format!(":{port}"));
+    }
+    out.push_str(&text("rawPath"));
+    let query = text("rawQuery");
+    if !query.is_empty() {
+        out.push('?');
+        out.push_str(&query);
+    }
+    Ok(Value::str(out))
+}
+
+/// A path decoded: `%XX` is a byte, and `+` is *not* a space (that is a
+/// query-string rule only). Bytes that aren't UTF-8 stay as written,
+/// since a path is text.
+fn path_decode(text: &str) -> String {
+    percent_decode(text, false)
 }
 
 /// A query string part decoded: `+` is a space and `%XX` a byte; a
 /// broken escape stays as written.
 fn query_decode(text: &str) -> String {
+    percent_decode(text, true)
+}
+
+fn percent_decode(text: &str, plus_is_space: bool) -> String {
     let bytes = text.as_bytes();
     let mut out = Vec::with_capacity(bytes.len());
     let mut i = 0;
     while i < bytes.len() {
         match bytes[i] {
-            b'+' => out.push(b' '),
+            b'+' if plus_is_space => out.push(b' '),
             b'%' if bytes.get(i + 1).is_some_and(u8::is_ascii_hexdigit)
                 && bytes.get(i + 2).is_some_and(u8::is_ascii_hexdigit) =>
             {
@@ -267,17 +332,112 @@ fn query_decode(text: &str) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
+/// The pairs a `Headers` or `Query` value holds, in order.
+fn multi_map_pairs(value: &Value) -> Vec<(String, String)> {
+    let Value::Map(by_name) = value else {
+        return Vec::new();
+    };
+    let mut pairs = Vec::new();
+    for (name, values) in by_name.iter() {
+        if let Value::Array(values) = values {
+            for value in values.iter() {
+                pairs.push((name.0.as_str().to_string(), value.as_str().to_string()));
+            }
+        }
+    }
+    pairs
+}
+
+/// A message's headers as name/value pairs, in the order they are held.
+fn headers_of(vm: &Vm<'_>, message: &Value) -> Vec<(String, String)> {
+    multi_map_pairs(&vm.field(message, "headers"))
+}
+
+/// `message.text()`: the body as text, or an `InvalidUtf8` naming the
+/// first byte that isn't part of a character.
+fn message_text(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let Value::Bytes(body) = vm.field(vm.arg(args, 0), "body") else {
+        return Err(wrong("read the text of a body that isn't bytes"));
+    };
+    let body = body.to_vec();
+    match std::str::from_utf8(&body) {
+        Ok(text) => Ok(Value::ok(Value::str(text))),
+        Err(error) => {
+            let at = i64::try_from(error.valid_up_to()).unwrap_or(i64::MAX);
+            let failed = vm.std_record("InvalidUtf8", &[("byte", Value::Int(at))]);
+            Ok(Value::failure(failed, Vec::new()))
+        }
+    }
+}
+
+/// A copy of the message with its headers changed: `setHeader` replaces
+/// every value under the name, `addHeader` adds one after them, and
+/// `removeHeader` drops the name. The message type is whatever came in,
+/// so the copy keeps its tag and its other fields.
+fn with_headers(
+    vm: &mut Vm<'_>,
+    args: Args,
+    change: impl FnOnce(&mut Vec<(String, String)>, &str),
+) -> Result<Value, Trap> {
+    let message = vm.arg(args, 0).clone();
+    let name = vm.arg(args, 1).as_str().to_ascii_lowercase();
+    let mut pairs = headers_of(vm, &message);
+    change(&mut pairs, &name);
+    let headers = fields(pairs, Fields::Headers);
+    Ok(vm.with_field(&message, "headers", headers))
+}
+
+fn set_header(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let value = vm.arg(args, 2).as_str().to_string();
+    with_headers(vm, args, |pairs, name| {
+        // In place of the ones it had, where the first of them was.
+        let at = pairs.iter().position(|(held, _)| held == name);
+        pairs.retain(|(held, _)| held != name);
+        let entry = (name.to_string(), value);
+        match at.filter(|&at| at <= pairs.len()) {
+            Some(at) => pairs.insert(at, entry),
+            None => pairs.push(entry),
+        }
+    })
+}
+
+fn add_header(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let value = vm.arg(args, 2).as_str().to_string();
+    with_headers(vm, args, |pairs, name| {
+        pairs.push((name.to_string(), value));
+    })
+}
+
+fn remove_header(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    with_headers(vm, args, |pairs, name| {
+        pairs.retain(|(held, _)| held != name);
+    })
+}
+
+/// `@skate.test`'s `request(method, url, headers, body)`: the request a
+/// test calls `main` with, taken apart as the server takes one apart.
+fn test_request(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let method = vm.arg(args, 0).as_str().to_string();
+    let target = vm.arg(args, 1).as_str().to_string();
+    let given = vm.arg(args, 2).clone();
+    let headers = multi_map_pairs(&given);
+    let Value::Bytes(body) = vm.arg(args, 3) else {
+        return Err(wrong("a test request's body isn't `bytes`"));
+    };
+    let body = body.to_vec();
+    Ok(request(vm, &method, &target, &headers, &body))
+}
+
 fn response(vm: &Vm<'_>, status: i64, headers: &[(&str, &str)], body: String) -> Value {
-    let headers: IndexMap<Key, Value> = headers
+    let pairs = headers
         .iter()
-        .map(|(name, value)| (Key(Value::str(*name)), Value::str(*value)))
-        .collect();
+        .map(|(name, value)| (name.to_string(), value.to_string()));
     vm.std_record(
         "Response",
         &[
             ("status", Value::Int(status)),
-            ("headers", Value::map(headers)),
-            ("body", Value::str(body)),
+            ("headers", fields(pairs, Fields::Headers)),
+            ("body", Value::bytes(body.into_bytes())),
         ],
     )
 }
@@ -338,17 +498,12 @@ fn check_status(status: i64) -> Result<u16, Trap> {
     }
 }
 
-fn request_json(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+fn message_json(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let request = vm.arg(args, 0).clone();
     let Value::Type(ty) = vm.arg(args, 1).clone() else {
         return Err(wrong("`request.json` without a type"));
     };
-    let content_type = match vm.field(&request, "headers") {
-        Value::Map(headers) => headers
-            .get(&Key(Value::str("content-type")))
-            .map(|v| v.as_str().to_string()),
-        _ => None,
-    };
+    let content_type = header(vm, &request, "content-type");
     if !content_type.as_deref().is_some_and(is_json) {
         let error = vm.std_record(
             "UnsupportedMediaType",
@@ -359,8 +514,35 @@ fn request_json(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
         );
         return Ok(Value::failure(error, Vec::new()));
     }
-    let body = vm.field(&request, "body").as_str().to_string();
+    let Value::Bytes(body) = vm.field(&request, "body") else {
+        return Err(wrong("read JSON from a body that isn't bytes"));
+    };
+    // JSON is text, so a body that isn't UTF-8 can't be JSON. The
+    // reader says where it stops, which is what `InvalidJson` carries.
+    let Ok(body) = std::str::from_utf8(&body) else {
+        let error = vm.std_record(
+            "InvalidJson",
+            &[
+                ("line", Value::Int(1)),
+                ("column", Value::Int(1)),
+                ("reason", Value::str("the body isn't UTF-8 text")),
+            ],
+        );
+        return Ok(Value::failure(error, Vec::new()));
+    };
+    let body = body.to_string();
     Ok(crate::json::decode_text(vm, &ty, &body))
+}
+
+/// The first value of a message's header, or `None`.
+fn header(vm: &Vm<'_>, message: &Value, name: &str) -> Option<String> {
+    let Value::Map(by_name) = vm.field(message, "headers") else {
+        return None;
+    };
+    match by_name.get(&Key(Value::str(name))) {
+        Some(Value::Array(values)) => values.first().map(|v| v.as_str().to_string()),
+        _ => None,
+    }
 }
 
 /// Whether a content type is JSON: `application/json` or a `+json`
@@ -394,17 +576,14 @@ fn unsupported_media_type_message(vm: &mut Vm<'_>, args: Args) -> Result<Value, 
 fn send(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let response = vm.arg(args, 1).clone();
     let status = check_status(vm.field(&response, "status").as_int())?;
-    let headers = match vm.field(&response, "headers") {
-        Value::Map(map) => map
-            .iter()
-            .map(|(name, value)| (name.0.as_str().to_string(), value.as_str().to_string()))
-            .collect(),
-        _ => Vec::new(),
+    let headers = headers_of(vm, &response);
+    let Value::Bytes(body) = vm.field(&response, "body") else {
+        return Err(wrong("sent a response whose body isn't bytes"));
     };
     let sent = Sent {
         status,
         headers,
-        body: vm.field(&response, "body").as_str().to_string(),
+        body: body.to_vec(),
     };
     let here = vm.caller();
     let Value::Handle(handle) = vm.arg(args, 0) else {
@@ -435,17 +614,12 @@ fn sent_response(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let Some(sent) = sent(vm.arg(args, 0)) else {
         return Ok(Value::Null);
     };
-    let headers = sent
-        .headers
-        .iter()
-        .map(|(name, value)| (Key(Value::str(name.as_str())), Value::str(value.as_str())))
-        .collect();
     Ok(vm.std_record(
         "Response",
         &[
             ("status", Value::Int(i64::from(sent.status))),
-            ("headers", Value::map(headers)),
-            ("body", Value::str(sent.body)),
+            ("headers", fields(sent.headers, Fields::Headers)),
+            ("body", Value::bytes(sent.body)),
         ],
     ))
 }

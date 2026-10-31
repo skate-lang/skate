@@ -1,12 +1,32 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "`Headers` and `Query`, the multi-maps a message's names are read from"
+description: "the message shape: `Headers` and `Query` as multi-maps, a `Url` taken apart, a `bytes` body read as text, and headers changed by deriving a copy"
 ---
-fn f122 headers(): Headers {
+fn f131 headers(): Headers {
     return call f41(map_from_record(record { "application/json", "abc" }))
 }
 
-fn f123 main(): { every: string, folded: string, missing: string, names: string, plain: string, stripped: string } {
-    let query%0: Query = call f46(map_from_record(record { "new", "a" }))
-    return record { call f12(call f38(call f41(map_from_record(record { "text/html" })), "content-type"), "/"), or_else(call f37(call f122(), "CONTENT-TYPE"), "none"), add(add(add(add(or_else(call f37(call f122(), "accept"), "none"), "/"), to_text(call f39(call f122(), "accept"))), "/"), to_text(call f0(call f38(call f122(), "accept")))), call f12(call f40(call f122()), ","), or_else(call f42(query%0, "tag"), "none"), or_else(call f42(query%0, "filter"), "none") }
+fn f132 address(): Url {
+    return Url { "http", "example.test", 80: integer, "/café", "/caf%C3%A9", call f46(map_from_record(record { "a" })), "tag=a" }
+}
+
+fn f133 described(message%0: Message): string {
+    return {
+        let result%1: Result<string, InvalidUtf8> = call f48(message%0)
+        if(is_failure(result%1), call_value closure f137 [](unwrap_failure(result%1)), unwrap_ok(result%1))
+    }
+}
+
+fn f134 main(): { added: string, body: string, folded: string, missing: string, notText: string, removed: string, replaced: string, shown: string, stripped: string, url: string } {
+    let request%0: Request = Request { call f131(), bytes_from_text("hi"), coerce("GET" to Method), call f132() }
+    let twice%1: Request = call f53(call f53(request%0, "set-cookie", "a"), "set-cookie", "b")
+    let plain%2: Request = call f52(request%0, "content-type", "text/plain")
+    return record { call f12(call f38(twice%1.headers#0, "set-cookie"), "/"), call f133(coerce(request%0 to Message)), or_else(call f37(request%0.headers#0, "CONTENT-TYPE"), "none"), add(add(add(add(or_else(call f37(request%0.headers#0, "accept"), "none"), "/"), to_text(call f39(request%0.headers#0, "accept"))), "/"), to_text(call f0(call f38(request%0.headers#0, "accept")))), call f133(coerce(Response { call f41(map_from_record(record {  })), {
+        let result%3: Result<bytes, InvalidHex> = call f22("ff")
+        if(is_failure(result%3), panic("one hex pair", cause: result%3), unwrap_ok(result%3))
+    }, 200: integer } to Message)), to_text(call f39(call f54(request%0, "x-trace").headers#0, "x-trace")), or_else(call f37(plain%2.headers#0, "content-type"), "none"), call f47(request%0.url#3), or_else(call f42(call f46(map_from_record(record { "new" })), "filter"), "none"), add(add(add(add(request%0.url#3.path#3, "|"), request%0.url#3.rawPath#4), "|"), or_else(call f42(request%0.url#3.query#5, "tag"), "none")) }
+}
+
+fn f137 described#1(error%0: InvalidUtf8): string {
+    return call f30(error%0)
 }

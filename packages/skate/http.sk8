@@ -1,6 +1,6 @@
 // Requests and responses for web mode.
 
-import @skate.errors [DecodeError];
+import @skate.errors [DecodeError, InvalidUtf8];
 import @skate.html [Html];
 import @skate.json [InvalidJson];
 
@@ -49,15 +49,35 @@ export constant names = (self: Query): string[] => native;
 // Written from a record, as a `Map` is: `Query({ tag: 'new' })`.
 constant Query.from = (entries: Map<string, string>): Query => native;
 
-export type Request = {
-    method: Method,
+// A request's address, taken apart. `path` is decoded, so a request for
+// `/caf%C3%A9` has a `path` of `/café` and a `rawPath` of `/caf%C3%A9`;
+// match routes against `path`. The server speaks HTTP without TLS, so
+// `scheme` is `'http'` until a trusted-proxy setting can say otherwise.
+export type Url = {
+    scheme: string,
+    host: string,
+    port: integer,
     path: string,
-    query: Map<string, string>,
-    headers: Map<string, string>,
-    body: string,
+    rawPath: string,
+    query: Query,
+    rawQuery: string,
 };
 
-export type Response = { status: integer, headers: Map<string, string>, body: string };
+// `scheme://host[:port]path[?query]`, as it would be written.
+export constant @toString = (self: Url): string => native;
+
+// What a request and a response have in common: the headers and the
+// body. Reading the body (`text`, `json`) is declared here once, so
+// both have it, and so does a function that needs no more than this.
+export type Message = { headers: Headers, body: bytes };
+
+export type Request extends Message = { method: Method, url: Url };
+
+export type Response extends Message = { status: integer };
+
+// The body as text. A body is bytes, and bytes needn't be UTF-8, so
+// this can fail -- which is why it isn't a field.
+export constant text = (self: Message): Result<string, InvalidUtf8> => native;
 
 // An error that maps to an HTTP status, such as 404 for a missing page:
 // `type NotFound extends Error, HttpError = { … };`.
@@ -131,9 +151,21 @@ export constant status = (self: UnsupportedMediaType): integer => Status.unsuppo
 // `application/json` or any `…+json` type, otherwise it's an
 // `UnsupportedMediaType`.
 export constant json = (
-    self: Request,
+    self: Message,
     $Body: type extends Data,
 ): Result<$Body, UnsupportedMediaType | InvalidJson | DecodeError> => native;
+
+// A copy with `name` set to `value`, in place of any values it had; a
+// copy with `value` added after the ones it had; a copy without `name`.
+// They copy rather than change, which the signature says: `self`, not
+// `mutable self`. They are declared on each message type because each
+// gives back its own type.
+export constant setHeader = (self: Request, name: string, value: string): Request => native;
+export constant addHeader = (self: Request, name: string, value: string): Request => native;
+export constant removeHeader = (self: Request, name: string): Request => native;
+export constant setHeader = (self: Response, name: string, value: string): Response => native;
+export constant addHeader = (self: Response, name: string, value: string): Response => native;
+export constant removeHeader = (self: Response, name: string): Response => native;
 
 // A handle to the HTTP connection; only `main` and streaming code use it.
 export type Output = native;

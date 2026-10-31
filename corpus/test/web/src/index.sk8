@@ -1,13 +1,13 @@
 // A small web app: `main` routes by path and sends one response.
 
-import @skate.http [Request, Response, Output, Status];
+import @skate.http [Output, Request, Response, Status];
 import @skate.html [html];
 
 type User = { id: integer, name: string, balance: decimal };
 
 export constant main = (request: Request, output: Output): void => {
-    constant response = match (request.path) {
-        '/' => Response.html(html`<h1>Hello {request.query['name'] ?? 'you'}</h1>`),
+    constant response = match (request.url.path) {
+        '/' => Response.html(html`<h1>Hello {request.url.query.get('name') ?? 'you'}</h1>`),
         '/user' => Response.json(User({ id: 1, name: 'Ada', balance: 12.50 })),
         '/created' => Response.status(Status.created),
         '/users' => Response.json(User({ id: 2, name: 'Grace', balance: 0.00 }), Status.created),

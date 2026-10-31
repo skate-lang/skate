@@ -154,7 +154,7 @@ fn removes_unused_imports() {
     let index = root.join("src/index.sk8");
     std::fs::write(
         &index,
-        "import @skate.http [Request, Status];\nimport @skate.errors [MissingKey];\n\nexport constant path = (request: Request): string => request.path;\n",
+        "import @skate.http [Request, Status];\nimport @skate.errors [MissingKey];\n\nexport constant path = (request: Request): string => request.url.path;\n",
     )
     .unwrap();
     let output = fix(&[index.as_os_str()]);
@@ -165,6 +165,6 @@ fn removes_unused_imports() {
     );
     assert_eq!(
         std::fs::read_to_string(&index).unwrap(),
-        "import @skate.http [Request];\n\nexport constant path = (request: Request): string => request.path;\n"
+        "import @skate.http [Request];\n\nexport constant path = (request: Request): string => request.url.path;\n"
     );
 }

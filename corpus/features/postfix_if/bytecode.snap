@@ -2,7 +2,7 @@
 source: crates/skate-conformance/tests/features.rs
 description: "postfix `if`, guarding a `return`, a `fail`, a `continue`, a `break` and a `panic`"
 ---
-fn f122 clamp (src/index.sk8) params=1 captures=0 frame=4
+fn f131 clamp (src/index.sk8) params=1 captures=0 frame=4
     ; r0=value
     0  LoadInt r2, 0                        ; 10:26
     1  CmpS64 r1, r0, r2, <                 ; 10:18
@@ -17,12 +17,12 @@ fn f122 clamp (src/index.sk8) params=1 captures=0 frame=4
    10  Move r1, r0                          ; 12:12
    11  Return r1
 
-fn f123 check (src/index.sk8) params=1 captures=0 frame=10
+fn f132 check (src/index.sk8) params=1 captures=0 frame=10
     ; r0=name
     0  Copy r4, r0                          ; 17:63
-    1  Call r4, f101 trim
+    1  Call r4, f109 trim
     2  Move r3, r4
-    3  Call r3, f99 length
+    3  Call r3, f107 length
     4  Move r2, r3
     5  LoadInt r5, 0                        ; 17:85
     6  Eq r1, r2, r5                        ; 17:63
@@ -33,12 +33,12 @@ fn f123 check (src/index.sk8) params=1 captures=0 frame=10
    11  Return r7
    12  LoadNull r6
    13  Move r3, r0                          ; 18:15
-   14  Call r3, f101 trim
+   14  Call r3, f109 trim
    15  Move r2, r3
    16  MakeOk r1, r2                        ; 18:12
    17  Return r1
 
-fn f124 sumSmall (src/index.sk8) params=1 captures=0 frame=9
+fn f133 sumSmall (src/index.sk8) params=1 captures=0 frame=9
     ; r0=numbers r1=total r2=items r3=index r4=number
     0  LoadInt r1, 0                        ; 23:21
     1  Move r2, r0                          ; 24:29
@@ -63,7 +63,7 @@ fn f124 sumSmall (src/index.sk8) params=1 captures=0 frame=9
    20  Move r5, r1                          ; 29:12
    21  Return r5
 
-fn f125 guarded (src/index.sk8) params=1 captures=0 frame=5
+fn f134 guarded (src/index.sk8) params=1 captures=0 frame=5
     ; r0=count
     0  LoadInt r2, 0                        ; 36:52
     1  CmpS64 r1, r0, r2, <                 ; 36:44
@@ -73,11 +73,11 @@ fn f125 guarded (src/index.sk8) params=1 captures=0 frame=5
     5  Move r1, r0                          ; 37:12
     6  Return r1
 
-fn f126 main (src/index.sk8) params=0 captures=0 frame=30
+fn f135 main (src/index.sk8) params=0 captures=0 frame=30
     ; r0=refused r1=tested r2=error
     0  LoadConst r0, "none"                 ; 41:23
     1  LoadConst r4, "  "                   ; 42:15
-    2  Call r4, f123 check                  ; 42:9
+    2  Call r4, f132 check                  ; 42:9
     3  Move r1, r4
     4  IsFailure r5, r1
     5  LoadBool r3, false
@@ -92,25 +92,25 @@ fn f126 main (src/index.sk8) params=0 captures=0 frame=30
    14  Call r7, f26 message
    15  Move r0, r7
    16  LoadInt r13, -5                      ; 46:27
-   17  Call r13, f122 clamp                 ; 46:20
+   17  Call r13, f131 clamp                 ; 46:20
    18  Move r12, r13
    19  ToText r11, r12, s64
    20  LoadConst r14, "/"                   ; 46:18
    21  ConcatStr r10, r11, r14
    22  LoadInt r17, 42                      ; 46:38
-   23  Call r17, f122 clamp                 ; 46:32
+   23  Call r17, f131 clamp                 ; 46:32
    24  Move r16, r17
    25  ToText r15, r16, s64
    26  ConcatStr r9, r10, r15               ; 46:18
    27  LoadConst r18, "/"
    28  ConcatStr r8, r9, r18
    29  LoadInt r21, 500                     ; 46:50
-   30  Call r21, f122 clamp                 ; 46:44
+   30  Call r21, f131 clamp                 ; 46:44
    31  Move r20, r21
    32  ToText r19, r20, s64
    33  ConcatStr r4, r8, r19                ; 46:18
    34  LoadInt r22, 7                       ; 49:26
-   35  Call r22, f125 guarded               ; 49:18
+   35  Call r22, f134 guarded               ; 49:18
    36  Move r5, r22
    37  Move r6, r0                          ; 47:18
    38  LoadInt r24, 2                       ; 48:24
@@ -120,7 +120,7 @@ fn f126 main (src/index.sk8) params=0 captures=0 frame=30
    42  LoadInt r28, 12                      ; 48:36
    43  LoadInt r29, 8                       ; 48:40
    44  MakeArray r23, r24, 6                ; 48:23
-   45  Call r23, f124 sumSmall              ; 48:14
+   45  Call r23, f133 sumSmall              ; 48:14
    46  Move r7, r23
    47  MakeRecord r3, { clamped: string, guarded: integer, refused: string, sum: integer }, r4 ; 45:12
    48  Return r3

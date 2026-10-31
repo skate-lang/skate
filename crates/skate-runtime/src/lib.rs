@@ -28,8 +28,8 @@ pub struct Request {
     /// The path and the query string, as sent: `/users?page=2`.
     pub target: String,
     pub headers: Vec<(String, String)>,
-    /// The body as text (a body that isn't UTF-8 is refused with 400).
-    pub body: String,
+    /// The body as it arrived; `message.text()` reads it as text.
+    pub body: Vec<u8>,
 }
 
 /// A response to send.
