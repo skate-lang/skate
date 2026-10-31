@@ -321,62 +321,6 @@ fn report_unlowered(program: &Program, analysis: &mut Analysis) {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// The backstop is reported per function, so that a mistake in one
-    /// file can't hide an uncompilable function in another: `skate check
-    /// src/index.sk8` is asked about one file, and would print "no
-    /// problems found" over the function the VM is going to refuse.
-    ///
-    /// No known gap is silent, so this poisons a function by hand to
-    /// stand for the next one that is.
-    #[test]
-    fn an_error_elsewhere_doesnt_hide_an_unlowerable_function() {
-        let mut program = Program::new();
-        let index = program.add_file("index", "src/index.sk8", "constant one = 1;\n".into());
-        let other = program.add_file(
-            "lib.other",
-            "src/lib/other.sk8",
-            "constant two: string = 2;\n".into(),
-        );
-        program.entrypoint = Some(index);
-        let mut analysis = analyze(&program);
-        let reported: Vec<&str> = analysis
-            .diagnostics
-            .iter()
-            .filter(|d| d.level == Level::Error)
-            .map(|d| d.code.as_str())
-            .collect();
-        assert_eq!(reported, ["E0304"], "only the other file's mistake");
-        assert!(
-            analysis
-                .diagnostics
-                .iter()
-                .all(|d| d.primary_span().is_some_and(|span| span.file == other)),
-            "and it is reported in that file alone"
-        );
-
-        let poisoned = analysis
-            .module
-            .functions
-            .iter_mut()
-            .find(|f| f.file == index)
-            .expect("the entrypoint's one function");
-        assert_eq!(poisoned.name, "one");
-        poisoned.poisoned = true;
-        report_unlowered(&program, &mut analysis);
-        let backstop: Vec<FileId> = analysis
-            .diagnostics
-            .iter()
-            .filter(|d| d.code == "E0800")
-            .filter_map(|d| d.primary_span().map(|span| span.file))
-            .collect();
-        assert_eq!(backstop, [index], "the poisoned function is reported");
-    }
-}
-
 /// E0710: the entrypoint's `main` must be one of the shapes the server
 /// calls. It was checked when the server loaded the program, which sat
 /// badly beside the rule that a clean `skate check` is never followed by
@@ -444,4 +388,60 @@ fn check_entrypoint(program: &Program, analysis: &mut Analysis) {
         &shown.join(", "),
         &types.display(function.ret),
     ));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The backstop is reported per function, so that a mistake in one
+    /// file can't hide an uncompilable function in another: `skate check
+    /// src/index.sk8` is asked about one file, and would print "no
+    /// problems found" over the function the VM is going to refuse.
+    ///
+    /// No known gap is silent, so this poisons a function by hand to
+    /// stand for the next one that is.
+    #[test]
+    fn an_error_elsewhere_doesnt_hide_an_unlowerable_function() {
+        let mut program = Program::new();
+        let index = program.add_file("index", "src/index.sk8", "constant one = 1;\n".into());
+        let other = program.add_file(
+            "lib.other",
+            "src/lib/other.sk8",
+            "constant two: string = 2;\n".into(),
+        );
+        program.entrypoint = Some(index);
+        let mut analysis = analyze(&program);
+        let reported: Vec<&str> = analysis
+            .diagnostics
+            .iter()
+            .filter(|d| d.level == Level::Error)
+            .map(|d| d.code.as_str())
+            .collect();
+        assert_eq!(reported, ["E0304"], "only the other file's mistake");
+        assert!(
+            analysis
+                .diagnostics
+                .iter()
+                .all(|d| d.primary_span().is_some_and(|span| span.file == other)),
+            "and it is reported in that file alone"
+        );
+
+        let poisoned = analysis
+            .module
+            .functions
+            .iter_mut()
+            .find(|f| f.file == index)
+            .expect("the entrypoint's one function");
+        assert_eq!(poisoned.name, "one");
+        poisoned.poisoned = true;
+        report_unlowered(&program, &mut analysis);
+        let backstop: Vec<FileId> = analysis
+            .diagnostics
+            .iter()
+            .filter(|d| d.code == "E0800")
+            .filter_map(|d| d.primary_span().map(|span| span.file))
+            .collect();
+        assert_eq!(backstop, [index], "the poisoned function is reported");
+    }
 }
