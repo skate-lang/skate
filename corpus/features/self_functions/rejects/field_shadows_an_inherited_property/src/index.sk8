@@ -1,0 +1,16 @@
+// feature: a field can't take the name of a `property` its type inherits, where no spelling tells the two apart
+// describes: "Records", "Functions"
+// expect: error E0215
+
+// A `property` is read without `()`, so a field of the same name on a
+// subtype is not merely ambiguous in meaning -- it is written exactly
+// the same way. `shape.area` would be the computation on a `Shape` and
+// the stored number on a `Square`, with nothing in either use to say
+// which.
+type Shape = { sides: integer, length: integer };
+
+property area = (self: Shape): integer => self.sides * self.length;
+
+type Square extends Shape = { area: integer };
+
+export constant main = (): integer => Square({ sides: 4, length: 2, area: 16 }).area;

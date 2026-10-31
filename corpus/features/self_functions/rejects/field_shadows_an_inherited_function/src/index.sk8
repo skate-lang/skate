@@ -1,0 +1,16 @@
+// feature: a field can't take the name of a `self` function its type inherits
+// describes: "Records", "Functions"
+// expect: error E0215
+
+// A subtype carries its parent's `self` functions, so their names are
+// taken on it too. A field of the same name would not replace the
+// function: reading `quote.total` would give the field, while the same
+// value passed to anything declaring an `Invoice` would call the
+// function, and the two answers differ.
+type Invoice = { lines: decimal[] };
+
+constant total = (self: Invoice): decimal => self.lines.reduce((sum, line) => sum + line, 0.00);
+
+type Quote extends Invoice = { total: decimal };
+
+export constant main = (): decimal => Quote({ lines: [10.00, 5.50], total: 99.00 }).total;

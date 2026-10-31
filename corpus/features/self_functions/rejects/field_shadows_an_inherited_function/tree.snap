@@ -1,0 +1,220 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a field can't take the name of a `self` function its type inherits"
+---
+SOURCE_FILE@0..734
+  COMMENT@0..78 "// feature: a field can't take the name of a `self` function its type inherits"
+  WHITESPACE@78..79 "\n"
+  COMMENT@79..115 "// describes: \"Records\", \"Functions\""
+  WHITESPACE@115..116 "\n"
+  COMMENT@116..138 "// expect: error E0215"
+  WHITESPACE@138..140 "\n\n"
+  TYPE_DECL@140..493
+    COMMENT@140..210 "// A subtype carries its parent's `self` functions, so their names are"
+    WHITESPACE@210..211 "\n"
+    COMMENT@211..277 "// taken on it too. A field of the same name would not replace the"
+    WHITESPACE@277..278 "\n"
+    COMMENT@278..349 "// function: reading `quote.total` would give the field, while the same"
+    WHITESPACE@349..350 "\n"
+    COMMENT@350..415 "// value passed to anything declaring an `Invoice` would call the"
+    WHITESPACE@415..416 "\n"
+    COMMENT@416..456 "// function, and the two answers differ."
+    WHITESPACE@456..457 "\n"
+    TYPE_KW@457..461 "type"
+    WHITESPACE@461..462 " "
+    NAME@462..469
+      IDENT@462..469 "Invoice"
+    WHITESPACE@469..470 " "
+    EQ@470..471 "="
+    WHITESPACE@471..472 " "
+    RECORD_TYPE@472..492
+      L_CURLY@472..473 "{"
+      WHITESPACE@473..474 " "
+      RECORD_TYPE_FIELD@474..490
+        NAME@474..479
+          IDENT@474..479 "lines"
+        TYPE_ANNOTATION@479..490
+          COLON@479..480 ":"
+          WHITESPACE@480..481 " "
+          ARRAY_TYPE@481..490
+            PATH_TYPE@481..488
+              NAME_REF@481..488
+                IDENT@481..488 "decimal"
+            L_BRACK@488..489 "["
+            R_BRACK@489..490 "]"
+      WHITESPACE@490..491 " "
+      R_CURLY@491..492 "}"
+    SEMICOLON@492..493 ";"
+  WHITESPACE@493..495 "\n\n"
+  BINDING_DECL@495..591
+    CONSTANT_KW@495..503 "constant"
+    WHITESPACE@503..504 " "
+    IDENT_PAT@504..509
+      NAME@504..509
+        IDENT@504..509 "total"
+    WHITESPACE@509..510 " "
+    EQ@510..511 "="
+    WHITESPACE@511..512 " "
+    LAMBDA_EXPR@512..590
+      PARAM_LIST@512..527
+        L_PAREN@512..513 "("
+        PARAM@513..526
+          IDENT_PAT@513..517
+            NAME@513..517
+              IDENT@513..517 "self"
+          TYPE_ANNOTATION@517..526
+            COLON@517..518 ":"
+            WHITESPACE@518..519 " "
+            PATH_TYPE@519..526
+              NAME_REF@519..526
+                IDENT@519..526 "Invoice"
+        R_PAREN@526..527 ")"
+      RET_TYPE@527..536
+        COLON@527..528 ":"
+        WHITESPACE@528..529 " "
+        PATH_TYPE@529..536
+          NAME_REF@529..536
+            IDENT@529..536 "decimal"
+      WHITESPACE@536..537 " "
+      FAT_ARROW@537..539 "=>"
+      WHITESPACE@539..540 " "
+      CALL_EXPR@540..590
+        FIELD_EXPR@540..557
+          FIELD_EXPR@540..550
+            NAME_REF@540..544
+              IDENT@540..544 "self"
+            DOT@544..545 "."
+            NAME_REF@545..550
+              IDENT@545..550 "lines"
+          DOT@550..551 "."
+          NAME_REF@551..557
+            IDENT@551..557 "reduce"
+        ARG_LIST@557..590
+          L_PAREN@557..558 "("
+          LAMBDA_EXPR@558..583
+            PARAM_LIST@558..569
+              L_PAREN@558..559 "("
+              PARAM@559..562
+                IDENT_PAT@559..562
+                  NAME@559..562
+                    IDENT@559..562 "sum"
+              COMMA@562..563 ","
+              WHITESPACE@563..564 " "
+              PARAM@564..568
+                IDENT_PAT@564..568
+                  NAME@564..568
+                    IDENT@564..568 "line"
+              R_PAREN@568..569 ")"
+            WHITESPACE@569..570 " "
+            FAT_ARROW@570..572 "=>"
+            WHITESPACE@572..573 " "
+            BIN_EXPR@573..583
+              NAME_REF@573..576
+                IDENT@573..576 "sum"
+              WHITESPACE@576..577 " "
+              PLUS@577..578 "+"
+              WHITESPACE@578..579 " "
+              NAME_REF@579..583
+                IDENT@579..583 "line"
+          COMMA@583..584 ","
+          WHITESPACE@584..585 " "
+          LITERAL@585..589
+            FRACTION_NUMBER@585..589 "0.00"
+          R_PAREN@589..590 ")"
+    SEMICOLON@590..591 ";"
+  WHITESPACE@591..593 "\n\n"
+  TYPE_DECL@593..641
+    TYPE_KW@593..597 "type"
+    WHITESPACE@597..598 " "
+    NAME@598..603
+      IDENT@598..603 "Quote"
+    WHITESPACE@603..604 " "
+    EXTENDS_CLAUSE@604..619
+      EXTENDS_KW@604..611 "extends"
+      WHITESPACE@611..612 " "
+      PATH_TYPE@612..619
+        NAME_REF@612..619
+          IDENT@612..619 "Invoice"
+    WHITESPACE@619..620 " "
+    EQ@620..621 "="
+    WHITESPACE@621..622 " "
+    RECORD_TYPE@622..640
+      L_CURLY@622..623 "{"
+      WHITESPACE@623..624 " "
+      RECORD_TYPE_FIELD@624..638
+        NAME@624..629
+          IDENT@624..629 "total"
+        TYPE_ANNOTATION@629..638
+          COLON@629..630 ":"
+          WHITESPACE@630..631 " "
+          PATH_TYPE@631..638
+            NAME_REF@631..638
+              IDENT@631..638 "decimal"
+      WHITESPACE@638..639 " "
+      R_CURLY@639..640 "}"
+    SEMICOLON@640..641 ";"
+  WHITESPACE@641..643 "\n\n"
+  BINDING_DECL@643..733
+    EXPORT_KW@643..649 "export"
+    WHITESPACE@649..650 " "
+    CONSTANT_KW@650..658 "constant"
+    WHITESPACE@658..659 " "
+    IDENT_PAT@659..663
+      NAME@659..663
+        IDENT@659..663 "main"
+    WHITESPACE@663..664 " "
+    EQ@664..665 "="
+    WHITESPACE@665..666 " "
+    LAMBDA_EXPR@666..732
+      PARAM_LIST@666..668
+        L_PAREN@666..667 "("
+        R_PAREN@667..668 ")"
+      RET_TYPE@668..677
+        COLON@668..669 ":"
+        WHITESPACE@669..670 " "
+        PATH_TYPE@670..677
+          NAME_REF@670..677
+            IDENT@670..677 "decimal"
+      WHITESPACE@677..678 " "
+      FAT_ARROW@678..680 "=>"
+      WHITESPACE@680..681 " "
+      FIELD_EXPR@681..732
+        CALL_EXPR@681..726
+          NAME_REF@681..686
+            IDENT@681..686 "Quote"
+          ARG_LIST@686..726
+            L_PAREN@686..687 "("
+            OBJECT_EXPR@687..725
+              L_CURLY@687..688 "{"
+              WHITESPACE@688..689 " "
+              OBJECT_FIELD@689..709
+                NAME_REF@689..694
+                  IDENT@689..694 "lines"
+                COLON@694..695 ":"
+                WHITESPACE@695..696 " "
+                ARRAY_EXPR@696..709
+                  L_BRACK@696..697 "["
+                  LITERAL@697..702
+                    FRACTION_NUMBER@697..702 "10.00"
+                  COMMA@702..703 ","
+                  WHITESPACE@703..704 " "
+                  LITERAL@704..708
+                    FRACTION_NUMBER@704..708 "5.50"
+                  R_BRACK@708..709 "]"
+              COMMA@709..710 ","
+              WHITESPACE@710..711 " "
+              OBJECT_FIELD@711..723
+                NAME_REF@711..716
+                  IDENT@711..716 "total"
+                COLON@716..717 ":"
+                WHITESPACE@717..718 " "
+                LITERAL@718..723
+                  FRACTION_NUMBER@718..723 "99.00"
+              WHITESPACE@723..724 " "
+              R_CURLY@724..725 "}"
+            R_PAREN@725..726 ")"
+        DOT@726..727 "."
+        NAME_REF@727..732
+          IDENT@727..732 "total"
+    SEMICOLON@732..733 ";"
+  WHITESPACE@733..734 "\n"

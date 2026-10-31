@@ -1,0 +1,17 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a field can't take the name of a `property` its type inherits, where no spelling tells the two apart"
+---
+error[E0215]: `Square` already has `area` from `Shape`
+   ╭▸ src/index.sk8:14:31
+   │
+12 │ property area = (self: Shape): integer => self.sides * self.length;
+   │          ──── `Shape`'s `area`, which `Square` inherits
+13 │
+14 │ type Square extends Shape = { area: integer };
+   │                               ━━━━ a field with the same name
+   │
+   ├ note: Each name on a type means one thing: a field, a `self` function or an associated declaration.
+   ├ note: `Square` extends `Shape`, so it has `Shape`'s `area` too. With both, `area` read on a `Square` is the field, while the same value passed to anything that declares a `Shape` gets the property -- so one value would answer `area` two ways, and which one a reader gets is decided by the type the use site names.
+   ├ help: rename one of them, such as `cachedArea` for a field that holds what `area` works out
+   ╰ help: or, if `Square` is meant to answer `area` its own way, make `area` a requirement of `Shape` (`area: (self: Self) => …`) and give `Square` a `self` function that provides it

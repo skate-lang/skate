@@ -1,0 +1,17 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a field can't take the name of a `self` function its type inherits"
+---
+error[E0215]: `Quote` already has `total` from `Invoice`
+   ╭▸ src/index.sk8:14:32
+   │
+12 │ constant total = (self: Invoice): decimal => self.lines.reduce((sum, line) => sum + line, 0.00);
+   │          ───── `Invoice`'s `total`, which `Quote` inherits
+13 │
+14 │ type Quote extends Invoice = { total: decimal };
+   │                                ━━━━━ a field with the same name
+   │
+   ├ note: Each name on a type means one thing: a field, a `self` function or an associated declaration.
+   ├ note: `Quote` extends `Invoice`, so it has `Invoice`'s `total` too. With both, `total` read on a `Quote` is the field, while the same value passed to anything that declares an `Invoice` gets the self function -- so one value would answer `total` two ways, and which one a reader gets is decided by the type the use site names.
+   ├ help: rename one of them, such as `cachedTotal` for a field that holds what `total` works out
+   ╰ help: or, if `Quote` is meant to answer `total` its own way, make `total` a requirement of `Invoice` (`total: (self: Self) => …`) and give `Quote` a `self` function that provides it
