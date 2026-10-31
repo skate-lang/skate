@@ -103,6 +103,16 @@ fn file_uri(path: &std::path::Path) -> String {
     format!("file://{}", path.canonicalize().unwrap().display())
 }
 
+/// A panicking test would otherwise leave the server running: closing
+/// its stdin usually stops it, but not if it's wedged, and a `Child`
+/// isn't killed when it's dropped.
+impl Drop for Client {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
 #[test]
 fn diagnostics_formatting_definition_and_symbols() {
     let dir = tempfile::tempdir().unwrap();

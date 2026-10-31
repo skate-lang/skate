@@ -39,11 +39,24 @@ fn start_with(dir: &Path, flags: &[&str]) -> Server {
     let mut child = Command::new(env!("CARGO_BIN_EXE_skate-serve"))
         .args(flags)
         .arg(dir)
+        // Not the harness's own standard output. A server that outlives
+        // its test inherits that pipe and holds it open, and then
+        // `cargo test` looks hung long after it has finished. The
+        // server logs to stderr, so nothing is lost by closing it.
+        .stdout(Stdio::null())
         .stderr(Stdio::piped())
         .spawn()
         .unwrap();
     let mut lines = BufReader::new(child.stderr.take().unwrap()).lines();
     let log = Arc::new(Mutex::new(String::new()));
+    // Owned by a `Server` from here on, because dropping a bare `Child`
+    // doesn't kill it: a panic while waiting for the first line would
+    // leave the server behind.
+    let mut server = Server {
+        child,
+        address: String::new(),
+        log: Arc::clone(&log),
+    };
     let mut address = None;
     for line in lines.by_ref() {
         let line = line.unwrap();
@@ -53,18 +66,14 @@ fn start_with(dir: &Path, flags: &[&str]) -> Server {
             break;
         }
     }
-    let address = address.unwrap_or_else(|| panic!("didn't start:\n{}", log.lock().unwrap()));
+    server.address = address.unwrap_or_else(|| panic!("didn't start:\n{}", log.lock().unwrap()));
     let rest = Arc::clone(&log);
     std::thread::spawn(move || {
         for line in lines.map_while(Result::ok) {
             rest.lock().unwrap().push_str(&format!("{line}\n"));
         }
     });
-    Server {
-        child,
-        address,
-        log,
-    }
+    server
 }
 
 impl Server {
@@ -117,9 +126,12 @@ impl Server {
     }
 }
 
-/// A test that fails before `stop()` used to leave its server running,
-/// and the orphan held the pipe the test's output went through -- so
-/// `cargo test` looked hung long after it had finished.
+/// A test that fails before `stop()` used to leave its server running:
+/// a `Child` isn't killed when it's dropped, so this kills it. An
+/// orphan holds a port and a temporary directory for as long as the
+/// machine is up, and until `start_with` closed its standard output it
+/// also held the pipe the run's output went through, which made a
+/// finished `cargo test` look hung.
 impl Drop for Server {
     fn drop(&mut self) {
         let _ = self.child.kill();
