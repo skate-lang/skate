@@ -5,6 +5,7 @@
 use std::path::Path;
 use std::process::Command;
 
+use rayon::prelude::*;
 use skate_diagnostics::catalogue::{self, CATALOGUE};
 
 /// Diagnostic codes written in the compiler's source (not its tests).
@@ -142,9 +143,13 @@ fn config_codes(example: &str) -> Vec<String> {
         .collect()
 }
 
+/// Each entry is independent -- its own `Program`, its own analysis --
+/// so they are checked in parallel. Serially this was the slowest test
+/// in the workspace by a factor of two, because every one of the 248
+/// entries analyses the whole standard library.
 #[test]
 fn wrong_examples_produce_their_code_and_right_examples_nothing() {
-    for (code, explanation) in CATALOGUE {
+    CATALOGUE.par_iter().for_each(|(code, explanation)| {
         let (wrong, right) = catalogue::examples(explanation);
         let wrong = wrong.unwrap_or_else(|| panic!("{code} has no wrong example"));
         let right = right.unwrap_or_else(|| panic!("{code} has no right example"));
@@ -173,7 +178,7 @@ fn wrong_examples_produce_their_code_and_right_examples_nothing() {
             right_codes.is_empty(),
             "{code}'s right example should produce nothing, got {right_codes:?}:\n{right}"
         );
-    }
+    });
 }
 
 fn explain(args: &[&str]) -> std::process::Output {
