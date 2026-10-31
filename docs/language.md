@@ -95,7 +95,7 @@ type Admin extends User = { permissions: string[] };
 A `type` can be declared inside a function or any block. It behaves exactly like a top-level type, scoped to its block: it's nominal, and works with `is`, `match`, construction and `db.all(Row, query)`. It can use the enclosing function's type variables. Its `self` functions, hooks and `Type.name` declarations are declared in the same block.
 
 ```sk8
-constant listUsers = (db: Database): Result<Html, DatabaseError> => {
+constant listUsers = (db: Database): Result<Html, DatabaseError | DecodeError> => {
     type Row = { id: integer, name: string };
     constant rows = try db.all(Row, sql`SELECT id, name FROM users`);
     return ok(html`<ul>{rows.map((row) => html`<li>{row.name}</li>`)}</ul>`);
@@ -110,6 +110,7 @@ constant listUsers = (db: Database): Result<Html, DatabaseError> => {
 
 ### Requirements and abstract types
 
+<!-- fragment: declares `Error` to show the standard library's requirement, which shadows the built-in name -->
 ```sk8
 type Error = { message: (self: Self) => string };
 type NotFound extends Error, HttpError = { id: integer };
@@ -125,8 +126,9 @@ A type can list `self` functions and hooks that its subtypes must provide: a mem
 
 ### Generics
 
+<!-- fragment: lines from different files, shown together -->
 ```sk8
-constant first = (items: $Item[]): $Item | null => …;           // $Item inferred
+constant first = (items: $Item[]): $Item | null => items[0];    // $Item inferred
 export constant one = (self: Database, $Row: type, query: Sql<{}>): Result<$Row | null, DatabaseError> => native;
 constant user = try db.one(User, query);                          // a type passed as an argument
 type Page<$Item> = { items: $Item[], total: integer };
@@ -146,8 +148,9 @@ type Page<$Item> = { items: $Item[], total: integer };
 
 ## 6. Functions
 
+<!-- fragment: uses the document's example types without declaring them -->
 ```sk8
-export constant createUser = (db: Database, email: string, role: Role = 'member'): Result<User, CreateUserError> => { … };
+export constant createUser = (db: Database, email: string, role: Role = 'member'): Result<User, CreateUserError> => ok(User({ email, role }));
 createUser(db, 'ann@example.com', role = 'admin');
 constant emails = users.filter((user) => user.active).map((user) => user.email);
 ```
@@ -172,6 +175,7 @@ constant emails = users.filter((user) => user.active).map((user) => user.email);
 
 ## 8. Control flow
 
+<!-- fragment: statements with no enclosing function -->
 ```sk8
 if (user.active == false) {
     return Response.status(Status.forbidden);
@@ -199,7 +203,10 @@ for (constant order in orders) {
 
 ## 9. Errors
 
+<!-- fragment: lines from different files, shown together -->
 ```sk8
+type Id<$Entity> = { value: integer };                                    // a phantom parameter
+
 export constant loadUser = (db: Database, id: Id<User>): Result<User, NotFound | DatabaseError> => {
     constant user = try db.oneOrNull(User, sql`SELECT * FROM users WHERE id = {id}`);
     return ok(user ?? fail NotFound({ id }));
@@ -246,6 +253,7 @@ constant response = route.handle(context).catch((error) => ok(errorResponse(erro
 
 ## 12. Web runtime model
 
+<!-- fragment: the old web entry point, which the queued `@skate.http` redesign rewrites -->
 ```sk8
 // src/index.sk8, the entrypoint
 export type Context = { request: Request, db: Database, logger: Logger };
@@ -282,6 +290,7 @@ export constant main = (request: Request, output: Output): void => {
 
 ## 14. Tests
 
+<!-- fragment: calls a function the surrounding prose introduces -->
 ```sk8
 import @skate.test [describe, it, assertEqual];
 

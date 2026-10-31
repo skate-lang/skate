@@ -1,0 +1,232 @@
+//! `docs/language.md` is the public description of the language, and its
+//! examples are part of the description. Nothing checked them: the
+//! harness reads that file only for its headings, which is how `Id<User>`
+//! came to sit in §9 and `Logger` in §12 — neither type exists anywhere.
+//!
+//! The diagnostic catalogue is the precedent. Every code's **Wrong**
+//! example is run and must report that code, every **Right** example must
+//! report nothing, and the catalogue has never drifted as a result.
+//!
+//! Two checks here, because a block can promise two different things:
+//!
+//! - **Every block parses.** A block with a syntax error is wrong however
+//!   it is meant to be read.
+//! - **Every type a block names exists**: declared in that block, built
+//!   in, or exported by a standard-library file. This is the one that
+//!   catches an invented type, and it works on every block.
+//!
+//! Most blocks are deliberately collages of illustrative lines — a
+//! statement with no enclosing function, a name the prose declares
+//! elsewhere — so they can't be checked as whole files. Those carry
+//! `<!-- fragment: reason -->` in the document; everything else is
+//! checked as a file, with standard-library imports supplied below. A
+//! marker that isn't needed is itself a failure, as a stale coverage
+//! waiver is.
+
+use std::collections::HashSet;
+
+use skate_diagnostics::Level;
+use skate_semantics::{BUILTIN_TYPES, Program, STD_FILES};
+use skate_syntax::SyntaxKind::*;
+use skate_syntax::SyntaxNode;
+
+/// The imports a block would open with if it were a file of its own. The
+/// document leaves them out, since every example would start the same way.
+const PREAMBLE: &str = "\
+import @skate.sql [sql, Sql, Database, DatabaseError];
+import @skate.html [html, Html];
+import @skate.http [Request, Response, Status, HttpError];
+import @skate.errors [DecodeError];
+";
+
+/// The document's own vocabulary: types the prose introduces as examples
+/// and reuses across sections. A block that uses one without declaring it
+/// is a collage, and carries a `fragment` marker; this list is what keeps
+/// the type check from mistaking the vocabulary for an invented type.
+const EXAMPLE_TYPES: &[&str] = &[
+    "User",
+    "Admin",
+    "Role",
+    "Post",
+    "Order",
+    "Context",
+    "NotFound",
+    "InvalidId",
+    "CreateUserError",
+];
+
+/// Types §12 describes that **do not exist**. `Logger` is named there and
+/// in §7 as a resource handle beside `Database`, and nothing declares it;
+/// a logger belongs to the queued `@skate.http` message redesign. Each
+/// name here is a promise the code doesn't keep yet, so the list must
+/// empty as they are built — `no_pending_type_has_been_built` fails if one
+/// of them exists and the entry stays.
+const PENDING_TYPES: &[&str] = &["Logger"];
+
+struct Block {
+    /// 1-based, as the document reads.
+    number: usize,
+    line: usize,
+    text: String,
+    /// The reason it can't be a file, from its `<!-- fragment: … -->`.
+    fragment: Option<String>,
+}
+
+fn blocks() -> Vec<Block> {
+    let path = skate_conformance::root().join("docs/language.md");
+    let text = std::fs::read_to_string(&path).expect("docs/language.md");
+    let lines: Vec<&str> = text.lines().collect();
+    let mut found = Vec::new();
+    let mut i = 0;
+    while i < lines.len() {
+        if lines[i].trim_end() != "```sk8" {
+            i += 1;
+            continue;
+        }
+        let fragment = lines[..i]
+            .iter()
+            .rev()
+            .find(|l| !l.trim().is_empty())
+            .and_then(|l| {
+                l.trim()
+                    .strip_prefix("<!-- fragment:")
+                    .and_then(|rest| rest.strip_suffix("-->"))
+                    .map(|reason| reason.trim().to_string())
+            });
+        let start = i + 1;
+        let end = (start..lines.len())
+            .find(|&j| lines[j].trim_end() == "```")
+            .expect("every ```sk8 block is closed");
+        found.push(Block {
+            number: found.len() + 1,
+            line: start + 1,
+            text: lines[start..end].join("\n") + "\n",
+            fragment,
+        });
+        i = end + 1;
+    }
+    assert!(found.len() > 5, "docs/language.md should have examples");
+    found
+}
+
+/// The type names a tree uses, and the ones it declares.
+fn type_names(root: &SyntaxNode) -> (Vec<String>, HashSet<String>) {
+    let name_of = |node: &SyntaxNode| {
+        node.children()
+            .find(|c| matches!(c.kind(), NAME | NAME_REF))
+            .map(|n| n.text().to_string().trim().to_string())
+    };
+    let used = root
+        .descendants()
+        .filter(|n| n.kind() == PATH_TYPE)
+        .filter_map(|n| name_of(&n))
+        .collect();
+    let declared = root
+        .descendants()
+        .filter(|n| n.kind() == TYPE_DECL)
+        .filter_map(|n| name_of(&n))
+        .collect();
+    (used, declared)
+}
+
+/// Every type name the standard library declares.
+fn std_types() -> HashSet<String> {
+    let mut names = HashSet::new();
+    for (_, text) in STD_FILES {
+        let parse = skate_syntax::parse(text);
+        let (_, declared) = type_names(&parse.syntax_node());
+        names.extend(declared);
+    }
+    names
+}
+
+#[test]
+fn every_example_parses() {
+    for block in blocks() {
+        let parse = skate_syntax::parse(&block.text);
+        assert!(
+            parse.errors().is_empty(),
+            "docs/language.md:{} (example {}) doesn't parse:\n{}\n{:?}",
+            block.line,
+            block.number,
+            block.text,
+            parse.errors(),
+        );
+    }
+}
+
+#[test]
+fn every_type_an_example_names_exists() {
+    let known = std_types();
+    for block in blocks() {
+        let parse = skate_syntax::parse(&block.text);
+        let (used, declared) = type_names(&parse.syntax_node());
+        for name in used {
+            let exists = declared.contains(&name)
+                || known.contains(&name)
+                || BUILTIN_TYPES.contains(&name.as_str())
+                || EXAMPLE_TYPES.contains(&name.as_str())
+                || PENDING_TYPES.contains(&name.as_str())
+                // `Self` stands for the type being declared.
+                || name == "Self";
+            assert!(
+                exists,
+                "docs/language.md:{} (example {}) names the type `{name}`, \
+                 which is not declared in the example, built in, or in the \
+                 standard library. Either it should exist, or the example \
+                 should declare it.",
+                block.line, block.number,
+            );
+        }
+    }
+}
+
+#[test]
+fn every_whole_file_example_checks() {
+    for block in blocks() {
+        let mut program = Program::new();
+        let source = format!("{PREAMBLE}\n{}", block.text);
+        let file = program.add_file("index", "the example", source);
+        program.entrypoint = Some(file);
+        let analysis = skate_semantics::analyze(&program);
+        let problems: Vec<String> = analysis
+            .diagnostics
+            .iter()
+            .filter(|d| d.level == Level::Error)
+            .map(|d| format!("{}: {}", d.code, d.message))
+            .collect();
+        match &block.fragment {
+            // A marker that covers nothing is as misleading as a stale
+            // coverage waiver: the example is checkable, so check it.
+            Some(reason) => assert!(
+                !problems.is_empty(),
+                "docs/language.md:{} (example {}) is marked `<!-- fragment: {reason} -->` \
+                 but checks cleanly as a file. Remove the marker.",
+                block.line,
+                block.number,
+            ),
+            None => assert!(
+                problems.is_empty(),
+                "docs/language.md:{} (example {}) doesn't check:\n{}\n{}",
+                block.line,
+                block.number,
+                block.text,
+                problems.join("\n"),
+            ),
+        }
+    }
+}
+
+/// The standard library doesn't have these yet, which is the only reason
+/// they're waived. When one is built, its waiver has to go.
+#[test]
+fn no_pending_type_has_been_built() {
+    let known = std_types();
+    for name in PENDING_TYPES {
+        assert!(
+            !known.contains(*name),
+            "`{name}` is in the standard library now, so remove it from \
+             PENDING_TYPES: docs/language.md can name it for real.",
+        );
+    }
+}

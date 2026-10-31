@@ -32,6 +32,7 @@ pub mod types;
 use std::collections::HashMap;
 use std::ops::Range;
 
+pub use builtins::TYPES as BUILTIN_TYPES;
 pub use program::{FileInfo, Program, Project, STD_FILES};
 use skate_diagnostics::{Diagnostic, FileId, Level};
 
