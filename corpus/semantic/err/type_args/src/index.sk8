@@ -18,4 +18,16 @@ export constant main = (): void => {
     constant notData = decode(Handler, '{}');
     constant asValue = decode;
     constant bare = User;
+    // A built-in type's name as a value. Reported with the help a
+    // built-in needs: its values are written, not constructed, so
+    // `integer({ … })` would be nonsense.
+    constant builtin = integer;
+    // An anonymous record type where a type argument goes. Both of
+    // these used to type-check and then poison the function with
+    // nothing reported, so the only output was E0800's "report a
+    // compiler bug".
+    constant anonymous = decode({ id: integer }, '{}');
+    // The same shape with a value in it, which reaches the message
+    // about what the parameter wants.
+    constant valued = decode({ id: 1 }, '{}');
 };

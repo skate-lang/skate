@@ -1672,6 +1672,7 @@ pub(crate) fn type_for_value(
     text: &str,
     param: &str,
     function: &str,
+    written: Option<&str>,
 ) -> Diagnostic {
     let mut diagnostic = Diagnostic::error("E0418", format!("`{text}` is a type, not a value"))
         .primary(span(file, at), "a type");
@@ -1682,9 +1683,36 @@ pub(crate) fn type_for_value(
             "`{param}` of `{function}` takes a value; only `$Name: type` parameters take types."
         ))
     };
-    diagnostic.help(format!(
-        "to make a value of the type, construct one: `{text}({{ … }})`"
-    ))
+    match written {
+        // A built-in type: its values are written, not constructed, so
+        // `integer({ … })` would be nonsense.
+        Some(example) => diagnostic.help(format!(
+            "a value of `{text}` is written directly, such as `{example}`"
+        )),
+        None => diagnostic.help(format!(
+            "to make a value of the type, construct one: `{text}({{ … }})`"
+        )),
+    }
+}
+
+/// How a value of a built-in type is written, for the help above. `None`
+/// for a type whose values are constructed, or that has none to write.
+pub(crate) fn written_value(name: &str) -> Option<&'static str> {
+    Some(match name {
+        "integer" | "s8" | "s16" | "s32" | "s64" | "u8" | "u16" | "u32" | "u64" => "0",
+        "float" | "f32" | "f64" => "1.5",
+        "decimal" => "2.50",
+        "string" | "Text" => "'text'",
+        "boolean" => "true",
+        "Ordering" => "'less'",
+        "Result" => "ok(value)",
+        // `Map` and `Set` are the two whose values really are converted
+        // from a record or an array, so the construction help fits.
+        "Map" | "Set" => return None,
+        // `never` and `void` have no values; `Error` and `Data` are
+        // properties a type has, not types to write.
+        _ => return None,
+    })
 }
 
 /// E0419: a call that leaves out its type argument.

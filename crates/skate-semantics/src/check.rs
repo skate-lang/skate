@@ -2246,6 +2246,18 @@ impl Checker<'_> {
                     _ => self.error_expr(node),
                 }
             }
+            // A built-in type's name where a value belongs: `constant x
+            // = integer;`, or a record of them passed to a `$Name: type`
+            // parameter. Without this the function is poisoned with
+            // nothing reported, and the only output is E0800's "report a
+            // compiler bug". A name that didn't resolve at all was
+            // reported by name resolution, so it stays quiet here.
+            Some(Resolution::Builtin)
+                if crate::builtins::TYPES.contains(&name_text(node).as_str()) =>
+            {
+                self.type_for_value(node, "", "");
+                self.error_expr(node)
+            }
             _ => self.error_expr(node),
         }
     }

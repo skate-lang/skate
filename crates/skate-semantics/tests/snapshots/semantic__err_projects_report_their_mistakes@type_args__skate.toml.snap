@@ -71,3 +71,30 @@ error[E0418]: `User` is a type, not a value
    │
    ├ note: Types are passed as arguments only to a function's `$Name: type` parameters; anywhere else a value is needed.
    ╰ help: to make a value of the type, construct one: `User({ … })`
+
+error[E0418]: `integer` is a type, not a value
+   ╭▸ src/index.sk8:24:24
+   │
+24 │     constant builtin = integer;
+   │                        ━━━━━━━ a type
+   │
+   ├ note: Types are passed as arguments only to a function's `$Name: type` parameters; anywhere else a value is needed.
+   ╰ help: a value of `integer` is written directly, such as `0`
+
+error[E0418]: `integer` is a type, not a value
+   ╭▸ src/index.sk8:29:39
+   │
+29 │     constant anonymous = decode({ id: integer }, '{}');
+   │                                       ━━━━━━━ a type
+   │
+   ├ note: Types are passed as arguments only to a function's `$Name: type` parameters; anywhere else a value is needed.
+   ╰ help: a value of `integer` is written directly, such as `0`
+
+error[E0417]: `decode` takes a type here, not a value
+   ╭▸ src/index.sk8:32:30
+   │
+32 │     constant valued = decode({ id: 1 }, '{}');
+   │                              ━━━━━━━━━ a value of `{ id: integer }` where `$Row` expects a type
+   │
+   ├ note: `$Row: type` is a type parameter: the call passes a type, such as `User`, `string[]` or `User | null`, and `decode` works with values of it.
+   ╰ help: pass a type's name; a type bigger than `T[]` or `T | null` needs an alias first, `type UserPage = Page<User>;`

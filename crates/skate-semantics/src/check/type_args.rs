@@ -64,12 +64,14 @@ impl Checker<'_> {
     pub(super) fn type_for_value(&mut self, node: &SyntaxNode, param: &str, function: &str) {
         let file = self.file();
         let text = node.text().to_string();
+        let text = text.trim();
         self.analysis.diagnostics.push(errors::type_for_value(
             file,
             trimmed_range(node),
-            text.trim(),
+            text,
             param,
             function,
+            errors::written_value(text),
         ));
     }
 
