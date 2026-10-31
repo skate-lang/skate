@@ -17,11 +17,11 @@ fn f136 described(message%0: Message): string {
     }
 }
 
-fn f137 main(): { added: string, body: string, folded: string, missing: string, notText: string, removed: string, replaced: string, shown: string, stripped: string, url: string } {
+fn f137 main(): { added: string, body: string, folded: string, keys: string, missing: string, notText: string, removed: string, replaced: string, shown: string, stripped: string, url: string } {
     let request%0: Request = Request { call f134(), bytes_from_text("hi"), coerce("GET" to Method), call f135() }
     let twice%1: Request = call f56(call f56(request%0, "set-cookie", "a"), "set-cookie", "b")
     let plain%2: Request = call f55(request%0, "content-type", "text/plain")
-    return record { call f12(call f38(twice%1.headers#0, "set-cookie"), "/"), call f136(coerce(request%0 to Message)), or_else(call f37(request%0.headers#0, "CONTENT-TYPE"), "none"), add(add(add(add(or_else(call f37(request%0.headers#0, "accept"), "none"), "/"), to_text(call f39(request%0.headers#0, "accept"))), "/"), to_text(call f0(call f38(request%0.headers#0, "accept")))), call f136(coerce(Response { call f41(map_from_record(record {  })), {
+    return record { call f12(call f38(twice%1.headers#0, "set-cookie"), "/"), call f136(coerce(request%0 to Message)), or_else(call f37(request%0.headers#0, "CONTENT-TYPE"), "none"), call f12(call f40(twice%1.headers#0), ","), add(add(add(add(or_else(call f37(request%0.headers#0, "accept"), "none"), "/"), to_text(call f39(request%0.headers#0, "accept"))), "/"), to_text(call f0(call f38(request%0.headers#0, "accept")))), call f136(coerce(Response { call f41(map_from_record(record {  })), {
         let result%3: Result<bytes, InvalidHex> = call f22("ff")
         if(is_failure(result%3), panic("one hex pair", cause: result%3), unwrap_ok(result%3))
     }, 200: integer } to Message)), to_text(call f39(call f57(request%0, "x-trace").headers#0, "x-trace")), or_else(call f37(plain%2.headers#0, "content-type"), "none"), call f47(request%0.url#3), or_else(call f42(call f46(map_from_record(record { "new" })), "filter"), "none"), add(add(add(add(request%0.url#3.path#3, "|"), request%0.url#3.rawPath#4), "|"), or_else(call f42(request%0.url#3.query#5, "tag"), "none")) }

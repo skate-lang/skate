@@ -182,14 +182,14 @@ export constant json = (
 // A copy with `name` set to `value`, in place of any values it had; a
 // copy with `value` added after the ones it had; a copy without `name`.
 // They copy rather than change, which the signature says: `self`, not
-// `mutable self`. They are declared on each message type because each
-// gives back its own type.
-export constant setHeader = (self: Request, name: string, value: string): Request => native;
-export constant addHeader = (self: Request, name: string, value: string): Request => native;
-export constant removeHeader = (self: Request, name: string): Request => native;
-export constant setHeader = (self: Response, name: string, value: string): Response => native;
-export constant addHeader = (self: Response, name: string, value: string): Response => native;
-export constant removeHeader = (self: Response, name: string): Response => native;
+// `mutable self`.
+//
+// Each gives back the type it was called on, so they chain and a
+// `Response` stays a `Response`: `self: $M extends Message` says that
+// once, for every message type, rather than once per type.
+export constant setHeader = (self: $M extends Message, name: string, value: string): $M => native;
+export constant addHeader = (self: $M extends Message, name: string, value: string): $M => native;
+export constant removeHeader = (self: $M extends Message, name: string): $M => native;
 
 // A handle to the HTTP connection; only `main` and streaming code use it.
 export type Output = native;

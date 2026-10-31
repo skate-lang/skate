@@ -28,12 +28,11 @@ pub(crate) const NATIVES: Natives = &[
     // `@toString`.
     ("@skate.http.@toString", url_to_string),
     ("@skate.http.Message.text", message_text),
-    ("@skate.http.Request.setHeader", set_header),
-    ("@skate.http.Request.addHeader", add_header),
-    ("@skate.http.Request.removeHeader", remove_header),
-    ("@skate.http.Response.setHeader", set_header),
-    ("@skate.http.Response.addHeader", add_header),
-    ("@skate.http.Response.removeHeader", remove_header),
+    // Declared once for every message type, so the symbol carries the
+    // generic `self` as the compiler writes it, as `@skate.array`'s do.
+    ("@skate.http.$M extends Message.setHeader", set_header),
+    ("@skate.http.$M extends Message.addHeader", add_header),
+    ("@skate.http.$M extends Message.removeHeader", remove_header),
     ("@skate.http.Response.html", response_html),
     ("@skate.http.Response.json", response_json),
     ("@skate.http.Response.status", response_status),
