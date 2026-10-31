@@ -1,0 +1,49 @@
+// feature: a `match` statement whose arms return, as the last statement of a function
+// describes: "Control flow"
+// expect: { chosen: '10/20', nested: 'deep', trailing: '1' }
+
+// A `match` used as a statement, with `return` in each arm rather than
+// a value. Every path returns, so there is nothing after the match --
+// and a jump out of its last arm had nowhere to land, which the VM
+// refused at load as a compiler bug while `skate check` passed.
+constant chosen = (n: integer): integer => {
+    match (n) {
+        1 => {
+            return 10;
+        },
+        else => {
+            return 20;
+        },
+    }
+};
+
+// The same where the arms nest, so more than one jump targets the end.
+constant nested = (n: integer): string => {
+    match (n) {
+        1 => {
+            if (n > 0) {
+                return 'deep';
+            } else {
+                return 'shallow';
+            }
+        },
+        else => {
+            return 'other';
+        },
+    }
+};
+
+// An `if` whose branches both return, ending a function.
+constant trailing = (n: integer): integer => {
+    if (n > 0) {
+        return 1;
+    } else {
+        return 2;
+    }
+};
+
+export constant main = (): {
+    chosen: string,
+    nested: string,
+    trailing: string,
+} => ({ chosen: `{chosen(1)}/{chosen(2)}`, nested: nested(1), trailing: `{trailing(5)}` });

@@ -422,6 +422,16 @@ impl Op {
     }
 
     /// Sets a jump's offset, once its target is known.
+    /// Where this instruction jumps to, as an index, given its own: for
+    /// a caller that has to make sure something is there to land on.
+    pub fn jump_target(&self, at: usize) -> Option<usize> {
+        let off = match self {
+            Op::Jump { off } | Op::JumpIfFalse { off, .. } | Op::JumpIfTrue { off, .. } => off.0,
+            _ => return None,
+        };
+        usize::try_from(at as i64 + 1 + i64::from(off)).ok()
+    }
+
     pub fn set_jump(&mut self, to: Off) {
         match self {
             Op::Jump { off } | Op::JumpIfFalse { off, .. } | Op::JumpIfTrue { off, .. } => {

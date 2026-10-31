@@ -100,7 +100,19 @@ pub(crate) fn function(
         });
     }
     emitter.block(&f.body);
-    if !emitter.ops.last().is_some_and(Op::ends_block) {
+    // A jump out of a block targets the instruction after it, and when
+    // that block ends the function there is nothing there to land on:
+    // valid code reaches this whenever every arm of a trailing `match`
+    // returns, and the jump offset was then out of range, so the VM
+    // refused the program as a compiler bug. The terminator is that
+    // landing place, dead code when every path has already returned.
+    let end = emitter.ops.len();
+    let lands_past_the_end = emitter
+        .ops
+        .iter()
+        .enumerate()
+        .any(|(at, op)| op.jump_target(at) == Some(end));
+    if lands_past_the_end || !emitter.ops.last().is_some_and(Op::ends_block) {
         emitter.push(Op::ReturnNull {});
     }
     let Emitter {

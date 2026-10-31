@@ -1,0 +1,73 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a `match` statement whose arms return, as the last statement of a function"
+---
+fn f129 chosen (src/index.sk8) params=1 captures=0 frame=6
+    ; r0=n r1=matched
+    0  Move r1, r0                          ; 10:12
+    1  LoadInt r3, 1                        ; 10:5
+    2  Eq r2, r1, r3
+    3  JumpIfFalse r2, -> 7
+    4  LoadInt r4, 10                       ; 12:20
+    5  Return r4
+    6  Jump -> 11
+    7  LoadBool r4, true                    ; 10:5
+    8  JumpIfFalse r4, -> 11
+    9  LoadInt r5, 20                       ; 15:20
+   10  Return r5
+   11  ReturnNull
+
+fn f130 nested (src/index.sk8) params=1 captures=0 frame=7
+    ; r0=n r1=matched
+    0  Copy r1, r0                          ; 22:12
+    1  LoadInt r3, 1                        ; 22:5
+    2  Eq r2, r1, r3
+    3  JumpIfFalse r2, -> 13
+    4  LoadInt r5, 0                        ; 24:21
+    5  CmpS64 r4, r0, r5, >                 ; 24:17
+    6  JumpIfFalse r4, -> 10
+    7  LoadConst r6, "deep"                 ; 25:24
+    8  Return r6
+    9  Jump -> 12
+   10  LoadConst r6, "shallow"              ; 27:24
+   11  Return r6
+   12  Jump -> 17
+   13  LoadBool r4, true                    ; 22:5
+   14  JumpIfFalse r4, -> 17
+   15  LoadConst r5, "other"                ; 31:20
+   16  Return r5
+   17  ReturnNull
+
+fn f131 trailing (src/index.sk8) params=1 captures=0 frame=4
+    ; r0=n
+    0  LoadInt r2, 0                        ; 38:13
+    1  CmpS64 r1, r0, r2, >                 ; 38:9
+    2  JumpIfFalse r1, -> 6
+    3  LoadInt r3, 1                        ; 39:16
+    4  Return r3
+    5  Jump -> 8
+    6  LoadInt r3, 2                        ; 41:16
+    7  Return r3
+    8  ReturnNull
+
+fn f132 main (src/index.sk8) params=0 captures=0 frame=15
+    0  LoadInt r7, 1                        ; 49:26
+    1  Call r7, f129 chosen                 ; 49:19
+    2  Move r6, r7
+    3  ToText r5, r6, s64
+    4  LoadConst r8, "/"                    ; 49:17
+    5  ConcatStr r4, r5, r8
+    6  LoadInt r11, 2                       ; 49:38
+    7  Call r11, f129 chosen                ; 49:31
+    8  Move r10, r11
+    9  ToText r9, r10, s64
+   10  ConcatStr r1, r4, r9                 ; 49:17
+   11  LoadInt r12, 1                       ; 49:59
+   12  Call r12, f130 nested                ; 49:52
+   13  Move r2, r12
+   14  LoadInt r14, 5                       ; 49:84
+   15  Call r14, f131 trailing              ; 49:75
+   16  Move r13, r14
+   17  ToText r3, r13, s64                  ; 49:73
+   18  MakeRecord r0, { chosen: string, nested: string, trailing: string }, r1 ; 49:7
+   19  Return r0
