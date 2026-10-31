@@ -2,14 +2,14 @@
 source: crates/skate-conformance/tests/features.rs
 expression: "skate_conformance::summary(&cases())"
 ---
-arithmetic: `+`, `-`, `*`, `/`, `%` and negation on each kind of number -> { decimals: '10.75/10.25/2.6250/42/0.00/-10.50', floats: '9.5/5.5/15/3.75/1.5/-7.5', integers: '22/12/85/3.4/2/-17', widths: '32/16/192/3/0/-24' }
+arithmetic: `+`, `-`, `*`, `/`, `%` and negation on each kind of number -> { decimals: '10.75/10.25/2.6250/42/0.00/-10.50', floats: '9.5/5.5/15/3.75/1.5/-7.5', integers: '22/12/85/3.4/2/-17', quotients: '2.50/5/3.3333333333333333333333333333', widths: '32/16/192/3/0/-24' }
 arithmetic/rejects/divide_and_assign: there is no `/=`, and the fix it suggests depends on the type -> error E0347
 array_patterns: array patterns in `match`, by shape, with the rest of the array bound -> 'none/one: a/two: ab/a and 2 more/10/empty/a+1/missing/nothing/a'
 array_patterns/rejects/destructured_outside_match: an array of unknown length destructures only in a `match` pattern -> error E0345
 array_spread: array spread, joining arrays and items in the order they are written -> 'abc/firstablast/cc/ab'
 array_spread/rejects/not_an_array: only an array has items to spread into an array literal -> error E0344
-associated_declarations: associated functions and constants, declared as `Type.name` and called on the type -> { fromDiameter: '2.50', matched: 'true/false', unit: '1.00', zero: '0' }
-bindings: `constant` and `mutable` bindings, and the value semantics of records, arrays and maps -> { compound: '5/2.50', copiedArray: '1,2/1,2,3', copiedMap: '1/2', copiedRecord: 'Ada/Bo', entry: 'tea=1.50', shorthand: 'Ada:1' }
+associated_declarations: associated functions and constants, declared as `Type.name` and called on the type -> { fromDiameter: '2.5', matched: 'true/false', unit: '1.00', zero: '0.0' }
+bindings: `constant` and `mutable` bindings, and the value semantics of records, arrays and maps -> { compound: '5/2.5', copiedArray: '1,2/1,2,3', copiedMap: '1/2', copiedRecord: 'Ada/Bo', entry: 'tea=1.50', shorthand: 'Ada:1' }
 collections: arrays, maps and sets: transforming, searching, growing, shrinking and sorting -> { grown: '1,2,3/3/1,2', maps: '2/1.75/true/false', searched: '4/1/null/true', sets: '3/true/4/1/true', sorted: 'ada,bo,cy/9,2,1', transformed: '2,4,6/2/12' }
 collections/rejects/map_from_an_array: a `Map` is converted from a record, never from an array -> error E0333
 comparisons: `<`, `<=`, `>`, `>=` on every ordered type, and `== false` for negation -> { decimals: 'false/false/true/true', equality: 'false/true/true/true', floats: 'false/false/true/true', integers: 'true/true/false/false', negated: 'true/false/true', strings: 'true/true/false/false', widths: 'false/false/true/true' }

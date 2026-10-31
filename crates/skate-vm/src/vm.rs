@@ -1625,6 +1625,7 @@ fn s64(a: &Value, b: &Value, op: Arith) -> Result<Value, Trap> {
 
 fn dec(a: &Value, b: &Value, op: Arith) -> Result<Value, Trap> {
     let (x, y) = (decimal(a), decimal(b));
+    let places = |d: Decimal| i64::from(d.scale());
     let r = match op {
         Arith::Add => x.checked_add(y),
         Arith::Sub => x.checked_sub(y),
@@ -1632,12 +1633,44 @@ fn dec(a: &Value, b: &Value, op: Arith) -> Result<Value, Trap> {
         Arith::Div | Arith::Rem if y.is_zero() => {
             return Err(division_by_zero(a, b, Width::Decimal, op));
         }
-        Arith::Div => x.checked_div(y),
-        Arith::Rem => x.checked_rem(y),
+        Arith::Div => x
+            .checked_div(y)
+            .map(|q| quotient_places(q, places(x) - places(y), x.is_zero())),
+        Arith::Rem => x
+            .checked_rem(y)
+            .map(|r| at_least_places(r, places(x).max(places(y)))),
         Arith::Neg => Some(-y),
     };
     r.map(|d| Value::Decimal(Dec::from_decimal(d)))
         .ok_or_else(|| overflow(a, b, Width::Decimal, op))
+}
+
+/// A quotient's places: as few as show it exactly, and no fewer than
+/// `ideal`, which is the dividend's places less the divisor's. This is
+/// IEEE 754-2008's preferred exponent, which `+`, `-`, `*` and `%`
+/// already follow, and it is what C#'s `decimal` gives; `rust_decimal`
+/// leaves the scale to its long division, so `1 / 2` arrives as `0.50`.
+fn quotient_places(quotient: Decimal, ideal: i64, dividend_was_zero: bool) -> Decimal {
+    // A quotient too small to represent arrives as zero. There are no
+    // places to keep in a value the division didn't reach.
+    if quotient.is_zero() && !dividend_was_zero {
+        return quotient;
+    }
+    at_least_places(quotient.normalize(), ideal)
+}
+
+/// `value` with trailing zeros out to `ideal` places. Scaling up never
+/// changes the value: it stops at the most places the mantissa holds.
+fn at_least_places(value: Decimal, ideal: i64) -> Decimal {
+    let Ok(ideal) = u32::try_from(ideal) else {
+        return value;
+    };
+    if value.scale() >= ideal {
+        return value;
+    }
+    let mut padded = value;
+    padded.rescale(ideal.min(Decimal::MAX_SCALE));
+    padded
 }
 
 /// `/` on whole numbers of width `w`: a `decimal`.
@@ -1649,9 +1682,10 @@ fn divide_ints(a: &Value, b: &Value, w: Width) -> Result<Value, Trap> {
     let too_large = || overflow(a, b, Width::Decimal, Arith::Div);
     let x = Decimal::try_from_i128_with_scale(x, 0).map_err(|_| too_large())?;
     let y = Decimal::try_from_i128_with_scale(y, 0).map_err(|_| too_large())?;
-    // Whole numbers have no scale to keep: `7 / 2` is `3.5`.
+    // Whole numbers have no places, so the quotient's preferred scale
+    // is zero: `7 / 2` is `3.5`, not `3.50`.
     x.checked_div(y)
-        .map(|d| Value::Decimal(Dec::from_decimal(d.normalize())))
+        .map(|d| Value::Decimal(Dec::from_decimal(quotient_places(d, 0, x.is_zero()))))
         .ok_or_else(too_large)
 }
 
@@ -2036,5 +2070,64 @@ mod tests {
                 assert_eq!(trap.message, format!("`7 {symbol} 0` divides by zero"));
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod decimal_scales {
+    use super::*;
+    use std::str::FromStr;
+
+    fn div(a: &str, b: &str) -> String {
+        let (x, y) = (Decimal::from_str(a).unwrap(), Decimal::from_str(b).unwrap());
+        quotient_places(
+            x.checked_div(y).unwrap(),
+            i64::from(x.scale()) - i64::from(y.scale()),
+            x.is_zero(),
+        )
+        .to_string()
+    }
+
+    fn rem(a: &str, b: &str) -> String {
+        let (x, y) = (Decimal::from_str(a).unwrap(), Decimal::from_str(b).unwrap());
+        at_least_places(
+            x.checked_rem(y).unwrap(),
+            i64::from(x.scale()).max(i64::from(y.scale())),
+        )
+        .to_string()
+    }
+
+    /// Every value here is what C# 10's `decimal` gives for the same
+    /// division, which is IEEE 754-2008's preferred exponent.
+    #[test]
+    fn a_quotient_keeps_the_places_it_prefers() {
+        assert_eq!(div("1", "2"), "0.5");
+        assert_eq!(div("7", "2"), "3.5");
+        assert_eq!(div("5.0", "2.0"), "2.5");
+        assert_eq!(div("10.00", "4.00"), "2.5");
+        // The divisor has fewer places, so the dividend's are kept.
+        assert_eq!(div("10.00", "4"), "2.50");
+        assert_eq!(div("100.00", "4"), "25.00");
+        assert_eq!(div("1.00", "1"), "1.00");
+        // More places in the divisor than the dividend prefers a whole
+        // number, and the quotient is already one.
+        assert_eq!(div("1", "1.00"), "1");
+        assert_eq!(div("10.50", "0.25"), "42");
+        assert_eq!(div("0.00", "2.0"), "0.0");
+        // Inexact: every place the type holds.
+        assert_eq!(div("1", "3"), "0.3333333333333333333333333333");
+        assert_eq!(div("10.00", "3"), "3.3333333333333333333333333333");
+        // Too small to represent: zero, with no places invented for it.
+        assert_eq!(div("0.0000000000000000000000000001", "10"), "0");
+    }
+
+    #[test]
+    fn a_remainder_keeps_the_places_of_its_operands() {
+        assert_eq!(rem("10.00", "3"), "1.00");
+        assert_eq!(rem("1.50", "2.00"), "1.50");
+        assert_eq!(rem("10.5", "3"), "1.5");
+        assert_eq!(rem("7", "2"), "1");
+        // `rust_decimal` gives a bare `0` here.
+        assert_eq!(rem("1.50", "1.5"), "0.00");
     }
 }

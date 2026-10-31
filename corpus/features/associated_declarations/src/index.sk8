@@ -1,6 +1,6 @@
 // feature: associated functions and constants, declared as `Type.name` and called on the type
 // describes: "Functions"
-// expect: { fromDiameter: '2.50', matched: 'true/false', unit: '1.00', zero: '0' }
+// expect: { fromDiameter: '2.5', matched: 'true/false', unit: '1.00', zero: '0.0' }
 
 type Circle = { radius: decimal };
 
@@ -34,9 +34,10 @@ export constant main = (): {
 } => {
     constant routes = Routes({ prefix: '/users' });
     return {
-        // The places a quotient has come from the division itself,
-        // not from the places of what went in: `5.0 / 2.0` shows as
-        // `2.50` and `0.00 / 2.0` as `0`.
+        // A quotient keeps as few places as show it exactly, and no
+        // fewer than the dividend's places less the divisor's: both
+        // operands have one place here, so `5.0 / 2.0` is `2.5`, and
+        // `0.00 / 2.0` keeps the one place it prefers.
         fromDiameter: `{Circle.fromDiameter(5.0).radius}`,
         unit: `{Circle.unit.radius}`,
         zero: `{Circle.empty().radius}`,
