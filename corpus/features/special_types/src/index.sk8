@@ -1,11 +1,15 @@
 // feature: `Data` and `Json`: plain data encoded and decoded, and JSON whose shape isn't known
 // describes: "Special types"
-// expect: { decoded: '7/1/hi', encoded: '{"id":7,"note":null,"lines":[{"sku":"A-1","quantity":2}]}', refused: 'missing a field', walked: 'Ana/absent/no/1/true/not an array' }
+// expect: { decoded: '7/1/hi', empty: '{}', encoded: '{"id":7,"note":null,"lines":[{"sku":"A-1","quantity":2}]}', refused: 'missing a field', walked: 'Ana/absent/no/1/true/not an array' }
 
 import @skate.json [InvalidJson, Json];
 import @skate.errors [DecodeError];
 
 type Line = { sku: string, quantity: integer };
+// A record that declares no fields is still plain data: it encodes as
+// an empty object. A standard-library handle also has no fields, and
+// telling the two apart is what keeps a handle out of `Data`.
+type Marker = {};
 type Order = { id: integer, note: string | null, lines: Line[] };
 
 // A type whose parts are all plain data is `Data` without declaring it,
@@ -42,10 +46,12 @@ constant walked = (text: string): string => {
 
 export constant main = (): {
     encoded: string,
+    empty: string,
     decoded: string,
     refused: string,
     walked: string,
 } => ({
+    empty: Json.encode(Marker({})),
     encoded: encoded(Order({ id: 7, note: null, lines: [Line({ sku: 'A-1', quantity: 2 })] })),
     // The extra member is ignored, and `note` is given as text.
     decoded: decoded('{"id":7,"lines":[{"sku":"A-1","quantity":2}],"note":"hi","extra":true}'),

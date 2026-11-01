@@ -1,5 +1,7 @@
 // Types as arguments, misused.
 
+import @skate.http [Headers];
+
 type User = { name: string };
 type Handler = { path: string, run: () => void };
 
@@ -30,4 +32,15 @@ export constant main = (): void => {
     // The same shape with a value in it, which reaches the message
     // about what the parameter wants.
     constant valued = decode({ id: 1 }, '{}');
+    // A `native` standard-library type where plain data is wanted. The
+    // runtime makes its values, so it has no fields of its own -- and an
+    // empty field list used to read exactly like a record that declares
+    // none, so all three of these type-checked and then panicked in the
+    // VM with "isn't plain data (a compiler bug)".
+    constant handle = decode(Headers, '{}');
+    constant inAField = decode(Envelope, '{}');
+    constant inAnArray = decode(Headers[], '{}');
 };
+
+// A field holding a handle, to show the field path in the message.
+type Envelope = { id: integer, headers: Headers };

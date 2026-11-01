@@ -246,6 +246,16 @@ impl Checker<'_> {
                 }
             }
             TypeKind::Named(decl, _) if Some(decl) == self.sig.types.json_decl => None,
+            // `type Database = native;`: the runtime makes its values, so
+            // it has no fields of its own. Its empty field list would
+            // otherwise read exactly like a record that declares none,
+            // and nothing would disqualify it.
+            TypeKind::Named(decl, _) if self.sig.types.decl(decl).native => {
+                let shown = self.sig.types.decl(decl).name.clone();
+                Some(at(format!(
+                    "a handle, `{shown}`: the runtime makes its values, so there are no fields to write"
+                )))
+            }
             TypeKind::Record(_) | TypeKind::Named(..) => {
                 let prefix = match self.sig.types.kind(ty) {
                     TypeKind::Named(decl, _) => {

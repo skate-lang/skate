@@ -4,83 +4,83 @@ description: "`Data` and `Json`: plain data encoded and decoded, and JSON whose 
 ---
 fn f129 encoded (src/index.sk8) params=1 captures=0 frame=3
     ; r0=order
-    0  Move r2, r0                          ; 14:58
-    1  Call r2, f66 Json.encode             ; 14:46
+    0  Move r2, r0                          ; 18:58
+    1  Call r2, f66 Json.encode             ; 18:46
     2  Move r1, r2
     3  Return r1
 
 fn f130 decoded (src/index.sk8) params=1 captures=0 frame=27
     ; r0=text r1=matched r2=order
-    0  LoadConst r4, type Order             ; 19:65
-    1  Move r5, r0                          ; 19:72
-    2  Call r4, f65 Json.decode             ; 19:53
+    0  LoadConst r4, type Order             ; 23:65
+    1  Move r5, r0                          ; 23:72
+    2  Call r4, f65 Json.decode             ; 23:53
     3  Move r1, r4
-    4  IsFailure r7, r1                     ; 19:46
+    4  IsFailure r7, r1                     ; 23:46
     5  LoadBool r6, false
     6  JumpIfTrue r7, -> 9
     7  UnwrapOk r8, r1
     8  IsTag r6, r8, Order
     9  JumpIfFalse r6, -> 28
    10  UnwrapOk r2, r1
-   11  GetField r13, r2, .id, #0            ; 20:23
+   11  GetField r13, r2, .id, #0            ; 24:23
    12  ToText r12, r13, s64
-   13  LoadConst r14, "/"                   ; 20:21
+   13  LoadConst r14, "/"                   ; 24:21
    14  ConcatStr r11, r12, r14
-   15  GetField r17, r2, .lines, #2         ; 20:34
+   15  GetField r17, r2, .lines, #2         ; 24:34
    16  Call r17, f0 length
    17  Move r16, r17
    18  ToText r15, r16, s64
-   19  ConcatStr r10, r11, r15              ; 20:21
+   19  ConcatStr r10, r11, r15              ; 24:21
    20  LoadConst r18, "/"
    21  ConcatStr r9, r10, r18
-   22  GetField r19, r2, .note, #1          ; 20:55
+   22  GetField r19, r2, .note, #1          ; 24:55
    23  IsNull r20, r19
    24  JumpIfFalse r20, -> 26
-   25  LoadConst r19, "none"                ; 20:69
-   26  ConcatStr r3, r9, r19                ; 20:21
-   27  Jump -> 45                           ; 19:46
+   25  LoadConst r19, "none"                ; 24:69
+   26  ConcatStr r3, r9, r19                ; 24:21
+   27  Jump -> 45                           ; 23:46
    28  IsFailure r22, r1
    29  LoadBool r21, false
    30  JumpIfFalse r22, -> 33
    31  UnwrapFailure r23, r1
    32  IsTag r21, r23, DecodeError
    33  JumpIfFalse r21, -> 36
-   34  LoadConst r3, "missing a field"      ; 21:20
-   35  Jump -> 45                           ; 19:46
+   34  LoadConst r3, "missing a field"      ; 25:20
+   35  Jump -> 45                           ; 23:46
    36  IsFailure r25, r1
    37  LoadBool r24, false
    38  JumpIfFalse r25, -> 41
    39  UnwrapFailure r26, r1
    40  IsTag r24, r26, InvalidJson
    41  JumpIfFalse r24, -> 44
-   42  LoadConst r3, "not JSON"             ; 24:20
-   43  Jump -> 45                           ; 19:46
+   42  LoadConst r3, "not JSON"             ; 28:20
+   43  Jump -> 45                           ; 23:46
    44  Unreachable
    45  Return r3
 
 fn f131 walked (src/index.sk8) params=1 captures=0 frame=41
     ; r0=text r1=result r2=event r3=value r4=value r5=name r6=value r7=second r8=value r9=absent r10=value r11=tags r12=value r13=live r14=value r15=wrong
-    0  LoadConst r16, type Json             ; 31:34
-    1  Move r17, r0                         ; 31:40
-    2  Call r16, f65 Json.decode            ; 31:22
+    0  LoadConst r16, type Json             ; 35:34
+    1  Move r17, r0                         ; 35:40
+    2  Call r16, f65 Json.decode            ; 35:22
     3  Move r1, r16
     4  IsFailure r18, r1
     5  JumpIfFalse r18, -> 9
-    6  LoadConst r19, "the text is valid JSON" ; 31:55
-    7  PanicWithCause r19, r1               ; 31:49
-    8  Jump -> 10                           ; 31:22
+    6  LoadConst r19, "the text is valid JSON" ; 35:55
+    7  PanicWithCause r19, r1               ; 35:49
+    8  Jump -> 10                           ; 35:22
     9  UnwrapOk r2, r1
-   10  Copy r16, r2                         ; 32:21
-   11  LoadConst r17, "user"                ; 32:31
-   12  Call r16, f67 get                    ; 32:21
+   10  Copy r16, r2                         ; 36:21
+   11  LoadConst r17, "user"                ; 36:31
+   12  Call r16, f67 get                    ; 36:21
    13  Move r3, r16
    14  IsNull r18, r3
    15  JumpIfFalse r18, -> 18
    16  LoadNull r4
    17  Jump -> 22
    18  Move r19, r3
-   19  LoadConst r20, "name"                ; 32:44
-   20  Call r19, f67 get                    ; 32:21
+   19  LoadConst r20, "name"                ; 36:44
+   20  Call r19, f67 get                    ; 36:21
    21  Move r4, r19
    22  IsNull r21, r4
    23  JumpIfFalse r21, -> 26
@@ -91,22 +91,22 @@ fn f131 walked (src/index.sk8) params=1 captures=0 frame=41
    28  Move r5, r22
    29  IsNull r23, r5
    30  JumpIfFalse r23, -> 32
-   31  LoadConst r5, "anonymous"            ; 32:67
-   32  Copy r16, r2                         ; 33:23
-   33  LoadConst r17, "tags"                ; 33:33
-   34  Call r16, f67 get                    ; 33:23
+   31  LoadConst r5, "anonymous"            ; 36:67
+   32  Copy r16, r2                         ; 37:23
+   33  LoadConst r17, "tags"                ; 37:33
+   34  Call r16, f67 get                    ; 37:23
    35  Move r6, r16
    36  IsNull r18, r6
    37  JumpIfFalse r18, -> 40
    38  LoadNull r7
    39  Jump -> 44
    40  Move r19, r6
-   41  LoadInt r20, 1                       ; 33:45
-   42  Call r19, f68 at                     ; 33:23
+   41  LoadInt r20, 1                       ; 37:45
+   42  Call r19, f68 at                     ; 37:23
    43  Move r7, r19
-   44  Copy r16, r2                         ; 34:23
-   45  LoadConst r17, "missing"             ; 34:33
-   46  Call r16, f67 get                    ; 34:23
+   44  Copy r16, r2                         ; 38:23
+   45  LoadConst r17, "missing"             ; 38:33
+   46  Call r16, f67 get                    ; 38:23
    47  Move r8, r16
    48  IsNull r18, r8
    49  JumpIfFalse r18, -> 52
@@ -117,10 +117,10 @@ fn f131 walked (src/index.sk8) params=1 captures=0 frame=41
    54  Move r9, r19
    55  IsNull r20, r9
    56  JumpIfFalse r20, -> 58
-   57  LoadConst r9, "no"                   ; 34:59
-   58  Copy r16, r2                         ; 37:21
-   59  LoadConst r17, "tags"                ; 37:31
-   60  Call r16, f67 get                    ; 37:21
+   57  LoadConst r9, "no"                   ; 38:59
+   58  Copy r16, r2                         ; 41:21
+   59  LoadConst r17, "tags"                ; 41:31
+   60  Call r16, f67 get                    ; 41:21
    61  Move r10, r16
    62  IsNull r18, r10
    63  JumpIfFalse r18, -> 66
@@ -131,10 +131,10 @@ fn f131 walked (src/index.sk8) params=1 captures=0 frame=41
    68  Move r11, r19
    69  IsNull r20, r11
    70  JumpIfFalse r20, -> 72
-   71  MakeArray r11, r21, 0                ; 37:53
-   72  Copy r16, r2                         ; 38:21
-   73  LoadConst r17, "live"                ; 38:31
-   74  Call r16, f67 get                    ; 38:21
+   71  MakeArray r11, r21, 0                ; 41:53
+   72  Copy r16, r2                         ; 42:21
+   73  LoadConst r17, "live"                ; 42:31
+   74  Call r16, f67 get                    ; 42:21
    75  Move r12, r16
    76  IsNull r18, r12
    77  JumpIfFalse r18, -> 80
@@ -145,10 +145,10 @@ fn f131 walked (src/index.sk8) params=1 captures=0 frame=41
    82  Move r13, r19
    83  IsNull r20, r13
    84  JumpIfFalse r20, -> 86
-   85  LoadBool r13, false                  ; 38:55
-   86  Move r16, r2                         ; 39:22
-   87  LoadConst r17, "user"                ; 39:32
-   88  Call r16, f67 get                    ; 39:22
+   85  LoadBool r13, false                  ; 42:55
+   86  Move r16, r2                         ; 43:22
+   87  LoadConst r17, "user"                ; 43:32
+   88  Call r16, f67 get                    ; 43:22
    89  Move r14, r16
    90  IsNull r18, r14
    91  JumpIfFalse r18, -> 94
@@ -157,58 +157,61 @@ fn f131 walked (src/index.sk8) params=1 captures=0 frame=41
    94  Move r19, r14
    95  Call r19, f72 asArray
    96  Move r15, r19
-   97  LoadConst r26, "/"                   ; 40:12
+   97  LoadConst r26, "/"                   ; 44:12
    98  ConcatStr r25, r5, r26
-   99  LoadNull r29                         ; 40:32
-  100  Eq r28, r7, r29                      ; 40:22
-  101  JumpIfFalse r28, -> 104              ; 40:21
-  102  LoadConst r27, "absent"              ; 40:40
-  103  Jump -> 105                          ; 40:21
-  104  LoadConst r27, "there"               ; 40:51
-  105  ConcatStr r24, r25, r27              ; 40:12
+   99  LoadNull r29                         ; 44:32
+  100  Eq r28, r7, r29                      ; 44:22
+  101  JumpIfFalse r28, -> 104              ; 44:21
+  102  LoadConst r27, "absent"              ; 44:40
+  103  Jump -> 105                          ; 44:21
+  104  LoadConst r27, "there"               ; 44:51
+  105  ConcatStr r24, r25, r27              ; 44:12
   106  LoadConst r30, "/"
   107  ConcatStr r23, r24, r30
   108  ConcatStr r22, r23, r9
   109  LoadConst r31, "/"
   110  ConcatStr r21, r22, r31
-  111  Move r34, r11                        ; 40:70
+  111  Move r34, r11                        ; 44:70
   112  Call r34, f0 length
   113  Move r33, r34
   114  ToText r32, r33, s64
-  115  ConcatStr r20, r21, r32              ; 40:12
+  115  ConcatStr r20, r21, r32              ; 44:12
   116  LoadConst r35, "/"
   117  ConcatStr r19, r20, r35
-  118  ToText r36, r13, s64                 ; 40:84
-  119  ConcatStr r18, r19, r36              ; 40:12
+  118  ToText r36, r13, s64                 ; 44:84
+  119  ConcatStr r18, r19, r36              ; 44:12
   120  LoadConst r37, "/"
   121  ConcatStr r17, r18, r37
-  122  LoadNull r40                         ; 40:101
-  123  Eq r39, r15, r40                     ; 40:92
-  124  JumpIfFalse r39, -> 127              ; 40:91
-  125  LoadConst r38, "not an array"        ; 40:109
-  126  Jump -> 128                          ; 40:91
-  127  LoadConst r38, "an array"            ; 40:126
-  128  ConcatStr r16, r17, r38              ; 40:12
+  122  LoadNull r40                         ; 44:101
+  123  Eq r39, r15, r40                     ; 44:92
+  124  JumpIfFalse r39, -> 127              ; 44:91
+  125  LoadConst r38, "not an array"        ; 44:109
+  126  Jump -> 128                          ; 44:91
+  127  LoadConst r38, "an array"            ; 44:126
+  128  ConcatStr r16, r17, r38              ; 44:12
   129  Return r16
 
-fn f132 main (src/index.sk8) params=0 captures=0 frame=15
-    0  LoadConst r5, "{\"id\":7,\"lines\":[{\"sku\":\"A-1\",\"quantity\":2}],\"note\":\"hi\",\"extra\":true}" ; 51:22
-    1  Call r5, f130 decoded                ; 51:14
-    2  Move r1, r5
-    3  LoadInt r7, 7                        ; 49:34
-    4  LoadNull r8                          ; 49:43
-    5  LoadConst r11, "A-1"                 ; 49:69
-    6  LoadInt r12, 2                       ; 49:86
-    7  MakeRecord r10, Line, r11            ; 49:62
-    8  MakeArray r9, r10, 1                 ; 49:56
-    9  MakeRecord r6, Order, r7             ; 49:28
-   10  Call r6, f129 encoded                ; 49:14
-   11  Move r2, r6
-   12  LoadConst r13, "{\"id\":7,\"note\":null}" ; 53:22
-   13  Call r13, f130 decoded               ; 53:14
-   14  Move r3, r13
-   15  LoadConst r14, "{\"user\":{\"name\":\"Ana\",\"tags\":[\"a\",null]},\"tags\":[\"x\"],\"live\":true}" ; 54:20
-   16  Call r14, f131 walked                ; 54:13
-   17  Move r4, r14
-   18  MakeRecord r0, { decoded: string, encoded: string, refused: string, walked: string }, r1 ; 48:7
-   19  Return r0
+fn f132 main (src/index.sk8) params=0 captures=0 frame=18
+    0  LoadConst r6, "{\"id\":7,\"lines\":[{\"sku\":\"A-1\",\"quantity\":2}],\"note\":\"hi\",\"extra\":true}" ; 57:22
+    1  Call r6, f130 decoded                ; 57:14
+    2  Move r1, r6
+    3  MakeRecord r7, Marker, r8            ; 54:31
+    4  Call r7, f66 Json.encode             ; 54:12
+    5  Move r2, r7
+    6  LoadInt r10, 7                       ; 55:34
+    7  LoadNull r11                         ; 55:43
+    8  LoadConst r14, "A-1"                 ; 55:69
+    9  LoadInt r15, 2                       ; 55:86
+   10  MakeRecord r13, Line, r14            ; 55:62
+   11  MakeArray r12, r13, 1                ; 55:56
+   12  MakeRecord r9, Order, r10            ; 55:28
+   13  Call r9, f129 encoded                ; 55:14
+   14  Move r3, r9
+   15  LoadConst r16, "{\"id\":7,\"note\":null}" ; 59:22
+   16  Call r16, f130 decoded               ; 59:14
+   17  Move r4, r16
+   18  LoadConst r17, "{\"user\":{\"name\":\"Ana\",\"tags\":[\"a\",null]},\"tags\":[\"x\"],\"live\":true}" ; 60:20
+   19  Call r17, f131 walked                ; 60:13
+   20  Move r5, r17
+   21  MakeRecord r0, { decoded: string, empty: string, encoded: string, refused: string, walked: string }, r1 ; 53:7
+   22  Return r0
