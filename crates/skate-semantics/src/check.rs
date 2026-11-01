@@ -3923,6 +3923,65 @@ impl Checker<'_> {
         self.call_with(node, def, None, args, expected)
     }
 
+    /// For a call to the standard library's `sort`: the item type, the
+    /// part of it that has no order, and the first field that does, when
+    /// the array cannot be sorted by the comparison the call supplies.
+    ///
+    /// `items.sort()` leaves the parameter to its default, and
+    /// `items.sort(null)` writes that default out; both mean "order the
+    /// items by themselves", which only numbers and strings can do. So
+    /// does any comparison whose type allows `null`, which is the
+    /// parameter's own declared type. Counting the arguments caught only
+    /// the first of the three, and the other two type-checked and then
+    /// trapped in the VM with "sorted items with no built-in order (a
+    /// compiler bug)".
+    ///
+    /// This runs after the arguments are checked because it needs the
+    /// comparison's own type, which is read back through the coercion to
+    /// the parameter's type -- that coercion would otherwise make every
+    /// comparison look nullable, since the parameter allows `null`.
+    fn sorted_without_order(
+        &mut self,
+        callee: &crate::Def,
+        name: &str,
+        receiver_ty: Option<TypeId>,
+        values: &[Option<Expr>],
+    ) -> Option<(String, String, Option<String>)> {
+        if name != "sort" || !self.program.info(callee.file).is_std {
+            return None;
+        }
+        let TypeKind::Array(item) = *self.sig.types.kind(receiver_ty?) else {
+            return None;
+        };
+        // The comparison is the one parameter after the receiver.
+        let usable = match values.get(1) {
+            // Left out, so the parameter's default `null` stands.
+            Some(None) | None => false,
+            Some(Some(comparison)) => {
+                // Written as the parameter's type where it had to be
+                // widened to fit, so the value's own type is inside.
+                let ty = match &comparison.kind {
+                    ExprKind::Coerce(inner) => inner.ty,
+                    _ => comparison.ty,
+                };
+                let types = &self.sig.types;
+                !types.members(ty).contains(&types.null)
+            }
+        };
+        if usable {
+            return None;
+        }
+        let part = self.sig.types.unorderable_part(item)?;
+        // The fix compares by the first field that has an order.
+        let fields = self.sig.types.fields(item).unwrap_or_default();
+        let field = fields
+            .iter()
+            .find(|f| self.sig.types.unorderable_part(f.ty).is_none())
+            .map(|f| f.name.clone());
+        let (item, part) = (self.sig.types.display(item), self.sig.types.display(part));
+        Some((item, part, field))
+    }
+
     /// A call to a declared function; `receiver` is the value a `self`
     /// function is called on (its first argument), with its node and, for
     /// a `mutable self` function, the place it's written back to.
@@ -4065,6 +4124,7 @@ impl Checker<'_> {
         let mut bound: HashMap<TypeParamId, TypeId> = HashMap::new();
         let mut values: Vec<Option<Expr>> = vec![None; slots.len()];
         let mut mutating = None;
+        let receiver_ty = receiver.as_ref().map(|(value, _, _)| value.ty);
         if let Some((value, receiver_node, place)) = receiver {
             let param_ty = function.params[0].ty;
             if self.mentions_vars(param_ty, &vars) {
@@ -4125,6 +4185,23 @@ impl Checker<'_> {
                 };
                 values[i] = Some(value);
             }
+        }
+        // Sorting without a usable comparison orders numbers and
+        // strings only, and the comparison has to be checked before this
+        // can be told: see `sorted_without_order`.
+        if let Some((item, part, field)) =
+            self.sorted_without_order(&callee_def, &name, receiver_ty, &values)
+        {
+            let comparison = slots.get(1).and_then(Option::as_ref).map(trimmed_range);
+            self.analysis.diagnostics.push(errors::sort_unorderable(
+                file,
+                trimmed_range(node),
+                &item,
+                &part,
+                field.as_deref(),
+                comparison,
+            ));
+            return self.error_expr(node);
         }
         // A variable only the expected type determines.
         let ret_generic = self.sig.types.substitute(function.ret, &bound);

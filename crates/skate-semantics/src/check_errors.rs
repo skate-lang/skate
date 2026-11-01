@@ -2236,6 +2236,9 @@ pub(crate) fn sort_unorderable(
     item: &str,
     part: &str,
     field: Option<&str>,
+    // The comparison the call passes, when it passes one that can't be
+    // used: the fix replaces it rather than adding a second argument.
+    comparison: Option<Range<usize>>,
 ) -> Diagnostic {
     let inside = if item == part {
         String::new()
@@ -2246,15 +2249,20 @@ pub(crate) fn sort_unorderable(
         .primary(span(file, at.clone()), format!("`{item}`{inside} has no built-in order"))
         .note("Without a comparison, `sort` orders numbers and strings. For anything else, pass a function saying whether `a` comes before `b`, answering `'less'`, `'equal'` or `'greater'`.");
     match field {
-        // Inside the call's parentheses.
-        Some(field) => diagnostic.suggest(
-            format!("compare them by `{field}`"),
-            [Edit::insert(
-                span(file, at.end - 1..at.end - 1),
-                format!("(a, b) => a.{field}.compare(b.{field})"),
-            )],
-            Applicability::NeedsReview,
-        ),
+        Some(field) => {
+            let lambda = format!("(a, b) => a.{field}.compare(b.{field})");
+            let edit = match comparison {
+                // In place of the comparison that can't be used.
+                Some(range) => Edit::replace(span(file, range), lambda),
+                // Inside the call's parentheses.
+                None => Edit::insert(span(file, at.end - 1..at.end - 1), lambda),
+            };
+            diagnostic.suggest(
+                format!("compare them by `{field}`"),
+                [edit],
+                Applicability::NeedsReview,
+            )
+        }
         None => diagnostic.help("pass a comparison: `items.sort((a, b) => …)`, using `.compare` on a number or string inside the items"),
     }
 }

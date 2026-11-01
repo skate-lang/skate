@@ -35,9 +35,11 @@ fn f133 sorted(): string {
         let arg1%2: ((a: string, b: string) => 'less' | 'equal' | 'greater') | null = call f144(arg0%1)
         call_mutating f19(arg0%1, arg1%2) into names%0
     }
-    let mutable products%3: Product[] = [Product { "a", 2: integer }, Product { "b", 9: integer }, Product { "c", 1: integer }]: Product[]
-    call_mutating f19(products%3, coerce(closure f145 [] to ((a: Product, b: Product) => 'less' | 'equal' | 'greater') | null)) into products%3
-    return add(add(call f12(names%0, ","), "/"), call f12(call f1(products%3, coerce(closure f146 [] to (item: Product) => string)), ","))
+    let mutable counts%3: integer[] = [9: integer, 2: integer, 1: integer]: integer[]
+    call_mutating f19(counts%3, coerce(null to ((a: integer, b: integer) => 'less' | 'equal' | 'greater') | null)) into counts%3
+    let mutable products%4: Product[] = [Product { "a", 2: integer }, Product { "b", 9: integer }, Product { "c", 1: integer }]: Product[]
+    call_mutating f19(products%4, coerce(closure f145 [] to ((a: Product, b: Product) => 'less' | 'equal' | 'greater') | null)) into products%4
+    return add(add(add(add(call f12(names%0, ","), "/"), call f12(call f1(counts%3, coerce(closure f146 [] to (item: integer) => string)), ",")), "/"), call f12(call f1(products%4, coerce(closure f147 [] to (item: Product) => string)), ","))
 }
 
 fn f134 maps(): string {
@@ -88,6 +90,10 @@ fn f145 sorted#1(a%0: Product, b%1: Product): 'less' | 'equal' | 'greater' {
     return call f85(b%1.price#1, a%0.price#1)
 }
 
-fn f146 sorted#2(product%0: Product): string {
+fn f146 sorted#2(count%0: integer): string {
+    return to_text(count%0)
+}
+
+fn f147 sorted#3(product%0: Product): string {
     return to_text(product%0.price#1)
 }

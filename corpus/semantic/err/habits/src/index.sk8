@@ -46,6 +46,16 @@ constant sortHabits = (products: Product[], tagged: Tagged[]): void => {
     mutable list = products;
     list.sort();
     list.sort((a, b) => a.price - b.price);
+    // Writing the comparison's own default out, and passing a
+    // comparison whose type is the parameter's declared type. Both used
+    // to type-check and then trap in the VM with "sorted items with no
+    // built-in order (a compiler bug)", because the check counted the
+    // arguments instead of reading the comparison's type. The fix
+    // replaces the comparison rather than adding a second one.
+    list.sort(null);
+    constant maybe: ((a: Product, b: Product) => Ordering) | null = null;
+    list.sort(maybe);
+    list.sort(compare = null);
     mutable others = tagged;
     others.sort();
     return response;

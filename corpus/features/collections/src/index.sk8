@@ -1,6 +1,6 @@
 // feature: arrays, maps and sets: transforming, searching, growing, shrinking and sorting
 // describes: "Collections and lookup"
-// expect: { grown: '1,2,3/3/1,2', maps: '2/1.75/true/false', searched: '4/1/null/true', sets: '3/true/4/1/true', sorted: 'ada,bo,cy/9,2,1', transformed: '2,4,6/2/12' }
+// expect: { grown: '1,2,3/3/1,2', maps: '2/1.75/true/false', searched: '4/1/null/true', sets: '3/true/4/1/true', sorted: 'ada,bo,cy/1,2,9/9,2,1', transformed: '2,4,6/2/12' }
 
 // `join` is a `self` function of `string[]`, so numbers are shown
 // first: a hole shows one number, not a list of them.
@@ -43,13 +43,18 @@ type Product = { name: string, price: integer };
 constant sorted = (): string => {
     mutable names = ['cy', 'ada', 'bo'];
     names.sort();
+    // The comparison's default written out: `sort(null)` is `sort()`,
+    // which numbers and strings do on their own. For anything else it
+    // is refused with the same message as leaving it out (E0341).
+    mutable counts = [9, 2, 1];
+    counts.sort(null);
     mutable products = [
         Product({ name: 'a', price: 2 }),
         Product({ name: 'b', price: 9 }),
         Product({ name: 'c', price: 1 }),
     ];
     products.sort((a, b) => b.price.compare(a.price));
-    return `{names.join(',')}/{products.map((product) => `{product.price}`).join(',')}`;
+    return `{names.join(',')}/{counts.map((count) => `{count}`).join(',')}/{products.map((product) => `{product.price}`).join(',')}`;
 };
 
 // A map is built by converting a record, not with a literal of its

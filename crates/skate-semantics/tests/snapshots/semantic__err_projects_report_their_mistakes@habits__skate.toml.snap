@@ -332,19 +332,58 @@ help: compare them with `compare`
 48 +     list.sort((a, b) => a.price.compare(b.price));
    ╰╴
 
-error[E0341]: `sort` can't order `Tagged` on its own
-   ╭▸ src/index.sk8:50:5
+error[E0341]: `sort` can't order `Product` on its own
+   ╭▸ src/index.sk8:55:5
    │
-50 │     others.sort();
+55 │     list.sort(null);
+   │     ━━━━━━━━━━━━━━━ `Product` has no built-in order
+   │
+   ╰ note: Without a comparison, `sort` orders numbers and strings. For anything else, pass a function saying whether `a` comes before `b`, answering `'less'`, `'equal'` or `'greater'`.
+help: compare them by `name`
+   ╭╴
+55 -     list.sort(null);
+55 +     list.sort((a, b) => a.name.compare(b.name));
+   ╰╴
+
+error[E0341]: `sort` can't order `Product` on its own
+   ╭▸ src/index.sk8:57:5
+   │
+57 │     list.sort(maybe);
+   │     ━━━━━━━━━━━━━━━━ `Product` has no built-in order
+   │
+   ╰ note: Without a comparison, `sort` orders numbers and strings. For anything else, pass a function saying whether `a` comes before `b`, answering `'less'`, `'equal'` or `'greater'`.
+help: compare them by `name`
+   ╭╴
+57 -     list.sort(maybe);
+57 +     list.sort((a, b) => a.name.compare(b.name));
+   ╰╴
+
+error[E0341]: `sort` can't order `Product` on its own
+   ╭▸ src/index.sk8:58:5
+   │
+58 │     list.sort(compare = null);
+   │     ━━━━━━━━━━━━━━━━━━━━━━━━━ `Product` has no built-in order
+   │
+   ╰ note: Without a comparison, `sort` orders numbers and strings. For anything else, pass a function saying whether `a` comes before `b`, answering `'less'`, `'equal'` or `'greater'`.
+help: compare them by `name`
+   ╭╴
+58 -     list.sort(compare = null);
+58 +     list.sort(compare = (a, b) => a.name.compare(b.name));
+   ╰╴
+
+error[E0341]: `sort` can't order `Tagged` on its own
+   ╭▸ src/index.sk8:60:5
+   │
+60 │     others.sort();
    │     ━━━━━━━━━━━━━ `Tagged` has no built-in order
    │
    ├ note: Without a comparison, `sort` orders numbers and strings. For anything else, pass a function saying whether `a` comes before `b`, answering `'less'`, `'equal'` or `'greater'`.
    ╰ help: pass a comparison: `items.sort((a, b) => …)`, using `.compare` on a number or string inside the items
 
 error[E0206]: unknown name `response`
-   ╭▸ src/index.sk8:51:12
+   ╭▸ src/index.sk8:61:12
    │
-51 │     return response;
+61 │     return response;
    │            ━━━━━━━━ not declared or imported
    │
    ╰ note: Every name in a file is declared in it, imported by name, or built in.
