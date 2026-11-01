@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "the representation's operators don't come with an opaque type"
+---
+error[E0311]: `+` can't be used with `Timestamp` and `Timestamp`
+   ╭▸ src/index.sk8:11:60
+   │
+11 │ constant added = (a: Timestamp, b: Timestamp): string => `{a + b}`;
+   │                                                            ━━━━━ `Timestamp` + `Timestamp`
+   │
+   ├ note: An operator works on a record type through the type's `@add` hook, and there's none for these operands.
+   ╰ help: declare the hook in `Timestamp`'s file: `export constant @add = (left: Timestamp, right: Timestamp): Timestamp => …;`

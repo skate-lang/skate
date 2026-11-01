@@ -1,0 +1,11 @@
+// feature: only the file that declares an opaque type can build one
+// describes: "Types"
+// expect: error E0427
+
+import stamp [Timestamp];
+
+// `Timestamp(…)` here would have to know a `Timestamp` holds an `s64`,
+// and every such call would have to change if it stopped holding one.
+constant sneak = (): Timestamp => Timestamp(1700000000000);
+
+export constant main = (): string => `{sneak() == sneak()}`;

@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`opaque` hides exactly one type"
+---
+error[E0426]: `opaque` hides exactly one type
+  ╭▸ src/index.sk8:8:23
+  │
+8 │ export type Nothing = opaque();
+  │                       ━━━━━━━━ nothing in the parentheses
+  │
+  ├ note: `opaque(B)` makes a new type that holds a `B` and won't say so. With nothing to hide it would hold nothing, and with several there would be no way to say which part is which -- that is a record, whose fields have names.
+  ╰ help: name the one type it holds, such as `opaque(s64)`; for more than one, hide a record: `opaque({ seconds: s64, nanos: u32 })`

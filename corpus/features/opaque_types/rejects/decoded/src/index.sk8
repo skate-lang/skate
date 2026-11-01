@@ -1,0 +1,24 @@
+// feature: an opaque type can be encoded and not decoded
+// describes: "Types"
+// expect: error E0416
+
+import @skate.json [Json];
+import @skate.typing [opaque];
+
+export type Timestamp = opaque(s64);
+
+export constant Timestamp.fromEpochMillis = (millis: s64): Timestamp => Timestamp(millis);
+
+type Order = { id: integer, createdAt: Timestamp };
+
+// Writing one out only reads it, so `Json.encode(order)` is fine (the
+// feature case does it). Reading one back *builds* a `Timestamp`, and
+// only this file can do that -- so decoding would hand back a value
+// that never went through `fromEpochMillis`. Clean check, invalid
+// value: the one outcome the checker must not allow.
+constant read = (text: string): string => {
+    constant order = Json.decode(Order, text);
+    return 'unreachable';
+};
+
+export constant main = (): string => read('{}');

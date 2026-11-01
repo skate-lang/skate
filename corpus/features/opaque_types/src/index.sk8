@@ -1,0 +1,65 @@
+// feature: opaque types: a type of its own, whose representation only its own file can see
+// describes: "Types"
+// expect: { compared: 'true/false', encoded: '{"id":1,"createdAt":1700000000000}', ordered: 'true/false/true', roundTrip: '1700000000000' }
+
+import @skate.json [Json];
+import @skate.typing [opaque];
+
+// `opaque(s64)` makes a type that holds an `s64` and won't say so. It
+// is not `s64`: an integer isn't a `Timestamp`, a `Timestamp` isn't an
+// integer, and `s64`'s operators don't come along (see `rejects/`).
+// `opaque` is an ordinary imported name, recognised by which definition
+// it is, so renaming it on import would work too.
+export type Timestamp = opaque(s64);
+
+// Inside this file the equation is in plain view, so these two can
+// build a `Timestamp` and read what it holds. Nowhere else can, which
+// is what makes an associated function the only way in.
+export constant Timestamp.fromEpochMillis = (millis: s64): Timestamp => Timestamp(millis);
+
+export constant toEpochMillis = (self: Timestamp): s64 => self;
+
+// Ordering comes from a hook declared with the type, which is the only
+// route an opaque type has: `s64`'s own `<` doesn't come along (E0412
+// allows a hook because one operand is a type declared here).
+export constant @compare = (
+    left: Timestamp,
+    right: Timestamp,
+): Ordering => left.toEpochMillis().compare(right.toEpochMillis());
+
+type Order = { id: integer, createdAt: Timestamp };
+
+// There is no wrapper at runtime: a `Timestamp` *is* the number it
+// holds, so going in and back out is the identity.
+constant roundTrip = (): string => `{Timestamp.fromEpochMillis(1700000000000).toEpochMillis()}`;
+
+// `==` only reads what the values hold, so it works without the
+// representation being visible here.
+constant compared = (): string => {
+    constant a = Timestamp.fromEpochMillis(1700000000000);
+    constant b = Timestamp.fromEpochMillis(1700000000000);
+    constant c = Timestamp.fromEpochMillis(5);
+    return `{a == b}/{a == c}`;
+};
+
+// Encoding only reads as well, so an opaque field crosses the boundary
+// as what it holds. Decoding would *build* one, and is refused:
+// `rejects/decoded`.
+constant encoded = (): string => Json.encode(
+    Order({ id: 1, createdAt: Timestamp.fromEpochMillis(1700000000000) }),
+);
+
+// `<`, `>` and `<=` come from the hook above, not from `s64`. The hook
+// itself is never called by name -- `a.compare(b)` is not a member.
+constant ordered = (): string => {
+    constant a = Timestamp.fromEpochMillis(1);
+    constant b = Timestamp.fromEpochMillis(2);
+    return `{a < b}/{a > b}/{a <= a}`;
+};
+
+export constant main = (): {
+    roundTrip: string,
+    compared: string,
+    ordered: string,
+    encoded: string,
+} => ({ roundTrip: roundTrip(), compared: compared(), ordered: ordered(), encoded: encoded() });

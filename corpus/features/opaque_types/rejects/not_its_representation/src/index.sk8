@@ -1,0 +1,12 @@
+// feature: an opaque type isn't its representation outside its own file
+// describes: "Types"
+// expect: error E0304
+
+import stamp [Timestamp];
+
+// Inside `stamp.sk8` this would be the identity, because the equation
+// is visible there. Here there is nothing to say a `Timestamp` is a
+// number at all.
+constant asNumber = (t: Timestamp): s64 => t;
+
+export constant main = (): string => `{asNumber(Timestamp.fromEpochMillis(1))}`;

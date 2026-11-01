@@ -1,0 +1,118 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "an opaque type isn't its representation outside its own file"
+---
+SOURCE_FILE@0..432
+  COMMENT@0..72 "// feature: an opaque type isn't its representation outside its own file"
+  WHITESPACE@72..73 "\n"
+  COMMENT@73..94 "// describes: \"Types\""
+  WHITESPACE@94..95 "\n"
+  COMMENT@95..117 "// expect: error E0304"
+  WHITESPACE@117..119 "\n\n"
+  IMPORT_DECL@119..144
+    IMPORT_KW@119..125 "import"
+    WHITESPACE@125..126 " "
+    IMPORT_PATH@126..131
+      NAME@126..131
+        IDENT@126..131 "stamp"
+    WHITESPACE@131..132 " "
+    IMPORT_LIST@132..143
+      L_BRACK@132..133 "["
+      IMPORT_ITEM@133..142
+        NAME_REF@133..142
+          IDENT@133..142 "Timestamp"
+      R_BRACK@142..143 "]"
+    SEMICOLON@143..144 ";"
+  WHITESPACE@144..146 "\n\n"
+  BINDING_DECL@146..349
+    COMMENT@146..216 "// Inside `stamp.sk8` this would be the identity, because the equation"
+    WHITESPACE@216..217 "\n"
+    COMMENT@217..285 "// is visible there. Here there is nothing to say a `Timestamp` is a"
+    WHITESPACE@285..286 "\n"
+    COMMENT@286..303 "// number at all."
+    WHITESPACE@303..304 "\n"
+    CONSTANT_KW@304..312 "constant"
+    WHITESPACE@312..313 " "
+    IDENT_PAT@313..321
+      NAME@313..321
+        IDENT@313..321 "asNumber"
+    WHITESPACE@321..322 " "
+    EQ@322..323 "="
+    WHITESPACE@323..324 " "
+    LAMBDA_EXPR@324..348
+      PARAM_LIST@324..338
+        L_PAREN@324..325 "("
+        PARAM@325..337
+          IDENT_PAT@325..326
+            NAME@325..326
+              IDENT@325..326 "t"
+          TYPE_ANNOTATION@326..337
+            COLON@326..327 ":"
+            WHITESPACE@327..328 " "
+            PATH_TYPE@328..337
+              NAME_REF@328..337
+                IDENT@328..337 "Timestamp"
+        R_PAREN@337..338 ")"
+      RET_TYPE@338..343
+        COLON@338..339 ":"
+        WHITESPACE@339..340 " "
+        PATH_TYPE@340..343
+          NAME_REF@340..343
+            IDENT@340..343 "s64"
+      WHITESPACE@343..344 " "
+      FAT_ARROW@344..346 "=>"
+      WHITESPACE@346..347 " "
+      NAME_REF@347..348
+        IDENT@347..348 "t"
+    SEMICOLON@348..349 ";"
+  WHITESPACE@349..351 "\n\n"
+  BINDING_DECL@351..431
+    EXPORT_KW@351..357 "export"
+    WHITESPACE@357..358 " "
+    CONSTANT_KW@358..366 "constant"
+    WHITESPACE@366..367 " "
+    IDENT_PAT@367..371
+      NAME@367..371
+        IDENT@367..371 "main"
+    WHITESPACE@371..372 " "
+    EQ@372..373 "="
+    WHITESPACE@373..374 " "
+    LAMBDA_EXPR@374..430
+      PARAM_LIST@374..376
+        L_PAREN@374..375 "("
+        R_PAREN@375..376 ")"
+      RET_TYPE@376..384
+        COLON@376..377 ":"
+        WHITESPACE@377..378 " "
+        PATH_TYPE@378..384
+          NAME_REF@378..384
+            IDENT@378..384 "string"
+      WHITESPACE@384..385 " "
+      FAT_ARROW@385..387 "=>"
+      WHITESPACE@387..388 " "
+      TEMPLATE_LITERAL@388..430
+        TEMPLATE_START@388..389 "`"
+        TEMPLATE_HOLE@389..429
+          HOLE_START@389..390 "{"
+          CALL_EXPR@390..428
+            NAME_REF@390..398
+              IDENT@390..398 "asNumber"
+            ARG_LIST@398..428
+              L_PAREN@398..399 "("
+              CALL_EXPR@399..427
+                FIELD_EXPR@399..424
+                  NAME_REF@399..408
+                    IDENT@399..408 "Timestamp"
+                  DOT@408..409 "."
+                  NAME_REF@409..424
+                    IDENT@409..424 "fromEpochMillis"
+                ARG_LIST@424..427
+                  L_PAREN@424..425 "("
+                  LITERAL@425..426
+                    INT_NUMBER@425..426 "1"
+                  R_PAREN@426..427 ")"
+              R_PAREN@427..428 ")"
+          HOLE_END@428..429 "}"
+        TEMPLATE_END@429..430 "`"
+    SEMICOLON@430..431 ";"
+  WHITESPACE@431..432 "\n"

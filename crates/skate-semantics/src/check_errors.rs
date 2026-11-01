@@ -1663,6 +1663,12 @@ pub(crate) fn unsatisfied(
         // written without it, which the row-type advice does cover.
         .help(if problem.starts_with("isn't plain data: a handle") {
             format!("read the values you want written out of the `{actual}` and pass those: a handle holds nothing to write")
+        } else if problem.contains("an opaque type") {
+            // The row-type advice is wrong here twice over: the field
+            // can be written out (encoding is allowed), and the reader
+            // can't fix it by changing `actual` -- the two-step is the
+            // decided answer, so say it rather than hint at it.
+            format!("decode a type whose fields are what arrives on the wire, then build the `{actual}`: `constant raw = try Json.decode(Raw…, text);` and pass each field to the opaque type's own function. Writing one out needs no such step -- encoding is allowed")
         } else if constraint == "Data" {
             format!("use a type of plain data (no functions or handles in any field), such as a row type with just the fields `{actual}` stores")
         } else {
@@ -2265,6 +2271,54 @@ pub(crate) fn sort_unorderable(
         }
         None => diagnostic.help("pass a comparison: `items.sort((a, b) => …)`, using `.compare` on a number or string inside the items"),
     }
+}
+
+/// E0427: building an opaque type from outside the file that declares it.
+pub(crate) fn opaque_construction(
+    file: FileId,
+    at: Range<usize>,
+    type_name: &str,
+    representation: &str,
+) -> Diagnostic {
+    Diagnostic::error(
+        "E0427",
+        format!("`{type_name}` can only be built where it's declared"),
+    )
+    .primary(span(file, at), format!("`{type_name}` hides what it holds"))
+    .note(format!(
+        "`{type_name}` is an opaque type, so what it holds is `{type_name}`'s business: writing `{type_name}(…)` here would need to know it's a `{representation}`, and every such call would have to change if it stopped being one. That is the point of hiding it."
+    ))
+    .help(format!(
+        "use one of `{type_name}`'s associated functions, which are declared with it and can see inside -- `{type_name}.parse(…)` or similar"
+    ))
+}
+
+/// E0428: a name applied to types where that can't mean anything --
+/// `opaque(B)` outside a declaration's right-hand side, or any other
+/// name, which is never a type operation.
+pub(crate) fn applied_type(file: FileId, at: Range<usize>, name: &str, opaque: bool) -> Diagnostic {
+    if opaque {
+        return Diagnostic::error("E0428", "an opaque type is declared, not written in place")
+            .primary(span(file, at), "`opaque(…)` can't be used here")
+            .note("`opaque(B)` makes a type of its own, and a type of its own needs a name to be known by -- two values are the same opaque type because they came from the same declaration, not because they were written the same way. Written in place there would be nothing to compare.")
+            .help("declare it, then use the name: `type Timestamp = opaque(s64);` and then `Timestamp` wherever the type goes (`Timestamp | null`, `Timestamp[]`, a parameter's type)");
+    }
+    Diagnostic::error("E0428", format!("`{name}` can't be applied to types"))
+        .primary(span(file, at), format!("`{name}(…)` isn't a type"))
+        .note("A name applied to types in parentheses is a type operation, and the language has one: `opaque`, from `@skate.typing`. Anything else in this position is a type's name, written on its own or with `<…>` if it takes type arguments.")
+        .help(format!("write `{name}` on its own, or `{name}<…>` if it takes type arguments; for an opaque type, `import @skate.typing [opaque];` and write `opaque(…)`"))
+}
+
+/// E0426: `opaque(…)` applied to anything but one type.
+pub(crate) fn opaque_arity(file: FileId, at: Range<usize>, given: usize) -> Diagnostic {
+    let found = match given {
+        0 => "nothing in the parentheses".to_string(),
+        n => format!("{n} types in the parentheses"),
+    };
+    Diagnostic::error("E0426", "`opaque` hides exactly one type")
+        .primary(span(file, at), found)
+        .note("`opaque(B)` makes a new type that holds a `B` and won't say so. With nothing to hide it would hold nothing, and with several there would be no way to say which part is which -- that is a record, whose fields have names.")
+        .help("name the one type it holds, such as `opaque(s64)`; for more than one, hide a record: `opaque({ seconds: s64, nanos: u32 })`")
 }
 
 /// E0340: `has`/`indexOf` on an array whose items can't be compared.

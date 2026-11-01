@@ -223,6 +223,7 @@ module.exports = grammar({
       choice(
         alias($.identifier, $.type_identifier),
         $.generic_type,
+        $.applied_type,
         $.record_type,
         $.array_type,
         $.function_type,
@@ -239,6 +240,18 @@ module.exports = grammar({
     generic_type: ($) => prec(1, seq(alias($.identifier, $.type_identifier), $.type_arguments)),
 
     type_arguments: ($) => seq('<', commaSep1($._type), '>'),
+
+    // `opaque(s64)`: a name applied to types in parentheses. The name
+    // isn't a keyword -- the checker decides which names mean anything
+    // here -- so this mirrors `generic_type` with round brackets.
+    applied_type: ($) =>
+      prec(1, seq(alias($.identifier, $.type_identifier), $.applied_type_arguments)),
+
+    // `commaSep`, not `commaSep1`: the compiler's grammar allows an
+    // empty list here and refuses it with a diagnostic (E0426, `opaque`
+    // hides exactly one type), which reads better than a parse error.
+    // The two parsers have to agree on what *parses*.
+    applied_type_arguments: ($) => seq('(', commaSep($._type), ')'),
 
     record_type: ($) => seq('{', commaSep($.field_declaration), '}'),
 

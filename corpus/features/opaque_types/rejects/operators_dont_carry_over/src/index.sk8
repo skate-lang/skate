@@ -1,0 +1,16 @@
+// feature: the representation's operators don't come with an opaque type
+// describes: "Types"
+// expect: error E0311
+
+import stamp [Timestamp];
+
+// If `s64`'s arithmetic came along silently, adding two instants would
+// quietly be adding two numbers -- which observes the representation
+// the type is hiding. An opaque type gets arithmetic from a hook of its
+// own, declared with it, or not at all.
+constant added = (a: Timestamp, b: Timestamp): string => `{a + b}`;
+
+export constant main = (): string => added(
+    Timestamp.fromEpochMillis(1),
+    Timestamp.fromEpochMillis(2),
+);

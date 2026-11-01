@@ -90,7 +90,26 @@ type Admin extends User = { permissions: string[] };
 - Optional fields are given explicitly: `displayName: null`.
 - `extends` adds fields and inherits requirements, from one parent or several. It's data only: no classes, methods or behaviour inheritance. Recursive types are allowed.
 - **One name, one member.** A type's fields, `self` functions, properties and associated declarations share one set of names, so `value.name` and `Type.name` each mean one thing. This counts both ways through `extends`: a type can't declare a member beside a field it inherits, nor a field beside a member it inherits (E0215). The second half is the one that would otherwise go unseen — a field doesn't replace the parent's function, so the name would give the field when read on the subtype and call the function when the same value is passed as the parent, and with a `property` the two aren't even spelled differently. A subtype answers a name its own way through a **requirement** on the parent, not by shadowing it. The rule holds inside the standard library, and a `self` function declared for a type's subtypes (`self: $M extends Message`) takes the name on every one of them.
-- `type A = B` is an alias; a new nominal type needs a record body (or, later, a `where` condition).
+- `type A = B` is an alias: another name for the same type, interchangeable with it. A new type of its own needs a record body, or `opaque(B)` below.
+
+### Opaque types
+
+`type Timestamp = opaque(s64);` makes a type that **holds** an `s64` and won't say so. `opaque` comes from `@skate.typing` (`import @skate.typing [opaque];`) and is recognised by which definition it is, so renaming it on import works and your own `opaque` means whatever you declare it to mean. It is called like a function and is not one: each occurrence makes its own type, which no function can do — just as two record declarations with the same fields are already two types.
+
+Compare the three ways to name a type over another:
+
+| Written | Same type as `B`? | Representation visible? |
+|---|---|---|
+| `type A = B;` | yes | yes |
+| `type A = opaque(B);` | **no** | **only in `A`'s own file** |
+| `type A = { value: B };` | no | yes (as a field) |
+
+- **Inside the file that declares it, the equation is in plain view**, so a value of the type is usable as what it holds: `export constant toEpochMillis = (self: Timestamp): s64 => self;`. Going the other way is always written out, so construction is visible where it happens: `Timestamp(millis)`.
+- **Outside that file, nothing can see in.** `Timestamp(1700000000000)` is refused (E0427), an `s64` is not a `Timestamp` and a `Timestamp` is not an `s64` (E0304). So the type's own associated functions are the only way to make one, which is what makes a validated type valid by construction — the *parse, don't validate* pattern, enforced rather than advised.
+- **The representation's operators don't come along** (E0311). If `s64`'s arithmetic arrived silently, `a + b` on two instants would quietly be adding two numbers, which observes the representation. An opaque type gets arithmetic or ordering from a hook declared with it, or not at all.
+- **There is no wrapper at runtime**: a value *is* its representation, with no tag. So `==` compares what two values hold, and **encoding writes what the value holds** — an opaque field crosses a JSON boundary as its representation.
+- **Decoding is refused** (E0416, naming the field), because decoding *builds* a value and only the declaring file can. Decode a type whose fields are what arrives on the wire, then pass each to the opaque type's own function. The two directions differ because writing only reads a value while reading makes one.
+- `opaque(…)` takes exactly one type (E0426): with nothing it would hide nothing, and with several there would be no way to say which part is which — that is a record, whose fields have names.
 
 ### Local types
 

@@ -517,7 +517,7 @@ fn builtin_operands(place: &Place<'_>, name: &str, operands: &[String]) -> Diagn
     Diagnostic::error("E0412", format!("`{name}` can't be defined for {list}"))
         .primary(span(place.file, place.params_range()), "only built-in types")
         .secondary(span(place.file, place.name.clone()), "the hook")
-        .note("Operators on built-in types are the language's own and can't be added to or changed. An operator hook takes at least one operand of a record type declared in the program.")
+        .note("Operators on built-in types are the language's own and can't be added to or changed. An operator hook takes at least one operand of a type declared in the program -- a record type, or an opaque type, which gets its arithmetic and ordering this way or not at all.")
         .help("wrap the value in a record type, `type Money = { cents: integer };`, and define the hook for that type")
 }
 

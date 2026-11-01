@@ -245,7 +245,7 @@ pub fn analyze(program: &Program) -> Analysis {
     let calls = resolve::resolve(program, &parsed, &tables, &mut analysis);
     cycles::report(program, &tables, &calls, &mut analysis);
     resolve::report_unreachable(program, &tables, &mut analysis);
-    let mut signatures = signatures::collect(&parsed, &mut analysis);
+    let mut signatures = signatures::collect(program, &parsed, &mut analysis);
     let hooks = hooks::collect(program, &parsed, &mut analysis, &mut signatures);
     let checked = check::check(program, &parsed, &mut analysis, &mut signatures, &hooks);
     analysis.types = signatures.types;

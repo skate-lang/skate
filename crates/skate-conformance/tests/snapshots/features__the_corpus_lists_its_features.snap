@@ -37,6 +37,12 @@ loop_control: `break` and `continue`, in `for` and `while` -> { firstEven: 4, sk
 match_statements: a `match` statement whose arms return, as the last statement of a function -> { chosen: '10/20', nested: 'deep', trailing: '1' }
 match_types: `match` on types and literals, with alternatives, an `else` arm, and as a statement -> { colours: 'green/amber/grey', kinds: 'round:12/straight:0/straight:0', results: 'missing/found', statement: 'round/other' }
 named_arguments: named arguments and defaults at a call -> 'Ada:3 Bo:1 Cy:7 Dee:1'
+opaque_types: opaque types: a type of its own, whose representation only its own file can see -> { compared: 'true/false', encoded: '{"id":1,"createdAt":1700000000000}', ordered: 'true/false/true', roundTrip: '1700000000000' }
+opaque_types/rejects/built_elsewhere: only the file that declares an opaque type can build one -> error E0427
+opaque_types/rejects/decoded: an opaque type can be encoded and not decoded -> error E0416
+opaque_types/rejects/hides_one_type: `opaque` hides exactly one type -> error E0426
+opaque_types/rejects/not_its_representation: an opaque type isn't its representation outside its own file -> error E0304
+opaque_types/rejects/operators_dont_carry_over: the representation's operators don't come with an opaque type -> error E0311
 postfix_if: postfix `if`, guarding a `return`, a `fail`, a `continue`, a `break` and a `panic` -> { clamped: '0/42/100', guarded: 7, refused: 'a name is needed', sum: 12 }
 precedence: how the operators bind: arithmetic, `&&` before `||`, chained `??`, the ternary and prefixes -> { arithmetic: '14/20/-7', chained: 'first/second/none', logic: 'true/false/false', parenthesised: 'true/false', ternary: 'some/none' }
 record_destructuring: record destructuring, with `as` renaming and a rest pattern -> '1/ada@example.com/Ada/admin'

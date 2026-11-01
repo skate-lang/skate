@@ -201,6 +201,17 @@ pub struct TypeDecl {
     /// `type Database = native;` in a std file: the runtime makes its
     /// values; Skate code can't build one.
     pub native: bool,
+    /// `type Timestamp = opaque(s64);`: the representation the type
+    /// hides. The type is its own, not the representation's, and only
+    /// the declaring file may see through it -- which is what makes an
+    /// associated function the single way to build one.
+    ///
+    /// Distinct from `fields` being empty: a type with no fields
+    /// declares none, while an opaque type has something and won't say
+    /// what. Reading an empty field list as "nothing to disqualify it"
+    /// is how a handle once passed for plain data, so anything walking
+    /// a type's parts has to ask about this.
+    pub opaque: Option<TypeId>,
 }
 
 /// A required `self` function: `message: (self: Self) => string`.
@@ -237,6 +248,13 @@ pub struct Types {
     pub empty_record: TypeId,
     /// `@skate.json`'s `Json`: a `native` type that is plain data.
     pub json_decl: Option<TypeDeclId>,
+    /// The type parameters a caller passes a *type* to (`$Row: type
+    /// extends Data`), as against those inferred from a value
+    /// (`$Value extends Data`). The difference is the direction: the
+    /// first has a value of the type **built** for it, the second only
+    /// reads one that exists -- so a type that can be written out but
+    /// not constructed from outside satisfies one and not the other.
+    pub type_args: std::collections::HashSet<TypeParamId>,
 }
 
 impl Default for Types {
@@ -266,6 +284,7 @@ impl Types {
             bytes: TypeId(0),
             empty_record: TypeId(0),
             json_decl: None,
+            type_args: std::collections::HashSet::new(),
         };
         types.error = types.raw(TypeKind::Error);
         types.never = types.raw(TypeKind::Never);
@@ -895,6 +914,7 @@ mod tests {
             requirements: Vec::new(),
             hooks: Vec::new(),
             native: false,
+            opaque: None,
         });
         types.decl_mut(id).ancestors.push(id);
         id

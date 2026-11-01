@@ -1,0 +1,155 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "the representation's operators don't come with an opaque type"
+---
+SOURCE_FILE@0..587
+  COMMENT@0..73 "// feature: the representation's operators don't come with an opaque type"
+  WHITESPACE@73..74 "\n"
+  COMMENT@74..95 "// describes: \"Types\""
+  WHITESPACE@95..96 "\n"
+  COMMENT@96..118 "// expect: error E0311"
+  WHITESPACE@118..120 "\n\n"
+  IMPORT_DECL@120..145
+    IMPORT_KW@120..126 "import"
+    WHITESPACE@126..127 " "
+    IMPORT_PATH@127..132
+      NAME@127..132
+        IDENT@127..132 "stamp"
+    WHITESPACE@132..133 " "
+    IMPORT_LIST@133..144
+      L_BRACK@133..134 "["
+      IMPORT_ITEM@134..143
+        NAME_REF@134..143
+          IDENT@134..143 "Timestamp"
+      R_BRACK@143..144 "]"
+    SEMICOLON@144..145 ";"
+  WHITESPACE@145..147 "\n\n"
+  BINDING_DECL@147..470
+    COMMENT@147..218 "// If `s64`'s arithmetic came along silently, adding two instants would"
+    WHITESPACE@218..219 "\n"
+    COMMENT@219..288 "// quietly be adding two numbers -- which observes the representation"
+    WHITESPACE@288..289 "\n"
+    COMMENT@289..361 "// the type is hiding. An opaque type gets arithmetic from a hook of its"
+    WHITESPACE@361..362 "\n"
+    COMMENT@362..402 "// own, declared with it, or not at all."
+    WHITESPACE@402..403 "\n"
+    CONSTANT_KW@403..411 "constant"
+    WHITESPACE@411..412 " "
+    IDENT_PAT@412..417
+      NAME@412..417
+        IDENT@412..417 "added"
+    WHITESPACE@417..418 " "
+    EQ@418..419 "="
+    WHITESPACE@419..420 " "
+    LAMBDA_EXPR@420..469
+      PARAM_LIST@420..448
+        L_PAREN@420..421 "("
+        PARAM@421..433
+          IDENT_PAT@421..422
+            NAME@421..422
+              IDENT@421..422 "a"
+          TYPE_ANNOTATION@422..433
+            COLON@422..423 ":"
+            WHITESPACE@423..424 " "
+            PATH_TYPE@424..433
+              NAME_REF@424..433
+                IDENT@424..433 "Timestamp"
+        COMMA@433..434 ","
+        WHITESPACE@434..435 " "
+        PARAM@435..447
+          IDENT_PAT@435..436
+            NAME@435..436
+              IDENT@435..436 "b"
+          TYPE_ANNOTATION@436..447
+            COLON@436..437 ":"
+            WHITESPACE@437..438 " "
+            PATH_TYPE@438..447
+              NAME_REF@438..447
+                IDENT@438..447 "Timestamp"
+        R_PAREN@447..448 ")"
+      RET_TYPE@448..456
+        COLON@448..449 ":"
+        WHITESPACE@449..450 " "
+        PATH_TYPE@450..456
+          NAME_REF@450..456
+            IDENT@450..456 "string"
+      WHITESPACE@456..457 " "
+      FAT_ARROW@457..459 "=>"
+      WHITESPACE@459..460 " "
+      TEMPLATE_LITERAL@460..469
+        TEMPLATE_START@460..461 "`"
+        TEMPLATE_HOLE@461..468
+          HOLE_START@461..462 "{"
+          BIN_EXPR@462..467
+            NAME_REF@462..463
+              IDENT@462..463 "a"
+            WHITESPACE@463..464 " "
+            PLUS@464..465 "+"
+            WHITESPACE@465..466 " "
+            NAME_REF@466..467
+              IDENT@466..467 "b"
+          HOLE_END@467..468 "}"
+        TEMPLATE_END@468..469 "`"
+    SEMICOLON@469..470 ";"
+  WHITESPACE@470..472 "\n\n"
+  BINDING_DECL@472..586
+    EXPORT_KW@472..478 "export"
+    WHITESPACE@478..479 " "
+    CONSTANT_KW@479..487 "constant"
+    WHITESPACE@487..488 " "
+    IDENT_PAT@488..492
+      NAME@488..492
+        IDENT@488..492 "main"
+    WHITESPACE@492..493 " "
+    EQ@493..494 "="
+    WHITESPACE@494..495 " "
+    LAMBDA_EXPR@495..585
+      PARAM_LIST@495..497
+        L_PAREN@495..496 "("
+        R_PAREN@496..497 ")"
+      RET_TYPE@497..505
+        COLON@497..498 ":"
+        WHITESPACE@498..499 " "
+        PATH_TYPE@499..505
+          NAME_REF@499..505
+            IDENT@499..505 "string"
+      WHITESPACE@505..506 " "
+      FAT_ARROW@506..508 "=>"
+      WHITESPACE@508..509 " "
+      CALL_EXPR@509..585
+        NAME_REF@509..514
+          IDENT@509..514 "added"
+        ARG_LIST@514..585
+          L_PAREN@514..515 "("
+          WHITESPACE@515..520 "\n    "
+          CALL_EXPR@520..548
+            FIELD_EXPR@520..545
+              NAME_REF@520..529
+                IDENT@520..529 "Timestamp"
+              DOT@529..530 "."
+              NAME_REF@530..545
+                IDENT@530..545 "fromEpochMillis"
+            ARG_LIST@545..548
+              L_PAREN@545..546 "("
+              LITERAL@546..547
+                INT_NUMBER@546..547 "1"
+              R_PAREN@547..548 ")"
+          COMMA@548..549 ","
+          WHITESPACE@549..554 "\n    "
+          CALL_EXPR@554..582
+            FIELD_EXPR@554..579
+              NAME_REF@554..563
+                IDENT@554..563 "Timestamp"
+              DOT@563..564 "."
+              NAME_REF@564..579
+                IDENT@564..579 "fromEpochMillis"
+            ARG_LIST@579..582
+              L_PAREN@579..580 "("
+              LITERAL@580..581
+                INT_NUMBER@580..581 "2"
+              R_PAREN@581..582 ")"
+          COMMA@582..583 ","
+          WHITESPACE@583..584 "\n"
+          R_PAREN@584..585 ")"
+    SEMICOLON@585..586 ";"
+  WHITESPACE@586..587 "\n"

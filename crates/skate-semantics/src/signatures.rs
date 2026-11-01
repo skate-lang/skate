@@ -72,6 +72,11 @@ pub(crate) struct Signatures {
     html_decl: Option<TypeDeclId>,
     /// `@skate.sql`'s `Sql`, which is `TypeKind::Sql`.
     sql_decl: Option<TypeDeclId>,
+    /// `@skate.typing`'s `opaque`, by definition identity rather than by
+    /// name, so renaming it on import keeps working and a program's own
+    /// `opaque` can't impersonate it. Found in `collect`, which is where
+    /// the program's modules are known.
+    opaque_def: Option<DefId>,
 }
 
 impl Signatures {
@@ -126,6 +131,50 @@ impl Signatures {
         self.entries.insert(key, entry);
     }
 
+    /// Whether a type declaration's body is `opaque(…)`: an applied
+    /// type whose name is `@skate.typing`'s `opaque`, by definition
+    /// identity rather than by spelling.
+    fn is_opaque(&self, analysis: &Analysis, file: FileId, body: &SyntaxNode) -> bool {
+        if body.kind() != APPLIED_TYPE {
+            return false;
+        }
+        let Some(name) = body.children().find(|c| c.kind() == NAME_REF) else {
+            return false;
+        };
+        matches!(
+            analysis.resolution(file, name_range(&name).start),
+            Some(Resolution::Def(def)) if Some(*def) == self.opaque_def
+        )
+    }
+
+    /// The one type `opaque(…)` is applied to. `opaque` takes exactly
+    /// one: none hides nothing, and several would be a type with no way
+    /// to say which part is which.
+    fn opaque_representation(
+        &mut self,
+        analysis: &mut Analysis,
+        file: FileId,
+        body: &SyntaxNode,
+        vars: &mut TypeVars,
+    ) -> TypeId {
+        let args: Vec<SyntaxNode> = body
+            .children()
+            .find(|c| c.kind() == TYPE_ARG_LIST)
+            .map(|list| list.children().filter(|c| c.kind().is_type()).collect())
+            .unwrap_or_default();
+        match args.as_slice() {
+            [one] => self.lower(analysis, file, one, vars),
+            _ => {
+                analysis.diagnostics.push(crate::check_errors::opaque_arity(
+                    file,
+                    trimmed_range(body),
+                    args.len(),
+                ));
+                self.types.error
+            }
+        }
+    }
+
     fn lower_decl(
         &mut self,
         analysis: &mut Analysis,
@@ -162,7 +211,13 @@ impl Signatures {
         let is_record = body.as_ref().is_some_and(|b| b.kind() == RECORD_TYPE);
         // `= native` (resolution allows the name only in std files).
         let native = body.as_ref().is_some_and(|b| b.text() == "native");
-        if !is_record && !native {
+        // `= opaque(B)`: a type of its own that hides `B`, so it is
+        // declared rather than aliased -- an alias would *be* `B`, which
+        // is the whole thing opacity rules out.
+        let opaque = body
+            .as_ref()
+            .is_some_and(|b| self.is_opaque(analysis, file, b));
+        if !is_record && !native && !opaque {
             let ty = match &body {
                 Some(body) => self.lower(analysis, file, body, &mut vars),
                 None => self.types.error,
@@ -184,9 +239,32 @@ impl Signatures {
             requirements: Vec::new(),
             hooks: Vec::new(),
             native,
+            // Filled in below, once the declaration exists: the
+            // representation is lowered in the type's own scope.
+            opaque: None,
         });
         self.types.decl_mut(id).ancestors.push(id);
         self.entries.insert(key, TypeEntry::Decl(id));
+        if opaque {
+            let body = body.expect("an opaque type has a body");
+            let representation = self.opaque_representation(analysis, file, &body, &mut vars);
+            self.types.decl_mut(id).opaque = Some(representation);
+            // `extends` would give the type a parent that can't see what
+            // it holds, and a subtype that can't be built. Refused for
+            // now rather than read and quietly dropped.
+            if let Some(clause) = node.children().find(|c| c.kind() == EXTENDS_CLAUSE) {
+                analysis.diagnostics.push(crate::check_errors::unsupported(
+                    file,
+                    trimmed_range(&clause),
+                    "`extends` on an opaque type",
+                    "an opaque type can't be given parents",
+                    Some(format!(
+                        "declare `{name}` without `extends`; a record type holding one can have parents"
+                    )),
+                ));
+            }
+            return TypeEntry::Decl(id);
+        }
         if native {
             // A native type has no fields, and for now no parents: the
             // runtime's handles carry no type tag, so a requirement this
@@ -358,6 +436,27 @@ impl Signatures {
     ) -> TypeId {
         match node.kind() {
             PATH_TYPE | NAME_REF => self.path_type(analysis, file, node, vars),
+            // `opaque(B)` reaching here is `opaque(B)` somewhere other
+            // than the whole right-hand side of a `type` declaration:
+            // the grammar takes "a name applied to types" anywhere a
+            // type goes, and only a declaration can give the result a
+            // name to be known by. Accepting it silently would leave a
+            // type that checks and means nothing.
+            APPLIED_TYPE => {
+                let opaque = self.is_opaque(analysis, file, node);
+                let shown = node
+                    .children()
+                    .find(|c| c.kind() == NAME_REF)
+                    .map(|n| name_text(&n))
+                    .unwrap_or_default();
+                analysis.diagnostics.push(crate::check_errors::applied_type(
+                    file,
+                    trimmed_range(node),
+                    &shown,
+                    opaque,
+                ));
+                self.types.error
+            }
             TYPE_ARG_EXPR => match node.children().find(|c| c.kind().is_type()) {
                 Some(inner) => self.lower(analysis, file, &inner, vars),
                 None => self.types.error,
@@ -516,6 +615,7 @@ impl Signatures {
                             let bound = self.usable_bound(analysis, file, &written, &name, bound);
                             self.types.bounds.insert(id, bound);
                         }
+                        self.types.type_args.insert(id);
                         self.types.intern(TypeKind::TypeArg(id))
                     }
                     Some(t) => self.lower(analysis, file, &t, vars),
@@ -883,7 +983,11 @@ fn type_argument_count(
 
 /// Collects every type declaration and lowers the top-level ones, then
 /// the signatures of top-level functions.
-pub(crate) fn collect(parsed: &[(FileId, Parse)], analysis: &mut Analysis) -> Signatures {
+pub(crate) fn collect(
+    program: &crate::Program,
+    parsed: &[(FileId, Parse)],
+    analysis: &mut Analysis,
+) -> Signatures {
     let mut signatures = Signatures {
         types: Types::new(),
         entries: HashMap::new(),
@@ -894,8 +998,14 @@ pub(crate) fn collect(parsed: &[(FileId, Parse)], analysis: &mut Analysis) -> Si
         current_self: None,
         error_decl: None,
         html_decl: None,
+        opaque_def: None,
         sql_decl: None,
     };
+    signatures.opaque_def = analysis
+        .defs
+        .iter()
+        .position(|def| def.name == "opaque" && program.info(def.file).module == "@skate.typing")
+        .map(|id| DefId(id as u32));
     for (id, def) in analysis.defs.iter().enumerate() {
         if def.kind == DefKind::Type {
             signatures

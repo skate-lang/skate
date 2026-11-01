@@ -326,8 +326,12 @@ impl Checker<'_> {
         }
         let actual = self.sig.types.widen(actual);
         if matches!(self.sig.types.kind(bound), TypeKind::Data) {
+            // A parameter the caller passes a *type* to has a value of
+            // that type built for it; one inferred from a value only
+            // reads the value it was given. See `not_data`.
+            let constructing = self.sig.types.type_args.contains(&param);
             return self
-                .not_data(actual)
+                .not_data(actual, constructing)
                 .map(|why| format!("isn't plain data: {why}"));
         }
         let missing: Vec<String> = self

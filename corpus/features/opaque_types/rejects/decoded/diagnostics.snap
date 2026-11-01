@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: an opaque type can be encoded and not decoded
+---
+error[E0416]: `Order` can't be `$Value` in this call to `Json.decode`: it isn't plain data: `Order.createdAt` is an opaque type, `Timestamp`: only the file that declares it can build one, so decoding would make a `Timestamp` that never went through its own functions
+   ╭▸ src/index.sk8:20:22
+   │
+20 │     constant order = Json.decode(Order, text);
+   │                      ━━━━━━━━━━━━━━━━━━━━━━━━ `$Value` is `Order` here
+   │
+   ├ note: `Json.decode` declares `$Value extends Data`, so it works on any type that has what the constraint lists, and only on those.
+   ╰ help: decode a type whose fields are what arrives on the wire, then build the `Order`: `constant raw = try Json.decode(Raw…, text);` and pass each field to the opaque type's own function. Writing one out needs no such step -- encoding is allowed

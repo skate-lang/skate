@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: only the file that declares an opaque type can build one
+---
+error[E0427]: `Timestamp` can only be built where it's declared
+  ╭▸ src/index.sk8:9:35
+  │
+9 │ constant sneak = (): Timestamp => Timestamp(1700000000000);
+  │                                   ━━━━━━━━━━━━━━━━━━━━━━━━ `Timestamp` hides what it holds
+  │
+  ├ note: `Timestamp` is an opaque type, so what it holds is `Timestamp`'s business: writing `Timestamp(…)` here would need to know it's a `integer`, and every such call would have to change if it stopped being one. That is the point of hiding it.
+  ╰ help: use one of `Timestamp`'s associated functions, which are declared with it and can see inside -- `Timestamp.parse(…)` or similar

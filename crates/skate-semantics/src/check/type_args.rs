@@ -202,8 +202,16 @@ impl Checker<'_> {
 
     /// What keeps a type from being plain data, if anything: the part
     /// that's a function or a handle, with the field it's in.
-    pub(super) fn not_data(&mut self, ty: TypeId) -> Option<String> {
-        self.not_data_inner(ty, &mut Vec::new(), "")
+    ///
+    /// `constructing` says which way the data is going. Writing a value
+    /// out only reads it, so an opaque type is fine -- what reaches the
+    /// wire is what it holds. Reading one *builds* a value, and an
+    /// opaque type can only be built by the file that declares it, so
+    /// decoding would hand back one that never went through its
+    /// constructor: `skate check` clean, and an invalid value in the
+    /// program. That is the split the `Data` row couldn't make.
+    pub(super) fn not_data(&mut self, ty: TypeId, constructing: bool) -> Option<String> {
+        self.not_data_inner(ty, &mut Vec::new(), "", constructing)
     }
 
     fn not_data_inner(
@@ -211,6 +219,7 @@ impl Checker<'_> {
         ty: TypeId,
         seen: &mut Vec<crate::types::TypeDeclId>,
         path: &str,
+        constructing: bool,
     ) -> Option<String> {
         let at = |what: String| {
             if path.is_empty() {
@@ -229,10 +238,12 @@ impl Checker<'_> {
             | TypeKind::Literal(_)
             | TypeKind::Never => None,
             TypeKind::Text(params) if params == self.sig.types.empty_record => None,
-            TypeKind::Array(item) => self.not_data_inner(item, seen, &format!("{path}[]")),
+            TypeKind::Array(item) => {
+                self.not_data_inner(item, seen, &format!("{path}[]"), constructing)
+            }
             TypeKind::Union(items) => items
                 .iter()
-                .find_map(|&item| self.not_data_inner(item, seen, path)),
+                .find_map(|&item| self.not_data_inner(item, seen, path, constructing)),
             TypeKind::Param(param) => {
                 let bound = self.sig.types.bounds.get(&param).copied();
                 match bound.map(|b| self.sig.types.kind(b).clone()) {
@@ -250,6 +261,20 @@ impl Checker<'_> {
             // it has no fields of its own. Its empty field list would
             // otherwise read exactly like a record that declares none,
             // and nothing would disqualify it.
+            // `type Timestamp = opaque(s64);`: what it holds is what
+            // crosses the boundary, so writing one out is fine. Reading
+            // one back would build it without its constructor, which is
+            // the one thing opacity exists to prevent.
+            TypeKind::Named(decl, _) if self.sig.types.decl(decl).opaque.is_some() => {
+                let representation = self.sig.types.decl(decl).opaque?;
+                if !constructing {
+                    return self.not_data_inner(representation, seen, path, constructing);
+                }
+                let shown = self.sig.types.decl(decl).name.clone();
+                Some(at(format!(
+                    "an opaque type, `{shown}`: only the file that declares it can build one, so decoding would make a `{shown}` that never went through its own functions"
+                )))
+            }
             TypeKind::Named(decl, _) if self.sig.types.decl(decl).native => {
                 let shown = self.sig.types.decl(decl).name.clone();
                 Some(at(format!(
@@ -274,7 +299,7 @@ impl Checker<'_> {
                     } else {
                         format!("{prefix}.{}", f.name)
                     };
-                    self.not_data_inner(f.ty, seen, &field_path)
+                    self.not_data_inner(f.ty, seen, &field_path, constructing)
                 })
             }
             // `bytes` is deliberately not plain data: JSON has no byte

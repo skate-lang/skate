@@ -1765,6 +1765,21 @@ impl Checker<'_> {
                 ..value
             };
         }
+        // Transparent inside, opaque outside: in the file that declares
+        // an opaque type, the equation is visible, so a value of it is
+        // usable as what it holds (`toEpochMillis = (self: Timestamp):
+        // s64 => self`). Only outwards -- going in stays `Timestamp(n)`,
+        // so construction is always written where it happens.
+        if let Some(representation) = self.opaque_view(value.ty)
+            && self.sig.types.fits(representation, expected)
+        {
+            let span = value.span;
+            return Expr {
+                kind: ExprKind::Coerce(Box::new(value)),
+                ty: expected,
+                span,
+            };
+        }
         if self.sig.types.fits(value.ty, expected) {
             let span = value.span;
             return Expr {
@@ -4624,6 +4639,30 @@ impl Checker<'_> {
             ));
             return self.error_expr(node);
         }
+        if let Some(representation) = self.sig.types.decl(decl).opaque {
+            // `Timestamp(millis)`: only the file that declares the type
+            // can see what it holds, so only that file can build one --
+            // anywhere else, the call would be naming the representation
+            // out loud.
+            //
+            // At runtime the value *is* the representation: no tag, no
+            // wrapper, nothing to unwrap. So construction lowers to the
+            // checked argument unchanged, which is also why `==` and
+            // encoding follow the representation for free.
+            if self.file() != self.sig.types.decl(decl).file {
+                let _ = self.infer(arg);
+                let shown = self.sig.types.display(representation);
+                self.analysis.diagnostics.push(errors::opaque_construction(
+                    file,
+                    trimmed_range(node),
+                    &type_name,
+                    &shown,
+                ));
+                return self.error_expr(node);
+            }
+            let value = self.check(arg, representation);
+            return Expr { ty, ..value };
+        }
         if arg.kind() == OBJECT_EXPR {
             return self.check(arg, ty);
         }
@@ -4719,6 +4758,17 @@ impl Checker<'_> {
     }
 
     /// The type a name in callee position stands for.
+    /// What an opaque type holds, when this file is the one that
+    /// declares it and may therefore see.
+    fn opaque_view(&mut self, ty: TypeId) -> Option<TypeId> {
+        let TypeKind::Named(decl, _) = *self.sig.types.kind(ty) else {
+            return None;
+        };
+        let decl = self.sig.types.decl(decl);
+        let representation = decl.opaque?;
+        (decl.file == self.file()).then_some(representation)
+    }
+
     fn lower_type_name(&mut self, callee: &SyntaxNode) -> TypeId {
         match self.type_entry_at(callee) {
             Some(TypeEntry::Decl(decl)) if self.sig.types.decl(decl).params.is_empty() => {

@@ -102,10 +102,19 @@ fn primary_type(p: &mut Parser<'_>) -> Option<CompletedMarker> {
             let name = p.start();
             p.bump(IDENT);
             name.complete(p, NAME_REF);
-            if p.at(LT) {
-                generic_args(p);
+            // `opaque(s64)`: a name applied to types. Which names mean
+            // anything here is the checker's business, so the parser
+            // takes any of them and never learns the word -- which is
+            // also what lets `opaque` stay an ordinary imported name.
+            if p.at(L_PAREN) {
+                type_args(p);
+                APPLIED_TYPE
+            } else {
+                if p.at(LT) {
+                    generic_args(p);
+                }
+                PATH_TYPE
             }
-            PATH_TYPE
         }
         TYPE_VAR => {
             p.bump(TYPE_VAR);
@@ -161,6 +170,12 @@ fn generic_args(p: &mut Parser<'_>) {
     let m = p.start();
     delimited(p, LT, GT, "type", ty);
     m.complete(p, GENERIC_ARG_LIST);
+}
+
+fn type_args(p: &mut Parser<'_>) {
+    let m = p.start();
+    delimited(p, L_PAREN, R_PAREN, "type", ty);
+    m.complete(p, TYPE_ARG_LIST);
 }
 
 /// `(…) =>` starts a function type; anything else in parentheses is a

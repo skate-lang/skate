@@ -635,6 +635,7 @@ impl ExtendsClause {
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum Type {
     PathType(PathType),
+    AppliedType(AppliedType),
     RecordType(RecordType),
     ArrayType(ArrayType),
     UnionType(UnionType),
@@ -651,6 +652,7 @@ impl AstNode for Type {
         matches!(
             kind,
             PATH_TYPE
+                | APPLIED_TYPE
                 | RECORD_TYPE
                 | ARRAY_TYPE
                 | UNION_TYPE
@@ -664,6 +666,7 @@ impl AstNode for Type {
     fn cast(syntax: SyntaxNode) -> Option<Self> {
         let node = match syntax.kind() {
             PATH_TYPE => Type::PathType(PathType { syntax }),
+            APPLIED_TYPE => Type::AppliedType(AppliedType { syntax }),
             RECORD_TYPE => Type::RecordType(RecordType { syntax }),
             ARRAY_TYPE => Type::ArrayType(ArrayType { syntax }),
             UNION_TYPE => Type::UnionType(UnionType { syntax }),
@@ -679,6 +682,7 @@ impl AstNode for Type {
     fn syntax(&self) -> &SyntaxNode {
         match self {
             Type::PathType(it) => &it.syntax,
+            Type::AppliedType(it) => &it.syntax,
             Type::RecordType(it) => &it.syntax,
             Type::ArrayType(it) => &it.syntax,
             Type::UnionType(it) => &it.syntax,
@@ -1382,6 +1386,33 @@ impl PathType {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct AppliedType {
+    pub(crate) syntax: SyntaxNode,
+}
+
+impl AstNode for AppliedType {
+    type Language = SkateLanguage;
+    fn can_cast(kind: SyntaxKind) -> bool {
+        kind == APPLIED_TYPE
+    }
+    fn cast(syntax: SyntaxNode) -> Option<Self> {
+        Self::can_cast(syntax.kind()).then_some(Self { syntax })
+    }
+    fn syntax(&self) -> &SyntaxNode {
+        &self.syntax
+    }
+}
+
+impl AppliedType {
+    pub fn name_ref(&self) -> Option<NameRef> {
+        support::child(&self.syntax)
+    }
+    pub fn type_arg_list(&self) -> Option<TypeArgList> {
+        support::child(&self.syntax)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct RecordType {
     pub(crate) syntax: SyntaxNode,
 }
@@ -1645,6 +1676,39 @@ impl GenericArgList {
     }
     pub fn gt_token(&self) -> Option<SyntaxToken> {
         support::token(&self.syntax, GT)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct TypeArgList {
+    pub(crate) syntax: SyntaxNode,
+}
+
+impl AstNode for TypeArgList {
+    type Language = SkateLanguage;
+    fn can_cast(kind: SyntaxKind) -> bool {
+        kind == TYPE_ARG_LIST
+    }
+    fn cast(syntax: SyntaxNode) -> Option<Self> {
+        Self::can_cast(syntax.kind()).then_some(Self { syntax })
+    }
+    fn syntax(&self) -> &SyntaxNode {
+        &self.syntax
+    }
+}
+
+impl TypeArgList {
+    pub fn l_paren_token(&self) -> Option<SyntaxToken> {
+        support::token(&self.syntax, L_PAREN)
+    }
+    pub fn types(&self) -> AstChildren<Type> {
+        support::children(&self.syntax)
+    }
+    pub fn comma_token(&self) -> Option<SyntaxToken> {
+        support::token(&self.syntax, COMMA)
+    }
+    pub fn r_paren_token(&self) -> Option<SyntaxToken> {
+        support::token(&self.syntax, R_PAREN)
     }
 }
 

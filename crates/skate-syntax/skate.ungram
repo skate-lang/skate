@@ -150,6 +150,7 @@ ElsePat =
 
 Type =
   PathType
+| AppliedType
 | RecordType
 | ArrayType
 | UnionType
@@ -164,6 +165,17 @@ PathType =
 
 GenericArgList =
   '<' (Type (',' Type)* ','?)? '>'
+
+// A name applied to types in parentheses: `opaque(s64)`. The parser
+// doesn't know which names mean anything here -- the checker resolves
+// the name, as it does for `native` -- so this is one production rather
+// than a keyword per operation, and `opaque` stays an ordinary imported
+// name that renaming on import keeps working.
+AppliedType =
+  NameRef TypeArgList
+
+TypeArgList =
+  '(' (Type (',' Type)* ','?)? ')'
 
 // Fields and requirements: `name: string`, `area: (self: Self) => float`,
 // `@add` (a hook requirement without a type)

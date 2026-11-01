@@ -114,6 +114,7 @@ impl SyntaxKind {
         matches!(
             self,
             PATH_TYPE
+                | APPLIED_TYPE
                 | RECORD_TYPE
                 | ARRAY_TYPE
                 | UNION_TYPE
