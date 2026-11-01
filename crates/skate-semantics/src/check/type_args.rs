@@ -148,7 +148,7 @@ impl Checker<'_> {
             let declared = function
                 .params
                 .iter()
-                .any(|p| self.mentions_param(p.ty, var) || self.bound_mentions(p.ty, var));
+                .any(|p| self.mentions_param(p.ty, var));
             if declared || !self.mentions_param(function.ret, var) {
                 continue;
             }
@@ -184,19 +184,6 @@ impl Checker<'_> {
             self.analysis.diagnostics.push(errors::return_only_variable(
                 def.file, ret, &shown, &def.name, insert, &text,
             ));
-        }
-    }
-
-    /// Whether a parameter's type variable's bound mentions `var`.
-    fn bound_mentions(&self, ty: TypeId, var: TypeParamId) -> bool {
-        match self.sig.types.kind(ty) {
-            TypeKind::Param(p) | TypeKind::TypeArg(p) => self
-                .sig
-                .types
-                .bounds
-                .get(p)
-                .is_some_and(|&b| self.mentions_param(b, var)),
-            _ => false,
         }
     }
 

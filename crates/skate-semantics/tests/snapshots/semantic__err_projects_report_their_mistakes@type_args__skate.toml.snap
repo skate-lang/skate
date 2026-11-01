@@ -15,28 +15,40 @@ help: declare `$Item` as a type parameter
 12 │ constant nothing = ($Item: type, text: string): $Item | null => null;
    ╰╴                    ++++++++++++
 
-error[E0417]: `emptyList` takes a type here, not a value
-   ╭▸ src/index.sk8:17:39
+error[E0420]: nothing passed to `throughBound` says what `$Item` is
+   ╭▸ src/index.sk8:22:55
    │
-17 │     constant valueForType = emptyList('name');
+22 │ constant throughBound = (x: $Held extends Pair<$Item>): $Item | null => x.a;
+   │                                                       ━━━━━━━━━━━━━━ `$Item` appears only in the return type
+   │
+   ╰ note: A type variable in a parameter's type is worked out from the argument; one only in the return type is chosen by the caller, who passes it as a type: `throughBound(User, …)`.
+help: declare `$Item` as a type parameter
+   ╭╴
+22 │ constant throughBound = ($Item: type, x: $Held extends Pair<$Item>): $Item | null => x.a;
+   ╰╴                         ++++++++++++
+
+error[E0417]: `emptyList` takes a type here, not a value
+   ╭▸ src/index.sk8:27:39
+   │
+27 │     constant valueForType = emptyList('name');
    │                                       ━━━━━━ a value of `string` where `$Item` expects a type
    │
    ├ note: `$Item: type` is a type parameter: the call passes a type, such as `User`, `string[]` or `User | null`, and `emptyList` works with values of it.
    ╰ help: pass a type's name; a type bigger than `T[]` or `T | null` needs an alias first, `type UserPage = Page<User>;`
 
 error[E0418]: `User` is a type, not a value
-   ╭▸ src/index.sk8:18:35
+   ╭▸ src/index.sk8:28:35
    │
-18 │     constant typeForValue = greet(User);
+28 │     constant typeForValue = greet(User);
    │                                   ━━━━ a type
    │
    ├ note: `user` of `greet` takes a value; only `$Name: type` parameters take types.
    ╰ help: to make a value of the type, construct one: `User({ … })`
 
 error[E0419]: this call to `decode` is missing the type for `$Row`
-   ╭▸ src/index.sk8:19:24
+   ╭▸ src/index.sk8:29:24
    │
-19 │     constant missing = decode('{}');
+29 │     constant missing = decode('{}');
    │                        ┯━━━━━━┬━━━━
    │                        │      │
    │                        │      the type goes here
@@ -46,99 +58,99 @@ error[E0419]: this call to `decode` is missing the type for `$Row`
    ╰ help: pass the type of value you want before the other arguments, such as `decode(User, …)`
 
 error[E0416]: `Handler` can't be `$Row` in this call to `decode`: it isn't plain data: `Handler.run` is a function, `() => void`
-   ╭▸ src/index.sk8:20:24
+   ╭▸ src/index.sk8:30:24
    │
-20 │     constant notData = decode(Handler, '{}');
+30 │     constant notData = decode(Handler, '{}');
    │                        ━━━━━━━━━━━━━━━━━━━━━ `$Row` is `Handler` here
    │
    ├ note: `decode` declares `$Row extends Data`, so it works on any type that has what the constraint lists, and only on those.
    ╰ help: use a type of plain data (no functions or handles in any field), such as a row type with just the fields `Handler` stores
 
 error[E0421]: `decode` takes a type, so it can only be called directly
-   ╭▸ src/index.sk8:21:24
+   ╭▸ src/index.sk8:31:24
    │
-21 │     constant asValue = decode;
+31 │     constant asValue = decode;
    │                        ━━━━━━ used as a value
    │
    ├ note: A function with `$Name: type` parameters is given its types where it's called; as a value, nothing would say which types it works with.
    ╰ help: wrap the call in a lambda that passes the type: `(query) => decode(User, query)`
 
 error[E0418]: `User` is a type, not a value
-   ╭▸ src/index.sk8:22:21
+   ╭▸ src/index.sk8:32:21
    │
-22 │     constant bare = User;
+32 │     constant bare = User;
    │                     ━━━━ a type
    │
    ├ note: Types are passed as arguments only to a function's `$Name: type` parameters; anywhere else a value is needed.
    ╰ help: to make a value of the type, construct one: `User({ … })`
 
 error[E0418]: `integer` is a type, not a value
-   ╭▸ src/index.sk8:26:24
+   ╭▸ src/index.sk8:36:24
    │
-26 │     constant builtin = integer;
+36 │     constant builtin = integer;
    │                        ━━━━━━━ a type
    │
    ├ note: Types are passed as arguments only to a function's `$Name: type` parameters; anywhere else a value is needed.
    ╰ help: a value of `integer` is written directly, such as `0`
 
 error[E0418]: `integer` is a type, not a value
-   ╭▸ src/index.sk8:31:39
+   ╭▸ src/index.sk8:41:39
    │
-31 │     constant anonymous = decode({ id: integer }, '{}');
+41 │     constant anonymous = decode({ id: integer }, '{}');
    │                                       ━━━━━━━ a type
    │
    ├ note: Types are passed as arguments only to a function's `$Name: type` parameters; anywhere else a value is needed.
    ╰ help: a value of `integer` is written directly, such as `0`
 
 error[E0417]: `decode` takes a type here, not a value
-   ╭▸ src/index.sk8:34:30
+   ╭▸ src/index.sk8:44:30
    │
-34 │     constant valued = decode({ id: 1 }, '{}');
+44 │     constant valued = decode({ id: 1 }, '{}');
    │                              ━━━━━━━━━ a value of `{ id: integer }` where `$Row` expects a type
    │
    ├ note: `$Row: type` is a type parameter: the call passes a type, such as `User`, `string[]` or `User | null`, and `decode` works with values of it.
    ╰ help: pass a type's name; a type bigger than `T[]` or `T | null` needs an alias first, `type UserPage = Page<User>;`
 
 error[E0416]: `Headers` can't be `$Row` in this call to `decode`: it isn't plain data: a handle, `Headers`: the runtime makes its values, so there are no fields to write
-   ╭▸ src/index.sk8:40:23
+   ╭▸ src/index.sk8:50:23
    │
-40 │     constant handle = decode(Headers, '{}');
+50 │     constant handle = decode(Headers, '{}');
    │                       ━━━━━━━━━━━━━━━━━━━━━ `$Row` is `Headers` here
    │
    ├ note: `decode` declares `$Row extends Data`, so it works on any type that has what the constraint lists, and only on those.
    ╰ help: use a type of plain data (no functions or handles in any field), such as a row type with just the fields `Headers` stores
 
 error[E0416]: `Envelope` can't be `$Row` in this call to `decode`: it isn't plain data: `Envelope.headers` is a handle, `Headers`: the runtime makes its values, so there are no fields to write
-   ╭▸ src/index.sk8:41:25
+   ╭▸ src/index.sk8:51:25
    │
-41 │     constant inAField = decode(Envelope, '{}');
+51 │     constant inAField = decode(Envelope, '{}');
    │                         ━━━━━━━━━━━━━━━━━━━━━━ `$Row` is `Envelope` here
    │
    ├ note: `decode` declares `$Row extends Data`, so it works on any type that has what the constraint lists, and only on those.
    ╰ help: use a type of plain data (no functions or handles in any field), such as a row type with just the fields `Envelope` stores
 
 error[E0416]: `Headers[]` can't be `$Row` in this call to `decode`: it isn't plain data: `[]` is a handle, `Headers`: the runtime makes its values, so there are no fields to write
-   ╭▸ src/index.sk8:42:26
+   ╭▸ src/index.sk8:52:26
    │
-42 │     constant inAnArray = decode(Headers[], '{}');
+52 │     constant inAnArray = decode(Headers[], '{}');
    │                          ━━━━━━━━━━━━━━━━━━━━━━━ `$Row` is `Headers[]` here
    │
    ├ note: `decode` declares `$Row extends Data`, so it works on any type that has what the constraint lists, and only on those.
    ╰ help: use a type of plain data (no functions or handles in any field), such as a row type with just the fields `Headers[]` stores
 
 error[E0416]: `integer` can't be `$Any` in this call to `anything`: it doesn't fit `Nothing`
-   ╭▸ src/index.sk8:56:43
+   ╭▸ src/index.sk8:66:43
    │
-56 │ export constant markers = (): string => `{anything(42)}{anything('text')}`;
+66 │ export constant markers = (): string => `{anything(42)}{anything('text')}`;
    │                                           ━━━━━━━━━━━━ `$Any` is `integer` here
    │
    ├ note: `anything` declares `$Any extends Nothing`, so it works on any type that has what the constraint lists, and only on those.
    ╰ help: pass values of a type that fits `Nothing`, or give `integer` what it lacks (hooks go in the type's own file)
 
 error[E0416]: `string` can't be `$Any` in this call to `anything`: it doesn't fit `Nothing`
-   ╭▸ src/index.sk8:56:57
+   ╭▸ src/index.sk8:66:57
    │
-56 │ export constant markers = (): string => `{anything(42)}{anything('text')}`;
+66 │ export constant markers = (): string => `{anything(42)}{anything('text')}`;
    │                                                         ━━━━━━━━━━━━━━━━ `$Any` is `string` here
    │
    ├ note: `anything` declares `$Any extends Nothing`, so it works on any type that has what the constraint lists, and only on those.
