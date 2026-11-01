@@ -1657,7 +1657,13 @@ pub(crate) fn unsatisfied(
     Diagnostic::error("E0416", format!("`{actual}` can't be `{var}` in this call to `{function}`: it {problem}"))
         .primary(span(file, at), format!("`{var}` is `{actual}` here"))
         .note(format!("`{function}` declares `{var} extends {constraint}`, so it works on any type that has what the constraint lists, and only on those."))
-        .help(if constraint == "Data" {
+        // A handle has no fields to mirror, so the row-type advice would
+        // send the reader looking for some. Only the whole type being a
+        // handle gets this; a *field* holding one is a record that can be
+        // written without it, which the row-type advice does cover.
+        .help(if problem.starts_with("isn't plain data: a handle") {
+            format!("read the values you want written out of the `{actual}` and pass those: a handle holds nothing to write")
+        } else if constraint == "Data" {
             format!("use a type of plain data (no functions or handles in any field), such as a row type with just the fields `{actual}` stores")
         } else {
             format!("pass values of a type that fits `{constraint}`, or give `{actual}` what it lacks (hooks go in the type's own file)")

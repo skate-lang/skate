@@ -793,8 +793,44 @@ impl Checker<'_> {
             .collect();
         names.sort();
         names.dedup();
-        names.retain(|name| self.find_self_function(receiver, name).is_some());
-        names
+        let mut known = Vec::new();
+        for name in names {
+            if let Some(found) = self.find_self_function(receiver, &name)
+                && self.self_constraints_met(found, receiver)
+            {
+                known.push(name);
+            }
+        }
+        known
+    }
+
+    /// Whether a generic `self` function's constraints are met by a
+    /// value of type `receiver`.
+    ///
+    /// `find_self_function` matches a `self` function on a built-in or
+    /// structural type *by type*, which binds its variables to the
+    /// receiver -- so `self: $M extends Message` binds `$M` to whatever
+    /// asked, and fitting is then trivially true. The call applies the
+    /// constraint (E0416) and is refused correctly; a list of what a
+    /// value *has* must apply it too, or it advertises `setHeader` on an
+    /// integer and sends the reader to an error.
+    fn self_constraints_met(&mut self, candidate: DefId, receiver: TypeId) -> bool {
+        if self.sig.functions[&candidate].vars.is_empty() {
+            return true;
+        }
+        let Some(param) = self.self_param(candidate) else {
+            return true;
+        };
+        let actual = self.sig.types.widen(receiver);
+        let mut bound = HashMap::new();
+        self.bind(param, actual, &mut bound);
+        let bindings: Vec<(TypeParamId, TypeId)> = bound.into_iter().collect();
+        for (var, got) in bindings {
+            if self.unsatisfied(var, got).is_some() {
+                return false;
+            }
+        }
+        true
     }
 
     /// `base.name(args)` or `Type.name(args)`.

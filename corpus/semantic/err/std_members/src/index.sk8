@@ -3,6 +3,7 @@
 // without `()` and a function with it, and a property can't be assigned.
 // A type the runtime implements can't be built.
 
+import @skate.http [Response];
 import @skate.sql [Database];
 
 constant fake = Database({});
@@ -26,3 +27,12 @@ constant habits = (prices: Map<string, integer>, name: string): void => {
     constant letters = name.len;
     constant loud = name.toUpper();
 };
+
+// A generic `self` function is listed for the types that satisfy its
+// constraint and for no others. `setHeader` and its pair declare
+// `self: $M extends Message`, so a `Response` has them -- while the lists
+// above, for `string`, an array and a `Map`, must not name them: matching
+// a `self` function by type binds the variable to whatever asked, so
+// every type used to be told it had all three, and the help ("use a
+// member that exists") walked the reader into E0416.
+constant onAMessage = (sent: Response): integer => sent.nope();
