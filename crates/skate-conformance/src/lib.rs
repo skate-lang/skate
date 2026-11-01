@@ -301,7 +301,17 @@ pub fn bytecode(case: &Case, program: &Program, analysis: &Analysis) -> String {
 /// Stage 4: `main`'s result, rendered. Runs on a worker's stack, since a
 /// native calling back into Skate nests the interpreter loop.
 pub fn run(case: &Case) -> Result<String, String> {
-    let config = case.config.clone();
+    run_project(&case.config)
+}
+
+/// Stage 4 for a project that isn't a corpus case: the generated cells
+/// of the check-vs-run sweep, which exist for one run and are gone.
+///
+/// A big stack because the VM recurses on the program's own calls, and
+/// its own thread because a trap here must not take the test process
+/// with it -- the sweep's whole job is to meet traps and report them.
+pub fn run_project(config: &Path) -> Result<String, String> {
+    let config = config.to_path_buf();
     std::thread::Builder::new()
         .stack_size(16 * 1024 * 1024)
         .spawn(move || {
