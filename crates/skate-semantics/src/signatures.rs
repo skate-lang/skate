@@ -434,10 +434,11 @@ impl Signatures {
                     return self.types.error;
                 }
                 let id = self.types.add_param(&text);
-                vars.names.insert(text, id);
+                vars.names.insert(text.clone(), id);
                 // `$Number extends { @add }` on first use.
-                if let Some(bound) = node.children().find(|c| c.kind().is_type()) {
-                    let bound = self.lower(analysis, file, &bound, vars);
+                if let Some(written) = node.children().find(|c| c.kind().is_type()) {
+                    let bound = self.lower(analysis, file, &written, vars);
+                    let bound = self.usable_bound(analysis, file, &written, &text, bound);
                     self.types.bounds.insert(id, bound);
                 }
                 self.types.intern(TypeKind::Param(id))
@@ -445,6 +446,37 @@ impl Signatures {
             // `$Row: type` parameters are a later stage's.
             _ => self.types.error,
         }
+    }
+
+    /// A constraint, refused (E0425) when it mentions a type variable.
+    ///
+    /// A constraint is checked as written and never substituted, so a
+    /// variable inside one is never worked out: `$T extends Pair<$Item>`
+    /// accepts nothing, because every argument is compared against
+    /// `Pair<$Item>` with `$Item` still a variable. The bound becomes an
+    /// error type so one diagnostic stands in for the cascade.
+    fn usable_bound(
+        &mut self,
+        analysis: &mut Analysis,
+        file: FileId,
+        written: &SyntaxNode,
+        var: &str,
+        bound: TypeId,
+    ) -> TypeId {
+        let Some(inner) = self.types.param_inside(bound) else {
+            return bound;
+        };
+        let (constraint, inner) = (self.types.display(bound), self.types.display(inner));
+        analysis
+            .diagnostics
+            .push(crate::check_errors::constraint_mentions_variable(
+                file,
+                trimmed_range(written),
+                var,
+                &constraint,
+                &inner,
+            ));
+        self.types.error
     }
 
     /// The parameters of a function type or lambda, as written.
@@ -479,8 +511,9 @@ impl Signatures {
                                 id
                             }
                         };
-                        if let Some(bound) = meta.children().find(|c| c.kind().is_type()) {
-                            let bound = self.lower(analysis, file, &bound, vars);
+                        if let Some(written) = meta.children().find(|c| c.kind().is_type()) {
+                            let bound = self.lower(analysis, file, &written, vars);
+                            let bound = self.usable_bound(analysis, file, &written, &name, bound);
                             self.types.bounds.insert(id, bound);
                         }
                         self.types.intern(TypeKind::TypeArg(id))

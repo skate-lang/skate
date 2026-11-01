@@ -1670,6 +1670,39 @@ pub(crate) fn unsatisfied(
         })
 }
 
+/// E0425: a constraint that mentions a type variable.
+pub(crate) fn constraint_mentions_variable(
+    file: FileId,
+    at: Range<usize>,
+    var: &str,
+    constraint: &str,
+    inner: &str,
+) -> Diagnostic {
+    Diagnostic::error(
+        "E0425",
+        format!("`{var}`'s constraint can't mention `{inner}`"),
+    )
+    // The constraint may *be* the variable (`$V extends $W`), where
+    // "`$W` holds `$W`" and "put a type in place of `$W`" read as
+    // nonsense.
+    .primary(
+        span(file, at),
+        if constraint == inner {
+            String::from("a type variable, not a type")
+        } else {
+            format!("`{constraint}` holds `{inner}`")
+        },
+    )
+    .note("A constraint is checked as written and never substituted, so a variable inside one is never worked out: no argument could satisfy it, and the function could not be called at all.")
+    .help(if constraint == inner {
+        format!("name a type to constrain `{var}` by, or leave it unconstrained")
+    } else {
+        format!(
+            "name the type the constraint wants (`{constraint}` with a type in place of `{inner}`), or take `{inner}` as a type parameter and use it in a parameter's type"
+        )
+    })
+}
+
 /// E0417: a value where a type argument goes.
 pub(crate) fn value_for_type(
     file: FileId,

@@ -395,6 +395,31 @@ impl Types {
 
     /// Whether the type is or contains `Error`: mismatches involving it
     /// aren't reported.
+    /// The type variable inside `ty`, if any: what stops a constraint
+    /// from being usable, since a constraint is never substituted.
+    pub fn param_inside(&self, ty: TypeId) -> Option<TypeId> {
+        match self.kind(ty) {
+            TypeKind::Param(_) | TypeKind::TypeArg(_) => Some(ty),
+            TypeKind::Text(inner)
+            | TypeKind::Html(inner)
+            | TypeKind::Sql(inner)
+            | TypeKind::Array(inner)
+            | TypeKind::Set(inner)
+            | TypeKind::Iterator(inner) => self.param_inside(*inner),
+            TypeKind::Map(key, value) | TypeKind::Result(key, value) => self
+                .param_inside(*key)
+                .or_else(|| self.param_inside(*value)),
+            TypeKind::Union(items) | TypeKind::Named(_, items) => {
+                items.iter().find_map(|&item| self.param_inside(item))
+            }
+            TypeKind::Record(fields) => fields.iter().find_map(|f| self.param_inside(f.ty)),
+            TypeKind::Function(function) => self
+                .param_inside(function.ret)
+                .or_else(|| function.params.iter().find_map(|p| self.param_inside(p.ty))),
+            _ => None,
+        }
+    }
+
     pub fn involves_error(&self, ty: TypeId) -> bool {
         match self.kind(ty) {
             TypeKind::Error => true,

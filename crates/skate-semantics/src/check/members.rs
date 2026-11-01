@@ -151,6 +151,19 @@ impl Checker<'_> {
         fields_only: bool,
     ) {
         let file = self.file();
+        // A type variable whose constraint was refused (E0425) has no
+        // members, and saying so is a cascade from the one mistake: the
+        // body was written against the constraint the author meant.
+        if let TypeKind::Param(param) | TypeKind::TypeArg(param) = *self.sig.types.kind(receiver)
+            && self
+                .sig
+                .types
+                .bounds
+                .get(&param)
+                .is_some_and(|&bound| self.sig.types.involves_error(bound))
+        {
+            return;
+        }
         let fields = self.sig.types.fields(receiver);
         let built_in = fields.is_none();
         let mut known: Vec<String> = fields

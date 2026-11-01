@@ -144,6 +144,19 @@ impl Checker<'_> {
         let TypeKind::Function(function) = self.sig.types.kind(signature.ty).clone() else {
             return;
         };
+        // A signature with a refused constraint (E0425) gets one message,
+        // not two: a variable mentioned only inside that constraint would
+        // also look undetermined, and E0420's advice (pass it as a type)
+        // does not make such a signature callable.
+        if signature.vars.iter().any(|var| {
+            self.sig
+                .types
+                .bounds
+                .get(var)
+                .is_some_and(|&bound| self.sig.types.involves_error(bound))
+        }) {
+            return;
+        }
         for &var in &signature.vars {
             let declared = function
                 .params

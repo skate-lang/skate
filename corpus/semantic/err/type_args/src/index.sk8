@@ -11,15 +11,20 @@ constant emptyList = ($Item: type): $Item[] => [];
 // Only the return type mentions `$Item`.
 constant nothing = (text: string): $Item | null => null;
 
-// Nor does a *constraint* that mentions it determine it. This used to be
-// accepted, alone among its shapes -- the same thing written one array,
-// one field or one `| null` deep was refused -- and the acceptance was
-// hollow: nothing unifies `$Item`, so every call was refused with E0416
-// ("`Pair<integer>` doesn't fit `Pair<$Item>`") and the declaration could
-// not be used at all. Determining one variable from another's constraint
-// is Go's constraint type inference, and a feature of its own.
+// A constraint that mentions a type variable is refused where it is
+// written, because a constraint is never substituted: `$Item` stays a
+// variable, nothing fits it, and the declaration used to compile and
+// then refuse every call with E0416 ("`Pair<integer>` doesn't fit
+// `Pair<$Item>`") -- even when the type was passed explicitly, which is
+// what E0420's help advises. Determining one variable from another's
+// constraint is Go's constraint type inference, and a feature of its own.
+// The shape is refused the same way wherever the variable sits, and a
+// constraint that is *itself* a variable has no meaning either.
 type Pair<$A> = { a: $A };
 constant throughBound = (x: $Held extends Pair<$Item>): $Item | null => x.a;
+constant oneDeep = (xs: ($Each extends Pair<$Item>)[]): integer => 0;
+constant asATypeArg = ($Row: type extends Pair<$Item>, text: string): integer => 0;
+constant bareVariable = (x: $Some extends $Other): integer => 0;
 
 constant greet = (user: User): string => user.name;
 
