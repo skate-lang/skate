@@ -1480,7 +1480,13 @@ pub(crate) fn not_comparable(
     whole: &str,
     part: &str,
 ) -> Diagnostic {
-    let why = if part.starts_with("Iterator") {
+    // A type variable reaches here only when it has no constraint: a
+    // bound one is as comparable as its bound, so the part named would be
+    // the bound's own function or `Iterator`.
+    let variable = part.starts_with('$');
+    let why = if variable {
+        "an unconstrained type variable stands for any type, functions and iterators among them, so there is nothing it can promise to compare"
+    } else if part.starts_with("Iterator") {
         "iterators can't be compared: an iterator is read once, so comparing two would use them up"
     } else {
         "functions can't be compared: whether two do the same thing isn't something a program can tell"
@@ -1498,7 +1504,9 @@ pub(crate) fn not_comparable(
     .note(format!(
         "`==` and `!=` compare values part by part, and {why}."
     ))
-    .help(if whole != part {
+    .help(if variable {
+        "constrain the variable, such as `$Item extends Data` for plain data, or compare a part of it you can name"
+    } else if whole != part {
         "compare the parts that can be compared, such as an `id` field"
     } else if part.starts_with("Iterator") {
         "go through the items with a `for` loop and compare them one by one"
@@ -2226,10 +2234,22 @@ pub(crate) fn search_incomparable(
     } else {
         format!(" (they hold `{part}`)")
     };
+    // An unconstrained type variable, as in E0328: it isn't a function,
+    // it's a name that could stand for one.
+    let variable = part.starts_with('$');
+    let why = if variable {
+        "an unconstrained type variable stands for any type, functions and iterators among them"
+    } else {
+        "functions and iterators can't"
+    };
     Diagnostic::error("E0340", format!("`{function}` can't compare the items of `{array}`"))
         .primary(span(file, at), format!("`{item}` can't be compared"))
-        .note(format!("`{function}` looks for an item equal to the one given, with `==`, and `{item}`{inside} can't be compared: functions and iterators can't."))
-        .help("look for the item with a test instead: `items.findIndex((item) => item.id == wanted.id)`")
+        .note(format!("`{function}` looks for an item equal to the one given, with `==`, and `{item}`{inside} can't be compared: {why}."))
+        .help(if variable {
+            "constrain the variable, such as `$Item extends Data` for plain data"
+        } else {
+            "look for the item with a test instead: `items.findIndex((item) => item.id == wanted.id)`"
+        })
 }
 
 /// E0662: a value in a SQL hole that can't be bound.

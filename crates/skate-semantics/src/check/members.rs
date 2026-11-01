@@ -954,7 +954,7 @@ impl Checker<'_> {
         // Searching for a value compares items with `==`.
         if matches!(name.as_str(), "has" | "indexOf" | "lastIndexOf")
             && let TypeKind::Array(item) = *self.sig.types.kind(receiver_ty)
-            && let Some(part) = self.sig.types.incomparable_part(item)
+            && let Some(part) = self.sig.types.incomparable_value(item)
         {
             self.check_args_loosely(args);
             let (array, item, part) = (

@@ -30,6 +30,18 @@ fn f135 equality(a%0: Point, b%1: Point, name%2: string, other%3: string): strin
     return add(add(add(add(add(add(to_text(equal(a%0, b%1)), "/"), to_text(not_equal(a%0, b%1))), "/"), to_text(equal(a%0.x#0, b%1.x#0))), "/"), to_text(not_equal(name%2, other%3)))
 }
 
-fn f136 main(): { decimals: string, equality: string, floats: string, integers: string, negated: string, strings: string, widths: string } {
-    return record { call f131(10.50: decimal, 0.25: decimal), call f135(Point { 1: integer, 2: integer }, Point { 1: integer, 3: integer }, "apple", "banana"), call f130(7.5: float, 2.0: float), call f129(2: integer, 9: integer), call f134(false), call f133("apple", "banana"), call f132(200: u8, 7: u8) }
+fn f136 sameData(a%0: $Plain, b%1: $Plain): boolean {
+    return equal(a%0, b%1)
+}
+
+fn f137 sameOrdered(a%0: $Ord, b%1: $Ord): boolean {
+    return equal(a%0, b%1)
+}
+
+fn f138 generic(): string {
+    return add(add(add(add(to_text(call f136(1: integer, 1: integer)), "/"), to_text(call f136("a", "b"))), "/"), to_text(call f137("x", "x")))
+}
+
+fn f139 main(): { decimals: string, equality: string, floats: string, generic: string, integers: string, negated: string, strings: string, widths: string } {
+    return record { call f131(10.50: decimal, 0.25: decimal), call f135(Point { 1: integer, 2: integer }, Point { 1: integer, 3: integer }, "apple", "banana"), call f130(7.5: float, 2.0: float), call f138(), call f129(2: integer, 9: integer), call f134(false), call f133("apple", "banana"), call f132(200: u8, 7: u8) }
 }

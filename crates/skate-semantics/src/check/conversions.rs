@@ -436,7 +436,7 @@ impl Checker<'_> {
             return self.error_expr(node);
         };
         let item = self.sig.types.widen(iteration.item());
-        if let Some(part) = self.sig.types.incomparable_part(item) {
+        if let Some(part) = self.sig.types.incomparable_value(item) {
             let (shown, part) = (self.sig.types.display(item), self.sig.types.display(part));
             self.analysis.diagnostics.push(errors::not_comparable(
                 file,

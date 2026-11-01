@@ -290,6 +290,42 @@ error[E0600]: `Rate` can't be shown in a template
    ├ note: A template hole shows text, numbers, `boolean`s, `null` (as nothing), and record types with a `@toString` hook.
    ╰ help: put one of its fields in the hole, or declare `export constant @toString = (self: Rate): string => …;` in `Rate`'s file
 
+error[E0328]: values of `$Any` can't be compared with `==`
+   ╭▸ src/index.sk8:82:56
+   │
+82 │ constant sameAnything = (a: $Any, b: $Any): boolean => a == b;
+   │                                                        ━━━━━━ can't be compared
+   │
+   ├ note: `==` and `!=` compare values part by part, and an unconstrained type variable stands for any type, functions and iterators among them, so there is nothing it can promise to compare.
+   ╰ help: constrain the variable, such as `$Item extends Data` for plain data, or compare a part of it you can name
+
+error[E0328]: values of `$Each` can't be compared with `==`
+   ╭▸ src/index.sk8:83:62
+   │
+83 │ constant setOfAnything = (items: $Each[]): Set<$Each> => Set(items);
+   │                                                              ━━━━━ can't be compared
+   │
+   ├ note: `==` and `!=` compare values part by part, and an unconstrained type variable stands for any type, functions and iterators among them, so there is nothing it can promise to compare.
+   ╰ help: constrain the variable, such as `$Item extends Data` for plain data, or compare a part of it you can name
+
+error[E0340]: `has` can't compare the items of `$Item[]`
+   ╭▸ src/index.sk8:84:68
+   │
+84 │ constant holdsAnything = (items: $Item[], item: $Item): boolean => items.has(item);
+   │                                                                    ━━━━━━━━━━━━━━━ `$Item` can't be compared
+   │
+   ├ note: `has` looks for an item equal to the one given, with `==`, and `$Item` can't be compared: an unconstrained type variable stands for any type, functions and iterators among them.
+   ╰ help: constrain the variable, such as `$Item extends Data` for plain data
+
+error[E0328]: values of `$Holds` can't be compared with `==`
+   ╭▸ src/index.sk8:90:71
+   │
+90 │ constant sameBoxed = (a: $Holds extends Boxed, b: $Holds): boolean => a == b;
+   │                                                                       ━━━━━━ holds `(x: integer) => integer`, which can't be compared
+   │
+   ├ note: `==` and `!=` compare values part by part, and functions can't be compared: whether two do the same thing isn't something a program can tell.
+   ╰ help: compare the parts that can be compared, such as an `id` field
+
 notice[N0200]: `lib.elsewhere` isn't used: nothing imports it from the entrypoint
   ╭▸ src/lib/elsewhere.sk8:1:1
   │

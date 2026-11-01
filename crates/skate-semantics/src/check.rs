@@ -2430,8 +2430,8 @@ impl Checker<'_> {
                     types.fits(wl, wr) || types.fits(wr, wl)
                 };
                 let incomparable = types
-                    .incomparable_part(lt)
-                    .or_else(|| types.incomparable_part(rt));
+                    .incomparable_value(lt)
+                    .or_else(|| types.incomparable_value(rt));
                 // Two sets of literals with none in common (`role ==
                 // 'admn'` for `'admin' | 'member'`): related once widened
                 // to `string`, but never equal.

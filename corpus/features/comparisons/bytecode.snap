@@ -153,39 +153,75 @@ fn f135 equality (src/index.sk8) params=4 captures=0 frame=23
    18  ConcatStr r4, r5, r21                ; 34:14
    19  Return r4
 
-fn f136 main (src/index.sk8) params=0 captures=0 frame=27
-    0  LoadConst r8, 10.50d                 ; 47:24
-    1  LoadConst r9, 0.25d                  ; 47:31
-    2  Call r8, f131 decimals               ; 47:15
-    3  Move r1, r8
-    4  LoadInt r14, 1                       ; 51:35
-    5  LoadInt r15, 2                       ; 51:41
-    6  MakeRecord r10, Point, r14           ; 51:30
-    7  LoadInt r16, 1                       ; 51:58
-    8  LoadInt r17, 3                       ; 51:64
-    9  MakeRecord r11, Point, r16           ; 51:53
-   10  LoadConst r12, "apple"               ; 51:70
-   11  LoadConst r13, "banana"              ; 51:79
-   12  Call r10, f135 equality              ; 51:15
-   13  Move r2, r10
-   14  LoadConst r18, 7.5                   ; 46:20
-   15  LoadConst r19, 2.0                   ; 46:25
-   16  Call r18, f130 floats                ; 46:13
-   17  Move r3, r18
-   18  LoadInt r20, 2                       ; 45:24
-   19  LoadInt r21, 9                       ; 45:27
-   20  Call r20, f129 integers              ; 45:15
-   21  Move r4, r20
-   22  LoadBool r22, false                  ; 50:22
-   23  Call r22, f134 negated               ; 50:14
-   24  Move r5, r22
-   25  LoadConst r23, "apple"               ; 49:22
-   26  LoadConst r24, "banana"              ; 49:31
-   27  Call r23, f133 strings               ; 49:14
-   28  Move r6, r23
-   29  LoadInt r25, 200                     ; 48:20
-   30  LoadInt r26, 7                       ; 48:25
-   31  Call r25, f132 widths                ; 48:13
-   32  Move r7, r25
-   33  MakeRecord r0, { decimals: string, equality: string, floats: string, integers: string, negated: string, strings: string, widths: string }, r1 ; 44:7
-   34  Return r0
+fn f136 sameData (src/index.sk8) params=2 captures=0 frame=3
+    ; r0=a r1=b
+    0  Eq r2, r0, r1                        ; 40:69
+    1  Return r2
+
+fn f137 sameOrdered (src/index.sk8) params=2 captures=0 frame=3
+    ; r0=a r1=b
+    0  Eq r2, r0, r1                        ; 41:76
+    1  Return r2
+
+fn f138 generic (src/index.sk8) params=0 captures=0 frame=18
+    0  LoadInt r6, 1                        ; 43:45
+    1  LoadInt r7, 1                        ; 43:48
+    2  Call r6, f136 sameData               ; 43:36
+    3  Move r5, r6
+    4  ToText r4, r5, s64
+    5  LoadConst r8, "/"                    ; 43:34
+    6  ConcatStr r3, r4, r8
+    7  LoadConst r11, "a"                   ; 43:62
+    8  LoadConst r12, "b"                   ; 43:67
+    9  Call r11, f136 sameData              ; 43:53
+   10  Move r10, r11
+   11  ToText r9, r10, s64
+   12  ConcatStr r2, r3, r9                 ; 43:34
+   13  LoadConst r13, "/"
+   14  ConcatStr r1, r2, r13
+   15  LoadConst r16, "x"                   ; 43:86
+   16  LoadConst r17, "x"                   ; 43:91
+   17  Call r16, f137 sameOrdered           ; 43:74
+   18  Move r15, r16
+   19  ToText r14, r15, s64
+   20  ConcatStr r0, r1, r14                ; 43:34
+   21  Return r0
+
+fn f139 main (src/index.sk8) params=0 captures=0 frame=29
+    0  LoadConst r9, 10.50d                 ; 57:24
+    1  LoadConst r10, 0.25d                 ; 57:31
+    2  Call r9, f131 decimals               ; 57:15
+    3  Move r1, r9
+    4  LoadInt r15, 1                       ; 61:35
+    5  LoadInt r16, 2                       ; 61:41
+    6  MakeRecord r11, Point, r15           ; 61:30
+    7  LoadInt r17, 1                       ; 61:58
+    8  LoadInt r18, 3                       ; 61:64
+    9  MakeRecord r12, Point, r17           ; 61:53
+   10  LoadConst r13, "apple"               ; 61:70
+   11  LoadConst r14, "banana"              ; 61:79
+   12  Call r11, f135 equality              ; 61:15
+   13  Move r2, r11
+   14  LoadConst r19, 7.5                   ; 56:20
+   15  LoadConst r20, 2.0                   ; 56:25
+   16  Call r19, f130 floats                ; 56:13
+   17  Move r3, r19
+   18  Call r21, f138 generic               ; 62:14
+   19  Move r4, r21
+   20  LoadInt r22, 2                       ; 55:24
+   21  LoadInt r23, 9                       ; 55:27
+   22  Call r22, f129 integers              ; 55:15
+   23  Move r5, r22
+   24  LoadBool r24, false                  ; 60:22
+   25  Call r24, f134 negated               ; 60:14
+   26  Move r6, r24
+   27  LoadConst r25, "apple"               ; 59:22
+   28  LoadConst r26, "banana"              ; 59:31
+   29  Call r25, f133 strings               ; 59:14
+   30  Move r7, r25
+   31  LoadInt r27, 200                     ; 58:20
+   32  LoadInt r28, 7                       ; 58:25
+   33  Call r27, f132 widths                ; 58:13
+   34  Move r8, r27
+   35  MakeRecord r0, { decimals: string, equality: string, floats: string, generic: string, integers: string, negated: string, strings: string, widths: string }, r1 ; 54:7
+   36  Return r0

@@ -71,3 +71,20 @@ constant constrained = (rate: Rate): void => {
 };
 
 constant shown = (rate: Rate): string => `rate: {rate}`;
+
+// Comparability laundered through an unconstrained type variable. Each of
+// these used to check clean: `==` then compared closures by reference
+// identity, answering `true` for one closure and `false` for two that do
+// the same thing, which is the very thing E0328 says a program can't
+// tell. A `Set` built this way silently kept both. The direct forms are
+// above (`comparing`, `handlers`); the direct `has` case is in
+// `corpus/semantic/err/habits`.
+constant sameAnything = (a: $Any, b: $Any): boolean => a == b;
+constant setOfAnything = (items: $Each[]): Set<$Each> => Set(items);
+constant holdsAnything = (items: $Item[], item: $Item): boolean => items.has(item);
+
+// A variable whose bound is itself incomparable is refused through the
+// bound, not for being a variable. (A `self` function requirement is not
+// a stored field, so a bound that only declares one stays comparable.)
+type Boxed = { run: (x: integer) => integer };
+constant sameBoxed = (a: $Holds extends Boxed, b: $Holds): boolean => a == b;

@@ -423,7 +423,18 @@ impl Types {
     /// function or an `Iterator`, anywhere inside. Comparability is an
     /// automatic property; there's nothing to declare.
     pub fn incomparable_part(&mut self, ty: TypeId) -> Option<TypeId> {
-        self.incomparable(ty, &mut Vec::new())
+        self.incomparable(ty, &mut Vec::new(), false)
+    }
+
+    /// As `incomparable_part`, for a comparison the program actually
+    /// makes. An **unconstrained type variable** has nothing to compare
+    /// on, so a body that compares two of them is refused -- while a
+    /// declaration that merely names `Set<$Item>` is not, because it
+    /// decides nothing: the instance's own type is checked where it is
+    /// made. `@skate.set`'s own signatures are the reason the two have to
+    /// be told apart.
+    pub fn incomparable_value(&mut self, ty: TypeId) -> Option<TypeId> {
+        self.incomparable(ty, &mut Vec::new(), true)
     }
 
     /// `'less' | 'equal' | 'greater'`: the built-in `Ordering`, what
@@ -452,18 +463,25 @@ impl Types {
         }
     }
 
-    fn incomparable(&mut self, ty: TypeId, seen: &mut Vec<TypeDeclId>) -> Option<TypeId> {
+    fn incomparable(
+        &mut self,
+        ty: TypeId,
+        seen: &mut Vec<TypeDeclId>,
+        in_value: bool,
+    ) -> Option<TypeId> {
         match self.kind(ty).clone() {
             TypeKind::Function(_) | TypeKind::Iterator(_) => Some(ty),
             TypeKind::Text(inner)
             | TypeKind::Html(inner)
             | TypeKind::Sql(inner)
             | TypeKind::Array(inner)
-            | TypeKind::Set(inner) => self.incomparable(inner, seen),
+            | TypeKind::Set(inner) => self.incomparable(inner, seen, in_value),
             TypeKind::Map(key, value) | TypeKind::Result(key, value) => self
-                .incomparable(key, seen)
-                .or_else(|| self.incomparable(value, seen)),
-            TypeKind::Union(items) => items.iter().find_map(|&item| self.incomparable(item, seen)),
+                .incomparable(key, seen, in_value)
+                .or_else(|| self.incomparable(value, seen, in_value)),
+            TypeKind::Union(items) => items
+                .iter()
+                .find_map(|&item| self.incomparable(item, seen, in_value)),
             TypeKind::Record(_) | TypeKind::Named(..) => {
                 if let TypeKind::Named(decl, _) = *self.kind(ty) {
                     // A recursive type is as comparable as its other parts.
@@ -473,8 +491,20 @@ impl Types {
                     seen.push(decl);
                 }
                 let fields = self.fields(ty).unwrap_or_default();
-                fields.iter().find_map(|f| self.incomparable(f.ty, seen))
+                fields
+                    .iter()
+                    .find_map(|f| self.incomparable(f.ty, seen, in_value))
             }
+            // A type variable is as comparable as what it stands for. An
+            // unconstrained one stands for any type, functions and
+            // iterators included, so a comparison on its values has
+            // nothing to work with: without this, one generic function
+            // laundered the refusal away and closures were compared by
+            // reference identity.
+            TypeKind::Param(param) => match self.bounds.get(&param).copied() {
+                Some(bound) => self.incomparable(bound, seen, in_value),
+                None => in_value.then_some(ty),
+            },
             _ => None,
         }
     }

@@ -1,6 +1,6 @@
 // feature: `<`, `<=`, `>`, `>=` on every ordered type, and `== false` for negation
 // describes: "Operators"
-// expect: { decimals: 'false/false/true/true', equality: 'false/true/true/true', floats: 'false/false/true/true', integers: 'true/true/false/false', negated: 'true/false/true', strings: 'true/true/false/false', widths: 'false/false/true/true' }
+// expect: { decimals: 'false/false/true/true', equality: 'false/true/true/true', floats: 'false/false/true/true', generic: 'true/false/true', integers: 'true/true/false/false', negated: 'true/false/true', strings: 'true/true/false/false', widths: 'false/false/true/true' }
 
 // One function per ordered type: a comparison is a different
 // instruction for each, so each type needs its own.
@@ -33,6 +33,15 @@ constant equality = (
     other: string,
 ): string => `{a == b}/{a != b}/{a.x == b.x}/{name != other}`;
 
+// `==` on values of a type variable needs the variable constrained: an
+// unconstrained one stands for any type, functions included, and there is
+// nothing to compare on those. A constraint says there is. These are the
+// two the refusal's help suggests, so the advice is checked here.
+constant sameData = (a: $Plain extends Data, b: $Plain): boolean => a == b;
+constant sameOrdered = (a: $Ord extends { @compare }, b: $Ord): boolean => a == b;
+
+constant generic = (): string => `{sameData(1, 1)}/{sameData('a', 'b')}/{sameOrdered('x', 'x')}`;
+
 export constant main = (): {
     integers: string,
     floats: string,
@@ -41,6 +50,7 @@ export constant main = (): {
     strings: string,
     negated: string,
     equality: string,
+    generic: string,
 } => ({
     integers: integers(2, 9),
     floats: floats(7.5, 2.0),
@@ -49,4 +59,5 @@ export constant main = (): {
     strings: strings('apple', 'banana'),
     negated: negated(false),
     equality: equality(Point({ x: 1, y: 2 }), Point({ x: 1, y: 3 }), 'apple', 'banana'),
+    generic: generic(),
 });
