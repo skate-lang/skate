@@ -355,3 +355,42 @@ fn moves_can_be_turned_off() {
         a: Reg(0)
     }));
 }
+
+/// A `native` standard-library type is described to the natives as
+/// `TypeDesc::Other`, not as a record.
+///
+/// Its siblings are in `corpus/semantic/err/type_args` (the checker now
+/// refuses a handle where `extends Data` is wanted) and
+/// `corpus/features/special_types` (a record that declares no fields
+/// still encodes as an empty object). This half has to live here: a
+/// handle and a field-less record both disassemble to their bare name,
+/// so no snapshot can tell the two descriptors apart, and after the
+/// checker's refusal no Skate program can reach a decoding native with
+/// one. `TypeDesc::Other` is the descriptor those natives refuse, which
+/// is what keeps a handle from coming back as an empty record if a route
+/// ever reopens.
+#[test]
+fn a_handle_is_described_as_other_not_as_a_record() {
+    use skate_bytecode::TypeDesc;
+
+    let config = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../corpus/semantic/ok/app/skate.toml");
+    let (_, code) = compiled(&config, &Options::default());
+
+    // `Message`'s `headers` field is a `Headers`, which is `native`.
+    let message = code
+        .layouts
+        .iter()
+        .find(|layout| layout.name == "Message")
+        .expect("the http message layout");
+    let headers = message
+        .fields
+        .iter()
+        .position(|f| code.fields[usize::from(f.0)] == "headers")
+        .expect("the `headers` field");
+
+    match &message.field_types[headers] {
+        TypeDesc::Other(name) => assert_eq!(name, "Headers"),
+        other => panic!("a handle described as {other:?}, not `Other`"),
+    }
+}
