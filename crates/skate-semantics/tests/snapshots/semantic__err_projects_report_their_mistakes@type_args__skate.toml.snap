@@ -125,3 +125,21 @@ error[E0416]: `Headers[]` can't be `$Row` in this call to `decode`: it isn't pla
    │
    ├ note: `decode` declares `$Row extends Data`, so it works on any type that has what the constraint lists, and only on those.
    ╰ help: use a type of plain data (no functions or handles in any field), such as a row type with just the fields `Headers[]` stores
+
+error[E0416]: `integer` can't be `$Any` in this call to `anything`: it doesn't fit `Nothing`
+   ╭▸ src/index.sk8:56:43
+   │
+56 │ export constant markers = (): string => `{anything(42)}{anything('text')}`;
+   │                                           ━━━━━━━━━━━━ `$Any` is `integer` here
+   │
+   ├ note: `anything` declares `$Any extends Nothing`, so it works on any type that has what the constraint lists, and only on those.
+   ╰ help: pass values of a type that fits `Nothing`, or give `integer` what it lacks (hooks go in the type's own file)
+
+error[E0416]: `string` can't be `$Any` in this call to `anything`: it doesn't fit `Nothing`
+   ╭▸ src/index.sk8:56:57
+   │
+56 │ export constant markers = (): string => `{anything(42)}{anything('text')}`;
+   │                                                         ━━━━━━━━━━━━━━━━ `$Any` is `string` here
+   │
+   ├ note: `anything` declares `$Any extends Nothing`, so it works on any type that has what the constraint lists, and only on those.
+   ╰ help: pass values of a type that fits `Nothing`, or give `string` what it lacks (hooks go in the type's own file)

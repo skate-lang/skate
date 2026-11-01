@@ -349,9 +349,13 @@ impl Checker<'_> {
             }
             TypeKind::Named(decl, _)
                 if self.sig.types.decl(decl).fields.is_empty()
-                    && self.sig.types.decl(decl).requirements.is_empty() =>
+                    && self.sig.types.decl(decl).requirements.is_empty()
+                    && !self.sig.types.decl(decl).hooks.is_empty() =>
             {
-                // A bundle of hooks only: satisfied structurally.
+                // A bundle of hooks only: satisfied structurally. A named
+                // type with no hooks either is not a bundle, it is an
+                // ordinary type that happens to declare nothing, and
+                // treating it as one made the bound a no-op.
                 true
             }
             _ => self.sig.types.fits(actual, bound),
