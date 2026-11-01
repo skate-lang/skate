@@ -42,7 +42,13 @@
 //! Spans give byte offsets (`start` inclusive, `end` exclusive) and
 //! 1-based line/column positions; columns count Unicode scalar values.
 //! `level` is `error`, `warning` or `notice`; `applicability` is
-//! `mechanical` (safe to apply automatically) or `needsReview`.
+//! `mechanical` (safe to apply automatically), `needsReview` (offer it,
+//! but a person decides) or `hasPlaceholders` (the replacement spells
+//! out `…` where the reader supplies something, so it can't be applied
+//! as it stands -- show it, and don't put it in the file unchanged).
+//! A reader that doesn't know a value should treat it as `needsReview`
+//! rather than `mechanical`: new values will only ever be added here,
+//! and the safe reading of an unknown one is "don't apply it".
 
 use serde::Serialize;
 
@@ -157,6 +163,7 @@ impl<'a> JsonDiagnostic<'a> {
                     applicability: match help.applicability {
                         Applicability::Mechanical => "mechanical",
                         Applicability::NeedsReview => "needsReview",
+                        Applicability::HasPlaceholders => "hasPlaceholders",
                     },
                     edits: help
                         .edits

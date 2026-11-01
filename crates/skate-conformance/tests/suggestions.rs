@@ -21,6 +21,14 @@
 //! 3. the diagnostic it answers is **gone** -- its code is reported
 //!    fewer times than before.
 //!
+//! A suggestion that spells out a placeholder (`(x: …)`) gets the same
+//! three, with the placeholder filled in first: `…` is not a token, so
+//! applying one verbatim could never parse, but filling it and *then*
+//! parsing asserts the rest of the edit is right -- which is what a
+//! reader who fills it in needs. That is what makes
+//! `Applicability::HasPlaceholders` fully covered rather than
+//! span-checked, and the reason for adding it.
+//!
 //! Applying a `NeedsReview` fix here is not a claim that `skate fix`
 //! should apply it: the assertion is that the edit is well formed, not
 //! that it is safe to apply unasked.
@@ -32,14 +40,16 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 
-use skate_diagnostics::{Applicability, Diagnostic, FileId, Level};
+use skate_diagnostics::{Applicability, Diagnostic, FileId, Level, PLACEHOLDER};
 
-/// The character a suggestion uses where the reader has to supply
-/// something: `(a: …)`, `Result<integer, …>`. It is **not** a token --
-/// the lexer has no ellipsis -- so such a suggestion is illustrative,
-/// however concrete its edits look, and asserting that it parses would
-/// be asserting the wrong thing.
-const PLACEHOLDER: char = '…';
+/// What a placeholder is filled with before the result is parsed.
+///
+/// A bare identifier is the one thing that parses everywhere a
+/// placeholder appears -- a type (`(x: …)`, `Result<integer, …>`), a
+/// field value (`{ name: … }`), a match arm's body (`Transfer => …`) --
+/// because an unknown name is a *checker* error, and what is asserted
+/// here is that the text parses.
+const FILLER: &str = "placeholder";
 use skate_semantics::{Analysis, Program, Project, analyze};
 
 /// Every project in the corpora, the ones that are turned down
@@ -208,15 +218,7 @@ fn every_suggested_fix_can_be_applied() {
                     continue;
                 }
                 reached.insert(code.clone());
-                // A suggestion that spells out a hole for the reader is
-                // advice wearing an edit's clothes: its spans are still
-                // checked, but not what they produce.
-                let illustrative = help.applicability == Applicability::NeedsReview
-                    && help
-                        .edits
-                        .iter()
-                        .any(|edit| edit.replacement.contains(PLACEHOLDER));
-                if illustrative {
+                if help.applicability == Applicability::HasPlaceholders {
                     *advisory.entry(code.clone()).or_insert(0usize) += 1;
                 }
                 let at = diagnostic
@@ -232,7 +234,7 @@ fn every_suggested_fix_can_be_applied() {
                     by_file.entry(edit.span.file).or_default().push((
                         edit.span.start,
                         edit.span.end,
-                        edit.replacement.clone(),
+                        edit.replacement.replace(PLACEHOLDER, FILLER),
                     ));
                 }
 
@@ -249,7 +251,7 @@ fn every_suggested_fix_can_be_applied() {
                             let parsed = skate_syntax::parse(&fixed);
                             let errors = parsed.errors();
                             let was = baseline[id];
-                            if errors.len() > was && !illustrative {
+                            if errors.len() > was {
                                 // The added error is the last one: the
                                 // earlier ones were already there.
                                 let first = &errors[was.min(errors.len() - 1)];
@@ -274,7 +276,7 @@ fn every_suggested_fix_can_be_applied() {
                         }
                     }
                 }
-                if broke || illustrative || waived.contains_key(code) {
+                if broke || waived.contains_key(code) {
                     continue;
                 }
 
@@ -321,8 +323,8 @@ fn every_suggested_fix_can_be_applied() {
             .map(|(code, n)| format!("{code} x{n}"))
             .collect();
         println!(
-            "{} suggestion(s) across {} code(s) spell out a hole ({PLACEHOLDER}) and are \
-             checked for well-formed spans only: {}",
+            "{} suggestion(s) across {} code(s) spell out a placeholder ({PLACEHOLDER}), \
+             checked with `{FILLER}` filled in: {}",
             advisory.values().sum::<usize>(),
             advisory.len(),
             shown.join(", ")

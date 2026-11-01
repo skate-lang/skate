@@ -102,7 +102,26 @@ pub enum Applicability {
     /// Changes behaviour or needs a decision: shown, never applied
     /// automatically.
     NeedsReview,
+    /// Spells out a [`PLACEHOLDER`] where the reader has to supply
+    /// something (`(x: …)`, `Result<integer, …>`): shown, and **cannot**
+    /// be applied as it stands, because the placeholder isn't part of
+    /// the language. The edits are still concrete, so the rendered
+    /// suggestion shows where the missing piece goes -- which is the
+    /// whole reason to offer them rather than prose.
+    ///
+    /// Distinct from `NeedsReview` because the two ask different things
+    /// of whoever reads them: a decision, or some typing. A tool can
+    /// offer a `NeedsReview` edit for confirmation; offering one of
+    /// these unchanged would put text in the file that doesn't parse.
+    /// Rust draws the same line with `MaybeIncorrect` against
+    /// `HasPlaceholders`.
+    HasPlaceholders,
 }
+
+/// What a suggestion writes where the reader has to supply something.
+/// It is deliberately not a token: a placeholder has to be replaced, not
+/// compiled.
+pub const PLACEHOLDER: char = '…';
 
 /// Replace the text at `span` with `replacement`. An empty span inserts;
 /// an empty replacement deletes.
@@ -190,15 +209,41 @@ impl Diagnostic {
     }
 
     /// Adds a fix with concrete edits.
+    ///
+    /// A fix whose replacement spells out a [`PLACEHOLDER`] is recorded
+    /// as [`Applicability::HasPlaceholders`] whatever the caller passed,
+    /// because that is a fact about the edit rather than a judgement
+    /// about it: text containing `…` cannot be applied as it stands, and
+    /// no caller can make it so. Deriving it here means a suggestion
+    /// written later can't be mislabelled by someone who hasn't read
+    /// this, which is the kind of staleness worth designing out.
     pub fn suggest(
         mut self,
         message: impl Into<String>,
         edits: impl IntoIterator<Item = Edit>,
         applicability: Applicability,
     ) -> Self {
+        let edits: Vec<Edit> = edits.into_iter().collect();
+        let placeholders = edits
+            .iter()
+            .any(|edit| edit.replacement.contains(PLACEHOLDER));
+        // Passing `Mechanical` for one of these is a mistake worth
+        // learning about: `skate fix` filters on `Mechanical`, so it
+        // would write `…` into someone's file. Derived either way, so a
+        // release build is safe regardless.
+        debug_assert!(
+            !(placeholders && applicability == Applicability::Mechanical),
+            "a suggestion with a `{PLACEHOLDER}` placeholder can't be mechanical: {:?}",
+            edits
+        );
+        let applicability = if placeholders {
+            Applicability::HasPlaceholders
+        } else {
+            applicability
+        };
         self.help.push(Help {
             message: message.into(),
-            edits: edits.into_iter().collect(),
+            edits,
             applicability,
         });
         self

@@ -79,6 +79,9 @@ fn report<'a>(diagnostic: &'a Diagnostic, files: &'a Files) -> Vec<Group<'a>> {
         let title = match help.applicability {
             Applicability::Mechanical => format!("{} (`skate fix` can apply this)", help.message),
             Applicability::NeedsReview => help.message.clone(),
+            Applicability::HasPlaceholders => {
+                format!("{} (fill in each `{}`)", help.message, crate::PLACEHOLDER)
+            }
         };
         let mut suggestion = Group::with_title(Snippets::HELP.secondary_title(title));
         let mut by_file: BTreeMap<FileId, Vec<Patch>> = BTreeMap::new();
