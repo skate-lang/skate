@@ -2,26 +2,26 @@
 source: crates/skate-conformance/tests/features.rs
 description: "how the operators bind: arithmetic, `&&` before `||`, chained `??`, the ternary and prefixes"
 ---
-fn f142 arithmetic(money%0: Money): string {
+fn index.arithmetic(money%0: Money): string {
     return add(add(add(add(to_text(add(2: integer, multiply(3: integer, 4: integer))), "/"), to_text(multiply(add(2: integer, 3: integer), 4: integer))), "/"), to_text(negate(money%0.cents#0)))
 }
 
-fn f143 logic(a%0: boolean, b%1: boolean, c%2: boolean): string {
+fn index.logic(a%0: boolean, b%1: boolean, c%2: boolean): string {
     return add(add(add(add(to_text(or(a%0, and(b%1, c%2))), "/"), to_text(and(or(a%0, b%1), c%2))), "/"), to_text(or(equal(a%0, false), c%2)))
 }
 
-fn f144 chained(first%0: string | null, second%1: string | null): string {
+fn index.chained(first%0: string | null, second%1: string | null): string {
     return or_else(first%0, or_else(second%1, "none"))
 }
 
-fn f145 parenthesised(count%0: integer | null): string {
+fn index.parenthesised(count%0: integer | null): string {
     return add(add(to_text(greater(or_else(count%0, 0: integer), 5: integer)), "/"), to_text(and(greater(or_else(count%0, 0: integer), 5: integer), equal(count%0, null))))
 }
 
-fn f146 ternary(count%0: integer): string {
+fn index.ternary(count%0: integer): string {
     return if(greater(count%0, 0: integer), "some", "none")
 }
 
-fn f147 main(): { arithmetic: string, chained: string, logic: string, parenthesised: string, ternary: string } {
-    return record { call f142(Money { 7: integer }), add(add(add(add(call f144(coerce("first" to string | null), coerce(null to string | null)), "/"), call f144(coerce(null to string | null), coerce("second" to string | null))), "/"), call f144(coerce(null to string | null), coerce(null to string | null))), call f143(true, false, false), call f145(coerce(9: integer to integer | null)), add(add(call f146(1: integer), "/"), call f146(0: integer)) }
+fn index.main(): { arithmetic: string, chained: string, logic: string, parenthesised: string, ternary: string } {
+    return record { call index.arithmetic(Money { 7: integer }), add(add(add(add(call index.chained(coerce("first" to string | null), coerce(null to string | null)), "/"), call index.chained(coerce(null to string | null), coerce("second" to string | null))), "/"), call index.chained(coerce(null to string | null), coerce(null to string | null))), call index.logic(true, false, false), call index.parenthesised(coerce(9: integer to integer | null)), add(add(call index.ternary(1: integer), "/"), call index.ternary(0: integer)) }
 }

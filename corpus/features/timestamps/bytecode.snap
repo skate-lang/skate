@@ -2,56 +2,56 @@
 source: crates/skate-conformance/tests/features.rs
 description: "`Timestamp`: an instant, hiding the number it holds, written as RFC 3339 on a JSON wire"
 ---
-fn f142 Ticket.of (src/index.sk8) params=1 captures=0 frame=2
+fn index.Ticket.of (src/index.sk8) params=1 captures=0 frame=2
     ; r0=number
     0  Move r1, r0                          ; 16:61
     1  Return r1
 
-fn f143 counts (src/index.sk8) params=0 captures=0 frame=16
+fn index.counts (src/index.sk8) params=0 captures=0 frame=16
     ; r0=t
     0  LoadInt r1, -1500                    ; 24:46
-    1  Call r1, f133 Timestamp.fromMilliseconds ; 24:18
+    1  Call r1, @skate.timestamp.Timestamp.fromMilliseconds ; 24:18
     2  Move r0, r1
     3  Copy r7, r0                          ; 25:14
-    4  Call r7, f136 toSeconds
+    4  Call r7, @skate.timestamp.Timestamp.toSeconds
     5  Move r6, r7
     6  ToText r5, r6, s64
     7  LoadConst r8, "/"                    ; 25:12
     8  ConcatStr r4, r5, r8
     9  Copy r11, r0                         ; 25:30
-   10  Call r11, f137 toMilliseconds
+   10  Call r11, @skate.timestamp.Timestamp.toMilliseconds
    11  Move r10, r11
    12  ToText r9, r10, s64
    13  ConcatStr r3, r4, r9                 ; 25:12
    14  LoadConst r12, "/"
    15  ConcatStr r2, r3, r12
    16  Move r15, r0                         ; 25:51
-   17  Call r15, f138 toMicroseconds
+   17  Call r15, @skate.timestamp.Timestamp.toMicroseconds
    18  Move r14, r15
    19  ToText r13, r14, s64
    20  ConcatStr r1, r2, r13                ; 25:12
    21  Return r1
 
-fn f144 fraction (src/index.sk8) params=0 captures=0 frame=3
+fn index.fraction (src/index.sk8) params=0 captures=0 frame=3
     0  LoadConst r2, 1700000000500000       ; 30:62
-    1  Call r2, f134 Timestamp.fromMicroseconds ; 30:35
+    1  Call r2, @skate.timestamp.Timestamp.fromMicroseconds ; 30:35
     2  Move r1, r2
-    3  Call r1, f139 toIso
+    3  Call r1, @skate.timestamp.Timestamp.toIso
     4  Move r0, r1
     5  Return r0
 
-fn f145 micros (src/index.sk8) params=0 captures=0 frame=3
+fn index.micros (src/index.sk8) params=0 captures=0 frame=3
     0  LoadConst r2, 1700000000123456       ; 38:60
-    1  Call r2, f134 Timestamp.fromMicroseconds ; 38:33
+    1  Call r2, @skate.timestamp.Timestamp.fromMicroseconds ; 38:33
     2  Move r1, r2
-    3  Call r1, f139 toIso
+    3  Call r1, @skate.timestamp.Timestamp.toIso
     4  Move r0, r1
     5  Return r0
 
-fn f146 parsed (src/index.sk8) params=0 captures=0 frame=6
+fn index.parsed (src/index.sk8) params=0 captures=0 frame=6
     ; r0=result
     0  LoadConst r3, "2026-10-29T14:03:00+02:00" ; 43:51
-    1  Call r3, f135 Timestamp.parse        ; 43:35
+    1  Call r3, @skate.timestamp.Timestamp.parse ; 43:35
     2  Move r0, r3
     3  IsFailure r4, r0
     4  JumpIfFalse r4, -> 8
@@ -59,14 +59,14 @@ fn f146 parsed (src/index.sk8) params=0 captures=0 frame=6
     6  PanicWithCause r5, r0                ; 43:83
     7  Jump -> 9                            ; 43:35
     8  UnwrapOk r2, r0
-    9  Call r2, f141 @toString              ; 43:33
+    9  Call r2, @skate.timestamp.@toString  ; 43:33
    10  Move r1, r2
    11  Return r1
 
-fn f147 refused (src/index.sk8) params=0 captures=0 frame=18
+fn index.refused (src/index.sk8) params=0 captures=0 frame=18
     ; r0=matched r1=error
     0  LoadConst r3, "2026-10-29T14:03:00"  ; 48:57
-    1  Call r3, f135 Timestamp.parse        ; 48:41
+    1  Call r3, @skate.timestamp.Timestamp.parse ; 48:41
     2  Move r0, r3
     3  IsFailure r5, r0                     ; 48:34
     4  LoadBool r4, false
@@ -81,10 +81,10 @@ fn f147 refused (src/index.sk8) params=0 captures=0 frame=18
    13  LoadConst r11, "`, which says offset: "
    14  ConcatStr r7, r8, r11
    15  Move r16, r1                         ; 50:9
-   16  Call r16, f37 message
+   16  Call r16, @skate.errors.InvalidTimestamp.message
    17  Move r14, r16
    18  LoadConst r15, "offset"              ; 50:34
-   19  Call r14, f113 contains              ; 50:9
+   19  Call r14, @skate.string.string.contains ; 50:9
    20  Move r13, r14
    21  ToText r12, r13, s64
    22  ConcatStr r2, r7, r12                ; 49:32
@@ -96,17 +96,17 @@ fn f147 refused (src/index.sk8) params=0 captures=0 frame=18
    28  Unreachable
    29  Return r2
 
-fn f148 ordered (src/index.sk8) params=0 captures=0 frame=17
+fn index.ordered (src/index.sk8) params=0 captures=0 frame=17
     ; r0=earlier r1=later
     0  LoadInt r2, 1762041600               ; 58:46
-    1  Call r2, f132 Timestamp.fromSeconds  ; 58:24
+    1  Call r2, @skate.timestamp.Timestamp.fromSeconds ; 58:24
     2  Move r0, r2
     3  LoadConst r2, 1762041600000001       ; 59:49
-    4  Call r2, f134 Timestamp.fromMicroseconds ; 59:22
+    4  Call r2, @skate.timestamp.Timestamp.fromMicroseconds ; 59:22
     5  Move r1, r2
     6  Copy r7, r0                          ; 60:14
     7  Copy r8, r1                          ; 60:24
-    8  Call r7, f140 @compare               ; 60:14
+    8  Call r7, @skate.timestamp.@compare   ; 60:14
     9  Move r6, r7
    10  LoadConst r9, "less"
    11  Eq r5, r6, r9
@@ -115,7 +115,7 @@ fn f148 ordered (src/index.sk8) params=0 captures=0 frame=17
    14  ConcatStr r3, r4, r10
    15  Move r14, r1                         ; 60:32
    16  Move r15, r0                         ; 60:40
-   17  Call r14, f140 @compare              ; 60:32
+   17  Call r14, @skate.timestamp.@compare  ; 60:32
    18  Move r13, r14
    19  LoadConst r16, "less"
    20  Eq r12, r13, r16
@@ -123,15 +123,15 @@ fn f148 ordered (src/index.sk8) params=0 captures=0 frame=17
    22  ConcatStr r2, r3, r11                ; 60:12
    23  Return r2
 
-fn f149 clock (src/index.sk8) params=0 captures=0 frame=16
+fn index.clock (src/index.sk8) params=0 captures=0 frame=16
     ; r0=now
-    0  Call r1, f131 Timestamp.now          ; 66:20
+    0  Call r1, @skate.timestamp.Timestamp.now ; 66:20
     1  Move r0, r1
     2  Copy r6, r0                          ; 67:14
     3  LoadInt r8, 1762041600               ; 67:42
-    4  Call r8, f132 Timestamp.fromSeconds  ; 67:20
+    4  Call r8, @skate.timestamp.Timestamp.fromSeconds ; 67:20
     5  Move r7, r8
-    6  Call r6, f140 @compare               ; 67:14
+    6  Call r6, @skate.timestamp.@compare   ; 67:14
     7  Move r5, r6
     8  LoadConst r9, "greater"
     9  Eq r4, r5, r9
@@ -139,38 +139,38 @@ fn f149 clock (src/index.sk8) params=0 captures=0 frame=16
    11  LoadConst r10, "/"                   ; 67:12
    12  ConcatStr r2, r3, r10
    13  Move r15, r0                         ; 67:59
-   14  Call r15, f139 toIso
+   14  Call r15, @skate.timestamp.Timestamp.toIso
    15  Move r13, r15
    16  LoadConst r14, "Z"                   ; 67:80
-   17  Call r13, f115 endsWith              ; 67:59
+   17  Call r13, @skate.string.string.endsWith ; 67:59
    18  Move r12, r13
    19  ToText r11, r12, s64
    20  ConcatStr r1, r2, r11                ; 67:12
    21  Return r1
 
-fn f150 encoded (src/index.sk8) params=0 captures=0 frame=9
+fn index.encoded (src/index.sk8) params=0 captures=0 frame=9
     0  LoadConst r3, "launch"               ; 76:15
     1  LoadInt r7, 1762041600               ; 77:35
-    2  Call r7, f132 Timestamp.fromSeconds  ; 77:13
+    2  Call r7, @skate.timestamp.Timestamp.fromSeconds ; 77:13
     3  Move r4, r7
     4  LoadInt r8, 7                        ; 78:27
-    5  Call r8, f142 Ticket.of              ; 78:17
+    5  Call r8, index.Ticket.of             ; 78:17
     6  Move r5, r8
     7  LoadNull r6                          ; 79:16
     8  MakeRecord r1, Event, r3             ; 75:11
     9  LoadConst r2, type Event             ; 74:34
-   10  Call r1, f67 Json.encode
+   10  Call r1, @skate.json.Json.encode
    11  Move r0, r1
    12  Return r0
 
-fn f151 whether (src/index.sk8) params=1 captures=0 frame=7
+fn index.whether (src/index.sk8) params=1 captures=0 frame=7
     ; r0=at r1=matched r2=t
     0  Move r1, r0                          ; 87:61
     1  IsNotNull r4, r1                     ; 87:54
     2  JumpIfFalse r4, -> 8
     3  Move r2, r1
     4  Move r5, r2                          ; 88:21
-    5  Call r5, f139 toIso
+    5  Call r5, @skate.timestamp.Timestamp.toIso
     6  Move r3, r5
     7  Jump -> 13                           ; 87:54
     8  LoadBool r6, true
@@ -180,37 +180,37 @@ fn f151 whether (src/index.sk8) params=1 captures=0 frame=7
    12  Unreachable
    13  Return r3
 
-fn f152 optional (src/index.sk8) params=0 captures=0 frame=15
+fn index.optional (src/index.sk8) params=0 captures=0 frame=15
     ; r0=tested
     0  LoadInt r7, 0                        ; 92:67
-    1  Call r7, f132 Timestamp.fromSeconds  ; 92:45
+    1  Call r7, @skate.timestamp.Timestamp.fromSeconds ; 92:45
     2  Move r6, r7
-    3  Call r6, f151 whether                ; 92:37
+    3  Call r6, index.whether               ; 92:37
     4  Move r5, r6
     5  LoadConst r8, "/"                    ; 92:35
     6  ConcatStr r4, r5, r8
     7  LoadNull r10                         ; 92:81
-    8  Call r10, f151 whether               ; 92:73
+    8  Call r10, index.whether              ; 92:73
     9  Move r9, r10
    10  ConcatStr r3, r4, r9                 ; 92:35
    11  LoadConst r11, "/"
    12  ConcatStr r2, r3, r11
    13  LoadInt r14, 0                       ; 93:27
-   14  Call r14, f132 Timestamp.fromSeconds ; 93:5
+   14  Call r14, @skate.timestamp.Timestamp.fromSeconds ; 93:5
    15  Move r0, r14
    16  LoadBool r13, true
    17  ToText r12, r13, s64
    18  ConcatStr r1, r2, r12                ; 92:35
    19  Return r1
 
-fn f153 shownOptional (src/index.sk8) params=0 captures=0 frame=16
+fn index.shownOptional (src/index.sk8) params=0 captures=0 frame=16
     ; r0=none r1=value
     0  LoadNull r0                          ; 99:39
     1  LoadConst r6, "["                    ; 100:12
     2  LoadInt r9, 0                        ; 100:37
-    3  Call r9, f132 Timestamp.fromSeconds  ; 100:15
+    3  Call r9, @skate.timestamp.Timestamp.fromSeconds ; 100:15
     4  Move r8, r9
-    5  Call r8, f141 @toString
+    5  Call r8, @skate.timestamp.@toString
     6  Move r7, r8
     7  ConcatStr r5, r6, r7                 ; 100:12
     8  LoadConst r10, "]["
@@ -223,7 +223,7 @@ fn f153 shownOptional (src/index.sk8) params=0 captures=0 frame=16
    15  IsNotNull r13, r1
    16  JumpIfFalse r13, -> 21
    17  Move r14, r1
-   18  Call r14, f141 @toString
+   18  Call r14, @skate.timestamp.@toString
    19  Move r11, r14
    20  Jump -> 22
    21  LoadConst r11, ""
@@ -232,11 +232,11 @@ fn f153 shownOptional (src/index.sk8) params=0 captures=0 frame=16
    24  ConcatStr r2, r3, r15
    25  Return r2
 
-fn f154 decoded (src/index.sk8) params=0 captures=0 frame=19
+fn index.decoded (src/index.sk8) params=0 captures=0 frame=19
     ; r0=result r1=zulu r2=result r3=local r4=value
     0  LoadConst r5, type Reading           ; 110:33
     1  LoadConst r6, "{\"at\":\"2026-01-01T12:00:00Z\",\"ended\":null}" ; 110:42
-    2  Call r5, f66 Json.decode             ; 110:21
+    2  Call r5, @skate.json.Json.decode     ; 110:21
     3  Move r0, r5
     4  IsFailure r7, r0
     5  JumpIfFalse r7, -> 9
@@ -246,7 +246,7 @@ fn f154 decoded (src/index.sk8) params=0 captures=0 frame=19
     9  UnwrapOk r1, r0
    10  LoadConst r5, type Reading           ; 113:9
    11  LoadConst r6, "{\"at\":\"2026-01-01 12:00:00\",\"ended\":\"2026-01-01T14:30:00+01:00\"}" ; 114:9
-   12  Call r5, f66 Json.decode             ; 112:22
+   12  Call r5, @skate.json.Json.decode     ; 112:22
    13  Move r2, r5
    14  IsFailure r7, r2
    15  JumpIfFalse r7, -> 19
@@ -255,12 +255,12 @@ fn f154 decoded (src/index.sk8) params=0 captures=0 frame=19
    18  Jump -> 20                           ; 112:22
    19  UnwrapOk r3, r2
    20  GetField r10, r1, .at, #0            ; 117:14
-   21  Call r10, f141 @toString
+   21  Call r10, @skate.timestamp.@toString
    22  Move r9, r10
    23  LoadConst r11, "/"                   ; 117:12
    24  ConcatStr r8, r9, r11
    25  GetField r13, r3, .at, #0            ; 117:24
-   26  Call r13, f141 @toString
+   26  Call r13, @skate.timestamp.@toString
    27  Move r12, r13
    28  ConcatStr r7, r8, r12                ; 117:12
    29  LoadConst r14, "/"
@@ -273,18 +273,18 @@ fn f154 decoded (src/index.sk8) params=0 captures=0 frame=19
    36  IsNotNull r17, r4
    37  JumpIfFalse r17, -> 42
    38  Move r18, r4
-   39  Call r18, f141 @toString
+   39  Call r18, @skate.timestamp.@toString
    40  Move r15, r18
    41  Jump -> 43
    42  LoadConst r15, ""
    43  ConcatStr r5, r6, r15                ; 117:12
    44  Return r5
 
-fn f155 refusedJson (src/index.sk8) params=0 captures=0 frame=10
+fn index.refusedJson (src/index.sk8) params=0 captures=0 frame=10
     ; r0=matched r1=error
     0  LoadConst r3, type Reading           ; 123:57
     1  LoadConst r4, "{\"at\":\"tuesday\"}" ; 123:66
-    2  Call r3, f66 Json.decode             ; 123:45
+    2  Call r3, @skate.json.Json.decode     ; 123:45
     3  Move r0, r3
     4  IsFailure r6, r0                     ; 123:38
     5  LoadBool r5, false
@@ -304,19 +304,19 @@ fn f155 refusedJson (src/index.sk8) params=0 captures=0 frame=10
    19  Unreachable
    20  Return r2
 
-fn f156 written (src/index.sk8) params=0 captures=0 frame=14
+fn index.written (src/index.sk8) params=0 captures=0 frame=14
     ; r0=at r1=half
     0  LoadInt r2, 1762041600               ; 131:41
-    1  Call r2, f132 Timestamp.fromSeconds  ; 131:19
+    1  Call r2, @skate.timestamp.Timestamp.fromSeconds ; 131:19
     2  Move r0, r2
     3  LoadConst r2, 1700000000500000       ; 132:48
-    4  Call r2, f134 Timestamp.fromMicroseconds ; 132:21
+    4  Call r2, @skate.timestamp.Timestamp.fromMicroseconds ; 132:21
     5  Move r1, r2
     6  LoadInt r7, 0                        ; 133:48
-    7  Call r7, f132 Timestamp.fromSeconds  ; 133:26
+    7  Call r7, @skate.timestamp.Timestamp.fromSeconds ; 133:26
     8  Move r5, r7
     9  LoadConst r6, type Timestamp         ; 133:14
-   10  Call r5, f67 Json.encode
+   10  Call r5, @skate.json.Json.encode
    11  Move r4, r5
    12  LoadConst r8, "/"                    ; 133:12
    13  ConcatStr r3, r4, r8
@@ -324,37 +324,37 @@ fn f156 written (src/index.sk8) params=0 captures=0 frame=14
    15  Move r13, r1                         ; 133:71
    16  MakeArray r10, r12, 2                ; 133:66
    17  LoadConst r11, type Timestamp[]      ; 133:54
-   18  Call r10, f67 Json.encode
+   18  Call r10, @skate.json.Json.encode
    19  Move r9, r10
    20  ConcatStr r2, r3, r9                 ; 133:12
    21  Return r2
 
-fn f157 main (src/index.sk8) params=0 captures=0 frame=27
-    0  Call r14, f149 clock                 ; 151:12
+fn index.main (src/index.sk8) params=0 captures=0 frame=27
+    0  Call r14, index.clock                ; 151:12
     1  Move r1, r14
-    2  Call r15, f143 counts                ; 152:13
+    2  Call r15, index.counts               ; 152:13
     3  Move r2, r15
-    4  Call r16, f154 decoded               ; 153:14
+    4  Call r16, index.decoded              ; 153:14
     5  Move r3, r16
-    6  Call r17, f150 encoded               ; 156:14
+    6  Call r17, index.encoded              ; 156:14
     7  Move r4, r17
-    8  Call r18, f144 fraction              ; 157:15
+    8  Call r18, index.fraction             ; 157:15
     9  Move r5, r18
-   10  Call r19, f145 micros                ; 158:13
+   10  Call r19, index.micros               ; 158:13
    11  Move r6, r19
-   12  Call r20, f152 optional              ; 154:15
+   12  Call r20, index.optional             ; 154:15
    13  Move r7, r20
-   14  Call r21, f148 ordered               ; 159:14
+   14  Call r21, index.ordered              ; 159:14
    15  Move r8, r21
-   16  Call r22, f146 parsed                ; 160:13
+   16  Call r22, index.parsed               ; 160:13
    17  Move r9, r22
-   18  Call r23, f147 refused               ; 161:14
+   18  Call r23, index.refused              ; 161:14
    19  Move r10, r23
-   20  Call r24, f155 refusedJson           ; 162:18
+   20  Call r24, index.refusedJson          ; 162:18
    21  Move r11, r24
-   22  Call r25, f153 shownOptional         ; 155:20
+   22  Call r25, index.shownOptional        ; 155:20
    23  Move r12, r25
-   24  Call r26, f156 written               ; 163:14
+   24  Call r26, index.written              ; 163:14
    25  Move r13, r26
    26  MakeRecord r0, { clock: string, counts: string, decoded: string, encoded: string, fraction: string, micros: string, optional: string, ordered: string, parsed: string, refused: string, refusedJson: string, shownOptional: string, written: string }, r1 ; 150:7
    27  Return r0

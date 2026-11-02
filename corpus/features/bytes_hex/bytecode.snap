@@ -2,10 +2,10 @@
 source: crates/skate-conformance/tests/features.rs
 description: "hexadecimal and base64 both ways: `bytes.fromHex`, `toHex`, `bytes.fromBase64`, `toBase64`"
 ---
-fn f142 parsed (src/index.sk8) params=1 captures=0 frame=8
+fn index.parsed (src/index.sk8) params=1 captures=0 frame=8
     ; r0=hex r1=result
     0  Move r4, r0                          ; 10:84
-    1  Call r4, f22 bytes.fromHex           ; 10:70
+    1  Call r4, @skate.bytes.bytes.fromHex  ; 10:70
     2  Move r1, r4
     3  IsFailure r5, r1                     ; 10:66
     4  JumpIfFalse r5, -> 9
@@ -17,10 +17,10 @@ fn f142 parsed (src/index.sk8) params=1 captures=0 frame=8
    10  MakeOk r2, r3                        ; 10:63
    11  Return r2
 
-fn f143 hexProblem (src/index.sk8) params=1 captures=0 frame=14
+fn index.hexProblem (src/index.sk8) params=1 captures=0 frame=14
     ; r0=hex r1=matched r2=error r3=data
     0  Move r5, r0                          ; 13:69
-    1  Call r5, f22 bytes.fromHex           ; 13:55
+    1  Call r5, @skate.bytes.bytes.fromHex  ; 13:55
     2  Move r1, r5
     3  IsFailure r7, r1                     ; 13:48
     4  LoadBool r6, false
@@ -30,7 +30,7 @@ fn f143 hexProblem (src/index.sk8) params=1 captures=0 frame=14
     8  JumpIfFalse r6, -> 14
     9  UnwrapFailure r2, r1
    10  Move r9, r2                          ; 14:26
-   11  Call r9, f31 message
+   11  Call r9, @skate.errors.InvalidHex.message
    12  Move r4, r9
    13  Jump -> 26                           ; 13:48
    14  IsFailure r11, r1
@@ -41,16 +41,16 @@ fn f143 hexProblem (src/index.sk8) params=1 captures=0 frame=14
    19  JumpIfFalse r10, -> 25
    20  UnwrapOk r3, r1
    21  Move r13, r3                         ; 15:20
-   22  Call r13, f23 toHex
+   22  Call r13, @skate.bytes.bytes.toHex
    23  Move r4, r13
    24  Jump -> 26                           ; 13:48
    25  Unreachable
    26  Return r4
 
-fn f144 base64Problem (src/index.sk8) params=1 captures=0 frame=14
+fn index.base64Problem (src/index.sk8) params=1 captures=0 frame=14
     ; r0=text r1=matched r2=error r3=data
     0  Move r5, r0                          ; 18:76
-    1  Call r5, f24 bytes.fromBase64        ; 18:59
+    1  Call r5, @skate.bytes.bytes.fromBase64 ; 18:59
     2  Move r1, r5
     3  IsFailure r7, r1                     ; 18:52
     4  LoadBool r6, false
@@ -60,7 +60,7 @@ fn f144 base64Problem (src/index.sk8) params=1 captures=0 frame=14
     8  JumpIfFalse r6, -> 14
     9  UnwrapFailure r2, r1
    10  Move r9, r2                          ; 19:29
-   11  Call r9, f32 message
+   11  Call r9, @skate.errors.InvalidBase64.message
    12  Move r4, r9
    13  Jump -> 26                           ; 18:52
    14  IsFailure r11, r1
@@ -71,13 +71,13 @@ fn f144 base64Problem (src/index.sk8) params=1 captures=0 frame=14
    19  JumpIfFalse r10, -> 25
    20  UnwrapOk r3, r1
    21  Move r13, r3                         ; 20:20
-   22  Call r13, f25 toBase64
+   22  Call r13, @skate.bytes.bytes.toBase64
    23  Move r4, r13
    24  Jump -> 26                           ; 18:52
    25  Unreachable
    26  Return r4
 
-fn f145 readable (src/index.sk8) params=1 captures=0 frame=13
+fn index.readable (src/index.sk8) params=1 captures=0 frame=13
     ; r0=data r1=matched r2=error r3=text
     0  Move r5, r0                          ; 25:60
     1  CallNative r5, native text_from_bytes, 1 ; 25:53
@@ -90,7 +90,7 @@ fn f145 readable (src/index.sk8) params=1 captures=0 frame=13
     8  JumpIfFalse r6, -> 14
     9  UnwrapFailure r2, r1
    10  Move r9, r2                          ; 26:27
-   11  Call r9, f30 message
+   11  Call r9, @skate.errors.InvalidUtf8.message
    12  Move r4, r9
    13  Jump -> 24                           ; 25:46
    14  IsFailure r11, r1
@@ -105,10 +105,10 @@ fn f145 readable (src/index.sk8) params=1 captures=0 frame=13
    23  Unreachable
    24  Return r4
 
-fn f146 main (src/index.sk8) params=0 captures=0 frame=24
+fn index.main (src/index.sk8) params=0 captures=0 frame=24
     ; r0=result r1=signature r2=result r3=result
     0  LoadConst r4, "89 50 4E 47"          ; 40:33
-    1  Call r4, f142 parsed                 ; 40:26
+    1  Call r4, index.parsed                ; 40:26
     2  Move r0, r4
     3  IsFailure r5, r0
     4  JumpIfFalse r5, -> 8
@@ -117,10 +117,10 @@ fn f146 main (src/index.sk8) params=0 captures=0 frame=24
     7  Jump -> 9                            ; 40:26
     8  UnwrapOk r1, r0
     9  LoadConst r11, "de-ad"               ; 43:25
-   10  Call r11, f143 hexProblem            ; 43:14
+   10  Call r11, index.hexProblem           ; 43:14
    11  Move r5, r11
    12  LoadConst r13, "aGVsbG8="            ; 47:44
-   13  Call r13, f24 bytes.fromBase64       ; 47:27
+   13  Call r13, @skate.bytes.bytes.fromBase64 ; 47:27
    14  Move r3, r13
    15  IsFailure r14, r3
    16  JumpIfFalse r14, -> 20
@@ -128,10 +128,10 @@ fn f146 main (src/index.sk8) params=0 captures=0 frame=24
    18  PanicWithCause r15, r3               ; 47:59
    19  Jump -> 21                           ; 47:27
    20  UnwrapOk r12, r3
-   21  Call r12, f145 readable              ; 47:18
+   21  Call r12, index.readable             ; 47:18
    22  Move r6, r12
    23  LoadConst r17, "ff"                  ; 44:34
-   24  Call r17, f142 parsed                ; 44:27
+   24  Call r17, index.parsed               ; 44:27
    25  Move r2, r17
    26  IsFailure r18, r2
    27  JumpIfFalse r18, -> 31
@@ -139,18 +139,18 @@ fn f146 main (src/index.sk8) params=0 captures=0 frame=24
    29  PanicWithCause r19, r2               ; 44:43
    30  Jump -> 32                           ; 44:27
    31  UnwrapOk r16, r2
-   32  Call r16, f145 readable              ; 44:18
+   32  Call r16, index.readable             ; 44:18
    33  Move r7, r16
    34  LoadConst r21, "hi"                  ; 46:23
    35  CallNative r21, native bytes_from_text, 1 ; 46:17
    36  Move r20, r21
-   37  Call r20, f25 toBase64
+   37  Call r20, @skate.bytes.bytes.toBase64
    38  Move r8, r20
    39  Move r22, r1                         ; 42:20
-   40  Call r22, f23 toHex
+   40  Call r22, @skate.bytes.bytes.toHex
    41  Move r9, r22
    42  LoadConst r23, "aGk"                 ; 48:34
-   43  Call r23, f144 base64Problem         ; 48:20
+   43  Call r23, index.base64Problem        ; 48:20
    44  Move r10, r23
    45  MakeRecord r4, { bad: string, decoded: string, notUtf8: string, padded: string, roundTrip: string, truncated: string }, r5 ; 41:12
    46  Return r4

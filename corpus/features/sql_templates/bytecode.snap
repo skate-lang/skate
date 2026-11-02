@@ -2,14 +2,14 @@
 source: crates/skate-conformance/tests/features.rs
 description: "`sql` templates, where a value is bound, a query is spliced in, an identifier is quoted, and a query is read as text"
 ---
-fn f142 byName (src/index.sk8) params=1 captures=0 frame=2
+fn index.byName (src/index.sk8) params=1 captures=0 frame=2
     ; r0=name
     0  SqlNew r1                            ; 9:42
     1  SqlText r1, "SELECT * FROM users WHERE name = "
     2  SqlBind r1, r0, type string
     3  Return r1
 
-fn f143 types (src/index.sk8) params=0 captures=0 frame=5
+fn index.types (src/index.sk8) params=0 captures=0 frame=5
     0  SqlNew r0                            ; 12:29
     1  SqlText r0, "SELECT "
     2  LoadInt r1, 1                        ; 12:41
@@ -25,7 +25,7 @@ fn f143 types (src/index.sk8) params=0 captures=0 frame=5
    12  SqlBind r0, r4, type null            ; 12:29
    13  Return r0
 
-fn f144 sorted (src/index.sk8) params=2 captures=0 frame=3
+fn index.sorted (src/index.sk8) params=2 captures=0 frame=3
     ; r0=column r1=direction
     0  SqlNew r2                            ; 19:11
     1  SqlText r2, "SELECT * FROM users ORDER BY "
@@ -34,7 +34,7 @@ fn f144 sorted (src/index.sk8) params=2 captures=0 frame=3
     4  SqlDirection r2, r1
     5  Return r2
 
-fn f145 conditions (src/index.sk8) params=0 captures=0 frame=5
+fn index.conditions (src/index.sk8) params=0 captures=0 frame=5
     0  SqlNew r1                            ; 23:37
     1  SqlText r1, "active = "
     2  LoadBool r3, true                    ; 23:51
@@ -46,12 +46,12 @@ fn f145 conditions (src/index.sk8) params=0 captures=0 frame=5
     8  MakeArray r0, r1, 2                  ; 23:36
     9  Return r0
 
-fn f146 spliced (src/index.sk8) params=0 captures=0 frame=6
+fn index.spliced (src/index.sk8) params=0 captures=0 frame=6
     0  SqlNew r0                            ; 25:31
     1  SqlNew r1
     2  SqlText r1, "SELECT * FROM users WHERE "
     3  SqlAppend r0, r1
-    4  Call r5, f145 conditions             ; 25:65
+    4  Call r5, index.conditions            ; 25:65
     5  Move r3, r5
     6  SqlNew r4                            ; 25:83
     7  SqlText r4, " AND "
@@ -60,7 +60,7 @@ fn f146 spliced (src/index.sk8) params=0 captures=0 frame=6
    10  SqlAppend r0, r2                     ; 25:31
    11  Return r0
 
-fn f147 recent (src/index.sk8) params=0 captures=0 frame=1
+fn index.recent (src/index.sk8) params=0 captures=0 frame=1
     0  SqlNew r0                            ; 31:6
     1  SqlText r0, "SELECT * FROM users WHERE created > "
     2  SqlSlot r0, "since"
@@ -68,17 +68,17 @@ fn f147 recent (src/index.sk8) params=0 captures=0 frame=1
     4  SqlSlot r0, "limit"
     5  Return r0
 
-fn f148 logged (src/index.sk8) params=1 captures=0 frame=6
+fn index.logged (src/index.sk8) params=1 captures=0 frame=6
     ; r0=name
     0  LoadConst r2, "running "             ; 38:45
     1  Move r5, r0                          ; 38:62
-    2  Call r5, f142 byName                 ; 38:55
+    2  Call r5, index.byName                ; 38:55
     3  Move r4, r5
     4  ToText r3, r4, s64
     5  ConcatStr r1, r2, r3                 ; 38:45
     6  Return r1
 
-fn f149 shownUnusable (src/index.sk8) params=1 captures=0 frame=3
+fn index.shownUnusable (src/index.sk8) params=1 captures=0 frame=3
     ; r0=direction
     0  SqlNew r2                            ; 45:16
     1  SqlText r2, "SELECT * FROM users ORDER BY name "
@@ -86,7 +86,7 @@ fn f149 shownUnusable (src/index.sk8) params=1 captures=0 frame=3
     3  ToText r1, r2, s64                   ; 45:14
     4  Return r1
 
-fn f150 shownOrNothing (src/index.sk8) params=1 captures=0 frame=6
+fn index.shownOrNothing (src/index.sk8) params=1 captures=0 frame=6
     ; r0=query
     0  LoadConst r3, "["                    ; 48:58
     1  ToText r4, r0, s64                   ; 48:61
@@ -95,16 +95,16 @@ fn f150 shownOrNothing (src/index.sk8) params=1 captures=0 frame=6
     4  ConcatStr r1, r2, r5
     5  Return r1
 
-fn f151 main (src/index.sk8) params=0 captures=0 frame=29
+fn index.main (src/index.sk8) params=0 captures=0 frame=29
     ; r0=values r1=values
     0  LoadConst r12, "x' OR 1=1 --"        ; 61:19
-    1  Call r12, f142 byName                ; 61:12
+    1  Call r12, index.byName               ; 61:12
     2  Move r3, r12
     3  LoadConst r13, "2026-01-01"          ; 65:58
     4  MakeRecord r1, { since: string }, r13 ; 65:49
     5  LoadInt r15, 10                      ; 65:36
     6  MakeRecord r0, { limit: integer }, r15 ; 65:27
-    7  Call r17, f147 recent                ; 65:13
+    7  Call r17, index.recent               ; 65:13
     8  Move r16, r17
     9  GetField r18, r0, .limit, #0         ; 65:27
    10  SqlFill r16, $limit: integer, r18
@@ -114,25 +114,25 @@ fn f151 main (src/index.sk8) params=0 captures=0 frame=29
    14  Move r4, r14
    15  LoadConst r20, "na\"me"              ; 63:24
    16  LoadConst r21, "DESC"                ; 63:33
-   17  Call r20, f144 sorted                ; 63:17
+   17  Call r20, index.sorted               ; 63:17
    18  Move r5, r20
    19  LoadNull r22                         ; 68:29
-   20  Call r22, f150 shownOrNothing        ; 68:14
+   20  Call r22, index.shownOrNothing       ; 68:14
    21  Move r6, r22
    22  LoadConst r23, "Ada"                 ; 66:19
-   23  Call r23, f148 logged                ; 66:12
+   23  Call r23, index.logged               ; 66:12
    24  Move r7, r23
    25  LoadConst r25, "Ada"                 ; 69:38
-   26  Call r25, f142 byName                ; 69:31
+   26  Call r25, index.byName               ; 69:31
    27  Move r24, r25
-   28  Call r24, f150 shownOrNothing        ; 69:16
+   28  Call r24, index.shownOrNothing       ; 69:16
    29  Move r8, r24
-   30  Call r26, f146 spliced               ; 64:14
+   30  Call r26, index.spliced              ; 64:14
    31  Move r9, r26
-   32  Call r27, f143 types                 ; 62:12
+   32  Call r27, index.types                ; 62:12
    33  Move r10, r27
    34  LoadConst r28, "DESC; DROP TABLE users" ; 67:29
-   35  Call r28, f149 shownUnusable         ; 67:15
+   35  Call r28, index.shownUnusable        ; 67:15
    36  Move r11, r28
    37  MakeRecord r2, { bound: Sql, filled: Sql, identifier: Sql, nothing: string, shown: string, something: string, spliced: Sql, types: Sql, unusable: string }, r3 ; 60:7
    38  Return r2

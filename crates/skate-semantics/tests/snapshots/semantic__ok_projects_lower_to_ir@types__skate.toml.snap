@@ -3,38 +3,38 @@ source: crates/skate-semantics/tests/semantic.rs
 expression: ir
 input_file: corpus/semantic/ok/types/skate.toml
 ---
-global g2 limit: u8 = f157
-global g3 ratio: decimal = f158
-global g4 pi: float = f159
-global g5 names: string[] = f160
-global g6 empty: string[] = f161
-global g7 greeting: string = f162
-global g8 origin: Point = f166
+global g2 limit: u8 = index.limit
+global g3 ratio: decimal = index.ratio
+global g4 pi: float = index.pi
+global g5 names: string[] = index.names
+global g6 empty: string[] = index.empty
+global g7 greeting: string = index.greeting
+global g8 origin: Point = lib.shapes.origin
 
-dispatch r0 Error.message: SimpleError => f26, OutOfRange => f27, MissingKey => f28, IndexOutOfRange => f29, InvalidUtf8 => f30, InvalidHex => f31, InvalidBase64 => f32, InvalidNumber => f33, ConfigurationError => f34, ConnectError => f35, DecodeError => f36, InvalidTimestamp => f37, UnsupportedMediaType => f49, InvalidForm => f51, InvalidJson => f64, QueryError => f97, RowCountError => f98
+dispatch r0 Error.message: SimpleError => @skate.errors.SimpleError.message, OutOfRange => @skate.errors.OutOfRange.message, MissingKey => @skate.errors.MissingKey.message, IndexOutOfRange => @skate.errors.IndexOutOfRange.message, InvalidUtf8 => @skate.errors.InvalidUtf8.message, InvalidHex => @skate.errors.InvalidHex.message, InvalidBase64 => @skate.errors.InvalidBase64.message, InvalidNumber => @skate.errors.InvalidNumber.message, ConfigurationError => @skate.errors.ConfigurationError.message, ConnectError => @skate.errors.ConnectError.message, DecodeError => @skate.errors.DecodeError.message, InvalidTimestamp => @skate.errors.InvalidTimestamp.message, UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidJson => @skate.json.InvalidJson.message, QueryError => @skate.sql.QueryError.message, RowCountError => @skate.sql.RowCountError.message
 
-fn f142 describe(user%0: User): string {
+fn index.describe(user%0: User): string {
     return user%0.name#1
 }
 
-fn f143 label(user%0: User, prefix%1: string, suffix%2: string): string {
-    let base%3: string = call f142(user%0)
+fn index.label(user%0: User, prefix%1: string, suffix%2: string): string {
+    let base%3: string = call index.describe(user%0)
     return base%3
 }
 
-fn f144 promote(user%0: User, level%1: u8): Admin {
+fn index.promote(user%0: User, level%1: u8): Admin {
     return Admin { user%0.id#0, user%0.name#1, coerce(null to string | null), coerce("active" to Status), level%1 }
 }
 
-fn f145 first(items%0: $Item[]): $Item | null {
+fn index.first(items%0: $Item[]): $Item | null {
     return coerce(null to $Item | null)
 }
 
-fn f146 apply(value%0: integer, step%1: (n: integer) => integer): integer {
+fn index.apply(value%0: integer, step%1: (n: integer) => integer): integer {
     return call_value step%1(value%0)
 }
 
-fn f147 counter(start%0: integer): integer {
+fn index.counter(start%0: integer): integer {
     let mutable count%1: integer = start%0
     count%1 = add(count%1, 1: integer)
     count%1 = multiply(count%1, 2: integer)
@@ -55,11 +55,11 @@ fn f147 counter(start%0: integer): integer {
     return remainder(count%1, 7: integer)
 }
 
-fn f148 nicknameOrName(user%0: User): string {
+fn index.nicknameOrName(user%0: User): string {
     return or_else(user%0.nickname#2, user%0.name#1)
 }
 
-fn f149 summary(admin%0: Admin): string {
+fn index.summary(admin%0: Admin): string {
     let user%1: User = coerce(admin%0 to User)
     let value%2: Admin = admin%0
     let id%3: integer = value%2.id#0
@@ -67,79 +67,79 @@ fn f149 summary(admin%0: Admin): string {
     let big%5: string = if(greater(admin%0.level#4, 3: u8), "big", "small")
     let also%9: string = {
         let arg0%6: User = user%1
-        let arg1%7: string = call f163(arg0%6)
+        let arg1%7: string = call index.label#default.prefix(arg0%6)
         let arg2%8: string = "!"
-        call f143(arg0%6, arg1%7, arg2%8)
+        call index.label(arg0%6, arg1%7, arg2%8)
     }
-    let doubled%10: integer = call f146(id%3, closure f164 [])
-    let tripled%11: integer = call f146(3: integer, closure f165 [])
-    let top%12: string | null = call f145(g5)
+    let doubled%10: integer = call index.apply(id%3, closure index.summary#1 [])
+    let tripled%11: integer = call index.apply(3: integer, closure index.summary#2 [])
+    let top%12: string | null = call index.first(g5)
     let point%13: Point = Point { 1.5: float, 2.0: float }
-    let far%14: float = call f153(point%13, g8)
+    let far%14: float = call lib.shapes.distance(point%13, g8)
     return fullName%4
 }
 
-fn f150 drafts(): User {
+fn index.drafts(): User {
     let draft%0: { id: integer, name: string, nickname: string } = record { 1: integer, "ann", "a" }
     return User { draft%0.id#0, draft%0.name#1, coerce(draft%0.nickname#2 to string | null), coerce("active" to Status) }
 }
 
-fn f151 local(count%0: integer): integer {
+fn index.local(count%0: integer): integer {
     let row%1: Row = Row { count%0, coerce(null to Row | null) }
     return row%1.id#0
 }
 
-fn f152 main(request%0: Request, response%1: Response): Response {
-    let user%2: User = call f150()
+fn index.main(request%0: Request, response%1: Response): Response {
+    let user%2: User = call index.drafts()
     return response%1
 }
 
-fn f153 distance(a%0: Point, b%1: Point): float {
+fn lib.shapes.distance(a%0: Point, b%1: Point): float {
     let dx%2: float = subtract(a%0.x#0, b%1.x#0)
     let dy%3: float = subtract(a%0.y#1, b%1.y#1)
     return add(multiply(dx%2, dx%2), multiply(dy%3, dy%3))
 }
 
-fn f154 scale(circle%0: Circle, factor%1: float): Circle {
+fn lib.shapes.scale(circle%0: Circle, factor%1: float): Circle {
     return Circle { circle%0.name#0, circle%0.center#1, multiply(circle%0.radius#2, factor%1) }
 }
 
-fn f157 limit(): u8 {
+fn index.limit(): u8 {
     return 200: u8
 }
 
-fn f158 ratio(): decimal {
+fn index.ratio(): decimal {
     return divide(7: integer, 2: integer)
 }
 
-fn f159 pi(): float {
+fn index.pi(): float {
     return 3.14159: float
 }
 
-fn f160 names(): string[] {
+fn index.names(): string[] {
     return ["ann", "bob"]: string[]
 }
 
-fn f161 empty(): string[] {
+fn index.empty(): string[] {
     return []: string[]
 }
 
-fn f162 greeting(): string {
+fn index.greeting(): string {
     return "hello"
 }
 
-fn f163 label#default.prefix(user%0: User): string {
+fn index.label#default.prefix(user%0: User): string {
     return "user"
 }
 
-fn f164 summary#1(n%0: integer): integer {
+fn index.summary#1(n%0: integer): integer {
     return multiply(n%0, 2: integer)
 }
 
-fn f165 summary#2(n%0: integer): integer {
+fn index.summary#2(n%0: integer): integer {
     return multiply(n%0, 3: integer)
 }
 
-fn f166 origin(): Point {
+fn lib.shapes.origin(): Point {
     return Point { 0.0: float, 0.0: float }
 }

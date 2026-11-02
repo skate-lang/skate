@@ -2,42 +2,42 @@
 source: crates/skate-conformance/tests/features.rs
 description: "type variables inferred from the arguments, `extends` constraints, and a generic type read and constructed"
 ---
-fn f142 first(items%0: $Item[]): $Item | null {
+fn index.first(items%0: $Item[]): $Item | null {
     return {
         let entry%1: Result<$Item, IndexOutOfRange> = get(items%0, 0: integer)
         if(is_failure(entry%1), coerce(null to $Item | null), coerce(unwrap_ok(entry%1) to $Item | null))
     }
 }
 
-fn f143 counted(items%0: integer[]): Page<integer> {
-    return Page { items%0, call f0(items%0) }
+fn index.counted(items%0: integer[]): Page<integer> {
+    return Page { items%0, call @skate.array.$Item[].length(items%0) }
 }
 
-fn f144 paged(items%0: $Item[]): Page<$Item> {
-    return Page { items%0, call f0(items%0) }
+fn index.paged(items%0: $Item[]): Page<$Item> {
+    return Page { items%0, call @skate.array.$Item[].length(items%0) }
 }
 
-fn f145 itemsOf(page%0: Page<$Item>): $Item[] {
+fn index.itemsOf(page%0: Page<$Item>): $Item[] {
     return page%0.items#0
 }
 
-fn f146 titled(title%0: string): Page<string> {
+fn index.titled(title%0: string): Page<string> {
     return Page { [title%0]: string[], 1: integer }
 }
 
-fn f147 blank(): Page<integer> {
+fn index.blank(): Page<integer> {
     return Page { []: integer[], 0: integer }
 }
 
-fn f148 blankOrNone(wanted%0: boolean): Page<string> | null {
+fn index.blankOrNone(wanted%0: boolean): Page<string> | null {
     return if(wanted%0, coerce(Page { []: string[], 0: integer } to Page<string> | null), coerce(null to Page<string> | null))
 }
 
-fn f149 @compare(self%0: Money, other%1: Money): 'less' | 'equal' | 'greater' {
-    return call f86(self%0.cents#0, other%1.cents#0)
+fn index.@compare(self%0: Money, other%1: Money): 'less' | 'equal' | 'greater' {
+    return call @skate.number.integer.compare(self%0.cents#0, other%1.cents#0)
 }
 
-fn f150 largest(items%0: $Item[]): $Item | null {
+fn index.largest(items%0: $Item[]): $Item | null {
     let mutable best%2: $Item = or_else({
         let entry%1: Result<$Item, IndexOutOfRange> = get(items%0, 0: integer)
         if(is_failure(entry%1), coerce(null to $Item | null), coerce(unwrap_ok(entry%1) to $Item | null))
@@ -60,31 +60,31 @@ fn f150 largest(items%0: $Item[]): $Item | null {
     return coerce(best%2 to $Item | null)
 }
 
-fn f151 larger(a%0: $Item, b%1: $Item): $Item {
+fn index.larger(a%0: $Item, b%1: $Item): $Item {
     return if(equal(call_hook @compare(a%0, b%1), "greater"), a%0, b%1)
 }
 
-fn f152 nameOf(value%0: $Item): string {
+fn index.nameOf(value%0: $Item): string {
     return value%0.name#0
 }
 
-fn f153 main(): { constructed: string, first: string, largest: integer, missing: string, named: string, paged: string, picked: integer, third: integer, total: integer } {
-    let page%0: Page<integer> = call f143([1: integer, 2: integer, 3: integer]: integer[])
+fn index.main(): { constructed: string, first: string, largest: integer, missing: string, named: string, paged: string, picked: integer, third: integer, total: integer } {
+    let page%0: Page<integer> = call index.counted([1: integer, 2: integer, 3: integer]: integer[])
     let coins%1: Money[] = [Money { 5: integer }, Money { 9: integer }, Money { 1: integer }]: Money[]
     return record { add(add(add(add(add(add(or_else({
-        let entry%4: Result<string, IndexOutOfRange> = get(call f146("Emma").items#0, 0: integer)
+        let entry%4: Result<string, IndexOutOfRange> = get(call index.titled("Emma").items#0, 0: integer)
         if(is_failure(entry%4), coerce(null to string | null), coerce(unwrap_ok(entry%4) to string | null))
-    }, "-"), "/"), to_text(call f147().total#1)), "/"), to_text(or_else({
-        let value%5: Page<string> | null = call f148(true)
+    }, "-"), "/"), to_text(call index.blank().total#1)), "/"), to_text(or_else({
+        let value%5: Page<string> | null = call index.blankOrNone(true)
         if(test(value%5 is null), coerce(null to integer | null), coerce(downcast(value%5 to Page<string>).total#1 to integer | null))
     }, -1: integer))), "/"), to_text(or_else({
-        let value%6: Page<string> | null = call f148(false)
+        let value%6: Page<string> | null = call index.blankOrNone(false)
         if(test(value%6 is null), coerce(null to integer | null), coerce(downcast(value%6 to Page<string>).total#1 to integer | null))
-    }, -1: integer))), or_else(call f142(["a", "b"]: string[]), "none"), or_else(call f150(coins%1), Money { 0: integer }).cents#0, or_else(call f142([]: never[]), "none"), call f152(User { "Ada", 1: integer }), or_else({
-        let entry%3: Result<string, IndexOutOfRange> = get(call f144(["x"]: string[]).items#0, 0: integer)
+    }, -1: integer))), or_else(call index.first(["a", "b"]: string[]), "none"), or_else(call index.largest(coins%1), Money { 0: integer }).cents#0, or_else(call index.first([]: never[]), "none"), call index.nameOf(User { "Ada", 1: integer }), or_else({
+        let entry%3: Result<string, IndexOutOfRange> = get(call index.paged(["x"]: string[]).items#0, 0: integer)
         if(is_failure(entry%3), coerce(null to string | null), coerce(unwrap_ok(entry%3) to string | null))
-    }, "none"), call f151(Money { 4: integer }, Money { 2: integer }).cents#0, or_else({
-        let entry%2: Result<integer, IndexOutOfRange> = get(call f145(page%0), 2: integer)
+    }, "none"), call index.larger(Money { 4: integer }, Money { 2: integer }).cents#0, or_else({
+        let entry%2: Result<integer, IndexOutOfRange> = get(call index.itemsOf(page%0), 2: integer)
         if(is_failure(entry%2), coerce(null to integer | null), coerce(unwrap_ok(entry%2) to integer | null))
     }, 0: integer), page%0.total#1 }
 }

@@ -2,43 +2,43 @@
 source: crates/skate-conformance/tests/features.rs
 description: "hooks the language calls for you: the operators, `[ ]` and `for`"
 ---
-fn f142 @add(left%0: Money, right%1: Money): Money {
+fn index.@add(left%0: Money, right%1: Money): Money {
     return Money { add(left%0.cents#0, right%1.cents#0) }
 }
 
-fn f143 @subtract(left%0: Money, right%1: Money): Money {
+fn index.@subtract(left%0: Money, right%1: Money): Money {
     return Money { subtract(left%0.cents#0, right%1.cents#0) }
 }
 
-fn f144 @multiply(left%0: Money, times%1: integer): Money {
+fn index.@multiply(left%0: Money, times%1: integer): Money {
     return Money { multiply(left%0.cents#0, times%1) }
 }
 
-fn f145 @divide(left%0: Money, by%1: integer): Money {
-    return Money { call f82(left%0.cents#0, by%1) }
+fn index.@divide(left%0: Money, by%1: integer): Money {
+    return Money { call @skate.number.integer.quotient(left%0.cents#0, by%1) }
 }
 
-fn f146 @remainder(left%0: Money, by%1: integer): Money {
+fn index.@remainder(left%0: Money, by%1: integer): Money {
     return Money { remainder(left%0.cents#0, by%1) }
 }
 
-fn f147 @negate(value%0: Money): Money {
+fn index.@negate(value%0: Money): Money {
     return Money { negate(value%0.cents#0) }
 }
 
-fn f148 @compare(left%0: Money, right%1: Money): 'less' | 'equal' | 'greater' {
-    return call f86(left%0.cents#0, right%1.cents#0)
+fn index.@compare(left%0: Money, right%1: Money): 'less' | 'equal' | 'greater' {
+    return call @skate.number.integer.compare(left%0.cents#0, right%1.cents#0)
 }
 
-fn f149 @get(self%0: Shelf, index%1: integer): Result<string, IndexOutOfRange> {
+fn index.@get(self%0: Shelf, index%1: integer): Result<string, IndexOutOfRange> {
     return get(self%0.books#0, index%1)
 }
 
-fn f150 @set(mutable self%0: Shelf, index%1: integer, book%2: string): void {
+fn index.@set(mutable self%0: Shelf, index%1: integer, book%2: string): void {
     self%0.books#0[index%1] = book%2
 }
 
-fn f151 @iterate(self%0: Countdown): Iterator<integer> {
+fn index.@iterate(self%0: Countdown): Iterator<integer> {
     let mutable steps%1: integer[] = []: integer[]
     let mutable at%2: integer = self%0.from#0
     loop {
@@ -46,42 +46,42 @@ fn f151 @iterate(self%0: Countdown): Iterator<integer> {
         } else {
             break
         }
-        call_mutating f14(steps%1, at%2) into steps%1
+        call_mutating @skate.array.$Item[].push(steps%1, at%2) into steps%1
         at%2 = subtract(at%2, 1: integer)
     }
-    return call f96(set_from(steps%1))
+    return call @skate.set.Set.values(set_from(steps%1))
 }
 
-fn f152 main(): { arithmetic: string, compared: string, indexed: string, walked: string } {
+fn index.main(): { arithmetic: string, compared: string, indexed: string, walked: string } {
     let a%0: Money = Money { 150: integer }
     let b%1: Money = Money { 100: integer }
     let mutable shelf%2: Shelf = Shelf { ["a", "b"]: string[] }
-    call_mutating f150(shelf%2, 1: integer, "c") into shelf%2
+    call_mutating index.@set(shelf%2, 1: integer, "c") into shelf%2
     let mutable steps%3: string[] = []: string[]
-    let iterator%4: Iterator<integer> = call f151(Countdown { 3: integer })
+    let iterator%4: Iterator<integer> = call index.@iterate(Countdown { 3: integer })
     loop {
         if iterator_done(iterator%4) {
             break
         }
         let step%5: integer = iterator_next(iterator%4)
-        call_mutating f14(steps%3, to_text(step%5)) into steps%3
+        call_mutating @skate.array.$Item[].push(steps%3, to_text(step%5)) into steps%3
     }
     let mutable indexed%8: string = add(add(or_else({
-        let entry%6: Result<string, IndexOutOfRange> = call f149(shelf%2, 0: integer)
+        let entry%6: Result<string, IndexOutOfRange> = call index.@get(shelf%2, 0: integer)
         if(is_failure(entry%6), coerce(null to string | null), coerce(unwrap_ok(entry%6) to string | null))
     }, "?"), "/"), or_else({
-        let entry%7: Result<string, IndexOutOfRange> = call f149(shelf%2, 1: integer)
+        let entry%7: Result<string, IndexOutOfRange> = call index.@get(shelf%2, 1: integer)
         if(is_failure(entry%7), coerce(null to string | null), coerce(unwrap_ok(entry%7) to string | null))
     }, "?"))
     if {
-        let tested%9: Result<string, IndexOutOfRange> = call f149(shelf%2, 9: integer)
+        let tested%9: Result<string, IndexOutOfRange> = call index.@get(shelf%2, 9: integer)
         test(tested%9 is IndexOutOfRange)
     } {
         indexed%8 = add(indexed%8, "/out of range")
     }
-    return record { add(add(add(add(add(add(add(add(add(add(to_text(call f142(a%0, b%1).cents#0), "/"), to_text(call f143(a%0, b%1).cents#0)), "/"), to_text({
+    return record { add(add(add(add(add(add(add(add(add(add(to_text(call index.@add(a%0, b%1).cents#0), "/"), to_text(call index.@subtract(a%0, b%1).cents#0)), "/"), to_text({
         let operand%10: integer = 2: integer
         let operand%11: Money = a%0
-        call f144(operand%11, operand%10)
-    }.cents#0)), "/"), to_text(call f145(a%0, 2: integer).cents#0)), "/"), to_text(call f146(a%0, 100: integer).cents#0)), "/"), to_text(call f147(a%0).cents#0)), add(add(add(add(to_text(equal(call f148(a%0, b%1), "greater")), "/"), to_text(not_equal(call f148(a%0, b%1), "greater"))), "/"), to_text(equal(call f148(b%1, a%0), "less"))), indexed%8, call f12(steps%3, ",") }
+        call index.@multiply(operand%11, operand%10)
+    }.cents#0)), "/"), to_text(call index.@divide(a%0, 2: integer).cents#0)), "/"), to_text(call index.@remainder(a%0, 100: integer).cents#0)), "/"), to_text(call index.@negate(a%0).cents#0)), add(add(add(add(to_text(equal(call index.@compare(a%0, b%1), "greater")), "/"), to_text(not_equal(call index.@compare(a%0, b%1), "greater"))), "/"), to_text(equal(call index.@compare(b%1, a%0), "less"))), indexed%8, call @skate.array.string[].join(steps%3, ",") }
 }

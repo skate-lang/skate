@@ -2,47 +2,47 @@
 source: crates/skate-conformance/tests/features.rs
 description: "opaque types: a type of its own, whose representation only its own file can see"
 ---
-fn f142 Timestamp.fromEpochMillis (src/index.sk8) params=1 captures=0 frame=2
+fn index.Timestamp.fromEpochMillis (src/index.sk8) params=1 captures=0 frame=2
     ; r0=millis
     0  Move r1, r0                          ; 18:83
     1  Return r1
 
-fn f143 toEpochMillis (src/index.sk8) params=1 captures=0 frame=2
+fn index.Timestamp.toEpochMillis (src/index.sk8) params=1 captures=0 frame=2
     ; r0=self
     0  Move r1, r0                          ; 20:59
     1  Return r1
 
-fn f144 @compare (src/index.sk8) params=2 captures=0 frame=7
+fn index.@compare (src/index.sk8) params=2 captures=0 frame=7
     ; r0=left r1=right
     0  Move r5, r0                          ; 28:16
-    1  Call r5, f143 toEpochMillis
+    1  Call r5, index.Timestamp.toEpochMillis
     2  Move r3, r5
     3  Move r6, r1                          ; 28:45
-    4  Call r6, f143 toEpochMillis
+    4  Call r6, index.Timestamp.toEpochMillis
     5  Move r4, r6
-    6  Call r3, f86 compare                 ; 28:16
+    6  Call r3, @skate.number.integer.compare ; 28:16
     7  Move r2, r3
     8  Return r2
 
-fn f145 roundTrip (src/index.sk8) params=0 captures=0 frame=4
+fn index.roundTrip (src/index.sk8) params=0 captures=0 frame=4
     0  LoadConst r3, 1700000000000          ; 34:64
-    1  Call r3, f142 Timestamp.fromEpochMillis ; 34:38
+    1  Call r3, index.Timestamp.fromEpochMillis ; 34:38
     2  Move r2, r3
-    3  Call r2, f143 toEpochMillis
+    3  Call r2, index.Timestamp.toEpochMillis
     4  Move r1, r2
     5  ToText r0, r1, s64                   ; 34:36
     6  Return r0
 
-fn f146 compared (src/index.sk8) params=0 captures=0 frame=10
+fn index.compared (src/index.sk8) params=0 captures=0 frame=10
     ; r0=a r1=b r2=c
     0  LoadConst r3, 1700000000000          ; 39:44
-    1  Call r3, f142 Timestamp.fromEpochMillis ; 39:18
+    1  Call r3, index.Timestamp.fromEpochMillis ; 39:18
     2  Move r0, r3
     3  LoadConst r3, 1700000000000          ; 40:44
-    4  Call r3, f142 Timestamp.fromEpochMillis ; 40:18
+    4  Call r3, index.Timestamp.fromEpochMillis ; 40:18
     5  Move r1, r3
     6  LoadInt r3, 5                        ; 41:44
-    7  Call r3, f142 Timestamp.fromEpochMillis ; 41:18
+    7  Call r3, index.Timestamp.fromEpochMillis ; 41:18
     8  Move r2, r3
     9  Eq r6, r0, r1                        ; 42:14
    10  ToText r5, r6, s64
@@ -53,28 +53,28 @@ fn f146 compared (src/index.sk8) params=0 captures=0 frame=10
    15  ConcatStr r3, r4, r8                 ; 42:12
    16  Return r3
 
-fn f147 encoded (src/index.sk8) params=0 captures=0 frame=6
+fn index.encoded (src/index.sk8) params=0 captures=0 frame=6
     0  LoadInt r3, 1                        ; 49:17
     1  LoadConst r5, 1700000000000          ; 49:57
-    2  Call r5, f142 Timestamp.fromEpochMillis ; 49:31
+    2  Call r5, index.Timestamp.fromEpochMillis ; 49:31
     3  Move r4, r5
     4  MakeRecord r1, Order, r3             ; 49:11
     5  LoadConst r2, type Order             ; 48:34
-    6  Call r1, f67 Json.encode
+    6  Call r1, @skate.json.Json.encode
     7  Move r0, r1
     8  Return r0
 
-fn f148 ordered (src/index.sk8) params=0 captures=0 frame=26
+fn index.ordered (src/index.sk8) params=0 captures=0 frame=26
     ; r0=a r1=b
     0  LoadInt r2, 1                        ; 55:44
-    1  Call r2, f142 Timestamp.fromEpochMillis ; 55:18
+    1  Call r2, index.Timestamp.fromEpochMillis ; 55:18
     2  Move r0, r2
     3  LoadInt r2, 2                        ; 56:44
-    4  Call r2, f142 Timestamp.fromEpochMillis ; 56:18
+    4  Call r2, index.Timestamp.fromEpochMillis ; 56:18
     5  Move r1, r2
     6  Copy r9, r0                          ; 57:14
     7  Copy r10, r1                         ; 57:18
-    8  Call r9, f144 @compare               ; 57:14
+    8  Call r9, index.@compare              ; 57:14
     9  Move r8, r9
    10  LoadConst r11, "less"
    11  Eq r7, r8, r11
@@ -83,7 +83,7 @@ fn f148 ordered (src/index.sk8) params=0 captures=0 frame=26
    14  ConcatStr r5, r6, r12
    15  Copy r16, r0                         ; 57:22
    16  Move r17, r1                         ; 57:26
-   17  Call r16, f144 @compare              ; 57:22
+   17  Call r16, index.@compare             ; 57:22
    18  Move r15, r16
    19  LoadConst r18, "greater"
    20  Eq r14, r15, r18
@@ -93,7 +93,7 @@ fn f148 ordered (src/index.sk8) params=0 captures=0 frame=26
    24  ConcatStr r3, r4, r19
    25  Copy r23, r0                         ; 57:30
    26  Move r24, r0                         ; 57:35
-   27  Call r23, f144 @compare              ; 57:30
+   27  Call r23, index.@compare             ; 57:30
    28  Move r22, r23
    29  LoadConst r25, "greater"
    30  Ne r21, r22, r25
@@ -101,14 +101,14 @@ fn f148 ordered (src/index.sk8) params=0 captures=0 frame=26
    32  ConcatStr r2, r3, r20                ; 57:12
    33  Return r2
 
-fn f149 main (src/index.sk8) params=0 captures=0 frame=9
-    0  Call r5, f146 compared               ; 65:43
+fn index.main (src/index.sk8) params=0 captures=0 frame=9
+    0  Call r5, index.compared              ; 65:43
     1  Move r1, r5
-    2  Call r6, f147 encoded                ; 65:84
+    2  Call r6, index.encoded               ; 65:84
     3  Move r2, r6
-    4  Call r7, f148 ordered                ; 65:64
+    4  Call r7, index.ordered               ; 65:64
     5  Move r3, r7
-    6  Call r8, f145 roundTrip              ; 65:20
+    6  Call r8, index.roundTrip             ; 65:20
     7  Move r4, r8
     8  MakeRecord r0, { compared: string, encoded: string, ordered: string, roundTrip: string }, r1 ; 65:7
     9  Return r0

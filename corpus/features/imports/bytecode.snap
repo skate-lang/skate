@@ -2,22 +2,22 @@
 source: crates/skate-conformance/tests/features.rs
 description: "importing names from another file by its dotted path, with `as` renaming"
 ---
-global g2 adminRole = f148
-global g3 count = f149
-global g4 secret = f150
+global g2 adminRole = lib.users.adminRole
+global g3 count = lib.counts.count
+global g4 secret = lib.users.secret
 
-fn f142 typed (src/index.sk8) params=1 captures=0 frame=2
+fn index.typed (src/index.sk8) params=1 captures=0 frame=2
     ; r0=user
     0  GetField r1, r0, .name, #0           ; 13:42
     1  Return r1
 
-fn f143 main (src/index.sk8) params=0 captures=0 frame=12
+fn index.main (src/index.sk8) params=0 captures=0 frame=12
     ; r0=ada
     0  LoadInt r1, 1                        ; 21:25
-    1  Call r1, f145 loadUser               ; 21:20
+    1  Call r1, lib.users.loadUser          ; 21:20
     2  Move r0, r1
     3  Move r6, r0                          ; 24:19
-    4  Call r6, f144 label
+    4  Call r6, lib.users.User.label
     5  Move r2, r6
     6  LoadGlobal r3, g2 adminRole          ; 25:18
     7  LoadGlobal r7, g3 count              ; 29:17
@@ -26,12 +26,12 @@ fn f143 main (src/index.sk8) params=0 captures=0 frame=12
    10  LoadConst r10, "Bo"                  ; 26:35
    11  LoadConst r11, "bo@example.com"      ; 26:48
    12  MakeRecord r9, User, r10             ; 26:27
-   13  Call r9, f142 typed                  ; 26:16
+   13  Call r9, index.typed                 ; 26:16
    14  Move r5, r9
    15  MakeRecord r1, { imported: string, renamed: string, shared: integer, typed: string }, r2 ; 22:12
    16  Return r1
 
-fn f144 label (src/lib/users.sk8) params=1 captures=0 frame=8
+fn lib.users.User.label (src/lib/users.sk8) params=1 captures=0 frame=8
     ; r0=self
     0  GetField r4, r0, .name, #0           ; 10:51
     1  LoadConst r5, " <"                   ; 10:49
@@ -42,21 +42,21 @@ fn f144 label (src/lib/users.sk8) params=1 captures=0 frame=8
     6  ConcatStr r1, r2, r7
     7  Return r1
 
-fn f145 loadUser (src/lib/users.sk8) params=1 captures=0 frame=4
+fn lib.users.loadUser (src/lib/users.sk8) params=1 captures=0 frame=4
     ; r0=id
     0  LoadConst r2, "Ada"                  ; 12:64
     1  LoadConst r3, "ada@example.com"      ; 12:78
     2  MakeRecord r1, User, r2              ; 12:56
     3  Return r1
 
-fn f148 adminRole (src/lib/users.sk8) params=0 captures=0 frame=1
+fn lib.users.adminRole (src/lib/users.sk8) params=0 captures=0 frame=1
     0  LoadConst r0, "admin"                ; 6:29
     1  Return r0
 
-fn f149 count (src/lib/counts.sk8) params=0 captures=0 frame=1
+fn lib.counts.count (src/lib/counts.sk8) params=0 captures=0 frame=1
     0  LoadInt r0, 1                        ; 3:25
     1  Return r0
 
-fn f150 secret (src/lib/users.sk8) params=0 captures=0 frame=1
+fn lib.users.secret (src/lib/users.sk8) params=0 captures=0 frame=1
     0  LoadConst r0, "kept here"            ; 18:19
     1  Return r0

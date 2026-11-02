@@ -2,7 +2,7 @@
 source: crates/skate-conformance/tests/features.rs
 description: "`[ ]` reads and writes on arrays, maps and records, lenient beside the precise `lookup`"
 ---
-fn f142 lenient(items%0: string[], prices%1: Map<string, decimal>): string {
+fn index.lenient(items%0: string[], prices%1: Map<string, decimal>): string {
     let third%3: string = or_else({
         let entry%2: Result<string, IndexOutOfRange> = get(items%0, 2: integer)
         if(is_failure(entry%2), coerce(null to string | null), coerce(unwrap_ok(entry%2) to string | null))
@@ -18,7 +18,7 @@ fn f142 lenient(items%0: string[], prices%1: Map<string, decimal>): string {
     return add(add(add(add(third%3, "/"), to_text(pear%5)), "/"), to_text(apple%7))
 }
 
-fn f143 precise(items%0: string[], prices%1: Map<string, decimal>): string {
+fn index.precise(items%0: string[], prices%1: Map<string, decimal>): string {
     let ninth%2: Result<string, IndexOutOfRange> = get(items%0, 9: integer)
     let pear%3: Result<decimal, MissingKey> = get(prices%1, "pear")
     let apple%4: Result<decimal, MissingKey> = get(prices%1, "apple")
@@ -47,11 +47,11 @@ fn f143 precise(items%0: string[], prices%1: Map<string, decimal>): string {
     return out%5
 }
 
-fn f144 byKey(settings%0: Settings): string {
+fn index.byKey(settings%0: Settings): string {
     return settings%0.theme#0
 }
 
-fn f145 written(): string {
+fn index.written(): string {
     let mutable items%0: string[] = ["a", "b"]: string[]
     items%0[1: integer] = "c"
     let mutable counts%1: Map<string, integer> = map_from_record(record { 1: integer })
@@ -59,13 +59,13 @@ fn f145 written(): string {
         let entry%2: Result<integer, MissingKey> = get(counts%1, "apple")
         if(is_failure(entry%2), panic("no entry to update at this key"), unwrap_ok(entry%2))
     }, 2: integer)
-    return add(add(call f12(items%0, ""), "/"), to_text(or_else({
+    return add(add(call @skate.array.string[].join(items%0, ""), "/"), to_text(or_else({
         let entry%3: Result<integer, MissingKey> = get(counts%1, "apple")
         if(is_failure(entry%3), coerce(null to integer | null), coerce(unwrap_ok(entry%3) to integer | null))
     }, 0: integer)))
 }
 
-fn f146 safe(rows%0: string[][] | null): string {
+fn index.safe(rows%0: string[][] | null): string {
     return or_else({
         let value%3: string[] | null = {
             let value%1: string[][] | null = rows%0
@@ -81,7 +81,7 @@ fn f146 safe(rows%0: string[][] | null): string {
     }, "none")
 }
 
-fn f147 nested(): string {
+fn index.nested(): string {
     let mutable teams%0: Team[] = [Team { "red", ["Ada", "Bo"]: string[] }]: Team[]
     let before%1: Team[] = teams%0
     teams%0[0: integer].members#1[1: integer] = "Cy"
@@ -119,7 +119,7 @@ fn f147 nested(): string {
     }, "?"))
 }
 
-fn f148 main(): { byKey: string, lenient: string, nested: string, precise: string, safe: string, written: string } {
+fn index.main(): { byKey: string, lenient: string, nested: string, precise: string, safe: string, written: string } {
     let prices%0: Map<string, decimal> = map_from_record(record { 1.20: decimal })
-    return record { call f144(Settings { "dark", "en" }), call f142(["a", "b"]: string[], prices%0), call f147(), call f143(["a"]: string[], prices%0), add(add(call f146(coerce([["x", "y"]: string[]]: string[][] to string[][] | null)), "/"), call f146(coerce(null to string[][] | null))), call f145() }
+    return record { call index.byKey(Settings { "dark", "en" }), call index.lenient(["a", "b"]: string[], prices%0), call index.nested(), call index.precise(["a"]: string[], prices%0), add(add(call index.safe(coerce([["x", "y"]: string[]]: string[][] to string[][] | null)), "/"), call index.safe(coerce(null to string[][] | null))), call index.written() }
 }

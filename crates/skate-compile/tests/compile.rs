@@ -454,3 +454,70 @@ fn the_verifier_refuses_bytecode_that_is_wrong() {
     })
     .expect_err("a frame smaller than the function's own parameters is refused");
 }
+
+/// The disassembly's half of the same property: a file's bytecode reads
+/// the same after the standard library gains a function, because a
+/// function is named by its file and name rather than by its index in
+/// the program's function table. Its sibling, with the reasoning, is
+/// `a_standard_library_addition_leaves_the_ir_alone` in
+/// `crates/skate-semantics/tests/semantic.rs`.
+///
+/// The compiled function table is its own numbering -- a function taking
+/// types gets no slot of its own, only one per instantiation -- so this
+/// is not the IR test over again: both renderings had their own ids.
+#[test]
+fn a_standard_library_addition_leaves_the_disassembly_alone() {
+    const SOURCE: &str = "export constant counted = (items: integer[]): integer => items.length;\n\
+                          export constant main = (): integer => counted([1, 2]);\n";
+    const ADDED: &str = "export constant doubled = (self: integer): integer => native;\n";
+
+    let disassembled = |extra: Option<&str>| {
+        let mut program = Program::new();
+        if let Some(text) = extra {
+            let id = program.add_file("@skate.extra", "<@skate.extra>", text.to_string());
+            program
+                .infos
+                .iter_mut()
+                .find(|info| info.id == id)
+                .expect("the file was added")
+                .is_std = true;
+        }
+        program.add_file("index", "src/index.sk8", SOURCE.to_string());
+        let analysis = analyze(&program);
+        let code = compile(&program, &analysis, &Options::default());
+        let keep = project_files(&program, &code);
+        let text = skate_bytecode::disassemble_files(&code, &keep);
+        let ids: Vec<usize> = code
+            .functions
+            .iter()
+            .enumerate()
+            .filter(|(_, f)| code.files[f.file as usize] == "src/index.sk8")
+            .map(|(i, _)| i)
+            .collect();
+        (text, ids)
+    };
+
+    let (before, ids_before) = disassembled(None);
+    let (after, ids_after) = disassembled(Some(ADDED));
+    assert_ne!(
+        ids_before, ids_after,
+        "the added standard-library function has to renumber the project's \
+         compiled functions, or this proves nothing: ids {ids_before:?}"
+    );
+    assert_eq!(
+        before, after,
+        "the project's disassembly moved when the standard library gained a \
+         function"
+    );
+    assert!(
+        before.contains("fn index.counted (src/index.sk8)")
+            && before.contains("Call r1, index.counted"),
+        "a function is named by its file and name, in its header and at its \
+         call:\n{before}"
+    );
+    assert!(
+        before.contains("Call r2, @skate.array.$Item[].length"),
+        "a standard-library callee is named by the symbol its native is found \
+         under:\n{before}"
+    );
+}

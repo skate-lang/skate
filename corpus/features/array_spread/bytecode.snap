@@ -2,7 +2,7 @@
 source: crates/skate-conformance/tests/features.rs
 description: "array spread, joining arrays and items in the order they are written"
 ---
-fn f142 joined (src/index.sk8) params=2 captures=0 frame=12
+fn index.joined (src/index.sk8) params=2 captures=0 frame=12
     ; r0=a r1=b r2=items r3=spread r4=index r5=spread r6=index
     0  MakeArray r2, r8, 0                  ; 5:59
     1  Move r3, r0                          ; 5:63
@@ -12,7 +12,7 @@ fn f142 joined (src/index.sk8) params=2 captures=0 frame=12
     5  JumpIfTrue r9, -> 14
     6  ArrayElement r11, r3, r4
     7  Move r10, r2
-    8  Call r10, f14 push
+    8  Call r10, @skate.array.$Item[].push
     9  Move r2, r11
    10  Move r9, r10
    11  LoadInt r9, 1
@@ -25,7 +25,7 @@ fn f142 joined (src/index.sk8) params=2 captures=0 frame=12
    18  JumpIfTrue r9, -> 27
    19  ArrayElement r11, r5, r6
    20  Move r10, r2
-   21  Call r10, f14 push
+   21  Call r10, @skate.array.$Item[].push
    22  Move r2, r11
    23  Move r9, r10
    24  LoadInt r9, 1
@@ -34,12 +34,12 @@ fn f142 joined (src/index.sk8) params=2 captures=0 frame=12
    27  Move r7, r2
    28  Return r7
 
-fn f143 framed (src/index.sk8) params=1 captures=0 frame=12
+fn index.framed (src/index.sk8) params=1 captures=0 frame=12
     ; r0=middle r1=items r2=spread r3=index
     0  MakeArray r1, r5, 0                  ; 9:51
     1  LoadConst r8, "first"                ; 9:52
     2  Move r7, r1                          ; 9:51
-    3  Call r7, f14 push
+    3  Call r7, @skate.array.$Item[].push
     4  Move r1, r8
     5  Move r6, r7
     6  Move r2, r0                          ; 9:64
@@ -49,7 +49,7 @@ fn f143 framed (src/index.sk8) params=1 captures=0 frame=12
    10  JumpIfTrue r9, -> 19
    11  ArrayElement r11, r2, r3
    12  Move r10, r1
-   13  Call r10, f14 push
+   13  Call r10, @skate.array.$Item[].push
    14  Move r1, r11
    15  Move r9, r10
    16  LoadInt r9, 1
@@ -57,13 +57,13 @@ fn f143 framed (src/index.sk8) params=1 captures=0 frame=12
    18  Jump -> 8
    19  LoadConst r11, "last"                ; 9:72
    20  Move r10, r1                         ; 9:51
-   21  Call r10, f14 push
+   21  Call r10, @skate.array.$Item[].push
    22  Move r1, r11
    23  Move r9, r10
    24  Move r4, r1
    25  Return r4
 
-fn f144 doubled (src/index.sk8) params=1 captures=0 frame=11
+fn index.doubled (src/index.sk8) params=1 captures=0 frame=11
     ; r0=xs r1=items r2=spread r3=index r4=spread r5=index
     0  MakeArray r1, r7, 0                  ; 13:48
     1  Copy r2, r0                          ; 13:52
@@ -73,7 +73,7 @@ fn f144 doubled (src/index.sk8) params=1 captures=0 frame=11
     5  JumpIfTrue r8, -> 14
     6  ArrayElement r10, r2, r3
     7  Move r9, r1
-    8  Call r9, f14 push
+    8  Call r9, @skate.array.$Item[].push
     9  Move r1, r10
    10  Move r8, r9
    11  LoadInt r8, 1
@@ -86,7 +86,7 @@ fn f144 doubled (src/index.sk8) params=1 captures=0 frame=11
    18  JumpIfTrue r8, -> 27
    19  ArrayElement r10, r4, r5
    20  Move r9, r1
-   21  Call r9, f14 push
+   21  Call r9, @skate.array.$Item[].push
    22  Move r1, r10
    23  Move r8, r9
    24  LoadInt r8, 1
@@ -95,7 +95,7 @@ fn f144 doubled (src/index.sk8) params=1 captures=0 frame=11
    27  Move r6, r1
    28  Return r6
 
-fn f145 main (src/index.sk8) params=0 captures=0 frame=30
+fn index.main (src/index.sk8) params=0 captures=0 frame=30
     ; r0=a r1=b
     0  LoadConst r2, "a"                    ; 16:19
     1  LoadConst r3, "b"                    ; 16:24
@@ -104,37 +104,37 @@ fn f145 main (src/index.sk8) params=0 captures=0 frame=30
     4  MakeArray r1, r2, 1                  ; 17:18
     5  Copy r11, r0                         ; 18:21
     6  Copy r12, r1                         ; 18:24
-    7  Call r11, f142 joined                ; 18:14
+    7  Call r11, index.joined               ; 18:14
     8  Move r9, r11
     9  LoadConst r10, ""                    ; 18:32
-   10  Call r9, f12 join                    ; 18:14
+   10  Call r9, @skate.array.string[].join  ; 18:14
    11  Move r8, r9
    12  LoadConst r13, "/"                   ; 18:12
    13  ConcatStr r7, r8, r13
    14  Copy r17, r0                         ; 18:45
-   15  Call r17, f143 framed                ; 18:38
+   15  Call r17, index.framed               ; 18:38
    16  Move r15, r17
    17  LoadConst r16, ""                    ; 18:53
-   18  Call r15, f12 join                   ; 18:38
+   18  Call r15, @skate.array.string[].join ; 18:38
    19  Move r14, r15
    20  ConcatStr r6, r7, r14                ; 18:12
    21  LoadConst r18, "/"
    22  ConcatStr r5, r6, r18
    23  Move r22, r1                         ; 18:67
-   24  Call r22, f144 doubled               ; 18:59
+   24  Call r22, index.doubled              ; 18:59
    25  Move r20, r22
    26  LoadConst r21, ""                    ; 18:75
-   27  Call r20, f12 join                   ; 18:59
+   27  Call r20, @skate.array.string[].join ; 18:59
    28  Move r19, r20
    29  ConcatStr r4, r5, r19                ; 18:12
    30  LoadConst r23, "/"
    31  ConcatStr r3, r4, r23
    32  Move r27, r0                         ; 18:88
    33  MakeArray r28, r29, 0                ; 18:91
-   34  Call r27, f142 joined                ; 18:81
+   34  Call r27, index.joined               ; 18:81
    35  Move r25, r27
    36  LoadConst r26, ""                    ; 18:100
-   37  Call r25, f12 join                   ; 18:81
+   37  Call r25, @skate.array.string[].join ; 18:81
    38  Move r24, r25
    39  ConcatStr r2, r3, r24                ; 18:12
    40  Return r2

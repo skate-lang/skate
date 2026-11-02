@@ -25,6 +25,9 @@ use crate::{Compiler, Substitution, float_width, int_width, tag};
 pub(crate) fn function(
     c: &mut Compiler<'_>,
     f: &ir::Function,
+    // The name renderings call it by, and the symbol a `native` body is
+    // looked up under: `@skate.array.$Item[].length`.
+    symbol: &str,
     substitution: &Substitution,
 ) -> Function {
     let mut regs = vec![u16::MAX; f.locals.len()];
@@ -49,6 +52,7 @@ pub(crate) fn function(
     let file = c.file(f.file);
     let mut function = Function {
         name: f.name.clone(),
+        symbol: symbol.to_string(),
         file,
         params: f.params.len() as u16,
         captures: f.captures.len() as u16,
@@ -63,7 +67,7 @@ pub(crate) fn function(
         register_names,
     };
     if f.native {
-        function.native = Some(c.native(&c.native_symbol(f)));
+        function.native = Some(c.native(symbol));
         return function;
     }
     if f.poisoned {

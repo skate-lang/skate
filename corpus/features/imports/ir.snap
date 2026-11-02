@@ -2,37 +2,37 @@
 source: crates/skate-conformance/tests/features.rs
 description: "importing names from another file by its dotted path, with `as` renaming"
 ---
-global g2 adminRole: string = f148
-global g3 count: integer = f149
-global g4 secret: string = f150
+global g2 adminRole: string = lib.users.adminRole
+global g3 count: integer = lib.counts.count
+global g4 secret: string = lib.users.secret
 
-dispatch r0 Error.message: SimpleError => f26, OutOfRange => f27, MissingKey => f28, IndexOutOfRange => f29, InvalidUtf8 => f30, InvalidHex => f31, InvalidBase64 => f32, InvalidNumber => f33, ConfigurationError => f34, ConnectError => f35, DecodeError => f36, InvalidTimestamp => f37, UnsupportedMediaType => f49, InvalidForm => f51, InvalidJson => f64, QueryError => f97, RowCountError => f98
+dispatch r0 Error.message: SimpleError => @skate.errors.SimpleError.message, OutOfRange => @skate.errors.OutOfRange.message, MissingKey => @skate.errors.MissingKey.message, IndexOutOfRange => @skate.errors.IndexOutOfRange.message, InvalidUtf8 => @skate.errors.InvalidUtf8.message, InvalidHex => @skate.errors.InvalidHex.message, InvalidBase64 => @skate.errors.InvalidBase64.message, InvalidNumber => @skate.errors.InvalidNumber.message, ConfigurationError => @skate.errors.ConfigurationError.message, ConnectError => @skate.errors.ConnectError.message, DecodeError => @skate.errors.DecodeError.message, InvalidTimestamp => @skate.errors.InvalidTimestamp.message, UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidJson => @skate.json.InvalidJson.message, QueryError => @skate.sql.QueryError.message, RowCountError => @skate.sql.RowCountError.message
 
-fn f142 typed(user%0: User): string {
+fn index.typed(user%0: User): string {
     return user%0.name#0
 }
 
-fn f143 main(): { imported: string, renamed: string, shared: integer, typed: string } {
-    let ada%0: User = call f145(1: integer)
-    return record { call f144(ada%0), g2, add(g3, g3), call f142(User { "Bo", "bo@example.com" }) }
+fn index.main(): { imported: string, renamed: string, shared: integer, typed: string } {
+    let ada%0: User = call lib.users.loadUser(1: integer)
+    return record { call lib.users.User.label(ada%0), g2, add(g3, g3), call index.typed(User { "Bo", "bo@example.com" }) }
 }
 
-fn f144 label(self%0: User): string {
+fn lib.users.User.label(self%0: User): string {
     return add(add(add(self%0.name#0, " <"), self%0.email#1), ">")
 }
 
-fn f145 loadUser(id%0: integer): User {
+fn lib.users.loadUser(id%0: integer): User {
     return User { "Ada", "ada@example.com" }
 }
 
-fn f148 adminRole(): string {
+fn lib.users.adminRole(): string {
     return "admin"
 }
 
-fn f149 count(): integer {
+fn lib.counts.count(): integer {
     return 1: integer
 }
 
-fn f150 secret(): string {
+fn lib.users.secret(): string {
     return "kept here"
 }

@@ -2,98 +2,98 @@
 source: crates/skate-conformance/tests/features.rs
 description: "`Timestamp`: an instant, hiding the number it holds, written as RFC 3339 on a JSON wire"
 ---
-fn f142 Ticket.of(number%0: integer): Ticket {
+fn index.Ticket.of(number%0: integer): Ticket {
     return number%0
 }
 
-fn f143 counts(): string {
-    let t%0: Timestamp = call f133(-1500: integer)
-    return add(add(add(add(to_text(call f136(t%0)), "/"), to_text(call f137(t%0))), "/"), to_text(call f138(t%0)))
+fn index.counts(): string {
+    let t%0: Timestamp = call @skate.timestamp.Timestamp.fromMilliseconds(-1500: integer)
+    return add(add(add(add(to_text(call @skate.timestamp.Timestamp.toSeconds(t%0)), "/"), to_text(call @skate.timestamp.Timestamp.toMilliseconds(t%0))), "/"), to_text(call @skate.timestamp.Timestamp.toMicroseconds(t%0)))
 }
 
-fn f144 fraction(): string {
-    return call f139(call f134(1700000000500000: integer))
+fn index.fraction(): string {
+    return call @skate.timestamp.Timestamp.toIso(call @skate.timestamp.Timestamp.fromMicroseconds(1700000000500000: integer))
 }
 
-fn f145 micros(): string {
-    return call f139(call f134(1700000000123456: integer))
+fn index.micros(): string {
+    return call @skate.timestamp.Timestamp.toIso(call @skate.timestamp.Timestamp.fromMicroseconds(1700000000123456: integer))
 }
 
-fn f146 parsed(): string {
-    return call f141({
-        let result%0: Result<Timestamp, InvalidTimestamp> = call f135("2026-10-29T14:03:00+02:00")
+fn index.parsed(): string {
+    return call @skate.timestamp.@toString({
+        let result%0: Result<Timestamp, InvalidTimestamp> = call @skate.timestamp.Timestamp.parse("2026-10-29T14:03:00+02:00")
         if(is_failure(result%0), panic("parse", cause: result%0), unwrap_ok(result%0))
     })
 }
 
-fn f147 refused(): string {
+fn index.refused(): string {
     return {
-        let matched%0: Result<Timestamp, InvalidTimestamp> = call f135("2026-10-29T14:03:00")
+        let matched%0: Result<Timestamp, InvalidTimestamp> = call @skate.timestamp.Timestamp.parse("2026-10-29T14:03:00")
         if(test(matched%0 is InvalidTimestamp), {
             let error%1: InvalidTimestamp = downcast(matched%0 to InvalidTimestamp)
-            add(add(add("refused `", error%1.text#0), "`, which says offset: "), to_text(call f113(call f37(error%1), "offset")))
+            add(add(add("refused `", error%1.text#0), "`, which says offset: "), to_text(call @skate.string.string.contains(call @skate.errors.InvalidTimestamp.message(error%1), "offset")))
         }, if(true, "accepted", unreachable))
     }
 }
 
-fn f148 ordered(): string {
-    let earlier%0: Timestamp = call f132(1762041600: integer)
-    let later%1: Timestamp = call f134(1762041600000001: integer)
-    return add(add(to_text(equal(call f140(earlier%0, later%1), "less")), "/"), to_text(equal(call f140(later%1, earlier%0), "less")))
+fn index.ordered(): string {
+    let earlier%0: Timestamp = call @skate.timestamp.Timestamp.fromSeconds(1762041600: integer)
+    let later%1: Timestamp = call @skate.timestamp.Timestamp.fromMicroseconds(1762041600000001: integer)
+    return add(add(to_text(equal(call @skate.timestamp.@compare(earlier%0, later%1), "less")), "/"), to_text(equal(call @skate.timestamp.@compare(later%1, earlier%0), "less")))
 }
 
-fn f149 clock(): string {
-    let now%0: Timestamp = call f131()
-    return add(add(to_text(equal(call f140(now%0, call f132(1762041600: integer)), "greater")), "/"), to_text(call f115(call f139(now%0), "Z")))
+fn index.clock(): string {
+    let now%0: Timestamp = call @skate.timestamp.Timestamp.now()
+    return add(add(to_text(equal(call @skate.timestamp.@compare(now%0, call @skate.timestamp.Timestamp.fromSeconds(1762041600: integer)), "greater")), "/"), to_text(call @skate.string.string.endsWith(call @skate.timestamp.Timestamp.toIso(now%0), "Z")))
 }
 
-fn f150 encoded(): string {
-    return call f67(Event { "launch", call f132(1762041600: integer), call f142(7: integer), coerce(null to Timestamp | null) }, type Event)
+fn index.encoded(): string {
+    return call @skate.json.Json.encode(Event { "launch", call @skate.timestamp.Timestamp.fromSeconds(1762041600: integer), call index.Ticket.of(7: integer), coerce(null to Timestamp | null) }, type Event)
 }
 
-fn f151 whether(at%0: Timestamp | null): string {
+fn index.whether(at%0: Timestamp | null): string {
     return {
         let matched%1: Timestamp | null = at%0
         if(test(matched%1 is not null), {
             let t%2: Timestamp = downcast(matched%1 to Timestamp)
-            call f139(t%2)
+            call @skate.timestamp.Timestamp.toIso(t%2)
         }, if(true, "nothing", unreachable))
     }
 }
 
-fn f152 optional(): string {
-    return add(add(add(add(call f151(coerce(call f132(0: integer) to Timestamp | null)), "/"), call f151(coerce(null to Timestamp | null))), "/"), to_text({
-        let tested%0: Timestamp = call f132(0: integer)
+fn index.optional(): string {
+    return add(add(add(add(call index.whether(coerce(call @skate.timestamp.Timestamp.fromSeconds(0: integer) to Timestamp | null)), "/"), call index.whether(coerce(null to Timestamp | null))), "/"), to_text({
+        let tested%0: Timestamp = call @skate.timestamp.Timestamp.fromSeconds(0: integer)
         true
     }))
 }
 
-fn f153 shownOptional(): string {
+fn index.shownOptional(): string {
     let none%0: Timestamp | null = coerce(null to Timestamp | null)
-    return add(add(add(add("[", call f141(call f132(0: integer))), "]["), {
+    return add(add(add(add("[", call @skate.timestamp.@toString(call @skate.timestamp.Timestamp.fromSeconds(0: integer))), "]["), {
         let value%1: Timestamp | null = none%0
-        if(test(value%1 is null), "", if(test(value%1 is not null), call f141(downcast(value%1 to Timestamp)), ""))
+        if(test(value%1 is null), "", if(test(value%1 is not null), call @skate.timestamp.@toString(downcast(value%1 to Timestamp)), ""))
     }), "]")
 }
 
-fn f154 decoded(): string {
+fn index.decoded(): string {
     let zulu%1: Reading = {
-        let result%0: Result<Reading, DecodeError | InvalidJson> = call f66(type Reading, "{\"at\":\"2026-01-01T12:00:00Z\",\"ended\":null}")
+        let result%0: Result<Reading, DecodeError | InvalidJson> = call @skate.json.Json.decode(type Reading, "{\"at\":\"2026-01-01T12:00:00Z\",\"ended\":null}")
         if(is_failure(result%0), panic("decode", cause: result%0), unwrap_ok(result%0))
     }
     let local%3: Reading = {
-        let result%2: Result<Reading, DecodeError | InvalidJson> = call f66(type Reading, "{\"at\":\"2026-01-01 12:00:00\",\"ended\":\"2026-01-01T14:30:00+01:00\"}")
+        let result%2: Result<Reading, DecodeError | InvalidJson> = call @skate.json.Json.decode(type Reading, "{\"at\":\"2026-01-01 12:00:00\",\"ended\":\"2026-01-01T14:30:00+01:00\"}")
         if(is_failure(result%2), panic("decode", cause: result%2), unwrap_ok(result%2))
     }
-    return add(add(add(add(call f141(zulu%1.at#0), "/"), call f141(local%3.at#0)), "/"), {
+    return add(add(add(add(call @skate.timestamp.@toString(zulu%1.at#0), "/"), call @skate.timestamp.@toString(local%3.at#0)), "/"), {
         let value%4: Timestamp | null = local%3.ended#1
-        if(test(value%4 is null), "", if(test(value%4 is not null), call f141(downcast(value%4 to Timestamp)), ""))
+        if(test(value%4 is null), "", if(test(value%4 is not null), call @skate.timestamp.@toString(downcast(value%4 to Timestamp)), ""))
     })
 }
 
-fn f155 refusedJson(): string {
+fn index.refusedJson(): string {
     return {
-        let matched%0: Result<Reading, DecodeError | InvalidJson> = call f66(type Reading, "{\"at\":\"tuesday\"}")
+        let matched%0: Result<Reading, DecodeError | InvalidJson> = call @skate.json.Json.decode(type Reading, "{\"at\":\"tuesday\"}")
         if(test(matched%0 is Error), {
             let error%1: Error = downcast(matched%0 to Error)
             call_required r0(error%1)
@@ -101,12 +101,12 @@ fn f155 refusedJson(): string {
     }
 }
 
-fn f156 written(): string {
-    let at%0: Timestamp = call f132(1762041600: integer)
-    let half%1: Timestamp = call f134(1700000000500000: integer)
-    return add(add(call f67(call f132(0: integer), type Timestamp), "/"), call f67([at%0, half%1]: Timestamp[], type Timestamp[]))
+fn index.written(): string {
+    let at%0: Timestamp = call @skate.timestamp.Timestamp.fromSeconds(1762041600: integer)
+    let half%1: Timestamp = call @skate.timestamp.Timestamp.fromMicroseconds(1700000000500000: integer)
+    return add(add(call @skate.json.Json.encode(call @skate.timestamp.Timestamp.fromSeconds(0: integer), type Timestamp), "/"), call @skate.json.Json.encode([at%0, half%1]: Timestamp[], type Timestamp[]))
 }
 
-fn f157 main(): { clock: string, counts: string, decoded: string, encoded: string, fraction: string, micros: string, optional: string, ordered: string, parsed: string, refused: string, refusedJson: string, shownOptional: string, written: string } {
-    return record { call f149(), call f143(), call f154(), call f150(), call f144(), call f145(), call f152(), call f148(), call f146(), call f147(), call f155(), call f153(), call f156() }
+fn index.main(): { clock: string, counts: string, decoded: string, encoded: string, fraction: string, micros: string, optional: string, ordered: string, parsed: string, refused: string, refusedJson: string, shownOptional: string, written: string } {
+    return record { call index.clock(), call index.counts(), call index.decoded(), call index.encoded(), call index.fraction(), call index.micros(), call index.optional(), call index.ordered(), call index.parsed(), call index.refused(), call index.refusedJson(), call index.shownOptional(), call index.written() }
 }

@@ -2,27 +2,27 @@
 source: crates/skate-conformance/tests/features.rs
 description: "associated functions and constants, declared as `Type.name` and called on the type"
 ---
-global g2 Circle.unit: Circle = f148
+global g2 Circle.unit: Circle = index.Circle.unit
 
-dispatch r0 Error.message: SimpleError => f26, OutOfRange => f27, MissingKey => f28, IndexOutOfRange => f29, InvalidUtf8 => f30, InvalidHex => f31, InvalidBase64 => f32, InvalidNumber => f33, ConfigurationError => f34, ConnectError => f35, DecodeError => f36, InvalidTimestamp => f37, UnsupportedMediaType => f49, InvalidForm => f51, InvalidJson => f64, QueryError => f97, RowCountError => f98
+dispatch r0 Error.message: SimpleError => @skate.errors.SimpleError.message, OutOfRange => @skate.errors.OutOfRange.message, MissingKey => @skate.errors.MissingKey.message, IndexOutOfRange => @skate.errors.IndexOutOfRange.message, InvalidUtf8 => @skate.errors.InvalidUtf8.message, InvalidHex => @skate.errors.InvalidHex.message, InvalidBase64 => @skate.errors.InvalidBase64.message, InvalidNumber => @skate.errors.InvalidNumber.message, ConfigurationError => @skate.errors.ConfigurationError.message, ConnectError => @skate.errors.ConnectError.message, DecodeError => @skate.errors.DecodeError.message, InvalidTimestamp => @skate.errors.InvalidTimestamp.message, UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidJson => @skate.json.InvalidJson.message, QueryError => @skate.sql.QueryError.message, RowCountError => @skate.sql.RowCountError.message
 
-fn f142 Circle.fromDiameter(diameter%0: decimal): Circle {
+fn index.Circle.fromDiameter(diameter%0: decimal): Circle {
     return Circle { divide(diameter%0, 2.0: decimal) }
 }
 
-fn f143 Circle.empty(): Circle {
-    return call f142(0.00: decimal)
+fn index.Circle.empty(): Circle {
+    return call index.Circle.fromDiameter(0.00: decimal)
 }
 
-fn f144 Routes.match(routes%0: Routes, path%1: string): boolean {
-    return call f114(path%1, routes%0.prefix#0)
+fn index.Routes.match(routes%0: Routes, path%1: string): boolean {
+    return call @skate.string.string.startsWith(path%1, routes%0.prefix#0)
 }
 
-fn f145 main(): { fromDiameter: string, matched: string, unit: string, zero: string } {
+fn index.main(): { fromDiameter: string, matched: string, unit: string, zero: string } {
     let routes%0: Routes = Routes { "/users" }
-    return record { to_text(call f142(5.0: decimal).radius#0), add(add(to_text(call f144(routes%0, "/users/1")), "/"), to_text(call f144(routes%0, "/posts"))), to_text(g2.radius#0), to_text(call f143().radius#0) }
+    return record { to_text(call index.Circle.fromDiameter(5.0: decimal).radius#0), add(add(to_text(call index.Routes.match(routes%0, "/users/1")), "/"), to_text(call index.Routes.match(routes%0, "/posts"))), to_text(g2.radius#0), to_text(call index.Circle.empty().radius#0) }
 }
 
-fn f148 Circle.unit(): Circle {
+fn index.Circle.unit(): Circle {
     return Circle { 1.00: decimal }
 }

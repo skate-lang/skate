@@ -2,7 +2,7 @@
 source: crates/skate-conformance/tests/features.rs
 description: "postfix `if`, guarding a `return`, a `fail`, a `continue`, a `break` and a `panic`"
 ---
-fn f142 clamp(value%0: integer): integer {
+fn index.clamp(value%0: integer): integer {
     if less(value%0, 0: integer) {
         return 0: integer
     }
@@ -12,17 +12,17 @@ fn f142 clamp(value%0: integer): integer {
     return value%0
 }
 
-fn f143 check(name%0: string): Result<string, SimpleError> {
-    if equal(call f108(call f110(name%0)), 0: integer) {
+fn index.check(name%0: string): Result<string, SimpleError> {
+    if equal(call @skate.string.string.length(call @skate.string.string.trim(name%0)), 0: integer) {
         {
             return failure(SimpleError { "a name is needed" }) @s16
             null
         }
     }
-    return ok(call f110(name%0))
+    return ok(call @skate.string.string.trim(name%0))
 }
 
-fn f144 sumSmall(numbers%0: integer[]): integer {
+fn index.sumSmall(numbers%0: integer[]): integer {
     let mutable total%1: integer = 0: integer
     let items%2: integer[] = numbers%0
     let mutable index%3: integer = 0: integer
@@ -43,23 +43,23 @@ fn f144 sumSmall(numbers%0: integer[]): integer {
     return total%1
 }
 
-fn f145 guarded(count%0: integer): integer {
+fn index.guarded(count%0: integer): integer {
     if less(count%0, 0: integer) {
         panic("a count is never negative")
     }
     return count%0
 }
 
-fn f146 main(): { clamped: string, guarded: integer, refused: string, sum: integer } {
+fn index.main(): { clamped: string, guarded: integer, refused: string, sum: integer } {
     let mutable refused%0: string = "none"
     if {
-        let tested%1: Result<string, SimpleError> = call f143("  ")
+        let tested%1: Result<string, SimpleError> = call index.check("  ")
         and(test(tested%1 is SimpleError), {
             let error%2: SimpleError = downcast(tested%1 to SimpleError)
             true
         })
     } {
-        refused%0 = call f26(error%2)
+        refused%0 = call @skate.errors.SimpleError.message(error%2)
     }
-    return record { add(add(add(add(to_text(call f142(-5: integer)), "/"), to_text(call f142(42: integer))), "/"), to_text(call f142(500: integer))), call f145(7: integer), refused%0, call f144([2: integer, 3: integer, 4: integer, 6: integer, 12: integer, 8: integer]: integer[]) }
+    return record { add(add(add(add(to_text(call index.clamp(-5: integer)), "/"), to_text(call index.clamp(42: integer))), "/"), to_text(call index.clamp(500: integer))), call index.guarded(7: integer), refused%0, call index.sumSmall([2: integer, 3: integer, 4: integer, 6: integer, 12: integer, 8: integer]: integer[]) }
 }

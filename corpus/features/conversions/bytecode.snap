@@ -2,33 +2,33 @@
 source: crates/skate-conformance/tests/features.rs
 description: "conversions between built-in types, widening to the type and narrowing to a `Result`"
 ---
-fn f142 widened (src/index.sk8) params=1 captures=0 frame=2
+fn index.widened (src/index.sk8) params=1 captures=0 frame=2
     ; r0=count
     0  Convert r1, r0, s64, decimal         ; 9:49
     1  Return r1
 
-fn f143 narrowed (src/index.sk8) params=1 captures=0 frame=2
+fn index.narrowed (src/index.sk8) params=1 captures=0 frame=2
     ; r0=count
     0  Convert r1, r0, s64, u8              ; 13:65
     1  Return r1
 
-fn f144 asFloat (src/index.sk8) params=1 captures=0 frame=2
+fn index.asFloat (src/index.sk8) params=1 captures=0 frame=2
     ; r0=count
     0  Convert r1, r0, s64, f64             ; 17:67
     1  Return r1
 
-fn f145 parsed (src/index.sk8) params=1 captures=0 frame=3
+fn index.parsed (src/index.sk8) params=1 captures=0 frame=3
     ; r0=text
     0  Move r2, r0                          ; 20:69
-    1  Call r2, f122 toInteger
+    1  Call r2, @skate.string.string.toInteger
     2  Move r1, r2
     3  Return r1
 
-fn f146 main (src/index.sk8) params=0 captures=0 frame=24
+fn index.main (src/index.sk8) params=0 captures=0 frame=24
     ; r0=narrowing r1=tested r2=small r3=tested r4=parsedText r5=tested r6=answer r7=tested r8=result
     0  LoadConst r0, "none"                 ; 28:25
     1  LoadInt r10, 8                       ; 29:18
-    2  Call r10, f143 narrowed              ; 29:9
+    2  Call r10, index.narrowed             ; 29:9
     3  Move r1, r10
     4  IsFailure r11, r1
     5  LoadBool r9, false
@@ -41,7 +41,7 @@ fn f146 main (src/index.sk8) params=0 captures=0 frame=24
    12  JumpIfFalse r9, -> 14
    13  ToText r0, r2, u8                    ; 30:21
    14  LoadInt r10, 300                     ; 32:18
-   15  Call r10, f143 narrowed              ; 32:9
+   15  Call r10, index.narrowed             ; 32:9
    16  Move r3, r10
    17  IsFailure r11, r3
    18  LoadBool r9, false
@@ -53,7 +53,7 @@ fn f146 main (src/index.sk8) params=0 captures=0 frame=24
    24  ConcatStr r0, r0, r13
    25  LoadConst r4, "none"                 ; 35:26
    26  LoadConst r10, "42"                  ; 36:16
-   27  Call r10, f145 parsed                ; 36:9
+   27  Call r10, index.parsed               ; 36:9
    28  Move r5, r10
    29  IsFailure r11, r5
    30  LoadBool r9, false
@@ -66,7 +66,7 @@ fn f146 main (src/index.sk8) params=0 captures=0 frame=24
    37  JumpIfFalse r9, -> 39
    38  ToText r4, r6, s64                   ; 37:22
    39  LoadConst r10, "nope"                ; 39:16
-   40  Call r10, f145 parsed                ; 39:9
+   40  Call r10, index.parsed               ; 39:9
    41  Move r7, r10
    42  IsFailure r11, r7
    43  LoadBool r9, false
@@ -80,13 +80,13 @@ fn f146 main (src/index.sk8) params=0 captures=0 frame=24
    51  Move r11, r4                         ; 50:17
    52  LoadInt r12, 200                     ; 49:26
    53  LoadInt r17, 7                       ; 45:28
-   54  Call r17, f142 widened               ; 45:20
+   54  Call r17, index.widened              ; 45:20
    55  Move r16, r17
    56  ToText r15, r16, decimal
    57  LoadConst r18, "/"                   ; 45:18
    58  ConcatStr r14, r15, r18
    59  LoadInt r21, 3                       ; 45:41
-   60  Call r21, f144 asFloat               ; 45:33
+   60  Call r21, index.asFloat              ; 45:33
    61  Move r8, r21
    62  IsFailure r22, r8
    63  JumpIfFalse r22, -> 67

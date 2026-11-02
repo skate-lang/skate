@@ -2,7 +2,7 @@
 source: crates/skate-conformance/tests/features.rs
 description: "`is` type tests, with and without a binding"
 ---
-fn f142 describe (src/index.sk8) params=1 captures=0 frame=15
+fn index.describe (src/index.sk8) params=1 captures=0 frame=15
     ; r0=person r1=tested r2=admin r3=tested r4=guest r5=tested
     0  Copy r1, r0                          ; 10:9
     1  IsTag r6, r1, Admin
@@ -41,7 +41,7 @@ fn f142 describe (src/index.sk8) params=1 captures=0 frame=15
    34  LoadConst r6, "an admin without a level" ; 17:12
    35  Return r6
 
-fn f143 main (src/index.sk8) params=0 captures=0 frame=11
+fn index.main (src/index.sk8) params=0 captures=0 frame=11
     ; r0=people r1=parts r2=items r3=index r4=person
     0  LoadConst r8, "Ada"                  ; 22:36
     1  LoadInt r9, 3                        ; 22:50
@@ -60,15 +60,15 @@ fn f143 main (src/index.sk8) params=0 captures=0 frame=11
    14  LoadInt r5, 1
    15  AddS64 r3, r3, r5
    16  Move r8, r4                          ; 25:29
-   17  Call r8, f142 describe               ; 25:20
+   17  Call r8, index.describe              ; 25:20
    18  Move r7, r8
    19  Move r6, r1                          ; 25:9
-   20  Call r6, f14 push
+   20  Call r6, @skate.array.$Item[].push
    21  Move r1, r7
    22  Move r5, r6
    23  Jump -> 10
    24  Move r6, r1                          ; 27:12
    25  LoadConst r7, "; "                   ; 27:23
-   26  Call r6, f12 join                    ; 27:12
+   26  Call r6, @skate.array.string[].join  ; 27:12
    27  Move r5, r6
    28  Return r5

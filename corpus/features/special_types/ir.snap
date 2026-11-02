@@ -2,59 +2,59 @@
 source: crates/skate-conformance/tests/features.rs
 description: "`Data` and `Json`: plain data encoded and decoded, and JSON whose shape isn't known"
 ---
-fn f142 encoded(order%0: Order): string {
-    return call f67(order%0, type Order)
+fn index.encoded(order%0: Order): string {
+    return call @skate.json.Json.encode(order%0, type Order)
 }
 
-fn f143 decoded(text%0: string): string {
+fn index.decoded(text%0: string): string {
     return {
-        let matched%1: Result<Order, DecodeError | InvalidJson> = call f66(type Order, text%0)
+        let matched%1: Result<Order, DecodeError | InvalidJson> = call @skate.json.Json.decode(type Order, text%0)
         if(test(matched%1 is Order), {
             let order%2: Order = downcast(matched%1 to Order)
-            add(add(add(add(to_text(order%2.id#0), "/"), to_text(call f0(order%2.lines#2))), "/"), or_else(order%2.note#1, "none"))
+            add(add(add(add(to_text(order%2.id#0), "/"), to_text(call @skate.array.$Item[].length(order%2.lines#2))), "/"), or_else(order%2.note#1, "none"))
         }, if(test(matched%1 is DecodeError), "missing a field", if(test(matched%1 is InvalidJson), "not JSON", unreachable)))
     }
 }
 
-fn f144 walked(text%0: string): string {
+fn index.walked(text%0: string): string {
     let event%2: Json = {
-        let result%1: Result<Json, DecodeError | InvalidJson> = call f66(type Json, text%0)
+        let result%1: Result<Json, DecodeError | InvalidJson> = call @skate.json.Json.decode(type Json, text%0)
         if(is_failure(result%1), panic("the text is valid JSON", cause: result%1), unwrap_ok(result%1))
     }
     let name%5: string = or_else({
         let value%4: Json | null = {
-            let value%3: Json | null = call f68(event%2, "user")
-            if(test(value%3 is null), coerce(null to Json | null), call f68(downcast(value%3 to Json), "name"))
+            let value%3: Json | null = call @skate.json.Json.get(event%2, "user")
+            if(test(value%3 is null), coerce(null to Json | null), call @skate.json.Json.get(downcast(value%3 to Json), "name"))
         }
-        if(test(value%4 is null), coerce(null to string | null), call f70(downcast(value%4 to Json)))
+        if(test(value%4 is null), coerce(null to string | null), call @skate.json.Json.asString(downcast(value%4 to Json)))
     }, "anonymous")
     let second%7: Json | null = {
-        let value%6: Json | null = call f68(event%2, "tags")
-        if(test(value%6 is null), coerce(null to Json | null), call f69(downcast(value%6 to Json), 1: integer))
+        let value%6: Json | null = call @skate.json.Json.get(event%2, "tags")
+        if(test(value%6 is null), coerce(null to Json | null), call @skate.json.Json.at(downcast(value%6 to Json), 1: integer))
     }
     let absent%9: string = or_else({
-        let value%8: Json | null = call f68(event%2, "missing")
-        if(test(value%8 is null), coerce(null to string | null), call f70(downcast(value%8 to Json)))
+        let value%8: Json | null = call @skate.json.Json.get(event%2, "missing")
+        if(test(value%8 is null), coerce(null to string | null), call @skate.json.Json.asString(downcast(value%8 to Json)))
     }, "no")
     let tags%11: Json[] = or_else({
-        let value%10: Json | null = call f68(event%2, "tags")
-        if(test(value%10 is null), coerce(null to Json[] | null), call f73(downcast(value%10 to Json)))
+        let value%10: Json | null = call @skate.json.Json.get(event%2, "tags")
+        if(test(value%10 is null), coerce(null to Json[] | null), call @skate.json.Json.asArray(downcast(value%10 to Json)))
     }, []: Json[])
     let live%13: boolean = or_else({
-        let value%12: Json | null = call f68(event%2, "live")
-        if(test(value%12 is null), coerce(null to boolean | null), call f72(downcast(value%12 to Json)))
+        let value%12: Json | null = call @skate.json.Json.get(event%2, "live")
+        if(test(value%12 is null), coerce(null to boolean | null), call @skate.json.Json.asBoolean(downcast(value%12 to Json)))
     }, false)
     let wrong%15: Json[] | null = {
-        let value%14: Json | null = call f68(event%2, "user")
-        if(test(value%14 is null), coerce(null to Json[] | null), call f73(downcast(value%14 to Json)))
+        let value%14: Json | null = call @skate.json.Json.get(event%2, "user")
+        if(test(value%14 is null), coerce(null to Json[] | null), call @skate.json.Json.asArray(downcast(value%14 to Json)))
     }
-    return add(add(add(add(add(add(add(add(add(add(name%5, "/"), if(equal(second%7, null), "absent", "there")), "/"), absent%9), "/"), to_text(call f0(tags%11))), "/"), to_text(live%13)), "/"), if(equal(wrong%15, null), "not an array", "an array"))
+    return add(add(add(add(add(add(add(add(add(add(name%5, "/"), if(equal(second%7, null), "absent", "there")), "/"), absent%9), "/"), to_text(call @skate.array.$Item[].length(tags%11))), "/"), to_text(live%13)), "/"), if(equal(wrong%15, null), "not an array", "an array"))
 }
 
-fn f145 escapes(): string {
-    return call f67(record { "a\\b", "a\"b", "a\nb", "a\tb" }, type { back: string, dq: string, nl: string, tab: string })
+fn index.escapes(): string {
+    return call @skate.json.Json.encode(record { "a\\b", "a\"b", "a\nb", "a\tb" }, type { back: string, dq: string, nl: string, tab: string })
 }
 
-fn f146 main(): { decoded: string, empty: string, encoded: string, escapes: string, refused: string, walked: string } {
-    return record { call f143("{\"id\":7,\"lines\":[{\"sku\":\"A-1\",\"quantity\":2}],\"note\":\"hi\",\"extra\":true}"), call f67(Marker {  }, type Marker), call f142(Order { 7: integer, coerce(null to string | null), [Line { "A-1", 2: integer }]: Line[] }), call f145(), call f143("{\"id\":7,\"note\":null}"), call f144("{\"user\":{\"name\":\"Ana\",\"tags\":[\"a\",null]},\"tags\":[\"x\"],\"live\":true}") }
+fn index.main(): { decoded: string, empty: string, encoded: string, escapes: string, refused: string, walked: string } {
+    return record { call index.decoded("{\"id\":7,\"lines\":[{\"sku\":\"A-1\",\"quantity\":2}],\"note\":\"hi\",\"extra\":true}"), call @skate.json.Json.encode(Marker {  }, type Marker), call index.encoded(Order { 7: integer, coerce(null to string | null), [Line { "A-1", 2: integer }]: Line[] }), call index.escapes(), call index.decoded("{\"id\":7,\"note\":null}"), call index.walked("{\"user\":{\"name\":\"Ana\",\"tags\":[\"a\",null]},\"tags\":[\"x\"],\"live\":true}") }
 }

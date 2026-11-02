@@ -33,6 +33,11 @@ pub struct RequirementId(pub u32);
 #[derive(Debug, Default)]
 pub struct Module {
     pub functions: Vec<Function>,
+    /// The stable name each function is rendered by, parallel to
+    /// `functions`: filled in once lowering is done, by
+    /// `crate::symbols`. Empty while the checker is still adding
+    /// functions.
+    pub symbols: Vec<String>,
     /// Top-level values, each computed by its initialiser function.
     pub globals: Vec<Global>,
     pub spans: Vec<(FileId, Range<usize>)>,
@@ -68,6 +73,15 @@ pub struct Dispatch {
 impl Module {
     pub fn function(&self, id: FunctionId) -> &Function {
         &self.functions[id.0 as usize]
+    }
+
+    /// The name renderings call this function by: `@skate.array.$Item[].length`,
+    /// `index.Circle.label`. See `crate::symbols` for how it is built
+    /// and why it isn't the function's id.
+    pub fn symbol(&self, id: FunctionId) -> &str {
+        self.symbols
+            .get(id.0 as usize)
+            .expect("symbols are assigned once lowering is done")
     }
 
     pub fn span(&self, id: SpanId) -> &(FileId, Range<usize>) {
@@ -447,10 +461,10 @@ pub fn pretty_files(module: &Module, types: &Types, keep: &dyn Fn(FileId) -> boo
     for (i, global) in &globals {
         let _ = writeln!(
             out,
-            "global g{i} {}: {} = f{}",
+            "global g{i} {}: {} = {}",
             global.name,
             types.display(global.ty),
-            global.init.0
+            module.symbol(global.init)
         );
     }
     if !globals.is_empty() {
@@ -460,7 +474,7 @@ pub fn pretty_files(module: &Module, types: &Types, keep: &dyn Fn(FileId) -> boo
         let table: Vec<String> = dispatch
             .table
             .iter()
-            .map(|(decl, f)| format!("{} => f{}", types.decl(*decl).name, f.0))
+            .map(|(decl, f)| format!("{} => {}", types.decl(*decl).name, module.symbol(*f)))
             .collect();
         let _ = writeln!(
             out,
@@ -484,28 +498,30 @@ pub fn pretty_files(module: &Module, types: &Types, keep: &dyn Fn(FileId) -> boo
         first = false;
         Printer {
             out: &mut out,
+            module,
             types,
             function,
         }
-        .function(i);
+        .function(FunctionId(i as u32));
     }
     out
 }
 
 struct Printer<'a> {
     out: &'a mut String,
+    module: &'a Module,
     types: &'a Types,
     function: &'a Function,
 }
 
 impl Printer<'_> {
-    fn function(&mut self, index: usize) {
+    fn function(&mut self, id: FunctionId) {
         let f = self.function;
         let params: Vec<String> = f.params.iter().map(|&p| self.local(p)).collect();
         let _ = write!(
             self.out,
-            "fn f{index} {}({}): {}",
-            f.name,
+            "fn {}({}): {}",
+            self.module.symbol(id),
             params.join(", "),
             self.types.display(f.ret)
         );
@@ -681,7 +697,7 @@ impl Printer<'_> {
                 let _ = write!(self.out, "g{}", id.0);
             }
             ExprKind::Function(id) => {
-                let _ = write!(self.out, "f{}", id.0);
+                let _ = write!(self.out, "{}", self.module.symbol(*id));
             }
             ExprKind::MakeRecord { tag, fields } => {
                 let name = match tag {
@@ -702,7 +718,7 @@ impl Printer<'_> {
                 let _ = write!(self.out, "]: {}", self.types.display(expr.ty));
             }
             ExprKind::Call { callee, args } => {
-                let _ = write!(self.out, "call f{}(", callee.0);
+                let _ = write!(self.out, "call {}(", self.module.symbol(*callee));
                 self.list(args, depth);
                 self.out.push(')');
             }
@@ -711,7 +727,7 @@ impl Printer<'_> {
                 place,
                 args,
             } => {
-                let _ = write!(self.out, "call_mutating f{}(", callee.0);
+                let _ = write!(self.out, "call_mutating {}(", self.module.symbol(*callee));
                 self.list(args, depth);
                 self.out.push_str(") into ");
                 self.place(place, depth);
@@ -737,7 +753,7 @@ impl Printer<'_> {
                 self.out.push(')');
             }
             ExprKind::MakeClosure { function, captures } => {
-                let _ = write!(self.out, "closure f{} [", function.0);
+                let _ = write!(self.out, "closure {} [", self.module.symbol(*function));
                 self.list(captures, depth);
                 self.out.push(']');
             }

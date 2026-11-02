@@ -2,25 +2,25 @@
 source: crates/skate-conformance/tests/features.rs
 description: "how the pieces are written: number bases, digit separators, both quotes, and keywords as keys"
 ---
-fn f142 bases(): string {
+fn index.bases(): string {
     return add(add(add(add(add(add(to_text(255: integer), "/"), to_text(255: integer)), "/"), to_text(255: integer)), "/"), to_text(10000000: integer))
 }
 
-fn f143 quotes(): string {
+fn index.quotes(): string {
     let single%0: string = "same"
     let double%1: string = "same"
     return if(equal(single%0, double%1), add(add(single%0, "/"), "it's"), "different")
 }
 
-fn f144 keys(): string {
+fn index.keys(): string {
     let element%0: Element = Element { "card", "GET" }
     return add(add(element%0.class#0, "/"), element%0.method#1)
 }
 
-fn f145 trailing(): integer {
-    return call f0([1: integer, 2: integer, 3: integer]: integer[])
+fn index.trailing(): integer {
+    return call @skate.array.$Item[].length([1: integer, 2: integer, 3: integer]: integer[])
 }
 
-fn f146 main(): { bases: string, keys: string, quotes: string, trailing: integer } {
-    return record { call f142(), call f144(), call f143(), call f145() }
+fn index.main(): { bases: string, keys: string, quotes: string, trailing: integer } {
+    return record { call index.bases(), call index.keys(), call index.quotes(), call index.trailing() }
 }

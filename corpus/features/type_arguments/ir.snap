@@ -2,21 +2,21 @@
 source: crates/skate-conformance/tests/features.rs
 description: "a type passed as an ordinary argument, for a variable that appears only in the return type"
 ---
-fn f142 emptyList($Item%0: type): $Item[] {
+fn index.emptyList($Item%0: type): $Item[] {
     return []: $Item[]
 }
 
-fn f143 noneOf($Item%0: type): $Item | null {
+fn index.noneOf($Item%0: type): $Item | null {
     return coerce(null to $Item | null)
 }
 
-fn f144 listOf($Item%0: type, count%1: integer): $Item[] {
+fn index.listOf($Item%0: type, count%1: integer): $Item[] {
     return []: $Item[]
 }
 
-fn f145 decode(text%0: string): Result<User[], DecodeError | InvalidJson> {
+fn index.decode(text%0: string): Result<User[], DecodeError | InvalidJson> {
     return ok({
-        let result%1: Result<User[], DecodeError | InvalidJson> = call f66(type User[], text%0)
+        let result%1: Result<User[], DecodeError | InvalidJson> = call @skate.json.Json.decode(type User[], text%0)
         if is_failure(result%1) {
             return propagate(result%1) @s11
         }
@@ -24,23 +24,23 @@ fn f145 decode(text%0: string): Result<User[], DecodeError | InvalidJson> {
     })
 }
 
-fn f146 main(): { constrained: integer, decoded: string, nothing: string, pushed: integer, rows: integer } {
-    let mutable names%0: string[] = call f142(type string)
-    call_mutating f14(names%0, "a") into names%0
-    let rows%1: User[][] = call f142(type User[])
+fn index.main(): { constrained: integer, decoded: string, nothing: string, pushed: integer, rows: integer } {
+    let mutable names%0: string[] = call index.emptyList(type string)
+    call_mutating @skate.array.$Item[].push(names%0, "a") into names%0
+    let rows%1: User[][] = call index.emptyList(type User[])
     let users%3: User[] = {
-        let result%2: Result<User[], DecodeError | InvalidJson> = call f145("[{\"name\":\"Ada\",\"id\":1}]")
-        if(is_failure(result%2), coerce(call_value closure f149 [](unwrap_failure(result%2)) to User[]), unwrap_ok(result%2))
+        let result%2: Result<User[], DecodeError | InvalidJson> = call index.decode("[{\"name\":\"Ada\",\"id\":1}]")
+        if(is_failure(result%2), coerce(call_value closure index.main#1 [](unwrap_failure(result%2)) to User[]), unwrap_ok(result%2))
     }
-    return record { call f0(call f144(type integer, 2: integer)), or_else({
+    return record { call @skate.array.$Item[].length(call index.listOf(type integer, 2: integer)), or_else({
         let value%5: User | null = {
             let entry%4: Result<User, IndexOutOfRange> = get(users%3, 0: integer)
             if(is_failure(entry%4), coerce(null to User | null), coerce(unwrap_ok(entry%4) to User | null))
         }
         if(test(value%5 is null), coerce(null to string | null), coerce(downcast(value%5 to User).name#0 to string | null))
-    }, "none"), or_else(call f143(type string | null), "none"), call f0(names%0), call f0(rows%1) }
+    }, "none"), or_else(call index.noneOf(type string | null), "none"), call @skate.array.$Item[].length(names%0), call @skate.array.$Item[].length(rows%1) }
 }
 
-fn f149 main#1(error%0: DecodeError | InvalidJson): never[] {
+fn index.main#1(error%0: DecodeError | InvalidJson): never[] {
     return []: never[]
 }

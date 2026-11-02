@@ -47,8 +47,15 @@ pub struct Code {
 pub struct Function {
     /// The constant's name, or the enclosing one's with an ordinal for a
     /// lambda (`main#1`); an instance of a function taking types adds
-    /// them (`decode<User>`).
+    /// them (`decode<User>`). What a stack trace calls it.
     pub name: String,
+    /// The name the disassembler calls it by: `name` qualified by its
+    /// file and, for a `self` function, its type
+    /// (`@skate.array.$Item[].length`, `index.Circle.label`). Unlike a
+    /// `FunctionId` it holds no index into the program, so one
+    /// function's disassembly doesn't move when another file gains a
+    /// function. Built in `skate_semantics::symbols`.
+    pub symbol: String,
     pub file: u32,
     pub params: u16,
     pub captures: u16,

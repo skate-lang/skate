@@ -3,31 +3,31 @@ source: crates/skate-semantics/tests/semantic.rs
 expression: ir
 input_file: corpus/semantic/ok/app/skate.toml
 ---
-global g2 routes: ((request: Request) => integer)[] = f153
-global g4 items: { hidden: boolean }[] = f155
-global g5 greeting: string = f156
-global g6 title: Html = f157
-global g7 internal: integer = f158
+global g2 routes: ((request: Request) => integer)[] = index.routes
+global g4 items: { hidden: boolean }[] = index.items
+global g5 greeting: string = index.greeting
+global g6 title: Html = index.title
+global g7 internal: integer = lib.users.internal
 
-dispatch r0 Error.message: SimpleError => f26, OutOfRange => f27, MissingKey => f28, IndexOutOfRange => f29, InvalidUtf8 => f30, InvalidHex => f31, InvalidBase64 => f32, InvalidNumber => f33, ConfigurationError => f34, ConnectError => f35, DecodeError => f36, InvalidTimestamp => f37, UnsupportedMediaType => f49, InvalidForm => f51, InvalidJson => f64, QueryError => f97, RowCountError => f98
+dispatch r0 Error.message: SimpleError => @skate.errors.SimpleError.message, OutOfRange => @skate.errors.OutOfRange.message, MissingKey => @skate.errors.MissingKey.message, IndexOutOfRange => @skate.errors.IndexOutOfRange.message, InvalidUtf8 => @skate.errors.InvalidUtf8.message, InvalidHex => @skate.errors.InvalidHex.message, InvalidBase64 => @skate.errors.InvalidBase64.message, InvalidNumber => @skate.errors.InvalidNumber.message, ConfigurationError => @skate.errors.ConfigurationError.message, ConnectError => @skate.errors.ConnectError.message, DecodeError => @skate.errors.DecodeError.message, InvalidTimestamp => @skate.errors.InvalidTimestamp.message, UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidJson => @skate.json.InvalidJson.message, QueryError => @skate.sql.QueryError.message, RowCountError => @skate.sql.RowCountError.message
 
-fn f142 main(request%0: Request, response%1: Response): Response {
-    let user%2: User = or_else(call f148(request%0.url#3.path#3), {
-        return call f61(response%1, g3)
+fn index.main(request%0: Request, response%1: Response): Response {
+    let user%2: User = or_else(call lib.users.findUser(request%0.url#3.path#3), {
+        return call @skate.http.Response.setStatus(response%1, g3)
         null
     })
-    return call f61(response%1, call f145(user%2))
+    return call @skate.http.Response.setStatus(response%1, call index.page(user%2))
 }
 
-fn f143 home(request%0: Request): integer {
-    return call f0(g2)
+fn index.home(request%0: Request): integer {
+    return call @skate.array.$Item[].length(g2)
 }
 
-fn f144 about(request%0: Request): integer {
-    return call f143(request%0)
+fn index.about(request%0: Request): integer {
+    return call index.home(request%0)
 }
 
-fn f145 page(user%0: User): integer {
+fn index.page(user%0: User): integer {
     if {
         let tested%1: User = user%0
         and(test(tested%1 is Admin), {
@@ -35,7 +35,7 @@ fn f145 page(user%0: User): integer {
             true
         })
     } {
-        return call f108(admin%2.name#2)
+        return call @skate.string.string.length(admin%2.name#2)
     } else {
         if {
             let tested%3: User = user%0
@@ -72,54 +72,54 @@ fn f145 page(user%0: User): integer {
     return id%9
 }
 
-fn f146 isEven(n%0: integer): boolean {
-    return if(equal(n%0, 0: integer), true, call f147(subtract(n%0, 1: integer)))
+fn index.isEven(n%0: integer): boolean {
+    return if(equal(n%0, 0: integer), true, call index.isOdd(subtract(n%0, 1: integer)))
 }
 
-fn f147 isOdd(n%0: integer): boolean {
-    return if(equal(n%0, 0: integer), false, call f146(subtract(n%0, 1: integer)))
+fn index.isOdd(n%0: integer): boolean {
+    return if(equal(n%0, 0: integer), false, call index.isEven(subtract(n%0, 1: integer)))
 }
 
-fn f148 findUser(path%0: string): User | null {
+fn lib.users.findUser(path%0: string): User | null {
     return coerce(null to User | null)
 }
 
-fn f149 describe(self%0: User): string {
+fn lib.users.User.describe(self%0: User): string {
     return self%0.email#1
 }
 
-fn f150 User.anonymous(): User {
+fn lib.users.User.anonymous(): User {
     return User { 0: integer, "" }
 }
 
-fn f153 routes(): ((request: Request) => integer)[] {
-    return [f143, f144]: ((request: Request) => integer)[]
+fn index.routes(): ((request: Request) => integer)[] {
+    return [index.home, index.about]: ((request: Request) => integer)[]
 }
 
-fn f155 items(): { hidden: boolean }[] {
+fn index.items(): { hidden: boolean }[] {
     return []: { hidden: boolean }[]
 }
 
-fn f156 greeting(): string {
+fn index.greeting(): string {
     return "Hello"
 }
 
-fn f157 title(): Html {
+fn index.title(): Html {
     return add(add("<h1>", escape(g5 @text)), "</h1>")
 }
 
-fn f158 internal(): integer {
+fn lib.users.internal(): integer {
     return 1: integer
 }
 
-fn f159 top level#1#1(): void {
-    call f128(call f148("/"), coerce(null to User | null))
+fn users.test.top level#1#1(): void {
+    call @skate.test.assertEqual(call lib.users.findUser("/"), coerce(null to User | null))
 }
 
-fn f160 top level#1(): void {
-    call f126("finds nobody yet", closure f159 [])
+fn users.test.top level#1(): void {
+    call @skate.test.it("finds nobody yet", closure users.test.top level#1#1 [])
 }
 
-fn f161 top level(): void {
-    call f125("findUser", closure f160 [])
+fn users.test.top level(): void {
+    call @skate.test.describe("findUser", closure users.test.top level#1 [])
 }

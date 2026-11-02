@@ -1,11 +1,17 @@
 //! The disassembler: a program as text, for `skate check --emit
 //! bytecode` and snapshot tests.
 //!
-//! One block per function: a header with its name, file, parameter
+//! One block per function: a header with its symbol, file, parameter
 //! count and frame size, the names of the registers holding locals, then
 //! one instruction per line with its operands resolved (constants
 //! inline, jump targets as `-> pc`) and, where the source location
 //! changes, `; line:column`.
+//!
+//! A function is named by its symbol, never by its `FunctionId`: an id
+//! is an index into `Code::functions`, where the standard library comes
+//! first, so one added standard-library function renumbered every
+//! function after it and moved the id in every call of every
+//! disassembly. See `skate_semantics::symbols`.
 
 use std::fmt::Write as _;
 
@@ -21,11 +27,16 @@ pub fn disassemble_files(code: &Code, keep: &dyn Fn(u32) -> bool) -> String {
     let mut out = String::new();
     for (i, global) in code.globals.iter().enumerate() {
         if keep(code.function(global.init).file) {
-            let _ = writeln!(out, "global g{i} {} = f{}", global.name, global.init.0);
+            let _ = writeln!(
+                out,
+                "global g{i} {} = {}",
+                global.name,
+                code.function(global.init).symbol
+            );
         }
     }
     let mut first = out.is_empty();
-    for (i, function) in code.functions.iter().enumerate() {
+    for function in &code.functions {
         if !keep(function.file) {
             continue;
         }
@@ -33,20 +44,20 @@ pub fn disassemble_files(code: &Code, keep: &dyn Fn(u32) -> bool) -> String {
             out.push('\n');
         }
         first = false;
-        write_function(&mut out, code, i, function);
+        write_function(&mut out, code, function);
     }
     out
 }
 
-fn write_function(out: &mut String, code: &Code, index: usize, function: &Function) {
+fn write_function(out: &mut String, code: &Code, function: &Function) {
     let file = code
         .files
         .get(function.file as usize)
         .map_or("?", String::as_str);
     let _ = write!(
         out,
-        "fn f{index} {} ({file}) params={} captures={} frame={}",
-        function.name, function.params, function.captures, function.frame_size
+        "fn {} ({file}) params={} captures={} frame={}",
+        function.symbol, function.params, function.captures, function.frame_size
     );
     if function.mutable_self {
         out.push_str(" mutable_self");
@@ -123,7 +134,7 @@ fn operand_text(code: &Code, function: &Function, pc: usize, operand: Operand) -
         Operand::Bool(value) => value.to_string(),
         Operand::Jump(off) => format!("-> {}", pc as i64 + 1 + i64::from(off.0)),
         Operand::Function(f) => match code.functions.get(f.0 as usize) {
-            Some(callee) => format!("f{} {}", f.0, callee.name),
+            Some(callee) => callee.symbol.clone(),
             None => format!("f{}?", f.0),
         },
         Operand::Global(g) => match code.globals.get(g.0 as usize) {

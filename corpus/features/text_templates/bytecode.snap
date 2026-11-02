@@ -2,7 +2,7 @@
 source: crates/skate-conformance/tests/features.rs
 description: "what a text template's holes show, and how templates are combined"
 ---
-fn f142 @toString (src/index.sk8) params=1 captures=0 frame=7
+fn index.@toString (src/index.sk8) params=1 captures=0 frame=7
     ; r0=self
     0  LoadConst r3, "Money("               ; 11:54
     1  GetField r5, r0, .cents, #0          ; 11:62
@@ -12,7 +12,7 @@ fn f142 @toString (src/index.sk8) params=1 captures=0 frame=7
     5  ConcatStr r1, r2, r6
     6  Return r1
 
-fn f143 numbers (src/index.sk8) params=4 captures=0 frame=17
+fn index.numbers (src/index.sk8) params=4 captures=0 frame=17
     ; r0=count r1=price r2=ratio r3=ready
     0  ToText r10, r0, s64                  ; 20:16
     1  LoadConst r11, " "                   ; 20:14
@@ -29,7 +29,7 @@ fn f143 numbers (src/index.sk8) params=4 captures=0 frame=17
    12  ConcatStr r4, r5, r16                ; 20:14
    13  Return r4
 
-fn f144 nothing (src/index.sk8) params=1 captures=0 frame=6
+fn index.nothing (src/index.sk8) params=1 captures=0 frame=6
     ; r0=missing
     0  LoadConst r3, "before"               ; 23:56
     1  ToText r4, r0, s64                   ; 23:64
@@ -38,41 +38,41 @@ fn f144 nothing (src/index.sk8) params=1 captures=0 frame=6
     4  ConcatStr r1, r2, r5
     5  Return r1
 
-fn f145 escapes (src/index.sk8) params=0 captures=0 frame=1
+fn index.escapes (src/index.sk8) params=0 captures=0 frame=1
     0  LoadConst r0, "a `tick`, a {brace} and a \\" ; 27:34
     1  Return r0
 
-fn f146 combined (src/index.sk8) params=2 captures=0 frame=5
+fn index.combined (src/index.sk8) params=2 captures=0 frame=5
     ; r0=first r1=second
     0  LoadConst r4, " and "                ; 30:64
     1  ConcatStr r3, r0, r4
     2  ConcatStr r2, r3, r1
     3  Return r2
 
-fn f147 joined (src/index.sk8) params=2 captures=0 frame=17
+fn index.joined (src/index.sk8) params=2 captures=0 frame=17
     ; r0=counts r1=prices
     0  Move r7, r0                          ; 38:16
-    1  MakeClosure r9, f153 joined#1        ; 38:27
+    1  MakeClosure r9, index.joined#1       ; 38:27
     2  Move r8, r9
-    3  Call r7, f1 map                      ; 38:16
+    3  Call r7, @skate.array.$Item[].map    ; 38:16
     4  Move r5, r7
     5  LoadConst r6, ", "                   ; 38:52
-    6  Call r5, f12 join                    ; 38:16
+    6  Call r5, @skate.array.string[].join  ; 38:16
     7  Move r4, r5
     8  LoadConst r10, " "                   ; 38:14
     9  ConcatStr r3, r4, r10
    10  Move r14, r1                         ; 38:60
-   11  MakeClosure r16, f154 joined#2       ; 38:71
+   11  MakeClosure r16, index.joined#2      ; 38:71
    12  Move r15, r16
-   13  Call r14, f1 map                     ; 38:60
+   13  Call r14, @skate.array.$Item[].map   ; 38:60
    14  Move r12, r14
    15  LoadConst r13, "/"                   ; 38:96
-   16  Call r12, f12 join                   ; 38:60
+   16  Call r12, @skate.array.string[].join ; 38:60
    17  Move r11, r12
    18  ConcatStr r2, r3, r11                ; 38:14
    19  Return r2
 
-fn f148 listItem (src/index.sk8) params=1 captures=0 frame=6
+fn index.listItem (src/index.sk8) params=1 captures=0 frame=6
     ; r0=name
     0  LoadConst r3, "<li>"                 ; 44:45
     1  Escape r4, r0, Text                  ; 44:55
@@ -81,21 +81,21 @@ fn f148 listItem (src/index.sk8) params=1 captures=0 frame=6
     4  ConcatStr r1, r2, r5
     5  Return r1
 
-fn f149 markup (src/index.sk8) params=0 captures=0 frame=5
+fn index.markup (src/index.sk8) params=0 captures=0 frame=5
     0  LoadConst r1, "row: "                ; 46:33
     1  LoadConst r4, "Ada & co"             ; 46:49
-    2  Call r4, f148 listItem               ; 46:40
+    2  Call r4, index.listItem              ; 46:40
     3  Move r3, r4
     4  ToText r2, r3, s64
     5  ConcatStr r0, r1, r2                 ; 46:33
     6  Return r0
 
-fn f150 main (src/index.sk8) params=0 captures=0 frame=28
+fn index.main (src/index.sk8) params=0 captures=0 frame=28
     0  LoadConst r8, "one"                  ; 65:24
     1  LoadConst r9, "two"                  ; 65:31
-    2  Call r8, f146 combined               ; 65:15
+    2  Call r8, index.combined              ; 65:15
     3  Move r1, r8
-    4  Call r10, f145 escapes               ; 64:14
+    4  Call r10, index.escapes              ; 64:14
     5  Move r2, r10
     6  LoadInt r13, 1                       ; 66:21
     7  LoadInt r14, 2                       ; 66:24
@@ -106,34 +106,34 @@ fn f150 main (src/index.sk8) params=0 captures=0 frame=28
    12  LoadInt r19, 75                      ; 66:70
    13  MakeRecord r17, Money, r19           ; 66:61
    14  MakeArray r12, r16, 2                ; 66:31
-   15  Call r11, f147 joined                ; 66:13
+   15  Call r11, index.joined               ; 66:13
    16  Move r3, r11
-   17  Call r20, f149 markup                ; 60:13
+   17  Call r20, index.markup               ; 60:13
    18  Move r4, r20
    19  LoadNull r21                         ; 62:22
-   20  Call r21, f144 nothing               ; 62:14
+   20  Call r21, index.nothing              ; 62:14
    21  Move r5, r21
    22  LoadInt r22, 7                       ; 61:22
    23  LoadConst r23, 2.50d                 ; 61:25
    24  LoadConst r24, 1.5                   ; 61:31
    25  LoadBool r25, true                   ; 61:36
-   26  Call r22, f143 numbers               ; 61:14
+   26  Call r22, index.numbers              ; 61:14
    27  Move r6, r22
    28  LoadInt r27, 250                     ; 63:27
    29  MakeRecord r26, Money, r27           ; 63:18
-   30  Call r26, f142 @toString             ; 63:10
+   30  Call r26, index.@toString            ; 63:10
    31  Move r7, r26
    32  MakeRecord r0, { combined: string, escapes: string, joined: string, markup: string, nothing: string, numbers: string, own: string }, r1 ; 59:7
    33  Return r0
 
-fn f153 joined#1 (src/index.sk8) params=1 captures=0 frame=2
+fn index.joined#1 (src/index.sk8) params=1 captures=0 frame=2
     ; r0=item
     0  ToText r1, r0, s64                   ; 38:37
     1  Return r1
 
-fn f154 joined#2 (src/index.sk8) params=1 captures=0 frame=3
+fn index.joined#2 (src/index.sk8) params=1 captures=0 frame=3
     ; r0=item
     0  Move r2, r0                          ; 38:83
-    1  Call r2, f142 @toString              ; 38:81
+    1  Call r2, index.@toString             ; 38:81
     2  Move r1, r2
     3  Return r1

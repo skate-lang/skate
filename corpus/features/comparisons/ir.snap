@@ -2,46 +2,46 @@
 source: crates/skate-conformance/tests/features.rs
 description: "`<`, `<=`, `>`, `>=` on every ordered type, and `== false` for negation"
 ---
-fn f142 integers(a%0: integer, b%1: integer): string {
+fn index.integers(a%0: integer, b%1: integer): string {
     return add(add(add(add(add(add(to_text(less(a%0, b%1)), "/"), to_text(less_equal(a%0, b%1))), "/"), to_text(greater(a%0, b%1))), "/"), to_text(greater_equal(a%0, b%1)))
 }
 
-fn f143 floats(a%0: float, b%1: float): string {
+fn index.floats(a%0: float, b%1: float): string {
     return add(add(add(add(add(add(to_text(less(a%0, b%1)), "/"), to_text(less_equal(a%0, b%1))), "/"), to_text(greater(a%0, b%1))), "/"), to_text(greater_equal(a%0, b%1)))
 }
 
-fn f144 decimals(a%0: decimal, b%1: decimal): string {
+fn index.decimals(a%0: decimal, b%1: decimal): string {
     return add(add(add(add(add(add(to_text(less(a%0, b%1)), "/"), to_text(less_equal(a%0, b%1))), "/"), to_text(greater(a%0, b%1))), "/"), to_text(greater_equal(a%0, b%1)))
 }
 
-fn f145 widths(a%0: u8, b%1: u8): string {
+fn index.widths(a%0: u8, b%1: u8): string {
     return add(add(add(add(add(add(to_text(less(a%0, b%1)), "/"), to_text(less_equal(a%0, b%1))), "/"), to_text(greater(a%0, b%1))), "/"), to_text(greater_equal(a%0, b%1)))
 }
 
-fn f146 strings(a%0: string, b%1: string): string {
+fn index.strings(a%0: string, b%1: string): string {
     return add(add(add(add(add(add(to_text(less(a%0, b%1)), "/"), to_text(less_equal(a%0, b%1))), "/"), to_text(greater(a%0, b%1))), "/"), to_text(greater_equal(a%0, b%1)))
 }
 
-fn f147 negated(flag%0: boolean): string {
+fn index.negated(flag%0: boolean): string {
     return add(add(add(add(to_text(equal(flag%0, false)), "/"), to_text(equal(equal(flag%0, false), false))), "/"), to_text(and(equal(flag%0, false), true)))
 }
 
-fn f148 equality(a%0: Point, b%1: Point, name%2: string, other%3: string): string {
+fn index.equality(a%0: Point, b%1: Point, name%2: string, other%3: string): string {
     return add(add(add(add(add(add(to_text(equal(a%0, b%1)), "/"), to_text(not_equal(a%0, b%1))), "/"), to_text(equal(a%0.x#0, b%1.x#0))), "/"), to_text(not_equal(name%2, other%3)))
 }
 
-fn f149 sameData(a%0: $Plain, b%1: $Plain): boolean {
+fn index.sameData(a%0: $Plain, b%1: $Plain): boolean {
     return equal(a%0, b%1)
 }
 
-fn f150 sameOrdered(a%0: $Ord, b%1: $Ord): boolean {
+fn index.sameOrdered(a%0: $Ord, b%1: $Ord): boolean {
     return equal(a%0, b%1)
 }
 
-fn f151 generic(): string {
-    return add(add(add(add(to_text(call f149(1: integer, 1: integer)), "/"), to_text(call f149("a", "b"))), "/"), to_text(call f150("x", "x")))
+fn index.generic(): string {
+    return add(add(add(add(to_text(call index.sameData(1: integer, 1: integer)), "/"), to_text(call index.sameData("a", "b"))), "/"), to_text(call index.sameOrdered("x", "x")))
 }
 
-fn f152 main(): { decimals: string, equality: string, floats: string, generic: string, integers: string, negated: string, strings: string, widths: string } {
-    return record { call f144(10.50: decimal, 0.25: decimal), call f148(Point { 1: integer, 2: integer }, Point { 1: integer, 3: integer }, "apple", "banana"), call f143(7.5: float, 2.0: float), call f151(), call f142(2: integer, 9: integer), call f147(false), call f146("apple", "banana"), call f145(200: u8, 7: u8) }
+fn index.main(): { decimals: string, equality: string, floats: string, generic: string, integers: string, negated: string, strings: string, widths: string } {
+    return record { call index.decimals(10.50: decimal, 0.25: decimal), call index.equality(Point { 1: integer, 2: integer }, Point { 1: integer, 3: integer }, "apple", "banana"), call index.floats(7.5: float, 2.0: float), call index.generic(), call index.integers(2: integer, 9: integer), call index.negated(false), call index.strings("apple", "banana"), call index.widths(200: u8, 7: u8) }
 }

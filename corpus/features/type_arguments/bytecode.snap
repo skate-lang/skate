@@ -2,11 +2,11 @@
 source: crates/skate-conformance/tests/features.rs
 description: "a type passed as an ordinary argument, for a variable that appears only in the return type"
 ---
-fn f142 decode (src/index.sk8) params=1 captures=0 frame=9
+fn index.decode (src/index.sk8) params=1 captures=0 frame=9
     ; r0=text r1=result
     0  LoadConst r4, type User[]            ; 25:68
     1  Move r5, r0                          ; 25:76
-    2  Call r4, f66 Json.decode             ; 25:56
+    2  Call r4, @skate.json.Json.decode     ; 25:56
     3  Move r1, r4
     4  IsFailure r6, r1                     ; 25:52
     5  JumpIfFalse r6, -> 10
@@ -18,25 +18,25 @@ fn f142 decode (src/index.sk8) params=1 captures=0 frame=9
    11  MakeOk r2, r3                        ; 25:49
    12  Return r2
 
-fn f143 main (src/index.sk8) params=0 captures=0 frame=24
+fn index.main (src/index.sk8) params=0 captures=0 frame=24
     ; r0=names r1=rows r2=result r3=users r4=entry r5=value
     0  LoadConst r6, type string            ; 36:31
-    1  Call r6, f147 emptyList<string>      ; 36:21
+    1  Call r6, index.emptyList<string>     ; 36:21
     2  Move r0, r6
     3  LoadConst r8, "a"                    ; 37:16
     4  Move r7, r0                          ; 37:5
-    5  Call r7, f14 push
+    5  Call r7, @skate.array.$Item[].push
     6  Move r0, r8
     7  Move r6, r7
     8  LoadConst r6, type User[]            ; 38:31
-    9  Call r6, f148 emptyList<User[]>      ; 38:21
+    9  Call r6, index.emptyList<User[]>     ; 38:21
    10  Move r1, r6
    11  LoadConst r6, "[{\"name\":\"Ada\",\"id\":1}]" ; 39:29
-   12  Call r6, f142 decode                 ; 39:22
+   12  Call r6, index.decode                ; 39:22
    13  Move r2, r6
    14  IsFailure r7, r2
    15  JumpIfFalse r7, -> 22
-   16  MakeClosure r9, f146 main#1          ; 39:62
+   16  MakeClosure r9, index.main#1         ; 39:62
    17  Move r8, r9
    18  UnwrapFailure r10, r2                ; 39:22
    19  CallClosure r8, r10, 1
@@ -45,9 +45,9 @@ fn f143 main (src/index.sk8) params=0 captures=0 frame=24
    22  UnwrapOk r3, r2
    23  LoadConst r13, type integer          ; 44:29
    24  LoadInt r14, 2                       ; 44:38
-   25  Call r13, f149 listOf<s64>           ; 44:22
+   25  Call r13, index.listOf<s64>          ; 44:22
    26  Move r12, r13
-   27  Call r12, f0 length
+   27  Call r12, @skate.array.$Item[].length
    28  Move r7, r12
    29  LoadInt r15, 0                       ; 45:24
    30  IndexGet r4, r3, r15                 ; 45:18
@@ -66,41 +66,41 @@ fn f143 main (src/index.sk8) params=0 captures=0 frame=24
    43  JumpIfFalse r19, -> 45
    44  LoadConst r8, "none"                 ; 45:36
    45  LoadConst r20, type null | string    ; 43:25
-   46  Call r20, f150 noneOf<null | string> ; 43:18
+   46  Call r20, index.noneOf<null | string> ; 43:18
    47  Move r9, r20
    48  IsNull r21, r9
    49  JumpIfFalse r21, -> 51
    50  LoadConst r9, "none"                 ; 43:43
    51  Move r22, r0                         ; 41:17
-   52  Call r22, f0 length
+   52  Call r22, @skate.array.$Item[].length
    53  Move r10, r22
    54  Move r23, r1                         ; 42:15
-   55  Call r23, f0 length
+   55  Call r23, @skate.array.$Item[].length
    56  Move r11, r23
    57  MakeRecord r6, { constrained: integer, decoded: string, nothing: string, pushed: integer, rows: integer }, r7 ; 40:12
    58  Return r6
 
-fn f146 main#1 (src/index.sk8) params=1 captures=0 frame=3
+fn index.main#1 (src/index.sk8) params=1 captures=0 frame=3
     ; r0=error
     0  MakeArray r1, r2, 0                  ; 39:76
     1  Return r1
 
-fn f147 emptyList<string> (src/index.sk8) params=1 captures=0 frame=3
+fn index.emptyList<string> (src/index.sk8) params=1 captures=0 frame=3
     ; r0=$Item
     0  MakeArray r1, r2, 0                  ; 13:48
     1  Return r1
 
-fn f148 emptyList<User[]> (src/index.sk8) params=1 captures=0 frame=3
+fn index.emptyList<User[]> (src/index.sk8) params=1 captures=0 frame=3
     ; r0=$Item
     0  MakeArray r1, r2, 0                  ; 13:48
     1  Return r1
 
-fn f149 listOf<s64> (src/index.sk8) params=2 captures=0 frame=4
+fn index.listOf<s64> (src/index.sk8) params=2 captures=0 frame=4
     ; r0=$Item r1=count
     0  MakeArray r2, r3, 0                  ; 19:74
     1  Return r2
 
-fn f150 noneOf<null | string> (src/index.sk8) params=1 captures=0 frame=2
+fn index.noneOf<null | string> (src/index.sk8) params=1 captures=0 frame=2
     ; r0=$Item
     0  LoadNull r1                          ; 15:50
     1  Return r1

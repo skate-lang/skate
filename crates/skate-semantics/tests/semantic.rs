@@ -232,3 +232,89 @@ fn go_to_definition_and_references() {
         .collect();
     assert_eq!(names[..3], ["routes", "main", "home"]);
 }
+
+/// A file whose own code hasn't changed renders the same IR after the
+/// standard library gains a function. That is what a symbol buys over a
+/// `FunctionId`: an id is an index into one program's function table and
+/// the standard library comes first, so one addition renumbered every
+/// function after it and rewrote the id in every call in every
+/// snapshot -- 107 files for one, 99% of the moved lines pure
+/// renumbering.
+///
+/// Both halves are asserted, because the first alone would pass if the
+/// addition changed nothing: the addition really does renumber (the ids
+/// move), and the rendering doesn't follow it (the text is identical).
+///
+/// The standard library is baked into the binary, so the added file is
+/// built here rather than in a corpus project; its sibling for the
+/// bytecode rendering is `a_standard_library_addition_leaves_the_disassembly_alone`
+/// in `crates/skate-compile/tests/compile.rs`.
+#[test]
+fn a_standard_library_addition_leaves_the_ir_alone() {
+    // Reads a std function (`length`) and declares two of its own, so
+    // the rendering holds both a std callee's symbol and its own.
+    const SOURCE: &str = "export constant counted = (items: integer[]): integer => items.length;\n\
+                          export constant main = (): integer => counted([1, 2]);\n";
+    // Ahead of the project's file, so every function after it moves.
+    const ADDED: &str = "export constant doubled = (self: integer): integer => native;\n";
+
+    let lowered = |extra: Option<&str>| {
+        let mut program = Program::new();
+        if let Some(text) = extra {
+            let id = program.add_file("@skate.extra", "<@skate.extra>", text.to_string());
+            program
+                .infos
+                .iter_mut()
+                .find(|info| info.id == id)
+                .expect("the file was added")
+                .is_std = true;
+        }
+        let index = program.add_file("index", "src/index.sk8", SOURCE.to_string());
+        let analysis = analyze(&program);
+        let problems: Vec<_> = analysis
+            .diagnostics
+            .iter()
+            .filter(|d| d.level == Level::Error)
+            .cloned()
+            .collect();
+        assert!(
+            problems.is_empty(),
+            "{}",
+            render_human(&problems, &program.files, false)
+        );
+        let ir = skate_semantics::ir::pretty_files(&analysis.module, &analysis.types, &|file| {
+            file == index
+        });
+        let ids: Vec<u32> = analysis
+            .module
+            .functions
+            .iter()
+            .enumerate()
+            .filter(|(_, f)| f.file == index)
+            .map(|(i, _)| i as u32)
+            .collect();
+        (ir, ids)
+    };
+
+    let (before, ids_before) = lowered(None);
+    let (after, ids_after) = lowered(Some(ADDED));
+    assert_ne!(
+        ids_before, ids_after,
+        "the added standard-library function has to renumber the project's \
+         functions, or this proves nothing: ids {ids_before:?}"
+    );
+    assert_eq!(
+        before, after,
+        "the project's IR moved when the standard library gained a function"
+    );
+    assert!(
+        before.contains("fn index.counted") && before.contains("call index.counted("),
+        "a function is named by its file and name, in its header and at its \
+         call:\n{before}"
+    );
+    assert!(
+        before.contains("call @skate.array.$Item[].length("),
+        "a standard-library callee is named by the symbol its native is \
+         found under:\n{before}"
+    );
+}

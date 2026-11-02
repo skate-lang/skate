@@ -133,6 +133,57 @@ fn cases_compile_and_verify() {
     });
 }
 
+/// Every function has a symbol of its own, in both renderings.
+///
+/// A `FunctionId` could not name two functions; a symbol built from a
+/// file and a name can -- a `self` function is declared once per type,
+/// so `label` belongs to as many types as want it, and a lambda is
+/// named after the function around it. Two functions under one name
+/// would read as one call site in a snapshot, which is worse than the
+/// opaque id the symbol replaced: the reader can no longer tell the
+/// right answer from the nearest wrong one. `skate_semantics::symbols`
+/// numbers a repeat rather than letting it through, and this is what
+/// holds it to that over the whole corpus.
+#[test]
+fn every_function_has_a_symbol_of_its_own() {
+    every_case("symbols", |case| {
+        if matches!(case.expect, Expect::Error(_)) {
+            return;
+        }
+        let (program, analysis) = skate_conformance::analysed(case);
+        shared(
+            &case.name,
+            "the IR",
+            analysis.module.symbols.iter().cloned(),
+        );
+        let code = skate_compile::compile(&program, &analysis, &skate_compile::Options::default());
+        shared(
+            &case.name,
+            "the bytecode",
+            code.functions.iter().map(|f| f.symbol.clone()),
+        );
+    });
+}
+
+/// Panics naming the repeats, if any symbol is used twice.
+fn shared(case: &str, rendering: &str, symbols: impl Iterator<Item = String>) {
+    let mut counts: std::collections::BTreeMap<String, usize> = std::collections::BTreeMap::new();
+    for symbol in symbols {
+        *counts.entry(symbol).or_default() += 1;
+    }
+    let repeated: Vec<String> = counts
+        .into_iter()
+        .filter(|(_, count)| *count > 1)
+        .map(|(symbol, count)| format!("{symbol} ({count} functions)"))
+        .collect();
+    assert!(
+        repeated.is_empty(),
+        "{case}: {rendering} calls more than one function by the same name, \
+         so a reader can't tell them apart:\n{}",
+        repeated.join("\n")
+    );
+}
+
 /// The formatter reads every syntactic element too, so the corpus holds
 /// it to three properties: reformatting doesn't change the tree, it
 /// settles in one pass, and a case is already in the form it produces.

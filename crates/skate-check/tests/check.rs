@@ -160,14 +160,27 @@ fn files_outside_projects_get_a_syntax_check() {
     assert!(stderr(&output).contains("syntax only"));
 }
 
+/// Both renderings name a function by its file and its own name, never
+/// by its index in the program's function table: an index moves
+/// whenever a file before it gains a function, so `f142` says nothing
+/// about which function it is and every standard-library addition used
+/// to rewrite it everywhere. `index.total` is `total` in `src/index.sk8`
+/// -- the same form `skate_semantics::symbols` builds.
 #[test]
-fn emit_prints_the_ir_or_the_bytecode() {
+fn emit_names_functions_by_file_and_name() {
     let project = corpus("semantic/ok/loops");
     let ir = check(&["--emit".as_ref(), "ir".as_ref(), project.as_os_str()]);
     assert!(ir.status.success(), "{}", stderr(&ir));
-    assert!(String::from_utf8_lossy(&ir.stdout).contains("fn f"));
+    let text = String::from_utf8_lossy(&ir.stdout);
+    assert!(
+        text.contains("fn index.total(counts%0: integer[]): integer"),
+        "{text}"
+    );
+    assert!(!text.contains("fn f"), "an id, not a name:\n{text}");
     let bytecode = check(&["--emit".as_ref(), "bytecode".as_ref(), project.as_os_str()]);
     assert!(bytecode.status.success(), "{}", stderr(&bytecode));
     let text = String::from_utf8_lossy(&bytecode.stdout);
     assert!(text.contains("frame=") && text.contains("Return"), "{text}");
+    assert!(text.contains("fn index.total (src/index.sk8)"), "{text}");
+    assert!(!text.contains("fn f"), "an id, not a name:\n{text}");
 }

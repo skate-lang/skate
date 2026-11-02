@@ -2,9 +2,9 @@
 source: crates/skate-conformance/tests/features.rs
 description: "hexadecimal and base64 both ways: `bytes.fromHex`, `toHex`, `bytes.fromBase64`, `toBase64`"
 ---
-fn f142 parsed(hex%0: string): Result<bytes, InvalidHex> {
+fn index.parsed(hex%0: string): Result<bytes, InvalidHex> {
     return ok({
-        let result%1: Result<bytes, InvalidHex> = call f22(hex%0)
+        let result%1: Result<bytes, InvalidHex> = call @skate.bytes.bytes.fromHex(hex%0)
         if is_failure(result%1) {
             return propagate(result%1) @s7
         }
@@ -12,38 +12,38 @@ fn f142 parsed(hex%0: string): Result<bytes, InvalidHex> {
     })
 }
 
-fn f143 hexProblem(hex%0: string): string {
+fn index.hexProblem(hex%0: string): string {
     return {
-        let matched%1: Result<bytes, InvalidHex> = call f22(hex%0)
+        let matched%1: Result<bytes, InvalidHex> = call @skate.bytes.bytes.fromHex(hex%0)
         if(test(matched%1 is InvalidHex), {
             let error%2: InvalidHex = downcast(matched%1 to InvalidHex)
-            call f31(error%2)
+            call @skate.errors.InvalidHex.message(error%2)
         }, if(test(matched%1 is bytes), {
             let data%3: bytes = downcast(matched%1 to bytes)
-            call f23(data%3)
+            call @skate.bytes.bytes.toHex(data%3)
         }, unreachable))
     }
 }
 
-fn f144 base64Problem(text%0: string): string {
+fn index.base64Problem(text%0: string): string {
     return {
-        let matched%1: Result<bytes, InvalidBase64> = call f24(text%0)
+        let matched%1: Result<bytes, InvalidBase64> = call @skate.bytes.bytes.fromBase64(text%0)
         if(test(matched%1 is InvalidBase64), {
             let error%2: InvalidBase64 = downcast(matched%1 to InvalidBase64)
-            call f32(error%2)
+            call @skate.errors.InvalidBase64.message(error%2)
         }, if(test(matched%1 is bytes), {
             let data%3: bytes = downcast(matched%1 to bytes)
-            call f25(data%3)
+            call @skate.bytes.bytes.toBase64(data%3)
         }, unreachable))
     }
 }
 
-fn f145 readable(data%0: bytes): string {
+fn index.readable(data%0: bytes): string {
     return {
         let matched%1: Result<string, InvalidUtf8> = text_from_bytes(data%0)
         if(test(matched%1 is InvalidUtf8), {
             let error%2: InvalidUtf8 = downcast(matched%1 to InvalidUtf8)
-            call f30(error%2)
+            call @skate.errors.InvalidUtf8.message(error%2)
         }, if(test(matched%1 is string), {
             let text%3: string = downcast(matched%1 to string)
             text%3
@@ -51,16 +51,16 @@ fn f145 readable(data%0: bytes): string {
     }
 }
 
-fn f146 main(): { bad: string, decoded: string, notUtf8: string, padded: string, roundTrip: string, truncated: string } {
+fn index.main(): { bad: string, decoded: string, notUtf8: string, padded: string, roundTrip: string, truncated: string } {
     let signature%1: bytes = {
-        let result%0: Result<bytes, InvalidHex> = call f142("89 50 4E 47")
+        let result%0: Result<bytes, InvalidHex> = call index.parsed("89 50 4E 47")
         if(is_failure(result%0), panic("four hex pairs", cause: result%0), unwrap_ok(result%0))
     }
-    return record { call f143("de-ad"), call f145({
-        let result%3: Result<bytes, InvalidBase64> = call f24("aGVsbG8=")
+    return record { call index.hexProblem("de-ad"), call index.readable({
+        let result%3: Result<bytes, InvalidBase64> = call @skate.bytes.bytes.fromBase64("aGVsbG8=")
         if(is_failure(result%3), panic("padded base64", cause: result%3), unwrap_ok(result%3))
-    }), call f145({
-        let result%2: Result<bytes, InvalidHex> = call f142("ff")
+    }), call index.readable({
+        let result%2: Result<bytes, InvalidHex> = call index.parsed("ff")
         if(is_failure(result%2), panic("one hex pair", cause: result%2), unwrap_ok(result%2))
-    }), call f25(bytes_from_text("hi")), call f23(signature%1), call f144("aGk") }
+    }), call @skate.bytes.bytes.toBase64(bytes_from_text("hi")), call @skate.bytes.bytes.toHex(signature%1), call index.base64Problem("aGk") }
 }

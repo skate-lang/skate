@@ -2,11 +2,11 @@
 source: crates/skate-conformance/tests/features.rs
 description: "open placeholders in a text template, filled later with `render` and `fill`"
 ---
-fn f142 letter(): Text<{ day: string, name: string }> {
+fn index.letter(): Text<{ day: string, name: string }> {
     return coerce(template("Dear ", $name, ", see you on ", $day, ".") to Text<{ day: string, name: string }>)
 }
 
-fn f143 greet(who%0: string): string {
+fn index.greet(who%0: string): string {
     let template%1: Text<{ name: string }> = coerce(template("hello ", $name) to Text<{ name: string }>)
     return {
         let values%2: { name: string } = record { who%0 }
@@ -14,7 +14,7 @@ fn f143 greet(who%0: string): string {
     }
 }
 
-fn f144 mixed(count%0: integer): string {
+fn index.mixed(count%0: integer): string {
     let template%1: Text<{ name: { @toString } }> = template(to_text(count%0), " left for ", $name)
     return {
         let values%2: { name: string } = record { "Ada" }
@@ -22,7 +22,7 @@ fn f144 mixed(count%0: integer): string {
     }
 }
 
-fn f145 counted(): string {
+fn index.counted(): string {
     let template%0: Text<{ count: integer }> = coerce(template($count, " items") to Text<{ count: integer }>)
     return {
         let values%1: { count: integer } = record { 3: integer }
@@ -30,17 +30,17 @@ fn f145 counted(): string {
     }
 }
 
-fn f146 partly(): string {
+fn index.partly(): string {
     return {
         let values%1: { day: string } = record { "Friday" }
         render({
             let values%0: { name: string } = record { "Ada" }
-            render(call f142(), name: values%0.name#0)
+            render(call index.letter(), name: values%0.name#0)
         }, day: values%1.day#0)
     }
 }
 
-fn f147 joined(): string {
+fn index.joined(): string {
     let both%0: Text<{ first: { @toString }, second: { @toString } }> = template(template($first, " and "), template($second))
     return {
         let values%1: { first: string, second: string } = record { "one", "two" }
@@ -48,21 +48,21 @@ fn f147 joined(): string {
     }
 }
 
-fn f148 greeting(): Text<{ name: string }> {
+fn index.greeting(): Text<{ name: string }> {
     return coerce(template("hello ", $name) to Text<{ name: string }>)
 }
 
-fn f149 nested(): string {
+fn index.nested(): string {
     return {
         let values%0: { name: string } = record { "Bo" }
-        render(template("say: ", call f148()), name: values%0.name#0)
+        render(template("say: ", call index.greeting()), name: values%0.name#0)
     }
 }
 
-fn f150 plain(text%0: string): string {
+fn index.plain(text%0: string): string {
     return text%0
 }
 
-fn f151 main(): { counted: string, joined: string, mixed: string, nested: string, partly: string, plain: string, simple: string } {
-    return record { call f145(), call f147(), call f144(2: integer), call f149(), call f146(), call f150("here"), call f143("Bo") }
+fn index.main(): { counted: string, joined: string, mixed: string, nested: string, partly: string, plain: string, simple: string } {
+    return record { call index.counted(), call index.joined(), call index.mixed(2: integer), call index.nested(), call index.partly(), call index.plain("here"), call index.greet("Bo") }
 }

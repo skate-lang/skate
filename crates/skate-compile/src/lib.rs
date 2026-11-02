@@ -23,7 +23,7 @@ use skate_bytecode::{
 use skate_diagnostics::FileId;
 use skate_semantics::ir::{self, Module};
 use skate_semantics::types::{FloatKind, IntKind, Lit, TypeDeclId, TypeId, TypeKind, Types};
-use skate_semantics::{Analysis, DefKind, Program};
+use skate_semantics::{Analysis, Program};
 
 /// How to compile.
 #[derive(Debug, Clone)]
@@ -45,7 +45,6 @@ impl Default for Options {
 pub fn compile(program: &Program, analysis: &Analysis, options: &Options) -> Code {
     let mut compiler = Compiler {
         program,
-        analysis,
         module: &analysis.module,
         types: analysis.types.clone(),
         options: options.clone(),
@@ -68,7 +67,6 @@ pub(crate) type Substitution = HashMap<skate_semantics::types::TypeParamId, Type
 
 pub(crate) struct Compiler<'a> {
     program: &'a Program,
-    analysis: &'a Analysis,
     module: &'a Module,
     /// A copy, so field types can be substituted.
     types: Types,
@@ -113,7 +111,11 @@ impl<'a> Compiler<'a> {
             if self.takes_types(function) && !function.native {
                 continue;
             }
-            let id = self.placeholder(function.name.clone(), function.file);
+            let id = self.placeholder(
+                function.name.clone(),
+                module.symbol(fid).to_string(),
+                function.file,
+            );
             self.ids.insert(fid, id);
             self.worklist.push((fid, Substitution::new(), id));
         }
@@ -128,9 +130,11 @@ impl<'a> Compiler<'a> {
         let module = self.module;
         while let Some((fid, substitution, id)) = self.worklist.pop() {
             let function = &module.functions[fid.0 as usize];
-            let mut compiled = emit::function(self, function, &substitution);
-            // An instance keeps the name with its types.
+            let symbol = module.symbol(fid).to_string();
+            let mut compiled = emit::function(self, function, &symbol, &substitution);
+            // An instance keeps the name and symbol with its types.
             compiled.name = std::mem::take(&mut self.code.functions[id.0 as usize].name);
+            compiled.symbol = std::mem::take(&mut self.code.functions[id.0 as usize].symbol);
             self.code.functions[id.0 as usize] = compiled;
         }
         for &(file, function) in &module.test_top_levels {
@@ -151,11 +155,12 @@ impl<'a> Compiler<'a> {
     }
 
     /// A function's slot, filled in when it's compiled.
-    fn placeholder(&mut self, name: String, file: FileId) -> FunctionId {
+    fn placeholder(&mut self, name: String, symbol: String, file: FileId) -> FunctionId {
         let file = self.file(file);
         let id = FunctionId(self.code.functions.len() as u32);
         self.code.functions.push(Function {
             name,
+            symbol,
             file,
             params: 0,
             captures: 0,
@@ -205,8 +210,9 @@ impl<'a> Compiler<'a> {
             .collect();
         let shown: Vec<String> = key.1.iter().map(|t| self.describe(t)).collect();
         let name = format!("{}<{}>", function.name, shown.join(", "));
+        let symbol = format!("{}<{}>", module.symbol(fid), shown.join(", "));
         let substitution: Substitution = params.into_iter().zip(key.1.iter().cloned()).collect();
-        let id = self.placeholder(name, function.file);
+        let id = self.placeholder(name, symbol, function.file);
         self.instances.insert(key, id);
         self.worklist.push((fid, substitution, id));
         id
@@ -302,20 +308,6 @@ impl<'a> Compiler<'a> {
         }
         self.code.slots.push(slot.clone());
         (self.code.slots.len() - 1) as u16
-    }
-
-    /// The symbol a `native` standard-library function is found by:
-    /// `@skate.http.Response.json`, `@skate.errors.SimpleError.message`.
-    pub(crate) fn native_symbol(&self, function: &ir::Function) -> String {
-        let module = &self.program.info(function.file).module;
-        let name = match function.def.map(|d| self.analysis.def(d)) {
-            Some(def) => match &def.kind {
-                DefKind::SelfFunction { type_name, .. } => format!("{type_name}.{}", def.name),
-                _ => def.name.clone(),
-            },
-            None => function.name.clone(),
-        };
-        format!("{module}.{name}")
     }
 
     // ---- types ----

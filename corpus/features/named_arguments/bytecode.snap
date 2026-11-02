@@ -2,7 +2,7 @@
 source: crates/skate-conformance/tests/features.rs
 description: named arguments and defaults at a call
 ---
-fn f142 entry (src/index.sk8) params=3 captures=0 frame=7
+fn index.entry (src/index.sk8) params=3 captures=0 frame=7
     ; r0=name r1=level r2=loud r3=text
     0  LoadConst r5, ":"                    ; 6:21
     1  ConcatStr r4, r0, r5
@@ -10,71 +10,71 @@ fn f142 entry (src/index.sk8) params=3 captures=0 frame=7
     3  ConcatStr r3, r4, r6                 ; 6:21
     4  JumpIfFalse r2, -> 9                 ; 7:12
     5  Move r5, r3                          ; 7:21
-    6  Call r5, f111 toUpperCase
+    6  Call r5, @skate.string.string.toUpperCase
     7  Move r4, r5
     8  Jump -> 10                           ; 7:12
     9  Move r4, r3                          ; 7:42
    10  Return r4
 
-fn f143 main (src/index.sk8) params=0 captures=0 frame=39
+fn index.main (src/index.sk8) params=0 captures=0 frame=39
     ; r0=arg0 r1=arg1 r2=arg2 r3=arg0 r4=arg1 r5=arg2 r6=arg0 r7=arg1 r8=arg2 r9=arg0 r10=arg1 r11=arg2
     0  LoadConst r0, "Ada"                  ; 11:11
     1  LoadInt r1, 3                        ; 11:18
     2  Copy r19, r0                         ; 11:11
     3  Copy r20, r1                         ; 11:18
-    4  Call r19, f146 entry#default.loud    ; 11:5
+    4  Call r19, index.entry#default.loud   ; 11:5
     5  Move r2, r19
     6  Move r21, r0                         ; 11:11
     7  Move r22, r1                         ; 11:18
     8  Move r23, r2                         ; 11:5
-    9  Call r21, f142 entry
+    9  Call r21, index.entry
    10  Move r15, r21
    11  LoadConst r3, "Bo"                   ; 12:11
    12  Copy r24, r3
-   13  Call r24, f147 entry#default.level   ; 12:5
+   13  Call r24, index.entry#default.level  ; 12:5
    14  Move r4, r24
    15  Copy r25, r3                         ; 12:11
    16  Copy r26, r4                         ; 12:5
-   17  Call r25, f146 entry#default.loud
+   17  Call r25, index.entry#default.loud
    18  Move r5, r25
    19  Move r27, r3                         ; 12:11
    20  Move r28, r4                         ; 12:5
    21  Move r29, r5
-   22  Call r27, f142 entry
+   22  Call r27, index.entry
    23  Move r16, r27
    24  LoadConst r6, "Cy"                   ; 13:29
    25  LoadInt r7, 7                        ; 13:19
    26  Copy r30, r6                         ; 13:29
    27  Copy r31, r7                         ; 13:19
-   28  Call r30, f146 entry#default.loud    ; 13:5
+   28  Call r30, index.entry#default.loud   ; 13:5
    29  Move r8, r30
    30  Move r32, r6                         ; 13:29
    31  Move r33, r7                         ; 13:19
    32  Move r34, r8                         ; 13:5
-   33  Call r32, f142 entry
+   33  Call r32, index.entry
    34  Move r17, r32
    35  LoadConst r9, "Dee"                  ; 14:11
    36  Copy r35, r9
-   37  Call r35, f147 entry#default.level   ; 14:5
+   37  Call r35, index.entry#default.level  ; 14:5
    38  Move r10, r35
    39  LoadBool r11, false                  ; 14:25
    40  Move r36, r9                         ; 14:11
    41  Move r37, r10                        ; 14:5
    42  Move r38, r11                        ; 14:25
-   43  Call r36, f142 entry                 ; 14:5
+   43  Call r36, index.entry                ; 14:5
    44  Move r18, r36
    45  MakeArray r13, r15, 4                ; 10:38
    46  LoadConst r14, " "                   ; 15:8
-   47  Call r13, f12 join                   ; 10:38
+   47  Call r13, @skate.array.string[].join ; 10:38
    48  Move r12, r13
    49  Return r12
 
-fn f146 entry#default.loud (src/index.sk8) params=2 captures=0 frame=3
+fn index.entry#default.loud (src/index.sk8) params=2 captures=0 frame=3
     ; r0=name r1=level
     0  LoadBool r2, false                   ; 5:69
     1  Return r2
 
-fn f147 entry#default.level (src/index.sk8) params=1 captures=0 frame=2
+fn index.entry#default.level (src/index.sk8) params=1 captures=0 frame=2
     ; r0=name
     0  LoadInt r1, 1                        ; 5:50
     1  Return r1

@@ -3,17 +3,17 @@ source: crates/skate-semantics/tests/semantic.rs
 expression: ir
 input_file: corpus/semantic/ok/conversions/skate.toml
 ---
-global g2 limit: u16 = f148
-global g3 prices: Map<string, decimal> = f149
-global g4 entries: Set<{ key: string, value: decimal }> = f150
+global g2 limit: u16 = index.limit
+global g3 prices: Map<string, decimal> = index.prices
+global g4 entries: Set<{ key: string, value: decimal }> = index.entries
 
-dispatch r0 Error.message: SimpleError => f26, OutOfRange => f27, MissingKey => f28, IndexOutOfRange => f29, InvalidUtf8 => f30, InvalidHex => f31, InvalidBase64 => f32, InvalidNumber => f33, ConfigurationError => f34, ConnectError => f35, DecodeError => f36, InvalidTimestamp => f37, UnsupportedMediaType => f49, InvalidForm => f51, InvalidJson => f64, QueryError => f97, RowCountError => f98
+dispatch r0 Error.message: SimpleError => @skate.errors.SimpleError.message, OutOfRange => @skate.errors.OutOfRange.message, MissingKey => @skate.errors.MissingKey.message, IndexOutOfRange => @skate.errors.IndexOutOfRange.message, InvalidUtf8 => @skate.errors.InvalidUtf8.message, InvalidHex => @skate.errors.InvalidHex.message, InvalidBase64 => @skate.errors.InvalidBase64.message, InvalidNumber => @skate.errors.InvalidNumber.message, ConfigurationError => @skate.errors.ConfigurationError.message, ConnectError => @skate.errors.ConnectError.message, DecodeError => @skate.errors.DecodeError.message, InvalidTimestamp => @skate.errors.InvalidTimestamp.message, UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidJson => @skate.json.InvalidJson.message, QueryError => @skate.sql.QueryError.message, RowCountError => @skate.sql.RowCountError.message
 
-fn f142 average(total%0: integer, count%1: u8): decimal {
+fn index.average(total%0: integer, count%1: u8): decimal {
     return divide(convert(total%0), convert(count%1))
 }
 
-fn f143 level(score%0: integer): Result<u8, OutOfRange> {
+fn index.level(score%0: integer): Result<u8, OutOfRange> {
     let small%2: u8 = {
         let result%1: Result<u8, OutOfRange> = convert(score%0)
         if is_failure(result%1) {
@@ -24,25 +24,25 @@ fn f143 level(score%0: integer): Result<u8, OutOfRange> {
     return ok(small%2)
 }
 
-fn f144 names(): Map<integer, string> {
+fn index.names(): Map<integer, string> {
     let mutable out%0: Map<integer, string> = map_from_record(record {  })
-    call_mutating f78(out%0, 1: integer, "one") into out%0
-    call_mutating f78(out%0, 2: integer, "two") into out%0
+    call_mutating @skate.map.Map.set(out%0, 1: integer, "one") into out%0
+    call_mutating @skate.map.Map.set(out%0, 2: integer, "two") into out%0
     return out%0
 }
 
-fn f145 tags(words%0: string[]): Set<string> {
+fn index.tags(words%0: string[]): Set<string> {
     return set_from(words%0)
 }
 
-fn f148 limit(): u16 {
+fn index.limit(): u16 {
     return 1000: u16
 }
 
-fn f149 prices(): Map<string, decimal> {
+fn index.prices(): Map<string, decimal> {
     return map_from_record(record { 1.20: decimal, 0.95: decimal })
 }
 
-fn f150 entries(): Set<{ key: string, value: decimal }> {
+fn index.entries(): Set<{ key: string, value: decimal }> {
     return set_from(map_entries(g3, type { key: string, value: decimal }))
 }

@@ -28,6 +28,7 @@ mod resolve;
 mod returns;
 mod signatures;
 mod sql;
+mod symbols;
 pub mod types;
 
 use std::collections::HashMap;
@@ -251,6 +252,7 @@ pub fn analyze(program: &Program) -> Analysis {
     analysis.types = signatures.types;
     analysis.module = checked.module;
     analysis.expr_types = checked.expr_types;
+    symbols::assign(program, &mut analysis);
     let at = |diagnostic: &Diagnostic| {
         diagnostic
             .primary_span()
