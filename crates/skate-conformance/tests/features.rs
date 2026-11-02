@@ -38,6 +38,46 @@ fn every_case_says_what_it_proves() {
 
 /// The corpus's own index: which feature each case covers and what it
 /// should produce. Reading this says what the language is tested for.
+/// Every case, collecting the failures instead of stopping at the first.
+///
+/// Each stage used to be a plain `for` loop, so one failing case ended
+/// the stage and the next run revealed the next case -- a one-line
+/// change to a diagnostic's note moved eight snapshot files and showed
+/// four of them. Collecting also means **one pass writes every pending
+/// snapshot**, because insta writes `.snap.new` before it panics.
+///
+/// `CASE=name` runs only the cases whose name contains `name`, for
+/// working on one without the other forty. The filter lives here rather
+/// than in `cases()` so that `coverage.rs`, which counts what the whole
+/// corpus reaches, can't be narrowed by an environment variable.
+fn every_case(stage: &str, each: impl Fn(&Case) + std::panic::RefUnwindSafe) {
+    let only = std::env::var("CASE").ok();
+    let cases = cases();
+    let chosen: Vec<&Case> = cases
+        .iter()
+        .filter(|case| only.as_ref().is_none_or(|name| case.name.contains(name)))
+        .collect();
+    assert!(
+        !chosen.is_empty(),
+        "CASE={} matched none of the {} cases",
+        only.unwrap_or_default(),
+        cases.len()
+    );
+    let mut failed: Vec<&str> = Vec::new();
+    for case in chosen {
+        if std::panic::catch_unwind(|| each(case)).is_err() {
+            failed.push(&case.name);
+        }
+    }
+    assert!(
+        failed.is_empty(),
+        "{stage}: {} of the corpus's cases failed -- {}. Each one's own message is \
+         above; this list is here because the stage no longer stops at the first.",
+        failed.len(),
+        failed.join(", ")
+    );
+}
+
 #[test]
 fn the_corpus_lists_its_features() {
     insta::assert_snapshot!(skate_conformance::summary(&cases()));
@@ -45,14 +85,14 @@ fn the_corpus_lists_its_features() {
 
 #[test]
 fn cases_parse_to_their_tree() {
-    for case in &cases() {
+    every_case("parsing", |case| {
         snapshot(case, "tree", &skate_conformance::tree(case));
-    }
+    });
 }
 
 #[test]
 fn cases_check_and_lower() {
-    for case in &cases() {
+    every_case("checking and lowering", |case| {
         let (program, analysis) = skate_conformance::analysed(case);
         match &case.expect {
             Expect::Value(_) => {
@@ -78,19 +118,19 @@ fn cases_check_and_lower() {
                 );
             }
         }
-    }
+    });
 }
 
 #[test]
 fn cases_compile_and_verify() {
-    for case in &cases() {
+    every_case("compiling", |case| {
         if matches!(case.expect, Expect::Error(_)) {
-            continue;
+            return;
         }
         let (program, analysis) = skate_conformance::analysed(case);
         let bytecode = skate_conformance::bytecode(case, &program, &analysis);
         snapshot(case, "bytecode", &bytecode);
-    }
+    });
 }
 
 /// The formatter reads every syntactic element too, so the corpus holds
@@ -100,7 +140,7 @@ fn cases_compile_and_verify() {
 /// recommended way to write the feature.
 #[test]
 fn the_formatter_leaves_every_case_as_it_found_it() {
-    for case in &cases() {
+    every_case("formatting", |case| {
         let source = std::fs::read_to_string(&case.source).expect("the case's source");
         let formatted = match skate_format::format(&source) {
             Ok(formatted) => formatted,
@@ -112,7 +152,7 @@ fn the_formatter_leaves_every_case_as_it_found_it() {
                     "{}: the formatter refused a case that should parse: {errors:#?}",
                     case.name
                 );
-                continue;
+                return;
             }
         };
         assert_eq!(
@@ -136,16 +176,16 @@ fn the_formatter_leaves_every_case_as_it_found_it() {
             case.name,
             case.directory().display()
         );
-    }
+    });
 }
 
 /// The stage the others exist for: the declared result is compared, never
 /// snapshotted, so a case can't quietly bless the wrong answer.
 #[test]
 fn cases_run_to_their_declared_result() {
-    for case in &cases() {
+    every_case("running", |case| {
         let Expect::Value(expected) = &case.expect else {
-            continue;
+            return;
         };
         match skate_conformance::run(case) {
             Ok(result) => assert_eq!(
@@ -155,5 +195,5 @@ fn cases_run_to_their_declared_result() {
             ),
             Err(error) => panic!("{} ({}): {error}", case.name, case.feature),
         }
-    }
+    });
 }
