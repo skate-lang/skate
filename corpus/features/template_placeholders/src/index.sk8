@@ -1,6 +1,6 @@
 // feature: open placeholders in a text template, filled later with `render` and `fill`
 // describes: "Templates and embedded languages"
-// expect: { counted: '3 items', joined: 'one and two', mixed: '2 left for Ada', partly: 'Dear Ada, see you on Friday.', plain: 'here', simple: 'hello Bo' }
+// expect: { counted: '3 items', joined: 'one and two', mixed: '2 left for Ada', nested: 'say: hello Bo', partly: 'Dear Ada, see you on Friday.', plain: 'here', simple: 'hello Bo' }
 
 // A placeholder is `{$name}`, and the placeholders a template still has
 // open are part of its type.
@@ -37,10 +37,19 @@ constant joined = (): string => {
     return both.render({ first: 'one', second: 'two' });
 };
 
+// A text template in a hole is still being built, so its placeholders
+// become the outer template's. It is the only thing a hole takes
+// unfinished, and only because it is the same language: a query or a
+// page in a hole is a finished thing being shown.
+constant greeting = (): Text<{ name: string }> => `hello {$name}`;
+
+constant nested = (): string => `say: {greeting()}`.render({ name: 'Bo' });
+
 // `string` is `Text<{}>`: text with no placeholders left to fill.
 constant plain = (text: Text<{}>): string => text;
 
 export constant main = (): {
+    nested: string,
     simple: string,
     mixed: string,
     counted: string,
@@ -48,6 +57,7 @@ export constant main = (): {
     joined: string,
     plain: string,
 } => ({
+    nested: nested(),
     simple: greet('Bo'),
     mixed: mixed(2),
     counted: counted(),

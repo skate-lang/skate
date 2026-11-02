@@ -48,10 +48,21 @@ fn f147 joined(): string {
     }
 }
 
-fn f148 plain(text%0: string): string {
+fn f148 greeting(): Text<{ name: string }> {
+    return coerce(template("hello ", $name) to Text<{ name: string }>)
+}
+
+fn f149 nested(): string {
+    return {
+        let values%0: { name: string } = record { "Bo" }
+        render(template("say: ", call f148()), name: values%0.name#0)
+    }
+}
+
+fn f150 plain(text%0: string): string {
     return text%0
 }
 
-fn f149 main(): { counted: string, joined: string, mixed: string, partly: string, plain: string, simple: string } {
-    return record { call f145(), call f147(), call f144(2: integer), call f146(), call f148("here"), call f143("Bo") }
+fn f151 main(): { counted: string, joined: string, mixed: string, nested: string, partly: string, plain: string, simple: string } {
+    return record { call f145(), call f147(), call f144(2: integer), call f149(), call f146(), call f150("here"), call f143("Bo") }
 }

@@ -314,12 +314,17 @@ impl Checker<'_> {
                     None => false,
                 }
             }
-            // A query shows its parameterised text, which is the
-            // compiler's to provide: `Sql` is one of its own types, so
-            // there is no file to declare a hook in. Only a query with
-            // its placeholders filled is one it could run, which is
-            // what `shown_as_text` shows.
-            TypeKind::Sql(params) => hook == "@toString" && params == self.sig.types.empty_record,
+            // A template type's `@toString` is the compiler's to
+            // provide -- these are its own types, so there is no file to
+            // declare a hook in -- and only a finished one has text to
+            // show, which is what `shown_as_text` shows. `Text`'s other
+            // hooks are not restricted this way: `+` joins templates
+            // whose placeholders are still open.
+            TypeKind::Text(params) | TypeKind::Sql(params) | TypeKind::Html(params)
+                if hook == "@toString" =>
+            {
+                params == self.sig.types.empty_record
+            }
             kind => builtin_has_hook(&kind, hook),
         }
     }

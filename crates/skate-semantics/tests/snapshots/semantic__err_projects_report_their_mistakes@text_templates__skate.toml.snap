@@ -9,7 +9,7 @@ error[E0600]: `string[]` can't be shown in a template
 10 │ constant tags = (items: string[]): string => `tags: {items}`;
    │                                                      ━━━━━ this is `string[]`
    │
-   ├ note: A template hole shows text, numbers, `boolean`s, `null` (as nothing), a query (as the SQL it will run), and record types with a `@toString` hook.
+   ├ note: A template hole shows text, numbers, `boolean`s, `null` (as nothing), a finished query or page (as its own text), and record types with a `@toString` hook.
    ╰ help: join the items into text first: `{items.join(', ')}`
 
 error[E0600]: `Money` can't be shown in a template
@@ -18,7 +18,7 @@ error[E0600]: `Money` can't be shown in a template
 11 │ constant price = (amount: Money): string => `costs {amount}`;
    │                                                     ━━━━━━ `Money` has no `@toString`
    │
-   ├ note: A template hole shows text, numbers, `boolean`s, `null` (as nothing), a query (as the SQL it will run), and record types with a `@toString` hook.
+   ├ note: A template hole shows text, numbers, `boolean`s, `null` (as nothing), a finished query or page (as its own text), and record types with a `@toString` hook.
    ╰ help: put one of its fields in the hole, or declare `export constant @toString = (self: Money): string => …;` in `Money`'s file
 
 error[E0602]: `render` is missing `name`

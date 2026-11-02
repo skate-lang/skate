@@ -1,0 +1,147 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a placeholder declared as an unfinished template can't be shown either"
+---
+SOURCE_FILE@0..694
+  COMMENT@0..82 "// feature: a placeholder declared as an unfinished template can't be shown either"
+  WHITESPACE@82..83 "\n"
+  COMMENT@83..131 "// describes: \"Templates and embedded languages\""
+  WHITESPACE@131..132 "\n"
+  COMMENT@132..154 "// expect: error E0600"
+  WHITESPACE@154..156 "\n\n"
+  BINDING_DECL@156..612
+    COMMENT@156..223 "// A hole merges a text template's placeholders, so the only way to"
+    WHITESPACE@223..224 "\n"
+    COMMENT@224..294 "// reach a hole holding an unfinished one is to annotate a placeholder"
+    WHITESPACE@294..295 "\n"
+    COMMENT@295..365 "// with its type. It is refused too: `render` fills a placeholder with"
+    WHITESPACE@365..366 "\n"
+    COMMENT@366..435 "// a value to *show*, and a template with placeholders of its own has"
+    WHITESPACE@435..436 "\n"
+    COMMENT@436..502 "// no text yet. (Before this was refused, it showed the template's"
+    WHITESPACE@502..503 "\n"
+    COMMENT@503..535 "// innards instead of its text.)"
+    WHITESPACE@535..536 "\n"
+    CONSTANT_KW@536..544 "constant"
+    WHITESPACE@544..545 " "
+    IDENT_PAT@545..549
+      NAME@545..549
+        IDENT@545..549 "wrap"
+    WHITESPACE@549..550 " "
+    EQ@550..551 "="
+    WHITESPACE@551..552 " "
+    LAMBDA_EXPR@552..611
+      PARAM_LIST@552..554
+        L_PAREN@552..553 "("
+        R_PAREN@553..554 ")"
+      RET_TYPE@554..595
+        COLON@554..555 ":"
+        WHITESPACE@555..556 " "
+        PATH_TYPE@556..595
+          NAME_REF@556..560
+            IDENT@556..560 "Text"
+          GENERIC_ARG_LIST@560..595
+            LT@560..561 "<"
+            RECORD_TYPE@561..594
+              L_CURLY@561..562 "{"
+              WHITESPACE@562..563 " "
+              RECORD_TYPE_FIELD@563..592
+                NAME@563..568
+                  IDENT@563..568 "inner"
+                TYPE_ANNOTATION@568..592
+                  COLON@568..569 ":"
+                  WHITESPACE@569..570 " "
+                  PATH_TYPE@570..592
+                    NAME_REF@570..574
+                      IDENT@570..574 "Text"
+                    GENERIC_ARG_LIST@574..592
+                      LT@574..575 "<"
+                      RECORD_TYPE@575..591
+                        L_CURLY@575..576 "{"
+                        WHITESPACE@576..577 " "
+                        RECORD_TYPE_FIELD@577..589
+                          NAME@577..581
+                            IDENT@577..581 "name"
+                          TYPE_ANNOTATION@581..589
+                            COLON@581..582 ":"
+                            WHITESPACE@582..583 " "
+                            PATH_TYPE@583..589
+                              NAME_REF@583..589
+                                IDENT@583..589 "string"
+                        WHITESPACE@589..590 " "
+                        R_CURLY@590..591 "}"
+                      GT@591..592 ">"
+              WHITESPACE@592..593 " "
+              R_CURLY@593..594 "}"
+            GT@594..595 ">"
+      WHITESPACE@595..596 " "
+      FAT_ARROW@596..598 "=>"
+      WHITESPACE@598..599 " "
+      TEMPLATE_LITERAL@599..611
+        TEMPLATE_START@599..600 "`"
+        TEMPLATE_FRAGMENT@600..601
+          TEMPLATE_TEXT@600..601 "["
+        TEMPLATE_PLACEHOLDER@601..609
+          PLACEHOLDER@601..609 "{$inner}"
+        TEMPLATE_FRAGMENT@609..610
+          TEMPLATE_TEXT@609..610 "]"
+        TEMPLATE_END@610..611 "`"
+    SEMICOLON@611..612 ";"
+  WHITESPACE@612..614 "\n\n"
+  BINDING_DECL@614..693
+    EXPORT_KW@614..620 "export"
+    WHITESPACE@620..621 " "
+    CONSTANT_KW@621..629 "constant"
+    WHITESPACE@629..630 " "
+    IDENT_PAT@630..634
+      NAME@630..634
+        IDENT@630..634 "main"
+    WHITESPACE@634..635 " "
+    EQ@635..636 "="
+    WHITESPACE@636..637 " "
+    LAMBDA_EXPR@637..692
+      PARAM_LIST@637..639
+        L_PAREN@637..638 "("
+        R_PAREN@638..639 ")"
+      RET_TYPE@639..647
+        COLON@639..640 ":"
+        WHITESPACE@640..641 " "
+        PATH_TYPE@641..647
+          NAME_REF@641..647
+            IDENT@641..647 "string"
+      WHITESPACE@647..648 " "
+      FAT_ARROW@648..650 "=>"
+      WHITESPACE@650..651 " "
+      CALL_EXPR@651..692
+        FIELD_EXPR@651..664
+          CALL_EXPR@651..657
+            NAME_REF@651..655
+              IDENT@651..655 "wrap"
+            ARG_LIST@655..657
+              L_PAREN@655..656 "("
+              R_PAREN@656..657 ")"
+          DOT@657..658 "."
+          NAME_REF@658..664
+            IDENT@658..664 "render"
+        ARG_LIST@664..692
+          L_PAREN@664..665 "("
+          OBJECT_EXPR@665..691
+            L_CURLY@665..666 "{"
+            WHITESPACE@666..667 " "
+            OBJECT_FIELD@667..689
+              NAME_REF@667..672
+                IDENT@667..672 "inner"
+              COLON@672..673 ":"
+              WHITESPACE@673..674 " "
+              TEMPLATE_LITERAL@674..689
+                TEMPLATE_START@674..675 "`"
+                TEMPLATE_FRAGMENT@675..681
+                  TEMPLATE_TEXT@675..681 "hello "
+                TEMPLATE_PLACEHOLDER@681..688
+                  PLACEHOLDER@681..688 "{$name}"
+                TEMPLATE_END@688..689 "`"
+            WHITESPACE@689..690 " "
+            R_CURLY@690..691 "}"
+          R_PAREN@691..692 ")"
+    SEMICOLON@692..693 ";"
+  WHITESPACE@693..694 "\n"

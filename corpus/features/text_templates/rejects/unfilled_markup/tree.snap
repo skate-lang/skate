@@ -1,0 +1,168 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a page with placeholders still open can't be shown in a text hole"
+---
+SOURCE_FILE@0..717
+  COMMENT@0..77 "// feature: a page with placeholders still open can't be shown in a text hole"
+  WHITESPACE@77..78 "\n"
+  COMMENT@78..126 "// describes: \"Templates and embedded languages\""
+  WHITESPACE@126..127 "\n"
+  COMMENT@127..149 "// expect: error E0600"
+  WHITESPACE@149..151 "\n\n"
+  IMPORT_DECL@151..183
+    IMPORT_KW@151..157 "import"
+    WHITESPACE@157..158 " "
+    IMPORT_PATH@158..169
+      NAME@158..164
+        HOOK_NAME@158..164 "@skate"
+      DOT@164..165 "."
+      NAME@165..169
+        IDENT@165..169 "html"
+    WHITESPACE@169..170 " "
+    IMPORT_LIST@170..182
+      L_BRACK@170..171 "["
+      IMPORT_ITEM@171..175
+        NAME_REF@171..175
+          IDENT@171..175 "Html"
+      COMMA@175..176 ","
+      WHITESPACE@176..177 " "
+      IMPORT_ITEM@177..181
+        NAME_REF@177..181
+          IDENT@177..181 "html"
+      R_BRACK@181..182 "]"
+    SEMICOLON@182..183 ";"
+  WHITESPACE@183..185 "\n\n"
+  BINDING_DECL@185..624
+    COMMENT@185..256 "// A hole takes a template of another language as a finished thing, and"
+    WHITESPACE@256..257 "\n"
+    COMMENT@257..328 "// shows it as its own text. One with placeholders left isn't finished,"
+    WHITESPACE@328..329 "\n"
+    COMMENT@329..398 "// so it is refused with the `render` that finishes it -- rather than"
+    WHITESPACE@398..399 "\n"
+    COMMENT@399..470 "// having its placeholders quietly become the text template's, which is"
+    WHITESPACE@470..471 "\n"
+    COMMENT@471..538 "// what a *text* template in a hole does, because that one is still"
+    WHITESPACE@538..539 "\n"
+    COMMENT@539..554 "// being built."
+    WHITESPACE@554..555 "\n"
+    CONSTANT_KW@555..563 "constant"
+    WHITESPACE@563..564 " "
+    IDENT_PAT@564..568
+      NAME@564..568
+        IDENT@564..568 "item"
+    WHITESPACE@568..569 " "
+    EQ@569..570 "="
+    WHITESPACE@570..571 " "
+    LAMBDA_EXPR@571..623
+      PARAM_LIST@571..573
+        L_PAREN@571..572 "("
+        R_PAREN@572..573 ")"
+      RET_TYPE@573..597
+        COLON@573..574 ":"
+        WHITESPACE@574..575 " "
+        PATH_TYPE@575..597
+          NAME_REF@575..579
+            IDENT@575..579 "Html"
+          GENERIC_ARG_LIST@579..597
+            LT@579..580 "<"
+            RECORD_TYPE@580..596
+              L_CURLY@580..581 "{"
+              WHITESPACE@581..582 " "
+              RECORD_TYPE_FIELD@582..594
+                NAME@582..586
+                  IDENT@582..586 "name"
+                TYPE_ANNOTATION@586..594
+                  COLON@586..587 ":"
+                  WHITESPACE@587..588 " "
+                  PATH_TYPE@588..594
+                    NAME_REF@588..594
+                      IDENT@588..594 "string"
+              WHITESPACE@594..595 " "
+              R_CURLY@595..596 "}"
+            GT@596..597 ">"
+      WHITESPACE@597..598 " "
+      FAT_ARROW@598..600 "=>"
+      WHITESPACE@600..601 " "
+      TEMPLATE_LITERAL@601..623
+        NAME_REF@601..605
+          IDENT@601..605 "html"
+        TEMPLATE_START@605..606 "`"
+        TEMPLATE_FRAGMENT@606..610
+          TEMPLATE_TEXT@606..610 "<li>"
+        TEMPLATE_PLACEHOLDER@610..617
+          PLACEHOLDER@610..617 "{$name}"
+        TEMPLATE_FRAGMENT@617..622
+          TEMPLATE_TEXT@617..622 "</li>"
+        TEMPLATE_END@622..623 "`"
+    SEMICOLON@623..624 ";"
+  WHITESPACE@624..626 "\n\n"
+  BINDING_DECL@626..671
+    CONSTANT_KW@626..634 "constant"
+    WHITESPACE@634..635 " "
+    IDENT_PAT@635..638
+      NAME@635..638
+        IDENT@635..638 "row"
+    WHITESPACE@638..639 " "
+    EQ@639..640 "="
+    WHITESPACE@640..641 " "
+    LAMBDA_EXPR@641..670
+      PARAM_LIST@641..643
+        L_PAREN@641..642 "("
+        R_PAREN@642..643 ")"
+      RET_TYPE@643..651
+        COLON@643..644 ":"
+        WHITESPACE@644..645 " "
+        PATH_TYPE@645..651
+          NAME_REF@645..651
+            IDENT@645..651 "string"
+      WHITESPACE@651..652 " "
+      FAT_ARROW@652..654 "=>"
+      WHITESPACE@654..655 " "
+      TEMPLATE_LITERAL@655..670
+        TEMPLATE_START@655..656 "`"
+        TEMPLATE_FRAGMENT@656..661
+          TEMPLATE_TEXT@656..661 "row: "
+        TEMPLATE_HOLE@661..669
+          HOLE_START@661..662 "{"
+          CALL_EXPR@662..668
+            NAME_REF@662..666
+              IDENT@662..666 "item"
+            ARG_LIST@666..668
+              L_PAREN@666..667 "("
+              R_PAREN@667..668 ")"
+          HOLE_END@668..669 "}"
+        TEMPLATE_END@669..670 "`"
+    SEMICOLON@670..671 ";"
+  WHITESPACE@671..673 "\n\n"
+  BINDING_DECL@673..716
+    EXPORT_KW@673..679 "export"
+    WHITESPACE@679..680 " "
+    CONSTANT_KW@680..688 "constant"
+    WHITESPACE@688..689 " "
+    IDENT_PAT@689..693
+      NAME@689..693
+        IDENT@689..693 "main"
+    WHITESPACE@693..694 " "
+    EQ@694..695 "="
+    WHITESPACE@695..696 " "
+    LAMBDA_EXPR@696..715
+      PARAM_LIST@696..698
+        L_PAREN@696..697 "("
+        R_PAREN@697..698 ")"
+      RET_TYPE@698..706
+        COLON@698..699 ":"
+        WHITESPACE@699..700 " "
+        PATH_TYPE@700..706
+          NAME_REF@700..706
+            IDENT@700..706 "string"
+      WHITESPACE@706..707 " "
+      FAT_ARROW@707..709 "=>"
+      WHITESPACE@709..710 " "
+      CALL_EXPR@710..715
+        NAME_REF@710..713
+          IDENT@710..713 "row"
+        ARG_LIST@713..715
+          L_PAREN@713..714 "("
+          R_PAREN@714..715 ")"
+    SEMICOLON@715..716 ";"
+  WHITESPACE@716..717 "\n"

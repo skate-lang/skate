@@ -71,14 +71,15 @@ impl Checker<'_> {
                         continue;
                     };
                     let lowered = self.infer(&value);
-                    // A template in a hole: its placeholders become this
-                    // one's. Not a query's, though -- those are values it
-                    // will bind, not text to splice, so a query fills its
-                    // own, and `shown_as_text` says so. (They used to be
-                    // merged, and the query was then dropped from the
-                    // rendered text.)
+                    // A text template in a hole is still being built, so
+                    // its placeholders become this one's. A template of
+                    // another language isn't: it is a finished thing being
+                    // shown, so it has to be finished, and `shown_as_text`
+                    // shows it as its own text. (A query's placeholders in
+                    // particular are values it will bind, not text to
+                    // splice.)
                     let language = Language::of(&self.sig.types, lowered.ty).map(|(l, _)| l);
-                    if language != Some(Language::Sql)
+                    if language == Some(Language::Text)
                         && let Some(open) = self.open_placeholders(lowered.ty)
                     {
                         for field in open {
@@ -471,8 +472,7 @@ impl Checker<'_> {
         let kind = self.sig.types.kind(ty).clone();
         match kind {
             // Literal unions of text are text.
-            TypeKind::Text(_)
-            | TypeKind::Literal(_)
+            TypeKind::Literal(_)
             | TypeKind::Int(_)
             | TypeKind::Float(_)
             | TypeKind::Decimal
@@ -484,11 +484,18 @@ impl Checker<'_> {
                     span,
                 });
             }
-            // A query shows the SQL it will run, with `?` where each
-            // value is bound: `@toString` on `Sql`, which the compiler
-            // provides because `Sql` is one of its own types. One with
-            // open placeholders isn't a query it can run yet.
-            TypeKind::Sql(params) if params == self.sig.types.empty_record => {
+            // A template type shows its own text once it is finished: a
+            // `string` (which is `Text<{}>`), the SQL a query will run
+            // with `?` where each value is bound, the markup of a page.
+            // The compiler provides these the way it provides `string`'s
+            // and `boolean`'s `@toString`, since they are its own types
+            // and have no file to declare a hook in. One with
+            // placeholders still open is not a finished thing to show:
+            // in a hole of its own language it is merged into the
+            // template being built, and anywhere else it is refused.
+            TypeKind::Text(params) | TypeKind::Sql(params) | TypeKind::Html(params)
+                if params == self.sig.types.empty_record =>
+            {
                 return Some(Expr {
                     kind: ExprKind::PrimOp(PrimOp::ToText, vec![value]),
                     ty: string,
@@ -528,7 +535,9 @@ impl Checker<'_> {
         };
         let hint = match kind {
             TypeKind::Array(item) => self.array_hint(node, item),
-            TypeKind::Sql(params) => self.unfilled_hint(params),
+            TypeKind::Text(params) | TypeKind::Sql(params) | TypeKind::Html(params) => {
+                self.unfilled_hint(&kind, params)
+            }
             _ => kind_hint(&kind, &shown),
         };
         self.analysis.diagnostics.push(errors::not_shown(
@@ -541,11 +550,11 @@ impl Checker<'_> {
         None
     }
 
-    /// What to put in a hole that holds a query with placeholders still
-    /// open. Unlike a text template's, they aren't merged into the hole's
-    /// template: a query's placeholders are values it will bind, so they
-    /// are filled on the query.
-    fn unfilled_hint(&mut self, params: TypeId) -> String {
+    /// What to put in a hole that holds a template with placeholders
+    /// still open. Only a text template's are merged into the hole's own
+    /// (it is the same language, so it is still being built); every other
+    /// template is a finished thing being shown, and has to be finished.
+    fn unfilled_hint(&mut self, kind: &TypeKind, params: TypeId) -> String {
         let names: Vec<String> = self
             .sig
             .types
@@ -554,24 +563,35 @@ impl Checker<'_> {
             .into_iter()
             .map(|field| format!("{}: …", field.name))
             .collect();
-        format!(
-            "a query binds the values its placeholders name, so fill them on the query: `{{query.render({{ {} }})}}`",
-            names.join(", ")
-        )
+        let names = names.join(", ");
+        match kind {
+            // A query's placeholders are values it binds, which is why
+            // they can't be the enclosing template's to fill.
+            TypeKind::Sql(_) => format!(
+                "a query binds the values its placeholders name, so fill them on the query: `{{query.render({{ {names} }})}}`"
+            ),
+            TypeKind::Html(_) => format!(
+                "fill its placeholders before showing it: `{{markup.render({{ {names} }})}}`"
+            ),
+            _ => {
+                format!("fill its placeholders before showing it: `{{text.render({{ {names} }})}}`")
+            }
+        }
     }
 
     /// Whether a value of this type can be shown in a hole at all: what
     /// `shown_as_text` accepts, without lowering anything.
     fn showable(&mut self, ty: TypeId) -> bool {
         match self.sig.types.kind(ty).clone() {
-            TypeKind::Text(_)
-            | TypeKind::Literal(_)
+            TypeKind::Literal(_)
             | TypeKind::Int(_)
             | TypeKind::Float(_)
             | TypeKind::Decimal
             | TypeKind::Bool
             | TypeKind::Null => true,
-            TypeKind::Sql(params) => params == self.sig.types.empty_record,
+            TypeKind::Text(params) | TypeKind::Sql(params) | TypeKind::Html(params) => {
+                params == self.sig.types.empty_record
+            }
             TypeKind::Named(..) => self.own_hook("@toString", ty).is_some(),
             TypeKind::Param(param) => self.bound_hooks(param).iter().any(|h| h == "@toString"),
             TypeKind::Union(_) => {
@@ -627,21 +647,23 @@ impl Checker<'_> {
         let string = self.sig.types.string;
         let members = self.sig.types.members(value.ty);
         let null = self.sig.types.null;
-        let builtin = members.iter().all(|&m| {
-            matches!(
-                self.sig.types.kind(m),
-                TypeKind::Literal(_)
-                    | TypeKind::Text(_)
-                    | TypeKind::Int(_)
-                    | TypeKind::Float(_)
-                    | TypeKind::Decimal
-                    | TypeKind::Bool
-                    | TypeKind::Null
-                    // A query is one too: `to_text` reads the value it
-                    // is given, and a query says what it is at runtime,
-                    // so `Sql | null` needs no test of its own.
-                    | TypeKind::Sql(_)
-            )
+        let empty = self.sig.types.empty_record;
+        let builtin = members.iter().all(|&m| match self.sig.types.kind(m) {
+            TypeKind::Literal(_)
+            | TypeKind::Int(_)
+            | TypeKind::Float(_)
+            | TypeKind::Decimal
+            | TypeKind::Bool
+            | TypeKind::Null => true,
+            // A finished template is one too: `to_text` reads the value
+            // it is given and each of these says what it is at runtime,
+            // so `Sql | null` needs no test of its own. An unfinished
+            // one falls to the member-by-member path, where
+            // `shown_as_text` refuses it with the `render` it needs.
+            TypeKind::Text(params) | TypeKind::Sql(params) | TypeKind::Html(params) => {
+                *params == empty
+            }
+            _ => false,
         });
         if builtin {
             return Some(Expr {

@@ -90,26 +90,48 @@ fn f147 joined (src/index.sk8) params=0 captures=0 frame=8
    16  TemplateFinish r2, r5
    17  Return r2
 
-fn f148 plain (src/index.sk8) params=1 captures=0 frame=2
+fn f148 greeting (src/index.sk8) params=0 captures=0 frame=1
+    0  TemplateNew r0                       ; 44:51
+    1  TemplateText r0, "hello "
+    2  TemplateSlot r0, "name", text
+    3  Return r0
+
+fn f149 nested (src/index.sk8) params=0 captures=0 frame=7
+    ; r0=values
+    0  LoadConst r2, "Bo"                   ; 46:68
+    1  MakeRecord r0, { name: string }, r2  ; 46:60
+    2  TemplateNew r3                       ; 46:33
+    3  TemplateText r3, "say: "
+    4  Call r5, f148 greeting               ; 46:40
+    5  Move r4, r5
+    6  TemplateAppend r3, r4                ; 46:33
+    7  GetField r6, r0, .name, #0           ; 46:60
+    8  TemplateFill r3, "name", r6
+    9  TemplateFinish r1, r3
+   10  Return r1
+
+fn f150 plain (src/index.sk8) params=1 captures=0 frame=2
     ; r0=text
-    0  Move r1, r0                          ; 41:46
+    0  Move r1, r0                          ; 49:46
     1  Return r1
 
-fn f149 main (src/index.sk8) params=0 captures=0 frame=13
-    0  Call r7, f145 counted                ; 53:14
-    1  Move r1, r7
-    2  Call r8, f147 joined                 ; 55:13
-    3  Move r2, r8
-    4  LoadInt r9, 2                        ; 52:18
-    5  Call r9, f144 mixed                  ; 52:12
-    6  Move r3, r9
-    7  Call r10, f146 partly                ; 54:13
-    8  Move r4, r10
-    9  LoadConst r11, "here"                ; 56:18
-   10  Call r11, f148 plain                 ; 56:12
-   11  Move r5, r11
-   12  LoadConst r12, "Bo"                  ; 51:19
-   13  Call r12, f143 greet                 ; 51:13
-   14  Move r6, r12
-   15  MakeRecord r0, { counted: string, joined: string, mixed: string, partly: string, plain: string, simple: string }, r1 ; 50:7
-   16  Return r0
+fn f151 main (src/index.sk8) params=0 captures=0 frame=15
+    0  Call r8, f145 counted                ; 63:14
+    1  Move r1, r8
+    2  Call r9, f147 joined                 ; 65:13
+    3  Move r2, r9
+    4  LoadInt r10, 2                       ; 62:18
+    5  Call r10, f144 mixed                 ; 62:12
+    6  Move r3, r10
+    7  Call r11, f149 nested                ; 60:13
+    8  Move r4, r11
+    9  Call r12, f146 partly                ; 64:13
+   10  Move r5, r12
+   11  LoadConst r13, "here"                ; 66:18
+   12  Call r13, f150 plain                 ; 66:12
+   13  Move r6, r13
+   14  LoadConst r14, "Bo"                  ; 61:19
+   15  Call r14, f143 greet                 ; 61:13
+   16  Move r7, r14
+   17  MakeRecord r0, { counted: string, joined: string, mixed: string, nested: string, partly: string, plain: string, simple: string }, r1 ; 59:7
+   18  Return r0

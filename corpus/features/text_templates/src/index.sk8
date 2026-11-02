@@ -1,6 +1,8 @@
 // feature: what a text template's holes show, and how templates are combined
 // describes: "Templates and embedded languages"
-// expect: { combined: 'one and two', escapes: 'a `tick`, a {brace} and a \\', joined: '1, 2, 3 Money(250)/Money(75)', nothing: 'before|after', numbers: '7 2.50 1.5 true', own: 'Money(250)' }
+// expect: { combined: 'one and two', escapes: 'a `tick`, a {brace} and a \\', joined: '1, 2, 3 Money(250)/Money(75)', markup: 'row: <li>Ada &amp; co</li>', nothing: 'before|after', numbers: '7 2.50 1.5 true', own: 'Money(250)' }
+
+import @skate.html [Html, html];
 
 type Money = { cents: integer };
 
@@ -35,7 +37,19 @@ constant joined = (
     prices: Money[],
 ): string => `{counts.map((item) => `{item}`).join(', ')} {prices.map((item) => `{item}`).join('/')}`;
 
+// A finished template of another language shows as its own text: a page
+// as its markup, a query as the SQL it will run. It is shown as it
+// already is -- the `&` below was escaped when the markup was built,
+// and showing it here doesn't escape it again.
+constant listItem = (name: string): Html => html`<li>{name}</li>`;
+
+constant markup = (): string => `row: {listItem('Ada & co')}`;
+
+// One whose placeholders are still open is refused, since it isn't a
+// finished thing yet (see `rejects/unfilled_markup`); a *text*
+// template in a hole is the exception, and merges instead.
 export constant main = (): {
+    markup: string,
     numbers: string,
     nothing: string,
     own: string,
@@ -43,6 +57,7 @@ export constant main = (): {
     combined: string,
     joined: string,
 } => ({
+    markup: markup(),
     numbers: numbers(7, 2.50, 1.5, true),
     nothing: nothing(null),
     own: `{Money({ cents: 250 })}`,
