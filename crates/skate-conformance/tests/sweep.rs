@@ -135,7 +135,7 @@ const VALUES: &[Value] = &[
     },
     Value {
         kind: "Html",
-        decls: "import @skate.html [Html];\n",
+        decls: "import @skate.html [Html, html];\n",
         ty: "Html<{}>",
         expr: "html`<p>x</p>`",
     },
@@ -204,10 +204,15 @@ const VALUES: &[Value] = &[
         ty: "Timestamp",
         expr: "Timestamp.fromMicroseconds(1_767_268_800_123_456)",
     },
+    // `integer | string` is not a legal union -- E0320 refuses a mix of
+    // primitives, because `is` and `match` can't tell such values apart
+    // -- so the row that had it was refused on its own type declaration
+    // in every cell and never reached an operation. A nullable integer
+    // is the everyday union and is legal.
     Value {
         kind: "Union",
         decls: "",
-        ty: "integer | string",
+        ty: "integer | null",
         expr: "1",
     },
     Value {
@@ -218,19 +223,19 @@ const VALUES: &[Value] = &[
     },
     Value {
         kind: "Map",
-        decls: "import @skate.map [Map];\n",
+        decls: "",
         ty: "Map<string, integer>",
         expr: "Map({ a: 1 })",
     },
     Value {
         kind: "Set",
-        decls: "import @skate.set [Set];\n",
+        decls: "",
         ty: "Set<integer>",
         expr: "Set([1])",
     },
     Value {
         kind: "Iterator",
-        decls: "import @skate.set [Set];\n",
+        decls: "",
         ty: "Iterator<integer>",
         expr: "Set([1]).values()",
     },
@@ -260,7 +265,15 @@ const OPERATIONS: &[Operation] = &[
     Operation {
         predicate: "not_data",
         name: "decode",
-        body: "import @skate.json [Json];\n\nconstant used = (): string => `{Json.decode({name}, '1').isFailure}`;\n\nexport constant main = (): string => used();\n",
+        // `match` rather than a member on the `Result`: the operation
+        // only has to *reach* the decode guard with each kind of type,
+        // and a match on `Error` reads a `Result<$Any, $Any>` without
+        // naming either side. The member this used to call,
+        // `.isFailure`, **does not exist** -- so all 13 cells that got
+        // this far were refused for E0325 and the whole operation
+        // tested nothing. Found by looking at which codes the refusals
+        // carried.
+        body: "import @skate.json [Json];\n\nconstant used = (): string => match (Json.decode({name}, '1')) {\n    error: Error => 'refused',\n    else => 'decoded',\n};\n\nexport constant main = (): string => used();\n",
         through_generic: "",
         property: "",
         says: "",
@@ -356,6 +369,42 @@ const OPERATIONS: &[Operation] = &[
         property: "false",
         says: "nothing is less than itself",
     },
+];
+
+/// The refusals a cell may carry: one per guard the sweep exercises.
+///
+/// **A cell refused for anything else was refused for its own mistake,
+/// not for the operation under test** -- and that reads as a pass to
+/// every other oracle here, since refusal is how they recognise "not
+/// allowed". So an unexpected code is a failure, and the reason each
+/// one is listed is written beside it.
+///
+/// Measured when this list was written, it caught four holes that had
+/// been open since the sweep was built: a member that doesn't exist in
+/// the `decode` body (E0325, all 13 cells, the whole operation dead),
+/// three rows importing a type their package doesn't export (E0202), a
+/// row and an operation importing one package twice (E0203), and a
+/// `Union` row whose type E0320 refuses outright.
+const EXPECTED_REFUSALS: &[(&str, &str)] = &[
+    ("E0311", "ordering values with no order"),
+    ("E0328", "comparing values that can't be compared"),
+    ("E0340", "searching an array whose items can't be compared"),
+    ("E0341", "sorting items with no built-in order"),
+    (
+        "E0416",
+        "a type argument that doesn't satisfy its constraint",
+    ),
+    ("E0662", "a value SQL can't bind"),
+    // Not a guard, and unavoidable: a type passed as an *argument*
+    // needs a declared name, because `<` is a comparison in expression
+    // position -- so a decode target is the named `SweepTarget` while
+    // the value is the anonymous record its row stands for. Skate is
+    // nominal, so comparing the two really is a mismatch. Only the
+    // anonymous-record row reaches it.
+    (
+        "E0308",
+        "an anonymous record against the named alias a type argument needs",
+    ),
 ];
 
 /// What a cell did.
@@ -493,6 +542,53 @@ fn outcome(directory: &Path, text: &str) -> Outcome {
     }
 }
 
+/// A cell's text, with the row's imports and the operation's merged into
+/// one import per package.
+///
+/// They have to be merged rather than concatenated. A row that imports
+/// `@skate.sql [Sql, sql]` and an operation that imports
+/// `@skate.sql [Database, sql]` would declare `sql` twice, and the cell
+/// is then refused for **that**, which the other oracles read as a pass
+/// -- refusal is how they recognise "not allowed". **A cell refused for
+/// its own mistake tests nothing and looks exactly like a cell refused
+/// for the operation under test.** Measured: before this, `decode` on
+/// `Json` and the column round trip on `Sql` were both refused for a
+/// duplicate import.
+fn merge_imports(decls: &str, alias: &str, body: &str) -> String {
+    let mut packages: Vec<(String, Vec<String>)> = Vec::new();
+    let mut rest = String::new();
+    for line in decls.lines().chain(body.lines()) {
+        let parsed = line
+            .strip_prefix("import ")
+            .and_then(|rest| rest.strip_suffix("];"))
+            .and_then(|rest| rest.split_once(" ["));
+        let Some((package, names)) = parsed else {
+            rest.push_str(line);
+            rest.push('\n');
+            continue;
+        };
+        if !packages.iter().any(|(name, _)| name == package) {
+            packages.push((package.to_string(), Vec::new()));
+        }
+        let entry = packages
+            .iter_mut()
+            .find(|(name, _)| name == package)
+            .expect("just pushed");
+        for name in names.split(',').map(str::trim) {
+            if !entry.1.iter().any(|seen| seen == name) {
+                entry.1.push(name.to_string());
+            }
+        }
+    }
+    let mut out = String::new();
+    for (package, names) in &packages {
+        out.push_str(&format!("import {package} [{}];\n", names.join(", ")));
+    }
+    out.push_str(alias);
+    out.push_str(rest.trim_start_matches('\n'));
+    out
+}
+
 /// The metamorphic oracle (O3): where an operation has an answer that
 /// follows from a property rather than from the value, a run that
 /// answers otherwise is a defect -- and the one kind of defect the
@@ -551,8 +647,49 @@ fn every_guarded_operation_meets_every_kind_of_type() {
     std::fs::write(directory.join("skate.toml"), "[project]\n").expect("a project file");
 
     let mut failures: Vec<String> = Vec::new();
+
     let mut cells = 0usize;
     let mut refusals = 0usize;
+
+    // ---- every row must stand up on its own ----
+    //
+    // A cell refused for *its own* mistake looks exactly like a cell
+    // refused for the operation under test, because refusal is how the
+    // other oracles recognise "not allowed". So before any operation,
+    // each row's type and expression are checked with no operation at
+    // all: declare it, pass it to a function, return a constant. That
+    // must check and run, for every row, always.
+    //
+    // Measured when this was written, three rows failed it and had been
+    // failing since the sweep was first built: `Map`, `Set` and
+    // `Iterator` imported a name their package doesn't export
+    // (`@skate.map` exports members, not the type -- the type is a
+    // built-in name), `Html` never imported the `html` tokenizer, and
+    // the `Union` row was `integer | string`, which **E0320 refuses**.
+    // Five of 24 rows were testing nothing, and the coverage table
+    // reported all 24 covered.
+    for value in VALUES {
+        let text = merge_imports(
+            value.decls,
+            "",
+            &format!(
+                "constant used = (value: {}): string => 'ok';\n\n\
+                 export constant main = (): string => used({});\n",
+                value.ty, value.expr
+            ),
+        );
+        match outcome(&directory, &text) {
+            Outcome::Ran(answer) if answer == "'ok'" => {}
+            other => failures.push(format!(
+                "the row for `{}` doesn't stand up on its own: {other:?}. Its type and its \
+                 expression have to be legal Skate before any operation is tried on them -- \
+                 otherwise every cell in the row is refused for this instead, which reads as \
+                 a pass.",
+                value.ty
+            )),
+        }
+    }
+
     for operation in OPERATIONS {
         for value in VALUES {
             let fill = |template: &str| {
@@ -564,14 +701,11 @@ fn every_guarded_operation_meets_every_kind_of_type() {
                 } else {
                     String::new()
                 };
-                format!(
-                    "{}{alias}{}",
-                    value.decls,
-                    template
-                        .replace("{ty}", value.ty)
-                        .replace("{expr}", value.expr)
-                        .replace("{name}", "SweepTarget")
-                )
+                let body = template
+                    .replace("{ty}", value.ty)
+                    .replace("{expr}", value.expr)
+                    .replace("{name}", "SweepTarget");
+                merge_imports(value.decls, &alias, &body)
             };
             let what = format!("{} on `{}`", operation.name, value.ty);
             cells += 1;
@@ -584,7 +718,25 @@ fn every_guarded_operation_meets_every_kind_of_type() {
                 Outcome::Trapped(trap) => failures.push(format!(
                     "{what}: checked clean, then failed to run -- {trap}"
                 )),
-                Outcome::Refused(_) => refusals += 1,
+                Outcome::Refused(codes) => {
+                    refusals += 1;
+                    for code in codes {
+                        if !EXPECTED_REFUSALS.iter().any(|(known, _)| known == code) {
+                            failures.push(format!(
+                                "{what}: refused with {code}, which isn't one of the guards \
+                                 this sweep exercises ({}). A cell refused for its own \
+                                 mistake tests nothing, and looks exactly like a cell \
+                                 refused for the operation -- so either the cell is wrong, \
+                                 or {code} belongs in `EXPECTED_REFUSALS` with a reason.",
+                                EXPECTED_REFUSALS
+                                    .iter()
+                                    .map(|(code, _)| *code)
+                                    .collect::<Vec<_>>()
+                                    .join(", ")
+                            ));
+                        }
+                    }
+                }
                 Outcome::Ran(answer) => broke_property(operation, &what, answer, &mut failures),
             }
 
