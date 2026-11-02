@@ -291,6 +291,31 @@ const OPERATIONS: &[Operation] = &[
     // `true` however equality is implemented, so it cannot see equality
     // done by identity. The reference-identity defect this sweep was
     // built for escaped exactly that way.
+    // **What this cannot see, measured:** a writer that *trims* the
+    // fraction (`'…00.5'` for `'…00.500000'`) passes, because trimming
+    // is self-consistent -- Skate reads its own bytes back to the same
+    // instant, so the round trip holds. The damage is to *another*
+    // writer of the same column, where SQLite compares bytes and the
+    // two spellings aren't equal. No free property sees that; the
+    // hand-written byte assertions in `corpus/test/database` do, and
+    // they were measured catching it. A round trip proves a value
+    // survives, never that its bytes are the agreed ones.
+    //
+    // The same property across the *other* formatter. An instant is
+    // written one way to JSON and another to a column, by two writers
+    // that share one reader, and in a column the bytes are also the
+    // sort key -- so a drift here is the one the timestamp research
+    // cared most about. Measured before being written: every bindable
+    // type round-trips, `boolean` included (it comes back as `1` and
+    // decodes), so the property needs no exceptions.
+    Operation {
+        predicate: "bindable",
+        name: "round_trip_through_a_column",
+        body: "import @skate.sql [Database, sql];\n\nconstant used = (value: {ty}): string => {\n    constant db = Database.configure('sqlite::memory:') ?? panic('settings');\n    return `{db.one({name}, sql`SELECT {value}`) == ok(value)}`;\n};\n\nexport constant main = (): string => used({expr});\n",
+        through_generic: "",
+        property: "true",
+        says: "a value survives being bound into a column and read back",
+    },
     Operation {
         predicate: "incomparable_value",
         name: "equality_of_twins",
@@ -388,6 +413,7 @@ fn predicates() -> BTreeSet<String> {
     for file in [
         "crates/skate-semantics/src/types.rs",
         "crates/skate-semantics/src/check/type_args.rs",
+        "crates/skate-semantics/src/check/sql.rs",
     ] {
         let text = std::fs::read_to_string(root().join(file)).expect("a checker source file");
         for line in text.lines() {
@@ -397,8 +423,15 @@ fn predicates() -> BTreeSet<String> {
                     let name: String = rest.chars().take_while(|c| *c != '(').collect();
                     // The shape of a refusal predicate: it answers with
                     // the offending part, so its name says what's wrong.
+                    // `bindable` is named for what it allows rather
+                    // than what is wrong -- it answers *how* a value is
+                    // bound, so that a type can't be admitted without
+                    // someone deciding what the driver does with it --
+                    // but it is the same kind of guard, and the kind a
+                    // wrong answer hides in, so the axis names it.
                     if name.starts_with("not_")
                         || name.ends_with("_part")
+                        || name == "bindable"
                         || name.ends_with("_value") && name.starts_with("incomparable")
                     {
                         found.insert(name);
