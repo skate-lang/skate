@@ -1,6 +1,6 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "`sql` templates, where a value is bound, a query is spliced in, and an identifier is quoted"
+description: "`sql` templates, where a value is bound, a query is spliced in, an identifier is quoted, and a query is read as text"
 ---
 fn f142 byName(name%0: string): Sql {
     return sql("SELECT * FROM users WHERE name = ", bind name%0)
@@ -26,12 +26,24 @@ fn f147 recent(): Sql<{ limit: integer, since: string }> {
     return coerce(sql("SELECT * FROM users WHERE created > ", $since, " LIMIT ", $limit) to Sql<{ limit: integer, since: string }>)
 }
 
-fn f148 main(): { bound: Sql, filled: Sql, identifier: Sql, spliced: Sql, types: Sql } {
+fn f148 logged(name%0: string): string {
+    return add("running ", to_text(call f142(name%0)))
+}
+
+fn f149 shownUnusable(direction%0: string): string {
+    return to_text(sql("SELECT * FROM users ORDER BY name ", direction direction%0))
+}
+
+fn f150 shownOrNothing(query%0: Sql | null): string {
+    return add(add("[", to_text(query%0)), "]")
+}
+
+fn f151 main(): { bound: Sql, filled: Sql, identifier: Sql, nothing: string, shown: string, something: string, spliced: Sql, types: Sql, unusable: string } {
     return record { call f142("x' OR 1=1 --"), {
         let values%1: { since: string } = record { "2026-01-01" }
         render({
             let values%0: { limit: integer } = record { 10: integer }
             render(call f147(), limit: values%0.limit#0)
         }, since: values%1.since#0)
-    }, call f144("na\"me", coerce("DESC" to 'ASC' | 'DESC')), call f146(), call f143() }
+    }, call f144("na\"me", coerce("DESC" to 'ASC' | 'DESC')), call f150(coerce(null to Sql | null)), call f148("Ada"), call f150(coerce(call f142("Ada") to Sql | null)), call f146(), call f143(), call f149("DESC; DROP TABLE users") }
 }

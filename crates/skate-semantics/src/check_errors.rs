@@ -2093,7 +2093,7 @@ pub(crate) fn not_shown(
 ) -> Diagnostic {
     Diagnostic::error("E0600", format!("`{ty}` can't be shown in a template"))
         .primary(span(file, at), label.to_string())
-        .note("A template hole shows text, numbers, `boolean`s, `null` (as nothing), and record types with a `@toString` hook.")
+        .note("A template hole shows text, numbers, `boolean`s, `null` (as nothing), a query (as the SQL it will run), and record types with a `@toString` hook.")
         .help(hint.to_string())
 }
 

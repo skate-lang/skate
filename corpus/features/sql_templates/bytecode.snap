@@ -1,6 +1,6 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "`sql` templates, where a value is bound, a query is spliced in, and an identifier is quoted"
+description: "`sql` templates, where a value is bound, a query is spliced in, an identifier is quoted, and a query is read as text"
 ---
 fn f142 byName (src/index.sk8) params=1 captures=0 frame=2
     ; r0=name
@@ -68,30 +68,71 @@ fn f147 recent (src/index.sk8) params=0 captures=0 frame=1
     4  SqlSlot r0, "limit"
     5  Return r0
 
-fn f148 main (src/index.sk8) params=0 captures=0 frame=20
+fn f148 logged (src/index.sk8) params=1 captures=0 frame=6
+    ; r0=name
+    0  LoadConst r2, "running "             ; 38:45
+    1  Move r5, r0                          ; 38:62
+    2  Call r5, f142 byName                 ; 38:55
+    3  Move r4, r5
+    4  ToText r3, r4, s64
+    5  ConcatStr r1, r2, r3                 ; 38:45
+    6  Return r1
+
+fn f149 shownUnusable (src/index.sk8) params=1 captures=0 frame=3
+    ; r0=direction
+    0  SqlNew r2                            ; 45:16
+    1  SqlText r2, "SELECT * FROM users ORDER BY name "
+    2  SqlDirection r2, r0
+    3  ToText r1, r2, s64                   ; 45:14
+    4  Return r1
+
+fn f150 shownOrNothing (src/index.sk8) params=1 captures=0 frame=6
+    ; r0=query
+    0  LoadConst r3, "["                    ; 48:58
+    1  ToText r4, r0, s64                   ; 48:61
+    2  ConcatStr r2, r3, r4                 ; 48:58
+    3  LoadConst r5, "]"
+    4  ConcatStr r1, r2, r5
+    5  Return r1
+
+fn f151 main (src/index.sk8) params=0 captures=0 frame=29
     ; r0=values r1=values
-    0  LoadConst r8, "x' OR 1=1 --"         ; 40:19
-    1  Call r8, f142 byName                 ; 40:12
-    2  Move r3, r8
-    3  LoadConst r9, "2026-01-01"           ; 44:58
-    4  MakeRecord r1, { since: string }, r9 ; 44:49
-    5  LoadInt r11, 10                      ; 44:36
-    6  MakeRecord r0, { limit: integer }, r11 ; 44:27
-    7  Call r13, f147 recent                ; 44:13
-    8  Move r12, r13
-    9  GetField r14, r0, .limit, #0         ; 44:27
-   10  SqlFill r12, $limit: integer, r14
-   11  Move r10, r12
-   12  GetField r15, r1, .since, #0         ; 44:49
-   13  SqlFill r10, $since: string, r15
-   14  Move r4, r10
-   15  LoadConst r16, "na\"me"              ; 42:24
-   16  LoadConst r17, "DESC"                ; 42:33
-   17  Call r16, f144 sorted                ; 42:17
-   18  Move r5, r16
-   19  Call r18, f146 spliced               ; 43:14
-   20  Move r6, r18
-   21  Call r19, f143 types                 ; 41:12
-   22  Move r7, r19
-   23  MakeRecord r2, { bound: Sql, filled: Sql, identifier: Sql, spliced: Sql, types: Sql }, r3 ; 39:7
-   24  Return r2
+    0  LoadConst r12, "x' OR 1=1 --"        ; 61:19
+    1  Call r12, f142 byName                ; 61:12
+    2  Move r3, r12
+    3  LoadConst r13, "2026-01-01"          ; 65:58
+    4  MakeRecord r1, { since: string }, r13 ; 65:49
+    5  LoadInt r15, 10                      ; 65:36
+    6  MakeRecord r0, { limit: integer }, r15 ; 65:27
+    7  Call r17, f147 recent                ; 65:13
+    8  Move r16, r17
+    9  GetField r18, r0, .limit, #0         ; 65:27
+   10  SqlFill r16, $limit: integer, r18
+   11  Move r14, r16
+   12  GetField r19, r1, .since, #0         ; 65:49
+   13  SqlFill r14, $since: string, r19
+   14  Move r4, r14
+   15  LoadConst r20, "na\"me"              ; 63:24
+   16  LoadConst r21, "DESC"                ; 63:33
+   17  Call r20, f144 sorted                ; 63:17
+   18  Move r5, r20
+   19  LoadNull r22                         ; 68:29
+   20  Call r22, f150 shownOrNothing        ; 68:14
+   21  Move r6, r22
+   22  LoadConst r23, "Ada"                 ; 66:19
+   23  Call r23, f148 logged                ; 66:12
+   24  Move r7, r23
+   25  LoadConst r25, "Ada"                 ; 69:38
+   26  Call r25, f142 byName                ; 69:31
+   27  Move r24, r25
+   28  Call r24, f150 shownOrNothing        ; 69:16
+   29  Move r8, r24
+   30  Call r26, f146 spliced               ; 64:14
+   31  Move r9, r26
+   32  Call r27, f143 types                 ; 62:12
+   33  Move r10, r27
+   34  LoadConst r28, "DESC; DROP TABLE users" ; 67:29
+   35  Call r28, f149 shownUnusable         ; 67:15
+   36  Move r11, r28
+   37  MakeRecord r2, { bound: Sql, filled: Sql, identifier: Sql, nothing: string, shown: string, something: string, spliced: Sql, types: Sql, unusable: string }, r3 ; 60:7
+   38  Return r2

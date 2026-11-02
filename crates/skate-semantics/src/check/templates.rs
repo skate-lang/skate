@@ -476,6 +476,17 @@ impl Checker<'_> {
                     span,
                 });
             }
+            // A query shows the SQL it will run, with `?` where each
+            // value is bound: `@toString` on `Sql`, which the compiler
+            // provides because `Sql` is one of its own types. One with
+            // open placeholders isn't a query it can run yet.
+            TypeKind::Sql(params) if params == self.sig.types.empty_record => {
+                return Some(Expr {
+                    kind: ExprKind::PrimOp(PrimOp::ToText, vec![value]),
+                    ty: string,
+                    span,
+                });
+            }
             TypeKind::Named(..) => {
                 if let Some(hook) = self.own_hook("@toString", ty) {
                     return Some(Expr {
@@ -532,6 +543,7 @@ impl Checker<'_> {
             | TypeKind::Decimal
             | TypeKind::Bool
             | TypeKind::Null => true,
+            TypeKind::Sql(params) => params == self.sig.types.empty_record,
             TypeKind::Named(..) => self.own_hook("@toString", ty).is_some(),
             TypeKind::Param(param) => self.bound_hooks(param).iter().any(|h| h == "@toString"),
             TypeKind::Union(_) => {
@@ -597,6 +609,10 @@ impl Checker<'_> {
                     | TypeKind::Decimal
                     | TypeKind::Bool
                     | TypeKind::Null
+                    // A query is one too: `to_text` reads the value it
+                    // is given, and a query says what it is at runtime,
+                    // so `Sql | null` needs no test of its own.
+                    | TypeKind::Sql(_)
             )
         });
         if builtin {
@@ -676,13 +692,6 @@ impl Checker<'_> {
 /// What to put in a hole instead of a value of this kind.
 fn kind_hint(kind: &TypeKind, shown: &str) -> String {
     match kind {
-        // A query's text depends on the database it runs against, so
-        // there is a call for it and no implicit form: `preview` writes
-        // the values in, which is also why it isn't something that
-        // happens wherever a query meets a string.
-        TypeKind::Sql(_) => {
-            "a query's text depends on the database: read it with `{db.preview(query)}`, and keep it out of a log if its values are secret".into()
-        }
         TypeKind::Named(..) => format!(
             "put one of its fields in the hole, or declare `export constant @toString = (self: {shown}): string => …;` in `{shown}`'s file"
         ),

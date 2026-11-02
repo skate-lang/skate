@@ -156,6 +156,27 @@ impl Query {
         }
     }
 
+    /// The query as a text template shows it: the SQL with `?` for each
+    /// bound value, and no value written out. No database is named, so
+    /// no dialect is known and none is guessed -- a form with the values
+    /// in it belongs to a driver, which is `db.preview`.
+    ///
+    /// Total, like a preview: an unfilled placeholder shows as it was
+    /// written and an unusable piece shows why it would fail, because a
+    /// query worth reading is usually one that won't run.
+    pub fn parameterised(&self) -> String {
+        let mut out = String::new();
+        for piece in &self.pieces {
+            match piece {
+                SqlPiece::Text(text) => out.push_str(text),
+                SqlPiece::Bind(..) => out.push('?'),
+                SqlPiece::Placeholder(name) => out.push_str(&format!("{{${name}}}")),
+                SqlPiece::Invalid(message) => out.push_str(&format!("{{{message}}}")),
+            }
+        }
+        out
+    }
+
     /// The SQL text, with `?` for each bound value, and the values in
     /// order with what each one is; or why the query can't run.
     pub fn statement(&self) -> Result<(String, Vec<(Value, TypeDesc)>), String> {

@@ -9,7 +9,8 @@ use crate::value::{Json, Value};
 
 /// A built-in value as a text template shows it: text as itself, `null`
 /// as nothing, numbers in their shortest exact form (a `decimal` keeps
-/// its places: `1.50`). `w` is a number's type, for `u64` and `f32`.
+/// its places: `1.50`), a query as its parameterised SQL. `w` is a
+/// number's type, for `u64` and `f32`.
 pub fn text(value: &Value, w: Width) -> String {
     match value {
         Value::Str(s) => s.to_string(),
@@ -20,6 +21,11 @@ pub fn text(value: &Value, w: Width) -> String {
         Value::Float(f) if w == Width::F32 => (*f as f32).to_string(),
         Value::Float(f) => f.to_string(),
         Value::Decimal(d) => d.decimal().to_string(),
+        // A query shows its parameterised text, the values left as `?`:
+        // the text a database runs depends on the connection, and the
+        // values are a deliberate call (`db.preview`), never something
+        // that happens wherever a query reaches a string.
+        Value::Sql(query) => query.parameterised(),
         // The checker lets only built-in values reach here; anything else
         // shows as Skate would write it rather than not at all.
         other => format!("{other:?}"),

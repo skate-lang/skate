@@ -1,6 +1,6 @@
-// feature: `sql` templates, where a value is bound, a query is spliced in, and an identifier is quoted
+// feature: `sql` templates, where a value is bound, a query is spliced in, an identifier is quoted, and a query is read as text
 // describes: "Templates and embedded languages"
-// expect: { bound: sql`SELECT * FROM users WHERE name = {'x\' OR 1=1 --'}`, filled: sql`SELECT * FROM users WHERE created > {'2026-01-01'} LIMIT {10}`, identifier: sql`SELECT * FROM users ORDER BY "na""me" DESC`, spliced: sql`SELECT * FROM users WHERE active = {true} AND role = {'admin'}`, types: sql`SELECT {1}, {2.50}, {true}, {null}` }
+// expect: { bound: sql`SELECT * FROM users WHERE name = {'x\' OR 1=1 --'}`, filled: sql`SELECT * FROM users WHERE created > {'2026-01-01'} LIMIT {10}`, identifier: sql`SELECT * FROM users ORDER BY "na""me" DESC`, nothing: '[]', shown: 'running SELECT * FROM users WHERE name = ?', something: '[SELECT * FROM users WHERE name = ?]', spliced: sql`SELECT * FROM users WHERE active = {true} AND role = {'admin'}`, types: sql`SELECT {1}, {2.50}, {true}, {null}`, unusable: 'SELECT * FROM users ORDER BY name {"DESC; DROP TABLE users" isn\'t a sort direction: only `ASC` and `DESC` can follow an `ORDER BY` item}' }
 
 import @skate.sql [Sql, sql];
 
@@ -30,16 +30,41 @@ constant recent = (): Sql<
     { since: string, limit: integer },
 > => sql`SELECT * FROM users WHERE created > {$since} LIMIT {$limit}`;
 
+// A query can be read as text: the SQL it will run, with `?` where each
+// value is bound. No database is named here, so no dialect is known and
+// none is guessed -- writing the values in is `db.preview`'s job, a
+// call you make rather than something that happens wherever a query
+// meets a string.
+constant logged = (name: string): string => `running {byName(name)}`;
+
+// Total, as a preview is: a piece that can't be SQL shows why rather
+// than failing, because a query worth reading is usually one that won't
+// run.
+constant shownUnusable = (
+    direction: string,
+): string => `{sql`SELECT * FROM users ORDER BY name {direction}`}`;
+
+// A query or nothing: `null` shows as nothing, as it does in any hole.
+constant shownOrNothing = (query: Sql | null): string => `[{query}]`;
+
 export constant main = (): {
     bound: Sql,
     types: Sql,
     identifier: Sql,
     spliced: Sql,
     filled: Sql,
+    shown: string,
+    unusable: string,
+    nothing: string,
+    something: string,
 } => ({
     bound: byName('x\' OR 1=1 --'),
     types: types(),
     identifier: sorted('na"me', 'DESC'),
     spliced: spliced(),
     filled: recent().fill({ limit: 10 }).render({ since: '2026-01-01' }),
+    shown: logged('Ada'),
+    unusable: shownUnusable('DESC; DROP TABLE users'),
+    nothing: shownOrNothing(null),
+    something: shownOrNothing(byName('Ada')),
 });
