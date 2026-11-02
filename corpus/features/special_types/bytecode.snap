@@ -2,7 +2,7 @@
 source: crates/skate-conformance/tests/features.rs
 description: "`Data` and `Json`: plain data encoded and decoded, and JSON whose shape isn't known"
 ---
-fn f141 encoded (src/index.sk8) params=1 captures=0 frame=4
+fn f142 encoded (src/index.sk8) params=1 captures=0 frame=4
     ; r0=order
     0  Move r2, r0                          ; 18:58
     1  LoadConst r3, type Order             ; 18:46
@@ -10,7 +10,7 @@ fn f141 encoded (src/index.sk8) params=1 captures=0 frame=4
     3  Move r1, r2
     4  Return r1
 
-fn f142 decoded (src/index.sk8) params=1 captures=0 frame=27
+fn f143 decoded (src/index.sk8) params=1 captures=0 frame=27
     ; r0=text r1=matched r2=order
     0  LoadConst r4, type Order             ; 23:65
     1  Move r5, r0                          ; 23:72
@@ -59,7 +59,7 @@ fn f142 decoded (src/index.sk8) params=1 captures=0 frame=27
    44  Unreachable
    45  Return r3
 
-fn f143 walked (src/index.sk8) params=1 captures=0 frame=41
+fn f144 walked (src/index.sk8) params=1 captures=0 frame=41
     ; r0=text r1=result r2=event r3=value r4=value r5=name r6=value r7=second r8=value r9=absent r10=value r11=tags r12=value r13=live r14=value r15=wrong
     0  LoadConst r16, type Json             ; 35:34
     1  Move r17, r0                         ; 35:40
@@ -192,9 +192,9 @@ fn f143 walked (src/index.sk8) params=1 captures=0 frame=41
   128  ConcatStr r16, r17, r38              ; 44:12
   129  Return r16
 
-fn f144 main (src/index.sk8) params=0 captures=0 frame=19
+fn f145 main (src/index.sk8) params=0 captures=0 frame=19
     0  LoadConst r6, "{\"id\":7,\"lines\":[{\"sku\":\"A-1\",\"quantity\":2}],\"note\":\"hi\",\"extra\":true}" ; 57:22
-    1  Call r6, f142 decoded                ; 57:14
+    1  Call r6, f143 decoded                ; 57:14
     2  Move r1, r6
     3  MakeRecord r7, Marker, r9            ; 54:31
     4  LoadConst r8, type Marker            ; 54:12
@@ -207,13 +207,13 @@ fn f144 main (src/index.sk8) params=0 captures=0 frame=19
    11  MakeRecord r14, Line, r15            ; 55:62
    12  MakeArray r13, r14, 1                ; 55:56
    13  MakeRecord r10, Order, r11           ; 55:28
-   14  Call r10, f141 encoded               ; 55:14
+   14  Call r10, f142 encoded               ; 55:14
    15  Move r3, r10
    16  LoadConst r17, "{\"id\":7,\"note\":null}" ; 59:22
-   17  Call r17, f142 decoded               ; 59:14
+   17  Call r17, f143 decoded               ; 59:14
    18  Move r4, r17
    19  LoadConst r18, "{\"user\":{\"name\":\"Ana\",\"tags\":[\"a\",null]},\"tags\":[\"x\"],\"live\":true}" ; 60:20
-   20  Call r18, f143 walked                ; 60:13
+   20  Call r18, f144 walked                ; 60:13
    21  Move r5, r18
    22  MakeRecord r0, { decoded: string, empty: string, encoded: string, refused: string, walked: string }, r1 ; 53:7
    23  Return r0

@@ -2,7 +2,7 @@
 source: crates/skate-conformance/tests/features.rs
 description: "a `type` declared inside a function, nominal and scoped to its block"
 ---
-fn f141 rows(): string {
+fn f142 rows(): string {
     let found%0: Row[] = [Row { 1: integer, "a" }, Row { 2: integer, "b" }]: Row[]
     let mutable out%1: string[] = []: string[]
     let items%2: Row[] = found%0
@@ -18,12 +18,12 @@ fn f141 rows(): string {
     return call f12(out%1, "/")
 }
 
-fn f142 typed(): string {
-    let label%0: (self: Money) => string = closure f148 []
+fn f143 typed(): string {
+    let label%0: (self: Money) => string = closure f149 []
     return call_value label%0(Money { 5: integer })
 }
 
-fn f143 narrowed(value%0: integer): string {
+fn f144 narrowed(value%0: integer): string {
     let wrapped%1: Wrapped = Wrapped { value%0 }
     if {
         let tested%2: Wrapped = wrapped%1
@@ -37,15 +37,15 @@ fn f143 narrowed(value%0: integer): string {
     return "not wrapped"
 }
 
-fn f144 boxed(item%0: $Item, label%1: string): string {
+fn f145 boxed(item%0: $Item, label%1: string): string {
     let box%2: Box = Box { item%0, label%1 }
     return box%2.label#1
 }
 
-fn f145 main(): { boxed: string, narrowed: string, rows: string, typed: string } {
-    return record { call f144(7: integer, "seven"), call f143(3: integer), call f141(), call f142() }
+fn f146 main(): { boxed: string, narrowed: string, rows: string, typed: string } {
+    return record { call f145(7: integer, "seven"), call f144(3: integer), call f142(), call f143() }
 }
 
-fn f148 typed#1(self%0: Money): string {
+fn f149 typed#1(self%0: Money): string {
     return add(to_text(self%0.cents#0), "c")
 }

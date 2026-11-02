@@ -2,38 +2,38 @@
 source: crates/skate-conformance/tests/features.rs
 description: "what a text template's holes show, and how templates are combined"
 ---
-fn f141 @toString(self%0: Money): string {
+fn f142 @toString(self%0: Money): string {
     return add(add("Money(", to_text(self%0.cents#0)), ")")
 }
 
-fn f142 numbers(count%0: integer, price%1: decimal, ratio%2: float, ready%3: boolean): string {
+fn f143 numbers(count%0: integer, price%1: decimal, ratio%2: float, ready%3: boolean): string {
     return add(add(add(add(add(add(to_text(count%0), " "), to_text(price%1)), " "), to_text(ratio%2)), " "), to_text(ready%3))
 }
 
-fn f143 nothing(missing%0: string | null): string {
+fn f144 nothing(missing%0: string | null): string {
     return add(add("before", to_text(missing%0)), "|after")
 }
 
-fn f144 escapes(): string {
+fn f145 escapes(): string {
     return "a `tick`, a {brace} and a \\"
 }
 
-fn f145 combined(first%0: string, second%1: string): string {
+fn f146 combined(first%0: string, second%1: string): string {
     return add(add(first%0, " and "), second%1)
 }
 
-fn f146 joined(counts%0: integer[], prices%1: Money[]): string {
-    return add(add(call f12(call f1(counts%0, closure f150 []), ", "), " "), call f12(call f1(prices%1, closure f151 []), "/"))
+fn f147 joined(counts%0: integer[], prices%1: Money[]): string {
+    return add(add(call f12(call f1(counts%0, closure f151 []), ", "), " "), call f12(call f1(prices%1, closure f152 []), "/"))
 }
 
-fn f147 main(): { combined: string, escapes: string, joined: string, nothing: string, numbers: string, own: string } {
-    return record { call f145("one", "two"), call f144(), call f146([1: integer, 2: integer, 3: integer]: integer[], [Money { 250: integer }, Money { 75: integer }]: Money[]), call f143(coerce(null to string | null)), call f142(7: integer, 2.50: decimal, 1.5: float, true), call f141(Money { 250: integer }) }
+fn f148 main(): { combined: string, escapes: string, joined: string, nothing: string, numbers: string, own: string } {
+    return record { call f146("one", "two"), call f145(), call f147([1: integer, 2: integer, 3: integer]: integer[], [Money { 250: integer }, Money { 75: integer }]: Money[]), call f144(coerce(null to string | null)), call f143(7: integer, 2.50: decimal, 1.5: float, true), call f142(Money { 250: integer }) }
 }
 
-fn f150 joined#1(item%0: integer): string {
+fn f151 joined#1(item%0: integer): string {
     return to_text(item%0)
 }
 
-fn f151 joined#2(item%0: Money): string {
-    return call f141(item%0)
+fn f152 joined#2(item%0: Money): string {
+    return call f142(item%0)
 }

@@ -2,11 +2,11 @@
 source: crates/skate-conformance/tests/features.rs
 description: "`bytes`, an immutable sequence of bytes beside `string`: the conversions both ways, counting, indexing, slicing and joining"
 ---
-fn f141 counted(text%0: string): integer {
+fn f142 counted(text%0: string): integer {
     return call f20(bytes_from_text(text%0))
 }
 
-fn f142 readable(data%0: bytes): Result<string, InvalidUtf8> {
+fn f143 readable(data%0: bytes): Result<string, InvalidUtf8> {
     return ok({
         let result%1: Result<string, InvalidUtf8> = text_from_bytes(data%0)
         if is_failure(result%1) {
@@ -16,7 +16,7 @@ fn f142 readable(data%0: bytes): Result<string, InvalidUtf8> {
     })
 }
 
-fn f143 byteAt(data%0: bytes, index%1: integer): string {
+fn f144 byteAt(data%0: bytes, index%1: integer): string {
     return {
         let matched%2: Result<u8, IndexOutOfRange> = get(data%0, index%1)
         if(test(matched%2 is IndexOutOfRange), {
@@ -29,25 +29,25 @@ fn f143 byteAt(data%0: bytes, index%1: integer): string {
     }
 }
 
-fn f144 main(): { agrees: string, first: string, found: string, joined: string, length: string, missing: string, past: string, same: string, sliced: string, text: string } {
+fn f145 main(): { agrees: string, first: string, found: string, joined: string, length: string, missing: string, past: string, same: string, sliced: string, text: string } {
     let written%0: string = "hi café"
     let data%1: bytes = bytes_from_text(written%0)
-    return record { to_text(equal(call f20(data%1), call f108(written%0))), call f143(data%1, 0: integer), call f143(data%1, 1: integer), {
-        let result%8: Result<string, InvalidUtf8> = call f142(add(data%1, bytes_from_text("!")))
+    return record { to_text(equal(call f20(data%1), call f109(written%0))), call f144(data%1, 0: integer), call f144(data%1, 1: integer), {
+        let result%8: Result<string, InvalidUtf8> = call f143(add(data%1, bytes_from_text("!")))
         if(is_failure(result%8), panic("still UTF-8", cause: result%8), unwrap_ok(result%8))
-    }, to_text(call f141(written%0)), call f143(data%1, 99: integer), to_text(equal({
+    }, to_text(call f142(written%0)), call f144(data%1, 99: integer), to_text(equal({
         let entry%3: Result<u8, IndexOutOfRange> = get(data%1, 99: integer)
         if(is_failure(entry%3), coerce(null to u8 | null), coerce(unwrap_ok(entry%3) to u8 | null))
     }, null)), to_text(equal(data%1, bytes_from_text(written%0))), {
-        let result%7: Result<string, InvalidUtf8> = call f142({
+        let result%7: Result<string, InvalidUtf8> = call f143({
             let arg0%4: bytes = data%1
             let arg1%5: integer = 3: integer
-            let arg2%6: integer = call f147(arg0%4, arg1%5)
+            let arg2%6: integer = call f148(arg0%4, arg1%5)
             call f21(arg0%4, arg1%5, arg2%6)
         })
         if(is_failure(result%7), panic("a whole character", cause: result%7), unwrap_ok(result%7))
     }, {
-        let result%2: Result<string, InvalidUtf8> = call f142(data%1)
+        let result%2: Result<string, InvalidUtf8> = call f143(data%1)
         if(is_failure(result%2), panic("text that came from a string is UTF-8", cause: result%2), unwrap_ok(result%2))
     } }
 }

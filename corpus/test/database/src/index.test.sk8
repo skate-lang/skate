@@ -19,6 +19,8 @@ import index [
     addChecked,
     eventsSince,
     boundText,
+    sortedBy,
+    previewOf,
 ];
 
 constant memory = (): Database => Database.configure('sqlite::memory:') ?? panic('settings');
@@ -490,5 +492,45 @@ describe('one instant, three boundaries', () => {
         constant rows = db.all(Event, eventsSince().render({ now: now })) ?? panic('query');
         assertEqual(rows.map((row) => `{row.name}@{row.at}`).join(' '), 'old@2001-09-09T01:46:40Z');
         assertEqual(Json.encode({ now: now }), '{"now":"2026-11-02T01:39:35.664102Z"}');
+    });
+});
+
+// `db.preview` writes the values in, as *this* database's driver would:
+// for reading a query, never for running one. It needs no connection,
+// because the driver was decided by `configure`.
+describe('previewing a query', () => {
+    constant db = (): Database => memory();
+    it('writes the values in, in the dialect\'s own form', () => {
+        constant at = Timestamp.fromSeconds(1_767_268_800);
+        assertEqual(
+            previewOf(
+                db(),
+                sql`SELECT * FROM events WHERE at < {at} AND name = {'o\'brien'} AND n = {2.50}`,
+            ),
+            'SELECT * FROM events WHERE at < \'2026-01-01 12:00:00\' AND name = \'o\'\'brien\' AND n = \'2.50\'',
+        );
+    });
+    // Each one as the driver really binds it, which is the point: a
+    // `boolean` is an integer and a `decimal` is text, so a preview
+    // shows `1` and `'1.5'` rather than what the program wrote.
+    it('writes null, numbers and booleans as the driver binds them', () => {
+        assertEqual(
+            previewOf(db(), sql`SELECT {null}, {7}, {true}, {1.5}`),
+            'SELECT NULL, 7, 1, \'1.5\'',
+        );
+    });
+    // The reason it is total: a query you want to read is usually one
+    // that won't run.
+    it('prints why a piece cannot be SQL, rather than failing', () => {
+        assertEqual(
+            previewOf(db(), sortedBy('DESC; DROP TABLE events')),
+            'SELECT name FROM events ORDER BY at {"DESC; DROP TABLE events" isn\'t a sort direction: only `ASC` and `DESC` can follow an `ORDER BY` item}',
+        );
+    });
+    it('needs no connection', () => {
+        constant database = memory();
+        constant text = previewOf(database, sql`SELECT {1}`);
+        assertEqual(database.connected, false);
+        assertEqual(text, 'SELECT 1');
     });
 });

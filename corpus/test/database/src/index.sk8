@@ -56,6 +56,15 @@ export constant storedAt = (
     DatabaseError | RowCountError | DecodeError,
 > => db.one(string, sql`SELECT at FROM events WHERE name = {name}`);
 
+// A query as the database would run it, for reading. The direction is a
+// `string` the program computes, so an unusable one is only found when
+// the query runs -- which is the case a preview is for.
+export constant sortedBy = (
+    direction: string,
+): Sql => sql`SELECT name FROM events ORDER BY at {direction}`;
+
+export constant previewOf = (db: Database, query: Sql): string => db.preview(query);
+
 // One instant across all three boundaries at once: bound into a query
 // through a placeholder, read back out of the column, and written as
 // JSON. The forms differ and the instant does not, which is the whole

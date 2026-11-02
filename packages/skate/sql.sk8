@@ -52,6 +52,22 @@ export constant disconnect = (self: Database): void => native;
 // does.
 export property connected = (self: Database): boolean => native;
 
+// The query as *this* database's driver would run it, with the values
+// written into the text. For reading, never for running: a value in
+// SQL text is the thing `sql` templates exist to prevent, and this
+// gives back a `string`, which no query takes.
+//
+// It needs no connection, because `configure` already decided the
+// driver, so the form is the one this database would really see. It
+// never fails: a piece that can't be SQL prints the reason it would
+// fail with, because the moment you most want to read a query is when
+// it is wrong.
+//
+// **It writes parameter values out**, so a query carrying a password or
+// a token should not go in a log. That is why this is a call you make
+// rather than something that happens when a query reaches a string.
+export constant preview = (self: Database, query: Sql): string => native;
+
 // Runs a query for what it changes: `INSERT`, `UPDATE`, `CREATE TABLE`.
 // Any rows it returns are dropped.
 export constant execute = (self: Database, query: Sql): Result<Executed, DatabaseError> => native;

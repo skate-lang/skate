@@ -3,31 +3,31 @@ source: crates/skate-semantics/tests/semantic.rs
 expression: ir
 input_file: corpus/semantic/ok/app/skate.toml
 ---
-global g2 routes: ((request: Request) => integer)[] = f152
-global g4 items: { hidden: boolean }[] = f154
-global g5 greeting: string = f155
-global g6 title: Html = f156
-global g7 internal: integer = f157
+global g2 routes: ((request: Request) => integer)[] = f153
+global g4 items: { hidden: boolean }[] = f155
+global g5 greeting: string = f156
+global g6 title: Html = f157
+global g7 internal: integer = f158
 
 dispatch r0 Error.message: SimpleError => f26, OutOfRange => f27, MissingKey => f28, IndexOutOfRange => f29, InvalidUtf8 => f30, InvalidHex => f31, InvalidBase64 => f32, InvalidNumber => f33, ConfigurationError => f34, ConnectError => f35, DecodeError => f36, InvalidTimestamp => f37, UnsupportedMediaType => f49, InvalidForm => f51, InvalidJson => f64, QueryError => f97, RowCountError => f98
 
-fn f141 main(request%0: Request, response%1: Response): Response {
-    let user%2: User = or_else(call f147(request%0.url#3.path#3), {
+fn f142 main(request%0: Request, response%1: Response): Response {
+    let user%2: User = or_else(call f148(request%0.url#3.path#3), {
         return call f61(response%1, g3)
         null
     })
-    return call f61(response%1, call f144(user%2))
+    return call f61(response%1, call f145(user%2))
 }
 
-fn f142 home(request%0: Request): integer {
+fn f143 home(request%0: Request): integer {
     return call f0(g2)
 }
 
-fn f143 about(request%0: Request): integer {
-    return call f142(request%0)
+fn f144 about(request%0: Request): integer {
+    return call f143(request%0)
 }
 
-fn f144 page(user%0: User): integer {
+fn f145 page(user%0: User): integer {
     if {
         let tested%1: User = user%0
         and(test(tested%1 is Admin), {
@@ -35,7 +35,7 @@ fn f144 page(user%0: User): integer {
             true
         })
     } {
-        return call f107(admin%2.name#2)
+        return call f108(admin%2.name#2)
     } else {
         if {
             let tested%3: User = user%0
@@ -72,54 +72,54 @@ fn f144 page(user%0: User): integer {
     return id%9
 }
 
-fn f145 isEven(n%0: integer): boolean {
-    return if(equal(n%0, 0: integer), true, call f146(subtract(n%0, 1: integer)))
+fn f146 isEven(n%0: integer): boolean {
+    return if(equal(n%0, 0: integer), true, call f147(subtract(n%0, 1: integer)))
 }
 
-fn f146 isOdd(n%0: integer): boolean {
-    return if(equal(n%0, 0: integer), false, call f145(subtract(n%0, 1: integer)))
+fn f147 isOdd(n%0: integer): boolean {
+    return if(equal(n%0, 0: integer), false, call f146(subtract(n%0, 1: integer)))
 }
 
-fn f147 findUser(path%0: string): User | null {
+fn f148 findUser(path%0: string): User | null {
     return coerce(null to User | null)
 }
 
-fn f148 describe(self%0: User): string {
+fn f149 describe(self%0: User): string {
     return self%0.email#1
 }
 
-fn f149 User.anonymous(): User {
+fn f150 User.anonymous(): User {
     return User { 0: integer, "" }
 }
 
-fn f152 routes(): ((request: Request) => integer)[] {
-    return [f142, f143]: ((request: Request) => integer)[]
+fn f153 routes(): ((request: Request) => integer)[] {
+    return [f143, f144]: ((request: Request) => integer)[]
 }
 
-fn f154 items(): { hidden: boolean }[] {
+fn f155 items(): { hidden: boolean }[] {
     return []: { hidden: boolean }[]
 }
 
-fn f155 greeting(): string {
+fn f156 greeting(): string {
     return "Hello"
 }
 
-fn f156 title(): Html {
+fn f157 title(): Html {
     return add(add("<h1>", escape(g5 @text)), "</h1>")
 }
 
-fn f157 internal(): integer {
+fn f158 internal(): integer {
     return 1: integer
 }
 
-fn f158 top level#1#1(): void {
-    call f127(call f147("/"), coerce(null to User | null))
+fn f159 top level#1#1(): void {
+    call f128(call f148("/"), coerce(null to User | null))
 }
 
-fn f159 top level#1(): void {
-    call f125("finds nobody yet", closure f158 [])
+fn f160 top level#1(): void {
+    call f126("finds nobody yet", closure f159 [])
 }
 
-fn f160 top level(): void {
-    call f124("findUser", closure f159 [])
+fn f161 top level(): void {
+    call f125("findUser", closure f160 [])
 }

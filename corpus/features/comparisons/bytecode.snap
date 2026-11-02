@@ -2,7 +2,7 @@
 source: crates/skate-conformance/tests/features.rs
 description: "`<`, `<=`, `>`, `>=` on every ordered type, and `== false` for negation"
 ---
-fn f141 integers (src/index.sk8) params=2 captures=0 frame=19
+fn f142 integers (src/index.sk8) params=2 captures=0 frame=19
     ; r0=a r1=b
     0  CmpS64 r9, r0, r1, <                 ; 7:59
     1  ToText r8, r9, s64
@@ -23,7 +23,7 @@ fn f141 integers (src/index.sk8) params=2 captures=0 frame=19
    16  ConcatStr r2, r3, r17                ; 7:57
    17  Return r2
 
-fn f142 floats (src/index.sk8) params=2 captures=0 frame=19
+fn f143 floats (src/index.sk8) params=2 captures=0 frame=19
     ; r0=a r1=b
     0  CmpF64 r9, r0, r1, <                 ; 9:53
     1  ToText r8, r9, s64
@@ -44,7 +44,7 @@ fn f142 floats (src/index.sk8) params=2 captures=0 frame=19
    16  ConcatStr r2, r3, r17                ; 9:51
    17  Return r2
 
-fn f143 decimals (src/index.sk8) params=2 captures=0 frame=19
+fn f144 decimals (src/index.sk8) params=2 captures=0 frame=19
     ; r0=a r1=b
     0  CmpDec r9, r0, r1, <                 ; 11:59
     1  ToText r8, r9, s64
@@ -65,7 +65,7 @@ fn f143 decimals (src/index.sk8) params=2 captures=0 frame=19
    16  ConcatStr r2, r3, r17                ; 11:57
    17  Return r2
 
-fn f144 widths (src/index.sk8) params=2 captures=0 frame=19
+fn f145 widths (src/index.sk8) params=2 captures=0 frame=19
     ; r0=a r1=b
     0  LtW r9, r0, r1, u8                   ; 13:47
     1  ToText r8, r9, s64
@@ -86,7 +86,7 @@ fn f144 widths (src/index.sk8) params=2 captures=0 frame=19
    16  ConcatStr r2, r3, r17                ; 13:45
    17  Return r2
 
-fn f145 strings (src/index.sk8) params=2 captures=0 frame=19
+fn f146 strings (src/index.sk8) params=2 captures=0 frame=19
     ; r0=a r1=b
     0  CmpStr r9, r0, r1, <                 ; 16:56
     1  ToText r8, r9, s64
@@ -107,7 +107,7 @@ fn f145 strings (src/index.sk8) params=2 captures=0 frame=19
    16  ConcatStr r2, r3, r17                ; 16:54
    17  Return r2
 
-fn f146 negated (src/index.sk8) params=1 captures=0 frame=18
+fn f147 negated (src/index.sk8) params=1 captures=0 frame=18
     ; r0=flag
     0  LoadBool r7, false                   ; 23:24
     1  Eq r6, r0, r7                        ; 23:16
@@ -130,7 +130,7 @@ fn f146 negated (src/index.sk8) params=1 captures=0 frame=18
    18  ConcatStr r1, r2, r15                ; 23:14
    19  Return r1
 
-fn f147 equality (src/index.sk8) params=4 captures=0 frame=23
+fn f148 equality (src/index.sk8) params=4 captures=0 frame=23
     ; r0=a r1=b r2=name r3=other
     0  Eq r11, r0, r1                       ; 34:16
     1  ToText r10, r11, s64
@@ -153,27 +153,27 @@ fn f147 equality (src/index.sk8) params=4 captures=0 frame=23
    18  ConcatStr r4, r5, r21                ; 34:14
    19  Return r4
 
-fn f148 sameData (src/index.sk8) params=2 captures=0 frame=3
+fn f149 sameData (src/index.sk8) params=2 captures=0 frame=3
     ; r0=a r1=b
     0  Eq r2, r0, r1                        ; 40:69
     1  Return r2
 
-fn f149 sameOrdered (src/index.sk8) params=2 captures=0 frame=3
+fn f150 sameOrdered (src/index.sk8) params=2 captures=0 frame=3
     ; r0=a r1=b
     0  Eq r2, r0, r1                        ; 41:76
     1  Return r2
 
-fn f150 generic (src/index.sk8) params=0 captures=0 frame=18
+fn f151 generic (src/index.sk8) params=0 captures=0 frame=18
     0  LoadInt r6, 1                        ; 43:45
     1  LoadInt r7, 1                        ; 43:48
-    2  Call r6, f148 sameData               ; 43:36
+    2  Call r6, f149 sameData               ; 43:36
     3  Move r5, r6
     4  ToText r4, r5, s64
     5  LoadConst r8, "/"                    ; 43:34
     6  ConcatStr r3, r4, r8
     7  LoadConst r11, "a"                   ; 43:62
     8  LoadConst r12, "b"                   ; 43:67
-    9  Call r11, f148 sameData              ; 43:53
+    9  Call r11, f149 sameData              ; 43:53
    10  Move r10, r11
    11  ToText r9, r10, s64
    12  ConcatStr r2, r3, r9                 ; 43:34
@@ -181,16 +181,16 @@ fn f150 generic (src/index.sk8) params=0 captures=0 frame=18
    14  ConcatStr r1, r2, r13
    15  LoadConst r16, "x"                   ; 43:86
    16  LoadConst r17, "x"                   ; 43:91
-   17  Call r16, f149 sameOrdered           ; 43:74
+   17  Call r16, f150 sameOrdered           ; 43:74
    18  Move r15, r16
    19  ToText r14, r15, s64
    20  ConcatStr r0, r1, r14                ; 43:34
    21  Return r0
 
-fn f151 main (src/index.sk8) params=0 captures=0 frame=29
+fn f152 main (src/index.sk8) params=0 captures=0 frame=29
     0  LoadConst r9, 10.50d                 ; 57:24
     1  LoadConst r10, 0.25d                 ; 57:31
-    2  Call r9, f143 decimals               ; 57:15
+    2  Call r9, f144 decimals               ; 57:15
     3  Move r1, r9
     4  LoadInt r15, 1                       ; 61:35
     5  LoadInt r16, 2                       ; 61:41
@@ -200,28 +200,28 @@ fn f151 main (src/index.sk8) params=0 captures=0 frame=29
     9  MakeRecord r12, Point, r17           ; 61:53
    10  LoadConst r13, "apple"               ; 61:70
    11  LoadConst r14, "banana"              ; 61:79
-   12  Call r11, f147 equality              ; 61:15
+   12  Call r11, f148 equality              ; 61:15
    13  Move r2, r11
    14  LoadConst r19, 7.5                   ; 56:20
    15  LoadConst r20, 2.0                   ; 56:25
-   16  Call r19, f142 floats                ; 56:13
+   16  Call r19, f143 floats                ; 56:13
    17  Move r3, r19
-   18  Call r21, f150 generic               ; 62:14
+   18  Call r21, f151 generic               ; 62:14
    19  Move r4, r21
    20  LoadInt r22, 2                       ; 55:24
    21  LoadInt r23, 9                       ; 55:27
-   22  Call r22, f141 integers              ; 55:15
+   22  Call r22, f142 integers              ; 55:15
    23  Move r5, r22
    24  LoadBool r24, false                  ; 60:22
-   25  Call r24, f146 negated               ; 60:14
+   25  Call r24, f147 negated               ; 60:14
    26  Move r6, r24
    27  LoadConst r25, "apple"               ; 59:22
    28  LoadConst r26, "banana"              ; 59:31
-   29  Call r25, f145 strings               ; 59:14
+   29  Call r25, f146 strings               ; 59:14
    30  Move r7, r25
    31  LoadInt r27, 200                     ; 58:20
    32  LoadInt r28, 7                       ; 58:25
-   33  Call r27, f144 widths                ; 58:13
+   33  Call r27, f145 widths                ; 58:13
    34  Move r8, r27
    35  MakeRecord r0, { decimals: string, equality: string, floats: string, generic: string, integers: string, negated: string, strings: string, widths: string }, r1 ; 54:7
    36  Return r0

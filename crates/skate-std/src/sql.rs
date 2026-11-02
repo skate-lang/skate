@@ -20,7 +20,7 @@ use std::time::Instant;
 use rusqlite::types::Value as SqlValue;
 use rusqlite::{Connection, OpenFlags};
 use skate_bytecode::TypeDesc;
-use skate_vm::{Args, Query, Resource, Trap, TrapKind, Value, Vm};
+use skate_vm::{Args, Query, Resource, SqlPiece, Trap, TrapKind, Value, Vm};
 
 use crate::json::substitute;
 use crate::{Natives, wrong};
@@ -30,6 +30,7 @@ pub(crate) const NATIVES: Natives = &[
     ("@skate.sql.Database.connect", connect),
     ("@skate.sql.Database.disconnect", disconnect),
     ("@skate.sql.Database.connected", connected),
+    ("@skate.sql.Database.preview", preview),
     ("@skate.sql.Database.execute", execute),
     ("@skate.sql.Database.all", all),
     ("@skate.sql.Database.one", one),
@@ -328,6 +329,50 @@ fn sqlite_failure(vm: &Vm<'_>, error: rusqlite::Error, query: &str) -> Result<Va
         ));
     }
     Ok(query_error(vm, &error.to_string(), query))
+}
+
+/// A bound value as this dialect writes it in SQL text: what `bind`
+/// makes of it, written out. Reading it from `bind` is what keeps a
+/// preview honest -- a form invented here could differ from the one the
+/// query really runs with, which is the one thing a preview must not
+/// do.
+fn literal(value: &SqlValue) -> String {
+    match value {
+        SqlValue::Null => "NULL".to_string(),
+        SqlValue::Integer(i) => i.to_string(),
+        SqlValue::Real(f) => f.to_string(),
+        SqlValue::Text(text) => format!("'{}'", text.replace('\'', "''")),
+        SqlValue::Blob(bytes) => {
+            let hex: String = bytes.iter().map(|b| format!("{b:02x}")).collect();
+            format!("x'{hex}'")
+        }
+    }
+}
+
+/// `db.preview(query)`: the query as this database would run it, values
+/// written in. Total: a piece that can't be SQL prints why, and an
+/// unfilled placeholder prints as it was written.
+fn preview(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let resource = resource(vm, args)?;
+    let dialect = dialect(&resource);
+    let Value::Sql(query) = vm.arg(args, 1) else {
+        return Err(wrong("a preview of something that isn't a query"));
+    };
+    let mut out = String::new();
+    for piece in &query.pieces {
+        match piece {
+            SqlPiece::Text(text) => out.push_str(text),
+            SqlPiece::Bind(value, ty) => match bind(dialect, value, ty) {
+                Ok(bound) => out.push_str(&literal(&bound)),
+                // A value the driver can't encode is a compiler bug
+                // everywhere else; here it is something to read.
+                Err(trap) => out.push_str(&format!("{{{}}}", trap.message)),
+            },
+            SqlPiece::Placeholder(name) => out.push_str(&format!("{{${name}}}")),
+            SqlPiece::Invalid(message) => out.push_str(&format!("{{{message}}}")),
+        }
+    }
+    Ok(Value::str(out))
 }
 
 fn execute(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
