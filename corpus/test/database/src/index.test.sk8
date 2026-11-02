@@ -1,7 +1,17 @@
 import @skate.sql [sql, Database, DatabaseError, QueryError, RowCountError];
 import @skate.errors [ConfigurationError, ConnectError, DecodeError];
 import @skate.test [describe, it, assert, assertEqual];
-import index [Product, setUp, cheaperThan];
+import @skate.timestamp [Timestamp];
+import index [
+    Product,
+    setUp,
+    cheaperThan,
+    setUpEvents,
+    addEvent,
+    eventAdder,
+    storedAt,
+    namesByTime,
+];
 
 constant memory = (): Database => Database.configure('sqlite::memory:') ?? panic('settings');
 
@@ -185,5 +195,74 @@ describe('mismatches', () => {
     it('reports SQL the database refuses', () => {
         constant db = memory();
         assertEqual(said(counted(db)), 'no such table: products');
+    });
+});
+
+// A `Timestamp` is bound in the form SQLite's own date functions read
+// and emit: `'YYYY-MM-DD HH:MM:SS'`, with six fractional digits or
+// none, no `T` and no offset. The bytes matter because in SQLite they
+// are also the sort key, and the column is shared with other writers.
+describe('instants', () => {
+    constant events = (): Database => {
+        constant db = memory();
+        setUpEvents(db) ?? panic('set up');
+        return db;
+    };
+    it('binds a whole second with no fraction', () => {
+        constant db = events();
+        addEvent(db, 'launch', Timestamp.fromSeconds(1_767_268_800)) ?? panic('insert');
+        assertEqual(said(storedAt(db, 'launch')), '2026-01-01 12:00:00');
+    });
+    it('binds microseconds as six digits, never trimmed', () => {
+        constant db = events();
+        addEvent(db, 'one', Timestamp.fromMicroseconds(1_767_268_800_000_001)) ?? panic('insert');
+        addEvent(db, 'half', Timestamp.fromMicroseconds(1_767_268_800_500_000)) ?? panic('insert');
+        assertEqual(said(storedAt(db, 'one')), '2026-01-01 12:00:00.000001');
+        // `.5` would be a different value to SQLite: `'…00.5' =
+        // '…00.500000'` is 0, so trimming breaks equality between two
+        // writers of the same instant.
+        assertEqual(said(storedAt(db, 'half')), '2026-01-01 12:00:00.500000');
+    });
+    it('orders by the instant within a day', () => {
+        constant db = events();
+        addEvent(db, 'noon', Timestamp.fromSeconds(1_767_268_800)) ?? panic('insert');
+        addEvent(db, 'afternoon', Timestamp.fromSeconds(1_767_272_400)) ?? panic('insert');
+        addEvent(db, 'morning', Timestamp.fromSeconds(1_767_265_200)) ?? panic('insert');
+        assertEqual(said(namesByTime(db)), 'morning/noon/afternoon');
+    });
+    it('binds the same form through a placeholder', () => {
+        constant db = events();
+        constant filled = eventAdder().render({
+            name: 'rendered',
+            at: Timestamp.fromSeconds(1_767_268_800),
+        });
+        db.execute(filled) ?? panic('insert');
+        assertEqual(said(storedAt(db, 'rendered')), '2026-01-01 12:00:00');
+    });
+    // The case the form exists for: a column another writer also
+    // writes. In SQLite the stored bytes are the sort key, so a row
+    // written as `2026-01-01T12:00:00` sorts after one written as
+    // `2026-01-01 13:00:00` -- the same instant ordered wrongly, which
+    // is the symptom behind every bug report the survey found.
+    it('orders correctly beside another writer\'s rows', () => {
+        constant db = events();
+        addEvent(db, 'noon', Timestamp.fromSeconds(1_767_268_800)) ?? panic('insert');
+        db.execute(sql`INSERT INTO events (name, at) VALUES ('morning', '2026-01-01 11:00:00')`) ??
+            panic('insert');
+        db.execute(
+            sql`INSERT INTO events (name, at) VALUES ('afternoon', '2026-01-01 13:00:00')`,
+        ) ??
+            panic('insert');
+        assertEqual(said(namesByTime(db)), 'morning/noon/afternoon');
+    });
+    it('reads SQLite\'s own date functions', () => {
+        constant db = events();
+        addEvent(db, 'launch', Timestamp.fromSeconds(1_767_268_800)) ?? panic('insert');
+        constant hour = db.one(
+            string,
+            sql`SELECT datetime(at, '+1 hour') FROM events WHERE name = {'launch'}`,
+        ) ??
+            panic('query');
+        assertEqual(hour, '2026-01-01 13:00:00');
     });
 });

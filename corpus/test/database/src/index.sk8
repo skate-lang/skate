@@ -1,7 +1,8 @@
 // A small data layer on SQLite.
 
-import @skate.sql [sql, Database, DatabaseError];
+import @skate.sql [sql, Sql, Database, DatabaseError, RowCountError];
 import @skate.errors [DecodeError];
+import @skate.timestamp [Timestamp];
 
 export type Product = { id: integer, name: string, price: decimal, note: string | null };
 
@@ -22,3 +23,41 @@ export constant cheaperThan = (
     Product[],
     DatabaseError | DecodeError,
 > => db.all(Product, sql`SELECT * FROM products WHERE CAST(price AS REAL) < {limit} ORDER BY id`);
+
+// Instants in a column. `DATETIME` rather than `TEXT` because tools key
+// their date handling on the declared type, and `NOT NULL` because a
+// bad migration that nulls a column should roll back rather than
+// quietly empty it.
+export constant setUpEvents = (db: Database): Result<void, DatabaseError> => {
+    try db.execute(sql`CREATE TABLE events (name TEXT NOT NULL, at DATETIME NOT NULL)`);
+};
+
+export constant addEvent = (
+    db: Database,
+    name: string,
+    at: Timestamp,
+): Result<void, DatabaseError> => {
+    try db.execute(sql`INSERT INTO events (name, at) VALUES ({name}, {at})`);
+};
+
+// The same insert through a placeholder given later, which is the other
+// place a bound value is made.
+export constant eventAdder = (): Sql<
+    { name: string, at: Timestamp },
+> => sql`INSERT INTO events (name, at) VALUES ({$name}, {$at})`;
+
+// What the column holds, as the bytes SQLite stored: the point of a
+// dialect is that these are its own form, not ours.
+export constant storedAt = (
+    db: Database,
+    name: string,
+): Result<
+    string,
+    DatabaseError | RowCountError | DecodeError,
+> => db.one(string, sql`SELECT at FROM events WHERE name = {name}`);
+
+export constant namesByTime = (db: Database): Result<string, DatabaseError | DecodeError> => {
+    type Name = { name: string };
+    constant rows = try db.all(Name, sql`SELECT name FROM events ORDER BY at`);
+    return ok(rows.map((row) => row.name).join('/'));
+};

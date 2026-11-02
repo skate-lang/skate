@@ -138,6 +138,15 @@ pub enum Constant {
     /// A type passed as an argument (`db.one(User, query)`), for the
     /// natives that decode into it.
     Type(TypeDesc),
+    /// A placeholder's name and the type of the value filling it, for
+    /// [`crate::Op::SqlFill`]. A bound value carries its type, and
+    /// filling a placeholder is the second place one is made; an
+    /// instruction has no room for a fourth operand, so the two travel
+    /// together as one constant.
+    Fill {
+        name: String,
+        ty: TypeDesc,
+    },
 }
 
 /// A `decimal` as a 96-bit coefficient and a scale (0 to 28): the

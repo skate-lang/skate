@@ -14,7 +14,7 @@ use std::time::{Duration, Instant};
 use indexmap::{IndexMap, IndexSet};
 use rust_decimal::Decimal;
 use rust_decimal::prelude::ToPrimitive;
-use skate_bytecode::{CmpOp, Code, Constant, Kind, Op, Reg, SlotId, Width};
+use skate_bytecode::{CmpOp, Code, Constant, Kind, Op, Reg, SlotId, TypeDesc, Width};
 use skate_html::Fill;
 
 use crate::frozen::FrozenValue;
@@ -1204,9 +1204,21 @@ impl<'c> Vm<'c> {
                     let slot = matches!(op, Op::SqlSlot { .. });
                     sql_add(&mut reg!(d), text.as_str(), slot);
                 }
-                Op::SqlBind { d, a } | Op::SqlAppend { d, a } => {
+                Op::SqlBind { d, a, t } => {
+                    let ty = self.constant_type((f.consts.start + u32::from(t.0)) as usize);
+                    let value = reg!(a).clone();
+                    sql_bind(&mut reg!(d), value, ty);
+                    self.check_memory()?;
+                }
+                Op::SqlAppend { d, a } => {
                     let part = reg!(a).clone();
-                    sql_add_value(&mut reg!(d), part, matches!(op, Op::SqlAppend { .. }));
+                    sql_append(&mut reg!(d), part);
+                    self.check_memory()?;
+                }
+                Op::SqlFill { t, k, v } => {
+                    let (name, ty) = self.constant_fill((f.consts.start + u32::from(k.0)) as usize);
+                    let value = reg!(v).clone();
+                    sql_fill(&mut reg!(t), &name, &value, &ty);
                     self.check_memory()?;
                 }
                 Op::SqlIdentifier { d, a } | Op::SqlDirection { d, a } => {
@@ -1310,9 +1322,31 @@ impl<'c> Vm<'c> {
             Constant::Decimal(bits) => Value::Decimal(Dec::from_bits(*bits)),
             Constant::Str(s) => Value::str(s.clone()),
             Constant::Type(ty) => Value::Type(Rc::new(ty.clone())),
+            Constant::Fill { .. } => {
+                // Only `SqlFill` names one, and it reads the constant
+                // itself: nothing loads one into a register.
+                debug_assert!(false, "a fill constant read as a value");
+                Value::Null
+            }
         };
         self.constants[index] = Some(value.clone());
         value
+    }
+
+    /// The type a `SqlBind` names.
+    fn constant_type(&self, index: usize) -> TypeDesc {
+        match &self.code.constants[index] {
+            Constant::Type(ty) => ty.clone(),
+            _ => TypeDesc::Null,
+        }
+    }
+
+    /// The placeholder name and type a `SqlFill` names.
+    fn constant_fill(&self, index: usize) -> (String, TypeDesc) {
+        match &self.code.constants[index] {
+            Constant::Fill { name, ty } => (name.clone(), ty.clone()),
+            _ => (String::new(), TypeDesc::Null),
+        }
     }
 
     /// A top-level constant: its value, or `None` when it has to be
@@ -1476,14 +1510,24 @@ fn sql_add(target: &mut Value, text: &str, placeholder: bool) {
 }
 
 #[inline(never)]
-fn sql_add_value(target: &mut Value, part: Value, fragment: bool) {
-    let Value::Sql(query) = target else {
-        return;
-    };
-    let mut query = heap::edit(query);
-    match part {
-        Value::Sql(other) if fragment => query.append(&other),
-        value => query.pieces.push(SqlPiece::Bind(value)),
+fn sql_bind(target: &mut Value, value: Value, ty: TypeDesc) {
+    if let Value::Sql(query) = target {
+        heap::edit(query).pieces.push(SqlPiece::Bind(value, ty));
+    }
+}
+
+/// Another query spliced in: its text, values and placeholders.
+#[inline(never)]
+fn sql_append(target: &mut Value, part: Value) {
+    if let (Value::Sql(query), Value::Sql(other)) = (&mut *target, &part) {
+        heap::edit(query).append(other);
+    }
+}
+
+#[inline(never)]
+fn sql_fill(target: &mut Value, name: &str, value: &Value, ty: &TypeDesc) {
+    if let Value::Sql(query) = target {
+        heap::edit(query).fill(name, value, ty);
     }
 }
 
@@ -1517,10 +1561,6 @@ fn template_fill(
     markup: bool,
 ) -> Vec<(SlotId, String)> {
     let mut blocked = Vec::new();
-    if let Value::Sql(query) = target {
-        heap::edit(query).fill(name, value);
-        return blocked;
-    }
     if let Value::Template(template) = target {
         heap::edit(template).fill(name, |slot, out| {
             if markup || slot == SlotId::NONE {

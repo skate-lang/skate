@@ -113,6 +113,35 @@ pub(crate) fn iso(micros: i64) -> Result<String, Trap> {
     Ok(instant.to_string())
 }
 
+/// The microseconds of a `Timestamp` in SQLite's own form,
+/// `'YYYY-MM-DD HH:MM:SS'` with **six fractional digits or none**.
+///
+/// **Deliberately not [`iso`], and the two must stay apart.** In a
+/// column the stored bytes are also the sort key and the column is
+/// shared with other writers, so the conservative form is the store's
+/// own convention, not the strictest standard: with both spellings
+/// present `'2026-10-29T14:03:00Z' > '2026-10-29 14:03:00'` is true for
+/// the same instant, and `ORDER BY` puts 15:03 after 16:03. The
+/// fraction is all six digits or absent for the same reason --
+/// `'…00.5' = '…00.500000'` is **0** in SQLite, so trimming zeros
+/// breaks equality between two writers of the same instant. `toIso`
+/// trims, because there the bytes are nobody's sort key.
+pub(crate) fn sqlite(micros: i64) -> Result<String, Trap> {
+    let instant = Instant::from_microsecond(micros).map_err(|error| {
+        Trap::new(
+            TrapKind::IntegerOverflow,
+            format!("a `Timestamp` outside the range jiff can write: {error}"),
+        )
+    })?;
+    let seconds = instant.strftime("%Y-%m-%d %H:%M:%S").to_string();
+    // Rounded toward the past, as `toSeconds` is, so the fraction of an
+    // instant before the epoch is the part after the second it is in.
+    match micros.rem_euclid(1_000_000) {
+        0 => Ok(seconds),
+        fraction => Ok(format!("{seconds}.{fraction:06}")),
+    }
+}
+
 fn to_iso(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     Ok(Value::str(iso(micros(vm, args))?))
 }

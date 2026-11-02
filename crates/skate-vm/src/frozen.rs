@@ -46,7 +46,7 @@ pub enum FrozenValue {
 #[derive(Debug, Clone)]
 pub enum FrozenSqlPiece {
     Text(String),
-    Bind(FrozenValue),
+    Bind(FrozenValue, TypeDesc),
     Placeholder(String),
     Invalid(String),
 }
@@ -93,8 +93,8 @@ impl FrozenValue {
                     .map(|piece| {
                         Ok(match piece {
                             SqlPiece::Text(text) => FrozenSqlPiece::Text(text.clone()),
-                            SqlPiece::Bind(value) => {
-                                FrozenSqlPiece::Bind(FrozenValue::freeze(value)?)
+                            SqlPiece::Bind(value, ty) => {
+                                FrozenSqlPiece::Bind(FrozenValue::freeze(value)?, ty.clone())
                             }
                             SqlPiece::Placeholder(name) => {
                                 FrozenSqlPiece::Placeholder(name.clone())
@@ -157,7 +157,7 @@ impl FrozenValue {
                     .iter()
                     .map(|piece| match piece {
                         FrozenSqlPiece::Text(text) => SqlPiece::Text(text.clone()),
-                        FrozenSqlPiece::Bind(value) => SqlPiece::Bind(value.thaw()),
+                        FrozenSqlPiece::Bind(value, ty) => SqlPiece::Bind(value.thaw(), ty.clone()),
                         FrozenSqlPiece::Placeholder(name) => SqlPiece::Placeholder(name.clone()),
                         FrozenSqlPiece::Invalid(message) => SqlPiece::Invalid(message.clone()),
                     })

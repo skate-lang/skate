@@ -239,25 +239,71 @@ fn connected(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     Ok(Value::Bool(open))
 }
 
+/// Which database a query is bound for. One driver ships and the
+/// dispatch is here anyway: a form assumed in one place is a form
+/// nobody finds again, and the next driver would have to unpick every
+/// one of them.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Dialect {
+    Sqlite,
+}
+
+/// A configured database's dialect. `configure` refuses every scheme
+/// but `sqlite:`, so there is one answer today; it is a function of the
+/// *connection* because that is the rule the next driver must not have
+/// to discover -- a query carries values, never a form.
+fn dialect(resource: &Resource) -> Dialect {
+    debug_assert!(resource.settings.starts_with("sqlite:"));
+    Dialect::Sqlite
+}
+
 /// The query's text and bound values, or a failed `QueryError`.
-fn statement(vm: &Vm<'_>, query: &Value) -> Result<(String, Vec<SqlValue>), Value> {
+fn statement(
+    vm: &Vm<'_>,
+    query: &Value,
+    dialect: Dialect,
+) -> Result<(String, Vec<SqlValue>), Value> {
     let Value::Sql(query) = query else {
         return Err(query_error(vm, "not a query", ""));
     };
     let (text, values) = Query::statement(query).map_err(|reason| query_error(vm, &reason, ""))?;
-    let values = values.iter().map(bind).collect();
+    let values = values
+        .iter()
+        .map(|(value, ty)| bind(dialect, value, ty))
+        .collect::<Result<_, Trap>>()
+        .map_err(|trap| query_error(vm, &trap.message, &text))?;
     Ok((text, values))
 }
 
-fn bind(value: &Value) -> SqlValue {
-    match value {
+/// A value as a parameter of this dialect. The type is here because the
+/// value can't say what it is: a `Timestamp` is an `s64` at runtime, so
+/// without it an instant and a count of seconds are the same parameter.
+fn bind(dialect: Dialect, value: &Value, ty: &TypeDesc) -> Result<SqlValue, Trap> {
+    // `Timestamp | null` is a union, and which member a value is can
+    // only be told from the value: the same rule the JSON codec uses.
+    let ty = crate::json::member_of(ty, value).unwrap_or(ty);
+    if let (TypeDesc::Timestamp, Value::Int(micros)) = (ty, value) {
+        // Never an offset and never an integer: eight libraries write
+        // the space form, and the two that write `T` each have a report
+        // of silently wrong results filed against that choice.
+        return match dialect {
+            Dialect::Sqlite => Ok(SqlValue::Text(crate::timestamp::sqlite(*micros)?)),
+        };
+    }
+    Ok(match value {
         Value::Null => SqlValue::Null,
         Value::Bool(b) => SqlValue::Integer(i64::from(*b)),
         Value::Int(i) => SqlValue::Integer(*i),
         Value::Float(f) => SqlValue::Real(*f),
         Value::Decimal(d) => SqlValue::Text(d.decimal().to_string()),
-        other => SqlValue::Text(other.as_str().to_string()),
-    }
+        Value::Str(text) => SqlValue::Text(text.to_string()),
+        // Nothing else is bindable (`bindable` in the checker decides,
+        // E0662), so a value here means a type was admitted without
+        // anyone deciding what a database should do with it. Writing it
+        // out as whatever text it renders as is how a `bytes` column
+        // would quietly get the debug form of a value.
+        _ => return Err(wrong("a value bound that no driver encodes")),
+    })
 }
 
 fn query_error(vm: &Vm<'_>, reason: &str, query: &str) -> Value {
@@ -286,7 +332,7 @@ fn sqlite_failure(vm: &Vm<'_>, error: rusqlite::Error, query: &str) -> Result<Va
 
 fn execute(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let resource = resource(vm, args)?;
-    let (text, values) = match statement(vm, vm.arg(args, 1)) {
+    let (text, values) = match statement(vm, vm.arg(args, 1), dialect(&resource)) {
         Ok(statement) => statement,
         Err(failure) => return Ok(failure),
     };
@@ -312,7 +358,7 @@ type Rows = (Vec<String>, Vec<Row>, String);
 /// database fails.
 fn rows(vm: &Vm<'_>, args: Args) -> Result<Result<Rows, Value>, Trap> {
     let resource = resource(vm, args)?;
-    let (text, values) = match statement(vm, vm.arg(args, 2)) {
+    let (text, values) = match statement(vm, vm.arg(args, 2), dialect(&resource)) {
         Ok(statement) => statement,
         Err(failure) => return Ok(Err(failure)),
     };

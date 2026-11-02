@@ -6,23 +6,23 @@ fn f141 byName (src/index.sk8) params=1 captures=0 frame=2
     ; r0=name
     0  SqlNew r1                            ; 9:42
     1  SqlText r1, "SELECT * FROM users WHERE name = "
-    2  SqlBind r1, r0
+    2  SqlBind r1, r0, type string
     3  Return r1
 
 fn f142 types (src/index.sk8) params=0 captures=0 frame=5
     0  SqlNew r0                            ; 12:29
     1  SqlText r0, "SELECT "
     2  LoadInt r1, 1                        ; 12:41
-    3  SqlBind r0, r1                       ; 12:29
+    3  SqlBind r0, r1, type integer         ; 12:29
     4  SqlText r0, ", "
     5  LoadConst r2, 2.50d                  ; 12:46
-    6  SqlBind r0, r2                       ; 12:29
+    6  SqlBind r0, r2, type decimal         ; 12:29
     7  SqlText r0, ", "
     8  LoadBool r3, true                    ; 12:54
-    9  SqlBind r0, r3                       ; 12:29
+    9  SqlBind r0, r3, type boolean         ; 12:29
    10  SqlText r0, ", "
    11  LoadNull r4                          ; 12:62
-   12  SqlBind r0, r4                       ; 12:29
+   12  SqlBind r0, r4, type null            ; 12:29
    13  Return r0
 
 fn f143 sorted (src/index.sk8) params=2 captures=0 frame=3
@@ -38,11 +38,11 @@ fn f144 conditions (src/index.sk8) params=0 captures=0 frame=5
     0  SqlNew r1                            ; 23:37
     1  SqlText r1, "active = "
     2  LoadBool r3, true                    ; 23:51
-    3  SqlBind r1, r3                       ; 23:37
+    3  SqlBind r1, r3, type boolean         ; 23:37
     4  SqlNew r2                            ; 23:59
     5  SqlText r2, "role = "
     6  LoadConst r4, "admin"                ; 23:71
-    7  SqlBind r2, r4                       ; 23:59
+    7  SqlBind r2, r4, type string          ; 23:59
     8  MakeArray r0, r1, 2                  ; 23:36
     9  Return r0
 
@@ -80,10 +80,10 @@ fn f147 main (src/index.sk8) params=0 captures=0 frame=20
     7  Call r13, f146 recent                ; 44:13
     8  Move r12, r13
     9  GetField r14, r0, .limit, #0         ; 44:27
-   10  TemplateFill r12, "limit", r14
+   10  SqlFill r12, $limit: integer, r14
    11  Move r10, r12
    12  GetField r15, r1, .since, #0         ; 44:49
-   13  TemplateFill r10, "since", r15
+   13  SqlFill r10, $since: string, r15
    14  Move r4, r10
    15  LoadConst r16, "na\"me"              ; 42:24
    16  LoadConst r17, "DESC"                ; 42:33

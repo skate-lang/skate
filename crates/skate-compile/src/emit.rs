@@ -737,8 +737,20 @@ impl Emitter<'_, '_> {
             ExprKind::Render(template, values) => {
                 let t = self.temp();
                 self.expr_into(template, t);
+                let query = matches!(self.c.types.kind(expr.ty), TypeKind::Sql(_));
                 for filling in values {
                     let v = self.operand(&filling.value);
+                    // A query's placeholder takes a value, not text, so
+                    // what fills it is bound and carries its type.
+                    if query {
+                        let ty = self.c.type_desc(filling.value.ty, self.substitution);
+                        let k = self.constant(Constant::Fill {
+                            name: filling.name.clone(),
+                            ty,
+                        });
+                        self.push(Op::SqlFill { t, k, v });
+                        continue;
+                    }
                     let k = self.constant(Constant::Str(filling.name.clone()));
                     if filling.markup {
                         self.push(Op::TemplateFillMarkup { t, k, v });
@@ -772,13 +784,17 @@ impl Emitter<'_, '_> {
                             let k = self.constant(Constant::Str(name.clone()));
                             self.push(Op::SqlSlot { d, k });
                         }
-                        SqlPart::Bind(value)
-                        | SqlPart::Fragment(value)
+                        SqlPart::Bind(value) => {
+                            let a = self.operand(value);
+                            let ty = self.c.constant_type(value.ty, self.substitution);
+                            let t = self.constant(ty);
+                            self.push(Op::SqlBind { d, a, t });
+                        }
+                        SqlPart::Fragment(value)
                         | SqlPart::Identifier(value)
                         | SqlPart::Direction(value) => {
                             let a = self.operand(value);
                             self.push(match part {
-                                SqlPart::Bind(_) => Op::SqlBind { d, a },
                                 SqlPart::Fragment(_) => Op::SqlAppend { d, a },
                                 SqlPart::Identifier(_) => Op::SqlIdentifier { d, a },
                                 _ => Op::SqlDirection { d, a },

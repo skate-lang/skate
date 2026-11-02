@@ -182,6 +182,7 @@ fn constant_text(code: &Code, constant: &Constant) -> String {
         Constant::Decimal(value) => format!("{value}d"),
         Constant::Str(text) => format!("{text:?}"),
         Constant::Type(ty) => format!("type {}", type_text(code, ty)),
+        Constant::Fill { name, ty } => format!("${name}: {}", type_text(code, ty)),
     }
 }
 

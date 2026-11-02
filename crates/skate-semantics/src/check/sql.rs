@@ -14,6 +14,19 @@ use crate::sql::{Item, Place, Segment, SqlError, tokenize};
 use crate::types::IntKind;
 use skate_diagnostics::{Applicability, Diagnostic, Edit};
 
+/// How a bound value is encoded. A driver has an arm per variant, and
+/// nothing else decides it: a query is dialect-free however it is built,
+/// so the form is chosen where the connection is, not where the query
+/// is written.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum Binding {
+    /// The value as it is: text, a number, a `decimal`, a `boolean` or
+    /// `null`.
+    AsItIs,
+    /// An instant, written in the form the database stores.
+    Instant,
+}
+
 impl Checker<'_> {
     /// Whether a template's label is `@skate.sql`'s `sql`.
     pub(super) fn is_sql_label(&self, label: &SyntaxNode) -> bool {
@@ -111,7 +124,7 @@ impl Checker<'_> {
         }
         let shown = self.sig.types.display(value.ty);
         match place {
-            Place::Value if self.bindable(value.ty) => Some(SqlPart::Bind(value)),
+            Place::Value if self.bindable(value.ty).is_some() => Some(SqlPart::Bind(value)),
             Place::Value => {
                 let hint = self.unbindable_hint(value.ty);
                 self.analysis.diagnostics.push(errors::not_bindable(
@@ -156,39 +169,68 @@ impl Checker<'_> {
 
     /// What a placeholder takes: any value SQL binds. (A union no program
     /// can write: built-in types of different kinds.)
+    ///
+    /// Every member must be [`Checker::bindable`], which a test in this
+    /// file checks: the two lists are what a placeholder *accepts* and
+    /// what a hole *can bind*, and a type added to one and not the other
+    /// would be accepted by `render` and then refused -- or worse, bound
+    /// by a driver that was never told how.
     fn bindable_values(&mut self) -> TypeId {
         let types = &mut self.sig.types;
         let integer = types.intern(TypeKind::Int(IntKind::S64));
         let float = types.intern(TypeKind::Float(crate::types::FloatKind::F64));
+        let instant = types
+            .timestamp_decl
+            .map(|decl| types.intern(TypeKind::Named(decl, Vec::new())));
         let members = [
-            types.string,
-            integer,
-            float,
-            types.decimal,
-            types.boolean,
-            types.null,
+            Some(types.string),
+            Some(integer),
+            Some(float),
+            Some(types.decimal),
+            Some(types.boolean),
+            Some(types.null),
+            instant,
         ];
-        types.union(members)
+        let members: Vec<TypeId> = members.into_iter().flatten().collect();
+        debug_assert!(
+            members
+                .iter()
+                .all(|&member| self.bindable(member).is_some()),
+            "a placeholder accepts a type that no hole can bind"
+        );
+        self.sig.types.union(members)
     }
 
-    /// Whether a value of this type can be bound: text, numbers that fit
-    /// a 64-bit integer or a float, `decimal`, `boolean`, `null`, and
-    /// unions of those.
-    fn bindable(&self, ty: TypeId) -> bool {
+    /// How a value of this type is bound, or `None` if it can't be.
+    ///
+    /// The answer is *how* rather than *whether* so that a type cannot
+    /// be admitted here without someone deciding what the driver does
+    /// with it: each variant of [`Binding`] is an arm of every driver's
+    /// `bind`, and the type the compiler sends with the value is what
+    /// lets the driver tell them apart at runtime.
+    fn bindable(&self, ty: TypeId) -> Option<Binding> {
         let types = &self.sig.types;
-        types
-            .members(ty)
-            .iter()
-            .all(|&member| match types.kind(member) {
-                TypeKind::Text(params) => *params == types.empty_record,
-                TypeKind::Int(kind) => !matches!(kind, IntKind::U64),
+        let mut how = Binding::AsItIs;
+        for &member in types.members(ty).iter() {
+            match types.kind(member) {
+                TypeKind::Text(params) if *params == types.empty_record => {}
+                TypeKind::Int(kind) if !matches!(kind, IntKind::U64) => {}
                 TypeKind::Literal(_)
                 | TypeKind::Float(_)
                 | TypeKind::Decimal
                 | TypeKind::Bool
-                | TypeKind::Null => true,
-                _ => false,
-            })
+                | TypeKind::Null => {}
+                // An instant: what it holds is hidden, and a count of
+                // microseconds is not what a database stores, so the
+                // driver writes it in the form its own date functions
+                // read. See `Timestamp` in `@skate.timestamp`.
+                TypeKind::Named(decl, _) if Some(*decl) == types.timestamp_decl => {
+                    how = Binding::Instant;
+                }
+                _ => return None,
+            }
+        }
+        Some(how)
     }
 
     fn unbindable_hint(&self, ty: TypeId) -> String {

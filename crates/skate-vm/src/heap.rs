@@ -191,14 +191,17 @@ impl Footprint for Query {
                     SqlPiece::Text(text)
                     | SqlPiece::Placeholder(text)
                     | SqlPiece::Invalid(text) => text.capacity(),
-                    SqlPiece::Bind(_) => 0,
+                    // The type a bound value carries is the compiler's
+                    // own data, not the request's: bounded by the
+                    // program, so it isn't counted against the run.
+                    SqlPiece::Bind(..) => 0,
                 })
                 .sum::<usize>()
     }
 
     fn take_children(&mut self, out: &mut Vec<Value>) {
         for piece in &mut self.pieces {
-            if let SqlPiece::Bind(value) = piece {
+            if let SqlPiece::Bind(value, _) = piece {
                 defer(std::mem::take(value), out);
             }
         }

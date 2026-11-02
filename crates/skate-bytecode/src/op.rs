@@ -380,8 +380,10 @@ define_ops! {
     SqlNew { d: Reg }
     /// Adds the constant SQL text `k`.
     SqlText { d: Reg, k: Konst }
-    /// Binds the value in `a` as a parameter.
-    SqlBind { d: Reg, a: Reg }
+    /// Binds the value in `a` as a parameter of the type `t` says it
+    /// is: the driver needs the type to encode it, and an opaque
+    /// value's representation doesn't say what it is.
+    SqlBind { d: Reg, a: Reg, t: Konst }
     /// Adds the query in `a`: its text, values and placeholders.
     SqlAppend { d: Reg, a: Reg }
     /// Adds the `string` in `a` as a quoted identifier (`"` doubled).
@@ -391,6 +393,11 @@ define_ops! {
     SqlDirection { d: Reg, a: Reg }
     /// Adds a placeholder named by the constant `k`.
     SqlSlot { d: Reg, k: Konst }
+    /// Binds the value in `v` to the placeholders of the query in `t`
+    /// that `k` names, as the type `k` also carries. `TemplateFill`
+    /// does this for a text or HTML template, where a placeholder takes
+    /// text and no type is needed.
+    SqlFill { t: Reg, k: Konst, v: Reg }
 
     // ---- results and panics ----
     MakeOk { d: Reg, a: Reg }

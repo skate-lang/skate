@@ -112,8 +112,12 @@ pub struct Query {
 pub enum SqlPiece {
     /// SQL text, from the program's source (or a quoted identifier).
     Text(String),
-    /// A value bound as a parameter (`null` binds `NULL`).
-    Bind(Value),
+    /// A value bound as a parameter (`null` binds `NULL`), with what
+    /// the compiler says it is. The type is here because the value
+    /// can't say: a `Timestamp` is an `s64` at runtime, and only the
+    /// driver -- which alone knows its dialect -- can turn one into a
+    /// parameter. A query stays dialect-free however it is built.
+    Bind(Value, TypeDesc),
     /// A placeholder, bound when the query runs.
     Placeholder(String),
     /// Something that can't be SQL, such as a sort direction other than
@@ -143,26 +147,26 @@ impl Query {
         }
     }
 
-    /// Binds `value` to the placeholders named `name`.
-    pub fn fill(&mut self, name: &str, value: &Value) {
+    /// Binds `value`, of type `ty`, to the placeholders named `name`.
+    pub fn fill(&mut self, name: &str, value: &Value, ty: &TypeDesc) {
         for piece in &mut self.pieces {
             if matches!(piece, SqlPiece::Placeholder(n) if n == name) {
-                *piece = SqlPiece::Bind(value.clone());
+                *piece = SqlPiece::Bind(value.clone(), ty.clone());
             }
         }
     }
 
     /// The SQL text, with `?` for each bound value, and the values in
-    /// order; or why the query can't run.
-    pub fn statement(&self) -> Result<(String, Vec<Value>), String> {
+    /// order with what each one is; or why the query can't run.
+    pub fn statement(&self) -> Result<(String, Vec<(Value, TypeDesc)>), String> {
         let mut text = String::new();
         let mut values = Vec::new();
         for piece in &self.pieces {
             match piece {
                 SqlPiece::Text(part) => text.push_str(part),
-                SqlPiece::Bind(value) => {
+                SqlPiece::Bind(value, ty) => {
                     text.push('?');
-                    values.push(value.clone());
+                    values.push((value.clone(), ty.clone()));
                 }
                 SqlPiece::Placeholder(name) => {
                     return Err(format!("the placeholder `{{${name}}}` has no value"));
@@ -185,7 +189,12 @@ impl PartialEq for Query {
                     (SqlPiece::Text(a), SqlPiece::Text(b))
                     | (SqlPiece::Placeholder(a), SqlPiece::Placeholder(b))
                     | (SqlPiece::Invalid(a), SqlPiece::Invalid(b)) => a == b,
-                    (SqlPiece::Bind(a), SqlPiece::Bind(b)) => equal(a, b),
+                    // Two queries binding the same value as different
+                    // types bind differently, so the type is part of
+                    // what a query is.
+                    (SqlPiece::Bind(a, a_ty), SqlPiece::Bind(b, b_ty)) => {
+                        a_ty == b_ty && equal(a, b)
+                    }
                     _ => false,
                 })
     }
@@ -479,7 +488,10 @@ fn hash_value<H: Hasher>(value: &Value, state: &mut H) {
                     SqlPiece::Text(text)
                     | SqlPiece::Placeholder(text)
                     | SqlPiece::Invalid(text) => text.hash(state),
-                    SqlPiece::Bind(value) => hash_value(value, state),
+                    SqlPiece::Bind(value, ty) => {
+                        ty.hash(state);
+                        hash_value(value, state);
+                    }
                 }
             }
         }
@@ -738,19 +750,25 @@ mod tests {
     fn a_query_becomes_text_with_parameters() {
         let mut query = Query::default();
         query.push_text("SELECT * FROM users WHERE name = ");
-        query.pieces.push(SqlPiece::Bind(Value::str("x' OR 1=1")));
+        query
+            .pieces
+            .push(SqlPiece::Bind(Value::str("x' OR 1=1"), TypeDesc::String));
         query.push_text(" AND id > ");
         query.pieces.push(SqlPiece::Placeholder("since".into()));
         assert_eq!(
             query.statement().unwrap_err(),
             "the placeholder `{$since}` has no value"
         );
-        query.fill("since", &Value::Int(7));
+        query.fill("since", &Value::Int(7), &TypeDesc::Timestamp);
         let (text, values) = query.statement().unwrap();
         assert_eq!(text, "SELECT * FROM users WHERE name = ? AND id > ?");
         assert_eq!(values.len(), 2);
-        assert_eq!(values[0].as_str(), "x' OR 1=1");
-        assert_eq!(values[1].as_int(), 7);
+        assert_eq!(values[0].0.as_str(), "x' OR 1=1");
+        assert_eq!(values[0].1, TypeDesc::String);
+        // Each bound value keeps what it is, so a driver can encode it:
+        // filling a placeholder is the second place a bind is made.
+        assert_eq!(values[1].0.as_int(), 7);
+        assert_eq!(values[1].1, TypeDesc::Timestamp);
         query
             .pieces
             .push(SqlPiece::Invalid("not a direction".into()));

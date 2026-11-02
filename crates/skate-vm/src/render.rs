@@ -140,7 +140,7 @@ fn write(code: &Code, value: &Value, out: &mut String) {
             for piece in &query.pieces {
                 match piece {
                     crate::value::SqlPiece::Text(text) => out.push_str(text),
-                    crate::value::SqlPiece::Bind(value) => {
+                    crate::value::SqlPiece::Bind(value, _) => {
                         out.push('{');
                         write(code, value, out);
                         out.push('}');

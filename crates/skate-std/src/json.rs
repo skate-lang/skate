@@ -768,7 +768,10 @@ pub fn encode(
 
 /// Which member of a union a value is, for the one thing a descriptor
 /// knows and a value doesn't: that an integer is a `Timestamp`. A
-/// descriptor that isn't a union stands for itself.
+/// descriptor that isn't a union stands for itself. The SQL driver
+/// resolves a bound value's type the same way -- one rule, so a
+/// `Timestamp | null` field can't be written one way in JSON and
+/// another in a query.
 ///
 /// The members are tried in the order they were written, and the test is
 /// the runtime shape, which is all there is to go on: nothing here can
@@ -779,7 +782,7 @@ pub fn encode(
 /// resolves to whichever was written first. That is a known defect, and
 /// not this function's to fix: the same union takes the wrong arm in
 /// `match`, which has no type to read at all.
-fn member_of<'t>(ty: &'t TypeDesc, value: &Value) -> Option<&'t TypeDesc> {
+pub(crate) fn member_of<'t>(ty: &'t TypeDesc, value: &Value) -> Option<&'t TypeDesc> {
     match ty {
         TypeDesc::Union(members) => members.iter().find(|member| shaped_like(member, value)),
         _ => Some(ty),
