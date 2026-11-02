@@ -204,7 +204,7 @@ module.exports = grammar({
       seq('{', commaSep(choice($.shorthand_property_pattern, $.rest_pattern)), '}'),
 
     shorthand_property_pattern: ($) =>
-      seq(alias($._property_name, $.property_identifier), optional($.rename)),
+      seq($._property_name, optional($.rename)),
 
     array_pattern: ($) => seq('[', commaSep(choice($._pattern, $.rest_pattern)), ']'),
 
@@ -257,7 +257,7 @@ module.exports = grammar({
 
     field_declaration: ($) =>
       seq(
-        field('name', choice(alias($._property_name, $.property_identifier), $.hook_name)),
+        field('name', choice($._property_name, $.hook_name)),
         optional($.type_annotation),
       ),
 
@@ -370,7 +370,7 @@ module.exports = grammar({
         seq(
           field('object', $._expression),
           choice('.', '?.'),
-          field('property', alias($._property_name, $.property_identifier)),
+          field('property', $._property_name),
         ),
       ),
 
@@ -426,12 +426,12 @@ module.exports = grammar({
 
     pair: ($) =>
       seq(
-        field('key', choice(alias($._property_name, $.property_identifier), $.string)),
+        field('key', choice($._property_name, $.string)),
         ':',
         field('value', $._expression),
       ),
 
-    shorthand_property: ($) => alias($._property_name, $.property_identifier),
+    shorthand_property: ($) => $._property_name,
 
     array: ($) => seq('[', commaSep(choice($._expression, $.spread_element)), ']'),
 
@@ -443,9 +443,16 @@ module.exports = grammar({
     continue_expression: (_) => 'continue',
 
     // Field and member names may be keywords: `routes.match`, `{ class: … }`.
+    // Each alternative is aliased here, so `property_identifier` is
+    // always a **leaf** -- the shape tree-sitter-javascript and
+    // TypeScript produce, and the one every editor's queries are
+    // written against. It used to be aliased at each call site instead,
+    // which left it wrapping an `identifier` in five positions and a
+    // leaf in `associated_name`, so a query author couldn't tell which
+    // they faced and `highlights.scm` wrote three patterns twice.
     _property_name: ($) =>
       choice(
-        $.identifier,
+        alias($.identifier, $.property_identifier),
         alias(
           choice(
             'match', 'type', 'is', 'in', 'as', 'if', 'else', 'for', 'while', 'return', 'fail',
@@ -453,7 +460,7 @@ module.exports = grammar({
             'true', 'false', 'null', 'class', 'new', 'public', 'private', 'protected', 'final',
             'async', 'await', 'typeof', 'where', 'discard', 'elseif', 'elif',
           ),
-          $.identifier,
+          $.property_identifier,
         ),
       ),
 

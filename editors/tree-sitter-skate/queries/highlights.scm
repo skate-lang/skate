@@ -44,27 +44,18 @@
 ; A `property_identifier` and an `import_path` are both built from plain
 ; identifiers, so the catch-all above would colour their insides as
 ; variables and win on the inner node. These put them back.
-;
-; A `property_identifier` wraps an `identifier` in some positions and is
-; a leaf in others, which is why the patterns below that narrow one are
-; written twice, once for each shape. One grammar for both would let
-; them be written once.
-(property_identifier (identifier) @property)
 (import_path (identifier) @module)
 (binding_declaration pattern: (identifier) @variable)
 (binding_declaration pattern: (identifier) @function value: (lambda_expression))
 (parameter (identifier) @variable.parameter)
 (field_declaration name: (property_identifier) @property)
 (associated_name (property_identifier) @function)
-(associated_name (property_identifier (identifier) @function))
 (import_path namespace: (hook_name) @module)
 
 ; Calls
 (call_expression function: (identifier) @function.call)
 (call_expression
   function: (member_expression property: (property_identifier) @function.method.call))
-(call_expression
-  function: (member_expression property: (property_identifier (identifier) @function.method.call)))
 ((identifier) @function.builtin
   (#any-of? @function.builtin "panic" "ok" "failure"))
 
