@@ -70,6 +70,18 @@ struct Operation {
     /// oracle: `{ty}` and `{expr}` again. Empty when the operation
     /// can't be reached generically.
     through_generic: &'static str,
+    /// The metamorphic oracle (O3): the answer this operation must give
+    /// **for every kind of value**, because it follows from a property
+    /// rather than from what the value is. `main` returns a `string`
+    /// here, so this is its text. Empty where the answer depends on the
+    /// value and so has to be written by hand somewhere else.
+    ///
+    /// This is what catches a *wrong answer* rather than a crash. The
+    /// other oracles ask whether a cell ran; two of the defects behind
+    /// this sweep ran perfectly and answered wrongly.
+    property: &'static str,
+    /// The property in words, for the failure message.
+    says: &'static str,
 }
 
 const VALUES: &[Value] = &[
@@ -141,9 +153,9 @@ const VALUES: &[Value] = &[
     },
     Value {
         kind: "Record",
-        decls: "constant aRecord: { id: integer } = { id: 1 };\n",
+        decls: "",
         ty: "{ id: integer }",
-        expr: "aRecord",
+        expr: "{ id: 1 }",
     },
     // `Named` covers three cases the checker treats differently, and the
     // differences are where its defects have been: a plain record, a
@@ -173,17 +185,36 @@ const VALUES: &[Value] = &[
         ty: "WithFunction",
         expr: "WithFunction({ run: (x: integer): integer => x })",
     },
+    // The reason the round trip is worth having: an instant is written
+    // one way to JSON (RFC 3339) and another to SQLite (a space, six
+    // digits or none), by two formatters that have to stay in step with
+    // one reader. `Hidden` above is the opaque type with no codec;
+    // this is the opaque type with one.
+    //
+    // **The microseconds are the witness and they are chosen, not
+    // arbitrary.** `…_123_456` is not a whole millisecond, so a codec
+    // that drops to millisecond precision changes it. The obvious
+    // `…_500_000` was tried first and proved nothing: half a second
+    // survives millisecond rounding exactly, so the property held while
+    // the precision was gone. A property is only as strong as the value
+    // it is given.
+    Value {
+        kind: "Named",
+        decls: "import @skate.timestamp [Timestamp];\n",
+        ty: "Timestamp",
+        expr: "Timestamp.fromMicroseconds(1_767_268_800_123_456)",
+    },
     Value {
         kind: "Union",
-        decls: "constant aUnion: integer | string = 1;\n",
+        decls: "",
         ty: "integer | string",
-        expr: "aUnion",
+        expr: "1",
     },
     Value {
         kind: "Function",
-        decls: "constant aFunction = (x: integer): integer => x;\n",
+        decls: "",
         ty: "(x: integer) => integer",
-        expr: "aFunction",
+        expr: "(x: integer): integer => x",
     },
     Value {
         kind: "Map",
@@ -223,42 +254,82 @@ const OPERATIONS: &[Operation] = &[
         name: "encode",
         body: "import @skate.json [Json];\n\nconstant used = (value: {ty}): string => Json.encode(value);\n\nexport constant main = (): string => used({expr});\n",
         through_generic: "import @skate.json [Json];\n\nconstant generic = (value: $Any): string => Json.encode(value);\n\nconstant used = (value: {ty}): string => generic(value);\n\nexport constant main = (): string => used({expr});\n",
+        property: "",
+        says: "",
     },
     Operation {
         predicate: "not_data",
         name: "decode",
         body: "import @skate.json [Json];\n\nconstant used = (): string => `{Json.decode({name}, '1').isFailure}`;\n\nexport constant main = (): string => used();\n",
         through_generic: "",
+        property: "",
+        says: "",
+    },
+    // `decode(encode(x)) == x`, the property that catches a codec
+    // drifting from its own reader. Nothing here says what the JSON of
+    // any value looks like -- only that reading it back gives the value
+    // again -- so it costs no hand-written form to maintain and can't
+    // be satisfied by blessing whatever came out.
+    Operation {
+        predicate: "not_data",
+        name: "round_trip",
+        body: "import @skate.json [Json];\n\nconstant used = (value: {ty}): string => `{Json.decode({name}, Json.encode(value)) == ok(value)}`;\n\nexport constant main = (): string => used({expr});\n",
+        through_generic: "",
+        property: "true",
+        says: "a value survives being written out and read back",
     },
     Operation {
         predicate: "incomparable_value",
         name: "equality",
         body: "constant used = (value: {ty}): string => `{value == value}`;\n\nexport constant main = (): string => used({expr});\n",
         through_generic: "constant generic = (a: $Any, b: $Any): string => `{a == b}`;\n\nconstant used = (value: {ty}): string => generic(value, value);\n\nexport constant main = (): string => used({expr});\n",
+        property: "true",
+        says: "a value equals itself",
+    },
+    // Built twice rather than compared with itself, which is the whole
+    // point: `value == value` takes the pointer fast path and answers
+    // `true` however equality is implemented, so it cannot see equality
+    // done by identity. The reference-identity defect this sweep was
+    // built for escaped exactly that way.
+    Operation {
+        predicate: "incomparable_value",
+        name: "equality_of_twins",
+        body: "constant used = (a: {ty}, b: {ty}): string => `{a == b}`;\n\nexport constant main = (): string => used({expr}, {expr});\n",
+        through_generic: "constant generic = (a: $Any, b: $Any): string => `{a == b}`;\n\nconstant used = (a: {ty}, b: {ty}): string => generic(a, b);\n\nexport constant main = (): string => used({expr}, {expr});\n",
+        property: "true",
+        says: "two values built the same way are equal, since equality is structural",
     },
     Operation {
         predicate: "incomparable_value",
         name: "search",
         body: "constant used = (value: {ty}): string => `{[value].has(value)}`;\n\nexport constant main = (): string => used({expr});\n",
         through_generic: "constant generic = (items: $Any[], item: $Any): string => `{items.has(item)}`;\n\nconstant used = (value: {ty}): string => generic([value], value);\n\nexport constant main = (): string => used({expr});\n",
+        property: "true",
+        says: "an array containing a value finds it",
     },
     Operation {
         predicate: "unorderable_part",
         name: "sort",
         body: "constant used = (value: {ty}): string => {\n    mutable items = [value, value];\n    items.sort();\n    return `{items.length}`;\n};\n\nexport constant main = (): string => used({expr});\n",
         through_generic: "constant generic = (items: $Any[]): string => {\n    mutable copy = items;\n    copy.sort();\n    return `{copy.length}`;\n};\n\nconstant used = (value: {ty}): string => generic([value, value]);\n\nexport constant main = (): string => used({expr});\n",
+        property: "2",
+        says: "sorting keeps every item, so the length doesn't change",
     },
     Operation {
         predicate: "unorderable_part",
         name: "sort_with_null",
         body: "constant used = (value: {ty}): string => {\n    mutable items = [value, value];\n    items.sort(null);\n    return `{items.length}`;\n};\n\nexport constant main = (): string => used({expr});\n",
         through_generic: "",
+        property: "2",
+        says: "sorting keeps every item, so the length doesn't change",
     },
     Operation {
         predicate: "unorderable_part",
         name: "ordering",
         body: "constant used = (value: {ty}): string => `{value < value}`;\n\nexport constant main = (): string => used({expr});\n",
         through_generic: "constant generic = (a: $Any, b: $Any): string => `{a < b}`;\n\nconstant used = (value: {ty}): string => generic(value, value);\n\nexport constant main = (): string => used({expr});\n",
+        property: "false",
+        says: "nothing is less than itself",
     },
 ];
 
@@ -271,8 +342,9 @@ enum Outcome {
     Unparseable(String),
     /// `skate check` turned it down, with these codes. A pass.
     Refused(Vec<String>),
-    /// It ran. A pass.
-    Ran,
+    /// It ran, and this is what it answered. A pass unless the
+    /// operation has a property the answer breaks.
+    Ran(String),
     /// It checked clean and then failed to run. **The defect.**
     Trapped(String),
 }
@@ -383,9 +455,31 @@ fn outcome(directory: &Path, text: &str) -> Outcome {
         return Outcome::Refused(codes);
     }
     match skate_conformance::run_project(&config) {
-        Ok(_) => Outcome::Ran,
+        Ok(answer) => Outcome::Ran(answer.trim().to_string()),
         Err(trap) => Outcome::Trapped(trap),
     }
+}
+
+/// The metamorphic oracle (O3): where an operation has an answer that
+/// follows from a property rather than from the value, a run that
+/// answers otherwise is a defect -- and the one kind of defect the
+/// other oracles can't see, because the cell checked clean and ran.
+fn broke_property(operation: &Operation, what: &str, answer: &str, failures: &mut Vec<String>) {
+    if operation.property.is_empty() {
+        return;
+    }
+    // `main` returns a `string` in every template, and a `string`
+    // renders quoted.
+    let wanted = format!("'{}'", operation.property);
+    if answer == wanted {
+        return;
+    }
+    failures.push(format!(
+        "{what}: checked clean, ran, and answered {answer} where {wanted} is the only \
+         answer there is -- {}. A wrong answer is what this oracle is for: nothing \
+         crashed, so every other check here passes.",
+        operation.says
+    ));
 }
 
 #[test]
@@ -458,7 +552,7 @@ fn every_guarded_operation_meets_every_kind_of_type() {
                     "{what}: checked clean, then failed to run -- {trap}"
                 )),
                 Outcome::Refused(_) => refusals += 1,
-                Outcome::Ran => {}
+                Outcome::Ran(answer) => broke_property(operation, &what, answer, &mut failures),
             }
 
             // ---- the laundering oracle ----
@@ -475,6 +569,21 @@ fn every_guarded_operation_meets_every_kind_of_type() {
                 Outcome::Trapped(trap) => failures.push(format!(
                     "{what}, through a generic function: checked clean, then failed to run -- {trap}"
                 )),
+                Outcome::Ran(answer) => {
+                    broke_property(
+                        operation,
+                        &format!("{what}, through a generic function"),
+                        answer,
+                        &mut failures,
+                    );
+                    if direct.refused() {
+                        failures.push(format!(
+                            "{what}: refused directly and accepted through a generic function. \
+                             A generic path that launders a refusal is how `==` came to compare \
+                             closures by reference identity."
+                        ));
+                    }
+                }
                 _ => {
                     if direct.refused() && !generic.refused() {
                         failures.push(format!(
@@ -491,10 +600,11 @@ fn every_guarded_operation_meets_every_kind_of_type() {
 
     println!(
         "{cells} cells over {} operations x {} kinds of value; {refusals} refused, \
-         {} ran, 0 trapped",
+         {} ran, {} broke the invariant",
         OPERATIONS.len(),
         VALUES.len(),
-        cells - refusals - failures.len()
+        cells - refusals - failures.len(),
+        failures.len()
     );
     assert!(
         failures.is_empty(),

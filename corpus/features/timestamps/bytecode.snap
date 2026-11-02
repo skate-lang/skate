@@ -40,174 +40,182 @@ fn f144 fraction (src/index.sk8) params=0 captures=0 frame=3
     4  Move r0, r1
     5  Return r0
 
-fn f145 parsed (src/index.sk8) params=0 captures=0 frame=6
+fn f145 micros (src/index.sk8) params=0 captures=0 frame=3
+    0  LoadConst r2, 1700000000123456       ; 38:60
+    1  Call r2, f134 Timestamp.fromMicroseconds ; 38:33
+    2  Move r1, r2
+    3  Call r1, f139 toIso
+    4  Move r0, r1
+    5  Return r0
+
+fn f146 parsed (src/index.sk8) params=0 captures=0 frame=6
     ; r0=result
-    0  LoadConst r3, "2026-10-29T14:03:00+02:00" ; 35:51
-    1  Call r3, f135 Timestamp.parse        ; 35:35
+    0  LoadConst r3, "2026-10-29T14:03:00+02:00" ; 43:51
+    1  Call r3, f135 Timestamp.parse        ; 43:35
     2  Move r0, r3
     3  IsFailure r4, r0
     4  JumpIfFalse r4, -> 8
-    5  LoadConst r5, "parse"                ; 35:89
-    6  PanicWithCause r5, r0                ; 35:83
-    7  Jump -> 9                            ; 35:35
+    5  LoadConst r5, "parse"                ; 43:89
+    6  PanicWithCause r5, r0                ; 43:83
+    7  Jump -> 9                            ; 43:35
     8  UnwrapOk r2, r0
-    9  Call r2, f141 @toString              ; 35:33
+    9  Call r2, f141 @toString              ; 43:33
    10  Move r1, r2
    11  Return r1
 
-fn f146 refused (src/index.sk8) params=0 captures=0 frame=18
+fn f147 refused (src/index.sk8) params=0 captures=0 frame=18
     ; r0=matched r1=error
-    0  LoadConst r3, "2026-10-29T14:03:00"  ; 40:57
-    1  Call r3, f135 Timestamp.parse        ; 40:41
+    0  LoadConst r3, "2026-10-29T14:03:00"  ; 48:57
+    1  Call r3, f135 Timestamp.parse        ; 48:41
     2  Move r0, r3
-    3  IsFailure r5, r0                     ; 40:34
+    3  IsFailure r5, r0                     ; 48:34
     4  LoadBool r4, false
     5  JumpIfFalse r5, -> 8
     6  UnwrapFailure r6, r0
     7  IsTag r4, r6, InvalidTimestamp
     8  JumpIfFalse r4, -> 24
     9  UnwrapFailure r1, r0
-   10  LoadConst r9, "refused `"            ; 41:32
-   11  GetField r10, r1, .text, #0          ; 41:44
-   12  ConcatStr r8, r9, r10                ; 41:32
+   10  LoadConst r9, "refused `"            ; 49:32
+   11  GetField r10, r1, .text, #0          ; 49:44
+   12  ConcatStr r8, r9, r10                ; 49:32
    13  LoadConst r11, "`, which says offset: "
    14  ConcatStr r7, r8, r11
-   15  Move r16, r1                         ; 42:9
+   15  Move r16, r1                         ; 50:9
    16  Call r16, f37 message
    17  Move r14, r16
-   18  LoadConst r15, "offset"              ; 42:34
-   19  Call r14, f113 contains              ; 42:9
+   18  LoadConst r15, "offset"              ; 50:34
+   19  Call r14, f113 contains              ; 50:9
    20  Move r13, r14
    21  ToText r12, r13, s64
-   22  ConcatStr r2, r7, r12                ; 41:32
-   23  Jump -> 29                           ; 40:34
+   22  ConcatStr r2, r7, r12                ; 49:32
+   23  Jump -> 29                           ; 48:34
    24  LoadBool r17, true
    25  JumpIfFalse r17, -> 28
-   26  LoadConst r2, "accepted"             ; 44:13
-   27  Jump -> 29                           ; 40:34
+   26  LoadConst r2, "accepted"             ; 52:13
+   27  Jump -> 29                           ; 48:34
    28  Unreachable
    29  Return r2
 
-fn f147 ordered (src/index.sk8) params=0 captures=0 frame=17
+fn f148 ordered (src/index.sk8) params=0 captures=0 frame=17
     ; r0=earlier r1=later
-    0  LoadInt r2, 1762041600               ; 50:46
-    1  Call r2, f132 Timestamp.fromSeconds  ; 50:24
+    0  LoadInt r2, 1762041600               ; 58:46
+    1  Call r2, f132 Timestamp.fromSeconds  ; 58:24
     2  Move r0, r2
-    3  LoadConst r2, 1762041600000001       ; 51:49
-    4  Call r2, f134 Timestamp.fromMicroseconds ; 51:22
+    3  LoadConst r2, 1762041600000001       ; 59:49
+    4  Call r2, f134 Timestamp.fromMicroseconds ; 59:22
     5  Move r1, r2
-    6  Copy r7, r0                          ; 52:14
-    7  Copy r8, r1                          ; 52:24
-    8  Call r7, f140 @compare               ; 52:14
+    6  Copy r7, r0                          ; 60:14
+    7  Copy r8, r1                          ; 60:24
+    8  Call r7, f140 @compare               ; 60:14
     9  Move r6, r7
    10  LoadConst r9, "less"
    11  Eq r5, r6, r9
    12  ToText r4, r5, s64
-   13  LoadConst r10, "/"                   ; 52:12
+   13  LoadConst r10, "/"                   ; 60:12
    14  ConcatStr r3, r4, r10
-   15  Move r14, r1                         ; 52:32
-   16  Move r15, r0                         ; 52:40
-   17  Call r14, f140 @compare              ; 52:32
+   15  Move r14, r1                         ; 60:32
+   16  Move r15, r0                         ; 60:40
+   17  Call r14, f140 @compare              ; 60:32
    18  Move r13, r14
    19  LoadConst r16, "less"
    20  Eq r12, r13, r16
    21  ToText r11, r12, s64
-   22  ConcatStr r2, r3, r11                ; 52:12
+   22  ConcatStr r2, r3, r11                ; 60:12
    23  Return r2
 
-fn f148 clock (src/index.sk8) params=0 captures=0 frame=16
+fn f149 clock (src/index.sk8) params=0 captures=0 frame=16
     ; r0=now
-    0  Call r1, f131 Timestamp.now          ; 58:20
+    0  Call r1, f131 Timestamp.now          ; 66:20
     1  Move r0, r1
-    2  Copy r6, r0                          ; 59:14
-    3  LoadInt r8, 1762041600               ; 59:42
-    4  Call r8, f132 Timestamp.fromSeconds  ; 59:20
+    2  Copy r6, r0                          ; 67:14
+    3  LoadInt r8, 1762041600               ; 67:42
+    4  Call r8, f132 Timestamp.fromSeconds  ; 67:20
     5  Move r7, r8
-    6  Call r6, f140 @compare               ; 59:14
+    6  Call r6, f140 @compare               ; 67:14
     7  Move r5, r6
     8  LoadConst r9, "greater"
     9  Eq r4, r5, r9
    10  ToText r3, r4, s64
-   11  LoadConst r10, "/"                   ; 59:12
+   11  LoadConst r10, "/"                   ; 67:12
    12  ConcatStr r2, r3, r10
-   13  Move r15, r0                         ; 59:59
+   13  Move r15, r0                         ; 67:59
    14  Call r15, f139 toIso
    15  Move r13, r15
-   16  LoadConst r14, "Z"                   ; 59:80
-   17  Call r13, f115 endsWith              ; 59:59
+   16  LoadConst r14, "Z"                   ; 67:80
+   17  Call r13, f115 endsWith              ; 67:59
    18  Move r12, r13
    19  ToText r11, r12, s64
-   20  ConcatStr r1, r2, r11                ; 59:12
+   20  ConcatStr r1, r2, r11                ; 67:12
    21  Return r1
 
-fn f149 encoded (src/index.sk8) params=0 captures=0 frame=9
-    0  LoadConst r3, "launch"               ; 68:15
-    1  LoadInt r7, 1762041600               ; 69:35
-    2  Call r7, f132 Timestamp.fromSeconds  ; 69:13
+fn f150 encoded (src/index.sk8) params=0 captures=0 frame=9
+    0  LoadConst r3, "launch"               ; 76:15
+    1  LoadInt r7, 1762041600               ; 77:35
+    2  Call r7, f132 Timestamp.fromSeconds  ; 77:13
     3  Move r4, r7
-    4  LoadInt r8, 7                        ; 70:27
-    5  Call r8, f142 Ticket.of              ; 70:17
+    4  LoadInt r8, 7                        ; 78:27
+    5  Call r8, f142 Ticket.of              ; 78:17
     6  Move r5, r8
-    7  LoadNull r6                          ; 71:16
-    8  MakeRecord r1, Event, r3             ; 67:11
-    9  LoadConst r2, type Event             ; 66:34
+    7  LoadNull r6                          ; 79:16
+    8  MakeRecord r1, Event, r3             ; 75:11
+    9  LoadConst r2, type Event             ; 74:34
    10  Call r1, f67 Json.encode
    11  Move r0, r1
    12  Return r0
 
-fn f150 whether (src/index.sk8) params=1 captures=0 frame=7
+fn f151 whether (src/index.sk8) params=1 captures=0 frame=7
     ; r0=at r1=matched r2=t
-    0  Move r1, r0                          ; 79:61
-    1  IsNotNull r4, r1                     ; 79:54
+    0  Move r1, r0                          ; 87:61
+    1  IsNotNull r4, r1                     ; 87:54
     2  JumpIfFalse r4, -> 8
     3  Move r2, r1
-    4  Move r5, r2                          ; 80:21
+    4  Move r5, r2                          ; 88:21
     5  Call r5, f139 toIso
     6  Move r3, r5
-    7  Jump -> 13                           ; 79:54
+    7  Jump -> 13                           ; 87:54
     8  LoadBool r6, true
     9  JumpIfFalse r6, -> 12
-   10  LoadConst r3, "nothing"              ; 81:13
-   11  Jump -> 13                           ; 79:54
+   10  LoadConst r3, "nothing"              ; 89:13
+   11  Jump -> 13                           ; 87:54
    12  Unreachable
    13  Return r3
 
-fn f151 optional (src/index.sk8) params=0 captures=0 frame=15
+fn f152 optional (src/index.sk8) params=0 captures=0 frame=15
     ; r0=tested
-    0  LoadInt r7, 0                        ; 84:67
-    1  Call r7, f132 Timestamp.fromSeconds  ; 84:45
+    0  LoadInt r7, 0                        ; 92:67
+    1  Call r7, f132 Timestamp.fromSeconds  ; 92:45
     2  Move r6, r7
-    3  Call r6, f150 whether                ; 84:37
+    3  Call r6, f151 whether                ; 92:37
     4  Move r5, r6
-    5  LoadConst r8, "/"                    ; 84:35
+    5  LoadConst r8, "/"                    ; 92:35
     6  ConcatStr r4, r5, r8
-    7  LoadNull r10                         ; 84:81
-    8  Call r10, f150 whether               ; 84:73
+    7  LoadNull r10                         ; 92:81
+    8  Call r10, f151 whether               ; 92:73
     9  Move r9, r10
-   10  ConcatStr r3, r4, r9                 ; 84:35
+   10  ConcatStr r3, r4, r9                 ; 92:35
    11  LoadConst r11, "/"
    12  ConcatStr r2, r3, r11
-   13  LoadInt r14, 0                       ; 85:27
-   14  Call r14, f132 Timestamp.fromSeconds ; 85:5
+   13  LoadInt r14, 0                       ; 93:27
+   14  Call r14, f132 Timestamp.fromSeconds ; 93:5
    15  Move r0, r14
    16  LoadBool r13, true
    17  ToText r12, r13, s64
-   18  ConcatStr r1, r2, r12                ; 84:35
+   18  ConcatStr r1, r2, r12                ; 92:35
    19  Return r1
 
-fn f152 shownOptional (src/index.sk8) params=0 captures=0 frame=16
+fn f153 shownOptional (src/index.sk8) params=0 captures=0 frame=16
     ; r0=none r1=value
-    0  LoadNull r0                          ; 91:39
-    1  LoadConst r6, "["                    ; 92:12
-    2  LoadInt r9, 0                        ; 92:37
-    3  Call r9, f132 Timestamp.fromSeconds  ; 92:15
+    0  LoadNull r0                          ; 99:39
+    1  LoadConst r6, "["                    ; 100:12
+    2  LoadInt r9, 0                        ; 100:37
+    3  Call r9, f132 Timestamp.fromSeconds  ; 100:15
     4  Move r8, r9
     5  Call r8, f141 @toString
     6  Move r7, r8
-    7  ConcatStr r5, r6, r7                 ; 92:12
+    7  ConcatStr r5, r6, r7                 ; 100:12
     8  LoadConst r10, "]["
     9  ConcatStr r4, r5, r10
-   10  Move r1, r0                          ; 92:43
+   10  Move r1, r0                          ; 100:43
    11  IsNull r12, r1
    12  JumpIfFalse r12, -> 15
    13  LoadConst r11, ""
@@ -219,45 +227,45 @@ fn f152 shownOptional (src/index.sk8) params=0 captures=0 frame=16
    19  Move r11, r14
    20  Jump -> 22
    21  LoadConst r11, ""
-   22  ConcatStr r3, r4, r11                ; 92:12
+   22  ConcatStr r3, r4, r11                ; 100:12
    23  LoadConst r15, "]"
    24  ConcatStr r2, r3, r15
    25  Return r2
 
-fn f153 decoded (src/index.sk8) params=0 captures=0 frame=19
+fn f154 decoded (src/index.sk8) params=0 captures=0 frame=19
     ; r0=result r1=zulu r2=result r3=local r4=value
-    0  LoadConst r5, type Reading           ; 102:33
-    1  LoadConst r6, "{\"at\":\"2026-01-01T12:00:00Z\",\"ended\":null}" ; 102:42
-    2  Call r5, f66 Json.decode             ; 102:21
+    0  LoadConst r5, type Reading           ; 110:33
+    1  LoadConst r6, "{\"at\":\"2026-01-01T12:00:00Z\",\"ended\":null}" ; 110:42
+    2  Call r5, f66 Json.decode             ; 110:21
     3  Move r0, r5
     4  IsFailure r7, r0
     5  JumpIfFalse r7, -> 9
-    6  LoadConst r8, "decode"               ; 103:15
-    7  PanicWithCause r8, r0                ; 103:9
-    8  Jump -> 10                           ; 102:21
+    6  LoadConst r8, "decode"               ; 111:15
+    7  PanicWithCause r8, r0                ; 111:9
+    8  Jump -> 10                           ; 110:21
     9  UnwrapOk r1, r0
-   10  LoadConst r5, type Reading           ; 105:9
-   11  LoadConst r6, "{\"at\":\"2026-01-01 12:00:00\",\"ended\":\"2026-01-01T14:30:00+01:00\"}" ; 106:9
-   12  Call r5, f66 Json.decode             ; 104:22
+   10  LoadConst r5, type Reading           ; 113:9
+   11  LoadConst r6, "{\"at\":\"2026-01-01 12:00:00\",\"ended\":\"2026-01-01T14:30:00+01:00\"}" ; 114:9
+   12  Call r5, f66 Json.decode             ; 112:22
    13  Move r2, r5
    14  IsFailure r7, r2
    15  JumpIfFalse r7, -> 19
-   16  LoadConst r8, "decode"               ; 108:15
-   17  PanicWithCause r8, r2                ; 108:9
-   18  Jump -> 20                           ; 104:22
+   16  LoadConst r8, "decode"               ; 116:15
+   17  PanicWithCause r8, r2                ; 116:9
+   18  Jump -> 20                           ; 112:22
    19  UnwrapOk r3, r2
-   20  GetField r10, r1, .at, #0            ; 109:14
+   20  GetField r10, r1, .at, #0            ; 117:14
    21  Call r10, f141 @toString
    22  Move r9, r10
-   23  LoadConst r11, "/"                   ; 109:12
+   23  LoadConst r11, "/"                   ; 117:12
    24  ConcatStr r8, r9, r11
-   25  GetField r13, r3, .at, #0            ; 109:24
+   25  GetField r13, r3, .at, #0            ; 117:24
    26  Call r13, f141 @toString
    27  Move r12, r13
-   28  ConcatStr r7, r8, r12                ; 109:12
+   28  ConcatStr r7, r8, r12                ; 117:12
    29  LoadConst r14, "/"
    30  ConcatStr r6, r7, r14
-   31  GetField r4, r3, .ended, #1          ; 109:35
+   31  GetField r4, r3, .ended, #1          ; 117:35
    32  IsNull r16, r4
    33  JumpIfFalse r16, -> 36
    34  LoadConst r15, ""
@@ -269,82 +277,84 @@ fn f153 decoded (src/index.sk8) params=0 captures=0 frame=19
    40  Move r15, r18
    41  Jump -> 43
    42  LoadConst r15, ""
-   43  ConcatStr r5, r6, r15                ; 109:12
+   43  ConcatStr r5, r6, r15                ; 117:12
    44  Return r5
 
-fn f154 refusedJson (src/index.sk8) params=0 captures=0 frame=10
+fn f155 refusedJson (src/index.sk8) params=0 captures=0 frame=10
     ; r0=matched r1=error
-    0  LoadConst r3, type Reading           ; 115:57
-    1  LoadConst r4, "{\"at\":\"tuesday\"}" ; 115:66
-    2  Call r3, f66 Json.decode             ; 115:45
+    0  LoadConst r3, type Reading           ; 123:57
+    1  LoadConst r4, "{\"at\":\"tuesday\"}" ; 123:66
+    2  Call r3, f66 Json.decode             ; 123:45
     3  Move r0, r3
-    4  IsFailure r6, r0                     ; 115:38
+    4  IsFailure r6, r0                     ; 123:38
     5  LoadBool r5, false
     6  JumpIfFalse r6, -> 9
     7  UnwrapFailure r7, r0
     8  IsTag r5, r7, Error
     9  JumpIfFalse r5, -> 15
    10  UnwrapFailure r1, r0
-   11  Move r8, r1                          ; 116:21
+   11  Move r8, r1                          ; 124:21
    12  CallRequired r8, required message, 1
    13  Move r2, r8
-   14  Jump -> 20                           ; 115:38
+   14  Jump -> 20                           ; 123:38
    15  LoadBool r9, true
    16  JumpIfFalse r9, -> 19
-   17  LoadConst r2, "read"                 ; 117:13
-   18  Jump -> 20                           ; 115:38
+   17  LoadConst r2, "read"                 ; 125:13
+   18  Jump -> 20                           ; 123:38
    19  Unreachable
    20  Return r2
 
-fn f155 written (src/index.sk8) params=0 captures=0 frame=14
+fn f156 written (src/index.sk8) params=0 captures=0 frame=14
     ; r0=at r1=half
-    0  LoadInt r2, 1762041600               ; 123:41
-    1  Call r2, f132 Timestamp.fromSeconds  ; 123:19
+    0  LoadInt r2, 1762041600               ; 131:41
+    1  Call r2, f132 Timestamp.fromSeconds  ; 131:19
     2  Move r0, r2
-    3  LoadConst r2, 1700000000500000       ; 124:48
-    4  Call r2, f134 Timestamp.fromMicroseconds ; 124:21
+    3  LoadConst r2, 1700000000500000       ; 132:48
+    4  Call r2, f134 Timestamp.fromMicroseconds ; 132:21
     5  Move r1, r2
-    6  LoadInt r7, 0                        ; 125:48
-    7  Call r7, f132 Timestamp.fromSeconds  ; 125:26
+    6  LoadInt r7, 0                        ; 133:48
+    7  Call r7, f132 Timestamp.fromSeconds  ; 133:26
     8  Move r5, r7
-    9  LoadConst r6, type Timestamp         ; 125:14
+    9  LoadConst r6, type Timestamp         ; 133:14
    10  Call r5, f67 Json.encode
    11  Move r4, r5
-   12  LoadConst r8, "/"                    ; 125:12
+   12  LoadConst r8, "/"                    ; 133:12
    13  ConcatStr r3, r4, r8
-   14  Move r12, r0                         ; 125:67
-   15  Move r13, r1                         ; 125:71
-   16  MakeArray r10, r12, 2                ; 125:66
-   17  LoadConst r11, type Timestamp[]      ; 125:54
+   14  Move r12, r0                         ; 133:67
+   15  Move r13, r1                         ; 133:71
+   16  MakeArray r10, r12, 2                ; 133:66
+   17  LoadConst r11, type Timestamp[]      ; 133:54
    18  Call r10, f67 Json.encode
    19  Move r9, r10
-   20  ConcatStr r2, r3, r9                 ; 125:12
+   20  ConcatStr r2, r3, r9                 ; 133:12
    21  Return r2
 
-fn f156 main (src/index.sk8) params=0 captures=0 frame=25
-    0  Call r13, f148 clock                 ; 142:12
-    1  Move r1, r13
-    2  Call r14, f143 counts                ; 143:13
-    3  Move r2, r14
-    4  Call r15, f153 decoded               ; 144:14
-    5  Move r3, r15
-    6  Call r16, f149 encoded               ; 147:14
-    7  Move r4, r16
-    8  Call r17, f144 fraction              ; 148:15
-    9  Move r5, r17
-   10  Call r18, f151 optional              ; 145:15
-   11  Move r6, r18
-   12  Call r19, f147 ordered               ; 149:14
-   13  Move r7, r19
-   14  Call r20, f145 parsed                ; 150:13
-   15  Move r8, r20
-   16  Call r21, f146 refused               ; 151:14
-   17  Move r9, r21
-   18  Call r22, f154 refusedJson           ; 152:18
-   19  Move r10, r22
-   20  Call r23, f152 shownOptional         ; 146:20
-   21  Move r11, r23
-   22  Call r24, f155 written               ; 153:14
-   23  Move r12, r24
-   24  MakeRecord r0, { clock: string, counts: string, decoded: string, encoded: string, fraction: string, optional: string, ordered: string, parsed: string, refused: string, refusedJson: string, shownOptional: string, written: string }, r1 ; 141:7
-   25  Return r0
+fn f157 main (src/index.sk8) params=0 captures=0 frame=27
+    0  Call r14, f149 clock                 ; 151:12
+    1  Move r1, r14
+    2  Call r15, f143 counts                ; 152:13
+    3  Move r2, r15
+    4  Call r16, f154 decoded               ; 153:14
+    5  Move r3, r16
+    6  Call r17, f150 encoded               ; 156:14
+    7  Move r4, r17
+    8  Call r18, f144 fraction              ; 157:15
+    9  Move r5, r18
+   10  Call r19, f145 micros                ; 158:13
+   11  Move r6, r19
+   12  Call r20, f152 optional              ; 154:15
+   13  Move r7, r20
+   14  Call r21, f148 ordered               ; 159:14
+   15  Move r8, r21
+   16  Call r22, f146 parsed                ; 160:13
+   17  Move r9, r22
+   18  Call r23, f147 refused               ; 161:14
+   19  Move r10, r23
+   20  Call r24, f155 refusedJson           ; 162:18
+   21  Move r11, r24
+   22  Call r25, f153 shownOptional         ; 155:20
+   23  Move r12, r25
+   24  Call r26, f156 written               ; 163:14
+   25  Move r13, r26
+   26  MakeRecord r0, { clock: string, counts: string, decoded: string, encoded: string, fraction: string, micros: string, optional: string, ordered: string, parsed: string, refused: string, refusedJson: string, shownOptional: string, written: string }, r1 ; 150:7
+   27  Return r0

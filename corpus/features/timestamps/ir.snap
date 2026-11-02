@@ -15,14 +15,18 @@ fn f144 fraction(): string {
     return call f139(call f134(1700000000500000: integer))
 }
 
-fn f145 parsed(): string {
+fn f145 micros(): string {
+    return call f139(call f134(1700000000123456: integer))
+}
+
+fn f146 parsed(): string {
     return call f141({
         let result%0: Result<Timestamp, InvalidTimestamp> = call f135("2026-10-29T14:03:00+02:00")
         if(is_failure(result%0), panic("parse", cause: result%0), unwrap_ok(result%0))
     })
 }
 
-fn f146 refused(): string {
+fn f147 refused(): string {
     return {
         let matched%0: Result<Timestamp, InvalidTimestamp> = call f135("2026-10-29T14:03:00")
         if(test(matched%0 is InvalidTimestamp), {
@@ -32,22 +36,22 @@ fn f146 refused(): string {
     }
 }
 
-fn f147 ordered(): string {
+fn f148 ordered(): string {
     let earlier%0: Timestamp = call f132(1762041600: integer)
     let later%1: Timestamp = call f134(1762041600000001: integer)
     return add(add(to_text(equal(call f140(earlier%0, later%1), "less")), "/"), to_text(equal(call f140(later%1, earlier%0), "less")))
 }
 
-fn f148 clock(): string {
+fn f149 clock(): string {
     let now%0: Timestamp = call f131()
     return add(add(to_text(equal(call f140(now%0, call f132(1762041600: integer)), "greater")), "/"), to_text(call f115(call f139(now%0), "Z")))
 }
 
-fn f149 encoded(): string {
+fn f150 encoded(): string {
     return call f67(Event { "launch", call f132(1762041600: integer), call f142(7: integer), coerce(null to Timestamp | null) }, type Event)
 }
 
-fn f150 whether(at%0: Timestamp | null): string {
+fn f151 whether(at%0: Timestamp | null): string {
     return {
         let matched%1: Timestamp | null = at%0
         if(test(matched%1 is not null), {
@@ -57,14 +61,14 @@ fn f150 whether(at%0: Timestamp | null): string {
     }
 }
 
-fn f151 optional(): string {
-    return add(add(add(add(call f150(coerce(call f132(0: integer) to Timestamp | null)), "/"), call f150(coerce(null to Timestamp | null))), "/"), to_text({
+fn f152 optional(): string {
+    return add(add(add(add(call f151(coerce(call f132(0: integer) to Timestamp | null)), "/"), call f151(coerce(null to Timestamp | null))), "/"), to_text({
         let tested%0: Timestamp = call f132(0: integer)
         true
     }))
 }
 
-fn f152 shownOptional(): string {
+fn f153 shownOptional(): string {
     let none%0: Timestamp | null = coerce(null to Timestamp | null)
     return add(add(add(add("[", call f141(call f132(0: integer))), "]["), {
         let value%1: Timestamp | null = none%0
@@ -72,7 +76,7 @@ fn f152 shownOptional(): string {
     }), "]")
 }
 
-fn f153 decoded(): string {
+fn f154 decoded(): string {
     let zulu%1: Reading = {
         let result%0: Result<Reading, DecodeError | InvalidJson> = call f66(type Reading, "{\"at\":\"2026-01-01T12:00:00Z\",\"ended\":null}")
         if(is_failure(result%0), panic("decode", cause: result%0), unwrap_ok(result%0))
@@ -87,7 +91,7 @@ fn f153 decoded(): string {
     })
 }
 
-fn f154 refusedJson(): string {
+fn f155 refusedJson(): string {
     return {
         let matched%0: Result<Reading, DecodeError | InvalidJson> = call f66(type Reading, "{\"at\":\"tuesday\"}")
         if(test(matched%0 is Error), {
@@ -97,12 +101,12 @@ fn f154 refusedJson(): string {
     }
 }
 
-fn f155 written(): string {
+fn f156 written(): string {
     let at%0: Timestamp = call f132(1762041600: integer)
     let half%1: Timestamp = call f134(1700000000500000: integer)
     return add(add(call f67(call f132(0: integer), type Timestamp), "/"), call f67([at%0, half%1]: Timestamp[], type Timestamp[]))
 }
 
-fn f156 main(): { clock: string, counts: string, decoded: string, encoded: string, fraction: string, optional: string, ordered: string, parsed: string, refused: string, refusedJson: string, shownOptional: string, written: string } {
-    return record { call f148(), call f143(), call f153(), call f149(), call f144(), call f151(), call f147(), call f145(), call f146(), call f154(), call f152(), call f155() }
+fn f157 main(): { clock: string, counts: string, decoded: string, encoded: string, fraction: string, micros: string, optional: string, ordered: string, parsed: string, refused: string, refusedJson: string, shownOptional: string, written: string } {
+    return record { call f149(), call f143(), call f154(), call f150(), call f144(), call f145(), call f152(), call f148(), call f146(), call f147(), call f155(), call f153(), call f156() }
 }
