@@ -509,6 +509,126 @@ fn waivers() -> BTreeMap<String, String> {
     waived
 }
 
+/// The descriptor the compiler emits for a type, as its own text.
+///
+/// Reached through a **field**: every record layout carries its fields'
+/// descriptors (`Layout::field_types`), so a type in a field has one
+/// whether or not any native would accept it -- which is the only route
+/// for a handle or a function, since the checker refuses those where
+/// plain data is wanted.
+fn descriptor(directory: &Path, decls: &str, ty: &str, expr: &str) -> Result<String, String> {
+    let text = merge_imports(
+        decls,
+        &format!("type SweepWrapper = {{ value: {ty} }};\n"),
+        &format!(
+            // The field is never read: `is null` can only be written
+            // where the field can be `null` (E0507), and the descriptor
+            // is in the layout whether or not anything reads it.
+            "constant used = (wrapped: SweepWrapper): string => 'ok';\n\n\
+             export constant main = (): string => used(SweepWrapper({{ value: {expr} }}));\n"
+        ),
+    );
+    let source = directory.join("src/index.sk8");
+    std::fs::write(&source, &text).expect("write the cell");
+    let config = directory.join("skate.toml");
+    let project =
+        skate_semantics::Project::from_config(&config).map_err(|error| error.to_string())?;
+    let program = skate_semantics::Program::load(&project).map_err(|error| error.to_string())?;
+    let analysis = skate_semantics::analyze(&program);
+    let codes: Vec<&str> = analysis
+        .diagnostics
+        .iter()
+        .filter(|d| d.level == skate_diagnostics::Level::Error)
+        .map(|d| d.code.as_str())
+        .collect();
+    if !codes.is_empty() {
+        return Err(format!("refused: {}", codes.join(", ")));
+    }
+    let code = skate_compile::compile(&program, &analysis, &skate_compile::Options::default());
+    let layout = code
+        .layouts
+        .iter()
+        .find(|layout| layout.name == "SweepWrapper")
+        .ok_or("no `SweepWrapper` layout")?;
+    let field = layout
+        .field_types
+        .first()
+        .ok_or("the `SweepWrapper` layout has no field")?;
+    Ok(show(field, &code))
+}
+
+/// Types the compiler knowingly describes as something they are not,
+/// with the reason. **Each one is a defect held open on purpose**, so an
+/// entry has to name where the decision lives -- the point of the oracle
+/// is lost if this list grows quietly.
+const DESCRIBED_WRONGLY: &[(&str, &str)] = &[
+    // A user's `opaque(integer)` is described as a record with no
+    // fields while its value is an integer. Nothing goes wrong today:
+    // decoding into an opaque type without a codec is refused by the
+    // checker, and `Json.encode` walks the value (so `Hidden(7)` writes
+    // `7`). But *that* is the question the owner has to settle -- the
+    // decided row *Opaque types on the wire* says an opaque type's wire
+    // form is not its representation, and writing `7` is the
+    // representation. Recorded under *Open* as "an opaque type is
+    // described as a record, and encodes as what it holds".
+    (
+        "Hidden",
+        "an opaque type's descriptor, pending the decision under *Open*",
+    ),
+];
+
+/// Whether a rendered value is a record: `{ … }`, or `Name { … }` for a
+/// named type. The rendering is the only honest channel for *what the
+/// value is at runtime* -- a `Value` holds `Rc`s and can't leave the
+/// worker thread the cell runs on -- and `render::write` already
+/// distinguishes every kind: `<handle>`, `<iterator>`, `<function f>`,
+/// `Map([…])`, `Set([…])`, a number, a quoted string.
+fn renders_as_a_record(text: &str) -> bool {
+    if text.starts_with('{') {
+        return true;
+    }
+    // `Name { … }`, but not `Map([…])` or `Set([…])`.
+    match text.split_once(' ') {
+        Some((name, rest)) => {
+            rest.starts_with('{') && name.chars().all(|c| c.is_alphanumeric() || c == '_')
+        }
+        None => false,
+    }
+}
+
+/// A descriptor as text, with every layout tag resolved to its name.
+///
+/// The tag alone is an **index into one program's layouts**, so the same
+/// `Tag(32)` means different things in two cells and comparing the
+/// `Debug` text across compilations says nothing. (Measured: four
+/// unrelated types all read as `Record { tag: Tag(32) }`, which was this
+/// test's bug, not the compiler's.)
+fn show(desc: &skate_bytecode::TypeDesc, code: &skate_bytecode::Code) -> String {
+    use skate_bytecode::TypeDesc;
+    match desc {
+        TypeDesc::Record { tag, args } => {
+            let name = &code.layouts[usize::from(tag.0)].name;
+            let name = if name.is_empty() { "<anonymous>" } else { name };
+            let args: Vec<String> = args.iter().map(|arg| show(arg, code)).collect();
+            if args.is_empty() {
+                format!("Record({name})")
+            } else {
+                format!("Record({name}<{}>)", args.join(", "))
+            }
+        }
+        TypeDesc::Array(item) => format!("Array({})", show(item, code)),
+        TypeDesc::Set(item) => format!("Set({})", show(item, code)),
+        TypeDesc::Map(key, value) => {
+            format!("Map({}, {})", show(key, code), show(value, code))
+        }
+        TypeDesc::Union(items) => {
+            let items: Vec<String> = items.iter().map(|item| show(item, code)).collect();
+            format!("Union({})", items.join(" | "))
+        }
+        other => format!("{other:?}"),
+    }
+}
+
 /// Checks a cell, and runs it if it checks.
 fn outcome(directory: &Path, text: &str) -> Outcome {
     let parsed = skate_syntax::parse(text);
@@ -668,18 +788,21 @@ fn every_guarded_operation_meets_every_kind_of_type() {
     // the `Union` row was `integer | string`, which **E0320 refuses**.
     // Five of 24 rows were testing nothing, and the coverage table
     // reported all 24 covered.
+    let mut rendered: Vec<(&str, String)> = Vec::new();
     for value in VALUES {
         let text = merge_imports(
             value.decls,
             "",
             &format!(
-                "constant used = (value: {}): string => 'ok';\n\n\
-                 export constant main = (): string => used({});\n",
+                "constant used = (value: {0}): {0} => value;\n\n\
+                 export constant main = (): {0} => used({1});\n",
                 value.ty, value.expr
             ),
         );
         match outcome(&directory, &text) {
-            Outcome::Ran(answer) if answer == "'ok'" => {}
+            Outcome::Ran(answer) => {
+                rendered.push((value.ty, answer));
+            }
             other => failures.push(format!(
                 "the row for `{}` doesn't stand up on its own: {other:?}. Its type and its \
                  expression have to be legal Skate before any operation is tried on them -- \
@@ -690,6 +813,57 @@ fn every_guarded_operation_meets_every_kind_of_type() {
         }
     }
 
+    // ---- stage agreement (O6): the descriptors must tell the kinds apart ----
+    //
+    // The checker knows 24 kinds of value here; the compiler describes
+    // each one to the natives as a `TypeDesc`. **Two kinds the checker
+    // tells apart must not arrive as the same descriptor**, or a native
+    // deciding by descriptor can't tell them apart either -- which is
+    // exactly how a `native` handle once came back as an empty record
+    // (`3fdf19a`): it was described as a record with no fields, which
+    // is what a record that declares no fields looks like. A snapshot
+    // couldn't catch it, because the two disassemble to the same bare
+    // name.
+    //
+    // Free, like the other oracles here: no descriptor is written down,
+    // only that different types get different ones.
+    let mut descriptors: Vec<(&str, String)> = Vec::new();
+    for value in VALUES {
+        match descriptor(&directory, value.decls, value.ty, value.expr) {
+            Ok(desc) => descriptors.push((value.ty, desc)),
+            // A type that can't be a field has no descriptor to compare.
+            // The row check above already proved the type itself sound,
+            // so this is a fact about fields, not a defect.
+            Err(why) => println!("  no descriptor for `{}`: {why}", value.ty),
+        }
+    }
+    for (ty, desc) in &descriptors {
+        if let Some((_, why)) = DESCRIBED_WRONGLY.iter().find(|(row, _)| row == ty) {
+            println!("  `{ty}`'s descriptor disagrees with its value, knowingly: {why}");
+            continue;
+        }
+        let Some((_, value)) = rendered.iter().find(|(row, _)| row == ty) else {
+            continue;
+        };
+        let says_record = desc.starts_with("Record(");
+        let is_record = renders_as_a_record(value);
+        if says_record != is_record {
+            let (described, found) = if says_record {
+                ("a record", "something else")
+            } else {
+                ("not a record", "a record")
+            };
+            failures.push(format!(
+                "`{ty}` is described to the natives as {described} ({desc}) and its value is \
+                 {found} at runtime ({value}). A native decides what to do with a value by \
+                 its descriptor, so the two have to agree: a `native` handle described as a \
+                 record with no fields is how one once decoded as an empty object, and it \
+                 only failed later, when a member was called on it."
+            ));
+        }
+    }
+
+    // ---- the cross product ----
     for operation in OPERATIONS {
         for value in VALUES {
             let fill = |template: &str| {

@@ -425,15 +425,10 @@ impl<'a> Compiler<'a> {
             // how a handle used to reach a native that decodes and come
             // back as an empty record. `Other` is the descriptor those
             // natives refuse.
-            // `type Database = native;`: the runtime makes its values and
-            // it has no fields, so describing it as a record would make it
-            // indistinguishable from one that declares none -- which is
-            // how a handle used to reach a native that decodes and come
-            // back as an empty record. `Other` is the descriptor those
-            // natives refuse.
             TypeKind::Named(decl, _) if self.types.decl(decl).native => {
                 TypeDesc::Other(self.types.display(ty))
             }
+
             TypeKind::Named(decl, args) => TypeDesc::Record {
                 tag: tag(decl),
                 args: args
