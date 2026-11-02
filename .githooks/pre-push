@@ -2,6 +2,18 @@
 # Runs the test suite before every push, printing its output only when
 # something fails. Skip once with `git push --no-verify`.
 
+# The tests below run against the **working tree**, not the commits being
+# pushed, so a dirty tree means testing code that isn't going out -- and
+# failing on it. One push was lost that way before this check existed.
+git diff --quiet && git diff --cached --quiet || {
+    printf '\npre-push: the working tree has uncommitted changes.\n' >&2
+    printf '  The tests run against the tree, not the commits being pushed, so they\n' >&2
+    printf '  would test code that is not going out -- and can fail on it.\n' >&2
+    printf '  Commit or stash first.\n' >&2
+    printf '  (To push anyway, use `git push --no-verify`.)\n' >&2
+    exit 1
+}
+
 output=$(cargo test --quiet --workspace --all-targets 2>&1) || {
     printf '%s\n' "$output" >&2
     printf '\npre-push: tests failed (see above).\n' >&2
