@@ -15,6 +15,7 @@ mod number;
 pub mod sql;
 mod string;
 pub mod testing;
+mod timestamp;
 
 use skate_vm::{Args, NativeFn, NativeTable, Trap, TrapKind, Value, Vm};
 
@@ -32,6 +33,7 @@ pub fn natives() -> NativeTable {
         .chain(sql::NATIVES)
         .chain(testing::NATIVES)
         .chain(string::NATIVES)
+        .chain(timestamp::NATIVES)
     {
         table.register(name, *native);
     }

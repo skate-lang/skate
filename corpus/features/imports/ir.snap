@@ -2,37 +2,37 @@
 source: crates/skate-conformance/tests/features.rs
 description: "importing names from another file by its dotted path, with `as` renaming"
 ---
-global g2 adminRole: string = f135
-global g3 count: integer = f136
-global g4 secret: string = f137
+global g2 adminRole: string = f147
+global g3 count: integer = f148
+global g4 secret: string = f149
 
-dispatch r0 Error.message: SimpleError => f26, OutOfRange => f27, MissingKey => f28, IndexOutOfRange => f29, InvalidUtf8 => f30, InvalidHex => f31, InvalidBase64 => f32, InvalidNumber => f33, ConfigurationError => f34, ConnectError => f35, DecodeError => f36, UnsupportedMediaType => f48, InvalidForm => f50, InvalidJson => f63, QueryError => f96, RowCountError => f97
+dispatch r0 Error.message: SimpleError => f26, OutOfRange => f27, MissingKey => f28, IndexOutOfRange => f29, InvalidUtf8 => f30, InvalidHex => f31, InvalidBase64 => f32, InvalidNumber => f33, ConfigurationError => f34, ConnectError => f35, DecodeError => f36, InvalidTimestamp => f37, UnsupportedMediaType => f49, InvalidForm => f51, InvalidJson => f64, QueryError => f97, RowCountError => f98
 
-fn f129 typed(user%0: User): string {
+fn f141 typed(user%0: User): string {
     return user%0.name#0
 }
 
-fn f130 main(): { imported: string, renamed: string, shared: integer, typed: string } {
-    let ada%0: User = call f132(1: integer)
-    return record { call f131(ada%0), g2, add(g3, g3), call f129(User { "Bo", "bo@example.com" }) }
+fn f142 main(): { imported: string, renamed: string, shared: integer, typed: string } {
+    let ada%0: User = call f144(1: integer)
+    return record { call f143(ada%0), g2, add(g3, g3), call f141(User { "Bo", "bo@example.com" }) }
 }
 
-fn f131 label(self%0: User): string {
+fn f143 label(self%0: User): string {
     return add(add(add(self%0.name#0, " <"), self%0.email#1), ">")
 }
 
-fn f132 loadUser(id%0: integer): User {
+fn f144 loadUser(id%0: integer): User {
     return User { "Ada", "ada@example.com" }
 }
 
-fn f135 adminRole(): string {
+fn f147 adminRole(): string {
     return "admin"
 }
 
-fn f136 count(): integer {
+fn f148 count(): integer {
     return 1: integer
 }
 
-fn f137 secret(): string {
+fn f149 secret(): string {
     return "kept here"
 }

@@ -2,45 +2,45 @@
 source: crates/skate-conformance/tests/features.rs
 description: "`html` templates, where a hole is escaped, encoded or dropped according to where it sits"
 ---
-fn f129 text(name%0: string): Html {
+fn f141 text(name%0: string): Html {
     return add(add("<p>", escape(name%0 @text)), "</p>")
 }
 
-fn f130 attribute(nickname%0: string): Html {
+fn f142 attribute(nickname%0: string): Html {
     return add(add("<p", escape(nickname%0 @attribute whole " title")), ">ok</p>")
 }
 
-fn f131 url(query%0: string): Html {
+fn f143 url(query%0: string): Html {
     return add(add("<a href=\"/search?q=", escape(query%0 @url_query)), "\">find</a>")
 }
 
-fn f132 blocked(link%0: string): Html {
+fn f144 blocked(link%0: string): Html {
     return add(add("<a", escape(link%0 @url whole " href")), ">x</a>")
 }
 
-fn f133 flags(checked%0: boolean, disabled%1: boolean): Html {
+fn f145 flags(checked%0: boolean, disabled%1: boolean): Html {
     return add(add(add("<input type=\"checkbox\"", escape(checked%0 @attribute whole " checked")), escape(disabled%1 @attribute whole " disabled")), ">")
 }
 
-fn f134 badge(name%0: string): Html {
+fn f146 badge(name%0: string): Html {
     return add(add("<span class=\"badge\">", escape(name%0 @text)), "</span>")
 }
 
-fn f135 list(names%0: string[]): Html {
-    return add(add("<ul>", template_join(call f1(names%0, coerce(closure f140 [] to (item: string) => Html)), "")), "</ul>")
+fn f147 list(names%0: string[]): Html {
+    return add(add("<ul>", template_join(call f1(names%0, coerce(closure f152 [] to (item: string) => Html)), "")), "</ul>")
 }
 
-fn f136 page(): Html<{ body: Html }> {
+fn f148 page(): Html<{ body: Html }> {
     return coerce(template("<main>", $body @text, "</main>") to Html<{ body: Html }>)
 }
 
-fn f137 main(): { attribute: Html, blocked: Html, flags: Html, list: Html, rendered: Html, text: Html, url: Html } {
-    return record { call f130("\"Grace\""), call f132("javascript:alert(1)"), call f133(true, false), call f135(["Ada & <Lovelace>"]: string[]), {
+fn f149 main(): { attribute: Html, blocked: Html, flags: Html, list: Html, rendered: Html, text: Html, url: Html } {
+    return record { call f142("\"Grace\""), call f144("javascript:alert(1)"), call f145(true, false), call f147(["Ada & <Lovelace>"]: string[]), {
         let values%0: { body: Html } = record { "<p>hi</p>" }
-        render(call f136(), body: markup values%0.body#0)
-    }, call f129("Ada & <Lovelace>"), call f131("a b&c") }
+        render(call f148(), body: markup values%0.body#0)
+    }, call f141("Ada & <Lovelace>"), call f143("a b&c") }
 }
 
-fn f140 list#1(name%0: string): Html {
-    return add(add("<li>", call f134(name%0)), "</li>")
+fn f152 list#1(name%0: string): Html {
+    return add(add("<li>", call f146(name%0)), "</li>")
 }

@@ -2,7 +2,7 @@
 source: crates/skate-conformance/tests/features.rs
 description: "record spread, as an annotated literal, a constructor argument and an anonymous record"
 ---
-fn f129 withEmail(user%0: User, email%1: string): User {
+fn f141 withEmail(user%0: User, email%1: string): User {
     return {
         let spread%2: User = user%0
         let email%3: string = email%1
@@ -10,7 +10,7 @@ fn f129 withEmail(user%0: User, email%1: string): User {
     }
 }
 
-fn f130 withName(user%0: User, name%1: string): User {
+fn f142 withName(user%0: User, name%1: string): User {
     return {
         let spread%2: User = user%0
         let name%3: string = name%1
@@ -18,7 +18,7 @@ fn f130 withName(user%0: User, name%1: string): User {
     }
 }
 
-fn f131 listed(user%0: User, posts%1: integer): { email: string, id: integer, name: string, postCount: integer } {
+fn f143 listed(user%0: User, posts%1: integer): { email: string, id: integer, name: string, postCount: integer } {
     return {
         let spread%2: User = user%0
         let postCount%3: integer = posts%1
@@ -26,25 +26,25 @@ fn f131 listed(user%0: User, posts%1: integer): { email: string, id: integer, na
     }
 }
 
-fn f132 fetched(id%0: integer): User {
+fn f144 fetched(id%0: integer): User {
     return User { id%0, "ada@example.com", "Ada" }
 }
 
-fn f133 lastWins(id%0: integer): string {
+fn f145 lastWins(id%0: integer): string {
     let replaced%3: { email: string, id: integer, name: string } = {
-        let spread%1: User = call f132(id%0)
+        let spread%1: User = call f144(id%0)
         let email%2: string = "new@example.com"
         record { email%2, spread%1.id#0, spread%1.name#2 }
     }
     let kept%6: { email: string, id: integer, name: string } = {
         let email%4: string = "new@example.com"
-        let spread%5: User = call f132(id%0)
+        let spread%5: User = call f144(id%0)
         record { spread%5.email#1, spread%5.id#0, spread%5.name#2 }
     }
     return add(add(replaced%3.email#0, "/"), kept%6.email#0)
 }
 
-fn f134 demoted(admin%0: Admin): { email: string, id: integer, kept: integer, name: string } {
+fn f146 demoted(admin%0: Admin): { email: string, id: integer, kept: integer, name: string } {
     let value%1: Admin = admin%0
     let permissions%2: string[] = value%1.permissions#3
     let plain%3: { email: string, id: integer, name: string } = record { value%1.email#1, value%1.id#0, value%1.name#2 }
@@ -55,18 +55,18 @@ fn f134 demoted(admin%0: Admin): { email: string, id: integer, kept: integer, na
     }
 }
 
-fn f135 renamed(person%0: $Person, name%1: string): $Person {
+fn f147 renamed(person%0: $Person, name%1: string): $Person {
     let mutable updated%2: $Person = person%0
     updated%2.name#2 = name%1
     return updated%2
 }
 
-fn f136 main(): string {
-    let ada%0: User = call f132(1: integer)
-    let bo%1: User = call f129(ada%0, "bo@example.com")
-    let grace%2: User = call f130(bo%1, "Grace")
-    let counted%3: { email: string, id: integer, name: string, postCount: integer } = call f131(grace%2, 3: integer)
+fn f148 main(): string {
+    let ada%0: User = call f144(1: integer)
+    let bo%1: User = call f141(ada%0, "bo@example.com")
+    let grace%2: User = call f142(bo%1, "Grace")
+    let counted%3: { email: string, id: integer, name: string, postCount: integer } = call f143(grace%2, 3: integer)
     let admin%4: Admin = Admin { 2: integer, "admin@example.com", "Bo", ["post", "edit"]: string[] }
-    let stillAdmin%5: Admin = call f135(admin%4, "Cy")
-    return add(add(add(add(add(add(add(add(add(add(add(add(add(add(add(bo%1.email#1, "/"), grace%2.name#2), "/"), to_text(counted%3.id#1)), "/"), to_text(counted%3.postCount#3)), "/"), counted%3.name#2), "/"), call f133(1: integer)), "/"), to_text(call f134(admin%4).kept#2)), "/"), stillAdmin%5.name#2), to_text(call f0(stillAdmin%5.permissions#3)))
+    let stillAdmin%5: Admin = call f147(admin%4, "Cy")
+    return add(add(add(add(add(add(add(add(add(add(add(add(add(add(add(bo%1.email#1, "/"), grace%2.name#2), "/"), to_text(counted%3.id#1)), "/"), to_text(counted%3.postCount#3)), "/"), counted%3.name#2), "/"), call f145(1: integer)), "/"), to_text(call f146(admin%4).kept#2)), "/"), stillAdmin%5.name#2), to_text(call f0(stillAdmin%5.permissions#3)))
 }

@@ -2,26 +2,26 @@
 source: crates/skate-conformance/tests/features.rs
 description: "conversions between built-in types, widening to the type and narrowing to a `Result`"
 ---
-fn f129 widened(count%0: integer): decimal {
+fn f141 widened(count%0: integer): decimal {
     return convert(count%0)
 }
 
-fn f130 narrowed(count%0: integer): Result<u8, OutOfRange> {
+fn f142 narrowed(count%0: integer): Result<u8, OutOfRange> {
     return convert(count%0)
 }
 
-fn f131 asFloat(count%0: integer): Result<float, OutOfRange> {
+fn f143 asFloat(count%0: integer): Result<float, OutOfRange> {
     return convert(count%0)
 }
 
-fn f132 parsed(text%0: string): Result<integer, InvalidNumber> {
-    return call f120(text%0)
+fn f144 parsed(text%0: string): Result<integer, InvalidNumber> {
+    return call f121(text%0)
 }
 
-fn f133 main(): { narrowing: string, parsed: string, typedLiteral: u8, widened: string } {
+fn f145 main(): { narrowing: string, parsed: string, typedLiteral: u8, widened: string } {
     let mutable narrowing%0: string = "none"
     if {
-        let tested%1: Result<u8, OutOfRange> = call f130(8: integer)
+        let tested%1: Result<u8, OutOfRange> = call f142(8: integer)
         and(test(tested%1 is u8), {
             let small%2: u8 = downcast(tested%1 to u8)
             true
@@ -30,14 +30,14 @@ fn f133 main(): { narrowing: string, parsed: string, typedLiteral: u8, widened: 
         narrowing%0 = to_text(small%2)
     }
     if {
-        let tested%3: Result<u8, OutOfRange> = call f130(300: integer)
+        let tested%3: Result<u8, OutOfRange> = call f142(300: integer)
         test(tested%3 is OutOfRange)
     } {
         narrowing%0 = add(narrowing%0, "/out of range")
     }
     let mutable parsedText%4: string = "none"
     if {
-        let tested%5: Result<integer, InvalidNumber> = call f132("42")
+        let tested%5: Result<integer, InvalidNumber> = call f144("42")
         and(test(tested%5 is integer), {
             let answer%6: integer = downcast(tested%5 to integer)
             true
@@ -46,13 +46,13 @@ fn f133 main(): { narrowing: string, parsed: string, typedLiteral: u8, widened: 
         parsedText%4 = to_text(answer%6)
     }
     if {
-        let tested%7: Result<integer, InvalidNumber> = call f132("nope")
+        let tested%7: Result<integer, InvalidNumber> = call f144("nope")
         test(tested%7 is InvalidNumber)
     } {
         parsedText%4 = add(parsedText%4, "/not a number")
     }
-    return record { narrowing%0, parsedText%4, 200: u8, add(add(to_text(call f129(7: integer)), "/"), to_text({
-        let result%8: Result<float, OutOfRange> = call f131(3: integer)
+    return record { narrowing%0, parsedText%4, 200: u8, add(add(to_text(call f141(7: integer)), "/"), to_text({
+        let result%8: Result<float, OutOfRange> = call f143(3: integer)
         if(is_failure(result%8), panic("3 is exact as a float", cause: result%8), unwrap_ok(result%8))
     })) }
 }

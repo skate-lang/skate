@@ -2,7 +2,7 @@
 source: crates/skate-conformance/tests/features.rs
 description: "function-typed parameters and fields, lambdas as values, and what a closure captures"
 ---
-fn f129 applyTwice (src/index.sk8) params=2 captures=0 frame=7
+fn f141 applyTwice (src/index.sk8) params=2 captures=0 frame=7
     ; r0=value r1=step
     0  Copy r3, r1                          ; 7:83
     1  Move r5, r1                          ; 7:88
@@ -13,11 +13,11 @@ fn f129 applyTwice (src/index.sk8) params=2 captures=0 frame=7
     6  Move r2, r4
     7  Return r2
 
-fn f130 runAll (src/index.sk8) params=2 captures=0 frame=9
+fn f142 runAll (src/index.sk8) params=2 captures=0 frame=9
     ; r0=handlers r1=input
     0  Move r5, r0                          ; 16:14
     1  Move r8, r1                          ; 16:27
-    2  MakeClosure r7, f137 runAll#1
+    2  MakeClosure r7, f149 runAll#1
     3  Move r6, r7
     4  Call r5, f1 map                      ; 16:14
     5  Move r3, r5
@@ -26,18 +26,18 @@ fn f130 runAll (src/index.sk8) params=2 captures=0 frame=9
     8  Move r2, r3
     9  Return r2
 
-fn f131 adder (src/index.sk8) params=1 captures=0 frame=4
+fn f143 adder (src/index.sk8) params=1 captures=0 frame=4
     ; r0=by
     0  Move r3, r0                          ; 19:60
-    1  MakeClosure r2, f138 adder#1
+    1  MakeClosure r2, f150 adder#1
     2  Move r1, r2
     3  Return r1
 
-fn f132 captured (src/index.sk8) params=0 captures=0 frame=9
+fn f144 captured (src/index.sk8) params=0 captures=0 frame=9
     ; r0=count r1=show
     0  LoadInt r0, 1                        ; 24:21
     1  Move r3, r0                          ; 25:21
-    2  MakeClosure r2, f139 captured#1
+    2  MakeClosure r2, f151 captured#1
     3  Move r1, r2
     4  LoadInt r0, 5                        ; 26:13
     5  Move r5, r1                          ; 27:14
@@ -49,7 +49,7 @@ fn f132 captured (src/index.sk8) params=0 captures=0 frame=9
    11  ConcatStr r2, r3, r8                 ; 27:12
    12  Return r2
 
-fn f133 refuse (src/index.sk8) params=1 captures=0 frame=3
+fn f145 refuse (src/index.sk8) params=1 captures=0 frame=3
     ; r0=value
     0  LoadInt r2, 0                        ; 33:25
     1  CmpS64 r1, r0, r2, >=                ; 33:16
@@ -58,44 +58,44 @@ fn f133 refuse (src/index.sk8) params=1 captures=0 frame=3
     4  LoadConst r2, "a count is never negative" ; 34:11
     5  Panic r2                             ; 34:5
 
-fn f134 main (src/index.sk8) params=0 captures=0 frame=17
+fn f146 main (src/index.sk8) params=0 captures=0 frame=17
     ; r0=plusTwo r1=checked r2=handlers
     0  LoadInt r3, 2                        ; 44:30
-    1  Call r3, f131 adder                  ; 44:24
+    1  Call r3, f143 adder                  ; 44:24
     2  Move r0, r3
     3  LoadInt r4, 1                        ; 46:12
-    4  Call r4, f133 refuse                 ; 46:5
+    4  Call r4, f145 refuse                 ; 46:5
     5  Move r3, r4
     6  LoadConst r1, "ok"                   ; 47:24
     7  LoadConst r5, "shout"                ; 49:26
-    8  MakeClosure r7, f140 main#1          ; 49:40
+    8  MakeClosure r7, f152 main#1          ; 49:40
     9  Move r6, r7
    10  MakeRecord r3, Handler, r5           ; 49:17
    11  LoadConst r8, "trim"                 ; 50:26
-   12  MakeClosure r10, f141 main#2         ; 50:39
+   12  MakeClosure r10, f153 main#2         ; 50:39
    13  Move r9, r10
    14  MakeRecord r4, Handler, r8           ; 50:17
    15  MakeArray r2, r3, 2                  ; 48:25
-   16  Call r9, f132 captured               ; 56:19
+   16  Call r9, f144 captured               ; 56:19
    17  Move r4, r9
    18  Move r5, r1                          ; 57:18
    19  Move r10, r2                         ; 55:26
    20  LoadConst r11, " hi "                ; 55:36
-   21  Call r10, f130 runAll                ; 55:19
+   21  Call r10, f142 runAll                ; 55:19
    22  Move r6, r10
    23  Move r12, r0                         ; 54:15
    24  LoadInt r13, 5                       ; 54:23
    25  CallClosure r12, r13, 1              ; 54:15
    26  Move r7, r13
    27  LoadInt r14, 1                       ; 53:27
-   28  MakeClosure r16, f142 main#3         ; 53:30
+   28  MakeClosure r16, f154 main#3         ; 53:30
    29  Move r15, r16
-   30  Call r14, f129 applyTwice            ; 53:16
+   30  Call r14, f141 applyTwice            ; 53:16
    31  Move r8, r14
    32  MakeRecord r3, { captured: string, checked: string, handlers: string, made: integer, twice: integer }, r4 ; 52:12
    33  Return r3
 
-fn f137 runAll#1 (src/index.sk8) params=1 captures=1 frame=5
+fn f149 runAll#1 (src/index.sk8) params=1 captures=1 frame=5
     ; r0=handler r1=input
     0  GetCapture r1, capture 0
     1  GetField r3, r0, .run, #1            ; 16:42
@@ -104,35 +104,35 @@ fn f137 runAll#1 (src/index.sk8) params=1 captures=1 frame=5
     4  Move r2, r4
     5  Return r2
 
-fn f138 adder#1 (src/index.sk8) params=1 captures=1 frame=3
+fn f150 adder#1 (src/index.sk8) params=1 captures=1 frame=3
     ; r0=x r1=by
     0  GetCapture r1, capture 0
     1  AddS64 r2, r0, r1                    ; 19:67
     2  Return r2
 
-fn f139 captured#1 (src/index.sk8) params=0 captures=1 frame=2
+fn f151 captured#1 (src/index.sk8) params=0 captures=1 frame=2
     ; r0=count
     0  GetCapture r0, capture 0
     1  ToText r1, r0, s64                   ; 25:35
     2  Return r1
 
-fn f140 main#1 (src/index.sk8) params=1 captures=0 frame=4
+fn f152 main#1 (src/index.sk8) params=1 captures=0 frame=4
     ; r0=input
     0  Move r3, r0                          ; 49:51
-    1  Call r3, f108 trim
+    1  Call r3, f109 trim
     2  Move r2, r3
-    3  Call r2, f109 toUpperCase
+    3  Call r2, f110 toUpperCase
     4  Move r1, r2
     5  Return r1
 
-fn f141 main#2 (src/index.sk8) params=1 captures=0 frame=3
+fn f153 main#2 (src/index.sk8) params=1 captures=0 frame=3
     ; r0=input
     0  Move r2, r0                          ; 50:50
-    1  Call r2, f108 trim
+    1  Call r2, f109 trim
     2  Move r1, r2
     3  Return r1
 
-fn f142 main#3 (src/index.sk8) params=1 captures=0 frame=3
+fn f154 main#3 (src/index.sk8) params=1 captures=0 frame=3
     ; r0=x
     0  LoadInt r2, 1                        ; 53:41
     1  AddS64 r1, r0, r2                    ; 53:37

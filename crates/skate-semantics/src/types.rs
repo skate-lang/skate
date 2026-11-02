@@ -248,6 +248,15 @@ pub struct Types {
     pub empty_record: TypeId,
     /// `@skate.json`'s `Json`: a `native` type that is plain data.
     pub json_decl: Option<TypeDeclId>,
+    /// `@skate.timestamp`'s `Timestamp`. It is an opaque type, so by the
+    /// ordinary rule it would be refused at a decode boundary and
+    /// written out as the number it holds. Both are wrong for it: the
+    /// standard library's codecs know this type and give it its own wire
+    /// form (RFC 3339 in JSON, the database's own form in SQL), which is
+    /// what `Opaque types on the wire` decided. The exemption is a
+    /// standard-library privilege until `vX - Codec protocols` lets any
+    /// type declare the same thing.
+    pub timestamp_decl: Option<TypeDeclId>,
     /// The type parameters a caller passes a *type* to (`$Row: type
     /// extends Data`), as against those inferred from a value
     /// (`$Value extends Data`). The difference is the direction: the
@@ -284,6 +293,7 @@ impl Types {
             bytes: TypeId(0),
             empty_record: TypeId(0),
             json_decl: None,
+            timestamp_decl: None,
             type_args: std::collections::HashSet::new(),
         };
         types.error = types.raw(TypeKind::Error);

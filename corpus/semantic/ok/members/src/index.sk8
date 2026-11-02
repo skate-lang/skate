@@ -31,6 +31,21 @@ constant local = (n: integer): integer => {
     return row.double();
 };
 
+// A project's own type may share a standard-library type's name, and
+// have its own members: the name here is this file's, not
+// `@skate.timestamp`'s, because nothing imported that one. The check
+// for "is this a standard-library type" used to match on the *name*
+// and the standard library is loaded first, so a file was told
+// `Timestamp` "isn't declared in this project" while looking at the
+// declaration (E0204).
+type Timestamp = { tick: integer };
+
+constant Timestamp.first = (): Timestamp => Timestamp({ tick: 0 });
+
+constant next = (self: Timestamp): Timestamp => Timestamp({ tick: self.tick + 1 });
+
+constant ticked = (): integer => Timestamp.first().next().tick;
+
 export constant main = (request: Request, response: Response): Response => {
     constant c = Circle({ name: 'c', radius: 2.0 });
     constant s = Square({ name: 's', side: 2.0 });

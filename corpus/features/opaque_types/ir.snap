@@ -2,39 +2,39 @@
 source: crates/skate-conformance/tests/features.rs
 description: "opaque types: a type of its own, whose representation only its own file can see"
 ---
-fn f129 Timestamp.fromEpochMillis(millis%0: integer): Timestamp {
+fn f141 Timestamp.fromEpochMillis(millis%0: integer): Timestamp {
     return millis%0
 }
 
-fn f130 toEpochMillis(self%0: Timestamp): integer {
+fn f142 toEpochMillis(self%0: Timestamp): integer {
     return coerce(self%0 to integer)
 }
 
-fn f131 @compare(left%0: Timestamp, right%1: Timestamp): 'less' | 'equal' | 'greater' {
-    return call f85(call f130(left%0), call f130(right%1))
+fn f143 @compare(left%0: Timestamp, right%1: Timestamp): 'less' | 'equal' | 'greater' {
+    return call f86(call f142(left%0), call f142(right%1))
 }
 
-fn f132 roundTrip(): string {
-    return to_text(call f130(call f129(1700000000000: integer)))
+fn f144 roundTrip(): string {
+    return to_text(call f142(call f141(1700000000000: integer)))
 }
 
-fn f133 compared(): string {
-    let a%0: Timestamp = call f129(1700000000000: integer)
-    let b%1: Timestamp = call f129(1700000000000: integer)
-    let c%2: Timestamp = call f129(5: integer)
+fn f145 compared(): string {
+    let a%0: Timestamp = call f141(1700000000000: integer)
+    let b%1: Timestamp = call f141(1700000000000: integer)
+    let c%2: Timestamp = call f141(5: integer)
     return add(add(to_text(equal(a%0, b%1)), "/"), to_text(equal(a%0, c%2)))
 }
 
-fn f134 encoded(): string {
-    return call f66(Order { 1: integer, call f129(1700000000000: integer) })
+fn f146 encoded(): string {
+    return call f67(Order { 1: integer, call f141(1700000000000: integer) })
 }
 
-fn f135 ordered(): string {
-    let a%0: Timestamp = call f129(1: integer)
-    let b%1: Timestamp = call f129(2: integer)
-    return add(add(add(add(to_text(equal(call f131(a%0, b%1), "less")), "/"), to_text(equal(call f131(a%0, b%1), "greater"))), "/"), to_text(not_equal(call f131(a%0, a%0), "greater")))
+fn f147 ordered(): string {
+    let a%0: Timestamp = call f141(1: integer)
+    let b%1: Timestamp = call f141(2: integer)
+    return add(add(add(add(to_text(equal(call f143(a%0, b%1), "less")), "/"), to_text(equal(call f143(a%0, b%1), "greater"))), "/"), to_text(not_equal(call f143(a%0, a%0), "greater")))
 }
 
-fn f136 main(): { compared: string, encoded: string, ordered: string, roundTrip: string } {
-    return record { call f133(), call f134(), call f135(), call f132() }
+fn f148 main(): { compared: string, encoded: string, ordered: string, roundTrip: string } {
+    return record { call f145(), call f146(), call f147(), call f144() }
 }

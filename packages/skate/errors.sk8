@@ -50,3 +50,9 @@ export constant message = (self: ConnectError): string => native;
 // column), `expected` the type, `found` what was there.
 export type DecodeError extends Error = { path: string, expected: string, found: string };
 export constant message = (self: DecodeError): string => native;
+
+// Text wasn't an instant: `reason` says why, `text` is what was read.
+// A missing offset is the usual cause -- text without one doesn't say
+// where it was local to.
+export type InvalidTimestamp extends Error = { text: string, reason: string };
+export constant message = (self: InvalidTimestamp): string => native;

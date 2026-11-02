@@ -1,0 +1,55 @@
+// Points in time: `Timestamp`, an instant on the UTC timeline.
+// `import @skate.timestamp [Timestamp];`
+//
+// What it holds is hidden -- microseconds since the Unix epoch in an
+// `s64`, which is Postgres's precision, so a `timestamptz` column round
+// trips exactly, and ±292,000 years of range. Because it is hidden, the
+// number is not a `Timestamp` and a `Timestamp` is not the number: they
+// can't be mixed up, and the only ways to make one are the functions
+// below.
+//
+// There are no time zones and no calendar arithmetic yet (adding a
+// month, showing a local time), and no `format`: those come together,
+// because formatting a date without a zone is half a feature.
+
+import @skate.errors [InvalidTimestamp];
+import @skate.typing [opaque];
+
+export type Timestamp = opaque(s64);
+
+// The instant now, read from the clock on each call.
+export constant Timestamp.now = (): Timestamp => native;
+
+// From a count since the Unix epoch (1970-01-01T00:00:00Z). All three
+// are exact; a count too large for the range panics.
+export constant Timestamp.fromSeconds = (seconds: s64): Timestamp => native;
+export constant Timestamp.fromMilliseconds = (milliseconds: s64): Timestamp => native;
+export constant Timestamp.fromMicroseconds = (microseconds: s64): Timestamp => native;
+
+// The instant written in RFC 3339, the strict profile of ISO 8601:
+// `'2026-10-29T14:03:00Z'`, or `'2026-10-29T14:03:00+02:00'`.
+//
+// An offset is required. Text without one doesn't say where it was
+// local to, so it isn't an instant; the error says so, and suggests `Z`
+// if it was meant as UTC. The offset is applied and the instant kept as
+// UTC, so `'…T16:03:00+02:00'` and `'…T14:03:00Z'` are the same value.
+export constant Timestamp.parse = (text: string): Result<Timestamp, InvalidTimestamp> => native;
+
+// The count since the epoch, rounded **toward the past** -- so an
+// instant in 1969 gives a smaller number rather than a larger one, and
+// truncation never moves an instant forward.
+export constant toSeconds = (self: Timestamp): s64 => native;
+export constant toMilliseconds = (self: Timestamp): s64 => native;
+export constant toMicroseconds = (self: Timestamp): s64 => native;
+
+// RFC 3339 with `Z`, the fraction written only when it isn't zero and
+// without trailing zeros: `'2026-10-29T14:03:00Z'`,
+// `'2026-10-29T14:03:00.25Z'`. This is what a text template shows, and
+// what JSON holds.
+export constant toIso = (self: Timestamp): string => native;
+
+// Ordering comes from a hook, which is how an opaque type gets any
+// operator: the `s64` inside keeps its own `<` to itself.
+export constant @compare = (left: Timestamp, right: Timestamp): Ordering => native;
+
+export constant @toString = (self: Timestamp): string => native;

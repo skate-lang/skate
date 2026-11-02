@@ -499,13 +499,25 @@ fn check_own_type(program: &Program, analysis: &mut Analysis, check: OwnTypeChec
         at,
         what,
     } = check;
-    let declaring_file = analysis
+    // A declaration in *this* file is the one being extended, whatever
+    // else shares the name. Taking the first match would let a standard
+    // library type's name shadow the project's own, because the standard
+    // library is loaded first: a project declaring its own `Json` -- or
+    // `Timestamp`, a far likelier name -- was told `Json` "isn't
+    // declared in this project" while looking straight at it.
+    let mut declared: Vec<FileId> = analysis
         .defs_named(&type_name)
-        .find(|(_, def)| def.kind == DefKind::Type)
-        .map(|(_, def)| def.file);
-    if declaring_file == Some(file) {
+        .filter(|(_, def)| def.kind == DefKind::Type)
+        .map(|(_, def)| def.file)
+        .collect();
+    if declared.contains(&file) {
         return;
     }
+    // Among the rest, a file of the program says more than a standard
+    // library file: "declared in `other.sk8`" is actionable, "a
+    // standard-library type" is a dead end.
+    declared.sort_by_key(|&id| program.info(id).is_std);
+    let declaring_file = declared.first().copied();
     let home = if !names_a_type(&type_name) {
         TypeHome::NotAType
     } else {

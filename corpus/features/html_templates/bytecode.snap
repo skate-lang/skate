@@ -2,7 +2,7 @@
 source: crates/skate-conformance/tests/features.rs
 description: "`html` templates, where a hole is escaped, encoded or dropped according to where it sits"
 ---
-fn f129 text (src/index.sk8) params=1 captures=0 frame=6
+fn f141 text (src/index.sk8) params=1 captures=0 frame=6
     ; r0=name
     0  LoadConst r3, "<p>"                  ; 9:41
     1  Escape r4, r0, Text                  ; 9:50
@@ -11,7 +11,7 @@ fn f129 text (src/index.sk8) params=1 captures=0 frame=6
     4  ConcatStr r1, r2, r5
     5  Return r1
 
-fn f130 attribute (src/index.sk8) params=1 captures=0 frame=6
+fn f142 attribute (src/index.sk8) params=1 captures=0 frame=6
     ; r0=nickname
     0  LoadConst r3, "<p"                   ; 12:50
     1  Escape r4, r0, Attribute whole "title" ; 12:66
@@ -20,7 +20,7 @@ fn f130 attribute (src/index.sk8) params=1 captures=0 frame=6
     4  ConcatStr r1, r2, r5
     5  Return r1
 
-fn f131 url (src/index.sk8) params=1 captures=0 frame=6
+fn f143 url (src/index.sk8) params=1 captures=0 frame=6
     ; r0=query
     0  LoadConst r3, "<a href=\"/search?q=" ; 15:41
     1  Escape r4, r0, UrlQuery              ; 15:66
@@ -29,7 +29,7 @@ fn f131 url (src/index.sk8) params=1 captures=0 frame=6
     4  ConcatStr r1, r2, r5
     5  Return r1
 
-fn f132 blocked (src/index.sk8) params=1 captures=0 frame=6
+fn f144 blocked (src/index.sk8) params=1 captures=0 frame=6
     ; r0=link
     0  LoadConst r3, "<a"                   ; 20:44
     1  Escape r4, r0, UrlWhole whole "href" ; 20:59
@@ -38,7 +38,7 @@ fn f132 blocked (src/index.sk8) params=1 captures=0 frame=6
     4  ConcatStr r1, r2, r5
     5  Return r1
 
-fn f133 flags (src/index.sk8) params=2 captures=0 frame=9
+fn f145 flags (src/index.sk8) params=2 captures=0 frame=9
     ; r0=checked r1=disabled
     0  LoadConst r5, "<input type=\"checkbox\"" ; 27:12
     1  Escape r6, r0, Attribute whole "checked" ; 27:50
@@ -49,7 +49,7 @@ fn f133 flags (src/index.sk8) params=2 captures=0 frame=9
     6  ConcatStr r2, r3, r8
     7  Return r2
 
-fn f134 badge (src/index.sk8) params=1 captures=0 frame=6
+fn f146 badge (src/index.sk8) params=1 captures=0 frame=6
     ; r0=name
     0  LoadConst r3, "<span class=\"badge\">" ; 32:42
     1  Escape r4, r0, Text                  ; 32:68
@@ -58,11 +58,11 @@ fn f134 badge (src/index.sk8) params=1 captures=0 frame=6
     4  ConcatStr r1, r2, r5
     5  Return r1
 
-fn f135 list (src/index.sk8) params=1 captures=0 frame=11
+fn f147 list (src/index.sk8) params=1 captures=0 frame=11
     ; r0=names
     0  LoadConst r3, "<ul>"                 ; 36:12
     1  Move r7, r0                          ; 36:22
-    2  MakeClosure r9, f140 list#1          ; 36:32
+    2  MakeClosure r9, f152 list#1          ; 36:32
     3  Move r8, r9
     4  Call r7, f1 map                      ; 36:22
     5  Move r5, r7
@@ -74,50 +74,50 @@ fn f135 list (src/index.sk8) params=1 captures=0 frame=11
    11  ConcatStr r1, r2, r10
    12  Return r1
 
-fn f136 page (src/index.sk8) params=0 captures=0 frame=1
+fn f148 page (src/index.sk8) params=0 captures=0 frame=1
     0  TemplateNew r0                       ; 40:45
     1  TemplateText r0, "<main>"
     2  TemplateSlot r0, "body", Text
     3  TemplateText r0, "</main>"
     4  Return r0
 
-fn f137 main (src/index.sk8) params=0 captures=0 frame=21
+fn f149 main (src/index.sk8) params=0 captures=0 frame=21
     ; r0=values
     0  LoadConst r9, "\"Grace\""            ; 52:26
-    1  Call r9, f130 attribute              ; 52:16
+    1  Call r9, f142 attribute              ; 52:16
     2  Move r2, r9
     3  LoadConst r10, "javascript:alert(1)" ; 54:22
-    4  Call r10, f132 blocked               ; 54:14
+    4  Call r10, f144 blocked               ; 54:14
     5  Move r3, r10
     6  LoadBool r11, true                   ; 55:18
     7  LoadBool r12, false                  ; 55:24
-    8  Call r11, f133 flags                 ; 55:12
+    8  Call r11, f145 flags                 ; 55:12
     9  Move r4, r11
    10  LoadConst r14, "Ada & <Lovelace>"    ; 56:17
    11  MakeArray r13, r14, 1                ; 56:16
-   12  Call r13, f135 list                  ; 56:11
+   12  Call r13, f147 list                  ; 56:11
    13  Move r5, r13
    14  LoadConst r15, "<p>hi</p>"           ; 57:37
    15  MakeRecord r0, { body: Html }, r15   ; 57:29
-   16  Call r17, f136 page                  ; 57:15
+   16  Call r17, f148 page                  ; 57:15
    17  Move r16, r17
    18  GetField r18, r0, .body, #0          ; 57:29
    19  TemplateFillMarkup r16, "body", r18
    20  TemplateFinish r6, r16
    21  LoadConst r19, "Ada & <Lovelace>"    ; 51:16
-   22  Call r19, f129 text                  ; 51:11
+   22  Call r19, f141 text                  ; 51:11
    23  Move r7, r19
    24  LoadConst r20, "a b&c"               ; 53:14
-   25  Call r20, f131 url                   ; 53:10
+   25  Call r20, f143 url                   ; 53:10
    26  Move r8, r20
    27  MakeRecord r1, { attribute: Html, blocked: Html, flags: Html, list: Html, rendered: Html, text: Html, url: Html }, r2 ; 50:7
    28  Return r1
 
-fn f140 list#1 (src/index.sk8) params=1 captures=0 frame=7
+fn f152 list#1 (src/index.sk8) params=1 captures=0 frame=7
     ; r0=name
     0  LoadConst r3, "<li>"                 ; 36:42
     1  Move r5, r0                          ; 36:58
-    2  Call r5, f134 badge                  ; 36:52
+    2  Call r5, f146 badge                  ; 36:52
     3  Move r4, r5
     4  ConcatStr r2, r3, r4                 ; 36:42
     5  LoadConst r6, "</li>"

@@ -416,6 +416,9 @@ impl<'a> Compiler<'a> {
             ),
             TypeKind::Set(item) => TypeDesc::Set(Box::new(self.type_desc(item, substitution))),
             TypeKind::Named(decl, _) if Some(decl) == self.types.json_decl => TypeDesc::Json,
+            TypeKind::Named(decl, _) if Some(decl) == self.types.timestamp_decl => {
+                TypeDesc::Timestamp
+            }
             // `type Database = native;`: the runtime makes its values and
             // it has no fields, so describing it as a record would make it
             // indistinguishable from one that declares none -- which is

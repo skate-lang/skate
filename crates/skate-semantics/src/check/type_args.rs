@@ -257,6 +257,14 @@ impl Checker<'_> {
                 }
             }
             TypeKind::Named(decl, _) if Some(decl) == self.sig.types.json_decl => None,
+            // A `Timestamp` is *not* exempted here yet, deliberately.
+            // Exempting it makes `Json.encode` accept one and write the
+            // microseconds it holds, because `encode` is driven by the
+            // runtime value and an opaque type's value is indis-
+            // tinguishable from its representation. Until a codec can
+            // be told what a value *is*, refusing is the honest answer:
+            // a refusal is a diagnostic, a number on the wire is a
+            // silent wrong answer. See `Types::timestamp_decl`.
             // `type Database = native;`: the runtime makes its values, so
             // it has no fields of its own. Its empty field list would
             // otherwise read exactly like a record that declares none,

@@ -2,7 +2,7 @@
 source: crates/skate-conformance/tests/features.rs
 description: "`is` type tests, with and without a binding"
 ---
-fn f129 describe(person%0: Admin | Guest | null): string {
+fn f141 describe(person%0: Admin | Guest | null): string {
     if and({
         let tested%1: Admin | Guest | null = person%0
         and(test(tested%1 is Admin), {
@@ -32,7 +32,7 @@ fn f129 describe(person%0: Admin | Guest | null): string {
     return "an admin without a level"
 }
 
-fn f130 main(): string {
+fn f142 main(): string {
     let people%0: (Admin | Guest | null)[] = [coerce(Admin { "Ada", 3: integer } to Admin | Guest | null), coerce(Guest { "Bo" } to Admin | Guest | null), coerce(null to Admin | Guest | null)]: (Admin | Guest | null)[]
     let mutable parts%1: string[] = []: string[]
     let items%2: (Admin | Guest | null)[] = people%0
@@ -43,7 +43,7 @@ fn f130 main(): string {
         }
         let person%4: Admin | Guest | null = element(items%2, index%3)
         index%3 = add(index%3, 1: integer)
-        call_mutating f14(parts%1, call f129(person%4)) into parts%1
+        call_mutating f14(parts%1, call f141(person%4)) into parts%1
     }
     return call f12(parts%1, "; ")
 }

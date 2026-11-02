@@ -2,23 +2,23 @@
 source: crates/skate-conformance/tests/features.rs
 description: "`message.getForm(Type)`, a urlencoded body read into a record type"
 ---
-global g2 urlencoded: string = f134
+global g2 urlencoded: string = f146
 
-dispatch r0 Error.message: SimpleError => f26, OutOfRange => f27, MissingKey => f28, IndexOutOfRange => f29, InvalidUtf8 => f30, InvalidHex => f31, InvalidBase64 => f32, InvalidNumber => f33, ConfigurationError => f34, ConnectError => f35, DecodeError => f36, UnsupportedMediaType => f48, InvalidForm => f50, InvalidJson => f63, QueryError => f96, RowCountError => f97
+dispatch r0 Error.message: SimpleError => f26, OutOfRange => f27, MissingKey => f28, IndexOutOfRange => f29, InvalidUtf8 => f30, InvalidHex => f31, InvalidBase64 => f32, InvalidNumber => f33, ConfigurationError => f34, ConnectError => f35, DecodeError => f36, InvalidTimestamp => f37, UnsupportedMediaType => f49, InvalidForm => f51, InvalidJson => f64, QueryError => f97, RowCountError => f98
 
-fn f129 posted(body%0: string, contentType%1: string): Request {
-    return Request { call f41(map_from_record(record { contentType%1 })), bytes_from_text(body%0), coerce("POST" to Method), Url { "http", "example.test", 80: integer, "/entries", "/entries", call f46(map_from_record(record {  })), "" } }
+fn f141 posted(body%0: string, contentType%1: string): Request {
+    return Request { call f42(map_from_record(record { contentType%1 })), bytes_from_text(body%0), coerce("POST" to Method), Url { "http", "example.test", 80: integer, "/entries", "/entries", call f47(map_from_record(record {  })), "" } }
 }
 
-fn f130 read(body%0: string, contentType%1: string): string {
+fn f142 read(body%0: string, contentType%1: string): string {
     return {
-        let matched%2: Result<Signing, DecodeError | UnsupportedMediaType | InvalidForm> = call f52(coerce(call f129(body%0, contentType%1) to Message), type Signing)
+        let matched%2: Result<Signing, DecodeError | UnsupportedMediaType | InvalidForm> = call f53(coerce(call f141(body%0, contentType%1) to Message), type Signing)
         if(test(matched%2 is UnsupportedMediaType), {
             let e%3: UnsupportedMediaType = downcast(matched%2 to UnsupportedMediaType)
-            call f48(e%3)
+            call f49(e%3)
         }, if(test(matched%2 is InvalidForm), {
             let e%4: InvalidForm = downcast(matched%2 to InvalidForm)
-            call f50(e%4)
+            call f51(e%4)
         }, if(test(matched%2 is DecodeError), {
             let e%5: DecodeError = downcast(matched%2 to DecodeError)
             call f36(e%5)
@@ -29,10 +29,10 @@ fn f130 read(body%0: string, contentType%1: string): string {
     }
 }
 
-fn f131 main(): { escaped: string, missing: string, multipart: string, notANumber: string, repeated: string, torn: string } {
-    return record { call f130("name=Ada&message=caf%C3%A9&votes=3&tags=solo", g2), call f130("name=Ada&votes=1&tags=a", g2), call f130("name=Ada&message=x&votes=1&tags=a", "multipart/form-data"), call f130("name=Ada&message=x&votes=lots&tags=a", g2), call f130("name=Ada&message=Hello+there&votes=3&tags[]=a&tags[]=b", g2), call f130("name=Ada&message=%zz&votes=1&tags=a", g2) }
+fn f143 main(): { escaped: string, missing: string, multipart: string, notANumber: string, repeated: string, torn: string } {
+    return record { call f142("name=Ada&message=caf%C3%A9&votes=3&tags=solo", g2), call f142("name=Ada&votes=1&tags=a", g2), call f142("name=Ada&message=x&votes=1&tags=a", "multipart/form-data"), call f142("name=Ada&message=x&votes=lots&tags=a", g2), call f142("name=Ada&message=Hello+there&votes=3&tags[]=a&tags[]=b", g2), call f142("name=Ada&message=%zz&votes=1&tags=a", g2) }
 }
 
-fn f134 urlencoded(): string {
+fn f146 urlencoded(): string {
     return "application/x-www-form-urlencoded"
 }

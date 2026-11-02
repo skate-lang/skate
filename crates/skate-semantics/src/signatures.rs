@@ -1053,14 +1053,22 @@ pub(crate) fn collect(
         .map(|k| ("Html", k))
         .chain(keys(analysis, "Sql").into_iter().map(|k| ("Sql", k)))
         .chain(keys(analysis, "Json").into_iter().map(|k| ("Json", k)))
+        .chain(
+            keys(analysis, "Timestamp")
+                .into_iter()
+                .map(|k| ("Timestamp", k)),
+        )
         .collect();
     for (name, key) in languages {
         if let Some(TypeEntry::Decl(decl)) = signatures.entry(analysis, key)
-            && signatures.types.decl(decl).native
+            // `Timestamp` is opaque rather than native, and the rest are
+            // native: either way only the standard library declares them.
+            && (signatures.types.decl(decl).native || signatures.types.decl(decl).opaque.is_some())
         {
             match name {
                 "Html" => signatures.html_decl = Some(decl),
                 "Json" => signatures.types.json_decl = Some(decl),
+                "Timestamp" => signatures.types.timestamp_decl = Some(decl),
                 _ => signatures.sql_decl = Some(decl),
             }
         }

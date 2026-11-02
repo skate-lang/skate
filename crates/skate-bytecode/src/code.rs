@@ -242,6 +242,12 @@ pub enum TypeDesc {
     Set(Box<TypeDesc>),
     /// `@skate.json`'s `Json`: any JSON value.
     Json,
+    /// `@skate.timestamp`'s `Timestamp`: an instant, held as
+    /// microseconds since the epoch. The value is a plain integer at
+    /// runtime, so a codec can only know what it is from here -- and
+    /// each codec writes its own form (RFC 3339 for JSON, the
+    /// database's own for SQL).
+    Timestamp,
     /// Anything else (functions, handles): written as the checker
     /// writes it; natives that decode reject it.
     Other(String),

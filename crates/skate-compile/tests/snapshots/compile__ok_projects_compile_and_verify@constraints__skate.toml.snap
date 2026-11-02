@@ -3,7 +3,7 @@ source: crates/skate-compile/tests/compile.rs
 expression: "skate_bytecode::disassemble_files(&code, &keep)"
 input_file: corpus/semantic/ok/constraints/skate.toml
 ---
-fn f129 @add (src/index.sk8) params=2 captures=0 frame=6
+fn f141 @add (src/index.sk8) params=2 captures=0 frame=6
     ; r0=left r1=right
     0  GetField r4, r0, .cents, #0          ; 8:70
     1  GetField r5, r1, .cents, #0          ; 8:83
@@ -11,7 +11,7 @@ fn f129 @add (src/index.sk8) params=2 captures=0 frame=6
     3  MakeRecord r2, Money, r3             ; 8:61
     4  Return r2
 
-fn f130 @compare (src/index.sk8) params=2 captures=0 frame=6
+fn f142 @compare (src/index.sk8) params=2 captures=0 frame=6
     ; r0=left r1=right
     0  GetField r3, r0, .cents, #0          ; 11:9
     1  GetField r4, r1, .cents, #0          ; 11:22
@@ -28,7 +28,7 @@ fn f130 @compare (src/index.sk8) params=2 captures=0 frame=6
    12  LoadConst r2, "greater"              ; 14:52
    13  Return r2
 
-fn f131 sum (src/index.sk8) params=2 captures=0 frame=8
+fn f143 sum (src/index.sk8) params=2 captures=0 frame=8
     ; r0=items r1=start r2=total r3=items r4=index r5=item
     0  Move r2, r1                          ; 18:21
     1  Move r3, r0                          ; 19:27
@@ -47,7 +47,7 @@ fn f131 sum (src/index.sk8) params=2 captures=0 frame=8
    14  Move r6, r2                          ; 22:12
    15  Return r6
 
-fn f132 largest (src/index.sk8) params=2 captures=0 frame=8
+fn f144 largest (src/index.sk8) params=2 captures=0 frame=8
     ; r0=a r1=b
     0  Copy r5, r0                          ; 25:75
     1  Copy r6, r1                          ; 25:79
@@ -61,7 +61,7 @@ fn f132 largest (src/index.sk8) params=2 captures=0 frame=8
     9  Move r2, r1                          ; 25:88
    10  Return r2
 
-fn f133 firstName (src/index.sk8) params=1 captures=0 frame=9
+fn f145 firstName (src/index.sk8) params=1 captures=0 frame=9
     ; r0=people r1=entry r2=value
     0  LoadInt r4, 0                        ; 29:21
     1  IndexGet r1, r0, r4                  ; 29:14
@@ -81,38 +81,38 @@ fn f133 firstName (src/index.sk8) params=1 captures=0 frame=9
    15  LoadConst r3, ""                     ; 29:33
    16  Return r3
 
-fn f134 totals (src/index.sk8) params=0 captures=0 frame=10
+fn f146 totals (src/index.sk8) params=0 captures=0 frame=10
     ; r0=cents r1=money r2=word r3=bigger r4=who
     0  LoadInt r7, 1                        ; 32:27
     1  LoadInt r8, 2                        ; 32:30
     2  LoadInt r9, 3                        ; 32:33
     3  MakeArray r5, r7, 3                  ; 32:26
     4  LoadInt r6, 0                        ; 32:37
-    5  Call r5, f131 sum                    ; 32:22
+    5  Call r5, f143 sum                    ; 32:22
     6  Move r0, r5
     7  LoadInt r8, 1                        ; 33:42
     8  MakeRecord r7, Money, r8             ; 33:33
     9  MakeArray r5, r7, 1                  ; 33:26
    10  LoadInt r9, 0                        ; 33:64
    11  MakeRecord r6, Money, r9             ; 33:55
-   12  Call r5, f131 sum                    ; 33:22
+   12  Call r5, f143 sum                    ; 33:22
    13  Move r1, r5
    14  LoadConst r7, "a"                    ; 34:26
    15  LoadConst r8, "b"                    ; 34:31
    16  MakeArray r5, r7, 2                  ; 34:25
    17  LoadConst r6, ""                     ; 34:37
-   18  Call r5, f131 sum                    ; 34:21
+   18  Call r5, f143 sum                    ; 34:21
    19  Move r2, r5
    20  LoadInt r7, 1                        ; 35:46
    21  MakeRecord r5, Money, r7             ; 35:37
    22  LoadInt r8, 2                        ; 35:67
    23  MakeRecord r6, Money, r8             ; 35:58
-   24  Call r5, f132 largest                ; 35:23
+   24  Call r5, f144 largest                ; 35:23
    25  Move r3, r5
    26  LoadInt r7, 36                       ; 36:51
    27  LoadConst r8, "Ada"                  ; 36:39
    28  MakeRecord r6, { age: integer, name: string }, r7 ; 36:31
    29  MakeArray r5, r6, 1                  ; 36:30
-   30  Call r5, f133 firstName              ; 36:20
+   30  Call r5, f145 firstName              ; 36:20
    31  Move r4, r5
    32  ReturnNull
