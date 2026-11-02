@@ -60,6 +60,45 @@ impl Checker<'_> {
         Some(self.make(arg, ExprKind::TypeArg(ty), ty))
     }
 
+    /// The type variables a `native` is handed the *type* of alongside
+    /// the value, in the order its parameters mention them.
+    ///
+    /// A parameter declared `$Value extends Data` is the encode
+    /// direction: a value is passed and only read. The decode direction
+    /// is `$Row: type extends Data`, where the caller passes the type
+    /// itself and a value of it is built. Writing a value out was
+    /// driven by the runtime value alone, which held while every
+    /// plain-data type's value said what it was; an opaque type's value
+    /// *is* its representation and says nothing, so a `Timestamp` would
+    /// write the microseconds it holds instead of RFC 3339. So the
+    /// compiler passes the type after the arguments the program wrote,
+    /// and the codec is told what it is writing -- as the decoding
+    /// natives have always been told what they are reading.
+    ///
+    /// Only for a `native`: it reads its arguments by position and has
+    /// no body to go out of step with. A Skate function's arity is its
+    /// parameter list.
+    pub(super) fn wire_types(&self, function: &FnType, vars: &[TypeParamId]) -> Vec<TypeParamId> {
+        let mut wanted: Vec<TypeParamId> = Vec::new();
+        for param in &function.params {
+            for &var in vars {
+                if wanted.contains(&var) || self.sig.types.type_args.contains(&var) {
+                    continue;
+                }
+                let data = self
+                    .sig
+                    .types
+                    .bounds
+                    .get(&var)
+                    .is_some_and(|&bound| matches!(self.sig.types.kind(bound), TypeKind::Data));
+                if data && self.mentions_param(param.ty, var) {
+                    wanted.push(var);
+                }
+            }
+        }
+        wanted
+    }
+
     /// A type written where a value is expected.
     pub(super) fn type_for_value(&mut self, node: &SyntaxNode, param: &str, function: &str) {
         let file = self.file();

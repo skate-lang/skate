@@ -2,12 +2,13 @@
 source: crates/skate-conformance/tests/features.rs
 description: "`Data` and `Json`: plain data encoded and decoded, and JSON whose shape isn't known"
 ---
-fn f141 encoded (src/index.sk8) params=1 captures=0 frame=3
+fn f141 encoded (src/index.sk8) params=1 captures=0 frame=4
     ; r0=order
     0  Move r2, r0                          ; 18:58
-    1  Call r2, f67 Json.encode             ; 18:46
-    2  Move r1, r2
-    3  Return r1
+    1  LoadConst r3, type Order             ; 18:46
+    2  Call r2, f67 Json.encode
+    3  Move r1, r2
+    4  Return r1
 
 fn f142 decoded (src/index.sk8) params=1 captures=0 frame=27
     ; r0=text r1=matched r2=order
@@ -191,27 +192,28 @@ fn f143 walked (src/index.sk8) params=1 captures=0 frame=41
   128  ConcatStr r16, r17, r38              ; 44:12
   129  Return r16
 
-fn f144 main (src/index.sk8) params=0 captures=0 frame=18
+fn f144 main (src/index.sk8) params=0 captures=0 frame=19
     0  LoadConst r6, "{\"id\":7,\"lines\":[{\"sku\":\"A-1\",\"quantity\":2}],\"note\":\"hi\",\"extra\":true}" ; 57:22
     1  Call r6, f142 decoded                ; 57:14
     2  Move r1, r6
-    3  MakeRecord r7, Marker, r8            ; 54:31
-    4  Call r7, f67 Json.encode             ; 54:12
-    5  Move r2, r7
-    6  LoadInt r10, 7                       ; 55:34
-    7  LoadNull r11                         ; 55:43
-    8  LoadConst r14, "A-1"                 ; 55:69
-    9  LoadInt r15, 2                       ; 55:86
-   10  MakeRecord r13, Line, r14            ; 55:62
-   11  MakeArray r12, r13, 1                ; 55:56
-   12  MakeRecord r9, Order, r10            ; 55:28
-   13  Call r9, f141 encoded                ; 55:14
-   14  Move r3, r9
-   15  LoadConst r16, "{\"id\":7,\"note\":null}" ; 59:22
-   16  Call r16, f142 decoded               ; 59:14
-   17  Move r4, r16
-   18  LoadConst r17, "{\"user\":{\"name\":\"Ana\",\"tags\":[\"a\",null]},\"tags\":[\"x\"],\"live\":true}" ; 60:20
-   19  Call r17, f143 walked                ; 60:13
-   20  Move r5, r17
-   21  MakeRecord r0, { decoded: string, empty: string, encoded: string, refused: string, walked: string }, r1 ; 53:7
-   22  Return r0
+    3  MakeRecord r7, Marker, r9            ; 54:31
+    4  LoadConst r8, type Marker            ; 54:12
+    5  Call r7, f67 Json.encode
+    6  Move r2, r7
+    7  LoadInt r11, 7                       ; 55:34
+    8  LoadNull r12                         ; 55:43
+    9  LoadConst r15, "A-1"                 ; 55:69
+   10  LoadInt r16, 2                       ; 55:86
+   11  MakeRecord r14, Line, r15            ; 55:62
+   12  MakeArray r13, r14, 1                ; 55:56
+   13  MakeRecord r10, Order, r11           ; 55:28
+   14  Call r10, f141 encoded               ; 55:14
+   15  Move r3, r10
+   16  LoadConst r17, "{\"id\":7,\"note\":null}" ; 59:22
+   17  Call r17, f142 decoded               ; 59:14
+   18  Move r4, r17
+   19  LoadConst r18, "{\"user\":{\"name\":\"Ana\",\"tags\":[\"a\",null]},\"tags\":[\"x\"],\"live\":true}" ; 60:20
+   20  Call r18, f143 walked                ; 60:13
+   21  Move r5, r18
+   22  MakeRecord r0, { decoded: string, empty: string, encoded: string, refused: string, walked: string }, r1 ; 53:7
+   23  Return r0

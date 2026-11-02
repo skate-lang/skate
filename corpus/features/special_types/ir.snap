@@ -3,7 +3,7 @@ source: crates/skate-conformance/tests/features.rs
 description: "`Data` and `Json`: plain data encoded and decoded, and JSON whose shape isn't known"
 ---
 fn f141 encoded(order%0: Order): string {
-    return call f67(order%0)
+    return call f67(order%0, type Order)
 }
 
 fn f142 decoded(text%0: string): string {
@@ -52,5 +52,5 @@ fn f143 walked(text%0: string): string {
 }
 
 fn f144 main(): { decoded: string, empty: string, encoded: string, refused: string, walked: string } {
-    return record { call f142("{\"id\":7,\"lines\":[{\"sku\":\"A-1\",\"quantity\":2}],\"note\":\"hi\",\"extra\":true}"), call f67(Marker {  }), call f141(Order { 7: integer, coerce(null to string | null), [Line { "A-1", 2: integer }]: Line[] }), call f142("{\"id\":7,\"note\":null}"), call f143("{\"user\":{\"name\":\"Ana\",\"tags\":[\"a\",null]},\"tags\":[\"x\"],\"live\":true}") }
+    return record { call f142("{\"id\":7,\"lines\":[{\"sku\":\"A-1\",\"quantity\":2}],\"note\":\"hi\",\"extra\":true}"), call f67(Marker {  }, type Marker), call f141(Order { 7: integer, coerce(null to string | null), [Line { "A-1", 2: integer }]: Line[] }), call f142("{\"id\":7,\"note\":null}"), call f143("{\"user\":{\"name\":\"Ana\",\"tags\":[\"a\",null]},\"tags\":[\"x\"],\"live\":true}") }
 }

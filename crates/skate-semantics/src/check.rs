@@ -267,6 +267,16 @@ impl Checker<'_> {
         self.decls.get(&(def.file, def.range.start)).cloned()
     }
 
+    /// Whether a definition's body is `native`, read from the source as
+    /// `check_function` reads it, so a call site doesn't depend on
+    /// whether the callee has been checked yet.
+    fn is_native(&self, def: &crate::Def) -> bool {
+        self.decl(def)
+            .and_then(|decl| decl.children().find(|c| c.kind() == LAMBDA_EXPR))
+            .and_then(|lambda| lambda.children().filter(|c| is_expr(c.kind())).last())
+            .is_some_and(|body| body.text() == "native")
+    }
+
     // ---- functions and globals ----
 
     fn check_function(&mut self, id: DefId, def: &crate::Def) {
@@ -287,6 +297,22 @@ impl Checker<'_> {
                 TypeKind::Function(f) => f.params.clone(),
                 _ => Vec::new(),
             };
+            // A native that writes a value out is handed the value's
+            // type after the declared parameters: see `wire_types`,
+            // which decides the same list at every call site.
+            let signature = signature.clone();
+            let types: Vec<(String, TypeId)> = match self.function_type(id) {
+                Some(function) => self
+                    .wire_types(&function, &signature.vars)
+                    .into_iter()
+                    .map(|var| {
+                        let shown = self.sig.types.intern(TypeKind::Param(var));
+                        let name = self.sig.types.display(shown);
+                        (name, self.sig.types.intern(TypeKind::TypeArg(var)))
+                    })
+                    .collect(),
+                None => Vec::new(),
+            };
             let function = &mut self.module.functions[fid.0 as usize];
             function.native = true;
             for (i, param) in params.into_iter().enumerate() {
@@ -295,6 +321,14 @@ impl Checker<'_> {
                     name: param.name,
                     ty: param.ty,
                     mutable: i == 0 && mutable_self,
+                });
+            }
+            for (name, ty) in types {
+                function.params.push(LocalId(function.locals.len() as u32));
+                function.locals.push(Local {
+                    name,
+                    ty,
+                    mutable: false,
                 });
             }
             return;
@@ -4317,6 +4351,17 @@ impl Checker<'_> {
                 });
             } else {
                 final_args.push(value);
+            }
+        }
+        // The type of each value a native writes out, after the
+        // arguments the program wrote: see `wire_types`. The callee's
+        // own parameter list gets the same entries, so the two agree on
+        // how many arguments arrive.
+        if self.is_native(&callee_def) {
+            for var in self.wire_types(&function, &vars) {
+                let ty = bound.get(&var).copied().unwrap_or(self.sig.types.error);
+                let arg = self.make(node, ExprKind::TypeArg(ty), ty);
+                final_args.push(arg);
             }
         }
         let fid = self.functions[&def];
