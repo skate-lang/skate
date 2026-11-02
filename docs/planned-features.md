@@ -27,6 +27,24 @@ language as currently designed; this file lists what comes after it.
   (`:id`, `:id(\\d+)`, `*`, `{/:slug}?`): literals the compiler checks
   against the handler's parameters. Where they live (`@skate.http`, or a
   routing file in it) is decided with the pipeline.
+- **Codec protocols**, one requirement bundle per boundary, declared by
+  the format rather than by the language: `JsonCodec`, `SqlCodec` and so
+  on, which is how a type that hides what it holds crosses a wire. Today
+  the standard library's own types (`Timestamp`) are special-cased per
+  boundary in the compiler, and the protocols replace that table with an
+  open family. `Data` becomes the structural base case, with `JsonData`
+  meaning "plain data structurally, with any opaque type resolved by its
+  `JsonCodec`", and likewise per boundary. **Codec members are not
+  hooks**: they follow Rust's orphan rule instead, so an implementation
+  lives in the file of either the type or the protocol — a third-party
+  `@skate.protobuf` may implement its codec for the standard library's
+  `Timestamp` — and two files implementing one protocol for one type is
+  a refusal. That is safe where operator glue was not, because a
+  protocol member is reached only through a signature that names the
+  protocol in a constraint, so what an expression means still never
+  depends on which files are imported. An implementation written outside
+  the type's file has only its public API to work from, which is why
+  `Timestamp` exports the microsecond pair.
 - **JSON that feels native** (a goal): member access on `Json` values
   (`payload.user?.name`) and inline record types as type arguments
   (`request.json({ name: string })`), building on `@skate.json`.
