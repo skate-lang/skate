@@ -676,6 +676,13 @@ impl Checker<'_> {
 /// What to put in a hole instead of a value of this kind.
 fn kind_hint(kind: &TypeKind, shown: &str) -> String {
     match kind {
+        // A query's text depends on the database it runs against, so
+        // there is a call for it and no implicit form: `preview` writes
+        // the values in, which is also why it isn't something that
+        // happens wherever a query meets a string.
+        TypeKind::Sql(_) => {
+            "a query's text depends on the database: read it with `{db.preview(query)}`, and keep it out of a log if its values are secret".into()
+        }
         TypeKind::Named(..) => format!(
             "put one of its fields in the hole, or declare `export constant @toString = (self: {shown}): string => …;` in `{shown}`'s file"
         ),

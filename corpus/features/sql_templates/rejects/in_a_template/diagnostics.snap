@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a query isn't text, so a template hole can't show one"
+---
+error[E0600]: `Sql` can't be shown in a template
+   ╭▸ src/index.sk8:13:24
+   │
+13 │ ): string => `running {sql`SELECT * FROM users WHERE name = {name}`}`;
+   │                        ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ this is `Sql`
+   │
+   ├ note: A template hole shows text, numbers, `boolean`s, `null` (as nothing), and record types with a `@toString` hook.
+   ╰ help: a query's text depends on the database: read it with `{db.preview(query)}`, and keep it out of a log if its values are secret
