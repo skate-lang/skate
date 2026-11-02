@@ -394,3 +394,63 @@ fn a_handle_is_described_as_other_not_as_a_record() {
         other => panic!("a handle described as {other:?}, not `Other`"),
     }
 }
+
+/// The verifier refuses bytecode that is wrong.
+///
+/// Every other test here hands it the compiler's own output, which is
+/// well formed, so a verifier that accepted **everything** would pass
+/// the whole suite -- measured 2026-11-02 by an evaluation that turned
+/// `verify_function` into `Ok(())` and watched all 243 tests pass
+/// (`research/testing-structure.md` §6.3). It is the mechanism the
+/// decisions call "the long-term answer to check-vs-run", and it has
+/// refused a real emitter defect once in production (`675d856`, a jump
+/// off the end of a function, found while writing a handler), so the
+/// class it guards is live rather than theoretical.
+///
+/// Three malformations, one per check it makes: an operand out of
+/// range, a block that doesn't end, and a frame too small for its own
+/// parameters.
+#[test]
+fn the_verifier_refuses_bytecode_that_is_wrong() {
+    use skate_bytecode::Off;
+
+    let config = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../corpus/semantic/ok/app/skate.toml");
+    let (_, code) = compiled(&config, &Options::default());
+    skate_bytecode::verify(&code).expect("the compiler's own output verifies");
+
+    // The function to break: one of the program's own, with a body.
+    let broken_at = |change: &dyn Fn(&mut skate_bytecode::Function)| {
+        let mut code = code.clone();
+        let function = code
+            .functions
+            .iter_mut()
+            .find(|f| f.native.is_none() && !f.ops.is_empty())
+            .expect("a function with a body");
+        change(function);
+        skate_bytecode::verify(&code)
+    };
+
+    // `675d856`'s own shape: a jump past the end of the function.
+    let error = broken_at(&|f| {
+        let last = f.ops.len() - 1;
+        f.ops[last] = skate_bytecode::Op::Jump { off: Off(i32::MAX) };
+    })
+    .expect_err("a jump off the end is refused");
+    assert!(
+        error.message.contains("off") || error.message.contains("range"),
+        "the message should name the operand it refused, got: {error}"
+    );
+
+    // A block that runs off the end instead of returning or jumping.
+    broken_at(&|f| {
+        f.ops.pop();
+    })
+    .expect_err("a function whose last instruction doesn't end its block is refused");
+
+    // A frame too small to hold the parameters the function takes.
+    broken_at(&|f| {
+        f.params = f.frame_size + 1;
+    })
+    .expect_err("a frame smaller than the function's own parameters is refused");
+}
