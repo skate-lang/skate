@@ -1038,23 +1038,37 @@ pub(crate) fn collect(
     {
         signatures.error_decl = Some(decl);
     }
-    // `Html` next, for the same reason. Only the standard library can
-    // declare a `native` type.
-    let keys = |analysis: &Analysis, name: &str| -> Vec<DeclKey> {
+    // `Html` next, for the same reason. Each of these is the type the
+    // compiler knows by name, so it is found by the file it comes from,
+    // as `opaque` is by its definition: a program's own `Timestamp` is
+    // its own type and gets none of this. `native` alone would not do
+    // it -- only the standard library declares a `native` type, but any
+    // file may declare an opaque one.
+    let keys = |analysis: &Analysis, name: &str, module: &str| -> Vec<DeclKey> {
         analysis
             .defs
             .iter()
-            .filter(|d| d.name == name && d.kind == DefKind::Type)
+            .filter(|d| {
+                d.name == name && d.kind == DefKind::Type && program.info(d.file).module == module
+            })
             .map(|d| (d.file, d.name_range.start))
             .collect()
     };
-    let languages: Vec<(&str, DeclKey)> = keys(analysis, "Html")
+    let languages: Vec<(&str, DeclKey)> = keys(analysis, "Html", "@skate.html")
         .into_iter()
         .map(|k| ("Html", k))
-        .chain(keys(analysis, "Sql").into_iter().map(|k| ("Sql", k)))
-        .chain(keys(analysis, "Json").into_iter().map(|k| ("Json", k)))
         .chain(
-            keys(analysis, "Timestamp")
+            keys(analysis, "Sql", "@skate.sql")
+                .into_iter()
+                .map(|k| ("Sql", k)),
+        )
+        .chain(
+            keys(analysis, "Json", "@skate.json")
+                .into_iter()
+                .map(|k| ("Json", k)),
+        )
+        .chain(
+            keys(analysis, "Timestamp", "@skate.timestamp")
                 .into_iter()
                 .map(|k| ("Timestamp", k)),
         )
@@ -1062,7 +1076,7 @@ pub(crate) fn collect(
     for (name, key) in languages {
         if let Some(TypeEntry::Decl(decl)) = signatures.entry(analysis, key)
             // `Timestamp` is opaque rather than native, and the rest are
-            // native: either way only the standard library declares them.
+            // native.
             && (signatures.types.decl(decl).native || signatures.types.decl(decl).opaque.is_some())
         {
             match name {
