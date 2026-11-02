@@ -18,8 +18,33 @@ fn run(project: &Path, args: &[&str]) -> (String, i32) {
 
 #[test]
 fn reports_passing_failing_and_stopped_files() {
+    // What each project is *for*, so a Skate test breaking in one of
+    // them fails on its own terms. Without this the only assertion is
+    // the snapshot, and a project's tests going from passing to failing
+    // reads as "a `skate test` CLI snapshot changed" -- measured: two
+    // of `database`'s forty tests failed under a one-character change
+    // to the standard library, and this test reported it as one
+    // failure, named after the harness, four steps from the cause.
+    // `database` is also the only place a whole class of defect is
+    // caught (the bytes a driver binds), so it is the last project
+    // whose failures should arrive under someone else's name.
+    let expected = |name: &str| match name {
+        "mixed" | "stopped" => 1,
+        _ => 0,
+    };
     insta::glob!("../../../corpus/test", "*/skate.toml", |config| {
         let (report, code) = run(config, &[]);
+        let name = config
+            .parent()
+            .and_then(|dir| dir.file_name())
+            .map(|name| name.to_string_lossy().to_string())
+            .expect("the project's directory name");
+        assert_eq!(
+            code,
+            expected(&name),
+            "`{name}` exited {code}, not {}. Its report:\n{report}",
+            expected(&name)
+        );
         insta::assert_snapshot!(format!("exit {code}\n{report}"));
     });
 }
