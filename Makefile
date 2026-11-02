@@ -8,6 +8,7 @@
 # `install` only copies what `make` built, so it never runs cargo as root.
 #   make uninstall [PREFIX=...]      removes exactly those programs
 #   make hooks                       runs fmt/clippy on commit, tests on push
+#   make bless                       rewrites every snapshot, then read the diff
 #   make grammar                     checks the tree-sitter grammar and queries
 #   make zed-dev                     builds a Zed dev extension in target/zed-extension
 #   make bench [STACKS=php] [DURATION=10s] ...
@@ -22,7 +23,7 @@ BINDIR := $(patsubst ~%,$(HOME)%,$(PREFIX))/bin
 # Every crate with a src/main.rs is a program to install.
 PROGRAMS := $(patsubst crates/%/src/main.rs,%,$(wildcard crates/*/src/main.rs))
 
-.PHONY: build install uninstall test lint hooks grammar zed-dev bench bench-checker bench-vm
+.PHONY: build install uninstall test bless lint hooks grammar zed-dev bench bench-checker bench-vm
 
 build:
 	cargo build --release
@@ -44,6 +45,18 @@ uninstall:
 # which no crate has and which cost more than every test put together.
 test:
 	cargo test --workspace --all-targets
+
+# Rewrites every snapshot in one pass and clears the `.snap.new` files
+# insta leaves beside them, because the harnesses stop at the first
+# failing case and a plain run reveals one stage's worth at a time.
+#
+# This writes the snapshots; it does not check them. `git diff` is the
+# review, and CLAUDE.md's rule still holds: a blessed snapshot of a bug
+# looks exactly like a correct one, so read what this produced before
+# committing it.
+bless:
+	INSTA_UPDATE=always cargo test --workspace --all-targets
+	find corpus crates -name '*.snap.new' -delete
 
 # Clippy in its own target directory, so it doesn't fight `cargo test`
 # over the same fingerprints.
