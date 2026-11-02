@@ -56,6 +56,58 @@ export constant storedAt = (
     DatabaseError | RowCountError | DecodeError,
 > => db.one(string, sql`SELECT at FROM events WHERE name = {name}`);
 
+// The column `docs/language.md` recommends: the constraint turns
+// another writer's spelling from a wrong row set into a failed insert,
+// at the moment it writes. It has to accept `CURRENT_TIMESTAMP`, which
+// is why it enforces SQLite's form rather than RFC 3339.
+export constant setUpChecked = (db: Database): Result<void, DatabaseError> => {
+    try db.execute(
+        sql`CREATE TABLE checked (
+            name TEXT NOT NULL,
+            created DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+              CONSTRAINT created_is_sqlite_utc CHECK (
+                created GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9] [0-9][0-9]:[0-9][0-9]:[0-9][0-9]*'
+                AND (length(created) = 19
+                     OR (substr(created, 20, 1) = '.'
+                         AND length(created) = 26
+                         AND substr(created, 21) NOT GLOB '*[^0-9]*'))
+                AND datetime(created) IS NOT NULL
+                AND substr(created, 1, 19) = datetime(created)
+              )
+        )`,
+    );
+};
+
+export constant addChecked = (
+    db: Database,
+    name: string,
+    created: Timestamp,
+): Result<void, DatabaseError> => {
+    try db.execute(sql`INSERT INTO checked (name, created) VALUES ({name}, {created})`);
+};
+
+// A column read back as an instant, or the error that says why it
+// isn't one.
+export constant readAt = (
+    db: Database,
+    name: string,
+): Result<string, DatabaseError | RowCountError | DecodeError> => {
+    constant at = try db.one(Timestamp, sql`SELECT at FROM events WHERE name = {name}`);
+    return ok(at.toIso());
+};
+
+// Reading a whole row, so an instant in a field is read by the same
+// codec as one on its own.
+export type Event = { name: string, at: Timestamp };
+
+export constant eventNamed = (
+    db: Database,
+    name: string,
+): Result<
+    Event,
+    DatabaseError | RowCountError | DecodeError,
+> => db.one(Event, sql`SELECT name, at FROM events WHERE name = {name}`);
+
 export constant namesByTime = (db: Database): Result<string, DatabaseError | DecodeError> => {
     type Name = { name: string };
     constant rows = try db.all(Name, sql`SELECT name FROM events ORDER BY at`);

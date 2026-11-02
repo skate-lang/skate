@@ -11,6 +11,11 @@ import index [
     eventAdder,
     storedAt,
     namesByTime,
+    readAt,
+    Event,
+    eventNamed,
+    setUpChecked,
+    addChecked,
 ];
 
 constant memory = (): Database => Database.configure('sqlite::memory:') ?? panic('settings');
@@ -30,6 +35,13 @@ constant said = (
         e: DecodeError => e.message(),
     },
 ));
+
+// A raw insert, as another writer would make it: the text goes into
+// the SQL as a bound value, and the constraint judges it.
+constant insertChecked = (db: Database, text: string): Result<string, DatabaseError> => {
+    try db.execute(sql`INSERT INTO checked (name, created) VALUES ('other', {text})`);
+    return ok('inserted');
+};
 
 constant configured = (url: string): Result<string, ConfigurationError> => {
     constant db = try Database.configure(url);
@@ -264,5 +276,185 @@ describe('instants', () => {
         ) ??
             panic('query');
         assertEqual(hour, '2026-01-01 13:00:00');
+    });
+});
+
+// Reading a column back. Liberal in what it accepts, because a column
+// holds what some other writer put there: the space form and `T`, with
+// or without a zone, and a missing offset read as UTC. Strict about
+// what it refuses, because a column holds the answer for years.
+describe('reading instants', () => {
+    constant events = (): Database => {
+        constant db = memory();
+        setUpEvents(db) ?? panic('set up');
+        return db;
+    };
+    // Each insert writes one spelling of the same instant, as another
+    // writer would.
+    constant written = (db: Database, name: string, text: string): void => {
+        db.execute(sql`INSERT INTO events (name, at) VALUES ({name}, {text})`) ?? panic('insert');
+    };
+    it('round-trips an instant through the column exactly', () => {
+        constant db = events();
+        constant now = Timestamp.now();
+        addEvent(db, 'now', now) ?? panic('insert');
+        constant read = db.one(Timestamp, sql`SELECT at FROM events WHERE name = {'now'}`) ??
+            panic('read');
+        assertEqual(read.toMicroseconds(), now.toMicroseconds());
+        assertEqual(read, now);
+    });
+    it('finds a row the database wrote itself', () => {
+        constant db = events();
+        db.execute(sql`INSERT INTO events (name, at) VALUES ('default', CURRENT_TIMESTAMP)`) ??
+            panic('insert');
+        constant at = db.one(Timestamp, sql`SELECT at FROM events WHERE name = {'default'}`) ??
+            panic('read');
+        // Bound again, the instant matches the bytes it was read from:
+        // the two forms are one form.
+        constant found = db.one(integer, sql`SELECT count(*) FROM events WHERE at = {at}`) ??
+            panic('count');
+        assertEqual(found, 1);
+    });
+    it('accepts every form the list names', () => {
+        constant db = events();
+        written(db, 'space', '2026-01-01 12:00:00');
+        written(db, 'tee', '2026-01-01T12:00:00');
+        written(db, 'lower', '2026-01-01t12:00:00');
+        written(db, 'zulu', '2026-01-01 12:00:00Z');
+        written(db, 'lowerZulu', '2026-01-01 12:00:00z');
+        written(db, 'offset', '2026-01-01 14:00:00+02:00');
+        written(db, 'behind', '2026-01-01 09:30:00-02:30');
+        written(db, 'zeros', '2026-01-01 12:00:00.000000');
+        written(db, 'millis', '2026-01-01 12:00:00.000');
+        constant names = [
+            'space',
+            'tee',
+            'lower',
+            'zulu',
+            'lowerZulu',
+            'offset',
+            'behind',
+            'zeros',
+            'millis',
+        ];
+        // Every one is the same instant, written as UTC.
+        assertEqual(
+            names.map((name) => said(readAt(db, name))).join(' '),
+            names.map((name) => '2026-01-01T12:00:00Z').join(' '),
+        );
+    });
+    it('truncates a fraction to the microseconds it holds', () => {
+        constant db = events();
+        written(db, 'half', '2026-01-01 12:00:00.5');
+        written(db, 'nanos', '2026-01-01 12:00:00.123456789');
+        assertEqual(said(readAt(db, 'half')), '2026-01-01T12:00:00.5Z');
+        assertEqual(said(readAt(db, 'nanos')), '2026-01-01T12:00:00.123456Z');
+    });
+    it('reads an instant in a field as it reads one on its own', () => {
+        constant db = events();
+        addEvent(db, 'launch', Timestamp.fromSeconds(1_767_268_800)) ?? panic('insert');
+        constant event = eventNamed(db, 'launch') ?? panic('read');
+        assertEqual(event, Event({ name: 'launch', at: Timestamp.fromSeconds(1_767_268_800) }));
+    });
+    // What a number can't say is which unit it counts, and no magnitude
+    // test can tell seconds from milliseconds for a date near 1970.
+    it('refuses a number, naming the unit it cannot know', () => {
+        constant db = events();
+        db.execute(sql`INSERT INTO events (name, at) VALUES ('seconds', 1767268800)`) ??
+            panic('insert');
+        // `2461042.0` would be stored as an integer: a column's
+        // affinity converts a float with nothing after the point, so
+        // the REAL case needs a real fraction.
+        db.execute(sql`INSERT INTO events (name, at) VALUES ('julian', 2461042.5)`) ??
+            panic('insert');
+        assertEqual(
+            said(readAt(db, 'seconds')),
+            '`at` should be `Timestamp`, but it\'s the integer 1767268800, which doesn\'t say whether it counts seconds, milliseconds or days (read it with `datetime(column, \'unixepoch\')`)',
+        );
+        assertEqual(
+            said(readAt(db, 'julian')),
+            '`at` should be `Timestamp`, but it\'s the real number 2461042.5: a Julian day can\'t hold a microsecond, and the spacing is 40µs near today',
+        );
+    });
+    // SQLite reads all of these, and each is a wrong answer it hands
+    // over without complaint: `datetime('12:30:00')` is 2000-01-01.
+    it('refuses the forms SQLite would guess at', () => {
+        constant db = events();
+        written(db, 'dateOnly', '2026-01-01');
+        written(db, 'timeOnly', '12:30:00');
+        written(db, 'noSeconds', '2026-01-01 12:30');
+        written(db, 'comma', '2026-01-01 12:00:00,5');
+        written(db, 'shortOffset', '2026-01-01 14:00:00+0200');
+        written(db, 'words', 'tuesday');
+        written(db, 'impossible', '2026-02-30 12:00:00');
+        constant names = [
+            'dateOnly',
+            'timeOnly',
+            'noSeconds',
+            'comma',
+            'shortOffset',
+            'words',
+            'impossible',
+        ];
+        constant refused = names.map((
+            name,
+        ) => `{said(readAt(db, name)).startsWith('`at` should be `Timestamp`')}`);
+        assertEqual(refused.join(' '), names.map((name) => 'true').join(' '));
+    });
+});
+
+// The constraint `docs/language.md` recommends, tested rather than only
+// written down: what Skate binds satisfies it, and what another writer
+// would put there does not.
+describe('the recommended column', () => {
+    constant checked = (): Database => {
+        constant db = memory();
+        setUpChecked(db) ?? panic('set up');
+        return db;
+    };
+    it('accepts what Skate binds, with and without a fraction', () => {
+        constant db = checked();
+        addChecked(db, 'whole', Timestamp.fromSeconds(1_767_268_800)) ?? panic('insert');
+        addChecked(db, 'micros', Timestamp.fromMicroseconds(1_767_268_800_000_001)) ??
+            panic('insert');
+        constant rows = db.one(integer, sql`SELECT count(*) FROM checked`) ?? panic('count');
+        assertEqual(rows, 2);
+    });
+    it('accepts the default, which is CURRENT_TIMESTAMP', () => {
+        constant db = checked();
+        db.execute(sql`INSERT INTO checked (name) VALUES ('default')`) ?? panic('insert');
+        constant at = db.one(
+            Timestamp,
+            sql`SELECT created FROM checked WHERE name = {'default'}`,
+        ) ??
+            panic('read');
+        // Read back as an instant, which is the point of accepting it.
+        assert(at > Timestamp.fromSeconds(1_767_268_800));
+    });
+    it('refuses another writer\'s spellings', () => {
+        constant db = checked();
+        constant refused = [
+            '2026-01-01T12:00:00Z',
+            '2026-01-01T12:00:00.5Z',
+            '2026-01-01 12:00:00+02:00',
+            '2026-01-01 12:00:00.5',
+            '2026-01-01 12:00:00.',
+            'tuesday',
+            // An impossible date: SQLite rolls Feb 30 over to Mar 2
+            // and Feb 29 of a common year to Mar 1, so
+            // `datetime(created) IS NOT NULL` lets both through --
+            // only comparing the text with what `datetime` makes of it
+            // keeps them out.
+            '2026-02-30 12:00:00',
+            '2026-02-29 12:00:00',
+            '2026-13-01 12:00:00',
+            '2026-01-01 25:00:00',
+        ].map((text) => said(insertChecked(db, text)));
+        assertEqual(
+            refused.join(' '),
+            refused.map((message) => 'CHECK constraint failed: created_is_sqlite_utc').join(' '),
+        );
+        constant rows = db.one(integer, sql`SELECT count(*) FROM checked`) ?? panic('count');
+        assertEqual(rows, 0);
     });
 });

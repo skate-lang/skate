@@ -155,47 +155,119 @@ fn f148 encoded (src/index.sk8) params=0 captures=0 frame=9
    11  Move r0, r1
    12  Return r0
 
-fn f149 written (src/index.sk8) params=0 captures=0 frame=14
+fn f149 decoded (src/index.sk8) params=0 captures=0 frame=18
+    ; r0=result r1=zulu r2=result r3=local r4=value
+    0  LoadConst r5, type Reading           ; 82:33
+    1  LoadConst r6, "{\"at\":\"2026-01-01T12:00:00Z\",\"ended\":null}" ; 82:42
+    2  Call r5, f66 Json.decode             ; 82:21
+    3  Move r0, r5
+    4  IsFailure r7, r0
+    5  JumpIfFalse r7, -> 9
+    6  LoadConst r8, "decode"               ; 83:15
+    7  PanicWithCause r8, r0                ; 83:9
+    8  Jump -> 10                           ; 82:21
+    9  UnwrapOk r1, r0
+   10  LoadConst r5, type Reading           ; 85:9
+   11  LoadConst r6, "{\"at\":\"2026-01-01 12:00:00\",\"ended\":\"2026-01-01T14:30:00+01:00\"}" ; 86:9
+   12  Call r5, f66 Json.decode             ; 84:22
+   13  Move r2, r5
+   14  IsFailure r7, r2
+   15  JumpIfFalse r7, -> 19
+   16  LoadConst r8, "decode"               ; 88:15
+   17  PanicWithCause r8, r2                ; 88:9
+   18  Jump -> 20                           ; 84:22
+   19  UnwrapOk r3, r2
+   20  GetField r10, r1, .at, #0            ; 89:14
+   21  Call r10, f140 @toString
+   22  Move r9, r10
+   23  LoadConst r11, "/"                   ; 89:12
+   24  ConcatStr r8, r9, r11
+   25  GetField r13, r3, .at, #0            ; 89:24
+   26  Call r13, f140 @toString
+   27  Move r12, r13
+   28  ConcatStr r7, r8, r12                ; 89:12
+   29  LoadConst r14, "/"
+   30  ConcatStr r6, r7, r14
+   31  GetField r4, r3, .ended, #1          ; 89:35
+   32  IsNull r16, r4
+   33  JumpIfFalse r16, -> 36
+   34  LoadConst r15, ""
+   35  Jump -> 39
+   36  Move r17, r4
+   37  Call r17, f140 @toString
+   38  Move r15, r17
+   39  ConcatStr r5, r6, r15                ; 89:12
+   40  Return r5
+
+fn f150 refusedJson (src/index.sk8) params=0 captures=0 frame=10
+    ; r0=matched r1=error
+    0  LoadConst r3, type Reading           ; 95:57
+    1  LoadConst r4, "{\"at\":\"tuesday\"}" ; 95:66
+    2  Call r3, f66 Json.decode             ; 95:45
+    3  Move r0, r3
+    4  IsFailure r6, r0                     ; 95:38
+    5  LoadBool r5, false
+    6  JumpIfFalse r6, -> 9
+    7  UnwrapFailure r7, r0
+    8  IsTag r5, r7, Error
+    9  JumpIfFalse r5, -> 15
+   10  UnwrapFailure r1, r0
+   11  Move r8, r1                          ; 96:21
+   12  CallRequired r8, required message, 1
+   13  Move r2, r8
+   14  Jump -> 20                           ; 95:38
+   15  LoadBool r9, true
+   16  JumpIfFalse r9, -> 19
+   17  LoadConst r2, "read"                 ; 97:13
+   18  Jump -> 20                           ; 95:38
+   19  Unreachable
+   20  Return r2
+
+fn f151 written (src/index.sk8) params=0 captures=0 frame=14
     ; r0=at r1=half
-    0  LoadInt r2, 1762041600               ; 78:41
-    1  Call r2, f131 Timestamp.fromSeconds  ; 78:19
+    0  LoadInt r2, 1762041600               ; 103:41
+    1  Call r2, f131 Timestamp.fromSeconds  ; 103:19
     2  Move r0, r2
-    3  LoadConst r2, 1700000000500000       ; 79:48
-    4  Call r2, f133 Timestamp.fromMicroseconds ; 79:21
+    3  LoadConst r2, 1700000000500000       ; 104:48
+    4  Call r2, f133 Timestamp.fromMicroseconds ; 104:21
     5  Move r1, r2
-    6  LoadInt r7, 0                        ; 80:48
-    7  Call r7, f131 Timestamp.fromSeconds  ; 80:26
+    6  LoadInt r7, 0                        ; 105:48
+    7  Call r7, f131 Timestamp.fromSeconds  ; 105:26
     8  Move r5, r7
-    9  LoadConst r6, type Timestamp         ; 80:14
+    9  LoadConst r6, type Timestamp         ; 105:14
    10  Call r5, f67 Json.encode
    11  Move r4, r5
-   12  LoadConst r8, "/"                    ; 80:12
+   12  LoadConst r8, "/"                    ; 105:12
    13  ConcatStr r3, r4, r8
-   14  Move r12, r0                         ; 80:67
-   15  Move r13, r1                         ; 80:71
-   16  MakeArray r10, r12, 2                ; 80:66
-   17  LoadConst r11, type Timestamp[]      ; 80:54
+   14  Move r12, r0                         ; 105:67
+   15  Move r13, r1                         ; 105:71
+   16  MakeArray r10, r12, 2                ; 105:66
+   17  LoadConst r11, type Timestamp[]      ; 105:54
    18  Call r10, f67 Json.encode
    19  Move r9, r10
-   20  ConcatStr r2, r3, r9                 ; 80:12
+   20  ConcatStr r2, r3, r9                 ; 105:12
    21  Return r2
 
-fn f150 main (src/index.sk8) params=0 captures=0 frame=17
-    0  Call r9, f147 clock                  ; 93:12
-    1  Move r1, r9
-    2  Call r10, f142 counts                ; 94:13
-    3  Move r2, r10
-    4  Call r11, f148 encoded               ; 95:14
-    5  Move r3, r11
-    6  Call r12, f143 fraction              ; 96:15
-    7  Move r4, r12
-    8  Call r13, f146 ordered               ; 97:14
-    9  Move r5, r13
-   10  Call r14, f144 parsed                ; 98:13
-   11  Move r6, r14
-   12  Call r15, f145 refused               ; 99:14
-   13  Move r7, r15
-   14  Call r16, f149 written               ; 100:14
-   15  Move r8, r16
-   16  MakeRecord r0, { clock: string, counts: string, encoded: string, fraction: string, ordered: string, parsed: string, refused: string, written: string }, r1 ; 92:7
-   17  Return r0
+fn f152 main (src/index.sk8) params=0 captures=0 frame=21
+    0  Call r11, f147 clock                 ; 120:12
+    1  Move r1, r11
+    2  Call r12, f142 counts                ; 121:13
+    3  Move r2, r12
+    4  Call r13, f149 decoded               ; 122:14
+    5  Move r3, r13
+    6  Call r14, f148 encoded               ; 123:14
+    7  Move r4, r14
+    8  Call r15, f143 fraction              ; 124:15
+    9  Move r5, r15
+   10  Call r16, f146 ordered               ; 125:14
+   11  Move r6, r16
+   12  Call r17, f144 parsed                ; 126:13
+   13  Move r7, r17
+   14  Call r18, f145 refused               ; 127:14
+   15  Move r8, r18
+   16  Call r19, f150 refusedJson           ; 128:18
+   17  Move r9, r19
+   18  Call r20, f151 written               ; 129:14
+   19  Move r10, r20
+   20  MakeRecord r0, { clock: string, counts: string, decoded: string, encoded: string, fraction: string, ordered: string, parsed: string, refused: string, refusedJson: string, written: string }, r1 ; 119:7
+   21  Return r0

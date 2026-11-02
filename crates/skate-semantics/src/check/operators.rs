@@ -319,7 +319,14 @@ impl Checker<'_> {
     }
 
     /// What `actual` lacks to satisfy `param`'s bound, if anything.
-    pub(super) fn unsatisfied(&mut self, param: TypeParamId, actual: TypeId) -> Option<String> {
+    /// `def` is the function being called: for a `Data` bound, which
+    /// wire format the value crosses depends on it.
+    pub(super) fn unsatisfied(
+        &mut self,
+        param: TypeParamId,
+        actual: TypeId,
+        def: DefId,
+    ) -> Option<String> {
         let bound = *self.sig.types.bounds.get(&param)?;
         if self.sig.types.involves_error(actual) || self.sig.types.involves_error(bound) {
             return None;
@@ -330,8 +337,9 @@ impl Checker<'_> {
             // that type built for it; one inferred from a value only
             // reads the value it was given. See `not_data`.
             let constructing = self.sig.types.type_args.contains(&param);
+            let boundary = self.boundary(def);
             return self
-                .not_data(actual, constructing)
+                .not_data(actual, constructing, boundary)
                 .map(|why| format!("isn't plain data: {why}"));
         }
         let missing: Vec<String> = self

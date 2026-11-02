@@ -839,7 +839,7 @@ impl Checker<'_> {
         self.bind(param, actual, &mut bound);
         let bindings: Vec<(TypeParamId, TypeId)> = bound.into_iter().collect();
         for (var, got) in bindings {
-            if self.unsatisfied(var, got).is_some() {
+            if self.unsatisfied(var, got, candidate).is_some() {
                 return false;
             }
         }

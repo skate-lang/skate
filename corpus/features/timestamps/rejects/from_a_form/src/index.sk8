@@ -1,0 +1,27 @@
+// feature: a `Timestamp` is read from JSON and from a column, and not yet from a form
+// describes: "Special types"
+// expect: error E0416
+
+import @skate.http [Message, UnsupportedMediaType, InvalidForm];
+import @skate.errors [DecodeError];
+import @skate.timestamp [Timestamp];
+
+type Booking = { name: string, at: Timestamp };
+
+// `Data` gates three wire formats, and the standard library's codec
+// knows two of them: a `Timestamp` is read from JSON text and from a
+// database column. A form is the one it can't read, because
+// `<input type="datetime-local">` sends `2026-11-01T12:34` -- no
+// seconds and no offset -- so reading one means deciding what a browser
+// meant, which nothing has decided. Refused at the call, not accepted
+// here and refused when a request arrives.
+constant book = (
+    request: Message,
+): Result<string, UnsupportedMediaType | InvalidForm | DecodeError> => {
+    constant booking = try request.getForm(Booking);
+    return ok(booking.name);
+};
+
+// `book` is never called: a body is checked wherever it sits, and the
+// call inside it is the whole case.
+export constant main = (): string => 'unreachable';

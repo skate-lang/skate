@@ -485,6 +485,12 @@ fn decode(
         (TypeDesc::Bool, Json::Bool(b)) => Ok(Value::Bool(*b)),
         (TypeDesc::BoolLiteral(literal), Json::Bool(b)) if literal == b => Ok(Value::Bool(*b)),
         (TypeDesc::String, Json::String(text)) => Ok(Value::str(text.as_str())),
+        // An instant arrives as text, in any of the forms the accept
+        // list names: strict about what it means, liberal about how it
+        // is spelled.
+        (TypeDesc::Timestamp, Json::String(text)) => crate::timestamp::from_wire(text)
+            .map(Value::Int)
+            .ok_or_else(mismatch),
         (TypeDesc::StrLiteral(literal), Json::String(text)) if literal == text => {
             Ok(Value::str(text.as_str()))
         }

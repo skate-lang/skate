@@ -6,6 +6,17 @@
 
 use super::*;
 
+/// A wire format a value crosses, which decides what may cross it: see
+/// [`Checker::boundary`].
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum Boundary {
+    Json,
+    Form,
+    Sql,
+    /// No format of its own: a program's own `extends Data`.
+    Any,
+}
+
 impl Checker<'_> {
     /// Whether an argument is written as a type: a type's name, or a
     /// type form such as `User[]` or `User | null`.
@@ -239,6 +250,57 @@ impl Checker<'_> {
         }
     }
 
+    /// Which wire format a `Data` parameter crosses, from the function
+    /// it belongs to.
+    ///
+    /// `Data` gates **three** formats -- JSON text, form-encoded text
+    /// and SQL values -- and a type may have a codec for one and not
+    /// another, so which boundary it is has to be known before a type
+    /// can be let through one. Only the standard library's own
+    /// functions have a format of their own; a program's own
+    /// `extends Data` could pass the value on to any of them, so it
+    /// gets none and nothing is exempt there.
+    ///
+    /// `vX - Codec protocols` replaces this with a lookup of the
+    /// format's own protocol, which is why it is a table rather than
+    /// three special cases spread about.
+    pub(super) fn boundary(&self, def: DefId) -> Boundary {
+        let def = self.analysis.def(def);
+        let info = self.program.info(def.file);
+        if !info.is_std {
+            return Boundary::Any;
+        }
+        match info.module.as_str() {
+            "@skate.json" => Boundary::Json,
+            "@skate.sql" => Boundary::Sql,
+            // `getForm` reads a form; `getJson` and `response.json`
+            // read and write JSON.
+            "@skate.http" if def.name == "getForm" => Boundary::Form,
+            "@skate.http" => Boundary::Json,
+            _ => Boundary::Any,
+        }
+    }
+
+    /// Whether the standard library has a codec for this type at this
+    /// boundary, which is what lets a value of it be *read* without its
+    /// own constructor: the codec builds it, so opacity is kept.
+    fn has_codec(&self, decl: crate::types::TypeDeclId, boundary: Boundary) -> bool {
+        if Some(decl) != self.sig.types.timestamp_decl {
+            return false;
+        }
+        match boundary {
+            // RFC 3339 out, the accepted forms in.
+            Boundary::Json => true,
+            // The database's own form out, its columns in.
+            Boundary::Sql => true,
+            // `<input type="datetime-local">` sends `2026-11-01T12:34`:
+            // no seconds and no offset, so reading one means deciding
+            // what a browser meant by it. Undecided, so unread.
+            Boundary::Form => false,
+            Boundary::Any => false,
+        }
+    }
+
     /// What keeps a type from being plain data, if anything: the part
     /// that's a function or a handle, with the field it's in.
     ///
@@ -249,8 +311,13 @@ impl Checker<'_> {
     /// decoding would hand back one that never went through its
     /// constructor: `skate check` clean, and an invalid value in the
     /// program. That is the split the `Data` row couldn't make.
-    pub(super) fn not_data(&mut self, ty: TypeId, constructing: bool) -> Option<String> {
-        self.not_data_inner(ty, &mut Vec::new(), "", constructing)
+    pub(super) fn not_data(
+        &mut self,
+        ty: TypeId,
+        constructing: bool,
+        boundary: Boundary,
+    ) -> Option<String> {
+        self.not_data_inner(ty, &mut Vec::new(), "", constructing, boundary)
     }
 
     fn not_data_inner(
@@ -259,6 +326,7 @@ impl Checker<'_> {
         seen: &mut Vec<crate::types::TypeDeclId>,
         path: &str,
         constructing: bool,
+        boundary: Boundary,
     ) -> Option<String> {
         let at = |what: String| {
             if path.is_empty() {
@@ -278,11 +346,11 @@ impl Checker<'_> {
             | TypeKind::Never => None,
             TypeKind::Text(params) if params == self.sig.types.empty_record => None,
             TypeKind::Array(item) => {
-                self.not_data_inner(item, seen, &format!("{path}[]"), constructing)
+                self.not_data_inner(item, seen, &format!("{path}[]"), constructing, boundary)
             }
             TypeKind::Union(items) => items
                 .iter()
-                .find_map(|&item| self.not_data_inner(item, seen, path, constructing)),
+                .find_map(|&item| self.not_data_inner(item, seen, path, constructing, boundary)),
             TypeKind::Param(param) => {
                 let bound = self.sig.types.bounds.get(&param).copied();
                 match bound.map(|b| self.sig.types.kind(b).clone()) {
@@ -315,7 +383,23 @@ impl Checker<'_> {
             TypeKind::Named(decl, _) if self.sig.types.decl(decl).opaque.is_some() => {
                 let representation = self.sig.types.decl(decl).opaque?;
                 if !constructing {
-                    return self.not_data_inner(representation, seen, path, constructing);
+                    return self.not_data_inner(representation, seen, path, constructing, boundary);
+                }
+                // A type the standard library has a codec for at this
+                // boundary is *read by the codec*, not built field by
+                // field, so nothing is made without going through the
+                // type's own functions -- the door *An opaque type's
+                // decode door* leaves open. Every other opaque type is
+                // refused, and so is this one at a boundary whose codec
+                // doesn't exist.
+                if self.has_codec(decl, boundary) {
+                    return None;
+                }
+                if Some(decl) == self.sig.types.timestamp_decl {
+                    let shown = self.sig.types.decl(decl).name.clone();
+                    return Some(at(format!(
+                        "a `{shown}`, which this boundary can't read yet: a `datetime-local` field sends `2026-11-01T12:34`, with no seconds and no offset, so read the field as a `string` and pass it to `{shown}.parse`"
+                    )));
                 }
                 let shown = self.sig.types.decl(decl).name.clone();
                 Some(at(format!(
@@ -346,7 +430,7 @@ impl Checker<'_> {
                     } else {
                         format!("{prefix}.{}", f.name)
                     };
-                    self.not_data_inner(f.ty, seen, &field_path, constructing)
+                    self.not_data_inner(f.ty, seen, &field_path, constructing, boundary)
                 })
             }
             // `bytes` is deliberately not plain data: JSON has no byte

@@ -142,6 +142,109 @@ pub(crate) fn sqlite(micros: i64) -> Result<String, Trap> {
     }
 }
 
+/// The forms an instant is **read** from -- a JSON string, a database
+/// column -- as microseconds since the epoch; `None` for anything else.
+///
+/// Accepted, and nothing else:
+///
+/// ```text
+/// YYYY-MM-DD HH:MM:SS[.f…]            no offset: read as UTC
+/// YYYY-MM-DD HH:MM:SS[.f…]Z or z
+/// YYYY-MM-DD HH:MM:SS[.f…]±HH:MM
+/// ```
+///
+/// with `T` or `t` in place of the space, and one to nine fractional
+/// digits, truncated to the six a `Timestamp` holds.
+///
+/// **Narrower than SQLite's own parser, deliberately.** SQLite reads a
+/// date on its own, a time on its own and a value without seconds, and
+/// `datetime('12:30:00')` is `2000-01-01 12:30:00` -- a wrong answer it
+/// hands over without complaint. The short forms also sort *before* the
+/// 19-character form for the same instant, so they break `=` as well. A
+/// comma decimal separator, `+0200` and `+02` are refused because
+/// SQLite itself reads them as NULL; lowercase `t` and `z` are accepted
+/// because RFC 3339 allows them, even though SQLite cannot read them.
+///
+/// **Wider than [`parse`], also deliberately.** `Timestamp.parse`
+/// refuses text with no offset, because a program being asked for an
+/// instant can be told to say which clock it meant. A column or a
+/// document is what arrived: a missing offset read as UTC is the only
+/// answer available, and the one documented.
+pub(crate) fn from_wire(text: &str) -> Option<i64> {
+    let number = |text: &str| -> Option<i64> {
+        text.bytes()
+            .all(|b| b.is_ascii_digit())
+            .then(|| text.parse().ok())?
+    };
+    let (date, rest) = text.split_at_checked(10)?;
+    let (year, month, day) = match *date.split('-').collect::<Vec<_>>() {
+        [y, m, d] if (y.len(), m.len(), d.len()) == (4, 2, 2) => {
+            (number(y)?, number(m)?, number(d)?)
+        }
+        _ => return None,
+    };
+    let rest = rest.strip_prefix([' ', 'T', 't'])?;
+    let (time, rest) = rest.split_at_checked(8)?;
+    let (hour, minute, second) = match *time.split(':').collect::<Vec<_>>() {
+        [h, m, s] if (h.len(), m.len(), s.len()) == (2, 2, 2) => {
+            (number(h)?, number(m)?, number(s)?)
+        }
+        _ => return None,
+    };
+    let (micros, rest) = match rest.strip_prefix('.') {
+        None => (0, rest),
+        Some(after) => {
+            let end = after
+                .find(|c: char| !c.is_ascii_digit())
+                .unwrap_or(after.len());
+            let (digits, rest) = after.split_at(end);
+            if digits.is_empty() || digits.len() > 9 {
+                return None;
+            }
+            // Padded on the right to microseconds and cut there: `.5`
+            // is half a second, and a ninth digit is finer than this
+            // type holds.
+            (number(&format!("{digits:0<6}")[..6])?, rest)
+        }
+    };
+    let offset = match rest {
+        "" | "Z" | "z" => 0,
+        _ => {
+            let (sign, rest) = match rest.split_at_checked(1)? {
+                ("+", rest) => (1, rest),
+                ("-", rest) => (-1, rest),
+                _ => return None,
+            };
+            match *rest.split(':').collect::<Vec<_>>() {
+                [h, m] if (h.len(), m.len()) == (2, 2) => {
+                    sign * (number(h)? * 3_600 + number(m)? * 60)
+                }
+                _ => return None,
+            }
+        }
+    };
+    let date = jiff::civil::Date::new(
+        i16::try_from(year).ok()?,
+        i8::try_from(month).ok()?,
+        i8::try_from(day).ok()?,
+    )
+    .ok()?;
+    let time = jiff::civil::Time::new(
+        i8::try_from(hour).ok()?,
+        i8::try_from(minute).ok()?,
+        i8::try_from(second).ok()?,
+        i32::try_from(micros * 1_000).ok()?,
+    )
+    .ok()?;
+    let offset = jiff::tz::Offset::from_seconds(i32::try_from(offset).ok()?).ok()?;
+    Some(
+        offset
+            .to_timestamp(date.to_datetime(time))
+            .ok()?
+            .as_microsecond(),
+    )
+}
+
 fn to_iso(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     Ok(Value::str(iso(micros(vm, args))?))
 }

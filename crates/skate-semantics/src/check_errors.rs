@@ -1663,6 +1663,14 @@ pub(crate) fn unsatisfied(
         // written without it, which the row-type advice does cover.
         .help(if problem.starts_with("isn't plain data: a handle") {
             format!("read the values you want written out of the `{actual}` and pass those: a handle holds nothing to write")
+        } else if problem.contains("can't read yet") {
+            // The type *can* be read at another boundary, so neither
+            // the row-type advice nor the two-step below fits: what is
+            // missing is a codec for this format, and the way round it
+            // is to read the field as what arrives and convert.
+            format!(
+                "declare the form's own type with the fields as they arrive -- `string` where the value needs converting -- and build the `{actual}` from it"
+            )
         } else if problem.contains("an opaque type") {
             // The row-type advice is wrong here twice over: the field
             // can be written out (encoding is allowed), and the reader

@@ -4287,7 +4287,7 @@ impl Checker<'_> {
             let Some(&actual) = bound.get(&var) else {
                 continue;
             };
-            if let Some(problem) = self.unsatisfied(var, actual) {
+            if let Some(problem) = self.unsatisfied(var, actual, def) {
                 let param_ty = self.sig.types.intern(TypeKind::Param(var));
                 let (var_name, shown) = (
                     self.sig.types.display(param_ty),

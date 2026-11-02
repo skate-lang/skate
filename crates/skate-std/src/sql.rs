@@ -464,7 +464,7 @@ fn decode_row(vm: &Vm<'_>, ty: &TypeDesc, names: &[String], row: &Row) -> Result
                 return Err(decode_error(vm, name, &field_ty, "no such column"));
             };
             let value = decode(&field_ty, &row[index])
-                .ok_or_else(|| decode_error(vm, name, &field_ty, &shown(&row[index])))?;
+                .ok_or_else(|| decode_error(vm, name, &field_ty, &shown(&field_ty, &row[index])))?;
             fields.push(value);
         }
         return Ok(Value::record(tag.0, fields));
@@ -478,7 +478,7 @@ fn decode_row(vm: &Vm<'_>, ty: &TypeDesc, names: &[String], row: &Row) -> Result
             &format!("{} columns, for a type that takes one", row.len()),
         ));
     };
-    decode(ty, column).ok_or_else(|| decode_error(vm, &names[0], ty, &shown(column)))
+    decode(ty, column).ok_or_else(|| decode_error(vm, &names[0], ty, &shown(ty, column)))
 }
 
 fn decode_error(vm: &Vm<'_>, path: &str, expected: &TypeDesc, found: &str) -> Value {
@@ -496,9 +496,28 @@ fn decode_error(vm: &Vm<'_>, path: &str, expected: &TypeDesc, found: &str) -> Va
     Value::failure(error, Vec::new())
 }
 
-/// A column's value as the error shows it.
-fn shown(value: &SqlValue) -> String {
+/// Whether an instant was wanted, so a number can be refused with the
+/// reason rather than just a type name.
+fn wants_instant(ty: &TypeDesc) -> bool {
+    match ty {
+        TypeDesc::Timestamp => true,
+        TypeDesc::Union(members) => members.iter().any(wants_instant),
+        _ => false,
+    }
+}
+
+/// A column's value as the error shows it, with what a number is
+/// missing when an instant was wanted: a number says nothing about its
+/// unit, and guessing between seconds and milliseconds by magnitude is
+/// how other libraries read 1970 for a date in 2026.
+fn shown(expected: &TypeDesc, value: &SqlValue) -> String {
     match value {
+        SqlValue::Integer(i) if wants_instant(expected) => format!(
+            "the integer {i}, which doesn't say whether it counts seconds, milliseconds or days (read it with `datetime(column, 'unixepoch')`)"
+        ),
+        SqlValue::Real(f) if wants_instant(expected) => format!(
+            "the real number {f}: a Julian day can't hold a microsecond, and the spacing is 40µs near today"
+        ),
         SqlValue::Null => "NULL".to_string(),
         SqlValue::Integer(i) => format!("the integer {i}"),
         SqlValue::Real(f) => format!("the real number {f}"),
@@ -516,6 +535,11 @@ fn decode(ty: &TypeDesc, column: &SqlValue) -> Option<Value> {
     match (ty, column) {
         (TypeDesc::Union(members), _) => members.iter().find_map(|m| decode(m, column)),
         (TypeDesc::Null, SqlValue::Null) => Some(Value::Null),
+        // Text only: an INTEGER or a REAL is refused with the reason,
+        // because neither says which unit or epoch it counts.
+        (TypeDesc::Timestamp, SqlValue::Text(text)) => {
+            crate::timestamp::from_wire(text).map(Value::Int)
+        }
         (TypeDesc::Bool, SqlValue::Integer(i @ (0 | 1))) => Some(Value::Bool(*i == 1)),
         (TypeDesc::BoolLiteral(b), SqlValue::Integer(i)) if *i == i64::from(*b) => {
             Some(Value::Bool(*b))

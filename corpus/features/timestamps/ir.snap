@@ -47,12 +47,37 @@ fn f148 encoded(): string {
     return call f67(Event { "launch", call f131(1762041600: integer), call f141(7: integer), coerce(null to Timestamp | null) }, type Event)
 }
 
-fn f149 written(): string {
+fn f149 decoded(): string {
+    let zulu%1: Reading = {
+        let result%0: Result<Reading, DecodeError | InvalidJson> = call f66(type Reading, "{\"at\":\"2026-01-01T12:00:00Z\",\"ended\":null}")
+        if(is_failure(result%0), panic("decode", cause: result%0), unwrap_ok(result%0))
+    }
+    let local%3: Reading = {
+        let result%2: Result<Reading, DecodeError | InvalidJson> = call f66(type Reading, "{\"at\":\"2026-01-01 12:00:00\",\"ended\":\"2026-01-01T14:30:00+01:00\"}")
+        if(is_failure(result%2), panic("decode", cause: result%2), unwrap_ok(result%2))
+    }
+    return add(add(add(add(call f140(zulu%1.at#0), "/"), call f140(local%3.at#0)), "/"), {
+        let value%4: Timestamp | null = local%3.ended#1
+        if(test(value%4 is null), "", call f140(downcast(value%4 to Timestamp)))
+    })
+}
+
+fn f150 refusedJson(): string {
+    return {
+        let matched%0: Result<Reading, DecodeError | InvalidJson> = call f66(type Reading, "{\"at\":\"tuesday\"}")
+        if(test(matched%0 is Error), {
+            let error%1: Error = downcast(matched%0 to Error)
+            call_required r0(error%1)
+        }, if(true, "read", unreachable))
+    }
+}
+
+fn f151 written(): string {
     let at%0: Timestamp = call f131(1762041600: integer)
     let half%1: Timestamp = call f133(1700000000500000: integer)
     return add(add(call f67(call f131(0: integer), type Timestamp), "/"), call f67([at%0, half%1]: Timestamp[], type Timestamp[]))
 }
 
-fn f150 main(): { clock: string, counts: string, encoded: string, fraction: string, ordered: string, parsed: string, refused: string, written: string } {
-    return record { call f147(), call f142(), call f148(), call f143(), call f146(), call f144(), call f145(), call f149() }
+fn f152 main(): { clock: string, counts: string, decoded: string, encoded: string, fraction: string, ordered: string, parsed: string, refused: string, refusedJson: string, written: string } {
+    return record { call f147(), call f142(), call f149(), call f148(), call f143(), call f146(), call f144(), call f145(), call f150(), call f151() }
 }
