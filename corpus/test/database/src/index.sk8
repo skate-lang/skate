@@ -56,6 +56,19 @@ export constant storedAt = (
     DatabaseError | RowCountError | DecodeError,
 > => db.one(string, sql`SELECT at FROM events WHERE name = {name}`);
 
+// One instant across all three boundaries at once: bound into a query
+// through a placeholder, read back out of the column, and written as
+// JSON. The forms differ and the instant does not, which is the whole
+// point of the type travelling with the value.
+export constant eventsSince = (): Sql<
+    { now: Timestamp },
+> => sql`SELECT name, at FROM events WHERE at < {$now} ORDER BY at`;
+
+export constant boundText = (
+    db: Database,
+    at: Timestamp,
+): Result<string, DatabaseError | RowCountError | DecodeError> => db.one(string, sql`SELECT {at}`);
+
 // The column `docs/language.md` recommends: the constraint turns
 // another writer's spelling from a wrong row set into a failed insert,
 // at the moment it writes. It has to accept `CURRENT_TIMESTAMP`, which

@@ -1,6 +1,7 @@
 import @skate.sql [sql, Database, DatabaseError, QueryError, RowCountError];
 import @skate.errors [ConfigurationError, ConnectError, DecodeError];
 import @skate.test [describe, it, assert, assertEqual];
+import @skate.json [Json];
 import @skate.timestamp [Timestamp];
 import index [
     Product,
@@ -16,6 +17,8 @@ import index [
     eventNamed,
     setUpChecked,
     addChecked,
+    eventsSince,
+    boundText,
 ];
 
 constant memory = (): Database => Database.configure('sqlite::memory:') ?? panic('settings');
@@ -456,5 +459,22 @@ describe('the recommended column', () => {
         );
         constant rows = db.one(integer, sql`SELECT count(*) FROM checked`) ?? panic('count');
         assertEqual(rows, 0);
+    });
+});
+
+// The three boundaries on one instant, which is what the type travels
+// for: SQLite's own form in the query, the same instant back out of the
+// column, and RFC 3339 in JSON.
+describe('one instant, three boundaries', () => {
+    it('binds, decodes and encodes the same instant', () => {
+        constant db = memory();
+        setUpEvents(db) ?? panic('set up');
+        constant now = Timestamp.fromMicroseconds(1_793_583_575_664_102);
+        addEvent(db, 'old', Timestamp.fromSeconds(1_000_000_000)) ?? panic('insert');
+        addEvent(db, 'later', Timestamp.fromSeconds(4_000_000_000)) ?? panic('insert');
+        assertEqual(said(boundText(db, now)), '2026-11-02 01:39:35.664102');
+        constant rows = db.all(Event, eventsSince().render({ now: now })) ?? panic('query');
+        assertEqual(rows.map((row) => `{row.name}@{row.at}`).join(' '), 'old@2001-09-09T01:46:40Z');
+        assertEqual(Json.encode({ now: now }), '{"now":"2026-11-02T01:39:35.664102Z"}');
     });
 });
