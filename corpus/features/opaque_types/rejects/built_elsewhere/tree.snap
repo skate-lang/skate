@@ -2,109 +2,109 @@
 source: crates/skate-conformance/tests/features.rs
 description: only the file that declares an opaque type can build one
 ---
-SOURCE_FILE@0..409
-  COMMENT@0..68 "// feature: only the file that declares an opaque type can build one"
-  WHITESPACE@68..69 "\n"
-  COMMENT@69..90 "// describes: \"Types\""
-  WHITESPACE@90..91 "\n"
-  COMMENT@91..113 "// expect: error E0427"
-  WHITESPACE@113..115 "\n\n"
-  IMPORT_DECL@115..140
-    IMPORT_KW@115..121 "import"
-    WHITESPACE@121..122 " "
-    IMPORT_PATH@122..127
-      NAME@122..127
-        IDENT@122..127 "stamp"
-    WHITESPACE@127..128 " "
-    IMPORT_LIST@128..139
-      L_BRACK@128..129 "["
-      IMPORT_ITEM@129..138
-        NAME_REF@129..138
-          IDENT@129..138 "Timestamp"
-      R_BRACK@138..139 "]"
-    SEMICOLON@139..140 ";"
-  WHITESPACE@140..142 "\n\n"
-  BINDING_DECL@142..346
-    COMMENT@142..215 "// `Timestamp(…)` here would have to know a `Timestamp` holds an `s64`,"
-    WHITESPACE@215..216 "\n"
-    COMMENT@216..286 "// and every such call would have to change if it stopped holding one."
-    WHITESPACE@286..287 "\n"
-    CONSTANT_KW@287..295 "constant"
-    WHITESPACE@295..296 " "
-    IDENT_PAT@296..301
-      NAME@296..301
-        IDENT@296..301 "sneak"
-    WHITESPACE@301..302 " "
-    EQ@302..303 "="
-    WHITESPACE@303..304 " "
-    LAMBDA_EXPR@304..345
-      PARAM_LIST@304..306
-        L_PAREN@304..305 "("
-        R_PAREN@305..306 ")"
-      RET_TYPE@306..317
-        COLON@306..307 ":"
-        WHITESPACE@307..308 " "
-        PATH_TYPE@308..317
-          NAME_REF@308..317
-            IDENT@308..317 "Timestamp"
-      WHITESPACE@317..318 " "
-      FAT_ARROW@318..320 "=>"
-      WHITESPACE@320..321 " "
-      CALL_EXPR@321..345
-        NAME_REF@321..330
-          IDENT@321..330 "Timestamp"
-        ARG_LIST@330..345
-          L_PAREN@330..331 "("
-          LITERAL@331..344
-            INT_NUMBER@331..344 "1700000000000"
-          R_PAREN@344..345 ")"
-    SEMICOLON@345..346 ";"
-  WHITESPACE@346..348 "\n\n"
-  BINDING_DECL@348..408
-    EXPORT_KW@348..354 "export"
-    WHITESPACE@354..355 " "
-    CONSTANT_KW@355..363 "constant"
-    WHITESPACE@363..364 " "
-    IDENT_PAT@364..368
-      NAME@364..368
-        IDENT@364..368 "main"
-    WHITESPACE@368..369 " "
-    EQ@369..370 "="
-    WHITESPACE@370..371 " "
-    LAMBDA_EXPR@371..407
-      PARAM_LIST@371..373
-        L_PAREN@371..372 "("
-        R_PAREN@372..373 ")"
-      RET_TYPE@373..381
-        COLON@373..374 ":"
-        WHITESPACE@374..375 " "
-        PATH_TYPE@375..381
-          NAME_REF@375..381
-            IDENT@375..381 "string"
-      WHITESPACE@381..382 " "
-      FAT_ARROW@382..384 "=>"
-      WHITESPACE@384..385 " "
-      TEMPLATE_LITERAL@385..407
-        TEMPLATE_START@385..386 "`"
-        TEMPLATE_HOLE@386..406
-          HOLE_START@386..387 "{"
-          BIN_EXPR@387..405
-            CALL_EXPR@387..394
-              NAME_REF@387..392
-                IDENT@387..392 "sneak"
-              ARG_LIST@392..394
-                L_PAREN@392..393 "("
-                R_PAREN@393..394 ")"
-            WHITESPACE@394..395 " "
-            EQ2@395..397 "=="
-            WHITESPACE@397..398 " "
-            CALL_EXPR@398..405
-              NAME_REF@398..403
-                IDENT@398..403 "sneak"
-              ARG_LIST@403..405
-                L_PAREN@403..404 "("
-                R_PAREN@404..405 ")"
-          HOLE_END@405..406 "}"
-        TEMPLATE_END@406..407 "`"
-    SEMICOLON@407..408 ";"
-  WHITESPACE@408..409 "\n"
+SOURCE_FILE
+  COMMENT "// feature: only the file that declares an opaque type can build one"
+  WHITESPACE "\n"
+  COMMENT "// describes: \"Types\""
+  WHITESPACE "\n"
+  COMMENT "// expect: error E0427"
+  WHITESPACE "\n\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        IDENT "stamp"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "Timestamp"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// `Timestamp(…)` here would have to know a `Timestamp` holds an `s64`,"
+    WHITESPACE "\n"
+    COMMENT "// and every such call would have to change if it stopped holding one."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "sneak"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "Timestamp"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      CALL_EXPR
+        NAME_REF
+          IDENT "Timestamp"
+        ARG_LIST
+          L_PAREN "("
+          LITERAL
+            INT_NUMBER "1700000000000"
+          R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "main"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      TEMPLATE_LITERAL
+        TEMPLATE_START "`"
+        TEMPLATE_HOLE
+          HOLE_START "{"
+          BIN_EXPR
+            CALL_EXPR
+              NAME_REF
+                IDENT "sneak"
+              ARG_LIST
+                L_PAREN "("
+                R_PAREN ")"
+            WHITESPACE " "
+            EQ2 "=="
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "sneak"
+              ARG_LIST
+                L_PAREN "("
+                R_PAREN ")"
+          HOLE_END "}"
+        TEMPLATE_END "`"
+    SEMICOLON ";"
+  WHITESPACE "\n"

@@ -2,264 +2,264 @@
 source: crates/skate-conformance/tests/features.rs
 description: "a `Timestamp` is read from JSON and from a column, and not yet from a form"
 ---
-SOURCE_FILE@0..1142
-  COMMENT@0..86 "// feature: a `Timestamp` is read from JSON and from a column, and not yet from a form"
-  WHITESPACE@86..87 "\n"
-  COMMENT@87..116 "// describes: \"Special types\""
-  WHITESPACE@116..117 "\n"
-  COMMENT@117..139 "// expect: error E0416"
-  WHITESPACE@139..141 "\n\n"
-  IMPORT_DECL@141..205
-    IMPORT_KW@141..147 "import"
-    WHITESPACE@147..148 " "
-    IMPORT_PATH@148..159
-      NAME@148..154
-        HOOK_NAME@148..154 "@skate"
-      DOT@154..155 "."
-      NAME@155..159
-        IDENT@155..159 "http"
-    WHITESPACE@159..160 " "
-    IMPORT_LIST@160..204
-      L_BRACK@160..161 "["
-      IMPORT_ITEM@161..168
-        NAME_REF@161..168
-          IDENT@161..168 "Message"
-      COMMA@168..169 ","
-      WHITESPACE@169..170 " "
-      IMPORT_ITEM@170..190
-        NAME_REF@170..190
-          IDENT@170..190 "UnsupportedMediaType"
-      COMMA@190..191 ","
-      WHITESPACE@191..192 " "
-      IMPORT_ITEM@192..203
-        NAME_REF@192..203
-          IDENT@192..203 "InvalidForm"
-      R_BRACK@203..204 "]"
-    SEMICOLON@204..205 ";"
-  WHITESPACE@205..206 "\n"
-  IMPORT_DECL@206..241
-    IMPORT_KW@206..212 "import"
-    WHITESPACE@212..213 " "
-    IMPORT_PATH@213..226
-      NAME@213..219
-        HOOK_NAME@213..219 "@skate"
-      DOT@219..220 "."
-      NAME@220..226
-        IDENT@220..226 "errors"
-    WHITESPACE@226..227 " "
-    IMPORT_LIST@227..240
-      L_BRACK@227..228 "["
-      IMPORT_ITEM@228..239
-        NAME_REF@228..239
-          IDENT@228..239 "DecodeError"
-      R_BRACK@239..240 "]"
-    SEMICOLON@240..241 ";"
-  WHITESPACE@241..242 "\n"
-  IMPORT_DECL@242..278
-    IMPORT_KW@242..248 "import"
-    WHITESPACE@248..249 " "
-    IMPORT_PATH@249..265
-      NAME@249..255
-        HOOK_NAME@249..255 "@skate"
-      DOT@255..256 "."
-      NAME@256..265
-        IDENT@256..265 "timestamp"
-    WHITESPACE@265..266 " "
-    IMPORT_LIST@266..277
-      L_BRACK@266..267 "["
-      IMPORT_ITEM@267..276
-        NAME_REF@267..276
-          IDENT@267..276 "Timestamp"
-      R_BRACK@276..277 "]"
-    SEMICOLON@277..278 ";"
-  WHITESPACE@278..280 "\n\n"
-  TYPE_DECL@280..327
-    TYPE_KW@280..284 "type"
-    WHITESPACE@284..285 " "
-    NAME@285..292
-      IDENT@285..292 "Booking"
-    WHITESPACE@292..293 " "
-    EQ@293..294 "="
-    WHITESPACE@294..295 " "
-    RECORD_TYPE@295..326
-      L_CURLY@295..296 "{"
-      WHITESPACE@296..297 " "
-      RECORD_TYPE_FIELD@297..309
-        NAME@297..301
-          IDENT@297..301 "name"
-        TYPE_ANNOTATION@301..309
-          COLON@301..302 ":"
-          WHITESPACE@302..303 " "
-          PATH_TYPE@303..309
-            NAME_REF@303..309
-              IDENT@303..309 "string"
-      COMMA@309..310 ","
-      WHITESPACE@310..311 " "
-      RECORD_TYPE_FIELD@311..324
-        NAME@311..313
-          IDENT@311..313 "at"
-        TYPE_ANNOTATION@313..324
-          COLON@313..314 ":"
-          WHITESPACE@314..315 " "
-          PATH_TYPE@315..324
-            NAME_REF@315..324
-              IDENT@315..324 "Timestamp"
-      WHITESPACE@324..325 " "
-      R_CURLY@325..326 "}"
-    SEMICOLON@326..327 ";"
-  WHITESPACE@327..329 "\n\n"
-  BINDING_DECL@329..980
-    COMMENT@329..397 "// `Data` gates three wire formats, and the standard library's codec"
-    WHITESPACE@397..398 "\n"
-    COMMENT@398..467 "// knows two of them: a `Timestamp` is read from JSON text and from a"
-    WHITESPACE@467..468 "\n"
-    COMMENT@468..528 "// database column. A form is the one it can't read, because"
-    WHITESPACE@528..529 "\n"
-    COMMENT@529..594 "// `<input type=\"datetime-local\">` sends `2026-11-01T12:34` -- no"
-    WHITESPACE@594..595 "\n"
-    COMMENT@595..667 "// seconds and no offset -- so reading one means deciding what a browser"
-    WHITESPACE@667..668 "\n"
-    COMMENT@668..738 "// meant, which nothing has decided. Refused at the call, not accepted"
-    WHITESPACE@738..739 "\n"
-    COMMENT@739..782 "// here and refused when a request arrives."
-    WHITESPACE@782..783 "\n"
-    CONSTANT_KW@783..791 "constant"
-    WHITESPACE@791..792 " "
-    IDENT_PAT@792..796
-      NAME@792..796
-        IDENT@792..796 "book"
-    WHITESPACE@796..797 " "
-    EQ@797..798 "="
-    WHITESPACE@798..799 " "
-    LAMBDA_EXPR@799..979
-      PARAM_LIST@799..824
-        L_PAREN@799..800 "("
-        WHITESPACE@800..805 "\n    "
-        PARAM@805..821
-          IDENT_PAT@805..812
-            NAME@805..812
-              IDENT@805..812 "request"
-          TYPE_ANNOTATION@812..821
-            COLON@812..813 ":"
-            WHITESPACE@813..814 " "
-            PATH_TYPE@814..821
-              NAME_REF@814..821
-                IDENT@814..821 "Message"
-        COMMA@821..822 ","
-        WHITESPACE@822..823 "\n"
-        R_PAREN@823..824 ")"
-      RET_TYPE@824..890
-        COLON@824..825 ":"
-        WHITESPACE@825..826 " "
-        PATH_TYPE@826..890
-          NAME_REF@826..832
-            IDENT@826..832 "Result"
-          GENERIC_ARG_LIST@832..890
-            LT@832..833 "<"
-            PATH_TYPE@833..839
-              NAME_REF@833..839
-                IDENT@833..839 "string"
-            COMMA@839..840 ","
-            WHITESPACE@840..841 " "
-            UNION_TYPE@841..889
-              PATH_TYPE@841..861
-                NAME_REF@841..861
-                  IDENT@841..861 "UnsupportedMediaType"
-              WHITESPACE@861..862 " "
-              PIPE@862..863 "|"
-              WHITESPACE@863..864 " "
-              PATH_TYPE@864..875
-                NAME_REF@864..875
-                  IDENT@864..875 "InvalidForm"
-              WHITESPACE@875..876 " "
-              PIPE@876..877 "|"
-              WHITESPACE@877..878 " "
-              PATH_TYPE@878..889
-                NAME_REF@878..889
-                  IDENT@878..889 "DecodeError"
-            GT@889..890 ">"
-      WHITESPACE@890..891 " "
-      FAT_ARROW@891..893 "=>"
-      WHITESPACE@893..894 " "
-      BLOCK_EXPR@894..979
-        L_CURLY@894..895 "{"
-        WHITESPACE@895..900 "\n    "
-        BINDING_DECL@900..948
-          CONSTANT_KW@900..908 "constant"
-          WHITESPACE@908..909 " "
-          IDENT_PAT@909..916
-            NAME@909..916
-              IDENT@909..916 "booking"
-          WHITESPACE@916..917 " "
-          EQ@917..918 "="
-          WHITESPACE@918..919 " "
-          PREFIX_EXPR@919..947
-            TRY_KW@919..922 "try"
-            WHITESPACE@922..923 " "
-            CALL_EXPR@923..947
-              FIELD_EXPR@923..938
-                NAME_REF@923..930
-                  IDENT@923..930 "request"
-                DOT@930..931 "."
-                NAME_REF@931..938
-                  IDENT@931..938 "getForm"
-              ARG_LIST@938..947
-                L_PAREN@938..939 "("
-                NAME_REF@939..946
-                  IDENT@939..946 "Booking"
-                R_PAREN@946..947 ")"
-          SEMICOLON@947..948 ";"
-        WHITESPACE@948..953 "\n    "
-        EXPR_STMT@953..977
-          RETURN_EXPR@953..976
-            RETURN_KW@953..959 "return"
-            WHITESPACE@959..960 " "
-            CALL_EXPR@960..976
-              NAME_REF@960..962
-                IDENT@960..962 "ok"
-              ARG_LIST@962..976
-                L_PAREN@962..963 "("
-                FIELD_EXPR@963..975
-                  NAME_REF@963..970
-                    IDENT@963..970 "booking"
-                  DOT@970..971 "."
-                  NAME_REF@971..975
-                    IDENT@971..975 "name"
-                R_PAREN@975..976 ")"
-          SEMICOLON@976..977 ";"
-        WHITESPACE@977..978 "\n"
-        R_CURLY@978..979 "}"
-    SEMICOLON@979..980 ";"
-  WHITESPACE@980..982 "\n\n"
-  BINDING_DECL@982..1141
-    COMMENT@982..1052 "// `book` is never called: a body is checked wherever it sits, and the"
-    WHITESPACE@1052..1053 "\n"
-    COMMENT@1053..1089 "// call inside it is the whole case."
-    WHITESPACE@1089..1090 "\n"
-    EXPORT_KW@1090..1096 "export"
-    WHITESPACE@1096..1097 " "
-    CONSTANT_KW@1097..1105 "constant"
-    WHITESPACE@1105..1106 " "
-    IDENT_PAT@1106..1110
-      NAME@1106..1110
-        IDENT@1106..1110 "main"
-    WHITESPACE@1110..1111 " "
-    EQ@1111..1112 "="
-    WHITESPACE@1112..1113 " "
-    LAMBDA_EXPR@1113..1140
-      PARAM_LIST@1113..1115
-        L_PAREN@1113..1114 "("
-        R_PAREN@1114..1115 ")"
-      RET_TYPE@1115..1123
-        COLON@1115..1116 ":"
-        WHITESPACE@1116..1117 " "
-        PATH_TYPE@1117..1123
-          NAME_REF@1117..1123
-            IDENT@1117..1123 "string"
-      WHITESPACE@1123..1124 " "
-      FAT_ARROW@1124..1126 "=>"
-      WHITESPACE@1126..1127 " "
-      LITERAL@1127..1140
-        STRING@1127..1140 "'unreachable'"
-    SEMICOLON@1140..1141 ";"
-  WHITESPACE@1141..1142 "\n"
+SOURCE_FILE
+  COMMENT "// feature: a `Timestamp` is read from JSON and from a column, and not yet from a form"
+  WHITESPACE "\n"
+  COMMENT "// describes: \"Special types\""
+  WHITESPACE "\n"
+  COMMENT "// expect: error E0416"
+  WHITESPACE "\n\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "http"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "Message"
+      COMMA ","
+      WHITESPACE " "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "UnsupportedMediaType"
+      COMMA ","
+      WHITESPACE " "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "InvalidForm"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "errors"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "DecodeError"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "timestamp"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "Timestamp"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  TYPE_DECL
+    TYPE_KW "type"
+    WHITESPACE " "
+    NAME
+      IDENT "Booking"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    RECORD_TYPE
+      L_CURLY "{"
+      WHITESPACE " "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "name"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          PATH_TYPE
+            NAME_REF
+              IDENT "string"
+      COMMA ","
+      WHITESPACE " "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "at"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          PATH_TYPE
+            NAME_REF
+              IDENT "Timestamp"
+      WHITESPACE " "
+      R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// `Data` gates three wire formats, and the standard library's codec"
+    WHITESPACE "\n"
+    COMMENT "// knows two of them: a `Timestamp` is read from JSON text and from a"
+    WHITESPACE "\n"
+    COMMENT "// database column. A form is the one it can't read, because"
+    WHITESPACE "\n"
+    COMMENT "// `<input type=\"datetime-local\">` sends `2026-11-01T12:34` -- no"
+    WHITESPACE "\n"
+    COMMENT "// seconds and no offset -- so reading one means deciding what a browser"
+    WHITESPACE "\n"
+    COMMENT "// meant, which nothing has decided. Refused at the call, not accepted"
+    WHITESPACE "\n"
+    COMMENT "// here and refused when a request arrives."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "book"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        WHITESPACE "\n    "
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "request"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Message"
+        COMMA ","
+        WHITESPACE "\n"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "Result"
+          GENERIC_ARG_LIST
+            LT "<"
+            PATH_TYPE
+              NAME_REF
+                IDENT "string"
+            COMMA ","
+            WHITESPACE " "
+            UNION_TYPE
+              PATH_TYPE
+                NAME_REF
+                  IDENT "UnsupportedMediaType"
+              WHITESPACE " "
+              PIPE "|"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "InvalidForm"
+              WHITESPACE " "
+              PIPE "|"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "DecodeError"
+            GT ">"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "booking"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          PREFIX_EXPR
+            TRY_KW "try"
+            WHITESPACE " "
+            CALL_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "request"
+                DOT "."
+                NAME_REF
+                  IDENT "getForm"
+              ARG_LIST
+                L_PAREN "("
+                NAME_REF
+                  IDENT "Booking"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "ok"
+              ARG_LIST
+                L_PAREN "("
+                FIELD_EXPR
+                  NAME_REF
+                    IDENT "booking"
+                  DOT "."
+                  NAME_REF
+                    IDENT "name"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// `book` is never called: a body is checked wherever it sits, and the"
+    WHITESPACE "\n"
+    COMMENT "// call inside it is the whole case."
+    WHITESPACE "\n"
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "main"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      LITERAL
+        STRING "'unreachable'"
+    SEMICOLON ";"
+  WHITESPACE "\n"

@@ -2,409 +2,409 @@
 source: crates/skate-conformance/tests/features.rs
 description: "there is no `/=`, and the fix it suggests depends on the type"
 ---
-SOURCE_FILE@0..998
-  COMMENT@0..73 "// feature: there is no `/=`, and the fix it suggests depends on the type"
-  WHITESPACE@73..74 "\n"
-  COMMENT@74..102 "// describes: \"Control flow\""
-  WHITESPACE@102..103 "\n"
-  COMMENT@103..125 "// expect: error E0347"
-  WHITESPACE@125..127 "\n\n"
-  BINDING_DECL@127..478
-    COMMENT@127..197 "// A whole number is told to use the truncating `quotient`, a narrower"
-    WHITESPACE@197..198 "\n"
-    COMMENT@198..270 "// one the explicit conversion, and a `decimal` or `float` just to write"
-    WHITESPACE@270..271 "\n"
-    COMMENT@271..342 "// the assignment out. An element reads back as `integer | null`, so no"
-    WHITESPACE@342..343 "\n"
-    COMMENT@343..366 "// one rewrite fits it."
-    WHITESPACE@366..367 "\n"
-    CONSTANT_KW@367..375 "constant"
-    WHITESPACE@375..376 " "
-    IDENT_PAT@376..381
-      NAME@376..381
-        IDENT@376..381 "whole"
-    WHITESPACE@381..382 " "
-    EQ@382..383 "="
-    WHITESPACE@383..384 " "
-    LAMBDA_EXPR@384..477
-      PARAM_LIST@384..400
-        L_PAREN@384..385 "("
-        PARAM@385..399
-          IDENT_PAT@385..390
-            NAME@385..390
-              IDENT@385..390 "start"
-          TYPE_ANNOTATION@390..399
-            COLON@390..391 ":"
-            WHITESPACE@391..392 " "
-            PATH_TYPE@392..399
-              NAME_REF@392..399
-                IDENT@392..399 "integer"
-        R_PAREN@399..400 ")"
-      RET_TYPE@400..409
-        COLON@400..401 ":"
-        WHITESPACE@401..402 " "
-        PATH_TYPE@402..409
-          NAME_REF@402..409
-            IDENT@402..409 "integer"
-      WHITESPACE@409..410 " "
-      FAT_ARROW@410..412 "=>"
-      WHITESPACE@412..413 " "
-      BLOCK_EXPR@413..477
-        L_CURLY@413..414 "{"
-        WHITESPACE@414..419 "\n    "
-        BINDING_DECL@419..441
-          MUTABLE_KW@419..426 "mutable"
-          WHITESPACE@426..427 " "
-          IDENT_PAT@427..432
-            NAME@427..432
-              IDENT@427..432 "count"
-          WHITESPACE@432..433 " "
-          EQ@433..434 "="
-          WHITESPACE@434..435 " "
-          NAME_REF@435..440
-            IDENT@435..440 "start"
-          SEMICOLON@440..441 ";"
-        WHITESPACE@441..446 "\n    "
-        ASSIGN_STMT@446..457
-          NAME_REF@446..451
-            IDENT@446..451 "count"
-          WHITESPACE@451..452 " "
-          SLASHEQ@452..454 "/="
-          WHITESPACE@454..455 " "
-          LITERAL@455..456
-            INT_NUMBER@455..456 "2"
-          SEMICOLON@456..457 ";"
-        WHITESPACE@457..462 "\n    "
-        EXPR_STMT@462..475
-          RETURN_EXPR@462..474
-            RETURN_KW@462..468 "return"
-            WHITESPACE@468..469 " "
-            NAME_REF@469..474
-              IDENT@469..474 "count"
-          SEMICOLON@474..475 ";"
-        WHITESPACE@475..476 "\n"
-        R_CURLY@476..477 "}"
-    SEMICOLON@477..478 ";"
-  WHITESPACE@478..480 "\n\n"
-  BINDING_DECL@480..582
-    CONSTANT_KW@480..488 "constant"
-    WHITESPACE@488..489 " "
-    IDENT_PAT@489..495
-      NAME@489..495
-        IDENT@489..495 "narrow"
-    WHITESPACE@495..496 " "
-    EQ@496..497 "="
-    WHITESPACE@497..498 " "
-    LAMBDA_EXPR@498..581
-      PARAM_LIST@498..509
-        L_PAREN@498..499 "("
-        PARAM@499..508
-          IDENT_PAT@499..504
-            NAME@499..504
-              IDENT@499..504 "start"
-          TYPE_ANNOTATION@504..508
-            COLON@504..505 ":"
-            WHITESPACE@505..506 " "
-            PATH_TYPE@506..508
-              NAME_REF@506..508
-                IDENT@506..508 "u8"
-        R_PAREN@508..509 ")"
-      RET_TYPE@509..513
-        COLON@509..510 ":"
-        WHITESPACE@510..511 " "
-        PATH_TYPE@511..513
-          NAME_REF@511..513
-            IDENT@511..513 "u8"
-      WHITESPACE@513..514 " "
-      FAT_ARROW@514..516 "=>"
-      WHITESPACE@516..517 " "
-      BLOCK_EXPR@517..581
-        L_CURLY@517..518 "{"
-        WHITESPACE@518..523 "\n    "
-        BINDING_DECL@523..545
-          MUTABLE_KW@523..530 "mutable"
-          WHITESPACE@530..531 " "
-          IDENT_PAT@531..536
-            NAME@531..536
-              IDENT@531..536 "count"
-          WHITESPACE@536..537 " "
-          EQ@537..538 "="
-          WHITESPACE@538..539 " "
-          NAME_REF@539..544
-            IDENT@539..544 "start"
-          SEMICOLON@544..545 ";"
-        WHITESPACE@545..550 "\n    "
-        ASSIGN_STMT@550..561
-          NAME_REF@550..555
-            IDENT@550..555 "count"
-          WHITESPACE@555..556 " "
-          SLASHEQ@556..558 "/="
-          WHITESPACE@558..559 " "
-          LITERAL@559..560
-            INT_NUMBER@559..560 "2"
-          SEMICOLON@560..561 ";"
-        WHITESPACE@561..566 "\n    "
-        EXPR_STMT@566..579
-          RETURN_EXPR@566..578
-            RETURN_KW@566..572 "return"
-            WHITESPACE@572..573 " "
-            NAME_REF@573..578
-              IDENT@573..578 "count"
-          SEMICOLON@578..579 ";"
-        WHITESPACE@579..580 "\n"
-        R_CURLY@580..581 "}"
-    SEMICOLON@581..582 ";"
-  WHITESPACE@582..584 "\n\n"
-  BINDING_DECL@584..700
-    CONSTANT_KW@584..592 "constant"
-    WHITESPACE@592..593 " "
-    IDENT_PAT@593..598
-      NAME@593..598
-        IDENT@593..598 "exact"
-    WHITESPACE@598..599 " "
-    EQ@599..600 "="
-    WHITESPACE@600..601 " "
-    LAMBDA_EXPR@601..699
-      PARAM_LIST@601..617
-        L_PAREN@601..602 "("
-        PARAM@602..616
-          IDENT_PAT@602..607
-            NAME@602..607
-              IDENT@602..607 "start"
-          TYPE_ANNOTATION@607..616
-            COLON@607..608 ":"
-            WHITESPACE@608..609 " "
-            PATH_TYPE@609..616
-              NAME_REF@609..616
-                IDENT@609..616 "decimal"
-        R_PAREN@616..617 ")"
-      RET_TYPE@617..626
-        COLON@617..618 ":"
-        WHITESPACE@618..619 " "
-        PATH_TYPE@619..626
-          NAME_REF@619..626
-            IDENT@619..626 "decimal"
-      WHITESPACE@626..627 " "
-      FAT_ARROW@627..629 "=>"
-      WHITESPACE@629..630 " "
-      BLOCK_EXPR@630..699
-        L_CURLY@630..631 "{"
-        WHITESPACE@631..636 "\n    "
-        BINDING_DECL@636..659
-          MUTABLE_KW@636..643 "mutable"
-          WHITESPACE@643..644 " "
-          IDENT_PAT@644..650
-            NAME@644..650
-              IDENT@644..650 "amount"
-          WHITESPACE@650..651 " "
-          EQ@651..652 "="
-          WHITESPACE@652..653 " "
-          NAME_REF@653..658
-            IDENT@653..658 "start"
-          SEMICOLON@658..659 ";"
-        WHITESPACE@659..664 "\n    "
-        ASSIGN_STMT@664..678
-          NAME_REF@664..670
-            IDENT@664..670 "amount"
-          WHITESPACE@670..671 " "
-          SLASHEQ@671..673 "/="
-          WHITESPACE@673..674 " "
-          LITERAL@674..677
-            FRACTION_NUMBER@674..677 "2.0"
-          SEMICOLON@677..678 ";"
-        WHITESPACE@678..683 "\n    "
-        EXPR_STMT@683..697
-          RETURN_EXPR@683..696
-            RETURN_KW@683..689 "return"
-            WHITESPACE@689..690 " "
-            NAME_REF@690..696
-              IDENT@690..696 "amount"
-          SEMICOLON@696..697 ";"
-        WHITESPACE@697..698 "\n"
-        R_CURLY@698..699 "}"
-    SEMICOLON@699..700 ";"
-  WHITESPACE@700..702 "\n\n"
-  BINDING_DECL@702..817
-    CONSTANT_KW@702..710 "constant"
-    WHITESPACE@710..711 " "
-    IDENT_PAT@711..722
-      NAME@711..722
-        IDENT@711..722 "approximate"
-    WHITESPACE@722..723 " "
-    EQ@723..724 "="
-    WHITESPACE@724..725 " "
-    LAMBDA_EXPR@725..816
-      PARAM_LIST@725..739
-        L_PAREN@725..726 "("
-        PARAM@726..738
-          IDENT_PAT@726..731
-            NAME@726..731
-              IDENT@726..731 "start"
-          TYPE_ANNOTATION@731..738
-            COLON@731..732 ":"
-            WHITESPACE@732..733 " "
-            PATH_TYPE@733..738
-              NAME_REF@733..738
-                IDENT@733..738 "float"
-        R_PAREN@738..739 ")"
-      RET_TYPE@739..746
-        COLON@739..740 ":"
-        WHITESPACE@740..741 " "
-        PATH_TYPE@741..746
-          NAME_REF@741..746
-            IDENT@741..746 "float"
-      WHITESPACE@746..747 " "
-      FAT_ARROW@747..749 "=>"
-      WHITESPACE@749..750 " "
-      BLOCK_EXPR@750..816
-        L_CURLY@750..751 "{"
-        WHITESPACE@751..756 "\n    "
-        BINDING_DECL@756..778
-          MUTABLE_KW@756..763 "mutable"
-          WHITESPACE@763..764 " "
-          IDENT_PAT@764..769
-            NAME@764..769
-              IDENT@764..769 "ratio"
-          WHITESPACE@769..770 " "
-          EQ@770..771 "="
-          WHITESPACE@771..772 " "
-          NAME_REF@772..777
-            IDENT@772..777 "start"
-          SEMICOLON@777..778 ";"
-        WHITESPACE@778..783 "\n    "
-        ASSIGN_STMT@783..796
-          NAME_REF@783..788
-            IDENT@783..788 "ratio"
-          WHITESPACE@788..789 " "
-          SLASHEQ@789..791 "/="
-          WHITESPACE@791..792 " "
-          LITERAL@792..795
-            FRACTION_NUMBER@792..795 "2.0"
-          SEMICOLON@795..796 ";"
-        WHITESPACE@796..801 "\n    "
-        EXPR_STMT@801..814
-          RETURN_EXPR@801..813
-            RETURN_KW@801..807 "return"
-            WHITESPACE@807..808 " "
-            NAME_REF@808..813
-              IDENT@808..813 "ratio"
-          SEMICOLON@813..814 ";"
-        WHITESPACE@814..815 "\n"
-        R_CURLY@815..816 "}"
-    SEMICOLON@816..817 ";"
-  WHITESPACE@817..819 "\n\n"
-  BINDING_DECL@819..947
-    CONSTANT_KW@819..827 "constant"
-    WHITESPACE@827..828 " "
-    IDENT_PAT@828..835
-      NAME@828..835
-        IDENT@828..835 "element"
-    WHITESPACE@835..836 " "
-    EQ@836..837 "="
-    WHITESPACE@837..838 " "
-    LAMBDA_EXPR@838..946
-      PARAM_LIST@838..856
-        L_PAREN@838..839 "("
-        PARAM@839..855
-          IDENT_PAT@839..844
-            NAME@839..844
-              IDENT@839..844 "start"
-          TYPE_ANNOTATION@844..855
-            COLON@844..845 ":"
-            WHITESPACE@845..846 " "
-            ARRAY_TYPE@846..855
-              PATH_TYPE@846..853
-                NAME_REF@846..853
-                  IDENT@846..853 "integer"
-              L_BRACK@853..854 "["
-              R_BRACK@854..855 "]"
-        R_PAREN@855..856 ")"
-      RET_TYPE@856..865
-        COLON@856..857 ":"
-        WHITESPACE@857..858 " "
-        PATH_TYPE@858..865
-          NAME_REF@858..865
-            IDENT@858..865 "integer"
-      WHITESPACE@865..866 " "
-      FAT_ARROW@866..868 "=>"
-      WHITESPACE@868..869 " "
-      BLOCK_EXPR@869..946
-        L_CURLY@869..870 "{"
-        WHITESPACE@870..875 "\n    "
-        BINDING_DECL@875..898
-          MUTABLE_KW@875..882 "mutable"
-          WHITESPACE@882..883 " "
-          IDENT_PAT@883..889
-            NAME@883..889
-              IDENT@883..889 "counts"
-          WHITESPACE@889..890 " "
-          EQ@890..891 "="
-          WHITESPACE@891..892 " "
-          NAME_REF@892..897
-            IDENT@892..897 "start"
-          SEMICOLON@897..898 ";"
-        WHITESPACE@898..903 "\n    "
-        ASSIGN_STMT@903..918
-          INDEX_EXPR@903..912
-            NAME_REF@903..909
-              IDENT@903..909 "counts"
-            L_BRACK@909..910 "["
-            LITERAL@910..911
-              INT_NUMBER@910..911 "0"
-            R_BRACK@911..912 "]"
-          WHITESPACE@912..913 " "
-          SLASHEQ@913..915 "/="
-          WHITESPACE@915..916 " "
-          LITERAL@916..917
-            INT_NUMBER@916..917 "2"
-          SEMICOLON@917..918 ";"
-        WHITESPACE@918..923 "\n    "
-        EXPR_STMT@923..944
-          RETURN_EXPR@923..943
-            RETURN_KW@923..929 "return"
-            WHITESPACE@929..930 " "
-            FIELD_EXPR@930..943
-              NAME_REF@930..936
-                IDENT@930..936 "counts"
-              DOT@936..937 "."
-              NAME_REF@937..943
-                IDENT@937..943 "length"
-          SEMICOLON@943..944 ";"
-        WHITESPACE@944..945 "\n"
-        R_CURLY@945..946 "}"
-    SEMICOLON@946..947 ";"
-  WHITESPACE@947..949 "\n\n"
-  BINDING_DECL@949..997
-    EXPORT_KW@949..955 "export"
-    WHITESPACE@955..956 " "
-    CONSTANT_KW@956..964 "constant"
-    WHITESPACE@964..965 " "
-    IDENT_PAT@965..969
-      NAME@965..969
-        IDENT@965..969 "main"
-    WHITESPACE@969..970 " "
-    EQ@970..971 "="
-    WHITESPACE@971..972 " "
-    LAMBDA_EXPR@972..996
-      PARAM_LIST@972..974
-        L_PAREN@972..973 "("
-        R_PAREN@973..974 ")"
-      RET_TYPE@974..983
-        COLON@974..975 ":"
-        WHITESPACE@975..976 " "
-        PATH_TYPE@976..983
-          NAME_REF@976..983
-            IDENT@976..983 "integer"
-      WHITESPACE@983..984 " "
-      FAT_ARROW@984..986 "=>"
-      WHITESPACE@986..987 " "
-      CALL_EXPR@987..996
-        NAME_REF@987..992
-          IDENT@987..992 "whole"
-        ARG_LIST@992..996
-          L_PAREN@992..993 "("
-          LITERAL@993..995
-            INT_NUMBER@993..995 "10"
-          R_PAREN@995..996 ")"
-    SEMICOLON@996..997 ";"
-  WHITESPACE@997..998 "\n"
+SOURCE_FILE
+  COMMENT "// feature: there is no `/=`, and the fix it suggests depends on the type"
+  WHITESPACE "\n"
+  COMMENT "// describes: \"Control flow\""
+  WHITESPACE "\n"
+  COMMENT "// expect: error E0347"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// A whole number is told to use the truncating `quotient`, a narrower"
+    WHITESPACE "\n"
+    COMMENT "// one the explicit conversion, and a `decimal` or `float` just to write"
+    WHITESPACE "\n"
+    COMMENT "// the assignment out. An element reads back as `integer | null`, so no"
+    WHITESPACE "\n"
+    COMMENT "// one rewrite fits it."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "whole"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "start"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "integer"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "integer"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          MUTABLE_KW "mutable"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "count"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          NAME_REF
+            IDENT "start"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        ASSIGN_STMT
+          NAME_REF
+            IDENT "count"
+          WHITESPACE " "
+          SLASHEQ "/="
+          WHITESPACE " "
+          LITERAL
+            INT_NUMBER "2"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            NAME_REF
+              IDENT "count"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "narrow"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "start"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "u8"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "u8"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          MUTABLE_KW "mutable"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "count"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          NAME_REF
+            IDENT "start"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        ASSIGN_STMT
+          NAME_REF
+            IDENT "count"
+          WHITESPACE " "
+          SLASHEQ "/="
+          WHITESPACE " "
+          LITERAL
+            INT_NUMBER "2"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            NAME_REF
+              IDENT "count"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "exact"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "start"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "decimal"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "decimal"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          MUTABLE_KW "mutable"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "amount"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          NAME_REF
+            IDENT "start"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        ASSIGN_STMT
+          NAME_REF
+            IDENT "amount"
+          WHITESPACE " "
+          SLASHEQ "/="
+          WHITESPACE " "
+          LITERAL
+            FRACTION_NUMBER "2.0"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            NAME_REF
+              IDENT "amount"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "approximate"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "start"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "float"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "float"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          MUTABLE_KW "mutable"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "ratio"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          NAME_REF
+            IDENT "start"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        ASSIGN_STMT
+          NAME_REF
+            IDENT "ratio"
+          WHITESPACE " "
+          SLASHEQ "/="
+          WHITESPACE " "
+          LITERAL
+            FRACTION_NUMBER "2.0"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            NAME_REF
+              IDENT "ratio"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "element"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "start"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            ARRAY_TYPE
+              PATH_TYPE
+                NAME_REF
+                  IDENT "integer"
+              L_BRACK "["
+              R_BRACK "]"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "integer"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          MUTABLE_KW "mutable"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "counts"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          NAME_REF
+            IDENT "start"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        ASSIGN_STMT
+          INDEX_EXPR
+            NAME_REF
+              IDENT "counts"
+            L_BRACK "["
+            LITERAL
+              INT_NUMBER "0"
+            R_BRACK "]"
+          WHITESPACE " "
+          SLASHEQ "/="
+          WHITESPACE " "
+          LITERAL
+            INT_NUMBER "2"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            FIELD_EXPR
+              NAME_REF
+                IDENT "counts"
+              DOT "."
+              NAME_REF
+                IDENT "length"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "main"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "integer"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      CALL_EXPR
+        NAME_REF
+          IDENT "whole"
+        ARG_LIST
+          L_PAREN "("
+          LITERAL
+            INT_NUMBER "10"
+          R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n"

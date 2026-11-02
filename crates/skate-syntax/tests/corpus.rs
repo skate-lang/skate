@@ -18,7 +18,10 @@ fn ok_files_parse_cleanly() {
             path.display(),
             render_human(&parse.to_diagnostics(file), &files, false)
         );
-        insta::assert_snapshot!(parse.debug_tree());
+        // Without the byte ranges: see `debug_tree_without_ranges`. The
+        // error half below keeps them, because there a span is the thing
+        // under test.
+        insta::assert_snapshot!(parse.debug_tree_without_ranges());
     });
 }
 

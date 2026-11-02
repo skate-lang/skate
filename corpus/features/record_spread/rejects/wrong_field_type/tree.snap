@@ -2,190 +2,190 @@
 source: crates/skate-conformance/tests/features.rs
 description: "a spread whose field can't be the record's is refused rather than copied"
 ---
-SOURCE_FILE@0..390
-  COMMENT@0..84 "// feature: a spread whose field can't be the record's is refused rather than copied"
-  WHITESPACE@84..85 "\n"
-  COMMENT@85..120 "// describes: \"Values and bindings\""
-  WHITESPACE@120..121 "\n"
-  COMMENT@121..143 "// expect: error E0343"
-  WHITESPACE@143..145 "\n\n"
-  TYPE_DECL@145..188
-    TYPE_KW@145..149 "type"
-    WHITESPACE@149..150 " "
-    NAME@150..155
-      IDENT@150..155 "Draft"
-    WHITESPACE@155..156 " "
-    EQ@156..157 "="
-    WHITESPACE@157..158 " "
-    RECORD_TYPE@158..187
-      L_CURLY@158..159 "{"
-      WHITESPACE@159..160 " "
-      RECORD_TYPE_FIELD@160..170
-        NAME@160..162
-          IDENT@160..162 "id"
-        TYPE_ANNOTATION@162..170
-          COLON@162..163 ":"
-          WHITESPACE@163..164 " "
-          PATH_TYPE@164..170
-            NAME_REF@164..170
-              IDENT@164..170 "string"
-      COMMA@170..171 ","
-      WHITESPACE@171..172 " "
-      RECORD_TYPE_FIELD@172..185
-        NAME@172..177
-          IDENT@172..177 "email"
-        TYPE_ANNOTATION@177..185
-          COLON@177..178 ":"
-          WHITESPACE@178..179 " "
-          PATH_TYPE@179..185
-            NAME_REF@179..185
-              IDENT@179..185 "string"
-      WHITESPACE@185..186 " "
-      R_CURLY@186..187 "}"
-    SEMICOLON@187..188 ";"
-  WHITESPACE@188..189 "\n"
-  TYPE_DECL@189..232
-    TYPE_KW@189..193 "type"
-    WHITESPACE@193..194 " "
-    NAME@194..198
-      IDENT@194..198 "User"
-    WHITESPACE@198..199 " "
-    EQ@199..200 "="
-    WHITESPACE@200..201 " "
-    RECORD_TYPE@201..231
-      L_CURLY@201..202 "{"
-      WHITESPACE@202..203 " "
-      RECORD_TYPE_FIELD@203..214
-        NAME@203..205
-          IDENT@203..205 "id"
-        TYPE_ANNOTATION@205..214
-          COLON@205..206 ":"
-          WHITESPACE@206..207 " "
-          PATH_TYPE@207..214
-            NAME_REF@207..214
-              IDENT@207..214 "integer"
-      COMMA@214..215 ","
-      WHITESPACE@215..216 " "
-      RECORD_TYPE_FIELD@216..229
-        NAME@216..221
-          IDENT@216..221 "email"
-        TYPE_ANNOTATION@221..229
-          COLON@221..222 ":"
-          WHITESPACE@222..223 " "
-          PATH_TYPE@223..229
-            NAME_REF@223..229
-              IDENT@223..229 "string"
-      WHITESPACE@229..230 " "
-      R_CURLY@230..231 "}"
-    SEMICOLON@231..232 ";"
-  WHITESPACE@232..234 "\n\n"
-  BINDING_DECL@234..292
-    CONSTANT_KW@234..242 "constant"
-    WHITESPACE@242..243 " "
-    IDENT_PAT@243..250
-      NAME@243..250
-        IDENT@243..250 "publish"
-    WHITESPACE@250..251 " "
-    EQ@251..252 "="
-    WHITESPACE@252..253 " "
-    LAMBDA_EXPR@253..291
-      PARAM_LIST@253..267
-        L_PAREN@253..254 "("
-        PARAM@254..266
-          IDENT_PAT@254..259
-            NAME@254..259
-              IDENT@254..259 "draft"
-          TYPE_ANNOTATION@259..266
-            COLON@259..260 ":"
-            WHITESPACE@260..261 " "
-            PATH_TYPE@261..266
-              NAME_REF@261..266
-                IDENT@261..266 "Draft"
-        R_PAREN@266..267 ")"
-      RET_TYPE@267..273
-        COLON@267..268 ":"
-        WHITESPACE@268..269 " "
-        PATH_TYPE@269..273
-          NAME_REF@269..273
-            IDENT@269..273 "User"
-      WHITESPACE@273..274 " "
-      FAT_ARROW@274..276 "=>"
-      WHITESPACE@276..277 " "
-      PAREN_EXPR@277..291
-        L_PAREN@277..278 "("
-        OBJECT_EXPR@278..290
-          L_CURLY@278..279 "{"
-          WHITESPACE@279..280 " "
-          OBJECT_FIELD@280..288
-            SPREAD_EXPR@280..288
-              DOT3@280..283 "..."
-              NAME_REF@283..288
-                IDENT@283..288 "draft"
-          WHITESPACE@288..289 " "
-          R_CURLY@289..290 "}"
-        R_PAREN@290..291 ")"
-    SEMICOLON@291..292 ";"
-  WHITESPACE@292..294 "\n\n"
-  BINDING_DECL@294..389
-    EXPORT_KW@294..300 "export"
-    WHITESPACE@300..301 " "
-    CONSTANT_KW@301..309 "constant"
-    WHITESPACE@309..310 " "
-    IDENT_PAT@310..314
-      NAME@310..314
-        IDENT@310..314 "main"
-    WHITESPACE@314..315 " "
-    EQ@315..316 "="
-    WHITESPACE@316..317 " "
-    LAMBDA_EXPR@317..388
-      PARAM_LIST@317..319
-        L_PAREN@317..318 "("
-        R_PAREN@318..319 ")"
-      RET_TYPE@319..328
-        COLON@319..320 ":"
-        WHITESPACE@320..321 " "
-        PATH_TYPE@321..328
-          NAME_REF@321..328
-            IDENT@321..328 "integer"
-      WHITESPACE@328..329 " "
-      FAT_ARROW@329..331 "=>"
-      WHITESPACE@331..332 " "
-      FIELD_EXPR@332..388
-        CALL_EXPR@332..385
-          NAME_REF@332..339
-            IDENT@332..339 "publish"
-          ARG_LIST@339..385
-            L_PAREN@339..340 "("
-            CALL_EXPR@340..384
-              NAME_REF@340..345
-                IDENT@340..345 "Draft"
-              ARG_LIST@345..384
-                L_PAREN@345..346 "("
-                OBJECT_EXPR@346..383
-                  L_CURLY@346..347 "{"
-                  WHITESPACE@347..348 " "
-                  OBJECT_FIELD@348..355
-                    NAME_REF@348..350
-                      IDENT@348..350 "id"
-                    COLON@350..351 ":"
-                    WHITESPACE@351..352 " "
-                    LITERAL@352..355
-                      STRING@352..355 "'1'"
-                  COMMA@355..356 ","
-                  WHITESPACE@356..357 " "
-                  OBJECT_FIELD@357..381
-                    NAME_REF@357..362
-                      IDENT@357..362 "email"
-                    COLON@362..363 ":"
-                    WHITESPACE@363..364 " "
-                    LITERAL@364..381
-                      STRING@364..381 "'ada@example.com'"
-                  WHITESPACE@381..382 " "
-                  R_CURLY@382..383 "}"
-                R_PAREN@383..384 ")"
-            R_PAREN@384..385 ")"
-        DOT@385..386 "."
-        NAME_REF@386..388
-          IDENT@386..388 "id"
-    SEMICOLON@388..389 ";"
-  WHITESPACE@389..390 "\n"
+SOURCE_FILE
+  COMMENT "// feature: a spread whose field can't be the record's is refused rather than copied"
+  WHITESPACE "\n"
+  COMMENT "// describes: \"Values and bindings\""
+  WHITESPACE "\n"
+  COMMENT "// expect: error E0343"
+  WHITESPACE "\n\n"
+  TYPE_DECL
+    TYPE_KW "type"
+    WHITESPACE " "
+    NAME
+      IDENT "Draft"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    RECORD_TYPE
+      L_CURLY "{"
+      WHITESPACE " "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "id"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          PATH_TYPE
+            NAME_REF
+              IDENT "string"
+      COMMA ","
+      WHITESPACE " "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "email"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          PATH_TYPE
+            NAME_REF
+              IDENT "string"
+      WHITESPACE " "
+      R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  TYPE_DECL
+    TYPE_KW "type"
+    WHITESPACE " "
+    NAME
+      IDENT "User"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    RECORD_TYPE
+      L_CURLY "{"
+      WHITESPACE " "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "id"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          PATH_TYPE
+            NAME_REF
+              IDENT "integer"
+      COMMA ","
+      WHITESPACE " "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "email"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          PATH_TYPE
+            NAME_REF
+              IDENT "string"
+      WHITESPACE " "
+      R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "publish"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "draft"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Draft"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "User"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      PAREN_EXPR
+        L_PAREN "("
+        OBJECT_EXPR
+          L_CURLY "{"
+          WHITESPACE " "
+          OBJECT_FIELD
+            SPREAD_EXPR
+              DOT3 "..."
+              NAME_REF
+                IDENT "draft"
+          WHITESPACE " "
+          R_CURLY "}"
+        R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "main"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "integer"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      FIELD_EXPR
+        CALL_EXPR
+          NAME_REF
+            IDENT "publish"
+          ARG_LIST
+            L_PAREN "("
+            CALL_EXPR
+              NAME_REF
+                IDENT "Draft"
+              ARG_LIST
+                L_PAREN "("
+                OBJECT_EXPR
+                  L_CURLY "{"
+                  WHITESPACE " "
+                  OBJECT_FIELD
+                    NAME_REF
+                      IDENT "id"
+                    COLON ":"
+                    WHITESPACE " "
+                    LITERAL
+                      STRING "'1'"
+                  COMMA ","
+                  WHITESPACE " "
+                  OBJECT_FIELD
+                    NAME_REF
+                      IDENT "email"
+                    COLON ":"
+                    WHITESPACE " "
+                    LITERAL
+                      STRING "'ada@example.com'"
+                  WHITESPACE " "
+                  R_CURLY "}"
+                R_PAREN ")"
+            R_PAREN ")"
+        DOT "."
+        NAME_REF
+          IDENT "id"
+    SEMICOLON ";"
+  WHITESPACE "\n"

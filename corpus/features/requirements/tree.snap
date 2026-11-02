@@ -2,972 +2,972 @@
 source: crates/skate-conformance/tests/features.rs
 description: "a type's `self`-function requirements, provided by its subtypes and dispatched through the abstract type"
 ---
-SOURCE_FILE@0..2308
-  COMMENT@0..116 "// feature: a type's `self`-function requirements, provided by its subtypes and dispatched through the abstract type"
-  WHITESPACE@116..117 "\n"
-  COMMENT@117..164 "// describes: \"Requirements and abstract types\""
-  WHITESPACE@164..165 "\n"
-  COMMENT@165..240 "// expect: { named: 'Ada', shapes: 'circle:12/square:9', widest: 'circle' }"
-  WHITESPACE@240..242 "\n\n"
-  TYPE_DECL@242..445
-    COMMENT@242..310 "// A member whose function type starts with `self` is a requirement:"
-    WHITESPACE@310..311 "\n"
-    COMMENT@311..366 "// `Self` is whichever type ends up extending this one."
-    WHITESPACE@366..367 "\n"
-    TYPE_KW@367..371 "type"
-    WHITESPACE@371..372 " "
-    NAME@372..377
-      IDENT@372..377 "Shape"
-    WHITESPACE@377..378 " "
-    EQ@378..379 "="
-    WHITESPACE@379..380 " "
-    RECORD_TYPE@380..444
-      L_CURLY@380..381 "{"
-      WHITESPACE@381..382 " "
-      RECORD_TYPE_FIELD@382..411
-        NAME@382..387
-          IDENT@382..387 "label"
-        TYPE_ANNOTATION@387..411
-          COLON@387..388 ":"
-          WHITESPACE@388..389 " "
-          FUNCTION_TYPE@389..411
-            PARAM_LIST@389..401
-              L_PAREN@389..390 "("
-              PARAM@390..400
-                IDENT_PAT@390..394
-                  NAME@390..394
-                    IDENT@390..394 "self"
-                TYPE_ANNOTATION@394..400
-                  COLON@394..395 ":"
-                  WHITESPACE@395..396 " "
-                  PATH_TYPE@396..400
-                    NAME_REF@396..400
-                      IDENT@396..400 "Self"
-              R_PAREN@400..401 ")"
-            WHITESPACE@401..402 " "
-            FAT_ARROW@402..404 "=>"
-            WHITESPACE@404..405 " "
-            PATH_TYPE@405..411
-              NAME_REF@405..411
-                IDENT@405..411 "string"
-      COMMA@411..412 ","
-      WHITESPACE@412..413 " "
-      RECORD_TYPE_FIELD@413..442
-        NAME@413..417
-          IDENT@413..417 "area"
-        TYPE_ANNOTATION@417..442
-          COLON@417..418 ":"
-          WHITESPACE@418..419 " "
-          FUNCTION_TYPE@419..442
-            PARAM_LIST@419..431
-              L_PAREN@419..420 "("
-              PARAM@420..430
-                IDENT_PAT@420..424
-                  NAME@420..424
-                    IDENT@420..424 "self"
-                TYPE_ANNOTATION@424..430
-                  COLON@424..425 ":"
-                  WHITESPACE@425..426 " "
-                  PATH_TYPE@426..430
-                    NAME_REF@426..430
-                      IDENT@426..430 "Self"
-              R_PAREN@430..431 ")"
-            WHITESPACE@431..432 " "
-            FAT_ARROW@432..434 "=>"
-            WHITESPACE@434..435 " "
-            PATH_TYPE@435..442
-              NAME_REF@435..442
-                IDENT@435..442 "integer"
-      WHITESPACE@442..443 " "
-      R_CURLY@443..444 "}"
-    SEMICOLON@444..445 ";"
-  WHITESPACE@445..447 "\n\n"
-  TYPE_DECL@447..495
-    TYPE_KW@447..451 "type"
-    WHITESPACE@451..452 " "
-    NAME@452..458
-      IDENT@452..458 "Circle"
-    WHITESPACE@458..459 " "
-    EXTENDS_CLAUSE@459..472
-      EXTENDS_KW@459..466 "extends"
-      WHITESPACE@466..467 " "
-      PATH_TYPE@467..472
-        NAME_REF@467..472
-          IDENT@467..472 "Shape"
-    WHITESPACE@472..473 " "
-    EQ@473..474 "="
-    WHITESPACE@474..475 " "
-    RECORD_TYPE@475..494
-      L_CURLY@475..476 "{"
-      WHITESPACE@476..477 " "
-      RECORD_TYPE_FIELD@477..492
-        NAME@477..483
-          IDENT@477..483 "radius"
-        TYPE_ANNOTATION@483..492
-          COLON@483..484 ":"
-          WHITESPACE@484..485 " "
-          PATH_TYPE@485..492
-            NAME_REF@485..492
-              IDENT@485..492 "integer"
-      WHITESPACE@492..493 " "
-      R_CURLY@493..494 "}"
-    SEMICOLON@494..495 ";"
-  WHITESPACE@495..496 "\n"
-  TYPE_DECL@496..542
-    TYPE_KW@496..500 "type"
-    WHITESPACE@500..501 " "
-    NAME@501..507
-      IDENT@501..507 "Square"
-    WHITESPACE@507..508 " "
-    EXTENDS_CLAUSE@508..521
-      EXTENDS_KW@508..515 "extends"
-      WHITESPACE@515..516 " "
-      PATH_TYPE@516..521
-        NAME_REF@516..521
-          IDENT@516..521 "Shape"
-    WHITESPACE@521..522 " "
-    EQ@522..523 "="
-    WHITESPACE@523..524 " "
-    RECORD_TYPE@524..541
-      L_CURLY@524..525 "{"
-      WHITESPACE@525..526 " "
-      RECORD_TYPE_FIELD@526..539
-        NAME@526..530
-          IDENT@526..530 "side"
-        TYPE_ANNOTATION@530..539
-          COLON@530..531 ":"
-          WHITESPACE@531..532 " "
-          PATH_TYPE@532..539
-            NAME_REF@532..539
-              IDENT@532..539 "integer"
-      WHITESPACE@539..540 " "
-      R_CURLY@540..541 "}"
-    SEMICOLON@541..542 ";"
-  WHITESPACE@542..544 "\n\n"
-  BINDING_DECL@544..778
-    COMMENT@544..605 "// Each subtype provides the requirements with its own `self`"
-    WHITESPACE@605..606 "\n"
-    COMMENT@606..675 "// functions. A name is declared once per type, so `label` and `area`"
-    WHITESPACE@675..676 "\n"
-    COMMENT@676..718 "// can be declared again for another type."
-    WHITESPACE@718..719 "\n"
-    EXPORT_KW@719..725 "export"
-    WHITESPACE@725..726 " "
-    CONSTANT_KW@726..734 "constant"
-    WHITESPACE@734..735 " "
-    IDENT_PAT@735..740
-      NAME@735..740
-        IDENT@735..740 "label"
-    WHITESPACE@740..741 " "
-    EQ@741..742 "="
-    WHITESPACE@742..743 " "
-    LAMBDA_EXPR@743..777
-      PARAM_LIST@743..757
-        L_PAREN@743..744 "("
-        PARAM@744..756
-          IDENT_PAT@744..748
-            NAME@744..748
-              IDENT@744..748 "self"
-          TYPE_ANNOTATION@748..756
-            COLON@748..749 ":"
-            WHITESPACE@749..750 " "
-            PATH_TYPE@750..756
-              NAME_REF@750..756
-                IDENT@750..756 "Circle"
-        R_PAREN@756..757 ")"
-      RET_TYPE@757..765
-        COLON@757..758 ":"
-        WHITESPACE@758..759 " "
-        PATH_TYPE@759..765
-          NAME_REF@759..765
-            IDENT@759..765 "string"
-      WHITESPACE@765..766 " "
-      FAT_ARROW@766..768 "=>"
-      WHITESPACE@768..769 " "
-      LITERAL@769..777
-        STRING@769..777 "'circle'"
-    SEMICOLON@777..778 ";"
-  WHITESPACE@778..780 "\n\n"
-  BINDING_DECL@780..860
-    EXPORT_KW@780..786 "export"
-    WHITESPACE@786..787 " "
-    CONSTANT_KW@787..795 "constant"
-    WHITESPACE@795..796 " "
-    IDENT_PAT@796..800
-      NAME@796..800
-        IDENT@796..800 "area"
-    WHITESPACE@800..801 " "
-    EQ@801..802 "="
-    WHITESPACE@802..803 " "
-    LAMBDA_EXPR@803..859
-      PARAM_LIST@803..817
-        L_PAREN@803..804 "("
-        PARAM@804..816
-          IDENT_PAT@804..808
-            NAME@804..808
-              IDENT@804..808 "self"
-          TYPE_ANNOTATION@808..816
-            COLON@808..809 ":"
-            WHITESPACE@809..810 " "
-            PATH_TYPE@810..816
-              NAME_REF@810..816
-                IDENT@810..816 "Circle"
-        R_PAREN@816..817 ")"
-      RET_TYPE@817..826
-        COLON@817..818 ":"
-        WHITESPACE@818..819 " "
-        PATH_TYPE@819..826
-          NAME_REF@819..826
-            IDENT@819..826 "integer"
-      WHITESPACE@826..827 " "
-      FAT_ARROW@827..829 "=>"
-      WHITESPACE@829..830 " "
-      BIN_EXPR@830..859
-        BIN_EXPR@830..855
-          FIELD_EXPR@830..841
-            NAME_REF@830..834
-              IDENT@830..834 "self"
-            DOT@834..835 "."
-            NAME_REF@835..841
-              IDENT@835..841 "radius"
-          WHITESPACE@841..842 " "
-          STAR@842..843 "*"
-          WHITESPACE@843..844 " "
-          FIELD_EXPR@844..855
-            NAME_REF@844..848
-              IDENT@844..848 "self"
-            DOT@848..849 "."
-            NAME_REF@849..855
-              IDENT@849..855 "radius"
-        WHITESPACE@855..856 " "
-        STAR@856..857 "*"
-        WHITESPACE@857..858 " "
-        LITERAL@858..859
-          INT_NUMBER@858..859 "3"
-    SEMICOLON@859..860 ";"
-  WHITESPACE@860..862 "\n\n"
-  BINDING_DECL@862..921
-    EXPORT_KW@862..868 "export"
-    WHITESPACE@868..869 " "
-    CONSTANT_KW@869..877 "constant"
-    WHITESPACE@877..878 " "
-    IDENT_PAT@878..883
-      NAME@878..883
-        IDENT@878..883 "label"
-    WHITESPACE@883..884 " "
-    EQ@884..885 "="
-    WHITESPACE@885..886 " "
-    LAMBDA_EXPR@886..920
-      PARAM_LIST@886..900
-        L_PAREN@886..887 "("
-        PARAM@887..899
-          IDENT_PAT@887..891
-            NAME@887..891
-              IDENT@887..891 "self"
-          TYPE_ANNOTATION@891..899
-            COLON@891..892 ":"
-            WHITESPACE@892..893 " "
-            PATH_TYPE@893..899
-              NAME_REF@893..899
-                IDENT@893..899 "Square"
-        R_PAREN@899..900 ")"
-      RET_TYPE@900..908
-        COLON@900..901 ":"
-        WHITESPACE@901..902 " "
-        PATH_TYPE@902..908
-          NAME_REF@902..908
-            IDENT@902..908 "string"
-      WHITESPACE@908..909 " "
-      FAT_ARROW@909..911 "=>"
-      WHITESPACE@911..912 " "
-      LITERAL@912..920
-        STRING@912..920 "'square'"
-    SEMICOLON@920..921 ";"
-  WHITESPACE@921..923 "\n\n"
-  BINDING_DECL@923..995
-    EXPORT_KW@923..929 "export"
-    WHITESPACE@929..930 " "
-    CONSTANT_KW@930..938 "constant"
-    WHITESPACE@938..939 " "
-    IDENT_PAT@939..943
-      NAME@939..943
-        IDENT@939..943 "area"
-    WHITESPACE@943..944 " "
-    EQ@944..945 "="
-    WHITESPACE@945..946 " "
-    LAMBDA_EXPR@946..994
-      PARAM_LIST@946..960
-        L_PAREN@946..947 "("
-        PARAM@947..959
-          IDENT_PAT@947..951
-            NAME@947..951
-              IDENT@947..951 "self"
-          TYPE_ANNOTATION@951..959
-            COLON@951..952 ":"
-            WHITESPACE@952..953 " "
-            PATH_TYPE@953..959
-              NAME_REF@953..959
-                IDENT@953..959 "Square"
-        R_PAREN@959..960 ")"
-      RET_TYPE@960..969
-        COLON@960..961 ":"
-        WHITESPACE@961..962 " "
-        PATH_TYPE@962..969
-          NAME_REF@962..969
-            IDENT@962..969 "integer"
-      WHITESPACE@969..970 " "
-      FAT_ARROW@970..972 "=>"
-      WHITESPACE@972..973 " "
-      BIN_EXPR@973..994
-        FIELD_EXPR@973..982
-          NAME_REF@973..977
-            IDENT@973..977 "self"
-          DOT@977..978 "."
-          NAME_REF@978..982
-            IDENT@978..982 "side"
-        WHITESPACE@982..983 " "
-        STAR@983..984 "*"
-        WHITESPACE@984..985 " "
-        FIELD_EXPR@985..994
-          NAME_REF@985..989
-            IDENT@985..989 "self"
-          DOT@989..990 "."
-          NAME_REF@990..994
-            IDENT@990..994 "side"
-    SEMICOLON@994..995 ";"
-  WHITESPACE@995..997 "\n\n"
-  BINDING_DECL@997..1374
-    COMMENT@997..1061 "// `Shape` provides nothing itself, so it is abstract: it has no"
-    WHITESPACE@1061..1062 "\n"
-    COMMENT@1062..1132 "// literals, and a value of it is always one of its subtypes. The call"
-    WHITESPACE@1132..1133 "\n"
-    COMMENT@1133..1199 "// finds the function the value's own type provides, which is what"
-    WHITESPACE@1199..1200 "\n"
-    COMMENT@1200..1265 "// interfaces do elsewhere. Building one directly is refused: see"
-    WHITESPACE@1265..1266 "\n"
-    COMMENT@1266..1294 "// `rejects/abstract_value`."
-    WHITESPACE@1294..1295 "\n"
-    CONSTANT_KW@1295..1303 "constant"
-    WHITESPACE@1303..1304 " "
-    IDENT_PAT@1304..1312
-      NAME@1304..1312
-        IDENT@1304..1312 "describe"
-    WHITESPACE@1312..1313 " "
-    EQ@1313..1314 "="
-    WHITESPACE@1314..1315 " "
-    LAMBDA_EXPR@1315..1373
-      PARAM_LIST@1315..1329
-        L_PAREN@1315..1316 "("
-        PARAM@1316..1328
-          IDENT_PAT@1316..1321
-            NAME@1316..1321
-              IDENT@1316..1321 "shape"
-          TYPE_ANNOTATION@1321..1328
-            COLON@1321..1322 ":"
-            WHITESPACE@1322..1323 " "
-            PATH_TYPE@1323..1328
-              NAME_REF@1323..1328
-                IDENT@1323..1328 "Shape"
-        R_PAREN@1328..1329 ")"
-      RET_TYPE@1329..1337
-        COLON@1329..1330 ":"
-        WHITESPACE@1330..1331 " "
-        PATH_TYPE@1331..1337
-          NAME_REF@1331..1337
-            IDENT@1331..1337 "string"
-      WHITESPACE@1337..1338 " "
-      FAT_ARROW@1338..1340 "=>"
-      WHITESPACE@1340..1341 " "
-      TEMPLATE_LITERAL@1341..1373
-        TEMPLATE_START@1341..1342 "`"
-        TEMPLATE_HOLE@1342..1357
-          HOLE_START@1342..1343 "{"
-          CALL_EXPR@1343..1356
-            FIELD_EXPR@1343..1354
-              NAME_REF@1343..1348
-                IDENT@1343..1348 "shape"
-              DOT@1348..1349 "."
-              NAME_REF@1349..1354
-                IDENT@1349..1354 "label"
-            ARG_LIST@1354..1356
-              L_PAREN@1354..1355 "("
-              R_PAREN@1355..1356 ")"
-          HOLE_END@1356..1357 "}"
-        TEMPLATE_FRAGMENT@1357..1358
-          TEMPLATE_TEXT@1357..1358 ":"
-        TEMPLATE_HOLE@1358..1372
-          HOLE_START@1358..1359 "{"
-          CALL_EXPR@1359..1371
-            FIELD_EXPR@1359..1369
-              NAME_REF@1359..1364
-                IDENT@1359..1364 "shape"
-              DOT@1364..1365 "."
-              NAME_REF@1365..1369
-                IDENT@1365..1369 "area"
-            ARG_LIST@1369..1371
-              L_PAREN@1369..1370 "("
-              R_PAREN@1370..1371 ")"
-          HOLE_END@1371..1372 "}"
-        TEMPLATE_END@1372..1373 "`"
-    SEMICOLON@1373..1374 ";"
-  WHITESPACE@1374..1376 "\n\n"
-  BINDING_DECL@1376..1648
-    CONSTANT_KW@1376..1384 "constant"
-    WHITESPACE@1384..1385 " "
-    IDENT_PAT@1385..1391
-      NAME@1385..1391
-        IDENT@1385..1391 "widest"
-    WHITESPACE@1391..1392 " "
-    EQ@1392..1393 "="
-    WHITESPACE@1393..1394 " "
-    LAMBDA_EXPR@1394..1647
-      PARAM_LIST@1394..1411
-        L_PAREN@1394..1395 "("
-        PARAM@1395..1410
-          IDENT_PAT@1395..1401
-            NAME@1395..1401
-              IDENT@1395..1401 "shapes"
-          TYPE_ANNOTATION@1401..1410
-            COLON@1401..1402 ":"
-            WHITESPACE@1402..1403 " "
-            ARRAY_TYPE@1403..1410
-              PATH_TYPE@1403..1408
-                NAME_REF@1403..1408
-                  IDENT@1403..1408 "Shape"
-              L_BRACK@1408..1409 "["
-              R_BRACK@1409..1410 "]"
-        R_PAREN@1410..1411 ")"
-      RET_TYPE@1411..1419
-        COLON@1411..1412 ":"
-        WHITESPACE@1412..1413 " "
-        PATH_TYPE@1413..1419
-          NAME_REF@1413..1419
-            IDENT@1413..1419 "string"
-      WHITESPACE@1419..1420 " "
-      FAT_ARROW@1420..1422 "=>"
-      WHITESPACE@1422..1423 " "
-      BLOCK_EXPR@1423..1647
-        L_CURLY@1423..1424 "{"
-        WHITESPACE@1424..1429 "\n    "
-        BINDING_DECL@1429..1451
-          MUTABLE_KW@1429..1436 "mutable"
-          WHITESPACE@1436..1437 " "
-          IDENT_PAT@1437..1441
-            NAME@1437..1441
-              IDENT@1437..1441 "best"
-          WHITESPACE@1441..1442 " "
-          EQ@1442..1443 "="
-          WHITESPACE@1443..1444 " "
-          LITERAL@1444..1450
-            STRING@1444..1450 "'none'"
-          SEMICOLON@1450..1451 ";"
-        WHITESPACE@1451..1456 "\n    "
-        BINDING_DECL@1456..1473
-          MUTABLE_KW@1456..1463 "mutable"
-          WHITESPACE@1463..1464 " "
-          IDENT_PAT@1464..1468
-            NAME@1464..1468
-              IDENT@1464..1468 "area"
-          WHITESPACE@1468..1469 " "
-          EQ@1469..1470 "="
-          WHITESPACE@1470..1471 " "
-          LITERAL@1471..1472
-            INT_NUMBER@1471..1472 "0"
-          SEMICOLON@1472..1473 ";"
-        WHITESPACE@1473..1478 "\n    "
-        FOR_STMT@1478..1628
-          FOR_KW@1478..1481 "for"
-          WHITESPACE@1481..1482 " "
-          L_PAREN@1482..1483 "("
-          CONSTANT_KW@1483..1491 "constant"
-          WHITESPACE@1491..1492 " "
-          IDENT_PAT@1492..1497
-            NAME@1492..1497
-              IDENT@1492..1497 "shape"
-          WHITESPACE@1497..1498 " "
-          IN_KW@1498..1500 "in"
-          WHITESPACE@1500..1501 " "
-          NAME_REF@1501..1507
-            IDENT@1501..1507 "shapes"
-          R_PAREN@1507..1508 ")"
-          WHITESPACE@1508..1509 " "
-          BLOCK_EXPR@1509..1628
-            L_CURLY@1509..1510 "{"
-            WHITESPACE@1510..1519 "\n        "
-            IF_STMT@1519..1622
-              IF_KW@1519..1521 "if"
-              WHITESPACE@1521..1522 " "
-              CONDITION@1522..1543
-                L_PAREN@1522..1523 "("
-                BIN_EXPR@1523..1542
-                  CALL_EXPR@1523..1535
-                    FIELD_EXPR@1523..1533
-                      NAME_REF@1523..1528
-                        IDENT@1523..1528 "shape"
-                      DOT@1528..1529 "."
-                      NAME_REF@1529..1533
-                        IDENT@1529..1533 "area"
-                    ARG_LIST@1533..1535
-                      L_PAREN@1533..1534 "("
-                      R_PAREN@1534..1535 ")"
-                  WHITESPACE@1535..1536 " "
-                  GT@1536..1537 ">"
-                  WHITESPACE@1537..1538 " "
-                  NAME_REF@1538..1542
-                    IDENT@1538..1542 "area"
-                R_PAREN@1542..1543 ")"
-              WHITESPACE@1543..1544 " "
-              BLOCK_EXPR@1544..1622
-                L_CURLY@1544..1545 "{"
-                WHITESPACE@1545..1558 "\n            "
-                ASSIGN_STMT@1558..1578
-                  NAME_REF@1558..1562
-                    IDENT@1558..1562 "area"
-                  WHITESPACE@1562..1563 " "
-                  EQ@1563..1564 "="
-                  WHITESPACE@1564..1565 " "
-                  CALL_EXPR@1565..1577
-                    FIELD_EXPR@1565..1575
-                      NAME_REF@1565..1570
-                        IDENT@1565..1570 "shape"
-                      DOT@1570..1571 "."
-                      NAME_REF@1571..1575
-                        IDENT@1571..1575 "area"
-                    ARG_LIST@1575..1577
-                      L_PAREN@1575..1576 "("
-                      R_PAREN@1576..1577 ")"
-                  SEMICOLON@1577..1578 ";"
-                WHITESPACE@1578..1591 "\n            "
-                ASSIGN_STMT@1591..1612
-                  NAME_REF@1591..1595
-                    IDENT@1591..1595 "best"
-                  WHITESPACE@1595..1596 " "
-                  EQ@1596..1597 "="
-                  WHITESPACE@1597..1598 " "
-                  CALL_EXPR@1598..1611
-                    FIELD_EXPR@1598..1609
-                      NAME_REF@1598..1603
-                        IDENT@1598..1603 "shape"
-                      DOT@1603..1604 "."
-                      NAME_REF@1604..1609
-                        IDENT@1604..1609 "label"
-                    ARG_LIST@1609..1611
-                      L_PAREN@1609..1610 "("
-                      R_PAREN@1610..1611 ")"
-                  SEMICOLON@1611..1612 ";"
-                WHITESPACE@1612..1621 "\n        "
-                R_CURLY@1621..1622 "}"
-            WHITESPACE@1622..1627 "\n    "
-            R_CURLY@1627..1628 "}"
-        WHITESPACE@1628..1633 "\n    "
-        EXPR_STMT@1633..1645
-          RETURN_EXPR@1633..1644
-            RETURN_KW@1633..1639 "return"
-            WHITESPACE@1639..1640 " "
-            NAME_REF@1640..1644
-              IDENT@1640..1644 "best"
-          SEMICOLON@1644..1645 ";"
-        WHITESPACE@1645..1646 "\n"
-        R_CURLY@1646..1647 "}"
-    SEMICOLON@1647..1648 ";"
-  WHITESPACE@1648..1650 "\n\n"
-  TYPE_DECL@1650..1768
-    COMMENT@1650..1721 "// A requirement with no other parameter is how a property is required."
-    WHITESPACE@1721..1722 "\n"
-    TYPE_KW@1722..1726 "type"
-    WHITESPACE@1726..1727 " "
-    NAME@1727..1732
-      IDENT@1727..1732 "Named"
-    WHITESPACE@1732..1733 " "
-    EQ@1733..1734 "="
-    WHITESPACE@1734..1735 " "
-    RECORD_TYPE@1735..1767
-      L_CURLY@1735..1736 "{"
-      WHITESPACE@1736..1737 " "
-      RECORD_TYPE_FIELD@1737..1765
-        NAME@1737..1741
-          IDENT@1737..1741 "name"
-        TYPE_ANNOTATION@1741..1765
-          COLON@1741..1742 ":"
-          WHITESPACE@1742..1743 " "
-          FUNCTION_TYPE@1743..1765
-            PARAM_LIST@1743..1755
-              L_PAREN@1743..1744 "("
-              PARAM@1744..1754
-                IDENT_PAT@1744..1748
-                  NAME@1744..1748
-                    IDENT@1744..1748 "self"
-                TYPE_ANNOTATION@1748..1754
-                  COLON@1748..1749 ":"
-                  WHITESPACE@1749..1750 " "
-                  PATH_TYPE@1750..1754
-                    NAME_REF@1750..1754
-                      IDENT@1750..1754 "Self"
-              R_PAREN@1754..1755 ")"
-            WHITESPACE@1755..1756 " "
-            FAT_ARROW@1756..1758 "=>"
-            WHITESPACE@1758..1759 " "
-            PATH_TYPE@1759..1765
-              NAME_REF@1759..1765
-                IDENT@1759..1765 "string"
-      WHITESPACE@1765..1766 " "
-      R_CURLY@1766..1767 "}"
-    SEMICOLON@1767..1768 ";"
-  WHITESPACE@1768..1769 "\n"
-  TYPE_DECL@1769..1815
-    TYPE_KW@1769..1773 "type"
-    WHITESPACE@1773..1774 " "
-    NAME@1774..1780
-      IDENT@1774..1780 "Person"
-    WHITESPACE@1780..1781 " "
-    EXTENDS_CLAUSE@1781..1794
-      EXTENDS_KW@1781..1788 "extends"
-      WHITESPACE@1788..1789 " "
-      PATH_TYPE@1789..1794
-        NAME_REF@1789..1794
-          IDENT@1789..1794 "Named"
-    WHITESPACE@1794..1795 " "
-    EQ@1795..1796 "="
-    WHITESPACE@1796..1797 " "
-    RECORD_TYPE@1797..1814
-      L_CURLY@1797..1798 "{"
-      WHITESPACE@1798..1799 " "
-      RECORD_TYPE_FIELD@1799..1812
-        NAME@1799..1804
-          IDENT@1799..1804 "first"
-        TYPE_ANNOTATION@1804..1812
-          COLON@1804..1805 ":"
-          WHITESPACE@1805..1806 " "
-          PATH_TYPE@1806..1812
-            NAME_REF@1806..1812
-              IDENT@1806..1812 "string"
-      WHITESPACE@1812..1813 " "
-      R_CURLY@1813..1814 "}"
-    SEMICOLON@1814..1815 ";"
-  WHITESPACE@1815..1817 "\n\n"
-  BINDING_DECL@1817..1877
-    EXPORT_KW@1817..1823 "export"
-    WHITESPACE@1823..1824 " "
-    CONSTANT_KW@1824..1832 "constant"
-    WHITESPACE@1832..1833 " "
-    IDENT_PAT@1833..1837
-      NAME@1833..1837
-        IDENT@1833..1837 "name"
-    WHITESPACE@1837..1838 " "
-    EQ@1838..1839 "="
-    WHITESPACE@1839..1840 " "
-    LAMBDA_EXPR@1840..1876
-      PARAM_LIST@1840..1854
-        L_PAREN@1840..1841 "("
-        PARAM@1841..1853
-          IDENT_PAT@1841..1845
-            NAME@1841..1845
-              IDENT@1841..1845 "self"
-          TYPE_ANNOTATION@1845..1853
-            COLON@1845..1846 ":"
-            WHITESPACE@1846..1847 " "
-            PATH_TYPE@1847..1853
-              NAME_REF@1847..1853
-                IDENT@1847..1853 "Person"
-        R_PAREN@1853..1854 ")"
-      RET_TYPE@1854..1862
-        COLON@1854..1855 ":"
-        WHITESPACE@1855..1856 " "
-        PATH_TYPE@1856..1862
-          NAME_REF@1856..1862
-            IDENT@1856..1862 "string"
-      WHITESPACE@1862..1863 " "
-      FAT_ARROW@1863..1865 "=>"
-      WHITESPACE@1865..1866 " "
-      FIELD_EXPR@1866..1876
-        NAME_REF@1866..1870
-          IDENT@1866..1870 "self"
-        DOT@1870..1871 "."
-        NAME_REF@1871..1876
-          IDENT@1871..1876 "first"
-    SEMICOLON@1876..1877 ";"
-  WHITESPACE@1877..1879 "\n\n"
-  BINDING_DECL@1879..2307
-    EXPORT_KW@1879..1885 "export"
-    WHITESPACE@1885..1886 " "
-    CONSTANT_KW@1886..1894 "constant"
-    WHITESPACE@1894..1895 " "
-    IDENT_PAT@1895..1899
-      NAME@1895..1899
-        IDENT@1895..1899 "main"
-    WHITESPACE@1899..1900 " "
-    EQ@1900..1901 "="
-    WHITESPACE@1901..1902 " "
-    LAMBDA_EXPR@1902..2306
-      PARAM_LIST@1902..1904
-        L_PAREN@1902..1903 "("
-        R_PAREN@1903..1904 ")"
-      RET_TYPE@1904..1955
-        COLON@1904..1905 ":"
-        WHITESPACE@1905..1906 " "
-        RECORD_TYPE@1906..1955
-          L_CURLY@1906..1907 "{"
-          WHITESPACE@1907..1908 " "
-          RECORD_TYPE_FIELD@1908..1922
-            NAME@1908..1914
-              IDENT@1908..1914 "shapes"
-            TYPE_ANNOTATION@1914..1922
-              COLON@1914..1915 ":"
-              WHITESPACE@1915..1916 " "
-              PATH_TYPE@1916..1922
-                NAME_REF@1916..1922
-                  IDENT@1916..1922 "string"
-          COMMA@1922..1923 ","
-          WHITESPACE@1923..1924 " "
-          RECORD_TYPE_FIELD@1924..1938
-            NAME@1924..1930
-              IDENT@1924..1930 "widest"
-            TYPE_ANNOTATION@1930..1938
-              COLON@1930..1931 ":"
-              WHITESPACE@1931..1932 " "
-              PATH_TYPE@1932..1938
-                NAME_REF@1932..1938
-                  IDENT@1932..1938 "string"
-          COMMA@1938..1939 ","
-          WHITESPACE@1939..1940 " "
-          RECORD_TYPE_FIELD@1940..1953
-            NAME@1940..1945
-              IDENT@1940..1945 "named"
-            TYPE_ANNOTATION@1945..1953
-              COLON@1945..1946 ":"
-              WHITESPACE@1946..1947 " "
-              PATH_TYPE@1947..1953
-                NAME_REF@1947..1953
-                  IDENT@1947..1953 "string"
-          WHITESPACE@1953..1954 " "
-          R_CURLY@1954..1955 "}"
-      WHITESPACE@1955..1956 " "
-      FAT_ARROW@1956..1958 "=>"
-      WHITESPACE@1958..1959 " "
-      BLOCK_EXPR@1959..2306
-        L_CURLY@1959..1960 "{"
-        WHITESPACE@1960..1965 "\n    "
-        BINDING_DECL@1965..2037
-          CONSTANT_KW@1965..1973 "constant"
-          WHITESPACE@1973..1974 " "
-          IDENT_PAT@1974..1980
-            NAME@1974..1980
-              IDENT@1974..1980 "shapes"
-          TYPE_ANNOTATION@1980..1989
-            COLON@1980..1981 ":"
-            WHITESPACE@1981..1982 " "
-            ARRAY_TYPE@1982..1989
-              PATH_TYPE@1982..1987
-                NAME_REF@1982..1987
-                  IDENT@1982..1987 "Shape"
-              L_BRACK@1987..1988 "["
-              R_BRACK@1988..1989 "]"
-          WHITESPACE@1989..1990 " "
-          EQ@1990..1991 "="
-          WHITESPACE@1991..1992 " "
-          ARRAY_EXPR@1992..2036
-            L_BRACK@1992..1993 "["
-            CALL_EXPR@1993..2014
-              NAME_REF@1993..1999
-                IDENT@1993..1999 "Circle"
-              ARG_LIST@1999..2014
-                L_PAREN@1999..2000 "("
-                OBJECT_EXPR@2000..2013
-                  L_CURLY@2000..2001 "{"
-                  WHITESPACE@2001..2002 " "
-                  OBJECT_FIELD@2002..2011
-                    NAME_REF@2002..2008
-                      IDENT@2002..2008 "radius"
-                    COLON@2008..2009 ":"
-                    WHITESPACE@2009..2010 " "
-                    LITERAL@2010..2011
-                      INT_NUMBER@2010..2011 "2"
-                  WHITESPACE@2011..2012 " "
-                  R_CURLY@2012..2013 "}"
-                R_PAREN@2013..2014 ")"
-            COMMA@2014..2015 ","
-            WHITESPACE@2015..2016 " "
-            CALL_EXPR@2016..2035
-              NAME_REF@2016..2022
-                IDENT@2016..2022 "Square"
-              ARG_LIST@2022..2035
-                L_PAREN@2022..2023 "("
-                OBJECT_EXPR@2023..2034
-                  L_CURLY@2023..2024 "{"
-                  WHITESPACE@2024..2025 " "
-                  OBJECT_FIELD@2025..2032
-                    NAME_REF@2025..2029
-                      IDENT@2025..2029 "side"
-                    COLON@2029..2030 ":"
-                    WHITESPACE@2030..2031 " "
-                    LITERAL@2031..2032
-                      INT_NUMBER@2031..2032 "3"
-                  WHITESPACE@2032..2033 " "
-                  R_CURLY@2033..2034 "}"
-                R_PAREN@2034..2035 ")"
-            R_BRACK@2035..2036 "]"
-          SEMICOLON@2036..2037 ";"
-        WHITESPACE@2037..2042 "\n    "
-        BINDING_DECL@2042..2075
-          MUTABLE_KW@2042..2049 "mutable"
-          WHITESPACE@2049..2050 " "
-          IDENT_PAT@2050..2059
-            NAME@2050..2059
-              IDENT@2050..2059 "described"
-          TYPE_ANNOTATION@2059..2069
-            COLON@2059..2060 ":"
-            WHITESPACE@2060..2061 " "
-            ARRAY_TYPE@2061..2069
-              PATH_TYPE@2061..2067
-                NAME_REF@2061..2067
-                  IDENT@2061..2067 "string"
-              L_BRACK@2067..2068 "["
-              R_BRACK@2068..2069 "]"
-          WHITESPACE@2069..2070 " "
-          EQ@2070..2071 "="
-          WHITESPACE@2071..2072 " "
-          ARRAY_EXPR@2072..2074
-            L_BRACK@2072..2073 "["
-            R_BRACK@2073..2074 "]"
-          SEMICOLON@2074..2075 ";"
-        WHITESPACE@2075..2080 "\n    "
-        FOR_STMT@2080..2159
-          FOR_KW@2080..2083 "for"
-          WHITESPACE@2083..2084 " "
-          L_PAREN@2084..2085 "("
-          CONSTANT_KW@2085..2093 "constant"
-          WHITESPACE@2093..2094 " "
-          IDENT_PAT@2094..2099
-            NAME@2094..2099
-              IDENT@2094..2099 "shape"
-          WHITESPACE@2099..2100 " "
-          IN_KW@2100..2102 "in"
-          WHITESPACE@2102..2103 " "
-          NAME_REF@2103..2109
-            IDENT@2103..2109 "shapes"
-          R_PAREN@2109..2110 ")"
-          WHITESPACE@2110..2111 " "
-          BLOCK_EXPR@2111..2159
-            L_CURLY@2111..2112 "{"
-            WHITESPACE@2112..2121 "\n        "
-            EXPR_STMT@2121..2153
-              CALL_EXPR@2121..2152
-                FIELD_EXPR@2121..2135
-                  NAME_REF@2121..2130
-                    IDENT@2121..2130 "described"
-                  DOT@2130..2131 "."
-                  NAME_REF@2131..2135
-                    IDENT@2131..2135 "push"
-                ARG_LIST@2135..2152
-                  L_PAREN@2135..2136 "("
-                  CALL_EXPR@2136..2151
-                    NAME_REF@2136..2144
-                      IDENT@2136..2144 "describe"
-                    ARG_LIST@2144..2151
-                      L_PAREN@2144..2145 "("
-                      NAME_REF@2145..2150
-                        IDENT@2145..2150 "shape"
-                      R_PAREN@2150..2151 ")"
-                  R_PAREN@2151..2152 ")"
-              SEMICOLON@2152..2153 ";"
-            WHITESPACE@2153..2158 "\n    "
-            R_CURLY@2158..2159 "}"
-        WHITESPACE@2159..2164 "\n    "
-        BINDING_DECL@2164..2214
-          CONSTANT_KW@2164..2172 "constant"
-          WHITESPACE@2172..2173 " "
-          IDENT_PAT@2173..2179
-            NAME@2173..2179
-              IDENT@2173..2179 "person"
-          TYPE_ANNOTATION@2179..2186
-            COLON@2179..2180 ":"
-            WHITESPACE@2180..2181 " "
-            PATH_TYPE@2181..2186
-              NAME_REF@2181..2186
-                IDENT@2181..2186 "Named"
-          WHITESPACE@2186..2187 " "
-          EQ@2187..2188 "="
-          WHITESPACE@2188..2189 " "
-          CALL_EXPR@2189..2213
-            NAME_REF@2189..2195
-              IDENT@2189..2195 "Person"
-            ARG_LIST@2195..2213
-              L_PAREN@2195..2196 "("
-              OBJECT_EXPR@2196..2212
-                L_CURLY@2196..2197 "{"
-                WHITESPACE@2197..2198 " "
-                OBJECT_FIELD@2198..2210
-                  NAME_REF@2198..2203
-                    IDENT@2198..2203 "first"
-                  COLON@2203..2204 ":"
-                  WHITESPACE@2204..2205 " "
-                  LITERAL@2205..2210
-                    STRING@2205..2210 "'Ada'"
-                WHITESPACE@2210..2211 " "
-                R_CURLY@2211..2212 "}"
-              R_PAREN@2212..2213 ")"
-          SEMICOLON@2213..2214 ";"
-        WHITESPACE@2214..2219 "\n    "
-        EXPR_STMT@2219..2304
-          RETURN_EXPR@2219..2303
-            RETURN_KW@2219..2225 "return"
-            WHITESPACE@2225..2226 " "
-            OBJECT_EXPR@2226..2303
-              L_CURLY@2226..2227 "{"
-              WHITESPACE@2227..2228 " "
-              OBJECT_FIELD@2228..2255
-                NAME_REF@2228..2234
-                  IDENT@2228..2234 "shapes"
-                COLON@2234..2235 ":"
-                WHITESPACE@2235..2236 " "
-                CALL_EXPR@2236..2255
-                  FIELD_EXPR@2236..2250
-                    NAME_REF@2236..2245
-                      IDENT@2236..2245 "described"
-                    DOT@2245..2246 "."
-                    NAME_REF@2246..2250
-                      IDENT@2246..2250 "join"
-                  ARG_LIST@2250..2255
-                    L_PAREN@2250..2251 "("
-                    LITERAL@2251..2254
-                      STRING@2251..2254 "'/'"
-                    R_PAREN@2254..2255 ")"
-              COMMA@2255..2256 ","
-              WHITESPACE@2256..2257 " "
-              OBJECT_FIELD@2257..2279
-                NAME_REF@2257..2263
-                  IDENT@2257..2263 "widest"
-                COLON@2263..2264 ":"
-                WHITESPACE@2264..2265 " "
-                CALL_EXPR@2265..2279
-                  NAME_REF@2265..2271
-                    IDENT@2265..2271 "widest"
-                  ARG_LIST@2271..2279
-                    L_PAREN@2271..2272 "("
-                    NAME_REF@2272..2278
-                      IDENT@2272..2278 "shapes"
-                    R_PAREN@2278..2279 ")"
-              COMMA@2279..2280 ","
-              WHITESPACE@2280..2281 " "
-              OBJECT_FIELD@2281..2301
-                NAME_REF@2281..2286
-                  IDENT@2281..2286 "named"
-                COLON@2286..2287 ":"
-                WHITESPACE@2287..2288 " "
-                CALL_EXPR@2288..2301
-                  FIELD_EXPR@2288..2299
-                    NAME_REF@2288..2294
-                      IDENT@2288..2294 "person"
-                    DOT@2294..2295 "."
-                    NAME_REF@2295..2299
-                      IDENT@2295..2299 "name"
-                  ARG_LIST@2299..2301
-                    L_PAREN@2299..2300 "("
-                    R_PAREN@2300..2301 ")"
-              WHITESPACE@2301..2302 " "
-              R_CURLY@2302..2303 "}"
-          SEMICOLON@2303..2304 ";"
-        WHITESPACE@2304..2305 "\n"
-        R_CURLY@2305..2306 "}"
-    SEMICOLON@2306..2307 ";"
-  WHITESPACE@2307..2308 "\n"
+SOURCE_FILE
+  COMMENT "// feature: a type's `self`-function requirements, provided by its subtypes and dispatched through the abstract type"
+  WHITESPACE "\n"
+  COMMENT "// describes: \"Requirements and abstract types\""
+  WHITESPACE "\n"
+  COMMENT "// expect: { named: 'Ada', shapes: 'circle:12/square:9', widest: 'circle' }"
+  WHITESPACE "\n\n"
+  TYPE_DECL
+    COMMENT "// A member whose function type starts with `self` is a requirement:"
+    WHITESPACE "\n"
+    COMMENT "// `Self` is whichever type ends up extending this one."
+    WHITESPACE "\n"
+    TYPE_KW "type"
+    WHITESPACE " "
+    NAME
+      IDENT "Shape"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    RECORD_TYPE
+      L_CURLY "{"
+      WHITESPACE " "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "label"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          FUNCTION_TYPE
+            PARAM_LIST
+              L_PAREN "("
+              PARAM
+                IDENT_PAT
+                  NAME
+                    IDENT "self"
+                TYPE_ANNOTATION
+                  COLON ":"
+                  WHITESPACE " "
+                  PATH_TYPE
+                    NAME_REF
+                      IDENT "Self"
+              R_PAREN ")"
+            WHITESPACE " "
+            FAT_ARROW "=>"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "string"
+      COMMA ","
+      WHITESPACE " "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "area"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          FUNCTION_TYPE
+            PARAM_LIST
+              L_PAREN "("
+              PARAM
+                IDENT_PAT
+                  NAME
+                    IDENT "self"
+                TYPE_ANNOTATION
+                  COLON ":"
+                  WHITESPACE " "
+                  PATH_TYPE
+                    NAME_REF
+                      IDENT "Self"
+              R_PAREN ")"
+            WHITESPACE " "
+            FAT_ARROW "=>"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "integer"
+      WHITESPACE " "
+      R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  TYPE_DECL
+    TYPE_KW "type"
+    WHITESPACE " "
+    NAME
+      IDENT "Circle"
+    WHITESPACE " "
+    EXTENDS_CLAUSE
+      EXTENDS_KW "extends"
+      WHITESPACE " "
+      PATH_TYPE
+        NAME_REF
+          IDENT "Shape"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    RECORD_TYPE
+      L_CURLY "{"
+      WHITESPACE " "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "radius"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          PATH_TYPE
+            NAME_REF
+              IDENT "integer"
+      WHITESPACE " "
+      R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  TYPE_DECL
+    TYPE_KW "type"
+    WHITESPACE " "
+    NAME
+      IDENT "Square"
+    WHITESPACE " "
+    EXTENDS_CLAUSE
+      EXTENDS_KW "extends"
+      WHITESPACE " "
+      PATH_TYPE
+        NAME_REF
+          IDENT "Shape"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    RECORD_TYPE
+      L_CURLY "{"
+      WHITESPACE " "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "side"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          PATH_TYPE
+            NAME_REF
+              IDENT "integer"
+      WHITESPACE " "
+      R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// Each subtype provides the requirements with its own `self`"
+    WHITESPACE "\n"
+    COMMENT "// functions. A name is declared once per type, so `label` and `area`"
+    WHITESPACE "\n"
+    COMMENT "// can be declared again for another type."
+    WHITESPACE "\n"
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "label"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "self"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Circle"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      LITERAL
+        STRING "'circle'"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "area"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "self"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Circle"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "integer"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BIN_EXPR
+        BIN_EXPR
+          FIELD_EXPR
+            NAME_REF
+              IDENT "self"
+            DOT "."
+            NAME_REF
+              IDENT "radius"
+          WHITESPACE " "
+          STAR "*"
+          WHITESPACE " "
+          FIELD_EXPR
+            NAME_REF
+              IDENT "self"
+            DOT "."
+            NAME_REF
+              IDENT "radius"
+        WHITESPACE " "
+        STAR "*"
+        WHITESPACE " "
+        LITERAL
+          INT_NUMBER "3"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "label"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "self"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Square"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      LITERAL
+        STRING "'square'"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "area"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "self"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Square"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "integer"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BIN_EXPR
+        FIELD_EXPR
+          NAME_REF
+            IDENT "self"
+          DOT "."
+          NAME_REF
+            IDENT "side"
+        WHITESPACE " "
+        STAR "*"
+        WHITESPACE " "
+        FIELD_EXPR
+          NAME_REF
+            IDENT "self"
+          DOT "."
+          NAME_REF
+            IDENT "side"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// `Shape` provides nothing itself, so it is abstract: it has no"
+    WHITESPACE "\n"
+    COMMENT "// literals, and a value of it is always one of its subtypes. The call"
+    WHITESPACE "\n"
+    COMMENT "// finds the function the value's own type provides, which is what"
+    WHITESPACE "\n"
+    COMMENT "// interfaces do elsewhere. Building one directly is refused: see"
+    WHITESPACE "\n"
+    COMMENT "// `rejects/abstract_value`."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "describe"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "shape"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Shape"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      TEMPLATE_LITERAL
+        TEMPLATE_START "`"
+        TEMPLATE_HOLE
+          HOLE_START "{"
+          CALL_EXPR
+            FIELD_EXPR
+              NAME_REF
+                IDENT "shape"
+              DOT "."
+              NAME_REF
+                IDENT "label"
+            ARG_LIST
+              L_PAREN "("
+              R_PAREN ")"
+          HOLE_END "}"
+        TEMPLATE_FRAGMENT
+          TEMPLATE_TEXT ":"
+        TEMPLATE_HOLE
+          HOLE_START "{"
+          CALL_EXPR
+            FIELD_EXPR
+              NAME_REF
+                IDENT "shape"
+              DOT "."
+              NAME_REF
+                IDENT "area"
+            ARG_LIST
+              L_PAREN "("
+              R_PAREN ")"
+          HOLE_END "}"
+        TEMPLATE_END "`"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "widest"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "shapes"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            ARRAY_TYPE
+              PATH_TYPE
+                NAME_REF
+                  IDENT "Shape"
+              L_BRACK "["
+              R_BRACK "]"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          MUTABLE_KW "mutable"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "best"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          LITERAL
+            STRING "'none'"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          MUTABLE_KW "mutable"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "area"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          LITERAL
+            INT_NUMBER "0"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        FOR_STMT
+          FOR_KW "for"
+          WHITESPACE " "
+          L_PAREN "("
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "shape"
+          WHITESPACE " "
+          IN_KW "in"
+          WHITESPACE " "
+          NAME_REF
+            IDENT "shapes"
+          R_PAREN ")"
+          WHITESPACE " "
+          BLOCK_EXPR
+            L_CURLY "{"
+            WHITESPACE "\n        "
+            IF_STMT
+              IF_KW "if"
+              WHITESPACE " "
+              CONDITION
+                L_PAREN "("
+                BIN_EXPR
+                  CALL_EXPR
+                    FIELD_EXPR
+                      NAME_REF
+                        IDENT "shape"
+                      DOT "."
+                      NAME_REF
+                        IDENT "area"
+                    ARG_LIST
+                      L_PAREN "("
+                      R_PAREN ")"
+                  WHITESPACE " "
+                  GT ">"
+                  WHITESPACE " "
+                  NAME_REF
+                    IDENT "area"
+                R_PAREN ")"
+              WHITESPACE " "
+              BLOCK_EXPR
+                L_CURLY "{"
+                WHITESPACE "\n            "
+                ASSIGN_STMT
+                  NAME_REF
+                    IDENT "area"
+                  WHITESPACE " "
+                  EQ "="
+                  WHITESPACE " "
+                  CALL_EXPR
+                    FIELD_EXPR
+                      NAME_REF
+                        IDENT "shape"
+                      DOT "."
+                      NAME_REF
+                        IDENT "area"
+                    ARG_LIST
+                      L_PAREN "("
+                      R_PAREN ")"
+                  SEMICOLON ";"
+                WHITESPACE "\n            "
+                ASSIGN_STMT
+                  NAME_REF
+                    IDENT "best"
+                  WHITESPACE " "
+                  EQ "="
+                  WHITESPACE " "
+                  CALL_EXPR
+                    FIELD_EXPR
+                      NAME_REF
+                        IDENT "shape"
+                      DOT "."
+                      NAME_REF
+                        IDENT "label"
+                    ARG_LIST
+                      L_PAREN "("
+                      R_PAREN ")"
+                  SEMICOLON ";"
+                WHITESPACE "\n        "
+                R_CURLY "}"
+            WHITESPACE "\n    "
+            R_CURLY "}"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            NAME_REF
+              IDENT "best"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  TYPE_DECL
+    COMMENT "// A requirement with no other parameter is how a property is required."
+    WHITESPACE "\n"
+    TYPE_KW "type"
+    WHITESPACE " "
+    NAME
+      IDENT "Named"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    RECORD_TYPE
+      L_CURLY "{"
+      WHITESPACE " "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "name"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          FUNCTION_TYPE
+            PARAM_LIST
+              L_PAREN "("
+              PARAM
+                IDENT_PAT
+                  NAME
+                    IDENT "self"
+                TYPE_ANNOTATION
+                  COLON ":"
+                  WHITESPACE " "
+                  PATH_TYPE
+                    NAME_REF
+                      IDENT "Self"
+              R_PAREN ")"
+            WHITESPACE " "
+            FAT_ARROW "=>"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "string"
+      WHITESPACE " "
+      R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  TYPE_DECL
+    TYPE_KW "type"
+    WHITESPACE " "
+    NAME
+      IDENT "Person"
+    WHITESPACE " "
+    EXTENDS_CLAUSE
+      EXTENDS_KW "extends"
+      WHITESPACE " "
+      PATH_TYPE
+        NAME_REF
+          IDENT "Named"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    RECORD_TYPE
+      L_CURLY "{"
+      WHITESPACE " "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "first"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          PATH_TYPE
+            NAME_REF
+              IDENT "string"
+      WHITESPACE " "
+      R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "name"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "self"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Person"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      FIELD_EXPR
+        NAME_REF
+          IDENT "self"
+        DOT "."
+        NAME_REF
+          IDENT "first"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "main"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        RECORD_TYPE
+          L_CURLY "{"
+          WHITESPACE " "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "shapes"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE " "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "widest"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE " "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "named"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          WHITESPACE " "
+          R_CURLY "}"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "shapes"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            ARRAY_TYPE
+              PATH_TYPE
+                NAME_REF
+                  IDENT "Shape"
+              L_BRACK "["
+              R_BRACK "]"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          ARRAY_EXPR
+            L_BRACK "["
+            CALL_EXPR
+              NAME_REF
+                IDENT "Circle"
+              ARG_LIST
+                L_PAREN "("
+                OBJECT_EXPR
+                  L_CURLY "{"
+                  WHITESPACE " "
+                  OBJECT_FIELD
+                    NAME_REF
+                      IDENT "radius"
+                    COLON ":"
+                    WHITESPACE " "
+                    LITERAL
+                      INT_NUMBER "2"
+                  WHITESPACE " "
+                  R_CURLY "}"
+                R_PAREN ")"
+            COMMA ","
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "Square"
+              ARG_LIST
+                L_PAREN "("
+                OBJECT_EXPR
+                  L_CURLY "{"
+                  WHITESPACE " "
+                  OBJECT_FIELD
+                    NAME_REF
+                      IDENT "side"
+                    COLON ":"
+                    WHITESPACE " "
+                    LITERAL
+                      INT_NUMBER "3"
+                  WHITESPACE " "
+                  R_CURLY "}"
+                R_PAREN ")"
+            R_BRACK "]"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          MUTABLE_KW "mutable"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "described"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            ARRAY_TYPE
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+              L_BRACK "["
+              R_BRACK "]"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          ARRAY_EXPR
+            L_BRACK "["
+            R_BRACK "]"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        FOR_STMT
+          FOR_KW "for"
+          WHITESPACE " "
+          L_PAREN "("
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "shape"
+          WHITESPACE " "
+          IN_KW "in"
+          WHITESPACE " "
+          NAME_REF
+            IDENT "shapes"
+          R_PAREN ")"
+          WHITESPACE " "
+          BLOCK_EXPR
+            L_CURLY "{"
+            WHITESPACE "\n        "
+            EXPR_STMT
+              CALL_EXPR
+                FIELD_EXPR
+                  NAME_REF
+                    IDENT "described"
+                  DOT "."
+                  NAME_REF
+                    IDENT "push"
+                ARG_LIST
+                  L_PAREN "("
+                  CALL_EXPR
+                    NAME_REF
+                      IDENT "describe"
+                    ARG_LIST
+                      L_PAREN "("
+                      NAME_REF
+                        IDENT "shape"
+                      R_PAREN ")"
+                  R_PAREN ")"
+              SEMICOLON ";"
+            WHITESPACE "\n    "
+            R_CURLY "}"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "person"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Named"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "Person"
+            ARG_LIST
+              L_PAREN "("
+              OBJECT_EXPR
+                L_CURLY "{"
+                WHITESPACE " "
+                OBJECT_FIELD
+                  NAME_REF
+                    IDENT "first"
+                  COLON ":"
+                  WHITESPACE " "
+                  LITERAL
+                    STRING "'Ada'"
+                WHITESPACE " "
+                R_CURLY "}"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            OBJECT_EXPR
+              L_CURLY "{"
+              WHITESPACE " "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "shapes"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  FIELD_EXPR
+                    NAME_REF
+                      IDENT "described"
+                    DOT "."
+                    NAME_REF
+                      IDENT "join"
+                  ARG_LIST
+                    L_PAREN "("
+                    LITERAL
+                      STRING "'/'"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE " "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "widest"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "widest"
+                  ARG_LIST
+                    L_PAREN "("
+                    NAME_REF
+                      IDENT "shapes"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE " "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "named"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  FIELD_EXPR
+                    NAME_REF
+                      IDENT "person"
+                    DOT "."
+                    NAME_REF
+                      IDENT "name"
+                  ARG_LIST
+                    L_PAREN "("
+                    R_PAREN ")"
+              WHITESPACE " "
+              R_CURLY "}"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n"

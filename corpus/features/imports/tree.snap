@@ -2,309 +2,309 @@
 source: crates/skate-conformance/tests/features.rs
 description: "importing names from another file by its dotted path, with `as` renaming"
 ---
-SOURCE_FILE@0..1160
-  COMMENT@0..84 "// feature: importing names from another file by its dotted path, with `as` renaming"
-  WHITESPACE@84..85 "\n"
-  COMMENT@85..118 "// describes: \"Files and imports\""
-  WHITESPACE@118..119 "\n"
-  COMMENT@119..209 "// expect: { imported: 'Ada <ada@example.com>', renamed: 'admin', shared: 2, typed: 'Bo' }"
-  WHITESPACE@209..211 "\n\n"
-  IMPORT_DECL@211..447
-    COMMENT@211..278 "// A file is named by its dotted path from the source root, and the"
-    WHITESPACE@278..279 "\n"
-    COMMENT@279..344 "// names it uses are listed in brackets: no wildcards, no default"
-    WHITESPACE@344..345 "\n"
-    COMMENT@345..378 "// export, and no relative paths."
-    WHITESPACE@378..379 "\n"
-    IMPORT_KW@379..385 "import"
-    WHITESPACE@385..386 " "
-    IMPORT_PATH@386..395
-      NAME@386..389
-        IDENT@386..389 "lib"
-      DOT@389..390 "."
-      NAME@390..395
-        IDENT@390..395 "users"
-    WHITESPACE@395..396 " "
-    IMPORT_LIST@396..446
-      L_BRACK@396..397 "["
-      IMPORT_ITEM@397..401
-        NAME_REF@397..401
-          IDENT@397..401 "User"
-      COMMA@401..402 ","
-      WHITESPACE@402..403 " "
-      IMPORT_ITEM@403..419
-        NAME_REF@403..411
-          IDENT@403..411 "loadUser"
-        WHITESPACE@411..412 " "
-        RENAME@412..419
-          AS_KW@412..414 "as"
-          WHITESPACE@414..415 " "
-          NAME@415..419
-            IDENT@415..419 "load"
-      COMMA@419..420 ","
-      WHITESPACE@420..421 " "
-      IMPORT_ITEM@421..445
-        NAME_REF@421..430
-          IDENT@421..430 "adminRole"
-        WHITESPACE@430..431 " "
-        RENAME@431..445
-          AS_KW@431..433 "as"
-          WHITESPACE@433..434 " "
-          NAME@434..445
-            IDENT@434..445 "renamedRole"
-      R_BRACK@445..446 "]"
-    SEMICOLON@446..447 ";"
-  WHITESPACE@447..448 "\n"
-  IMPORT_DECL@448..474
-    IMPORT_KW@448..454 "import"
-    WHITESPACE@454..455 " "
-    IMPORT_PATH@455..465
-      NAME@455..458
-        IDENT@455..458 "lib"
-      DOT@458..459 "."
-      NAME@459..465
-        IDENT@459..465 "counts"
-    WHITESPACE@465..466 " "
-    IMPORT_LIST@466..473
-      L_BRACK@466..467 "["
-      IMPORT_ITEM@467..472
-        NAME_REF@467..472
-          IDENT@467..472 "count"
-      R_BRACK@472..473 "]"
-    SEMICOLON@473..474 ";"
-  WHITESPACE@474..476 "\n\n"
-  BINDING_DECL@476..647
-    COMMENT@476..547 "// A type imported from another file is the same nominal type there and"
-    WHITESPACE@547..548 "\n"
-    COMMENT@548..595 "// here, and its `self` functions come with it."
-    WHITESPACE@595..596 "\n"
-    CONSTANT_KW@596..604 "constant"
-    WHITESPACE@604..605 " "
-    IDENT_PAT@605..610
-      NAME@605..610
-        IDENT@605..610 "typed"
-    WHITESPACE@610..611 " "
-    EQ@611..612 "="
-    WHITESPACE@612..613 " "
-    LAMBDA_EXPR@613..646
-      PARAM_LIST@613..625
-        L_PAREN@613..614 "("
-        PARAM@614..624
-          IDENT_PAT@614..618
-            NAME@614..618
-              IDENT@614..618 "user"
-          TYPE_ANNOTATION@618..624
-            COLON@618..619 ":"
-            WHITESPACE@619..620 " "
-            PATH_TYPE@620..624
-              NAME_REF@620..624
-                IDENT@620..624 "User"
-        R_PAREN@624..625 ")"
-      RET_TYPE@625..633
-        COLON@625..626 ":"
-        WHITESPACE@626..627 " "
-        PATH_TYPE@627..633
-          NAME_REF@627..633
-            IDENT@627..633 "string"
-      WHITESPACE@633..634 " "
-      FAT_ARROW@634..636 "=>"
-      WHITESPACE@636..637 " "
-      FIELD_EXPR@637..646
-        NAME_REF@637..641
-          IDENT@637..641 "user"
-        DOT@641..642 "."
-        NAME_REF@642..646
-          IDENT@642..646 "name"
-    SEMICOLON@646..647 ";"
-  WHITESPACE@647..649 "\n\n"
-  BINDING_DECL@649..1159
-    EXPORT_KW@649..655 "export"
-    WHITESPACE@655..656 " "
-    CONSTANT_KW@656..664 "constant"
-    WHITESPACE@664..665 " "
-    IDENT_PAT@665..669
-      NAME@665..669
-        IDENT@665..669 "main"
-    WHITESPACE@669..670 " "
-    EQ@670..671 "="
-    WHITESPACE@671..672 " "
-    LAMBDA_EXPR@672..1158
-      PARAM_LIST@672..674
-        L_PAREN@672..673 "("
-        R_PAREN@673..674 ")"
-      RET_TYPE@674..762
-        COLON@674..675 ":"
-        WHITESPACE@675..676 " "
-        RECORD_TYPE@676..762
-          L_CURLY@676..677 "{"
-          WHITESPACE@677..682 "\n    "
-          RECORD_TYPE_FIELD@682..698
-            NAME@682..690
-              IDENT@682..690 "imported"
-            TYPE_ANNOTATION@690..698
-              COLON@690..691 ":"
-              WHITESPACE@691..692 " "
-              PATH_TYPE@692..698
-                NAME_REF@692..698
-                  IDENT@692..698 "string"
-          COMMA@698..699 ","
-          WHITESPACE@699..704 "\n    "
-          RECORD_TYPE_FIELD@704..719
-            NAME@704..711
-              IDENT@704..711 "renamed"
-            TYPE_ANNOTATION@711..719
-              COLON@711..712 ":"
-              WHITESPACE@712..713 " "
-              PATH_TYPE@713..719
-                NAME_REF@713..719
-                  IDENT@713..719 "string"
-          COMMA@719..720 ","
-          WHITESPACE@720..725 "\n    "
-          RECORD_TYPE_FIELD@725..738
-            NAME@725..730
-              IDENT@725..730 "typed"
-            TYPE_ANNOTATION@730..738
-              COLON@730..731 ":"
-              WHITESPACE@731..732 " "
-              PATH_TYPE@732..738
-                NAME_REF@732..738
-                  IDENT@732..738 "string"
-          COMMA@738..739 ","
-          WHITESPACE@739..744 "\n    "
-          RECORD_TYPE_FIELD@744..759
-            NAME@744..750
-              IDENT@744..750 "shared"
-            TYPE_ANNOTATION@750..759
-              COLON@750..751 ":"
-              WHITESPACE@751..752 " "
-              PATH_TYPE@752..759
-                NAME_REF@752..759
-                  IDENT@752..759 "integer"
-          COMMA@759..760 ","
-          WHITESPACE@760..761 "\n"
-          R_CURLY@761..762 "}"
-      WHITESPACE@762..763 " "
-      FAT_ARROW@763..765 "=>"
-      WHITESPACE@765..766 " "
-      BLOCK_EXPR@766..1158
-        L_CURLY@766..767 "{"
-        WHITESPACE@767..772 "\n    "
-        BINDING_DECL@772..795
-          CONSTANT_KW@772..780 "constant"
-          WHITESPACE@780..781 " "
-          IDENT_PAT@781..784
-            NAME@781..784
-              IDENT@781..784 "ada"
-          WHITESPACE@784..785 " "
-          EQ@785..786 "="
-          WHITESPACE@786..787 " "
-          CALL_EXPR@787..794
-            NAME_REF@787..791
-              IDENT@787..791 "load"
-            ARG_LIST@791..794
-              L_PAREN@791..792 "("
-              LITERAL@792..793
-                INT_NUMBER@792..793 "1"
-              R_PAREN@793..794 ")"
-          SEMICOLON@794..795 ";"
-        WHITESPACE@795..800 "\n    "
-        EXPR_STMT@800..1156
-          RETURN_EXPR@800..1155
-            RETURN_KW@800..806 "return"
-            WHITESPACE@806..807 " "
-            OBJECT_EXPR@807..1155
-              L_CURLY@807..808 "{"
-              WHITESPACE@808..817 "\n        "
-              OBJECT_FIELD@817..908
-                COMMENT@817..878 "// A `self` function needs no import: it comes with its type."
-                WHITESPACE@878..887 "\n        "
-                NAME_REF@887..895
-                  IDENT@887..895 "imported"
-                COLON@895..896 ":"
-                WHITESPACE@896..897 " "
-                CALL_EXPR@897..908
-                  FIELD_EXPR@897..906
-                    NAME_REF@897..900
-                      IDENT@897..900 "ada"
-                    DOT@900..901 "."
-                    NAME_REF@901..906
-                      IDENT@901..906 "label"
-                  ARG_LIST@906..908
-                    L_PAREN@906..907 "("
-                    R_PAREN@907..908 ")"
-              COMMA@908..909 ","
-              WHITESPACE@909..918 "\n        "
-              OBJECT_FIELD@918..938
-                NAME_REF@918..925
-                  IDENT@918..925 "renamed"
-                COLON@925..926 ":"
-                WHITESPACE@926..927 " "
-                NAME_REF@927..938
-                  IDENT@927..938 "renamedRole"
-              COMMA@938..939 ","
-              WHITESPACE@939..948 "\n        "
-              OBJECT_FIELD@948..1007
-                NAME_REF@948..953
-                  IDENT@948..953 "typed"
-                COLON@953..954 ":"
-                WHITESPACE@954..955 " "
-                CALL_EXPR@955..1007
-                  NAME_REF@955..960
-                    IDENT@955..960 "typed"
-                  ARG_LIST@960..1007
-                    L_PAREN@960..961 "("
-                    CALL_EXPR@961..1006
-                      NAME_REF@961..965
-                        IDENT@961..965 "User"
-                      ARG_LIST@965..1006
-                        L_PAREN@965..966 "("
-                        OBJECT_EXPR@966..1005
-                          L_CURLY@966..967 "{"
-                          WHITESPACE@967..968 " "
-                          OBJECT_FIELD@968..978
-                            NAME_REF@968..972
-                              IDENT@968..972 "name"
-                            COLON@972..973 ":"
-                            WHITESPACE@973..974 " "
-                            LITERAL@974..978
-                              STRING@974..978 "'Bo'"
-                          COMMA@978..979 ","
-                          WHITESPACE@979..980 " "
-                          OBJECT_FIELD@980..1003
-                            NAME_REF@980..985
-                              IDENT@980..985 "email"
-                            COLON@985..986 ":"
-                            WHITESPACE@986..987 " "
-                            LITERAL@987..1003
-                              STRING@987..1003 "'bo@example.com'"
-                          WHITESPACE@1003..1004 " "
-                          R_CURLY@1004..1005 "}"
-                        R_PAREN@1005..1006 ")"
-                    R_PAREN@1006..1007 ")"
-              COMMA@1007..1008 ","
-              WHITESPACE@1008..1017 "\n        "
-              OBJECT_FIELD@1017..1148
-                COMMENT@1017..1077 "// A top-level constant in another file is computed once, so"
-                WHITESPACE@1077..1086 "\n        "
-                COMMENT@1086..1118 "// both reads see the one value."
-                WHITESPACE@1118..1127 "\n        "
-                NAME_REF@1127..1133
-                  IDENT@1127..1133 "shared"
-                COLON@1133..1134 ":"
-                WHITESPACE@1134..1135 " "
-                BIN_EXPR@1135..1148
-                  NAME_REF@1135..1140
-                    IDENT@1135..1140 "count"
-                  WHITESPACE@1140..1141 " "
-                  PLUS@1141..1142 "+"
-                  WHITESPACE@1142..1143 " "
-                  NAME_REF@1143..1148
-                    IDENT@1143..1148 "count"
-              COMMA@1148..1149 ","
-              WHITESPACE@1149..1154 "\n    "
-              R_CURLY@1154..1155 "}"
-          SEMICOLON@1155..1156 ";"
-        WHITESPACE@1156..1157 "\n"
-        R_CURLY@1157..1158 "}"
-    SEMICOLON@1158..1159 ";"
-  WHITESPACE@1159..1160 "\n"
+SOURCE_FILE
+  COMMENT "// feature: importing names from another file by its dotted path, with `as` renaming"
+  WHITESPACE "\n"
+  COMMENT "// describes: \"Files and imports\""
+  WHITESPACE "\n"
+  COMMENT "// expect: { imported: 'Ada <ada@example.com>', renamed: 'admin', shared: 2, typed: 'Bo' }"
+  WHITESPACE "\n\n"
+  IMPORT_DECL
+    COMMENT "// A file is named by its dotted path from the source root, and the"
+    WHITESPACE "\n"
+    COMMENT "// names it uses are listed in brackets: no wildcards, no default"
+    WHITESPACE "\n"
+    COMMENT "// export, and no relative paths."
+    WHITESPACE "\n"
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        IDENT "lib"
+      DOT "."
+      NAME
+        IDENT "users"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "User"
+      COMMA ","
+      WHITESPACE " "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "loadUser"
+        WHITESPACE " "
+        RENAME
+          AS_KW "as"
+          WHITESPACE " "
+          NAME
+            IDENT "load"
+      COMMA ","
+      WHITESPACE " "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "adminRole"
+        WHITESPACE " "
+        RENAME
+          AS_KW "as"
+          WHITESPACE " "
+          NAME
+            IDENT "renamedRole"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        IDENT "lib"
+      DOT "."
+      NAME
+        IDENT "counts"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "count"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// A type imported from another file is the same nominal type there and"
+    WHITESPACE "\n"
+    COMMENT "// here, and its `self` functions come with it."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "typed"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "user"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "User"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      FIELD_EXPR
+        NAME_REF
+          IDENT "user"
+        DOT "."
+        NAME_REF
+          IDENT "name"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "main"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        RECORD_TYPE
+          L_CURLY "{"
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "imported"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "renamed"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "typed"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "shared"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "integer"
+          COMMA ","
+          WHITESPACE "\n"
+          R_CURLY "}"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "ada"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "load"
+            ARG_LIST
+              L_PAREN "("
+              LITERAL
+                INT_NUMBER "1"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            OBJECT_EXPR
+              L_CURLY "{"
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                COMMENT "// A `self` function needs no import: it comes with its type."
+                WHITESPACE "\n        "
+                NAME_REF
+                  IDENT "imported"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  FIELD_EXPR
+                    NAME_REF
+                      IDENT "ada"
+                    DOT "."
+                    NAME_REF
+                      IDENT "label"
+                  ARG_LIST
+                    L_PAREN "("
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "renamed"
+                COLON ":"
+                WHITESPACE " "
+                NAME_REF
+                  IDENT "renamedRole"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "typed"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "typed"
+                  ARG_LIST
+                    L_PAREN "("
+                    CALL_EXPR
+                      NAME_REF
+                        IDENT "User"
+                      ARG_LIST
+                        L_PAREN "("
+                        OBJECT_EXPR
+                          L_CURLY "{"
+                          WHITESPACE " "
+                          OBJECT_FIELD
+                            NAME_REF
+                              IDENT "name"
+                            COLON ":"
+                            WHITESPACE " "
+                            LITERAL
+                              STRING "'Bo'"
+                          COMMA ","
+                          WHITESPACE " "
+                          OBJECT_FIELD
+                            NAME_REF
+                              IDENT "email"
+                            COLON ":"
+                            WHITESPACE " "
+                            LITERAL
+                              STRING "'bo@example.com'"
+                          WHITESPACE " "
+                          R_CURLY "}"
+                        R_PAREN ")"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                COMMENT "// A top-level constant in another file is computed once, so"
+                WHITESPACE "\n        "
+                COMMENT "// both reads see the one value."
+                WHITESPACE "\n        "
+                NAME_REF
+                  IDENT "shared"
+                COLON ":"
+                WHITESPACE " "
+                BIN_EXPR
+                  NAME_REF
+                    IDENT "count"
+                  WHITESPACE " "
+                  PLUS "+"
+                  WHITESPACE " "
+                  NAME_REF
+                    IDENT "count"
+              COMMA ","
+              WHITESPACE "\n    "
+              R_CURLY "}"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n"

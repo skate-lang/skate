@@ -2,287 +2,287 @@
 source: crates/skate-conformance/tests/features.rs
 description: "a `mutable self` function can't be called through a union"
 ---
-SOURCE_FILE@0..737
-  COMMENT@0..69 "// feature: a `mutable self` function can't be called through a union"
-  WHITESPACE@69..70 "\n"
-  COMMENT@70..104 "// describes: \"Unions and absence\""
-  WHITESPACE@104..105 "\n"
-  COMMENT@105..127 "// expect: error E0349"
-  WHITESPACE@127..129 "\n\n"
-  TYPE_DECL@129..161
-    TYPE_KW@129..133 "type"
-    WHITESPACE@133..134 " "
-    NAME@134..140
-      IDENT@134..140 "Circle"
-    WHITESPACE@140..141 " "
-    EQ@141..142 "="
-    WHITESPACE@142..143 " "
-    RECORD_TYPE@143..160
-      L_CURLY@143..144 "{"
-      WHITESPACE@144..145 " "
-      RECORD_TYPE_FIELD@145..158
-        NAME@145..151
-          IDENT@145..151 "radius"
-        TYPE_ANNOTATION@151..158
-          COLON@151..152 ":"
-          WHITESPACE@152..153 " "
-          PATH_TYPE@153..158
-            NAME_REF@153..158
-              IDENT@153..158 "float"
-      WHITESPACE@158..159 " "
-      R_CURLY@159..160 "}"
-    SEMICOLON@160..161 ";"
-  WHITESPACE@161..162 "\n"
-  TYPE_DECL@162..192
-    TYPE_KW@162..166 "type"
-    WHITESPACE@166..167 " "
-    NAME@167..173
-      IDENT@167..173 "Square"
-    WHITESPACE@173..174 " "
-    EQ@174..175 "="
-    WHITESPACE@175..176 " "
-    RECORD_TYPE@176..191
-      L_CURLY@176..177 "{"
-      WHITESPACE@177..178 " "
-      RECORD_TYPE_FIELD@178..189
-        NAME@178..182
-          IDENT@178..182 "side"
-        TYPE_ANNOTATION@182..189
-          COLON@182..183 ":"
-          WHITESPACE@183..184 " "
-          PATH_TYPE@184..189
-            NAME_REF@184..189
-              IDENT@184..189 "float"
-      WHITESPACE@189..190 " "
-      R_CURLY@190..191 "}"
-    SEMICOLON@191..192 ";"
-  WHITESPACE@192..194 "\n\n"
-  BINDING_DECL@194..512
-    COMMENT@194..265 "// A `mutable self` function is given its `self` back and written where"
-    WHITESPACE@265..266 "\n"
-    COMMENT@266..337 "// it came from. Narrowing a union gives a value, not a place, so there"
-    WHITESPACE@337..338 "\n"
-    COMMENT@338..411 "// would be nowhere to write it: reading through a union is fine, writing"
-    WHITESPACE@411..412 "\n"
-    COMMENT@412..422 "// is not."
-    WHITESPACE@422..423 "\n"
-    CONSTANT_KW@423..431 "constant"
-    WHITESPACE@431..432 " "
-    IDENT_PAT@432..436
-      NAME@432..436
-        IDENT@432..436 "grow"
-    WHITESPACE@436..437 " "
-    EQ@437..438 "="
-    WHITESPACE@438..439 " "
-    LAMBDA_EXPR@439..511
-      PARAM_LIST@439..461
-        L_PAREN@439..440 "("
-        PARAM@440..460
-          IDENT_PAT@440..444
-            NAME@440..444
-              IDENT@440..444 "self"
-          TYPE_ANNOTATION@444..460
-            COLON@444..445 ":"
-            WHITESPACE@445..446 " "
-            MUTABLE_KW@446..453 "mutable"
-            WHITESPACE@453..454 " "
-            PATH_TYPE@454..460
-              NAME_REF@454..460
-                IDENT@454..460 "Circle"
-        R_PAREN@460..461 ")"
-      RET_TYPE@461..467
-        COLON@461..462 ":"
-        WHITESPACE@462..463 " "
-        PATH_TYPE@463..467
-          NAME_REF@463..467
-            IDENT@463..467 "void"
-      WHITESPACE@467..468 " "
-      FAT_ARROW@468..470 "=>"
-      WHITESPACE@470..471 " "
-      BLOCK_EXPR@471..511
-        L_CURLY@471..472 "{"
-        WHITESPACE@472..477 "\n    "
-        ASSIGN_STMT@477..509
-          FIELD_EXPR@477..488
-            NAME_REF@477..481
-              IDENT@477..481 "self"
-            DOT@481..482 "."
-            NAME_REF@482..488
-              IDENT@482..488 "radius"
-          WHITESPACE@488..489 " "
-          EQ@489..490 "="
-          WHITESPACE@490..491 " "
-          BIN_EXPR@491..508
-            FIELD_EXPR@491..502
-              NAME_REF@491..495
-                IDENT@491..495 "self"
-              DOT@495..496 "."
-              NAME_REF@496..502
-                IDENT@496..502 "radius"
-            WHITESPACE@502..503 " "
-            PLUS@503..504 "+"
-            WHITESPACE@504..505 " "
-            LITERAL@505..508
-              FRACTION_NUMBER@505..508 "1.0"
-          SEMICOLON@508..509 ";"
-        WHITESPACE@509..510 "\n"
-        R_CURLY@510..511 "}"
-    SEMICOLON@511..512 ";"
-  WHITESPACE@512..513 "\n"
-  BINDING_DECL@513..598
-    CONSTANT_KW@513..521 "constant"
-    WHITESPACE@521..522 " "
-    IDENT_PAT@522..526
-      NAME@522..526
-        IDENT@522..526 "grow"
-    WHITESPACE@526..527 " "
-    EQ@527..528 "="
-    WHITESPACE@528..529 " "
-    LAMBDA_EXPR@529..597
-      PARAM_LIST@529..551
-        L_PAREN@529..530 "("
-        PARAM@530..550
-          IDENT_PAT@530..534
-            NAME@530..534
-              IDENT@530..534 "self"
-          TYPE_ANNOTATION@534..550
-            COLON@534..535 ":"
-            WHITESPACE@535..536 " "
-            MUTABLE_KW@536..543 "mutable"
-            WHITESPACE@543..544 " "
-            PATH_TYPE@544..550
-              NAME_REF@544..550
-                IDENT@544..550 "Square"
-        R_PAREN@550..551 ")"
-      RET_TYPE@551..557
-        COLON@551..552 ":"
-        WHITESPACE@552..553 " "
-        PATH_TYPE@553..557
-          NAME_REF@553..557
-            IDENT@553..557 "void"
-      WHITESPACE@557..558 " "
-      FAT_ARROW@558..560 "=>"
-      WHITESPACE@560..561 " "
-      BLOCK_EXPR@561..597
-        L_CURLY@561..562 "{"
-        WHITESPACE@562..567 "\n    "
-        ASSIGN_STMT@567..595
-          FIELD_EXPR@567..576
-            NAME_REF@567..571
-              IDENT@567..571 "self"
-            DOT@571..572 "."
-            NAME_REF@572..576
-              IDENT@572..576 "side"
-          WHITESPACE@576..577 " "
-          EQ@577..578 "="
-          WHITESPACE@578..579 " "
-          BIN_EXPR@579..594
-            FIELD_EXPR@579..588
-              NAME_REF@579..583
-                IDENT@579..583 "self"
-              DOT@583..584 "."
-              NAME_REF@584..588
-                IDENT@584..588 "side"
-            WHITESPACE@588..589 " "
-            PLUS@589..590 "+"
-            WHITESPACE@590..591 " "
-            LITERAL@591..594
-              FRACTION_NUMBER@591..594 "1.0"
-          SEMICOLON@594..595 ";"
-        WHITESPACE@595..596 "\n"
-        R_CURLY@596..597 "}"
-    SEMICOLON@597..598 ";"
-  WHITESPACE@598..600 "\n\n"
-  BINDING_DECL@600..736
-    EXPORT_KW@600..606 "export"
-    WHITESPACE@606..607 " "
-    CONSTANT_KW@607..615 "constant"
-    WHITESPACE@615..616 " "
-    IDENT_PAT@616..620
-      NAME@616..620
-        IDENT@616..620 "main"
-    WHITESPACE@620..621 " "
-    EQ@621..622 "="
-    WHITESPACE@622..623 " "
-    LAMBDA_EXPR@623..735
-      PARAM_LIST@623..625
-        L_PAREN@623..624 "("
-        R_PAREN@624..625 ")"
-      RET_TYPE@625..632
-        COLON@625..626 ":"
-        WHITESPACE@626..627 " "
-        PATH_TYPE@627..632
-          NAME_REF@627..632
-            IDENT@627..632 "float"
-      WHITESPACE@632..633 " "
-      FAT_ARROW@633..635 "=>"
-      WHITESPACE@635..636 " "
-      BLOCK_EXPR@636..735
-        L_CURLY@636..637 "{"
-        WHITESPACE@637..642 "\n    "
-        BINDING_DECL@642..699
-          MUTABLE_KW@642..649 "mutable"
-          WHITESPACE@649..650 " "
-          IDENT_PAT@650..655
-            NAME@650..655
-              IDENT@650..655 "shape"
-          TYPE_ANNOTATION@655..672
-            COLON@655..656 ":"
-            WHITESPACE@656..657 " "
-            UNION_TYPE@657..672
-              PATH_TYPE@657..663
-                NAME_REF@657..663
-                  IDENT@657..663 "Circle"
-              WHITESPACE@663..664 " "
-              PIPE@664..665 "|"
-              WHITESPACE@665..666 " "
-              PATH_TYPE@666..672
-                NAME_REF@666..672
-                  IDENT@666..672 "Square"
-          WHITESPACE@672..673 " "
-          EQ@673..674 "="
-          WHITESPACE@674..675 " "
-          CALL_EXPR@675..698
-            NAME_REF@675..681
-              IDENT@675..681 "Circle"
-            ARG_LIST@681..698
-              L_PAREN@681..682 "("
-              OBJECT_EXPR@682..697
-                L_CURLY@682..683 "{"
-                WHITESPACE@683..684 " "
-                OBJECT_FIELD@684..695
-                  NAME_REF@684..690
-                    IDENT@684..690 "radius"
-                  COLON@690..691 ":"
-                  WHITESPACE@691..692 " "
-                  LITERAL@692..695
-                    FRACTION_NUMBER@692..695 "1.0"
-                WHITESPACE@695..696 " "
-                R_CURLY@696..697 "}"
-              R_PAREN@697..698 ")"
-          SEMICOLON@698..699 ";"
-        WHITESPACE@699..704 "\n    "
-        EXPR_STMT@704..717
-          CALL_EXPR@704..716
-            FIELD_EXPR@704..714
-              NAME_REF@704..709
-                IDENT@704..709 "shape"
-              DOT@709..710 "."
-              NAME_REF@710..714
-                IDENT@710..714 "grow"
-            ARG_LIST@714..716
-              L_PAREN@714..715 "("
-              R_PAREN@715..716 ")"
-          SEMICOLON@716..717 ";"
-        WHITESPACE@717..722 "\n    "
-        EXPR_STMT@722..733
-          RETURN_EXPR@722..732
-            RETURN_KW@722..728 "return"
-            WHITESPACE@728..729 " "
-            LITERAL@729..732
-              FRACTION_NUMBER@729..732 "0.0"
-          SEMICOLON@732..733 ";"
-        WHITESPACE@733..734 "\n"
-        R_CURLY@734..735 "}"
-    SEMICOLON@735..736 ";"
-  WHITESPACE@736..737 "\n"
+SOURCE_FILE
+  COMMENT "// feature: a `mutable self` function can't be called through a union"
+  WHITESPACE "\n"
+  COMMENT "// describes: \"Unions and absence\""
+  WHITESPACE "\n"
+  COMMENT "// expect: error E0349"
+  WHITESPACE "\n\n"
+  TYPE_DECL
+    TYPE_KW "type"
+    WHITESPACE " "
+    NAME
+      IDENT "Circle"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    RECORD_TYPE
+      L_CURLY "{"
+      WHITESPACE " "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "radius"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          PATH_TYPE
+            NAME_REF
+              IDENT "float"
+      WHITESPACE " "
+      R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  TYPE_DECL
+    TYPE_KW "type"
+    WHITESPACE " "
+    NAME
+      IDENT "Square"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    RECORD_TYPE
+      L_CURLY "{"
+      WHITESPACE " "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "side"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          PATH_TYPE
+            NAME_REF
+              IDENT "float"
+      WHITESPACE " "
+      R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// A `mutable self` function is given its `self` back and written where"
+    WHITESPACE "\n"
+    COMMENT "// it came from. Narrowing a union gives a value, not a place, so there"
+    WHITESPACE "\n"
+    COMMENT "// would be nowhere to write it: reading through a union is fine, writing"
+    WHITESPACE "\n"
+    COMMENT "// is not."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "grow"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "self"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            MUTABLE_KW "mutable"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Circle"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "void"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        ASSIGN_STMT
+          FIELD_EXPR
+            NAME_REF
+              IDENT "self"
+            DOT "."
+            NAME_REF
+              IDENT "radius"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          BIN_EXPR
+            FIELD_EXPR
+              NAME_REF
+                IDENT "self"
+              DOT "."
+              NAME_REF
+                IDENT "radius"
+            WHITESPACE " "
+            PLUS "+"
+            WHITESPACE " "
+            LITERAL
+              FRACTION_NUMBER "1.0"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "grow"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "self"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            MUTABLE_KW "mutable"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Square"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "void"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        ASSIGN_STMT
+          FIELD_EXPR
+            NAME_REF
+              IDENT "self"
+            DOT "."
+            NAME_REF
+              IDENT "side"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          BIN_EXPR
+            FIELD_EXPR
+              NAME_REF
+                IDENT "self"
+              DOT "."
+              NAME_REF
+                IDENT "side"
+            WHITESPACE " "
+            PLUS "+"
+            WHITESPACE " "
+            LITERAL
+              FRACTION_NUMBER "1.0"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "main"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "float"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          MUTABLE_KW "mutable"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "shape"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            UNION_TYPE
+              PATH_TYPE
+                NAME_REF
+                  IDENT "Circle"
+              WHITESPACE " "
+              PIPE "|"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "Square"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "Circle"
+            ARG_LIST
+              L_PAREN "("
+              OBJECT_EXPR
+                L_CURLY "{"
+                WHITESPACE " "
+                OBJECT_FIELD
+                  NAME_REF
+                    IDENT "radius"
+                  COLON ":"
+                  WHITESPACE " "
+                  LITERAL
+                    FRACTION_NUMBER "1.0"
+                WHITESPACE " "
+                R_CURLY "}"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          CALL_EXPR
+            FIELD_EXPR
+              NAME_REF
+                IDENT "shape"
+              DOT "."
+              NAME_REF
+                IDENT "grow"
+            ARG_LIST
+              L_PAREN "("
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            LITERAL
+              FRACTION_NUMBER "0.0"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n"

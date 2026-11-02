@@ -2,1323 +2,1323 @@
 source: crates/skate-conformance/tests/features.rs
 description: "`fail`, `try`, `??` and `.catch` on a `Result`, and an error union across two error types"
 ---
-SOURCE_FILE@0..3199
-  COMMENT@0..101 "// feature: `fail`, `try`, `??` and `.catch` on a `Result`, and an error union across two error types"
-  WHITESPACE@101..102 "\n"
-  COMMENT@102..124 "// describes: \"Errors\""
-  WHITESPACE@124..125 "\n"
-  COMMENT@125..310 "// expect: { caught: 'recovered: no user 9', described: 'no user 9', fallback: 'anonymous/Ada', handled: 'unavailable', passedOn: 'no user 9', stopped: 'not a number: x', tried: '2/4' }"
-  WHITESPACE@310..312 "\n\n"
-  IMPORT_DECL@312..349
-    IMPORT_KW@312..318 "import"
-    WHITESPACE@318..319 " "
-    IMPORT_PATH@319..332
-      NAME@319..325
-        HOOK_NAME@319..325 "@skate"
-      DOT@325..326 "."
-      NAME@326..332
-        IDENT@326..332 "errors"
-    WHITESPACE@332..333 " "
-    IMPORT_LIST@333..348
-      L_BRACK@333..334 "["
-      IMPORT_ITEM@334..347
-        NAME_REF@334..347
-          IDENT@334..347 "InvalidNumber"
-      R_BRACK@347..348 "]"
-    SEMICOLON@348..349 ";"
-  WHITESPACE@349..351 "\n\n"
-  TYPE_DECL@351..397
-    TYPE_KW@351..355 "type"
-    WHITESPACE@355..356 " "
-    NAME@356..364
-      IDENT@356..364 "NotFound"
-    WHITESPACE@364..365 " "
-    EXTENDS_CLAUSE@365..378
-      EXTENDS_KW@365..372 "extends"
-      WHITESPACE@372..373 " "
-      PATH_TYPE@373..378
-        NAME_REF@373..378
-          IDENT@373..378 "Error"
-    WHITESPACE@378..379 " "
-    EQ@379..380 "="
-    WHITESPACE@380..381 " "
-    RECORD_TYPE@381..396
-      L_CURLY@381..382 "{"
-      WHITESPACE@382..383 " "
-      RECORD_TYPE_FIELD@383..394
-        NAME@383..385
-          IDENT@383..385 "id"
-        TYPE_ANNOTATION@385..394
-          COLON@385..386 ":"
-          WHITESPACE@386..387 " "
-          PATH_TYPE@387..394
-            NAME_REF@387..394
-              IDENT@387..394 "integer"
-      WHITESPACE@394..395 " "
-      R_CURLY@395..396 "}"
-    SEMICOLON@396..397 ";"
-  WHITESPACE@397..399 "\n\n"
-  BINDING_DECL@399..473
-    EXPORT_KW@399..405 "export"
-    WHITESPACE@405..406 " "
-    CONSTANT_KW@406..414 "constant"
-    WHITESPACE@414..415 " "
-    IDENT_PAT@415..422
-      NAME@415..422
-        IDENT@415..422 "message"
-    WHITESPACE@422..423 " "
-    EQ@423..424 "="
-    WHITESPACE@424..425 " "
-    LAMBDA_EXPR@425..472
-      PARAM_LIST@425..441
-        L_PAREN@425..426 "("
-        PARAM@426..440
-          IDENT_PAT@426..430
-            NAME@426..430
-              IDENT@426..430 "self"
-          TYPE_ANNOTATION@430..440
-            COLON@430..431 ":"
-            WHITESPACE@431..432 " "
-            PATH_TYPE@432..440
-              NAME_REF@432..440
-                IDENT@432..440 "NotFound"
-        R_PAREN@440..441 ")"
-      RET_TYPE@441..449
-        COLON@441..442 ":"
-        WHITESPACE@442..443 " "
-        PATH_TYPE@443..449
-          NAME_REF@443..449
-            IDENT@443..449 "string"
-      WHITESPACE@449..450 " "
-      FAT_ARROW@450..452 "=>"
-      WHITESPACE@452..453 " "
-      TEMPLATE_LITERAL@453..472
-        TEMPLATE_START@453..454 "`"
-        TEMPLATE_FRAGMENT@454..462
-          TEMPLATE_TEXT@454..462 "no user "
-        TEMPLATE_HOLE@462..471
-          HOLE_START@462..463 "{"
-          FIELD_EXPR@463..470
-            NAME_REF@463..467
-              IDENT@463..467 "self"
-            DOT@467..468 "."
-            NAME_REF@468..470
-              IDENT@468..470 "id"
-          HOLE_END@470..471 "}"
-        TEMPLATE_END@471..472 "`"
-    SEMICOLON@472..473 ";"
-  WHITESPACE@473..475 "\n\n"
-  TYPE_DECL@475..528
-    TYPE_KW@475..479 "type"
-    WHITESPACE@479..480 " "
-    NAME@480..491
-      IDENT@480..491 "Unavailable"
-    WHITESPACE@491..492 " "
-    EXTENDS_CLAUSE@492..505
-      EXTENDS_KW@492..499 "extends"
-      WHITESPACE@499..500 " "
-      PATH_TYPE@500..505
-        NAME_REF@500..505
-          IDENT@500..505 "Error"
-    WHITESPACE@505..506 " "
-    EQ@506..507 "="
-    WHITESPACE@507..508 " "
-    RECORD_TYPE@508..527
-      L_CURLY@508..509 "{"
-      WHITESPACE@509..510 " "
-      RECORD_TYPE_FIELD@510..525
-        NAME@510..517
-          IDENT@510..517 "service"
-        TYPE_ANNOTATION@517..525
-          COLON@517..518 ":"
-          WHITESPACE@518..519 " "
-          PATH_TYPE@519..525
-            NAME_REF@519..525
-              IDENT@519..525 "string"
-      WHITESPACE@525..526 " "
-      R_CURLY@526..527 "}"
-    SEMICOLON@527..528 ";"
-  WHITESPACE@528..530 "\n\n"
-  BINDING_DECL@530..624
-    EXPORT_KW@530..536 "export"
-    WHITESPACE@536..537 " "
-    CONSTANT_KW@537..545 "constant"
-    WHITESPACE@545..546 " "
-    IDENT_PAT@546..553
-      NAME@546..553
-        IDENT@546..553 "message"
-    WHITESPACE@553..554 " "
-    EQ@554..555 "="
-    WHITESPACE@555..556 " "
-    LAMBDA_EXPR@556..623
-      PARAM_LIST@556..575
-        L_PAREN@556..557 "("
-        PARAM@557..574
-          IDENT_PAT@557..561
-            NAME@557..561
-              IDENT@557..561 "self"
-          TYPE_ANNOTATION@561..574
-            COLON@561..562 ":"
-            WHITESPACE@562..563 " "
-            PATH_TYPE@563..574
-              NAME_REF@563..574
-                IDENT@563..574 "Unavailable"
-        R_PAREN@574..575 ")"
-      RET_TYPE@575..583
-        COLON@575..576 ":"
-        WHITESPACE@576..577 " "
-        PATH_TYPE@577..583
-          NAME_REF@577..583
-            IDENT@577..583 "string"
-      WHITESPACE@583..584 " "
-      FAT_ARROW@584..586 "=>"
-      WHITESPACE@586..587 " "
-      TEMPLATE_LITERAL@587..623
-        TEMPLATE_START@587..588 "`"
-        TEMPLATE_FRAGMENT@588..592
-          TEMPLATE_TEXT@588..592 "the "
-        TEMPLATE_HOLE@592..606
-          HOLE_START@592..593 "{"
-          FIELD_EXPR@593..605
-            NAME_REF@593..597
-              IDENT@593..597 "self"
-            DOT@597..598 "."
-            NAME_REF@598..605
-              IDENT@598..605 "service"
-          HOLE_END@605..606 "}"
-        TEMPLATE_FRAGMENT@606..622
-          TEMPLATE_TEXT@606..622 " service is away"
-        TEMPLATE_END@622..623 "`"
-    SEMICOLON@623..624 ";"
-  WHITESPACE@624..626 "\n\n"
-  BINDING_DECL@626..842
-    COMMENT@626..698 "// `fail e` is short for `return failure(e)`, and `skate fmt` writes the"
-    WHITESPACE@698..699 "\n"
-    COMMENT@699..713 "// short form."
-    WHITESPACE@713..714 "\n"
-    CONSTANT_KW@714..722 "constant"
-    WHITESPACE@722..723 " "
-    IDENT_PAT@723..727
-      NAME@723..727
-        IDENT@723..727 "find"
-    WHITESPACE@727..728 " "
-    EQ@728..729 "="
-    WHITESPACE@729..730 " "
-    LAMBDA_EXPR@730..841
-      PARAM_LIST@730..743
-        L_PAREN@730..731 "("
-        PARAM@731..742
-          IDENT_PAT@731..733
-            NAME@731..733
-              IDENT@731..733 "id"
-          TYPE_ANNOTATION@733..742
-            COLON@733..734 ":"
-            WHITESPACE@734..735 " "
-            PATH_TYPE@735..742
-              NAME_REF@735..742
-                IDENT@735..742 "integer"
-        R_PAREN@742..743 ")"
-      RET_TYPE@743..769
-        COLON@743..744 ":"
-        WHITESPACE@744..745 " "
-        PATH_TYPE@745..769
-          NAME_REF@745..751
-            IDENT@745..751 "Result"
-          GENERIC_ARG_LIST@751..769
-            LT@751..752 "<"
-            PATH_TYPE@752..758
-              NAME_REF@752..758
-                IDENT@752..758 "string"
-            COMMA@758..759 ","
-            WHITESPACE@759..760 " "
-            PATH_TYPE@760..768
-              NAME_REF@760..768
-                IDENT@760..768 "NotFound"
-            GT@768..769 ">"
-      WHITESPACE@769..770 " "
-      FAT_ARROW@770..772 "=>"
-      WHITESPACE@772..773 " "
-      BLOCK_EXPR@773..841
-        L_CURLY@773..774 "{"
-        WHITESPACE@774..779 "\n    "
-        EXPR_STMT@779..817
-          FAIL_EXPR@779..804
-            FAIL_KW@779..783 "fail"
-            WHITESPACE@783..784 " "
-            CALL_EXPR@784..804
-              NAME_REF@784..792
-                IDENT@784..792 "NotFound"
-              ARG_LIST@792..804
-                L_PAREN@792..793 "("
-                OBJECT_EXPR@793..803
-                  L_CURLY@793..794 "{"
-                  WHITESPACE@794..795 " "
-                  OBJECT_FIELD@795..801
-                    NAME_REF@795..797
-                      IDENT@795..797 "id"
-                    COLON@797..798 ":"
-                    WHITESPACE@798..799 " "
-                    NAME_REF@799..801
-                      IDENT@799..801 "id"
-                  WHITESPACE@801..802 " "
-                  R_CURLY@802..803 "}"
-                R_PAREN@803..804 ")"
-          WHITESPACE@804..805 " "
-          POSTFIX_IF@805..816
-            IF_KW@805..807 "if"
-            WHITESPACE@807..808 " "
-            CONDITION@808..816
-              L_PAREN@808..809 "("
-              BIN_EXPR@809..815
-                NAME_REF@809..811
-                  IDENT@809..811 "id"
-                WHITESPACE@811..812 " "
-                GT@812..813 ">"
-                WHITESPACE@813..814 " "
-                LITERAL@814..815
-                  INT_NUMBER@814..815 "1"
-              R_PAREN@815..816 ")"
-          SEMICOLON@816..817 ";"
-        WHITESPACE@817..822 "\n    "
-        EXPR_STMT@822..839
-          RETURN_EXPR@822..838
-            RETURN_KW@822..828 "return"
-            WHITESPACE@828..829 " "
-            CALL_EXPR@829..838
-              NAME_REF@829..831
-                IDENT@829..831 "ok"
-              ARG_LIST@831..838
-                L_PAREN@831..832 "("
-                LITERAL@832..837
-                  STRING@832..837 "'Ada'"
-                R_PAREN@837..838 ")"
-          SEMICOLON@838..839 ";"
-        WHITESPACE@839..840 "\n"
-        R_CURLY@840..841 "}"
-    SEMICOLON@841..842 ";"
-  WHITESPACE@842..844 "\n\n"
-  BINDING_DECL@844..1065
-    COMMENT@844..913 "// `try` passes a failure on to the caller, so its errors have to fit"
-    WHITESPACE@913..914 "\n"
-    COMMENT@914..942 "// the caller's error union."
-    WHITESPACE@942..943 "\n"
-    CONSTANT_KW@943..951 "constant"
-    WHITESPACE@951..952 " "
-    IDENT_PAT@952..956
-      NAME@952..956
-        IDENT@952..956 "load"
-    WHITESPACE@956..957 " "
-    EQ@957..958 "="
-    WHITESPACE@958..959 " "
-    LAMBDA_EXPR@959..1064
-      PARAM_LIST@959..972
-        L_PAREN@959..960 "("
-        PARAM@960..971
-          IDENT_PAT@960..962
-            NAME@960..962
-              IDENT@960..962 "id"
-          TYPE_ANNOTATION@962..971
-            COLON@962..963 ":"
-            WHITESPACE@963..964 " "
-            PATH_TYPE@964..971
-              NAME_REF@964..971
-                IDENT@964..971 "integer"
-        R_PAREN@971..972 ")"
-      RET_TYPE@972..998
-        COLON@972..973 ":"
-        WHITESPACE@973..974 " "
-        PATH_TYPE@974..998
-          NAME_REF@974..980
-            IDENT@974..980 "Result"
-          GENERIC_ARG_LIST@980..998
-            LT@980..981 "<"
-            PATH_TYPE@981..987
-              NAME_REF@981..987
-                IDENT@981..987 "string"
-            COMMA@987..988 ","
-            WHITESPACE@988..989 " "
-            PATH_TYPE@989..997
-              NAME_REF@989..997
-                IDENT@989..997 "NotFound"
-            GT@997..998 ">"
-      WHITESPACE@998..999 " "
-      FAT_ARROW@999..1001 "=>"
-      WHITESPACE@1001..1002 " "
-      BLOCK_EXPR@1002..1064
-        L_CURLY@1002..1003 "{"
-        WHITESPACE@1003..1008 "\n    "
-        BINDING_DECL@1008..1037
-          CONSTANT_KW@1008..1016 "constant"
-          WHITESPACE@1016..1017 " "
-          IDENT_PAT@1017..1021
-            NAME@1017..1021
-              IDENT@1017..1021 "name"
-          WHITESPACE@1021..1022 " "
-          EQ@1022..1023 "="
-          WHITESPACE@1023..1024 " "
-          PREFIX_EXPR@1024..1036
-            TRY_KW@1024..1027 "try"
-            WHITESPACE@1027..1028 " "
-            CALL_EXPR@1028..1036
-              NAME_REF@1028..1032
-                IDENT@1028..1032 "find"
-              ARG_LIST@1032..1036
-                L_PAREN@1032..1033 "("
-                NAME_REF@1033..1035
-                  IDENT@1033..1035 "id"
-                R_PAREN@1035..1036 ")"
-          SEMICOLON@1036..1037 ";"
-        WHITESPACE@1037..1042 "\n    "
-        EXPR_STMT@1042..1062
-          RETURN_EXPR@1042..1061
-            RETURN_KW@1042..1048 "return"
-            WHITESPACE@1048..1049 " "
-            CALL_EXPR@1049..1061
-              NAME_REF@1049..1051
-                IDENT@1049..1051 "ok"
-              ARG_LIST@1051..1061
-                L_PAREN@1051..1052 "("
-                TEMPLATE_LITERAL@1052..1060
-                  TEMPLATE_START@1052..1053 "`"
-                  TEMPLATE_HOLE@1053..1059
-                    HOLE_START@1053..1054 "{"
-                    NAME_REF@1054..1058
-                      IDENT@1054..1058 "name"
-                    HOLE_END@1058..1059 "}"
-                  TEMPLATE_END@1059..1060 "`"
-                R_PAREN@1060..1061 ")"
-          SEMICOLON@1061..1062 ";"
-        WHITESPACE@1062..1063 "\n"
-        R_CURLY@1063..1064 "}"
-    SEMICOLON@1064..1065 ";"
-  WHITESPACE@1065..1067 "\n\n"
-  BINDING_DECL@1067..1326
-    COMMENT@1067..1138 "// A union of two concrete error types, where `??` replaces one failure"
-    WHITESPACE@1138..1139 "\n"
-    COMMENT@1139..1155 "// with another."
-    WHITESPACE@1155..1156 "\n"
-    CONSTANT_KW@1156..1164 "constant"
-    WHITESPACE@1164..1165 " "
-    IDENT_PAT@1165..1170
-      NAME@1165..1170
-        IDENT@1165..1170 "fetch"
-    WHITESPACE@1170..1171 " "
-    EQ@1171..1172 "="
-    WHITESPACE@1172..1173 " "
-    LAMBDA_EXPR@1173..1325
-      PARAM_LIST@1173..1186
-        L_PAREN@1173..1174 "("
-        PARAM@1174..1185
-          IDENT_PAT@1174..1176
-            NAME@1174..1176
-              IDENT@1174..1176 "id"
-          TYPE_ANNOTATION@1176..1185
-            COLON@1176..1177 ":"
-            WHITESPACE@1177..1178 " "
-            PATH_TYPE@1178..1185
-              NAME_REF@1178..1185
-                IDENT@1178..1185 "integer"
-        R_PAREN@1185..1186 ")"
-      RET_TYPE@1186..1226
-        COLON@1186..1187 ":"
-        WHITESPACE@1187..1188 " "
-        PATH_TYPE@1188..1226
-          NAME_REF@1188..1194
-            IDENT@1188..1194 "Result"
-          GENERIC_ARG_LIST@1194..1226
-            LT@1194..1195 "<"
-            PATH_TYPE@1195..1201
-              NAME_REF@1195..1201
-                IDENT@1195..1201 "string"
-            COMMA@1201..1202 ","
-            WHITESPACE@1202..1203 " "
-            UNION_TYPE@1203..1225
-              PATH_TYPE@1203..1211
-                NAME_REF@1203..1211
-                  IDENT@1203..1211 "NotFound"
-              WHITESPACE@1211..1212 " "
-              PIPE@1212..1213 "|"
-              WHITESPACE@1213..1214 " "
-              PATH_TYPE@1214..1225
-                NAME_REF@1214..1225
-                  IDENT@1214..1225 "Unavailable"
-            GT@1225..1226 ">"
-      WHITESPACE@1226..1227 " "
-      FAT_ARROW@1227..1229 "=>"
-      WHITESPACE@1229..1230 " "
-      BLOCK_EXPR@1230..1325
-        L_CURLY@1230..1231 "{"
-        WHITESPACE@1231..1236 "\n    "
-        BINDING_DECL@1236..1302
-          CONSTANT_KW@1236..1244 "constant"
-          WHITESPACE@1244..1245 " "
-          IDENT_PAT@1245..1249
-            NAME@1245..1249
-              IDENT@1245..1249 "name"
-          WHITESPACE@1249..1250 " "
-          EQ@1250..1251 "="
-          WHITESPACE@1251..1252 " "
-          BIN_EXPR@1252..1301
-            CALL_EXPR@1252..1260
-              NAME_REF@1252..1256
-                IDENT@1252..1256 "load"
-              ARG_LIST@1256..1260
-                L_PAREN@1256..1257 "("
-                NAME_REF@1257..1259
-                  IDENT@1257..1259 "id"
-                R_PAREN@1259..1260 ")"
-            WHITESPACE@1260..1261 " "
-            QUESTION2@1261..1263 "??"
-            WHITESPACE@1263..1264 " "
-            FAIL_EXPR@1264..1301
-              FAIL_KW@1264..1268 "fail"
-              WHITESPACE@1268..1269 " "
-              CALL_EXPR@1269..1301
-                NAME_REF@1269..1280
-                  IDENT@1269..1280 "Unavailable"
-                ARG_LIST@1280..1301
-                  L_PAREN@1280..1281 "("
-                  OBJECT_EXPR@1281..1300
-                    L_CURLY@1281..1282 "{"
-                    WHITESPACE@1282..1283 " "
-                    OBJECT_FIELD@1283..1298
-                      NAME_REF@1283..1290
-                        IDENT@1283..1290 "service"
-                      COLON@1290..1291 ":"
-                      WHITESPACE@1291..1292 " "
-                      LITERAL@1292..1298
-                        STRING@1292..1298 "'user'"
-                    WHITESPACE@1298..1299 " "
-                    R_CURLY@1299..1300 "}"
-                  R_PAREN@1300..1301 ")"
-          SEMICOLON@1301..1302 ";"
-        WHITESPACE@1302..1307 "\n    "
-        EXPR_STMT@1307..1323
-          RETURN_EXPR@1307..1322
-            RETURN_KW@1307..1313 "return"
-            WHITESPACE@1313..1314 " "
-            CALL_EXPR@1314..1322
-              NAME_REF@1314..1316
-                IDENT@1314..1316 "ok"
-              ARG_LIST@1316..1322
-                L_PAREN@1316..1317 "("
-                NAME_REF@1317..1321
-                  IDENT@1317..1321 "name"
-                R_PAREN@1321..1322 ")"
-          SEMICOLON@1322..1323 ";"
-        WHITESPACE@1323..1324 "\n"
-        R_CURLY@1324..1325 "}"
-    SEMICOLON@1325..1326 ";"
-  WHITESPACE@1326..1328 "\n\n"
-  BINDING_DECL@1328..1556
-    COMMENT@1328..1399 "// `.catch` returns `ok(…)` to recover, and the result has no failure"
-    WHITESPACE@1399..1400 "\n"
-    COMMENT@1400..1440 "// left: `Result<T, never>` is just `T`."
-    WHITESPACE@1440..1441 "\n"
-    CONSTANT_KW@1441..1449 "constant"
-    WHITESPACE@1449..1450 " "
-    IDENT_PAT@1450..1459
-      NAME@1450..1459
-        IDENT@1450..1459 "recovered"
-    WHITESPACE@1459..1460 " "
-    EQ@1460..1461 "="
-    WHITESPACE@1461..1462 " "
-    LAMBDA_EXPR@1462..1555
-      PARAM_LIST@1462..1482
-        L_PAREN@1462..1463 "("
-        WHITESPACE@1463..1468 "\n    "
-        PARAM@1468..1479
-          IDENT_PAT@1468..1470
-            NAME@1468..1470
-              IDENT@1468..1470 "id"
-          TYPE_ANNOTATION@1470..1479
-            COLON@1470..1471 ":"
-            WHITESPACE@1471..1472 " "
-            PATH_TYPE@1472..1479
-              NAME_REF@1472..1479
-                IDENT@1472..1479 "integer"
-        COMMA@1479..1480 ","
-        WHITESPACE@1480..1481 "\n"
-        R_PAREN@1481..1482 ")"
-      RET_TYPE@1482..1490
-        COLON@1482..1483 ":"
-        WHITESPACE@1483..1484 " "
-        PATH_TYPE@1484..1490
-          NAME_REF@1484..1490
-            IDENT@1484..1490 "string"
-      WHITESPACE@1490..1491 " "
-      FAT_ARROW@1491..1493 "=>"
-      WHITESPACE@1493..1494 " "
-      CALL_EXPR@1494..1555
-        FIELD_EXPR@1494..1508
-          CALL_EXPR@1494..1502
-            NAME_REF@1494..1498
-              IDENT@1494..1498 "load"
-            ARG_LIST@1498..1502
-              L_PAREN@1498..1499 "("
-              NAME_REF@1499..1501
-                IDENT@1499..1501 "id"
-              R_PAREN@1501..1502 ")"
-          DOT@1502..1503 "."
-          NAME_REF@1503..1508
-            IDENT@1503..1508 "catch"
-        ARG_LIST@1508..1555
-          L_PAREN@1508..1509 "("
-          LAMBDA_EXPR@1509..1554
-            PARAM_LIST@1509..1516
-              L_PAREN@1509..1510 "("
-              PARAM@1510..1515
-                IDENT_PAT@1510..1515
-                  NAME@1510..1515
-                    IDENT@1510..1515 "error"
-              R_PAREN@1515..1516 ")"
-            WHITESPACE@1516..1517 " "
-            FAT_ARROW@1517..1519 "=>"
-            WHITESPACE@1519..1520 " "
-            CALL_EXPR@1520..1554
-              NAME_REF@1520..1522
-                IDENT@1520..1522 "ok"
-              ARG_LIST@1522..1554
-                L_PAREN@1522..1523 "("
-                TEMPLATE_LITERAL@1523..1553
-                  TEMPLATE_START@1523..1524 "`"
-                  TEMPLATE_FRAGMENT@1524..1535
-                    TEMPLATE_TEXT@1524..1535 "recovered: "
-                  TEMPLATE_HOLE@1535..1552
-                    HOLE_START@1535..1536 "{"
-                    CALL_EXPR@1536..1551
-                      FIELD_EXPR@1536..1549
-                        NAME_REF@1536..1541
-                          IDENT@1536..1541 "error"
-                        DOT@1541..1542 "."
-                        NAME_REF@1542..1549
-                          IDENT@1542..1549 "message"
-                      ARG_LIST@1549..1551
-                        L_PAREN@1549..1550 "("
-                        R_PAREN@1550..1551 ")"
-                    HOLE_END@1551..1552 "}"
-                  TEMPLATE_END@1552..1553 "`"
-                R_PAREN@1553..1554 ")"
-          R_PAREN@1554..1555 ")"
-    SEMICOLON@1555..1556 ";"
-  WHITESPACE@1556..1558 "\n\n"
-  BINDING_DECL@1558..1888
-    COMMENT@1558..1628 "// An arm may also widen the failure to `Error`, the requirement every"
-    WHITESPACE@1628..1629 "\n"
-    COMMENT@1629..1698 "// error type implements, rather than name the concrete type: what it"
-    WHITESPACE@1698..1699 "\n"
-    COMMENT@1699..1744 "// binds is still the failure, not the value."
-    WHITESPACE@1744..1745 "\n"
-    CONSTANT_KW@1745..1753 "constant"
-    WHITESPACE@1753..1754 " "
-    IDENT_PAT@1754..1762
-      NAME@1754..1762
-        IDENT@1754..1762 "describe"
-    WHITESPACE@1762..1763 " "
-    EQ@1763..1764 "="
-    WHITESPACE@1764..1765 " "
-    LAMBDA_EXPR@1765..1887
-      PARAM_LIST@1765..1799
-        L_PAREN@1765..1766 "("
-        PARAM@1766..1798
-          IDENT_PAT@1766..1772
-            NAME@1766..1772
-              IDENT@1766..1772 "result"
-          TYPE_ANNOTATION@1772..1798
-            COLON@1772..1773 ":"
-            WHITESPACE@1773..1774 " "
-            PATH_TYPE@1774..1798
-              NAME_REF@1774..1780
-                IDENT@1774..1780 "Result"
-              GENERIC_ARG_LIST@1780..1798
-                LT@1780..1781 "<"
-                PATH_TYPE@1781..1787
-                  NAME_REF@1781..1787
-                    IDENT@1781..1787 "string"
-                COMMA@1787..1788 ","
-                WHITESPACE@1788..1789 " "
-                PATH_TYPE@1789..1797
-                  NAME_REF@1789..1797
-                    IDENT@1789..1797 "NotFound"
-                GT@1797..1798 ">"
-        R_PAREN@1798..1799 ")"
-      RET_TYPE@1799..1807
-        COLON@1799..1800 ":"
-        WHITESPACE@1800..1801 " "
-        PATH_TYPE@1801..1807
-          NAME_REF@1801..1807
-            IDENT@1801..1807 "string"
-      WHITESPACE@1807..1808 " "
-      FAT_ARROW@1808..1810 "=>"
-      WHITESPACE@1810..1811 " "
-      MATCH_EXPR@1811..1887
-        MATCH_KW@1811..1816 "match"
-        WHITESPACE@1816..1817 " "
-        L_PAREN@1817..1818 "("
-        NAME_REF@1818..1824
-          IDENT@1818..1824 "result"
-        R_PAREN@1824..1825 ")"
-        WHITESPACE@1825..1826 " "
-        L_CURLY@1826..1827 "{"
-        WHITESPACE@1827..1832 "\n    "
-        MATCH_ARM@1832..1863
-          BINDING_PAT@1832..1844
-            NAME@1832..1837
-              IDENT@1832..1837 "error"
-            COLON@1837..1838 ":"
-            WHITESPACE@1838..1839 " "
-            PATH_TYPE@1839..1844
-              NAME_REF@1839..1844
-                IDENT@1839..1844 "Error"
-          WHITESPACE@1844..1845 " "
-          FAT_ARROW@1845..1847 "=>"
-          WHITESPACE@1847..1848 " "
-          CALL_EXPR@1848..1863
-            FIELD_EXPR@1848..1861
-              NAME_REF@1848..1853
-                IDENT@1848..1853 "error"
-              DOT@1853..1854 "."
-              NAME_REF@1854..1861
-                IDENT@1854..1861 "message"
-            ARG_LIST@1861..1863
-              L_PAREN@1861..1862 "("
-              R_PAREN@1862..1863 ")"
-        COMMA@1863..1864 ","
-        WHITESPACE@1864..1869 "\n    "
-        MATCH_ARM@1869..1884
-          ELSE_PAT@1869..1873
-            ELSE_KW@1869..1873 "else"
-          WHITESPACE@1873..1874 " "
-          FAT_ARROW@1874..1876 "=>"
-          WHITESPACE@1876..1877 " "
-          LITERAL@1877..1884
-            STRING@1877..1884 "'found'"
-        COMMA@1884..1885 ","
-        WHITESPACE@1885..1886 "\n"
-        R_CURLY@1886..1887 "}"
-    SEMICOLON@1887..1888 ";"
-  WHITESPACE@1888..1890 "\n\n"
-  BINDING_DECL@1890..2123
-    COMMENT@1890..1960 "// `??` on a value that may be `null` takes the right side as a value;"
-    WHITESPACE@1960..1961 "\n"
-    COMMENT@1961..2028 "// on a `Result` only control flow is allowed, which is why the one"
-    WHITESPACE@2028..2029 "\n"
-    COMMENT@2029..2051 "// above is `?? fail`."
-    WHITESPACE@2051..2052 "\n"
-    CONSTANT_KW@2052..2060 "constant"
-    WHITESPACE@2060..2061 " "
-    IDENT_PAT@2061..2067
-      NAME@2061..2067
-        IDENT@2061..2067 "nameOr"
-    WHITESPACE@2067..2068 " "
-    EQ@2068..2069 "="
-    WHITESPACE@2069..2070 " "
-    LAMBDA_EXPR@2070..2122
-      PARAM_LIST@2070..2091
-        L_PAREN@2070..2071 "("
-        PARAM@2071..2090
-          IDENT_PAT@2071..2075
-            NAME@2071..2075
-              IDENT@2071..2075 "name"
-          TYPE_ANNOTATION@2075..2090
-            COLON@2075..2076 ":"
-            WHITESPACE@2076..2077 " "
-            UNION_TYPE@2077..2090
-              PATH_TYPE@2077..2083
-                NAME_REF@2077..2083
-                  IDENT@2077..2083 "string"
-              WHITESPACE@2083..2084 " "
-              PIPE@2084..2085 "|"
-              WHITESPACE@2085..2086 " "
-              LITERAL_TYPE@2086..2090
-                LITERAL@2086..2090
-                  NULL_KW@2086..2090 "null"
-        R_PAREN@2090..2091 ")"
-      RET_TYPE@2091..2099
-        COLON@2091..2092 ":"
-        WHITESPACE@2092..2093 " "
-        PATH_TYPE@2093..2099
-          NAME_REF@2093..2099
-            IDENT@2093..2099 "string"
-      WHITESPACE@2099..2100 " "
-      FAT_ARROW@2100..2102 "=>"
-      WHITESPACE@2102..2103 " "
-      BIN_EXPR@2103..2122
-        NAME_REF@2103..2107
-          IDENT@2103..2107 "name"
-        WHITESPACE@2107..2108 " "
-        QUESTION2@2108..2110 "??"
-        WHITESPACE@2110..2111 " "
-        LITERAL@2111..2122
-          STRING@2111..2122 "'anonymous'"
-    SEMICOLON@2122..2123 ";"
-  WHITESPACE@2123..2125 "\n\n"
-  BINDING_DECL@2125..2397
-    COMMENT@2125..2191 "// `tryMap` stops at the first failure and gives it to the caller."
-    WHITESPACE@2191..2192 "\n"
-    CONSTANT_KW@2192..2200 "constant"
-    WHITESPACE@2200..2201 " "
-    IDENT_PAT@2201..2207
-      NAME@2201..2207
-        IDENT@2201..2207 "halves"
-    WHITESPACE@2207..2208 " "
-    EQ@2208..2209 "="
-    WHITESPACE@2209..2210 " "
-    LAMBDA_EXPR@2210..2396
-      PARAM_LIST@2210..2227
-        L_PAREN@2210..2211 "("
-        PARAM@2211..2226
-          IDENT_PAT@2211..2216
-            NAME@2211..2216
-              IDENT@2211..2216 "texts"
-          TYPE_ANNOTATION@2216..2226
-            COLON@2216..2217 ":"
-            WHITESPACE@2217..2218 " "
-            ARRAY_TYPE@2218..2226
-              PATH_TYPE@2218..2224
-                NAME_REF@2218..2224
-                  IDENT@2218..2224 "string"
-              L_BRACK@2224..2225 "["
-              R_BRACK@2225..2226 "]"
-        R_PAREN@2226..2227 ")"
-      RET_TYPE@2227..2258
-        COLON@2227..2228 ":"
-        WHITESPACE@2228..2229 " "
-        PATH_TYPE@2229..2258
-          NAME_REF@2229..2235
-            IDENT@2229..2235 "Result"
-          GENERIC_ARG_LIST@2235..2258
-            LT@2235..2236 "<"
-            PATH_TYPE@2236..2242
-              NAME_REF@2236..2242
-                IDENT@2236..2242 "string"
-            COMMA@2242..2243 ","
-            WHITESPACE@2243..2244 " "
-            PATH_TYPE@2244..2257
-              NAME_REF@2244..2257
-                IDENT@2244..2257 "InvalidNumber"
-            GT@2257..2258 ">"
-      WHITESPACE@2258..2259 " "
-      FAT_ARROW@2259..2261 "=>"
-      WHITESPACE@2261..2262 " "
-      BLOCK_EXPR@2262..2396
-        L_CURLY@2262..2263 "{"
-        WHITESPACE@2263..2268 "\n    "
-        BINDING_DECL@2268..2332
-          CONSTANT_KW@2268..2276 "constant"
-          WHITESPACE@2276..2277 " "
-          IDENT_PAT@2277..2284
-            NAME@2277..2284
-              IDENT@2277..2284 "numbers"
-          WHITESPACE@2284..2285 " "
-          EQ@2285..2286 "="
-          WHITESPACE@2286..2287 " "
-          PREFIX_EXPR@2287..2331
-            TRY_KW@2287..2290 "try"
-            WHITESPACE@2290..2291 " "
-            CALL_EXPR@2291..2331
-              FIELD_EXPR@2291..2303
-                NAME_REF@2291..2296
-                  IDENT@2291..2296 "texts"
-                DOT@2296..2297 "."
-                NAME_REF@2297..2303
-                  IDENT@2297..2303 "tryMap"
-              ARG_LIST@2303..2331
-                L_PAREN@2303..2304 "("
-                LAMBDA_EXPR@2304..2330
-                  PARAM_LIST@2304..2310
-                    L_PAREN@2304..2305 "("
-                    PARAM@2305..2309
-                      IDENT_PAT@2305..2309
-                        NAME@2305..2309
-                          IDENT@2305..2309 "text"
-                    R_PAREN@2309..2310 ")"
-                  WHITESPACE@2310..2311 " "
-                  FAT_ARROW@2311..2313 "=>"
-                  WHITESPACE@2313..2314 " "
-                  CALL_EXPR@2314..2330
-                    FIELD_EXPR@2314..2328
-                      NAME_REF@2314..2318
-                        IDENT@2314..2318 "text"
-                      DOT@2318..2319 "."
-                      NAME_REF@2319..2328
-                        IDENT@2319..2328 "toInteger"
-                    ARG_LIST@2328..2330
-                      L_PAREN@2328..2329 "("
-                      R_PAREN@2329..2330 ")"
-                R_PAREN@2330..2331 ")"
-          SEMICOLON@2331..2332 ";"
-        WHITESPACE@2332..2337 "\n    "
-        EXPR_STMT@2337..2394
-          RETURN_EXPR@2337..2393
-            RETURN_KW@2337..2343 "return"
-            WHITESPACE@2343..2344 " "
-            CALL_EXPR@2344..2393
-              NAME_REF@2344..2346
-                IDENT@2344..2346 "ok"
-              ARG_LIST@2346..2393
-                L_PAREN@2346..2347 "("
-                CALL_EXPR@2347..2392
-                  FIELD_EXPR@2347..2387
-                    CALL_EXPR@2347..2382
-                      FIELD_EXPR@2347..2358
-                        NAME_REF@2347..2354
-                          IDENT@2347..2354 "numbers"
-                        DOT@2354..2355 "."
-                        NAME_REF@2355..2358
-                          IDENT@2355..2358 "map"
-                      ARG_LIST@2358..2382
-                        L_PAREN@2358..2359 "("
-                        LAMBDA_EXPR@2359..2381
-                          PARAM_LIST@2359..2367
-                            L_PAREN@2359..2360 "("
-                            PARAM@2360..2366
-                              IDENT_PAT@2360..2366
-                                NAME@2360..2366
-                                  IDENT@2360..2366 "number"
-                            R_PAREN@2366..2367 ")"
-                          WHITESPACE@2367..2368 " "
-                          FAT_ARROW@2368..2370 "=>"
-                          WHITESPACE@2370..2371 " "
-                          TEMPLATE_LITERAL@2371..2381
-                            TEMPLATE_START@2371..2372 "`"
-                            TEMPLATE_HOLE@2372..2380
-                              HOLE_START@2372..2373 "{"
-                              NAME_REF@2373..2379
-                                IDENT@2373..2379 "number"
-                              HOLE_END@2379..2380 "}"
-                            TEMPLATE_END@2380..2381 "`"
-                        R_PAREN@2381..2382 ")"
-                    DOT@2382..2383 "."
-                    NAME_REF@2383..2387
-                      IDENT@2383..2387 "join"
-                  ARG_LIST@2387..2392
-                    L_PAREN@2387..2388 "("
-                    LITERAL@2388..2391
-                      STRING@2388..2391 "'/'"
-                    R_PAREN@2391..2392 ")"
-                R_PAREN@2392..2393 ")"
-          SEMICOLON@2393..2394 ";"
-        WHITESPACE@2394..2395 "\n"
-        R_CURLY@2395..2396 "}"
-    SEMICOLON@2396..2397 ";"
-  WHITESPACE@2397..2399 "\n\n"
-  BINDING_DECL@2399..3198
-    EXPORT_KW@2399..2405 "export"
-    WHITESPACE@2405..2406 " "
-    CONSTANT_KW@2406..2414 "constant"
-    WHITESPACE@2414..2415 " "
-    IDENT_PAT@2415..2419
-      NAME@2415..2419
-        IDENT@2415..2419 "main"
-    WHITESPACE@2419..2420 " "
-    EQ@2420..2421 "="
-    WHITESPACE@2421..2422 " "
-    LAMBDA_EXPR@2422..3197
-      PARAM_LIST@2422..2424
-        L_PAREN@2422..2423 "("
-        R_PAREN@2423..2424 ")"
-      RET_TYPE@2424..2577
-        COLON@2424..2425 ":"
-        WHITESPACE@2425..2426 " "
-        RECORD_TYPE@2426..2577
-          L_CURLY@2426..2427 "{"
-          WHITESPACE@2427..2432 "\n    "
-          RECORD_TYPE_FIELD@2432..2449
-            NAME@2432..2441
-              IDENT@2432..2441 "described"
-            TYPE_ANNOTATION@2441..2449
-              COLON@2441..2442 ":"
-              WHITESPACE@2442..2443 " "
-              PATH_TYPE@2443..2449
-                NAME_REF@2443..2449
-                  IDENT@2443..2449 "string"
-          COMMA@2449..2450 ","
-          WHITESPACE@2450..2455 "\n    "
-          RECORD_TYPE_FIELD@2455..2471
-            NAME@2455..2463
-              IDENT@2455..2463 "passedOn"
-            TYPE_ANNOTATION@2463..2471
-              COLON@2463..2464 ":"
-              WHITESPACE@2464..2465 " "
-              PATH_TYPE@2465..2471
-                NAME_REF@2465..2471
-                  IDENT@2465..2471 "string"
-          COMMA@2471..2472 ","
-          WHITESPACE@2472..2477 "\n    "
-          RECORD_TYPE_FIELD@2477..2492
-            NAME@2477..2484
-              IDENT@2477..2484 "handled"
-            TYPE_ANNOTATION@2484..2492
-              COLON@2484..2485 ":"
-              WHITESPACE@2485..2486 " "
-              PATH_TYPE@2486..2492
-                NAME_REF@2486..2492
-                  IDENT@2486..2492 "string"
-          COMMA@2492..2493 ","
-          WHITESPACE@2493..2498 "\n    "
-          RECORD_TYPE_FIELD@2498..2512
-            NAME@2498..2504
-              IDENT@2498..2504 "caught"
-            TYPE_ANNOTATION@2504..2512
-              COLON@2504..2505 ":"
-              WHITESPACE@2505..2506 " "
-              PATH_TYPE@2506..2512
-                NAME_REF@2506..2512
-                  IDENT@2506..2512 "string"
-          COMMA@2512..2513 ","
-          WHITESPACE@2513..2518 "\n    "
-          RECORD_TYPE_FIELD@2518..2534
-            NAME@2518..2526
-              IDENT@2518..2526 "fallback"
-            TYPE_ANNOTATION@2526..2534
-              COLON@2526..2527 ":"
-              WHITESPACE@2527..2528 " "
-              PATH_TYPE@2528..2534
-                NAME_REF@2528..2534
-                  IDENT@2528..2534 "string"
-          COMMA@2534..2535 ","
-          WHITESPACE@2535..2540 "\n    "
-          RECORD_TYPE_FIELD@2540..2553
-            NAME@2540..2545
-              IDENT@2540..2545 "tried"
-            TYPE_ANNOTATION@2545..2553
-              COLON@2545..2546 ":"
-              WHITESPACE@2546..2547 " "
-              PATH_TYPE@2547..2553
-                NAME_REF@2547..2553
-                  IDENT@2547..2553 "string"
-          COMMA@2553..2554 ","
-          WHITESPACE@2554..2559 "\n    "
-          RECORD_TYPE_FIELD@2559..2574
-            NAME@2559..2566
-              IDENT@2559..2566 "stopped"
-            TYPE_ANNOTATION@2566..2574
-              COLON@2566..2567 ":"
-              WHITESPACE@2567..2568 " "
-              PATH_TYPE@2568..2574
-                NAME_REF@2568..2574
-                  IDENT@2568..2574 "string"
-          COMMA@2574..2575 ","
-          WHITESPACE@2575..2576 "\n"
-          R_CURLY@2576..2577 "}"
-      WHITESPACE@2577..2578 " "
-      FAT_ARROW@2578..2580 "=>"
-      WHITESPACE@2580..2581 " "
-      BLOCK_EXPR@2581..3197
-        L_CURLY@2581..2582 "{"
-        WHITESPACE@2582..2587 "\n    "
-        BINDING_DECL@2587..2613
-          MUTABLE_KW@2587..2594 "mutable"
-          WHITESPACE@2594..2595 " "
-          IDENT_PAT@2595..2603
-            NAME@2595..2603
-              IDENT@2595..2603 "passedOn"
-          WHITESPACE@2603..2604 " "
-          EQ@2604..2605 "="
-          WHITESPACE@2605..2606 " "
-          LITERAL@2606..2612
-            STRING@2606..2612 "'none'"
-          SEMICOLON@2612..2613 ";"
-        WHITESPACE@2613..2618 "\n    "
-        IF_STMT@2618..2693
-          IF_KW@2618..2620 "if"
-          WHITESPACE@2620..2621 " "
-          CONDITION@2621..2649
-            L_PAREN@2621..2622 "("
-            IS_EXPR@2622..2648
-              CALL_EXPR@2622..2629
-                NAME_REF@2622..2626
-                  IDENT@2622..2626 "load"
-                ARG_LIST@2626..2629
-                  L_PAREN@2626..2627 "("
-                  LITERAL@2627..2628
-                    INT_NUMBER@2627..2628 "9"
-                  R_PAREN@2628..2629 ")"
-              WHITESPACE@2629..2630 " "
-              IS_KW@2630..2632 "is"
-              WHITESPACE@2632..2633 " "
-              BINDING_PAT@2633..2648
-                NAME@2633..2638
-                  IDENT@2633..2638 "error"
-                COLON@2638..2639 ":"
-                WHITESPACE@2639..2640 " "
-                PATH_TYPE@2640..2648
-                  NAME_REF@2640..2648
-                    IDENT@2640..2648 "NotFound"
-            R_PAREN@2648..2649 ")"
-          WHITESPACE@2649..2650 " "
-          BLOCK_EXPR@2650..2693
-            L_CURLY@2650..2651 "{"
-            WHITESPACE@2651..2660 "\n        "
-            ASSIGN_STMT@2660..2687
-              NAME_REF@2660..2668
-                IDENT@2660..2668 "passedOn"
-              WHITESPACE@2668..2669 " "
-              EQ@2669..2670 "="
-              WHITESPACE@2670..2671 " "
-              CALL_EXPR@2671..2686
-                FIELD_EXPR@2671..2684
-                  NAME_REF@2671..2676
-                    IDENT@2671..2676 "error"
-                  DOT@2676..2677 "."
-                  NAME_REF@2677..2684
-                    IDENT@2677..2684 "message"
-                ARG_LIST@2684..2686
-                  L_PAREN@2684..2685 "("
-                  R_PAREN@2685..2686 ")"
-              SEMICOLON@2686..2687 ";"
-            WHITESPACE@2687..2692 "\n    "
-            R_CURLY@2692..2693 "}"
-        WHITESPACE@2693..2698 "\n    "
-        BINDING_DECL@2698..2723
-          MUTABLE_KW@2698..2705 "mutable"
-          WHITESPACE@2705..2706 " "
-          IDENT_PAT@2706..2713
-            NAME@2706..2713
-              IDENT@2706..2713 "handled"
-          WHITESPACE@2713..2714 " "
-          EQ@2714..2715 "="
-          WHITESPACE@2715..2716 " "
-          LITERAL@2716..2722
-            STRING@2716..2722 "'none'"
-          SEMICOLON@2722..2723 ";"
-        WHITESPACE@2723..2728 "\n    "
-        IF_STMT@2728..2797
-          IF_KW@2728..2730 "if"
-          WHITESPACE@2730..2731 " "
-          CONDITION@2731..2756
-            L_PAREN@2731..2732 "("
-            IS_EXPR@2732..2755
-              CALL_EXPR@2732..2740
-                NAME_REF@2732..2737
-                  IDENT@2732..2737 "fetch"
-                ARG_LIST@2737..2740
-                  L_PAREN@2737..2738 "("
-                  LITERAL@2738..2739
-                    INT_NUMBER@2738..2739 "9"
-                  R_PAREN@2739..2740 ")"
-              WHITESPACE@2740..2741 " "
-              IS_KW@2741..2743 "is"
-              WHITESPACE@2743..2744 " "
-              PATH_TYPE@2744..2755
-                NAME_REF@2744..2755
-                  IDENT@2744..2755 "Unavailable"
-            R_PAREN@2755..2756 ")"
-          WHITESPACE@2756..2757 " "
-          BLOCK_EXPR@2757..2797
-            L_CURLY@2757..2758 "{"
-            WHITESPACE@2758..2767 "\n        "
-            ASSIGN_STMT@2767..2791
-              NAME_REF@2767..2774
-                IDENT@2767..2774 "handled"
-              WHITESPACE@2774..2775 " "
-              EQ@2775..2776 "="
-              WHITESPACE@2776..2777 " "
-              LITERAL@2777..2790
-                STRING@2777..2790 "'unavailable'"
-              SEMICOLON@2790..2791 ";"
-            WHITESPACE@2791..2796 "\n    "
-            R_CURLY@2796..2797 "}"
-        WHITESPACE@2797..2802 "\n    "
-        BINDING_DECL@2802..2827
-          MUTABLE_KW@2802..2809 "mutable"
-          WHITESPACE@2809..2810 " "
-          IDENT_PAT@2810..2817
-            NAME@2810..2817
-              IDENT@2810..2817 "stopped"
-          WHITESPACE@2817..2818 " "
-          EQ@2818..2819 "="
-          WHITESPACE@2819..2820 " "
-          LITERAL@2820..2826
-            STRING@2820..2826 "'none'"
-          SEMICOLON@2826..2827 ";"
-        WHITESPACE@2827..2832 "\n    "
-        IF_STMT@2832..2917
-          IF_KW@2832..2834 "if"
-          WHITESPACE@2834..2835 " "
-          CONDITION@2835..2872
-            L_PAREN@2835..2836 "("
-            IS_EXPR@2836..2871
-              CALL_EXPR@2836..2854
-                NAME_REF@2836..2842
-                  IDENT@2836..2842 "halves"
-                ARG_LIST@2842..2854
-                  L_PAREN@2842..2843 "("
-                  ARRAY_EXPR@2843..2853
-                    L_BRACK@2843..2844 "["
-                    LITERAL@2844..2847
-                      STRING@2844..2847 "'2'"
-                    COMMA@2847..2848 ","
-                    WHITESPACE@2848..2849 " "
-                    LITERAL@2849..2852
-                      STRING@2849..2852 "'x'"
-                    R_BRACK@2852..2853 "]"
-                  R_PAREN@2853..2854 ")"
-              WHITESPACE@2854..2855 " "
-              IS_KW@2855..2857 "is"
-              WHITESPACE@2857..2858 " "
-              PATH_TYPE@2858..2871
-                NAME_REF@2858..2871
-                  IDENT@2858..2871 "InvalidNumber"
-            R_PAREN@2871..2872 ")"
-          WHITESPACE@2872..2873 " "
-          BLOCK_EXPR@2873..2917
-            L_CURLY@2873..2874 "{"
-            WHITESPACE@2874..2883 "\n        "
-            ASSIGN_STMT@2883..2911
-              NAME_REF@2883..2890
-                IDENT@2883..2890 "stopped"
-              WHITESPACE@2890..2891 " "
-              EQ@2891..2892 "="
-              WHITESPACE@2892..2893 " "
-              LITERAL@2893..2910
-                STRING@2893..2910 "'not a number: x'"
-              SEMICOLON@2910..2911 ";"
-            WHITESPACE@2911..2916 "\n    "
-            R_CURLY@2916..2917 "}"
-        WHITESPACE@2917..2922 "\n    "
-        EXPR_STMT@2922..3195
-          RETURN_EXPR@2922..3194
-            RETURN_KW@2922..2928 "return"
-            WHITESPACE@2928..2929 " "
-            OBJECT_EXPR@2929..3194
-              L_CURLY@2929..2930 "{"
-              WHITESPACE@2930..2939 "\n        "
-              OBJECT_FIELD@2939..2967
-                NAME_REF@2939..2948
-                  IDENT@2939..2948 "described"
-                COLON@2948..2949 ":"
-                WHITESPACE@2949..2950 " "
-                CALL_EXPR@2950..2967
-                  NAME_REF@2950..2958
-                    IDENT@2950..2958 "describe"
-                  ARG_LIST@2958..2967
-                    L_PAREN@2958..2959 "("
-                    CALL_EXPR@2959..2966
-                      NAME_REF@2959..2963
-                        IDENT@2959..2963 "load"
-                      ARG_LIST@2963..2966
-                        L_PAREN@2963..2964 "("
-                        LITERAL@2964..2965
-                          INT_NUMBER@2964..2965 "9"
-                        R_PAREN@2965..2966 ")"
-                    R_PAREN@2966..2967 ")"
-              COMMA@2967..2968 ","
-              WHITESPACE@2968..2977 "\n        "
-              OBJECT_FIELD@2977..2995
-                NAME_REF@2977..2985
-                  IDENT@2977..2985 "passedOn"
-                COLON@2985..2986 ":"
-                WHITESPACE@2986..2987 " "
-                NAME_REF@2987..2995
-                  IDENT@2987..2995 "passedOn"
-              COMMA@2995..2996 ","
-              WHITESPACE@2996..3005 "\n        "
-              OBJECT_FIELD@3005..3021
-                NAME_REF@3005..3012
-                  IDENT@3005..3012 "handled"
-                COLON@3012..3013 ":"
-                WHITESPACE@3013..3014 " "
-                NAME_REF@3014..3021
-                  IDENT@3014..3021 "handled"
-              COMMA@3021..3022 ","
-              WHITESPACE@3022..3031 "\n        "
-              OBJECT_FIELD@3031..3051
-                NAME_REF@3031..3037
-                  IDENT@3031..3037 "caught"
-                COLON@3037..3038 ":"
-                WHITESPACE@3038..3039 " "
-                CALL_EXPR@3039..3051
-                  NAME_REF@3039..3048
-                    IDENT@3039..3048 "recovered"
-                  ARG_LIST@3048..3051
-                    L_PAREN@3048..3049 "("
-                    LITERAL@3049..3050
-                      INT_NUMBER@3049..3050 "9"
-                    R_PAREN@3050..3051 ")"
-              COMMA@3051..3052 ","
-              WHITESPACE@3052..3061 "\n        "
-              OBJECT_FIELD@3061..3103
-                NAME_REF@3061..3069
-                  IDENT@3061..3069 "fallback"
-                COLON@3069..3070 ":"
-                WHITESPACE@3070..3071 " "
-                TEMPLATE_LITERAL@3071..3103
-                  TEMPLATE_START@3071..3072 "`"
-                  TEMPLATE_HOLE@3072..3086
-                    HOLE_START@3072..3073 "{"
-                    CALL_EXPR@3073..3085
-                      NAME_REF@3073..3079
-                        IDENT@3073..3079 "nameOr"
-                      ARG_LIST@3079..3085
-                        L_PAREN@3079..3080 "("
-                        LITERAL@3080..3084
-                          NULL_KW@3080..3084 "null"
-                        R_PAREN@3084..3085 ")"
-                    HOLE_END@3085..3086 "}"
-                  TEMPLATE_FRAGMENT@3086..3087
-                    TEMPLATE_TEXT@3086..3087 "/"
-                  TEMPLATE_HOLE@3087..3102
-                    HOLE_START@3087..3088 "{"
-                    CALL_EXPR@3088..3101
-                      NAME_REF@3088..3094
-                        IDENT@3088..3094 "nameOr"
-                      ARG_LIST@3094..3101
-                        L_PAREN@3094..3095 "("
-                        LITERAL@3095..3100
-                          STRING@3095..3100 "'Ada'"
-                        R_PAREN@3100..3101 ")"
-                    HOLE_END@3101..3102 "}"
-                  TEMPLATE_END@3102..3103 "`"
-              COMMA@3103..3104 ","
-              WHITESPACE@3104..3113 "\n        "
-              OBJECT_FIELD@3113..3161
-                NAME_REF@3113..3118
-                  IDENT@3113..3118 "tried"
-                COLON@3118..3119 ":"
-                WHITESPACE@3119..3120 " "
-                BIN_EXPR@3120..3161
-                  CALL_EXPR@3120..3138
-                    NAME_REF@3120..3126
-                      IDENT@3120..3126 "halves"
-                    ARG_LIST@3126..3138
-                      L_PAREN@3126..3127 "("
-                      ARRAY_EXPR@3127..3137
-                        L_BRACK@3127..3128 "["
-                        LITERAL@3128..3131
-                          STRING@3128..3131 "'2'"
-                        COMMA@3131..3132 ","
-                        WHITESPACE@3132..3133 " "
-                        LITERAL@3133..3136
-                          STRING@3133..3136 "'4'"
-                        R_BRACK@3136..3137 "]"
-                      R_PAREN@3137..3138 ")"
-                  WHITESPACE@3138..3139 " "
-                  QUESTION2@3139..3141 "??"
-                  WHITESPACE@3141..3142 " "
-                  CALL_EXPR@3142..3161
-                    NAME_REF@3142..3147
-                      IDENT@3142..3147 "panic"
-                    ARG_LIST@3147..3161
-                      L_PAREN@3147..3148 "("
-                      LITERAL@3148..3160
-                        STRING@3148..3160 "'both parse'"
-                      R_PAREN@3160..3161 ")"
-              COMMA@3161..3162 ","
-              WHITESPACE@3162..3171 "\n        "
-              OBJECT_FIELD@3171..3187
-                NAME_REF@3171..3178
-                  IDENT@3171..3178 "stopped"
-                COLON@3178..3179 ":"
-                WHITESPACE@3179..3180 " "
-                NAME_REF@3180..3187
-                  IDENT@3180..3187 "stopped"
-              COMMA@3187..3188 ","
-              WHITESPACE@3188..3193 "\n    "
-              R_CURLY@3193..3194 "}"
-          SEMICOLON@3194..3195 ";"
-        WHITESPACE@3195..3196 "\n"
-        R_CURLY@3196..3197 "}"
-    SEMICOLON@3197..3198 ";"
-  WHITESPACE@3198..3199 "\n"
+SOURCE_FILE
+  COMMENT "// feature: `fail`, `try`, `??` and `.catch` on a `Result`, and an error union across two error types"
+  WHITESPACE "\n"
+  COMMENT "// describes: \"Errors\""
+  WHITESPACE "\n"
+  COMMENT "// expect: { caught: 'recovered: no user 9', described: 'no user 9', fallback: 'anonymous/Ada', handled: 'unavailable', passedOn: 'no user 9', stopped: 'not a number: x', tried: '2/4' }"
+  WHITESPACE "\n\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "errors"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "InvalidNumber"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  TYPE_DECL
+    TYPE_KW "type"
+    WHITESPACE " "
+    NAME
+      IDENT "NotFound"
+    WHITESPACE " "
+    EXTENDS_CLAUSE
+      EXTENDS_KW "extends"
+      WHITESPACE " "
+      PATH_TYPE
+        NAME_REF
+          IDENT "Error"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    RECORD_TYPE
+      L_CURLY "{"
+      WHITESPACE " "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "id"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          PATH_TYPE
+            NAME_REF
+              IDENT "integer"
+      WHITESPACE " "
+      R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "message"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "self"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "NotFound"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      TEMPLATE_LITERAL
+        TEMPLATE_START "`"
+        TEMPLATE_FRAGMENT
+          TEMPLATE_TEXT "no user "
+        TEMPLATE_HOLE
+          HOLE_START "{"
+          FIELD_EXPR
+            NAME_REF
+              IDENT "self"
+            DOT "."
+            NAME_REF
+              IDENT "id"
+          HOLE_END "}"
+        TEMPLATE_END "`"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  TYPE_DECL
+    TYPE_KW "type"
+    WHITESPACE " "
+    NAME
+      IDENT "Unavailable"
+    WHITESPACE " "
+    EXTENDS_CLAUSE
+      EXTENDS_KW "extends"
+      WHITESPACE " "
+      PATH_TYPE
+        NAME_REF
+          IDENT "Error"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    RECORD_TYPE
+      L_CURLY "{"
+      WHITESPACE " "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "service"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          PATH_TYPE
+            NAME_REF
+              IDENT "string"
+      WHITESPACE " "
+      R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "message"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "self"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Unavailable"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      TEMPLATE_LITERAL
+        TEMPLATE_START "`"
+        TEMPLATE_FRAGMENT
+          TEMPLATE_TEXT "the "
+        TEMPLATE_HOLE
+          HOLE_START "{"
+          FIELD_EXPR
+            NAME_REF
+              IDENT "self"
+            DOT "."
+            NAME_REF
+              IDENT "service"
+          HOLE_END "}"
+        TEMPLATE_FRAGMENT
+          TEMPLATE_TEXT " service is away"
+        TEMPLATE_END "`"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// `fail e` is short for `return failure(e)`, and `skate fmt` writes the"
+    WHITESPACE "\n"
+    COMMENT "// short form."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "find"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "id"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "integer"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "Result"
+          GENERIC_ARG_LIST
+            LT "<"
+            PATH_TYPE
+              NAME_REF
+                IDENT "string"
+            COMMA ","
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "NotFound"
+            GT ">"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          FAIL_EXPR
+            FAIL_KW "fail"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "NotFound"
+              ARG_LIST
+                L_PAREN "("
+                OBJECT_EXPR
+                  L_CURLY "{"
+                  WHITESPACE " "
+                  OBJECT_FIELD
+                    NAME_REF
+                      IDENT "id"
+                    COLON ":"
+                    WHITESPACE " "
+                    NAME_REF
+                      IDENT "id"
+                  WHITESPACE " "
+                  R_CURLY "}"
+                R_PAREN ")"
+          WHITESPACE " "
+          POSTFIX_IF
+            IF_KW "if"
+            WHITESPACE " "
+            CONDITION
+              L_PAREN "("
+              BIN_EXPR
+                NAME_REF
+                  IDENT "id"
+                WHITESPACE " "
+                GT ">"
+                WHITESPACE " "
+                LITERAL
+                  INT_NUMBER "1"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "ok"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'Ada'"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// `try` passes a failure on to the caller, so its errors have to fit"
+    WHITESPACE "\n"
+    COMMENT "// the caller's error union."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "load"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "id"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "integer"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "Result"
+          GENERIC_ARG_LIST
+            LT "<"
+            PATH_TYPE
+              NAME_REF
+                IDENT "string"
+            COMMA ","
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "NotFound"
+            GT ">"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "name"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          PREFIX_EXPR
+            TRY_KW "try"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "find"
+              ARG_LIST
+                L_PAREN "("
+                NAME_REF
+                  IDENT "id"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "ok"
+              ARG_LIST
+                L_PAREN "("
+                TEMPLATE_LITERAL
+                  TEMPLATE_START "`"
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    NAME_REF
+                      IDENT "name"
+                    HOLE_END "}"
+                  TEMPLATE_END "`"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// A union of two concrete error types, where `??` replaces one failure"
+    WHITESPACE "\n"
+    COMMENT "// with another."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "fetch"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "id"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "integer"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "Result"
+          GENERIC_ARG_LIST
+            LT "<"
+            PATH_TYPE
+              NAME_REF
+                IDENT "string"
+            COMMA ","
+            WHITESPACE " "
+            UNION_TYPE
+              PATH_TYPE
+                NAME_REF
+                  IDENT "NotFound"
+              WHITESPACE " "
+              PIPE "|"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "Unavailable"
+            GT ">"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "name"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          BIN_EXPR
+            CALL_EXPR
+              NAME_REF
+                IDENT "load"
+              ARG_LIST
+                L_PAREN "("
+                NAME_REF
+                  IDENT "id"
+                R_PAREN ")"
+            WHITESPACE " "
+            QUESTION2 "??"
+            WHITESPACE " "
+            FAIL_EXPR
+              FAIL_KW "fail"
+              WHITESPACE " "
+              CALL_EXPR
+                NAME_REF
+                  IDENT "Unavailable"
+                ARG_LIST
+                  L_PAREN "("
+                  OBJECT_EXPR
+                    L_CURLY "{"
+                    WHITESPACE " "
+                    OBJECT_FIELD
+                      NAME_REF
+                        IDENT "service"
+                      COLON ":"
+                      WHITESPACE " "
+                      LITERAL
+                        STRING "'user'"
+                    WHITESPACE " "
+                    R_CURLY "}"
+                  R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "ok"
+              ARG_LIST
+                L_PAREN "("
+                NAME_REF
+                  IDENT "name"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// `.catch` returns `ok(…)` to recover, and the result has no failure"
+    WHITESPACE "\n"
+    COMMENT "// left: `Result<T, never>` is just `T`."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "recovered"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        WHITESPACE "\n    "
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "id"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "integer"
+        COMMA ","
+        WHITESPACE "\n"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      CALL_EXPR
+        FIELD_EXPR
+          CALL_EXPR
+            NAME_REF
+              IDENT "load"
+            ARG_LIST
+              L_PAREN "("
+              NAME_REF
+                IDENT "id"
+              R_PAREN ")"
+          DOT "."
+          NAME_REF
+            IDENT "catch"
+        ARG_LIST
+          L_PAREN "("
+          LAMBDA_EXPR
+            PARAM_LIST
+              L_PAREN "("
+              PARAM
+                IDENT_PAT
+                  NAME
+                    IDENT "error"
+              R_PAREN ")"
+            WHITESPACE " "
+            FAT_ARROW "=>"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "ok"
+              ARG_LIST
+                L_PAREN "("
+                TEMPLATE_LITERAL
+                  TEMPLATE_START "`"
+                  TEMPLATE_FRAGMENT
+                    TEMPLATE_TEXT "recovered: "
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    CALL_EXPR
+                      FIELD_EXPR
+                        NAME_REF
+                          IDENT "error"
+                        DOT "."
+                        NAME_REF
+                          IDENT "message"
+                      ARG_LIST
+                        L_PAREN "("
+                        R_PAREN ")"
+                    HOLE_END "}"
+                  TEMPLATE_END "`"
+                R_PAREN ")"
+          R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// An arm may also widen the failure to `Error`, the requirement every"
+    WHITESPACE "\n"
+    COMMENT "// error type implements, rather than name the concrete type: what it"
+    WHITESPACE "\n"
+    COMMENT "// binds is still the failure, not the value."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "describe"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "result"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Result"
+              GENERIC_ARG_LIST
+                LT "<"
+                PATH_TYPE
+                  NAME_REF
+                    IDENT "string"
+                COMMA ","
+                WHITESPACE " "
+                PATH_TYPE
+                  NAME_REF
+                    IDENT "NotFound"
+                GT ">"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      MATCH_EXPR
+        MATCH_KW "match"
+        WHITESPACE " "
+        L_PAREN "("
+        NAME_REF
+          IDENT "result"
+        R_PAREN ")"
+        WHITESPACE " "
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        MATCH_ARM
+          BINDING_PAT
+            NAME
+              IDENT "error"
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Error"
+          WHITESPACE " "
+          FAT_ARROW "=>"
+          WHITESPACE " "
+          CALL_EXPR
+            FIELD_EXPR
+              NAME_REF
+                IDENT "error"
+              DOT "."
+              NAME_REF
+                IDENT "message"
+            ARG_LIST
+              L_PAREN "("
+              R_PAREN ")"
+        COMMA ","
+        WHITESPACE "\n    "
+        MATCH_ARM
+          ELSE_PAT
+            ELSE_KW "else"
+          WHITESPACE " "
+          FAT_ARROW "=>"
+          WHITESPACE " "
+          LITERAL
+            STRING "'found'"
+        COMMA ","
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// `??` on a value that may be `null` takes the right side as a value;"
+    WHITESPACE "\n"
+    COMMENT "// on a `Result` only control flow is allowed, which is why the one"
+    WHITESPACE "\n"
+    COMMENT "// above is `?? fail`."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "nameOr"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "name"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            UNION_TYPE
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+              WHITESPACE " "
+              PIPE "|"
+              WHITESPACE " "
+              LITERAL_TYPE
+                LITERAL
+                  NULL_KW "null"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BIN_EXPR
+        NAME_REF
+          IDENT "name"
+        WHITESPACE " "
+        QUESTION2 "??"
+        WHITESPACE " "
+        LITERAL
+          STRING "'anonymous'"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// `tryMap` stops at the first failure and gives it to the caller."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "halves"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "texts"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            ARRAY_TYPE
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+              L_BRACK "["
+              R_BRACK "]"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "Result"
+          GENERIC_ARG_LIST
+            LT "<"
+            PATH_TYPE
+              NAME_REF
+                IDENT "string"
+            COMMA ","
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "InvalidNumber"
+            GT ">"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "numbers"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          PREFIX_EXPR
+            TRY_KW "try"
+            WHITESPACE " "
+            CALL_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "texts"
+                DOT "."
+                NAME_REF
+                  IDENT "tryMap"
+              ARG_LIST
+                L_PAREN "("
+                LAMBDA_EXPR
+                  PARAM_LIST
+                    L_PAREN "("
+                    PARAM
+                      IDENT_PAT
+                        NAME
+                          IDENT "text"
+                    R_PAREN ")"
+                  WHITESPACE " "
+                  FAT_ARROW "=>"
+                  WHITESPACE " "
+                  CALL_EXPR
+                    FIELD_EXPR
+                      NAME_REF
+                        IDENT "text"
+                      DOT "."
+                      NAME_REF
+                        IDENT "toInteger"
+                    ARG_LIST
+                      L_PAREN "("
+                      R_PAREN ")"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "ok"
+              ARG_LIST
+                L_PAREN "("
+                CALL_EXPR
+                  FIELD_EXPR
+                    CALL_EXPR
+                      FIELD_EXPR
+                        NAME_REF
+                          IDENT "numbers"
+                        DOT "."
+                        NAME_REF
+                          IDENT "map"
+                      ARG_LIST
+                        L_PAREN "("
+                        LAMBDA_EXPR
+                          PARAM_LIST
+                            L_PAREN "("
+                            PARAM
+                              IDENT_PAT
+                                NAME
+                                  IDENT "number"
+                            R_PAREN ")"
+                          WHITESPACE " "
+                          FAT_ARROW "=>"
+                          WHITESPACE " "
+                          TEMPLATE_LITERAL
+                            TEMPLATE_START "`"
+                            TEMPLATE_HOLE
+                              HOLE_START "{"
+                              NAME_REF
+                                IDENT "number"
+                              HOLE_END "}"
+                            TEMPLATE_END "`"
+                        R_PAREN ")"
+                    DOT "."
+                    NAME_REF
+                      IDENT "join"
+                  ARG_LIST
+                    L_PAREN "("
+                    LITERAL
+                      STRING "'/'"
+                    R_PAREN ")"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "main"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        RECORD_TYPE
+          L_CURLY "{"
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "described"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "passedOn"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "handled"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "caught"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "fallback"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "tried"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "stopped"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n"
+          R_CURLY "}"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          MUTABLE_KW "mutable"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "passedOn"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          LITERAL
+            STRING "'none'"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        IF_STMT
+          IF_KW "if"
+          WHITESPACE " "
+          CONDITION
+            L_PAREN "("
+            IS_EXPR
+              CALL_EXPR
+                NAME_REF
+                  IDENT "load"
+                ARG_LIST
+                  L_PAREN "("
+                  LITERAL
+                    INT_NUMBER "9"
+                  R_PAREN ")"
+              WHITESPACE " "
+              IS_KW "is"
+              WHITESPACE " "
+              BINDING_PAT
+                NAME
+                  IDENT "error"
+                COLON ":"
+                WHITESPACE " "
+                PATH_TYPE
+                  NAME_REF
+                    IDENT "NotFound"
+            R_PAREN ")"
+          WHITESPACE " "
+          BLOCK_EXPR
+            L_CURLY "{"
+            WHITESPACE "\n        "
+            ASSIGN_STMT
+              NAME_REF
+                IDENT "passedOn"
+              WHITESPACE " "
+              EQ "="
+              WHITESPACE " "
+              CALL_EXPR
+                FIELD_EXPR
+                  NAME_REF
+                    IDENT "error"
+                  DOT "."
+                  NAME_REF
+                    IDENT "message"
+                ARG_LIST
+                  L_PAREN "("
+                  R_PAREN ")"
+              SEMICOLON ";"
+            WHITESPACE "\n    "
+            R_CURLY "}"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          MUTABLE_KW "mutable"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "handled"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          LITERAL
+            STRING "'none'"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        IF_STMT
+          IF_KW "if"
+          WHITESPACE " "
+          CONDITION
+            L_PAREN "("
+            IS_EXPR
+              CALL_EXPR
+                NAME_REF
+                  IDENT "fetch"
+                ARG_LIST
+                  L_PAREN "("
+                  LITERAL
+                    INT_NUMBER "9"
+                  R_PAREN ")"
+              WHITESPACE " "
+              IS_KW "is"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "Unavailable"
+            R_PAREN ")"
+          WHITESPACE " "
+          BLOCK_EXPR
+            L_CURLY "{"
+            WHITESPACE "\n        "
+            ASSIGN_STMT
+              NAME_REF
+                IDENT "handled"
+              WHITESPACE " "
+              EQ "="
+              WHITESPACE " "
+              LITERAL
+                STRING "'unavailable'"
+              SEMICOLON ";"
+            WHITESPACE "\n    "
+            R_CURLY "}"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          MUTABLE_KW "mutable"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "stopped"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          LITERAL
+            STRING "'none'"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        IF_STMT
+          IF_KW "if"
+          WHITESPACE " "
+          CONDITION
+            L_PAREN "("
+            IS_EXPR
+              CALL_EXPR
+                NAME_REF
+                  IDENT "halves"
+                ARG_LIST
+                  L_PAREN "("
+                  ARRAY_EXPR
+                    L_BRACK "["
+                    LITERAL
+                      STRING "'2'"
+                    COMMA ","
+                    WHITESPACE " "
+                    LITERAL
+                      STRING "'x'"
+                    R_BRACK "]"
+                  R_PAREN ")"
+              WHITESPACE " "
+              IS_KW "is"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "InvalidNumber"
+            R_PAREN ")"
+          WHITESPACE " "
+          BLOCK_EXPR
+            L_CURLY "{"
+            WHITESPACE "\n        "
+            ASSIGN_STMT
+              NAME_REF
+                IDENT "stopped"
+              WHITESPACE " "
+              EQ "="
+              WHITESPACE " "
+              LITERAL
+                STRING "'not a number: x'"
+              SEMICOLON ";"
+            WHITESPACE "\n    "
+            R_CURLY "}"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            OBJECT_EXPR
+              L_CURLY "{"
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "described"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "describe"
+                  ARG_LIST
+                    L_PAREN "("
+                    CALL_EXPR
+                      NAME_REF
+                        IDENT "load"
+                      ARG_LIST
+                        L_PAREN "("
+                        LITERAL
+                          INT_NUMBER "9"
+                        R_PAREN ")"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "passedOn"
+                COLON ":"
+                WHITESPACE " "
+                NAME_REF
+                  IDENT "passedOn"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "handled"
+                COLON ":"
+                WHITESPACE " "
+                NAME_REF
+                  IDENT "handled"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "caught"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "recovered"
+                  ARG_LIST
+                    L_PAREN "("
+                    LITERAL
+                      INT_NUMBER "9"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "fallback"
+                COLON ":"
+                WHITESPACE " "
+                TEMPLATE_LITERAL
+                  TEMPLATE_START "`"
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    CALL_EXPR
+                      NAME_REF
+                        IDENT "nameOr"
+                      ARG_LIST
+                        L_PAREN "("
+                        LITERAL
+                          NULL_KW "null"
+                        R_PAREN ")"
+                    HOLE_END "}"
+                  TEMPLATE_FRAGMENT
+                    TEMPLATE_TEXT "/"
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    CALL_EXPR
+                      NAME_REF
+                        IDENT "nameOr"
+                      ARG_LIST
+                        L_PAREN "("
+                        LITERAL
+                          STRING "'Ada'"
+                        R_PAREN ")"
+                    HOLE_END "}"
+                  TEMPLATE_END "`"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "tried"
+                COLON ":"
+                WHITESPACE " "
+                BIN_EXPR
+                  CALL_EXPR
+                    NAME_REF
+                      IDENT "halves"
+                    ARG_LIST
+                      L_PAREN "("
+                      ARRAY_EXPR
+                        L_BRACK "["
+                        LITERAL
+                          STRING "'2'"
+                        COMMA ","
+                        WHITESPACE " "
+                        LITERAL
+                          STRING "'4'"
+                        R_BRACK "]"
+                      R_PAREN ")"
+                  WHITESPACE " "
+                  QUESTION2 "??"
+                  WHITESPACE " "
+                  CALL_EXPR
+                    NAME_REF
+                      IDENT "panic"
+                    ARG_LIST
+                      L_PAREN "("
+                      LITERAL
+                        STRING "'both parse'"
+                      R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "stopped"
+                COLON ":"
+                WHITESPACE " "
+                NAME_REF
+                  IDENT "stopped"
+              COMMA ","
+              WHITESPACE "\n    "
+              R_CURLY "}"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n"

@@ -223,7 +223,7 @@ pub fn tree(case: &Case) -> String {
             parsed.errors()
         );
     }
-    parsed.debug_tree()
+    parsed.debug_tree_without_ranges()
 }
 
 /// Stage 2: the program, checked.

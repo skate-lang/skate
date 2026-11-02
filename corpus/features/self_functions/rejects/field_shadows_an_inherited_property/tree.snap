@@ -2,202 +2,202 @@
 source: crates/skate-conformance/tests/features.rs
 description: "a field can't take the name of a `property` its type inherits, where no spelling tells the two apart"
 ---
-SOURCE_FILE@0..722
-  COMMENT@0..112 "// feature: a field can't take the name of a `property` its type inherits, where no spelling tells the two apart"
-  WHITESPACE@112..113 "\n"
-  COMMENT@113..149 "// describes: \"Records\", \"Functions\""
-  WHITESPACE@149..150 "\n"
-  COMMENT@150..172 "// expect: error E0215"
-  WHITESPACE@172..174 "\n\n"
-  TYPE_DECL@174..517
-    COMMENT@174..244 "// A `property` is read without `()`, so a field of the same name on a"
-    WHITESPACE@244..245 "\n"
-    COMMENT@245..315 "// subtype is not merely ambiguous in meaning -- it is written exactly"
-    WHITESPACE@315..316 "\n"
-    COMMENT@316..387 "// the same way. `shape.area` would be the computation on a `Shape` and"
-    WHITESPACE@387..388 "\n"
-    COMMENT@388..457 "// the stored number on a `Square`, with nothing in either use to say"
-    WHITESPACE@457..458 "\n"
-    COMMENT@458..467 "// which."
-    WHITESPACE@467..468 "\n"
-    TYPE_KW@468..472 "type"
-    WHITESPACE@472..473 " "
-    NAME@473..478
-      IDENT@473..478 "Shape"
-    WHITESPACE@478..479 " "
-    EQ@479..480 "="
-    WHITESPACE@480..481 " "
-    RECORD_TYPE@481..516
-      L_CURLY@481..482 "{"
-      WHITESPACE@482..483 " "
-      RECORD_TYPE_FIELD@483..497
-        NAME@483..488
-          IDENT@483..488 "sides"
-        TYPE_ANNOTATION@488..497
-          COLON@488..489 ":"
-          WHITESPACE@489..490 " "
-          PATH_TYPE@490..497
-            NAME_REF@490..497
-              IDENT@490..497 "integer"
-      COMMA@497..498 ","
-      WHITESPACE@498..499 " "
-      RECORD_TYPE_FIELD@499..514
-        NAME@499..505
-          IDENT@499..505 "length"
-        TYPE_ANNOTATION@505..514
-          COLON@505..506 ":"
-          WHITESPACE@506..507 " "
-          PATH_TYPE@507..514
-            NAME_REF@507..514
-              IDENT@507..514 "integer"
-      WHITESPACE@514..515 " "
-      R_CURLY@515..516 "}"
-    SEMICOLON@516..517 ";"
-  WHITESPACE@517..519 "\n\n"
-  BINDING_DECL@519..586
-    IDENT@519..527 "property"
-    WHITESPACE@527..528 " "
-    IDENT_PAT@528..532
-      NAME@528..532
-        IDENT@528..532 "area"
-    WHITESPACE@532..533 " "
-    EQ@533..534 "="
-    WHITESPACE@534..535 " "
-    LAMBDA_EXPR@535..585
-      PARAM_LIST@535..548
-        L_PAREN@535..536 "("
-        PARAM@536..547
-          IDENT_PAT@536..540
-            NAME@536..540
-              IDENT@536..540 "self"
-          TYPE_ANNOTATION@540..547
-            COLON@540..541 ":"
-            WHITESPACE@541..542 " "
-            PATH_TYPE@542..547
-              NAME_REF@542..547
-                IDENT@542..547 "Shape"
-        R_PAREN@547..548 ")"
-      RET_TYPE@548..557
-        COLON@548..549 ":"
-        WHITESPACE@549..550 " "
-        PATH_TYPE@550..557
-          NAME_REF@550..557
-            IDENT@550..557 "integer"
-      WHITESPACE@557..558 " "
-      FAT_ARROW@558..560 "=>"
-      WHITESPACE@560..561 " "
-      BIN_EXPR@561..585
-        FIELD_EXPR@561..571
-          NAME_REF@561..565
-            IDENT@561..565 "self"
-          DOT@565..566 "."
-          NAME_REF@566..571
-            IDENT@566..571 "sides"
-        WHITESPACE@571..572 " "
-        STAR@572..573 "*"
-        WHITESPACE@573..574 " "
-        FIELD_EXPR@574..585
-          NAME_REF@574..578
-            IDENT@574..578 "self"
-          DOT@578..579 "."
-          NAME_REF@579..585
-            IDENT@579..585 "length"
-    SEMICOLON@585..586 ";"
-  WHITESPACE@586..588 "\n\n"
-  TYPE_DECL@588..634
-    TYPE_KW@588..592 "type"
-    WHITESPACE@592..593 " "
-    NAME@593..599
-      IDENT@593..599 "Square"
-    WHITESPACE@599..600 " "
-    EXTENDS_CLAUSE@600..613
-      EXTENDS_KW@600..607 "extends"
-      WHITESPACE@607..608 " "
-      PATH_TYPE@608..613
-        NAME_REF@608..613
-          IDENT@608..613 "Shape"
-    WHITESPACE@613..614 " "
-    EQ@614..615 "="
-    WHITESPACE@615..616 " "
-    RECORD_TYPE@616..633
-      L_CURLY@616..617 "{"
-      WHITESPACE@617..618 " "
-      RECORD_TYPE_FIELD@618..631
-        NAME@618..622
-          IDENT@618..622 "area"
-        TYPE_ANNOTATION@622..631
-          COLON@622..623 ":"
-          WHITESPACE@623..624 " "
-          PATH_TYPE@624..631
-            NAME_REF@624..631
-              IDENT@624..631 "integer"
-      WHITESPACE@631..632 " "
-      R_CURLY@632..633 "}"
-    SEMICOLON@633..634 ";"
-  WHITESPACE@634..636 "\n\n"
-  BINDING_DECL@636..721
-    EXPORT_KW@636..642 "export"
-    WHITESPACE@642..643 " "
-    CONSTANT_KW@643..651 "constant"
-    WHITESPACE@651..652 " "
-    IDENT_PAT@652..656
-      NAME@652..656
-        IDENT@652..656 "main"
-    WHITESPACE@656..657 " "
-    EQ@657..658 "="
-    WHITESPACE@658..659 " "
-    LAMBDA_EXPR@659..720
-      PARAM_LIST@659..661
-        L_PAREN@659..660 "("
-        R_PAREN@660..661 ")"
-      RET_TYPE@661..670
-        COLON@661..662 ":"
-        WHITESPACE@662..663 " "
-        PATH_TYPE@663..670
-          NAME_REF@663..670
-            IDENT@663..670 "integer"
-      WHITESPACE@670..671 " "
-      FAT_ARROW@671..673 "=>"
-      WHITESPACE@673..674 " "
-      FIELD_EXPR@674..720
-        CALL_EXPR@674..715
-          NAME_REF@674..680
-            IDENT@674..680 "Square"
-          ARG_LIST@680..715
-            L_PAREN@680..681 "("
-            OBJECT_EXPR@681..714
-              L_CURLY@681..682 "{"
-              WHITESPACE@682..683 " "
-              OBJECT_FIELD@683..691
-                NAME_REF@683..688
-                  IDENT@683..688 "sides"
-                COLON@688..689 ":"
-                WHITESPACE@689..690 " "
-                LITERAL@690..691
-                  INT_NUMBER@690..691 "4"
-              COMMA@691..692 ","
-              WHITESPACE@692..693 " "
-              OBJECT_FIELD@693..702
-                NAME_REF@693..699
-                  IDENT@693..699 "length"
-                COLON@699..700 ":"
-                WHITESPACE@700..701 " "
-                LITERAL@701..702
-                  INT_NUMBER@701..702 "2"
-              COMMA@702..703 ","
-              WHITESPACE@703..704 " "
-              OBJECT_FIELD@704..712
-                NAME_REF@704..708
-                  IDENT@704..708 "area"
-                COLON@708..709 ":"
-                WHITESPACE@709..710 " "
-                LITERAL@710..712
-                  INT_NUMBER@710..712 "16"
-              WHITESPACE@712..713 " "
-              R_CURLY@713..714 "}"
-            R_PAREN@714..715 ")"
-        DOT@715..716 "."
-        NAME_REF@716..720
-          IDENT@716..720 "area"
-    SEMICOLON@720..721 ";"
-  WHITESPACE@721..722 "\n"
+SOURCE_FILE
+  COMMENT "// feature: a field can't take the name of a `property` its type inherits, where no spelling tells the two apart"
+  WHITESPACE "\n"
+  COMMENT "// describes: \"Records\", \"Functions\""
+  WHITESPACE "\n"
+  COMMENT "// expect: error E0215"
+  WHITESPACE "\n\n"
+  TYPE_DECL
+    COMMENT "// A `property` is read without `()`, so a field of the same name on a"
+    WHITESPACE "\n"
+    COMMENT "// subtype is not merely ambiguous in meaning -- it is written exactly"
+    WHITESPACE "\n"
+    COMMENT "// the same way. `shape.area` would be the computation on a `Shape` and"
+    WHITESPACE "\n"
+    COMMENT "// the stored number on a `Square`, with nothing in either use to say"
+    WHITESPACE "\n"
+    COMMENT "// which."
+    WHITESPACE "\n"
+    TYPE_KW "type"
+    WHITESPACE " "
+    NAME
+      IDENT "Shape"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    RECORD_TYPE
+      L_CURLY "{"
+      WHITESPACE " "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "sides"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          PATH_TYPE
+            NAME_REF
+              IDENT "integer"
+      COMMA ","
+      WHITESPACE " "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "length"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          PATH_TYPE
+            NAME_REF
+              IDENT "integer"
+      WHITESPACE " "
+      R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    IDENT "property"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "area"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "self"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Shape"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "integer"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BIN_EXPR
+        FIELD_EXPR
+          NAME_REF
+            IDENT "self"
+          DOT "."
+          NAME_REF
+            IDENT "sides"
+        WHITESPACE " "
+        STAR "*"
+        WHITESPACE " "
+        FIELD_EXPR
+          NAME_REF
+            IDENT "self"
+          DOT "."
+          NAME_REF
+            IDENT "length"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  TYPE_DECL
+    TYPE_KW "type"
+    WHITESPACE " "
+    NAME
+      IDENT "Square"
+    WHITESPACE " "
+    EXTENDS_CLAUSE
+      EXTENDS_KW "extends"
+      WHITESPACE " "
+      PATH_TYPE
+        NAME_REF
+          IDENT "Shape"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    RECORD_TYPE
+      L_CURLY "{"
+      WHITESPACE " "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "area"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          PATH_TYPE
+            NAME_REF
+              IDENT "integer"
+      WHITESPACE " "
+      R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "main"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "integer"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      FIELD_EXPR
+        CALL_EXPR
+          NAME_REF
+            IDENT "Square"
+          ARG_LIST
+            L_PAREN "("
+            OBJECT_EXPR
+              L_CURLY "{"
+              WHITESPACE " "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "sides"
+                COLON ":"
+                WHITESPACE " "
+                LITERAL
+                  INT_NUMBER "4"
+              COMMA ","
+              WHITESPACE " "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "length"
+                COLON ":"
+                WHITESPACE " "
+                LITERAL
+                  INT_NUMBER "2"
+              COMMA ","
+              WHITESPACE " "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "area"
+                COLON ":"
+                WHITESPACE " "
+                LITERAL
+                  INT_NUMBER "16"
+              WHITESPACE " "
+              R_CURLY "}"
+            R_PAREN ")"
+        DOT "."
+        NAME_REF
+          IDENT "area"
+    SEMICOLON ";"
+  WHITESPACE "\n"

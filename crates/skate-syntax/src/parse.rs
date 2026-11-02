@@ -72,6 +72,27 @@ impl Parse {
     /// An indented dump of the tree, one node or token per line, for tests
     /// and debugging: `KIND@start..end` and token text.
     pub fn debug_tree(&self) -> String {
+        self.dump(true)
+    }
+
+    /// The same dump **without the byte ranges**, which is what a
+    /// snapshot of a tree wants.
+    ///
+    /// A range makes every line below an edit differ: 23 changed lines
+    /// of source once moved 3,476 lines of one tree snapshot, and
+    /// 75-91% of the snapshot churn in a week of feature commits was
+    /// this and nothing else -- which makes "read every snapshot you
+    /// accept" impossible to actually do. Nothing is lost: that the
+    /// tree reproduces its source exactly is asserted inside `parse`
+    /// in debug builds and by the parser's garbage test, and span
+    /// *positions* are pinned where they are the thing under test --
+    /// in a diagnostic's labels, and in the parser corpus's error
+    /// half, which keeps using `debug_tree`.
+    pub fn debug_tree_without_ranges(&self) -> String {
+        self.dump(false)
+    }
+
+    fn dump(&self, ranges: bool) -> String {
         let mut out = String::new();
         let mut depth = 0;
         for event in self.syntax_node().preorder_with_tokens() {
@@ -81,17 +102,22 @@ impl Parse {
                     let range = element.text_range();
                     match element {
                         rowan::NodeOrToken::Node(node) => {
-                            writeln!(out, "{indent}{:?}@{range:?}", node.kind()).unwrap();
+                            let at = if ranges {
+                                format!("@{range:?}")
+                            } else {
+                                String::new()
+                            };
+                            writeln!(out, "{indent}{:?}{at}", node.kind()).unwrap();
                             depth += 1;
                         }
                         rowan::NodeOrToken::Token(token) => {
-                            writeln!(
-                                out,
-                                "{indent}{:?}@{range:?} {:?}",
-                                token.kind(),
-                                token.text()
-                            )
-                            .unwrap();
+                            let at = if ranges {
+                                format!("@{range:?}")
+                            } else {
+                                String::new()
+                            };
+                            writeln!(out, "{indent}{:?}{at} {:?}", token.kind(), token.text())
+                                .unwrap();
                         }
                     }
                 }

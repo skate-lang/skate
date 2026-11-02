@@ -2,266 +2,266 @@
 source: crates/skate-conformance/tests/features.rs
 description: an opaque type can be encoded and not decoded
 ---
-SOURCE_FILE@0..848
-  COMMENT@0..57 "// feature: an opaque type can be encoded and not decoded"
-  WHITESPACE@57..58 "\n"
-  COMMENT@58..79 "// describes: \"Types\""
-  WHITESPACE@79..80 "\n"
-  COMMENT@80..102 "// expect: error E0416"
-  WHITESPACE@102..104 "\n\n"
-  IMPORT_DECL@104..130
-    IMPORT_KW@104..110 "import"
-    WHITESPACE@110..111 " "
-    IMPORT_PATH@111..122
-      NAME@111..117
-        HOOK_NAME@111..117 "@skate"
-      DOT@117..118 "."
-      NAME@118..122
-        IDENT@118..122 "json"
-    WHITESPACE@122..123 " "
-    IMPORT_LIST@123..129
-      L_BRACK@123..124 "["
-      IMPORT_ITEM@124..128
-        NAME_REF@124..128
-          IDENT@124..128 "Json"
-      R_BRACK@128..129 "]"
-    SEMICOLON@129..130 ";"
-  WHITESPACE@130..131 "\n"
-  IMPORT_DECL@131..161
-    IMPORT_KW@131..137 "import"
-    WHITESPACE@137..138 " "
-    IMPORT_PATH@138..151
-      NAME@138..144
-        HOOK_NAME@138..144 "@skate"
-      DOT@144..145 "."
-      NAME@145..151
-        IDENT@145..151 "typing"
-    WHITESPACE@151..152 " "
-    IMPORT_LIST@152..160
-      L_BRACK@152..153 "["
-      IMPORT_ITEM@153..159
-        NAME_REF@153..159
-          IDENT@153..159 "opaque"
-      R_BRACK@159..160 "]"
-    SEMICOLON@160..161 ";"
-  WHITESPACE@161..163 "\n\n"
-  TYPE_DECL@163..199
-    EXPORT_KW@163..169 "export"
-    WHITESPACE@169..170 " "
-    TYPE_KW@170..174 "type"
-    WHITESPACE@174..175 " "
-    NAME@175..184
-      IDENT@175..184 "Timestamp"
-    WHITESPACE@184..185 " "
-    EQ@185..186 "="
-    WHITESPACE@186..187 " "
-    APPLIED_TYPE@187..198
-      NAME_REF@187..193
-        IDENT@187..193 "opaque"
-      TYPE_ARG_LIST@193..198
-        L_PAREN@193..194 "("
-        PATH_TYPE@194..197
-          NAME_REF@194..197
-            IDENT@194..197 "s64"
-        R_PAREN@197..198 ")"
-    SEMICOLON@198..199 ";"
-  WHITESPACE@199..201 "\n\n"
-  BINDING_DECL@201..291
-    EXPORT_KW@201..207 "export"
-    WHITESPACE@207..208 " "
-    CONSTANT_KW@208..216 "constant"
-    WHITESPACE@216..217 " "
-    ASSOC_PAT@217..242
-      NAME_REF@217..226
-        IDENT@217..226 "Timestamp"
-      DOT@226..227 "."
-      NAME@227..242
-        IDENT@227..242 "fromEpochMillis"
-    WHITESPACE@242..243 " "
-    EQ@243..244 "="
-    WHITESPACE@244..245 " "
-    LAMBDA_EXPR@245..290
-      PARAM_LIST@245..258
-        L_PAREN@245..246 "("
-        PARAM@246..257
-          IDENT_PAT@246..252
-            NAME@246..252
-              IDENT@246..252 "millis"
-          TYPE_ANNOTATION@252..257
-            COLON@252..253 ":"
-            WHITESPACE@253..254 " "
-            PATH_TYPE@254..257
-              NAME_REF@254..257
-                IDENT@254..257 "s64"
-        R_PAREN@257..258 ")"
-      RET_TYPE@258..269
-        COLON@258..259 ":"
-        WHITESPACE@259..260 " "
-        PATH_TYPE@260..269
-          NAME_REF@260..269
-            IDENT@260..269 "Timestamp"
-      WHITESPACE@269..270 " "
-      FAT_ARROW@270..272 "=>"
-      WHITESPACE@272..273 " "
-      CALL_EXPR@273..290
-        NAME_REF@273..282
-          IDENT@273..282 "Timestamp"
-        ARG_LIST@282..290
-          L_PAREN@282..283 "("
-          NAME_REF@283..289
-            IDENT@283..289 "millis"
-          R_PAREN@289..290 ")"
-    SEMICOLON@290..291 ";"
-  WHITESPACE@291..293 "\n\n"
-  TYPE_DECL@293..344
-    TYPE_KW@293..297 "type"
-    WHITESPACE@297..298 " "
-    NAME@298..303
-      IDENT@298..303 "Order"
-    WHITESPACE@303..304 " "
-    EQ@304..305 "="
-    WHITESPACE@305..306 " "
-    RECORD_TYPE@306..343
-      L_CURLY@306..307 "{"
-      WHITESPACE@307..308 " "
-      RECORD_TYPE_FIELD@308..319
-        NAME@308..310
-          IDENT@308..310 "id"
-        TYPE_ANNOTATION@310..319
-          COLON@310..311 ":"
-          WHITESPACE@311..312 " "
-          PATH_TYPE@312..319
-            NAME_REF@312..319
-              IDENT@312..319 "integer"
-      COMMA@319..320 ","
-      WHITESPACE@320..321 " "
-      RECORD_TYPE_FIELD@321..341
-        NAME@321..330
-          IDENT@321..330 "createdAt"
-        TYPE_ANNOTATION@330..341
-          COLON@330..331 ":"
-          WHITESPACE@331..332 " "
-          PATH_TYPE@332..341
-            NAME_REF@332..341
-              IDENT@332..341 "Timestamp"
-      WHITESPACE@341..342 " "
-      R_CURLY@342..343 "}"
-    SEMICOLON@343..344 ";"
-  WHITESPACE@344..346 "\n\n"
-  BINDING_DECL@346..797
-    COMMENT@346..416 "// Writing one out only reads it, so `Json.encode(order)` is fine (the"
-    WHITESPACE@416..417 "\n"
-    COMMENT@417..487 "// feature case does it). Reading one back *builds* a `Timestamp`, and"
-    WHITESPACE@487..488 "\n"
-    COMMENT@488..556 "// only this file can do that -- so decoding would hand back a value"
-    WHITESPACE@556..557 "\n"
-    COMMENT@557..623 "// that never went through `fromEpochMillis`. Clean check, invalid"
-    WHITESPACE@623..624 "\n"
-    COMMENT@624..677 "// value: the one outcome the checker must not allow."
-    WHITESPACE@677..678 "\n"
-    CONSTANT_KW@678..686 "constant"
-    WHITESPACE@686..687 " "
-    IDENT_PAT@687..691
-      NAME@687..691
-        IDENT@687..691 "read"
-    WHITESPACE@691..692 " "
-    EQ@692..693 "="
-    WHITESPACE@693..694 " "
-    LAMBDA_EXPR@694..796
-      PARAM_LIST@694..708
-        L_PAREN@694..695 "("
-        PARAM@695..707
-          IDENT_PAT@695..699
-            NAME@695..699
-              IDENT@695..699 "text"
-          TYPE_ANNOTATION@699..707
-            COLON@699..700 ":"
-            WHITESPACE@700..701 " "
-            PATH_TYPE@701..707
-              NAME_REF@701..707
-                IDENT@701..707 "string"
-        R_PAREN@707..708 ")"
-      RET_TYPE@708..716
-        COLON@708..709 ":"
-        WHITESPACE@709..710 " "
-        PATH_TYPE@710..716
-          NAME_REF@710..716
-            IDENT@710..716 "string"
-      WHITESPACE@716..717 " "
-      FAT_ARROW@717..719 "=>"
-      WHITESPACE@719..720 " "
-      BLOCK_EXPR@720..796
-        L_CURLY@720..721 "{"
-        WHITESPACE@721..726 "\n    "
-        BINDING_DECL@726..768
-          CONSTANT_KW@726..734 "constant"
-          WHITESPACE@734..735 " "
-          IDENT_PAT@735..740
-            NAME@735..740
-              IDENT@735..740 "order"
-          WHITESPACE@740..741 " "
-          EQ@741..742 "="
-          WHITESPACE@742..743 " "
-          CALL_EXPR@743..767
-            FIELD_EXPR@743..754
-              NAME_REF@743..747
-                IDENT@743..747 "Json"
-              DOT@747..748 "."
-              NAME_REF@748..754
-                IDENT@748..754 "decode"
-            ARG_LIST@754..767
-              L_PAREN@754..755 "("
-              NAME_REF@755..760
-                IDENT@755..760 "Order"
-              COMMA@760..761 ","
-              WHITESPACE@761..762 " "
-              NAME_REF@762..766
-                IDENT@762..766 "text"
-              R_PAREN@766..767 ")"
-          SEMICOLON@767..768 ";"
-        WHITESPACE@768..773 "\n    "
-        EXPR_STMT@773..794
-          RETURN_EXPR@773..793
-            RETURN_KW@773..779 "return"
-            WHITESPACE@779..780 " "
-            LITERAL@780..793
-              STRING@780..793 "'unreachable'"
-          SEMICOLON@793..794 ";"
-        WHITESPACE@794..795 "\n"
-        R_CURLY@795..796 "}"
-    SEMICOLON@796..797 ";"
-  WHITESPACE@797..799 "\n\n"
-  BINDING_DECL@799..847
-    EXPORT_KW@799..805 "export"
-    WHITESPACE@805..806 " "
-    CONSTANT_KW@806..814 "constant"
-    WHITESPACE@814..815 " "
-    IDENT_PAT@815..819
-      NAME@815..819
-        IDENT@815..819 "main"
-    WHITESPACE@819..820 " "
-    EQ@820..821 "="
-    WHITESPACE@821..822 " "
-    LAMBDA_EXPR@822..846
-      PARAM_LIST@822..824
-        L_PAREN@822..823 "("
-        R_PAREN@823..824 ")"
-      RET_TYPE@824..832
-        COLON@824..825 ":"
-        WHITESPACE@825..826 " "
-        PATH_TYPE@826..832
-          NAME_REF@826..832
-            IDENT@826..832 "string"
-      WHITESPACE@832..833 " "
-      FAT_ARROW@833..835 "=>"
-      WHITESPACE@835..836 " "
-      CALL_EXPR@836..846
-        NAME_REF@836..840
-          IDENT@836..840 "read"
-        ARG_LIST@840..846
-          L_PAREN@840..841 "("
-          LITERAL@841..845
-            STRING@841..845 "'{}'"
-          R_PAREN@845..846 ")"
-    SEMICOLON@846..847 ";"
-  WHITESPACE@847..848 "\n"
+SOURCE_FILE
+  COMMENT "// feature: an opaque type can be encoded and not decoded"
+  WHITESPACE "\n"
+  COMMENT "// describes: \"Types\""
+  WHITESPACE "\n"
+  COMMENT "// expect: error E0416"
+  WHITESPACE "\n\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "json"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "Json"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "typing"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "opaque"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  TYPE_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    TYPE_KW "type"
+    WHITESPACE " "
+    NAME
+      IDENT "Timestamp"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    APPLIED_TYPE
+      NAME_REF
+        IDENT "opaque"
+      TYPE_ARG_LIST
+        L_PAREN "("
+        PATH_TYPE
+          NAME_REF
+            IDENT "s64"
+        R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    ASSOC_PAT
+      NAME_REF
+        IDENT "Timestamp"
+      DOT "."
+      NAME
+        IDENT "fromEpochMillis"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "millis"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "s64"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "Timestamp"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      CALL_EXPR
+        NAME_REF
+          IDENT "Timestamp"
+        ARG_LIST
+          L_PAREN "("
+          NAME_REF
+            IDENT "millis"
+          R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  TYPE_DECL
+    TYPE_KW "type"
+    WHITESPACE " "
+    NAME
+      IDENT "Order"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    RECORD_TYPE
+      L_CURLY "{"
+      WHITESPACE " "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "id"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          PATH_TYPE
+            NAME_REF
+              IDENT "integer"
+      COMMA ","
+      WHITESPACE " "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "createdAt"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          PATH_TYPE
+            NAME_REF
+              IDENT "Timestamp"
+      WHITESPACE " "
+      R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// Writing one out only reads it, so `Json.encode(order)` is fine (the"
+    WHITESPACE "\n"
+    COMMENT "// feature case does it). Reading one back *builds* a `Timestamp`, and"
+    WHITESPACE "\n"
+    COMMENT "// only this file can do that -- so decoding would hand back a value"
+    WHITESPACE "\n"
+    COMMENT "// that never went through `fromEpochMillis`. Clean check, invalid"
+    WHITESPACE "\n"
+    COMMENT "// value: the one outcome the checker must not allow."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "read"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "text"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "string"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "order"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            FIELD_EXPR
+              NAME_REF
+                IDENT "Json"
+              DOT "."
+              NAME_REF
+                IDENT "decode"
+            ARG_LIST
+              L_PAREN "("
+              NAME_REF
+                IDENT "Order"
+              COMMA ","
+              WHITESPACE " "
+              NAME_REF
+                IDENT "text"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            LITERAL
+              STRING "'unreachable'"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "main"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      CALL_EXPR
+        NAME_REF
+          IDENT "read"
+        ARG_LIST
+          L_PAREN "("
+          LITERAL
+            STRING "'{}'"
+          R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n"

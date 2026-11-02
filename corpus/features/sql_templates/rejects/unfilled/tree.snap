@@ -2,163 +2,163 @@
 source: crates/skate-conformance/tests/features.rs
 description: "a query with placeholders still open can't be shown, because they are the query's to fill"
 ---
-SOURCE_FILE@0..708
-  COMMENT@0..101 "// feature: a query with placeholders still open can't be shown, because they are the query's to fill"
-  WHITESPACE@101..102 "\n"
-  COMMENT@102..150 "// describes: \"Templates and embedded languages\""
-  WHITESPACE@150..151 "\n"
-  COMMENT@151..173 "// expect: error E0600"
-  WHITESPACE@173..175 "\n\n"
-  IMPORT_DECL@175..204
-    IMPORT_KW@175..181 "import"
-    WHITESPACE@181..182 " "
-    IMPORT_PATH@182..192
-      NAME@182..188
-        HOOK_NAME@182..188 "@skate"
-      DOT@188..189 "."
-      NAME@189..192
-        IDENT@189..192 "sql"
-    WHITESPACE@192..193 " "
-    IMPORT_LIST@193..203
-      L_BRACK@193..194 "["
-      IMPORT_ITEM@194..197
-        NAME_REF@194..197
-          IDENT@194..197 "Sql"
-      COMMA@197..198 ","
-      WHITESPACE@198..199 " "
-      IMPORT_ITEM@199..202
-        NAME_REF@199..202
-          IDENT@199..202 "sql"
-      R_BRACK@202..203 "]"
-    SEMICOLON@203..204 ";"
-  WHITESPACE@204..206 "\n\n"
-  BINDING_DECL@206..604
-    COMMENT@206..278 "// A query shows the SQL it will run, so one that can't run yet can't be"
-    WHITESPACE@278..279 "\n"
-    COMMENT@279..349 "// shown. Its placeholders are not the enclosing template's: they name"
-    WHITESPACE@349..350 "\n"
-    COMMENT@350..419 "// values the query will bind, so `render` on the query is what fills"
-    WHITESPACE@419..420 "\n"
-    COMMENT@420..491 "// them -- and the query, not the text around it, decides what each one"
-    WHITESPACE@491..492 "\n"
-    COMMENT@492..505 "// has to be."
-    WHITESPACE@505..506 "\n"
-    CONSTANT_KW@506..514 "constant"
-    WHITESPACE@514..515 " "
-    IDENT_PAT@515..521
-      NAME@515..521
-        IDENT@515..521 "recent"
-    WHITESPACE@521..522 " "
-    EQ@522..523 "="
-    WHITESPACE@523..524 " "
-    LAMBDA_EXPR@524..603
-      PARAM_LIST@524..526
-        L_PAREN@524..525 "("
-        R_PAREN@525..526 ")"
-      RET_TYPE@526..550
-        COLON@526..527 ":"
-        WHITESPACE@527..528 " "
-        PATH_TYPE@528..550
-          NAME_REF@528..531
-            IDENT@528..531 "Sql"
-          GENERIC_ARG_LIST@531..550
-            LT@531..532 "<"
-            RECORD_TYPE@532..549
-              L_CURLY@532..533 "{"
-              WHITESPACE@533..534 " "
-              RECORD_TYPE_FIELD@534..547
-                NAME@534..539
-                  IDENT@534..539 "since"
-                TYPE_ANNOTATION@539..547
-                  COLON@539..540 ":"
-                  WHITESPACE@540..541 " "
-                  PATH_TYPE@541..547
-                    NAME_REF@541..547
-                      IDENT@541..547 "string"
-              WHITESPACE@547..548 " "
-              R_CURLY@548..549 "}"
-            GT@549..550 ">"
-      WHITESPACE@550..551 " "
-      FAT_ARROW@551..553 "=>"
-      WHITESPACE@553..554 " "
-      TEMPLATE_LITERAL@554..603
-        NAME_REF@554..557
-          IDENT@554..557 "sql"
-        TEMPLATE_START@557..558 "`"
-        TEMPLATE_FRAGMENT@558..594
-          TEMPLATE_TEXT@558..594 "SELECT * FROM users WHERE created > "
-        TEMPLATE_PLACEHOLDER@594..602
-          PLACEHOLDER@594..602 "{$since}"
-        TEMPLATE_END@602..603 "`"
-    SEMICOLON@603..604 ";"
-  WHITESPACE@604..606 "\n\n"
-  BINDING_DECL@606..659
-    CONSTANT_KW@606..614 "constant"
-    WHITESPACE@614..615 " "
-    IDENT_PAT@615..621
-      NAME@615..621
-        IDENT@615..621 "logged"
-    WHITESPACE@621..622 " "
-    EQ@622..623 "="
-    WHITESPACE@623..624 " "
-    LAMBDA_EXPR@624..658
-      PARAM_LIST@624..626
-        L_PAREN@624..625 "("
-        R_PAREN@625..626 ")"
-      RET_TYPE@626..634
-        COLON@626..627 ":"
-        WHITESPACE@627..628 " "
-        PATH_TYPE@628..634
-          NAME_REF@628..634
-            IDENT@628..634 "string"
-      WHITESPACE@634..635 " "
-      FAT_ARROW@635..637 "=>"
-      WHITESPACE@637..638 " "
-      TEMPLATE_LITERAL@638..658
-        TEMPLATE_START@638..639 "`"
-        TEMPLATE_FRAGMENT@639..647
-          TEMPLATE_TEXT@639..647 "running "
-        TEMPLATE_HOLE@647..657
-          HOLE_START@647..648 "{"
-          CALL_EXPR@648..656
-            NAME_REF@648..654
-              IDENT@648..654 "recent"
-            ARG_LIST@654..656
-              L_PAREN@654..655 "("
-              R_PAREN@655..656 ")"
-          HOLE_END@656..657 "}"
-        TEMPLATE_END@657..658 "`"
-    SEMICOLON@658..659 ";"
-  WHITESPACE@659..661 "\n\n"
-  BINDING_DECL@661..707
-    EXPORT_KW@661..667 "export"
-    WHITESPACE@667..668 " "
-    CONSTANT_KW@668..676 "constant"
-    WHITESPACE@676..677 " "
-    IDENT_PAT@677..681
-      NAME@677..681
-        IDENT@677..681 "main"
-    WHITESPACE@681..682 " "
-    EQ@682..683 "="
-    WHITESPACE@683..684 " "
-    LAMBDA_EXPR@684..706
-      PARAM_LIST@684..686
-        L_PAREN@684..685 "("
-        R_PAREN@685..686 ")"
-      RET_TYPE@686..694
-        COLON@686..687 ":"
-        WHITESPACE@687..688 " "
-        PATH_TYPE@688..694
-          NAME_REF@688..694
-            IDENT@688..694 "string"
-      WHITESPACE@694..695 " "
-      FAT_ARROW@695..697 "=>"
-      WHITESPACE@697..698 " "
-      CALL_EXPR@698..706
-        NAME_REF@698..704
-          IDENT@698..704 "logged"
-        ARG_LIST@704..706
-          L_PAREN@704..705 "("
-          R_PAREN@705..706 ")"
-    SEMICOLON@706..707 ";"
-  WHITESPACE@707..708 "\n"
+SOURCE_FILE
+  COMMENT "// feature: a query with placeholders still open can't be shown, because they are the query's to fill"
+  WHITESPACE "\n"
+  COMMENT "// describes: \"Templates and embedded languages\""
+  WHITESPACE "\n"
+  COMMENT "// expect: error E0600"
+  WHITESPACE "\n\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "sql"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "Sql"
+      COMMA ","
+      WHITESPACE " "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "sql"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// A query shows the SQL it will run, so one that can't run yet can't be"
+    WHITESPACE "\n"
+    COMMENT "// shown. Its placeholders are not the enclosing template's: they name"
+    WHITESPACE "\n"
+    COMMENT "// values the query will bind, so `render` on the query is what fills"
+    WHITESPACE "\n"
+    COMMENT "// them -- and the query, not the text around it, decides what each one"
+    WHITESPACE "\n"
+    COMMENT "// has to be."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "recent"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "Sql"
+          GENERIC_ARG_LIST
+            LT "<"
+            RECORD_TYPE
+              L_CURLY "{"
+              WHITESPACE " "
+              RECORD_TYPE_FIELD
+                NAME
+                  IDENT "since"
+                TYPE_ANNOTATION
+                  COLON ":"
+                  WHITESPACE " "
+                  PATH_TYPE
+                    NAME_REF
+                      IDENT "string"
+              WHITESPACE " "
+              R_CURLY "}"
+            GT ">"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      TEMPLATE_LITERAL
+        NAME_REF
+          IDENT "sql"
+        TEMPLATE_START "`"
+        TEMPLATE_FRAGMENT
+          TEMPLATE_TEXT "SELECT * FROM users WHERE created > "
+        TEMPLATE_PLACEHOLDER
+          PLACEHOLDER "{$since}"
+        TEMPLATE_END "`"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "logged"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      TEMPLATE_LITERAL
+        TEMPLATE_START "`"
+        TEMPLATE_FRAGMENT
+          TEMPLATE_TEXT "running "
+        TEMPLATE_HOLE
+          HOLE_START "{"
+          CALL_EXPR
+            NAME_REF
+              IDENT "recent"
+            ARG_LIST
+              L_PAREN "("
+              R_PAREN ")"
+          HOLE_END "}"
+        TEMPLATE_END "`"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "main"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      CALL_EXPR
+        NAME_REF
+          IDENT "logged"
+        ARG_LIST
+          L_PAREN "("
+          R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n"

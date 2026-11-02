@@ -2,631 +2,631 @@
 source: crates/skate-conformance/tests/features.rs
 description: "a type passed as an ordinary argument, for a variable that appears only in the return type"
 ---
-SOURCE_FILE@0..1724
-  COMMENT@0..102 "// feature: a type passed as an ordinary argument, for a variable that appears only in the return type"
-  WHITESPACE@102..103 "\n"
-  COMMENT@103..127 "// describes: \"Generics\""
-  WHITESPACE@127..128 "\n"
-  COMMENT@128..210 "// expect: { constrained: 0, decoded: 'Ada', nothing: 'none', pushed: 1, rows: 0 }"
-  WHITESPACE@210..212 "\n\n"
-  IMPORT_DECL@212..251
-    IMPORT_KW@212..218 "import"
-    WHITESPACE@218..219 " "
-    IMPORT_PATH@219..230
-      NAME@219..225
-        HOOK_NAME@219..225 "@skate"
-      DOT@225..226 "."
-      NAME@226..230
-        IDENT@226..230 "json"
-    WHITESPACE@230..231 " "
-    IMPORT_LIST@231..250
-      L_BRACK@231..232 "["
-      IMPORT_ITEM@232..243
-        NAME_REF@232..243
-          IDENT@232..243 "InvalidJson"
-      COMMA@243..244 ","
-      WHITESPACE@244..245 " "
-      IMPORT_ITEM@245..249
-        NAME_REF@245..249
-          IDENT@245..249 "Json"
-      R_BRACK@249..250 "]"
-    SEMICOLON@250..251 ";"
-  WHITESPACE@251..252 "\n"
-  IMPORT_DECL@252..287
-    IMPORT_KW@252..258 "import"
-    WHITESPACE@258..259 " "
-    IMPORT_PATH@259..272
-      NAME@259..265
-        HOOK_NAME@259..265 "@skate"
-      DOT@265..266 "."
-      NAME@266..272
-        IDENT@266..272 "errors"
-    WHITESPACE@272..273 " "
-    IMPORT_LIST@273..286
-      L_BRACK@273..274 "["
-      IMPORT_ITEM@274..285
-        NAME_REF@274..285
-          IDENT@274..285 "DecodeError"
-      R_BRACK@285..286 "]"
-    SEMICOLON@286..287 ";"
-  WHITESPACE@287..289 "\n\n"
-  TYPE_DECL@289..331
-    TYPE_KW@289..293 "type"
-    WHITESPACE@293..294 " "
-    NAME@294..298
-      IDENT@294..298 "User"
-    WHITESPACE@298..299 " "
-    EQ@299..300 "="
-    WHITESPACE@300..301 " "
-    RECORD_TYPE@301..330
-      L_CURLY@301..302 "{"
-      WHITESPACE@302..303 " "
-      RECORD_TYPE_FIELD@303..315
-        NAME@303..307
-          IDENT@303..307 "name"
-        TYPE_ANNOTATION@307..315
-          COLON@307..308 ":"
-          WHITESPACE@308..309 " "
-          PATH_TYPE@309..315
-            NAME_REF@309..315
-              IDENT@309..315 "string"
-      COMMA@315..316 ","
-      WHITESPACE@316..317 " "
-      RECORD_TYPE_FIELD@317..328
-        NAME@317..319
-          IDENT@317..319 "id"
-        TYPE_ANNOTATION@319..328
-          COLON@319..320 ":"
-          WHITESPACE@320..321 " "
-          PATH_TYPE@321..328
-            NAME_REF@321..328
-              IDENT@321..328 "integer"
-      WHITESPACE@328..329 " "
-      R_CURLY@329..330 "}"
-    SEMICOLON@330..331 ";"
-  WHITESPACE@331..333 "\n\n"
-  BINDING_DECL@333..594
-    COMMENT@333..404 "// There is nothing to infer `$Item` from, since it appears only in the"
-    WHITESPACE@404..405 "\n"
-    COMMENT@405..475 "// return type, so it is declared as a `$Item: type` parameter and the"
-    WHITESPACE@475..476 "\n"
-    COMMENT@476..543 "// type is passed at the call. There are no `<…>` type arguments."
-    WHITESPACE@543..544 "\n"
-    CONSTANT_KW@544..552 "constant"
-    WHITESPACE@552..553 " "
-    IDENT_PAT@553..562
-      NAME@553..562
-        IDENT@553..562 "emptyList"
-    WHITESPACE@562..563 " "
-    EQ@563..564 "="
-    WHITESPACE@564..565 " "
-    LAMBDA_EXPR@565..593
-      PARAM_LIST@565..578
-        L_PAREN@565..566 "("
-        PARAM@566..577
-          IDENT_PAT@566..571
-            NAME@566..571
-              TYPE_VAR@566..571 "$Item"
-          TYPE_ANNOTATION@571..577
-            COLON@571..572 ":"
-            WHITESPACE@572..573 " "
-            META_TYPE@573..577
-              TYPE_KW@573..577 "type"
-        R_PAREN@577..578 ")"
-      RET_TYPE@578..587
-        COLON@578..579 ":"
-        WHITESPACE@579..580 " "
-        ARRAY_TYPE@580..587
-          TYPE_VAR_TYPE@580..585
-            TYPE_VAR@580..585 "$Item"
-          L_BRACK@585..586 "["
-          R_BRACK@586..587 "]"
-      WHITESPACE@587..588 " "
-      FAT_ARROW@588..590 "=>"
-      WHITESPACE@590..591 " "
-      ARRAY_EXPR@591..593
-        L_BRACK@591..592 "["
-        R_BRACK@592..593 "]"
-    SEMICOLON@593..594 ";"
-  WHITESPACE@594..596 "\n\n"
-  BINDING_DECL@596..650
-    CONSTANT_KW@596..604 "constant"
-    WHITESPACE@604..605 " "
-    IDENT_PAT@605..611
-      NAME@605..611
-        IDENT@605..611 "noneOf"
-    WHITESPACE@611..612 " "
-    EQ@612..613 "="
-    WHITESPACE@613..614 " "
-    LAMBDA_EXPR@614..649
-      PARAM_LIST@614..627
-        L_PAREN@614..615 "("
-        PARAM@615..626
-          IDENT_PAT@615..620
-            NAME@615..620
-              TYPE_VAR@615..620 "$Item"
-          TYPE_ANNOTATION@620..626
-            COLON@620..621 ":"
-            WHITESPACE@621..622 " "
-            META_TYPE@622..626
-              TYPE_KW@622..626 "type"
-        R_PAREN@626..627 ")"
-      RET_TYPE@627..641
-        COLON@627..628 ":"
-        WHITESPACE@628..629 " "
-        UNION_TYPE@629..641
-          TYPE_VAR_TYPE@629..634
-            TYPE_VAR@629..634 "$Item"
-          WHITESPACE@634..635 " "
-          PIPE@635..636 "|"
-          WHITESPACE@636..637 " "
-          LITERAL_TYPE@637..641
-            LITERAL@637..641
-              NULL_KW@637..641 "null"
-      WHITESPACE@641..642 " "
-      FAT_ARROW@642..644 "=>"
-      WHITESPACE@644..645 " "
-      LITERAL@645..649
-        NULL_KW@645..649 "null"
-    SEMICOLON@649..650 ";"
-  WHITESPACE@650..652 "\n\n"
-  BINDING_DECL@652..817
-    COMMENT@652..724 "// A type parameter can be constrained, here to data that can be decoded"
-    WHITESPACE@724..725 "\n"
-    COMMENT@725..740 "// and encoded."
-    WHITESPACE@740..741 "\n"
-    CONSTANT_KW@741..749 "constant"
-    WHITESPACE@749..750 " "
-    IDENT_PAT@750..756
-      NAME@750..756
-        IDENT@750..756 "listOf"
-    WHITESPACE@756..757 " "
-    EQ@757..758 "="
-    WHITESPACE@758..759 " "
-    LAMBDA_EXPR@759..816
-      PARAM_LIST@759..801
-        L_PAREN@759..760 "("
-        PARAM@760..784
-          IDENT_PAT@760..765
-            NAME@760..765
-              TYPE_VAR@760..765 "$Item"
-          TYPE_ANNOTATION@765..784
-            COLON@765..766 ":"
-            WHITESPACE@766..767 " "
-            META_TYPE@767..784
-              TYPE_KW@767..771 "type"
-              WHITESPACE@771..772 " "
-              EXTENDS_KW@772..779 "extends"
-              WHITESPACE@779..780 " "
-              PATH_TYPE@780..784
-                NAME_REF@780..784
-                  IDENT@780..784 "Data"
-        COMMA@784..785 ","
-        WHITESPACE@785..786 " "
-        PARAM@786..800
-          IDENT_PAT@786..791
-            NAME@786..791
-              IDENT@786..791 "count"
-          TYPE_ANNOTATION@791..800
-            COLON@791..792 ":"
-            WHITESPACE@792..793 " "
-            PATH_TYPE@793..800
-              NAME_REF@793..800
-                IDENT@793..800 "integer"
-        R_PAREN@800..801 ")"
-      RET_TYPE@801..810
-        COLON@801..802 ":"
-        WHITESPACE@802..803 " "
-        ARRAY_TYPE@803..810
-          TYPE_VAR_TYPE@803..808
-            TYPE_VAR@803..808 "$Item"
-          L_BRACK@808..809 "["
-          R_BRACK@809..810 "]"
-      WHITESPACE@810..811 " "
-      FAT_ARROW@811..813 "=>"
-      WHITESPACE@813..814 " "
-      ARRAY_EXPR@814..816
-        L_BRACK@814..815 "["
-        R_BRACK@815..816 "]"
-    SEMICOLON@816..817 ";"
-  WHITESPACE@817..819 "\n\n"
-  BINDING_DECL@819..1040
-    COMMENT@819..889 "// The standard library's own use of the same rule: the type says what"
-    WHITESPACE@889..890 "\n"
-    COMMENT@890..919 "// the text should decode to."
-    WHITESPACE@919..920 "\n"
-    CONSTANT_KW@920..928 "constant"
-    WHITESPACE@928..929 " "
-    IDENT_PAT@929..935
-      NAME@929..935
-        IDENT@929..935 "decode"
-    WHITESPACE@935..936 " "
-    EQ@936..937 "="
-    WHITESPACE@937..938 " "
-    LAMBDA_EXPR@938..1039
-      PARAM_LIST@938..959
-        L_PAREN@938..939 "("
-        WHITESPACE@939..944 "\n    "
-        PARAM@944..956
-          IDENT_PAT@944..948
-            NAME@944..948
-              IDENT@944..948 "text"
-          TYPE_ANNOTATION@948..956
-            COLON@948..949 ":"
-            WHITESPACE@949..950 " "
-            PATH_TYPE@950..956
-              NAME_REF@950..956
-                IDENT@950..956 "string"
-        COMMA@956..957 ","
-        WHITESPACE@957..958 "\n"
-        R_PAREN@958..959 ")"
-      RET_TYPE@959..1002
-        COLON@959..960 ":"
-        WHITESPACE@960..961 " "
-        PATH_TYPE@961..1002
-          NAME_REF@961..967
-            IDENT@961..967 "Result"
-          GENERIC_ARG_LIST@967..1002
-            LT@967..968 "<"
-            ARRAY_TYPE@968..974
-              PATH_TYPE@968..972
-                NAME_REF@968..972
-                  IDENT@968..972 "User"
-              L_BRACK@972..973 "["
-              R_BRACK@973..974 "]"
-            COMMA@974..975 ","
-            WHITESPACE@975..976 " "
-            UNION_TYPE@976..1001
-              PATH_TYPE@976..987
-                NAME_REF@976..987
-                  IDENT@976..987 "DecodeError"
-              WHITESPACE@987..988 " "
-              PIPE@988..989 "|"
-              WHITESPACE@989..990 " "
-              PATH_TYPE@990..1001
-                NAME_REF@990..1001
-                  IDENT@990..1001 "InvalidJson"
-            GT@1001..1002 ">"
-      WHITESPACE@1002..1003 " "
-      FAT_ARROW@1003..1005 "=>"
-      WHITESPACE@1005..1006 " "
-      CALL_EXPR@1006..1039
-        NAME_REF@1006..1008
-          IDENT@1006..1008 "ok"
-        ARG_LIST@1008..1039
-          L_PAREN@1008..1009 "("
-          PREFIX_EXPR@1009..1038
-            TRY_KW@1009..1012 "try"
-            WHITESPACE@1012..1013 " "
-            CALL_EXPR@1013..1038
-              FIELD_EXPR@1013..1024
-                NAME_REF@1013..1017
-                  IDENT@1013..1017 "Json"
-                DOT@1017..1018 "."
-                NAME_REF@1018..1024
-                  IDENT@1018..1024 "decode"
-              ARG_LIST@1024..1038
-                L_PAREN@1024..1025 "("
-                TYPE_ARG_EXPR@1025..1031
-                  ARRAY_TYPE@1025..1031
-                    PATH_TYPE@1025..1029
-                      NAME_REF@1025..1029
-                        IDENT@1025..1029 "User"
-                    L_BRACK@1029..1030 "["
-                    R_BRACK@1030..1031 "]"
-                COMMA@1031..1032 ","
-                WHITESPACE@1032..1033 " "
-                NAME_REF@1033..1037
-                  IDENT@1033..1037 "text"
-                R_PAREN@1037..1038 ")"
-          R_PAREN@1038..1039 ")"
-    SEMICOLON@1039..1040 ";"
-  WHITESPACE@1040..1042 "\n\n"
-  BINDING_DECL@1042..1723
-    EXPORT_KW@1042..1048 "export"
-    WHITESPACE@1048..1049 " "
-    CONSTANT_KW@1049..1057 "constant"
-    WHITESPACE@1057..1058 " "
-    IDENT_PAT@1058..1062
-      NAME@1058..1062
-        IDENT@1058..1062 "main"
-    WHITESPACE@1062..1063 " "
-    EQ@1063..1064 "="
-    WHITESPACE@1064..1065 " "
-    LAMBDA_EXPR@1065..1722
-      PARAM_LIST@1065..1067
-        L_PAREN@1065..1066 "("
-        R_PAREN@1066..1067 ")"
-      RET_TYPE@1067..1180
-        COLON@1067..1068 ":"
-        WHITESPACE@1068..1069 " "
-        RECORD_TYPE@1069..1180
-          L_CURLY@1069..1070 "{"
-          WHITESPACE@1070..1075 "\n    "
-          RECORD_TYPE_FIELD@1075..1090
-            NAME@1075..1081
-              IDENT@1075..1081 "pushed"
-            TYPE_ANNOTATION@1081..1090
-              COLON@1081..1082 ":"
-              WHITESPACE@1082..1083 " "
-              PATH_TYPE@1083..1090
-                NAME_REF@1083..1090
-                  IDENT@1083..1090 "integer"
-          COMMA@1090..1091 ","
-          WHITESPACE@1091..1096 "\n    "
-          RECORD_TYPE_FIELD@1096..1109
-            NAME@1096..1100
-              IDENT@1096..1100 "rows"
-            TYPE_ANNOTATION@1100..1109
-              COLON@1100..1101 ":"
-              WHITESPACE@1101..1102 " "
-              PATH_TYPE@1102..1109
-                NAME_REF@1102..1109
-                  IDENT@1102..1109 "integer"
-          COMMA@1109..1110 ","
-          WHITESPACE@1110..1115 "\n    "
-          RECORD_TYPE_FIELD@1115..1130
-            NAME@1115..1122
-              IDENT@1115..1122 "nothing"
-            TYPE_ANNOTATION@1122..1130
-              COLON@1122..1123 ":"
-              WHITESPACE@1123..1124 " "
-              PATH_TYPE@1124..1130
-                NAME_REF@1124..1130
-                  IDENT@1124..1130 "string"
-          COMMA@1130..1131 ","
-          WHITESPACE@1131..1136 "\n    "
-          RECORD_TYPE_FIELD@1136..1156
-            NAME@1136..1147
-              IDENT@1136..1147 "constrained"
-            TYPE_ANNOTATION@1147..1156
-              COLON@1147..1148 ":"
-              WHITESPACE@1148..1149 " "
-              PATH_TYPE@1149..1156
-                NAME_REF@1149..1156
-                  IDENT@1149..1156 "integer"
-          COMMA@1156..1157 ","
-          WHITESPACE@1157..1162 "\n    "
-          RECORD_TYPE_FIELD@1162..1177
-            NAME@1162..1169
-              IDENT@1162..1169 "decoded"
-            TYPE_ANNOTATION@1169..1177
-              COLON@1169..1170 ":"
-              WHITESPACE@1170..1171 " "
-              PATH_TYPE@1171..1177
-                NAME_REF@1171..1177
-                  IDENT@1171..1177 "string"
-          COMMA@1177..1178 ","
-          WHITESPACE@1178..1179 "\n"
-          R_CURLY@1179..1180 "}"
-      WHITESPACE@1180..1181 " "
-      FAT_ARROW@1181..1183 "=>"
-      WHITESPACE@1183..1184 " "
-      BLOCK_EXPR@1184..1722
-        L_CURLY@1184..1185 "{"
-        WHITESPACE@1185..1190 "\n    "
-        BINDING_DECL@1190..1361
-          COMMENT@1190..1257 "// A bare type reads as a name; `User[]` and `string | null` can't,"
-          WHITESPACE@1257..1262 "\n    "
-          COMMENT@1262..1322 "// so the parser takes them as types in an argument's place."
-          WHITESPACE@1322..1327 "\n    "
-          MUTABLE_KW@1327..1334 "mutable"
-          WHITESPACE@1334..1335 " "
-          IDENT_PAT@1335..1340
-            NAME@1335..1340
-              IDENT@1335..1340 "names"
-          WHITESPACE@1340..1341 " "
-          EQ@1341..1342 "="
-          WHITESPACE@1342..1343 " "
-          CALL_EXPR@1343..1360
-            NAME_REF@1343..1352
-              IDENT@1343..1352 "emptyList"
-            ARG_LIST@1352..1360
-              L_PAREN@1352..1353 "("
-              NAME_REF@1353..1359
-                IDENT@1353..1359 "string"
-              R_PAREN@1359..1360 ")"
-          SEMICOLON@1360..1361 ";"
-        WHITESPACE@1361..1366 "\n    "
-        EXPR_STMT@1366..1382
-          CALL_EXPR@1366..1381
-            FIELD_EXPR@1366..1376
-              NAME_REF@1366..1371
-                IDENT@1366..1371 "names"
-              DOT@1371..1372 "."
-              NAME_REF@1372..1376
-                IDENT@1372..1376 "push"
-            ARG_LIST@1376..1381
-              L_PAREN@1376..1377 "("
-              LITERAL@1377..1380
-                STRING@1377..1380 "'a'"
-              R_PAREN@1380..1381 ")"
-          SEMICOLON@1381..1382 ";"
-        WHITESPACE@1382..1387 "\n    "
-        BINDING_DECL@1387..1421
-          CONSTANT_KW@1387..1395 "constant"
-          WHITESPACE@1395..1396 " "
-          IDENT_PAT@1396..1400
-            NAME@1396..1400
-              IDENT@1396..1400 "rows"
-          WHITESPACE@1400..1401 " "
-          EQ@1401..1402 "="
-          WHITESPACE@1402..1403 " "
-          CALL_EXPR@1403..1420
-            NAME_REF@1403..1412
-              IDENT@1403..1412 "emptyList"
-            ARG_LIST@1412..1420
-              L_PAREN@1412..1413 "("
-              TYPE_ARG_EXPR@1413..1419
-                ARRAY_TYPE@1413..1419
-                  PATH_TYPE@1413..1417
-                    NAME_REF@1413..1417
-                      IDENT@1413..1417 "User"
-                  L_BRACK@1417..1418 "["
-                  R_BRACK@1418..1419 "]"
-              R_PAREN@1419..1420 ")"
-          SEMICOLON@1420..1421 ";"
-        WHITESPACE@1421..1426 "\n    "
-        BINDING_DECL@1426..1502
-          CONSTANT_KW@1426..1434 "constant"
-          WHITESPACE@1434..1435 " "
-          IDENT_PAT@1435..1440
-            NAME@1435..1440
-              IDENT@1435..1440 "users"
-          WHITESPACE@1440..1441 " "
-          EQ@1441..1442 "="
-          WHITESPACE@1442..1443 " "
-          CALL_EXPR@1443..1501
-            FIELD_EXPR@1443..1482
-              CALL_EXPR@1443..1476
-                NAME_REF@1443..1449
-                  IDENT@1443..1449 "decode"
-                ARG_LIST@1449..1476
-                  L_PAREN@1449..1450 "("
-                  LITERAL@1450..1475
-                    STRING@1450..1475 "'[{\"name\":\"Ada\",\"id\":1}]'"
-                  R_PAREN@1475..1476 ")"
-              DOT@1476..1477 "."
-              NAME_REF@1477..1482
-                IDENT@1477..1482 "catch"
-            ARG_LIST@1482..1501
-              L_PAREN@1482..1483 "("
-              LAMBDA_EXPR@1483..1500
-                PARAM_LIST@1483..1490
-                  L_PAREN@1483..1484 "("
-                  PARAM@1484..1489
-                    IDENT_PAT@1484..1489
-                      NAME@1484..1489
-                        IDENT@1484..1489 "error"
-                  R_PAREN@1489..1490 ")"
-                WHITESPACE@1490..1491 " "
-                FAT_ARROW@1491..1493 "=>"
-                WHITESPACE@1493..1494 " "
-                CALL_EXPR@1494..1500
-                  NAME_REF@1494..1496
-                    IDENT@1494..1496 "ok"
-                  ARG_LIST@1496..1500
-                    L_PAREN@1496..1497 "("
-                    ARRAY_EXPR@1497..1499
-                      L_BRACK@1497..1498 "["
-                      R_BRACK@1498..1499 "]"
-                    R_PAREN@1499..1500 ")"
-              R_PAREN@1500..1501 ")"
-          SEMICOLON@1501..1502 ";"
-        WHITESPACE@1502..1507 "\n    "
-        EXPR_STMT@1507..1720
-          RETURN_EXPR@1507..1719
-            RETURN_KW@1507..1513 "return"
-            WHITESPACE@1513..1514 " "
-            OBJECT_EXPR@1514..1719
-              L_CURLY@1514..1515 "{"
-              WHITESPACE@1515..1524 "\n        "
-              OBJECT_FIELD@1524..1544
-                NAME_REF@1524..1530
-                  IDENT@1524..1530 "pushed"
-                COLON@1530..1531 ":"
-                WHITESPACE@1531..1532 " "
-                FIELD_EXPR@1532..1544
-                  NAME_REF@1532..1537
-                    IDENT@1532..1537 "names"
-                  DOT@1537..1538 "."
-                  NAME_REF@1538..1544
-                    IDENT@1538..1544 "length"
-              COMMA@1544..1545 ","
-              WHITESPACE@1545..1554 "\n        "
-              OBJECT_FIELD@1554..1571
-                NAME_REF@1554..1558
-                  IDENT@1554..1558 "rows"
-                COLON@1558..1559 ":"
-                WHITESPACE@1559..1560 " "
-                FIELD_EXPR@1560..1571
-                  NAME_REF@1560..1564
-                    IDENT@1560..1564 "rows"
-                  DOT@1564..1565 "."
-                  NAME_REF@1565..1571
-                    IDENT@1565..1571 "length"
-              COMMA@1571..1572 ","
-              WHITESPACE@1572..1581 "\n        "
-              OBJECT_FIELD@1581..1621
-                NAME_REF@1581..1588
-                  IDENT@1581..1588 "nothing"
-                COLON@1588..1589 ":"
-                WHITESPACE@1589..1590 " "
-                BIN_EXPR@1590..1621
-                  CALL_EXPR@1590..1611
-                    NAME_REF@1590..1596
-                      IDENT@1590..1596 "noneOf"
-                    ARG_LIST@1596..1611
-                      L_PAREN@1596..1597 "("
-                      TYPE_ARG_EXPR@1597..1610
-                        UNION_TYPE@1597..1610
-                          PATH_TYPE@1597..1603
-                            NAME_REF@1597..1603
-                              IDENT@1597..1603 "string"
-                          WHITESPACE@1603..1604 " "
-                          PIPE@1604..1605 "|"
-                          WHITESPACE@1605..1606 " "
-                          LITERAL_TYPE@1606..1610
-                            LITERAL@1606..1610
-                              NULL_KW@1606..1610 "null"
-                      R_PAREN@1610..1611 ")"
-                  WHITESPACE@1611..1612 " "
-                  QUESTION2@1612..1614 "??"
-                  WHITESPACE@1614..1615 " "
-                  LITERAL@1615..1621
-                    STRING@1615..1621 "'none'"
-              COMMA@1621..1622 ","
-              WHITESPACE@1622..1631 "\n        "
-              OBJECT_FIELD@1631..1669
-                NAME_REF@1631..1642
-                  IDENT@1631..1642 "constrained"
-                COLON@1642..1643 ":"
-                WHITESPACE@1643..1644 " "
-                FIELD_EXPR@1644..1669
-                  CALL_EXPR@1644..1662
-                    NAME_REF@1644..1650
-                      IDENT@1644..1650 "listOf"
-                    ARG_LIST@1650..1662
-                      L_PAREN@1650..1651 "("
-                      NAME_REF@1651..1658
-                        IDENT@1651..1658 "integer"
-                      COMMA@1658..1659 ","
-                      WHITESPACE@1659..1660 " "
-                      LITERAL@1660..1661
-                        INT_NUMBER@1660..1661 "2"
-                      R_PAREN@1661..1662 ")"
-                  DOT@1662..1663 "."
-                  NAME_REF@1663..1669
-                    IDENT@1663..1669 "length"
-              COMMA@1669..1670 ","
-              WHITESPACE@1670..1679 "\n        "
-              OBJECT_FIELD@1679..1712
-                NAME_REF@1679..1686
-                  IDENT@1679..1686 "decoded"
-                COLON@1686..1687 ":"
-                WHITESPACE@1687..1688 " "
-                BIN_EXPR@1688..1712
-                  FIELD_EXPR@1688..1702
-                    INDEX_EXPR@1688..1696
-                      NAME_REF@1688..1693
-                        IDENT@1688..1693 "users"
-                      L_BRACK@1693..1694 "["
-                      LITERAL@1694..1695
-                        INT_NUMBER@1694..1695 "0"
-                      R_BRACK@1695..1696 "]"
-                    QUESTION_DOT@1696..1698 "?."
-                    NAME_REF@1698..1702
-                      IDENT@1698..1702 "name"
-                  WHITESPACE@1702..1703 " "
-                  QUESTION2@1703..1705 "??"
-                  WHITESPACE@1705..1706 " "
-                  LITERAL@1706..1712
-                    STRING@1706..1712 "'none'"
-              COMMA@1712..1713 ","
-              WHITESPACE@1713..1718 "\n    "
-              R_CURLY@1718..1719 "}"
-          SEMICOLON@1719..1720 ";"
-        WHITESPACE@1720..1721 "\n"
-        R_CURLY@1721..1722 "}"
-    SEMICOLON@1722..1723 ";"
-  WHITESPACE@1723..1724 "\n"
+SOURCE_FILE
+  COMMENT "// feature: a type passed as an ordinary argument, for a variable that appears only in the return type"
+  WHITESPACE "\n"
+  COMMENT "// describes: \"Generics\""
+  WHITESPACE "\n"
+  COMMENT "// expect: { constrained: 0, decoded: 'Ada', nothing: 'none', pushed: 1, rows: 0 }"
+  WHITESPACE "\n\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "json"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "InvalidJson"
+      COMMA ","
+      WHITESPACE " "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "Json"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "errors"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "DecodeError"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  TYPE_DECL
+    TYPE_KW "type"
+    WHITESPACE " "
+    NAME
+      IDENT "User"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    RECORD_TYPE
+      L_CURLY "{"
+      WHITESPACE " "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "name"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          PATH_TYPE
+            NAME_REF
+              IDENT "string"
+      COMMA ","
+      WHITESPACE " "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "id"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          PATH_TYPE
+            NAME_REF
+              IDENT "integer"
+      WHITESPACE " "
+      R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// There is nothing to infer `$Item` from, since it appears only in the"
+    WHITESPACE "\n"
+    COMMENT "// return type, so it is declared as a `$Item: type` parameter and the"
+    WHITESPACE "\n"
+    COMMENT "// type is passed at the call. There are no `<…>` type arguments."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "emptyList"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              TYPE_VAR "$Item"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            META_TYPE
+              TYPE_KW "type"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        ARRAY_TYPE
+          TYPE_VAR_TYPE
+            TYPE_VAR "$Item"
+          L_BRACK "["
+          R_BRACK "]"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      ARRAY_EXPR
+        L_BRACK "["
+        R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "noneOf"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              TYPE_VAR "$Item"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            META_TYPE
+              TYPE_KW "type"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        UNION_TYPE
+          TYPE_VAR_TYPE
+            TYPE_VAR "$Item"
+          WHITESPACE " "
+          PIPE "|"
+          WHITESPACE " "
+          LITERAL_TYPE
+            LITERAL
+              NULL_KW "null"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      LITERAL
+        NULL_KW "null"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// A type parameter can be constrained, here to data that can be decoded"
+    WHITESPACE "\n"
+    COMMENT "// and encoded."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "listOf"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              TYPE_VAR "$Item"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            META_TYPE
+              TYPE_KW "type"
+              WHITESPACE " "
+              EXTENDS_KW "extends"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "Data"
+        COMMA ","
+        WHITESPACE " "
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "count"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "integer"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        ARRAY_TYPE
+          TYPE_VAR_TYPE
+            TYPE_VAR "$Item"
+          L_BRACK "["
+          R_BRACK "]"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      ARRAY_EXPR
+        L_BRACK "["
+        R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// The standard library's own use of the same rule: the type says what"
+    WHITESPACE "\n"
+    COMMENT "// the text should decode to."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "decode"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        WHITESPACE "\n    "
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "text"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "string"
+        COMMA ","
+        WHITESPACE "\n"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "Result"
+          GENERIC_ARG_LIST
+            LT "<"
+            ARRAY_TYPE
+              PATH_TYPE
+                NAME_REF
+                  IDENT "User"
+              L_BRACK "["
+              R_BRACK "]"
+            COMMA ","
+            WHITESPACE " "
+            UNION_TYPE
+              PATH_TYPE
+                NAME_REF
+                  IDENT "DecodeError"
+              WHITESPACE " "
+              PIPE "|"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "InvalidJson"
+            GT ">"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      CALL_EXPR
+        NAME_REF
+          IDENT "ok"
+        ARG_LIST
+          L_PAREN "("
+          PREFIX_EXPR
+            TRY_KW "try"
+            WHITESPACE " "
+            CALL_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "Json"
+                DOT "."
+                NAME_REF
+                  IDENT "decode"
+              ARG_LIST
+                L_PAREN "("
+                TYPE_ARG_EXPR
+                  ARRAY_TYPE
+                    PATH_TYPE
+                      NAME_REF
+                        IDENT "User"
+                    L_BRACK "["
+                    R_BRACK "]"
+                COMMA ","
+                WHITESPACE " "
+                NAME_REF
+                  IDENT "text"
+                R_PAREN ")"
+          R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "main"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        RECORD_TYPE
+          L_CURLY "{"
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "pushed"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "integer"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "rows"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "integer"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "nothing"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "constrained"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "integer"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "decoded"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n"
+          R_CURLY "}"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          COMMENT "// A bare type reads as a name; `User[]` and `string | null` can't,"
+          WHITESPACE "\n    "
+          COMMENT "// so the parser takes them as types in an argument's place."
+          WHITESPACE "\n    "
+          MUTABLE_KW "mutable"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "names"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "emptyList"
+            ARG_LIST
+              L_PAREN "("
+              NAME_REF
+                IDENT "string"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          CALL_EXPR
+            FIELD_EXPR
+              NAME_REF
+                IDENT "names"
+              DOT "."
+              NAME_REF
+                IDENT "push"
+            ARG_LIST
+              L_PAREN "("
+              LITERAL
+                STRING "'a'"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "rows"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "emptyList"
+            ARG_LIST
+              L_PAREN "("
+              TYPE_ARG_EXPR
+                ARRAY_TYPE
+                  PATH_TYPE
+                    NAME_REF
+                      IDENT "User"
+                  L_BRACK "["
+                  R_BRACK "]"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "users"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            FIELD_EXPR
+              CALL_EXPR
+                NAME_REF
+                  IDENT "decode"
+                ARG_LIST
+                  L_PAREN "("
+                  LITERAL
+                    STRING "'[{\"name\":\"Ada\",\"id\":1}]'"
+                  R_PAREN ")"
+              DOT "."
+              NAME_REF
+                IDENT "catch"
+            ARG_LIST
+              L_PAREN "("
+              LAMBDA_EXPR
+                PARAM_LIST
+                  L_PAREN "("
+                  PARAM
+                    IDENT_PAT
+                      NAME
+                        IDENT "error"
+                  R_PAREN ")"
+                WHITESPACE " "
+                FAT_ARROW "=>"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "ok"
+                  ARG_LIST
+                    L_PAREN "("
+                    ARRAY_EXPR
+                      L_BRACK "["
+                      R_BRACK "]"
+                    R_PAREN ")"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            OBJECT_EXPR
+              L_CURLY "{"
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "pushed"
+                COLON ":"
+                WHITESPACE " "
+                FIELD_EXPR
+                  NAME_REF
+                    IDENT "names"
+                  DOT "."
+                  NAME_REF
+                    IDENT "length"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "rows"
+                COLON ":"
+                WHITESPACE " "
+                FIELD_EXPR
+                  NAME_REF
+                    IDENT "rows"
+                  DOT "."
+                  NAME_REF
+                    IDENT "length"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "nothing"
+                COLON ":"
+                WHITESPACE " "
+                BIN_EXPR
+                  CALL_EXPR
+                    NAME_REF
+                      IDENT "noneOf"
+                    ARG_LIST
+                      L_PAREN "("
+                      TYPE_ARG_EXPR
+                        UNION_TYPE
+                          PATH_TYPE
+                            NAME_REF
+                              IDENT "string"
+                          WHITESPACE " "
+                          PIPE "|"
+                          WHITESPACE " "
+                          LITERAL_TYPE
+                            LITERAL
+                              NULL_KW "null"
+                      R_PAREN ")"
+                  WHITESPACE " "
+                  QUESTION2 "??"
+                  WHITESPACE " "
+                  LITERAL
+                    STRING "'none'"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "constrained"
+                COLON ":"
+                WHITESPACE " "
+                FIELD_EXPR
+                  CALL_EXPR
+                    NAME_REF
+                      IDENT "listOf"
+                    ARG_LIST
+                      L_PAREN "("
+                      NAME_REF
+                        IDENT "integer"
+                      COMMA ","
+                      WHITESPACE " "
+                      LITERAL
+                        INT_NUMBER "2"
+                      R_PAREN ")"
+                  DOT "."
+                  NAME_REF
+                    IDENT "length"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "decoded"
+                COLON ":"
+                WHITESPACE " "
+                BIN_EXPR
+                  FIELD_EXPR
+                    INDEX_EXPR
+                      NAME_REF
+                        IDENT "users"
+                      L_BRACK "["
+                      LITERAL
+                        INT_NUMBER "0"
+                      R_BRACK "]"
+                    QUESTION_DOT "?."
+                    NAME_REF
+                      IDENT "name"
+                  WHITESPACE " "
+                  QUESTION2 "??"
+                  WHITESPACE " "
+                  LITERAL
+                    STRING "'none'"
+              COMMA ","
+              WHITESPACE "\n    "
+              R_CURLY "}"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n"
