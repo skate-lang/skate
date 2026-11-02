@@ -306,6 +306,20 @@ describe('reading instants', () => {
         assertEqual(read.toMicroseconds(), now.toMicroseconds());
         assertEqual(read, now);
     });
+    // Before the epoch, where the two formatters could disagree: the
+    // seconds are floored and the fraction is what follows the second
+    // the instant is in, so half a second before 1970 is
+    // `…:58.500000`, not `…:59.-500000` or `…:58.5`.
+    it('round-trips an instant before the epoch', () => {
+        constant db = events();
+        constant before = Timestamp.fromMilliseconds(-1_500);
+        addEvent(db, 'before', before) ?? panic('insert');
+        assertEqual(said(storedAt(db, 'before')), '1969-12-31 23:59:58.500000');
+        constant read = db.one(Timestamp, sql`SELECT at FROM events WHERE name = {'before'}`) ??
+            panic('read');
+        assertEqual(read, before);
+        assertEqual(read.toMilliseconds(), -1_500);
+    });
     it('finds a row the database wrote itself', () => {
         constant db = events();
         db.execute(sql`INSERT INTO events (name, at) VALUES ('default', CURRENT_TIMESTAMP)`) ??
