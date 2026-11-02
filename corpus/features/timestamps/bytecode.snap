@@ -1,0 +1,201 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`Timestamp`: an instant, hiding the number it holds, written as RFC 3339 on a JSON wire"
+---
+fn f141 Ticket.of (src/index.sk8) params=1 captures=0 frame=2
+    ; r0=number
+    0  Move r1, r0                          ; 16:61
+    1  Return r1
+
+fn f142 counts (src/index.sk8) params=0 captures=0 frame=16
+    ; r0=t
+    0  LoadInt r1, -1500                    ; 24:46
+    1  Call r1, f132 Timestamp.fromMilliseconds ; 24:18
+    2  Move r0, r1
+    3  Copy r7, r0                          ; 25:14
+    4  Call r7, f135 toSeconds
+    5  Move r6, r7
+    6  ToText r5, r6, s64
+    7  LoadConst r8, "/"                    ; 25:12
+    8  ConcatStr r4, r5, r8
+    9  Copy r11, r0                         ; 25:30
+   10  Call r11, f136 toMilliseconds
+   11  Move r10, r11
+   12  ToText r9, r10, s64
+   13  ConcatStr r3, r4, r9                 ; 25:12
+   14  LoadConst r12, "/"
+   15  ConcatStr r2, r3, r12
+   16  Move r15, r0                         ; 25:51
+   17  Call r15, f137 toMicroseconds
+   18  Move r14, r15
+   19  ToText r13, r14, s64
+   20  ConcatStr r1, r2, r13                ; 25:12
+   21  Return r1
+
+fn f143 fraction (src/index.sk8) params=0 captures=0 frame=3
+    0  LoadConst r2, 1700000000500000       ; 30:62
+    1  Call r2, f133 Timestamp.fromMicroseconds ; 30:35
+    2  Move r1, r2
+    3  Call r1, f138 toIso
+    4  Move r0, r1
+    5  Return r0
+
+fn f144 parsed (src/index.sk8) params=0 captures=0 frame=6
+    ; r0=result
+    0  LoadConst r3, "2026-10-29T14:03:00+02:00" ; 35:51
+    1  Call r3, f134 Timestamp.parse        ; 35:35
+    2  Move r0, r3
+    3  IsFailure r4, r0
+    4  JumpIfFalse r4, -> 8
+    5  LoadConst r5, "parse"                ; 35:89
+    6  PanicWithCause r5, r0                ; 35:83
+    7  Jump -> 9                            ; 35:35
+    8  UnwrapOk r2, r0
+    9  Call r2, f140 @toString              ; 35:33
+   10  Move r1, r2
+   11  Return r1
+
+fn f145 refused (src/index.sk8) params=0 captures=0 frame=18
+    ; r0=matched r1=error
+    0  LoadConst r3, "2026-10-29T14:03:00"  ; 40:57
+    1  Call r3, f134 Timestamp.parse        ; 40:41
+    2  Move r0, r3
+    3  IsFailure r5, r0                     ; 40:34
+    4  LoadBool r4, false
+    5  JumpIfFalse r5, -> 8
+    6  UnwrapFailure r6, r0
+    7  IsTag r4, r6, InvalidTimestamp
+    8  JumpIfFalse r4, -> 24
+    9  UnwrapFailure r1, r0
+   10  LoadConst r9, "refused `"            ; 41:32
+   11  GetField r10, r1, .text, #0          ; 41:44
+   12  ConcatStr r8, r9, r10                ; 41:32
+   13  LoadConst r11, "`, which says offset: "
+   14  ConcatStr r7, r8, r11
+   15  Move r16, r1                         ; 42:9
+   16  Call r16, f37 message
+   17  Move r14, r16
+   18  LoadConst r15, "offset"              ; 42:34
+   19  Call r14, f112 contains              ; 42:9
+   20  Move r13, r14
+   21  ToText r12, r13, s64
+   22  ConcatStr r2, r7, r12                ; 41:32
+   23  Jump -> 29                           ; 40:34
+   24  LoadBool r17, true
+   25  JumpIfFalse r17, -> 28
+   26  LoadConst r2, "accepted"             ; 44:13
+   27  Jump -> 29                           ; 40:34
+   28  Unreachable
+   29  Return r2
+
+fn f146 ordered (src/index.sk8) params=0 captures=0 frame=17
+    ; r0=earlier r1=later
+    0  LoadInt r2, 1762041600               ; 50:46
+    1  Call r2, f131 Timestamp.fromSeconds  ; 50:24
+    2  Move r0, r2
+    3  LoadConst r2, 1762041600000001       ; 51:49
+    4  Call r2, f133 Timestamp.fromMicroseconds ; 51:22
+    5  Move r1, r2
+    6  Copy r7, r0                          ; 52:14
+    7  Copy r8, r1                          ; 52:24
+    8  Call r7, f139 @compare               ; 52:14
+    9  Move r6, r7
+   10  LoadConst r9, "less"
+   11  Eq r5, r6, r9
+   12  ToText r4, r5, s64
+   13  LoadConst r10, "/"                   ; 52:12
+   14  ConcatStr r3, r4, r10
+   15  Move r14, r1                         ; 52:32
+   16  Move r15, r0                         ; 52:40
+   17  Call r14, f139 @compare              ; 52:32
+   18  Move r13, r14
+   19  LoadConst r16, "less"
+   20  Eq r12, r13, r16
+   21  ToText r11, r12, s64
+   22  ConcatStr r2, r3, r11                ; 52:12
+   23  Return r2
+
+fn f147 clock (src/index.sk8) params=0 captures=0 frame=16
+    ; r0=now
+    0  Call r1, f130 Timestamp.now          ; 58:20
+    1  Move r0, r1
+    2  Copy r6, r0                          ; 59:14
+    3  LoadInt r8, 1762041600               ; 59:42
+    4  Call r8, f131 Timestamp.fromSeconds  ; 59:20
+    5  Move r7, r8
+    6  Call r6, f139 @compare               ; 59:14
+    7  Move r5, r6
+    8  LoadConst r9, "greater"
+    9  Eq r4, r5, r9
+   10  ToText r3, r4, s64
+   11  LoadConst r10, "/"                   ; 59:12
+   12  ConcatStr r2, r3, r10
+   13  Move r15, r0                         ; 59:59
+   14  Call r15, f138 toIso
+   15  Move r13, r15
+   16  LoadConst r14, "Z"                   ; 59:80
+   17  Call r13, f114 endsWith              ; 59:59
+   18  Move r12, r13
+   19  ToText r11, r12, s64
+   20  ConcatStr r1, r2, r11                ; 59:12
+   21  Return r1
+
+fn f148 encoded (src/index.sk8) params=0 captures=0 frame=9
+    0  LoadConst r3, "launch"               ; 68:15
+    1  LoadInt r7, 1762041600               ; 69:35
+    2  Call r7, f131 Timestamp.fromSeconds  ; 69:13
+    3  Move r4, r7
+    4  LoadInt r8, 7                        ; 70:27
+    5  Call r8, f141 Ticket.of              ; 70:17
+    6  Move r5, r8
+    7  LoadNull r6                          ; 71:16
+    8  MakeRecord r1, Event, r3             ; 67:11
+    9  LoadConst r2, type Event             ; 66:34
+   10  Call r1, f67 Json.encode
+   11  Move r0, r1
+   12  Return r0
+
+fn f149 written (src/index.sk8) params=0 captures=0 frame=14
+    ; r0=at r1=half
+    0  LoadInt r2, 1762041600               ; 78:41
+    1  Call r2, f131 Timestamp.fromSeconds  ; 78:19
+    2  Move r0, r2
+    3  LoadConst r2, 1700000000500000       ; 79:48
+    4  Call r2, f133 Timestamp.fromMicroseconds ; 79:21
+    5  Move r1, r2
+    6  LoadInt r7, 0                        ; 80:48
+    7  Call r7, f131 Timestamp.fromSeconds  ; 80:26
+    8  Move r5, r7
+    9  LoadConst r6, type Timestamp         ; 80:14
+   10  Call r5, f67 Json.encode
+   11  Move r4, r5
+   12  LoadConst r8, "/"                    ; 80:12
+   13  ConcatStr r3, r4, r8
+   14  Move r12, r0                         ; 80:67
+   15  Move r13, r1                         ; 80:71
+   16  MakeArray r10, r12, 2                ; 80:66
+   17  LoadConst r11, type Timestamp[]      ; 80:54
+   18  Call r10, f67 Json.encode
+   19  Move r9, r10
+   20  ConcatStr r2, r3, r9                 ; 80:12
+   21  Return r2
+
+fn f150 main (src/index.sk8) params=0 captures=0 frame=17
+    0  Call r9, f147 clock                  ; 93:12
+    1  Move r1, r9
+    2  Call r10, f142 counts                ; 94:13
+    3  Move r2, r10
+    4  Call r11, f148 encoded               ; 95:14
+    5  Move r3, r11
+    6  Call r12, f143 fraction              ; 96:15
+    7  Move r4, r12
+    8  Call r13, f146 ordered               ; 97:14
+    9  Move r5, r13
+   10  Call r14, f144 parsed                ; 98:13
+   11  Move r6, r14
+   12  Call r15, f145 refused               ; 99:14
+   13  Move r7, r15
+   14  Call r16, f149 written               ; 100:14
+   15  Move r8, r16
+   16  MakeRecord r0, { clock: string, counts: string, encoded: string, fraction: string, ordered: string, parsed: string, refused: string, written: string }, r1 ; 92:7
+   17  Return r0

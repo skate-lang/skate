@@ -1,0 +1,101 @@
+// feature: `Timestamp`: an instant, hiding the number it holds, written as RFC 3339 on a JSON wire
+// describes: "Special types"
+// expect: { clock: 'true/true', counts: '-2/-1500/-1500000', encoded: '{"name":"launch","at":"2025-11-02T00:00:00Z","ticket":7,"ended":null}', fraction: '2023-11-14T22:13:20.5Z', ordered: 'true/false', parsed: '2026-10-29T12:03:00Z', refused: 'refused `2026-10-29T14:03:00`, which says offset: true', written: '"1970-01-01T00:00:00Z"/["2025-11-02T00:00:00Z","2023-11-14T22:13:20.5Z"]' }
+
+import @skate.errors [InvalidTimestamp];
+import @skate.json [Json];
+import @skate.timestamp [Timestamp];
+import @skate.typing [opaque];
+
+// An opaque type this program declares, for the contrast below: the
+// standard library's codecs know `Timestamp` and nothing else, so a
+// `Ticket` crosses a JSON boundary as the number it holds. Giving any
+// type its own wire form is `Codec protocols`, later.
+export type Ticket = opaque(s64);
+
+export constant Ticket.of = (number: s64): Ticket => Ticket(number);
+
+type Event = { name: string, at: Timestamp, ticket: Ticket, ended: Timestamp | null };
+
+// The counts go in and come out exactly, and `to…` rounds **toward the
+// past**: a millisecond and a half before the epoch is in the second
+// numbered -2, not -1, so truncating never moves an instant forward.
+constant counts = (): string => {
+    constant t = Timestamp.fromMilliseconds(-1_500);
+    return `{t.toSeconds()}/{t.toMilliseconds()}/{t.toMicroseconds()}`;
+};
+
+// `toIso` writes RFC 3339 with `Z`, and the fraction only as far as it
+// goes: microseconds in, half a second out.
+constant fraction = (): string => Timestamp.fromMicroseconds(1_700_000_000_500_000).toIso();
+
+// `parse` requires an offset and applies it: the instant is kept as
+// UTC, so `14:03+02:00` is `12:03Z`. `{t}` is `@toString`, which is
+// `toIso`.
+constant parsed = (): string => `{Timestamp.parse('2026-10-29T14:03:00+02:00') ?? panic('parse')}`;
+
+// Text without an offset doesn't say whose clock it is, so it isn't an
+// instant. The error carries the text, and its message says what was
+// missing.
+constant refused = (): string => match (Timestamp.parse('2026-10-29T14:03:00')) {
+    error: InvalidTimestamp => `refused \`{error.text}\`, which says offset: {
+        error.message().contains('offset')
+    }`,
+    else => 'accepted',
+};
+
+// `<` comes from the `@compare` declared with the type; `s64`'s own
+// operators don't come along.
+constant ordered = (): string => {
+    constant earlier = Timestamp.fromSeconds(1_762_041_600);
+    constant later = Timestamp.fromMicroseconds(1_762_041_600_000_001);
+    return `{earlier < later}/{later < earlier}`;
+};
+
+// `now` reads the clock on each call, so what a case can say about it
+// is that it is an instant and that it is after a date already past.
+constant clock = (): string => {
+    constant now = Timestamp.now();
+    return `{now > Timestamp.fromSeconds(1_762_041_600)}/{now.toIso().endsWith('Z')}`;
+};
+
+// A `Timestamp` field is written as RFC 3339, because the compiler
+// passes `Json.encode` the type beside the value: the number alone
+// couldn't say which it was. A `Ticket` has no codec, so it is written
+// as what it holds.
+constant encoded = (): string => Json.encode(
+    Event({
+        name: 'launch',
+        at: Timestamp.fromSeconds(1_762_041_600),
+        ticket: Ticket.of(7),
+        ended: null,
+    }),
+);
+
+// The type comes along wherever a value goes: on its own, and inside an
+// array.
+constant written = (): string => {
+    constant at = Timestamp.fromSeconds(1_762_041_600);
+    constant half = Timestamp.fromMicroseconds(1_700_000_000_500_000);
+    return `{Json.encode(Timestamp.fromSeconds(0))}/{Json.encode([at, half])}`;
+};
+
+export constant main = (): {
+    clock: string,
+    counts: string,
+    encoded: string,
+    fraction: string,
+    ordered: string,
+    parsed: string,
+    refused: string,
+    written: string,
+} => ({
+    clock: clock(),
+    counts: counts(),
+    encoded: encoded(),
+    fraction: fraction(),
+    ordered: ordered(),
+    parsed: parsed(),
+    refused: refused(),
+    written: written(),
+});

@@ -98,8 +98,11 @@ fn to_microseconds(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     Ok(Value::Int(micros(vm, args)))
 }
 
-fn to_iso(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
-    let instant = Instant::from_microsecond(micros(vm, args)).map_err(|error| {
+/// The microseconds of a `Timestamp` in RFC 3339 with `Z`: what
+/// `toIso` gives, and what a `Timestamp` is on a JSON wire (*Opaque
+/// types on the wire*), so the JSON codec writes it through here.
+pub(crate) fn iso(micros: i64) -> Result<String, Trap> {
+    let instant = Instant::from_microsecond(micros).map_err(|error| {
         Trap::new(
             TrapKind::IntegerOverflow,
             format!("a `Timestamp` outside the range jiff can write: {error}"),
@@ -107,7 +110,11 @@ fn to_iso(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     })?;
     // jiff writes RFC 3339 with `Z` and trims a zero fraction, which is
     // the form this type promises.
-    Ok(Value::str(instant.to_string()))
+    Ok(instant.to_string())
+}
+
+fn to_iso(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    Ok(Value::str(iso(micros(vm, args))?))
 }
 
 fn parse(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {

@@ -662,7 +662,26 @@ fn exact_decimal(text: &str) -> Option<Decimal> {
 /// Plain data as JSON: records as objects (fields in declared order),
 /// arrays as arrays, `decimal`s as numbers with their places,
 /// `Json` values as they were read.
-pub fn encode(vm: &Vm<'_>, value: &Value, out: &mut String) -> Result<(), Trap> {
+///
+/// `ty` is what the compiler says the value is, passed with it at every
+/// call site that writes JSON. It is a *refinement*, never the shape to
+/// follow: a runtime value says what it is, except where a type hides
+/// its representation, so the descriptor is read only where that makes
+/// a difference -- a `Timestamp` is written as RFC 3339 rather than as
+/// the microseconds it holds. Where the two disagree the value wins,
+/// which is what keeps a record of a subtype writing its own fields
+/// rather than only the ones its declared type has.
+pub fn encode(
+    vm: &Vm<'_>,
+    ty: Option<&TypeDesc>,
+    value: &Value,
+    out: &mut String,
+) -> Result<(), Trap> {
+    let ty = ty.and_then(|ty| member_of(ty, value));
+    if let (Some(TypeDesc::Timestamp), Value::Int(micros)) = (ty, value) {
+        write_string(&crate::timestamp::iso(*micros)?, out);
+        return Ok(());
+    }
     match value {
         Value::Null => out.push_str("null"),
         Value::Bool(b) => out.push_str(if *b { "true" } else { "false" }),
@@ -674,26 +693,40 @@ pub fn encode(vm: &Vm<'_>, value: &Value, out: &mut String) -> Result<(), Trap> 
         Value::Decimal(d) => out.push_str(&d.decimal().to_string()),
         Value::Str(text) => write_string(text, out),
         Value::Array(items) => {
+            let item_ty = match ty {
+                Some(TypeDesc::Array(item)) => Some(&**item),
+                _ => None,
+            };
             out.push('[');
             for (i, item) in items.iter().enumerate() {
                 if i > 0 {
                     out.push(',');
                 }
-                encode(vm, item, out)?;
+                encode(vm, item_ty, item, out)?;
             }
             out.push(']');
         }
         Value::Record(record) => {
             let code = vm.code();
             let layout = &code.layouts[usize::from(record.tag)];
+            // A field's type comes from the record's own layout, so a
+            // value of a subtype keeps every field it has. Only the
+            // type's arguments have to come from the descriptor, and
+            // only when it describes this very layout.
+            let args: &[TypeDesc] = match ty {
+                Some(TypeDesc::Record { tag, args }) if tag.0 == record.tag => args,
+                _ => &[],
+            };
             out.push('{');
-            for (i, (field, item)) in layout.fields.iter().zip(record.fields.iter()).enumerate() {
+            let fields = layout.fields.iter().zip(&layout.field_types);
+            for (i, ((field, field_ty), item)) in fields.zip(record.fields.iter()).enumerate() {
                 if i > 0 {
                     out.push(',');
                 }
                 write_string(&code.fields[usize::from(field.0)], out);
                 out.push(':');
-                encode(vm, item, out)?;
+                let field_ty = substitute(field_ty, args);
+                encode(vm, Some(&field_ty), item, out)?;
             }
             out.push('}');
         }
@@ -708,7 +741,10 @@ pub fn encode(vm: &Vm<'_>, value: &Value, out: &mut String) -> Result<(), Trap> 
                     if i > 0 {
                         out.push(',');
                     }
-                    encode(vm, item, out)?;
+                    // A `Json` tree came off the wire: every value in it
+                    // is a JSON value and nothing in it is opaque, so
+                    // there is no type to carry down.
+                    encode(vm, None, item, out)?;
                 }
                 out.push(']');
             }
@@ -720,7 +756,7 @@ pub fn encode(vm: &Vm<'_>, value: &Value, out: &mut String) -> Result<(), Trap> 
                     }
                     write_string(name, out);
                     out.push(':');
-                    encode(vm, item, out)?;
+                    encode(vm, None, item, out)?;
                 }
                 out.push('}');
             }
@@ -728,6 +764,43 @@ pub fn encode(vm: &Vm<'_>, value: &Value, out: &mut String) -> Result<(), Trap> 
         _ => return Err(wrong("JSON of a value that isn't plain data")),
     }
     Ok(())
+}
+
+/// Which member of a union a value is, for the one thing a descriptor
+/// knows and a value doesn't: that an integer is a `Timestamp`. A
+/// descriptor that isn't a union stands for itself.
+///
+/// The members are tried in the order they were written, and the test is
+/// the runtime shape, which is all there is to go on: nothing here can
+/// tell two members apart that are the same value at runtime. A union of
+/// an opaque type and the type it holds can't arise -- E0320 refuses a
+/// union that mixes kinds -- but a union of *two* opaque types with the
+/// same representation (`Timestamp | Ticket`) is accepted today and
+/// resolves to whichever was written first. That is a known defect, and
+/// not this function's to fix: the same union takes the wrong arm in
+/// `match`, which has no type to read at all.
+fn member_of<'t>(ty: &'t TypeDesc, value: &Value) -> Option<&'t TypeDesc> {
+    match ty {
+        TypeDesc::Union(members) => members.iter().find(|member| shaped_like(member, value)),
+        _ => Some(ty),
+    }
+}
+
+/// Whether a value could be of this type, by what it is at runtime.
+fn shaped_like(ty: &TypeDesc, value: &Value) -> bool {
+    match (ty, value) {
+        (TypeDesc::Null, Value::Null) => true,
+        (TypeDesc::Bool | TypeDesc::BoolLiteral(_), Value::Bool(_)) => true,
+        (TypeDesc::Int(_) | TypeDesc::IntLiteral(_) | TypeDesc::Timestamp, Value::Int(_)) => true,
+        (TypeDesc::Float(_), Value::Float(_)) => true,
+        (TypeDesc::Decimal, Value::Decimal(_)) => true,
+        (TypeDesc::String | TypeDesc::StrLiteral(_), Value::Str(_)) => true,
+        (TypeDesc::Array(_), Value::Array(_)) => true,
+        (TypeDesc::Record { tag, .. }, Value::Record(record)) => tag.0 == record.tag,
+        (TypeDesc::Json, Value::Json(_)) => true,
+        (TypeDesc::Union(members), _) => members.iter().any(|m| shaped_like(m, value)),
+        _ => false,
+    }
 }
 
 fn write_string(text: &str, out: &mut String) {
@@ -758,8 +831,12 @@ fn json_decode(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
 }
 
 fn json_encode(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    // The compiler passes the value's type after it: see `wire_types`.
+    let Value::Type(ty) = vm.arg(args, 1).clone() else {
+        return Err(wrong("`Json.encode` without a type"));
+    };
     let mut out = String::new();
-    encode(vm, vm.arg(args, 0), &mut out)?;
+    encode(vm, Some(&ty), vm.arg(args, 0), &mut out)?;
     Ok(Value::str(out))
 }
 

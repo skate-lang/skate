@@ -1,0 +1,1250 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`Timestamp`: an instant, hiding the number it holds, written as RFC 3339 on a JSON wire"
+---
+SOURCE_FILE@0..4114
+  COMMENT@0..99 "// feature: `Timestamp`: an instant, hiding the number it holds, written as RFC 3339 on a JSON wire"
+  WHITESPACE@99..100 "\n"
+  COMMENT@100..129 "// describes: \"Special types\""
+  WHITESPACE@129..130 "\n"
+  COMMENT@130..517 "// expect: { clock: 'true/true', counts: '-2/-1500/-1500000', encoded: '{\"name\":\"launch\",\"at\":\"2025-11-02T00:00:00Z\",\"ticket\":7,\"ended\":null}', fraction: '2023-11-14T22:13:20.5Z', ordered: 'true/false', parsed: '2026-10-29T12:03:00Z', refused: 'refused `2026-10-29T14:03:00`, which says offset: true', written: '\"1970-01-01T00:00:00Z\"/[\"2025-11-02T00:00:00Z\",\"2023-11-14T22:13:20.5Z\"]' }"
+  WHITESPACE@517..519 "\n\n"
+  IMPORT_DECL@519..559
+    IMPORT_KW@519..525 "import"
+    WHITESPACE@525..526 " "
+    IMPORT_PATH@526..539
+      NAME@526..532
+        HOOK_NAME@526..532 "@skate"
+      DOT@532..533 "."
+      NAME@533..539
+        IDENT@533..539 "errors"
+    WHITESPACE@539..540 " "
+    IMPORT_LIST@540..558
+      L_BRACK@540..541 "["
+      IMPORT_ITEM@541..557
+        NAME_REF@541..557
+          IDENT@541..557 "InvalidTimestamp"
+      R_BRACK@557..558 "]"
+    SEMICOLON@558..559 ";"
+  WHITESPACE@559..560 "\n"
+  IMPORT_DECL@560..586
+    IMPORT_KW@560..566 "import"
+    WHITESPACE@566..567 " "
+    IMPORT_PATH@567..578
+      NAME@567..573
+        HOOK_NAME@567..573 "@skate"
+      DOT@573..574 "."
+      NAME@574..578
+        IDENT@574..578 "json"
+    WHITESPACE@578..579 " "
+    IMPORT_LIST@579..585
+      L_BRACK@579..580 "["
+      IMPORT_ITEM@580..584
+        NAME_REF@580..584
+          IDENT@580..584 "Json"
+      R_BRACK@584..585 "]"
+    SEMICOLON@585..586 ";"
+  WHITESPACE@586..587 "\n"
+  IMPORT_DECL@587..623
+    IMPORT_KW@587..593 "import"
+    WHITESPACE@593..594 " "
+    IMPORT_PATH@594..610
+      NAME@594..600
+        HOOK_NAME@594..600 "@skate"
+      DOT@600..601 "."
+      NAME@601..610
+        IDENT@601..610 "timestamp"
+    WHITESPACE@610..611 " "
+    IMPORT_LIST@611..622
+      L_BRACK@611..612 "["
+      IMPORT_ITEM@612..621
+        NAME_REF@612..621
+          IDENT@612..621 "Timestamp"
+      R_BRACK@621..622 "]"
+    SEMICOLON@622..623 ";"
+  WHITESPACE@623..624 "\n"
+  IMPORT_DECL@624..654
+    IMPORT_KW@624..630 "import"
+    WHITESPACE@630..631 " "
+    IMPORT_PATH@631..644
+      NAME@631..637
+        HOOK_NAME@631..637 "@skate"
+      DOT@637..638 "."
+      NAME@638..644
+        IDENT@638..644 "typing"
+    WHITESPACE@644..645 " "
+    IMPORT_LIST@645..653
+      L_BRACK@645..646 "["
+      IMPORT_ITEM@646..652
+        NAME_REF@646..652
+          IDENT@646..652 "opaque"
+      R_BRACK@652..653 "]"
+    SEMICOLON@653..654 ";"
+  WHITESPACE@654..656 "\n\n"
+  TYPE_DECL@656..953
+    COMMENT@656..724 "// An opaque type this program declares, for the contrast below: the"
+    WHITESPACE@724..725 "\n"
+    COMMENT@725..793 "// standard library's codecs know `Timestamp` and nothing else, so a"
+    WHITESPACE@793..794 "\n"
+    COMMENT@794..864 "// `Ticket` crosses a JSON boundary as the number it holds. Giving any"
+    WHITESPACE@864..865 "\n"
+    COMMENT@865..919 "// type its own wire form is `Codec protocols`, later."
+    WHITESPACE@919..920 "\n"
+    EXPORT_KW@920..926 "export"
+    WHITESPACE@926..927 " "
+    TYPE_KW@927..931 "type"
+    WHITESPACE@931..932 " "
+    NAME@932..938
+      IDENT@932..938 "Ticket"
+    WHITESPACE@938..939 " "
+    EQ@939..940 "="
+    WHITESPACE@940..941 " "
+    APPLIED_TYPE@941..952
+      NAME_REF@941..947
+        IDENT@941..947 "opaque"
+      TYPE_ARG_LIST@947..952
+        L_PAREN@947..948 "("
+        PATH_TYPE@948..951
+          NAME_REF@948..951
+            IDENT@948..951 "s64"
+        R_PAREN@951..952 ")"
+    SEMICOLON@952..953 ";"
+  WHITESPACE@953..955 "\n\n"
+  BINDING_DECL@955..1023
+    EXPORT_KW@955..961 "export"
+    WHITESPACE@961..962 " "
+    CONSTANT_KW@962..970 "constant"
+    WHITESPACE@970..971 " "
+    ASSOC_PAT@971..980
+      NAME_REF@971..977
+        IDENT@971..977 "Ticket"
+      DOT@977..978 "."
+      NAME@978..980
+        IDENT@978..980 "of"
+    WHITESPACE@980..981 " "
+    EQ@981..982 "="
+    WHITESPACE@982..983 " "
+    LAMBDA_EXPR@983..1022
+      PARAM_LIST@983..996
+        L_PAREN@983..984 "("
+        PARAM@984..995
+          IDENT_PAT@984..990
+            NAME@984..990
+              IDENT@984..990 "number"
+          TYPE_ANNOTATION@990..995
+            COLON@990..991 ":"
+            WHITESPACE@991..992 " "
+            PATH_TYPE@992..995
+              NAME_REF@992..995
+                IDENT@992..995 "s64"
+        R_PAREN@995..996 ")"
+      RET_TYPE@996..1004
+        COLON@996..997 ":"
+        WHITESPACE@997..998 " "
+        PATH_TYPE@998..1004
+          NAME_REF@998..1004
+            IDENT@998..1004 "Ticket"
+      WHITESPACE@1004..1005 " "
+      FAT_ARROW@1005..1007 "=>"
+      WHITESPACE@1007..1008 " "
+      CALL_EXPR@1008..1022
+        NAME_REF@1008..1014
+          IDENT@1008..1014 "Ticket"
+        ARG_LIST@1014..1022
+          L_PAREN@1014..1015 "("
+          NAME_REF@1015..1021
+            IDENT@1015..1021 "number"
+          R_PAREN@1021..1022 ")"
+    SEMICOLON@1022..1023 ";"
+  WHITESPACE@1023..1025 "\n\n"
+  TYPE_DECL@1025..1111
+    TYPE_KW@1025..1029 "type"
+    WHITESPACE@1029..1030 " "
+    NAME@1030..1035
+      IDENT@1030..1035 "Event"
+    WHITESPACE@1035..1036 " "
+    EQ@1036..1037 "="
+    WHITESPACE@1037..1038 " "
+    RECORD_TYPE@1038..1110
+      L_CURLY@1038..1039 "{"
+      WHITESPACE@1039..1040 " "
+      RECORD_TYPE_FIELD@1040..1052
+        NAME@1040..1044
+          IDENT@1040..1044 "name"
+        TYPE_ANNOTATION@1044..1052
+          COLON@1044..1045 ":"
+          WHITESPACE@1045..1046 " "
+          PATH_TYPE@1046..1052
+            NAME_REF@1046..1052
+              IDENT@1046..1052 "string"
+      COMMA@1052..1053 ","
+      WHITESPACE@1053..1054 " "
+      RECORD_TYPE_FIELD@1054..1067
+        NAME@1054..1056
+          IDENT@1054..1056 "at"
+        TYPE_ANNOTATION@1056..1067
+          COLON@1056..1057 ":"
+          WHITESPACE@1057..1058 " "
+          PATH_TYPE@1058..1067
+            NAME_REF@1058..1067
+              IDENT@1058..1067 "Timestamp"
+      COMMA@1067..1068 ","
+      WHITESPACE@1068..1069 " "
+      RECORD_TYPE_FIELD@1069..1083
+        NAME@1069..1075
+          IDENT@1069..1075 "ticket"
+        TYPE_ANNOTATION@1075..1083
+          COLON@1075..1076 ":"
+          WHITESPACE@1076..1077 " "
+          PATH_TYPE@1077..1083
+            NAME_REF@1077..1083
+              IDENT@1077..1083 "Ticket"
+      COMMA@1083..1084 ","
+      WHITESPACE@1084..1085 " "
+      RECORD_TYPE_FIELD@1085..1108
+        NAME@1085..1090
+          IDENT@1085..1090 "ended"
+        TYPE_ANNOTATION@1090..1108
+          COLON@1090..1091 ":"
+          WHITESPACE@1091..1092 " "
+          UNION_TYPE@1092..1108
+            PATH_TYPE@1092..1101
+              NAME_REF@1092..1101
+                IDENT@1092..1101 "Timestamp"
+            WHITESPACE@1101..1102 " "
+            PIPE@1102..1103 "|"
+            WHITESPACE@1103..1104 " "
+            LITERAL_TYPE@1104..1108
+              LITERAL@1104..1108
+                NULL_KW@1104..1108 "null"
+      WHITESPACE@1108..1109 " "
+      R_CURLY@1109..1110 "}"
+    SEMICOLON@1110..1111 ";"
+  WHITESPACE@1111..1113 "\n\n"
+  BINDING_DECL@1113..1488
+    COMMENT@1113..1186 "// The counts go in and come out exactly, and `to…` rounds **toward the"
+    WHITESPACE@1186..1187 "\n"
+    COMMENT@1187..1256 "// past**: a millisecond and a half before the epoch is in the second"
+    WHITESPACE@1256..1257 "\n"
+    COMMENT@1257..1326 "// numbered -2, not -1, so truncating never moves an instant forward."
+    WHITESPACE@1326..1327 "\n"
+    CONSTANT_KW@1327..1335 "constant"
+    WHITESPACE@1335..1336 " "
+    IDENT_PAT@1336..1342
+      NAME@1336..1342
+        IDENT@1336..1342 "counts"
+    WHITESPACE@1342..1343 " "
+    EQ@1343..1344 "="
+    WHITESPACE@1344..1345 " "
+    LAMBDA_EXPR@1345..1487
+      PARAM_LIST@1345..1347
+        L_PAREN@1345..1346 "("
+        R_PAREN@1346..1347 ")"
+      RET_TYPE@1347..1355
+        COLON@1347..1348 ":"
+        WHITESPACE@1348..1349 " "
+        PATH_TYPE@1349..1355
+          NAME_REF@1349..1355
+            IDENT@1349..1355 "string"
+      WHITESPACE@1355..1356 " "
+      FAT_ARROW@1356..1358 "=>"
+      WHITESPACE@1358..1359 " "
+      BLOCK_EXPR@1359..1487
+        L_CURLY@1359..1360 "{"
+        WHITESPACE@1360..1365 "\n    "
+        BINDING_DECL@1365..1413
+          CONSTANT_KW@1365..1373 "constant"
+          WHITESPACE@1373..1374 " "
+          IDENT_PAT@1374..1375
+            NAME@1374..1375
+              IDENT@1374..1375 "t"
+          WHITESPACE@1375..1376 " "
+          EQ@1376..1377 "="
+          WHITESPACE@1377..1378 " "
+          CALL_EXPR@1378..1412
+            FIELD_EXPR@1378..1404
+              NAME_REF@1378..1387
+                IDENT@1378..1387 "Timestamp"
+              DOT@1387..1388 "."
+              NAME_REF@1388..1404
+                IDENT@1388..1404 "fromMilliseconds"
+            ARG_LIST@1404..1412
+              L_PAREN@1404..1405 "("
+              PREFIX_EXPR@1405..1411
+                MINUS@1405..1406 "-"
+                LITERAL@1406..1411
+                  INT_NUMBER@1406..1411 "1_500"
+              R_PAREN@1411..1412 ")"
+          SEMICOLON@1412..1413 ";"
+        WHITESPACE@1413..1418 "\n    "
+        EXPR_STMT@1418..1485
+          RETURN_EXPR@1418..1484
+            RETURN_KW@1418..1424 "return"
+            WHITESPACE@1424..1425 " "
+            TEMPLATE_LITERAL@1425..1484
+              TEMPLATE_START@1425..1426 "`"
+              TEMPLATE_HOLE@1426..1441
+                HOLE_START@1426..1427 "{"
+                CALL_EXPR@1427..1440
+                  FIELD_EXPR@1427..1438
+                    NAME_REF@1427..1428
+                      IDENT@1427..1428 "t"
+                    DOT@1428..1429 "."
+                    NAME_REF@1429..1438
+                      IDENT@1429..1438 "toSeconds"
+                  ARG_LIST@1438..1440
+                    L_PAREN@1438..1439 "("
+                    R_PAREN@1439..1440 ")"
+                HOLE_END@1440..1441 "}"
+              TEMPLATE_FRAGMENT@1441..1442
+                TEMPLATE_TEXT@1441..1442 "/"
+              TEMPLATE_HOLE@1442..1462
+                HOLE_START@1442..1443 "{"
+                CALL_EXPR@1443..1461
+                  FIELD_EXPR@1443..1459
+                    NAME_REF@1443..1444
+                      IDENT@1443..1444 "t"
+                    DOT@1444..1445 "."
+                    NAME_REF@1445..1459
+                      IDENT@1445..1459 "toMilliseconds"
+                  ARG_LIST@1459..1461
+                    L_PAREN@1459..1460 "("
+                    R_PAREN@1460..1461 ")"
+                HOLE_END@1461..1462 "}"
+              TEMPLATE_FRAGMENT@1462..1463
+                TEMPLATE_TEXT@1462..1463 "/"
+              TEMPLATE_HOLE@1463..1483
+                HOLE_START@1463..1464 "{"
+                CALL_EXPR@1464..1482
+                  FIELD_EXPR@1464..1480
+                    NAME_REF@1464..1465
+                      IDENT@1464..1465 "t"
+                    DOT@1465..1466 "."
+                    NAME_REF@1466..1480
+                      IDENT@1466..1480 "toMicroseconds"
+                  ARG_LIST@1480..1482
+                    L_PAREN@1480..1481 "("
+                    R_PAREN@1481..1482 ")"
+                HOLE_END@1482..1483 "}"
+              TEMPLATE_END@1483..1484 "`"
+          SEMICOLON@1484..1485 ";"
+        WHITESPACE@1485..1486 "\n"
+        R_CURLY@1486..1487 "}"
+    SEMICOLON@1487..1488 ";"
+  WHITESPACE@1488..1490 "\n\n"
+  BINDING_DECL@1490..1699
+    COMMENT@1490..1561 "// `toIso` writes RFC 3339 with `Z`, and the fraction only as far as it"
+    WHITESPACE@1561..1562 "\n"
+    COMMENT@1562..1606 "// goes: microseconds in, half a second out."
+    WHITESPACE@1606..1607 "\n"
+    CONSTANT_KW@1607..1615 "constant"
+    WHITESPACE@1615..1616 " "
+    IDENT_PAT@1616..1624
+      NAME@1616..1624
+        IDENT@1616..1624 "fraction"
+    WHITESPACE@1624..1625 " "
+    EQ@1625..1626 "="
+    WHITESPACE@1626..1627 " "
+    LAMBDA_EXPR@1627..1698
+      PARAM_LIST@1627..1629
+        L_PAREN@1627..1628 "("
+        R_PAREN@1628..1629 ")"
+      RET_TYPE@1629..1637
+        COLON@1629..1630 ":"
+        WHITESPACE@1630..1631 " "
+        PATH_TYPE@1631..1637
+          NAME_REF@1631..1637
+            IDENT@1631..1637 "string"
+      WHITESPACE@1637..1638 " "
+      FAT_ARROW@1638..1640 "=>"
+      WHITESPACE@1640..1641 " "
+      CALL_EXPR@1641..1698
+        FIELD_EXPR@1641..1696
+          CALL_EXPR@1641..1690
+            FIELD_EXPR@1641..1667
+              NAME_REF@1641..1650
+                IDENT@1641..1650 "Timestamp"
+              DOT@1650..1651 "."
+              NAME_REF@1651..1667
+                IDENT@1651..1667 "fromMicroseconds"
+            ARG_LIST@1667..1690
+              L_PAREN@1667..1668 "("
+              LITERAL@1668..1689
+                INT_NUMBER@1668..1689 "1_700_000_000_500_000"
+              R_PAREN@1689..1690 ")"
+          DOT@1690..1691 "."
+          NAME_REF@1691..1696
+            IDENT@1691..1696 "toIso"
+        ARG_LIST@1696..1698
+          L_PAREN@1696..1697 "("
+          R_PAREN@1697..1698 ")"
+    SEMICOLON@1698..1699 ";"
+  WHITESPACE@1699..1701 "\n\n"
+  BINDING_DECL@1701..1950
+    COMMENT@1701..1769 "// `parse` requires an offset and applies it: the instant is kept as"
+    WHITESPACE@1769..1770 "\n"
+    COMMENT@1770..1838 "// UTC, so `14:03+02:00` is `12:03Z`. `{t}` is `@toString`, which is"
+    WHITESPACE@1838..1839 "\n"
+    COMMENT@1839..1850 "// `toIso`."
+    WHITESPACE@1850..1851 "\n"
+    CONSTANT_KW@1851..1859 "constant"
+    WHITESPACE@1859..1860 " "
+    IDENT_PAT@1860..1866
+      NAME@1860..1866
+        IDENT@1860..1866 "parsed"
+    WHITESPACE@1866..1867 " "
+    EQ@1867..1868 "="
+    WHITESPACE@1868..1869 " "
+    LAMBDA_EXPR@1869..1949
+      PARAM_LIST@1869..1871
+        L_PAREN@1869..1870 "("
+        R_PAREN@1870..1871 ")"
+      RET_TYPE@1871..1879
+        COLON@1871..1872 ":"
+        WHITESPACE@1872..1873 " "
+        PATH_TYPE@1873..1879
+          NAME_REF@1873..1879
+            IDENT@1873..1879 "string"
+      WHITESPACE@1879..1880 " "
+      FAT_ARROW@1880..1882 "=>"
+      WHITESPACE@1882..1883 " "
+      TEMPLATE_LITERAL@1883..1949
+        TEMPLATE_START@1883..1884 "`"
+        TEMPLATE_HOLE@1884..1948
+          HOLE_START@1884..1885 "{"
+          BIN_EXPR@1885..1947
+            CALL_EXPR@1885..1929
+              FIELD_EXPR@1885..1900
+                NAME_REF@1885..1894
+                  IDENT@1885..1894 "Timestamp"
+                DOT@1894..1895 "."
+                NAME_REF@1895..1900
+                  IDENT@1895..1900 "parse"
+              ARG_LIST@1900..1929
+                L_PAREN@1900..1901 "("
+                LITERAL@1901..1928
+                  STRING@1901..1928 "'2026-10-29T14:03:00+02:00'"
+                R_PAREN@1928..1929 ")"
+            WHITESPACE@1929..1930 " "
+            QUESTION2@1930..1932 "??"
+            WHITESPACE@1932..1933 " "
+            CALL_EXPR@1933..1947
+              NAME_REF@1933..1938
+                IDENT@1933..1938 "panic"
+              ARG_LIST@1938..1947
+                L_PAREN@1938..1939 "("
+                LITERAL@1939..1946
+                  STRING@1939..1946 "'parse'"
+                R_PAREN@1946..1947 ")"
+          HOLE_END@1947..1948 "}"
+        TEMPLATE_END@1948..1949 "`"
+    SEMICOLON@1949..1950 ";"
+  WHITESPACE@1950..1952 "\n\n"
+  BINDING_DECL@1952..2344
+    COMMENT@1952..2023 "// Text without an offset doesn't say whose clock it is, so it isn't an"
+    WHITESPACE@2023..2024 "\n"
+    COMMENT@2024..2093 "// instant. The error carries the text, and its message says what was"
+    WHITESPACE@2093..2094 "\n"
+    COMMENT@2094..2105 "// missing."
+    WHITESPACE@2105..2106 "\n"
+    CONSTANT_KW@2106..2114 "constant"
+    WHITESPACE@2114..2115 " "
+    IDENT_PAT@2115..2122
+      NAME@2115..2122
+        IDENT@2115..2122 "refused"
+    WHITESPACE@2122..2123 " "
+    EQ@2123..2124 "="
+    WHITESPACE@2124..2125 " "
+    LAMBDA_EXPR@2125..2343
+      PARAM_LIST@2125..2127
+        L_PAREN@2125..2126 "("
+        R_PAREN@2126..2127 ")"
+      RET_TYPE@2127..2135
+        COLON@2127..2128 ":"
+        WHITESPACE@2128..2129 " "
+        PATH_TYPE@2129..2135
+          NAME_REF@2129..2135
+            IDENT@2129..2135 "string"
+      WHITESPACE@2135..2136 " "
+      FAT_ARROW@2136..2138 "=>"
+      WHITESPACE@2138..2139 " "
+      MATCH_EXPR@2139..2343
+        MATCH_KW@2139..2144 "match"
+        WHITESPACE@2144..2145 " "
+        L_PAREN@2145..2146 "("
+        CALL_EXPR@2146..2184
+          FIELD_EXPR@2146..2161
+            NAME_REF@2146..2155
+              IDENT@2146..2155 "Timestamp"
+            DOT@2155..2156 "."
+            NAME_REF@2156..2161
+              IDENT@2156..2161 "parse"
+          ARG_LIST@2161..2184
+            L_PAREN@2161..2162 "("
+            LITERAL@2162..2183
+              STRING@2162..2183 "'2026-10-29T14:03:00'"
+            R_PAREN@2183..2184 ")"
+        R_PAREN@2184..2185 ")"
+        WHITESPACE@2185..2186 " "
+        L_CURLY@2186..2187 "{"
+        WHITESPACE@2187..2192 "\n    "
+        MATCH_ARM@2192..2316
+          BINDING_PAT@2192..2215
+            NAME@2192..2197
+              IDENT@2192..2197 "error"
+            COLON@2197..2198 ":"
+            WHITESPACE@2198..2199 " "
+            PATH_TYPE@2199..2215
+              NAME_REF@2199..2215
+                IDENT@2199..2215 "InvalidTimestamp"
+          WHITESPACE@2215..2216 " "
+          FAT_ARROW@2216..2218 "=>"
+          WHITESPACE@2218..2219 " "
+          TEMPLATE_LITERAL@2219..2316
+            TEMPLATE_START@2219..2220 "`"
+            TEMPLATE_FRAGMENT@2220..2230
+              TEMPLATE_TEXT@2220..2230 "refused \\`"
+            TEMPLATE_HOLE@2230..2242
+              HOLE_START@2230..2231 "{"
+              FIELD_EXPR@2231..2241
+                NAME_REF@2231..2236
+                  IDENT@2231..2236 "error"
+                DOT@2236..2237 "."
+                NAME_REF@2237..2241
+                  IDENT@2237..2241 "text"
+              HOLE_END@2241..2242 "}"
+            TEMPLATE_FRAGMENT@2242..2265
+              TEMPLATE_TEXT@2242..2265 "\\`, which says offset: "
+            TEMPLATE_HOLE@2265..2315
+              HOLE_START@2265..2266 "{"
+              WHITESPACE@2266..2275 "\n        "
+              CALL_EXPR@2275..2309
+                FIELD_EXPR@2275..2299
+                  CALL_EXPR@2275..2290
+                    FIELD_EXPR@2275..2288
+                      NAME_REF@2275..2280
+                        IDENT@2275..2280 "error"
+                      DOT@2280..2281 "."
+                      NAME_REF@2281..2288
+                        IDENT@2281..2288 "message"
+                    ARG_LIST@2288..2290
+                      L_PAREN@2288..2289 "("
+                      R_PAREN@2289..2290 ")"
+                  DOT@2290..2291 "."
+                  NAME_REF@2291..2299
+                    IDENT@2291..2299 "contains"
+                ARG_LIST@2299..2309
+                  L_PAREN@2299..2300 "("
+                  LITERAL@2300..2308
+                    STRING@2300..2308 "'offset'"
+                  R_PAREN@2308..2309 ")"
+              WHITESPACE@2309..2314 "\n    "
+              HOLE_END@2314..2315 "}"
+            TEMPLATE_END@2315..2316 "`"
+        COMMA@2316..2317 ","
+        WHITESPACE@2317..2322 "\n    "
+        MATCH_ARM@2322..2340
+          ELSE_PAT@2322..2326
+            ELSE_KW@2322..2326 "else"
+          WHITESPACE@2326..2327 " "
+          FAT_ARROW@2327..2329 "=>"
+          WHITESPACE@2329..2330 " "
+          LITERAL@2330..2340
+            STRING@2330..2340 "'accepted'"
+        COMMA@2340..2341 ","
+        WHITESPACE@2341..2342 "\n"
+        R_CURLY@2342..2343 "}"
+    SEMICOLON@2343..2344 ";"
+  WHITESPACE@2344..2346 "\n\n"
+  BINDING_DECL@2346..2666
+    COMMENT@2346..2414 "// `<` comes from the `@compare` declared with the type; `s64`'s own"
+    WHITESPACE@2414..2415 "\n"
+    COMMENT@2415..2445 "// operators don't come along."
+    WHITESPACE@2445..2446 "\n"
+    CONSTANT_KW@2446..2454 "constant"
+    WHITESPACE@2454..2455 " "
+    IDENT_PAT@2455..2462
+      NAME@2455..2462
+        IDENT@2455..2462 "ordered"
+    WHITESPACE@2462..2463 " "
+    EQ@2463..2464 "="
+    WHITESPACE@2464..2465 " "
+    LAMBDA_EXPR@2465..2665
+      PARAM_LIST@2465..2467
+        L_PAREN@2465..2466 "("
+        R_PAREN@2466..2467 ")"
+      RET_TYPE@2467..2475
+        COLON@2467..2468 ":"
+        WHITESPACE@2468..2469 " "
+        PATH_TYPE@2469..2475
+          NAME_REF@2469..2475
+            IDENT@2469..2475 "string"
+      WHITESPACE@2475..2476 " "
+      FAT_ARROW@2476..2478 "=>"
+      WHITESPACE@2478..2479 " "
+      BLOCK_EXPR@2479..2665
+        L_CURLY@2479..2480 "{"
+        WHITESPACE@2480..2485 "\n    "
+        BINDING_DECL@2485..2541
+          CONSTANT_KW@2485..2493 "constant"
+          WHITESPACE@2493..2494 " "
+          IDENT_PAT@2494..2501
+            NAME@2494..2501
+              IDENT@2494..2501 "earlier"
+          WHITESPACE@2501..2502 " "
+          EQ@2502..2503 "="
+          WHITESPACE@2503..2504 " "
+          CALL_EXPR@2504..2540
+            FIELD_EXPR@2504..2525
+              NAME_REF@2504..2513
+                IDENT@2504..2513 "Timestamp"
+              DOT@2513..2514 "."
+              NAME_REF@2514..2525
+                IDENT@2514..2525 "fromSeconds"
+            ARG_LIST@2525..2540
+              L_PAREN@2525..2526 "("
+              LITERAL@2526..2539
+                INT_NUMBER@2526..2539 "1_762_041_600"
+              R_PAREN@2539..2540 ")"
+          SEMICOLON@2540..2541 ";"
+        WHITESPACE@2541..2546 "\n    "
+        BINDING_DECL@2546..2613
+          CONSTANT_KW@2546..2554 "constant"
+          WHITESPACE@2554..2555 " "
+          IDENT_PAT@2555..2560
+            NAME@2555..2560
+              IDENT@2555..2560 "later"
+          WHITESPACE@2560..2561 " "
+          EQ@2561..2562 "="
+          WHITESPACE@2562..2563 " "
+          CALL_EXPR@2563..2612
+            FIELD_EXPR@2563..2589
+              NAME_REF@2563..2572
+                IDENT@2563..2572 "Timestamp"
+              DOT@2572..2573 "."
+              NAME_REF@2573..2589
+                IDENT@2573..2589 "fromMicroseconds"
+            ARG_LIST@2589..2612
+              L_PAREN@2589..2590 "("
+              LITERAL@2590..2611
+                INT_NUMBER@2590..2611 "1_762_041_600_000_001"
+              R_PAREN@2611..2612 ")"
+          SEMICOLON@2612..2613 ";"
+        WHITESPACE@2613..2618 "\n    "
+        EXPR_STMT@2618..2663
+          RETURN_EXPR@2618..2662
+            RETURN_KW@2618..2624 "return"
+            WHITESPACE@2624..2625 " "
+            TEMPLATE_LITERAL@2625..2662
+              TEMPLATE_START@2625..2626 "`"
+              TEMPLATE_HOLE@2626..2643
+                HOLE_START@2626..2627 "{"
+                BIN_EXPR@2627..2642
+                  NAME_REF@2627..2634
+                    IDENT@2627..2634 "earlier"
+                  WHITESPACE@2634..2635 " "
+                  LT@2635..2636 "<"
+                  WHITESPACE@2636..2637 " "
+                  NAME_REF@2637..2642
+                    IDENT@2637..2642 "later"
+                HOLE_END@2642..2643 "}"
+              TEMPLATE_FRAGMENT@2643..2644
+                TEMPLATE_TEXT@2643..2644 "/"
+              TEMPLATE_HOLE@2644..2661
+                HOLE_START@2644..2645 "{"
+                BIN_EXPR@2645..2660
+                  NAME_REF@2645..2650
+                    IDENT@2645..2650 "later"
+                  WHITESPACE@2650..2651 " "
+                  LT@2651..2652 "<"
+                  WHITESPACE@2652..2653 " "
+                  NAME_REF@2653..2660
+                    IDENT@2653..2660 "earlier"
+                HOLE_END@2660..2661 "}"
+              TEMPLATE_END@2661..2662 "`"
+          SEMICOLON@2662..2663 ";"
+        WHITESPACE@2663..2664 "\n"
+        R_CURLY@2664..2665 "}"
+    SEMICOLON@2665..2666 ";"
+  WHITESPACE@2666..2668 "\n\n"
+  BINDING_DECL@2668..2967
+    COMMENT@2668..2738 "// `now` reads the clock on each call, so what a case can say about it"
+    WHITESPACE@2738..2739 "\n"
+    COMMENT@2739..2808 "// is that it is an instant and that it is after a date already past."
+    WHITESPACE@2808..2809 "\n"
+    CONSTANT_KW@2809..2817 "constant"
+    WHITESPACE@2817..2818 " "
+    IDENT_PAT@2818..2823
+      NAME@2818..2823
+        IDENT@2818..2823 "clock"
+    WHITESPACE@2823..2824 " "
+    EQ@2824..2825 "="
+    WHITESPACE@2825..2826 " "
+    LAMBDA_EXPR@2826..2966
+      PARAM_LIST@2826..2828
+        L_PAREN@2826..2827 "("
+        R_PAREN@2827..2828 ")"
+      RET_TYPE@2828..2836
+        COLON@2828..2829 ":"
+        WHITESPACE@2829..2830 " "
+        PATH_TYPE@2830..2836
+          NAME_REF@2830..2836
+            IDENT@2830..2836 "string"
+      WHITESPACE@2836..2837 " "
+      FAT_ARROW@2837..2839 "=>"
+      WHITESPACE@2839..2840 " "
+      BLOCK_EXPR@2840..2966
+        L_CURLY@2840..2841 "{"
+        WHITESPACE@2841..2846 "\n    "
+        BINDING_DECL@2846..2877
+          CONSTANT_KW@2846..2854 "constant"
+          WHITESPACE@2854..2855 " "
+          IDENT_PAT@2855..2858
+            NAME@2855..2858
+              IDENT@2855..2858 "now"
+          WHITESPACE@2858..2859 " "
+          EQ@2859..2860 "="
+          WHITESPACE@2860..2861 " "
+          CALL_EXPR@2861..2876
+            FIELD_EXPR@2861..2874
+              NAME_REF@2861..2870
+                IDENT@2861..2870 "Timestamp"
+              DOT@2870..2871 "."
+              NAME_REF@2871..2874
+                IDENT@2871..2874 "now"
+            ARG_LIST@2874..2876
+              L_PAREN@2874..2875 "("
+              R_PAREN@2875..2876 ")"
+          SEMICOLON@2876..2877 ";"
+        WHITESPACE@2877..2882 "\n    "
+        EXPR_STMT@2882..2964
+          RETURN_EXPR@2882..2963
+            RETURN_KW@2882..2888 "return"
+            WHITESPACE@2888..2889 " "
+            TEMPLATE_LITERAL@2889..2963
+              TEMPLATE_START@2889..2890 "`"
+              TEMPLATE_HOLE@2890..2934
+                HOLE_START@2890..2891 "{"
+                BIN_EXPR@2891..2933
+                  NAME_REF@2891..2894
+                    IDENT@2891..2894 "now"
+                  WHITESPACE@2894..2895 " "
+                  GT@2895..2896 ">"
+                  WHITESPACE@2896..2897 " "
+                  CALL_EXPR@2897..2933
+                    FIELD_EXPR@2897..2918
+                      NAME_REF@2897..2906
+                        IDENT@2897..2906 "Timestamp"
+                      DOT@2906..2907 "."
+                      NAME_REF@2907..2918
+                        IDENT@2907..2918 "fromSeconds"
+                    ARG_LIST@2918..2933
+                      L_PAREN@2918..2919 "("
+                      LITERAL@2919..2932
+                        INT_NUMBER@2919..2932 "1_762_041_600"
+                      R_PAREN@2932..2933 ")"
+                HOLE_END@2933..2934 "}"
+              TEMPLATE_FRAGMENT@2934..2935
+                TEMPLATE_TEXT@2934..2935 "/"
+              TEMPLATE_HOLE@2935..2962
+                HOLE_START@2935..2936 "{"
+                CALL_EXPR@2936..2961
+                  FIELD_EXPR@2936..2956
+                    CALL_EXPR@2936..2947
+                      FIELD_EXPR@2936..2945
+                        NAME_REF@2936..2939
+                          IDENT@2936..2939 "now"
+                        DOT@2939..2940 "."
+                        NAME_REF@2940..2945
+                          IDENT@2940..2945 "toIso"
+                      ARG_LIST@2945..2947
+                        L_PAREN@2945..2946 "("
+                        R_PAREN@2946..2947 ")"
+                    DOT@2947..2948 "."
+                    NAME_REF@2948..2956
+                      IDENT@2948..2956 "endsWith"
+                  ARG_LIST@2956..2961
+                    L_PAREN@2956..2957 "("
+                    LITERAL@2957..2960
+                      STRING@2957..2960 "'Z'"
+                    R_PAREN@2960..2961 ")"
+                HOLE_END@2961..2962 "}"
+              TEMPLATE_END@2962..2963 "`"
+          SEMICOLON@2963..2964 ";"
+        WHITESPACE@2964..2965 "\n"
+        R_CURLY@2965..2966 "}"
+    SEMICOLON@2966..2967 ";"
+  WHITESPACE@2967..2969 "\n\n"
+  BINDING_DECL@2969..3391
+    COMMENT@2969..3036 "// A `Timestamp` field is written as RFC 3339, because the compiler"
+    WHITESPACE@3036..3037 "\n"
+    COMMENT@3037..3104 "// passes `Json.encode` the type beside the value: the number alone"
+    WHITESPACE@3104..3105 "\n"
+    COMMENT@3105..3176 "// couldn't say which it was. A `Ticket` has no codec, so it is written"
+    WHITESPACE@3176..3177 "\n"
+    COMMENT@3177..3197 "// as what it holds."
+    WHITESPACE@3197..3198 "\n"
+    CONSTANT_KW@3198..3206 "constant"
+    WHITESPACE@3206..3207 " "
+    IDENT_PAT@3207..3214
+      NAME@3207..3214
+        IDENT@3207..3214 "encoded"
+    WHITESPACE@3214..3215 " "
+    EQ@3215..3216 "="
+    WHITESPACE@3216..3217 " "
+    LAMBDA_EXPR@3217..3390
+      PARAM_LIST@3217..3219
+        L_PAREN@3217..3218 "("
+        R_PAREN@3218..3219 ")"
+      RET_TYPE@3219..3227
+        COLON@3219..3220 ":"
+        WHITESPACE@3220..3221 " "
+        PATH_TYPE@3221..3227
+          NAME_REF@3221..3227
+            IDENT@3221..3227 "string"
+      WHITESPACE@3227..3228 " "
+      FAT_ARROW@3228..3230 "=>"
+      WHITESPACE@3230..3231 " "
+      CALL_EXPR@3231..3390
+        FIELD_EXPR@3231..3242
+          NAME_REF@3231..3235
+            IDENT@3231..3235 "Json"
+          DOT@3235..3236 "."
+          NAME_REF@3236..3242
+            IDENT@3236..3242 "encode"
+        ARG_LIST@3242..3390
+          L_PAREN@3242..3243 "("
+          WHITESPACE@3243..3248 "\n    "
+          CALL_EXPR@3248..3387
+            NAME_REF@3248..3253
+              IDENT@3248..3253 "Event"
+            ARG_LIST@3253..3387
+              L_PAREN@3253..3254 "("
+              OBJECT_EXPR@3254..3386
+                L_CURLY@3254..3255 "{"
+                WHITESPACE@3255..3264 "\n        "
+                OBJECT_FIELD@3264..3278
+                  NAME_REF@3264..3268
+                    IDENT@3264..3268 "name"
+                  COLON@3268..3269 ":"
+                  WHITESPACE@3269..3270 " "
+                  LITERAL@3270..3278
+                    STRING@3270..3278 "'launch'"
+                COMMA@3278..3279 ","
+                WHITESPACE@3279..3288 "\n        "
+                OBJECT_FIELD@3288..3328
+                  NAME_REF@3288..3290
+                    IDENT@3288..3290 "at"
+                  COLON@3290..3291 ":"
+                  WHITESPACE@3291..3292 " "
+                  CALL_EXPR@3292..3328
+                    FIELD_EXPR@3292..3313
+                      NAME_REF@3292..3301
+                        IDENT@3292..3301 "Timestamp"
+                      DOT@3301..3302 "."
+                      NAME_REF@3302..3313
+                        IDENT@3302..3313 "fromSeconds"
+                    ARG_LIST@3313..3328
+                      L_PAREN@3313..3314 "("
+                      LITERAL@3314..3327
+                        INT_NUMBER@3314..3327 "1_762_041_600"
+                      R_PAREN@3327..3328 ")"
+                COMMA@3328..3329 ","
+                WHITESPACE@3329..3338 "\n        "
+                OBJECT_FIELD@3338..3358
+                  NAME_REF@3338..3344
+                    IDENT@3338..3344 "ticket"
+                  COLON@3344..3345 ":"
+                  WHITESPACE@3345..3346 " "
+                  CALL_EXPR@3346..3358
+                    FIELD_EXPR@3346..3355
+                      NAME_REF@3346..3352
+                        IDENT@3346..3352 "Ticket"
+                      DOT@3352..3353 "."
+                      NAME_REF@3353..3355
+                        IDENT@3353..3355 "of"
+                    ARG_LIST@3355..3358
+                      L_PAREN@3355..3356 "("
+                      LITERAL@3356..3357
+                        INT_NUMBER@3356..3357 "7"
+                      R_PAREN@3357..3358 ")"
+                COMMA@3358..3359 ","
+                WHITESPACE@3359..3368 "\n        "
+                OBJECT_FIELD@3368..3379
+                  NAME_REF@3368..3373
+                    IDENT@3368..3373 "ended"
+                  COLON@3373..3374 ":"
+                  WHITESPACE@3374..3375 " "
+                  LITERAL@3375..3379
+                    NULL_KW@3375..3379 "null"
+                COMMA@3379..3380 ","
+                WHITESPACE@3380..3385 "\n    "
+                R_CURLY@3385..3386 "}"
+              R_PAREN@3386..3387 ")"
+          COMMA@3387..3388 ","
+          WHITESPACE@3388..3389 "\n"
+          R_PAREN@3389..3390 ")"
+    SEMICOLON@3390..3391 ";"
+  WHITESPACE@3391..3393 "\n\n"
+  BINDING_DECL@3393..3720
+    COMMENT@3393..3465 "// The type comes along wherever a value goes: on its own, and inside an"
+    WHITESPACE@3465..3466 "\n"
+    COMMENT@3466..3475 "// array."
+    WHITESPACE@3475..3476 "\n"
+    CONSTANT_KW@3476..3484 "constant"
+    WHITESPACE@3484..3485 " "
+    IDENT_PAT@3485..3492
+      NAME@3485..3492
+        IDENT@3485..3492 "written"
+    WHITESPACE@3492..3493 " "
+    EQ@3493..3494 "="
+    WHITESPACE@3494..3495 " "
+    LAMBDA_EXPR@3495..3719
+      PARAM_LIST@3495..3497
+        L_PAREN@3495..3496 "("
+        R_PAREN@3496..3497 ")"
+      RET_TYPE@3497..3505
+        COLON@3497..3498 ":"
+        WHITESPACE@3498..3499 " "
+        PATH_TYPE@3499..3505
+          NAME_REF@3499..3505
+            IDENT@3499..3505 "string"
+      WHITESPACE@3505..3506 " "
+      FAT_ARROW@3506..3508 "=>"
+      WHITESPACE@3508..3509 " "
+      BLOCK_EXPR@3509..3719
+        L_CURLY@3509..3510 "{"
+        WHITESPACE@3510..3515 "\n    "
+        BINDING_DECL@3515..3566
+          CONSTANT_KW@3515..3523 "constant"
+          WHITESPACE@3523..3524 " "
+          IDENT_PAT@3524..3526
+            NAME@3524..3526
+              IDENT@3524..3526 "at"
+          WHITESPACE@3526..3527 " "
+          EQ@3527..3528 "="
+          WHITESPACE@3528..3529 " "
+          CALL_EXPR@3529..3565
+            FIELD_EXPR@3529..3550
+              NAME_REF@3529..3538
+                IDENT@3529..3538 "Timestamp"
+              DOT@3538..3539 "."
+              NAME_REF@3539..3550
+                IDENT@3539..3550 "fromSeconds"
+            ARG_LIST@3550..3565
+              L_PAREN@3550..3551 "("
+              LITERAL@3551..3564
+                INT_NUMBER@3551..3564 "1_762_041_600"
+              R_PAREN@3564..3565 ")"
+          SEMICOLON@3565..3566 ";"
+        WHITESPACE@3566..3571 "\n    "
+        BINDING_DECL@3571..3637
+          CONSTANT_KW@3571..3579 "constant"
+          WHITESPACE@3579..3580 " "
+          IDENT_PAT@3580..3584
+            NAME@3580..3584
+              IDENT@3580..3584 "half"
+          WHITESPACE@3584..3585 " "
+          EQ@3585..3586 "="
+          WHITESPACE@3586..3587 " "
+          CALL_EXPR@3587..3636
+            FIELD_EXPR@3587..3613
+              NAME_REF@3587..3596
+                IDENT@3587..3596 "Timestamp"
+              DOT@3596..3597 "."
+              NAME_REF@3597..3613
+                IDENT@3597..3613 "fromMicroseconds"
+            ARG_LIST@3613..3636
+              L_PAREN@3613..3614 "("
+              LITERAL@3614..3635
+                INT_NUMBER@3614..3635 "1_700_000_000_500_000"
+              R_PAREN@3635..3636 ")"
+          SEMICOLON@3636..3637 ";"
+        WHITESPACE@3637..3642 "\n    "
+        EXPR_STMT@3642..3717
+          RETURN_EXPR@3642..3716
+            RETURN_KW@3642..3648 "return"
+            WHITESPACE@3648..3649 " "
+            TEMPLATE_LITERAL@3649..3716
+              TEMPLATE_START@3649..3650 "`"
+              TEMPLATE_HOLE@3650..3689
+                HOLE_START@3650..3651 "{"
+                CALL_EXPR@3651..3688
+                  FIELD_EXPR@3651..3662
+                    NAME_REF@3651..3655
+                      IDENT@3651..3655 "Json"
+                    DOT@3655..3656 "."
+                    NAME_REF@3656..3662
+                      IDENT@3656..3662 "encode"
+                  ARG_LIST@3662..3688
+                    L_PAREN@3662..3663 "("
+                    CALL_EXPR@3663..3687
+                      FIELD_EXPR@3663..3684
+                        NAME_REF@3663..3672
+                          IDENT@3663..3672 "Timestamp"
+                        DOT@3672..3673 "."
+                        NAME_REF@3673..3684
+                          IDENT@3673..3684 "fromSeconds"
+                      ARG_LIST@3684..3687
+                        L_PAREN@3684..3685 "("
+                        LITERAL@3685..3686
+                          INT_NUMBER@3685..3686 "0"
+                        R_PAREN@3686..3687 ")"
+                    R_PAREN@3687..3688 ")"
+                HOLE_END@3688..3689 "}"
+              TEMPLATE_FRAGMENT@3689..3690
+                TEMPLATE_TEXT@3689..3690 "/"
+              TEMPLATE_HOLE@3690..3715
+                HOLE_START@3690..3691 "{"
+                CALL_EXPR@3691..3714
+                  FIELD_EXPR@3691..3702
+                    NAME_REF@3691..3695
+                      IDENT@3691..3695 "Json"
+                    DOT@3695..3696 "."
+                    NAME_REF@3696..3702
+                      IDENT@3696..3702 "encode"
+                  ARG_LIST@3702..3714
+                    L_PAREN@3702..3703 "("
+                    ARRAY_EXPR@3703..3713
+                      L_BRACK@3703..3704 "["
+                      NAME_REF@3704..3706
+                        IDENT@3704..3706 "at"
+                      COMMA@3706..3707 ","
+                      WHITESPACE@3707..3708 " "
+                      NAME_REF@3708..3712
+                        IDENT@3708..3712 "half"
+                      R_BRACK@3712..3713 "]"
+                    R_PAREN@3713..3714 ")"
+                HOLE_END@3714..3715 "}"
+              TEMPLATE_END@3715..3716 "`"
+          SEMICOLON@3716..3717 ";"
+        WHITESPACE@3717..3718 "\n"
+        R_CURLY@3718..3719 "}"
+    SEMICOLON@3719..3720 ";"
+  WHITESPACE@3720..3722 "\n\n"
+  BINDING_DECL@3722..4113
+    EXPORT_KW@3722..3728 "export"
+    WHITESPACE@3728..3729 " "
+    CONSTANT_KW@3729..3737 "constant"
+    WHITESPACE@3737..3738 " "
+    IDENT_PAT@3738..3742
+      NAME@3738..3742
+        IDENT@3738..3742 "main"
+    WHITESPACE@3742..3743 " "
+    EQ@3743..3744 "="
+    WHITESPACE@3744..3745 " "
+    LAMBDA_EXPR@3745..4112
+      PARAM_LIST@3745..3747
+        L_PAREN@3745..3746 "("
+        R_PAREN@3746..3747 ")"
+      RET_TYPE@3747..3917
+        COLON@3747..3748 ":"
+        WHITESPACE@3748..3749 " "
+        RECORD_TYPE@3749..3917
+          L_CURLY@3749..3750 "{"
+          WHITESPACE@3750..3755 "\n    "
+          RECORD_TYPE_FIELD@3755..3768
+            NAME@3755..3760
+              IDENT@3755..3760 "clock"
+            TYPE_ANNOTATION@3760..3768
+              COLON@3760..3761 ":"
+              WHITESPACE@3761..3762 " "
+              PATH_TYPE@3762..3768
+                NAME_REF@3762..3768
+                  IDENT@3762..3768 "string"
+          COMMA@3768..3769 ","
+          WHITESPACE@3769..3774 "\n    "
+          RECORD_TYPE_FIELD@3774..3788
+            NAME@3774..3780
+              IDENT@3774..3780 "counts"
+            TYPE_ANNOTATION@3780..3788
+              COLON@3780..3781 ":"
+              WHITESPACE@3781..3782 " "
+              PATH_TYPE@3782..3788
+                NAME_REF@3782..3788
+                  IDENT@3782..3788 "string"
+          COMMA@3788..3789 ","
+          WHITESPACE@3789..3794 "\n    "
+          RECORD_TYPE_FIELD@3794..3809
+            NAME@3794..3801
+              IDENT@3794..3801 "encoded"
+            TYPE_ANNOTATION@3801..3809
+              COLON@3801..3802 ":"
+              WHITESPACE@3802..3803 " "
+              PATH_TYPE@3803..3809
+                NAME_REF@3803..3809
+                  IDENT@3803..3809 "string"
+          COMMA@3809..3810 ","
+          WHITESPACE@3810..3815 "\n    "
+          RECORD_TYPE_FIELD@3815..3831
+            NAME@3815..3823
+              IDENT@3815..3823 "fraction"
+            TYPE_ANNOTATION@3823..3831
+              COLON@3823..3824 ":"
+              WHITESPACE@3824..3825 " "
+              PATH_TYPE@3825..3831
+                NAME_REF@3825..3831
+                  IDENT@3825..3831 "string"
+          COMMA@3831..3832 ","
+          WHITESPACE@3832..3837 "\n    "
+          RECORD_TYPE_FIELD@3837..3852
+            NAME@3837..3844
+              IDENT@3837..3844 "ordered"
+            TYPE_ANNOTATION@3844..3852
+              COLON@3844..3845 ":"
+              WHITESPACE@3845..3846 " "
+              PATH_TYPE@3846..3852
+                NAME_REF@3846..3852
+                  IDENT@3846..3852 "string"
+          COMMA@3852..3853 ","
+          WHITESPACE@3853..3858 "\n    "
+          RECORD_TYPE_FIELD@3858..3872
+            NAME@3858..3864
+              IDENT@3858..3864 "parsed"
+            TYPE_ANNOTATION@3864..3872
+              COLON@3864..3865 ":"
+              WHITESPACE@3865..3866 " "
+              PATH_TYPE@3866..3872
+                NAME_REF@3866..3872
+                  IDENT@3866..3872 "string"
+          COMMA@3872..3873 ","
+          WHITESPACE@3873..3878 "\n    "
+          RECORD_TYPE_FIELD@3878..3893
+            NAME@3878..3885
+              IDENT@3878..3885 "refused"
+            TYPE_ANNOTATION@3885..3893
+              COLON@3885..3886 ":"
+              WHITESPACE@3886..3887 " "
+              PATH_TYPE@3887..3893
+                NAME_REF@3887..3893
+                  IDENT@3887..3893 "string"
+          COMMA@3893..3894 ","
+          WHITESPACE@3894..3899 "\n    "
+          RECORD_TYPE_FIELD@3899..3914
+            NAME@3899..3906
+              IDENT@3899..3906 "written"
+            TYPE_ANNOTATION@3906..3914
+              COLON@3906..3907 ":"
+              WHITESPACE@3907..3908 " "
+              PATH_TYPE@3908..3914
+                NAME_REF@3908..3914
+                  IDENT@3908..3914 "string"
+          COMMA@3914..3915 ","
+          WHITESPACE@3915..3916 "\n"
+          R_CURLY@3916..3917 "}"
+      WHITESPACE@3917..3918 " "
+      FAT_ARROW@3918..3920 "=>"
+      WHITESPACE@3920..3921 " "
+      PAREN_EXPR@3921..4112
+        L_PAREN@3921..3922 "("
+        OBJECT_EXPR@3922..4111
+          L_CURLY@3922..3923 "{"
+          WHITESPACE@3923..3928 "\n    "
+          OBJECT_FIELD@3928..3942
+            NAME_REF@3928..3933
+              IDENT@3928..3933 "clock"
+            COLON@3933..3934 ":"
+            WHITESPACE@3934..3935 " "
+            CALL_EXPR@3935..3942
+              NAME_REF@3935..3940
+                IDENT@3935..3940 "clock"
+              ARG_LIST@3940..3942
+                L_PAREN@3940..3941 "("
+                R_PAREN@3941..3942 ")"
+          COMMA@3942..3943 ","
+          WHITESPACE@3943..3948 "\n    "
+          OBJECT_FIELD@3948..3964
+            NAME_REF@3948..3954
+              IDENT@3948..3954 "counts"
+            COLON@3954..3955 ":"
+            WHITESPACE@3955..3956 " "
+            CALL_EXPR@3956..3964
+              NAME_REF@3956..3962
+                IDENT@3956..3962 "counts"
+              ARG_LIST@3962..3964
+                L_PAREN@3962..3963 "("
+                R_PAREN@3963..3964 ")"
+          COMMA@3964..3965 ","
+          WHITESPACE@3965..3970 "\n    "
+          OBJECT_FIELD@3970..3988
+            NAME_REF@3970..3977
+              IDENT@3970..3977 "encoded"
+            COLON@3977..3978 ":"
+            WHITESPACE@3978..3979 " "
+            CALL_EXPR@3979..3988
+              NAME_REF@3979..3986
+                IDENT@3979..3986 "encoded"
+              ARG_LIST@3986..3988
+                L_PAREN@3986..3987 "("
+                R_PAREN@3987..3988 ")"
+          COMMA@3988..3989 ","
+          WHITESPACE@3989..3994 "\n    "
+          OBJECT_FIELD@3994..4014
+            NAME_REF@3994..4002
+              IDENT@3994..4002 "fraction"
+            COLON@4002..4003 ":"
+            WHITESPACE@4003..4004 " "
+            CALL_EXPR@4004..4014
+              NAME_REF@4004..4012
+                IDENT@4004..4012 "fraction"
+              ARG_LIST@4012..4014
+                L_PAREN@4012..4013 "("
+                R_PAREN@4013..4014 ")"
+          COMMA@4014..4015 ","
+          WHITESPACE@4015..4020 "\n    "
+          OBJECT_FIELD@4020..4038
+            NAME_REF@4020..4027
+              IDENT@4020..4027 "ordered"
+            COLON@4027..4028 ":"
+            WHITESPACE@4028..4029 " "
+            CALL_EXPR@4029..4038
+              NAME_REF@4029..4036
+                IDENT@4029..4036 "ordered"
+              ARG_LIST@4036..4038
+                L_PAREN@4036..4037 "("
+                R_PAREN@4037..4038 ")"
+          COMMA@4038..4039 ","
+          WHITESPACE@4039..4044 "\n    "
+          OBJECT_FIELD@4044..4060
+            NAME_REF@4044..4050
+              IDENT@4044..4050 "parsed"
+            COLON@4050..4051 ":"
+            WHITESPACE@4051..4052 " "
+            CALL_EXPR@4052..4060
+              NAME_REF@4052..4058
+                IDENT@4052..4058 "parsed"
+              ARG_LIST@4058..4060
+                L_PAREN@4058..4059 "("
+                R_PAREN@4059..4060 ")"
+          COMMA@4060..4061 ","
+          WHITESPACE@4061..4066 "\n    "
+          OBJECT_FIELD@4066..4084
+            NAME_REF@4066..4073
+              IDENT@4066..4073 "refused"
+            COLON@4073..4074 ":"
+            WHITESPACE@4074..4075 " "
+            CALL_EXPR@4075..4084
+              NAME_REF@4075..4082
+                IDENT@4075..4082 "refused"
+              ARG_LIST@4082..4084
+                L_PAREN@4082..4083 "("
+                R_PAREN@4083..4084 ")"
+          COMMA@4084..4085 ","
+          WHITESPACE@4085..4090 "\n    "
+          OBJECT_FIELD@4090..4108
+            NAME_REF@4090..4097
+              IDENT@4090..4097 "written"
+            COLON@4097..4098 ":"
+            WHITESPACE@4098..4099 " "
+            CALL_EXPR@4099..4108
+              NAME_REF@4099..4106
+                IDENT@4099..4106 "written"
+              ARG_LIST@4106..4108
+                L_PAREN@4106..4107 "("
+                R_PAREN@4107..4108 ")"
+          COMMA@4108..4109 ","
+          WHITESPACE@4109..4110 "\n"
+          R_CURLY@4110..4111 "}"
+        R_PAREN@4111..4112 ")"
+    SEMICOLON@4112..4113 ";"
+  WHITESPACE@4113..4114 "\n"
