@@ -64,12 +64,37 @@ Write the project, run `skate-fmt` on it, and add the header. Then:
 
 ```sh
 cargo test -p skate-conformance                      # see it fail
-INSTA_UPDATE=always cargo test -p skate-conformance  # write the snapshots
+make bless                                           # write the snapshots
 ```
 
 Read the snapshots before committing them. They are the record of what
 the compiler does with your feature, and nobody else will check them for
 you.
+
+Two things that cost time if you don't know them. The fields in
+`// expect:` are compared as **text, sorted by name**, so a record's
+fields go in alphabetical order whatever order `main` returns them in.
+And each stage stops at its first failing case, so one run shows one
+case's worth per stage; `make bless` writes them all at once.
+
+### The value a case uses has to be able to fail
+
+A case proves nothing unless its value can tell the right answer from
+the nearest wrong one. This is the most common way a case here has been
+wrong, and every instance looked fully covered:
+
+- `7.5 < 2.0` cannot tell `<` from `<=`. Use equal operands.
+- `tags == Set(['a', 'b'])` where `tags` has three members cannot tell
+  set equality from comparing sizes. Use the same size and different
+  members.
+- A string with no backslash, quote, newline or tab cannot tell a JSON
+  encoder from one that stopped escaping. Encode all of them.
+- An instant of `.5` seconds cannot tell six fractional digits from
+  three: half a second survives rounding to milliseconds exactly. Use
+  digits that don't.
+
+Each of those was measured passing every test in the workspace with the
+matching defect in the compiler.
 
 ## Coverage
 
