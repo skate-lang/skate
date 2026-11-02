@@ -71,8 +71,16 @@ impl Checker<'_> {
                         continue;
                     };
                     let lowered = self.infer(&value);
-                    // A template in a hole: its placeholders become this one's.
-                    if let Some(open) = self.open_placeholders(lowered.ty) {
+                    // A template in a hole: its placeholders become this
+                    // one's. Not a query's, though -- those are values it
+                    // will bind, not text to splice, so a query fills its
+                    // own, and `shown_as_text` says so. (They used to be
+                    // merged, and the query was then dropped from the
+                    // rendered text.)
+                    let language = Language::of(&self.sig.types, lowered.ty).map(|(l, _)| l);
+                    if language != Some(Language::Sql)
+                        && let Some(open) = self.open_placeholders(lowered.ty)
+                    {
                         for field in open {
                             failed |=
                                 !self.merge_placeholder(&mut params, &field.name, field.ty, &value);
@@ -520,6 +528,7 @@ impl Checker<'_> {
         };
         let hint = match kind {
             TypeKind::Array(item) => self.array_hint(node, item),
+            TypeKind::Sql(params) => self.unfilled_hint(params),
             _ => kind_hint(&kind, &shown),
         };
         self.analysis.diagnostics.push(errors::not_shown(
@@ -530,6 +539,25 @@ impl Checker<'_> {
             &hint,
         ));
         None
+    }
+
+    /// What to put in a hole that holds a query with placeholders still
+    /// open. Unlike a text template's, they aren't merged into the hole's
+    /// template: a query's placeholders are values it will bind, so they
+    /// are filled on the query.
+    fn unfilled_hint(&mut self, params: TypeId) -> String {
+        let names: Vec<String> = self
+            .sig
+            .types
+            .fields(params)
+            .unwrap_or_default()
+            .into_iter()
+            .map(|field| format!("{}: …", field.name))
+            .collect();
+        format!(
+            "a query binds the values its placeholders name, so fill them on the query: `{{query.render({{ {} }})}}`",
+            names.join(", ")
+        )
     }
 
     /// Whether a value of this type can be shown in a hole at all: what
