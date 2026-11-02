@@ -321,6 +321,10 @@ define_ops! {
     /// Whether `a`'s record type is `t` or extends it.
     IsTag { d: Reg, a: Reg, t: Tag }
     IsNull { d: Reg, a: Reg }
+    /// The value in `a` is anything but `null`. The dual of `IsNull`
+    /// rather than a negation of it, because an opaque type's arm in a
+    /// `match` is exactly this test and the language has no `!`.
+    IsNotNull { d: Reg, a: Reg }
     IsKind { d: Reg, a: Reg, kind: Kind }
 
     // ---- arrays, maps ----

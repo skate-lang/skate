@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "an opaque type over something nullable can't be `| null` either"
+---
+error[E0320]: a union can't mix `Middle` and `null`
+   ╭▸ src/index.sk8:16:21
+   │
+16 │ type Held = { name: Middle | null };
+   │                     ━━━━━━━━━━━━━ mixed union
+   │
+   ├ note: `Middle` is an opaque type holding a `string | null`, which can be `null` itself -- so `Middle | null` has two ways to be `null` and nothing at runtime to tell them apart. An opaque type has no tag of its own: a value *is* what it holds.
+   ╰ help: drop the `| null` and let `Middle` hold the absence, or make what it holds non-null and keep the `| null`

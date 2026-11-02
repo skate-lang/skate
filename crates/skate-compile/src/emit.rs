@@ -626,6 +626,7 @@ impl Emitter<'_, '_> {
                         t: tag(*decl),
                     },
                     Test::Null => Op::IsNull { d, a: side },
+                    Test::NotNull => Op::IsNotNull { d, a: side },
                     Test::Kind(ty) => Op::IsKind {
                         d,
                         a: side,
@@ -682,6 +683,7 @@ impl Emitter<'_, '_> {
                         t: tag(*decl),
                     },
                     Test::Null => Op::IsNull { d, a },
+                    Test::NotNull => Op::IsNotNull { d, a },
                     Test::Kind(ty) => Op::IsKind {
                         d,
                         a,

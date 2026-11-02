@@ -1,0 +1,26 @@
+// feature: an opaque type can be in no union but `| null`
+// describes: "Opaque types"
+// expect: error E0320
+
+import @skate.typing [opaque];
+
+export type Ticket = opaque(s64);
+
+export constant Ticket.of = (number: s64): Ticket => Ticket(number);
+
+export type Stamp = opaque(s64);
+
+export constant Stamp.of = (number: s64): Stamp => Stamp(number);
+
+// Both hold an `s64` and neither has a tag, so at runtime these two are
+// the same value. `match (either) { t: Stamp => … }` would take an arm
+// by guessing, and `Json.encode` would write one as the other: a clean
+// check and a wrong answer, which is the one outcome the checker must
+// not allow.
+type Either = { which: Stamp | Ticket };
+
+// `| null` is the one union that works, because `null` is the one thing
+// a representation can be told from. The feature case uses it.
+type Optional = { at: Stamp | null };
+
+export constant main = (): string => 'unreachable';

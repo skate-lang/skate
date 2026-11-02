@@ -414,6 +414,13 @@ impl Checker<'_> {
                 ExprKind::TypeTest(Box::new(value), Test::Null)
             }
             Alt::Type(ty) => match self.sig.types.kind(*ty).clone() {
+                // An opaque type has no tag: a value *is* what it
+                // holds, so a tag test could never be true. The one
+                // union it can be in is `T | null` (E0320 refuses the
+                // rest), where "is a `T`" is "isn't null".
+                TypeKind::Named(decl, _) if self.sig.types.decl(decl).opaque.is_some() => {
+                    ExprKind::TypeTest(Box::new(value), Test::NotNull)
+                }
                 TypeKind::Named(decl, _) => ExprKind::TypeTest(Box::new(value), Test::Tag(decl)),
                 TypeKind::Error => {
                     self.poison();

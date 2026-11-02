@@ -1,0 +1,180 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "an opaque type over something nullable can't be `| null` either"
+---
+SOURCE_FILE@0..693
+  COMMENT@0..75 "// feature: an opaque type over something nullable can't be `| null` either"
+  WHITESPACE@75..76 "\n"
+  COMMENT@76..104 "// describes: \"Opaque types\""
+  WHITESPACE@104..105 "\n"
+  COMMENT@105..127 "// expect: error E0320"
+  WHITESPACE@127..129 "\n\n"
+  IMPORT_DECL@129..159
+    IMPORT_KW@129..135 "import"
+    WHITESPACE@135..136 " "
+    IMPORT_PATH@136..149
+      NAME@136..142
+        HOOK_NAME@136..142 "@skate"
+      DOT@142..143 "."
+      NAME@143..149
+        IDENT@143..149 "typing"
+    WHITESPACE@149..150 " "
+    IMPORT_LIST@150..158
+      L_BRACK@150..151 "["
+      IMPORT_ITEM@151..157
+        NAME_REF@151..157
+          IDENT@151..157 "opaque"
+      R_BRACK@157..158 "]"
+    SEMICOLON@158..159 ";"
+  WHITESPACE@159..161 "\n\n"
+  TYPE_DECL@161..525
+    COMMENT@161..227 "// What it holds may be `null`, and a value *is* what it holds, so"
+    WHITESPACE@227..228 "\n"
+    COMMENT@228..298 "// `Middle | null` has two ways to be `null` and nothing at runtime to"
+    WHITESPACE@298..299 "\n"
+    COMMENT@299..369 "// tell them apart: the absence the type means from the absence of the"
+    WHITESPACE@369..370 "\n"
+    COMMENT@370..442 "// type. `| null` is the one union an opaque type can be in, and this is"
+    WHITESPACE@442..443 "\n"
+    COMMENT@443..481 "// the case that takes even that away."
+    WHITESPACE@481..482 "\n"
+    EXPORT_KW@482..488 "export"
+    WHITESPACE@488..489 " "
+    TYPE_KW@489..493 "type"
+    WHITESPACE@493..494 " "
+    NAME@494..500
+      IDENT@494..500 "Middle"
+    WHITESPACE@500..501 " "
+    EQ@501..502 "="
+    WHITESPACE@502..503 " "
+    APPLIED_TYPE@503..524
+      NAME_REF@503..509
+        IDENT@503..509 "opaque"
+      TYPE_ARG_LIST@509..524
+        L_PAREN@509..510 "("
+        UNION_TYPE@510..523
+          PATH_TYPE@510..516
+            NAME_REF@510..516
+              IDENT@510..516 "string"
+          WHITESPACE@516..517 " "
+          PIPE@517..518 "|"
+          WHITESPACE@518..519 " "
+          LITERAL_TYPE@519..523
+            LITERAL@519..523
+              NULL_KW@519..523 "null"
+        R_PAREN@523..524 ")"
+    SEMICOLON@524..525 ";"
+  WHITESPACE@525..527 "\n\n"
+  BINDING_DECL@527..601
+    EXPORT_KW@527..533 "export"
+    WHITESPACE@533..534 " "
+    CONSTANT_KW@534..542 "constant"
+    WHITESPACE@542..543 " "
+    ASSOC_PAT@543..552
+      NAME_REF@543..549
+        IDENT@543..549 "Middle"
+      DOT@549..550 "."
+      NAME@550..552
+        IDENT@550..552 "of"
+    WHITESPACE@552..553 " "
+    EQ@553..554 "="
+    WHITESPACE@554..555 " "
+    LAMBDA_EXPR@555..600
+      PARAM_LIST@555..576
+        L_PAREN@555..556 "("
+        PARAM@556..575
+          IDENT_PAT@556..560
+            NAME@556..560
+              IDENT@556..560 "text"
+          TYPE_ANNOTATION@560..575
+            COLON@560..561 ":"
+            WHITESPACE@561..562 " "
+            UNION_TYPE@562..575
+              PATH_TYPE@562..568
+                NAME_REF@562..568
+                  IDENT@562..568 "string"
+              WHITESPACE@568..569 " "
+              PIPE@569..570 "|"
+              WHITESPACE@570..571 " "
+              LITERAL_TYPE@571..575
+                LITERAL@571..575
+                  NULL_KW@571..575 "null"
+        R_PAREN@575..576 ")"
+      RET_TYPE@576..584
+        COLON@576..577 ":"
+        WHITESPACE@577..578 " "
+        PATH_TYPE@578..584
+          NAME_REF@578..584
+            IDENT@578..584 "Middle"
+      WHITESPACE@584..585 " "
+      FAT_ARROW@585..587 "=>"
+      WHITESPACE@587..588 " "
+      CALL_EXPR@588..600
+        NAME_REF@588..594
+          IDENT@588..594 "Middle"
+        ARG_LIST@594..600
+          L_PAREN@594..595 "("
+          NAME_REF@595..599
+            IDENT@595..599 "text"
+          R_PAREN@599..600 ")"
+    SEMICOLON@600..601 ";"
+  WHITESPACE@601..603 "\n\n"
+  TYPE_DECL@603..639
+    TYPE_KW@603..607 "type"
+    WHITESPACE@607..608 " "
+    NAME@608..612
+      IDENT@608..612 "Held"
+    WHITESPACE@612..613 " "
+    EQ@613..614 "="
+    WHITESPACE@614..615 " "
+    RECORD_TYPE@615..638
+      L_CURLY@615..616 "{"
+      WHITESPACE@616..617 " "
+      RECORD_TYPE_FIELD@617..636
+        NAME@617..621
+          IDENT@617..621 "name"
+        TYPE_ANNOTATION@621..636
+          COLON@621..622 ":"
+          WHITESPACE@622..623 " "
+          UNION_TYPE@623..636
+            PATH_TYPE@623..629
+              NAME_REF@623..629
+                IDENT@623..629 "Middle"
+            WHITESPACE@629..630 " "
+            PIPE@630..631 "|"
+            WHITESPACE@631..632 " "
+            LITERAL_TYPE@632..636
+              LITERAL@632..636
+                NULL_KW@632..636 "null"
+      WHITESPACE@636..637 " "
+      R_CURLY@637..638 "}"
+    SEMICOLON@638..639 ";"
+  WHITESPACE@639..641 "\n\n"
+  BINDING_DECL@641..692
+    EXPORT_KW@641..647 "export"
+    WHITESPACE@647..648 " "
+    CONSTANT_KW@648..656 "constant"
+    WHITESPACE@656..657 " "
+    IDENT_PAT@657..661
+      NAME@657..661
+        IDENT@657..661 "main"
+    WHITESPACE@661..662 " "
+    EQ@662..663 "="
+    WHITESPACE@663..664 " "
+    LAMBDA_EXPR@664..691
+      PARAM_LIST@664..666
+        L_PAREN@664..665 "("
+        R_PAREN@665..666 ")"
+      RET_TYPE@666..674
+        COLON@666..667 ":"
+        WHITESPACE@667..668 " "
+        PATH_TYPE@668..674
+          NAME_REF@668..674
+            IDENT@668..674 "string"
+      WHITESPACE@674..675 " "
+      FAT_ARROW@675..677 "=>"
+      WHITESPACE@677..678 " "
+      LITERAL@678..691
+        STRING@678..691 "'unreachable'"
+    SEMICOLON@691..692 ";"
+  WHITESPACE@692..693 "\n"

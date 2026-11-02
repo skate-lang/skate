@@ -821,14 +821,31 @@ impl Signatures {
     }
 }
 
+/// Whether a type is opaque over something that may itself be `null`,
+/// so that `T | null` has two ways to be `null` and no way to tell them
+/// apart.
+fn opaque_over_null(types: &Types, ty: TypeId) -> bool {
+    match types.kind(ty) {
+        TypeKind::Named(decl, _) => types
+            .decl(*decl)
+            .opaque
+            .is_some_and(|representation| types.members(representation).contains(&types.null)),
+        _ => false,
+    }
+}
+
 /// Why a union isn't allowed: its members (other than `null`) must be
 /// one type, literals of one kind, or named record types.
 pub(crate) fn union_problem(types: &Types, ty: TypeId) -> Option<(TypeId, TypeId)> {
-    let members: Vec<TypeId> = types
-        .members(ty)
-        .into_iter()
-        .filter(|&m| m != types.null)
-        .collect();
+    let all = types.members(ty);
+    // `T | null` for an opaque `T` is the one union an opaque type can
+    // be in, and only while what it holds can't be `null` as well.
+    if all.contains(&types.null)
+        && let Some(&opaque) = all.iter().find(|&&m| opaque_over_null(types, m))
+    {
+        return Some((opaque, types.null));
+    }
+    let members: Vec<TypeId> = all.into_iter().filter(|&m| m != types.null).collect();
     if members.len() < 2 {
         return None;
     }
@@ -837,6 +854,11 @@ pub(crate) fn union_problem(types: &Types, ty: TypeId) -> Option<(TypeId, TypeId
             TypeKind::Literal(Lit::String(_)) => 1,
             TypeKind::Literal(Lit::Int { .. }) => 2,
             TypeKind::Literal(Lit::Bool(_)) => 3,
+            // An opaque type has no tag at runtime -- a value *is* what
+            // it holds -- so nothing can tell one from another type of
+            // the same shape. It therefore mixes with nothing, itself
+            // included, which `5` is the bucket for.
+            TypeKind::Named(decl, _) if types.decl(*decl).opaque.is_some() => 5,
             TypeKind::Named(..) => 4,
             TypeKind::Error | TypeKind::Param(_) => 0,
             _ => 5,
@@ -860,8 +882,49 @@ fn invalid_union(
     ty: TypeId,
     (a, b): (TypeId, TypeId),
 ) -> Diagnostic {
+    // An opaque type is refused for a reason of its own, and the
+    // general note would send the reader to make it a record type --
+    // which is right, but not because it isn't one.
+    let opaque = [a, b]
+        .into_iter()
+        .find(|&m| matches!(types.kind(m), TypeKind::Named(decl, _) if types.decl(*decl).opaque.is_some()));
     let (a, b) = (types.display(a), types.display(b));
     let _ = ty;
+    if let Some(opaque) = opaque {
+        let shown = types.display(opaque);
+        let held = match types.kind(opaque) {
+            TypeKind::Named(decl, _) => types
+                .decl(*decl)
+                .opaque
+                .map(|representation| types.display(representation))
+                .unwrap_or_default(),
+            _ => String::new(),
+        };
+        // `T | null` where `T` itself holds a `null` is the same
+        // problem from the other side, and needs its own sentence: the
+        // reader is looking at a union that *is* the allowed shape.
+        let note = if opaque_over_null(types, opaque) {
+            format!(
+                "`{shown}` is an opaque type holding a `{held}`, which can be `null` itself -- so `{shown} | null` has two ways to be `null` and nothing at runtime to tell them apart. An opaque type has no tag of its own: a value *is* what it holds."
+            )
+        } else {
+            format!(
+                "`{shown}` is an opaque type, so at runtime a value *is* the `{held}` it holds, with no tag of its own. `is` and `match` have nothing to test, so they would take the wrong arm without saying so. `{shown}` can be `| null` and nothing else."
+            )
+        };
+        return Diagnostic::error("E0320", format!("a union can't mix `{a}` and `{b}`"))
+            .primary(span(file, trimmed_range(node)), "mixed union")
+            .note(note)
+            .help(if opaque_over_null(types, opaque) {
+                format!(
+                    "drop the `| null` and let `{shown}` hold the absence, or make what it holds non-null and keep the `| null`"
+                )
+            } else {
+                format!(
+                    "put each alternative in a record type of its own (`type Stamped = {{ at: {shown} }};`) and make the union of those, or keep them in separate fields"
+                )
+            });
+    }
     Diagnostic::error("E0320", format!("a union can't mix `{a}` and `{b}`"))
         .primary(span(file, trimmed_range(node)), "mixed union")
         .note("A union is literals of one kind (`'paid' | 'refunded'`), or named record types (`Circle | Square`); any type can also be `| null`. Values of other mixes can't be told apart reliably with `is` and `match`.")

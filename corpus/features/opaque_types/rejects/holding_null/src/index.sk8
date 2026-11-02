@@ -1,0 +1,18 @@
+// feature: an opaque type over something nullable can't be `| null` either
+// describes: "Opaque types"
+// expect: error E0320
+
+import @skate.typing [opaque];
+
+// What it holds may be `null`, and a value *is* what it holds, so
+// `Middle | null` has two ways to be `null` and nothing at runtime to
+// tell them apart: the absence the type means from the absence of the
+// type. `| null` is the one union an opaque type can be in, and this is
+// the case that takes even that away.
+export type Middle = opaque(string | null);
+
+export constant Middle.of = (text: string | null): Middle => Middle(text);
+
+type Held = { name: Middle | null };
+
+export constant main = (): string => 'unreachable';

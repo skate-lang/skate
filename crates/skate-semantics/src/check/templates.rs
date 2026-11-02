@@ -626,25 +626,37 @@ impl Checker<'_> {
             } else {
                 self.shown_as_text(present, node)?
             };
+            // An opaque member has no tag to test (see `alt_test`):
+            // the only union it can be in is `T | null`, so what it
+            // tests is that the value isn't null. The guard is written
+            // out rather than left to the order the members happen to
+            // be in, because showing one unconditionally would call its
+            // `@toString` on a `null`.
+            let opaque = matches!(self.sig.types.kind(member),
+                TypeKind::Named(decl, _) if self.sig.types.decl(*decl).opaque.is_some());
             let test = match self.sig.types.kind(member) {
+                _ if opaque => Some(crate::ir::Test::NotNull),
                 TypeKind::Named(decl, _) => Some(crate::ir::Test::Tag(*decl)),
                 TypeKind::Null => Some(crate::ir::Test::Null),
                 _ => None,
             };
             chain = Some(match (chain, test) {
-                (Some(rest), Some(test)) => Expr {
-                    kind: ExprKind::If(
-                        Box::new(Expr {
-                            kind: ExprKind::TypeTest(Box::new(local.clone()), test),
-                            ty: boolean,
-                            span,
-                        }),
-                        Box::new(shown),
-                        Box::new(rest),
-                    ),
-                    ty: string,
-                    span,
-                },
+                (rest, Some(test)) if opaque || rest.is_some() => {
+                    let rest = rest.unwrap_or_else(|| self.string_const(String::new(), span));
+                    Expr {
+                        kind: ExprKind::If(
+                            Box::new(Expr {
+                                kind: ExprKind::TypeTest(Box::new(local.clone()), test),
+                                ty: boolean,
+                                span,
+                            }),
+                            Box::new(shown),
+                            Box::new(rest),
+                        ),
+                        ty: string,
+                        span,
+                    }
+                }
                 _ => shown,
             });
         }

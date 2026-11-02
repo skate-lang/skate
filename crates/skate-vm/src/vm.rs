@@ -984,6 +984,9 @@ impl<'c> Vm<'c> {
                     reg!(d) = Value::Bool(is);
                 }
                 Op::IsNull { d, a } => reg!(d) = Value::Bool(matches!(reg!(a), Value::Null)),
+                Op::IsNotNull { d, a } => {
+                    reg!(d) = Value::Bool(!matches!(reg!(a), Value::Null));
+                }
                 Op::IsKind { d, a, kind } => reg!(d) = Value::Bool(is_kind(&reg!(a), kind)),
 
                 Op::MakeArray {

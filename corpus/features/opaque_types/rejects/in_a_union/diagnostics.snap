@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "an opaque type can be in no union but `| null`"
+---
+error[E0320]: a union can't mix `Stamp` and `Ticket`
+   ╭▸ src/index.sk8:20:24
+   │
+20 │ type Either = { which: Stamp | Ticket };
+   │                        ━━━━━━━━━━━━━━ mixed union
+   │
+   ├ note: `Stamp` is an opaque type, so at runtime a value *is* the `integer` it holds, with no tag of its own. `is` and `match` have nothing to test, so they would take the wrong arm without saying so. `Stamp` can be `| null` and nothing else.
+   ╰ help: put each alternative in a record type of its own (`type Stamped = { at: Stamp };`) and make the union of those, or keep them in separate fields

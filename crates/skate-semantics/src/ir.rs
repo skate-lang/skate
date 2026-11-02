@@ -425,6 +425,9 @@ pub enum Test {
     /// `boolean`, an array, a function.
     Kind(TypeId),
     Null,
+    /// Anything but `null`: what an opaque type's arm tests, since a
+    /// value *is* what the type holds and there is no tag to look for.
+    NotNull,
 }
 
 /// Writes the module as text, for `skate check --emit=ir` and snapshots.
@@ -792,6 +795,7 @@ impl Printer<'_> {
                         let _ = write!(self.out, " is {}", self.types.display(*ty));
                     }
                     Test::Null => self.out.push_str(" is null"),
+                    Test::NotNull => self.out.push_str(" is not null"),
                 }
                 self.out.push(')');
             }

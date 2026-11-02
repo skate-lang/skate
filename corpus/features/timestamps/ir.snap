@@ -47,7 +47,32 @@ fn f148 encoded(): string {
     return call f67(Event { "launch", call f131(1762041600: integer), call f141(7: integer), coerce(null to Timestamp | null) }, type Event)
 }
 
-fn f149 decoded(): string {
+fn f149 whether(at%0: Timestamp | null): string {
+    return {
+        let matched%1: Timestamp | null = at%0
+        if(test(matched%1 is not null), {
+            let t%2: Timestamp = downcast(matched%1 to Timestamp)
+            call f138(t%2)
+        }, if(true, "nothing", unreachable))
+    }
+}
+
+fn f150 optional(): string {
+    return add(add(add(add(call f149(coerce(call f131(0: integer) to Timestamp | null)), "/"), call f149(coerce(null to Timestamp | null))), "/"), to_text({
+        let tested%0: Timestamp = call f131(0: integer)
+        true
+    }))
+}
+
+fn f151 shownOptional(): string {
+    let none%0: Timestamp | null = coerce(null to Timestamp | null)
+    return add(add(add(add("[", call f140(call f131(0: integer))), "]["), {
+        let value%1: Timestamp | null = none%0
+        if(test(value%1 is null), "", if(test(value%1 is not null), call f140(downcast(value%1 to Timestamp)), ""))
+    }), "]")
+}
+
+fn f152 decoded(): string {
     let zulu%1: Reading = {
         let result%0: Result<Reading, DecodeError | InvalidJson> = call f66(type Reading, "{\"at\":\"2026-01-01T12:00:00Z\",\"ended\":null}")
         if(is_failure(result%0), panic("decode", cause: result%0), unwrap_ok(result%0))
@@ -58,11 +83,11 @@ fn f149 decoded(): string {
     }
     return add(add(add(add(call f140(zulu%1.at#0), "/"), call f140(local%3.at#0)), "/"), {
         let value%4: Timestamp | null = local%3.ended#1
-        if(test(value%4 is null), "", call f140(downcast(value%4 to Timestamp)))
+        if(test(value%4 is null), "", if(test(value%4 is not null), call f140(downcast(value%4 to Timestamp)), ""))
     })
 }
 
-fn f150 refusedJson(): string {
+fn f153 refusedJson(): string {
     return {
         let matched%0: Result<Reading, DecodeError | InvalidJson> = call f66(type Reading, "{\"at\":\"tuesday\"}")
         if(test(matched%0 is Error), {
@@ -72,12 +97,12 @@ fn f150 refusedJson(): string {
     }
 }
 
-fn f151 written(): string {
+fn f154 written(): string {
     let at%0: Timestamp = call f131(1762041600: integer)
     let half%1: Timestamp = call f133(1700000000500000: integer)
     return add(add(call f67(call f131(0: integer), type Timestamp), "/"), call f67([at%0, half%1]: Timestamp[], type Timestamp[]))
 }
 
-fn f152 main(): { clock: string, counts: string, decoded: string, encoded: string, fraction: string, ordered: string, parsed: string, refused: string, refusedJson: string, written: string } {
-    return record { call f147(), call f142(), call f149(), call f148(), call f143(), call f146(), call f144(), call f145(), call f150(), call f151() }
+fn f155 main(): { clock: string, counts: string, decoded: string, encoded: string, fraction: string, optional: string, ordered: string, parsed: string, refused: string, refusedJson: string, shownOptional: string, written: string } {
+    return record { call f147(), call f142(), call f152(), call f148(), call f143(), call f150(), call f146(), call f144(), call f145(), call f153(), call f151(), call f154() }
 }
