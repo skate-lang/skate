@@ -1,6 +1,6 @@
 // feature: `Data` and `Json`: plain data encoded and decoded, and JSON whose shape isn't known
 // describes: "Special types"
-// expect: { decoded: '7/1/hi', empty: '{}', encoded: '{"id":7,"note":null,"lines":[{"sku":"A-1","quantity":2}]}', refused: 'missing a field', walked: 'Ana/absent/no/1/true/not an array' }
+// expect: { decoded: '7/1/hi', empty: '{}', encoded: '{"id":7,"note":null,"lines":[{"sku":"A-1","quantity":2}]}', escapes: '{"back":"a\\\\b","dq":"a\\"b","nl":"a\\nb","tab":"a\\tb"}', refused: 'missing a field', walked: 'Ana/absent/no/1/true/not an array' }
 
 import @skate.json [InvalidJson, Json];
 import @skate.errors [DecodeError];
@@ -44,13 +44,25 @@ constant walked = (text: string): string => {
     return `{name}/{(second == null) ? 'absent' : 'there'}/{absent}/{tags.length}/{live}/{(wrong == null) ? 'not an array' : 'an array'}`;
 };
 
+// Every escape JSON needs, in one value: a backslash stays one
+// backslash, a newline and a tab become their own escapes, a double
+// quote is escaped, and an apostrophe needs nothing. The value is the
+// point -- an encoder that wrote a lone backslash for `\\` passed all
+// 243 tests, because no string encoded anywhere in the corpora held
+// one (measured 2026-11-02, `research/testing-structure.md` M12). This
+// is the boundary web mode exists for, so a client reading `C:\new`
+// back as `C:` and a newline is the shape of the defect.
+constant escapes = (): string => Json.encode({ back: 'a\\b', dq: 'a"b', nl: 'a\nb', tab: 'a\tb' });
+
 export constant main = (): {
+    escapes: string,
     encoded: string,
     empty: string,
     decoded: string,
     refused: string,
     walked: string,
 } => ({
+    escapes: escapes(),
     empty: Json.encode(Marker({})),
     encoded: encoded(Order({ id: 7, note: null, lines: [Line({ sku: 'A-1', quantity: 2 })] })),
     // The extra member is ignored, and `note` is given as text.

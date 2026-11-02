@@ -1,6 +1,6 @@
 // feature: arrays, maps and sets: transforming, searching, growing, shrinking and sorting
 // describes: "Collections and lookup"
-// expect: { grown: '1,2,3/3/1,2', maps: '2/1.75/true/false', searched: '4/1/null/true', sets: '3/true/4/1/true', sorted: 'ada,bo,cy/1,2,9/9,2,1', transformed: '2,4,6/2/12' }
+// expect: { grown: '1,2,3/3/1,2', maps: '2/1.75/true/false', searched: '4/1/null/true', sets: '3/true/4/1/true', setsCompare: 'true/false', sorted: 'ada,bo,cy/1,2,9/9,2,1', transformed: '2,4,6/2/12' }
 
 // `join` is a `self` function of `string[]`, so numbers are shown
 // first: a hole shows one number, not a list of them.
@@ -83,6 +83,20 @@ constant sets = (): string => {
     return `{tags.size}/{tags.has('a')}/{tags.union(Set(['d'])).size}/{none.size}/{entries.has({ key: 'tea', value: 1.50 })}`;
 };
 
+// Two sets are equal when they hold the same values, whatever order
+// they were built in, and unequal when they hold different ones -- so
+// the second pair here is the one that matters: same size, different
+// members. Without it, equality reduced to comparing sizes passes
+// every test in the workspace (measured 2026-11-02, see
+// `research/testing-structure.md` M2), because the only other
+// comparison in any corpus is between sets of different sizes and
+// answers `false` either way.
+constant setsCompare = (): string => {
+    constant same = Set(['a', 'b']) == Set(['b', 'a']);
+    constant sized = Set(['a', 'b']) == Set(['a', 'c']);
+    return `{same}/{sized}`;
+};
+
 export constant main = (): {
     transformed: string,
     searched: string,
@@ -90,6 +104,7 @@ export constant main = (): {
     sorted: string,
     maps: string,
     sets: string,
+    setsCompare: string,
 } => ({
     transformed: transformed([1, 2, 3]),
     searched: searched([1, 2, 3, 4]),
@@ -97,4 +112,5 @@ export constant main = (): {
     sorted: sorted(),
     maps: maps(),
     sets: sets(),
+    setsCompare: setsCompare(),
 });

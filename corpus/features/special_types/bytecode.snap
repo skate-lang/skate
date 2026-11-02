@@ -192,28 +192,41 @@ fn f144 walked (src/index.sk8) params=1 captures=0 frame=41
   128  ConcatStr r16, r17, r38              ; 44:12
   129  Return r16
 
-fn f145 main (src/index.sk8) params=0 captures=0 frame=19
-    0  LoadConst r6, "{\"id\":7,\"lines\":[{\"sku\":\"A-1\",\"quantity\":2}],\"note\":\"hi\",\"extra\":true}" ; 57:22
-    1  Call r6, f143 decoded                ; 57:14
-    2  Move r1, r6
-    3  MakeRecord r7, Marker, r9            ; 54:31
-    4  LoadConst r8, type Marker            ; 54:12
-    5  Call r7, f67 Json.encode
-    6  Move r2, r7
-    7  LoadInt r11, 7                       ; 55:34
-    8  LoadNull r12                         ; 55:43
-    9  LoadConst r15, "A-1"                 ; 55:69
-   10  LoadInt r16, 2                       ; 55:86
-   11  MakeRecord r14, Line, r15            ; 55:62
-   12  MakeArray r13, r14, 1                ; 55:56
-   13  MakeRecord r10, Order, r11           ; 55:28
-   14  Call r10, f142 encoded               ; 55:14
-   15  Move r3, r10
-   16  LoadConst r17, "{\"id\":7,\"note\":null}" ; 59:22
-   17  Call r17, f143 decoded               ; 59:14
-   18  Move r4, r17
-   19  LoadConst r18, "{\"user\":{\"name\":\"Ana\",\"tags\":[\"a\",null]},\"tags\":[\"x\"],\"live\":true}" ; 60:20
-   20  Call r18, f144 walked                ; 60:13
-   21  Move r5, r18
-   22  MakeRecord r0, { decoded: string, empty: string, encoded: string, refused: string, walked: string }, r1 ; 53:7
-   23  Return r0
+fn f145 escapes (src/index.sk8) params=0 captures=0 frame=7
+    0  LoadConst r3, "a\\b"                 ; 55:54
+    1  LoadConst r4, "a\"b"                 ; 55:66
+    2  LoadConst r5, "a\nb"                 ; 55:77
+    3  LoadConst r6, "a\tb"                 ; 55:90
+    4  MakeRecord r1, { back: string, dq: string, nl: string, tab: string }, r3 ; 55:46
+    5  LoadConst r2, type { back: string, dq: string, nl: string, tab: string } ; 55:34
+    6  Call r1, f67 Json.encode
+    7  Move r0, r1
+    8  Return r0
+
+fn f146 main (src/index.sk8) params=0 captures=0 frame=21
+    0  LoadConst r7, "{\"id\":7,\"lines\":[{\"sku\":\"A-1\",\"quantity\":2}],\"note\":\"hi\",\"extra\":true}" ; 69:22
+    1  Call r7, f143 decoded                ; 69:14
+    2  Move r1, r7
+    3  MakeRecord r8, Marker, r10           ; 66:31
+    4  LoadConst r9, type Marker            ; 66:12
+    5  Call r8, f67 Json.encode
+    6  Move r2, r8
+    7  LoadInt r12, 7                       ; 67:34
+    8  LoadNull r13                         ; 67:43
+    9  LoadConst r16, "A-1"                 ; 67:69
+   10  LoadInt r17, 2                       ; 67:86
+   11  MakeRecord r15, Line, r16            ; 67:62
+   12  MakeArray r14, r15, 1                ; 67:56
+   13  MakeRecord r11, Order, r12           ; 67:28
+   14  Call r11, f142 encoded               ; 67:14
+   15  Move r3, r11
+   16  Call r18, f145 escapes               ; 65:14
+   17  Move r4, r18
+   18  LoadConst r19, "{\"id\":7,\"note\":null}" ; 71:22
+   19  Call r19, f143 decoded               ; 71:14
+   20  Move r5, r19
+   21  LoadConst r20, "{\"user\":{\"name\":\"Ana\",\"tags\":[\"a\",null]},\"tags\":[\"x\"],\"live\":true}" ; 72:20
+   22  Call r20, f144 walked                ; 72:13
+   23  Move r6, r20
+   24  MakeRecord r0, { decoded: string, empty: string, encoded: string, escapes: string, refused: string, walked: string }, r1 ; 64:7
+   25  Return r0
