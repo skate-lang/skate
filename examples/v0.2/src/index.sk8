@@ -111,11 +111,13 @@ constant home = (db: Database, response: Response): Result<Response, Failure> =>
 // the entry it created.
 constant sign = (db: Database, request: Request, response: Response): Result<Response, Failure> => {
     constant fromForm = isForm(request);
-    // `request.getForm(NewEntry)` reads a urlencoded body and
-    // `request.getJson(NewEntry)` a JSON one. Both fail with
+    // `request.decodeForm(NewEntry)` reads a urlencoded body and
+    // `request.decodeJson(NewEntry)` a JSON one. Both fail with
     // `UnsupportedMediaType` unless the request says which it is, and
     // with `DecodeError` for a body of the wrong shape.
-    constant entry = (fromForm) ? try request.getForm(NewEntry) : try request.getJson(NewEntry);
+    constant entry = (fromForm)
+        ? try request.decodeForm(NewEntry)
+        : try request.decodeJson(NewEntry);
     // `fail` returns a failure; a trailing `if (…)` makes any one
     // control-flow statement conditional.
     fail EmptyField({ field: 'name' }) if (entry.name.trim().length == 0);
@@ -135,7 +137,7 @@ constant sign = (db: Database, request: Request, response: Response): Result<Res
 // Whether the request says its body is a form. A browser's `<form>`
 // sends `application/x-www-form-urlencoded` unless it says otherwise,
 // and `multipart/form-data` when it has a file input -- which counts as
-// a form here so that `getForm` refuses it by name, rather than the
+// a form here so that `decodeForm` refuses it by name, rather than the
 // JSON reader telling a form to send JSON.
 constant isForm = (request: Request): boolean => {
     constant kind = request.headers.get('content-type') ?? '';

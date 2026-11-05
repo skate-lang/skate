@@ -2,11 +2,11 @@
 source: crates/skate-conformance/tests/features.rs
 description: "a `Timestamp` is read from JSON and from a column, and not yet from a form"
 ---
-error[E0416]: `Booking` can't be `$Form` in this call to `getForm`: it isn't plain data: `Booking.at` is a `Timestamp`, which this boundary can't read yet: a `datetime-local` field sends `2026-11-01T12:34`, with no seconds and no offset, so read the field as a `string` and pass it to `Timestamp.parse`
+error[E0416]: `Booking` can't be `$Form` in this call to `decodeForm`: it isn't plain data: `Booking.at` is a `Timestamp`, which this boundary can't read yet: a `datetime-local` field sends `2026-11-01T12:34`, with no seconds and no offset, so read the field as a `string` and pass it to `Timestamp.parse`
    ╭▸ src/index.sk8:21:28
    │
-21 │     constant booking = try request.getForm(Booking);
-   │                            ━━━━━━━━━━━━━━━━━━━━━━━━ `$Form` is `Booking` here
+21 │     constant booking = try request.decodeForm(Booking);
+   │                            ━━━━━━━━━━━━━━━━━━━━━━━━━━━ `$Form` is `Booking` here
    │
-   ├ note: `getForm` declares `$Form extends Data`, so it works on any type that has what the constraint lists, and only on those.
+   ├ note: `decodeForm` declares `$Form extends Data`, so it works on any type that has what the constraint lists, and only on those.
    ╰ help: declare the form's own type with the fields as they arrive -- `string` where the value needs converting -- and build the `Booking` from it

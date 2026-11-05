@@ -1,4 +1,4 @@
-// feature: `message.getForm(Type)`, a urlencoded body read into a record type
+// feature: `message.decodeForm(Type)`, a urlencoded body read into a record type
 // describes: "Web runtime model"
 // expect: { escaped: 'Ada/café/3/solo', missing: '`$.message` should be `string`, but it\'s missing', multipart: 'the request\'s body should be `application/x-www-form-urlencoded`, but its content type is `multipart/form-data`', notANumber: '`$.votes` should be `integer`, but it\'s the string "lots"', repeated: 'Ada/Hello there/3/a,b', torn: 'the body isn\'t a urlencoded form: a `%` escape needs two hexadecimal digits after it, at 17' }
 
@@ -32,7 +32,7 @@ constant posted = (
 constant read = (
     body: string,
     contentType: string,
-): string => match (posted(body, contentType).getForm(Signing)) {
+): string => match (posted(body, contentType).decodeForm(Signing)) {
     e: UnsupportedMediaType => e.message(),
     e: InvalidForm => e.message(),
     e: DecodeError => e.message(),

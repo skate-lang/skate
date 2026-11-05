@@ -18,7 +18,7 @@ type Booking = { name: string, at: Timestamp };
 constant book = (
     request: Message,
 ): Result<string, UnsupportedMediaType | InvalidForm | DecodeError> => {
-    constant booking = try request.getForm(Booking);
+    constant booking = try request.decodeForm(Booking);
     return ok(booking.name);
 };
 

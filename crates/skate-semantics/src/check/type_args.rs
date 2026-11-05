@@ -273,9 +273,9 @@ impl Checker<'_> {
         match info.module.as_str() {
             "@skate.json" => Boundary::Json,
             "@skate.sql" => Boundary::Sql,
-            // `getForm` reads a form; `getJson` and `response.json`
+            // `decodeForm` reads a form; `decodeJson` and `response.json`
             // read and write JSON.
-            "@skate.http" if def.name == "getForm" => Boundary::Form,
+            "@skate.http" if def.name == "decodeForm" => Boundary::Form,
             "@skate.http" => Boundary::Json,
             _ => Boundary::Any,
         }

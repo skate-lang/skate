@@ -161,7 +161,7 @@ export constant status = (self: InvalidForm): integer => Status.badRequest;
 // `'x'` fails with a `DecodeError` naming the field. A name given more
 // than once fills an array field, and a trailing `[]` is stripped from a
 // name, so `tag[]=a&tag[]=b` and `tag=a&tag=b` are the same.
-export constant getForm = (
+export constant decodeForm = (
     self: Message,
     $Form: type extends Data,
 ): Result<$Form, UnsupportedMediaType | InvalidForm | DecodeError> => native;
@@ -170,7 +170,7 @@ export constant getForm = (
 // does. The request must say its body is JSON: a `content-type` of
 // `application/json` or any `…+json` type, otherwise it's an
 // `UnsupportedMediaType`.
-export constant getJson = (
+export constant decodeJson = (
     self: Message,
     $Body: type extends Data,
 ): Result<$Body, UnsupportedMediaType | InvalidJson | DecodeError> => native;

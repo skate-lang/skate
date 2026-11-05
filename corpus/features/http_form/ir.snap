@@ -1,6 +1,6 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "`message.getForm(Type)`, a urlencoded body read into a record type"
+description: "`message.decodeForm(Type)`, a urlencoded body read into a record type"
 ---
 global g2 urlencoded: string = index.urlencoded
 
@@ -12,7 +12,7 @@ fn index.posted(body%0: string, contentType%1: string): Request {
 
 fn index.read(body%0: string, contentType%1: string): string {
     return {
-        let matched%2: Result<Signing, DecodeError | UnsupportedMediaType | InvalidForm> = call @skate.http.Message.getForm(coerce(call index.posted(body%0, contentType%1) to Message), type Signing)
+        let matched%2: Result<Signing, DecodeError | UnsupportedMediaType | InvalidForm> = call @skate.http.Message.decodeForm(coerce(call index.posted(body%0, contentType%1) to Message), type Signing)
         if(test(matched%2 is UnsupportedMediaType), {
             let e%3: UnsupportedMediaType = downcast(matched%2 to UnsupportedMediaType)
             call @skate.http.UnsupportedMediaType.message(e%3)

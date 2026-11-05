@@ -37,8 +37,8 @@ pub(crate) const NATIVES: Natives = &[
     ("@skate.http.Response.text", response_text),
     ("@skate.http.Response.setStatus", response_set_status),
     ("@skate.http.Response.redirect", response_redirect),
-    ("@skate.http.Message.getJson", message_json),
-    ("@skate.http.Message.getForm", message_form),
+    ("@skate.http.Message.decodeJson", message_json),
+    ("@skate.http.Message.decodeForm", message_form),
     ("@skate.http.InvalidForm.message", invalid_form_message),
     (
         "@skate.http.UnsupportedMediaType.message",
