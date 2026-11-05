@@ -47,7 +47,7 @@ language as currently designed; this file lists what comes after it.
   `Timestamp` exports the microsecond pair.
 - **JSON that feels native** (a goal): member access on `Json` values
   (`payload.user?.name`) and inline record types as type arguments
-  (`request.json({ name: string })`), building on `@skate.json`.
+  (`request.decodeJson({ name: string })`), building on `@skate.json`.
 - **An anonymous record type as a type argument** —
   `db.all({ id: integer, total: decimal }, query)`,
   `Json.decode({ access_token: string }, body)`. Parked 2026-10-30
@@ -89,6 +89,18 @@ language as currently designed; this file lists what comes after it.
 - **Project initialisation.** How a new project is created: directory
   layout, a starter entry point, configuration.
 - **Doc comments**, probably `///`.
+- **The rest of `@skate.process`:** `arguments` (blocked on script mode's
+  entry point -- args may arrive as a `main` parameter instead), `exit`,
+  `pid` and signal handling. `arguments` and `exit` are refused in web
+  mode: the arguments belong to `skate serve`, and an exit would take a
+  worker down. Graceful shutdown stays the server's job.
+- **`@skate.system`:** what the program is running on, in one package --
+  the machine (hostname, CPU count, memory) and the build target (OS,
+  architecture, runtime version). Sketched, fully commented, in
+  `packages/planned/system.sk8` -- outside `packages/skate/`, which is
+  globbed as the standard library, so an empty file there would be
+  advertised as an importable package. Spawning other processes is
+  deliberately not here, and is not planned.
 - **Database transactions** (next database feature): `db.beginTransaction()`,
   `db.commit()` and `db.rollback()`.
 

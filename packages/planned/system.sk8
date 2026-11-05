@@ -1,0 +1,46 @@
+// What the program is running on: the machine, and what it was built
+// for. `import @skate.system [system];`
+//
+// Nothing here is built, and this file is not a package: the standard
+// library is `packages/skate/*.sk8`, globbed by
+// `crates/skate-semantics/build.rs`, and a file there would be listed
+// as an importable package by the "no such package" diagnostic --
+// advertising a package that exports nothing. The shape below is the
+// plan, written down so the names land in one package rather than
+// being invented one at a time; the decisions log's "Environment
+// variables: `@skate.process` and `@skate.system`" has the reasoning.
+// Move this file into `packages/skate/` when it has exports.
+//
+// This package deliberately merges two things other languages split:
+// what the machine is, which is a question asked at run time, and what
+// the program was built for, which is a constant. The difference is a
+// property of the individual names, not of a package boundary, and
+// nothing in Skate can observe it today. Python's `platform` module
+// (`system()`, `machine()`, and `node()` -- the hostname) and Node's
+// `os` both already merge them.
+//
+// `system.os` has one meaning in both modes: the operating system the
+// program runs on. In compiled mode that is the build target and is
+// known statically, as Go's `runtime.GOOS`, Rust's `env::consts::OS`
+// and Zig's `builtin.os.tag` all are; in web mode it is the VM's host.
+//
+// Starting other processes is not here and is not planned: every
+// language separates this process from other processes (Node
+// `process` / `child_process`, Go `os` / `os/exec`, Python `os` /
+// `subprocess`, Zig `std.process.Child`), and `@skate.process` holds
+// what the OS handed this one.
+
+// export type System = {
+//     // What it was built for.
+//     os: string,
+//     architecture: string,
+//     // The machine it is on.
+//     hostname: string,
+//     cpuCount: integer,
+// };
+//
+// The one value, so that `os` and `architecture` aren't bare names in
+// a file's scope: `system.os`, `system.cpuCount`. A package exporting
+// its own name follows `@skate.html [html]` and `@skate.sql [sql]`.
+//
+// export constant system: System = native;
