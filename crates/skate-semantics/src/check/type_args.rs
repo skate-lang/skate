@@ -13,6 +13,8 @@ pub(crate) enum Boundary {
     Json,
     Form,
     Sql,
+    /// Environment variables: text, as a form is, and single-valued.
+    Environment,
     /// No format of its own: a program's own `extends Data`.
     Any,
 }
@@ -277,6 +279,7 @@ impl Checker<'_> {
             // read and write JSON.
             "@skate.http" if def.name == "decodeForm" => Boundary::Form,
             "@skate.http" => Boundary::Json,
+            "@skate.process" => Boundary::Environment,
             _ => Boundary::Any,
         }
     }
@@ -297,6 +300,12 @@ impl Checker<'_> {
             // no seconds and no offset, so reading one means deciding
             // what a browser meant by it. Undecided, so unread.
             Boundary::Form => false,
+            // An environment variable holding an instant would be RFC
+            // 3339, which the accept side already reads -- but the
+            // decoder reaches a codec by boundary, and this one has
+            // none yet. Refusing says so with a fix; accepting would
+            // build a `Timestamp` the codec never saw.
+            Boundary::Environment => false,
             Boundary::Any => false,
         }
     }

@@ -1,0 +1,28 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`Environment.decode(Type, variables)`, environment variables read into a record type"
+---
+fn index.settings(variables%0: Map<string, string>): string {
+    let read%1: Result<Settings, DecodeError> = call @skate.process.Environment.decode(type Settings, variables%0)
+    return {
+        let matched%2: Result<Settings, DecodeError> = read%1
+        if(test(matched%2 is DecodeError), {
+            let failed%3: DecodeError = downcast(matched%2 to DecodeError)
+            call @skate.errors.DecodeError.message(failed%3)
+        }, if(test(matched%2 is Settings), {
+            let found%4: Settings = downcast(matched%2 to Settings)
+            add(add(add(add(add(add(found%4.DATABASE_URL#0, "|"), to_text(found%4.MODE#1)), "|"), to_text(found%4.PORT#2)), "|"), if(equal(found%4.DEBUG#3, null), "unset", to_text(found%4.DEBUG#3)))
+        }, unreachable))
+    }
+}
+
+fn index.main(): { arrayField: string, emptyIsSet: string, notANumber: string, notInTheUnion: string, read: string, realEnvironment: boolean, unset: string } {
+    let listed%0: Result<Listed, DecodeError> = call @skate.process.Environment.decode(type Listed, map_from_record(record { "a,b" }))
+    return record { {
+        let matched%1: Result<Listed, DecodeError> = listed%0
+        if(test(matched%1 is DecodeError), {
+            let failed%2: DecodeError = downcast(matched%1 to DecodeError)
+            call @skate.errors.DecodeError.message(failed%2)
+        }, if(true, "it read a list", unreachable))
+    }, call index.settings(map_from_record(record { "", "prod", "0" })), call index.settings(map_from_record(record { "x", "true", "dev", "lots" })), call index.settings(map_from_record(record { "x", "true", "staging", "1" })), call index.settings(map_from_record(record { "sqlite:guestbook.sqlite", "true", "dev", "8080" })), call @skate.map.Map.has(call @skate.process.Environment.all(), "PATH"), call index.settings(map_from_record(record { "true", "dev", "8080" })) }
+}

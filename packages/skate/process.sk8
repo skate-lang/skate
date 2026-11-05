@@ -1,0 +1,20 @@
+// The process: what the operating system handed it.
+// `import @skate.process [Environment];`
+
+import @skate.errors [DecodeError];
+
+// The environment variables, as names to values. A plain `Map`, so
+// every map operation reads it -- `environment['MODE'] ?? 'prod'`,
+// `has`, `lookup` for a named failure, and `for` over its entries --
+// and so a test builds one with `Map({ … })`.
+export type Environment = Map<string, string>;
+
+// Every variable the process was started with.
+export constant Environment.all = (): Environment => native;
+
+// The variables read into a record type, each value into its field's
+// type as a form's values are.
+export constant Environment.decode = (
+    $Settings: type extends Data,
+    variables: Environment,
+): Result<$Settings, DecodeError> => native;

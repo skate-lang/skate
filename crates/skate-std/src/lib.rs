@@ -12,6 +12,7 @@ mod errors;
 pub mod http;
 pub mod json;
 mod number;
+mod process;
 pub mod sql;
 mod string;
 pub mod testing;
@@ -30,6 +31,7 @@ pub fn natives() -> NativeTable {
         .chain(http::NATIVES)
         .chain(json::NATIVES)
         .chain(number::NATIVES)
+        .chain(process::NATIVES)
         .chain(sql::NATIVES)
         .chain(testing::NATIVES)
         .chain(string::NATIVES)

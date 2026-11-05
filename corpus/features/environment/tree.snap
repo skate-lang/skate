@@ -1,0 +1,957 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`Environment.decode(Type, variables)`, environment variables read into a record type"
+---
+SOURCE_FILE
+  COMMENT "// feature: `Environment.decode(Type, variables)`, environment variables read into a record type"
+  WHITESPACE "\n"
+  COMMENT "// describes: \"The environment\""
+  WHITESPACE "\n"
+  COMMENT "// expect: { arrayField: '`TAGS` should be `string[]`, but it\\'s not one', emptyIsSet: '|prod|0|unset', notANumber: '`PORT` should be `integer`, but it\\'s not one', notInTheUnion: '`MODE` should be `\\'dev\\' | \\'prod\\'`, but it\\'s not one', read: 'sqlite:guestbook.sqlite|dev|8080|true', realEnvironment: true, unset: '`DATABASE_URL` should be `string`, but it\\'s missing' }"
+  WHITESPACE "\n\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "process"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "Environment"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "errors"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "DecodeError"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  TYPE_DECL
+    COMMENT "// The type is the schema: these are the variables a deployment must"
+    WHITESPACE "\n"
+    COMMENT "// set, and the types they are read into."
+    WHITESPACE "\n"
+    TYPE_KW "type"
+    WHITESPACE " "
+    NAME
+      IDENT "Settings"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    RECORD_TYPE
+      L_CURLY "{"
+      WHITESPACE "\n    "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "DATABASE_URL"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          PATH_TYPE
+            NAME_REF
+              IDENT "string"
+      COMMA ","
+      WHITESPACE "\n    "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "MODE"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          UNION_TYPE
+            LITERAL_TYPE
+              LITERAL
+                STRING "'dev'"
+            WHITESPACE " "
+            PIPE "|"
+            WHITESPACE " "
+            LITERAL_TYPE
+              LITERAL
+                STRING "'prod'"
+      COMMA ","
+      WHITESPACE "\n    "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "PORT"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          PATH_TYPE
+            NAME_REF
+              IDENT "integer"
+      COMMA ","
+      WHITESPACE "\n    "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "DEBUG"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          UNION_TYPE
+            PATH_TYPE
+              NAME_REF
+                IDENT "boolean"
+            WHITESPACE " "
+            PIPE "|"
+            WHITESPACE " "
+            LITERAL_TYPE
+              LITERAL
+                NULL_KW "null"
+      COMMA ","
+      WHITESPACE "\n"
+      R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  TYPE_DECL
+    COMMENT "// A variable that can never be filled: a name cannot repeat, so there"
+    WHITESPACE "\n"
+    COMMENT "// is no second value for an array to hold."
+    WHITESPACE "\n"
+    TYPE_KW "type"
+    WHITESPACE " "
+    NAME
+      IDENT "Listed"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    RECORD_TYPE
+      L_CURLY "{"
+      WHITESPACE " "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "TAGS"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          ARRAY_TYPE
+            PATH_TYPE
+              NAME_REF
+                IDENT "string"
+            L_BRACK "["
+            R_BRACK "]"
+      WHITESPACE " "
+      R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// `decode` reads any `Map<string, string>`, so a test builds the"
+    WHITESPACE "\n"
+    COMMENT "// variables it wants rather than setting them on the process."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "settings"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "variables"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Map"
+              GENERIC_ARG_LIST
+                LT "<"
+                PATH_TYPE
+                  NAME_REF
+                    IDENT "string"
+                COMMA ","
+                WHITESPACE " "
+                PATH_TYPE
+                  NAME_REF
+                    IDENT "string"
+                GT ">"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "read"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Result"
+              GENERIC_ARG_LIST
+                LT "<"
+                PATH_TYPE
+                  NAME_REF
+                    IDENT "Settings"
+                COMMA ","
+                WHITESPACE " "
+                PATH_TYPE
+                  NAME_REF
+                    IDENT "DecodeError"
+                GT ">"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            FIELD_EXPR
+              NAME_REF
+                IDENT "Environment"
+              DOT "."
+              NAME_REF
+                IDENT "decode"
+            ARG_LIST
+              L_PAREN "("
+              NAME_REF
+                IDENT "Settings"
+              COMMA ","
+              WHITESPACE " "
+              NAME_REF
+                IDENT "variables"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            MATCH_EXPR
+              MATCH_KW "match"
+              WHITESPACE " "
+              L_PAREN "("
+              NAME_REF
+                IDENT "read"
+              R_PAREN ")"
+              WHITESPACE " "
+              L_CURLY "{"
+              WHITESPACE "\n        "
+              MATCH_ARM
+                BINDING_PAT
+                  NAME
+                    IDENT "failed"
+                  COLON ":"
+                  WHITESPACE " "
+                  PATH_TYPE
+                    NAME_REF
+                      IDENT "DecodeError"
+                WHITESPACE " "
+                FAT_ARROW "=>"
+                WHITESPACE " "
+                CALL_EXPR
+                  FIELD_EXPR
+                    NAME_REF
+                      IDENT "failed"
+                    DOT "."
+                    NAME_REF
+                      IDENT "message"
+                  ARG_LIST
+                    L_PAREN "("
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              MATCH_ARM
+                COMMENT "// Pipes so an empty value is visible as one, and `unset` for an"
+                WHITESPACE "\n        "
+                COMMENT "// absent nullable field, so it tells itself from `false` -- a"
+                WHITESPACE "\n        "
+                COMMENT "// bare `{found.DEBUG}` would show `null` as nothing at all."
+                WHITESPACE "\n        "
+                BINDING_PAT
+                  NAME
+                    IDENT "found"
+                  COLON ":"
+                  WHITESPACE " "
+                  PATH_TYPE
+                    NAME_REF
+                      IDENT "Settings"
+                WHITESPACE " "
+                FAT_ARROW "=>"
+                WHITESPACE " "
+                TEMPLATE_LITERAL
+                  TEMPLATE_START "`"
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    FIELD_EXPR
+                      NAME_REF
+                        IDENT "found"
+                      DOT "."
+                      NAME_REF
+                        IDENT "DATABASE_URL"
+                    HOLE_END "}"
+                  TEMPLATE_FRAGMENT
+                    TEMPLATE_TEXT "|"
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    FIELD_EXPR
+                      NAME_REF
+                        IDENT "found"
+                      DOT "."
+                      NAME_REF
+                        IDENT "MODE"
+                    HOLE_END "}"
+                  TEMPLATE_FRAGMENT
+                    TEMPLATE_TEXT "|"
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    FIELD_EXPR
+                      NAME_REF
+                        IDENT "found"
+                      DOT "."
+                      NAME_REF
+                        IDENT "PORT"
+                    HOLE_END "}"
+                  TEMPLATE_FRAGMENT
+                    TEMPLATE_TEXT "|"
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    WHITESPACE "\n            "
+                    TERNARY_EXPR
+                      PAREN_EXPR
+                        L_PAREN "("
+                        BIN_EXPR
+                          FIELD_EXPR
+                            NAME_REF
+                              IDENT "found"
+                            DOT "."
+                            NAME_REF
+                              IDENT "DEBUG"
+                          WHITESPACE " "
+                          EQ2 "=="
+                          WHITESPACE " "
+                          LITERAL
+                            NULL_KW "null"
+                        R_PAREN ")"
+                      WHITESPACE " "
+                      QUESTION "?"
+                      WHITESPACE " "
+                      LITERAL
+                        STRING "'unset'"
+                      WHITESPACE " "
+                      COLON ":"
+                      WHITESPACE " "
+                      TEMPLATE_LITERAL
+                        TEMPLATE_START "`"
+                        TEMPLATE_HOLE
+                          HOLE_START "{"
+                          FIELD_EXPR
+                            NAME_REF
+                              IDENT "found"
+                            DOT "."
+                            NAME_REF
+                              IDENT "DEBUG"
+                          HOLE_END "}"
+                        TEMPLATE_END "`"
+                    WHITESPACE "\n        "
+                    HOLE_END "}"
+                  TEMPLATE_END "`"
+              COMMA ","
+              WHITESPACE "\n    "
+              R_CURLY "}"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "main"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        RECORD_TYPE
+          L_CURLY "{"
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "read"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "unset"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "notANumber"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "notInTheUnion"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "emptyIsSet"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "arrayField"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "realEnvironment"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "boolean"
+          COMMA ","
+          WHITESPACE "\n"
+          R_CURLY "}"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "listed"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Result"
+              GENERIC_ARG_LIST
+                LT "<"
+                PATH_TYPE
+                  NAME_REF
+                    IDENT "Listed"
+                COMMA ","
+                WHITESPACE " "
+                PATH_TYPE
+                  NAME_REF
+                    IDENT "DecodeError"
+                GT ">"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            FIELD_EXPR
+              NAME_REF
+                IDENT "Environment"
+              DOT "."
+              NAME_REF
+                IDENT "decode"
+            ARG_LIST
+              L_PAREN "("
+              NAME_REF
+                IDENT "Listed"
+              COMMA ","
+              WHITESPACE " "
+              CALL_EXPR
+                NAME_REF
+                  IDENT "Map"
+                ARG_LIST
+                  L_PAREN "("
+                  OBJECT_EXPR
+                    L_CURLY "{"
+                    WHITESPACE " "
+                    OBJECT_FIELD
+                      NAME_REF
+                        IDENT "TAGS"
+                      COLON ":"
+                      WHITESPACE " "
+                      LITERAL
+                        STRING "'a,b'"
+                    WHITESPACE " "
+                    R_CURLY "}"
+                  R_PAREN ")"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            OBJECT_EXPR
+              L_CURLY "{"
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                COMMENT "// Values arrive as text and are read into the field's type:"
+                WHITESPACE "\n        "
+                COMMENT "// `'8080'` fits `integer` and `'true'` fits `boolean`."
+                WHITESPACE "\n        "
+                NAME_REF
+                  IDENT "read"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "settings"
+                  ARG_LIST
+                    L_PAREN "("
+                    WHITESPACE "\n            "
+                    CALL_EXPR
+                      NAME_REF
+                        IDENT "Map"
+                      ARG_LIST
+                        L_PAREN "("
+                        OBJECT_EXPR
+                          L_CURLY "{"
+                          WHITESPACE "\n                "
+                          OBJECT_FIELD
+                            NAME_REF
+                              IDENT "DATABASE_URL"
+                            COLON ":"
+                            WHITESPACE " "
+                            LITERAL
+                              STRING "'sqlite:guestbook.sqlite'"
+                          COMMA ","
+                          WHITESPACE "\n                "
+                          OBJECT_FIELD
+                            NAME_REF
+                              IDENT "MODE"
+                            COLON ":"
+                            WHITESPACE " "
+                            LITERAL
+                              STRING "'dev'"
+                          COMMA ","
+                          WHITESPACE "\n                "
+                          OBJECT_FIELD
+                            NAME_REF
+                              IDENT "PORT"
+                            COLON ":"
+                            WHITESPACE " "
+                            LITERAL
+                              STRING "'8080'"
+                          COMMA ","
+                          WHITESPACE "\n                "
+                          OBJECT_FIELD
+                            NAME_REF
+                              IDENT "DEBUG"
+                            COLON ":"
+                            WHITESPACE " "
+                            LITERAL
+                              STRING "'true'"
+                          COMMA ","
+                          WHITESPACE "\n            "
+                          R_CURLY "}"
+                        R_PAREN ")"
+                    COMMA ","
+                    WHITESPACE "\n        "
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                COMMENT "// A required variable that isn't set names itself, and the"
+                WHITESPACE "\n        "
+                COMMENT "// program that reads this at the top level never loads."
+                WHITESPACE "\n        "
+                NAME_REF
+                  IDENT "unset"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "settings"
+                  ARG_LIST
+                    L_PAREN "("
+                    CALL_EXPR
+                      NAME_REF
+                        IDENT "Map"
+                      ARG_LIST
+                        L_PAREN "("
+                        OBJECT_EXPR
+                          L_CURLY "{"
+                          WHITESPACE " "
+                          OBJECT_FIELD
+                            NAME_REF
+                              IDENT "MODE"
+                            COLON ":"
+                            WHITESPACE " "
+                            LITERAL
+                              STRING "'dev'"
+                          COMMA ","
+                          WHITESPACE " "
+                          OBJECT_FIELD
+                            NAME_REF
+                              IDENT "PORT"
+                            COLON ":"
+                            WHITESPACE " "
+                            LITERAL
+                              STRING "'8080'"
+                          COMMA ","
+                          WHITESPACE " "
+                          OBJECT_FIELD
+                            NAME_REF
+                              IDENT "DEBUG"
+                            COLON ":"
+                            WHITESPACE " "
+                            LITERAL
+                              STRING "'true'"
+                          WHITESPACE " "
+                          R_CURLY "}"
+                        R_PAREN ")"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                COMMENT "// Text that isn't a number: the message says what the field"
+                WHITESPACE "\n        "
+                COMMENT "// wanted and never what the variable held, because the decoder"
+                WHITESPACE "\n        "
+                COMMENT "// cannot know which variable is a secret."
+                WHITESPACE "\n        "
+                NAME_REF
+                  IDENT "notANumber"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "settings"
+                  ARG_LIST
+                    L_PAREN "("
+                    CALL_EXPR
+                      NAME_REF
+                        IDENT "Map"
+                      ARG_LIST
+                        L_PAREN "("
+                        OBJECT_EXPR
+                          L_CURLY "{"
+                          WHITESPACE " "
+                          OBJECT_FIELD
+                            NAME_REF
+                              IDENT "DATABASE_URL"
+                            COLON ":"
+                            WHITESPACE " "
+                            LITERAL
+                              STRING "'x'"
+                          COMMA ","
+                          WHITESPACE " "
+                          OBJECT_FIELD
+                            NAME_REF
+                              IDENT "MODE"
+                            COLON ":"
+                            WHITESPACE " "
+                            LITERAL
+                              STRING "'dev'"
+                          COMMA ","
+                          WHITESPACE " "
+                          OBJECT_FIELD
+                            NAME_REF
+                              IDENT "PORT"
+                            COLON ":"
+                            WHITESPACE " "
+                            LITERAL
+                              STRING "'lots'"
+                          COMMA ","
+                          WHITESPACE " "
+                          OBJECT_FIELD
+                            NAME_REF
+                              IDENT "DEBUG"
+                            COLON ":"
+                            WHITESPACE " "
+                            LITERAL
+                              STRING "'true'"
+                          WHITESPACE " "
+                          R_CURLY "}"
+                        R_PAREN ")"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                COMMENT "// A literal union is checked at the boundary, and *its* message"
+                WHITESPACE "\n        "
+                COMMENT "// can list the values, because the type names them."
+                WHITESPACE "\n        "
+                NAME_REF
+                  IDENT "notInTheUnion"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "settings"
+                  ARG_LIST
+                    L_PAREN "("
+                    WHITESPACE "\n            "
+                    CALL_EXPR
+                      NAME_REF
+                        IDENT "Map"
+                      ARG_LIST
+                        L_PAREN "("
+                        OBJECT_EXPR
+                          L_CURLY "{"
+                          WHITESPACE " "
+                          OBJECT_FIELD
+                            NAME_REF
+                              IDENT "DATABASE_URL"
+                            COLON ":"
+                            WHITESPACE " "
+                            LITERAL
+                              STRING "'x'"
+                          COMMA ","
+                          WHITESPACE " "
+                          OBJECT_FIELD
+                            NAME_REF
+                              IDENT "MODE"
+                            COLON ":"
+                            WHITESPACE " "
+                            LITERAL
+                              STRING "'staging'"
+                          COMMA ","
+                          WHITESPACE " "
+                          OBJECT_FIELD
+                            NAME_REF
+                              IDENT "PORT"
+                            COLON ":"
+                            WHITESPACE " "
+                            LITERAL
+                              STRING "'1'"
+                          COMMA ","
+                          WHITESPACE " "
+                          OBJECT_FIELD
+                            NAME_REF
+                              IDENT "DEBUG"
+                            COLON ":"
+                            WHITESPACE " "
+                            LITERAL
+                              STRING "'true'"
+                          WHITESPACE " "
+                          R_CURLY "}"
+                        R_PAREN ")"
+                    COMMA ","
+                    WHITESPACE "\n        "
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                COMMENT "// `FOO=` is set and empty, which POSIX distinguishes from"
+                WHITESPACE "\n        "
+                COMMENT "// unset: it fills a `string`. `DEBUG` is absent, and nullable,"
+                WHITESPACE "\n        "
+                COMMENT "// so it is `null` rather than a failure."
+                WHITESPACE "\n        "
+                NAME_REF
+                  IDENT "emptyIsSet"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "settings"
+                  ARG_LIST
+                    L_PAREN "("
+                    CALL_EXPR
+                      NAME_REF
+                        IDENT "Map"
+                      ARG_LIST
+                        L_PAREN "("
+                        OBJECT_EXPR
+                          L_CURLY "{"
+                          WHITESPACE " "
+                          OBJECT_FIELD
+                            NAME_REF
+                              IDENT "DATABASE_URL"
+                            COLON ":"
+                            WHITESPACE " "
+                            LITERAL
+                              STRING "''"
+                          COMMA ","
+                          WHITESPACE " "
+                          OBJECT_FIELD
+                            NAME_REF
+                              IDENT "MODE"
+                            COLON ":"
+                            WHITESPACE " "
+                            LITERAL
+                              STRING "'prod'"
+                          COMMA ","
+                          WHITESPACE " "
+                          OBJECT_FIELD
+                            NAME_REF
+                              IDENT "PORT"
+                            COLON ":"
+                            WHITESPACE " "
+                            LITERAL
+                              STRING "'0'"
+                          WHITESPACE " "
+                          R_CURLY "}"
+                        R_PAREN ")"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                COMMENT "// Not `['a,b']`: one value is never the first of several here,"
+                WHITESPACE "\n        "
+                COMMENT "// so wrapping it would invent a list of one wrong tag."
+                WHITESPACE "\n        "
+                NAME_REF
+                  IDENT "arrayField"
+                COLON ":"
+                WHITESPACE " "
+                MATCH_EXPR
+                  MATCH_KW "match"
+                  WHITESPACE " "
+                  L_PAREN "("
+                  NAME_REF
+                    IDENT "listed"
+                  R_PAREN ")"
+                  WHITESPACE " "
+                  L_CURLY "{"
+                  WHITESPACE "\n            "
+                  MATCH_ARM
+                    BINDING_PAT
+                      NAME
+                        IDENT "failed"
+                      COLON ":"
+                      WHITESPACE " "
+                      PATH_TYPE
+                        NAME_REF
+                          IDENT "DecodeError"
+                    WHITESPACE " "
+                    FAT_ARROW "=>"
+                    WHITESPACE " "
+                    CALL_EXPR
+                      FIELD_EXPR
+                        NAME_REF
+                          IDENT "failed"
+                        DOT "."
+                        NAME_REF
+                          IDENT "message"
+                      ARG_LIST
+                        L_PAREN "("
+                        R_PAREN ")"
+                  COMMA ","
+                  WHITESPACE "\n            "
+                  MATCH_ARM
+                    ELSE_PAT
+                      ELSE_KW "else"
+                    WHITESPACE " "
+                    FAT_ARROW "=>"
+                    WHITESPACE " "
+                    LITERAL
+                      STRING "'it read a list'"
+                  COMMA ","
+                  WHITESPACE "\n        "
+                  R_CURLY "}"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                COMMENT "// The process's own variables. `PATH` is set for every process a"
+                WHITESPACE "\n        "
+                COMMENT "// shell or a test runner starts, and `has` asks without reading."
+                WHITESPACE "\n        "
+                NAME_REF
+                  IDENT "realEnvironment"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  FIELD_EXPR
+                    CALL_EXPR
+                      FIELD_EXPR
+                        NAME_REF
+                          IDENT "Environment"
+                        DOT "."
+                        NAME_REF
+                          IDENT "all"
+                      ARG_LIST
+                        L_PAREN "("
+                        R_PAREN ")"
+                    DOT "."
+                    NAME_REF
+                      IDENT "has"
+                  ARG_LIST
+                    L_PAREN "("
+                    LITERAL
+                      STRING "'PATH'"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n    "
+              R_CURLY "}"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n"

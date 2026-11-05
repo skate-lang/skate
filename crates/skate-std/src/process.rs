@@ -1,0 +1,165 @@
+//! `@skate.process`: what the operating system handed this process.
+//!
+//! [`environment_all`] is a snapshot of the environment variables and
+//! [`environment_decode`] reads a record type out of one -- out of any
+//! `Map<string, string>`, so a test decodes a map it built by hand and a
+//! `.env` reader could later decode the same type.
+
+use std::collections::HashSet;
+use std::ffi::OsString;
+
+use indexmap::IndexMap;
+use skate_vm::{Args, Json, Key, Trap, Value, Vm};
+
+use crate::{Natives, wrong};
+
+pub(crate) const NATIVES: Natives = &[
+    ("@skate.process.Environment.all", environment_all),
+    ("@skate.process.Environment.decode", environment_decode),
+];
+
+fn environment_all(_vm: &mut Vm<'_>, _args: Args) -> Result<Value, Trap> {
+    Ok(Value::map(snapshot(std::env::vars_os())))
+}
+
+/// Every environment variable, by name. Three rules, each with a reason
+/// and a test below.
+///
+/// **Sorted by name.** `envp`'s order varies with the platform and with
+/// whatever started the process, and a `Map`'s order is a language
+/// guarantee rather than an implementation detail -- so "the order the
+/// operating system gave" is a promise Skate can't keep. Sorting is
+/// deterministic everywhere, and is the same reasoning that orders
+/// `Map(record)` by field name.
+///
+/// **The first of a repeated name wins**, as `getenv` does: POSIX
+/// permits `FOO=1` and `FOO=2` in one environment block.
+///
+/// **A name or value that isn't UTF-8 is left out.** It can't be a Skate
+/// `string`, and refusing the whole snapshot would stop a server booting
+/// over a variable it never reads. The one a program asks for is then
+/// missing, which its own `DecodeError` reports by name.
+fn snapshot(variables: impl Iterator<Item = (OsString, OsString)>) -> IndexMap<Key, Value> {
+    let mut seen: HashSet<String> = HashSet::new();
+    let mut text: Vec<(String, String)> = Vec::new();
+    for (name, value) in variables {
+        let (Ok(name), Ok(value)) = (name.into_string(), value.into_string()) else {
+            continue;
+        };
+        if seen.insert(name.clone()) {
+            text.push((name, value));
+        }
+    }
+    text.sort_by(|(left, _), (right, _)| left.cmp(right));
+    text.into_iter()
+        .map(|(name, value)| (Key(Value::str(name)), Value::str(value)))
+        .collect()
+}
+
+/// `Environment.decode(Settings, variables)`: the variables read into a
+/// record type, each value into its field's type as a form's values are.
+/// The map is turned into the same shape a form builds, so one decoder
+/// serves both -- see `json::decode_environment` for the one way they
+/// differ.
+fn environment_decode(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let Value::Type(ty) = vm.arg(args, 0).clone() else {
+        return Err(wrong("`Environment.decode` without a type"));
+    };
+    let Value::Map(variables) = vm.arg(args, 1).clone() else {
+        return Err(wrong("`Environment.decode` from a value that isn't a map"));
+    };
+    let shape: IndexMap<String, Value> = variables
+        .iter()
+        .map(|(name, value)| {
+            (
+                name.0.as_str().to_string(),
+                Value::json(Json::String(value.as_str().to_string())),
+            )
+        })
+        .collect();
+    Ok(crate::json::decode_environment(
+        vm,
+        &ty,
+        &Value::json(Json::Object(shape)),
+    ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn read(pairs: &[(&str, &str)]) -> Vec<(String, String)> {
+        snapshot(
+            pairs
+                .iter()
+                .map(|(name, value)| (OsString::from(name), OsString::from(value))),
+        )
+        .into_iter()
+        .map(|(name, value)| (name.0.as_str().to_string(), value.as_str().to_string()))
+        .collect()
+    }
+
+    /// Not alphabetical as given, and not reverse either, so the result
+    /// tells sorting from "as it arrived" and from a sort by value.
+    #[test]
+    fn sorted_by_name() {
+        assert_eq!(
+            read(&[("MODE", "dev"), ("ALPHA", "zzz"), ("ZULU", "aaa")]),
+            vec![
+                ("ALPHA".to_string(), "zzz".to_string()),
+                ("MODE".to_string(), "dev".to_string()),
+                ("ZULU".to_string(), "aaa".to_string()),
+            ]
+        );
+    }
+
+    /// `getenv` answers with the first, so this must not be the last and
+    /// must not be both.
+    #[test]
+    fn the_first_of_a_repeated_name_wins() {
+        assert_eq!(
+            read(&[("FOO", "first"), ("FOO", "second")]),
+            vec![("FOO".to_string(), "first".to_string())]
+        );
+    }
+
+    /// A value that isn't UTF-8 is left out, and the variables around it
+    /// are kept -- so the test tells "skipped it" from "gave up".
+    #[test]
+    fn a_name_or_value_that_isnt_utf8_is_left_out() {
+        #[cfg(unix)]
+        let bad = {
+            use std::os::unix::ffi::OsStringExt;
+            OsString::from_vec(vec![0xff, 0xfe])
+        };
+        #[cfg(not(unix))]
+        let bad = OsString::from("fine on this platform");
+        let kept = snapshot(
+            [
+                (OsString::from("A"), OsString::from("1")),
+                (OsString::from("B"), bad),
+                (OsString::from("C"), OsString::from("3")),
+            ]
+            .into_iter(),
+        );
+        let names: Vec<String> = kept.keys().map(|k| k.0.as_str().to_string()).collect();
+        #[cfg(unix)]
+        assert_eq!(names, vec!["A".to_string(), "C".to_string()]);
+        #[cfg(not(unix))]
+        assert_eq!(
+            names,
+            vec!["A".to_string(), "B".to_string(), "C".to_string()]
+        );
+    }
+
+    /// An empty value is a variable that is *set*: POSIX distinguishes
+    /// `FOO=` from an absent `FOO`, so a required `string` field is
+    /// satisfied by it.
+    #[test]
+    fn set_and_empty_is_not_absent() {
+        assert_eq!(
+            read(&[("FOO", "")]),
+            vec![("FOO".to_string(), String::new())]
+        );
+    }
+}

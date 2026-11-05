@@ -391,6 +391,15 @@ pub fn decode_form(vm: &Vm<'_>, ty: &TypeDesc, value: &Value) -> Value {
     decode(vm, ty, value, "$", Source::Form).unwrap_or_else(|failure| failure)
 }
 
+/// The same for a tree built from environment variables, which are text
+/// as a form's values are -- and differ from a form in one way that
+/// matters: a name cannot repeat, so nothing fills an array.
+pub fn decode_environment(vm: &Vm<'_>, ty: &TypeDesc, value: &Value) -> Value {
+    // The root path is empty, not `$`: a variable is named `PORT`, and
+    // there is no document for it to be a path into.
+    decode(vm, ty, value, "", Source::Environment).unwrap_or_else(|failure| failure)
+}
+
 /// Where the tree came from. JSON says what each value is -- `1` is a
 /// number and `"1"` is a string -- while a form's values are all text,
 /// so there the field's type says how to read its text.
@@ -398,12 +407,21 @@ pub fn decode_form(vm: &Vm<'_>, ty: &TypeDesc, value: &Value) -> Value {
 enum Source {
     Json,
     Form,
+    Environment,
+}
+
+impl Source {
+    /// Whether every value arrived as text, so the field's type says how
+    /// to read it rather than the value saying what it is.
+    fn is_text(self) -> bool {
+        matches!(self, Source::Form | Source::Environment)
+    }
 }
 
 /// A form value retyped for the field it fills: text read as the number
 /// or boolean the type wants, and one value filling a one-item array.
 /// `None` leaves it as it is, so the mismatch names the text.
-fn as_form_value(ty: &TypeDesc, json: &Json) -> Option<Json> {
+fn as_form_value(ty: &TypeDesc, json: &Json, from: Source) -> Option<Json> {
     match (ty, json) {
         (
             TypeDesc::Int(_) | TypeDesc::IntLiteral(_) | TypeDesc::Float(_) | TypeDesc::Decimal,
@@ -415,8 +433,14 @@ fn as_form_value(ty: &TypeDesc, json: &Json) -> Option<Json> {
             Some(Json::Bool(text == "true"))
         }
         // A name given once fills an array of one: `tag=a` and
-        // `tag=a&tag=b` differ only in how many values arrived.
-        (TypeDesc::Array(_), Json::String(_) | Json::Number(_) | Json::Bool(_)) => {
+        // `tag=a&tag=b` differ only in how many values arrived. An
+        // environment variable cannot repeat, so there one value is
+        // never the first of several: wrapping it would turn
+        // `TAGS=a,b` into the single tag `a,b` and call it a list. The
+        // mismatch names the text instead.
+        (TypeDesc::Array(_), Json::String(_) | Json::Number(_) | Json::Bool(_))
+            if from == Source::Form =>
+        {
             Some(Json::Array(vec![Value::json(json.clone())]))
         }
         _ => None,
@@ -469,9 +493,9 @@ fn decode(
     from: Source,
 ) -> Result<Value, Value> {
     let json = node(value);
-    let mismatch = || decode_error(vm, path, ty, &found(json));
-    if from == Source::Form
-        && let Some(retyped) = as_form_value(ty, json)
+    let mismatch = || decode_error(vm, path, ty, &found(json, from));
+    if from.is_text()
+        && let Some(retyped) = as_form_value(ty, json, from)
     {
         return decode(vm, ty, &Value::json(retyped), path, from);
     }
@@ -555,14 +579,27 @@ fn member_path(path: &str, name: &str) -> String {
         .is_some_and(|c| c.is_ascii_alphabetic() || c == '_')
         && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
     if identifier {
-        format!("{path}.{name}")
+        if path.is_empty() {
+            name.to_string()
+        } else {
+            format!("{path}.{name}")
+        }
     } else {
         format!("{path}[{}]", quoted(name))
     }
 }
 
 /// A JSON value as a `DecodeError` shows it.
-fn found(json: &Json) -> String {
+fn found(json: &Json, from: Source) -> String {
+    // An environment variable's value is never shown. A `DATABASE_URL`
+    // or an `API_TOKEN` that fails to decode would otherwise put a
+    // credential in the boot log and on the `--dev` page, and the
+    // decoder cannot know which variable holds a secret. The type it
+    // wanted is the actionable half, and a literal union lists the
+    // values it would have accepted.
+    if from == Source::Environment {
+        return "not one".to_string();
+    }
     match json {
         Json::Null => "`null`".to_string(),
         Json::Bool(b) => format!("`{b}`"),

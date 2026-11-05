@@ -1,0 +1,83 @@
+// feature: `Environment.decode(Type, variables)`, environment variables read into a record type
+// describes: "The environment"
+// expect: { arrayField: '`TAGS` should be `string[]`, but it\'s not one', emptyIsSet: '|prod|0|unset', notANumber: '`PORT` should be `integer`, but it\'s not one', notInTheUnion: '`MODE` should be `\'dev\' | \'prod\'`, but it\'s not one', read: 'sqlite:guestbook.sqlite|dev|8080|true', realEnvironment: true, unset: '`DATABASE_URL` should be `string`, but it\'s missing' }
+
+import @skate.process [Environment];
+import @skate.errors [DecodeError];
+
+// The type is the schema: these are the variables a deployment must
+// set, and the types they are read into.
+type Settings = {
+    DATABASE_URL: string,
+    MODE: 'dev' | 'prod',
+    PORT: integer,
+    DEBUG: boolean | null,
+};
+
+// A variable that can never be filled: a name cannot repeat, so there
+// is no second value for an array to hold.
+type Listed = { TAGS: string[] };
+
+// `decode` reads any `Map<string, string>`, so a test builds the
+// variables it wants rather than setting them on the process.
+constant settings = (variables: Map<string, string>): string => {
+    constant read: Result<Settings, DecodeError> = Environment.decode(Settings, variables);
+    return match (read) {
+        failed: DecodeError => failed.message(),
+        // Pipes so an empty value is visible as one, and `unset` for an
+        // absent nullable field, so it tells itself from `false` -- a
+        // bare `{found.DEBUG}` would show `null` as nothing at all.
+        found: Settings => `{found.DATABASE_URL}|{found.MODE}|{found.PORT}|{
+            (found.DEBUG == null) ? 'unset' : `{found.DEBUG}`
+        }`,
+    };
+};
+
+export constant main = (): {
+    read: string,
+    unset: string,
+    notANumber: string,
+    notInTheUnion: string,
+    emptyIsSet: string,
+    arrayField: string,
+    realEnvironment: boolean,
+} => {
+    constant listed: Result<Listed, DecodeError> = Environment.decode(Listed, Map({ TAGS: 'a,b' }));
+    return {
+        // Values arrive as text and are read into the field's type:
+        // `'8080'` fits `integer` and `'true'` fits `boolean`.
+        read: settings(
+            Map({
+                DATABASE_URL: 'sqlite:guestbook.sqlite',
+                MODE: 'dev',
+                PORT: '8080',
+                DEBUG: 'true',
+            }),
+        ),
+        // A required variable that isn't set names itself, and the
+        // program that reads this at the top level never loads.
+        unset: settings(Map({ MODE: 'dev', PORT: '8080', DEBUG: 'true' })),
+        // Text that isn't a number: the message says what the field
+        // wanted and never what the variable held, because the decoder
+        // cannot know which variable is a secret.
+        notANumber: settings(Map({ DATABASE_URL: 'x', MODE: 'dev', PORT: 'lots', DEBUG: 'true' })),
+        // A literal union is checked at the boundary, and *its* message
+        // can list the values, because the type names them.
+        notInTheUnion: settings(
+            Map({ DATABASE_URL: 'x', MODE: 'staging', PORT: '1', DEBUG: 'true' }),
+        ),
+        // `FOO=` is set and empty, which POSIX distinguishes from
+        // unset: it fills a `string`. `DEBUG` is absent, and nullable,
+        // so it is `null` rather than a failure.
+        emptyIsSet: settings(Map({ DATABASE_URL: '', MODE: 'prod', PORT: '0' })),
+        // Not `['a,b']`: one value is never the first of several here,
+        // so wrapping it would invent a list of one wrong tag.
+        arrayField: match (listed) {
+            failed: DecodeError => failed.message(),
+            else => 'it read a list',
+        },
+        // The process's own variables. `PATH` is set for every process a
+        // shell or a test runner starts, and `has` asks without reading.
+        realEnvironment: Environment.all().has('PATH'),
+    };
+};
