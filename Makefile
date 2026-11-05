@@ -10,6 +10,7 @@
 #   make hooks                       runs fmt/clippy on commit, tests on push
 #   make bless                       rewrites every snapshot, then read the diff
 #   make grammar                     checks the tree-sitter grammar and queries
+#   make retired                     refuses a cut name offered as a live one
 #   make zed-dev                     builds a Zed dev extension in target/zed-extension
 #   make bench [STACKS=php] [DURATION=10s] ...
 #                                    runs the web benchmarks (see bench/README.md)
@@ -23,7 +24,7 @@ BINDIR := $(patsubst ~%,$(HOME)%,$(PREFIX))/bin
 # Every crate with a src/main.rs is a program to install.
 PROGRAMS := $(patsubst crates/%/src/main.rs,%,$(wildcard crates/*/src/main.rs))
 
-.PHONY: build install uninstall test bless lint hooks grammar zed-dev bench bench-checker bench-vm
+.PHONY: build install uninstall test bless lint hooks grammar retired zed-dev bench bench-checker bench-vm
 
 build:
 	cargo build --release
@@ -72,6 +73,15 @@ lint:
 # Needs `npm install` in editors/tree-sitter-skate.
 grammar:
 	cd editors/tree-sitter-skate && npm run --silent check-corpus
+
+# `docs/language.md` has an oracle -- the documentation conformance test
+# runs every block and refuses a type that doesn't exist -- and so does
+# the diagnostic catalogue. The decisions log, which is the source of
+# truth, has none, because it isn't committed and no test can read it.
+# This is its oracle: a cut or renamed name has to say that it was cut,
+# near enough to the mention to be about it. See tools/retired-names.py.
+retired:
+	python3 -I tools/retired-names.py
 
 hooks:
 	git config core.hooksPath .githooks

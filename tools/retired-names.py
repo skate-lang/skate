@@ -1,0 +1,91 @@
+#!/usr/bin/env python3
+"""Refuses a retired name offered as a live one in the design docs.
+
+`docs/language.md` has an oracle: the documentation conformance test runs
+every block and refuses a type that doesn't exist. The diagnostics
+catalogue has one too. `docs/planning/decisions.md` -- the source of
+truth -- has none, because it isn't committed, so nothing in the test
+suite can read it. That asymmetry is why a 2026-10-30 sweep found twelve
+rows describing cut features as live, and why seven more survived it: a
+reversal updates the rows it is *about*, while a passing mention
+somewhere else keeps the old text. A stale row is a live promise.
+
+So: every mention of a retired name must carry a marker saying it is
+retired. Proximity, not line membership, is the test -- a row in
+decisions.md is one enormous line, and a `cut` at one end of it must not
+excuse a live spelling at the other.
+
+Run it with `make retired`. Files that aren't present are skipped, so it
+works in a checkout without the private planning notes.
+"""
+
+import re
+import sys
+from pathlib import Path
+
+# Each entry: the retired spelling, and what replaced it (shown in the
+# report, so the fix is in the failure).
+RETIRED = [
+    (r"@validate\b", "a validated type built by an associated function returning a Result"),
+    (r"@encode\b", "explicit conversion, and later the codec protocols"),
+    (r"@decode\b", "explicit conversion, and later the codec protocols"),
+    (r"\bValidationError\b", "DecodeError"),
+    (r"@from\b", "TypeName(value) construction only"),
+    (r"\bMap\(pairs\)", "Map() filled with set"),
+    (r"\brequest\.json\(", "request.decodeJson("),
+    # Renamed 2026-11-05 by *Decoding names one verb: `decode`*.
+    (r"\bgetJson\b", "decodeJson"),
+    (r"\bgetForm\b", "decodeForm"),
+    (r"\bResponse\.(html|json|text|status|redirect|notFound)\(", "response.<name>(…), a self function on the response held"),
+    (r"\boutput\.send\(", "returning the response"),
+    (r"\bTestContext\b", "a test builds what it needs"),
+]
+
+# Words that mark a mention as a record rather than an offer. "stale"
+# counts: a row flagged for review is not silently promising anything.
+MARKER = re.compile(
+    r"cut|supersed|retired|delet|renam|replac|remov|drop|reject|never|unused"
+    r"|used to name|no longer|went with|instead of|stale|revers|revised"
+    r"|there is no|no `|not adopted|not now|future idea|future feature",
+    re.IGNORECASE,
+)
+
+# How far either side of a mention the marker may sit. A decisions.md row
+# is one line of several thousand characters, so this is the whole test.
+WINDOW = 240
+
+FILES = [
+    Path("docs/language.md"),
+    Path("docs/planned-features.md"),
+    Path("docs/planning/decisions.md"),
+]
+
+
+def main() -> int:
+    problems = []
+    for path in FILES:
+        if not path.exists():
+            continue
+        for number, line in enumerate(path.read_text().split("\n"), start=1):
+            for pattern, replacement in RETIRED:
+                for found in re.finditer(pattern, line):
+                    start = max(0, found.start() - WINDOW)
+                    end = min(len(line), found.end() + WINDOW)
+                    if MARKER.search(line[start:end]):
+                        continue
+                    problems.append((path, number, found.group(0), replacement, line[start:end]))
+    for path, number, name, replacement, context in problems:
+        print(f"{path}:{number}: `{name}` is retired; the live form is {replacement}")
+        print(f"    …{context.strip()}…\n")
+    if problems:
+        print(
+            f"{len(problems)} retired name(s) offered as live. Either use the live form, or say "
+            "in the same sentence that it was cut or superseded."
+        )
+        return 1
+    print(f"no retired names offered as live in {sum(p.exists() for p in FILES)} file(s)")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
