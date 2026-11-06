@@ -11,8 +11,14 @@ publish = false
 # Backtraces keep their file and line numbers, but the full DWARF goes:
 # linking the 21 test binaries dominated every rebuild (118 seconds of
 # system time after touching one file in the checker).
+#
+# `packed` because macOS defaults to `unpacked`, which keeps every object
+# file beside the binaries, and nothing removes the ones a rebuild replaces.
+# They reached 1.25 million files in `target/debug/deps`, which each `rustc`
+# wades through. `off` leaves none either, but loses the line numbers.
 [profile.dev]
 debug = "line-tables-only"
+split-debuginfo = "packed"
 
 # The tests build dependencies too, and their debuginfo is never read.
 [profile.dev.package."*"]
