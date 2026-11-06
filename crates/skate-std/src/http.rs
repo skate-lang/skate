@@ -37,6 +37,7 @@ pub(crate) const NATIVES: Natives = &[
     ("@skate.http.Response.text", response_text),
     ("@skate.http.Response.setStatus", response_set_status),
     ("@skate.http.Response.redirect", response_redirect),
+    ("@skate.http.Message.bodyFormat", message_body_format),
     ("@skate.http.Message.decodeJson", message_json),
     ("@skate.http.Message.decodeForm", message_form),
     ("@skate.http.InvalidForm.message", invalid_form_message),
@@ -713,27 +714,52 @@ fn invalid_form_message(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     )))
 }
 
-/// Whether a content type is a urlencoded form, in any case, with any
-/// parameters.
-fn is_urlencoded(content_type: &str) -> bool {
+/// `message.bodyFormat`: which reader the body is for, or `null`.
+///
+/// A form is either encoding a browser sends, so `multipart/form-data`
+/// answers `'form'` even though `decodeForm` refuses it: that refusal
+/// names the media type, which is the message an upload should get.
+fn message_body_format(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let message = vm.arg(args, 0).clone();
+    let Some(content_type) = header(vm, &message, "content-type") else {
+        return Ok(Value::Null);
+    };
+    if is_json(&content_type) {
+        Ok(Value::str("json"))
+    } else if is_urlencoded(&content_type) || is_multipart(&content_type) {
+        Ok(Value::str("form"))
+    } else {
+        Ok(Value::Null)
+    }
+}
+
+/// The media type alone, lowercase, without its parameters.
+fn essence(content_type: &str) -> String {
     content_type
         .split(';')
         .next()
         .unwrap_or("")
         .trim()
-        .eq_ignore_ascii_case("application/x-www-form-urlencoded")
+        .to_ascii_lowercase()
+}
+
+/// Whether a content type is a multipart form -- what a browser sends
+/// when the form has a file input.
+fn is_multipart(content_type: &str) -> bool {
+    essence(content_type) == "multipart/form-data"
+}
+
+/// Whether a content type is a urlencoded form, in any case, with any
+/// parameters.
+fn is_urlencoded(content_type: &str) -> bool {
+    essence(content_type) == "application/x-www-form-urlencoded"
 }
 
 /// Whether a content type is JSON: `application/json` or a `+json`
 /// type, in any case, with any parameters.
 fn is_json(content_type: &str) -> bool {
-    let essence = content_type
-        .split(';')
-        .next()
-        .unwrap_or("")
-        .trim()
-        .to_ascii_lowercase();
-    let Some((kind, subtype)) = essence.split_once('/') else {
+    let media = essence(content_type);
+    let Some((kind, subtype)) = media.split_once('/') else {
         return false;
     };
     (kind == "application" && subtype == "json")
@@ -750,4 +776,48 @@ fn unsupported_media_type_message(vm: &mut Vm<'_>, args: Args) -> Result<Value, 
         ),
         _ => format!("the request's body should be `{expected}`, but it has no content type"),
     }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{essence, is_json, is_multipart, is_urlencoded};
+
+    /// The three predicates behind `bodyFormat`, each against the
+    /// nearest wrong answer: a prefix of the right type, the right type
+    /// with parameters, and the right type in the wrong case.
+    #[test]
+    fn a_media_type_is_matched_whole_without_case() {
+        assert!(is_json("application/json"));
+        assert!(is_json("APPLICATION/JSON"));
+        assert!(is_json("application/json; charset=utf-8"));
+        // A vendor type that still holds JSON text.
+        assert!(is_json("application/vnd.api+json"));
+        // Not a prefix match: somebody else's format.
+        assert!(!is_json("application/jsonish"));
+        // `+json` needs something before it.
+        assert!(!is_json("application/+json"));
+
+        assert!(is_urlencoded("application/x-www-form-urlencoded"));
+        assert!(is_urlencoded(
+            "APPLICATION/X-WWW-FORM-URLENCODED; charset=utf-8"
+        ));
+        assert!(!is_urlencoded("application/x-www-form-urlencoded-ish"));
+
+        assert!(is_multipart("multipart/form-data; boundary=abc"));
+        assert!(is_multipart("Multipart/Form-Data"));
+        // Another multipart type: not a form, so not a `'form'`.
+        assert!(!is_multipart("multipart/byteranges"));
+    }
+
+    /// A header with no media type at all can't match anything, and
+    /// mustn't panic on the way to saying so.
+    #[test]
+    fn a_header_without_a_media_type_matches_nothing() {
+        for header in ["", "   ", ";", "; charset=utf-8", "json"] {
+            assert!(!is_json(header), "{header:?}");
+            assert!(!is_urlencoded(header), "{header:?}");
+            assert!(!is_multipart(header), "{header:?}");
+        }
+        assert_eq!(essence("  TEXT/Plain ; q=1 "), "text/plain");
+    }
 }

@@ -1,0 +1,71 @@
+// feature: `message.bodyFormat`, which reader a body is for
+// describes: "Web runtime model"
+// expect: { absent: 'none', form: 'form', formUpper: 'form', json: 'json', jsonSuffix: 'json', jsonUpper: 'json', jsonish: 'none', multipart: 'form', other: 'none' }
+
+import @skate.http [BodyFormat, Headers, Query, Request, Url];
+
+// `bodyFormat` is declared on `Message`, so it is read through a
+// `Request` the way `decodeJson` is called through one.
+constant sent = (
+    headers: Headers,
+): Request => Request({
+    method: 'POST',
+    url: Url({
+        scheme: 'http',
+        host: 'example.test',
+        port: 80,
+        path: '/entries',
+        rawPath: '/entries',
+        query: Query({}),
+        rawQuery: '',
+    }),
+    headers: headers,
+    body: bytes(''),
+});
+
+// A property, so it is read without `()`. `none` for `null`, because a
+// hole renders `null` as nothing at all and the witness could then not
+// tell an unrecognised type from an empty answer.
+constant format = (headers: Headers): string => {
+    constant found: BodyFormat | null = sent(headers).bodyFormat;
+    return (found == null) ? 'none' : `{found}`;
+};
+
+constant of = (contentType: string): string => format(Headers({ 'content-type': contentType }));
+
+export constant main = (): {
+    absent: string,
+    form: string,
+    formUpper: string,
+    json: string,
+    jsonSuffix: string,
+    jsonUpper: string,
+    jsonish: string,
+    multipart: string,
+    other: string,
+} => {
+    return {
+        json: of('application/json'),
+        // Any `…+json` type is JSON: a vendor type names its schema
+        // and still holds JSON text.
+        jsonSuffix: of('application/vnd.api+json'),
+        // Media types are matched without case.
+        jsonUpper: of('APPLICATION/JSON'),
+        // And matched whole, not as a prefix: `application/jsonish` is
+        // somebody else's format.
+        jsonish: of('application/jsonish'),
+        // Parameters are ignored, so a charset doesn't hide the type.
+        form: of('application/x-www-form-urlencoded; charset=utf-8'),
+        // And case is ignored for a form too. An app testing the raw
+        // header with `startsWith` sends this one to its JSON reader.
+        formUpper: of('Application/X-WWW-Form-Urlencoded'),
+        // The other encoding a browser's `<form>` sends. It is a
+        // `'form'` here and refused by name in `decodeForm`, so an
+        // upload is told what is wrong with it.
+        multipart: of('multipart/form-data; boundary=abc'),
+        // A type neither reader handles.
+        other: of('text/plain'),
+        // Nothing said at all: a `POST` without a content type.
+        absent: format(Headers({})),
+    };
+};

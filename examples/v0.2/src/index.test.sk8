@@ -125,6 +125,19 @@ describe('signing from the page\'s form', () => {
         assertEqual(signed.headers.get('location'), '/');
         assert(text(get(db, '/')).contains('<strong>Ada</strong>: Hello there'));
     });
+    it('reads a form whatever case its content type is in', () => {
+        constant signed = respond(
+            memory(),
+            request(
+                'POST',
+                '/entries',
+                headers = Headers({ 'content-type': 'Application/X-WWW-Form-Urlencoded' }),
+                body = bytes('name=Ada&message=Hello+there'),
+            ),
+            response(),
+        );
+        assertEqual(signed.status, 303);
+    });
     it('refuses a blank field as the JSON route does', () => {
         constant refused = respond(
             memory(),

@@ -1,0 +1,20 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`message.bodyFormat`, which reader a body is for"
+---
+fn index.sent(headers%0: Headers): Request {
+    return Request { headers%0, bytes_from_text(""), coerce("POST" to Method), Url { "http", "example.test", 80: integer, "/entries", "/entries", call @skate.http.Query.from(map_from_record(record {  })), "" } }
+}
+
+fn index.format(headers%0: Headers): string {
+    let found%1: 'json' | 'form' | null = call @skate.http.Message.bodyFormat(coerce(call index.sent(headers%0) to Message))
+    return if(equal(found%1, null), "none", to_text(found%1))
+}
+
+fn index.of(contentType%0: string): string {
+    return call index.format(call @skate.http.Headers.from(map_from_record(record { contentType%0 })))
+}
+
+fn index.main(): { absent: string, form: string, formUpper: string, json: string, jsonSuffix: string, jsonUpper: string, jsonish: string, multipart: string, other: string } {
+    return record { call index.format(call @skate.http.Headers.from(map_from_record(record {  }))), call index.of("application/x-www-form-urlencoded; charset=utf-8"), call index.of("Application/X-WWW-Form-Urlencoded"), call index.of("application/json"), call index.of("application/vnd.api+json"), call index.of("APPLICATION/JSON"), call index.of("application/jsonish"), call index.of("multipart/form-data; boundary=abc"), call index.of("text/plain") }
+}

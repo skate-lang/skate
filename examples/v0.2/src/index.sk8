@@ -110,8 +110,9 @@ constant home = (db: Database, response: Response): Result<Response, Failure> =>
 // is: a browser gets a redirect back to the page, an API client gets
 // the entry it created.
 constant sign = (db: Database, request: Request, response: Response): Result<Response, Failure> => {
-    constant fromForm = isForm(request);
-    // `request.decodeForm(NewEntry)` reads a urlencoded body and
+    constant fromForm = request.bodyFormat == 'form';
+    // `bodyFormat` says which reader the body is for, from its content
+    // type. `request.decodeForm(NewEntry)` reads a urlencoded body and
     // `request.decodeJson(NewEntry)` a JSON one. Both fail with
     // `UnsupportedMediaType` unless the request says which it is, and
     // with `DecodeError` for a body of the wrong shape.
@@ -132,17 +133,6 @@ constant sign = (db: Database, request: Request, response: Response): Result<Res
     // 303 See Other after a form, so the browser follows with a `GET`
     // and reloading the page doesn't sign again.
     return ok((fromForm) ? response.redirect('/') : response.json(signed, Status.created));
-};
-
-// Whether the request says its body is a form. A browser's `<form>`
-// sends `application/x-www-form-urlencoded` unless it says otherwise,
-// and `multipart/form-data` when it has a file input -- which counts as
-// a form here so that `decodeForm` refuses it by name, rather than the
-// JSON reader telling a form to send JSON.
-constant isForm = (request: Request): boolean => {
-    constant kind = request.headers.get('content-type') ?? '';
-    return kind.startsWith('application/x-www-form-urlencoded') ||
-        kind.startsWith('multipart/form-data');
 };
 
 // The page. `html` templates are parsed when the program is checked, so

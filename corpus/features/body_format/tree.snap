@@ -1,0 +1,700 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`message.bodyFormat`, which reader a body is for"
+---
+SOURCE_FILE
+  COMMENT "// feature: `message.bodyFormat`, which reader a body is for"
+  WHITESPACE "\n"
+  COMMENT "// describes: \"Web runtime model\""
+  WHITESPACE "\n"
+  COMMENT "// expect: { absent: 'none', form: 'form', formUpper: 'form', json: 'json', jsonSuffix: 'json', jsonUpper: 'json', jsonish: 'none', multipart: 'form', other: 'none' }"
+  WHITESPACE "\n\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "http"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "BodyFormat"
+      COMMA ","
+      WHITESPACE " "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "Headers"
+      COMMA ","
+      WHITESPACE " "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "Query"
+      COMMA ","
+      WHITESPACE " "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "Request"
+      COMMA ","
+      WHITESPACE " "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "Url"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// `bodyFormat` is declared on `Message`, so it is read through a"
+    WHITESPACE "\n"
+    COMMENT "// `Request` the way `decodeJson` is called through one."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "sent"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        WHITESPACE "\n    "
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "headers"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Headers"
+        COMMA ","
+        WHITESPACE "\n"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "Request"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      CALL_EXPR
+        NAME_REF
+          IDENT "Request"
+        ARG_LIST
+          L_PAREN "("
+          OBJECT_EXPR
+            L_CURLY "{"
+            WHITESPACE "\n    "
+            OBJECT_FIELD
+              NAME_REF
+                IDENT "method"
+              COLON ":"
+              WHITESPACE " "
+              LITERAL
+                STRING "'POST'"
+            COMMA ","
+            WHITESPACE "\n    "
+            OBJECT_FIELD
+              NAME_REF
+                IDENT "url"
+              COLON ":"
+              WHITESPACE " "
+              CALL_EXPR
+                NAME_REF
+                  IDENT "Url"
+                ARG_LIST
+                  L_PAREN "("
+                  OBJECT_EXPR
+                    L_CURLY "{"
+                    WHITESPACE "\n        "
+                    OBJECT_FIELD
+                      NAME_REF
+                        IDENT "scheme"
+                      COLON ":"
+                      WHITESPACE " "
+                      LITERAL
+                        STRING "'http'"
+                    COMMA ","
+                    WHITESPACE "\n        "
+                    OBJECT_FIELD
+                      NAME_REF
+                        IDENT "host"
+                      COLON ":"
+                      WHITESPACE " "
+                      LITERAL
+                        STRING "'example.test'"
+                    COMMA ","
+                    WHITESPACE "\n        "
+                    OBJECT_FIELD
+                      NAME_REF
+                        IDENT "port"
+                      COLON ":"
+                      WHITESPACE " "
+                      LITERAL
+                        INT_NUMBER "80"
+                    COMMA ","
+                    WHITESPACE "\n        "
+                    OBJECT_FIELD
+                      NAME_REF
+                        IDENT "path"
+                      COLON ":"
+                      WHITESPACE " "
+                      LITERAL
+                        STRING "'/entries'"
+                    COMMA ","
+                    WHITESPACE "\n        "
+                    OBJECT_FIELD
+                      NAME_REF
+                        IDENT "rawPath"
+                      COLON ":"
+                      WHITESPACE " "
+                      LITERAL
+                        STRING "'/entries'"
+                    COMMA ","
+                    WHITESPACE "\n        "
+                    OBJECT_FIELD
+                      NAME_REF
+                        IDENT "query"
+                      COLON ":"
+                      WHITESPACE " "
+                      CALL_EXPR
+                        NAME_REF
+                          IDENT "Query"
+                        ARG_LIST
+                          L_PAREN "("
+                          OBJECT_EXPR
+                            L_CURLY "{"
+                            R_CURLY "}"
+                          R_PAREN ")"
+                    COMMA ","
+                    WHITESPACE "\n        "
+                    OBJECT_FIELD
+                      NAME_REF
+                        IDENT "rawQuery"
+                      COLON ":"
+                      WHITESPACE " "
+                      LITERAL
+                        STRING "''"
+                    COMMA ","
+                    WHITESPACE "\n    "
+                    R_CURLY "}"
+                  R_PAREN ")"
+            COMMA ","
+            WHITESPACE "\n    "
+            OBJECT_FIELD
+              NAME_REF
+                IDENT "headers"
+              COLON ":"
+              WHITESPACE " "
+              NAME_REF
+                IDENT "headers"
+            COMMA ","
+            WHITESPACE "\n    "
+            OBJECT_FIELD
+              NAME_REF
+                IDENT "body"
+              COLON ":"
+              WHITESPACE " "
+              CALL_EXPR
+                NAME_REF
+                  IDENT "bytes"
+                ARG_LIST
+                  L_PAREN "("
+                  LITERAL
+                    STRING "''"
+                  R_PAREN ")"
+            COMMA ","
+            WHITESPACE "\n"
+            R_CURLY "}"
+          R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// A property, so it is read without `()`. `none` for `null`, because a"
+    WHITESPACE "\n"
+    COMMENT "// hole renders `null` as nothing at all and the witness could then not"
+    WHITESPACE "\n"
+    COMMENT "// tell an unrecognised type from an empty answer."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "format"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "headers"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Headers"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "found"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            UNION_TYPE
+              PATH_TYPE
+                NAME_REF
+                  IDENT "BodyFormat"
+              WHITESPACE " "
+              PIPE "|"
+              WHITESPACE " "
+              LITERAL_TYPE
+                LITERAL
+                  NULL_KW "null"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          FIELD_EXPR
+            CALL_EXPR
+              NAME_REF
+                IDENT "sent"
+              ARG_LIST
+                L_PAREN "("
+                NAME_REF
+                  IDENT "headers"
+                R_PAREN ")"
+            DOT "."
+            NAME_REF
+              IDENT "bodyFormat"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            TERNARY_EXPR
+              PAREN_EXPR
+                L_PAREN "("
+                BIN_EXPR
+                  NAME_REF
+                    IDENT "found"
+                  WHITESPACE " "
+                  EQ2 "=="
+                  WHITESPACE " "
+                  LITERAL
+                    NULL_KW "null"
+                R_PAREN ")"
+              WHITESPACE " "
+              QUESTION "?"
+              WHITESPACE " "
+              LITERAL
+                STRING "'none'"
+              WHITESPACE " "
+              COLON ":"
+              WHITESPACE " "
+              TEMPLATE_LITERAL
+                TEMPLATE_START "`"
+                TEMPLATE_HOLE
+                  HOLE_START "{"
+                  NAME_REF
+                    IDENT "found"
+                  HOLE_END "}"
+                TEMPLATE_END "`"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "of"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "contentType"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "string"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      CALL_EXPR
+        NAME_REF
+          IDENT "format"
+        ARG_LIST
+          L_PAREN "("
+          CALL_EXPR
+            NAME_REF
+              IDENT "Headers"
+            ARG_LIST
+              L_PAREN "("
+              OBJECT_EXPR
+                L_CURLY "{"
+                WHITESPACE " "
+                OBJECT_FIELD
+                  LITERAL
+                    STRING "'content-type'"
+                  COLON ":"
+                  WHITESPACE " "
+                  NAME_REF
+                    IDENT "contentType"
+                WHITESPACE " "
+                R_CURLY "}"
+              R_PAREN ")"
+          R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "main"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        RECORD_TYPE
+          L_CURLY "{"
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "absent"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "form"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "formUpper"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "json"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "jsonSuffix"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "jsonUpper"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "jsonish"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "multipart"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "other"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n"
+          R_CURLY "}"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            OBJECT_EXPR
+              L_CURLY "{"
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "json"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "of"
+                  ARG_LIST
+                    L_PAREN "("
+                    LITERAL
+                      STRING "'application/json'"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                COMMENT "// Any `…+json` type is JSON: a vendor type names its schema"
+                WHITESPACE "\n        "
+                COMMENT "// and still holds JSON text."
+                WHITESPACE "\n        "
+                NAME_REF
+                  IDENT "jsonSuffix"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "of"
+                  ARG_LIST
+                    L_PAREN "("
+                    LITERAL
+                      STRING "'application/vnd.api+json'"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                COMMENT "// Media types are matched without case."
+                WHITESPACE "\n        "
+                NAME_REF
+                  IDENT "jsonUpper"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "of"
+                  ARG_LIST
+                    L_PAREN "("
+                    LITERAL
+                      STRING "'APPLICATION/JSON'"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                COMMENT "// And matched whole, not as a prefix: `application/jsonish` is"
+                WHITESPACE "\n        "
+                COMMENT "// somebody else's format."
+                WHITESPACE "\n        "
+                NAME_REF
+                  IDENT "jsonish"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "of"
+                  ARG_LIST
+                    L_PAREN "("
+                    LITERAL
+                      STRING "'application/jsonish'"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                COMMENT "// Parameters are ignored, so a charset doesn't hide the type."
+                WHITESPACE "\n        "
+                NAME_REF
+                  IDENT "form"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "of"
+                  ARG_LIST
+                    L_PAREN "("
+                    LITERAL
+                      STRING "'application/x-www-form-urlencoded; charset=utf-8'"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                COMMENT "// And case is ignored for a form too. An app testing the raw"
+                WHITESPACE "\n        "
+                COMMENT "// header with `startsWith` sends this one to its JSON reader."
+                WHITESPACE "\n        "
+                NAME_REF
+                  IDENT "formUpper"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "of"
+                  ARG_LIST
+                    L_PAREN "("
+                    LITERAL
+                      STRING "'Application/X-WWW-Form-Urlencoded'"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                COMMENT "// The other encoding a browser's `<form>` sends. It is a"
+                WHITESPACE "\n        "
+                COMMENT "// `'form'` here and refused by name in `decodeForm`, so an"
+                WHITESPACE "\n        "
+                COMMENT "// upload is told what is wrong with it."
+                WHITESPACE "\n        "
+                NAME_REF
+                  IDENT "multipart"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "of"
+                  ARG_LIST
+                    L_PAREN "("
+                    LITERAL
+                      STRING "'multipart/form-data; boundary=abc'"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                COMMENT "// A type neither reader handles."
+                WHITESPACE "\n        "
+                NAME_REF
+                  IDENT "other"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "of"
+                  ARG_LIST
+                    L_PAREN "("
+                    LITERAL
+                      STRING "'text/plain'"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                COMMENT "// Nothing said at all: a `POST` without a content type."
+                WHITESPACE "\n        "
+                NAME_REF
+                  IDENT "absent"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "format"
+                  ARG_LIST
+                    L_PAREN "("
+                    CALL_EXPR
+                      NAME_REF
+                        IDENT "Headers"
+                      ARG_LIST
+                        L_PAREN "("
+                        OBJECT_EXPR
+                          L_CURLY "{"
+                          R_CURLY "}"
+                        R_PAREN ")"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n    "
+              R_CURLY "}"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n"

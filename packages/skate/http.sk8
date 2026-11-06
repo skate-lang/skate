@@ -151,6 +151,19 @@ export type InvalidForm extends Error, HttpError = { reason: string, at: integer
 export constant message = (self: InvalidForm): string => native;
 export constant status = (self: InvalidForm): integer => Status.badRequest;
 
+// Which reader a body is for. `multipart/form-data` is a `'form'`, so
+// a file input reaches `decodeForm` and is refused by name there,
+// rather than the JSON reader telling a form to send JSON.
+export type BodyFormat = 'json' | 'form';
+
+// The format of the body, from the `content-type` the message carries,
+// or `null` when it named none or named one neither reader handles.
+// Media types are matched without case and ignoring parameters, so
+// `Application/JSON` and `application/x-www-form-urlencoded;
+// charset=utf-8` are both recognised -- which is why this is here
+// rather than written out of `headers.get('content-type')` per app.
+export property bodyFormat = (self: Message): BodyFormat | null => native;
+
 // The body read as an HTML form into a `$Form`. The request must say
 // its body is a form (`content-type: application/x-www-form-urlencoded`);
 // `multipart/form-data`, which a file input needs, waits for uploads and
