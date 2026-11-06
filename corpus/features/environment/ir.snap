@@ -2,6 +2,10 @@
 source: crates/skate-conformance/tests/features.rs
 description: "`Environment.decode(Type, variables)`, environment variables read into a record type"
 ---
+fn index.decoded($Read%0: type, variables%1: Map<string, string>): Result<$Read, DecodeError> {
+    return call @skate.process.Environment.decode(type $Read, variables%1)
+}
+
 fn index.settings(variables%0: Map<string, string>): string {
     let read%1: Result<Settings, DecodeError> = call @skate.process.Environment.decode(type Settings, variables%0)
     return {
@@ -17,7 +21,7 @@ fn index.settings(variables%0: Map<string, string>): string {
 }
 
 fn index.main(): { arrayField: string, emptyIsSet: string, notANumber: string, notInTheUnion: string, read: string, realEnvironment: boolean, unset: string } {
-    let listed%0: Result<Listed, DecodeError> = call @skate.process.Environment.decode(type Listed, map_from_record(record { "a,b" }))
+    let listed%0: Result<Listed, DecodeError> = call index.decoded(type Listed, map_from_record(record { "a,b" }))
     return record { {
         let matched%1: Result<Listed, DecodeError> = listed%0
         if(test(matched%1 is DecodeError), {

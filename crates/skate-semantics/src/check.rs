@@ -4319,6 +4319,15 @@ impl Checker<'_> {
                 ));
                 return self.error_expr(node);
             }
+            if let Some(refused) = self.not_a_variable(actual, def) {
+                self.analysis.diagnostics.push(errors::not_a_variable(
+                    file,
+                    args.first()
+                        .map_or_else(|| trimmed_range(node), trimmed_range),
+                    refused,
+                ));
+                return self.error_expr(node);
+            }
         }
         let ret = self.sig.types.substitute(function.ret, &bound);
         // Defaults for the parameters left out: a call to the default's

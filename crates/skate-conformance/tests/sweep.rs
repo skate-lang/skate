@@ -278,6 +278,16 @@ const OPERATIONS: &[Operation] = &[
         property: "",
         says: "",
     },
+    // What `Environment.decode` refuses before it runs: only a record of
+    // single values can be filled from variables.
+    Operation {
+        predicate: "not_a_variable",
+        name: "environment_decode",
+        body: "import @skate.process [Environment];\n\nconstant used = (): string => match (Environment.decode({name}, Map({ value: '1' }))) {\n    error: Error => 'refused',\n    else => 'decoded',\n};\n\nexport constant main = (): string => used();\n",
+        through_generic: "",
+        property: "",
+        says: "",
+    },
     // `decode(encode(x)) == x`, the property that catches a codec
     // drifting from its own reader. Nothing here says what the JSON of
     // any value looks like -- only that reading it back gives the value
@@ -395,6 +405,7 @@ const EXPECTED_REFUSALS: &[(&str, &str)] = &[
         "a type argument that doesn't satisfy its constraint",
     ),
     ("E0662", "a value SQL can't bind"),
+    ("E0429", "a type environment variables can't fill"),
     // Not a guard, and unavoidable: a type passed as an *argument*
     // needs a declared name, because `<` is a comparison in expression
     // position -- so a decode target is the named `SweepTarget` while

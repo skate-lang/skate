@@ -1,0 +1,12 @@
+// feature: an optional array field can't be filled either: `| null` doesn't change what a variable holds
+// describes: "The environment"
+// expect: error E0429
+
+import @skate.process [Environment];
+
+type Settings = { TAGS: string[] | null };
+
+export constant main = (): integer => {
+    constant read = Environment.decode(Settings, Map({ TAGS: 'a,b' }));
+    return 1;
+};

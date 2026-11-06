@@ -1,0 +1,15 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "an environment variable is one piece of text, so `Environment.decode` refuses an array field when the program is checked"
+---
+error[E0429]: `TAGS` can't be read from an environment variable as a list
+   ╭▸ src/index.sk8:10:40
+   │
+ 7 │ type Settings = { PORT: integer, TAGS: string[] };
+   │      ──────── `TAGS` is a field of this type
+   ‡
+10 │     constant read = Environment.decode(Settings, Map({ PORT: '1', TAGS: 'a,b' }));
+   │                                        ━━━━━━━━ `Settings`'s `TAGS` is `string[]`
+   │
+   ├ note: An environment variable holds one piece of text, and there's no standard way to divide it: `PATH` uses `:`, and other programs use commas or spaces. Skate won't guess, so `TAGS` could never be filled.
+   ╰ help: declare it as text and split it yourself, so the separator is in your code: `TAGS: string`, then `settings.TAGS.split(',')`

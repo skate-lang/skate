@@ -14,9 +14,17 @@ type Settings = {
     DEBUG: boolean | null,
 };
 
-// A variable that can never be filled: a name cannot repeat, so there
-// is no second value for an array to hold.
+// A variable holds one piece of text, so nothing fills an array. Passing
+// this straight to `Environment.decode` is refused when the program is
+// checked (see `rejects/`).
 type Listed = { TAGS: string[] };
+
+// A generic function hides the type from that check, so the decoder has
+// to refuse it too, rather than inventing a list.
+constant decoded = (
+    $Read: type extends Data,
+    variables: Map<string, string>,
+): Result<$Read, DecodeError> => Environment.decode($Read, variables);
 
 // `decode` reads any `Map<string, string>`, so a test builds the
 // variables it wants rather than setting them on the process.
@@ -42,7 +50,7 @@ export constant main = (): {
     arrayField: string,
     realEnvironment: boolean,
 } => {
-    constant listed: Result<Listed, DecodeError> = Environment.decode(Listed, Map({ TAGS: 'a,b' }));
+    constant listed: Result<Listed, DecodeError> = decoded(Listed, Map({ TAGS: 'a,b' }));
     return {
         // Values arrive as text and are read into the field's type:
         // `'8080'` fits `integer` and `'true'` fits `boolean`.

@@ -1,0 +1,12 @@
+// feature: an environment variable is one piece of text, so `Environment.decode` refuses an array field when the program is checked
+// describes: "The environment"
+// expect: error E0429
+
+import @skate.process [Environment];
+
+type Settings = { PORT: integer, TAGS: string[] };
+
+export constant main = (): integer => {
+    constant read = Environment.decode(Settings, Map({ PORT: '1', TAGS: 'a,b' }));
+    return 1;
+};

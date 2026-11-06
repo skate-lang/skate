@@ -1,0 +1,13 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`Environment.decode` fills a record's fields, so it refuses a type that has none"
+---
+error[E0429]: `string` can't be read from environment variables, because it isn't a record type
+  ╭▸ src/index.sk8:8:40
+  │
+8 │     constant read = Environment.decode(string, Map({ PORT: '1' }));
+  │                                        ━━━━━━ this is `string`
+  │
+  ├ note: `Environment.decode` fills each field of a record type from the variable with the same name, so the type has to list the variables you want.
+  ├ help: declare them as a record type and pass that: `type Settings = { PORT: integer };`, then `Environment.decode(Settings, variables)`
+  ╰ help: or, to read a single variable as text, look it up in the map: `variables.lookup('PORT')`

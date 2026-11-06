@@ -2395,6 +2395,100 @@ pub(crate) fn opaque_construction(
     ))
 }
 
+/// A field of a type given to `Environment.decode`.
+pub(crate) struct FieldOf {
+    pub settings: String,
+    pub declared: Option<(FileId, Range<usize>)>,
+    pub field: String,
+    pub shown: String,
+    pub optional: bool,
+}
+
+/// Why a type can't be read out of environment variables.
+pub(crate) enum NotAVariable {
+    NotARecord {
+        shown: String,
+    },
+    List(FieldOf),
+    /// With the nested type's fields, for the variables that could hold
+    /// them.
+    Nested(FieldOf, Vec<(String, String)>),
+}
+
+/// E0429: a type `Environment.decode` could never fill.
+pub(crate) fn not_a_variable(file: FileId, at: Range<usize>, refused: NotAVariable) -> Diagnostic {
+    let (of, kind) = match &refused {
+        NotAVariable::NotARecord { shown } => {
+            return Diagnostic::error(
+                "E0429",
+                format!("`{shown}` can't be read from environment variables, because it isn't a record type"),
+            )
+            .primary(span(file, at), format!("this is `{shown}`"))
+            .note("`Environment.decode` fills each field of a record type from the variable with the same name, so the type has to list the variables you want.")
+            .help("declare them as a record type and pass that: `type Settings = { PORT: integer };`, then `Environment.decode(Settings, variables)`")
+            .help("or, to read a single variable as text, look it up in the map: `variables.lookup('PORT')`");
+        }
+        NotAVariable::List(of) => (of, "a list"),
+        NotAVariable::Nested(of, _) => (of, "a record"),
+    };
+    let FieldOf {
+        settings,
+        declared,
+        field,
+        shown,
+        optional,
+    } = of;
+    let mut diagnostic = Diagnostic::error(
+        "E0429",
+        format!("`{field}` can't be read from an environment variable as {kind}"),
+    )
+    .primary(
+        span(file, at),
+        format!("`{settings}`'s `{field}` is `{shown}`"),
+    );
+    if let Some((declared_file, range)) = declared {
+        diagnostic = diagnostic.secondary(
+            span(*declared_file, range.clone()),
+            format!("`{field}` is a field of this type"),
+        );
+    }
+    match &refused {
+        NotAVariable::Nested(_, inner) => {
+            let variables: Vec<String> = inner
+                .iter()
+                .take(3)
+                .map(|(name, ty)| format!("{field}_{}: {ty}", name.to_uppercase()))
+                .collect();
+            diagnostic
+                .note(format!(
+                    "An environment variable holds one piece of text, and its name is all that identifies it, so there's nowhere for `{shown}`'s fields to go. `{field}` could never be filled."
+                ))
+                .help(if variables.is_empty() {
+                    format!("give each value its own variable in `{settings}`, and build the record yourself")
+                } else {
+                    format!(
+                        "give each value its own variable in `{settings}`: `{}`, and build the record from them yourself if you want one",
+                        variables.join(", ")
+                    )
+                })
+        }
+        _ => {
+            let (text, split) = if *optional {
+                ("string | null", "?.split")
+            } else {
+                ("string", ".split")
+            };
+            diagnostic
+                .note(format!(
+                    "An environment variable holds one piece of text, and there's no standard way to divide it: `PATH` uses `:`, and other programs use commas or spaces. Skate won't guess, so `{field}` could never be filled."
+                ))
+                .help(format!(
+                    "declare it as text and split it yourself, so the separator is in your code: `{field}: {text}`, then `settings.{field}{split}(',')`"
+                ))
+        }
+    }
+}
+
 /// E0428: a name applied to types where that can't mean anything --
 /// `opaque(B)` outside a declaration's right-hand side, or any other
 /// name, which is never a type operation.

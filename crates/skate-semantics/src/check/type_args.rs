@@ -5,6 +5,7 @@
 //! often constrained by.
 
 use super::*;
+use crate::check_errors::{FieldOf, NotAVariable};
 
 /// A wire format a value crosses, which decides what may cross it: see
 /// [`Checker::boundary`].
@@ -282,6 +283,73 @@ impl Checker<'_> {
             "@skate.process" => Boundary::Environment,
             _ => Boundary::Any,
         }
+    }
+
+    /// What keeps a type from being read out of environment variables,
+    /// for `Environment.decode`: each field has to be one piece of text
+    /// or something read from one. A type variable isn't looked into: a
+    /// generic function can pass any type along, and the decoder refuses
+    /// it by name when it arrives.
+    pub(super) fn not_a_variable(&mut self, ty: TypeId, def: DefId) -> Option<NotAVariable> {
+        if self.boundary(def) != Boundary::Environment {
+            return None;
+        }
+        if matches!(
+            self.sig.types.kind(ty),
+            TypeKind::Param(_) | TypeKind::TypeArg(_) | TypeKind::Error
+        ) {
+            return None;
+        }
+        let shown = self.sig.types.display(ty);
+        let is_record = matches!(
+            self.sig.types.kind(ty),
+            TypeKind::Record(_) | TypeKind::Named(..)
+        );
+        let fields = is_record.then(|| self.sig.types.fields(ty)).flatten();
+        let Some(fields) = fields else {
+            return Some(NotAVariable::NotARecord { shown });
+        };
+        let declared = match *self.sig.types.kind(ty) {
+            TypeKind::Named(decl, _) => {
+                let decl = self.sig.types.decl(decl);
+                Some((decl.file, decl.name_range.clone()))
+            }
+            _ => None,
+        };
+        let null = self.sig.types.null;
+        for field in fields {
+            let members = self.sig.types.members(field.ty);
+            let optional = members.contains(&null);
+            for member in members {
+                let kind = self.sig.types.kind(member).clone();
+                let opaque_or_json = matches!(kind, TypeKind::Named(decl, _)
+                    if self.sig.types.decl(decl).opaque.is_some()
+                        || Some(decl) == self.sig.types.json_decl);
+                let of = FieldOf {
+                    settings: shown.clone(),
+                    declared: declared.clone(),
+                    field: field.name.clone(),
+                    shown: self.sig.types.display(field.ty),
+                    optional,
+                };
+                match kind {
+                    TypeKind::Array(_) => return Some(NotAVariable::List(of)),
+                    TypeKind::Record(_) | TypeKind::Named(..) if !opaque_or_json => {
+                        let inner = self
+                            .sig
+                            .types
+                            .fields(member)
+                            .unwrap_or_default()
+                            .into_iter()
+                            .map(|inner| (inner.name, self.sig.types.display(inner.ty)))
+                            .collect();
+                        return Some(NotAVariable::Nested(of, inner));
+                    }
+                    _ => {}
+                }
+            }
+        }
+        None
     }
 
     /// Whether the standard library has a codec for this type at this

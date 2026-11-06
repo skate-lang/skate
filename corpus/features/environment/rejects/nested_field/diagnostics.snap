@@ -1,0 +1,15 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a variable's name is all that identifies it, so `Environment.decode` refuses a nested record field"
+---
+error[E0429]: `DATABASE` can't be read from an environment variable as a record
+   ╭▸ src/index.sk8:11:40
+   │
+ 8 │ type Settings = { DATABASE: Database };
+   │      ──────── `DATABASE` is a field of this type
+   ‡
+11 │     constant read = Environment.decode(Settings, Map({ DATABASE: 'x' }));
+   │                                        ━━━━━━━━ `Settings`'s `DATABASE` is `Database`
+   │
+   ├ note: An environment variable holds one piece of text, and its name is all that identifies it, so there's nowhere for `Database`'s fields to go. `DATABASE` could never be filled.
+   ╰ help: give each value its own variable in `Settings`: `DATABASE_HOST: string, DATABASE_PORT: integer`, and build the record from them yourself if you want one
