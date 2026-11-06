@@ -39,6 +39,22 @@ RETIRED = [
     (r"\bResponse\.(html|json|text|status|redirect|notFound)\(", "response.<name>(…), a self function on the response held"),
     (r"\boutput\.send\(", "returning the response"),
     (r"\bTestContext\b", "a test builds what it needs"),
+    # The `std.` import era, superseded 2026-10-28 by *Package imports
+    # and the standard library*. The package list is spelled out rather
+    # than `std\.\w+` because other languages' standard libraries are
+    # legitimate evidence in these notes -- Zig's `std.process.Child`
+    # is cited by the environment-variables row, and `process` is
+    # therefore left out on purpose.
+    (
+        r"\bstd\.(?:sql|http|html|test|string|text|array|map|set|number"
+        r"|result|iterator|errors|json|timestamp|typing)\b",
+        "the `@skate` packages: `@skate.sql`, `@skate.http`, …",
+    ),
+    # A bare backticked `std.` is the prose form, and the one that
+    # survived to 2026-11-06 in *Import paths* ("Stdlib under `std.`").
+    # Spelled with the closing backtick so that another language's
+    # `std.process.Child` can't match it.
+    (r"`std\.`", "the `@skate` namespace"),
 ]
 
 # Words that mark a mention as a record rather than an offer. "stale"
