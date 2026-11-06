@@ -1983,6 +1983,10 @@ impl Checker<'_> {
             .flatten();
             return errors::Shape::Ordering { fix };
         }
+        if let Some(shape) = self.related_shape(&text, found, expected) {
+            return shape;
+        }
+        let types = &mut self.sig.types;
         match (types.kind(found).clone(), types.kind(expected).clone()) {
             (TypeKind::Result(value, _), _) if types.fits(value, expected) => {
                 errors::Shape::Result { text }
@@ -1995,7 +1999,7 @@ impl Checker<'_> {
                     expected: want.params.len(),
                 }
             }
-            (TypeKind::Int(_) | TypeKind::Float(_) | TypeKind::Decimal, _)
+            (TypeKind::Int(_) | TypeKind::Float(_) | TypeKind::Decimal | TypeKind::Bool, _)
                 if expected == types.string =>
             {
                 errors::Shape::ToText {
@@ -2027,6 +2031,76 @@ impl Checker<'_> {
             }
             _ => errors::Shape::Other,
         }
+    }
+
+    /// A mismatch between types that are related, or that look as if they
+    /// should be: a value and a list of it, a parent and a child, two
+    /// record types, a record and one of its fields, an opaque type and
+    /// what it holds. These are the ones a new reader can't see past from
+    /// the two names alone.
+    fn related_shape(
+        &mut self,
+        text: &str,
+        found: TypeId,
+        expected: TypeId,
+    ) -> Option<errors::Shape> {
+        let types = &mut self.sig.types;
+        let (found_kind, expected_kind) = (types.kind(found).clone(), types.kind(expected).clone());
+        let opaque = |types: &crate::types::Types, kind: &TypeKind| match kind {
+            TypeKind::Named(decl, _) if types.decl(*decl).opaque.is_some() => {
+                Some(types.decl(*decl).name.clone())
+            }
+            _ => None,
+        };
+        if let Some(name) = opaque(types, &found_kind) {
+            return Some(errors::Shape::Opaque { name, found: true });
+        }
+        if let Some(name) = opaque(types, &expected_kind) {
+            return Some(errors::Shape::Opaque { name, found: false });
+        }
+        if let TypeKind::Array(item) = expected_kind
+            && types.fits(found, item)
+        {
+            return Some(errors::Shape::ToList {
+                text: text.to_string(),
+            });
+        }
+        if let TypeKind::Array(item) = found_kind
+            && types.fits(item, expected)
+        {
+            return Some(errors::Shape::FromList {
+                text: text.to_string(),
+                joins: item == types.string && expected == types.string,
+            });
+        }
+        if let (TypeKind::Named(have, _), TypeKind::Named(want, _)) = (&found_kind, &expected_kind)
+        {
+            let want = types.decl(*want).clone();
+            return Some(if want.ancestors.contains(have) {
+                errors::Shape::ParentForChild {
+                    text: text.to_string(),
+                }
+            } else {
+                errors::Shape::SeparateTypes {
+                    buildable: !want.native,
+                }
+            });
+        }
+        if let TypeKind::Named(decl, _) = found_kind
+            && !types.decl(decl).native
+        {
+            let fields: Vec<String> = types
+                .fields(found)
+                .unwrap_or_default()
+                .into_iter()
+                .filter(|field| types.fits(field.ty, expected))
+                .map(|field| format!("{text}.{}", field.name))
+                .collect();
+            if !fields.is_empty() {
+                return Some(errors::Shape::FieldOf { fields });
+            }
+        }
+        None
     }
 
     /// Where a declared function's parameter is written, when it's in

@@ -1,0 +1,30 @@
+// E0304 in the forms a new reader can't see past from the two names alone.
+import @skate.typing [opaque];
+
+type Entity = { id: integer };
+type User extends Entity = { name: string };
+type Pet = { id: integer };
+type Secret = opaque(string);
+
+constant parentForChild = (entity: Entity): User => entity;
+constant separateTypes = (pet: Pet): Entity => pet;
+constant toList = (name: string): string[] => name;
+constant joinsList = (names: string[]): string => names;
+constant oneOfList = (counts: integer[]): integer => counts;
+constant booleanAsText = (done: boolean): string => done;
+constant wholeRecord = (user: User): string => user;
+constant wholeRecordNumber = (user: User): integer => user;
+constant makesSecret = (text: string): Secret => text;
+constant takes = (user: User): string => user.name;
+constant passed = (entity: Entity): string => takes(entity);
+constant plain = (done: boolean): integer => {
+    mutable count: integer = 1;
+    count = done;
+    return count;
+};
+constant annotated = (flag: boolean): integer => {
+    constant count: integer = flag;
+    return count;
+};
+
+export constant main = (): integer => 1;

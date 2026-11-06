@@ -42,7 +42,7 @@ impl Default for Expectation {
         Expectation {
             origin: None,
             verb: "make this",
-            change: Some(String::from("the type that's expected")),
+            change: None,
         }
     }
 }
@@ -50,6 +50,35 @@ impl Default for Expectation {
 /// What E0304 can say from the shapes of the two types; `text` is the
 /// value as written, for the fix.
 pub(crate) enum Shape {
+    /// One value where a list of them is expected.
+    ToList {
+        text: String,
+    },
+    /// A list where one of its items is expected; `joins` when it's text
+    /// where text is expected.
+    FromList {
+        text: String,
+        joins: bool,
+    },
+    /// A parent type where one of its children is expected.
+    ParentForChild {
+        text: String,
+    },
+    /// Two named types with nothing between them; `buildable` when the
+    /// expected one can be built from a record.
+    SeparateTypes {
+        buildable: bool,
+    },
+    /// A record with a field that would fit: `user.name`.
+    FieldOf {
+        fields: Vec<String>,
+    },
+    /// An opaque type where another is expected (`found`), or the other
+    /// way round.
+    Opaque {
+        name: String,
+        found: bool,
+    },
     /// A type variable is expected, and this value isn't sure to be one.
     TypeVariable {
         bound: Option<String>,
@@ -111,7 +140,8 @@ pub(crate) fn mismatch(
     if let Some((origin_file, origin, label)) = &expectation.origin {
         diagnostic = diagnostic.secondary(span(*origin_file, origin.clone()), label.clone());
     }
-    if let Some(because) = because {
+    // "It has no field `name`" says less than the parent and child do.
+    if let (Some(because), false) = (because, matches!(shape, Shape::ParentForChild { .. })) {
         diagnostic = diagnostic.note(because);
     }
     let verb = expectation.verb;
@@ -123,7 +153,7 @@ pub(crate) fn mismatch(
         format!("{verb} {wanted} here")
     };
     let default = match &expectation.change {
-        Some(change) => format!("{give}, or change {change}"),
+        Some(change) => format!("{give}, or change {change} to `{found}`"),
         None => give.clone(),
     };
     let implicit = "Skate never converts values implicitly: a value is used where its type fits.";
@@ -219,7 +249,83 @@ pub(crate) fn mismatch(
                 _ => diagnostic,
             }
         }
-        Shape::Other => diagnostic.help(default),
+        Shape::ToList { text } => {
+            let or_change = expectation.change.as_ref().map(|change| format!("or change {change} to `{found}`"));
+            let diagnostic = diagnostic
+                .note(format!("A `{expected}` is a list, and this is one `{found}`."))
+                .help(format!("put it in a list: `[{text}]`"));
+            match or_change {
+                Some(or_change) => diagnostic.help(or_change),
+                None => diagnostic,
+            }
+        }
+        Shape::FromList { text, joins } => {
+            let or_change = expectation.change.as_ref().map(|change| format!("or change {change} to `{found}`"));
+            let diagnostic = diagnostic
+                .note(format!("This is a whole list, and one `{expected}` is expected."))
+                .help(if joins {
+                    format!("join it into one piece of text: `{text}.join(', ')`")
+                } else {
+                    format!("take one item, deciding what happens if it isn't there: `{text}[0] ?? …`")
+                });
+            match or_change {
+                Some(or_change) => diagnostic.help(or_change),
+                None => diagnostic,
+            }
+        }
+        Shape::ParentForChild { text } => {
+            let name = format!("{}{}", expected[..1].to_lowercase(), &expected[1..]);
+            let diagnostic = diagnostic
+                .note(format!(
+                    "Every `{expected}` is {}, but not every `{found}` is {}.",
+                    a_value(found),
+                    a_value(expected)
+                ))
+                .help(format!(
+                    "test which it is first: `if ({text} is {name}: {expected}) {{ … }}` gives you {} inside the block",
+                    a_value(expected)
+                ));
+            match &expectation.change {
+                Some(change) => diagnostic.help(format!("or change {change} to `{found}`")),
+                None => diagnostic,
+            }
+        }
+        Shape::SeparateTypes { buildable } => {
+            let diagnostic = diagnostic.note(format!(
+                "`{found}` and `{expected}` are separate types, even if their fields match: a named type says what a value is, not only what it holds."
+            ));
+            if buildable {
+                diagnostic
+                    .help(format!("{give}, built with `{expected}({{ … }})`"))
+                    .help(format!(
+                        "or, if every `{found}` should count as {}, declare it so: `type {found} extends {expected} = {{ … }};`",
+                        a_value(expected)
+                    ))
+            } else {
+                diagnostic.help(default)
+            }
+        }
+        Shape::FieldOf { fields } => {
+            let listed = fields
+                .iter()
+                .map(|field| format!("`{field}`"))
+                .collect::<Vec<_>>()
+                .join(" or ");
+            diagnostic
+                .note(format!("`{found}` is a whole record, and {} is expected.", a_value(expected)))
+                .help(format!("if you meant one of its fields, read it: {listed}"))
+        }
+        Shape::Opaque { name, found: true } => diagnostic
+            .note(format!(
+                "`{name}` is an opaque type: it holds a value of another type and doesn't let it be used as one, so what it holds can change without affecting other files."
+            ))
+            .help(format!("use one of `{name}`'s own functions to get what you need, or change what's expected to `{name}`")),
+        Shape::Opaque { name, found: false } => diagnostic
+            .note(format!(
+                "`{name}` is an opaque type: only the file that declares it can make one directly, so that every `{name}` went through its own functions."
+            ))
+            .help(format!("make one with `{name}`'s own functions, such as `{name}.parse(…)` if it has one; in its own file, `{name}(value)` works")),
+        Shape::Other => diagnostic.note(implicit).help(default),
     }
 }
 
