@@ -75,6 +75,7 @@ fn statement_kind(p: &mut Parser<'_>) {
                     range.clone(),
                     "nothing to end here",
                 )
+                .note("A `;` ends a statement, and there's no statement here for it to end.")
                 .fix("remove it", range, "", true),
             );
             let m = p.start();
@@ -82,12 +83,16 @@ fn statement_kind(p: &mut Parser<'_>) {
             m.complete(p, ERROR);
         }
         R_CURLY => {
-            p.error(SyntaxError::new(
-                "E0147",
-                "unmatched `}`",
-                p.current_range(),
-                "no `{` for this to close",
-            ));
+            p.error(
+                SyntaxError::new(
+                    "E0147",
+                    "unmatched `}`",
+                    p.current_range(),
+                    "no `{` for this to close",
+                )
+                .note("Each `}` closes a `{` opened before it, and none is open here. Usually this is an extra `}`, or a block above was closed too soon.")
+                .help("remove it, or check the `{ }` pairs above this line"),
+            );
             let m = p.start();
             p.bump(R_CURLY);
             m.complete(p, ERROR);

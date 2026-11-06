@@ -248,8 +248,103 @@ impl<'t> Parser<'t> {
         );
         if self.current().is_reserved() {
             error = error.note(grammar::reserved_advice(self.nth_text(0)));
+        } else {
+            let (note, help) = self.expected_advice(what);
+            error = error.note(note);
+            if let Some(help) = help {
+                error = error.help(help);
+            }
         }
         self.error(error);
+    }
+
+    /// What E0100 can add for a reader who doesn't yet know the grammar:
+    /// what belongs here, and the fix where there's one to name. The
+    /// mistake is often just before where parsing stopped, which the
+    /// general note says so that nobody stares at the wrong token.
+    fn expected_advice(&self, what: &str) -> (String, Option<String>) {
+        let general = "Skate stopped reading here because this doesn't fit what comes before it. The mistake is often just before this point: a missing or extra symbol.";
+        if self.at_eof() {
+            return (
+                String::from(
+                    "The file ended before this was finished, which usually means something was opened and never closed.",
+                ),
+                Some(String::from(
+                    "check that each `(`, `[` and `{` has its match",
+                )),
+            );
+        }
+        if what == "`)`" && self.at(EQ) {
+            return (
+                String::from(
+                    "`=` assigns a value, and an assignment is a statement of its own, so it can't go inside a condition or an expression.",
+                ),
+                Some(String::from("to compare two values, write `==`")),
+            );
+        }
+        if what == "`)`" {
+            return (
+                String::from("This `(` is still open. Each `(` needs a matching `)`."),
+                Some(String::from(
+                    "add the `)`, or remove what's extra before this point",
+                )),
+            );
+        }
+        if what == "a name for the declaration" {
+            return (
+                String::from("A declaration gives a value a name."),
+                Some(String::from(
+                    "write the name after the keyword: `constant total = 5;`",
+                )),
+            );
+        }
+        if what == "`=` and a value" {
+            return (
+                String::from("A declaration gives its name a value with `=`."),
+                Some(String::from("add `=` between them: `constant total = 5;`")),
+            );
+        }
+        if what == "`:` and the other branch" {
+            return (
+                String::from(
+                    "A ternary has two branches, one for each answer: `(condition) ? a : b`.",
+                ),
+                Some(String::from(
+                    "add `:` and the value for when the condition is false",
+                )),
+            );
+        }
+        if what == "a field or function name" {
+            return (
+                String::from("Only a name can follow `.`: it reads a field or calls a function."),
+                Some(String::from(
+                    "to read an item by its position, use brackets: `items[5]`",
+                )),
+            );
+        }
+        if let Some(operator) = what.strip_prefix("an expression after ") {
+            return (
+                format!("{operator} needs a value after it."),
+                Some(format!("write the value, or remove {operator}")),
+            );
+        }
+        if what.starts_with("a type") || what.starts_with("a return type") {
+            return (
+                String::from(
+                    "A type goes here, such as `string`, `integer[]` or a type you declared.",
+                ),
+                None,
+            );
+        }
+        if what.starts_with("an expression") || what.starts_with("a value") {
+            return (
+                String::from(
+                    "A value goes here: a literal such as `5` or `'text'`, a name, or a call.",
+                ),
+                None,
+            );
+        }
+        (String::from(general), None)
     }
 
     /// A short description of the current token for messages.
@@ -291,7 +386,8 @@ impl<'t> Parser<'t> {
                 format!("{message}, found {found}"),
                 self.current_range(),
                 "unexpected here",
-            ));
+            )
+            .note("Skate stopped reading here because this doesn't fit what comes before it. The mistake is often just before this point: a missing or extra symbol."));
         }
         self.bump_any();
         m.complete(self, ERROR);

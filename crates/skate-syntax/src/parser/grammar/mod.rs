@@ -463,7 +463,7 @@ fn delimited(
                 // Not the start of another element, so not a missing
                 // comma (`items.map(x => x)`, `{ id = 1 }`).
                 let close_text = close.fixed_text().unwrap_or("");
-                p.error(SyntaxError::new(
+                let mut error = SyntaxError::new(
                     "E0100",
                     format!(
                         "expected `,` or `{close_text}`, found {}",
@@ -471,7 +471,15 @@ fn delimited(
                     ),
                     p.current_range(),
                     "unexpected here",
+                )
+                .note(format!(
+                    "Items in a list are separated by `,`, and the list ends with `{close_text}`."
                 ));
+                if p.at(EQ) && close_text == "}" {
+                    error =
+                        error.help("a record's fields are written with `:`, not `=`: `{ id: 1 }`");
+                }
+                p.error(error);
                 // Skip the rest of this element, so one mistake is one
                 // error.
                 let junk = p.start();

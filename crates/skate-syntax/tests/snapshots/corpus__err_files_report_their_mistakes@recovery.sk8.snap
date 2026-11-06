@@ -19,13 +19,19 @@ error[E0100]: expected `:` and the other branch, found `;`
   ╭▸ recovery.sk8:2:21
   │
 2 │ constant c = (a) ? b;
-  ╰╴                    ━ expected `:` and the other branch
+  │                     ━ expected `:` and the other branch
+  │
+  ├ note: A ternary has two branches, one for each answer: `(condition) ? a : b`.
+  ╰ help: add `:` and the value for when the condition is false
 
 error[E0100]: expected `,` or `}`, found `=`
   ╭▸ recovery.sk8:3:19
   │
 3 │ constant d = { id = 1 };
-  ╰╴                  ━ unexpected here
+  │                   ━ unexpected here
+  │
+  ├ note: Items in a list are separated by `,`, and the list ends with `}`.
+  ╰ help: a record's fields are written with `:`, not `=`: `{ id: 1 }`
 
 error[E0104]: Skate has no `echo`
   ╭▸ recovery.sk8:5:5
@@ -77,7 +83,10 @@ error[E0100]: expected `)`, found `=`
    ╭▸ recovery.sk8:12:14
    │
 12 │     while (a = 1) {
-   ╰╴             ━ expected `)`
+   │              ━ expected `)`
+   │
+   ├ note: `=` assigns a value, and an assignment is a statement of its own, so it can't go inside a condition or an expression.
+   ╰ help: to compare two values, write `==`
 
 
 ----- tree -----

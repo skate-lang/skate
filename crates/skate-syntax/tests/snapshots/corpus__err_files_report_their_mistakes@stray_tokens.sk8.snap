@@ -8,7 +8,8 @@ error[E0106]: unexpected `;`
   │
 1 │ constant a = 1;;
   │                ━ nothing to end here
-  ╰╴
+  │
+  ╰ note: A `;` ends a statement, and there's no statement here for it to end.
 help: remove it (`skate fix` can apply this)
   ╭╴
 1 - constant a = 1;;
@@ -19,7 +20,10 @@ error[E0147]: unmatched `}`
   ╭▸ stray_tokens.sk8:2:1
   │
 2 │ }
-  ╰╴━ no `{` for this to close
+  │ ━ no `{` for this to close
+  │
+  ├ note: Each `}` closes a `{` opened before it, and none is open here. Usually this is an extra `}`, or a block above was closed too soon.
+  ╰ help: remove it, or check the `{ }` pairs above this line
 
 
 ----- tree -----

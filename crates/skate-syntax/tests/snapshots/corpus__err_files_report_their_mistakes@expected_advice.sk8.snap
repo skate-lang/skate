@@ -1,0 +1,232 @@
+---
+source: crates/skate-syntax/tests/corpus.rs
+expression: "format!(\"{diagnostics}\\n----- tree -----\\n{}\", parse.debug_tree())"
+input_file: corpus/err/expected_advice.sk8
+---
+error[E0100]: expected a type after `:`, found `=`
+  ╭▸ expected_advice.sk8:3:18
+  │
+3 │ constant noType: = 1;
+  │                  ━ expected a type after `:`
+  │
+  ╰ note: A type goes here, such as `string`, `integer[]` or a type you declared.
+
+error[E0100]: expected a value after `=`, found `;`
+  ╭▸ expected_advice.sk8:4:20
+  │
+4 │ constant noValue = ;
+  │                    ━ expected a value after `=`
+  │
+  ╰ note: A value goes here: a literal such as `5` or `'text'`, a name, or a call.
+
+error[E0110]: Skate propagates failures with prefix `try`, not postfix `?`
+  ╭▸ expected_advice.sk8:5:47
+  │
+5 │ constant noBlock = (a: integer): integer => a ? ;
+  │                                               ━ remove this `?`
+  │
+  ╰ note: Write `try loadUser(id)`: `try` goes before the expression whose failure should be passed to the caller.
+help: use `try` (`skate fix` can apply this)
+  ╭╴
+5 - constant noBlock = (a: integer): integer => a ? ;
+5 + constant noBlock = (a: integer): integer => try a  ;
+  ╰╴
+
+error[E0140]: record fields are separated by `,`, not `;`
+  ╭▸ expected_advice.sk8:6:31
+  │
+6 │ type Unbalanced = { a: integer; };
+  │                               ━ use `,`
+  ╰╴
+help: use `,` (`skate fix` can apply this)
+  ╭╴
+6 - type Unbalanced = { a: integer; };
+6 + type Unbalanced = { a: integer, };
+  ╰╴
+
+error[E0100]: expected `)`, found the number `3`
+  ╭▸ expected_advice.sk8:7:28
+  │
+7 │ constant unclosed = (1 + 2 3);
+  │                            ━ expected `)`
+  │
+  ├ note: This `(` is still open. Each `(` needs a matching `)`.
+  ╰ help: add the `)`, or remove what's extra before this point
+
+error[E0124]: braces around a block are required
+  ╭▸ expected_advice.sk8:8:11
+  │
+8 │ if (true) 5;
+  │           ━━ needs `{ }`
+  │
+  ╰ note: Skate always uses braces, even for a single statement: `if (done) { return; }`.
+help: add braces (`skate fix` can apply this)
+  ╭╴
+8 │ if (true) { 5; }
+  ╰╴          +    +
+
+error[E0100]: expected an expression after `+`, found the end of the file
+  ╭▸ expected_advice.sk8:9:25
+  │
+9 │ constant atTheEnd = (1 +
+  │                         ━ expected an expression after `+`
+  │
+  ├ note: The file ended before this was finished, which usually means something was opened and never closed.
+  ╰ help: check that each `(`, `[` and `{` has its match
+
+
+----- tree -----
+SOURCE_FILE@0..346
+  BINDING_DECL@0..170
+    COMMENT@0..72 "// What the general \"expected X\" error adds, for each kind of thing that"
+    WHITESPACE@72..73 "\n"
+    COMMENT@73..148 "// was expected. The last line stays unfinished: it's the end-of-file case."
+    WHITESPACE@148..149 "\n"
+    CONSTANT_KW@149..157 "constant"
+    WHITESPACE@157..158 " "
+    IDENT_PAT@158..164
+      NAME@158..164
+        IDENT@158..164 "noType"
+    TYPE_ANNOTATION@164..165
+      COLON@164..165 ":"
+    WHITESPACE@165..166 " "
+    EQ@166..167 "="
+    WHITESPACE@167..168 " "
+    LITERAL@168..169
+      INT_NUMBER@168..169 "1"
+    SEMICOLON@169..170 ";"
+  WHITESPACE@170..171 "\n"
+  BINDING_DECL@171..191
+    CONSTANT_KW@171..179 "constant"
+    WHITESPACE@179..180 " "
+    IDENT_PAT@180..187
+      NAME@180..187
+        IDENT@180..187 "noValue"
+    WHITESPACE@187..188 " "
+    EQ@188..189 "="
+    WHITESPACE@189..190 " "
+    SEMICOLON@190..191 ";"
+  WHITESPACE@191..192 "\n"
+  BINDING_DECL@192..241
+    CONSTANT_KW@192..200 "constant"
+    WHITESPACE@200..201 " "
+    IDENT_PAT@201..208
+      NAME@201..208
+        IDENT@201..208 "noBlock"
+    WHITESPACE@208..209 " "
+    EQ@209..210 "="
+    WHITESPACE@210..211 " "
+    LAMBDA_EXPR@211..239
+      PARAM_LIST@211..223
+        L_PAREN@211..212 "("
+        PARAM@212..222
+          IDENT_PAT@212..213
+            NAME@212..213
+              IDENT@212..213 "a"
+          TYPE_ANNOTATION@213..222
+            COLON@213..214 ":"
+            WHITESPACE@214..215 " "
+            PATH_TYPE@215..222
+              NAME_REF@215..222
+                IDENT@215..222 "integer"
+        R_PAREN@222..223 ")"
+      RET_TYPE@223..232
+        COLON@223..224 ":"
+        WHITESPACE@224..225 " "
+        PATH_TYPE@225..232
+          NAME_REF@225..232
+            IDENT@225..232 "integer"
+      WHITESPACE@232..233 " "
+      FAT_ARROW@233..235 "=>"
+      WHITESPACE@235..236 " "
+      NAME_REF@236..237
+        IDENT@236..237 "a"
+      WHITESPACE@237..238 " "
+      ERROR@238..239
+        QUESTION@238..239 "?"
+    WHITESPACE@239..240 " "
+    SEMICOLON@240..241 ";"
+  WHITESPACE@241..242 "\n"
+  TYPE_DECL@242..276
+    TYPE_KW@242..246 "type"
+    WHITESPACE@246..247 " "
+    NAME@247..257
+      IDENT@247..257 "Unbalanced"
+    WHITESPACE@257..258 " "
+    EQ@258..259 "="
+    WHITESPACE@259..260 " "
+    RECORD_TYPE@260..275
+      L_CURLY@260..261 "{"
+      WHITESPACE@261..262 " "
+      RECORD_TYPE_FIELD@262..272
+        NAME@262..263
+          IDENT@262..263 "a"
+        TYPE_ANNOTATION@263..272
+          COLON@263..264 ":"
+          WHITESPACE@264..265 " "
+          PATH_TYPE@265..272
+            NAME_REF@265..272
+              IDENT@265..272 "integer"
+      ERROR@272..273
+        SEMICOLON@272..273 ";"
+      WHITESPACE@273..274 " "
+      R_CURLY@274..275 "}"
+    SEMICOLON@275..276 ";"
+  WHITESPACE@276..277 "\n"
+  BINDING_DECL@277..307
+    CONSTANT_KW@277..285 "constant"
+    WHITESPACE@285..286 " "
+    IDENT_PAT@286..294
+      NAME@286..294
+        IDENT@286..294 "unclosed"
+    WHITESPACE@294..295 " "
+    EQ@295..296 "="
+    WHITESPACE@296..297 " "
+    PAREN_EXPR@297..303
+      L_PAREN@297..298 "("
+      BIN_EXPR@298..303
+        LITERAL@298..299
+          INT_NUMBER@298..299 "1"
+        WHITESPACE@299..300 " "
+        PLUS@300..301 "+"
+        WHITESPACE@301..302 " "
+        LITERAL@302..303
+          INT_NUMBER@302..303 "2"
+    WHITESPACE@303..304 " "
+    ERROR@304..306
+      INT_NUMBER@304..305 "3"
+      R_PAREN@305..306 ")"
+    SEMICOLON@306..307 ";"
+  WHITESPACE@307..308 "\n"
+  IF_STMT@308..320
+    IF_KW@308..310 "if"
+    WHITESPACE@310..311 " "
+    CONDITION@311..317
+      L_PAREN@311..312 "("
+      LITERAL@312..316
+        TRUE_KW@312..316 "true"
+      R_PAREN@316..317 ")"
+    WHITESPACE@317..318 " "
+    BLOCK_EXPR@318..320
+      EXPR_STMT@318..320
+        LITERAL@318..319
+          INT_NUMBER@318..319 "5"
+        SEMICOLON@319..320 ";"
+  WHITESPACE@320..321 "\n"
+  BINDING_DECL@321..345
+    CONSTANT_KW@321..329 "constant"
+    WHITESPACE@329..330 " "
+    IDENT_PAT@330..338
+      NAME@330..338
+        IDENT@330..338 "atTheEnd"
+    WHITESPACE@338..339 " "
+    EQ@339..340 "="
+    WHITESPACE@340..341 " "
+    PAREN_EXPR@341..345
+      L_PAREN@341..342 "("
+      BIN_EXPR@342..345
+        LITERAL@342..343
+          INT_NUMBER@342..343 "1"
+        WHITESPACE@343..344 " "
+        PLUS@344..345 "+"
+  WHITESPACE@345..346 "\n"
