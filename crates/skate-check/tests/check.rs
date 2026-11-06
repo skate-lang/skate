@@ -38,6 +38,29 @@ fn quiet_prints_nothing_on_success() {
 }
 
 #[test]
+fn an_error_says_where_to_read_more() {
+    let file = corpus("err/missing_semicolon.sk8");
+    let text = stderr(&check(&[file.as_os_str()]));
+    assert!(
+        text.contains("For more detail on why, run `skate explain E0101`."),
+        "{text}"
+    );
+}
+
+#[test]
+fn a_clean_file_has_nothing_to_read_more_about() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("clean.sk8");
+    std::fs::write(&file, "constant x = 1;\n").unwrap();
+    let output = check(&[file.as_os_str()]);
+    assert!(
+        !stderr(&output).contains("skate explain"),
+        "{}",
+        stderr(&output)
+    );
+}
+
+#[test]
 fn errors_fail_with_diagnostics() {
     let file = corpus("err/missing_semicolon.sk8");
     let output = check(&[file.as_os_str()]);

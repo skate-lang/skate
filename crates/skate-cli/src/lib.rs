@@ -99,11 +99,38 @@ pub fn report(
 ) {
     match output.format {
         Format::Json => println!("{}", skate_diagnostics::render_json(diagnostics, files)),
-        Format::Human => eprint!(
-            "{}",
-            skate_diagnostics::render_human(diagnostics, files, output.color)
-        ),
+        Format::Human => {
+            eprint!(
+                "{}",
+                skate_diagnostics::render_human(diagnostics, files, output.color)
+            );
+            if !output.quiet
+                && let Some(hint) = explain_hint(diagnostics)
+            {
+                eprintln!("{hint}");
+            }
+        }
     }
+}
+
+/// Where to read more about what was just reported. A message keeps its
+/// reason short so the fix stands out; the catalogue has the full reason.
+fn explain_hint(diagnostics: &[skate_diagnostics::Diagnostic]) -> Option<String> {
+    let codes: std::collections::BTreeSet<&str> = diagnostics
+        .iter()
+        .map(|diagnostic| diagnostic.code.as_str())
+        .filter(|code| skate_diagnostics::catalogue::explain(code).is_some())
+        .collect();
+    let first = codes.first()?;
+    Some(if codes.len() == 1 {
+        format!("For more detail on why, run `skate explain {first}`.")
+    } else {
+        let listed: Vec<&str> = codes.iter().copied().collect();
+        format!(
+            "For more detail on why, run `skate explain {first}`, or the same for {}.",
+            listed[1..].join(", ")
+        )
+    })
 }
 
 /// The `.sk8` files named by command-line paths: a `skate.toml` means
