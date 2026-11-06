@@ -192,7 +192,7 @@ struct Member {
 /// type, so its name is taken on all of them. `None` for a `self` that
 /// is a built-in or structural type (`$Item[]`, `User | null`), which
 /// has no record shape to collide with.
-fn self_type_name(type_name: &str) -> Option<&str> {
+pub(crate) fn self_type_name(type_name: &str) -> Option<&str> {
     let name = match type_name.split_once(" extends ") {
         Some((variable, bound)) if variable.trim().starts_with('$') => bound.trim(),
         _ => type_name.trim(),

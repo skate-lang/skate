@@ -1,0 +1,121 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a requirement is provided by each subtype, not once by a generic `self` function"
+---
+SOURCE_FILE
+  COMMENT "// feature: a requirement is provided by each subtype, not once by a generic `self` function"
+  WHITESPACE "\n"
+  COMMENT "// describes: \"Functions\""
+  WHITESPACE "\n"
+  COMMENT "// expect: error E0324"
+  WHITESPACE "\n\n"
+  TYPE_DECL
+    TYPE_KW "type"
+    WHITESPACE " "
+    NAME
+      IDENT "Named"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    RECORD_TYPE
+      L_CURLY "{"
+      WHITESPACE " "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "label"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          FUNCTION_TYPE
+            PARAM_LIST
+              L_PAREN "("
+              PARAM
+                IDENT_PAT
+                  NAME
+                    IDENT "self"
+                TYPE_ANNOTATION
+                  COLON ":"
+                  WHITESPACE " "
+                  PATH_TYPE
+                    NAME_REF
+                      IDENT "Self"
+              R_PAREN ")"
+            WHITESPACE " "
+            FAT_ARROW "=>"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "string"
+      WHITESPACE " "
+      R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "label"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "self"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            TYPE_VAR_TYPE
+              TYPE_VAR "$N"
+              WHITESPACE " "
+              EXTENDS_KW "extends"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "Named"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      LITERAL
+        STRING "'same for all'"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "main"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "integer"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      LITERAL
+        INT_NUMBER "1"
+    SEMICOLON ";"
+  WHITESPACE "\n"

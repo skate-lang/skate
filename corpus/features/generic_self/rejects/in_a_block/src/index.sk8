@@ -1,0 +1,9 @@
+// feature: a generic `self` function belongs at the top level of a file, not in a block
+// describes: "Functions"
+// expect: error E0204
+
+export constant main = (): integer => {
+    type Inner = { a: integer };
+    constant read = (self: $I extends Inner): integer => self.a;
+    return 1;
+};

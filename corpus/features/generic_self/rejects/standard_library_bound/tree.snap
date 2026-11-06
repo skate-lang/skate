@@ -1,0 +1,97 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a generic `self` function's bound must be declared in its file, which a standard-library type isn't"
+---
+SOURCE_FILE
+  COMMENT "// feature: a generic `self` function's bound must be declared in its file, which a standard-library type isn't"
+  WHITESPACE "\n"
+  COMMENT "// describes: \"Functions\""
+  WHITESPACE "\n"
+  COMMENT "// expect: error E0204"
+  WHITESPACE "\n\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "http"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "Message"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "same"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "self"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            TYPE_VAR_TYPE
+              TYPE_VAR "$M"
+              WHITESPACE " "
+              EXTENDS_KW "extends"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "Message"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        TYPE_VAR_TYPE
+          TYPE_VAR "$M"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      NAME_REF
+        IDENT "self"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "main"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "integer"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      LITERAL
+        INT_NUMBER "1"
+    SEMICOLON ";"
+  WHITESPACE "\n"

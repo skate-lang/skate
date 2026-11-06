@@ -1921,6 +1921,14 @@ impl Checker<'_> {
 
     /// What a mismatch can say from the shapes of the two types.
     fn shape(&mut self, node: &SyntaxNode, found: TypeId, expected: TypeId) -> errors::Shape {
+        if let TypeKind::Param(variable) = *self.sig.types.kind(expected)
+            && !self.sig.types.members(found).contains(&self.sig.types.null)
+        {
+            let bound = self.sig.types.bounds.get(&variable).copied();
+            return errors::Shape::TypeVariable {
+                bound: bound.map(|bound| self.sig.types.display(bound)),
+            };
+        }
         let text = short_text(node);
         let types = &mut self.sig.types;
         let null = types.null;

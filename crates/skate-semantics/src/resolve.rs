@@ -386,6 +386,17 @@ impl Resolver<'_> {
                 .insert(name_range(&name).start, type_name.to_string());
             return;
         }
+        if crate::collect::type_variable(type_name).is_some() {
+            self.analysis
+                .diagnostics
+                .push(crate::collect::generic_self_in_block(
+                    self.file,
+                    name_range(&name),
+                    &name_text(&name),
+                    type_name,
+                ));
+            return;
+        }
         // An unknown type is reported where the annotation names it.
         if self.lookup(type_name).is_none() {
             return;

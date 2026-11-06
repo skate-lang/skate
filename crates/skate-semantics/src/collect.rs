@@ -505,8 +505,14 @@ fn check_own_type(program: &Program, analysis: &mut Analysis, check: OwnTypeChec
     // library is loaded first: a project declaring its own `Json` -- or
     // `Timestamp`, a far likelier name -- was told `Json` "isn't
     // declared in this project" while looking straight at it.
+    //
+    // `self: $E extends Entity` belongs to `Entity`, so it's `Entity` that
+    // has to be here.
+    let named = crate::forms::self_type_name(&type_name)
+        .unwrap_or(&type_name)
+        .to_string();
     let mut declared: Vec<FileId> = analysis
-        .defs_named(&type_name)
+        .defs_named(&named)
         .filter(|(_, def)| def.kind == DefKind::Type)
         .map(|(_, def)| def.file)
         .collect();
@@ -518,23 +524,130 @@ fn check_own_type(program: &Program, analysis: &mut Analysis, check: OwnTypeChec
     // standard-library type" is a dead end.
     declared.sort_by_key(|&id| program.info(id).is_std);
     let declaring_file = declared.first().copied();
-    let home = if !names_a_type(&type_name) {
+    let home = if !names_a_type(&named) {
         TypeHome::NotAType
     } else {
         match declaring_file {
             // An unknown type: the unknown-name error on the annotation
             // says what's wrong.
-            None if !builtins::is_builtin(&type_name) => return,
+            None if !builtins::is_builtin(&named) => return,
             Some(declaring) if !program.info(declaring).is_std => {
                 TypeHome::File(program.files.get(declaring).name.clone())
             }
-            _ if builtins::is_builtin(&type_name) => TypeHome::Fixed("a built-in type"),
+            _ if builtins::is_builtin(&named) => TypeHome::Fixed("a built-in type"),
             _ => TypeHome::Fixed("a standard-library type"),
         }
     };
-    analysis
-        .diagnostics
-        .push(not_next_to_type(file, at, &what, &type_name, home));
+    let name = program.files.get(file).text[at.clone()].to_string();
+    let diagnostic = match type_variable(&type_name) {
+        Some(variable) => generic_self_elsewhere(file, at, &name, &type_name, variable, home),
+        None => not_next_to_type(file, at, &what, &type_name, home),
+    };
+    analysis.diagnostics.push(diagnostic);
+}
+
+/// The variable of `$T` or `$T extends Bound`; not of `$Item[]`, which is
+/// an array of one.
+pub(crate) fn type_variable(written: &str) -> Option<&str> {
+    let variable = written.split(" extends ").next()?.trim();
+    (variable.starts_with('$') && names_a_type(&variable[1..])).then_some(variable)
+}
+
+/// How to keep a function where it is, for E0204 on a generic `self`.
+fn ordinary_generic(name: &str, written: &str) -> String {
+    format!(
+        "or keep it here as an ordinary function, called as `{name}(value)`: `constant {name} = (value: {written}, …) => …;`, with `value` in place of `self` in its body"
+    )
+}
+
+/// E0204 for `self: $T` and `self: $T extends Bound`, when `Bound` isn't
+/// declared here or there's no bound at all. These are the forms someone
+/// reaches for without having met the rule, so each says what the form
+/// means as well as why it's refused here.
+fn generic_self_elsewhere(
+    file: FileId,
+    at: Range<usize>,
+    name: &str,
+    written: &str,
+    variable: &str,
+    home: TypeHome,
+) -> Diagnostic {
+    let ordinary = ordinary_generic(name, written);
+    let Some((_, bound)) = written.split_once(" extends ") else {
+        return Diagnostic::error(
+            "E0204",
+            format!("`{name}` can't be a `self` function for every type"),
+        )
+        .primary(span(file, at), format!("`self: {written}` could be any type at all"))
+        .note(format!(
+            "`{variable}` is a type variable: it stands for whichever type the function is called on. With nothing limiting it, `{name}` would appear on every value in the program, strings and numbers included, so a `self` function has to say which types it belongs to."
+        ))
+        .help(format!(
+            "to give it to one type and the types that extend it, limit `{variable}` to a type declared in this file: `self: {variable} extends YourType`"
+        ))
+        .help(ordinary);
+    };
+    let bound = bound.trim();
+    let meaning = format!(
+        "`self: {written}` gives `{name}` to `{bound}` and to every type that extends `{bound}`, and `{variable}` stands for whichever one it's called on."
+    );
+    match home {
+        TypeHome::File(path) => Diagnostic::error(
+            "E0204",
+            format!("`{name}` must be declared in the same file as `{bound}`"),
+        )
+        .primary(span(file, at), format!("`{bound}` is declared in `{path}`"))
+        .note(format!(
+            "{meaning} A function like that lives beside its type, at the top level of the type's file, so every value of those types can call it with a dot without importing anything."
+        ))
+        .help(format!("move `{name}` into `{path}`"))
+        .help(ordinary),
+        TypeHome::Fixed(kind) => Diagnostic::error(
+            "E0204",
+            format!("`{bound}` is {kind}, so `{name}` can't be a `self` function for it"),
+        )
+        .primary(span(file, at), format!("`{bound}` isn't declared in this project"))
+        .note(format!(
+            "{meaning} Only types declared in your own project can be given new `self` functions."
+        ))
+        .help(ordinary.replacen("or keep it here as", "keep it here as", 1)),
+        TypeHome::Block | TypeHome::NotAType => Diagnostic::error(
+            "E0204",
+            format!("`{name}`'s `self` must be limited to one type declared in this file"),
+        )
+        .primary(span(file, at), format!("`self: {written}`"))
+        .note(meaning)
+        .help(format!(
+            "limit `{variable}` to a single type declared in this file: `self: {variable} extends YourType`"
+        ))
+        .help(ordinary),
+    }
+}
+
+/// E0204 for a generic `self` inside a block. Giving a function to a type
+/// and everything that extends it is for the top level of a file; a block
+/// names the one local type it means.
+pub(crate) fn generic_self_in_block(
+    file: FileId,
+    at: Range<usize>,
+    name: &str,
+    written: &str,
+) -> Diagnostic {
+    let bound = crate::forms::self_type_name(written);
+    let mut diagnostic = Diagnostic::error(
+        "E0204",
+        format!("`{name}` can't be a `self` function for a family of types inside a block"),
+    )
+    .primary(span(file, at), format!("`self: {written}` is declared inside a block"))
+    .note(format!(
+        "`self: {written}` would give `{name}` to a type and to every type that extends it. That form belongs at the top level of a file. Inside a block, `self` names one type declared in that same block."
+    ));
+    if let Some(bound) = bound {
+        diagnostic = diagnostic.help(format!(
+            "if only `{bound}` needs it and `{bound}` is declared in this block, write `self: {bound}`; if `{bound}` is declared at the top level of this file, move `{name}` up there"
+        ));
+    }
+    diagnostic.help(ordinary_generic(name, written))
 }
 
 /// Where a type is declared, as E0204 says it.

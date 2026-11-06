@@ -714,6 +714,13 @@ impl Types {
                         .all(|(x, y)| self.fits(y.ty, x.ty))
                     && (b.ret == self.void || self.fits(a.ret, b.ret))
             }
+            // Whichever type `$E extends Entity` stands for is an `Entity`,
+            // so it fits wherever its bound does. Not the other way round:
+            // an `Entity` isn't whichever type the caller has.
+            (TypeKind::Param(param), _) => match self.bounds.get(param).copied() {
+                Some(bound) => self.fits(bound, sup),
+                None => false,
+            },
             _ => false,
         }
     }

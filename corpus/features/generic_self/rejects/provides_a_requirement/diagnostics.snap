@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a requirement is provided by each subtype, not once by a generic `self` function"
+---
+error[E0324]: `label` doesn't have the type `Named` requires
+  ╭▸ src/index.sk8:7:1
+  │
+7 │ constant label = (self: $N extends Named): string => 'same for all';
+  │ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ this is `(self: $N) => string`
+  │
+  ├ note: `Named` requires `label` to be `(self: Named) => string`, so code calling it through any `Named` gets what it expects.
+  ╰ help: make `label` `(self: Named) => string`

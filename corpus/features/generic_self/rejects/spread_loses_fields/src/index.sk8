@@ -1,0 +1,9 @@
+// feature: a spread of a `$E` has only the fields `Entity` is sure to have, so it isn't a `$E`
+// describes: "Functions"
+// expect: error E0304
+
+type Entity = { id: integer };
+
+constant renumbered = (self: $E extends Entity, id: integer): $E => ({ ...self, id: id });
+
+export constant main = (): integer => 1;

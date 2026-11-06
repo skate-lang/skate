@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a generic `self` function's bound must be declared in its file, which a standard-library type isn't"
+---
+error[E0204]: `Message` is a standard-library type, so `same` can't be a `self` function for it
+  ╭▸ src/index.sk8:7:10
+  │
+7 │ constant same = (self: $M extends Message): $M => self;
+  │          ━━━━ `Message` isn't declared in this project
+  │
+  ├ note: `self: $M extends Message` gives `same` to `Message` and to every type that extends `Message`, and `$M` stands for whichever one it's called on. Only types declared in your own project can be given new `self` functions.
+  ╰ help: keep it here as an ordinary function, called as `same(value)`: `constant same = (value: $M extends Message, …) => …;`, with `value` in place of `self` in its body

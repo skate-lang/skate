@@ -1,0 +1,14 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a subtype can't redeclare a name a generic `self` function gave its parent"
+---
+error[E0323]: `User` already has `tag` from `Entity`
+  ╭▸ src/index.sk8:9:10
+  │
+8 │ constant tag = (self: $E extends Entity): integer => 1;
+  │          ─── `Entity`'s `tag`
+9 │ constant tag = (self: User): integer => 2;
+  │          ━━━ declared again for the subtype
+  │
+  ├ note: A type gets its parents' `self` functions, and can't replace them: `value.name()` means the same function whichever subtype the value is. Behaviour that differs per subtype is declared as a requirement on the parent.
+  ╰ help: give this function another name, or make `tag` a requirement of `Entity` (`tag: (self: Self) => …`) that each subtype provides

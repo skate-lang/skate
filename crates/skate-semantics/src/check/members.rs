@@ -4,9 +4,9 @@
 use super::*;
 use crate::builtins::{Collection, foreign_member};
 use crate::check_errors::{
-    Lookup, abstract_construction, not_exported, not_on_a_place, property_called,
-    property_changes_self, property_fails, property_parameters, redefined_self_function,
-    requirement_mismatch, unknown_member,
+    Lookup, abstract_construction, generic_self_twice, not_exported, not_on_a_place,
+    property_called, property_changes_self, property_fails, property_parameters,
+    redefined_self_function, requirement_mismatch, unknown_member, variable_member,
 };
 use crate::ir::{Dispatch, RequirementId};
 use crate::types::TypeDeclId;
@@ -59,6 +59,21 @@ impl Checker<'_> {
         })
     }
 
+    /// The record type a `self` function is declared on: its `self`'s
+    /// type, or the bound of `self: $E extends Entity`, which takes the
+    /// name on `Entity` and on everything that extends it.
+    fn owner_decl(&self, def: DefId) -> Option<TypeDeclId> {
+        let param = self.self_param(def)?;
+        let declared = match *self.sig.types.kind(param) {
+            TypeKind::Param(variable) => *self.sig.types.bounds.get(&variable)?,
+            _ => param,
+        };
+        match self.sig.types.kind(declared) {
+            TypeKind::Named(decl, _) => Some(*decl),
+            _ => None,
+        }
+    }
+
     /// Whether a record type is abstract: it has a requirement that no
     /// `self` function provides. Returns the missing requirements.
     pub(super) fn missing_requirements(&self, decl: TypeDeclId) -> Vec<String> {
@@ -95,7 +110,12 @@ impl Checker<'_> {
 
     /// The `self` function `name` callable on a value of type `receiver`.
     pub(super) fn find_self_function(&mut self, receiver: TypeId, name: &str) -> Option<DefId> {
-        if let TypeKind::Named(decl, _) = *self.sig.types.kind(receiver) {
+        // `$E extends Entity` has everything an `Entity` has.
+        let declared = match *self.sig.types.kind(receiver) {
+            TypeKind::Param(param) => self.sig.types.bounds.get(&param).copied(),
+            _ => Some(receiver),
+        };
+        if let Some(TypeKind::Named(decl, _)) = declared.map(|ty| self.sig.types.kind(ty).clone()) {
             if let Some(found) = self.provider(decl, name) {
                 return Some(found);
             }
@@ -162,6 +182,31 @@ impl Checker<'_> {
                 .get(&param)
                 .is_some_and(|&bound| self.sig.types.involves_error(bound))
         {
+            return;
+        }
+        if let TypeKind::Param(variable) = *self.sig.types.kind(receiver) {
+            let bound = self.sig.types.bounds.get(&variable).copied();
+            let bound = bound.map(|bound| self.sig.types.display(bound));
+            let mut known: Vec<String> = self
+                .sig
+                .types
+                .fields(receiver)
+                .unwrap_or_default()
+                .iter()
+                .map(|f| f.name.clone())
+                .collect();
+            if !fields_only {
+                known.extend(self.self_functions_of(receiver));
+            }
+            let shown = self.sig.types.display(receiver);
+            self.analysis.diagnostics.push(variable_member(
+                file,
+                name_range(name_node),
+                &shown,
+                name,
+                bound.as_deref(),
+                &known,
+            ));
             return;
         }
         let fields = self.sig.types.fields(receiver);
@@ -1071,8 +1116,13 @@ impl Checker<'_> {
                 expected,
             );
         }
-        // A requirement of an abstract type: dispatched on the value.
-        if let TypeKind::Named(decl, _) = *self.sig.types.kind(receiver_ty)
+        // A requirement of an abstract type: dispatched on the value. A
+        // variable has its bound's requirements, whichever type it is.
+        let declared = match *self.sig.types.kind(receiver_ty) {
+            TypeKind::Param(param) => self.sig.types.bounds.get(&param).copied(),
+            _ => Some(receiver_ty),
+        };
+        if let Some(TypeKind::Named(decl, _)) = declared.map(|ty| self.sig.types.kind(ty).clone())
             && let Some(requirement) = self
                 .sig
                 .types
@@ -1519,17 +1569,35 @@ impl Checker<'_> {
             .filter(|&d| matches!(self.analysis.def(d).kind, DefKind::SelfFunction { .. }))
             .collect();
         for def in defs {
-            let Some(decl) = self.self_decl(def) else {
+            let Some(decl) = self.owner_decl(def) else {
                 continue;
             };
             let info = self.analysis.def(def).clone();
             let decl_info = self.sig.types.decl(decl).clone();
+            // One name, one function, however each `self` is written:
+            // `self: Entity` and `self: $E extends Entity` both take the
+            // name on `Entity`.
+            let earlier = self
+                .self_functions_named(&info.name)
+                .into_iter()
+                .find(|&f| f.0 < def.0 && self.owner_decl(f) == Some(decl))
+                .filter(|&f| self.self_decl(f).is_none() || self.self_decl(def).is_none());
+            if let Some(earlier) = earlier {
+                let first = self.analysis.def(earlier).clone();
+                self.analysis.diagnostics.push(generic_self_twice(
+                    info.file,
+                    info.name_range.clone(),
+                    &info.name,
+                    &decl_info.name,
+                    (first.file, first.name_range),
+                ));
+            }
             // Inherited `self` functions can't be redefined.
             for &ancestor in decl_info.ancestors.iter().skip(1) {
                 let inherited = self
                     .self_functions_named(&info.name)
                     .into_iter()
-                    .find(|&f| self.self_decl(f) == Some(ancestor));
+                    .find(|&f| self.owner_decl(f) == Some(ancestor));
                 if let Some(inherited) = inherited {
                     let parent = self.analysis.def(inherited).clone();
                     let parent_name = self.sig.types.decl(ancestor).name.clone();

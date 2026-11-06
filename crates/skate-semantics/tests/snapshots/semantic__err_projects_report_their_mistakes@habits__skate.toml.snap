@@ -128,116 +128,126 @@ error[E0204]: `Request` is a standard-library type, so it can't be given a `self
    ├ note: Functions tied to a type (`self` functions and `Type.name` declarations) are declared next to the type: at the top level of its file, or in the block that declares a local type. So any value of the type can use them, without imports. The built-in and standard-library types can't be extended.
    ╰ help: write an ordinary function that takes a `Request` as a parameter, called as `name(value)`
 
-error[E0206]: unknown name `Shape`
-   ╭▸ src/index.sk8:19:25
+error[E0204]: `grown` must be declared in the same file as `Circle`
+   ╭▸ src/index.sk8:19:10
    │
-19 │ constant ghost = (self: Shape): integer => 1;
+19 │ constant grown = (self: $C extends Circle): $C => self;
+   │          ━━━━━ `Circle` is declared in `src/lib/shapes.sk8`
+   │
+   ├ note: `self: $C extends Circle` gives `grown` to `Circle` and to every type that extends `Circle`, and `$C` stands for whichever one it's called on. A function like that lives beside its type, at the top level of the type's file, so every value of those types can call it with a dot without importing anything.
+   ├ help: move `grown` into `src/lib/shapes.sk8`
+   ╰ help: or keep it here as an ordinary function, called as `grown(value)`: `constant grown = (value: $C extends Circle, …) => …;`, with `value` in place of `self` in its body
+
+error[E0206]: unknown name `Shape`
+   ╭▸ src/index.sk8:20:25
+   │
+20 │ constant ghost = (self: Shape): integer => 1;
    │                         ━━━━━ not declared or imported
    │
    ├ note: Every name in a file is declared in it, imported by name, or built in.
    ╰ help: declare it before this use (`type Shape = { … };`), or import it from the file that exports it: `import lib.file [Shape];`
 
 error[E0206]: unknown name `int`
-   ╭▸ src/index.sk8:20:21
+   ╭▸ src/index.sk8:21:21
    │
-20 │ constant half = (n: int): number => n;
+21 │ constant half = (n: int): number => n;
    │                     ━━━ not declared or imported
    │
    ├ note: Skate's whole-number type is `integer`.
    ╰ note: Every name in a file is declared in it, imported by name, or built in.
 help: write `integer` (`skate fix` can apply this)
    ╭╴
-20 │ constant half = (n: integer): number => n;
+21 │ constant half = (n: integer): number => n;
    ╰╴                       ++++
 
 error[E0206]: unknown name `number`
-   ╭▸ src/index.sk8:20:27
+   ╭▸ src/index.sk8:21:27
    │
-20 │ constant half = (n: int): number => n;
+21 │ constant half = (n: int): number => n;
    │                           ━━━━━━ not declared or imported
    │
    ├ note: Skate has no `number` type: use `integer` for whole numbers, and `float` or `decimal` for fractions.
    ╰ note: Every name in a file is declared in it, imported by name, or built in.
 help: write `integer`
    ╭╴
-20 - constant half = (n: int): number => n;
-20 + constant half = (n: int): integer => n;
+21 - constant half = (n: int): number => n;
+21 + constant half = (n: int): integer => n;
    ╰╴
 
 error[E0206]: unknown name `i32`
-   ╭▸ src/index.sk8:22:26
+   ╭▸ src/index.sk8:23:26
    │
-22 │ constant sized = (count: i32, flag: Boolean): String => 'x';
+23 │ constant sized = (count: i32, flag: Boolean): String => 'x';
    │                          ━━━ not declared or imported
    │
    ├ note: Signed integer types are written with `s`: `s8`, `s16`, `s32`, `s64` (`integer` is `s64`).
    ╰ note: Every name in a file is declared in it, imported by name, or built in.
 help: write `s32` (`skate fix` can apply this)
    ╭╴
-22 - constant sized = (count: i32, flag: Boolean): String => 'x';
-22 + constant sized = (count: s32, flag: Boolean): String => 'x';
+23 - constant sized = (count: i32, flag: Boolean): String => 'x';
+23 + constant sized = (count: s32, flag: Boolean): String => 'x';
    ╰╴
 
 error[E0206]: unknown name `Boolean`
-   ╭▸ src/index.sk8:22:37
+   ╭▸ src/index.sk8:23:37
    │
-22 │ constant sized = (count: i32, flag: Boolean): String => 'x';
+23 │ constant sized = (count: i32, flag: Boolean): String => 'x';
    │                                     ━━━━━━━ not declared or imported
    │
    ├ note: Skate's truth-value type is `boolean`.
    ╰ note: Every name in a file is declared in it, imported by name, or built in.
 help: write `boolean` (`skate fix` can apply this)
    ╭╴
-22 - constant sized = (count: i32, flag: Boolean): String => 'x';
-22 + constant sized = (count: i32, flag: boolean): String => 'x';
+23 - constant sized = (count: i32, flag: Boolean): String => 'x';
+23 + constant sized = (count: i32, flag: boolean): String => 'x';
    ╰╴
 
 error[E0206]: unknown name `String`
-   ╭▸ src/index.sk8:22:47
+   ╭▸ src/index.sk8:23:47
    │
-22 │ constant sized = (count: i32, flag: Boolean): String => 'x';
+23 │ constant sized = (count: i32, flag: Boolean): String => 'x';
    │                                               ━━━━━━ not declared or imported
    │
    ├ note: Skate's text type is `string`.
    ╰ note: Every name in a file is declared in it, imported by name, or built in.
 help: write `string` (`skate fix` can apply this)
    ╭╴
-22 - constant sized = (count: i32, flag: Boolean): String => 'x';
-22 + constant sized = (count: i32, flag: Boolean): string => 'x';
+23 - constant sized = (count: i32, flag: Boolean): String => 'x';
+23 + constant sized = (count: i32, flag: Boolean): string => 'x';
    ╰╴
 
 error[E0206]: unknown name `i128`
-   ╭▸ src/index.sk8:25:25
+   ╭▸ src/index.sk8:26:25
    │
-25 │ constant huge = (total: i128, count: u128): integer => count;
+26 │ constant huge = (total: i128, count: u128): integer => count;
    │                         ━━━━ not declared or imported
    │
    ├ note: Skate has no 128-bit integer: `integer` (`s64`) is the widest whole number, and `decimal` holds a 96-bit coefficient for money and other exact amounts.
    ╰ note: Every name in a file is declared in it, imported by name, or built in.
 help: write `decimal`
    ╭╴
-25 - constant huge = (total: i128, count: u128): integer => count;
-25 + constant huge = (total: decimal, count: u128): integer => count;
+26 - constant huge = (total: i128, count: u128): integer => count;
+26 + constant huge = (total: decimal, count: u128): integer => count;
    ╰╴
 
 error[E0206]: unknown name `u128`
-   ╭▸ src/index.sk8:25:38
+   ╭▸ src/index.sk8:26:38
    │
-25 │ constant huge = (total: i128, count: u128): integer => count;
+26 │ constant huge = (total: i128, count: u128): integer => count;
    │                                      ━━━━ not declared or imported
    │
    ├ note: Skate has no 128-bit integer: `integer` (`s64`) is the widest whole number, and `decimal` holds a 96-bit coefficient for money and other exact amounts.
    ╰ note: Every name in a file is declared in it, imported by name, or built in.
 help: write `decimal`
    ╭╴
-25 - constant huge = (total: i128, count: u128): integer => count;
-25 + constant huge = (total: i128, count: decimal): integer => count;
+26 - constant huge = (total: i128, count: u128): integer => count;
+26 + constant huge = (total: i128, count: decimal): integer => count;
    ╰╴
 
 error[E0325]: `integer[]` has no field, property or function `isEmpty`
-   ╭▸ src/index.sk8:28:28
+   ╭▸ src/index.sk8:29:28
    │
-28 │     constant empty = items.isEmpty();
+29 │     constant empty = items.isEmpty();
    │                            ━━━━━━━ not a member of `integer[]`
    │
    ├ note: What `integer[]` has: `every`, `filter`, `find`, `findIndex`, `ghost`, `has`, `indexOf`, `insert`, `lastIndexOf`, `length`, `map`, `pop`, `push`, `reduce`, `remove`, `shift`, `slice`, `some`, `sort`, `tryMap`.
@@ -245,9 +255,9 @@ error[E0325]: `integer[]` has no field, property or function `isEmpty`
    ╰ help: compare the length: `x.length == 0`
 
 error[E0325]: `string` has no field, property or function `isEmpty`
-   ╭▸ src/index.sk8:29:28
+   ╭▸ src/index.sk8:30:28
    │
-29 │     constant blank = words.isEmpty();
+30 │     constant blank = words.isEmpty();
    │                            ━━━━━━━ not a member of `string`
    │
    ├ note: What `string` has: `byteLength`, `compare`, `contains`, `endsWith`, `ghost`, `indexOf`, `lastIndexOf`, `length`, `padEnd`, `padStart`, `replace`, `shout`, `split`, `startsWith`, `toDecimal`, `toInteger`, `toLowerCase`, `toUpperCase`, `trim`.
@@ -255,9 +265,9 @@ error[E0325]: `string` has no field, property or function `isEmpty`
    ╰ help: compare the length: `x.length == 0`
 
 error[E0325]: `Set<integer>` has no field, property or function `isEmpty`
-   ╭▸ src/index.sk8:30:26
+   ╭▸ src/index.sk8:31:26
    │
-30 │     constant none = seen.isEmpty();
+31 │     constant none = seen.isEmpty();
    │                          ━━━━━━━ not a member of `Set<integer>`
    │
    ├ note: What `Set<integer>` has: `add`, `difference`, `ghost`, `has`, `intersection`, `remove`, `size`, `union`, `values`.
@@ -265,23 +275,23 @@ error[E0325]: `Set<integer>` has no field, property or function `isEmpty`
    ╰ help: compare the size: `x.size == 0`
 
 error[E0325]: `integer[]` has no field, property or function `includes`
-   ╭▸ src/index.sk8:31:28
+   ╭▸ src/index.sk8:32:28
    │
-31 │     constant found = items.includes(3);
+32 │     constant found = items.includes(3);
    │                            ━━━━━━━━ not a member of `integer[]`
    │
    ├ note: What `integer[]` has: `every`, `filter`, `find`, `findIndex`, `ghost`, `has`, `indexOf`, `insert`, `lastIndexOf`, `length`, `map`, `pop`, `push`, `reduce`, `remove`, `shift`, `slice`, `some`, `sort`, `tryMap`.
    ╰ note: Arrays, `Map`s and `Set`s are searched with `has`.
 help: use `has`
    ╭╴
-31 -     constant found = items.includes(3);
-31 +     constant found = items.has(3);
+32 -     constant found = items.includes(3);
+32 +     constant found = items.has(3);
    ╰╴
 
 error[E0325]: `integer[]` has no field, property or function `unshift`
-   ╭▸ src/index.sk8:33:10
+   ╭▸ src/index.sk8:34:10
    │
-33 │     list.unshift(0);
+34 │     list.unshift(0);
    │          ━━━━━━━ not a member of `integer[]`
    │
    ├ note: What `integer[]` has: `every`, `filter`, `find`, `findIndex`, `ghost`, `has`, `indexOf`, `insert`, `lastIndexOf`, `length`, `map`, `pop`, `push`, `reduce`, `remove`, `shift`, `slice`, `some`, `sort`, `tryMap`.
@@ -289,9 +299,9 @@ error[E0325]: `integer[]` has no field, property or function `unshift`
    ╰ help: insert it at index 0: `items.insert(0, item)`
 
 error[E0325]: `integer[]` has no field, property or function `splice`
-   ╭▸ src/index.sk8:34:10
+   ╭▸ src/index.sk8:35:10
    │
-34 │     list.splice(1, 1);
+35 │     list.splice(1, 1);
    │          ━━━━━━ not a member of `integer[]`
    │
    ├ note: What `integer[]` has: `every`, `filter`, `find`, `findIndex`, `ghost`, `has`, `indexOf`, `insert`, `lastIndexOf`, `length`, `map`, `pop`, `push`, `reduce`, `remove`, `shift`, `slice`, `some`, `sort`, `tryMap`.
@@ -299,91 +309,91 @@ error[E0325]: `integer[]` has no field, property or function `splice`
    ╰ help: use `items.remove(index)`, `items.insert(index, item)` or `items.slice(start, end)`
 
 error[E0340]: `has` can't compare the items of `((n: integer) => integer)[]`
-   ╭▸ src/index.sk8:40:15
+   ╭▸ src/index.sk8:41:15
    │
-40 │ ): boolean => handlers.has(handler);
+41 │ ): boolean => handlers.has(handler);
    │               ━━━━━━━━━━━━━━━━━━━━━ `(n: integer) => integer` can't be compared
    │
    ├ note: `has` looks for an item equal to the one given, with `==`, and `(n: integer) => integer` can't be compared: functions and iterators can't.
    ╰ help: look for the item with a test instead: `items.findIndex((item) => item.id == wanted.id)`
 
 error[E0341]: `sort` can't order `Product` on its own
-   ╭▸ src/index.sk8:47:5
+   ╭▸ src/index.sk8:48:5
    │
-47 │     list.sort();
+48 │     list.sort();
    │     ━━━━━━━━━━━ `Product` has no built-in order
    │
    ╰ note: Without a comparison, `sort` orders numbers and strings. For anything else, pass a function saying whether `a` comes before `b`, answering `'less'`, `'equal'` or `'greater'`.
 help: compare them by `name`
    ╭╴
-47 │     list.sort((a, b) => a.name.compare(b.name));
+48 │     list.sort((a, b) => a.name.compare(b.name));
    ╰╴              ++++++++++++++++++++++++++++++++
 
 error[E0304]: expected `'less' | 'equal' | 'greater'`, found `decimal`
-   ╭▸ src/index.sk8:48:25
+   ╭▸ src/index.sk8:49:25
    │
-48 │     list.sort((a, b) => a.price - b.price);
+49 │     list.sort((a, b) => a.price - b.price);
    │                         ━━━━━━━━━━━━━━━━━ this is `decimal`
    │
    ╰ note: A comparison answers `'less'`, `'equal'` or `'greater'` (an `Ordering`), not a negative or positive number as in JavaScript.
 help: compare them with `compare`
    ╭╴
-48 -     list.sort((a, b) => a.price - b.price);
-48 +     list.sort((a, b) => a.price.compare(b.price));
+49 -     list.sort((a, b) => a.price - b.price);
+49 +     list.sort((a, b) => a.price.compare(b.price));
    ╰╴
 
 error[E0341]: `sort` can't order `Product` on its own
-   ╭▸ src/index.sk8:55:5
+   ╭▸ src/index.sk8:56:5
    │
-55 │     list.sort(null);
+56 │     list.sort(null);
    │     ━━━━━━━━━━━━━━━ `Product` has no built-in order
    │
    ╰ note: Without a comparison, `sort` orders numbers and strings. For anything else, pass a function saying whether `a` comes before `b`, answering `'less'`, `'equal'` or `'greater'`.
 help: compare them by `name`
    ╭╴
-55 -     list.sort(null);
-55 +     list.sort((a, b) => a.name.compare(b.name));
-   ╰╴
-
-error[E0341]: `sort` can't order `Product` on its own
-   ╭▸ src/index.sk8:57:5
-   │
-57 │     list.sort(maybe);
-   │     ━━━━━━━━━━━━━━━━ `Product` has no built-in order
-   │
-   ╰ note: Without a comparison, `sort` orders numbers and strings. For anything else, pass a function saying whether `a` comes before `b`, answering `'less'`, `'equal'` or `'greater'`.
-help: compare them by `name`
-   ╭╴
-57 -     list.sort(maybe);
-57 +     list.sort((a, b) => a.name.compare(b.name));
+56 -     list.sort(null);
+56 +     list.sort((a, b) => a.name.compare(b.name));
    ╰╴
 
 error[E0341]: `sort` can't order `Product` on its own
    ╭▸ src/index.sk8:58:5
    │
-58 │     list.sort(compare = null);
+58 │     list.sort(maybe);
+   │     ━━━━━━━━━━━━━━━━ `Product` has no built-in order
+   │
+   ╰ note: Without a comparison, `sort` orders numbers and strings. For anything else, pass a function saying whether `a` comes before `b`, answering `'less'`, `'equal'` or `'greater'`.
+help: compare them by `name`
+   ╭╴
+58 -     list.sort(maybe);
+58 +     list.sort((a, b) => a.name.compare(b.name));
+   ╰╴
+
+error[E0341]: `sort` can't order `Product` on its own
+   ╭▸ src/index.sk8:59:5
+   │
+59 │     list.sort(compare = null);
    │     ━━━━━━━━━━━━━━━━━━━━━━━━━ `Product` has no built-in order
    │
    ╰ note: Without a comparison, `sort` orders numbers and strings. For anything else, pass a function saying whether `a` comes before `b`, answering `'less'`, `'equal'` or `'greater'`.
 help: compare them by `name`
    ╭╴
-58 -     list.sort(compare = null);
-58 +     list.sort(compare = (a, b) => a.name.compare(b.name));
+59 -     list.sort(compare = null);
+59 +     list.sort(compare = (a, b) => a.name.compare(b.name));
    ╰╴
 
 error[E0341]: `sort` can't order `Tagged` on its own
-   ╭▸ src/index.sk8:60:5
+   ╭▸ src/index.sk8:61:5
    │
-60 │     others.sort();
+61 │     others.sort();
    │     ━━━━━━━━━━━━━ `Tagged` has no built-in order
    │
    ├ note: Without a comparison, `sort` orders numbers and strings. For anything else, pass a function saying whether `a` comes before `b`, answering `'less'`, `'equal'` or `'greater'`.
    ╰ help: pass a comparison: `items.sort((a, b) => …)`, using `.compare` on a number or string inside the items
 
 error[E0206]: unknown name `response`
-   ╭▸ src/index.sk8:61:12
+   ╭▸ src/index.sk8:62:12
    │
-61 │     return response;
+62 │     return response;
    │            ━━━━━━━━ not declared or imported
    │
    ╰ note: Every name in a file is declared in it, imported by name, or built in.

@@ -1,0 +1,13 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a `self` function can't be given to every type: `self: $T` needs a bound"
+---
+error[E0204]: `same` can't be a `self` function for every type
+  ╭▸ src/index.sk8:5:10
+  │
+5 │ constant same = (self: $T): $T => self;
+  │          ━━━━ `self: $T` could be any type at all
+  │
+  ├ note: `$T` is a type variable: it stands for whichever type the function is called on. With nothing limiting it, `same` would appear on every value in the program, strings and numbers included, so a `self` function has to say which types it belongs to.
+  ├ help: to give it to one type and the types that extend it, limit `$T` to a type declared in this file: `self: $T extends YourType`
+  ╰ help: or keep it here as an ordinary function, called as `same(value)`: `constant same = (value: $T, …) => …;`, with `value` in place of `self` in its body

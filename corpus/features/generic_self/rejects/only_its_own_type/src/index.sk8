@@ -1,0 +1,12 @@
+// feature: a `$E` is only sure to be a `$E`: a generic `self` function can't give back its bound or a subtype
+// describes: "Functions"
+// expect: error E0304
+
+type Entity = { id: integer };
+type User extends Entity = { name: string };
+
+// A caller holding some other subtype of `Entity` was promised that
+// subtype back.
+constant fresh = (self: $E extends Entity): $E => User({ id: self.id, name: 'x' });
+
+export constant main = (): integer => 1;

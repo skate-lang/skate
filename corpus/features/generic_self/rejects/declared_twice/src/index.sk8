@@ -1,0 +1,10 @@
+// feature: `self: Entity` and `self: $E extends Entity` both put their name on `Entity`, so they can't share one
+// describes: "Functions"
+// expect: error E0323
+
+type Entity = { id: integer };
+
+constant tag = (self: Entity): integer => 1;
+constant tag = (self: $E extends Entity): integer => 2;
+
+export constant main = (): integer => 1;

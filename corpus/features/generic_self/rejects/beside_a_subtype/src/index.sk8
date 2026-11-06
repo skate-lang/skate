@@ -1,0 +1,11 @@
+// feature: a subtype can't redeclare a name a generic `self` function gave its parent
+// describes: "Functions"
+// expect: error E0323
+
+type Entity = { id: integer };
+type User extends Entity = { name: string };
+
+constant tag = (self: $E extends Entity): integer => 1;
+constant tag = (self: User): integer => 2;
+
+export constant main = (): integer => 1;

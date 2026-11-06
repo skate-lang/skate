@@ -23,6 +23,16 @@ conversions: conversions between built-in types, widening to the type and narrow
 environment: `Environment.decode(Type, variables)`, environment variables read into a record type -> { arrayField: '`TAGS` should be `string[]`, but it\'s not one', emptyIsSet: '|prod|0|unset', notANumber: '`PORT` should be `integer`, but it\'s not one', notInTheUnion: '`MODE` should be `\'dev\' | \'prod\'`, but it\'s not one', read: 'sqlite:guestbook.sqlite|dev|8080|true', realEnvironment: true, unset: '`DATABASE_URL` should be `string`, but it\'s missing' }
 error_handling: `fail`, `try`, `??` and `.catch` on a `Result`, and an error union across two error types -> { caught: 'recovered: no user 9', described: 'no user 9', fallback: 'anonymous/Ada', handled: 'unavailable', passedOn: 'no user 9', stopped: 'not a number: x', tried: '2/4' }
 function_values: function-typed parameters and fields, lambdas as values, and what a closure captures -> { captured: '1/5', checked: 'ok', handlers: 'HI/hi', made: 7, twice: 3 }
+generic_self: a `self` function for a type and its subtypes, `self: $E extends Entity`, which gives back the caller's own type -> { chained: 'Ada/7', changedInPlace: '9/Ada', fromParent: '2/4', original: '0', ownWay: 'Ada/Rex', parent: '4', passed: '2/4', read: '4', sameEntity: '2', throughGeneric: 'Ada' }
+generic_self/rejects/beside_a_subtype: a subtype can't redeclare a name a generic `self` function gave its parent -> error E0323
+generic_self/rejects/declared_twice: `self: Entity` and `self: $E extends Entity` both put their name on `Entity`, so they can't share one -> error E0323
+generic_self/rejects/every_type: a `self` function can't be given to every type: `self: $T` needs a bound -> error E0204
+generic_self/rejects/in_a_block: a generic `self` function belongs at the top level of a file, not in a block -> error E0204
+generic_self/rejects/only_its_own_type: a `$E` is only sure to be a `$E`: a generic `self` function can't give back its bound or a subtype -> error E0304
+generic_self/rejects/only_the_bounds_members: a `$E` has what its bound has, and not what a subtype adds -> error E0325
+generic_self/rejects/provides_a_requirement: a requirement is provided by each subtype, not once by a generic `self` function -> error E0324
+generic_self/rejects/spread_loses_fields: a spread of a `$E` has only the fields `Entity` is sure to have, so it isn't a `$E` -> error E0304
+generic_self/rejects/standard_library_bound: a generic `self` function's bound must be declared in its file, which a standard-library type isn't -> error E0204
 generics: type variables inferred from the arguments, `extends` constraints, and a generic type read and constructed -> { constructed: 'Emma/0/0/-1', first: 'a', largest: 9, missing: 'none', named: 'Ada', paged: 'x', picked: 4, third: 3, total: 3 }
 generics/rejects/type_argument_unfixed: constructing a generic type whose variable nothing fixes -> error E0350
 hooks: hooks the language calls for you: the operators, `[ ]` and `for` -> { arithmetic: '250/50/300/75/50/-150', compared: 'true/false/true', indexed: 'a/c/out of range', walked: '3,2,1' }

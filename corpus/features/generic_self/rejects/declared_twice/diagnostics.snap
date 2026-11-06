@@ -1,0 +1,14 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`self: Entity` and `self: $E extends Entity` both put their name on `Entity`, so they can't share one"
+---
+error[E0323]: `Entity` has two `self` functions named `tag`
+  ╭▸ src/index.sk8:8:10
+  │
+7 │ constant tag = (self: Entity): integer => 1;
+  │          ─── the first `tag`
+8 │ constant tag = (self: $E extends Entity): integer => 2;
+  │          ━━━ a second `tag` for `Entity`
+  │
+  ├ note: A `self` function written `self: Entity` or `self: $E extends Entity` puts its name on `Entity` either way. With two of them, `value.tag()` couldn't mean just one function.
+  ╰ help: give one of them another name

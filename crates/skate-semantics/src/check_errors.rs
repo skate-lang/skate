@@ -50,6 +50,10 @@ impl Default for Expectation {
 /// What E0304 can say from the shapes of the two types; `text` is the
 /// value as written, for the fix.
 pub(crate) enum Shape {
+    /// A type variable is expected, and this value isn't sure to be one.
+    TypeVariable {
+        bound: Option<String>,
+    },
     /// `null`, or `T | null` where a `T` is expected; `widen` is the
     /// return type to let `null` through, when that's where the
     /// expectation comes from.
@@ -189,6 +193,30 @@ pub(crate) fn mismatch(
                     Applicability::NeedsReview,
                 ),
                 None => diagnostic.help("compare numbers or strings with `compare`: `a.price.compare(b.price)`"),
+            }
+        }
+        Shape::TypeVariable { bound } => {
+            let mut diagnostic = diagnostic.note(format!(
+                "`{expected}` isn't one fixed type. It stands for whichever type the caller has, and each call can have a different one, so the only value sure to be a `{expected}` is one that already is: one that was passed in, or a copy of it."
+            ));
+            if found.starts_with('{') {
+                diagnostic = diagnostic.note(format!(
+                    "A record built here, even with a spread, has only the fields written in it. If the caller's type has more, those would be lost, so it isn't a `{expected}`."
+                ));
+            }
+            diagnostic = diagnostic.help(if verb == "return" {
+                format!(
+                    "return the value you were given, or a changed copy of it, which keeps its whole type: `mutable copy = original; copy.field = …; return copy;`, where `original` is your `{expected}` parameter"
+                )
+            } else {
+                format!("use a value that's already a `{expected}`, such as a parameter declared with that type")
+            });
+            match (bound, &expectation.change) {
+                (Some(bound), Some(change)) => diagnostic.help(format!(
+                    "or, if callers don't need their own type back, change {change} to `{bound}`"
+                )),
+                (None, Some(change)) => diagnostic.help(format!("or change {change}")),
+                _ => diagnostic,
             }
         }
         Shape::Other => diagnostic.help(default),
@@ -1131,6 +1159,72 @@ pub(crate) fn redefined_self_function(
     .secondary(span(inherited.0, inherited.1), format!("`{parent}`'s `{name}`"))
     .note("A type gets its parents' `self` functions, and can't replace them: `value.name()` means the same function whichever subtype the value is. Behaviour that differs per subtype is declared as a requirement on the parent.")
     .help(format!("give this function another name, or make `{name}` a requirement of `{parent}` (`{name}: (self: Self) => …`) that each subtype provides"))
+}
+
+/// E0325 on a type variable: it has what its bound has and nothing more,
+/// whatever the types it stands for may also have.
+pub(crate) fn variable_member(
+    file: FileId,
+    at: Range<usize>,
+    variable: &str,
+    name: &str,
+    bound: Option<&str>,
+    known: &[String],
+) -> Diagnostic {
+    let diagnostic = Diagnostic::error(
+        "E0325",
+        format!("`{variable}` has no field, property or function `{name}`"),
+    )
+    .primary(span(file, at), format!("not a member of `{variable}`"));
+    match bound {
+        Some(bound) => {
+            let listed = known
+                .iter()
+                .map(|member| format!("`{member}`"))
+                .collect::<Vec<_>>()
+                .join(", ");
+            let has = if known.is_empty() {
+                format!("`{bound}` has no members to use here.")
+            } else {
+                format!("What it has: {listed}.")
+            };
+            diagnostic
+                .note(format!(
+                    "`{variable}` stands for any type that extends `{bound}`, so only what `{bound}` has is sure to be there, even if the type you have in mind has more. {has}"
+                ))
+                .help(format!(
+                    "add `{name}` to `{bound}` so that every type extending it has one, or use one of the members above"
+                ))
+        }
+        None => diagnostic
+            .note(format!(
+                "`{variable}` stands for any type at all, so no field or function is sure to be there."
+            ))
+            .help(format!(
+                "limit it to a type that has `{name}`: `{variable} extends YourType`"
+            )),
+    }
+}
+
+/// E0323: two `self` functions taking one name on one type, where at
+/// least one of them is written `self: $E extends Entity`.
+pub(crate) fn generic_self_twice(
+    file: FileId,
+    at: Range<usize>,
+    name: &str,
+    type_name: &str,
+    first: (FileId, Range<usize>),
+) -> Diagnostic {
+    Diagnostic::error(
+        "E0323",
+        format!("`{type_name}` has two `self` functions named `{name}`"),
+    )
+    .primary(span(file, at), format!("a second `{name}` for `{type_name}`"))
+    .secondary(span(first.0, first.1), format!("the first `{name}`"))
+    .note(format!(
+        "A `self` function written `self: {type_name}` or `self: $E extends {type_name}` puts its name on `{type_name}` either way. With two of them, `value.{name}()` couldn't mean just one function."
+    ))
+    .help("give one of them another name")
 }
 
 /// E0324: a `self` function whose type doesn't match the requirement it

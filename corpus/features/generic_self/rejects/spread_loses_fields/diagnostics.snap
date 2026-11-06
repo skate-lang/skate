@@ -1,0 +1,16 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a spread of a `$E` has only the fields `Entity` is sure to have, so it isn't a `$E`"
+---
+error[E0304]: expected `$E`, found `{ id: integer }`
+  ╭▸ src/index.sk8:7:69
+  │
+7 │ constant renumbered = (self: $E extends Entity, id: integer): $E => ({ ...self, id: id });
+  │                                                               ┬─    ━━━━━━━━━━━━━━━━━━━━━ this is `{ id: integer }`
+  │                                                               │
+  │                                                               the return type is `$E`
+  │
+  ├ note: `$E` isn't one fixed type. It stands for whichever type the caller has, and each call can have a different one, so the only value sure to be a `$E` is one that already is: one that was passed in, or a copy of it.
+  ├ note: A record built here, even with a spread, has only the fields written in it. If the caller's type has more, those would be lost, so it isn't a `$E`.
+  ├ help: return the value you were given, or a changed copy of it, which keeps its whole type: `mutable copy = original; copy.field = …; return copy;`, where `original` is your `$E` parameter
+  ╰ help: or, if callers don't need their own type back, change the return type to `Entity`

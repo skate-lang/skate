@@ -1,0 +1,83 @@
+// feature: a `self` function for a type and its subtypes, `self: $E extends Entity`, which gives back the caller's own type
+// describes: "Functions"
+// expect: { chained: 'Ada/7', changedInPlace: '9/Ada', fromParent: '2/4', original: '0', ownWay: 'Ada/Rex', parent: '4', passed: '2/4', read: '4', sameEntity: '2', throughGeneric: 'Ada' }
+
+// The requirement makes `Entity` abstract in `label` alone, so each
+// subtype below answers it its own way.
+type Named = { label: (self: Self) => string };
+type Entity = { id: integer, at: integer };
+type Tagged extends Entity, Named = { tag: string };
+type User extends Tagged = { name: string };
+type Pet extends Tagged = { nick: string };
+
+constant label = (self: User): string => self.name;
+constant label = (self: Pet): string => self.nick;
+
+// `$E` is whichever type it's called on, so a `User` gets a `User` back
+// and the chain can go on reading `name`, which `Entity` doesn't have. A
+// copy keeps the whole value: a spread would keep only `Entity`'s fields.
+constant withAt = (self: $E extends Entity, at: integer): $E => {
+    mutable copy = self;
+    copy.at = at;
+    return copy;
+};
+
+// One written in terms of another: `$E` fits a `$E extends Entity`.
+constant movedTwice = (self: $E extends Entity, at: integer): $E => self.withAt(at).withAt(at);
+
+constant moveTo = (self: mutable $E extends Entity, at: integer): void => {
+    self.at = at;
+};
+
+export property doubled = (self: $E extends Entity): integer => self.id * 2;
+
+// Everything an `Entity` has is there: a function declared on it, a
+// property, and being passed where one is wanted.
+constant idOf = (self: Entity): integer => self.id;
+constant takesEntity = (entity: Entity): integer => entity.id;
+constant viaFunction = (self: $E extends Entity): integer => self.idOf();
+constant viaProperty = (self: $E extends Entity): integer => self.doubled;
+constant viaParameter = (self: $E extends Entity): integer => takesEntity(self);
+
+// A requirement is answered by the value's own type.
+constant labelled = (self: $T extends Tagged): string => self.label();
+
+// The same reach for an ordinary generic function.
+constant nameOf = (value: $N extends Named): string => value.label();
+
+export constant main = (): {
+    chained: string,
+    changedInPlace: string,
+    fromParent: string,
+    original: string,
+    ownWay: string,
+    parent: string,
+    passed: string,
+    read: string,
+    sameEntity: string,
+    throughGeneric: string,
+} => {
+    constant user = User({ id: 2, at: 0, tag: 't', name: 'Ada' });
+    constant pet = Pet({ id: 3, at: 0, tag: 't', nick: 'Rex' });
+    constant entity = Entity({ id: 2, at: 3 });
+    mutable held = user;
+    held.moveTo(9);
+    constant moved = user.withAt(5).movedTwice(7);
+    return {
+        // `name` is only there if the chain kept the `User`.
+        chained: `{moved.name}/{moved.at}`,
+        // A copy: the value it was called on is unchanged.
+        original: `{user.at}`,
+        changedInPlace: `{held.at}/{held.name}`,
+        // A type is one of its own subtypes, so the parent has it too.
+        parent: `{entity.withAt(4).at}`,
+        sameEntity: `{entity.viaFunction()}`,
+        fromParent: `{user.viaFunction()}/{user.viaProperty()}`,
+        read: `{user.doubled}`,
+        passed: `{user.viaParameter()}/{user.doubled}`,
+        // Two types, two answers: not the first subtype's, and not one
+        // fixed when the function was checked.
+        ownWay: `{user.labelled()}/{pet.labelled()}`,
+        throughGeneric: nameOf(user),
+    };
+};

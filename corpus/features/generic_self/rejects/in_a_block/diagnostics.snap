@@ -1,0 +1,13 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a generic `self` function belongs at the top level of a file, not in a block"
+---
+error[E0204]: `read` can't be a `self` function for a family of types inside a block
+  ╭▸ src/index.sk8:7:14
+  │
+7 │     constant read = (self: $I extends Inner): integer => self.a;
+  │              ━━━━ `self: $I extends Inner` is declared inside a block
+  │
+  ├ note: `self: $I extends Inner` would give `read` to a type and to every type that extends it. That form belongs at the top level of a file. Inside a block, `self` names one type declared in that same block.
+  ├ help: if only `Inner` needs it and `Inner` is declared in this block, write `self: Inner`; if `Inner` is declared at the top level of this file, move `read` up there
+  ╰ help: or keep it here as an ordinary function, called as `read(value)`: `constant read = (value: $I extends Inner, …) => …;`, with `value` in place of `self` in its body

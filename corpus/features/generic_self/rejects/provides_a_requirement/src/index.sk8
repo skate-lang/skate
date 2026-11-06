@@ -1,0 +1,9 @@
+// feature: a requirement is provided by each subtype, not once by a generic `self` function
+// describes: "Functions"
+// expect: error E0324
+
+type Named = { label: (self: Self) => string };
+
+constant label = (self: $N extends Named): string => 'same for all';
+
+export constant main = (): integer => 1;

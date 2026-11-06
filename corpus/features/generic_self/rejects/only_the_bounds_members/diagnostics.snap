@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a `$E` has what its bound has, and not what a subtype adds"
+---
+error[E0325]: `$E` has no field, property or function `name`
+  ╭▸ src/index.sk8:8:61
+  │
+8 │ constant nameOf = (self: $E extends Entity): string => self.name;
+  │                                                             ━━━━ not a member of `$E`
+  │
+  ├ note: `$E` stands for any type that extends `Entity`, so only what `Entity` has is sure to be there, even if the type you have in mind has more. What it has: `id`, `nameOf`.
+  ╰ help: add `name` to `Entity` so that every type extending it has one, or use one of the members above

@@ -1,0 +1,10 @@
+// feature: a `$E` has what its bound has, and not what a subtype adds
+// describes: "Functions"
+// expect: error E0325
+
+type Entity = { id: integer };
+type User extends Entity = { name: string };
+
+constant nameOf = (self: $E extends Entity): string => self.name;
+
+export constant main = (): integer => 1;

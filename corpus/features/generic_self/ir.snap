@@ -1,0 +1,67 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a `self` function for a type and its subtypes, `self: $E extends Entity`, which gives back the caller's own type"
+---
+fn index.User.label(self%0: User): string {
+    return self%0.name#3
+}
+
+fn index.Pet.label(self%0: Pet): string {
+    return self%0.nick#3
+}
+
+fn index.$E extends Entity.withAt(self%0: $E, at%1: integer): $E {
+    let mutable copy%2: $E = self%0
+    copy%2.at#1 = at%1
+    return copy%2
+}
+
+fn index.$E extends Entity.movedTwice(self%0: $E, at%1: integer): $E {
+    return call index.$E extends Entity.withAt(call index.$E extends Entity.withAt(self%0, at%1), at%1)
+}
+
+fn index.$E extends Entity.moveTo(mutable self%0: $E, at%1: integer): void {
+    self%0.at#1 = at%1
+}
+
+fn index.$E extends Entity.doubled(self%0: $E): integer {
+    return multiply(self%0.id#0, 2: integer)
+}
+
+fn index.Entity.idOf(self%0: Entity): integer {
+    return self%0.id#0
+}
+
+fn index.takesEntity(entity%0: Entity): integer {
+    return entity%0.id#0
+}
+
+fn index.$E extends Entity.viaFunction(self%0: $E): integer {
+    return call index.Entity.idOf(coerce(self%0 to Entity))
+}
+
+fn index.$E extends Entity.viaProperty(self%0: $E): integer {
+    return call index.$E extends Entity.doubled(self%0)
+}
+
+fn index.$E extends Entity.viaParameter(self%0: $E): integer {
+    return call index.takesEntity(coerce(self%0 to Entity))
+}
+
+fn index.$T extends Tagged.labelled(self%0: $T): string {
+    return call_required r0(self%0)
+}
+
+fn index.nameOf(value%0: $N): string {
+    return call_required r1(value%0)
+}
+
+fn index.main(): { chained: string, changedInPlace: string, fromParent: string, original: string, ownWay: string, parent: string, passed: string, read: string, sameEntity: string, throughGeneric: string } {
+    let user%0: User = User { 2: integer, 0: integer, "t", "Ada" }
+    let pet%1: Pet = Pet { 3: integer, 0: integer, "t", "Rex" }
+    let entity%2: Entity = Entity { 2: integer, 3: integer }
+    let mutable held%3: User = user%0
+    call_mutating index.$E extends Entity.moveTo(held%3, 9: integer) into held%3
+    let moved%4: User = call index.$E extends Entity.movedTwice(call index.$E extends Entity.withAt(user%0, 5: integer), 7: integer)
+    return record { add(add(moved%4.name#3, "/"), to_text(moved%4.at#1)), add(add(to_text(held%3.at#1), "/"), held%3.name#3), add(add(to_text(call index.$E extends Entity.viaFunction(user%0)), "/"), to_text(call index.$E extends Entity.viaProperty(user%0))), to_text(user%0.at#1), add(add(call index.$T extends Tagged.labelled(user%0), "/"), call index.$T extends Tagged.labelled(pet%1)), to_text(call index.$E extends Entity.withAt(entity%2, 4: integer).at#1), add(add(to_text(call index.$E extends Entity.viaParameter(user%0)), "/"), to_text(call index.$E extends Entity.doubled(user%0))), to_text(call index.$E extends Entity.doubled(user%0)), to_text(call index.$E extends Entity.viaFunction(entity%2)), call index.nameOf(user%0) }
+}
