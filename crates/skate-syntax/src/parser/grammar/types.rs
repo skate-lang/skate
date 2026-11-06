@@ -38,7 +38,7 @@ fn param_type_annotation(p: &mut Parser<'_>, is_self: bool) {
                 "a parameter other than `self`",
             )
             .note("A `self` function marked `mutable` changes the value it's called on: `items.push(x)` changes `items`. Other parameters are copies, so changing one would change nothing the caller can see.")
-            .note("To give the caller a changed value, return it: `constant withName = (user: User, name: string): User => { ...user, name };`.")
+            .note("To give the caller a changed value, return it: `constant withName = (user: User, name: string): User => ({ ...user, name: name });`.")
             .fix("remove `mutable`", range, "", false),
         );
     }

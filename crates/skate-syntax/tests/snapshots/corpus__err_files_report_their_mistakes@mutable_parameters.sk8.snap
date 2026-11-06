@@ -10,7 +10,7 @@ error[E0163]: only `self` can be `mutable`
   │                          ━━━━━━━ a parameter other than `self`
   │
   ├ note: A `self` function marked `mutable` changes the value it's called on: `items.push(x)` changes `items`. Other parameters are copies, so changing one would change nothing the caller can see.
-  ╰ note: To give the caller a changed value, return it: `constant withName = (user: User, name: string): User => { ...user, name };`.
+  ╰ note: To give the caller a changed value, return it: `constant withName = (user: User, name: string): User => ({ ...user, name: name });`.
 help: remove `mutable`
   ╭╴
 1 - constant rename = (user: mutable User, name: string): User => user;

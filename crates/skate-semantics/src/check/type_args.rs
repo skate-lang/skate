@@ -474,8 +474,13 @@ impl Checker<'_> {
                 }
                 if Some(decl) == self.sig.types.timestamp_decl {
                     let shown = self.sig.types.decl(decl).name.clone();
+                    let why = if boundary == Boundary::Form {
+                        "a form yet: a `datetime-local` field sends `2026-11-01T12:34`, with no seconds and no offset"
+                    } else {
+                        "an environment variable yet"
+                    };
                     return Some(at(format!(
-                        "a `{shown}`, which this boundary can't read yet: a `datetime-local` field sends `2026-11-01T12:34`, with no seconds and no offset, so read the field as a `string` and pass it to `{shown}.parse`"
+                        "a `{shown}`, which can't be read from {why}, so read the field as a `string` and pass it to `{shown}.parse`"
                     )));
                 }
                 let shown = self.sig.types.decl(decl).name.clone();

@@ -1739,6 +1739,11 @@ pub(crate) fn unconstrained_operator(
 }
 
 /// E0416: a type argument that doesn't satisfy its constraint.
+///
+/// The variable is often one the reader never wrote: `$Row` belongs to
+/// `db.all`, and all they did was pass a type. So the headline says what
+/// went wrong in terms of the function and their own type, and only a
+/// constraint someone has to read to fix it is spelled out.
 pub(crate) fn unsatisfied(
     file: FileId,
     at: Range<usize>,
@@ -1748,34 +1753,101 @@ pub(crate) fn unsatisfied(
     problem: &str,
     function: &str,
 ) -> Diagnostic {
-    Diagnostic::error("E0416", format!("`{actual}` can't be `{var}` in this call to `{function}`: it {problem}"))
-        .primary(span(file, at), format!("`{var}` is `{actual}` here"))
-        .note(format!("`{function}` declares `{var} extends {constraint}`, so it works on any type that has what the constraint lists, and only on those."))
-        // A handle has no fields to mirror, so the row-type advice would
-        // send the reader looking for some. Only the whole type being a
-        // handle gets this; a *field* holding one is a record that can be
-        // written without it, which the row-type advice does cover.
-        .help(if problem.starts_with("isn't plain data: a handle") {
-            format!("read the values you want written out of the `{actual}` and pass those: a handle holds nothing to write")
-        } else if problem.contains("can't read yet") {
-            // The type *can* be read at another boundary, so neither
-            // the row-type advice nor the two-step below fits: what is
-            // missing is a codec for this format, and the way round it
-            // is to read the field as what arrives and convert.
-            format!(
-                "declare the form's own type with the fields as they arrive -- `string` where the value needs converting -- and build the `{actual}` from it"
-            )
-        } else if problem.contains("an opaque type") {
-            // The row-type advice is wrong here twice over: the field
-            // can be written out (encoding is allowed), and the reader
-            // can't fix it by changing `actual` -- the two-step is the
-            // decided answer, so say it rather than hint at it.
-            format!("decode a type whose fields are what arrives on the wire, then build the `{actual}`: `constant raw = try Json.decode(Raw…, text);` and pass each field to the opaque type's own function. Writing one out needs no such step -- encoding is allowed")
-        } else if constraint == "Data" {
-            format!("use a type of plain data (no functions or handles in any field), such as a row type with just the fields `{actual}` stores")
+    if constraint == "Data" {
+        let detail = problem
+            .strip_prefix("isn't plain data: ")
+            .unwrap_or(problem);
+        let items = detail
+            .strip_prefix('`')
+            .and_then(|rest| rest.split_once("` is "))
+            .filter(|(path, _)| path.chars().all(|c| c == '[' || c == ']'));
+        let handle = format!("a handle, `{actual}`: ");
+        let detail = if let Some((_, what)) = items {
+            format!("Each item of `{actual}` is {what}")
+        } else if let Some(why) = detail.strip_prefix(handle.as_str()) {
+            format!("`{actual}` is a handle: {why}")
+        } else if detail.starts_with('`') && detail.contains("` is ") {
+            detail.to_string()
         } else {
-            format!("pass values of a type that fits `{constraint}`, or give `{actual}` what it lacks (hooks go in the type's own file)")
-        })
+            format!("`{actual}` is {detail}")
+        };
+        return Diagnostic::error(
+            "E0416",
+            format!("`{function}` only works with plain data, and `{actual}` isn't plain data"),
+        )
+        .primary(span(file, at), format!("`{actual}` is used here"))
+        .note(format!(
+            "Plain data is what can be written out as text and read back: numbers, strings, booleans, `null`, and arrays, unions and records of those. {detail}."
+        ))
+        .help(not_data_fix(actual, problem));
+    }
+    let lacks_hook = problem.starts_with("has no");
+    let limit = if constraint.starts_with('{') || lacks_hook {
+        format!("types that have what `{constraint}` lists")
+    } else {
+        format!("`{constraint}` and the types that extend it")
+    };
+    let problem = if lacks_hook {
+        problem.to_string()
+    } else {
+        format!("it isn't a `{constraint}`")
+    };
+    let problem = problem.strip_prefix("it ").unwrap_or(&problem);
+    Diagnostic::error(
+        "E0416",
+        format!("`{function}` can't be used with `{actual}`: it {problem}"),
+    )
+    .primary(span(file, at), format!("`{actual}` is used here"))
+    .note(format!(
+        "`{function}` is declared with `{var} extends {constraint}`. `{var}` stands for the type you call it with, and `extends` limits that to {limit}, so the function can rely on what they have."
+    ))
+    .help(if lacks_hook {
+        format!(
+            "pass a value of a type that has it; if `{actual}` is your own type, declare what's missing in its file, such as `export constant @add = (left: {actual}, right: {actual}): {actual} => …;` for `+`"
+        )
+    } else {
+        format!(
+            "pass a `{constraint}`, or a value of a type declared to extend it: `type Yours extends {constraint} = {{ … }};`"
+        )
+    })
+}
+
+/// How to get past E0416 on `Data`, for each thing that keeps a type from
+/// being plain data.
+fn not_data_fix(actual: &str, problem: &str) -> String {
+    // A handle has no fields to mirror, so the row-type advice would send
+    // the reader looking for some. Only the whole type being a handle gets
+    // this; a *field* holding one is a record that can be written without
+    // it, which the row-type advice does cover.
+    if problem.starts_with("isn't plain data: a handle") {
+        format!(
+            "read the values you want out of the `{actual}` and pass those: a handle holds nothing to write"
+        )
+    } else if problem.contains("can't be read from") {
+        // The type *can* be read elsewhere, so neither the row-type advice
+        // nor the two-step below fits: what is missing is a way to read
+        // this format, and the way round it is to read the field as what
+        // arrives and convert.
+        format!(
+            "declare another type with the fields as they arrive, `string` where a value needs converting, and build the `{actual}` from it"
+        )
+    } else if problem.contains("an opaque type") {
+        // The row-type advice is wrong here twice over: the field can be
+        // written out, and the reader can't fix it by changing `actual`.
+        // The two-step is the decided answer, so say it.
+        format!(
+            "read it into a type with plain fields first, such as `type Raw{actual} = {{ … }};` with `string` where a value needs converting, then pass each field to the opaque type's own function to build the `{actual}`. Writing {} out needs no such step",
+            a_value(actual)
+        )
+    } else if problem.contains("isn't declared `extends Data`") {
+        String::from(
+            "add `extends Data` where that type variable is declared, so the function can only be called with plain data",
+        )
+    } else {
+        format!(
+            "use a type with only plain data in its fields, such as one with just the fields of `{actual}` you want to store"
+        )
+    }
 }
 
 /// E0425: a constraint that mentions a type variable.

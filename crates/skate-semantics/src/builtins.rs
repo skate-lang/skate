@@ -89,7 +89,7 @@ pub fn foreign(name: &str) -> Option<Foreign> {
             None,
         ),
         "dict" | "Dict" | "HashMap" | "Dictionary" => (
-            "Skate's map type is `Map`: build one from a record, `Map({ apple: 1.20 })`, or from pairs, `Map([[1, 'one']])`.",
+            "Skate's map type is `Map`: build one from a record, `Map({ apple: 1.20 })`, or start from `Map()` with the type you want and add entries with `set`.",
             Some(("Map", false)),
         ),
         "set" | "HashSet" => (

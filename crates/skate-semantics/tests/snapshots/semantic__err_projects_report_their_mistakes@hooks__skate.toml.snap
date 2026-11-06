@@ -272,14 +272,14 @@ error[E0311]: `+` can't be used with `$T` and `$T`
    ├ note: `$T` can be any type its constraint allows, so `+` works on it only when the constraint names `@add`.
    ╰ help: constrain it where it's first written: `$T extends { @add }`
 
-error[E0416]: `Rate` can't be `$Number` in this call to `total`: it has no `@add`
+error[E0416]: `total` can't be used with `Rate`: it has no `@add`
    ╭▸ src/index.sk8:70:22
    │
 70 │     constant rates = total([rate], rate);
-   │                      ━━━━━━━━━━━━━━━━━━━ `$Number` is `Rate` here
+   │                      ━━━━━━━━━━━━━━━━━━━ `Rate` is used here
    │
-   ├ note: `total` declares `$Number extends { @add }`, so it works on any type that has what the constraint lists, and only on those.
-   ╰ help: pass values of a type that fits `{ @add }`, or give `Rate` what it lacks (hooks go in the type's own file)
+   ├ note: `total` is declared with `$Number extends { @add }`. `$Number` stands for the type you call it with, and `extends` limits that to types that have what `{ @add }` lists, so the function can rely on what they have.
+   ╰ help: pass a value of a type that has it; if `Rate` is your own type, declare what's missing in its file, such as `export constant @add = (left: Rate, right: Rate): Rate => …;` for `+`
 
 error[E0600]: `Rate` can't be shown in a template
    ╭▸ src/index.sk8:73:50

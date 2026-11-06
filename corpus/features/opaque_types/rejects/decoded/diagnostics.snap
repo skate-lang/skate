@@ -2,11 +2,11 @@
 source: crates/skate-conformance/tests/features.rs
 description: an opaque type can be encoded and not decoded
 ---
-error[E0416]: `Order` can't be `$Value` in this call to `Json.decode`: it isn't plain data: `Order.createdAt` is an opaque type, `Timestamp`: only the file that declares it can build one, so decoding would make a `Timestamp` that never went through its own functions
+error[E0416]: `Json.decode` only works with plain data, and `Order` isn't plain data
    ╭▸ src/index.sk8:20:22
    │
 20 │     constant order = Json.decode(Order, text);
-   │                      ━━━━━━━━━━━━━━━━━━━━━━━━ `$Value` is `Order` here
+   │                      ━━━━━━━━━━━━━━━━━━━━━━━━ `Order` is used here
    │
-   ├ note: `Json.decode` declares `$Value extends Data`, so it works on any type that has what the constraint lists, and only on those.
-   ╰ help: decode a type whose fields are what arrives on the wire, then build the `Order`: `constant raw = try Json.decode(Raw…, text);` and pass each field to the opaque type's own function. Writing one out needs no such step -- encoding is allowed
+   ├ note: Plain data is what can be written out as text and read back: numbers, strings, booleans, `null`, and arrays, unions and records of those. `Order.createdAt` is an opaque type, `Timestamp`: only the file that declares it can build one, so decoding would make a `Timestamp` that never went through its own functions.
+   ╰ help: read it into a type with plain fields first, such as `type RawOrder = { … };` with `string` where a value needs converting, then pass each field to the opaque type's own function to build the `Order`. Writing an `Order` out needs no such step

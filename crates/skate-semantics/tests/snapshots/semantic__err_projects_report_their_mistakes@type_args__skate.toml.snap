@@ -81,14 +81,14 @@ error[E0419]: this call to `decode` is missing the type for `$Row`
    ├ note: `decode` returns values of a type the call chooses, so the type is passed first: `decode(User, …)`.
    ╰ help: pass the type of value you want before the other arguments, such as `decode(User, …)`
 
-error[E0416]: `Handler` can't be `$Row` in this call to `decode`: it isn't plain data: `Handler.run` is a function, `() => void`
+error[E0416]: `decode` only works with plain data, and `Handler` isn't plain data
    ╭▸ src/index.sk8:35:24
    │
 35 │     constant notData = decode(Handler, '{}');
-   │                        ━━━━━━━━━━━━━━━━━━━━━ `$Row` is `Handler` here
+   │                        ━━━━━━━━━━━━━━━━━━━━━ `Handler` is used here
    │
-   ├ note: `decode` declares `$Row extends Data`, so it works on any type that has what the constraint lists, and only on those.
-   ╰ help: use a type of plain data (no functions or handles in any field), such as a row type with just the fields `Handler` stores
+   ├ note: Plain data is what can be written out as text and read back: numbers, strings, booleans, `null`, and arrays, unions and records of those. `Handler.run` is a function, `() => void`.
+   ╰ help: use a type with only plain data in its fields, such as one with just the fields of `Handler` you want to store
 
 error[E0421]: `decode` takes a type, so it can only be called directly
    ╭▸ src/index.sk8:36:24
@@ -135,47 +135,47 @@ error[E0417]: `decode` takes a type here, not a value
    ├ note: `$Row: type` is a type parameter: the call passes a type, such as `User`, `string[]` or `User | null`, and `decode` works with values of it.
    ╰ help: pass a type's name; a type bigger than `T[]` or `T | null` needs an alias first, `type UserPage = Page<User>;`
 
-error[E0416]: `Headers` can't be `$Row` in this call to `decode`: it isn't plain data: a handle, `Headers`: the runtime makes its values, so there are no fields to write
+error[E0416]: `decode` only works with plain data, and `Headers` isn't plain data
    ╭▸ src/index.sk8:55:23
    │
 55 │     constant handle = decode(Headers, '{}');
-   │                       ━━━━━━━━━━━━━━━━━━━━━ `$Row` is `Headers` here
+   │                       ━━━━━━━━━━━━━━━━━━━━━ `Headers` is used here
    │
-   ├ note: `decode` declares `$Row extends Data`, so it works on any type that has what the constraint lists, and only on those.
-   ╰ help: read the values you want written out of the `Headers` and pass those: a handle holds nothing to write
+   ├ note: Plain data is what can be written out as text and read back: numbers, strings, booleans, `null`, and arrays, unions and records of those. `Headers` is a handle: the runtime makes its values, so there are no fields to write.
+   ╰ help: read the values you want out of the `Headers` and pass those: a handle holds nothing to write
 
-error[E0416]: `Envelope` can't be `$Row` in this call to `decode`: it isn't plain data: `Envelope.headers` is a handle, `Headers`: the runtime makes its values, so there are no fields to write
+error[E0416]: `decode` only works with plain data, and `Envelope` isn't plain data
    ╭▸ src/index.sk8:56:25
    │
 56 │     constant inAField = decode(Envelope, '{}');
-   │                         ━━━━━━━━━━━━━━━━━━━━━━ `$Row` is `Envelope` here
+   │                         ━━━━━━━━━━━━━━━━━━━━━━ `Envelope` is used here
    │
-   ├ note: `decode` declares `$Row extends Data`, so it works on any type that has what the constraint lists, and only on those.
-   ╰ help: use a type of plain data (no functions or handles in any field), such as a row type with just the fields `Envelope` stores
+   ├ note: Plain data is what can be written out as text and read back: numbers, strings, booleans, `null`, and arrays, unions and records of those. `Envelope.headers` is a handle, `Headers`: the runtime makes its values, so there are no fields to write.
+   ╰ help: use a type with only plain data in its fields, such as one with just the fields of `Envelope` you want to store
 
-error[E0416]: `Headers[]` can't be `$Row` in this call to `decode`: it isn't plain data: `[]` is a handle, `Headers`: the runtime makes its values, so there are no fields to write
+error[E0416]: `decode` only works with plain data, and `Headers[]` isn't plain data
    ╭▸ src/index.sk8:57:26
    │
 57 │     constant inAnArray = decode(Headers[], '{}');
-   │                          ━━━━━━━━━━━━━━━━━━━━━━━ `$Row` is `Headers[]` here
+   │                          ━━━━━━━━━━━━━━━━━━━━━━━ `Headers[]` is used here
    │
-   ├ note: `decode` declares `$Row extends Data`, so it works on any type that has what the constraint lists, and only on those.
-   ╰ help: use a type of plain data (no functions or handles in any field), such as a row type with just the fields `Headers[]` stores
+   ├ note: Plain data is what can be written out as text and read back: numbers, strings, booleans, `null`, and arrays, unions and records of those. Each item of `Headers[]` is a handle, `Headers`: the runtime makes its values, so there are no fields to write.
+   ╰ help: use a type with only plain data in its fields, such as one with just the fields of `Headers[]` you want to store
 
-error[E0416]: `integer` can't be `$Any` in this call to `anything`: it doesn't fit `Nothing`
+error[E0416]: `anything` can't be used with `integer`: it isn't a `Nothing`
    ╭▸ src/index.sk8:71:43
    │
 71 │ export constant markers = (): string => `{anything(42)}{anything('text')}`;
-   │                                           ━━━━━━━━━━━━ `$Any` is `integer` here
+   │                                           ━━━━━━━━━━━━ `integer` is used here
    │
-   ├ note: `anything` declares `$Any extends Nothing`, so it works on any type that has what the constraint lists, and only on those.
-   ╰ help: pass values of a type that fits `Nothing`, or give `integer` what it lacks (hooks go in the type's own file)
+   ├ note: `anything` is declared with `$Any extends Nothing`. `$Any` stands for the type you call it with, and `extends` limits that to `Nothing` and the types that extend it, so the function can rely on what they have.
+   ╰ help: pass a `Nothing`, or a value of a type declared to extend it: `type Yours extends Nothing = { … };`
 
-error[E0416]: `string` can't be `$Any` in this call to `anything`: it doesn't fit `Nothing`
+error[E0416]: `anything` can't be used with `string`: it isn't a `Nothing`
    ╭▸ src/index.sk8:71:57
    │
 71 │ export constant markers = (): string => `{anything(42)}{anything('text')}`;
-   │                                                         ━━━━━━━━━━━━━━━━ `$Any` is `string` here
+   │                                                         ━━━━━━━━━━━━━━━━ `string` is used here
    │
-   ├ note: `anything` declares `$Any extends Nothing`, so it works on any type that has what the constraint lists, and only on those.
-   ╰ help: pass values of a type that fits `Nothing`, or give `string` what it lacks (hooks go in the type's own file)
+   ├ note: `anything` is declared with `$Any extends Nothing`. `$Any` stands for the type you call it with, and `extends` limits that to `Nothing` and the types that extend it, so the function can rely on what they have.
+   ╰ help: pass a `Nothing`, or a value of a type declared to extend it: `type Yours extends Nothing = { … };`

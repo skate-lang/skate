@@ -782,7 +782,7 @@ fn value_keyed_braces_habit(p: &mut Parser<'_>) {
             open.clone(),
             "keys that aren't names",
         )
-        .note("Write `Map([[1, 'one'], [2, 'two']])`; for text keys, `Map({ one: 1 })` converts a record.")
+        .note("Start from an empty map and add the entries: `mutable names: Map<integer, string> = Map(); names.set(1, 'one');`. For text keys, `Map({ one: 1 })` converts a record.")
     } else {
         let mut error = SyntaxError::new(
             "E0160",
