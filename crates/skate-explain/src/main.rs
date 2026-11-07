@@ -1,4 +1,5 @@
-//! The `skate explain` program: explains a diagnostic code.
+//! The `skate explain` program: explains a diagnostic code, or every
+//! setting `skate.toml` can have.
 
 use std::process::ExitCode;
 
@@ -7,11 +8,14 @@ use skate_cli::{CommonArgs, Format, Output, exit};
 use skate_diagnostics::catalogue::{self, CATALOGUE};
 
 /// Explain a diagnostic code in detail, with examples and fixes
+///
+/// `skate explain config` prints a `skate.toml` listing every setting
+/// with what it does and its default, commented out.
 #[derive(Parser)]
 #[command(name = "skate explain", bin_name = "skate explain", version)]
 struct Args {
     /// The diagnostic code, e.g. E0101 (case and the leading E are
-    /// optional)
+    /// optional), or `config` for every `skate.toml` setting
     #[arg(required_unless_present = "list")]
     code: Option<String>,
 
@@ -28,6 +32,18 @@ fn main() -> ExitCode {
     let output = Output::detect(&args.common);
     if args.list {
         list(&output);
+        return ExitCode::from(exit::SUCCESS);
+    }
+    // `config` is the one topic that isn't a code: no code is a word.
+    if args.code.as_deref() == Some("config") {
+        let example = skate_config::example();
+        match output.format {
+            Format::Json => println!(
+                "{{\"topic\":\"config\",\"explanation\":{}}}",
+                json_string(&example)
+            ),
+            Format::Human => print!("{example}"),
+        }
         return ExitCode::from(exit::SUCCESS);
     }
     let code = normalise(args.code.as_deref().unwrap_or(""));

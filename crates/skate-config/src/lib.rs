@@ -5,7 +5,7 @@
 //! that doesn't parse (E0700), a section or setting that doesn't exist
 //! (E0701, with the closest name), a value of the wrong type (E0702) and
 //! a value that can't be right (E0703). [`example`] is the annotated
-//! file listing every setting, as `skate config --example` prints it.
+//! file listing every setting, as `skate explain config` prints it.
 
 mod schema;
 
@@ -131,7 +131,7 @@ pub fn parse(text: &str, file: FileId) -> (Config, Vec<Diagnostic>) {
                 Diagnostic::error("E0700", format!("{FILE_NAME} isn't valid TOML"))
                     .primary(reader.span(at), error.message().trim().to_string())
                     .note("`skate.toml` is TOML: `[section]` headings, then `name = value` lines, with text in quotes.")
-                    .help("`skate config --example` prints a file with every setting"),
+                    .help("`skate explain config` prints a file with every setting"),
             );
         }
     }
@@ -423,7 +423,7 @@ impl Reader {
             }
             None => {
                 diagnostic =
-                    diagnostic.help("remove it; `skate config --example` lists every setting");
+                    diagnostic.help("remove it; `skate explain config` lists every setting");
             }
         }
         self.diagnostics.push(diagnostic);
@@ -447,7 +447,7 @@ impl Reader {
             diagnostic = diagnostic.note("Durations and sizes are text with a unit (`'30s'`, `'128MB'`), so the unit is always written.");
         }
         self.diagnostics
-            .push(diagnostic.help("`skate config --example` shows every setting with its default"));
+            .push(diagnostic.help("`skate explain config` shows every setting with its default"));
     }
 
     /// E0703: a value of the right type that can't be right.

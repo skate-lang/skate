@@ -211,6 +211,15 @@ fn explains_a_code() {
 }
 
 #[test]
+fn config_prints_every_setting() {
+    let output = explain(&["config"]);
+    assert!(output.status.success());
+    let text = String::from_utf8(output.stdout).unwrap();
+    assert_eq!(text, skate_config::example());
+    assert!(text.contains("[server]"), "{text}");
+}
+
+#[test]
 fn unknown_codes_suggest_close_ones() {
     let output = explain(&["E0109"]);
     assert_eq!(output.status.code(), Some(1));

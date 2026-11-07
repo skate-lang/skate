@@ -19,7 +19,7 @@ each command is a small separate program over them.
 | Crate | Responsibility |
 |---|---|
 | `skate-diagnostics` | Diagnostic type shared by every stage and tool |
-| `skate-config` | `skate.toml`: settings, defaults and checks (and the `skate config` program) |
+| `skate-config` | `skate.toml`: settings, defaults and checks (and the annotated example `skate explain config` prints) |
 | `skate-syntax` | Lexer, parser and lossless syntax tree |
 | `skate-semantics` | Name resolution and type checking |
 | `skate-format` | The formatter, used by `skate check` and the language server |
