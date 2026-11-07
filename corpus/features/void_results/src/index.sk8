@@ -1,6 +1,6 @@
 // feature: `ok()` returns success from a `Result<void, …>` function
 // describes: "Errors"
-// expect: { clean: 'yes', first: 'a name is needed', refused: 2, stopped: 'a name is needed' }
+// expect: { clean: 'yes', first: 'a name is needed', quiet: 'ok', quietFailed: 'a name is needed', refused: 2, stopped: 'a name is needed' }
 
 import @skate.errors [SimpleError];
 
@@ -22,7 +22,22 @@ constant checkAll = (names: string[]): Result<void, SimpleError> => {
     return ok();
 };
 
-export constant main = (): { refused: integer, first: string, stopped: string, clean: string } => {
+// Ending without a `return` is success too: a function whose success
+// carries no value doesn't have to write `return ok();` last.
+constant checkQuietly = (name: string): Result<void, SimpleError> => {
+    if (name.trim().length == 0) {
+        fail SimpleError({ description: 'a name is needed' });
+    }
+};
+
+export constant main = (): {
+    refused: integer,
+    first: string,
+    stopped: string,
+    clean: string,
+    quiet: string,
+    quietFailed: string,
+} => {
     mutable refused = 0;
     mutable first = '';
     for (constant name in ['Ada', '  ', 'Grace', '']) {
@@ -41,5 +56,20 @@ export constant main = (): { refused: integer, first: string, stopped: string, c
     if (checkAll(['Ada', 'Grace']) is SimpleError) {
         clean = 'no';
     }
-    return { refused: refused, first: first, stopped: stopped, clean: clean };
+    mutable quiet = 'ok';
+    if (checkQuietly('Ada') is SimpleError) {
+        quiet = 'failed';
+    }
+    mutable quietFailed = 'none';
+    if (checkQuietly(' ') is error: SimpleError) {
+        quietFailed = error.message();
+    }
+    return {
+        refused: refused,
+        first: first,
+        stopped: stopped,
+        clean: clean,
+        quiet: quiet,
+        quietFailed: quietFailed,
+    };
 };

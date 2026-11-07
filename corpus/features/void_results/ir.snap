@@ -32,7 +32,16 @@ fn index.checkAll(names%0: string[]): Result<void, SimpleError> {
     return ok(null)
 }
 
-fn index.main(): { clean: string, first: string, refused: integer, stopped: string } {
+fn index.checkQuietly(name%0: string): Result<void, SimpleError> {
+    if equal(call @skate.string.string.length(call @skate.string.string.trim(name%0)), 0: integer) {
+        {
+            return failure(SimpleError { "a name is needed" }) @s32
+            null
+        }
+    }
+}
+
+fn index.main(): { clean: string, first: string, quiet: string, quietFailed: string, refused: integer, stopped: string } {
     let mutable refused%0: integer = 0: integer
     let mutable first%1: string = ""
     let items%2: string[] = ["Ada", "  ", "Grace", ""]: string[]
@@ -73,5 +82,22 @@ fn index.main(): { clean: string, first: string, refused: integer, stopped: stri
     } {
         clean%10 = "no"
     }
-    return record { clean%10, first%1, refused%0, stopped%7 }
+    let mutable quiet%12: string = "ok"
+    if {
+        let tested%13: Result<void, SimpleError> = call index.checkQuietly("Ada")
+        test(tested%13 is SimpleError)
+    } {
+        quiet%12 = "failed"
+    }
+    let mutable quietFailed%14: string = "none"
+    if {
+        let tested%15: Result<void, SimpleError> = call index.checkQuietly(" ")
+        and(test(tested%15 is SimpleError), {
+            let error%16: SimpleError = downcast(tested%15 to SimpleError)
+            true
+        })
+    } {
+        quietFailed%14 = call @skate.errors.SimpleError.message(error%16)
+    }
+    return record { clean%10, first%1, quiet%12, quietFailed%14, refused%0, stopped%7 }
 }

@@ -265,7 +265,7 @@ constant response = route.handle(context).catch((error) => ok(errorResponse(erro
 ```
 
 - **Errors are values** of type `Result<T, E>`; there are no exceptions (**provisional**). Error types extend the built-in abstract `Error` (which requires `message`). `@skate.errors` provides `SimpleError` for one-off errors, and the errors the language's own operations produce, such as `OutOfRange`. Functions return unions of concrete error types.
-- `ok(value)` and `failure(error)` build `Result`s. Returning a bare value from a function that returns a `Result` is an error. **`fail e`** is short for `return failure(e)`. **`panic`** is a standard function returning `never`. `Result<T, never>` is just `T`.
+- `ok(value)` and `failure(error)` build `Result`s. Returning a bare value from a function that returns a `Result` is an error. **A `Result<void, E>` function may end without a `return`**, and that is success: `return ok();` is needed only to finish early. **`fail e`** is short for `return failure(e)`. **`panic`** is a standard function returning `never`. `Result<T, never>` is just `T`.
 - **`try expr`** passes a failure on to the caller (its errors must fit the caller's error union). It applies only to the expression it prefixes: `(try loadUser(id)).email` (**provisional**).
 - **`??`** (chainable): when the left side is `null` or a failed `Result`, the right side is used. It can be a value, a `never` expression, or `return`/`fail`/`panic`/`continue`/`break`. On a `Result`, only control flow is allowed; recover with `.catch`.
 - **`.catch((error) => …)`** returns `ok(…)` to recover or `failure(…)` to fail differently.

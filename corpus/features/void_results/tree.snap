@@ -7,7 +7,7 @@ SOURCE_FILE
   WHITESPACE "\n"
   COMMENT "// describes: \"Errors\""
   WHITESPACE "\n"
-  COMMENT "// expect: { clean: 'yes', first: 'a name is needed', refused: 2, stopped: 'a name is needed' }"
+  COMMENT "// expect: { clean: 'yes', first: 'a name is needed', quiet: 'ok', quietFailed: 'a name is needed', refused: 2, stopped: 'a name is needed' }"
   WHITESPACE "\n\n"
   IMPORT_DECL
     IMPORT_KW "import"
@@ -252,6 +252,115 @@ SOURCE_FILE
     SEMICOLON ";"
   WHITESPACE "\n\n"
   BINDING_DECL
+    COMMENT "// Ending without a `return` is success too: a function whose success"
+    WHITESPACE "\n"
+    COMMENT "// carries no value doesn't have to write `return ok();` last."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "checkQuietly"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "name"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "string"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "Result"
+          GENERIC_ARG_LIST
+            LT "<"
+            PATH_TYPE
+              NAME_REF
+                IDENT "void"
+            COMMA ","
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "SimpleError"
+            GT ">"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        IF_STMT
+          IF_KW "if"
+          WHITESPACE " "
+          CONDITION
+            L_PAREN "("
+            BIN_EXPR
+              FIELD_EXPR
+                CALL_EXPR
+                  FIELD_EXPR
+                    NAME_REF
+                      IDENT "name"
+                    DOT "."
+                    NAME_REF
+                      IDENT "trim"
+                  ARG_LIST
+                    L_PAREN "("
+                    R_PAREN ")"
+                DOT "."
+                NAME_REF
+                  IDENT "length"
+              WHITESPACE " "
+              EQ2 "=="
+              WHITESPACE " "
+              LITERAL
+                INT_NUMBER "0"
+            R_PAREN ")"
+          WHITESPACE " "
+          BLOCK_EXPR
+            L_CURLY "{"
+            WHITESPACE "\n        "
+            EXPR_STMT
+              FAIL_EXPR
+                FAIL_KW "fail"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "SimpleError"
+                  ARG_LIST
+                    L_PAREN "("
+                    OBJECT_EXPR
+                      L_CURLY "{"
+                      WHITESPACE " "
+                      OBJECT_FIELD
+                        NAME_REF
+                          IDENT "description"
+                        COLON ":"
+                        WHITESPACE " "
+                        LITERAL
+                          STRING "'a name is needed'"
+                      WHITESPACE " "
+                      R_CURLY "}"
+                    R_PAREN ")"
+              SEMICOLON ";"
+            WHITESPACE "\n    "
+            R_CURLY "}"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
     EXPORT_KW "export"
     WHITESPACE " "
     CONSTANT_KW "constant"
@@ -271,7 +380,7 @@ SOURCE_FILE
         WHITESPACE " "
         RECORD_TYPE
           L_CURLY "{"
-          WHITESPACE " "
+          WHITESPACE "\n    "
           RECORD_TYPE_FIELD
             NAME
               IDENT "refused"
@@ -282,7 +391,7 @@ SOURCE_FILE
                 NAME_REF
                   IDENT "integer"
           COMMA ","
-          WHITESPACE " "
+          WHITESPACE "\n    "
           RECORD_TYPE_FIELD
             NAME
               IDENT "first"
@@ -293,7 +402,7 @@ SOURCE_FILE
                 NAME_REF
                   IDENT "string"
           COMMA ","
-          WHITESPACE " "
+          WHITESPACE "\n    "
           RECORD_TYPE_FIELD
             NAME
               IDENT "stopped"
@@ -304,7 +413,7 @@ SOURCE_FILE
                 NAME_REF
                   IDENT "string"
           COMMA ","
-          WHITESPACE " "
+          WHITESPACE "\n    "
           RECORD_TYPE_FIELD
             NAME
               IDENT "clean"
@@ -314,7 +423,30 @@ SOURCE_FILE
               PATH_TYPE
                 NAME_REF
                   IDENT "string"
-          WHITESPACE " "
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "quiet"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "quietFailed"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n"
           R_CURLY "}"
       WHITESPACE " "
       FAT_ARROW "=>"
@@ -599,13 +731,126 @@ SOURCE_FILE
             WHITESPACE "\n    "
             R_CURLY "}"
         WHITESPACE "\n    "
+        BINDING_DECL
+          MUTABLE_KW "mutable"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "quiet"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          LITERAL
+            STRING "'ok'"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        IF_STMT
+          IF_KW "if"
+          WHITESPACE " "
+          CONDITION
+            L_PAREN "("
+            IS_EXPR
+              CALL_EXPR
+                NAME_REF
+                  IDENT "checkQuietly"
+                ARG_LIST
+                  L_PAREN "("
+                  LITERAL
+                    STRING "'Ada'"
+                  R_PAREN ")"
+              WHITESPACE " "
+              IS_KW "is"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "SimpleError"
+            R_PAREN ")"
+          WHITESPACE " "
+          BLOCK_EXPR
+            L_CURLY "{"
+            WHITESPACE "\n        "
+            ASSIGN_STMT
+              NAME_REF
+                IDENT "quiet"
+              WHITESPACE " "
+              EQ "="
+              WHITESPACE " "
+              LITERAL
+                STRING "'failed'"
+              SEMICOLON ";"
+            WHITESPACE "\n    "
+            R_CURLY "}"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          MUTABLE_KW "mutable"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "quietFailed"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          LITERAL
+            STRING "'none'"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        IF_STMT
+          IF_KW "if"
+          WHITESPACE " "
+          CONDITION
+            L_PAREN "("
+            IS_EXPR
+              CALL_EXPR
+                NAME_REF
+                  IDENT "checkQuietly"
+                ARG_LIST
+                  L_PAREN "("
+                  LITERAL
+                    STRING "' '"
+                  R_PAREN ")"
+              WHITESPACE " "
+              IS_KW "is"
+              WHITESPACE " "
+              BINDING_PAT
+                NAME
+                  IDENT "error"
+                COLON ":"
+                WHITESPACE " "
+                PATH_TYPE
+                  NAME_REF
+                    IDENT "SimpleError"
+            R_PAREN ")"
+          WHITESPACE " "
+          BLOCK_EXPR
+            L_CURLY "{"
+            WHITESPACE "\n        "
+            ASSIGN_STMT
+              NAME_REF
+                IDENT "quietFailed"
+              WHITESPACE " "
+              EQ "="
+              WHITESPACE " "
+              CALL_EXPR
+                FIELD_EXPR
+                  NAME_REF
+                    IDENT "error"
+                  DOT "."
+                  NAME_REF
+                    IDENT "message"
+                ARG_LIST
+                  L_PAREN "("
+                  R_PAREN ")"
+              SEMICOLON ";"
+            WHITESPACE "\n    "
+            R_CURLY "}"
+        WHITESPACE "\n    "
         EXPR_STMT
           RETURN_EXPR
             RETURN_KW "return"
             WHITESPACE " "
             OBJECT_EXPR
               L_CURLY "{"
-              WHITESPACE " "
+              WHITESPACE "\n        "
               OBJECT_FIELD
                 NAME_REF
                   IDENT "refused"
@@ -614,7 +859,7 @@ SOURCE_FILE
                 NAME_REF
                   IDENT "refused"
               COMMA ","
-              WHITESPACE " "
+              WHITESPACE "\n        "
               OBJECT_FIELD
                 NAME_REF
                   IDENT "first"
@@ -623,7 +868,7 @@ SOURCE_FILE
                 NAME_REF
                   IDENT "first"
               COMMA ","
-              WHITESPACE " "
+              WHITESPACE "\n        "
               OBJECT_FIELD
                 NAME_REF
                   IDENT "stopped"
@@ -632,7 +877,7 @@ SOURCE_FILE
                 NAME_REF
                   IDENT "stopped"
               COMMA ","
-              WHITESPACE " "
+              WHITESPACE "\n        "
               OBJECT_FIELD
                 NAME_REF
                   IDENT "clean"
@@ -640,7 +885,26 @@ SOURCE_FILE
                 WHITESPACE " "
                 NAME_REF
                   IDENT "clean"
-              WHITESPACE " "
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "quiet"
+                COLON ":"
+                WHITESPACE " "
+                NAME_REF
+                  IDENT "quiet"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "quietFailed"
+                COLON ":"
+                WHITESPACE " "
+                NAME_REF
+                  IDENT "quietFailed"
+              COMMA ","
+              WHITESPACE "\n    "
               R_CURLY "}"
           SEMICOLON ";"
         WHITESPACE "\n"
