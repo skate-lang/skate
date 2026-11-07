@@ -309,6 +309,33 @@ impl<'a> Lexer<'a> {
         } else {
             ("a hook name", "`@add`")
         };
+        // A space before the name: report it once, and read the rest as
+        // the name it was meant to be, so nothing after it fails too.
+        let spaces = self.rest().chars().take_while(|&c| c == ' ').count();
+        if spaces > 0
+            && self.rest()[spaces..]
+                .chars()
+                .next()
+                .is_some_and(is_ident_start)
+        {
+            let sigil_end = self.pos;
+            self.pos += spaces;
+            self.eat_while(is_ident_continue);
+            self.error(
+                SyntaxError::new(
+                    "E0015",
+                    format!("`{sigil}` must be followed directly by {what}"),
+                    start..self.pos,
+                    "remove the space",
+                )
+                .note(format!(
+                    "For example {example}, with no space after `{sigil}`."
+                ))
+                .fix("remove the space", sigil_end..sigil_end + spaces, "", true),
+            );
+            self.push(if sigil == '$' { TYPE_VAR } else { HOOK_NAME }, start);
+            return;
+        }
         self.error(
             SyntaxError::new(
                 "E0015",
@@ -790,6 +817,11 @@ impl<'a> Lexer<'a> {
                     at..at + first.len_utf8(),
                     format!("invalid digit in `{text}`"),
                 )
+                .note(match radix {
+                    16 => "A number starting with `0x` is hexadecimal, so it uses the digits `0` to `9` and the letters `a` to `f`.",
+                    8 => "A number starting with `0o` is octal, so it uses only the digits `0` to `7`.",
+                    _ => "A number starting with `0b` is binary, so it uses only the digits `0` and `1`.",
+                })
             } else {
                 SyntaxError::new(
                     "E0009",
@@ -808,12 +840,17 @@ impl<'a> Lexer<'a> {
         }
 
         if base.is_some() && digits.chars().all(|c| c == '_') {
-            self.error(SyntaxError::new(
-                "E0007",
-                format!("`{text}` has no digits after its prefix"),
-                start..end,
-                "expected digits",
-            ));
+            self.error(
+                SyntaxError::new(
+                    "E0007",
+                    format!("`{text}` has no digits after its prefix"),
+                    start..end,
+                    "expected digits",
+                )
+                .note(
+                    "Write the digits straight after the prefix, as in `0xff`, `0o17` or `0b101`.",
+                ),
+            );
             return;
         }
 
@@ -1004,7 +1041,7 @@ impl<'a> Lexer<'a> {
         self.error(
             SyntaxError::new(
                 "E0022",
-                "malformed placeholder",
+                "this placeholder isn't written correctly",
                 start..end,
                 "expected `{$name}`",
             )

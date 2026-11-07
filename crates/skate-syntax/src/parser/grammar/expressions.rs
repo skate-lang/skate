@@ -906,6 +906,8 @@ pub(super) fn block_expr(p: &mut Parser<'_>) -> CompletedMarker {
     let m = p.start();
     let open = p.current_range();
     p.bump(L_CURLY);
+    // A mistake before this block says nothing about its first statement.
+    p.previous_statement_failed = false;
     let saved = (p.bindings_allowed, p.ternary_depth);
     p.bindings_allowed = false;
     p.ternary_depth = 0;

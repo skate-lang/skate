@@ -260,7 +260,7 @@ pub fn analyze(program: &Program) -> Analysis {
     };
     returns::check(&mut analysis);
     check_entrypoint(program, &mut analysis);
-    report_unlowered(program, &mut analysis);
+    report_unlowered(program, &parsed, &mut analysis);
     analysis.diagnostics.sort_by_key(at);
     analysis.lints.sort_by_key(at);
     analysis
@@ -278,7 +278,11 @@ pub fn analyze(program: &Program) -> Analysis {
 /// uncompilable function in another -- and `skate check <file>` would
 /// then print "no problems found" over it, having been asked about that
 /// file alone.
-fn report_unlowered(program: &Program, analysis: &mut Analysis) {
+fn report_unlowered(
+    program: &Program,
+    parsed: &[(FileId, skate_syntax::Parse)],
+    analysis: &mut Analysis,
+) {
     // Where the errors point, secondary labels included: a cycle, for
     // one, is reported once for the whole group, with a label on each
     // member. A function poisoned around one of these was poisoned by
@@ -303,6 +307,13 @@ fn report_unlowered(program: &Program, analysis: &mut Analysis) {
         .functions
         .iter()
         .filter(|f| f.poisoned && !program.info(f.file).is_std)
+        // A syntax error leaves gaps in the tree, and it's the report:
+        // this isn't a gap in the compiler.
+        .filter(|f| {
+            !parsed
+                .iter()
+                .any(|(file, parse)| *file == f.file && !parse.errors().is_empty())
+        })
         .filter_map(|f| match f.def {
             Some(def) => {
                 let def = analysis.def(def);
@@ -437,7 +448,7 @@ mod tests {
             .expect("the entrypoint's one function");
         assert_eq!(poisoned.name, "one");
         poisoned.poisoned = true;
-        report_unlowered(&program, &mut analysis);
+        report_unlowered(&program, &collect::parse_all(&program), &mut analysis);
         let backstop: Vec<FileId> = analysis
             .diagnostics
             .iter()
@@ -445,5 +456,49 @@ mod tests {
             .filter_map(|d| d.primary_span().map(|span| span.file))
             .collect();
         assert_eq!(backstop, [index], "the poisoned function is reported");
+    }
+
+    /// A syntax error leaves a gap in the function's tree. Saying that gap
+    /// is a bug in the compiler would be false, and the syntax error is
+    /// already the report.
+    #[test]
+    fn a_syntax_error_isnt_called_a_compiler_bug() {
+        let mut program = Program::new();
+        let index = program.add_file(
+            "index",
+            "src/index.sk8",
+            "constant g = (): void => {\n    {\n        constant temp = 1;\n    }\n};\n".into(),
+        );
+        program.entrypoint = Some(index);
+        let analysis = analyze(&program);
+        assert!(
+            analysis.module.functions.iter().any(|f| f.poisoned),
+            "the stray block has to poison `g`, or this proves nothing"
+        );
+        assert!(
+            analysis.diagnostics.iter().all(|d| d.code != "E0800"),
+            "no E0800 on a file with a syntax error"
+        );
+    }
+
+    /// E0015 reports the space in `$ Item`; the checker must then see the
+    /// same `$Item` as everywhere else, or one mistake gives two errors.
+    #[test]
+    fn a_space_after_a_sigil_is_only_reported_once() {
+        let mut program = Program::new();
+        let index = program.add_file(
+            "index",
+            "src/index.sk8",
+            "constant first = (items: $ Item[]): $Item | null => null;\n".into(),
+        );
+        program.entrypoint = Some(index);
+        let analysis = analyze(&program);
+        let errors: Vec<&str> = analysis
+            .diagnostics
+            .iter()
+            .filter(|d| d.level == Level::Error)
+            .map(|d| d.code.as_str())
+            .collect();
+        assert!(errors.is_empty(), "the checker added {errors:?}");
     }
 }

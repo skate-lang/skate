@@ -225,7 +225,7 @@ pub(crate) fn unused_results(program: &Program, analysis: &Analysis) -> Vec<Diag
             found.push(
                 Diagnostic::warning("L0003", format!("the `{shown}` from `{name}` is thrown away"))
                     .primary(span(file, range), "its value isn't used")
-                    .note(format!("`{name}` has no other effect: it doesn't change anything it's given or use a handle, so a call that drops its value does nothing."))
+                    .note(format!("`{name}` has no other effect: it doesn't change anything it's given or do any I/O, so a call that drops its value does nothing."))
                     .help("use the value, such as `constant result = …;`, or remove the call"),
             );
         }

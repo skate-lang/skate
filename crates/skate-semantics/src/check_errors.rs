@@ -1079,9 +1079,9 @@ pub(crate) fn cannot_infer(
         "E0405",
         format!("can't tell what `{var}` is in this call to `{function}`"),
     )
-    .primary(span(file, at), format!("`{var}` isn't determined"))
+    .primary(span(file, at), format!("nothing here shows what `{var}` is"))
     .note("A type variable is worked out from the arguments; here none of them says what it is.")
-    .help("pass an argument that fixes it, or annotate where the result goes")
+    .help("write the type out in an argument, such as `(value: string) => …` for a function; or, if it's only in the result, annotate where the result goes")
 }
 
 /// E0406: named arguments in a call through a function value.
@@ -2665,13 +2665,13 @@ pub(crate) fn applied_type(file: FileId, at: Range<usize>, name: &str, opaque: b
     if opaque {
         return Diagnostic::error("E0428", "an opaque type is declared, not written in place")
             .primary(span(file, at), "`opaque(…)` can't be used here")
-            .note("`opaque(B)` makes a type of its own, and a type of its own needs a name to be known by -- two values are the same opaque type because they came from the same declaration, not because they were written the same way. Written in place there would be nothing to compare.")
+            .note("`opaque(B)` makes a new type, and a new type needs a name: two values are the same opaque type only if they came from the same declaration.")
             .help("declare it, then use the name: `type Timestamp = opaque(s64);` and then `Timestamp` wherever the type goes (`Timestamp | null`, `Timestamp[]`, a parameter's type)");
     }
-    Diagnostic::error("E0428", format!("`{name}` can't be applied to types"))
-        .primary(span(file, at), format!("`{name}(…)` isn't a type"))
-        .note("A name applied to types in parentheses is a type operation, and the language has one: `opaque`, from `@skate.typing`. Anything else in this position is a type's name, written on its own or with `<…>` if it takes type arguments.")
-        .help(format!("write `{name}` on its own, or `{name}<…>` if it takes type arguments; for an opaque type, `import @skate.typing [opaque];` and write `opaque(…)`"))
+    Diagnostic::error("E0428", format!("`{name}(…)` isn't a type"))
+        .primary(span(file, at), "a type goes here")
+        .note(format!("In a value, parentheses build one: `{name}({{ … }})`. Where a type goes, a type is written by its name alone, with `<…>` if it takes type arguments. The one exception is `opaque(…)`, which declares a new type."))
+        .help(format!("write `{name}` on its own, or `{name}<…>` if it takes type arguments"))
 }
 
 /// E0426: `opaque(…)` applied to anything but one type.
@@ -2839,7 +2839,7 @@ pub(crate) fn entrypoint_shape(
 /// promises.
 pub(crate) fn missing_return(file: FileId, at: Range<usize>, ret: &str) -> Diagnostic {
     Diagnostic::error("E0351", "this function can end without returning a value")
-        .primary(span(file, at), format!("it promises a `{ret}`"))
+        .primary(span(file, at), format!("it promises {} `{ret}`", article(ret)))
         .note("Every path through a function that returns something has to return it. A path that just ends would have to give back `null`, which isn't a value of the type.")
         .help("return a value on the path that doesn't, or give the function a type that says it may be absent")
 }

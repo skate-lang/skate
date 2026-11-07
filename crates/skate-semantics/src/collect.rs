@@ -90,8 +90,14 @@ pub(crate) fn name_text(node: &SyntaxNode) -> String {
     node.children_with_tokens()
         .filter_map(|element| element.into_token())
         .find(|token| !token.kind().is_trivia())
-        .map(|token| token.text().to_string())
+        .map(|token| sigil_name(token.text()))
         .unwrap_or_default()
+}
+
+/// A `$Item` or `@add` token's name. The lexer reads `$ Item` as one token
+/// after reporting the space (E0015), and it's the same name without it.
+pub(crate) fn sigil_name(text: &str) -> String {
+    text.replace(' ', "")
 }
 
 pub(crate) fn name_range(node: &SyntaxNode) -> Range<usize> {

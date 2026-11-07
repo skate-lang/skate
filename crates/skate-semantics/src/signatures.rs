@@ -200,7 +200,7 @@ impl Signatures {
             {
                 let text = param
                     .as_token()
-                    .map(|t| t.text().to_string())
+                    .map(|t| crate::collect::sigil_name(t.text()))
                     .unwrap_or_default();
                 let id = self.types.add_param(&text);
                 vars.names.insert(text, id);
@@ -444,11 +444,16 @@ impl Signatures {
             // type that checks and means nothing.
             APPLIED_TYPE => {
                 let opaque = self.is_opaque(analysis, file, node);
-                let shown = node
-                    .children()
-                    .find(|c| c.kind() == NAME_REF)
-                    .map(|n| name_text(&n))
-                    .unwrap_or_default();
+                let name = node.children().find(|c| c.kind() == NAME_REF);
+                // An unknown name has already been reported, with an
+                // import to add if that's what is missing.
+                if name
+                    .as_ref()
+                    .is_some_and(|n| analysis.resolution(file, name_range(n).start).is_none())
+                {
+                    return self.types.error;
+                }
+                let shown = name.map(|n| name_text(&n)).unwrap_or_default();
                 analysis.diagnostics.push(crate::check_errors::applied_type(
                     file,
                     trimmed_range(node),
@@ -522,7 +527,7 @@ impl Signatures {
                 let text = node
                     .children_with_tokens()
                     .find(|e| e.kind() == TYPE_VAR)
-                    .and_then(|e| e.as_token().map(|t| t.text().to_string()))
+                    .and_then(|e| e.as_token().map(|t| crate::collect::sigil_name(t.text())))
                     .unwrap_or_default();
                 if let Some(&id) = vars.names.get(&text) {
                     return self.types.intern(TypeKind::Param(id));

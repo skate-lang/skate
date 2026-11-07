@@ -1,0 +1,223 @@
+---
+source: crates/skate-syntax/tests/corpus.rs
+expression: "format!(\"{diagnostics}\\n----- tree -----\\n{}\", parse.debug_tree())"
+input_file: corpus/err/stray_else_and_block.sk8
+---
+error[E0159]: a package import names a namespace and a package
+  ╭▸ stray_else_and_block.sk8:1:8
+  │
+1 │ import @skate [Request];
+  │        ━━━━━━ only a namespace
+  │
+  ╰ note: Write the package after the namespace, as in `import @skate.http [Request];`.
+
+error[E0159]: only the first part of an import path starts with `@`
+  ╭▸ stray_else_and_block.sk8:2:12
+  │
+2 │ import lib.@users [User];
+  │            ━━━━━━ `@` in the middle of a path
+  │
+  ╰ note: `@` marks the namespace a package belongs to, at the start: `@acme.billing.stripe`.
+
+error[E0127]: a block statement doesn't end with `;`
+  ╭▸ stray_else_and_block.sk8:7:6
+  │
+7 │     };
+  │      ━ remove this `;`
+  │
+  ╰ note: `if`, `for`, `while` and `match` statements end with their `}`. (A declaration whose value ends in `}` still needs its `;`.)
+help: remove the `;` (`skate fix` can apply this)
+  ╭╴
+7 -     };
+7 +     }
+  ╰╴
+
+error[E0146]: `else` without an `if` before it
+  ╭▸ stray_else_and_block.sk8:8:5
+  │
+8 │     else {
+  │     ━━━━ no `if` to belong to
+  │
+  ╰ note: `else` follows the closing `}` of an `if` block: `if (a) { … } else { … }`. Check for a stray `;` or `}` before it.
+
+error[E0157]: a block can't stand on its own
+   ╭▸ stray_else_and_block.sk8:14:5
+   │
+14 │     {
+   │     ━ block without `if`, `for`, `while` or `=>`
+   │
+   ╰ note: Blocks only follow a keyword or `=>`. Names can't be shadowed, so a block wouldn't limit anything; if the code needs its own scope, move it into a function.
+
+
+----- tree -----
+SOURCE_FILE@0..261
+  IMPORT_DECL@0..24
+    IMPORT_KW@0..6 "import"
+    WHITESPACE@6..7 " "
+    IMPORT_PATH@7..13
+      NAME@7..13
+        HOOK_NAME@7..13 "@skate"
+    WHITESPACE@13..14 " "
+    IMPORT_LIST@14..23
+      L_BRACK@14..15 "["
+      IMPORT_ITEM@15..22
+        NAME_REF@15..22
+          IDENT@15..22 "Request"
+      R_BRACK@22..23 "]"
+    SEMICOLON@23..24 ";"
+  WHITESPACE@24..25 "\n"
+  IMPORT_DECL@25..50
+    IMPORT_KW@25..31 "import"
+    WHITESPACE@31..32 " "
+    IMPORT_PATH@32..42
+      NAME@32..35
+        IDENT@32..35 "lib"
+      DOT@35..36 "."
+      NAME@36..42
+        HOOK_NAME@36..42 "@users"
+    WHITESPACE@42..43 " "
+    IMPORT_LIST@43..49
+      L_BRACK@43..44 "["
+      IMPORT_ITEM@44..48
+        NAME_REF@44..48
+          IDENT@44..48 "User"
+      R_BRACK@48..49 "]"
+    SEMICOLON@49..50 ";"
+  WHITESPACE@50..52 "\n\n"
+  BINDING_DECL@52..166
+    CONSTANT_KW@52..60 "constant"
+    WHITESPACE@60..61 " "
+    IDENT_PAT@61..62
+      NAME@61..62
+        IDENT@61..62 "f"
+    WHITESPACE@62..63 " "
+    EQ@63..64 "="
+    WHITESPACE@64..65 " "
+    LAMBDA_EXPR@65..165
+      PARAM_LIST@65..81
+        L_PAREN@65..66 "("
+        PARAM@66..80
+          IDENT_PAT@66..71
+            NAME@66..71
+              IDENT@66..71 "ready"
+          TYPE_ANNOTATION@71..80
+            COLON@71..72 ":"
+            WHITESPACE@72..73 " "
+            PATH_TYPE@73..80
+              NAME_REF@73..80
+                IDENT@73..80 "boolean"
+        R_PAREN@80..81 ")"
+      RET_TYPE@81..87
+        COLON@81..82 ":"
+        WHITESPACE@82..83 " "
+        PATH_TYPE@83..87
+          NAME_REF@83..87
+            IDENT@83..87 "void"
+      WHITESPACE@87..88 " "
+      FAT_ARROW@88..90 "=>"
+      WHITESPACE@90..91 " "
+      BLOCK_EXPR@91..165
+        L_CURLY@91..92 "{"
+        WHITESPACE@92..97 "\n    "
+        IF_STMT@97..129
+          IF_KW@97..99 "if"
+          WHITESPACE@99..100 " "
+          CONDITION@100..107
+            L_PAREN@100..101 "("
+            NAME_REF@101..106
+              IDENT@101..106 "ready"
+            R_PAREN@106..107 ")"
+          WHITESPACE@107..108 " "
+          BLOCK_EXPR@108..129
+            L_CURLY@108..109 "{"
+            WHITESPACE@109..118 "\n        "
+            EXPR_STMT@118..123
+              CALL_EXPR@118..122
+                NAME_REF@118..120
+                  IDENT@118..120 "go"
+                ARG_LIST@120..122
+                  L_PAREN@120..121 "("
+                  R_PAREN@121..122 ")"
+              SEMICOLON@122..123 ";"
+            WHITESPACE@123..128 "\n    "
+            R_CURLY@128..129 "}"
+        ERROR@129..130
+          SEMICOLON@129..130 ";"
+        WHITESPACE@130..135 "\n    "
+        ERROR@135..163
+          ELSE_KW@135..139 "else"
+          WHITESPACE@139..140 " "
+          L_CURLY@140..141 "{"
+          WHITESPACE@141..150 "\n        "
+          IDENT@150..154 "wait"
+          L_PAREN@154..155 "("
+          R_PAREN@155..156 ")"
+          SEMICOLON@156..157 ";"
+          WHITESPACE@157..162 "\n    "
+          R_CURLY@162..163 "}"
+        WHITESPACE@163..164 "\n"
+        R_CURLY@164..165 "}"
+    SEMICOLON@165..166 ";"
+  WHITESPACE@166..168 "\n\n"
+  BINDING_DECL@168..260
+    CONSTANT_KW@168..176 "constant"
+    WHITESPACE@176..177 " "
+    IDENT_PAT@177..178
+      NAME@177..178
+        IDENT@177..178 "g"
+    WHITESPACE@178..179 " "
+    EQ@179..180 "="
+    WHITESPACE@180..181 " "
+    LAMBDA_EXPR@181..259
+      PARAM_LIST@181..183
+        L_PAREN@181..182 "("
+        R_PAREN@182..183 ")"
+      RET_TYPE@183..189
+        COLON@183..184 ":"
+        WHITESPACE@184..185 " "
+        PATH_TYPE@185..189
+          NAME_REF@185..189
+            IDENT@185..189 "void"
+      WHITESPACE@189..190 " "
+      FAT_ARROW@190..192 "=>"
+      WHITESPACE@192..193 " "
+      BLOCK_EXPR@193..259
+        L_CURLY@193..194 "{"
+        WHITESPACE@194..199 "\n    "
+        EXPR_STMT@199..257
+          BLOCK_EXPR@199..257
+            L_CURLY@199..200 "{"
+            WHITESPACE@200..209 "\n        "
+            BINDING_DECL@209..232
+              CONSTANT_KW@209..217 "constant"
+              WHITESPACE@217..218 " "
+              IDENT_PAT@218..222
+                NAME@218..222
+                  IDENT@218..222 "temp"
+              WHITESPACE@222..223 " "
+              EQ@223..224 "="
+              WHITESPACE@224..225 " "
+              CALL_EXPR@225..231
+                NAME_REF@225..229
+                  IDENT@225..229 "load"
+                ARG_LIST@229..231
+                  L_PAREN@229..230 "("
+                  R_PAREN@230..231 ")"
+              SEMICOLON@231..232 ";"
+            WHITESPACE@232..241 "\n        "
+            EXPR_STMT@241..251
+              CALL_EXPR@241..250
+                NAME_REF@241..244
+                  IDENT@241..244 "use"
+                ARG_LIST@244..250
+                  L_PAREN@244..245 "("
+                  NAME_REF@245..249
+                    IDENT@245..249 "temp"
+                  R_PAREN@249..250 ")"
+              SEMICOLON@250..251 ";"
+            WHITESPACE@251..256 "\n    "
+            R_CURLY@256..257 "}"
+        WHITESPACE@257..258 "\n"
+        R_CURLY@258..259 "}"
+    SEMICOLON@259..260 ";"
+  WHITESPACE@260..261 "\n"

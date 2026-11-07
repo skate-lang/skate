@@ -1,0 +1,381 @@
+---
+source: crates/skate-syntax/tests/corpus.rs
+expression: "format!(\"{diagnostics}\\n----- tree -----\\n{}\", parse.debug_tree())"
+input_file: corpus/err/number_and_name_mistakes.sk8
+---
+error[E0006]: `_` in a number must sit between two digits
+  ╭▸ number_and_name_mistakes.sk8:1:17
+  │
+1 │ constant big = 1__000;
+  │                 ━ misplaced `_`
+  │
+  ╰ note: Digit separators can't be leading, trailing, doubled or next to the decimal point: `1_000_000`, `1_000.50`.
+help: write `1000` (`skate fix` can apply this)
+  ╭╴
+1 - constant big = 1__000;
+1 + constant big = 1000;
+  ╰╴
+
+error[E0006]: `_` in a number must sit between two digits
+  ╭▸ number_and_name_mistakes.sk8:2:25
+  │
+2 │ constant trailing = 1000_;
+  │                         ━ misplaced `_`
+  │
+  ╰ note: Digit separators can't be leading, trailing, doubled or next to the decimal point: `1_000_000`, `1_000.50`.
+help: write `1000` (`skate fix` can apply this)
+  ╭╴
+2 - constant trailing = 1000_;
+2 + constant trailing = 1000;
+  ╰╴
+
+error[E0007]: `2` isn't a valid binary digit
+  ╭▸ number_and_name_mistakes.sk8:3:21
+  │
+3 │ constant mask = 0b1021;
+  │                     ━ invalid digit in `0b1021`
+  │
+  ╰ note: A number starting with `0b` is binary, so it uses only the digits `0` and `1`.
+
+error[E0007]: `g` isn't a valid hexadecimal digit
+  ╭▸ number_and_name_mistakes.sk8:4:22
+  │
+4 │ constant colour = 0xfg;
+  │                      ━ invalid digit in `0xfg`
+  │
+  ╰ note: A number starting with `0x` is hexadecimal, so it uses the digits `0` to `9` and the letters `a` to `f`.
+
+error[E0007]: `9` isn't a valid octal digit
+  ╭▸ number_and_name_mistakes.sk8:5:21
+  │
+5 │ constant octal = 0o79;
+  │                     ━ invalid digit in `0o79`
+  │
+  ╰ note: A number starting with `0o` is octal, so it uses only the digits `0` to `7`.
+
+error[E0007]: `0x` has no digits after its prefix
+  ╭▸ number_and_name_mistakes.sk8:6:18
+  │
+6 │ constant empty = 0x;
+  │                  ━━ expected digits
+  │
+  ╰ note: Write the digits straight after the prefix, as in `0xff`, `0o17` or `0b101`.
+
+error[E0009]: a number can't be followed directly by letters (`10u8`)
+  ╭▸ number_and_name_mistakes.sk8:7:20
+  │
+7 │ constant small = 10u8;
+  │                    ━━ unexpected letters
+  │
+  ╰ note: Type suffixes like `10u8` don't exist; give the type with an annotation instead (`constant small: u8 = 10;`). If you meant two things, separate them.
+
+error[E0009]: a number can't be followed directly by letters (`1e3`)
+  ╭▸ number_and_name_mistakes.sk8:8:19
+  │
+8 │ constant large = 1e3;
+  │                   ━━ unexpected letters
+  │
+  ╰ note: Skate doesn't have exponent notation (`1e3`) yet; write the number out in full, e.g. `1_000`.
+
+error[E0011]: the name `café` contains characters other than ASCII letters, digits and `_`
+  ╭▸ number_and_name_mistakes.sk8:9:10
+  │
+9 │ constant café = 'open';
+  │          ━━━━ non-ASCII name
+  │
+  ╰ note: For now, Skate names use only ASCII letters (a–z, A–Z), digits and `_`; rename it using only those.
+
+error[E0014]: unusual whitespace character U+00A0
+   ╭▸ number_and_name_mistakes.sk8:10:16
+   │
+10 │ constant answer = 42;
+   │                ━ looks like a space, but isn't one
+   │
+   ╰ note: Skate source only uses spaces, tabs and line breaks as whitespace. This character often comes from copying text out of a web page or document.
+help: replace it with a normal space (`skate fix` can apply this)
+   ╭╴
+10 │ constant answer = 42;
+   ╰╴               +
+
+error[E0015]: `$` must be followed directly by a type variable name
+   ╭▸ number_and_name_mistakes.sk8:11:26
+   │
+11 │ constant first = (items: $ Item[]): $Item | null => null;
+   │                          ━━━━━━ remove the space
+   │
+   ╰ note: For example `$Item`, with no space after `$`.
+help: remove the space (`skate fix` can apply this)
+   ╭╴
+11 │ constant first = (items: $Item[]): $Item | null => null;
+   ╰╴
+
+error[E0150]: expected `,` between parameters
+   ╭▸ number_and_name_mistakes.sk8:12:24
+   │
+12 │ constant added = (left: @ add): integer => 1;
+   │                        ━ expected `,`
+   ╰╴
+help: add `,` (`skate fix` can apply this)
+   ╭╴
+12 │ constant added = (left:, @ add): integer => 1;
+   ╰╴                       +
+
+error[E0015]: `@` must be followed directly by a hook name
+   ╭▸ number_and_name_mistakes.sk8:12:25
+   │
+12 │ constant added = (left: @ add): integer => 1;
+   │                         ━━━━━ remove the space
+   │
+   ╰ note: For example `@add`, with no space after `@`.
+help: remove the space (`skate fix` can apply this)
+   ╭╴
+12 │ constant added = (left: @add): integer => 1;
+   ╰╴
+
+error[E0022]: this placeholder isn't written correctly
+   ╭▸ number_and_name_mistakes.sk8:13:58
+   │
+13 │ constant query = sql`SELECT * FROM users WHERE created > {$ since}`;
+   │                                                          ━━━━━━━━━ expected `{$name}`
+   │
+   ╰ note: A placeholder is `{`, `$`, a name and `}`, with no spaces: `{$dueDate}`. Its value is supplied later. For a value from the code, use a hole without `$`: `{dueDate}`.
+
+
+----- tree -----
+SOURCE_FILE@0..408
+  BINDING_DECL@0..22
+    CONSTANT_KW@0..8 "constant"
+    WHITESPACE@8..9 " "
+    IDENT_PAT@9..12
+      NAME@9..12
+        IDENT@9..12 "big"
+    WHITESPACE@12..13 " "
+    EQ@13..14 "="
+    WHITESPACE@14..15 " "
+    LITERAL@15..21
+      INT_NUMBER@15..21 "1__000"
+    SEMICOLON@21..22 ";"
+  WHITESPACE@22..23 "\n"
+  BINDING_DECL@23..49
+    CONSTANT_KW@23..31 "constant"
+    WHITESPACE@31..32 " "
+    IDENT_PAT@32..40
+      NAME@32..40
+        IDENT@32..40 "trailing"
+    WHITESPACE@40..41 " "
+    EQ@41..42 "="
+    WHITESPACE@42..43 " "
+    LITERAL@43..48
+      INT_NUMBER@43..48 "1000_"
+    SEMICOLON@48..49 ";"
+  WHITESPACE@49..50 "\n"
+  BINDING_DECL@50..73
+    CONSTANT_KW@50..58 "constant"
+    WHITESPACE@58..59 " "
+    IDENT_PAT@59..63
+      NAME@59..63
+        IDENT@59..63 "mask"
+    WHITESPACE@63..64 " "
+    EQ@64..65 "="
+    WHITESPACE@65..66 " "
+    LITERAL@66..72
+      INT_NUMBER@66..72 "0b1021"
+    SEMICOLON@72..73 ";"
+  WHITESPACE@73..74 "\n"
+  BINDING_DECL@74..97
+    CONSTANT_KW@74..82 "constant"
+    WHITESPACE@82..83 " "
+    IDENT_PAT@83..89
+      NAME@83..89
+        IDENT@83..89 "colour"
+    WHITESPACE@89..90 " "
+    EQ@90..91 "="
+    WHITESPACE@91..92 " "
+    LITERAL@92..96
+      INT_NUMBER@92..96 "0xfg"
+    SEMICOLON@96..97 ";"
+  WHITESPACE@97..98 "\n"
+  BINDING_DECL@98..120
+    CONSTANT_KW@98..106 "constant"
+    WHITESPACE@106..107 " "
+    IDENT_PAT@107..112
+      NAME@107..112
+        IDENT@107..112 "octal"
+    WHITESPACE@112..113 " "
+    EQ@113..114 "="
+    WHITESPACE@114..115 " "
+    LITERAL@115..119
+      INT_NUMBER@115..119 "0o79"
+    SEMICOLON@119..120 ";"
+  WHITESPACE@120..121 "\n"
+  BINDING_DECL@121..141
+    CONSTANT_KW@121..129 "constant"
+    WHITESPACE@129..130 " "
+    IDENT_PAT@130..135
+      NAME@130..135
+        IDENT@130..135 "empty"
+    WHITESPACE@135..136 " "
+    EQ@136..137 "="
+    WHITESPACE@137..138 " "
+    LITERAL@138..140
+      INT_NUMBER@138..140 "0x"
+    SEMICOLON@140..141 ";"
+  WHITESPACE@141..142 "\n"
+  BINDING_DECL@142..164
+    CONSTANT_KW@142..150 "constant"
+    WHITESPACE@150..151 " "
+    IDENT_PAT@151..156
+      NAME@151..156
+        IDENT@151..156 "small"
+    WHITESPACE@156..157 " "
+    EQ@157..158 "="
+    WHITESPACE@158..159 " "
+    LITERAL@159..163
+      INT_NUMBER@159..163 "10u8"
+    SEMICOLON@163..164 ";"
+  WHITESPACE@164..165 "\n"
+  BINDING_DECL@165..186
+    CONSTANT_KW@165..173 "constant"
+    WHITESPACE@173..174 " "
+    IDENT_PAT@174..179
+      NAME@174..179
+        IDENT@174..179 "large"
+    WHITESPACE@179..180 " "
+    EQ@180..181 "="
+    WHITESPACE@181..182 " "
+    LITERAL@182..185
+      INT_NUMBER@182..185 "1e3"
+    SEMICOLON@185..186 ";"
+  WHITESPACE@186..187 "\n"
+  BINDING_DECL@187..211
+    CONSTANT_KW@187..195 "constant"
+    WHITESPACE@195..196 " "
+    IDENT_PAT@196..201
+      NAME@196..201
+        IDENT@196..201 "café"
+    WHITESPACE@201..202 " "
+    EQ@202..203 "="
+    WHITESPACE@203..204 " "
+    LITERAL@204..210
+      STRING@204..210 "'open'"
+    SEMICOLON@210..211 ";"
+  WHITESPACE@211..212 "\n"
+  BINDING_DECL@212..234
+    CONSTANT_KW@212..220 "constant"
+    WHITESPACE@220..221 " "
+    IDENT_PAT@221..227
+      NAME@221..227
+        IDENT@221..227 "answer"
+    WHITESPACE@227..229 "\u{a0}"
+    EQ@229..230 "="
+    WHITESPACE@230..231 " "
+    LITERAL@231..233
+      INT_NUMBER@231..233 "42"
+    SEMICOLON@233..234 ";"
+  WHITESPACE@234..235 "\n"
+  BINDING_DECL@235..292
+    CONSTANT_KW@235..243 "constant"
+    WHITESPACE@243..244 " "
+    IDENT_PAT@244..249
+      NAME@244..249
+        IDENT@244..249 "first"
+    WHITESPACE@249..250 " "
+    EQ@250..251 "="
+    WHITESPACE@251..252 " "
+    LAMBDA_EXPR@252..291
+      PARAM_LIST@252..269
+        L_PAREN@252..253 "("
+        PARAM@253..268
+          IDENT_PAT@253..258
+            NAME@253..258
+              IDENT@253..258 "items"
+          TYPE_ANNOTATION@258..268
+            COLON@258..259 ":"
+            WHITESPACE@259..260 " "
+            ARRAY_TYPE@260..268
+              TYPE_VAR_TYPE@260..266
+                TYPE_VAR@260..266 "$ Item"
+              L_BRACK@266..267 "["
+              R_BRACK@267..268 "]"
+        R_PAREN@268..269 ")"
+      RET_TYPE@269..283
+        COLON@269..270 ":"
+        WHITESPACE@270..271 " "
+        UNION_TYPE@271..283
+          TYPE_VAR_TYPE@271..276
+            TYPE_VAR@271..276 "$Item"
+          WHITESPACE@276..277 " "
+          PIPE@277..278 "|"
+          WHITESPACE@278..279 " "
+          LITERAL_TYPE@279..283
+            LITERAL@279..283
+              NULL_KW@279..283 "null"
+      WHITESPACE@283..284 " "
+      FAT_ARROW@284..286 "=>"
+      WHITESPACE@286..287 " "
+      LITERAL@287..291
+        NULL_KW@287..291 "null"
+    SEMICOLON@291..292 ";"
+  WHITESPACE@292..293 "\n"
+  BINDING_DECL@293..338
+    CONSTANT_KW@293..301 "constant"
+    WHITESPACE@301..302 " "
+    IDENT_PAT@302..307
+      NAME@302..307
+        IDENT@302..307 "added"
+    WHITESPACE@307..308 " "
+    EQ@308..309 "="
+    WHITESPACE@309..310 " "
+    LAMBDA_EXPR@310..337
+      PARAM_LIST@310..323
+        L_PAREN@310..311 "("
+        PARAM@311..316
+          IDENT_PAT@311..315
+            NAME@311..315
+              IDENT@311..315 "left"
+          TYPE_ANNOTATION@315..316
+            COLON@315..316 ":"
+        WHITESPACE@316..317 " "
+        PARAM@317..322
+          IDENT_PAT@317..322
+            NAME@317..322
+              HOOK_NAME@317..322 "@ add"
+        R_PAREN@322..323 ")"
+      RET_TYPE@323..332
+        COLON@323..324 ":"
+        WHITESPACE@324..325 " "
+        PATH_TYPE@325..332
+          NAME_REF@325..332
+            IDENT@325..332 "integer"
+      WHITESPACE@332..333 " "
+      FAT_ARROW@333..335 "=>"
+      WHITESPACE@335..336 " "
+      LITERAL@336..337
+        INT_NUMBER@336..337 "1"
+    SEMICOLON@337..338 ";"
+  WHITESPACE@338..339 "\n"
+  BINDING_DECL@339..407
+    CONSTANT_KW@339..347 "constant"
+    WHITESPACE@347..348 " "
+    IDENT_PAT@348..353
+      NAME@348..353
+        IDENT@348..353 "query"
+    WHITESPACE@353..354 " "
+    EQ@354..355 "="
+    WHITESPACE@355..356 " "
+    TEMPLATE_LITERAL@356..406
+      NAME_REF@356..359
+        IDENT@356..359 "sql"
+      TEMPLATE_START@359..360 "`"
+      TEMPLATE_FRAGMENT@360..396
+        TEMPLATE_TEXT@360..396 "SELECT * FROM users WHERE created > "
+      TEMPLATE_HOLE@396..405
+        HOLE_START@396..397 "{"
+        ERROR@397..404
+          ERROR@397..398 "$"
+          WHITESPACE@398..399 " "
+          IDENT@399..404 "since"
+        HOLE_END@404..405 "}"
+      TEMPLATE_END@405..406 "`"
+    SEMICOLON@406..407 ";"
+  WHITESPACE@407..408 "\n"

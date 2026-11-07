@@ -1,0 +1,37 @@
+import @skate.typing [opaque];
+
+type Plan = 'basic' | 'pro';
+
+constant isBasic = (plan: Plan): boolean => plan is 'basic';
+constant isEither = (plan: Plan): boolean => plan is 'basic' | 'pro';
+
+type Status = 'active' | 'blocked';
+type User = { name: string, status: Status };
+
+constant make = (): User => {
+    constant draft = { name: 'ann', status: 'active' };
+    return User(draft);
+};
+
+constant code = (name: string): integer => {
+    match (name) {
+        'ok' => {
+            return 200;
+        },
+        else => {},
+    }
+};
+
+constant move = (from as start: integer): integer => start;
+
+constant apply = (act: (value: $Input) => integer): integer => 0;
+constant run = (): integer => apply((value) => 1);
+
+type Maybe = opaque(s64) | null;
+constant annotated = (x: opaque(s64)): string => 'x';
+constant applied = (x: User(string)): string => 'x';
+
+constant total = (count: integer): integer => {
+    constant doubled = 2 * (return 0);
+    return doubled;
+};
