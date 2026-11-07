@@ -350,7 +350,7 @@ describe('users', () => {
 
 Test files end in `.test.sk8`. Their top level may contain calls as well as declarations, and runs top to bottom. **`skate test`** runs every test file of a project, each `it(…)` under its own time and memory limits. A failed assertion panics and fails that test (the others still run), and the report shows its trace; `assertEqual` shows both values and, for records, the fields that differ. `assert` will show the values of its sub-expressions (**planned**; for now it says the condition is `false`).
 
-A test calls `main` like the server does, with a `Request` it builds (`Request({ method: 'GET', path: '/', query: Map({}), headers: Map({}), body: '' })`) and **`mockOutput()`**, then reads what was sent with **`sentResponse(output)`** (`null` if nothing was).
+A test calls `main` the way the server does, with **`request(method, url)`** and **`response()`** from `@skate.test`: `request('GET', '/users?page=2')` takes the URL apart as the server does (headers and a body are optional parameters), and `response()` is the seed response with the server's defaults. `main` returns its response, so the test reads it directly: `assertEqual(main(request('GET', '/'), response()).status, 200);`.
 
 A test builds what it needs: there's no test context handed to it. For a database, `Database.configure('sqlite::memory:')` gives each test a fresh, private one, and shared setup (the schema, a context for calling handlers) lives in ordinary helper functions.
 

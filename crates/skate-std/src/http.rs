@@ -1,7 +1,6 @@
-//! `@skate.http`: responses, the `Output` handle `main` sends through,
-//! and the `Request` value the server builds. `@skate.test`'s
-//! `mockOutput` and `sentResponse` are here too: they're the same
-//! handle without a connection.
+//! `@skate.http`: the `Request` value the server builds and the response
+//! `main` returns. `@skate.test`'s `request` and `response` are here too:
+//! a test builds them the way the server does.
 
 use indexmap::IndexMap;
 use skate_vm::{Args, Json, Key, Trap, Value, Vm};
