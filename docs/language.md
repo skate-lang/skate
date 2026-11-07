@@ -143,7 +143,7 @@ A type can list `self` functions and hooks that its subtypes must provide: a mem
 
 ### Type tests
 
-- `is` tests a value against any member of its union, and **never changes a variable's type**. To work with the narrowed value, bind a new name: `if (user.displayName is name: string) { greet(name); }`. Bindings are allowed only in `if` and `while` conditions (and their `&&` chains); elsewhere, use a `match` expression. On a `Result`, `is` and `match` test the success and error types.
+- `is` tests a value against any alternative of its union, and **never changes a variable's type**. To work with the narrowed value, bind a new name: `if (user.displayName is name: string) { greet(name); }`. Bindings are allowed only in `if` and `while` conditions (and their `&&` chains); elsewhere, use a `match` expression. On a `Result`, `is` and `match` test the success and error types.
 - There are no unchecked casts: `as` only renames.
 
 ### Generics

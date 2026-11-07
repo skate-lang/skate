@@ -488,8 +488,7 @@ impl Checker<'_> {
             })
             .collect();
         if let Some((member, params)) = shapes.iter().find(|(_, p)| *p != shapes[0].1) {
-            let (union, first, other) = (
-                self.sig.types.display(union_ty),
+            let (first, other) = (
                 self.sig.types.display(shapes[0].0),
                 self.sig.types.display(*member),
             );
@@ -506,7 +505,6 @@ impl Checker<'_> {
                 file,
                 name_range(name_node),
                 &name,
-                &union,
                 (&first, &first_params),
                 (&other, &other_params),
             ));

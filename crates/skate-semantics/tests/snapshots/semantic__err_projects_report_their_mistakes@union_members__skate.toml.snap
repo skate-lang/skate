@@ -3,22 +3,22 @@ source: crates/skate-semantics/tests/semantic.rs
 expression: "render_human(&analysis.diagnostics, &program.files, false)"
 input_file: corpus/semantic/err/union_members/skate.toml
 ---
-error[E0339]: not every member of `Card | Transfer` has `bank`
+error[E0339]: `Card` has no `bank`, so `bank` can't be read through `Card | Transfer`
   ╭▸ src/index.sk8:8:63
   │
 8 │ constant bank = (payment: Card | Transfer): string => payment.bank;
-  │                                                               ━━━━ `Card` has no `bank`
+  │                                                               ━━━━ not on every alternative
   │
-  ├ note: A field or property can be read through a union only when every member has it.
+  ├ note: A field or property can be read through a union only when every alternative has it.
   ╰ help: test which it is first, with `is` or `match`, and read `bank` where it's there
 
-error[E0339]: the members of `Transfer | Cash` give `reference` types that can't be mixed
+error[E0339]: the alternatives of `Transfer | Cash` give `reference` types that can't be mixed
   ╭▸ src/index.sk8:9:68
   │
 9 │ constant reference = (payment: Transfer | Cash): string => payment.reference;
-  │                                                                    ━━━━━━━━━ `integer` for some members, `string` for others
+  │                                                                    ━━━━━━━━━ `integer` from one, `string` from another
   │
-  ├ note: Read through a union, a member's type is the union of what each member gives, and `integer | string`-style mixes aren't unions Skate has.
+  ├ note: Read through a union, its type is the union of what each alternative gives, and `integer | string`-style mixes aren't unions Skate has.
   ╰ help: test which it is first, with `is` or `match`, and read `reference` from each
 
 error[E0338]: `card` might be `null`

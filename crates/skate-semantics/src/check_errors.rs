@@ -1204,7 +1204,7 @@ pub(crate) fn impossible_test(
         format!("a value of `{found}` is never `{pattern}`"),
     )
     .primary(span(file, at), "never matches")
-    .note("A test or `match` arm names one of the types (or values) the value can have: a member of its union, a subtype, or a literal of its kind.")
+    .note("A test or `match` arm names one of the types (or values) the value can have: an alternative of its union, a subtype, or a literal of its kind.")
     .help(format!("test for one of the alternatives of `{found}`, or remove this"))
 }
 
@@ -2204,7 +2204,7 @@ pub(crate) fn maybe_null(
         )
 }
 
-/// E0339: a member read through a union that not every member has.
+/// E0339: a member read through a union that not every alternative has.
 pub(crate) fn not_on_every_member(
     file: FileId,
     at: Range<usize>,
@@ -2213,36 +2213,32 @@ pub(crate) fn not_on_every_member(
     lacking: &[String],
     call: bool,
 ) -> Diagnostic {
-    let list = lacking
-        .iter()
-        .map(|m| format!("`{m}`"))
-        .collect::<Vec<_>>()
-        .join(", ");
-    let (what, verb) = if call {
-        ("A `self` function can be called", "call")
+    let names: Vec<String> = lacking.iter().map(|m| format!("`{m}`")).collect();
+    let list = match names.split_last() {
+        Some((last, rest)) if !rest.is_empty() => format!("{} and {last}", rest.join(", ")),
+        _ => names.join(""),
+    };
+    let (what, verb, done) = if call {
+        ("A `self` function can be called", "call", "called")
     } else {
-        ("A field or property can be read", "read")
+        ("A field or property can be read", "read", "read")
     };
     Diagnostic::error(
         "E0339",
-        format!("not every member of `{union}` has `{name}`"),
-    )
-    .primary(
-        span(file, at),
         format!(
-            "{list} {} no `{name}`",
+            "{list} {} no `{name}`, so `{name}` can't be {done} through `{union}`",
             if lacking.len() == 1 { "has" } else { "have" }
         ),
     )
+    .primary(span(file, at), "not on every alternative")
     .note(format!(
-        "{what} through a union only when every member has it."
+        "{what} through a union only when every alternative has it."
     ))
     .help(format!(
         "test which it is first, with `is` or `match`, and {verb} `{name}` where it's there"
     ))
 }
 
-/// E0339: a member read through a union whose members give types that
 /// E0350: a generic type constructed without fixing one of its
 /// variables.
 pub(crate) fn cannot_infer_argument(
@@ -2287,13 +2283,12 @@ pub(crate) fn member_params_differ(
     file: FileId,
     at: Range<usize>,
     name: &str,
-    union: &str,
     first: (&str, &str),
     other: (&str, &str),
 ) -> Diagnostic {
     Diagnostic::error(
         "E0348",
-        format!("`{name}` takes different parameters on the members of `{union}`"),
+        format!("`{name}` takes different parameters on `{}` and `{}`", first.0, other.0),
     )
     .primary(
         span(file, at),
@@ -2324,7 +2319,8 @@ pub(crate) fn mutating_through_union(
     ))
 }
 
-/// can't be one union.
+/// E0339: a member read through a union whose alternatives give types
+/// that can't be one union.
 pub(crate) fn member_types_differ(
     file: FileId,
     at: Range<usize>,
@@ -2340,14 +2336,14 @@ pub(crate) fn member_types_differ(
     };
     Diagnostic::error(
         "E0339",
-        format!("the members of `{union}` give `{name}` types that can't be mixed"),
+        format!("the alternatives of `{union}` give `{name}` types that can't be mixed"),
     )
     .primary(
         span(file, at),
-        format!("`{}` for some members, `{}` for others", types.0, types.1),
+        format!("`{}` from one, `{}` from another", types.0, types.1),
     )
     .note(format!(
-        "{what} through a union, a member's type is the union of what each member gives, and `integer | string`-style mixes aren't unions Skate has."
+        "{what} through a union, its type is the union of what each alternative gives, and `integer | string`-style mixes aren't unions Skate has."
     ))
     .help(format!(
         "test which it is first, with `is` or `match`, and {verb} `{name}` from each"
