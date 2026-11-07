@@ -1,7 +1,7 @@
 //! L0003: the value of a call to a pure function, thrown away.
 //!
 //! Skate has no effect marker: a function has an effect when it uses a
-//! handle (a value of a `native` type such as `Database` or `Output`),
+//! handle (a value of a `native` type such as `Database` or `Headers`),
 //! panics, calls a function value it can't see, or calls a function that
 //! has an effect. Changing its own `mutable self` doesn't count here: a
 //! call that changes a value is never a value thrown away. Purity is a

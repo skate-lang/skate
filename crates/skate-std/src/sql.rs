@@ -105,8 +105,9 @@ fn configure(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
         );
         return Ok(Value::failure(error, Vec::new()));
     }
-    // A relative path is relative to the project, not to wherever the
-    // server happens to run.
+    // A relative path is relative to the working directory, which is the
+    // VM's own: `skate serve` and `skate test` set it to the project's
+    // directory, so it doesn't depend on where the server was started.
     let settings = match (url.strip_prefix("sqlite:"), vm.directory()) {
         (Some(path), Some(directory)) if path != ":memory:" && Path::new(path).is_relative() => {
             format!("sqlite:{}", directory.join(path).display())
