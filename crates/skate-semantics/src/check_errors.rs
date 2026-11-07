@@ -2826,13 +2826,18 @@ pub(crate) fn entrypoint_shape(
     at: Range<usize>,
     params: &str,
     ret: &str,
+    returns_result: bool,
 ) -> Diagnostic {
+    if returns_result {
+        return Diagnostic::error("E0710", "`main` has to return a `Response`, not a `Result`")
+            .primary(span(file, at), format!("this returns `{ret}`"))
+            .note("`main` has one signature, so every failure gets an answer you chose. The functions it calls can still return a `Result`.")
+            .help("move the work into a function that returns the `Result`, and answer its failure in `main`: `return respond(request, response).catch((error) => ok(response.setStatus(Status.internalServerError)));`");
+    }
     Diagnostic::error("E0710", "`main` isn't a shape the server can call")
         .primary(span(file, at), format!("this is `({params}): {ret}`"))
         .note("The server hands `main` the request and a seed response carrying the project's defaults, and sends back the response it returns. Returning it, rather than sending it, is what makes exactly one response per request a matter of the type rather than of the code's paths.")
-        .help(
-            "write `export constant main = (request: Request, response: Response): Response => …;`, or `: Result<Response, SomeError>` when it can give up",
-        )
+        .help("write `export constant main = (request: Request, response: Response): Response => …;`")
 }
 
 /// E0351: a function that can end without returning the value its type

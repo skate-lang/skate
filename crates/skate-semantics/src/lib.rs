@@ -370,14 +370,13 @@ fn check_entrypoint(program: &Program, analysis: &mut Analysis) {
         .iter()
         .map(|&p| function.locals[p.0 as usize].ty)
         .collect();
-    // `(request, response): Response`, or the same returning a
-    // `Result<Response, …>` when the handler can give up.
-    let returns_response = is_http(function.ret, "Response")
-        || matches!(*types.kind(function.ret), crate::types::TypeKind::Result(value, _) if is_http(value, "Response"));
-    let fits = params.len() == 2
-        && is_http(params[0], "Request")
-        && is_http(params[1], "Response")
-        && returns_response;
+    // One shape: `(request, response): Response`. A failure gets an answer
+    // before it reaches the server, whatever the functions `main` calls do.
+    let takes_both =
+        params.len() == 2 && is_http(params[0], "Request") && is_http(params[1], "Response");
+    let fits = takes_both && is_http(function.ret, "Response");
+    let returns_result = takes_both
+        && matches!(*types.kind(function.ret), crate::types::TypeKind::Result(value, _) if is_http(value, "Response"));
     if fits || params.is_empty() {
         return;
     }
@@ -400,6 +399,7 @@ fn check_entrypoint(program: &Program, analysis: &mut Analysis) {
         range,
         &shown.join(", "),
         &types.display(function.ret),
+        returns_result,
     ));
 }
 

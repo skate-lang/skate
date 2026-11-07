@@ -241,20 +241,15 @@ impl Handler for Program {
         }
         let problem = match result {
             Err(trap) => Problem::Stopped(trap),
-            // A handler declared `Result<Response, …>` may give up
-            // rather than answer; that is a 500 with what it says.
-            Ok(value) => match session.vm_mut().unhandled(&value) {
-                Some(trap) => Problem::Stopped(trap),
-                None => {
-                    let answer = skate_std::http::sent(session.vm(), &value);
-                    reply.send(Response {
-                        status: answer.status,
-                        headers: answer.headers,
-                        body: answer.body,
-                    });
-                    return;
-                }
-            },
+            Ok(value) => {
+                let answer = skate_std::http::sent(session.vm(), &value);
+                reply.send(Response {
+                    status: answer.status,
+                    headers: answer.headers,
+                    body: answer.body,
+                });
+                return;
+            }
         };
         let reference = problem::reference();
         problem::log(&request, &problem, &reference);

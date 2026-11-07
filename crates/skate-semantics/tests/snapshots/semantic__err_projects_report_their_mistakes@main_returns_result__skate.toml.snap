@@ -1,0 +1,13 @@
+---
+source: crates/skate-semantics/tests/semantic.rs
+expression: "render_human(&analysis.diagnostics, &program.files, false)"
+input_file: corpus/semantic/err/main_returns_result/skate.toml
+---
+error[E0710]: `main` has to return a `Response`, not a `Result`
+  ╭▸ src/index.sk8:6:17
+  │
+6 │ export constant main = (
+  │                 ━━━━ this returns `Result<Response, SimpleError>`
+  │
+  ├ note: `main` has one signature, so every failure gets an answer you chose. The functions it calls can still return a `Result`.
+  ╰ help: move the work into a function that returns the `Result`, and answer its failure in `main`: `return respond(request, response).catch((error) => ok(response.setStatus(Status.internalServerError)));`

@@ -79,8 +79,11 @@ language as currently designed; this file lists what comes after it.
 - **URLs** (`@skate.http.url` or similar): parsing, validating and
   building URLs, including query strings for redirects.
 - **Subset types.** `type Percent = integer where (value >= 0 && value <= 100);`
+- **Streamed responses.** `response.stream((body: Writer) => …)`: the response
+  holds a function, and the server calls it after `main` returns, so a large
+  body needs no second signature for `main`. Waits for `@skate.io`.
 - **Long-lived connections and background jobs.** WebSockets and
-  server-sent events on top of streaming output, and jobs run by a worker
+  server-sent events on top of streamed responses, and jobs run by a worker
   from a database-backed queue.
 - **Isolated test databases.** A way for tests to get their own database,
   both for handlers called with a test context and for running `main` end

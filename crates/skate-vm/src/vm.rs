@@ -718,22 +718,6 @@ impl<'c> Vm<'c> {
         }
     }
 
-    /// A failure a handler returned rather than handled, as a trap: the
-    /// server answers 500 and logs what the error says. `None` for a
-    /// value that isn't a failure, which is the ordinary case.
-    pub fn unhandled(&mut self, value: &Value) -> Option<Trap> {
-        let Value::Failure(failure) = value else {
-            return None;
-        };
-        let failure = failure.as_ref().clone();
-        let mut trap = Trap::new(
-            TrapKind::Unhandled,
-            "the handler returned a failure it didn't handle",
-        );
-        trap.failure = Some(Box::new(self.failure_report(&failure)));
-        Some(trap)
-    }
-
     /// A failure as a trap reports it, with what its error's `message`
     /// says (unless that traps too).
     #[cold]

@@ -230,32 +230,25 @@ fn refuses_to_start_with_errors_in_the_settings() {
 
 const ROUTES: &str = "import @skate.http [Request, Response, Status];
 import @skate.html [html];
-import @skate.errors [SimpleError];
 
 type User = { id: integer, name: string, balance: decimal };
 
-export constant main = (
-    request: Request,
-    response: Response,
-): Result<Response, SimpleError> => {
+export constant main = (request: Request, response: Response): Response => {
     match (request.url.path) {
         '/' => {
-            return ok(response.html(html`<h1>Hello {request.url.query.get('name') ?? 'you'}</h1>`));
+            return response.html(html`<h1>Hello {request.url.query.get('name') ?? 'you'}</h1>`);
         },
         '/user' => {
-            return ok(response.json(User({ id: 1, name: 'Ada', balance: 12.50 })));
+            return response.json(User({ id: 1, name: 'Ada', balance: 12.50 }));
         },
         '/created' => {
-            return ok(response.setStatus(201));
-        },
-        '/failed' => {
-            return failure(SimpleError({ description: 'the handler gave up' }));
+            return response.setStatus(201);
         },
         '/broken' => {
             panic('the handler broke');
         },
         else => {
-            return ok(response.setStatus(Status.notFound));
+            return response.setStatus(Status.notFound);
         },
     }
 };
@@ -283,16 +276,9 @@ fn main_answers_each_request() {
     );
     assert_eq!(server.request("QUERY", "/created", "").0, 201);
 
-    // A failure returned rather than handled, or a panic: 500, and the
-    // log says which and what it said.
-    assert_eq!(server.get("/failed").0, 500);
+    // A panic: 500, and the log says what it said.
     assert_eq!(server.get("/broken").0, 500);
     let log = server.log();
-    assert!(
-        log.contains("the handler returned a failure it didn't handle"),
-        "{log}"
-    );
-    assert!(log.contains("the handler gave up"), "{log}");
     assert!(log.contains("GET /broken failed (ref "), "{log}");
     assert!(log.contains("the handler broke"), "{log}");
     assert!(log.contains("at main (src/index.sk8:"), "{log}");
@@ -315,6 +301,28 @@ fn refuses_to_start_without_a_main_to_call() {
     assert!(stderr.contains("E0710"), "{stderr}");
     assert!(
         stderr.contains("isn't a shape the server can call"),
+        "{stderr}"
+    );
+}
+
+/// `main` has one signature, so a `Result` is refused before the server
+/// starts rather than being answered with an automatic 500.
+#[test]
+fn refuses_a_main_that_returns_a_result() {
+    let stderr = refused(
+        "[server]\naddress = '127.0.0.1:0'\n",
+        "import @skate.http [Request, Response];
+import @skate.errors [SimpleError];
+
+export constant main = (
+    request: Request,
+    response: Response,
+): Result<Response, SimpleError> => ok(response);
+",
+    );
+    assert!(stderr.contains("E0710"), "{stderr}");
+    assert!(
+        stderr.contains("`main` has to return a `Response`, not a `Result`"),
         "{stderr}"
     );
 }
