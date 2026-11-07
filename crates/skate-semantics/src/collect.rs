@@ -899,19 +899,40 @@ fn resolve_import(
                 .insert(local_name.clone());
         };
         let Some(id) = found.or(hook) else {
+            let is_std = program.info(target).is_std;
+            let at = name_range(&name_ref);
             let mut diagnostic =
                 Diagnostic::error("E0202", format!("`{module}` has no `{name}` to import"))
-                    .primary(span(file, name_range(&name_ref)), "not found");
+                    .primary(span(file, at.clone()), "not found");
+            let exports = importable_names(analysis, target_scope, target, is_std);
             if target_scope.self_functions.contains_key(&name) {
                 diagnostic = diagnostic.note(format!(
                     "`{name}` is a `self` function: it comes with its type, so any value of the type can call it as `value.{name}()` without importing it."
                 ));
-            } else if let Some(similar) = target_scope
-                .names
-                .keys()
-                .find(|candidate| close_enough(candidate, &name))
-            {
-                diagnostic = diagnostic.help(format!("did you mean `{similar}`?"));
+            } else {
+                diagnostic = diagnostic.note(if exports.is_empty() {
+                    format!(
+                        "`{module}` doesn't export anything yet: only declarations marked `export` can be imported."
+                    )
+                } else {
+                    let listed: Vec<String> =
+                        exports.iter().map(|name| format!("`{name}`")).collect();
+                    format!("`{module}` exports {}.", listed.join(", "))
+                });
+                diagnostic = match exports.iter().find(|known| close_enough(known, &name)) {
+                    Some(similar) => diagnostic.suggest(
+                        format!("did you mean `{similar}`?"),
+                        [Edit::replace(span(file, at), similar.clone())],
+                        Applicability::NeedsReview,
+                    ),
+                    None if is_std => diagnostic.help("import one of the names it exports"),
+                    None if exports.is_empty() => diagnostic.help(format!(
+                        "declare `{name}` in `{module}` and mark it `export`: `export constant {name} = …`"
+                    )),
+                    None => diagnostic.help(format!(
+                        "import one of those, or declare `{name}` in `{module}` and mark it `export`"
+                    )),
+                };
             }
             analysis.diagnostics.push(diagnostic);
             poison(tables);
@@ -965,6 +986,7 @@ fn resolve_import(
                 Diagnostic::error("E0203", format!("`{local_name}` is imported twice"))
                     .primary(span(file, local_range), "imported again here")
                     .secondary(first, "first imported here")
+                    .note("One import is enough: it makes the name available to the whole file.")
                     .suggest(
                         "remove the second import",
                         [Edit::delete(span(file, import_removal(text, &import)))],
@@ -1086,6 +1108,25 @@ pub(crate) fn capitalised(name: &str) -> String {
         Some(first) => first.to_uppercase().chain(chars).collect(),
         None => String::new(),
     }
+}
+
+/// What another file can import from `target`, in the order it's
+/// declared: never the names `target` imported itself, since imports
+/// aren't passed on. Everything in a standard-library file can be imported.
+fn importable_names(
+    analysis: &Analysis,
+    scope: &FileScope,
+    target: FileId,
+    is_std: bool,
+) -> Vec<String> {
+    let mut defs: Vec<&Def> = scope
+        .names
+        .values()
+        .map(|(id, _)| analysis.def(*id))
+        .filter(|def| def.file == target && (def.exported || is_std))
+        .collect();
+    defs.sort_by_key(|def| def.name_range.start);
+    defs.into_iter().map(|def| def.name.clone()).collect()
 }
 
 /// Whether `a` is a near miss for the unknown name `b`. Any one- or

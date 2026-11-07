@@ -33,7 +33,10 @@ error[E0202]: `lib.helpers` has no `nothing` to import
   ╭▸ src/index.sk8:2:29
   │
 2 │ import lib.helpers [secret, nothing, publshed];
-  ╰╴                            ━━━━━━━ not found
+  │                             ━━━━━━━ not found
+  │
+  ├ note: `lib.helpers` exports `helper`, `published`.
+  ╰ help: import one of those, or declare `nothing` in `lib.helpers` and mark it `export`
 
 error[E0202]: `lib.helpers` has no `publshed` to import
   ╭▸ src/index.sk8:2:38
@@ -41,7 +44,11 @@ error[E0202]: `lib.helpers` has no `publshed` to import
 2 │ import lib.helpers [secret, nothing, publshed];
   │                                      ━━━━━━━━ not found
   │
-  ╰ help: did you mean `published`?
+  ╰ note: `lib.helpers` exports `helper`, `published`.
+help: did you mean `published`?
+  ╭╴
+2 │ import lib.helpers [secret, nothing, published];
+  ╰╴                                         +
 
 error[E0203]: two imports in this file are called `helper`
   ╭▸ src/index.sk8:4:19
@@ -108,3 +115,42 @@ error[E0200]: there's no file `src.missing` to import
   │        ━━━━━━━━━━━ no such file
   │
   ╰ note: Import paths start at the source root: `src.missing` would be `src/missing.sk8` there. Packages start with `@`, as in `@skate.http`.
+
+error[E0202]: `lib.quiet` has no `thing3` to import
+   ╭▸ src/index.sk8:10:19
+   │
+10 │ import lib.quiet [thing3];
+   │                   ━━━━━━ not found
+   │
+   ├ note: `lib.quiet` doesn't export anything yet: only declarations marked `export` can be imported.
+   ╰ help: declare `thing3` in `lib.quiet` and mark it `export`: `export constant thing3 = …`
+
+error[E0202]: `lib.other` has no `published` to import
+   ╭▸ src/index.sk8:11:19
+   │
+11 │ import lib.other [published];
+   │                   ━━━━━━━━━ not found
+   │
+   ├ note: `lib.other` exports `helper`.
+   ╰ help: import one of those, or declare `published` in `lib.other` and mark it `export`
+
+error[E0202]: `lib.helpers` has no `secrt` to import
+   ╭▸ src/index.sk8:12:21
+   │
+12 │ import lib.helpers [secrt];
+   │                     ━━━━━ not found
+   │
+   ├ note: `lib.helpers` exports `helper`, `published`.
+   ╰ help: import one of those, or declare `secrt` in `lib.helpers` and mark it `export`
+
+error[E0202]: `@skate.http` has no `Reqest` to import
+   ╭▸ src/index.sk8:13:21
+   │
+13 │ import @skate.http [Reqest];
+   │                     ━━━━━━ not found
+   │
+   ╰ note: `@skate.http` exports `Method`, `Headers`, `Query`, `Url`, `Message`, `Request`, `Response`, `HttpError`, `Status`, `UnsupportedMediaType`, `InvalidForm`, `BodyFormat`.
+help: did you mean `Request`?
+   ╭╴
+13 │ import @skate.http [Request];
+   ╰╴                       +
