@@ -27,12 +27,10 @@ if [ -n "$sk8_files" ]; then
     # and `skate check` checks one project per run.
     cargo build --quiet --bin skate-check || exit 1
     for file in $sk8_files; do
-        target/debug/skate-check --quiet "$file" ||
+        # No lints: the lint corpus is meant to have findings. Errors and
+        # layout are checked.
+        target/debug/skate-check --quiet --no-lint "$file" ||
             fail "skate check reported the problems above." \
-                "Fix them, stage the changes and commit again."
+                "Fix them (\`skate check --write\` formats and makes the safe fixes), stage the changes and commit again."
     done
-    # shellcheck disable=SC2086
-    cargo run --quiet --bin skate-fmt -- --check --quiet $sk8_files ||
-        fail "some .sk8 files aren't formatted." \
-            "Run \`skate fmt\` on them, stage the changes and commit again."
 fi

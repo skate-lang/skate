@@ -22,7 +22,7 @@ each command is a small separate program over them.
 | `skate-config` | `skate.toml`: settings, defaults and checks (and the `skate config` program) |
 | `skate-syntax` | Lexer, parser and lossless syntax tree |
 | `skate-semantics` | Name resolution and type checking |
-| `skate-format` | The formatter, used by `skate fmt` and the language server |
+| `skate-format` | The formatter, used by `skate check` and the language server |
 | `skate-bytecode` | Instructions, compiled programs, the disassembler and the verifier |
 | `skate-compile` | Compiles checked syntax trees to bytecode |
 | `skate-html` | HTML templates: the strict parser and the escaping tables |
@@ -32,8 +32,9 @@ each command is a small separate program over them.
 | `skate-runtime` | Web runtime: HTTP serving and the worker pool |
 | `skate-cli` | Flags, output and exit codes every program shares |
 | `skate` | The `skate` command, which dispatches to the programs below |
-| `skate-lint` | The lints (and the `skate lint` program) |
-| `skate-check`, `skate-fmt`, `skate-fix`, `skate-explain`, `skate-lsp`, `skate-test`, `skate-serve` | One program per command |
+| `skate-lint` | The lints: the lint stage of `skate check` |
+| `skate-fix` | Applies mechanical fixes: the fix stage of `skate check --write` |
+| `skate-check`, `skate-explain`, `skate-lsp`, `skate-test`, `skate-serve` | One program per command |
 
 The standard library is in `packages/skate/`, one file per `@skate` package
 (`packages/skate/http.sk8` is `@skate.http`), embedded in the toolchain.

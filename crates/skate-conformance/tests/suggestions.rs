@@ -1,7 +1,7 @@
 //! Every suggested fix is applied, because a suggestion is only as good
 //! as the code it produces.
 //!
-//! `skate fix` applies the `Mechanical` suggestions and deliberately
+//! `skate check --write` applies the `Mechanical` suggestions and deliberately
 //! leaves the `NeedsReview` ones alone -- they change behaviour or need
 //! a decision -- so nothing ever exercised 41 of the 64 suggestions in
 //! the codebase: they were rendered to a person and that was all. One of
@@ -29,7 +29,7 @@
 //! `Applicability::HasPlaceholders` fully covered rather than
 //! span-checked, and the reason for adding it.
 //!
-//! Applying a `NeedsReview` fix here is not a claim that `skate fix`
+//! Applying a `NeedsReview` fix here is not a claim that `skate check --write`
 //! should apply it: the assertion is that the edit is well formed, not
 //! that it is safe to apply unasked.
 //!
@@ -88,8 +88,8 @@ fn waived() -> BTreeMap<String, String> {
     waived
 }
 
-/// The project's own problems, gathered the way `skate check` and
-/// `skate lint` gather them together: the parser's, the checker's, and
+/// The project's own problems, gathered the way `skate check` gathers
+/// them: the parser's, the checker's, and
 /// the lints when the program is valid enough to lint.
 fn problems(program: &Program, analysis: &Analysis, own: &BTreeSet<FileId>) -> Vec<Diagnostic> {
     let mut found: Vec<Diagnostic> = Vec::new();
@@ -100,7 +100,7 @@ fn problems(program: &Program, analysis: &Analysis, own: &BTreeSet<FileId>) -> V
         found.extend(parsed.to_diagnostics(id));
     }
     found.extend(analysis.diagnostics.iter().cloned());
-    // Lints read a valid program, as `skate lint` does.
+    // Lints read a valid program, as `skate check` does.
     if parses && !found.iter().any(|d| d.level == Level::Error) {
         found.extend(skate_lint::lint(program, analysis));
     }

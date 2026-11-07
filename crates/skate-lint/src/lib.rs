@@ -1,7 +1,7 @@
 //! Lints: warnings about valid Skate that is probably wrong, and notices.
 //!
-//! `skate check` answers "is this valid Skate?" (errors); `skate lint`
-//! answers "is this good Skate?". [`lint`] gathers the warnings the type
+//! The lint stage of `skate check`. Validation answers "is this valid
+//! Skate?" (errors); lints answer "is this good Skate?". [`lint`] gathers the warnings the type
 //! checker found on the way (`Analysis::lints`) and adds its own, from
 //! the syntax, the name resolutions and the IR, then applies the file's
 //! `// allow L0001: reason` comments.

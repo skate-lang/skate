@@ -94,7 +94,7 @@ pub enum Resolution {
 #[derive(Debug, Default)]
 pub struct Analysis {
     pub diagnostics: Vec<Diagnostic>,
-    /// Warnings the checker finds on the way, for `skate lint` (which
+    /// Warnings the checker finds on the way, for the lint stage of `skate check` (which
     /// adds its own): they need the checker's types and coverage, but
     /// aren't errors.
     pub lints: Vec<Diagnostic>,

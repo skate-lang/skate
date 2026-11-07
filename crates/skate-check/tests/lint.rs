@@ -1,16 +1,17 @@
-//! Runs `skate-lint` on the projects in `corpus/lint`: the human report is
-//! snapshotted, with the exit code.
+//! The lint stage: `skate check --no-format` on the projects in
+//! `corpus/lint`, with the human report snapshotted beside the exit code.
 
 use std::path::Path;
 use std::process::Command;
 
 fn run(project: &Path, args: &[&str]) -> (String, i32) {
-    let output = Command::new(env!("CARGO_BIN_EXE_skate-lint"))
+    let output = Command::new(env!("CARGO_BIN_EXE_skate-check"))
+        .arg("--no-format")
         .arg(project)
         .args(args)
         .env_remove("CI")
         .output()
-        .expect("skate-lint runs");
+        .expect("skate-check runs");
     // The human report is on stderr, JSON on stdout.
     let mut text = String::from_utf8(output.stdout).expect("UTF-8");
     text.push_str(&String::from_utf8(output.stderr).expect("UTF-8"));
@@ -48,6 +49,18 @@ fn json_uses_the_shared_document() {
 #[test]
 fn a_project_with_errors_isnt_linted() {
     let project = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../corpus/semantic/err/types");
-    let (_, code) = run(&project, &[]);
+    let (report, code) = run(&project, &[]);
     assert_eq!(code, 1);
+    assert!(
+        report.contains("not linted: lints need a program with no errors"),
+        "{report}"
+    );
+    assert!(!report.contains("warning[L"), "{report}");
+}
+
+#[test]
+fn no_lint_leaves_the_lints_out() {
+    let project = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../corpus/lint/findings");
+    let (report, _) = run(&project, &["--no-lint"]);
+    assert!(!report.contains("[L0"), "{report}");
 }

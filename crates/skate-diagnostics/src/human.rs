@@ -77,7 +77,9 @@ fn report<'a>(diagnostic: &'a Diagnostic, files: &'a Files) -> Vec<Group<'a>> {
     let mut groups = vec![group];
     for help in diagnostic.help.iter().filter(|help| !help.edits.is_empty()) {
         let title = match help.applicability {
-            Applicability::Mechanical => format!("{} (`skate fix` can apply this)", help.message),
+            Applicability::Mechanical => {
+                format!("{} (`skate check --write` can apply this)", help.message)
+            }
             Applicability::NeedsReview => help.message.clone(),
             Applicability::HasPlaceholders => {
                 format!("{} (fill in each `{}`)", help.message, crate::PLACEHOLDER)

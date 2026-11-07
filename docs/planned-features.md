@@ -79,10 +79,6 @@ language as currently designed; this file lists what comes after it.
 - **URLs** (`@skate.http.url` or similar): parsing, validating and
   building URLs, including query strings for redirects.
 - **Subset types.** `type Percent = integer where (value >= 0 && value <= 100);`
-- **One `skate check` for the developer tools.** Errors, lints and formatting
-  in one command that changes nothing unless given `--write`, with `--no-lint`,
-  `--no-fix` and `--no-format` to turn a stage off. Replaces `skate fmt`, `skate fix` and
-  `skate lint`.
 - **Streamed responses.** `response.stream((body: Writer) => …)`: the response
   holds a function, and the server calls it after `main` returns, so a large
   body needs no second signature for `main`. Waits for `@skate.io`.

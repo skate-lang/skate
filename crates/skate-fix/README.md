@@ -1,3 +1,3 @@
 # skate-fix
 
-The `skate fix` program: applies mechanical fixes suggested by diagnostics.
+The fix stage of `skate check --write`: applies the mechanical fixes diagnostics suggest.

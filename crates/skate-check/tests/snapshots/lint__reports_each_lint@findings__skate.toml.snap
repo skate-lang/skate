@@ -1,5 +1,5 @@
 ---
-source: crates/skate-lint/tests/lint.rs
+source: crates/skate-check/tests/lint.rs
 expression: "format!(\"exit {code}\\n{report}\")"
 input_file: corpus/lint/findings/skate.toml
 ---
@@ -11,7 +11,7 @@ warning[L0001]: `RowCountError` is imported but never used
   │                                   ━━━━━━━━━━━━━ not used in this file
   │
   ╰ note: An import that nothing uses makes readers look for where it's needed, and often outlives the code that needed it.
-help: remove it (`skate fix` can apply this)
+help: remove it (`skate check --write` can apply this)
   ╭╴
 3 - import @skate.sql [sql, Database, RowCountError];
 3 + import @skate.sql [sql, Database];
@@ -26,7 +26,7 @@ warning[L0001]: `DecodeError` and `OutOfRange` are imported but never used
   │                       not used in this file
   │
   ╰ note: An import that nothing uses makes readers look for where it's needed, and often outlives the code that needed it.
-help: remove them (`skate fix` can apply this)
+help: remove them (`skate check --write` can apply this)
   ╭╴
 4 - import @skate.errors [DecodeError, OutOfRange];
 5 - 
@@ -158,4 +158,4 @@ warning[L0002]: `label` is never used
    ╰ help: remove `label`, or use it where it was meant to be used
 
 For more detail on why, run `skate explain L0001`, or the same for L0002, L0003, L0004, L0005, L0006, L0007, L0008, L0009, N0001.
-linted 1 file: 14 warnings, 1 notice
+checked 1 file: 14 warnings, 1 notice

@@ -10,7 +10,7 @@ error[E0110]: Skate propagates failures with prefix `try`, not postfix `?`
   │                          ━ remove this `?`
   │
   ╰ note: Write `try loadUser(id)`: `try` goes before the expression whose failure should be passed to the caller.
-help: use `try` (`skate fix` can apply this)
+help: use `try` (`skate check --write` can apply this)
   ╭╴
 1 - constant a = loadUser(id)?;
 1 + constant a = try loadUser(id);
@@ -32,7 +32,7 @@ error[E0120]: Skate has no `new`
   │              ━━━ remove `new`
   │
   ╰ note: Construct a value by calling its type: `User({ … })`.
-help: remove `new` (`skate fix` can apply this)
+help: remove `new` (`skate check --write` can apply this)
   ╭╴
 3 - constant c = new User({ id: 1 });
 3 + constant c = User({ id: 1 });
@@ -45,7 +45,7 @@ error[E0117]: Skate has no `!` operator
   │              ━ invert with `== false`
   │
   ╰ note: Write the comparison out: `if (user.active == false) { … }`.
-help: compare with `false` (`skate fix` can apply this)
+help: compare with `false` (`skate check --write` can apply this)
   ╭╴
 4 - constant d = !active;
 4 + constant d = active == false;
@@ -58,7 +58,7 @@ error[E0121]: Skate's equality operators are `==` and `!=`
   │                ━━━ use `==`
   │
   ╰ note: `==` always compares values structurally; there's no separate strict equality.
-help: write `==` (`skate fix` can apply this)
+help: write `==` (`skate check --write` can apply this)
   ╭╴
 5 - constant e = x === y;
 5 + constant e = x == y;
@@ -71,7 +71,7 @@ error[E0122]: type arguments are passed as ordinary arguments
   │                    ━━━━━━ no `<…>` on calls
   │
   ╰ note: Skate passes types like values: `db.one(User, query)`, `emptyList(string)`.
-help: pass the type as the first argument (`skate fix` can apply this)
+help: pass the type as the first argument (`skate check --write` can apply this)
   ╭╴
 6 - constant f = db.one<User>(query);
 6 + constant f = db.one(User, query);
@@ -84,7 +84,7 @@ error[E0112]: a ternary's condition must be in parentheses
   │                        ━ condition before this `?` needs parentheses
   │
   ╰ note: Write `(condition) ? a : b`.
-help: add parentheses (`skate fix` can apply this)
+help: add parentheses (`skate check --write` can apply this)
   ╭╴
 7 │ constant g = (count > 1) ? 'many' : 'one';
   ╰╴             +         +

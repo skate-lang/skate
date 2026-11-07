@@ -1,5 +1,5 @@
 //! Lint warnings the type checker finds, one builder per code. They go to
-//! `Analysis::lints`, which `skate lint` and the editors report; `skate
+//! `Analysis::lints`, which `skate check` and the editors report; `skate
 //! check` reports errors only.
 
 use std::ops::Range;

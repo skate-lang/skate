@@ -10,7 +10,7 @@ error[E0137]: Skate uses `.`, not `->`
   │                ━━ use `.`
   │
   ╰ note: `user.name` reads a field and `user.greet()` calls a function: Skate has no separate operator for objects.
-help: use `.` (`skate fix` can apply this)
+help: use `.` (`skate check --write` can apply this)
   ╭╴
 2 -     return user->name;
 2 +     return user.name;
@@ -23,7 +23,7 @@ error[E0137]: Skate uses `.`, not `::`
   │                  ━━ use `.`
   │
   ╰ note: Functions and constants that belong to a type are reached with `.` too: `User.create()`.
-help: use `.` (`skate fix` can apply this)
+help: use `.` (`skate check --write` can apply this)
   ╭╴
 4 - constant x = User::create();
 4 + constant x = User.create();
@@ -36,7 +36,7 @@ error[E0138]: Skate joins strings with `+`, not `.`
   │                  ━ use `+`
   │
   ╰ note: `.` reads a field. To join strings write `first + second`, or put the values in a template: `` `{first}{second}` ``.
-help: use `+` (`skate fix` can apply this)
+help: use `+` (`skate check --write` can apply this)
   ╭╴
 5 - constant s = 'a' . 'b';
 5 + constant s = 'a' + 'b';
@@ -61,7 +61,7 @@ error[E0138]: Skate joins strings with `+`, so append with `+=`, not `.=`
 9 │     s .= 'b';
   │       ━━ use `+=`
   ╰╴
-help: use `+=` (`skate fix` can apply this)
+help: use `+=` (`skate check --write` can apply this)
   ╭╴
 9 -     s .= 'b';
 9 +     s += 'b';
@@ -74,7 +74,7 @@ error[E0139]: Skate names don't start with `$`: write `y`
    │          ━━ drop the `$`
    │
    ╰ note: `$` marks a type variable, like `$Item` in `(items: $Item[]): $Item`; values and functions have plain names.
-help: drop the `$` (`skate fix` can apply this)
+help: drop the `$` (`skate check --write` can apply this)
    ╭╴
 11 - constant $y = 1;
 11 + constant y = 1;
@@ -87,7 +87,7 @@ error[E0139]: Skate names don't start with `$`: write `z`
    │     ━━ drop the `$`
    │
    ╰ note: `$` marks a type variable, like `$Item` in `(items: $Item[]): $Item`; values and functions have plain names.
-help: drop the `$` (`skate fix` can apply this)
+help: drop the `$` (`skate check --write` can apply this)
    ╭╴
 13 -     $z = 2;
 13 +     z = 2;
@@ -100,7 +100,7 @@ error[E0139]: Skate names don't start with `$`: write `z`
    │            ━━ drop the `$`
    │
    ╰ note: `$` marks a type variable, like `$Item` in `(items: $Item[]): $Item`; values and functions have plain names.
-help: drop the `$` (`skate fix` can apply this)
+help: drop the `$` (`skate check --write` can apply this)
    ╭╴
 14 -     return $z + 1;
 14 +     return z + 1;

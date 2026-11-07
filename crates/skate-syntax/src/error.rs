@@ -28,7 +28,7 @@ pub struct Fix {
     pub message: String,
     /// `(range, replacement)` pairs.
     pub edits: Vec<(Range<usize>, String)>,
-    /// Meaning-preserving and unambiguous, so `skate fix` may apply it.
+    /// Meaning-preserving and unambiguous, so `skate check --write` may apply it.
     pub mechanical: bool,
 }
 

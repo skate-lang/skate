@@ -222,7 +222,7 @@ fn the_formatter_leaves_every_case_as_it_found_it() {
             formatted,
             source,
             "{}: the case isn't in the form the formatter produces.\n\
-             Run `skate fmt {}`, so the case reads as the recommended \
+             Run `skate check --write {}`, so the case reads as the recommended \
              way to write the feature.",
             case.name,
             case.directory().display()

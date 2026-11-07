@@ -26,7 +26,7 @@ error[E0110]: Skate propagates failures with prefix `try`, not postfix `?`
   │                                               ━ remove this `?`
   │
   ╰ note: Write `try loadUser(id)`: `try` goes before the expression whose failure should be passed to the caller.
-help: use `try` (`skate fix` can apply this)
+help: use `try` (`skate check --write` can apply this)
   ╭╴
 5 - constant noBlock = (a: integer): integer => a ? ;
 5 + constant noBlock = (a: integer): integer => try a  ;
@@ -38,7 +38,7 @@ error[E0140]: record fields are separated by `,`, not `;`
 6 │ type Unbalanced = { a: integer; };
   │                               ━ use `,`
   ╰╴
-help: use `,` (`skate fix` can apply this)
+help: use `,` (`skate check --write` can apply this)
   ╭╴
 6 - type Unbalanced = { a: integer; };
 6 + type Unbalanced = { a: integer, };
@@ -60,7 +60,7 @@ error[E0124]: braces around a block are required
   │           ━━ needs `{ }`
   │
   ╰ note: Skate always uses braces, even for a single statement: `if (done) { return; }`.
-help: add braces (`skate fix` can apply this)
+help: add braces (`skate check --write` can apply this)
   ╭╴
 8 │ if (true) { 5; }
   ╰╴          +    +

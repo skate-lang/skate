@@ -10,7 +10,7 @@ error[E0155]: `import` goes at the top level of a file
   │     ━━━━━━ inside a block
   │
   ╰ note: Imports belong to the whole file, so they're listed at its top.
-help: move it to the top of the file (`skate fix` can apply this)
+help: move it to the top of the file (`skate check --write` can apply this)
   ╭╴
 2 ± import lib.money [Money];
 3 + import @skate.html [html];
@@ -23,7 +23,7 @@ error[E0155]: `export` goes at the top level of a file
   │     ━━━━━━ inside a block
   │
   ╰ note: Only top-level declarations can be imported by other files; a declaration in a block is local to it.
-help: remove `export` (`skate fix` can apply this)
+help: remove `export` (`skate check --write` can apply this)
   ╭╴
 6 -     export constant x = 1;
 6 +     constant x = 1;
@@ -36,7 +36,7 @@ error[E0156]: hooks aren't called by name: use what `@add` implements
   │                           ━━━━━ hook called by name
   │
   ╰ note: `@add` runs when you write `a + b`.
-help: use `+` (`skate fix` can apply this)
+help: use `+` (`skate check --write` can apply this)
   ╭╴
 7 -     constant total = x * a.@add(b);
 7 +     constant total = x * (a + b);

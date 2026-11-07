@@ -145,7 +145,7 @@ impl Server {
         if project.is_some() {
             let here = |d: &&Diagnostic| d.primary_span().is_some_and(|span| span.file == file);
             diagnostics.extend(analysis.diagnostics.iter().filter(here).cloned());
-            // Lints read a valid program, as `skate lint` does.
+            // Lints read a valid program, as `skate check` does.
             let valid = !diagnostics
                 .iter()
                 .chain(&analysis.diagnostics)

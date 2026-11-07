@@ -10,7 +10,7 @@ error[E0162]: a field can't be `constant`
   │               ━━━━━━━━ remove `constant`
   │
   ╰ note: Whether a field can change is decided by the binding that holds the value: the fields of a `mutable` value can change, those of a `constant` one can't.
-help: remove `constant` (`skate fix` can apply this)
+help: remove `constant` (`skate check --write` can apply this)
   ╭╴
 1 - type User = { constant id: integer, mutable age: integer, name: string };
 1 + type User = { id: integer, mutable age: integer, name: string };
@@ -23,7 +23,7 @@ error[E0162]: a field can't be `mutable`
   │                                     ━━━━━━━ remove `mutable`
   │
   ╰ note: Whether a field can change is decided by the binding that holds the value: the fields of a `mutable` value can change, those of a `constant` one can't.
-help: remove `mutable` (`skate fix` can apply this)
+help: remove `mutable` (`skate check --write` can apply this)
   ╭╴
 1 - type User = { constant id: integer, mutable age: integer, name: string };
 1 + type User = { constant id: integer, age: integer, name: string };
@@ -36,7 +36,7 @@ error[E0162]: a field can't be `constant`
   │                              ━━━━━━━━ remove `constant`
   │
   ╰ note: A member whose function type takes `self` is already a requirement: each subtype's file provides it as a `self` function.
-help: remove `constant` (`skate fix` can apply this)
+help: remove `constant` (`skate check --write` can apply this)
   ╭╴
 2 - type Shape = { name: string, constant area: (self: Self) => float };
 2 + type Shape = { name: string, area: (self: Self) => float };

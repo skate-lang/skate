@@ -10,7 +10,7 @@ error[E0123]: a condition must be in parentheses
   │        ━━━━━━━━━ needs parentheses
   │
   ╰ note: Write `if (condition) { … }`.
-help: add parentheses (`skate fix` can apply this)
+help: add parentheses (`skate check --write` can apply this)
   ╭╴
 2 │     if (count > 1) {
   ╰╴       +         +
@@ -22,7 +22,7 @@ error[E0124]: braces around a block are required
   │               ━━━━━━━ needs `{ }`
   │
   ╰ note: Skate always uses braces, even for a single statement: `if (done) { return; }`.
-help: add braces (`skate fix` can apply this)
+help: add braces (`skate check --write` can apply this)
   ╭╴
 5 │     if (done) { return; }
   ╰╴              +         +
@@ -34,7 +34,7 @@ error[E0125]: the loop variable needs `constant` or `mutable`
   │          ━━━━ add `constant` or `mutable`
   │
   ╰ note: Write `for (constant item in items)`, or `mutable` if the loop changes the variable.
-help: add `constant` (`skate fix` can apply this)
+help: add `constant` (`skate check --write` can apply this)
   ╭╴
 6 │     for (constant item in items) {
   ╰╴         ++++++++
@@ -54,7 +54,7 @@ error[E0126]: Skate has no `++` operator
    │          ━━ use `+= 1`
    │
    ╰ note: Increment with compound assignment: `count += 1;`.
-help: write `+= 1` (`skate fix` can apply this)
+help: write `+= 1` (`skate check --write` can apply this)
    ╭╴
 12 -     count++;
 12 +     count += 1;
@@ -66,7 +66,7 @@ error[E0131]: Skate writes `else if`, not `elseif`
 15 │     } elseif (b) {
    │       ━━━━━━ use `else if`
    ╰╴
-help: write `else if` (`skate fix` can apply this)
+help: write `else if` (`skate check --write` can apply this)
    ╭╴
 15 │     } else if (b) {
    ╰╴          +
@@ -78,7 +78,7 @@ error[E0134]: Skate fails with `fail`, not `throw`
    │     ━━━━━ use `fail`
    │
    ╰ note: Errors are values: `fail NotFound({ id });` returns a failed `Result` to the caller.
-help: write `fail` (`skate fix` can apply this)
+help: write `fail` (`skate check --write` can apply this)
    ╭╴
 18 -     throw new NotFound({ id });
 18 +     fail NotFound({ id });
@@ -115,7 +115,7 @@ error[E0127]: a block statement doesn't end with `;`
    │      ━ remove this `;`
    │
    ╰ note: `if`, `for`, `while` and `match` statements end with their `}`. (A declaration whose value ends in `}` still needs its `;`.)
-help: remove the `;` (`skate fix` can apply this)
+help: remove the `;` (`skate check --write` can apply this)
    ╭╴
 24 -     };
 24 +     }

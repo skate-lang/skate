@@ -10,7 +10,7 @@ error[E0006]: `_` in a number must sit between two digits
   │                 ━ misplaced `_`
   │
   ╰ note: Digit separators can't be leading, trailing, doubled or next to the decimal point: `1_000_000`, `1_000.50`.
-help: write `1000` (`skate fix` can apply this)
+help: write `1000` (`skate check --write` can apply this)
   ╭╴
 1 - constant big = 1__000;
 1 + constant big = 1000;
@@ -23,7 +23,7 @@ error[E0006]: `_` in a number must sit between two digits
   │                         ━ misplaced `_`
   │
   ╰ note: Digit separators can't be leading, trailing, doubled or next to the decimal point: `1_000_000`, `1_000.50`.
-help: write `1000` (`skate fix` can apply this)
+help: write `1000` (`skate check --write` can apply this)
   ╭╴
 2 - constant trailing = 1000_;
 2 + constant trailing = 1000;
@@ -92,7 +92,7 @@ error[E0014]: unusual whitespace character U+00A0
    │                ━ looks like a space, but isn't one
    │
    ╰ note: Skate source only uses spaces, tabs and line breaks as whitespace. This character often comes from copying text out of a web page or document.
-help: replace it with a normal space (`skate fix` can apply this)
+help: replace it with a normal space (`skate check --write` can apply this)
    ╭╴
 10 │ constant answer = 42;
    ╰╴               +
@@ -104,7 +104,7 @@ error[E0015]: `$` must be followed directly by a type variable name
    │                          ━━━━━━ remove the space
    │
    ╰ note: For example `$Item`, with no space after `$`.
-help: remove the space (`skate fix` can apply this)
+help: remove the space (`skate check --write` can apply this)
    ╭╴
 11 │ constant first = (items: $Item[]): $Item | null => null;
    ╰╴
@@ -115,7 +115,7 @@ error[E0150]: expected `,` between parameters
 12 │ constant added = (left: @ add): integer => 1;
    │                        ━ expected `,`
    ╰╴
-help: add `,` (`skate fix` can apply this)
+help: add `,` (`skate check --write` can apply this)
    ╭╴
 12 │ constant added = (left:, @ add): integer => 1;
    ╰╴                       +
@@ -127,7 +127,7 @@ error[E0015]: `@` must be followed directly by a hook name
    │                         ━━━━━ remove the space
    │
    ╰ note: For example `@add`, with no space after `@`.
-help: remove the space (`skate fix` can apply this)
+help: remove the space (`skate check --write` can apply this)
    ╭╴
 12 │ constant added = (left: @add): integer => 1;
    ╰╴

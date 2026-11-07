@@ -22,7 +22,7 @@ error[E0144]: Skate fields have no `readonly`
   │     ━━━━━━━━ remove `readonly`
   │
   ╰ note: Skate values never change in place behind your back: a binding that isn't `mutable` can't be changed at all.
-help: remove `readonly` (`skate fix` can apply this)
+help: remove `readonly` (`skate check --write` can apply this)
   ╭╴
 3 -     readonly id: integer,
 3 +     id: integer,
@@ -35,7 +35,7 @@ error[E0144]: optional fields are written `name: T | null`, not `name?: T`
   │             ━ use `| null`
   │
   ╰ note: The field is still always present: give it `null` when there's no value.
-help: use `| null` (`skate fix` can apply this)
+help: use `| null` (`skate check --write` can apply this)
   ╭╴
 4 -     nickname?: string,
 4 +     nickname: string | null,
@@ -47,7 +47,7 @@ error[E0144]: optional types are written `T | null`, not `T?`
 5 │     email: string?,
   │                  ━ use `| null`
   ╰╴
-help: use `| null` (`skate fix` can apply this)
+help: use `| null` (`skate check --write` can apply this)
   ╭╴
 5 -     email: string?,
 5 +     email: string | null,
@@ -84,7 +84,7 @@ error[E0104]: Skate has no `async`
   │              ━━━━━ remove `async`
   │
   ╰ note: Functions run to completion and return their value directly, I/O included, and work runs in parallel with `parallel`.
-help: remove `async` (`skate fix` can apply this)
+help: remove `async` (`skate check --write` can apply this)
   ╭╴
 9 - constant g = async () => {
 9 + constant g = () => {
@@ -97,7 +97,7 @@ error[E0104]: Skate has no `await`
    │                     ━━━━━ remove `await`
    │
    ╰ note: Functions run to completion and return their value directly, I/O included, and work runs in parallel with `parallel`.
-help: remove `await` (`skate fix` can apply this)
+help: remove `await` (`skate check --write` can apply this)
    ╭╴
 10 -     constant user = await load();
 10 +     constant user = load();
@@ -118,7 +118,7 @@ error[E0101]: missing `;` at the end of the statement
    │                  ━ expected `;` here
    │
    ╰ note: Every statement in Skate ends with `;`, including declarations whose value ends in `}`.
-help: add `;` (`skate fix` can apply this)
+help: add `;` (`skate check --write` can apply this)
    ╭╴
 12 │         use(item);
    ╰╴                 +

@@ -140,7 +140,9 @@ fn missing_path_is_reported() {
 
 #[test]
 fn projects_get_names_checked() {
-    let output = check(&[corpus("semantic/ok/app").as_os_str()]);
+    // The semantic corpus is for validation: its cases aren't written to
+    // be lint-clean.
+    let output = check(&["--no-lint".as_ref(), corpus("semantic/ok/app").as_os_str()]);
     assert!(output.status.success(), "{}", stderr(&output));
     let text = stderr(&output);
     assert!(

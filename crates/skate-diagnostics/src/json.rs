@@ -1,6 +1,6 @@
 //! Rendering diagnostics as JSON for tools (`--format=json`).
 //!
-//! The JSON is a public interface used by `skate fix`, the language
+//! The JSON is a public interface used by `skate check --write`, the language
 //! server, the MCP server and third-party tools, so its shape is versioned
 //! by [`SCHEMA_VERSION`]. Additive changes (new optional fields) keep the
 //! version; anything else bumps it.

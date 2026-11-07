@@ -97,7 +97,7 @@ pub struct Help {
 /// Whether a suggested fix may be applied without a person checking it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Applicability {
-    /// Meaning-preserving and unambiguous: `skate fix` applies it.
+    /// Meaning-preserving and unambiguous: `skate check --write` applies it.
     Mechanical,
     /// Changes behaviour or needs a decision: shown, never applied
     /// automatically.
@@ -228,7 +228,7 @@ impl Diagnostic {
             .iter()
             .any(|edit| edit.replacement.contains(PLACEHOLDER));
         // Passing `Mechanical` for one of these is a mistake worth
-        // learning about: `skate fix` filters on `Mechanical`, so it
+        // learning about: `skate check --write` filters on `Mechanical`, so it
         // would write `…` into someone's file. Derived either way, so a
         // release build is safe regardless.
         debug_assert!(

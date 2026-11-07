@@ -122,7 +122,7 @@ fn codes_for(example: &str, semantic: bool, lints: bool) -> Vec<String> {
             .iter()
             .map(|diagnostic| diagnostic.code.clone()),
     );
-    // Lints and notices read a valid program, as `skate lint` does.
+    // Lints and notices read a valid program, as `skate check` does.
     if lints && codes.is_empty() {
         codes.extend(
             skate_lint::lint(&program, &analysis)
@@ -163,6 +163,17 @@ fn wrong_examples_produce_their_code_and_right_examples_nothing() {
         let codes_for = |example: &str, semantic: bool| {
             if config {
                 config_codes(example)
+            } else if code.starts_with('F') {
+                // The format stage's codes: the layout, as `skate check`
+                // reports it.
+                // A file ends with a line break; the example as extracted
+                // doesn't.
+                let text = format!("{}\n", example.trim_end());
+                let file = skate_diagnostics::Files::new().add("index.sk8", text.as_str());
+                skate_format::unformatted(file, "index.sk8", &text)
+                    .into_iter()
+                    .map(|d| d.code)
+                    .collect()
             } else {
                 codes_for(
                     example,

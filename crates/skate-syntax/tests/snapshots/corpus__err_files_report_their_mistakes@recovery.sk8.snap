@@ -10,7 +10,7 @@ error[E0141]: a lambda's parameters go in parentheses
   │                        ━ parameter without parentheses
   │
   ╰ note: Skate lambdas always write `(x) => …`, even with one parameter.
-help: add parentheses (`skate fix` can apply this)
+help: add parentheses (`skate check --write` can apply this)
   ╭╴
 1 │ constant a = items.map((x) => x + 1);
   ╰╴                       + +
@@ -48,7 +48,7 @@ error[E0117]: Skate has no `not` operator
   │         ━━━ invert with `== false`
   │
   ╰ note: Write the comparison out: `if (user.active == false) { … }`.
-help: compare with `false` (`skate fix` can apply this)
+help: compare with `false` (`skate check --write` can apply this)
   ╭╴
 6 -     if (not a) {
 6 +     if (a == false) {
@@ -61,7 +61,7 @@ error[E0125]: the loop variable needs `constant` or `mutable`
   │          ━━━━━ `const` isn't a Skate keyword
   │
   ╰ note: Write `for (constant item in items)`, or `mutable` if the loop changes the variable.
-help: use `constant` (`skate fix` can apply this)
+help: use `constant` (`skate check --write` can apply this)
   ╭╴
 9 │     for (constant item of items) {
   ╰╴              +++
@@ -73,7 +73,7 @@ error[E0125]: Skate loops use `in`, not `of`
   │                     ━━ use `in`
   │
   ╰ note: `for (constant item in items)` goes through the items, like JavaScript's `for … of`.
-help: use `in` (`skate fix` can apply this)
+help: use `in` (`skate check --write` can apply this)
   ╭╴
 9 -     for (const item of items) {
 9 +     for (const item in items) {

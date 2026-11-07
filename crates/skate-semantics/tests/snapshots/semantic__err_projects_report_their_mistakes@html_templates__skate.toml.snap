@@ -33,7 +33,7 @@ error[E0622]: `</span>` has no open `<span>`
    │                           ━━━━━━━ nothing to close
    │
    ╰ note: Every end tag needs a start tag earlier in the same template; a template can't close an element opened in another.
-help: remove `</span>` (`skate fix` can apply this)
+help: remove `</span>` (`skate check --write` can apply this)
    ╭╴
 13 - constant stray = html`text</span>`;
 13 + constant stray = html`text`;
@@ -46,7 +46,7 @@ error[E0623]: `<br>` is a void element and has no end tag
    │                             ━━━━━ remove this
    │
    ╰ note: Void elements (`area`, `base`, `br`, `col`, `embed`, `hr`, `img`, `input`, `link`, `meta`, `source`, `track`, `wbr`) are written as a start tag only.
-help: remove `</br>` (`skate fix` can apply this)
+help: remove `</br>` (`skate check --write` can apply this)
    ╭╴
 14 - constant voidEnd = html`<br></br>`;
 14 + constant voidEnd = html`<br>`;
@@ -59,7 +59,7 @@ error[E0624]: `<div />` can't close itself
    │                                  ━━ only void and SVG/MathML elements may self-close
    │
    ╰ note: In HTML the `/` in `<div />` is ignored and the element stays open, so the browser's result would differ from what the template looks like.
-help: write `<div></div>` (`skate fix` can apply this)
+help: write `<div></div>` (`skate check --write` can apply this)
    ╭╴
 15 - constant selfClosing = html`<div />`;
 15 + constant selfClosing = html`<div></div>`;
@@ -81,7 +81,7 @@ error[E0626]: element names are lowercase: `<DIV>`
    │                            ━━━ written in uppercase
    │
    ╰ note: HTML names are case-insensitive, and Skate keeps them lowercase so a capitalised name can mean a component later.
-help: write `<div>` (`skate fix` can apply this)
+help: write `<div>` (`skate check --write` can apply this)
    ╭╴
 17 - constant uppercase = html`<DIV>x</DIV>`;
 17 + constant uppercase = html`<div>x</div>`;
@@ -94,7 +94,7 @@ error[E0627]: unexpected `<` in text
    │                               ━ this starts a tag
    │
    ╰ note: In text, `<` must be written `&lt;` so it can't be read as a tag.
-help: write `&lt;` (`skate fix` can apply this)
+help: write `&lt;` (`skate check --write` can apply this)
    ╭╴
 18 - constant lessThan = html`<p>1 < 2</p>`;
 18 + constant lessThan = html`<p>1 &lt; 2</p>`;
@@ -183,7 +183,7 @@ error[E0632]: the hole needs quotes: `class={…}`
    │                                   ━━━ an unquoted value
    │
    ╰ note: An unquoted attribute value ends at the first space, so a value with a space would spill into new attributes. Quoted values are escaped so that can't happen.
-help: write `class="{…}"` (`skate fix` can apply this)
+help: write `class="{…}"` (`skate check --write` can apply this)
    ╭╴
 29 │ constant unquoted = html`<p class="{x}"></p>`;
    ╰╴                                  +   +
@@ -343,7 +343,7 @@ error[E0627]: unexpected `<` in text
    │                                                      ━ this starts a tag
    │
    ╰ note: In text, `<` must be written `&lt;` so it can't be read as a tag.
-help: write `&lt;` (`skate fix` can apply this)
+help: write `&lt;` (`skate check --write` can apply this)
    ╭╴
 51 - constant escaped = html`<p data-x="\{\`\\">\{</p > 1 < 2`;
 51 + constant escaped = html`<p data-x="\{\`\\">\{</p > 1 &lt; 2`;

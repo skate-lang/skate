@@ -19,7 +19,7 @@ error[E0517]: expected `Result<integer, NotFound>`, found a value that isn't wra
   │                                                             ━━ a plain value
   │
   ╰ note: A `Result` is built explicitly: `ok(value)` for success, `fail error` or `failure(error)` for failure. Nothing is wrapped implicitly.
-help: wrap it in `ok(…)` (`skate fix` can apply this)
+help: wrap it in `ok(…)` (`skate check --write` can apply this)
   ╭╴
 9 - constant find = (id: integer): Result<integer, NotFound> => id;
 9 + constant find = (id: integer): Result<integer, NotFound> => ok(id);
@@ -71,7 +71,7 @@ error[E0515]: `try` needs a `Result`, found `integer`
    │                                                    ━━ this is `integer`, which can't fail
    │
    ╰ note: `try` takes the value of a `Result` that succeeded, and passes a failure on; a value that isn't a `Result` has nothing to pass on.
-help: remove `try` (`skate fix` can apply this)
+help: remove `try` (`skate check --write` can apply this)
    ╭╴
 23 - constant pointless = (id: integer): integer => try id;
 23 + constant pointless = (id: integer): integer => id;

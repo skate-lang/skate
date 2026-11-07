@@ -161,7 +161,7 @@ error[E0313]: `admin` is already an `Admin`; pass it as is
    │                                                 ━━━━━ already an `Admin`
    │
    ╰ note: `TypeName(value)` builds a value from a record of the type's shape; a value that already has the type needs nothing.
-help: use `admin` directly (`skate fix` can apply this)
+help: use `admin` directly (`skate check --write` can apply this)
    ╭╴
 28 - constant again = (admin: Admin): Admin => Admin(admin);
 28 + constant again = (admin: Admin): Admin => admin;
@@ -283,7 +283,7 @@ error[E0503]: a postfix `if` only guards `return`, `fail`, `break`, `continue` o
    │           ━━━━━━━━━━ guarded here
    │
    ╰ note: `return x if (c);` reads as a guard; for anything else an `if` block shows plainly what runs when.
-help: write an `if` block (`skate fix` can apply this)
+help: write an `if` block (`skate check --write` can apply this)
    ╭╴
 55 -     n + 1 if (n > 0);
 55 +     if (n > 0) { n + 1; }
@@ -296,7 +296,7 @@ error[E0503]: a postfix `if` only guards `return`, `fail`, `break`, `continue` o
    │                ━━━━━━━━━━ guarded here
    │
    ╰ note: `return x if (c);` reads as a guard; for anything else an `if` block shows plainly what runs when.
-help: write an `if` block (`skate fix` can apply this)
+help: write an `if` block (`skate check --write` can apply this)
    ╭╴
 57 -     count += 1 if (n > 0);
 57 +     if (n > 0) { count += 1; }

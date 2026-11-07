@@ -1,27 +1,24 @@
-//! Runs the `skate-fix` binary on temporary files and projects.
+//! The fix stage: `skate check --write --no-format` on temporary files
+//! and projects, so only fixes change the text.
 
 use std::process::{Command, Output};
 
 fn fix(args: &[&std::ffi::OsStr]) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_skate-fix"))
+    Command::new(env!("CARGO_BIN_EXE_skate-check"))
+        .args(["--write", "--no-format"])
         .args(args)
         .env("NO_COLOR", "1")
         .output()
         .unwrap()
 }
 
-/// Writes `before` to a file, runs `skate fix` on it, and returns the
-/// result.
+/// Writes `before` to a file, fixes it, and returns the result. Whether
+/// the run passes depends on what's left, which these tests don't need.
 fn fixed(before: &str) -> String {
     let dir = tempfile::tempdir().unwrap();
     let file = dir.path().join("a.sk8");
     std::fs::write(&file, before).unwrap();
-    let output = fix(&[file.as_os_str()]);
-    assert!(
-        output.status.success(),
-        "{}",
-        String::from_utf8_lossy(&output.stderr)
-    );
+    fix(&[file.as_os_str()]);
     std::fs::read_to_string(&file).unwrap()
 }
 
@@ -110,17 +107,40 @@ fn running_twice_changes_nothing() {
 }
 
 #[test]
-fn dry_run_shows_a_diff_without_writing() {
+fn without_write_nothing_changes() {
     let dir = tempfile::tempdir().unwrap();
     let file = dir.path().join("a.sk8");
     std::fs::write(&file, "constant a = 1\n").unwrap();
-    let output = fix(&["--dry-run".as_ref(), file.as_os_str()]);
-    let stdout = String::from_utf8(output.stdout).unwrap();
-    assert!(
-        stdout.contains("-constant a = 1\n+constant a = 1;\n"),
-        "{stdout}"
-    );
+    let output = Command::new(env!("CARGO_BIN_EXE_skate-check"))
+        .arg(&file)
+        .env("NO_COLOR", "1")
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(1));
     assert_eq!(std::fs::read_to_string(&file).unwrap(), "constant a = 1\n");
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        stderr.contains("`skate check --write` can apply this"),
+        "{stderr}"
+    );
+}
+
+#[test]
+fn a_fixed_project_passes() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("a.sk8");
+    std::fs::write(&file, "constant a = 1\n").unwrap();
+    let output = fix(&[file.as_os_str()]);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        stderr.contains("fixed 1 problem, formatted 0 files: wrote 1 file"),
+        "{stderr}"
+    );
 }
 
 #[test]
@@ -136,8 +156,7 @@ fn adds_an_import_when_one_file_offers_the_name() {
     .unwrap();
     let index = root.join("src/index.sk8");
     std::fs::write(&index, "import lib.helpers [];\n\nconstant a = helper()\n").unwrap();
-    let output = fix(&[index.as_os_str()]);
-    assert!(output.status.success());
+    fix(&[index.as_os_str()]);
     let text = std::fs::read_to_string(&index).unwrap();
     assert_eq!(
         text,

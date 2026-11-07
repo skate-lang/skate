@@ -10,7 +10,7 @@ error[E0660]: a hole can't be inside a `'…'` SQL text
    │                                                         ━━━━━━ inside quotes
    │
    ╰ note: Values are bound as parameters, never written into the SQL text, so a value can't break out of the quotes. A bound value is already text to SQL: it needs no quotes.
-help: remove the quotes (`skate fix` can apply this)
+help: remove the quotes (`skate check --write` can apply this)
    ╭╴
 13 - constant quoted = sql`SELECT * FROM users WHERE name = '{name}'`;
 13 + constant quoted = sql`SELECT * FROM users WHERE name = {name}`;
@@ -32,7 +32,7 @@ error[E0661]: `$` before a hole in a SQL template
    │                                                        ━ this `$`
    │
    ╰ note: In SQL a `$` before a value is never valid; a hole is written `{value}`, without `$` (which is JavaScript's template syntax).
-help: remove the `$` (`skate fix` can apply this)
+help: remove the `$` (`skate check --write` can apply this)
    ╭╴
 15 - constant dollar = sql`SELECT * FROM users WHERE name = ${name}`;
 15 + constant dollar = sql`SELECT * FROM users WHERE name = {name}`;
