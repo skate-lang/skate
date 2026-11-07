@@ -8,5 +8,5 @@ error[E0427]: `Timestamp` can only be built where it's declared
 9 │ constant sneak = (): Timestamp => Timestamp(1700000000000);
   │                                   ━━━━━━━━━━━━━━━━━━━━━━━━ `Timestamp` hides what it holds
   │
-  ├ note: `Timestamp` is an opaque type, so what it holds is `Timestamp`'s business: writing `Timestamp(…)` here would need to know it's a `integer`, and every such call would have to change if it stopped being one. That is the point of hiding it.
-  ╰ help: use one of `Timestamp`'s associated functions, which are declared with it and can see inside -- `Timestamp.parse(…)` or similar
+  ├ note: `Timestamp` is an opaque type: it hides what it holds, so only its own file depends on that. Building one here would depend on it too, and would break if it ever changed.
+  ╰ help: use one of the functions declared with `Timestamp` in its file, such as `Timestamp.parse(…)` if it has one

@@ -905,15 +905,15 @@ fn invalid_union(
         // reader is looking at a union that *is* the allowed shape.
         let note = if opaque_over_null(types, opaque) {
             format!(
-                "`{shown}` is an opaque type holding a `{held}`, which can be `null` itself -- so `{shown} | null` has two ways to be `null` and nothing at runtime to tell them apart. An opaque type has no tag of its own: a value *is* what it holds."
+                "`{shown}` holds a `{held}`, which can already be `null`. `{shown} | null` would have two kinds of `null`, and a running program couldn't tell them apart."
             )
         } else {
             format!(
-                "`{shown}` is an opaque type, so at runtime a value *is* the `{held}` it holds, with no tag of its own. `is` and `match` have nothing to test, so they would take the wrong arm without saying so. `{shown}` can be `| null` and nothing else."
+                "`{shown}` is an opaque type, and a running program sees only the `{held}` it holds. `is` and `match` couldn't tell it from the other alternative, so they could take the wrong arm without saying so. The only union an opaque type can be in is `{shown} | null`."
             )
         };
         return Diagnostic::error("E0320", format!("a union can't mix `{a}` and `{b}`"))
-            .primary(span(file, trimmed_range(node)), "mixed union")
+            .primary(span(file, trimmed_range(node)), "these can't share a union")
             .note(note)
             .help(if opaque_over_null(types, opaque) {
                 format!(
@@ -926,7 +926,7 @@ fn invalid_union(
             });
     }
     Diagnostic::error("E0320", format!("a union can't mix `{a}` and `{b}`"))
-        .primary(span(file, trimmed_range(node)), "mixed union")
+        .primary(span(file, trimmed_range(node)), "these can't share a union")
         .note("A union is literals of one kind (`'paid' | 'refunded'`), or named record types (`Circle | Square`); any type can also be `| null`. Values of other mixes can't be told apart reliably with `is` and `match`.")
         .help("give each alternative a named record type, such as `type Amount = { value: integer };`, and make the union of those")
 }

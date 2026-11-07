@@ -6,7 +6,7 @@ error[E0320]: a union can't mix `Stamp` and `Ticket`
    ╭▸ src/index.sk8:20:24
    │
 20 │ type Either = { which: Stamp | Ticket };
-   │                        ━━━━━━━━━━━━━━ mixed union
+   │                        ━━━━━━━━━━━━━━ these can't share a union
    │
-   ├ note: `Stamp` is an opaque type, so at runtime a value *is* the `integer` it holds, with no tag of its own. `is` and `match` have nothing to test, so they would take the wrong arm without saying so. `Stamp` can be `| null` and nothing else.
+   ├ note: `Stamp` is an opaque type, and a running program sees only the `integer` it holds. `is` and `match` couldn't tell it from the other alternative, so they could take the wrong arm without saying so. The only union an opaque type can be in is `Stamp | null`.
    ╰ help: put each alternative in a record type of its own (`type Stamped = { at: Stamp };`) and make the union of those, or keep them in separate fields

@@ -110,14 +110,14 @@ error[E0329]: `(x: integer) => integer` can't be a `Map`'s keys
    ├ note: A `Map` finds its keys by comparing them with `==`, and `(x: integer) => integer` can't be compared: functions and iterators can't.
    ╰ help: use something comparable as the keys, such as an `id` or a name
 
-error[E0330]: `{ name: string }` can only be indexed with a literal key
+error[E0330]: `{ name: string }` can only be read with a key written out in the code
    ╭▸ src/index.sk8:38:29
    │
 38 │     constant dynamic = user[key];
-   │                             ━━━ not a literal
+   │                             ━━━ this key is only known when the program runs
    │
-   ├ note: The checker works out which part is read: a record's fields are fixed, so `['name']` takes the field's name as a literal.
-   ╰ help: write the key as a literal, or use a `Map` for keys only known when the program runs
+   ├ note: A record's fields are fixed, so `['name']` takes the field's name written out, and a key chosen while the program runs could name a field that doesn't exist.
+   ╰ help: write the key out, as in `['name']`, or use a `Map` for keys only known when the program runs
 
 error[E0325]: `{ name: string }` has no field `nme`
    ╭▸ src/index.sk8:39:30

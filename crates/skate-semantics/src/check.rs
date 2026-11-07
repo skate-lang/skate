@@ -4787,12 +4787,10 @@ impl Checker<'_> {
             // encoding follow the representation for free.
             if self.file() != self.sig.types.decl(decl).file {
                 let _ = self.infer(arg);
-                let shown = self.sig.types.display(representation);
                 self.analysis.diagnostics.push(errors::opaque_construction(
                     file,
                     trimmed_range(node),
                     &type_name,
-                    &shown,
                 ));
                 return self.error_expr(node);
             }

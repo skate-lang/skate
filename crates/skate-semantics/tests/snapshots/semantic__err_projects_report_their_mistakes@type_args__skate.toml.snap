@@ -15,41 +15,41 @@ help: declare `$Item` as a type parameter
 12 │ constant nothing = ($Item: type, text: string): $Item | null => null;
    ╰╴                    ++++++++++++
 
-error[E0425]: `$Held`'s constraint can't mention `$Item`
+error[E0425]: `$Held extends Pair<$Item>` can't use the type variable `$Item`
    ╭▸ src/index.sk8:24:43
    │
 24 │ constant throughBound = (x: $Held extends Pair<$Item>): $Item | null => x.a;
    │                                           ━━━━━━━━━━━ `Pair<$Item>` holds `$Item`
    │
-   ├ note: A constraint is checked as written and never substituted, so a variable inside one is never worked out: no argument could satisfy it, and the function could not be called at all.
-   ╰ help: name the type the constraint wants (`Pair<$Item>` with a type in place of `$Item`), or take `$Item` as a type parameter and use it in a parameter's type
+   ├ note: What follows `extends` has to be a type Skate already knows. `$Item` is only worked out when the function is called, which is too late for this check, so no value could ever pass and the function could never be called.
+   ╰ help: name a real type instead, such as `Pair<$Item>` with a type in place of `$Item`; or, if it should vary, use `$Item` in a parameter's type
 
-error[E0425]: `$Each`'s constraint can't mention `$Item`
+error[E0425]: `$Each extends Pair<$Item>` can't use the type variable `$Item`
    ╭▸ src/index.sk8:25:40
    │
 25 │ constant oneDeep = (xs: ($Each extends Pair<$Item>)[]): integer => 0;
    │                                        ━━━━━━━━━━━ `Pair<$Item>` holds `$Item`
    │
-   ├ note: A constraint is checked as written and never substituted, so a variable inside one is never worked out: no argument could satisfy it, and the function could not be called at all.
-   ╰ help: name the type the constraint wants (`Pair<$Item>` with a type in place of `$Item`), or take `$Item` as a type parameter and use it in a parameter's type
+   ├ note: What follows `extends` has to be a type Skate already knows. `$Item` is only worked out when the function is called, which is too late for this check, so no value could ever pass and the function could never be called.
+   ╰ help: name a real type instead, such as `Pair<$Item>` with a type in place of `$Item`; or, if it should vary, use `$Item` in a parameter's type
 
-error[E0425]: `$Row`'s constraint can't mention `$Item`
+error[E0425]: `$Row extends Pair<$Item>` can't use the type variable `$Item`
    ╭▸ src/index.sk8:26:43
    │
 26 │ constant asATypeArg = ($Row: type extends Pair<$Item>, text: string): integer => 0;
    │                                           ━━━━━━━━━━━ `Pair<$Item>` holds `$Item`
    │
-   ├ note: A constraint is checked as written and never substituted, so a variable inside one is never worked out: no argument could satisfy it, and the function could not be called at all.
-   ╰ help: name the type the constraint wants (`Pair<$Item>` with a type in place of `$Item`), or take `$Item` as a type parameter and use it in a parameter's type
+   ├ note: What follows `extends` has to be a type Skate already knows. `$Item` is only worked out when the function is called, which is too late for this check, so no value could ever pass and the function could never be called.
+   ╰ help: name a real type instead, such as `Pair<$Item>` with a type in place of `$Item`; or, if it should vary, use `$Item` in a parameter's type
 
-error[E0425]: `$Some`'s constraint can't mention `$Other`
+error[E0425]: `$Some extends $Other` can't use the type variable `$Other`
    ╭▸ src/index.sk8:27:43
    │
 27 │ constant bareVariable = (x: $Some extends $Other): integer => 0;
    │                                           ━━━━━━ a type variable, not a type
    │
-   ├ note: A constraint is checked as written and never substituted, so a variable inside one is never worked out: no argument could satisfy it, and the function could not be called at all.
-   ╰ help: name a type to constrain `$Some` by, or leave it unconstrained
+   ├ note: What follows `extends` has to be a type Skate already knows. `$Other` is only worked out when the function is called, which is too late for this check, so no value could ever pass and the function could never be called.
+   ╰ help: name a real type after `extends`, or write plain `$Some` to allow any type
 
 error[E0417]: `emptyList` takes a type here, not a value
    ╭▸ src/index.sk8:32:39

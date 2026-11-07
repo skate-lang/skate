@@ -1719,11 +1719,11 @@ pub(crate) fn not_comparable(
 pub(crate) fn dynamic_key(file: FileId, at: Range<usize>, ty: &str, how: &str) -> Diagnostic {
     Diagnostic::error(
         "E0330",
-        format!("`{ty}` can only be indexed with a literal key"),
+        format!("`{ty}` can only be read with a key written out in the code"),
     )
-    .primary(span(file, at), "not a literal")
-    .note(format!("The checker works out which part is read: {how}."))
-    .help("write the key as a literal, or use a `Map` for keys only known when the program runs")
+    .primary(span(file, at), "this key is only known when the program runs")
+    .note(format!("{}{}.", how[..1].to_uppercase(), &how[1..]))
+    .help("write the key out, as in `['name']`, or use a `Map` for keys only known when the program runs")
 }
 
 /// E0332: `[ ]` on a value that has no keys.
@@ -1966,7 +1966,7 @@ pub(crate) fn constraint_mentions_variable(
 ) -> Diagnostic {
     Diagnostic::error(
         "E0425",
-        format!("`{var}`'s constraint can't mention `{inner}`"),
+        format!("`{var} extends {constraint}` can't use the type variable `{inner}`"),
     )
     // The constraint may *be* the variable (`$V extends $W`), where
     // "`$W` holds `$W`" and "put a type in place of `$W`" read as
@@ -1979,12 +1979,12 @@ pub(crate) fn constraint_mentions_variable(
             format!("`{constraint}` holds `{inner}`")
         },
     )
-    .note("A constraint is checked as written and never substituted, so a variable inside one is never worked out: no argument could satisfy it, and the function could not be called at all.")
+    .note(format!("What follows `extends` has to be a type Skate already knows. `{inner}` is only worked out when the function is called, which is too late for this check, so no value could ever pass and the function could never be called."))
     .help(if constraint == inner {
-        format!("name a type to constrain `{var}` by, or leave it unconstrained")
+        format!("name a real type after `extends`, or write plain `{var}` to allow any type")
     } else {
         format!(
-            "name the type the constraint wants (`{constraint}` with a type in place of `{inner}`), or take `{inner}` as a type parameter and use it in a parameter's type"
+            "name a real type instead, such as `{constraint}` with a type in place of `{inner}`; or, if it should vary, use `{inner}` in a parameter's type"
         )
     })
 }
@@ -2261,11 +2261,11 @@ pub(crate) fn cannot_infer_argument(
         "E0350",
         format!("can't tell what `{var}` is in this `{type_name}`"),
     )
-    .primary(span(file, at), format!("`{var}` isn't determined"));
+    .primary(span(file, at), format!("can't tell what `{var}` is here"));
     if fields.is_empty() {
         return diagnostic
             .note(format!(
-                "`{type_name}`'s `{var}` is named by no field, so the value can't say what it is."
+                "`{var}` is a type variable of `{type_name}`, and none of its fields use it, so the value you're building doesn't show which type it stands for."
             ))
             .help(format!(
                 "annotate where the value goes, `constant value: {type_name}<…> = …;`, or give `{type_name}` a field that uses `{var}`"
@@ -2273,8 +2273,8 @@ pub(crate) fn cannot_infer_argument(
     }
     diagnostic
         .note(format!(
-            "A type argument is worked out from the value's fields: {list} {} `{var}` here, and nothing in the value says what it is.",
-            if fields.len() == 1 { "names" } else { "name" }
+            "Skate works out `{var}` from the fields that use it: {list}. The values given to {} don't show which type it stands for.",
+            if fields.len() == 1 { "that field" } else { "those fields" }
         ))
         .help(format!(
             "annotate where the value goes, `constant value: {type_name}<…> = …;`, or give the fields values that fix `{var}`"
@@ -2554,22 +2554,17 @@ pub(crate) fn sort_unorderable(
 }
 
 /// E0427: building an opaque type from outside the file that declares it.
-pub(crate) fn opaque_construction(
-    file: FileId,
-    at: Range<usize>,
-    type_name: &str,
-    representation: &str,
-) -> Diagnostic {
+pub(crate) fn opaque_construction(file: FileId, at: Range<usize>, type_name: &str) -> Diagnostic {
     Diagnostic::error(
         "E0427",
         format!("`{type_name}` can only be built where it's declared"),
     )
     .primary(span(file, at), format!("`{type_name}` hides what it holds"))
     .note(format!(
-        "`{type_name}` is an opaque type, so what it holds is `{type_name}`'s business: writing `{type_name}(…)` here would need to know it's a `{representation}`, and every such call would have to change if it stopped being one. That is the point of hiding it."
+        "`{type_name}` is an opaque type: it hides what it holds, so only its own file depends on that. Building one here would depend on it too, and would break if it ever changed."
     ))
     .help(format!(
-        "use one of `{type_name}`'s associated functions, which are declared with it and can see inside -- `{type_name}.parse(…)` or similar"
+        "use one of the functions declared with `{type_name}` in its file, such as `{type_name}.parse(…)` if it has one"
     ))
 }
 

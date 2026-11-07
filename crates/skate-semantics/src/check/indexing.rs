@@ -373,7 +373,7 @@ impl Checker<'_> {
                         file,
                         trimmed_range(key),
                         &shown,
-                        "a record's fields are fixed, so `['name']` takes the field's name as a literal",
+                        "a record's fields are fixed, so `['name']` takes the field's name written out, and a key chosen while the program runs could name a field that doesn't exist",
                     ));
                     return Some(None);
                 };

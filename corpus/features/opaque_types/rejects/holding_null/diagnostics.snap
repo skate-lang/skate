@@ -6,7 +6,7 @@ error[E0320]: a union can't mix `Middle` and `null`
    ╭▸ src/index.sk8:16:21
    │
 16 │ type Held = { name: Middle | null };
-   │                     ━━━━━━━━━━━━━ mixed union
+   │                     ━━━━━━━━━━━━━ these can't share a union
    │
-   ├ note: `Middle` is an opaque type holding a `string | null`, which can be `null` itself -- so `Middle | null` has two ways to be `null` and nothing at runtime to tell them apart. An opaque type has no tag of its own: a value *is* what it holds.
+   ├ note: `Middle` holds a `string | null`, which can already be `null`. `Middle | null` would have two kinds of `null`, and a running program couldn't tell them apart.
    ╰ help: drop the `| null` and let `Middle` hold the absence, or make what it holds non-null and keep the `| null`
