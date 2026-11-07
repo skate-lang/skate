@@ -1626,7 +1626,7 @@ pub(crate) fn not_iterable(
 ) -> Diagnostic {
     let diagnostic = Diagnostic::error("E0327", format!("a `for` loop can't go through `{found}`"))
         .primary(span(file, at), format!("this is `{found}`"))
-        .note("`for` goes through arrays, `Map`s (as `{ key, value }` records), `Set`s, `Iterator`s, and values of types with an `@iterate` hook.");
+        .note("`for` goes through arrays, `Map`s (as `{ key, value }` records), `Set`s, `Iterator`s, and values of types with an `@iterate` hook, which it calls.");
     if hookable {
         diagnostic.help(format!("loop over a collection, or give `{found}` an `@iterate` hook in its own file: `export constant @iterate = (self: {found}): Iterator<…> => …;`"))
     } else {
@@ -1753,7 +1753,7 @@ pub(crate) fn not_indexable(
         )
     } else if how == "[ ] =" {
         (
-            "Writing `x[key] = value` works on arrays, `Map`s, records (with a literal key), and record types with an `@set` hook.",
+            "Writing `x[key] = value` works on arrays, `Map`s, records (with a literal key), and record types with an `@set` hook, which it calls.",
             if named {
                 format!(
                     "give `{ty}` an `@set` hook in its own file: `export constant @set = (self: mutable {ty}, key: Key, value: Value): void => …;`"
@@ -1764,7 +1764,7 @@ pub(crate) fn not_indexable(
         )
     } else {
         (
-            "`[ ]` reads from arrays, `Map`s, records (with a literal key), and record types with a `@get` hook.",
+            "`[ ]` reads from arrays, `Map`s, records (with a literal key), and record types with a `@get` hook, which it calls.",
             if named {
                 format!(
                     "give `{ty}` a `@get` hook in its own file: `export constant @get = (self: {ty}, key: Key): Result<Value, MissingKey> => …;`"
@@ -2361,7 +2361,7 @@ pub(crate) fn not_shown(
 ) -> Diagnostic {
     Diagnostic::error("E0600", format!("`{ty}` can't be shown in a template"))
         .primary(span(file, at), label.to_string())
-        .note("A template hole shows text, numbers, `boolean`s, `null` (as nothing), a finished query or page (as its own text), and record types with a `@toString` hook.")
+        .note("A template hole shows text, numbers, `boolean`s, `null` (as nothing), a finished query or page (as its own text), and record types with a `@toString` hook, which it calls.")
         .help(hint.to_string())
 }
 

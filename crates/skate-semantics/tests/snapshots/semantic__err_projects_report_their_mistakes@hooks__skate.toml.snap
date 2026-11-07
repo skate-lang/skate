@@ -23,7 +23,7 @@ error[E0327]: a `for` loop can't go through `integer`
 8 │     for (constant step in count) {
   │                           ━━━━━ this is `integer`
   │
-  ├ note: `for` goes through arrays, `Map`s (as `{ key, value }` records), `Set`s, `Iterator`s, and values of types with an `@iterate` hook.
+  ├ note: `for` goes through arrays, `Map`s (as `{ key, value }` records), `Set`s, `Iterator`s, and values of types with an `@iterate` hook, which it calls.
   ╰ help: loop over a collection, such as an array or a `Map`
 
 error[E0327]: a `for` loop can't go through `Rate`
@@ -32,7 +32,7 @@ error[E0327]: a `for` loop can't go through `Rate`
 15 │     for (constant step in rate) {
    │                           ━━━━ this is `Rate`
    │
-   ├ note: `for` goes through arrays, `Map`s (as `{ key, value }` records), `Set`s, `Iterator`s, and values of types with an `@iterate` hook.
+   ├ note: `for` goes through arrays, `Map`s (as `{ key, value }` records), `Set`s, `Iterator`s, and values of types with an `@iterate` hook, which it calls.
    ╰ help: loop over a collection, or give `Rate` an `@iterate` hook in its own file: `export constant @iterate = (self: Rate): Iterator<…> => …;`
 
 error[E0311]: `*` can't be used with `Money` and `Rate`
@@ -137,7 +137,7 @@ error[E0332]: `integer` can't be indexed with `[ ]`
 40 │     constant number = count[0];
    │                       ━━━━━━━━ this is `integer`
    │
-   ├ note: `[ ]` reads from arrays, `Map`s, records (with a literal key), and record types with a `@get` hook.
+   ├ note: `[ ]` reads from arrays, `Map`s, records (with a literal key), and record types with a `@get` hook, which it calls.
    ╰ help: read from a collection instead
 
 error[E0332]: `integer[] | null` can't be indexed with `[ ]`: it may be `null`
@@ -158,7 +158,7 @@ error[E0332]: `integer` can't be written to with `x[key] = …`
 44 │     copy[0] = 1;
    │     ━━━━━━━ this is `integer`
    │
-   ├ note: Writing `x[key] = value` works on arrays, `Map`s, records (with a literal key), and record types with an `@set` hook.
+   ├ note: Writing `x[key] = value` works on arrays, `Map`s, records (with a literal key), and record types with an `@set` hook, which it calls.
    ╰ help: write into a collection, or build a new value
 
 error[E0315]: `counts` is a constant, so it can't be changed
@@ -178,7 +178,7 @@ error[E0332]: `Shelf` can't be written to with `x[key] = …`
 53 │     copy[0] = 'book';
    │     ━━━━━━━ this is `Shelf`
    │
-   ├ note: Writing `x[key] = value` works on arrays, `Map`s, records (with a literal key), and record types with an `@set` hook.
+   ├ note: Writing `x[key] = value` works on arrays, `Map`s, records (with a literal key), and record types with an `@set` hook, which it calls.
    ╰ help: give `Shelf` an `@set` hook in its own file: `export constant @set = (self: mutable Shelf, key: Key, value: Value): void => …;`
 
 error[E0333]: there's no conversion from `string` to `integer`
@@ -287,7 +287,7 @@ error[E0600]: `Rate` can't be shown in a template
 73 │ constant shown = (rate: Rate): string => `rate: {rate}`;
    │                                                  ━━━━ `Rate` has no `@toString`
    │
-   ├ note: A template hole shows text, numbers, `boolean`s, `null` (as nothing), a finished query or page (as its own text), and record types with a `@toString` hook.
+   ├ note: A template hole shows text, numbers, `boolean`s, `null` (as nothing), a finished query or page (as its own text), and record types with a `@toString` hook, which it calls.
    ╰ help: put one of its fields in the hole, or declare `export constant @toString = (self: Rate): string => …;` in `Rate`'s file
 
 error[E0328]: values of `$Any` can't be compared with `==`
@@ -342,7 +342,7 @@ error[E0413]: `@multiply` for `Money` and `Rate` must be declared in `Money`'s o
   │                 │
   │                 the hook
   │
-  ├ note: An operator hook belongs to a type it works on and lives in that type's file, so what `a + b` means never depends on which files are imported.
+  ├ note: An operator hook, called by an operator like `+`, belongs to a type it works on and lives in that type's file, so what `a + b` means never depends on which files are imported.
   ╰ help: move this hook into `src/lib/money.sk8`, or wrap an operand in a type of your own and give that type the hook
 
 error[E0413]: `@toString` for `Money` must be declared in `Money`'s own file

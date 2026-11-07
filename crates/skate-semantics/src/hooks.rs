@@ -568,7 +568,7 @@ fn operator_not_own_file(
         format!("the operands are {list}"),
     )
     .secondary(span(place.file, place.name.clone()), "the hook")
-    .note("An operator hook belongs to a type it works on and lives in that type's file, so what `a + b` means never depends on which files are imported.");
+    .note("An operator hook, called by an operator like `+`, belongs to a type it works on and lives in that type's file, so what `a + b` means never depends on which files are imported.");
     diagnostic = match files {
         [one] => diagnostic.help(format!(
             "move this hook into `{one}`, or wrap an operand in a type of your own and give that type the hook"
