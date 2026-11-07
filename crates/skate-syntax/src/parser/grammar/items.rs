@@ -313,7 +313,7 @@ fn foreign_statement(p: &mut Parser<'_>) -> bool {
                     range.clone(),
                     "remove `async`",
                 )
-                .note("Functions run to completion; I/O goes through handles, and work runs in parallel with `parallel`.")
+                .note("Functions run to completion, I/O included, and work runs in parallel with `parallel`.")
                 .fix("remove `async`", range.start..end, "", true),
             );
             let m = p.start();

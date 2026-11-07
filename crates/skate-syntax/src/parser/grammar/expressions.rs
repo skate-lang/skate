@@ -1493,7 +1493,7 @@ fn async_habit(p: &mut Parser<'_>) {
             range,
             format!("remove `{word}`"),
         )
-        .note("Functions run to completion and return their value directly; I/O goes through handles, and work runs in parallel with `parallel`.")
+        .note("Functions run to completion and return their value directly, I/O included, and work runs in parallel with `parallel`.")
         .fix(format!("remove `{word}`"), removed, "", true),
     );
     let m = p.start();

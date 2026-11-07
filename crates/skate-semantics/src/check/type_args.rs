@@ -491,7 +491,7 @@ impl Checker<'_> {
             TypeKind::Named(decl, _) if self.sig.types.decl(decl).native => {
                 let shown = self.sig.types.decl(decl).name.clone();
                 Some(at(format!(
-                    "a handle, `{shown}`: the runtime makes its values, so there are no fields to write"
+                    "a `{shown}`, which is built into Skate and has no fields of its own, so there's nothing to write"
                 )))
             }
             TypeKind::Record(_) | TypeKind::Named(..) => {

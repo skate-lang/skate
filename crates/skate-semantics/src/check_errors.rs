@@ -1867,11 +1867,11 @@ pub(crate) fn unsatisfied(
             .strip_prefix('`')
             .and_then(|rest| rest.split_once("` is "))
             .filter(|(path, _)| path.chars().all(|c| c == '[' || c == ']'));
-        let handle = format!("a handle, `{actual}`: ");
+        let built_in = format!("a `{actual}`, which is built into Skate");
         let detail = if let Some((_, what)) = items {
             format!("Each item of `{actual}` is {what}")
-        } else if let Some(why) = detail.strip_prefix(handle.as_str()) {
-            format!("`{actual}` is a handle: {why}")
+        } else if let Some(why) = detail.strip_prefix(built_in.as_str()) {
+            format!("`{actual}` is built into Skate{why}")
         } else if detail.starts_with('`') && detail.contains("` is ") {
             detail.to_string()
         } else {
@@ -1921,14 +1921,14 @@ pub(crate) fn unsatisfied(
 /// How to get past E0416 on `Data`, for each thing that keeps a type from
 /// being plain data.
 fn not_data_fix(actual: &str, problem: &str) -> String {
-    // A handle has no fields to mirror, so the row-type advice would send
-    // the reader looking for some. Only the whole type being a handle gets
+    // A built-in type has no fields to mirror, so the row-type advice would
+    // send the reader looking for some. Only the whole type being one gets
     // this; a *field* holding one is a record that can be written without
     // it, which the row-type advice does cover.
-    if problem.starts_with("isn't plain data: a handle") {
-        format!(
-            "read the values you want out of the `{actual}` and pass those: a handle holds nothing to write"
-        )
+    if problem.starts_with(&format!(
+        "isn't plain data: a `{actual}`, which is built into Skate"
+    )) {
+        format!("read the values you want out of the `{actual}` and pass those")
     } else if problem.contains("can't be read from") {
         // The type *can* be read elsewhere, so neither the row-type advice
         // nor the two-step below fits: what is missing is a way to read

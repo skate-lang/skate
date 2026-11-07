@@ -38,9 +38,18 @@ error[E0105]: `where` is a reserved word and can't be used as a name
   ├ note: `where` is reserved for a planned feature: subset types, like `type Percent = integer where (value >= 0)`.
   ╰ note: Reserved words may still be used after `.` and as object keys.
 
+error[E0105]: `async` is a reserved word and can't be used as a name
+  ╭▸ reserved_names.sk8:8:10
+  │
+8 │ constant async = 2;
+  │          ━━━━━ reserved word
+  │
+  ├ note: Skate has no async functions: a call that does I/O, like `db.all(…)`, returns when it's done.
+  ╰ note: Reserved words may still be used after `.` and as object keys.
+
 
 ----- tree -----
-SOURCE_FILE@0..215
+SOURCE_FILE@0..235
   BINDING_DECL@0..24
     CONSTANT_KW@0..8 "constant"
     WHITESPACE@8..9 " "
@@ -134,3 +143,16 @@ SOURCE_FILE@0..215
       INT_NUMBER@212..213 "1"
     SEMICOLON@213..214 ";"
   WHITESPACE@214..215 "\n"
+  BINDING_DECL@215..234
+    CONSTANT_KW@215..223 "constant"
+    WHITESPACE@223..224 " "
+    IDENT_PAT@224..229
+      NAME@224..229
+        ASYNC_KW@224..229 "async"
+    WHITESPACE@229..230 " "
+    EQ@230..231 "="
+    WHITESPACE@231..232 " "
+    LITERAL@232..233
+      INT_NUMBER@232..233 "2"
+    SEMICOLON@233..234 ";"
+  WHITESPACE@234..235 "\n"
