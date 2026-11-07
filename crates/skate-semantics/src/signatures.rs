@@ -790,7 +790,7 @@ impl Signatures {
             analysis.diagnostics.push(
                 Diagnostic::error("E0329", format!("`{key}` can't be {} `{name}`'s {what}", crate::check_errors::article(name)))
                     .primary(span(file, trimmed_range(node)), format!("`{key}` can't be compared"))
-                    .note(format!("A `{name}` finds its {what} by comparing them with `==`, and `{key}`{inside} can't be compared: {}.", if part.starts_with('$') { "an unconstrained type variable stands for any type, functions and iterators among them" } else { "functions and iterators can't" }))
+                    .note(format!("A `{name}` finds its {what} by comparing them with `==`, and `{key}`{inside} can't be compared: {}.", if part.starts_with('$') { "a type variable with no `extends` stands for any type, functions and iterators among them" } else { "functions and iterators can't" }))
                     .help(format!("use something comparable as the {what}, such as an `id` or a name")),
             );
             return self.types.error;

@@ -1685,7 +1685,7 @@ pub(crate) fn not_comparable(
     // the bound's own function or `Iterator`.
     let variable = part.starts_with('$');
     let why = if variable {
-        "an unconstrained type variable stands for any type, functions and iterators among them, so there is nothing it can promise to compare"
+        "a type variable with no `extends` stands for any type, functions and iterators among them, so there is nothing it can promise to compare"
     } else if part.starts_with("Iterator") {
         "iterators can't be compared: an iterator is read once, so comparing two would use them up"
     } else {
@@ -1705,7 +1705,7 @@ pub(crate) fn not_comparable(
         "`==` and `!=` compare values part by part, and {why}."
     ))
     .help(if variable {
-        "constrain the variable, such as `$Item extends Data` for plain data, or compare a part of it you can name"
+        "limit the variable with `extends`, such as `$Item extends Data` for plain data, or compare a part of it you can name"
     } else if whole != part {
         "compare the parts that can be compared, such as an `id` field"
     } else if part.starts_with("Iterator") {
@@ -1835,8 +1835,8 @@ pub(crate) fn unconstrained_operator(
         .primary(span(file, at), format!("`{var}` is a type variable"));
     if same {
         diagnostic
-            .note(format!("`{var}` can be any type its constraint allows, so `{symbol}` works on it only when the constraint names `{hook}`."))
-            .help(format!("constrain it where it's first written: `{var} extends {{ {hook} }}`"))
+            .note(format!("`{var}` can be any type unless an `extends` after it says otherwise, so `{symbol}` works on it only if that `extends` names `{hook}`."))
+            .help(format!("add it where `{var}` is first written: `{var} extends {{ {hook} }}`"))
     } else {
         diagnostic
             .note("A hook on a type variable works on two values of that type, giving one back; here the operands' types differ.")
@@ -2708,7 +2708,7 @@ pub(crate) fn search_incomparable(
     // it's a name that could stand for one.
     let variable = part.starts_with('$');
     let why = if variable {
-        "an unconstrained type variable stands for any type, functions and iterators among them"
+        "a type variable with no `extends` stands for any type, functions and iterators among them"
     } else {
         "functions and iterators can't"
     };
@@ -2716,7 +2716,7 @@ pub(crate) fn search_incomparable(
         .primary(span(file, at), format!("`{item}` can't be compared"))
         .note(format!("`{function}` looks for an item equal to the one given, with `==`, and `{item}`{inside} can't be compared: {why}."))
         .help(if variable {
-            "constrain the variable, such as `$Item extends Data` for plain data"
+            "limit the variable with `extends`, such as `$Item extends Data` for plain data"
         } else {
             "look for the item with a test instead: `items.findIndex((item) => item.id == wanted.id)`"
         })

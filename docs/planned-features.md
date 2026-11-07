@@ -78,8 +78,7 @@ language as currently designed; this file lists what comes after it.
   `Set-Cookie` headers); `headers` is a `Map` today.
 - **URLs** (`@skate.http.url` or similar): parsing, validating and
   building URLs, including query strings for redirects.
-- **Constrained types.** `type Percent = integer where (value >= 0 && value <= 100);`
-  (see [`language.md`](language.md#constrained-types-later)).
+- **Subset types.** `type Percent = integer where (value >= 0 && value <= 100);`
 - **Long-lived connections and background jobs.** WebSockets and
   server-sent events on top of streaming output, and jobs run by a worker
   from a database-backed queue.

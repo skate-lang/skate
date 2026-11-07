@@ -21,9 +21,26 @@ error[E0105]: `new` is a reserved word and can't be used as a name
   ├ note: Construct values with the type name: `User(…)`, not `new User(…)`.
   ╰ note: Reserved words may still be used after `.` and as object keys.
 
+error[E0101]: expected `;` or an operator before the keyword `where`
+  ╭▸ reserved_names.sk8:6:24
+  │
+6 │ type Percent = integer where (value >= 0);
+  │                        ━━━━━ can't follow what comes before it
+  │
+  ╰ note: `where` is reserved for a planned feature: subset types, like `type Percent = integer where (value >= 0)`.
+
+error[E0105]: `where` is a reserved word and can't be used as a name
+  ╭▸ reserved_names.sk8:7:10
+  │
+7 │ constant where = 1;
+  │          ━━━━━ reserved word
+  │
+  ├ note: `where` is reserved for a planned feature: subset types, like `type Percent = integer where (value >= 0)`.
+  ╰ note: Reserved words may still be used after `.` and as object keys.
+
 
 ----- tree -----
-SOURCE_FILE@0..87
+SOURCE_FILE@0..215
   BINDING_DECL@0..24
     CONSTANT_KW@0..8 "constant"
     WHITESPACE@8..9 " "
@@ -72,4 +89,48 @@ SOURCE_FILE@0..87
       WHITESPACE@83..84 " "
       R_CURLY@84..85 "}"
     SEMICOLON@85..86 ";"
-  WHITESPACE@86..87 "\n"
+  WHITESPACE@86..88 "\n\n"
+  TYPE_DECL@88..174
+    COMMENT@88..151 "// The planned feature itself, written as someone would try it."
+    WHITESPACE@151..152 "\n"
+    TYPE_KW@152..156 "type"
+    WHITESPACE@156..157 " "
+    NAME@157..164
+      IDENT@157..164 "Percent"
+    WHITESPACE@164..165 " "
+    EQ@165..166 "="
+    WHITESPACE@166..167 " "
+    PATH_TYPE@167..174
+      NAME_REF@167..174
+        IDENT@167..174 "integer"
+  WHITESPACE@174..175 " "
+  ERROR@175..180
+    WHERE_KW@175..180 "where"
+  WHITESPACE@180..181 " "
+  EXPR_STMT@181..194
+    PAREN_EXPR@181..193
+      L_PAREN@181..182 "("
+      BIN_EXPR@182..192
+        NAME_REF@182..187
+          IDENT@182..187 "value"
+        WHITESPACE@187..188 " "
+        GTEQ@188..190 ">="
+        WHITESPACE@190..191 " "
+        LITERAL@191..192
+          INT_NUMBER@191..192 "0"
+      R_PAREN@192..193 ")"
+    SEMICOLON@193..194 ";"
+  WHITESPACE@194..195 "\n"
+  BINDING_DECL@195..214
+    CONSTANT_KW@195..203 "constant"
+    WHITESPACE@203..204 " "
+    IDENT_PAT@204..209
+      NAME@204..209
+        WHERE_KW@204..209 "where"
+    WHITESPACE@209..210 " "
+    EQ@210..211 "="
+    WHITESPACE@211..212 " "
+    LITERAL@212..213
+      INT_NUMBER@212..213 "1"
+    SEMICOLON@213..214 ";"
+  WHITESPACE@214..215 "\n"

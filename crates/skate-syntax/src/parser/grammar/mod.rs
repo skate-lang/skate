@@ -170,7 +170,9 @@ pub(crate) fn reserved_advice(word: &str) -> &'static str {
         }
         "async" | "await" => "Skate has no async functions; I/O goes through handles.",
         "typeof" => "`typeof` is reserved for a future type utility.",
-        "where" => "`where` is reserved for constrained types.",
+        "where" => {
+            "`where` is reserved for a planned feature: subset types, like `type Percent = integer where (value >= 0)`."
+        }
         "elseif" | "elif" => "Write `else if`.",
         _ => "Reserved words can't be used as names.",
     }
