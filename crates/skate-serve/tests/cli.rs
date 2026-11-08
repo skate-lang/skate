@@ -332,7 +332,7 @@ import @skate.html [html];
 import @skate.errors [SimpleError];
 
 constant find = (id: string): Result<string, SimpleError> =>
-    failure(SimpleError({ description: `no user <{id}>` }));
+    failure(SimpleError({ reason: `no user <{id}>` }));
 constant load = (id: string): Result<string, SimpleError> => {
     constant user = try find(id);
     return ok(user);

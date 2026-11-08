@@ -1,9 +1,9 @@
 // Errors for general use, and the ones the language's own operations
 // produce: `import @skate.errors [SimpleError];`.
 
-// A one-off error with a description, when no specific type is worth
-// declaring.
-export type SimpleError extends Error = { description: string };
+// A one-off error, when no specific type is worth declaring: `reason`
+// is its message.
+export type SimpleError extends Error = { reason: string };
 export constant message = (self: SimpleError): string => native;
 
 // A number didn't fit the type it was converted to: `try u8(count)`.
@@ -39,7 +39,7 @@ export constant message = (self: InvalidNumber): string => native;
 
 // A service's settings can't work, found by `Type.configure(…)`:
 // `Database.configure('postgress://…')`.
-export type ConfigurationError extends Error = { description: string };
+export type ConfigurationError extends Error = { reason: string };
 export constant message = (self: ConfigurationError): string => native;
 
 // Connecting to a service failed: by `.connect()`, or on first use.

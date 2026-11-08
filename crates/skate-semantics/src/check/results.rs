@@ -182,7 +182,7 @@ impl Checker<'_> {
                 trimmed_range(node),
                 &shown,
                 named,
-                "SimpleError({ description: '…' })",
+                "SimpleError({ reason: '…' })",
             ));
             return false;
         }

@@ -99,10 +99,7 @@ fn configure(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
         Some(_) => None,
     };
     if let Some(description) = problem {
-        let error = vm.std_record(
-            "ConfigurationError",
-            &[("description", Value::str(description))],
-        );
+        let error = vm.std_record("ConfigurationError", &[("reason", Value::str(description))]);
         return Ok(Value::failure(error, Vec::new()));
     }
     // A relative path is relative to the working directory, which is the

@@ -22,7 +22,7 @@ pub(crate) const NATIVES: Natives = &[
 ];
 
 fn configuration_error(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
-    Ok(Value::str(text_field(vm, args, "description")))
+    Ok(Value::str(text_field(vm, args, "reason")))
 }
 
 fn connect_error(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
@@ -47,7 +47,7 @@ fn text_field(vm: &Vm<'_>, args: Args, name: &str) -> String {
 }
 
 fn simple_error(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
-    Ok(Value::str(text_field(vm, args, "description")))
+    Ok(Value::str(text_field(vm, args, "reason")))
 }
 
 fn out_of_range(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {

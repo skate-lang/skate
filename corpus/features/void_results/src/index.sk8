@@ -8,7 +8,7 @@ import @skate.errors [SimpleError];
 // value to carry, so success is `ok()` with nothing in it.
 constant check = (name: string): Result<void, SimpleError> => {
     if (name.trim().length == 0) {
-        fail SimpleError({ description: 'a name is needed' });
+        fail SimpleError({ reason: 'a name is needed' });
     }
     return ok();
 };
@@ -26,7 +26,7 @@ constant checkAll = (names: string[]): Result<void, SimpleError> => {
 // carries no value doesn't have to write `return ok();` last.
 constant checkQuietly = (name: string): Result<void, SimpleError> => {
     if (name.trim().length == 0) {
-        fail SimpleError({ description: 'a name is needed' });
+        fail SimpleError({ reason: 'a name is needed' });
     }
 };
 
