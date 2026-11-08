@@ -54,7 +54,7 @@ constant nameOr = (name: string | null): string => name ?? 'anonymous';
 
 // `tryMap` stops at the first failure and gives it to the caller.
 constant halves = (texts: string[]): Result<string, InvalidNumber> => {
-    constant numbers = try texts.tryMap((text) => text.toInteger());
+    constant numbers = try texts.tryMap((text) => integer.parse(text));
     return ok(numbers.map((number) => `{number}`).join('/'));
 };
 

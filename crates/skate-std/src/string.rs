@@ -1,6 +1,5 @@
 //! `@skate.string`: the `self` functions of `string`.
 
-use rust_decimal::Decimal;
 use skate_vm::{Args, Trap, Value, Vm};
 
 use crate::{Natives, panic};
@@ -21,8 +20,6 @@ pub(crate) const NATIVES: Natives = &[
     ("@skate.string.string.replace", replace),
     ("@skate.string.string.padStart", pad_start),
     ("@skate.string.string.padEnd", pad_end),
-    ("@skate.string.string.toInteger", to_integer),
-    ("@skate.string.string.toDecimal", to_decimal),
 ];
 
 fn this<'a>(vm: &'a Vm<'_>, args: Args) -> &'a str {
@@ -140,43 +137,6 @@ fn pad(vm: &Vm<'_>, args: Args, function: &str, start: bool) -> Result<Value, Tr
     } else {
         format!("{text}{padding}")
     }))
-}
-
-fn to_integer(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
-    let text = this(vm, args);
-    let digits = text.strip_prefix('-').unwrap_or(text);
-    let parsed = (!digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit()))
-        .then(|| text.parse::<i64>().ok())
-        .flatten();
-    Ok(match parsed {
-        Some(n) => Value::Int(n),
-        None => invalid(vm, text, "integer"),
-    })
-}
-
-fn to_decimal(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
-    let text = this(vm, args);
-    let unsigned = text.strip_prefix('-').unwrap_or(text);
-    let (whole, fraction) = match unsigned.split_once('.') {
-        Some((whole, fraction)) => (whole, Some(fraction)),
-        None => (unsigned, None),
-    };
-    let digits = |part: &str| !part.is_empty() && part.bytes().all(|b| b.is_ascii_digit());
-    let parsed = (digits(whole) && fraction.is_none_or(digits))
-        .then(|| Decimal::from_str_exact(text).ok())
-        .flatten();
-    Ok(match parsed {
-        Some(d) => Value::decimal(d),
-        None => invalid(vm, text, "decimal"),
-    })
-}
-
-fn invalid(vm: &Vm<'_>, text: &str, target: &str) -> Value {
-    let error = vm.std_record(
-        "InvalidNumber",
-        &[("text", Value::str(text)), ("target", Value::str(target))],
-    );
-    Value::failure(error, Vec::new())
 }
 
 fn index_of(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {

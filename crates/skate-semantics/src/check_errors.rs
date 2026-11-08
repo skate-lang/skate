@@ -105,7 +105,8 @@ pub(crate) enum Shape {
         found: usize,
         expected: usize,
     },
-    /// A `string` where a number is expected: `toInteger` or `toDecimal`.
+    /// A `string` where a number is expected: `integer.parse` or
+    /// `decimal.parse`.
     ToNumber {
         text: String,
         method: &'static str,
@@ -205,7 +206,7 @@ pub(crate) fn mismatch(
             ))
             .help(default),
         Shape::ToNumber { text, method } => diagnostic.note(implicit).help(format!(
-            "convert it: `{text}.{method}()`, which returns a `Result`, since the text may not be a number"
+            "convert it: `{method}({text})`, which returns a `Result`, since the text may not be a number"
         )),
         Shape::ToText { text, literal } => diagnostic.note(implicit).help(if literal {
             format!("write it as text: `'{text}'`")
@@ -1800,7 +1801,7 @@ pub(crate) fn no_conversion(
         }
         "Set" => "pass an array or another collection, `Set([1, 2, 3])`".to_string(),
         _ if found == "string" => format!(
-            "read a number from text with `.toInteger()` or `.toDecimal()`, which return a `Result`, not `{target}(…)`"
+            "read a number from text with `integer.parse(text)` or `decimal.parse(text)`, which return a `Result`, not `{target}(…)`"
         ),
         _ => format!(
             "convert from a number type, or write a function that makes {} from {}",

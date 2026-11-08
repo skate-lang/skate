@@ -1,4 +1,5 @@
-//! `@skate.number`: the `self` functions of the number types.
+//! `@skate.number`: the `self` functions of the number types, and
+//! reading one from text.
 
 use rust_decimal::{Decimal, RoundingStrategy};
 use skate_vm::{Args, Trap, TrapKind, Value, Vm};
@@ -6,6 +7,8 @@ use skate_vm::{Args, Trap, TrapKind, Value, Vm};
 use crate::{Natives, panic};
 
 pub(crate) const NATIVES: Natives = &[
+    ("@skate.number.integer.parse", parse_integer),
+    ("@skate.number.decimal.parse", parse_decimal),
     ("@skate.number.integer.quotient", quotient),
     ("@skate.number.decimal.round", round),
     ("@skate.number.decimal.toFixed", to_fixed),
@@ -88,4 +91,44 @@ fn float_to_fixed(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
         None => format!("{float:.0$}", places as usize),
     };
     Ok(Value::str(text))
+}
+
+/// `integer.parse(text)`: a whole number in decimal digits, with an
+/// optional `-`.
+fn parse_integer(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let text = vm.arg(args, 0).as_str();
+    let digits = text.strip_prefix('-').unwrap_or(text);
+    let parsed = (!digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit()))
+        .then(|| text.parse::<i64>().ok())
+        .flatten();
+    Ok(match parsed {
+        Some(n) => Value::Int(n),
+        None => invalid(vm, text, "integer"),
+    })
+}
+
+/// `decimal.parse(text)`: a decimal such as `12.50`, with an optional `-`.
+fn parse_decimal(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let text = vm.arg(args, 0).as_str();
+    let unsigned = text.strip_prefix('-').unwrap_or(text);
+    let (whole, fraction) = match unsigned.split_once('.') {
+        Some((whole, fraction)) => (whole, Some(fraction)),
+        None => (unsigned, None),
+    };
+    let digits = |part: &str| !part.is_empty() && part.bytes().all(|b| b.is_ascii_digit());
+    let parsed = (digits(whole) && fraction.is_none_or(digits))
+        .then(|| Decimal::from_str_exact(text).ok())
+        .flatten();
+    Ok(match parsed {
+        Some(d) => Value::decimal(d),
+        None => invalid(vm, text, "decimal"),
+    })
+}
+
+fn invalid(vm: &Vm<'_>, text: &str, target: &str) -> Value {
+    let error = vm.std_record(
+        "InvalidNumber",
+        &[("text", Value::str(text)), ("target", Value::str(target))],
+    );
+    Value::failure(error, Vec::new())
 }

@@ -2020,11 +2020,11 @@ impl Checker<'_> {
                 match types.kind(expected) {
                     TypeKind::Int(_) => errors::Shape::ToNumber {
                         text,
-                        method: "toInteger",
+                        method: "integer.parse",
                     },
                     TypeKind::Decimal => errors::Shape::ToNumber {
                         text,
-                        method: "toDecimal",
+                        method: "decimal.parse",
                     },
                     _ => errors::Shape::Other,
                 }
@@ -2616,12 +2616,12 @@ impl Checker<'_> {
                     let text = |n: &SyntaxNode| n.text().to_string().trim().to_string();
                     let help = match (&kl, &kr) {
                         (TypeKind::Text(_), k) if is_number(k) => format!(
-                            "convert one side, such as `{}.toInteger()` or `` `{{{}}}` ``",
+                            "convert one side, such as `integer.parse({})` or `` `{{{}}}` ``",
                             text(&left),
                             text(&right)
                         ),
                         (k, TypeKind::Text(_)) if is_number(k) => format!(
-                            "convert one side, such as `` `{{{}}}` `` or `{}.toInteger()`",
+                            "convert one side, such as `` `{{{}}}` `` or `integer.parse({})`",
                             text(&left),
                             text(&right)
                         ),

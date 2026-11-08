@@ -1,5 +1,15 @@
-// Numbers: the `self` functions of the number types. Built in: never
-// imported. Arithmetic and comparison are built into the language.
+// Numbers: the `self` functions of the number types, and reading one
+// from text. Built in: never imported. Arithmetic and comparison are
+// built into the language.
+
+import @skate.errors [InvalidNumber];
+
+// A whole number written in decimal digits, with an optional `-`:
+// `integer.parse('42')`. Text is read on the type it becomes, as
+// `Timestamp.parse` and `bytes.fromHex` are.
+export constant integer.parse = (text: string): Result<integer, InvalidNumber> => native;
+// A decimal number such as `12.50`, with an optional `-`.
+export constant decimal.parse = (text: string): Result<decimal, InvalidNumber> => native;
 
 // Division rounded towards zero: `7.quotient(2)` is `3` (`7 / 2` is the
 // `decimal` `3.5`).

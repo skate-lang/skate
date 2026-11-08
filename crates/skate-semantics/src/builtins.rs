@@ -163,9 +163,13 @@ pub fn foreign_member(collection: Collection, name: &str) -> Option<ForeignMembe
         }
         (Text, "strip") => renamed("Whitespace is trimmed with `trim`.", "trim"),
         (Text, "includes") => renamed("Text is searched with `contains`.", "contains"),
-        (Text, "toInt" | "parseInt") => renamed(
-            "Text is read as a number with `toInteger`, which returns a `Result`.",
-            "toInteger",
+        (Text, "toInt" | "parseInt" | "toInteger" | "toNumber") => instead(
+            "Text is read as a number on the number's type, as `Timestamp.parse` reads a time, and it returns a `Result`, since the text may not be a number.",
+            "write `integer.parse(text)`, or `decimal.parse(text)` for a decimal",
+        ),
+        (Text, "toDecimal" | "parseFloat" | "toFloat") => instead(
+            "Text is read as a number on the number's type, and it returns a `Result`, since the text may not be a number.",
+            "write `decimal.parse(text)`, or `integer.parse(text)` for a whole number",
         ),
         (Map | Set, "contains" | "includes" | "containsKey" | "hasKey") => {
             renamed("`Map`s and `Set`s are searched with `has`.", "has")
