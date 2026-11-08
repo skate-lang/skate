@@ -26,7 +26,12 @@ static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
 /// 127.0.0.1:8080). It refuses to start when the project has errors.
 /// Stop it with Ctrl-C or SIGTERM: running requests finish first.
 #[derive(Parser)]
-#[command(name = "skate serve", bin_name = "skate serve", version)]
+#[command(
+    name = "skate serve",
+    bin_name = "skate serve",
+    version,
+    disable_help_flag = true
+)]
 struct Args {
     /// The project's `skate.toml` (or its directory)
     #[arg(default_value = "skate.toml")]

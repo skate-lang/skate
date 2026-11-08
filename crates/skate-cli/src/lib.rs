@@ -31,6 +31,13 @@ pub struct CommonArgs {
     /// Output format: `human` for people, `json` for tools
     #[arg(long, value_enum, default_value_t = Format::Human, global = true)]
     pub format: Format,
+
+    // `-h` and `--help` print the same, whole help: one job, one answer.
+    // A command that flattens these flags turns off clap's own help flag
+    // (`disable_help_flag = true`), which prints a summary for `-h`.
+    /// Print help
+    #[arg(short = 'h', long, action = clap::ArgAction::HelpLong)]
+    pub help: Option<bool>,
 }
 
 /// How a program writes its results.

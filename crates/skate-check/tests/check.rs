@@ -209,3 +209,38 @@ fn emit_names_functions_by_file_and_name() {
     assert!(text.contains("fn index.total (src/index.sk8)"), "{text}");
     assert!(!text.contains("fn f"), "an id, not a name:\n{text}");
 }
+
+/// With no path, `skate check` checks the project it's run in, as
+/// `skate test` and `skate serve` do.
+#[test]
+fn no_path_checks_the_current_project() {
+    let output = Command::new(env!("CARGO_BIN_EXE_skate-check"))
+        .arg("--no-lint")
+        .current_dir(corpus("semantic/ok/app"))
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{}", stderr(&output));
+    assert!(
+        stderr(&output).contains("checked 3 files: no problems found"),
+        "{}",
+        stderr(&output)
+    );
+}
+
+/// `-h` is `--help`: the whole help, not a summary of it.
+#[test]
+fn short_help_is_the_whole_help() {
+    let help = |flag: &str| {
+        Command::new(env!("CARGO_BIN_EXE_skate-check"))
+            .arg(flag)
+            .output()
+            .unwrap()
+            .stdout
+    };
+    assert_eq!(help("-h"), help("--help"));
+    assert!(
+        String::from_utf8(help("-h"))
+            .unwrap()
+            .contains("--no-format")
+    );
+}

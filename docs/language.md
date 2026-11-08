@@ -24,6 +24,7 @@ A description of Skate as currently designed. Skate is young: this document will
 7. **One way to do each thing**, enforced by the compiler where it matters and by the formatter otherwise.
 8. **Don't build it until it's needed, but don't rule it out**: reserve words and leave room in the grammar.
 9. **A small, fixed set of built-in names.** Adding a built-in later could break existing code, so new helpers live in importable standard-library files.
+10. **A small surface.** Every name a user must learn is a cost: a command, a function, a type, a signature, a keyword. Each job gets one name, and a variation of the job is a flag or a parameter on it, not a sibling name. Two names are justified when the jobs differ in purpose, not only in degree: `skate check` validates, lints and formats, with flags to narrow it, while `request.decodeJson` and `request.decodeForm` stay two because they read different formats and fail differently.
 10. **Familiar first, novel only with a reason.** PHP, TypeScript and Python are the main reference points.
 
 ## 3. Syntax basics

@@ -35,8 +35,17 @@ use crate::convert::LineIndex;
 ///
 /// Editors start this themselves; it isn't meant to be run by hand.
 #[derive(Parser)]
-#[command(name = "skate lsp", bin_name = "skate lsp", version)]
-struct Args {}
+#[command(
+    name = "skate lsp",
+    bin_name = "skate lsp",
+    version,
+    disable_help_flag = true
+)]
+struct Args {
+    /// Print help
+    #[arg(short = 'h', long, action = clap::ArgAction::HelpLong)]
+    help: Option<bool>,
+}
 
 fn main() -> ExitCode {
     let _args = Args::parse();

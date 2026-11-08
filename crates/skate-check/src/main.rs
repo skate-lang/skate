@@ -26,11 +26,17 @@ use stage::validate::Validated;
 /// reports what's left. Allow a lint where it's intended with a comment
 /// naming its code and why: `// allow L0002: kept for the tests`.
 #[derive(Parser)]
-#[command(name = "skate check", bin_name = "skate check", version)]
+#[command(
+    name = "skate check",
+    bin_name = "skate check",
+    version,
+    disable_help_flag = true
+)]
 struct Args {
     /// Files or directories to check (directories are searched for .sk8
-    /// files)
-    #[arg(required = true)]
+    /// files); by default, the current directory, and so the project it
+    /// belongs to
+    #[arg(default_value = ".")]
     paths: Vec<PathBuf>,
 
     /// Apply the safe fixes and format the files, then report what's left

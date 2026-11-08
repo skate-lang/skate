@@ -12,7 +12,12 @@ use skate_diagnostics::catalogue::{self, CATALOGUE};
 /// `skate explain config` prints a `skate.toml` listing every setting
 /// with what it does and its default, commented out.
 #[derive(Parser)]
-#[command(name = "skate explain", bin_name = "skate explain", version)]
+#[command(
+    name = "skate explain",
+    bin_name = "skate explain",
+    version,
+    disable_help_flag = true
+)]
 struct Args {
     /// The diagnostic code, e.g. E0101 (case and the leading E are
     /// optional), or `config` for every `skate.toml` setting

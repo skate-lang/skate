@@ -18,7 +18,12 @@ use skate_vm::Limits;
 /// bottom: each `it(…)` is a test, which fails if it panics (a failed
 /// assertion is a panic). Exits with 1 when any test fails.
 #[derive(Parser)]
-#[command(name = "skate test", bin_name = "skate test", version)]
+#[command(
+    name = "skate test",
+    bin_name = "skate test",
+    version,
+    disable_help_flag = true
+)]
 struct Args {
     /// The project's `skate.toml` (or its directory)
     #[arg(default_value = "skate.toml")]
