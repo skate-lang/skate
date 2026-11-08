@@ -270,7 +270,7 @@ constant response = route.handle(context).catch((error) => ok(errorResponse(erro
 - **`try expr`** passes a failure on to the caller (its errors must fit the caller's error union). It applies only to the expression it prefixes: `(try loadUser(id)).email` (**provisional**).
 - **`??`** (chainable): when the left side is `null` or a failed `Result`, the right side is used. It can be a value, a `never` expression, or `return`/`fail`/`panic`/`continue`/`break`. On a `Result`, only control flow is allowed; recover with `.catch`.
 - **`.catch((error) => …)`** returns `ok(…)` to recover or `failure(…)` to fail differently.
-- **`tryMap`** (and later `tryFilter`, `tryReduce`, `tryFind`) takes a callback returning a `Result`, and stops at the first failure (**provisional**).
+- **`tryMap`** takes a callback returning a `Result`, and stops at the first failure (**provisional**). It has no siblings yet: a `try` version of every function would be a name per variation, so `tryFilter`, `tryReduce` and `tryFind` wait **(later)** for one mechanism that covers them all.
 - **Error return traces:** the runtime records each step a failure takes (`try`, `fail`, `??`, `.catch`) and shows them in `--dev` error pages, logs and test failures. A failure made while handling another (`?? fail`, a `.catch` that fails) continues the handled one's trace, so the trace shows the whole path. `?? panic(…)` keeps the failure as the panic's cause, trace included; `?? continue` and `?? break` drop it.
 - **Panics** stop the run with a stack trace: `panic(…)`, integer overflow (every sized type), division by zero, writing past an array's end, a failed write through `[ ]`, and running out of the run's time or memory.
 
@@ -349,7 +349,7 @@ describe('users', () => {
 });
 ```
 
-Test files end in `.test.sk8`. Their top level may contain calls as well as declarations, and runs top to bottom. **`skate test`** runs every test file of a project, each `it(…)` under its own time and memory limits. A failed assertion panics and fails that test (the others still run), and the report shows its trace; `assertEqual` shows both values and, for records, the fields that differ. `assert` will show the values of its sub-expressions (**planned**; for now it says the condition is `false`).
+Test files end in `.test.sk8`. Their top level may contain calls as well as declarations, and runs top to bottom. **`skate test`** runs every test file of a project, each `it(…)` under its own time and memory limits. A failed assertion panics and fails that test (the others still run), and the report shows its trace; `assert(condition)` fails when the condition is `false`, and says only that; to see what the values were, use `assertEqual(actual, expected)`, which shows both and, for records, the fields that differ. `assert` doesn't look inside its condition: evaluating it anywhere else would behave the same.
 
 A test calls `main` the way the server does, with **`request(method, url)`** and **`response()`** from `@skate.test`: `request('GET', '/users?page=2')` takes the URL apart as the server does (headers and a body are optional parameters), and `response()` is the seed response with the server's defaults. `main` returns its response, so the test reads it directly: `assertEqual(main(request('GET', '/'), response()).status, 200);`.
 
