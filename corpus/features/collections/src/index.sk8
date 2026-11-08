@@ -58,7 +58,7 @@ constant sorted = (): string => {
 };
 
 // A map is built by converting a record, not with a literal of its
-// own, and `size` says how many entries there are. A record's fields
+// own, and `length` says how many entries there are. A record's fields
 // have names, so that only gives text keys: a map keyed by anything
 // else starts empty, typed from where it goes, and is filled with
 // `set`.
@@ -68,7 +68,7 @@ constant maps = (): string => {
     prices.set('tea', 1.75);
     mutable numbered: Map<integer, string> = Map();
     numbered.set(1, 'one');
-    return `{prices.size}/{prices['tea'] ?? 0.00}/{prices.has('cake')}/{numbered.has(3)}`;
+    return `{prices.length}/{prices['tea'] ?? 0.00}/{prices.has('cake')}/{numbered.has(3)}`;
 };
 
 // Sets are built the same way, from an array or any other iterable,
@@ -80,7 +80,7 @@ constant sets = (): string => {
     mutable none: Set<string> = Set();
     none.add('a');
     constant entries = Set(Map({ tea: 1.50 }));
-    return `{tags.size}/{tags.has('a')}/{tags.union(Set(['d'])).size}/{none.size}/{entries.has({ key: 'tea', value: 1.50 })}`;
+    return `{tags.length}/{tags.has('a')}/{tags.union(Set(['d'])).length}/{none.length}/{entries.has({ key: 'tea', value: 1.50 })}`;
 };
 
 // Two sets are equal when they hold the same values, whatever order

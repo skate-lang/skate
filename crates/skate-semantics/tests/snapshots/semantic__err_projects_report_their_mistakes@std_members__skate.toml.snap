@@ -109,7 +109,7 @@ error[E0325]: `integer[]` has no field, property or function `size`
    │                  ━━━━ not a member of `integer[]`
    │
    ├ note: What `integer[]` has: `every`, `filter`, `find`, `findIndex`, `has`, `indexOf`, `insert`, `lastIndexOf`, `length`, `map`, `pop`, `push`, `reduce`, `remove`, `shift`, `slice`, `some`, `sort`, `tryMap`.
-   ╰ note: Text and arrays have a `length` property; `Map`s and `Set`s have `size`.
+   ╰ note: How many is `length`, on text, arrays, `Map`s and `Set`s alike.
 help: use `length`
    ╭╴
 21 -     return items.size;
@@ -122,7 +122,7 @@ error[E0325]: `Map<string, integer>` has no field, property or function `get`
 25 │     constant price = prices.get('apple');
    │                             ━━━ not a member of `Map<string, integer>`
    │
-   ├ note: What `Map<string, integer>` has: `has`, `keys`, `remove`, `set`, `size`, `values`.
+   ├ note: What `Map<string, integer>` has: `has`, `keys`, `length`, `remove`, `set`, `values`.
    ├ note: A `Map` has no `get`: a key is read with indexing.
    ╰ help: read the key with `map[key]`, or with `map.lookup(key)` for a `Result` when it may be missing
 
@@ -132,7 +132,7 @@ error[E0325]: `Map<string, integer>` has no field, property or function `contain
 26 │     constant known = prices.contains('apple');
    │                             ━━━━━━━━ not a member of `Map<string, integer>`
    │
-   ├ note: What `Map<string, integer>` has: `has`, `keys`, `remove`, `set`, `size`, `values`.
+   ├ note: What `Map<string, integer>` has: `has`, `keys`, `length`, `remove`, `set`, `values`.
    ╰ note: `Map`s and `Set`s are searched with `has`.
 help: use `has`
    ╭╴
@@ -147,7 +147,7 @@ error[E0325]: `string` has no field, property or function `len`
    │                             ━━━ not a member of `string`
    │
    ├ note: What `string` has: `byteLength`, `compare`, `contains`, `endsWith`, `indexOf`, `lastIndexOf`, `length`, `padEnd`, `padStart`, `replace`, `split`, `startsWith`, `toLowerCase`, `toUpperCase`, `trim`.
-   ╰ note: Text and arrays have a `length` property; `Map`s and `Set`s have `size`.
+   ╰ note: How many is `length`, on text, arrays, `Map`s and `Set`s alike.
 help: use `length`
    ╭╴
 27 │     constant letters = name.length;
@@ -166,10 +166,38 @@ help: use `toUpperCase`
 28 │     constant loud = name.toUpperCase();
    ╰╴                                ++++
 
-error[E0325]: `Response` has no field, property or function `nope`
-   ╭▸ src/index.sk8:38:57
+error[E0325]: `Map<string, integer>` has no field, property or function `size`
+   ╭▸ src/index.sk8:34:12
    │
-38 │ constant onAMessage = (sent: Response): integer => sent.nope();
+34 │     prices.size + tags.size;
+   │            ━━━━ not a member of `Map<string, integer>`
+   │
+   ├ note: What `Map<string, integer>` has: `has`, `keys`, `length`, `remove`, `set`, `values`.
+   ╰ note: How many is `length`, on text, arrays, `Map`s and `Set`s alike.
+help: use `length`
+   ╭╴
+34 -     prices.size + tags.size;
+34 +     prices.length + tags.size;
+   ╰╴
+
+error[E0325]: `Set<string>` has no field, property or function `size`
+   ╭▸ src/index.sk8:34:24
+   │
+34 │     prices.size + tags.size;
+   │                        ━━━━ not a member of `Set<string>`
+   │
+   ├ note: What `Set<string>` has: `add`, `difference`, `has`, `intersection`, `length`, `remove`, `union`, `values`.
+   ╰ note: How many is `length`, on text, arrays, `Map`s and `Set`s alike.
+help: use `length`
+   ╭╴
+34 -     prices.size + tags.size;
+34 +     prices.size + tags.length;
+   ╰╴
+
+error[E0325]: `Response` has no field, property or function `nope`
+   ╭▸ src/index.sk8:43:57
+   │
+43 │ constant onAMessage = (sent: Response): integer => sent.nope();
    │                                                         ━━━━ not a member of `Response`
    │
    ├ note: What `Response` has: `headers`, `body`, `status`, `addHeader`, `bodyFormat`, `decodeForm`, `decodeJson`, `html`, `json`, `redirect`, `removeHeader`, `setHeader`, `setStatus`, `text`.

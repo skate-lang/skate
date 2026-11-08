@@ -147,13 +147,9 @@ pub fn foreign_member(collection: Collection, name: &str) -> Option<ForeignMembe
         help,
     };
     Some(match (collection, name) {
-        (Text | Array, "len" | "size" | "count") => renamed(
-            "Text and arrays have a `length` property; `Map`s and `Set`s have `size`.",
+        (_, "len" | "size" | "count") => renamed(
+            "How many is `length`, on text, arrays, `Map`s and `Set`s alike.",
             "length",
-        ),
-        (Map | Set, "len" | "length" | "count") => renamed(
-            "`Map`s and `Set`s have a `size` property; text and arrays have `length`.",
-            "size",
         ),
         (Text, "toUpper" | "upper" | "upcase" | "toUppercase") => {
             renamed("Text is upper-cased with `toUpperCase`.", "toUpperCase")
@@ -206,8 +202,8 @@ pub fn foreign_member(collection: Collection, name: &str) -> Option<ForeignMembe
             "compare the length: `x.length == 0`",
         ),
         (Map | Set, "isEmpty") => instead(
-            "There's no `isEmpty`: an empty `Map` or `Set` has size 0.",
-            "compare the size: `x.size == 0`",
+            "There's no `isEmpty`: an empty `Map` or `Set` has length 0.",
+            "compare the length: `x.length == 0`",
         ),
         (Array | Map | Set, "forEach" | "each") => instead(
             "Skate goes through a collection with a `for` loop.",

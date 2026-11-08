@@ -6,13 +6,13 @@ use skate_vm::{Args, IterSource, Key, Shared, Trap, Value, Vm, heap};
 use crate::{Natives, wrong};
 
 pub(crate) const NATIVES: Natives = &[
-    ("@skate.map.Map.size", map_size),
+    ("@skate.map.Map.length", map_length),
     ("@skate.map.Map.has", map_has),
     ("@skate.map.Map.set", map_set),
     ("@skate.map.Map.remove", map_remove),
     ("@skate.map.Map.keys", map_keys),
     ("@skate.map.Map.values", map_values),
-    ("@skate.set.Set.size", set_size),
+    ("@skate.set.Set.length", set_length),
     ("@skate.set.Set.has", set_has),
     ("@skate.set.Set.add", set_add),
     ("@skate.set.Set.remove", set_remove),
@@ -42,7 +42,7 @@ fn map_mut<'a>(
     }
 }
 
-fn map_size(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+fn map_length(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     Ok(Value::Int(map(vm, args)?.len() as i64))
 }
 
@@ -97,7 +97,7 @@ fn set_mut<'a>(vm: &'a mut Vm<'_>, args: Args) -> Result<&'a mut Shared<IndexSet
     }
 }
 
-fn set_size(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+fn set_length(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     Ok(Value::Int(set(vm, args, 0)?.len() as i64))
 }
 
