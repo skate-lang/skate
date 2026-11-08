@@ -45,31 +45,12 @@ language as currently designed; this file lists what comes after it.
   depends on which files are imported. An implementation written outside
   the type's file has only its public API to work from, which is why
   `Timestamp` exports the microsecond pair.
-- **JSON that feels native** (a goal): member access on `Json` values
-  (`payload.user?.name`) and inline record types as type arguments
-  (`request.decodeJson({ name: string })`), building on `@skate.json`.
-- **An anonymous record type as a type argument** —
-  `db.all({ id: integer, total: decimal }, query)`,
-  `Json.decode({ access_token: string }, body)`. Parked 2026-10-30
-  (owner: "named types only"), not closed. **Cost is known and small:**
-  the grammar would not change at all — the parser's type-argument
-  lookahead fires on `[]` and `|`, shapes that cannot be expressions,
-  and `{ … }` is valid as both, so no token rule can decide it. The work
-  is in the checker, where `type_argument` already knows the parameter is
-  `$T: type`: read a record-expression tree as a type, plus a diagnostic
-  for `{ id: 1 }`. **What argues against it is readability**, not
-  implementation: a reader cannot tell the braces are a type without
-  knowing the callee's signature, while `Row[]` and `Row | null` announce
-  themselves. **Measured when parked:** of the 16 types passed to a typed
-  decoder in all existing Skate code, 13 are used elsewhere too, so
-  naming earns its keep; and Skate's *local* types already make a
-  one-off projection a single line in place
-  (`type Name = { name: string };` two lines above its query, as
-  `corpus/test/database` writes it). **Trigger to revisit:** a real
-  reporting query or third-party API decode whose shape is used exactly
-  once, so the readability question can be weighed against a concrete
-  example. Note a per-table type cannot stand in for a projection — the
-  `missingColumn` case proves every declared field must be returned.
+- **JSON that feels native**, designed 2026-11-07: typed decoding with an
+  inline record type, `request.decodeJson(type { name: string, tags: string[] })`,
+  the `type` keyword marking the braces as a type; untyped `Json` looked up with
+  brackets, `payload['user']?.['name']` and `payload['items']?.[0]`, giving
+  `Json | null`; one `payload['price']?.as(decimal)` in place of the five `as…`
+  functions; and `json.keys` for fields whose names aren't known.
 - **Cookies**, designed with sessions, in `@skate.http`: `request.cookies`
   (a `Map`, parsed like `query`), `response.setCookie(name, value, …)` and
   `response.removeCookie(name)` (`remove`, as for `removeHeader`), with secure defaults (`HttpOnly`, `Secure`,
