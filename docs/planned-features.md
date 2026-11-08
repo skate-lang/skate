@@ -72,10 +72,10 @@ language as currently designed; this file lists what comes after it.
   `missingColumn` case proves every declared field must be returned.
 - **Cookies**, designed with sessions, in `@skate.http`: `request.cookies`
   (a `Map`, parsed like `query`), `response.setCookie(name, value, …)` and
-  `deleteCookie`, with secure defaults (`HttpOnly`, `Secure`,
-  `SameSite=Lax`, `Path=/`) that are switched off explicitly. Responses
-  first need a way to send a header more than once (several
-  `Set-Cookie` headers); `headers` is a `Map` today.
+  `response.removeCookie(name)` (`remove`, as for `removeHeader`), with secure defaults (`HttpOnly`, `Secure`,
+  `SameSite=Lax`, `Path=/`) that are switched off explicitly. Several
+  cookies are several `Set-Cookie` headers, which `addHeader` already
+  sends.
 - **URLs** (`@skate.http.url` or similar): parsing, validating and
   building URLs, including query strings for redirects.
 - **Subset types.** `type Percent = integer where (value >= 0 && value <= 100);`
@@ -104,7 +104,16 @@ language as currently designed; this file lists what comes after it.
   advertised as an importable package. Spawning other processes is
   deliberately not here, and is not planned.
 - **Database transactions** (next database feature): `db.beginTransaction()`,
-  `db.commit()` and `db.rollback()`.
+  `db.commit()` and `db.rollback()`, named after the SQL they send. Cleanup
+  is `defer`, so the rollback is registered as soon as the transaction
+  begins, and does nothing once it's committed:
+
+  ```sk8
+  try db.beginTransaction();
+  defer db.rollback();
+  try db.execute(sql`UPDATE accounts SET …`);
+  try db.commit();
+  ```
 
 - **Regular expressions** (a `@skate.regex` package), and on top of them
   `isEmail` (HTML's `<input type="email">` rule, the practical standard)
