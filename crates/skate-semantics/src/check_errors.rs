@@ -2416,11 +2416,23 @@ pub(crate) fn render_needs_record(
         ))
 }
 
-/// E0604: a template with open placeholders used as text.
-pub(crate) fn unrendered(file: FileId, at: Range<usize>, names: &[String]) -> Diagnostic {
+/// E0604: a template with open placeholders used as text. `fill` is
+/// where the missing names go when the value is a `fill` with its record
+/// written out; otherwise the fix adds a `fill`.
+pub(crate) fn unrendered(
+    file: FileId,
+    at: Range<usize>,
+    names: &[String],
+    fill: Option<(Range<usize>, String)>,
+) -> Diagnostic {
     let placeholders = names
         .iter()
         .map(|n| format!("`{{${n}}}`"))
+        .collect::<Vec<_>>()
+        .join(", ");
+    let listed = names
+        .iter()
+        .map(|n| format!("`{n}`"))
         .collect::<Vec<_>>()
         .join(", ");
     let values = names
@@ -2428,22 +2440,29 @@ pub(crate) fn unrendered(file: FileId, at: Range<usize>, names: &[String]) -> Di
         .map(|n| format!("{n}: …"))
         .collect::<Vec<_>>()
         .join(", ");
-    Diagnostic::error("E0604", "this template still has placeholders to fill")
+    let diagnostic = Diagnostic::error("E0604", "this template still has placeholders to fill")
         .primary(
             span(file, at.clone()),
             format!("{placeholders} not filled yet"),
         )
         .note(
             "A template with open placeholders is unfinished: text that isn't whole, or a query that can't run. `fill` gives each placeholder a value.",
-        )
-        .suggest(
-            "fill them with `fill`",
+        );
+    match fill {
+        Some((range, text)) => diagnostic.suggest(
+            format!("add {listed} to the `fill`"),
+            [Edit::replace(span(file, range), text)],
+            Applicability::NeedsReview,
+        ),
+        None => diagnostic.suggest(
+            "give it its values with `fill`",
             [Edit::insert(
                 span(file, at.end..at.end),
                 format!(".fill({{ {values} }})"),
             )],
             Applicability::NeedsReview,
-        )
+        ),
+    }
 }
 
 /// E0644: `Html` in an attribute's value.

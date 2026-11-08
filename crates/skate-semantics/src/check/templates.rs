@@ -239,9 +239,10 @@ impl Checker<'_> {
         let file = self.file();
         let names: Vec<String> = open.into_iter().map(|f| f.name).collect();
         let at = trimmed_range(node);
+        let fill = fill_record(node).map(|record| record_insertion(&record, &names));
         self.analysis
             .diagnostics
-            .push(errors::unrendered(file, at, &names));
+            .push(errors::unrendered(file, at, &names, fill));
         true
     }
 
@@ -865,5 +866,40 @@ pub(super) fn place(sources: &[Source], segment: usize, range: &Range<usize>) ->
             at(range.start)..at(range.end)
         }
         Source::Hole(node) | Source::Placeholder(node, _) => trimmed_range(node),
+    }
+}
+
+/// The record `node` passes when it's `….fill({ … })` with the values
+/// written out: where a missing placeholder belongs, rather than in a
+/// second `fill` after it.
+fn fill_record(node: &SyntaxNode) -> Option<SyntaxNode> {
+    if node.kind() != CALL_EXPR {
+        return None;
+    }
+    let callee = node.children().find(|c| c.kind() == FIELD_EXPR)?;
+    let name = callee.children().filter(|c| c.kind() == NAME_REF).last()?;
+    if name_text(&name) != "fill" {
+        return None;
+    }
+    let args = node.children().find(|c| c.kind() == ARG_LIST)?;
+    let mut values = args.children();
+    let record = values.next().filter(|r| r.kind() == OBJECT_EXPR)?;
+    values.next().is_none().then_some(record)
+}
+
+/// Where in `record` the missing names go, and the text: after its last
+/// field, or between the braces of an empty one.
+fn record_insertion(record: &SyntaxNode, names: &[String]) -> (Range<usize>, String) {
+    let values = names
+        .iter()
+        .map(|n| format!("{n}: …"))
+        .collect::<Vec<_>>()
+        .join(", ");
+    match record.children().last() {
+        Some(last) => {
+            let end = trimmed_range(&last).end;
+            (end..end, format!(", {values}"))
+        }
+        None => (trimmed_range(record), format!("{{ {values} }}")),
     }
 }
