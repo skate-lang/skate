@@ -35,8 +35,8 @@ constant query: Sql<
 
 export constant composed = (): Sql[] => [
     sql`SELECT * FROM users WHERE {active}`,
-    query.fill({ limit: 10 }).render({ since: '2026-01-01' }),
-    query.render({ since: '2026-01-01', limit: 10 }),
+    query.fill({ limit: 10 }).fill({ since: '2026-01-01' }),
+    query.fill({ since: '2026-01-01', limit: 10 }),
 ];
 
 export constant main = (): {

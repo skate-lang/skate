@@ -249,7 +249,7 @@ describe('instants', () => {
     });
     it('binds the same form through a placeholder', () => {
         constant db = events();
-        constant filled = eventAdder().render({
+        constant filled = eventAdder().fill({
             name: 'rendered',
             at: Timestamp.fromSeconds(1_767_268_800),
         });
@@ -489,7 +489,7 @@ describe('one instant, three boundaries', () => {
         addEvent(db, 'old', Timestamp.fromSeconds(1_000_000_000)) ?? panic('insert');
         addEvent(db, 'later', Timestamp.fromSeconds(4_000_000_000)) ?? panic('insert');
         assertEqual(said(boundText(db, now)), '2026-11-02 01:39:35.664102');
-        constant rows = db.all(Event, eventsSince().render({ now: now })) ?? panic('query');
+        constant rows = db.all(Event, eventsSince().fill({ now: now })) ?? panic('query');
         assertEqual(rows.map((row) => `{row.name}@{row.at}`).join(' '), 'old@2001-09-09T01:46:40Z');
         assertEqual(Json.encode({ now: now }), '{"now":"2026-11-02T01:39:35.664102Z"}');
     });

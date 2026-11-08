@@ -1,5 +1,5 @@
-// What templates reject: values that can't be shown, `render` without the
-// right placeholders, one placeholder with two types, and an unrendered
+// What templates reject: values that can't be shown, `fill` without the
+// right placeholders, one placeholder with two types, and an unfilled
 // template used as text.
 
 type Money = { cents: integer };
@@ -9,14 +9,16 @@ constant counted: Text<{ count: integer }> = `{$count} items`;
 
 constant tags = (items: string[]): string => `tags: {items}`;
 constant price = (amount: Money): string => `costs {amount}`;
-constant missing = (): string => greeting.render({});
-constant extra = (): string => greeting.render({ name: 'Ada', age: 36 });
-constant notRecord = (): string => greeting.render('Ada');
-constant wrongType = (): string => counted.render({ count: 'three' });
+constant missing = (): string => greeting.fill({});
+constant extra = (): string => greeting.fill({ name: 'Ada', age: 36 });
+constant notRecord = (): string => greeting.fill('Ada');
+constant wrongType = (): string => counted.fill({ count: 'three' });
 constant named: Text<{ count: string }> = `{$count} named`;
 constant clash = counted + named;
 constant unrendered = (): string => greeting;
-constant noValues = (): string => greeting.render();
-constant alreadyText = (): string => `Hello!`.render({ name: 'Ada' });
+constant noValues = (): string => greeting.fill();
+constant alreadyText = (): string => `Hello!`.fill({ name: 'Ada' });
 constant halfFilled = (): string => `{$a} and {$b}`.fill({ a: 1 });
 constant misspelled = `{$a} and {$b}`.fill({ c: 1 });
+// `render` is what other template libraries call it.
+constant otherName = (): string => greeting.render({ name: 'Ada' });

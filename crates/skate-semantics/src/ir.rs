@@ -373,7 +373,7 @@ pub enum ExprKind {
     /// values of its holes (each a `string`, or a template whose
     /// placeholders it takes on) and its placeholders.
     Template(Vec<TemplatePart>),
-    /// `template.render({ … })` or `.fill({ … })`: these placeholders
+    /// `template.fill({ … })`: these placeholders
     /// filled. A `string` (or `Html`) when none are left open, otherwise
     /// the template with the rest.
     Render(Box<Expr>, Vec<Filling>),
@@ -418,7 +418,7 @@ pub enum SqlPart {
     Placeholder(String),
 }
 
-/// A placeholder's value in `render`/`fill`: shown as text (a `string`;
+/// A placeholder's value in `fill`: shown as text (a `string`;
 /// for HTML, also a `boolean` or `null`), or `Html` inserted as markup.
 #[derive(Debug, Clone)]
 pub struct Filling {

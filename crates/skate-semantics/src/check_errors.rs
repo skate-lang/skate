@@ -2380,75 +2380,40 @@ pub(crate) fn placeholder_clash(
         .help("rename one of them, or give both the same type")
 }
 
-/// E0602: `.render` given the wrong placeholder names.
-pub(crate) fn render_keys(
-    file: FileId,
-    at: Range<usize>,
-    function: &str,
-    missing: &[String],
-    extra: &[String],
-) -> Diagnostic {
-    let list = |names: &[String]| {
-        names
-            .iter()
-            .map(|n| format!("`{n}`"))
-            .collect::<Vec<_>>()
-            .join(", ")
-    };
-    let message = match (missing.is_empty(), extra.is_empty()) {
-        (false, true) => format!("`render` is missing {}", list(missing)),
-        (true, false) => format!(
-            "`{function}` is given {}, which the template doesn't have",
-            list(extra)
-        ),
-        _ => format!(
-            "`render` is missing {} and given {}",
-            list(missing),
-            list(extra)
-        ),
-    };
-    let note = if function == "fill" {
-        "`fill` fills some of the template's open placeholders, by name; a name it doesn't have is usually misspelled."
-    } else {
-        "`render` fills every open placeholder, by name, and nothing else. To fill only some of them now, use `fill`."
-    };
-    let mut diagnostic = Diagnostic::error("E0602", message)
-        .primary(span(file, at), "the values for the placeholders")
-        .note(note);
-    if !missing.is_empty() {
-        diagnostic = diagnostic.help(format!(
-            "add {}: `{{ {}: … }}`",
-            list(missing),
-            missing.join(": …, ")
-        ));
-    }
-    if !extra.is_empty() {
-        diagnostic = diagnostic.help(format!("remove {}", list(extra)));
-    }
-    diagnostic
+/// E0602: `fill` given a name the template has no placeholder for.
+pub(crate) fn fill_keys(file: FileId, at: Range<usize>, extra: &[String]) -> Diagnostic {
+    let list = extra
+        .iter()
+        .map(|n| format!("`{n}`"))
+        .collect::<Vec<_>>()
+        .join(", ");
+    Diagnostic::error(
+        "E0602",
+        format!("`fill` is given {list}, which the template doesn't have"),
+    )
+    .primary(span(file, at), "the values for the placeholders")
+    .note("`fill` gives values to the template's open placeholders, by name; a name the template doesn't have is usually misspelled.")
+    .help(format!("remove {list}, or correct its name"))
 }
 
-/// E0603: `.render` given something that isn't a record of values.
+/// E0603: `fill` given something that isn't a record of values.
 pub(crate) fn render_needs_record(
     file: FileId,
     at: Range<usize>,
     found: &str,
     names: &[String],
 ) -> Diagnostic {
-    Diagnostic::error(
-        "E0603",
-        "`render` takes a record of the placeholders' values",
-    )
-    .primary(span(file, at), format!("this is `{found}`"))
-    .note("Each open placeholder is filled by the field of the same name.")
-    .help(format!(
-        "pass a record: `.render({{ {} }})`",
-        names
-            .iter()
-            .map(|n| format!("{n}: …"))
-            .collect::<Vec<_>>()
-            .join(", ")
-    ))
+    Diagnostic::error("E0603", "`fill` takes a record of the placeholders' values")
+        .primary(span(file, at), format!("this is `{found}`"))
+        .note("Each open placeholder is filled by the field of the same name.")
+        .help(format!(
+            "pass a record: `.fill({{ {} }})`",
+            names
+                .iter()
+                .map(|n| format!("{n}: …"))
+                .collect::<Vec<_>>()
+                .join(", ")
+        ))
 }
 
 /// E0604: a template with open placeholders used as text.
@@ -2469,13 +2434,13 @@ pub(crate) fn unrendered(file: FileId, at: Range<usize>, names: &[String]) -> Di
             format!("{placeholders} not filled yet"),
         )
         .note(
-            "A template with open placeholders is unfinished: text that isn't whole, or a query that can't run. `render` gives each placeholder a value.",
+            "A template with open placeholders is unfinished: text that isn't whole, or a query that can't run. `fill` gives each placeholder a value.",
         )
         .suggest(
-            "fill them with `render`",
+            "fill them with `fill`",
             [Edit::insert(
                 span(file, at.end..at.end),
-                format!(".render({{ {values} }})"),
+                format!(".fill({{ {values} }})"),
             )],
             Applicability::NeedsReview,
         )
@@ -2776,11 +2741,11 @@ pub(crate) fn identifier_not_text(file: FileId, at: Range<usize>, ty: &str) -> D
     .help("put a `string` in the hole, such as `\"{column.name}\"`")
 }
 
-/// E0605: `render` or `fill` on text that has no placeholders.
+/// E0605: `fill` on text that has no placeholders.
 pub(crate) fn already_text(file: FileId, at: Range<usize>, function: &str) -> Diagnostic {
     Diagnostic::error("E0605", "this has no placeholders to fill: it's already text")
         .primary(span(file, at.clone()), format!("`{function}` has nothing to fill"))
-        .note("A template becomes text as soon as it has no open placeholders (`{$name}`), so there's nothing left for `render` or `fill` to do.")
+        .note("A template becomes text as soon as it has no open placeholders (`{$name}`), so there's nothing left for `fill` to do.")
         .suggest(
             format!("remove the `.{function}(…)`"),
             [Edit::replace(span(file, at), "")],

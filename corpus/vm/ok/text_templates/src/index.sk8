@@ -22,7 +22,7 @@ export constant plain = (): string[] => [
     label('Grace', 'Amazing', Money({ cents: 5 }), 'paid'),
 ];
 
-// Placeholders: open until `.render` fills them; templates joined with
+// Placeholders: open until `.fill` fills them; templates joined with
 // `+` or put in a hole share placeholders by name.
 constant greeting = `Hello, {$name}!`;
 constant signature = `-- {$name}, {$role}`;
@@ -30,16 +30,17 @@ constant letter: Text<
     { name: string, role: string, count: integer },
 > = `{greeting} You have {$count} messages. {signature}`;
 
-// Filled in stages: `fill` leaves the rest open, `render` finishes.
+// Filled in stages: `fill` leaves the rest open, and the last `fill`
+// finishes.
 constant welcomeEmail = `Welcome {$name}, your account will be ready on {$readyDate}.`;
 
 export constant placeholders = (): string[] => [
-    greeting.render({ name: 'Ada' }),
-    (greeting + ` ({$role})`).render({ name: 'Grace', role: 'admiral' }),
-    letter.render({ name: 'Ada', role: 'countess', count: 3 }),
-    greeting.render({ name: Money({ cents: 9 }) }),
-    [greeting, `Bye, {$name}.`].join(' ').render({ name: 'Ada' }),
-    welcomeEmail.fill({ name: 'Alice' }).render({ readyDate: '2026-10-31' }),
+    greeting.fill({ name: 'Ada' }),
+    (greeting + ` ({$role})`).fill({ name: 'Grace', role: 'admiral' }),
+    letter.fill({ name: 'Ada', role: 'countess', count: 3 }),
+    greeting.fill({ name: Money({ cents: 9 }) }),
+    [greeting, `Bye, {$name}.`].join(' ').fill({ name: 'Ada' }),
+    welcomeEmail.fill({ name: 'Alice' }).fill({ readyDate: '2026-10-31' }),
     welcomeEmail.fill({ name: 'Alice', readyDate: 'tomorrow' }),
     ['a', 'b', 'c'].join(', '),
 ];

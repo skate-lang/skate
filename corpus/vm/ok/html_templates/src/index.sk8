@@ -46,12 +46,12 @@ constant page = html`<!doctype html><title>{$title}</title><main data-id="{$id}"
 constant link = html`<a href="{$url}" hidden="{$hidden}">{$label}</a>`;
 
 export constant placeholders = (): Html[] => [
-    page.render({ title: '<b>Home</b>', id: 7, body: html`<p>Welcome</p>` }),
-    page.render({ title: 'Plain', id: 8, body: '<i>not markup</i>' }),
-    link.render({ url: 'vbscript:x', hidden: true, label: 'one' }),
-    link.fill({ url: '/a?b' }).render({ hidden: null, label: html`<em>two</em>` }),
-    (html`<p>{$a}</p>` + html`<p>{$b}</p>`).render({ a: 'x', b: 'y' }),
-    [html`<li>{$item}</li>`, html`<li>{$item}!</li>`].join('').render({ item: '&' }),
+    page.fill({ title: '<b>Home</b>', id: 7, body: html`<p>Welcome</p>` }),
+    page.fill({ title: 'Plain', id: 8, body: '<i>not markup</i>' }),
+    link.fill({ url: 'vbscript:x', hidden: true, label: 'one' }),
+    link.fill({ url: '/a?b' }).fill({ hidden: null, label: html`<em>two</em>` }),
+    (html`<p>{$a}</p>` + html`<p>{$b}</p>`).fill({ a: 'x', b: 'y' }),
+    [html`<li>{$item}</li>`, html`<li>{$item}!</li>`].join('').fill({ item: '&' }),
     [html`<br>`, html`<hr>`].join(''),
     html`<p>one</p>` + html`<p>two</p>`,
 ];

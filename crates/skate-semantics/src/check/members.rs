@@ -240,6 +240,16 @@ impl Checker<'_> {
         ));
     }
 
+    /// Whether a value is a template of any language: text, a query or a
+    /// page, with or without open placeholders.
+    fn is_template(&self, ty: TypeId) -> bool {
+        ty == self.sig.types.string
+            || matches!(
+                self.sig.types.kind(ty),
+                TypeKind::Text(_) | TypeKind::Html(_) | TypeKind::Sql(_)
+            )
+    }
+
     /// Which built-in collection a value is, for member habits.
     fn collection(&self, ty: TypeId) -> Option<Collection> {
         if ty == self.sig.types.string {
@@ -959,9 +969,34 @@ impl Checker<'_> {
         if name == "catch" && matches!(self.sig.types.kind(receiver_ty), TypeKind::Result(..)) {
             return self.catch_call(node, receiver, args);
         }
-        if matches!(name.as_str(), "render" | "fill") {
+        // `render` is what other template libraries call it: here one
+        // `fill` both fills some placeholders and finishes the template.
+        if name == "render" && self.is_template(receiver_ty) {
+            self.check_args_loosely(args);
+            // The template's kind, not its placeholders' types, which
+            // would only get in the way here.
+            let type_name = match self.sig.types.kind(receiver_ty) {
+                TypeKind::Html(_) => "Html",
+                TypeKind::Sql(_) => "Sql",
+                _ => "Text",
+            };
+            self.analysis.diagnostics.push(errors::unknown_member(
+                file,
+                name_range(&name_node),
+                type_name,
+                &name,
+                &["fill".to_string()],
+                errors::Lookup::BuiltIn(Some(crate::builtins::ForeignMember {
+                    note: "A template's placeholders are filled with `fill`: given every one, it gives the finished value; given some, a template with the rest still open.",
+                    replacement: Some("fill"),
+                    help: "",
+                })),
+            ));
+            return self.error_expr(node);
+        }
+        if name == "fill" {
             if self.open_placeholders(receiver_ty).is_some() {
-                return self.render_call(node, &name, receiver, args);
+                return self.fill_call(node, receiver, args);
             }
             let finished = matches!(
                 self.sig.types.kind(receiver_ty),

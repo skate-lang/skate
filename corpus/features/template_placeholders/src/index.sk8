@@ -1,4 +1,4 @@
-// feature: open placeholders in a text template, filled later with `render` and `fill`
+// feature: open placeholders in a text template, filled later with `fill`
 // describes: "Templates and embedded languages"
 // expect: { counted: '3 items', joined: 'one and two', mixed: '2 left for Ada', nested: 'say: hello Bo', partly: 'Dear Ada, see you on Friday.', plain: 'here', simple: 'hello Bo' }
 
@@ -6,35 +6,34 @@
 // open are part of its type.
 constant letter = (): Text<{ name: string, day: string }> => `Dear {$name}, see you on {$day}.`;
 
-// `render` gives exactly the template's placeholders and returns a
-// `string`.
+// `fill` given every placeholder finishes the template: a `string`.
 constant greet = (who: string): string => {
     constant template: Text<{ name: string }> = `hello {$name}`;
-    return template.render({ name: who });
+    return template.fill({ name: who });
 };
 
 // A hole and a placeholder in one template: `{count}` is filled where
-// the template is written, `{$name}` when it is rendered.
+// the template is written, `{$name}` when it is filled.
 constant mixed = (count: integer): string => {
     constant template = `{count} left for {$name}`;
-    return template.render({ name: 'Ada' });
+    return template.fill({ name: 'Ada' });
 };
 
 // A placeholder takes anything a hole can show; an annotation can ask
 // for more, and then only that type will do.
 constant counted = (): string => {
     constant template: Text<{ count: integer }> = `{$count} items`;
-    return template.render({ count: 3 });
+    return template.fill({ count: 3 });
 };
 
 // `fill` gives some of the placeholders and returns the template with
 // the rest still open.
-constant partly = (): string => letter().fill({ name: 'Ada' }).render({ day: 'Friday' });
+constant partly = (): string => letter().fill({ name: 'Ada' }).fill({ day: 'Friday' });
 
 // Templates combine with `+` and keep the placeholders of both sides.
 constant joined = (): string => {
     constant both = `{$first} and ` + `{$second}`;
-    return both.render({ first: 'one', second: 'two' });
+    return both.fill({ first: 'one', second: 'two' });
 };
 
 // A text template in a hole is still being built, so its placeholders
@@ -43,7 +42,7 @@ constant joined = (): string => {
 // page in a hole is a finished thing being shown.
 constant greeting = (): Text<{ name: string }> => `hello {$name}`;
 
-constant nested = (): string => `say: {greeting()}`.render({ name: 'Bo' });
+constant nested = (): string => `say: {greeting()}`.fill({ name: 'Bo' });
 
 // `string` is `Text<{}>`: text with no placeholders left to fill.
 constant plain = (text: Text<{}>): string => text;

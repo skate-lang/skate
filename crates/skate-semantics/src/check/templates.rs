@@ -1,10 +1,10 @@
 //! Templates: `` `Hello {name}` `` with holes, and `{$name}`
-//! placeholders filled later by `.render({ … })`.
+//! placeholders filled later by `.fill({ … })`.
 //!
 //! The template languages share this: a language parses its template
 //! and decides what each hole and placeholder accepts (text here, HTML in
 //! `html.rs`); holes, `+` and `join` merge open placeholders by name, and
-//! `render`/`fill` fill them.
+//! `fill` fills them.
 //!
 //! A text template with no open placeholders is a `string` (`Text<{}>`),
 //! built by joining its text and its holes' values as text. One with
@@ -222,7 +222,7 @@ impl Checker<'_> {
     }
 
     /// A template with open placeholders where one without is wanted:
-    /// reported with the `render` it needs. Returns whether it reported.
+    /// reported with the `fill` it needs. Returns whether it reported.
     pub(super) fn unrendered(&mut self, node: &SyntaxNode, found: TypeId, wanted: TypeId) -> bool {
         let finished = match Language::of(&self.sig.types, wanted) {
             Some((language, params)) if params == self.sig.types.empty_record => {
@@ -275,18 +275,19 @@ impl Checker<'_> {
         self.make(node, kind, ty)
     }
 
-    /// `template.render({ … })`: every open placeholder given a value it
-    /// accepts, each shown as text. `fill` gives some of them, leaving
-    /// the rest open.
-    pub(super) fn render_call(
+    /// `template.fill({ … })`: the placeholders it names given values they
+    /// accept, each shown as text, and the rest left open. Given every
+    /// one, the result is finished: a `string`, or a query or page with
+    /// nothing left to fill. Whether it had to be finished is the type of
+    /// where it goes, which reports what's still open (E0604).
+    pub(super) fn fill_call(
         &mut self,
         node: &SyntaxNode,
-        function: &str,
         template: Expr,
         args: &[SyntaxNode],
     ) -> Expr {
+        let function = "fill";
         let file = self.file();
-        let partial = function == "fill";
         let language =
             Language::of(&self.sig.types, template.ty).map_or(Language::Text, |(l, _)| l);
         let open = self.open_placeholders(template.ty).unwrap_or_default();
@@ -320,24 +321,15 @@ impl Checker<'_> {
             }
             return self.error_expr(node);
         };
-        let missing: Vec<String> = open
-            .iter()
-            .filter(|p| !partial && !given.iter().any(|g| g.name == p.name))
-            .map(|p| p.name.clone())
-            .collect();
         let extra: Vec<String> = given
             .iter()
             .filter(|g| !open.iter().any(|p| p.name == g.name))
             .map(|g| g.name.clone())
             .collect();
-        if !missing.is_empty() || !extra.is_empty() {
-            self.analysis.diagnostics.push(errors::render_keys(
-                file,
-                trimmed_range(arg),
-                function,
-                &missing,
-                &extra,
-            ));
+        if !extra.is_empty() {
+            self.analysis
+                .diagnostics
+                .push(errors::fill_keys(file, trimmed_range(arg), &extra));
             return self.error_expr(node);
         }
         let span = values.span;
@@ -424,15 +416,14 @@ impl Checker<'_> {
         if failed {
             return self.error_expr(node);
         }
-        // What's left open: nothing for `render`; for `fill`, what it
-        // wasn't given.
+        // What's left open: what it wasn't given.
         let rest: Vec<Field> = open
             .into_iter()
             .filter(|p| !given.iter().any(|g| g.name == p.name))
             .collect();
         let record = self.sig.types.intern(TypeKind::Record(rest));
         let ty = language.ty(&mut self.sig.types, record);
-        let render = Expr {
+        let filled_template = Expr {
             kind: ExprKind::Render(Box::new(template), filled),
             ty,
             span,
@@ -443,7 +434,7 @@ impl Checker<'_> {
                 Block {
                     stmts: vec![Stmt::Let(temp, values)],
                 },
-                Box::new(render),
+                Box::new(filled_template),
             ),
             ty,
         )
@@ -568,13 +559,13 @@ impl Checker<'_> {
             // A query's placeholders are values it binds, which is why
             // they can't be the enclosing template's to fill.
             TypeKind::Sql(_) => format!(
-                "a query binds the values its placeholders name, so fill them on the query: `{{query.render({{ {names} }})}}`"
+                "a query binds the values its placeholders name, so fill them on the query: `{{query.fill({{ {names} }})}}`"
             ),
-            TypeKind::Html(_) => format!(
-                "fill its placeholders before showing it: `{{markup.render({{ {names} }})}}`"
-            ),
+            TypeKind::Html(_) => {
+                format!("fill its placeholders before showing it: `{{markup.fill({{ {names} }})}}`")
+            }
             _ => {
-                format!("fill its placeholders before showing it: `{{text.render({{ {names} }})}}`")
+                format!("fill its placeholders before showing it: `{{text.fill({{ {names} }})}}`")
             }
         }
     }
@@ -659,7 +650,7 @@ impl Checker<'_> {
             // it is given and each of these says what it is at runtime,
             // so `Sql | null` needs no test of its own. An unfinished
             // one falls to the member-by-member path, where
-            // `shown_as_text` refuses it with the `render` it needs.
+            // `shown_as_text` refuses it with the `fill` it needs.
             TypeKind::Text(params) | TypeKind::Sql(params) | TypeKind::Html(params) => {
                 *params == empty
             }
