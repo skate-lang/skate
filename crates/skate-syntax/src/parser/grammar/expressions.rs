@@ -1099,7 +1099,17 @@ fn is_type_argument(p: &Parser<'_>) -> bool {
     let mut n = 0;
     loop {
         let kind = p.nth(n);
-        if n > 0 && kind == L_BRACK && p.nth(n + 1) == R_BRACK {
+        // `[]` after something that ends a type (`User[]`, `T[][]`,
+        // `Map<…>[]`, `(A | B)[]`) and not after an operator, where it's an
+        // empty array: `items ?? []`.
+        if n > 0
+            && kind == L_BRACK
+            && p.nth(n + 1) == R_BRACK
+            && matches!(
+                p.nth(n - 1),
+                IDENT | TYPE_VAR | R_BRACK | GT | R_PAREN | R_CURLY
+            )
+        {
             return true;
         }
         match kind {

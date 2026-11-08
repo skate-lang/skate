@@ -1,0 +1,15 @@
+// feature: `??` with an empty array as the fallback, passed as an argument
+// describes: "Types"
+// expect: { missing: 0, present: 2 }
+
+// An argument that is a type shows itself with `[]` or `|` (`User[]`,
+// `string | null`), so the parser once took `items ?? []` for one: the
+// `[]` here is an empty array after an operator, not a type's `[]`.
+constant count = (items: integer[]): integer => items.length;
+
+constant counted = (items: integer[] | null): integer => count(items ?? []);
+
+export constant main = (): {
+    missing: integer,
+    present: integer,
+} => ({ missing: counted(null), present: counted([1, 2]) });

@@ -1,0 +1,32 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`??` with an empty array as the fallback, passed as an argument"
+---
+fn index.count (src/index.sk8) params=1 captures=0 frame=3
+    ; r0=items
+    0  Move r2, r0                          ; 8:49
+    1  Call r2, @skate.array.$Item[].length
+    2  Move r1, r2
+    3  Return r1
+
+fn index.counted (src/index.sk8) params=1 captures=0 frame=5
+    ; r0=items
+    0  Move r2, r0                          ; 10:64
+    1  IsNull r3, r2
+    2  JumpIfFalse r3, -> 4
+    3  MakeArray r2, r4, 0                  ; 10:73
+    4  Call r2, index.count                 ; 10:58
+    5  Move r1, r2
+    6  Return r1
+
+fn index.main (src/index.sk8) params=0 captures=0 frame=7
+    0  LoadNull r3                          ; 15:26
+    1  Call r3, index.counted               ; 15:18
+    2  Move r1, r3
+    3  LoadInt r5, 1                        ; 15:51
+    4  LoadInt r6, 2                        ; 15:54
+    5  MakeArray r4, r5, 2                  ; 15:50
+    6  Call r4, index.counted               ; 15:42
+    7  Move r2, r4
+    8  MakeRecord r0, { missing: integer, present: integer }, r1 ; 15:7
+    9  Return r0

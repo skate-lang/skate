@@ -1,0 +1,15 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`??` with an empty array as the fallback, passed as an argument"
+---
+fn index.count(items%0: integer[]): integer {
+    return call @skate.array.$Item[].length(items%0)
+}
+
+fn index.counted(items%0: integer[] | null): integer {
+    return call index.count(or_else(items%0, []: integer[]))
+}
+
+fn index.main(): { missing: integer, present: integer } {
+    return record { call index.counted(coerce(null to integer[] | null)), call index.counted(coerce([1: integer, 2: integer]: integer[] to integer[] | null)) }
+}
