@@ -131,8 +131,10 @@ constant sign = (db: Database, request: Request, response: Response): Result<Res
         sql`INSERT INTO entries (name, message) VALUES ({entry.name.trim()}, {entry.message}) RETURNING id, name, message`,
     );
     // 303 See Other after a form, so the browser follows with a `GET`
-    // and reloading the page doesn't sign again.
-    return ok((fromForm) ? response.redirect('/') : response.json(signed, Status.created));
+    // and reloading the page doesn't sign again. An API client gets
+    // 201 Created and the entry.
+    return ok(response.redirect('/')) if (fromForm);
+    return ok(response.setStatus(Status.created).json(signed));
 };
 
 // The page. `html` templates are parsed when the program is checked, so

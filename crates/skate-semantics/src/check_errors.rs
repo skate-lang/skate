@@ -2741,6 +2741,27 @@ pub(crate) fn identifier_not_text(file: FileId, at: Range<usize>, ty: &str) -> D
     .help("put a `string` in the hole, such as `\"{column.name}\"`")
 }
 
+/// E0401 for `response.json(value, status)`: the status is set with
+/// `setStatus`, the same for every body.
+pub(crate) fn status_on_body(
+    file: FileId,
+    at: Range<usize>,
+    function: &str,
+    response: &str,
+    value: &str,
+    status: &str,
+) -> Diagnostic {
+    Diagnostic::error(
+        "E0401",
+        format!("`{function}` takes the body only, not a status"),
+    )
+    .primary(span(file, at), "a status here")
+    .note("A response's status is set with `setStatus`, the same way whatever its body is; `html`, `json` and `text` keep the status the response already has.")
+    .help(format!(
+        "set the status first: `{response}.setStatus({status}).{function}({value})`"
+    ))
+}
+
 /// E0605: `fill` on text that has no placeholders.
 pub(crate) fn already_text(file: FileId, at: Range<usize>, function: &str) -> Diagnostic {
     Diagnostic::error("E0605", "this has no placeholders to fill: it's already text")

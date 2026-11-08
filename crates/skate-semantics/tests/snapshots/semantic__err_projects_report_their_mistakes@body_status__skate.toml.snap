@@ -1,0 +1,22 @@
+---
+source: crates/skate-semantics/tests/semantic.rs
+expression: "render_human(&analysis.diagnostics, &program.files, false)"
+input_file: corpus/semantic/err/body_status/skate.toml
+---
+error[E0401]: `json` takes the body only, not a status
+  ╭▸ src/index.sk8:7:30
+  │
+7 │     response.json({ id: 1 }, Status.created);
+  │                              ━━━━━━━━━━━━━━ a status here
+  │
+  ├ note: A response's status is set with `setStatus`, the same way whatever its body is; `html`, `json` and `text` keep the status the response already has.
+  ╰ help: set the status first: `response.setStatus(Status.created).json({ id: 1 })`
+
+error[E0401]: `html` takes the body only, not a status
+  ╭▸ src/index.sk8:9:84
+  │
+9 │ constant page = (response: Response): Response => response.html(html`<p>gone</p>`, Status.notFound);
+  │                                                                                    ━━━━━━━━━━━━━━━ a status here
+  │
+  ├ note: A response's status is set with `setStatus`, the same way whatever its body is; `html`, `json` and `text` keep the status the response already has.
+  ╰ help: set the status first: `response.setStatus(Status.notFound).html(html`<p>gone</p>`)`

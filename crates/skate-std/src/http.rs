@@ -452,14 +452,14 @@ fn response_html(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
 }
 
 fn response_json(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
-    // After `status`, the compiler passes the value's type: see
+    // After `value`, the compiler passes the value's type: see
     // `wire_types`.
-    let Value::Type(ty) = vm.arg(args, 3).clone() else {
+    let Value::Type(ty) = vm.arg(args, 2).clone() else {
         return Err(wrong("`Response.json` without a type"));
     };
     let mut body = String::new();
     crate::json::encode(vm, Some(&ty), vm.arg(args, 1), &mut body)?;
-    let status = vm.arg(args, 2).as_int();
+    let status = vm.field(vm.arg(args, 0), "status").as_int();
     derived(
         vm,
         args,

@@ -969,6 +969,28 @@ impl Checker<'_> {
         if name == "catch" && matches!(self.sig.types.kind(receiver_ty), TypeKind::Result(..)) {
             return self.catch_call(node, receiver, args);
         }
+        // A body helper given a status too: the status is `setStatus`'s
+        // job, for every body alike.
+        if matches!(name.as_str(), "html" | "json" | "text")
+            && args.len() == 2
+            && let TypeKind::Named(decl, _) = *self.sig.types.kind(receiver_ty)
+            && self.sig.types.decl(decl).name == "Response"
+            && self.program.info(self.sig.types.decl(decl).file).module == "@skate.http"
+        {
+            self.check_args_loosely(args);
+            let status = args[1].text().to_string().trim().to_string();
+            let value = args[0].text().to_string().trim().to_string();
+            let receiver_text = base.text().to_string().trim().to_string();
+            self.analysis.diagnostics.push(errors::status_on_body(
+                file,
+                trimmed_range(&args[1]),
+                &name,
+                &receiver_text,
+                &value,
+                &status,
+            ));
+            return self.error_expr(node);
+        }
         // `render` is what other template libraries call it: here one
         // `fill` both fills some placeholders and finishes the template.
         if name == "render" && self.is_template(receiver_ty) {

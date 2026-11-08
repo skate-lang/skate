@@ -207,13 +207,10 @@ export constant removeHeader = (self: $M extends Message, name: string): $M => n
 
 // The page as the body, with `text/html; charset=utf-8`.
 export constant html = (self: Response, body: Html<{}>): Response => native;
-// `value` as JSON, with `application/json`. `status` keeps the one the
-// response already has: `response.json(order, Status.created)`.
-export constant json = (
-    self: Response,
-    value: $Value extends Data,
-    status: integer = self.status,
-): Response => native;
+// `value` as JSON, with `application/json`. The status is the one the
+// response already has, as for `html` and `text`: set another with
+// `setStatus`, `response.setStatus(Status.created).json(order)`.
+export constant json = (self: Response, value: $Value extends Data): Response => native;
 // `content` as the body, with `text/plain; charset=utf-8`.
 export constant text = (self: Response, content: string): Response => native;
 // The same response with another status. Named as `setHeader` is, since
