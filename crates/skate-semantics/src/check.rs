@@ -2887,6 +2887,17 @@ impl Checker<'_> {
         }
         let null = types.null;
         let present = types.union(members.into_iter().filter(|&m| m != null));
+        // The value when it isn't `null` is the result too, so it must fit
+        // where the result goes: `x ?? 0` can't be a `string` because the
+        // fallback is checked against that type and `x` wasn't.
+        if let Some(expected) = expected
+            && !self.sig.types.fits(present, expected)
+        {
+            let _ = self.expr(right, Some(expected));
+            // On the whole `a ?? b`, so a fix wraps all of it.
+            self.report_mismatch(node, present, expected);
+            return self.error_expr(node);
+        }
         let fallback = self.expr(right, expected.or(Some(present)));
         let ty = match expected {
             Some(e) => e,
