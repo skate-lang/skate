@@ -1,11 +1,16 @@
 // feature: a type passed as an ordinary argument, for a variable that appears only in the return type
 // describes: "Generics"
-// expect: { constrained: 0, decoded: 'Ada', nothing: 'none', pushed: 1, rows: 0 }
+// expect: { constrained: 0, decoded: 'Ada', nothing: 'none', paged: '3/9', pushed: 1, rows: 0 }
 
 import @skate.json [InvalidJson, Json];
 import @skate.errors [DecodeError];
 
 type User = { name: string, id: integer };
+
+// A type with type arguments is passed by a name of its own: in an
+// argument, `<` and `>` compare values (E0166).
+type Page<$Item> = { items: $Item[], total: integer };
+type IntegerPage = Page<integer>;
 
 // There is nothing to infer `$Item` from, since it appears only in the
 // return type, so it is declared as a `$Item: type` parameter and the
@@ -30,6 +35,7 @@ export constant main = (): {
     nothing: string,
     constrained: integer,
     decoded: string,
+    paged: string,
 } => {
     // A bare type reads as a name; `User[]` and `string | null` can't,
     // so the parser takes them as types in an argument's place.
@@ -37,11 +43,16 @@ export constant main = (): {
     names.push('a');
     constant rows = emptyList(User[]);
     constant users = decode('[{"name":"Ada","id":1}]').catch((error) => ok([]));
+    constant page = Json.decode(
+        IntegerPage,
+        '{"items":[4,5,6],"total":9}',
+    ).catch((error) => ok(Page({ items: [0], total: 0 })));
     return {
         pushed: names.length,
         rows: rows.length,
         nothing: noneOf(string | null) ?? 'none',
         constrained: listOf(integer, 2).length,
         decoded: users[0]?.name ?? 'none',
+        paged: `{page.items.length}/{page.total}`,
     };
 };

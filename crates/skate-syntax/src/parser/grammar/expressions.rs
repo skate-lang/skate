@@ -1087,10 +1087,89 @@ fn argument(p: &mut Parser<'_>) -> bool {
     }
     // A type variable passed on its own: `emptyList($Item)`.
     let lone_type_var = p.at(TYPE_VAR) && matches!(p.nth(1), COMMA | R_PAREN);
+    let marked = usize::from(p.at(TYPE_KW));
+    if let Some(close) = generic_type_argument(p, marked) {
+        return generic_type_arg_expr(p, marked, close);
+    }
     if p.at(TYPE_KW) || lone_type_var || is_type_argument(p) {
         return type_arg_expr(p).is_some();
     }
     expr(p)
+}
+
+/// Where the `>` closing a generic type at `start` is, when the argument
+/// is one: `Map<string, integer>`, `Page<User>[]`. As a value, `<` and
+/// `>` would be comparisons, and `a < b, c > d` is two of them; a `>`
+/// with nothing after it but `,`, `)`, `[]` or `|` can only close a
+/// type.
+fn generic_type_argument(p: &Parser<'_>, start: usize) -> Option<usize> {
+    if p.nth(start) != IDENT || p.nth(start + 1) != LT {
+        return None;
+    }
+    let mut depth = 0;
+    let mut n = start + 1;
+    loop {
+        match p.nth(n) {
+            LT => depth += 1,
+            GT => {
+                depth -= 1;
+                if depth == 0 {
+                    break;
+                }
+            }
+            L_PAREN | L_BRACK | L_CURLY => n = p.matching_offset(n)?,
+            IDENT | TYPE_VAR | COMMA | PIPE | DOT | QUESTION | NULL_KW | STRING | INT_NUMBER => {}
+            _ => return None,
+        }
+        n += 1;
+    }
+    let mut after = n + 1;
+    while p.nth(after) == L_BRACK && p.nth(after + 1) == R_BRACK {
+        after += 2;
+    }
+    matches!(p.nth(after), COMMA | R_PAREN | PIPE).then_some(n)
+}
+
+/// A generic type passed as an argument, which is an error: it's parsed
+/// as the type it is, so the checker sees one mistake, not four.
+fn generic_type_arg_expr(p: &mut Parser<'_>, marked: usize, close: usize) -> bool {
+    let start = p.nth_range(marked).start;
+    let end = p.nth_range(close).end;
+    let written = p.text_at(start..end).to_string();
+    let name: String = (marked + 2..close)
+        .filter(|&n| p.nth(n) == IDENT)
+        .chain([marked])
+        .map(|n| {
+            let text = p.nth_text(n);
+            let mut chars = text.chars();
+            chars.next().map_or_else(String::new, |first| {
+                first.to_uppercase().chain(chars).collect()
+            })
+        })
+        .collect();
+    let m = p.start();
+    if marked == 1 {
+        p.bump(TYPE_KW);
+    }
+    ty(p);
+    // The argument as it should be written: the name in place of the
+    // generic type, and no `type`, which only braces need.
+    let whole = p.text_at(start..p.after_previous().start);
+    let replaced = whole.replacen(&written, &name, 1);
+    p.error(
+        SyntaxError::new(
+            "E0166",
+            format!("`{written}` can't be written as an argument"),
+            start..end,
+            "a generic type",
+        )
+        .note("In an argument `<` and `>` compare values, so a type with type arguments is passed by a name of its own.")
+        .help(format!(
+            "name it before this function, `type {name} = {written};`, and pass `{replaced}`"
+        )),
+    );
+    m.complete(p, TYPE_ARG_EXPR);
+    true
 }
 
 /// Whether the argument starting here is a type rather than a value:

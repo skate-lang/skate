@@ -1,6 +1,7 @@
 // Types as arguments, misused.
 
 import @skate.http [Headers];
+import @skate.json [Json];
 
 type User = { name: string };
 type Handler = { path: string, run: () => void };
@@ -69,3 +70,12 @@ type Nothing = {};
 constant anything = (value: $Any extends Nothing): string => 'ok';
 
 export constant markers = (): string => `{anything(42)}{anything('text')}`;
+
+// A `Map` isn't plain data yet, so the help names what to use instead,
+// which depends on the direction.
+type Tally = { counts: Map<string, integer> };
+type Counts = Map<string, integer>;
+export constant tallies = (): string => {
+    constant read = Json.decode(Counts, '{}');
+    return Json.encode(Tally({ counts: Map({ a: 1 }) }));
+};

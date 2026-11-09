@@ -563,6 +563,12 @@ impl Checker<'_> {
                     self.not_data_inner(f.ty, seen, &field_path, constructing, boundary)
                 })
             }
+            // Planned as plain data, with `string` keys; until then the
+            // help names what to use instead, which differs by direction.
+            TypeKind::Map(..) => {
+                let way = if constructing { "read" } else { "written" };
+                Some(at(format!("a `Map`, which can't be {way} as plain data yet")))
+            }
             // `bytes` is deliberately not plain data: JSON has no byte
             // type, so allowing it would silently choose an encoding.
             TypeKind::Bytes => Some(at(

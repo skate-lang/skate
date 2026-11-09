@@ -1,0 +1,358 @@
+---
+source: crates/skate-syntax/tests/corpus.rs
+expression: "format!(\"{diagnostics}\\n----- tree -----\\n{}\", parse.debug_tree())"
+input_file: corpus/err/generic_type_argument.sk8
+---
+error[E0166]: `Map<string, integer>` can't be written as an argument
+   ╭▸ generic_type_argument.sk8:14:35
+   │
+14 │     constant counts = Json.decode(Map<string, integer>, '{}');
+   │                                   ━━━━━━━━━━━━━━━━━━━━ a generic type
+   │
+   ├ note: In an argument `<` and `>` compare values, so a type with type arguments is passed by a name of its own.
+   ╰ help: name it before this function, `type StringIntegerMap = Map<string, integer>;`, and pass `StringIntegerMap`
+
+error[E0166]: `Page<integer>` can't be written as an argument
+   ╭▸ generic_type_argument.sk8:15:34
+   │
+15 │     constant pages = Json.decode(Page<integer>[], '[]');
+   │                                  ━━━━━━━━━━━━━ a generic type
+   │
+   ├ note: In an argument `<` and `>` compare values, so a type with type arguments is passed by a name of its own.
+   ╰ help: name it before this function, `type IntegerPage = Page<integer>;`, and pass `IntegerPage[]`
+
+error[E0166]: `Page<integer>` can't be written as an argument
+   ╭▸ generic_type_argument.sk8:17:39
+   │
+17 │     constant maybe = Json.decode(type Page<integer> | null, 'null');
+   │                                       ━━━━━━━━━━━━━ a generic type
+   │
+   ├ note: In an argument `<` and `>` compare values, so a type with type arguments is passed by a name of its own.
+   ╰ help: name it before this function, `type IntegerPage = Page<integer>;`, and pass `IntegerPage | null`
+
+
+----- tree -----
+SOURCE_FILE@0..907
+  COMMENT@0..66 "// A type with type arguments passed as an argument (E0166). In an"
+  WHITESPACE@66..67 "\n"
+  COMMENT@67..139 "// argument `<` and `>` are comparisons, so it's passed by a name of its"
+  WHITESPACE@139..140 "\n"
+  COMMENT@140..213 "// own; the case that runs is corpus/features/type_arguments. This one is"
+  WHITESPACE@213..214 "\n"
+  COMMENT@214..264 "// here because the editor grammar can't parse it."
+  WHITESPACE@264..266 "\n\n"
+  IMPORT_DECL@266..292
+    IMPORT_KW@266..272 "import"
+    WHITESPACE@272..273 " "
+    IMPORT_PATH@273..284
+      NAME@273..279
+        HOOK_NAME@273..279 "@skate"
+      DOT@279..280 "."
+      NAME@280..284
+        IDENT@280..284 "json"
+    WHITESPACE@284..285 " "
+    IMPORT_LIST@285..291
+      L_BRACK@285..286 "["
+      IMPORT_ITEM@286..290
+        NAME_REF@286..290
+          IDENT@286..290 "Json"
+      R_BRACK@290..291 "]"
+    SEMICOLON@291..292 ";"
+  WHITESPACE@292..294 "\n\n"
+  TYPE_DECL@294..348
+    TYPE_KW@294..298 "type"
+    WHITESPACE@298..299 " "
+    NAME@299..303
+      IDENT@299..303 "Page"
+    GENERIC_PARAM_LIST@303..310
+      LT@303..304 "<"
+      GENERIC_PARAM@304..309
+        TYPE_VAR@304..309 "$Item"
+      GT@309..310 ">"
+    WHITESPACE@310..311 " "
+    EQ@311..312 "="
+    WHITESPACE@312..313 " "
+    RECORD_TYPE@313..347
+      L_CURLY@313..314 "{"
+      WHITESPACE@314..315 " "
+      RECORD_TYPE_FIELD@315..329
+        NAME@315..320
+          IDENT@315..320 "items"
+        TYPE_ANNOTATION@320..329
+          COLON@320..321 ":"
+          WHITESPACE@321..322 " "
+          ARRAY_TYPE@322..329
+            TYPE_VAR_TYPE@322..327
+              TYPE_VAR@322..327 "$Item"
+            L_BRACK@327..328 "["
+            R_BRACK@328..329 "]"
+      COMMA@329..330 ","
+      WHITESPACE@330..331 " "
+      RECORD_TYPE_FIELD@331..345
+        NAME@331..336
+          IDENT@331..336 "total"
+        TYPE_ANNOTATION@336..345
+          COLON@336..337 ":"
+          WHITESPACE@337..338 " "
+          PATH_TYPE@338..345
+            NAME_REF@338..345
+              IDENT@338..345 "integer"
+      WHITESPACE@345..346 " "
+      R_CURLY@346..347 "}"
+    SEMICOLON@347..348 ";"
+  WHITESPACE@348..350 "\n\n"
+  BINDING_DECL@350..428
+    CONSTANT_KW@350..358 "constant"
+    WHITESPACE@358..359 " "
+    IDENT_PAT@359..363
+      NAME@359..363
+        IDENT@359..363 "both"
+    WHITESPACE@363..364 " "
+    EQ@364..365 "="
+    WHITESPACE@365..366 " "
+    LAMBDA_EXPR@366..427
+      PARAM_LIST@366..399
+        L_PAREN@366..367 "("
+        PARAM@367..381
+          IDENT_PAT@367..372
+            NAME@367..372
+              IDENT@367..372 "first"
+          TYPE_ANNOTATION@372..381
+            COLON@372..373 ":"
+            WHITESPACE@373..374 " "
+            PATH_TYPE@374..381
+              NAME_REF@374..381
+                IDENT@374..381 "boolean"
+        COMMA@381..382 ","
+        WHITESPACE@382..383 " "
+        PARAM@383..398
+          IDENT_PAT@383..389
+            NAME@383..389
+              IDENT@383..389 "second"
+          TYPE_ANNOTATION@389..398
+            COLON@389..390 ":"
+            WHITESPACE@390..391 " "
+            PATH_TYPE@391..398
+              NAME_REF@391..398
+                IDENT@391..398 "boolean"
+        R_PAREN@398..399 ")"
+      RET_TYPE@399..408
+        COLON@399..400 ":"
+        WHITESPACE@400..401 " "
+        PATH_TYPE@401..408
+          NAME_REF@401..408
+            IDENT@401..408 "boolean"
+      WHITESPACE@408..409 " "
+      FAT_ARROW@409..411 "=>"
+      WHITESPACE@411..412 " "
+      BIN_EXPR@412..427
+        NAME_REF@412..417
+          IDENT@412..417 "first"
+        WHITESPACE@417..418 " "
+        AMP2@418..420 "&&"
+        WHITESPACE@420..421 " "
+        NAME_REF@421..427
+          IDENT@421..427 "second"
+    SEMICOLON@427..428 ";"
+  WHITESPACE@428..430 "\n\n"
+  BINDING_DECL@430..906
+    EXPORT_KW@430..436 "export"
+    WHITESPACE@436..437 " "
+    CONSTANT_KW@437..445 "constant"
+    WHITESPACE@445..446 " "
+    IDENT_PAT@446..450
+      NAME@446..450
+        IDENT@446..450 "main"
+    WHITESPACE@450..451 " "
+    EQ@451..452 "="
+    WHITESPACE@452..453 " "
+    LAMBDA_EXPR@453..905
+      PARAM_LIST@453..455
+        L_PAREN@453..454 "("
+        R_PAREN@454..455 ")"
+      RET_TYPE@455..464
+        COLON@455..456 ":"
+        WHITESPACE@456..457 " "
+        PATH_TYPE@457..464
+          NAME_REF@457..464
+            IDENT@457..464 "integer"
+      WHITESPACE@464..465 " "
+      FAT_ARROW@465..467 "=>"
+      WHITESPACE@467..468 " "
+      BLOCK_EXPR@468..905
+        L_CURLY@468..469 "{"
+        WHITESPACE@469..474 "\n    "
+        BINDING_DECL@474..586
+          COMMENT@474..523 "// One error each, where these used to give four."
+          WHITESPACE@523..528 "\n    "
+          CONSTANT_KW@528..536 "constant"
+          WHITESPACE@536..537 " "
+          IDENT_PAT@537..543
+            NAME@537..543
+              IDENT@537..543 "counts"
+          WHITESPACE@543..544 " "
+          EQ@544..545 "="
+          WHITESPACE@545..546 " "
+          CALL_EXPR@546..585
+            FIELD_EXPR@546..557
+              NAME_REF@546..550
+                IDENT@546..550 "Json"
+              DOT@550..551 "."
+              NAME_REF@551..557
+                IDENT@551..557 "decode"
+            ARG_LIST@557..585
+              L_PAREN@557..558 "("
+              TYPE_ARG_EXPR@558..578
+                PATH_TYPE@558..578
+                  NAME_REF@558..561
+                    IDENT@558..561 "Map"
+                  GENERIC_ARG_LIST@561..578
+                    LT@561..562 "<"
+                    PATH_TYPE@562..568
+                      NAME_REF@562..568
+                        IDENT@562..568 "string"
+                    COMMA@568..569 ","
+                    WHITESPACE@569..570 " "
+                    PATH_TYPE@570..577
+                      NAME_REF@570..577
+                        IDENT@570..577 "integer"
+                    GT@577..578 ">"
+              COMMA@578..579 ","
+              WHITESPACE@579..580 " "
+              LITERAL@580..584
+                STRING@580..584 "'{}'"
+              R_PAREN@584..585 ")"
+          SEMICOLON@585..586 ";"
+        WHITESPACE@586..591 "\n    "
+        BINDING_DECL@591..643
+          CONSTANT_KW@591..599 "constant"
+          WHITESPACE@599..600 " "
+          IDENT_PAT@600..605
+            NAME@600..605
+              IDENT@600..605 "pages"
+          WHITESPACE@605..606 " "
+          EQ@606..607 "="
+          WHITESPACE@607..608 " "
+          CALL_EXPR@608..642
+            FIELD_EXPR@608..619
+              NAME_REF@608..612
+                IDENT@608..612 "Json"
+              DOT@612..613 "."
+              NAME_REF@613..619
+                IDENT@613..619 "decode"
+            ARG_LIST@619..642
+              L_PAREN@619..620 "("
+              TYPE_ARG_EXPR@620..635
+                ARRAY_TYPE@620..635
+                  PATH_TYPE@620..633
+                    NAME_REF@620..624
+                      IDENT@620..624 "Page"
+                    GENERIC_ARG_LIST@624..633
+                      LT@624..625 "<"
+                      PATH_TYPE@625..632
+                        NAME_REF@625..632
+                          IDENT@625..632 "integer"
+                      GT@632..633 ">"
+                  L_BRACK@633..634 "["
+                  R_BRACK@634..635 "]"
+              COMMA@635..636 ","
+              WHITESPACE@636..637 " "
+              LITERAL@637..641
+                STRING@637..641 "'[]'"
+              R_PAREN@641..642 ")"
+          SEMICOLON@642..643 ";"
+        WHITESPACE@643..648 "\n    "
+        BINDING_DECL@648..779
+          COMMENT@648..710 "// `type` is dropped from the suggestion: only braces need it."
+          WHITESPACE@710..715 "\n    "
+          CONSTANT_KW@715..723 "constant"
+          WHITESPACE@723..724 " "
+          IDENT_PAT@724..729
+            NAME@724..729
+              IDENT@724..729 "maybe"
+          WHITESPACE@729..730 " "
+          EQ@730..731 "="
+          WHITESPACE@731..732 " "
+          CALL_EXPR@732..778
+            FIELD_EXPR@732..743
+              NAME_REF@732..736
+                IDENT@732..736 "Json"
+              DOT@736..737 "."
+              NAME_REF@737..743
+                IDENT@737..743 "decode"
+            ARG_LIST@743..778
+              L_PAREN@743..744 "("
+              TYPE_ARG_EXPR@744..769
+                TYPE_KW@744..748 "type"
+                WHITESPACE@748..749 " "
+                UNION_TYPE@749..769
+                  PATH_TYPE@749..762
+                    NAME_REF@749..753
+                      IDENT@749..753 "Page"
+                    GENERIC_ARG_LIST@753..762
+                      LT@753..754 "<"
+                      PATH_TYPE@754..761
+                        NAME_REF@754..761
+                          IDENT@754..761 "integer"
+                      GT@761..762 ">"
+                  WHITESPACE@762..763 " "
+                  PIPE@763..764 "|"
+                  WHITESPACE@764..765 " "
+                  LITERAL_TYPE@765..769
+                    LITERAL@765..769
+                      NULL_KW@765..769 "null"
+              COMMA@769..770 ","
+              WHITESPACE@770..771 " "
+              LITERAL@771..777
+                STRING@771..777 "'null'"
+              R_PAREN@777..778 ")"
+          SEMICOLON@778..779 ";"
+        WHITESPACE@779..784 "\n    "
+        BINDING_DECL@784..889
+          COMMENT@784..845 "// A `>` followed by a value closes a comparison, not a type."
+          WHITESPACE@845..850 "\n    "
+          CONSTANT_KW@850..858 "constant"
+          WHITESPACE@858..859 " "
+          IDENT_PAT@859..867
+            NAME@859..867
+              IDENT@859..867 "compared"
+          WHITESPACE@867..868 " "
+          EQ@868..869 "="
+          WHITESPACE@869..870 " "
+          CALL_EXPR@870..888
+            NAME_REF@870..874
+              IDENT@870..874 "both"
+            ARG_LIST@874..888
+              L_PAREN@874..875 "("
+              BIN_EXPR@875..880
+                LITERAL@875..876
+                  INT_NUMBER@875..876 "1"
+                WHITESPACE@876..877 " "
+                LT@877..878 "<"
+                WHITESPACE@878..879 " "
+                LITERAL@879..880
+                  INT_NUMBER@879..880 "2"
+              COMMA@880..881 ","
+              WHITESPACE@881..882 " "
+              BIN_EXPR@882..887
+                LITERAL@882..883
+                  INT_NUMBER@882..883 "3"
+                WHITESPACE@883..884 " "
+                GT@884..885 ">"
+                WHITESPACE@885..886 " "
+                LITERAL@886..887
+                  INT_NUMBER@886..887 "4"
+              R_PAREN@887..888 ")"
+          SEMICOLON@888..889 ";"
+        WHITESPACE@889..894 "\n    "
+        EXPR_STMT@894..903
+          RETURN_EXPR@894..902
+            RETURN_KW@894..900 "return"
+            WHITESPACE@900..901 " "
+            LITERAL@901..902
+              INT_NUMBER@901..902 "0"
+          SEMICOLON@902..903 ";"
+        WHITESPACE@903..904 "\n"
+        R_CURLY@904..905 "}"
+    SEMICOLON@905..906 ";"
+  WHITESPACE@906..907 "\n"

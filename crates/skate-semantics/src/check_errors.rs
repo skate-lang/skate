@@ -2028,6 +2028,12 @@ fn not_data_fix(actual: &str, problem: &str) -> String {
         format!(
             "declare another type with the fields as they arrive, `string` where a value needs converting, and build the `{actual}` from it"
         )
+    } else if problem.contains("a `Map`, which can't be read") {
+        String::from(
+            "decode it as `Json` and walk it with `keys` and `[ ]`, or use a record type with a field for each key you expect",
+        )
+    } else if problem.contains("a `Map`, which can't be written") {
+        String::from("use a record type with a field for each key")
     } else if problem.contains("an opaque type") {
         // The row-type advice is wrong here twice over: the field can be
         // written out, and the reader can't fix it by changing `actual`.

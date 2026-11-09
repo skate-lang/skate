@@ -1,0 +1,21 @@
+// A type with type arguments passed as an argument (E0166). In an
+// argument `<` and `>` are comparisons, so it's passed by a name of its
+// own; the case that runs is corpus/features/type_arguments. This one is
+// here because the editor grammar can't parse it.
+
+import @skate.json [Json];
+
+type Page<$Item> = { items: $Item[], total: integer };
+
+constant both = (first: boolean, second: boolean): boolean => first && second;
+
+export constant main = (): integer => {
+    // One error each, where these used to give four.
+    constant counts = Json.decode(Map<string, integer>, '{}');
+    constant pages = Json.decode(Page<integer>[], '[]');
+    // `type` is dropped from the suggestion: only braces need it.
+    constant maybe = Json.decode(type Page<integer> | null, 'null');
+    // A `>` followed by a value closes a comparison, not a type.
+    constant compared = both(1 < 2, 3 > 4);
+    return 0;
+};

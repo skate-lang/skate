@@ -4,75 +4,75 @@ expression: "render_human(&analysis.diagnostics, &program.files, false)"
 input_file: corpus/semantic/err/type_args/skate.toml
 ---
 error[E0420]: nothing passed to `nothing` says what `$Item` is
-   ╭▸ src/index.sk8:12:34
+   ╭▸ src/index.sk8:13:34
    │
-12 │ constant nothing = (text: string): $Item | null => null;
+13 │ constant nothing = (text: string): $Item | null => null;
    │                                  ━━━━━━━━━━━━━━ `$Item` appears only in the return type
    │
    ╰ note: A type variable in a parameter's type is worked out from the argument; one only in the return type is chosen by the caller, who passes it as a type: `nothing(User, …)`.
 help: declare `$Item` as a type parameter
    ╭╴
-12 │ constant nothing = ($Item: type, text: string): $Item | null => null;
+13 │ constant nothing = ($Item: type, text: string): $Item | null => null;
    ╰╴                    ++++++++++++
 
 error[E0425]: `$Held extends Pair<$Item>` can't use the type variable `$Item`
-   ╭▸ src/index.sk8:24:43
+   ╭▸ src/index.sk8:25:43
    │
-24 │ constant throughBound = (x: $Held extends Pair<$Item>): $Item | null => x.a;
+25 │ constant throughBound = (x: $Held extends Pair<$Item>): $Item | null => x.a;
    │                                           ━━━━━━━━━━━ `Pair<$Item>` holds `$Item`
    │
    ├ note: What follows `extends` has to be a type Skate already knows. `$Item` is only worked out when the function is called, which is too late for this check, so no value could ever pass and the function could never be called.
    ╰ help: name a real type instead, such as `Pair<$Item>` with a type in place of `$Item`; or, if it should vary, use `$Item` in a parameter's type
 
 error[E0425]: `$Each extends Pair<$Item>` can't use the type variable `$Item`
-   ╭▸ src/index.sk8:25:40
+   ╭▸ src/index.sk8:26:40
    │
-25 │ constant oneDeep = (xs: ($Each extends Pair<$Item>)[]): integer => 0;
+26 │ constant oneDeep = (xs: ($Each extends Pair<$Item>)[]): integer => 0;
    │                                        ━━━━━━━━━━━ `Pair<$Item>` holds `$Item`
    │
    ├ note: What follows `extends` has to be a type Skate already knows. `$Item` is only worked out when the function is called, which is too late for this check, so no value could ever pass and the function could never be called.
    ╰ help: name a real type instead, such as `Pair<$Item>` with a type in place of `$Item`; or, if it should vary, use `$Item` in a parameter's type
 
 error[E0425]: `$Row extends Pair<$Item>` can't use the type variable `$Item`
-   ╭▸ src/index.sk8:26:43
+   ╭▸ src/index.sk8:27:43
    │
-26 │ constant asATypeArg = ($Row: type extends Pair<$Item>, text: string): integer => 0;
+27 │ constant asATypeArg = ($Row: type extends Pair<$Item>, text: string): integer => 0;
    │                                           ━━━━━━━━━━━ `Pair<$Item>` holds `$Item`
    │
    ├ note: What follows `extends` has to be a type Skate already knows. `$Item` is only worked out when the function is called, which is too late for this check, so no value could ever pass and the function could never be called.
    ╰ help: name a real type instead, such as `Pair<$Item>` with a type in place of `$Item`; or, if it should vary, use `$Item` in a parameter's type
 
 error[E0425]: `$Some extends $Other` can't use the type variable `$Other`
-   ╭▸ src/index.sk8:27:43
+   ╭▸ src/index.sk8:28:43
    │
-27 │ constant bareVariable = (x: $Some extends $Other): integer => 0;
+28 │ constant bareVariable = (x: $Some extends $Other): integer => 0;
    │                                           ━━━━━━ a type variable, not a type
    │
    ├ note: What follows `extends` has to be a type Skate already knows. `$Other` is only worked out when the function is called, which is too late for this check, so no value could ever pass and the function could never be called.
    ╰ help: name a real type after `extends`, or write plain `$Some` to allow any type
 
 error[E0417]: `emptyList` takes a type here, not a value
-   ╭▸ src/index.sk8:32:39
+   ╭▸ src/index.sk8:33:39
    │
-32 │     constant valueForType = emptyList('name');
+33 │     constant valueForType = emptyList('name');
    │                                       ━━━━━━ a value of `string` where `$Item` expects a type
    │
    ├ note: `$Item: type` is a type parameter: the call passes a type, such as `User`, `string[]` or `User | null`, and `emptyList` works with values of it.
    ╰ help: pass a type: its name, `T[]`, `T | null`, or a record type such as `type { id: integer }`; a generic type such as `Page<User>` needs a name first, `type UserPage = Page<User>;`
 
 error[E0418]: `User` is a type, not a value
-   ╭▸ src/index.sk8:33:35
+   ╭▸ src/index.sk8:34:35
    │
-33 │     constant typeForValue = greet(User);
+34 │     constant typeForValue = greet(User);
    │                                   ━━━━ a type
    │
    ├ note: `user` of `greet` takes a value; only `$Name: type` parameters take types.
    ╰ help: to make a value of the type, construct one: `User({ … })`
 
 error[E0419]: this call to `decode` is missing the type for `$Row`
-   ╭▸ src/index.sk8:34:24
+   ╭▸ src/index.sk8:35:24
    │
-34 │     constant missing = decode('{}');
+35 │     constant missing = decode('{}');
    │                        ┯━━━━━━┬━━━━
    │                        │      │
    │                        │      the type goes here
@@ -82,103 +82,121 @@ error[E0419]: this call to `decode` is missing the type for `$Row`
    ╰ help: pass the type of value you want before the other arguments, such as `decode(User, …)`
 
 error[E0416]: `decode` only works with plain data, and `Handler` isn't plain data
-   ╭▸ src/index.sk8:35:24
+   ╭▸ src/index.sk8:36:24
    │
-35 │     constant notData = decode(Handler, '{}');
+36 │     constant notData = decode(Handler, '{}');
    │                        ━━━━━━━━━━━━━━━━━━━━━ `Handler` is used here
    │
    ├ note: Plain data is what can be written out as text and read back: numbers, strings, booleans, `null`, and arrays, unions and records of those. `Handler.run` is a function, `() => void`.
    ╰ help: use a type with only plain data in its fields, such as one with just the fields of `Handler` you want to store
 
 error[E0421]: `decode` takes a type, so it can only be called directly
-   ╭▸ src/index.sk8:36:24
+   ╭▸ src/index.sk8:37:24
    │
-36 │     constant asValue = decode;
+37 │     constant asValue = decode;
    │                        ━━━━━━ used as a value
    │
    ├ note: A function with `$Name: type` parameters is given its types where it's called; as a value, nothing would say which types it works with.
    ╰ help: wrap the call in a lambda that passes the type: `(query) => decode(User, query)`
 
 error[E0418]: `User` is a type, not a value
-   ╭▸ src/index.sk8:37:21
+   ╭▸ src/index.sk8:38:21
    │
-37 │     constant bare = User;
+38 │     constant bare = User;
    │                     ━━━━ a type
    │
    ├ note: Types are passed as arguments only to a function's `$Name: type` parameters; anywhere else a value is needed.
    ╰ help: to make a value of the type, construct one: `User({ … })`
 
 error[E0418]: `integer` is a type, not a value
-   ╭▸ src/index.sk8:41:24
+   ╭▸ src/index.sk8:42:24
    │
-41 │     constant builtin = integer;
+42 │     constant builtin = integer;
    │                        ━━━━━━━ a type
    │
    ├ note: Types are passed as arguments only to a function's `$Name: type` parameters; anywhere else a value is needed.
    ╰ help: a value of `integer` is written directly, such as `0`
 
 error[E0430]: `decode` takes a type here: write `type { id: integer }`
-   ╭▸ src/index.sk8:46:33
+   ╭▸ src/index.sk8:47:33
    │
-46 │     constant anonymous = decode({ id: integer }, '{}');
+47 │     constant anonymous = decode({ id: integer }, '{}');
    │                                 ━━━━━━━━━━━━━━━ braces alone make a record value
    │
    ╰ note: In an argument, `{ … }` makes a record value, as in `{ id: 1 }`, and `type { … }` makes a record type.
 help: add `type` (`skate check --write` can apply this)
    ╭╴
-46 │     constant anonymous = decode(type { id: integer }, '{}');
+47 │     constant anonymous = decode(type { id: integer }, '{}');
    ╰╴                                ++++
 
 error[E0417]: `decode` takes a type here, not a value
-   ╭▸ src/index.sk8:49:30
+   ╭▸ src/index.sk8:50:30
    │
-49 │     constant valued = decode({ id: 1 }, '{}');
+50 │     constant valued = decode({ id: 1 }, '{}');
    │                              ━━━━━━━━━ a value of `{ id: integer }` where `$Row` expects a type
    │
    ├ note: `$Row: type` is a type parameter: the call passes a type, such as `User`, `string[]` or `User | null`, and `decode` works with values of it.
    ╰ help: pass a type: its name, `T[]`, `T | null`, or a record type such as `type { id: integer }`; a generic type such as `Page<User>` needs a name first, `type UserPage = Page<User>;`
 
 error[E0416]: `decode` only works with plain data, and `Headers` isn't plain data
-   ╭▸ src/index.sk8:55:23
+   ╭▸ src/index.sk8:56:23
    │
-55 │     constant handle = decode(Headers, '{}');
+56 │     constant handle = decode(Headers, '{}');
    │                       ━━━━━━━━━━━━━━━━━━━━━ `Headers` is used here
    │
    ├ note: Plain data is what can be written out as text and read back: numbers, strings, booleans, `null`, and arrays, unions and records of those. `Headers` is built into Skate and has no fields of its own, so there's nothing to write.
    ╰ help: read the values you want out of the `Headers` and pass those
 
 error[E0416]: `decode` only works with plain data, and `Envelope` isn't plain data
-   ╭▸ src/index.sk8:56:25
+   ╭▸ src/index.sk8:57:25
    │
-56 │     constant inAField = decode(Envelope, '{}');
+57 │     constant inAField = decode(Envelope, '{}');
    │                         ━━━━━━━━━━━━━━━━━━━━━━ `Envelope` is used here
    │
    ├ note: Plain data is what can be written out as text and read back: numbers, strings, booleans, `null`, and arrays, unions and records of those. `Envelope.headers` is a `Headers`, which is built into Skate and has no fields of its own, so there's nothing to write.
    ╰ help: use a type with only plain data in its fields, such as one with just the fields of `Envelope` you want to store
 
 error[E0416]: `decode` only works with plain data, and `Headers[]` isn't plain data
-   ╭▸ src/index.sk8:57:26
+   ╭▸ src/index.sk8:58:26
    │
-57 │     constant inAnArray = decode(Headers[], '{}');
+58 │     constant inAnArray = decode(Headers[], '{}');
    │                          ━━━━━━━━━━━━━━━━━━━━━━━ `Headers[]` is used here
    │
    ├ note: Plain data is what can be written out as text and read back: numbers, strings, booleans, `null`, and arrays, unions and records of those. Each item of `Headers[]` is a `Headers`, which is built into Skate and has no fields of its own, so there's nothing to write.
    ╰ help: use a type with only plain data in its fields, such as one with just the fields of `Headers[]` you want to store
 
 error[E0416]: `anything` can't be used with `integer`: it isn't a `Nothing`
-   ╭▸ src/index.sk8:71:43
+   ╭▸ src/index.sk8:72:43
    │
-71 │ export constant markers = (): string => `{anything(42)}{anything('text')}`;
+72 │ export constant markers = (): string => `{anything(42)}{anything('text')}`;
    │                                           ━━━━━━━━━━━━ `integer` is used here
    │
    ├ note: `anything` is declared with `$Any extends Nothing`. `$Any` stands for the type you call it with, and `extends` limits that to `Nothing` and the types that extend it, so the function can rely on what they have.
    ╰ help: pass a `Nothing`, or a value of a type declared to extend it: `type Yours extends Nothing = { … };`
 
 error[E0416]: `anything` can't be used with `string`: it isn't a `Nothing`
-   ╭▸ src/index.sk8:71:57
+   ╭▸ src/index.sk8:72:57
    │
-71 │ export constant markers = (): string => `{anything(42)}{anything('text')}`;
+72 │ export constant markers = (): string => `{anything(42)}{anything('text')}`;
    │                                                         ━━━━━━━━━━━━━━━━ `string` is used here
    │
    ├ note: `anything` is declared with `$Any extends Nothing`. `$Any` stands for the type you call it with, and `extends` limits that to `Nothing` and the types that extend it, so the function can rely on what they have.
    ╰ help: pass a `Nothing`, or a value of a type declared to extend it: `type Yours extends Nothing = { … };`
+
+error[E0416]: `Json.decode` only works with plain data, and `Map<string, integer>` isn't plain data
+   ╭▸ src/index.sk8:79:21
+   │
+79 │     constant read = Json.decode(Counts, '{}');
+   │                     ━━━━━━━━━━━━━━━━━━━━━━━━━ `Map<string, integer>` is used here
+   │
+   ├ note: Plain data is what can be written out as text and read back: numbers, strings, booleans, `null`, and arrays, unions and records of those. `Map<string, integer>` is a `Map`, which can't be read as plain data yet.
+   ╰ help: decode it as `Json` and walk it with `keys` and `[ ]`, or use a record type with a field for each key you expect
+
+error[E0416]: `Json.encode` only works with plain data, and `Tally` isn't plain data
+   ╭▸ src/index.sk8:80:12
+   │
+80 │     return Json.encode(Tally({ counts: Map({ a: 1 }) }));
+   │            ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ `Tally` is used here
+   │
+   ├ note: Plain data is what can be written out as text and read back: numbers, strings, booleans, `null`, and arrays, unions and records of those. `Tally.counts` is a `Map`, which can't be written as plain data yet.
+   ╰ help: use a record type with a field for each key

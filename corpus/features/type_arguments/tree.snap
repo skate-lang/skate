@@ -7,7 +7,7 @@ SOURCE_FILE
   WHITESPACE "\n"
   COMMENT "// describes: \"Generics\""
   WHITESPACE "\n"
-  COMMENT "// expect: { constrained: 0, decoded: 'Ada', nothing: 'none', pushed: 1, rows: 0 }"
+  COMMENT "// expect: { constrained: 0, decoded: 'Ada', nothing: 'none', paged: '3/9', pushed: 1, rows: 0 }"
   WHITESPACE "\n\n"
   IMPORT_DECL
     IMPORT_KW "import"
@@ -83,6 +83,71 @@ SOURCE_FILE
               IDENT "integer"
       WHITESPACE " "
       R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  TYPE_DECL
+    COMMENT "// A type with type arguments is passed by a name of its own: in an"
+    WHITESPACE "\n"
+    COMMENT "// argument, `<` and `>` compare values (E0166)."
+    WHITESPACE "\n"
+    TYPE_KW "type"
+    WHITESPACE " "
+    NAME
+      IDENT "Page"
+    GENERIC_PARAM_LIST
+      LT "<"
+      GENERIC_PARAM
+        TYPE_VAR "$Item"
+      GT ">"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    RECORD_TYPE
+      L_CURLY "{"
+      WHITESPACE " "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "items"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          ARRAY_TYPE
+            TYPE_VAR_TYPE
+              TYPE_VAR "$Item"
+            L_BRACK "["
+            R_BRACK "]"
+      COMMA ","
+      WHITESPACE " "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "total"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          PATH_TYPE
+            NAME_REF
+              IDENT "integer"
+      WHITESPACE " "
+      R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  TYPE_DECL
+    TYPE_KW "type"
+    WHITESPACE " "
+    NAME
+      IDENT "IntegerPage"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    PATH_TYPE
+      NAME_REF
+        IDENT "Page"
+      GENERIC_ARG_LIST
+        LT "<"
+        PATH_TYPE
+          NAME_REF
+            IDENT "integer"
+        GT ">"
     SEMICOLON ";"
   WHITESPACE "\n\n"
   BINDING_DECL
@@ -397,6 +462,17 @@ SOURCE_FILE
                 NAME_REF
                   IDENT "string"
           COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "paged"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
           WHITESPACE "\n"
           R_CURLY "}"
       WHITESPACE " "
@@ -514,6 +590,91 @@ SOURCE_FILE
               R_PAREN ")"
           SEMICOLON ";"
         WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "page"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            FIELD_EXPR
+              CALL_EXPR
+                FIELD_EXPR
+                  NAME_REF
+                    IDENT "Json"
+                  DOT "."
+                  NAME_REF
+                    IDENT "decode"
+                ARG_LIST
+                  L_PAREN "("
+                  WHITESPACE "\n        "
+                  NAME_REF
+                    IDENT "IntegerPage"
+                  COMMA ","
+                  WHITESPACE "\n        "
+                  LITERAL
+                    STRING "'{\"items\":[4,5,6],\"total\":9}'"
+                  COMMA ","
+                  WHITESPACE "\n    "
+                  R_PAREN ")"
+              DOT "."
+              NAME_REF
+                IDENT "catch"
+            ARG_LIST
+              L_PAREN "("
+              LAMBDA_EXPR
+                PARAM_LIST
+                  L_PAREN "("
+                  PARAM
+                    IDENT_PAT
+                      NAME
+                        IDENT "error"
+                  R_PAREN ")"
+                WHITESPACE " "
+                FAT_ARROW "=>"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "ok"
+                  ARG_LIST
+                    L_PAREN "("
+                    CALL_EXPR
+                      NAME_REF
+                        IDENT "Page"
+                      ARG_LIST
+                        L_PAREN "("
+                        OBJECT_EXPR
+                          L_CURLY "{"
+                          WHITESPACE " "
+                          OBJECT_FIELD
+                            NAME_REF
+                              IDENT "items"
+                            COLON ":"
+                            WHITESPACE " "
+                            ARRAY_EXPR
+                              L_BRACK "["
+                              LITERAL
+                                INT_NUMBER "0"
+                              R_BRACK "]"
+                          COMMA ","
+                          WHITESPACE " "
+                          OBJECT_FIELD
+                            NAME_REF
+                              IDENT "total"
+                            COLON ":"
+                            WHITESPACE " "
+                            LITERAL
+                              INT_NUMBER "0"
+                          WHITESPACE " "
+                          R_CURLY "}"
+                        R_PAREN ")"
+                    R_PAREN ")"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
         EXPR_STMT
           RETURN_EXPR
             RETURN_KW "return"
@@ -622,6 +783,40 @@ SOURCE_FILE
                   WHITESPACE " "
                   LITERAL
                     STRING "'none'"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "paged"
+                COLON ":"
+                WHITESPACE " "
+                TEMPLATE_LITERAL
+                  TEMPLATE_START "`"
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    FIELD_EXPR
+                      FIELD_EXPR
+                        NAME_REF
+                          IDENT "page"
+                        DOT "."
+                        NAME_REF
+                          IDENT "items"
+                      DOT "."
+                      NAME_REF
+                        IDENT "length"
+                    HOLE_END "}"
+                  TEMPLATE_FRAGMENT
+                    TEMPLATE_TEXT "/"
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    FIELD_EXPR
+                      NAME_REF
+                        IDENT "page"
+                      DOT "."
+                      NAME_REF
+                        IDENT "total"
+                    HOLE_END "}"
+                  TEMPLATE_END "`"
               COMMA ","
               WHITESPACE "\n    "
               R_CURLY "}"
