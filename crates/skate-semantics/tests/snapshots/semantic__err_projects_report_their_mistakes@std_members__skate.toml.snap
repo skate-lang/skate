@@ -4,122 +4,122 @@ expression: "render_human(&analysis.diagnostics, &program.files, false)"
 input_file: corpus/semantic/err/std_members/skate.toml
 ---
 error[E0335]: `Database` values can't be built in Skate code
-  ╭▸ src/index.sk8:9:17
-  │
-9 │ constant fake = Database({});
-  │                 ━━━━━━━━━━━━ built here
-  │
-  ├ note: `Database` is implemented by the runtime: its values come from the runtime or the standard library, never from a record.
-  ╰ help: take the `Database` you were given as a parameter, such as `main`'s, and pass it on
+   ╭▸ src/index.sk8:10:17
+   │
+10 │ constant fake = Database({});
+   │                 ━━━━━━━━━━━━ built here
+   │
+   ├ note: `Database` is implemented by the runtime: its values come from the runtime or the standard library, never from a record.
+   ╰ help: take the `Database` you were given as a parameter, such as `main`'s, and pass it on
 
 error[E0315]: `items` is a constant, so it can't be changed
-   ╭▸ src/index.sk8:13:5
+   ╭▸ src/index.sk8:14:5
    │
-12 │     constant items = [1, 2];
+13 │     constant items = [1, 2];
    │              ───── declared as a constant
-13 │     items.push(3);
+14 │     items.push(3);
    │     ━━━━━ changed here by `push`
    │
    ├ note: `push` takes `self: mutable …`, so it changes the value it's called on.
    ╰ note: Only a `mutable` binding, and the fields of a value it holds, can be assigned to.
 help: declare it `mutable`
    ╭╴
-12 -     constant items = [1, 2];
-12 +     mutable items = [1, 2];
+13 -     constant items = [1, 2];
+13 +     mutable items = [1, 2];
    ╰╴
 
 error[E0325]: `string` has no field, property or function `trimm`
-   ╭▸ src/index.sk8:15:29
+   ╭▸ src/index.sk8:16:29
    │
-15 │     constant trimmed = name.trimm();
+16 │     constant trimmed = name.trimm();
    │                             ━━━━━ not a member of `string`
    │
    ╰ note: What `string` has: `byteLength`, `compare`, `contains`, `endsWith`, `indexOf`, `lastIndexOf`, `length`, `padEnd`, `padStart`, `replace`, `split`, `startsWith`, `toLowerCase`, `toUpperCase`, `trim`.
 help: did you mean `trim`?
    ╭╴
-15 -     constant trimmed = name.trimm();
-15 +     constant trimmed = name.trim();
+16 -     constant trimmed = name.trimm();
+16 +     constant trimmed = name.trim();
    ╰╴
 
 error[E0325]: `string` has no field, property or function `shout`
-   ╭▸ src/index.sk8:16:27
+   ╭▸ src/index.sk8:17:27
    │
-16 │     constant shout = name.shout();
+17 │     constant shout = name.shout();
    │                           ━━━━━ not a member of `string`
    │
    ├ note: What `string` has: `byteLength`, `compare`, `contains`, `endsWith`, `indexOf`, `lastIndexOf`, `length`, `padEnd`, `padStart`, `replace`, `split`, `startsWith`, `toLowerCase`, `toUpperCase`, `trim`.
    ╰ help: use one of these, or pass the value to a function of your own: `shout(value)`
 
 error[E0422]: `length` is a property, so it's read without `()`
-   ╭▸ src/index.sk8:17:28
+   ╭▸ src/index.sk8:18:28
    │
-17 │     constant count = items.length();
+18 │     constant count = items.length();
    │                            ━━━━━━━━ called like a function
    │
    ╰ note: A property is a fact about a value, read like a field: `items.length`, `user.fullName`.
 help: remove the `()` (`skate check --write` can apply this)
    ╭╴
-17 -     constant count = items.length();
-17 +     constant count = items.length;
+18 -     constant count = items.length();
+18 +     constant count = items.length;
    ╰╴
 
 error[E0208]: `shout` is declared twice in this block
-   ╭▸ src/index.sk8:18:14
+   ╭▸ src/index.sk8:19:14
    │
-16 │     constant shout = name.shout();
+17 │     constant shout = name.shout();
    │              ───── first declared here
-17 │     constant count = items.length();
-18 │     constant shout = name.toUpperCase;
+18 │     constant count = items.length();
+19 │     constant shout = name.toUpperCase;
    │              ━━━━━ declared again here
    │
    ├ note: Each name means one thing within its scope, so it's declared only once there.
    ╰ help: choose another name for one of them
 help: if the value changes, declare it once as `mutable` and assign to it
    ╭╴
-16 ±     mutable shout = name.shout();
-17 │     constant count = items.length();
-18 ±     shout = name.toUpperCase;
+17 ±     mutable shout = name.shout();
+18 │     constant count = items.length();
+19 ±     shout = name.toUpperCase;
    ╰╴
 
 error[E0423]: `toUpperCase` is a function, so it needs `()`
-   ╭▸ src/index.sk8:18:27
+   ╭▸ src/index.sk8:19:27
    │
-18 │     constant shout = name.toUpperCase;
+19 │     constant shout = name.toUpperCase;
    │                           ━━━━━━━━━━━ read like a property
    │
    ╰ note: A `self` function is called with its arguments, `value.name(…)`; only a property is read without `()`.
 help: call it
    ╭╴
-18 │     constant shout = name.toUpperCase();
+19 │     constant shout = name.toUpperCase();
    ╰╴                                     ++
 
 error[E0424]: `length` is a property, so it can only be read
-   ╭▸ src/index.sk8:20:10
+   ╭▸ src/index.sk8:21:10
    │
-20 │     list.length = 0;
+21 │     list.length = 0;
    │          ━━━━━━ assigned to here
    │
    ├ note: A property is computed from the value's fields each time it's read; there's nothing stored under its name to change.
    ╰ help: assign the fields it's computed from instead
 
 error[E0325]: `integer[]` has no field, property or function `size`
-   ╭▸ src/index.sk8:21:18
+   ╭▸ src/index.sk8:22:18
    │
-21 │     return items.size;
+22 │     return items.size;
    │                  ━━━━ not a member of `integer[]`
    │
    ├ note: What `integer[]` has: `every`, `filter`, `find`, `findIndex`, `has`, `indexOf`, `insert`, `lastIndexOf`, `length`, `map`, `pop`, `push`, `reduce`, `remove`, `shift`, `slice`, `some`, `sort`, `tryMap`.
    ╰ note: How many is `length`, on text, arrays, `Map`s and `Set`s alike.
 help: use `length`
    ╭╴
-21 -     return items.size;
-21 +     return items.length;
+22 -     return items.size;
+22 +     return items.length;
    ╰╴
 
 error[E0325]: `Map<string, integer>` has no field, property or function `get`
-   ╭▸ src/index.sk8:25:29
+   ╭▸ src/index.sk8:26:29
    │
-25 │     constant price = prices.get('apple');
+26 │     constant price = prices.get('apple');
    │                             ━━━ not a member of `Map<string, integer>`
    │
    ├ note: What `Map<string, integer>` has: `has`, `keys`, `length`, `remove`, `set`, `values`.
@@ -127,78 +127,87 @@ error[E0325]: `Map<string, integer>` has no field, property or function `get`
    ╰ help: read the key with `map[key]`, or with `map.lookup(key)` for a `Result` when it may be missing
 
 error[E0325]: `Map<string, integer>` has no field, property or function `contains`
-   ╭▸ src/index.sk8:26:29
+   ╭▸ src/index.sk8:27:29
    │
-26 │     constant known = prices.contains('apple');
+27 │     constant known = prices.contains('apple');
    │                             ━━━━━━━━ not a member of `Map<string, integer>`
    │
    ├ note: What `Map<string, integer>` has: `has`, `keys`, `length`, `remove`, `set`, `values`.
    ╰ note: `Map`s and `Set`s are searched with `has`.
 help: use `has`
    ╭╴
-26 -     constant known = prices.contains('apple');
-26 +     constant known = prices.has('apple');
+27 -     constant known = prices.contains('apple');
+27 +     constant known = prices.has('apple');
    ╰╴
 
 error[E0325]: `string` has no field, property or function `len`
-   ╭▸ src/index.sk8:27:29
+   ╭▸ src/index.sk8:28:29
    │
-27 │     constant letters = name.len;
+28 │     constant letters = name.len;
    │                             ━━━ not a member of `string`
    │
    ├ note: What `string` has: `byteLength`, `compare`, `contains`, `endsWith`, `indexOf`, `lastIndexOf`, `length`, `padEnd`, `padStart`, `replace`, `split`, `startsWith`, `toLowerCase`, `toUpperCase`, `trim`.
    ╰ note: How many is `length`, on text, arrays, `Map`s and `Set`s alike.
 help: use `length`
    ╭╴
-27 │     constant letters = name.length;
+28 │     constant letters = name.length;
    ╰╴                               +++
 
 error[E0325]: `string` has no field, property or function `toUpper`
-   ╭▸ src/index.sk8:28:26
+   ╭▸ src/index.sk8:29:26
    │
-28 │     constant loud = name.toUpper();
+29 │     constant loud = name.toUpper();
    │                          ━━━━━━━ not a member of `string`
    │
    ├ note: What `string` has: `byteLength`, `compare`, `contains`, `endsWith`, `indexOf`, `lastIndexOf`, `length`, `padEnd`, `padStart`, `replace`, `split`, `startsWith`, `toLowerCase`, `toUpperCase`, `trim`.
    ╰ note: Text is upper-cased with `toUpperCase`.
 help: use `toUpperCase`
    ╭╴
-28 │     constant loud = name.toUpperCase();
+29 │     constant loud = name.toUpperCase();
    ╰╴                                ++++
 
 error[E0325]: `Map<string, integer>` has no field, property or function `size`
-   ╭▸ src/index.sk8:34:12
+   ╭▸ src/index.sk8:35:12
    │
-34 │     prices.size + tags.size;
+35 │     prices.size + tags.size;
    │            ━━━━ not a member of `Map<string, integer>`
    │
    ├ note: What `Map<string, integer>` has: `has`, `keys`, `length`, `remove`, `set`, `values`.
    ╰ note: How many is `length`, on text, arrays, `Map`s and `Set`s alike.
 help: use `length`
    ╭╴
-34 -     prices.size + tags.size;
-34 +     prices.length + tags.size;
+35 -     prices.size + tags.size;
+35 +     prices.length + tags.size;
    ╰╴
 
 error[E0325]: `Set<string>` has no field, property or function `size`
-   ╭▸ src/index.sk8:34:24
+   ╭▸ src/index.sk8:35:24
    │
-34 │     prices.size + tags.size;
+35 │     prices.size + tags.size;
    │                        ━━━━ not a member of `Set<string>`
    │
    ├ note: What `Set<string>` has: `add`, `difference`, `has`, `intersection`, `length`, `remove`, `union`, `values`.
    ╰ note: How many is `length`, on text, arrays, `Map`s and `Set`s alike.
 help: use `length`
    ╭╴
-34 -     prices.size + tags.size;
-34 +     prices.size + tags.length;
+35 -     prices.size + tags.size;
+35 +     prices.size + tags.length;
    ╰╴
 
 error[E0325]: `Response` has no field, property or function `nope`
-   ╭▸ src/index.sk8:43:57
+   ╭▸ src/index.sk8:44:57
    │
-43 │ constant onAMessage = (sent: Response): integer => sent.nope();
+44 │ constant onAMessage = (sent: Response): integer => sent.nope();
    │                                                         ━━━━ not a member of `Response`
    │
    ├ note: What `Response` has: `headers`, `body`, `status`, `addHeader`, `bodyFormat`, `decodeForm`, `decodeJson`, `html`, `json`, `redirect`, `removeHeader`, `setHeader`, `setStatus`, `text`.
-   ╰ help: declare `nope` in `Response`'s file, or use a member that exists
+   ╰ help: use one of these, or pass the value to a function of your own: `nope(value)`
+
+error[E0325]: `Json` has no field, property or function `parsee`
+   ╭▸ src/index.sk8:48:49
+   │
+48 │ constant decoded = (text: string): Json => Json.parsee(text);
+   │                                                 ━━━━━━ not a member of `Json`
+   │
+   ├ note: What `Json` has: `decode`, `encode`.
+   ╰ help: use one of these, or declare `parsee` as a function in your own file

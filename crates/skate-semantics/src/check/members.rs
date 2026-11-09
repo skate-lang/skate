@@ -256,9 +256,18 @@ impl Checker<'_> {
             known.extend(self.self_functions_of(receiver));
         }
         let type_name = self.sig.types.display(receiver);
+        // A type of the standard library's can't be changed, so it's
+        // treated as a built-in one: only the help differs.
+        let declared_in = match self.sig.types.kind(receiver) {
+            TypeKind::Named(decl, _) => Some(self.sig.types.decl(*decl).file),
+            _ => None,
+        };
+        let std = declared_in.is_some_and(|f| self.program.info(f).is_std);
         let lookup = if fields_only {
             Lookup::Field
-        } else if built_in {
+        } else if matches!(self.sig.types.kind(receiver), TypeKind::Record(_)) {
+            Lookup::Anonymous
+        } else if built_in || std {
             Lookup::BuiltIn(
                 self.collection(receiver)
                     .and_then(|c| foreign_member(c, name)),
@@ -1529,8 +1538,11 @@ impl Checker<'_> {
 
     fn report_unknown_associated(&mut self, base: &SyntaxNode, name: &str) {
         let type_name = name_text(base);
-        let built_in = crate::builtins::TYPES.contains(&type_name.as_str());
         let file = self.file();
+        let built_in = crate::builtins::TYPES.contains(&type_name.as_str())
+            || self.analysis.defs.iter().any(|d| {
+                d.kind == DefKind::Type && d.name == type_name && self.program.info(d.file).is_std
+            });
         let known: Vec<String> = self
             .analysis
             .defs
@@ -1546,7 +1558,7 @@ impl Checker<'_> {
             name,
             &known,
             if built_in {
-                Lookup::BuiltIn(None)
+                Lookup::Associated
             } else {
                 Lookup::Record
             },

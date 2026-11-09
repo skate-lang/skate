@@ -4,6 +4,7 @@
 // A type the runtime implements can't be built.
 
 import @skate.http [Response];
+import @skate.json [Json];
 import @skate.sql [Database];
 
 constant fake = Database({});
@@ -41,3 +42,7 @@ constant counts = (prices: Map<string, integer>, tags: Set<string>): integer =>
 // every type used to be told it had all three, and the help ("use a
 // member that exists") walked the reader into E0416.
 constant onAMessage = (sent: Response): integer => sent.nope();
+
+// A type of the standard library's can't be added to, so neither a member
+// nor an associated function is pointed at its file.
+constant decoded = (text: string): Json => Json.parsee(text);

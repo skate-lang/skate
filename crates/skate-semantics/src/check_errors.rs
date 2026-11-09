@@ -1355,13 +1355,19 @@ pub(crate) fn requirement_mismatch(
 
 /// What E0325 looked for.
 pub(crate) enum Lookup {
-    /// A member of a declared record type.
+    /// A member of a record type declared in the program.
     Record,
+    /// A member of an anonymous record type, which has no declaration
+    /// to add one to.
+    Anonymous,
     /// A member of a built-in or standard-library type, with what
     /// the name means in other languages when it's a known habit.
     BuiltIn(Option<crate::builtins::ForeignMember>),
     /// A field, which is all a pattern or a literal key can name.
     Field,
+    /// A function called on a built-in or standard-library type itself,
+    /// such as `Json.parsee(text)`.
+    Associated,
 }
 
 /// E0325: no field, property or function by that name.
@@ -1512,6 +1518,12 @@ pub(crate) fn unknown_member(
         )),
         Lookup::Record => diagnostic.help(format!(
             "declare `{name}` in `{type_name}`'s file, or use a member that exists"
+        )),
+        Lookup::Associated => diagnostic.help(format!(
+            "use one of these, or declare `{name}` as a function in your own file"
+        )),
+        Lookup::Anonymous => diagnostic.help(format!(
+            "use one of these, or add `{name}` to the braces where this record's type is written"
         )),
     }
 }
