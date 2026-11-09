@@ -214,10 +214,29 @@ pub fn type_text(code: &Code, ty: &TypeDesc) -> String {
         TypeDesc::BoolLiteral(value) => value.to_string(),
         TypeDesc::Array(item) => format!("{}[]", type_text(code, item)),
         TypeDesc::Record { tag, args } => {
-            let name = code
-                .layouts
-                .get(usize::from(tag.0))
-                .map_or("?".to_string(), |l| l.name.clone());
+            let layout = code.layouts.get(usize::from(tag.0));
+            // A shape's layout is shared by every record with its field
+            // names, so its types are the descriptor's own.
+            if let Some(layout) = layout.filter(|l| !l.named && l.fields.len() == args.len()) {
+                let fields: Vec<String> = layout
+                    .fields
+                    .iter()
+                    .zip(args)
+                    .map(|(field, ty)| {
+                        let name = code
+                            .fields
+                            .get(usize::from(field.0))
+                            .map_or("?", String::as_str);
+                        format!("{name}: {}", type_text(code, ty))
+                    })
+                    .collect();
+                return if fields.is_empty() {
+                    "{}".to_string()
+                } else {
+                    format!("{{ {} }}", fields.join(", "))
+                };
+            }
+            let name = layout.map_or("?".to_string(), |l| l.name.clone());
             if args.is_empty() {
                 name
             } else {

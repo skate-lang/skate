@@ -329,32 +329,52 @@ fn index.written (src/index.sk8) params=0 captures=0 frame=14
    20  ConcatStr r2, r3, r9                 ; 133:12
    21  Return r2
 
-fn index.main (src/index.sk8) params=0 captures=0 frame=27
-    0  Call r14, index.clock                ; 151:12
-    1  Move r1, r14
-    2  Call r15, index.counts               ; 152:13
-    3  Move r2, r15
-    4  Call r16, index.decoded              ; 153:14
-    5  Move r3, r16
-    6  Call r17, index.encoded              ; 156:14
-    7  Move r4, r17
-    8  Call r18, index.fraction             ; 157:15
-    9  Move r5, r18
-   10  Call r19, index.micros               ; 158:13
-   11  Move r6, r19
-   12  Call r20, index.optional             ; 154:15
-   13  Move r7, r20
-   14  Call r21, index.ordered              ; 159:14
-   15  Move r8, r21
-   16  Call r22, index.parsed               ; 160:13
-   17  Move r9, r22
-   18  Call r23, index.refused              ; 161:14
-   19  Move r10, r23
-   20  Call r24, index.refusedJson          ; 162:18
-   21  Move r11, r24
-   22  Call r25, index.shownOptional        ; 155:20
-   23  Move r12, r25
-   24  Call r26, index.written              ; 163:14
-   25  Move r13, r26
-   26  MakeRecord r0, { clock: string, counts: string, decoded: string, encoded: string, fraction: string, micros: string, optional: string, ordered: string, parsed: string, refused: string, refusedJson: string, shownOptional: string, written: string }, r1 ; 150:7
-   27  Return r0
+fn index.shared (src/index.sk8) params=0 captures=0 frame=11
+    ; r0=count
+    0  LoadInt r1, 3                        ; 141:28
+    1  MakeRecord r0, { at: integer }, r1   ; 141:22
+    2  GetField r4, r0, .at, #0             ; 142:14
+    3  ToText r3, r4, s64
+    4  LoadConst r5, "/"                    ; 142:12
+    5  ConcatStr r2, r3, r5
+    6  LoadInt r10, 0                       ; 142:65
+    7  Call r10, @skate.timestamp.Timestamp.fromSeconds ; 142:43
+    8  Move r9, r10
+    9  MakeRecord r7, { at: integer }, r9   ; 142:37
+   10  LoadConst r8, type { at: Timestamp } ; 142:25
+   11  Call r7, @skate.json.Json.encode
+   12  Move r6, r7
+   13  ConcatStr r1, r2, r6                 ; 142:12
+   14  Return r1
+
+fn index.main (src/index.sk8) params=0 captures=0 frame=29
+    0  Call r15, index.clock                ; 161:12
+    1  Move r1, r15
+    2  Call r16, index.counts               ; 162:13
+    3  Move r2, r16
+    4  Call r17, index.decoded              ; 163:14
+    5  Move r3, r17
+    6  Call r18, index.encoded              ; 166:14
+    7  Move r4, r18
+    8  Call r19, index.fraction             ; 167:15
+    9  Move r5, r19
+   10  Call r20, index.micros               ; 168:13
+   11  Move r6, r20
+   12  Call r21, index.optional             ; 164:15
+   13  Move r7, r21
+   14  Call r22, index.ordered              ; 169:14
+   15  Move r8, r22
+   16  Call r23, index.parsed               ; 170:13
+   17  Move r9, r23
+   18  Call r24, index.refused              ; 171:14
+   19  Move r10, r24
+   20  Call r25, index.refusedJson          ; 172:18
+   21  Move r11, r25
+   22  Call r26, index.shared               ; 173:13
+   23  Move r12, r26
+   24  Call r27, index.shownOptional        ; 165:20
+   25  Move r13, r27
+   26  Call r28, index.written              ; 174:14
+   27  Move r14, r28
+   28  MakeRecord r0, { clock: string, counts: string, decoded: string, encoded: string, fraction: string, micros: string, optional: string, ordered: string, parsed: string, refused: string, refusedJson: string, shared: string, shownOptional: string, written: string }, r1 ; 160:7
+   29  Return r0

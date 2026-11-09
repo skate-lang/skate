@@ -107,6 +107,11 @@ fn index.written(): string {
     return add(add(call @skate.json.Json.encode(call @skate.timestamp.Timestamp.fromSeconds(0: integer), type Timestamp), "/"), call @skate.json.Json.encode([at%0, half%1]: Timestamp[], type Timestamp[]))
 }
 
-fn index.main(): { clock: string, counts: string, decoded: string, encoded: string, fraction: string, micros: string, optional: string, ordered: string, parsed: string, refused: string, refusedJson: string, shownOptional: string, written: string } {
-    return record { call index.clock(), call index.counts(), call index.decoded(), call index.encoded(), call index.fraction(), call index.micros(), call index.optional(), call index.ordered(), call index.parsed(), call index.refused(), call index.refusedJson(), call index.shownOptional(), call index.written() }
+fn index.shared(): string {
+    let count%0: { at: integer } = record { 3: integer }
+    return add(add(to_text(count%0.at#0), "/"), call @skate.json.Json.encode(record { call @skate.timestamp.Timestamp.fromSeconds(0: integer) }, type { at: Timestamp }))
+}
+
+fn index.main(): { clock: string, counts: string, decoded: string, encoded: string, fraction: string, micros: string, optional: string, ordered: string, parsed: string, refused: string, refusedJson: string, shared: string, shownOptional: string, written: string } {
+    return record { call index.clock(), call index.counts(), call index.decoded(), call index.encoded(), call index.fraction(), call index.micros(), call index.optional(), call index.ordered(), call index.parsed(), call index.refused(), call index.refusedJson(), call index.shared(), call index.shownOptional(), call index.written() }
 }

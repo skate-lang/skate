@@ -220,7 +220,9 @@ impl<'a> Compiler<'a> {
 
     fn describe(&self, ty: &TypeDesc) -> String {
         match ty {
-            TypeDesc::Record { tag, .. } => self.code.layouts[usize::from(tag.0)].name.clone(),
+            // With its arguments, or its fields' types for a shape, so
+            // two instances never share a name.
+            TypeDesc::Record { .. } => skate_bytecode::type_text(&self.code, ty),
             TypeDesc::Array(item) => format!("{}[]", self.describe(item)),
             TypeDesc::Union(members) => members
                 .iter()
@@ -349,6 +351,14 @@ impl<'a> Compiler<'a> {
     }
 
     /// The layout of an anonymous record type with these fields.
+    ///
+    /// One layout serves every shape with these field names, whatever
+    /// the fields' types: `{ id: 1 }` and a decoded `{ id: string }` are
+    /// both `{ id }`. So the layout's field types are parameters, as a
+    /// generic record's are, and each descriptor of a shape carries its
+    /// own as the arguments ([`Self::type_desc`]). The layout used to
+    /// keep the types of whichever shape came first, and a decode into
+    /// another read its fields as those.
     pub(crate) fn shape(&mut self, ty: TypeId) -> Tag {
         let fields = match self.types.kind(ty) {
             TypeKind::Record(fields) => fields.clone(),
@@ -368,11 +378,9 @@ impl<'a> Compiler<'a> {
             named: false,
         });
         self.shapes.insert(names, tag);
-        let field_types = fields
-            .iter()
-            .map(|f| self.type_desc(f.ty, &Substitution::new()))
+        self.code.layouts[usize::from(tag.0)].field_types = (0..fields.len())
+            .map(|i| TypeDesc::Param(i as u16))
             .collect();
-        self.code.layouts[usize::from(tag.0)].field_types = field_types;
         tag
     }
 
@@ -428,9 +436,12 @@ impl<'a> Compiler<'a> {
                     .map(|&t| self.type_desc(t, substitution))
                     .collect(),
             },
-            TypeKind::Record(_) => TypeDesc::Record {
+            TypeKind::Record(fields) => TypeDesc::Record {
                 tag: self.shape(ty),
-                args: Vec::new(),
+                args: fields
+                    .iter()
+                    .map(|f| self.type_desc(f.ty, substitution))
+                    .collect(),
             },
             TypeKind::Param(param) => match substitution.get(&param) {
                 Some(desc) => desc.clone(),

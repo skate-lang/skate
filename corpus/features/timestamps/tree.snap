@@ -7,7 +7,7 @@ SOURCE_FILE
   WHITESPACE "\n"
   COMMENT "// describes: \"Special types\""
   WHITESPACE "\n"
-  COMMENT "// expect: { clock: 'true/true', counts: '-2/-1500/-1500000', decoded: '2026-01-01T12:00:00Z/2026-01-01T12:00:00Z/2026-01-01T13:30:00Z', encoded: '{\"name\":\"launch\",\"at\":\"2025-11-02T00:00:00Z\",\"ticket\":7,\"ended\":null}', fraction: '2023-11-14T22:13:20.5Z', micros: '2023-11-14T22:13:20.123456Z', optional: '1970-01-01T00:00:00Z/nothing/true', ordered: 'true/false', parsed: '2026-10-29T12:03:00Z', refused: 'refused `2026-10-29T14:03:00`, which says offset: true', refusedJson: '`$.at` should be `Timestamp`, but it\\'s the string \"tuesday\"', shownOptional: '[1970-01-01T00:00:00Z][]', written: '\"1970-01-01T00:00:00Z\"/[\"2025-11-02T00:00:00Z\",\"2023-11-14T22:13:20.5Z\"]' }"
+  COMMENT "// expect: { clock: 'true/true', counts: '-2/-1500/-1500000', decoded: '2026-01-01T12:00:00Z/2026-01-01T12:00:00Z/2026-01-01T13:30:00Z', encoded: '{\"name\":\"launch\",\"at\":\"2025-11-02T00:00:00Z\",\"ticket\":7,\"ended\":null}', fraction: '2023-11-14T22:13:20.5Z', micros: '2023-11-14T22:13:20.123456Z', optional: '1970-01-01T00:00:00Z/nothing/true', ordered: 'true/false', parsed: '2026-10-29T12:03:00Z', refused: 'refused `2026-10-29T14:03:00`, which says offset: true', refusedJson: '`$.at` should be `Timestamp`, but it\\'s the string \"tuesday\"', shared: '3/{\"at\":\"1970-01-01T00:00:00Z\"}', shownOptional: '[1970-01-01T00:00:00Z][]', written: '\"1970-01-01T00:00:00Z\"/[\"2025-11-02T00:00:00Z\",\"2023-11-14T22:13:20.5Z\"]' }"
   WHITESPACE "\n\n"
   IMPORT_DECL
     IMPORT_KW "import"
@@ -1641,6 +1641,120 @@ SOURCE_FILE
     SEMICOLON ";"
   WHITESPACE "\n\n"
   BINDING_DECL
+    COMMENT "// Records with the same field names share one layout at run time, and"
+    WHITESPACE "\n"
+    COMMENT "// a shape's field types used to come from whichever was compiled first,"
+    WHITESPACE "\n"
+    COMMENT "// so this `{ at: Timestamp }` was written as the number it holds. Each"
+    WHITESPACE "\n"
+    COMMENT "// shape's type now carries its own."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "shared"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "count"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          OBJECT_EXPR
+            L_CURLY "{"
+            WHITESPACE " "
+            OBJECT_FIELD
+              NAME_REF
+                IDENT "at"
+              COLON ":"
+              WHITESPACE " "
+              LITERAL
+                INT_NUMBER "3"
+            WHITESPACE " "
+            R_CURLY "}"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            TEMPLATE_LITERAL
+              TEMPLATE_START "`"
+              TEMPLATE_HOLE
+                HOLE_START "{"
+                FIELD_EXPR
+                  NAME_REF
+                    IDENT "count"
+                  DOT "."
+                  NAME_REF
+                    IDENT "at"
+                HOLE_END "}"
+              TEMPLATE_FRAGMENT
+                TEMPLATE_TEXT "/"
+              TEMPLATE_HOLE
+                HOLE_START "{"
+                CALL_EXPR
+                  FIELD_EXPR
+                    NAME_REF
+                      IDENT "Json"
+                    DOT "."
+                    NAME_REF
+                      IDENT "encode"
+                  ARG_LIST
+                    L_PAREN "("
+                    OBJECT_EXPR
+                      L_CURLY "{"
+                      WHITESPACE " "
+                      OBJECT_FIELD
+                        NAME_REF
+                          IDENT "at"
+                        COLON ":"
+                        WHITESPACE " "
+                        CALL_EXPR
+                          FIELD_EXPR
+                            NAME_REF
+                              IDENT "Timestamp"
+                            DOT "."
+                            NAME_REF
+                              IDENT "fromSeconds"
+                          ARG_LIST
+                            L_PAREN "("
+                            LITERAL
+                              INT_NUMBER "0"
+                            R_PAREN ")"
+                      WHITESPACE " "
+                      R_CURLY "}"
+                    R_PAREN ")"
+                HOLE_END "}"
+              TEMPLATE_END "`"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
     EXPORT_KW "export"
     WHITESPACE " "
     CONSTANT_KW "constant"
@@ -1785,6 +1899,17 @@ SOURCE_FILE
           RECORD_TYPE_FIELD
             NAME
               IDENT "refusedJson"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "shared"
             TYPE_ANNOTATION
               COLON ":"
               WHITESPACE " "
@@ -1964,6 +2089,19 @@ SOURCE_FILE
             CALL_EXPR
               NAME_REF
                 IDENT "refusedJson"
+              ARG_LIST
+                L_PAREN "("
+                R_PAREN ")"
+          COMMA ","
+          WHITESPACE "\n    "
+          OBJECT_FIELD
+            NAME_REF
+              IDENT "shared"
+            COLON ":"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "shared"
               ARG_LIST
                 L_PAREN "("
                 R_PAREN ")"
