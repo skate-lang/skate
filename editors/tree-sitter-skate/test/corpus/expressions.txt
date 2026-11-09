@@ -190,3 +190,28 @@ constant m = match (n) { -1 => 'neg', card: Card => card.lastFour, Admin => 'adm
       (match_arm
         (else_pattern)
         (string)))))
+
+================================================================================
+record type as an argument
+================================================================================
+
+constant rows = Json.decode(type { id: integer }[], text);
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (binding_declaration
+    (identifier)
+    (call_expression
+      (member_expression
+        (identifier)
+        (property_identifier))
+      (arguments
+        (type_argument
+          (array_type
+            (record_type
+              (field_declaration
+                (property_identifier)
+                (type_annotation
+                  (type_identifier))))))
+        (identifier)))))

@@ -360,7 +360,14 @@ module.exports = grammar({
       prec(PREC.call, seq(field('function', $._expression), field('arguments', $.arguments))),
 
     arguments: ($) =>
-      seq('(', commaSep(choice($._expression, $.named_argument, $.spread_element)), ')'),
+      seq(
+        '(',
+        commaSep(choice($._expression, $.named_argument, $.spread_element, $.type_argument)),
+        ')',
+      ),
+
+    // A record type passed as an argument: `Json.decode(type { id: integer }[], text)`.
+    type_argument: ($) => seq('type', $._type),
 
     named_argument: ($) => seq(field('name', $.identifier), '=', field('value', $._expression)),
 
