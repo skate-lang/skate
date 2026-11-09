@@ -7,7 +7,7 @@ SOURCE_FILE
   WHITESPACE "\n"
   COMMENT "// describes: \"Functions\""
   WHITESPACE "\n"
-  COMMENT "// expect: { captured: '1/5', checked: 'ok', handlers: 'HI/hi', made: 7, twice: 3 }"
+  COMMENT "// expect: { captured: '1/5', checked: 'ok', handlers: 'HI/hi', listed: 'a/b', made: 7, maybe: 'none', twice: 3 }"
   WHITESPACE "\n\n"
   BINDING_DECL
     COMMENT "// A function-typed parameter: the type is written as the lambda is,"
@@ -245,6 +245,156 @@ SOURCE_FILE
           LITERAL
             STRING "'/'"
           R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// A lambda passed as an argument may write its result's type. One that"
+    WHITESPACE "\n"
+    COMMENT "// ends in `[]` or holds a `|` was read as a type argument, as"
+    WHITESPACE "\n"
+    COMMENT "// `string[]` and `string | null` alone are."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "listed"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "make"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            FUNCTION_TYPE
+              PARAM_LIST
+                L_PAREN "("
+                PARAM
+                  IDENT_PAT
+                    NAME
+                      IDENT "x"
+                  TYPE_ANNOTATION
+                    COLON ":"
+                    WHITESPACE " "
+                    PATH_TYPE
+                      NAME_REF
+                        IDENT "string"
+                R_PAREN ")"
+              WHITESPACE " "
+              FAT_ARROW "=>"
+              WHITESPACE " "
+              ARRAY_TYPE
+                PATH_TYPE
+                  NAME_REF
+                    IDENT "string"
+                L_BRACK "["
+                R_BRACK "]"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      CALL_EXPR
+        FIELD_EXPR
+          CALL_EXPR
+            NAME_REF
+              IDENT "make"
+            ARG_LIST
+              L_PAREN "("
+              LITERAL
+                STRING "'a/b'"
+              R_PAREN ")"
+          DOT "."
+          NAME_REF
+            IDENT "join"
+        ARG_LIST
+          L_PAREN "("
+          LITERAL
+            STRING "'/'"
+          R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "maybe"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "make"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            FUNCTION_TYPE
+              PARAM_LIST
+                L_PAREN "("
+                PARAM
+                  IDENT_PAT
+                    NAME
+                      IDENT "x"
+                  TYPE_ANNOTATION
+                    COLON ":"
+                    WHITESPACE " "
+                    PATH_TYPE
+                      NAME_REF
+                        IDENT "integer"
+                R_PAREN ")"
+              WHITESPACE " "
+              FAT_ARROW "=>"
+              WHITESPACE " "
+              UNION_TYPE
+                PATH_TYPE
+                  NAME_REF
+                    IDENT "string"
+                WHITESPACE " "
+                PIPE "|"
+                WHITESPACE " "
+                LITERAL_TYPE
+                  LITERAL
+                    NULL_KW "null"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BIN_EXPR
+        CALL_EXPR
+          NAME_REF
+            IDENT "make"
+          ARG_LIST
+            L_PAREN "("
+            LITERAL
+              INT_NUMBER "0"
+            R_PAREN ")"
+        WHITESPACE " "
+        QUESTION2 "??"
+        WHITESPACE " "
+        LITERAL
+          STRING "'none'"
     SEMICOLON ";"
   WHITESPACE "\n\n"
   BINDING_DECL
@@ -579,6 +729,28 @@ SOURCE_FILE
                 NAME_REF
                   IDENT "string"
           COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "listed"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "maybe"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
           WHITESPACE "\n"
           R_CURLY "}"
       WHITESPACE " "
@@ -848,6 +1020,90 @@ SOURCE_FILE
                 WHITESPACE " "
                 NAME_REF
                   IDENT "checked"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "listed"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "listed"
+                  ARG_LIST
+                    L_PAREN "("
+                    LAMBDA_EXPR
+                      PARAM_LIST
+                        L_PAREN "("
+                        PARAM
+                          IDENT_PAT
+                            NAME
+                              IDENT "x"
+                        R_PAREN ")"
+                      RET_TYPE
+                        COLON ":"
+                        WHITESPACE " "
+                        ARRAY_TYPE
+                          PATH_TYPE
+                            NAME_REF
+                              IDENT "string"
+                          L_BRACK "["
+                          R_BRACK "]"
+                      WHITESPACE " "
+                      FAT_ARROW "=>"
+                      WHITESPACE " "
+                      CALL_EXPR
+                        FIELD_EXPR
+                          NAME_REF
+                            IDENT "x"
+                          DOT "."
+                          NAME_REF
+                            IDENT "split"
+                        ARG_LIST
+                          L_PAREN "("
+                          LITERAL
+                            STRING "'/'"
+                          R_PAREN ")"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "maybe"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "maybe"
+                  ARG_LIST
+                    L_PAREN "("
+                    LAMBDA_EXPR
+                      PARAM_LIST
+                        L_PAREN "("
+                        PARAM
+                          IDENT_PAT
+                            NAME
+                              IDENT "x"
+                        R_PAREN ")"
+                      RET_TYPE
+                        COLON ":"
+                        WHITESPACE " "
+                        UNION_TYPE
+                          PATH_TYPE
+                            NAME_REF
+                              IDENT "string"
+                          WHITESPACE " "
+                          PIPE "|"
+                          WHITESPACE " "
+                          LITERAL_TYPE
+                            LITERAL
+                              NULL_KW "null"
+                      WHITESPACE " "
+                      FAT_ARROW "=>"
+                      WHITESPACE " "
+                      LITERAL
+                        NULL_KW "null"
+                    R_PAREN ")"
               COMMA ","
               WHITESPACE "\n    "
               R_CURLY "}"

@@ -1,6 +1,6 @@
 // feature: function-typed parameters and fields, lambdas as values, and what a closure captures
 // describes: "Functions"
-// expect: { captured: '1/5', checked: 'ok', handlers: 'HI/hi', made: 7, twice: 3 }
+// expect: { captured: '1/5', checked: 'ok', handlers: 'HI/hi', listed: 'a/b', made: 7, maybe: 'none', twice: 3 }
 
 // A function-typed parameter: the type is written as the lambda is,
 // with the parameters in parentheses and the result after `=>`.
@@ -14,6 +14,13 @@ constant runAll = (
     handlers: Handler[],
     input: string,
 ): string => handlers.map((handler) => `{handler.run(input)}`).join('/');
+
+// A lambda passed as an argument may write its result's type. One that
+// ends in `[]` or holds a `|` was read as a type argument, as
+// `string[]` and `string | null` alone are.
+constant listed = (make: (x: string) => string[]): string => make('a/b').join('/');
+
+constant maybe = (make: (x: integer) => string | null): string => make(0) ?? 'none';
 
 // A function that returns a function, which closes over the argument.
 constant adder = (by: integer): (x: integer) => integer => (x) => x + by;
@@ -40,6 +47,8 @@ export constant main = (): {
     handlers: string,
     captured: string,
     checked: string,
+    listed: string,
+    maybe: string,
 } => {
     constant plusTwo = adder(2);
     // Called for what it checks, with no value to use.
@@ -55,5 +64,7 @@ export constant main = (): {
         handlers: runAll(handlers, ' hi '),
         captured: captured(),
         checked: checked,
+        listed: listed((x): string[] => x.split('/')),
+        maybe: maybe((x): string | null => null),
     };
 };

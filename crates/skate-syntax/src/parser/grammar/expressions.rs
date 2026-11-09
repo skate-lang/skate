@@ -1096,6 +1096,15 @@ fn argument(p: &mut Parser<'_>) -> bool {
 /// Whether the argument starting here is a type rather than a value:
 /// `User[]`, `string | null`, `'a' | 'b'`.
 fn is_type_argument(p: &Parser<'_>) -> bool {
+    // A lambda with its result's type written, `(x): string[] => [x]`:
+    // a function type has no `:` after its parameters, so this is a value
+    // whatever markers the annotation holds.
+    if p.at(L_PAREN)
+        && p.matching_offset(0)
+            .is_some_and(|close| p.nth(close + 1) == COLON)
+    {
+        return false;
+    }
     let mut n = 0;
     loop {
         let kind = p.nth(n);

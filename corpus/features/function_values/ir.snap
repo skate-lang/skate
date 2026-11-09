@@ -10,6 +10,14 @@ fn index.runAll(handlers%0: Handler[], input%1: string): string {
     return call @skate.array.string[].join(call @skate.array.$Item[].map(handlers%0, coerce(closure index.runAll#1 [input%1] to (item: Handler) => string)), "/")
 }
 
+fn index.listed(make%0: (x: string) => string[]): string {
+    return call @skate.array.string[].join(call_value make%0("a/b"), "/")
+}
+
+fn index.maybe(make%0: (x: integer) => string | null): string {
+    return or_else(call_value make%0(0: integer), "none")
+}
+
 fn index.adder(by%0: integer): (x: integer) => integer {
     return closure index.adder#1 [by%0]
 }
@@ -28,12 +36,12 @@ fn index.refuse(value%0: integer): void {
     panic("a count is never negative")
 }
 
-fn index.main(): { captured: string, checked: string, handlers: string, made: integer, twice: integer } {
+fn index.main(): { captured: string, checked: string, handlers: string, listed: string, made: integer, maybe: string, twice: integer } {
     let plusTwo%0: (x: integer) => integer = call index.adder(2: integer)
     call index.refuse(1: integer)
     let checked%1: string = "ok"
     let handlers%2: Handler[] = [Handler { "shout", closure index.main#1 [] }, Handler { "trim", closure index.main#2 [] }]: Handler[]
-    return record { call index.captured(), checked%1, call index.runAll(handlers%2, " hi "), call_value plusTwo%0(5: integer), call index.applyTwice(1: integer, closure index.main#3 []) }
+    return record { call index.captured(), checked%1, call index.runAll(handlers%2, " hi "), call index.listed(closure index.main#4 []), call_value plusTwo%0(5: integer), call index.maybe(closure index.main#5 []), call index.applyTwice(1: integer, closure index.main#3 []) }
 }
 
 fn index.runAll#1(handler%0: Handler): string captures [input%1: string] {
@@ -58,4 +66,17 @@ fn index.main#2(input%0: string): string {
 
 fn index.main#3(x%0: integer): integer {
     return add(x%0, 1: integer)
+}
+
+fn index.main#4(x%0: string): string[] {
+    return {
+        let arg0%1: string = x%0
+        let arg1%2: string = "/"
+        let arg2%3: integer | null = call @skate.string.split#default.limit(arg0%1, arg1%2)
+        call @skate.string.string.split(arg0%1, arg1%2, arg2%3)
+    }
+}
+
+fn index.main#5(x%0: integer): string | null {
+    return coerce(null to string | null)
 }
