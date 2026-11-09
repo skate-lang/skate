@@ -27,10 +27,10 @@ import @skate.errors [DecodeError];
 constant guestbook = try Database.configure('sqlite:guestbook.sqlite');
 
 // Record types. Their fields are the columns a query reads and the
-// members a JSON body has: the type is the schema. `export` makes
-// `Entry` visible to other files (the tests use it); `NewEntry` is only
-// used here.
-export type Entry = { id: integer, name: string, message: string };
+// members a JSON body has: the type is the schema. Neither is exported,
+// so no other file can use them; `main` and `respond` are, for the
+// server and the tests.
+type Entry = { id: integer, name: string, message: string };
 type NewEntry = { name: string, message: string };
 
 // A union: everything that can go wrong while handling a request. Errors
