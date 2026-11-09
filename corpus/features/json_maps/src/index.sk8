@@ -1,0 +1,50 @@
+// feature: a JSON object read into a `Map` with `string` keys, and a `Map` written as an object
+// describes: "Special types" "Collections and lookup"
+// expect: { found: 0.25, invalid: '$.pear decimal the string "cheap"', nested: true, order: 'b,a', prices: '{"pear":1.50,"apple":0.25}', written: '{"k":[1,2]}' }
+
+import @skate.json [InvalidJson, Json];
+import @skate.errors [DecodeError];
+
+// A JSON object whose member names aren't known in advance is a `Map`
+// with `string` keys. A generic type is passed by a name of its own.
+type Prices = Map<string, decimal>;
+
+// A `Map` can be a field, and its values any plain data.
+type Order = { id: integer, extras: Map<string, string[]> };
+
+// Each value is decoded as the `Map`'s value type, and a mismatch names
+// the member it's in.
+constant invalid = (): Result<string, DecodeError | InvalidJson> => {
+    constant prices = try Json.decode(Prices, '{"pear":"cheap"}');
+    return ok(`{prices.length}`);
+};
+
+export constant main = (): {
+    prices: string,
+    found: decimal,
+    order: string,
+    written: string,
+    invalid: string,
+    nested: boolean,
+} => {
+    // The members keep the order they were written in, which isn't the
+    // order of their names, and each `decimal` keeps its places.
+    constant prices = Json.decode(Prices, '{"pear":1.50,"apple":0.25}') ?? panic('prices');
+    constant order = Json.decode(Order, '{"id":1,"extras":{"b":["x"],"a":[]}}') ?? panic('order');
+    // `as(T)` reads a `Map` too, here inside a record type written inline.
+    constant payload = Json.decode(Json, '{"flags":{"beta":true}}') ?? panic('payload');
+    constant flags = payload.as(type { flags: Map<string, boolean> });
+    return {
+        prices: Json.encode(prices),
+        found: prices['apple'] ?? 0,
+        order: order.extras.keys().toArray().join(','),
+        written: Json.encode(Map({ k: [1, 2] })),
+        invalid: invalid().catch((error) => ok(
+            match (error) {
+                decode: DecodeError => `{decode.path} {decode.expected} {decode.found}`,
+                else => 'not JSON',
+            },
+        )),
+        nested: flags?.flags?.['beta'] ?? false,
+    };
+};

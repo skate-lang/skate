@@ -1959,7 +1959,12 @@ pub(crate) fn unsatisfied(
             .and_then(|rest| rest.split_once("` is "))
             .filter(|(path, _)| path.chars().all(|c| c == '[' || c == ']'));
         let built_in = format!("a `{actual}`, which is built into Skate");
-        let detail = if let Some((_, what)) = items {
+        let values = detail
+            .strip_prefix("`[…]` is ")
+            .filter(|_| !actual.ends_with("[]"));
+        let detail = if let Some(what) = values {
+            format!("Each value of `{actual}` is {what}")
+        } else if let Some((_, what)) = items {
             format!("Each item of `{actual}` is {what}")
         } else if let Some(why) = detail.strip_prefix(built_in.as_str()) {
             format!("`{actual}` is built into Skate{why}")
@@ -1974,7 +1979,7 @@ pub(crate) fn unsatisfied(
         )
         .primary(span(file, at), format!("`{actual}` is used here"))
         .note(format!(
-            "Plain data is what can be written out as text and read back: numbers, strings, booleans, `null`, and arrays, unions and records of those. {detail}."
+            "Plain data is what can be written out as text and read back: numbers, strings, booleans, `null`, and arrays, unions and records of those, and for JSON a `Map` with `string` keys. {detail}."
         ))
         .help(not_data_fix(actual, problem));
     }
@@ -2020,6 +2025,20 @@ fn not_data_fix(actual: &str, problem: &str) -> String {
         "isn't plain data: a `{actual}`, which is built into Skate"
     )) {
         format!("read the values you want out of the `{actual}` and pass those")
+    } else if problem.contains("JSON names an object's members with strings") {
+        String::from("give the `Map` `string` keys, and convert each key where you use it")
+    } else if problem.contains("which a database column can't hold") {
+        String::from(
+            "keep it in a `string` column as JSON text: write it with `Json.encode`, and read it back with `Json.decode`",
+        )
+    } else if problem.contains("the names to read are a record type's fields") {
+        String::from("use a record type with a field for each name you expect")
+    } else if problem.contains("plain data only to JSON's own functions") {
+        String::from(
+            "pass the `Map` to `Json.encode` or `Json.decode` directly, or use a record type with a field for each key",
+        )
+    } else if problem.starts_with("isn't plain data: `[…]` is ") {
+        String::from("give the `Map` values that are plain data")
     } else if problem.contains("can't be read from") {
         // The type *can* be read elsewhere, so neither the row-type advice
         // nor the two-step below fits: what is missing is a way to read
@@ -2028,12 +2047,6 @@ fn not_data_fix(actual: &str, problem: &str) -> String {
         format!(
             "declare another type with the fields as they arrive, `string` where a value needs converting, and build the `{actual}` from it"
         )
-    } else if problem.contains("a `Map`, which can't be read") {
-        String::from(
-            "decode it as `Json` and walk it with `keys` and `[ ]`, or use a record type with a field for each key you expect",
-        )
-    } else if problem.contains("a `Map`, which can't be written") {
-        String::from("use a record type with a field for each key")
     } else if problem.contains("an opaque type") {
         // The row-type advice is wrong here twice over: the field can be
         // written out, and the reader can't fix it by changing `actual`.

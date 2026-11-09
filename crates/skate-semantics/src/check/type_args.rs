@@ -563,11 +563,43 @@ impl Checker<'_> {
                     self.not_data_inner(f.ty, seen, &field_path, constructing, boundary)
                 })
             }
-            // Planned as plain data, with `string` keys; until then the
-            // help names what to use instead, which differs by direction.
-            TypeKind::Map(..) => {
-                let way = if constructing { "read" } else { "written" };
-                Some(at(format!("a `Map`, which can't be {way} as plain data yet")))
+            // A JSON object is a `Map` with `string` keys, so JSON reads
+            // and writes one. No other format has a form for it: a form
+            // or an environment variable has names known in advance, a
+            // column holds one value, and a program's own `extends Data`
+            // could pass it on to any of them.
+            TypeKind::Map(key, value) => {
+                let key_shown = self.sig.types.display(key);
+                let string_keys =
+                    matches!(self.sig.types.kind(key), TypeKind::Text(p) if *p == self.sig.types.empty_record);
+                match boundary {
+                    Boundary::Json if string_keys => self.not_data_inner(
+                        value,
+                        seen,
+                        &format!("{path}[…]"),
+                        constructing,
+                        boundary,
+                    ),
+                    Boundary::Json => Some(at(format!(
+                        "a `Map` with `{key_shown}` keys, and JSON names an object's members with strings"
+                    ))),
+                    Boundary::Sql => Some(at(
+                        "a `Map`, which a database column can't hold".to_string(),
+                    )),
+                    Boundary::Form | Boundary::Environment => {
+                        let source = if boundary == Boundary::Form {
+                            "a form"
+                        } else {
+                            "environment variables"
+                        };
+                        Some(at(format!(
+                            "a `Map`, which can't be read from {source}: the names to read are a record type's fields"
+                        )))
+                    }
+                    Boundary::Any => Some(at(
+                        "a `Map`, which is plain data only to JSON's own functions".to_string(),
+                    )),
+                }
             }
             // `bytes` is deliberately not plain data: JSON has no byte
             // type, so allowing it would silently choose an encoding.

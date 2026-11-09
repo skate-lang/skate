@@ -8,7 +8,7 @@
 use indexmap::IndexMap;
 use rust_decimal::Decimal;
 use skate_bytecode::{TypeDesc, Width};
-use skate_vm::{Args, Json, Trap, Value, Vm};
+use skate_vm::{Args, Json, Key, Trap, Value, Vm};
 
 use crate::{Natives, panic, wrong};
 
@@ -540,6 +540,16 @@ fn decode(
             }
             Ok(Value::array(out))
         }
+        // A JSON object read as a `Map`, its members in the order they
+        // were written. The checker lets through only `string` keys.
+        (TypeDesc::Map(_, value_ty), Json::Object(members)) => {
+            let mut map = IndexMap::with_capacity(members.len());
+            for (name, member) in members {
+                let item = decode(vm, value_ty, member, &member_path(path, name), from)?;
+                map.insert(Key(Value::str(name.as_str())), item);
+            }
+            Ok(Value::map(map))
+        }
         (TypeDesc::Record { tag, args }, Json::Object(members)) => {
             let code = vm.code();
             let layout = &code.layouts[usize::from(tag.0)];
@@ -770,6 +780,27 @@ pub fn encode(
             }
             out.push('}');
         }
+        // A `Map` is written as an object, in its own order. Only a
+        // `string` key names a member; the checker refuses any other.
+        Value::Map(map) => {
+            let value_ty = match ty {
+                Some(TypeDesc::Map(_, value)) => Some(&**value),
+                _ => None,
+            };
+            out.push('{');
+            for (i, (key, item)) in map.iter().enumerate() {
+                let Value::Str(name) = &key.0 else {
+                    return Err(wrong("JSON of a `Map` whose keys aren't strings"));
+                };
+                if i > 0 {
+                    out.push(',');
+                }
+                write_string(name, out);
+                out.push(':');
+                encode(vm, value_ty, item, out)?;
+            }
+            out.push('}');
+        }
         Value::Json(json) => match &***json {
             Json::Null => out.push_str("null"),
             Json::Bool(b) => out.push_str(if *b { "true" } else { "false" }),
@@ -839,6 +870,7 @@ fn shaped_like(ty: &TypeDesc, value: &Value) -> bool {
         (TypeDesc::Decimal, Value::Decimal(_)) => true,
         (TypeDesc::String | TypeDesc::StrLiteral(_), Value::Str(_)) => true,
         (TypeDesc::Array(_), Value::Array(_)) => true,
+        (TypeDesc::Map(..), Value::Map(_)) => true,
         (TypeDesc::Record { tag, .. }, Value::Record(record)) => tag.0 == record.tag,
         (TypeDesc::Json, Value::Json(_)) => true,
         (TypeDesc::Union(members), _) => members.iter().any(|m| shaped_like(m, value)),

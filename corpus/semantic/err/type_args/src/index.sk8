@@ -1,6 +1,7 @@
 // Types as arguments, misused.
 
-import @skate.http [Headers];
+import @skate.http [Headers, Request];
+import @skate.sql [Database, sql];
 import @skate.json [Json];
 
 type User = { name: string };
@@ -71,11 +72,17 @@ constant anything = (value: $Any extends Nothing): string => 'ok';
 
 export constant markers = (): string => `{anything(42)}{anything('text')}`;
 
-// A `Map` isn't plain data yet, so the help names what to use instead,
-// which depends on the direction.
+// A `Map` with `string` keys is plain data to JSON, which reads an object
+// as one. Everywhere else, and with keys of another type, it's refused
+// with the reason and what to use instead.
+type ById = Map<integer, string>;
 type Tally = { counts: Map<string, integer> };
-type Counts = Map<string, integer>;
-export constant tallies = (): string => {
-    constant read = Json.decode(Counts, '{}');
-    return Json.encode(Tally({ counts: Map({ a: 1 }) }));
+type Handlers = Map<string, (input: string) => string>;
+constant keep = ($Kept: type extends Data): $Kept[] => [];
+export constant tallies = (db: Database, request: Request): void => {
+    constant byId = Json.decode(ById, '{}');
+    constant handlers = Json.decode(Handlers, '{}');
+    constant rows = db.all(Tally, sql`SELECT 1`);
+    constant form = request.decodeForm(Tally);
+    constant kept = keep(Tally);
 };
