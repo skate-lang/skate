@@ -121,6 +121,26 @@ fn primary_type(p: &mut Parser<'_>) -> Option<CompletedMarker> {
             opt_extends(p);
             TYPE_VAR_TYPE
         }
+        // `type { … }` where braces are a type already: in an annotation,
+        // a declaration, or inside another type.
+        TYPE_KW if p.nth(1) == L_CURLY => {
+            let range = p.current_range().start..p.nth_range(1).start;
+            p.error(
+                SyntaxError::new(
+                    "E0165",
+                    "braces here are a type already, so they need no `type`",
+                    p.current_range(),
+                    "remove `type`",
+                )
+                .note("`type { … }` is for a function's arguments, where braces alone would make a record value. Anywhere a type is written, `{ … }` is a record type.")
+                .fix("remove `type`", range, "", true),
+            );
+            let error = p.start();
+            p.bump(TYPE_KW);
+            error.complete(p, ERROR);
+            record_type_body(p);
+            RECORD_TYPE
+        }
         TYPE_KW => {
             p.bump(TYPE_KW);
             opt_extends(p);

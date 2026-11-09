@@ -1,0 +1,19 @@
+// `type` where nothing but a type could be meant (E0165). Its sibling,
+// braces passed without `type` (E0430), is the checker's, in
+// corpus/features/inline_record_types/rejects/braces_without_type; this
+// one is here because the editor grammar can't parse it.
+
+import @skate.json [Json];
+
+type User = { name: string };
+
+// An annotation is a type already.
+constant greet = (user: type { name: string }): string => user.name;
+
+export constant main = (): integer => {
+    // A type's name reads as a type.
+    constant user = Json.decode(type User, '{}');
+    // Inside `type { … }`, braces are a type already.
+    constant post = Json.decode(type { author: type { name: string } }, '{}');
+    return 0;
+};

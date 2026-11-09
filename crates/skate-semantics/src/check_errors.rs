@@ -2001,7 +2001,42 @@ pub(crate) fn value_for_type(
     Diagnostic::error("E0417", format!("`{function}` takes a type here, not a value"))
         .primary(span(file, at), format!("a value of `{found}` where `{param}` expects a type"))
         .note(format!("`{param}: type` is a type parameter: the call passes a type, such as `User`, `string[]` or `User | null`, and `{function}` works with values of it."))
-        .help("pass a type's name; a type bigger than `T[]` or `T | null` needs an alias first, `type UserPage = Page<User>;`")
+        .help("pass a type: its name, `T[]`, `T | null`, or a record type such as `type { id: integer }`; a generic type such as `Page<User>` needs a name first, `type UserPage = Page<User>;`")
+}
+
+/// E0430: a record type passed as an argument without its `type`:
+/// `decode({ id: integer }, text)`, or `decode({ id: integer }[], text)`,
+/// which the parser takes as a type but the language asks to be marked.
+/// `braces` is where the `{` is; `written` is the argument as written.
+pub(crate) fn record_type_unmarked(
+    file: FileId,
+    at: Range<usize>,
+    braces: usize,
+    written: &str,
+    is_value: bool,
+    function: &str,
+) -> Diagnostic {
+    let shown = if written.contains('\n') || written.chars().count() > 50 {
+        "type { … }".to_string()
+    } else {
+        format!("type {written}")
+    };
+    let label = if is_value {
+        "braces alone make a record value"
+    } else {
+        "a record type needs `type` in front"
+    };
+    Diagnostic::error(
+        "E0430",
+        format!("`{function}` takes a type here: write `{shown}`"),
+    )
+    .primary(span(file, at), label)
+    .note("In an argument, `{ … }` makes a record value, as in `{ id: 1 }`, and `type { … }` makes a record type.")
+    .suggest(
+        "add `type`",
+        [Edit::insert(span(file, braces..braces), "type ")],
+        Applicability::Mechanical,
+    )
 }
 
 /// E0418: a type where a value is expected.

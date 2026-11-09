@@ -51,6 +51,10 @@ impl Checker<'_> {
         param: &str,
         function: &str,
     ) -> Option<Expr> {
+        if arg.kind() == OBJECT_EXPR && self.reads_as_record_type(arg) {
+            self.record_type_unmarked(arg, arg, true, function);
+            return None;
+        }
         if !self.is_type_argument(arg) {
             let value = self.infer(arg);
             if !self.sig.types.involves_error(value.ty) {
@@ -66,12 +70,56 @@ impl Checker<'_> {
             }
             return None;
         }
+        if let Some(braces) = unmarked_record_type(arg) {
+            self.record_type_unmarked(arg, &braces, false, function);
+        }
         let ty = self.lower_type(arg);
         if self.sig.types.involves_error(ty) {
             return None;
         }
         let _ = var;
         Some(self.make(arg, ExprKind::TypeArg(ty), ty))
+    }
+
+    /// Whether braces written where a type goes hold only types,
+    /// `{ id: integer }`, so that adding `type` makes them the record
+    /// type they look like. A field holding a value, a shorthand field
+    /// or a spread means they were meant as a value.
+    fn reads_as_record_type(&self, object: &SyntaxNode) -> bool {
+        object.children().all(|field| {
+            if field.kind() != OBJECT_FIELD {
+                return false;
+            }
+            let mut parts = field.children();
+            let key = parts.next();
+            let value = parts.next();
+            match (key, value) {
+                (Some(key), Some(value)) if key.kind() == NAME_REF => {
+                    self.is_type_argument(&value)
+                        || (value.kind() == OBJECT_EXPR && self.reads_as_record_type(&value))
+                }
+                _ => false,
+            }
+        })
+    }
+
+    fn record_type_unmarked(
+        &mut self,
+        arg: &SyntaxNode,
+        braces: &SyntaxNode,
+        is_value: bool,
+        function: &str,
+    ) {
+        let file = self.file();
+        let written = arg.text().to_string();
+        self.analysis.diagnostics.push(errors::record_type_unmarked(
+            file,
+            trimmed_range(arg),
+            trimmed_range(braces).start,
+            written.trim(),
+            is_value,
+            function,
+        ));
     }
 
     /// The type variables a `native` is handed the *type* of alongside
@@ -529,6 +577,26 @@ impl Checker<'_> {
                 };
                 Some(at(what))
             }
+        }
+    }
+}
+
+/// The record type that starts a type argument written without `type`:
+/// the braces of `{ id: integer }[]` or `{ id: integer } | null`.
+fn unmarked_record_type(arg: &SyntaxNode) -> Option<SyntaxNode> {
+    if arg.kind() != TYPE_ARG_EXPR
+        || arg
+            .children_with_tokens()
+            .any(|child| child.kind() == TYPE_KW)
+    {
+        return None;
+    }
+    let mut ty = arg.children().find(|c| c.kind().is_type())?;
+    loop {
+        match ty.kind() {
+            RECORD_TYPE => return Some(ty),
+            ARRAY_TYPE | UNION_TYPE => ty = ty.children().find(|c| c.kind().is_type())?,
+            _ => return None,
         }
     }
 }

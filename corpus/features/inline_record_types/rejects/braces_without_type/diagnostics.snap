@@ -1,0 +1,39 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "braces passed where a type goes, without `type` in front"
+---
+error[E0430]: `Json.decode` takes a type here: write `type { id: integer }`
+  ╭▸ src/index.sk8:9:32
+  │
+9 │     constant one = Json.decode({ id: integer }, '{}');
+  │                                ━━━━━━━━━━━━━━━ braces alone make a record value
+  │
+  ╰ note: In an argument, `{ … }` makes a record value, as in `{ id: 1 }`, and `type { … }` makes a record type.
+help: add `type` (`skate check --write` can apply this)
+  ╭╴
+9 │     constant one = Json.decode(type { id: integer }, '{}');
+  ╰╴                               ++++
+
+error[E0430]: `Json.decode` takes a type here: write `type { id: integer }[]`
+   ╭▸ src/index.sk8:11:33
+   │
+11 │     constant many = Json.decode({ id: integer }[], '[]');
+   │                                 ━━━━━━━━━━━━━━━━━ a record type needs `type` in front
+   │
+   ╰ note: In an argument, `{ … }` makes a record value, as in `{ id: 1 }`, and `type { … }` makes a record type.
+help: add `type` (`skate check --write` can apply this)
+   ╭╴
+11 │     constant many = Json.decode(type { id: integer }[], '[]');
+   ╰╴                                ++++
+
+error[E0430]: `Json.decode` takes a type here: write `type { name: string, tags: string[] }`
+   ╭▸ src/index.sk8:12:35
+   │
+12 │     constant tagged = Json.decode({ name: string, tags: string[] }, '{}');
+   │                                   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ a record type needs `type` in front
+   │
+   ╰ note: In an argument, `{ … }` makes a record value, as in `{ id: 1 }`, and `type { … }` makes a record type.
+help: add `type` (`skate check --write` can apply this)
+   ╭╴
+12 │     constant tagged = Json.decode(type { name: string, tags: string[] }, '{}');
+   ╰╴                                  ++++

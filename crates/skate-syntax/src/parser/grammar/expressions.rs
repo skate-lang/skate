@@ -1087,14 +1087,16 @@ fn argument(p: &mut Parser<'_>) -> bool {
     }
     // A type variable passed on its own: `emptyList($Item)`.
     let lone_type_var = p.at(TYPE_VAR) && matches!(p.nth(1), COMMA | R_PAREN);
-    if lone_type_var || is_type_argument(p) {
+    if p.at(TYPE_KW) || lone_type_var || is_type_argument(p) {
         return type_arg_expr(p).is_some();
     }
     expr(p)
 }
 
 /// Whether the argument starting here is a type rather than a value:
-/// `User[]`, `string | null`, `'a' | 'b'`.
+/// `User[]`, `string | null`, `'a' | 'b'`. Braces holding one, such as
+/// `{ tags: string[] }`, are a record type written without its `type`,
+/// which the checker asks for.
 fn is_type_argument(p: &Parser<'_>) -> bool {
     // A lambda with its result's type written, `(x): string[] => [x]`:
     // a function type has no `:` after its parameters, so this is a value
@@ -1125,6 +1127,9 @@ fn is_type_argument(p: &Parser<'_>) -> bool {
             EOF | R_PAREN | COMMA => return false,
             // Skip a whole group; an unclosed one ends the argument.
             L_PAREN | L_BRACK | L_CURLY => match p.matching_offset(n) {
+                Some(close) if n == 0 && kind == L_CURLY && record_type_inside(p, 0, close) => {
+                    return true;
+                }
                 Some(close) => n = close,
                 None => return false,
             },
@@ -1135,8 +1140,77 @@ fn is_type_argument(p: &Parser<'_>) -> bool {
     }
 }
 
+/// Whether the braces at `open`, closing at `close`, hold a field
+/// whose value can only be a type: `{ tags: string[] }`,
+/// `{ name: string | null }`, nested braces likewise. A field with no
+/// such mark, `{ id: integer }`, reads as a value until the checker
+/// learns that `integer` names a type.
+fn record_type_inside(p: &Parser<'_>, open: usize, close: usize) -> bool {
+    let mut n = open + 1;
+    while n < close {
+        let kind = p.nth(n);
+        match kind {
+            PIPE => return true,
+            // `[]` after what ends a type, as in an argument.
+            L_BRACK
+                if p.nth(n + 1) == R_BRACK
+                    && matches!(
+                        p.nth(n - 1),
+                        IDENT | TYPE_VAR | R_BRACK | GT | R_PAREN | R_CURLY
+                    ) =>
+            {
+                return true;
+            }
+            L_CURLY => match p.matching_offset(n) {
+                Some(inner) if p.nth(n - 1) == COLON && record_type_inside(p, n, inner) => {
+                    return true;
+                }
+                Some(inner) => n = inner,
+                None => return false,
+            },
+            // A lambda, `(x): string[] => …`, is a value whatever its
+            // annotation holds.
+            L_PAREN => match p.matching_offset(n) {
+                Some(inner) if p.nth(inner + 1) == COLON => return false,
+                Some(inner) => n = inner,
+                None => return false,
+            },
+            L_BRACK => match p.matching_offset(n) {
+                Some(inner) => n = inner,
+                None => return false,
+            },
+            _ => {}
+        }
+        n += 1;
+    }
+    false
+}
+
 fn type_arg_expr(p: &mut Parser<'_>) -> Option<CompletedMarker> {
     let m = p.start();
+    // `type { id: integer }`: the keyword makes braces a record type,
+    // which alone would be a record value. Any other type reads as one
+    // already.
+    if p.at(TYPE_KW) {
+        if p.nth(1) != L_CURLY && !matches!(p.nth(1), COMMA | R_PAREN | EXTENDS_KW) {
+            let range = p.current_range().start..p.nth_range(1).start;
+            p.error(
+                SyntaxError::new(
+                    "E0165",
+                    "only braces need `type` in front",
+                    p.current_range(),
+                    "remove `type`",
+                )
+                .note("`type { … }` passes a record type, where braces alone would make a record value. A type's name, `User[]` or `string | null` reads as a type already.")
+                .fix("remove `type`", range, "", true),
+            );
+            let error = p.start();
+            p.bump(TYPE_KW);
+            error.complete(p, ERROR);
+        } else if p.nth(1) == L_CURLY {
+            p.bump(TYPE_KW);
+        }
+    }
     if !ty(p) {
         m.abandon(p);
         return None;

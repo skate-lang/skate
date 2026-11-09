@@ -1,0 +1,119 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a record type written inline as an argument, marked by `type`"
+---
+fn index.emptyList($Item%0: type): $Item[] {
+    return []: $Item[]
+}
+
+fn index.person(text%0: string): Result<{ name: string, tags: string[] }, DecodeError | InvalidJson> {
+    return ok({
+        let result%1: Result<{ name: string, tags: string[] }, DecodeError | InvalidJson> = call @skate.json.Json.decode(type { name: string, tags: string[] }, text%0)
+        if is_failure(result%1) {
+            return propagate(result%1) @s9
+        }
+        unwrap_ok(result%1)
+    })
+}
+
+fn index.ids(text%0: string): Result<integer, DecodeError | InvalidJson> {
+    let mutable total%1: integer = 0: integer
+    let items%3: { id: integer }[] = {
+        let result%2: Result<{ id: integer }[], DecodeError | InvalidJson> = call @skate.json.Json.decode(type { id: integer }[], text%0)
+        if is_failure(result%2) {
+            return propagate(result%2) @s16
+        }
+        unwrap_ok(result%2)
+    }
+    let mutable index%4: integer = 0: integer
+    loop {
+        if greater_equal(index%4, length(items%3)) {
+            break
+        }
+        let row%5: { id: integer } = element(items%3, index%4)
+        index%4 = add(index%4, 1: integer)
+        total%1 = add(total%1, row%5.id#0)
+    }
+    return ok(total%1)
+}
+
+fn index.absent(text%0: string): Result<string, DecodeError | InvalidJson> {
+    let row%2: { id: integer } | null = {
+        let result%1: Result<{ id: integer } | null, DecodeError | InvalidJson> = call @skate.json.Json.decode(type { id: integer } | null, text%0)
+        if is_failure(result%1) {
+            return propagate(result%1) @s28
+        }
+        unwrap_ok(result%1)
+    }
+    if {
+        let tested%3: { id: integer } | null = row%2
+        and(test(tested%3 is { id: integer }), {
+            let found%4: { id: integer } = downcast(tested%3 to { id: integer })
+            true
+        })
+    } {
+        return ok(to_text(found%4.id#0))
+    }
+    return ok("none")
+}
+
+fn index.label(text%0: string): Result<string, DecodeError | InvalidJson> {
+    return ok({
+        let result%1: Result<{ id: string }, DecodeError | InvalidJson> = call @skate.json.Json.decode(type { id: string }, text%0)
+        if is_failure(result%1) {
+            return propagate(result%1) @s43
+        }
+        unwrap_ok(result%1)
+    }.id#0)
+}
+
+fn index.nested(text%0: string): Result<string, DecodeError | InvalidJson> {
+    let post%2: { user: { name: string } } = {
+        let result%1: Result<{ user: { name: string } }, DecodeError | InvalidJson> = call @skate.json.Json.decode(type { user: { name: string } }, text%0)
+        if is_failure(result%1) {
+            return propagate(result%1) @s50
+        }
+        unwrap_ok(result%1)
+    }
+    return ok(post%2.user#0.name#0)
+}
+
+fn index.main(): { absent: string, encoded: string, label: string, listed: integer, nested: string, sum: integer, tags: string } {
+    let ada%1: { name: string, tags: string[] } = {
+        let result%0: Result<{ name: string, tags: string[] }, DecodeError | InvalidJson> = call index.person("{\"name\":\"Ada\",\"tags\":[\"x\",\"y\"]}")
+        if(is_failure(result%0), coerce(call_value closure index.main#1 [](unwrap_failure(result%0)) to { name: string, tags: string[] }), unwrap_ok(result%0))
+    }
+    return record { {
+        let result%3: Result<string, DecodeError | InvalidJson> = call index.absent("null")
+        if(is_failure(result%3), call_value closure index.main#3 [](unwrap_failure(result%3)), unwrap_ok(result%3))
+    }, call @skate.json.Json.encode(ada%1, type { name: string, tags: string[] }), {
+        let result%5: Result<string, DecodeError | InvalidJson> = call index.label("{\"id\":\"x7\"}")
+        if(is_failure(result%5), call_value closure index.main#5 [](unwrap_failure(result%5)), unwrap_ok(result%5))
+    }, call @skate.array.$Item[].length(call index.emptyList(type { id: integer })), {
+        let result%4: Result<string, DecodeError | InvalidJson> = call index.nested("{\"user\":{\"name\":\"Lin\"}}")
+        if(is_failure(result%4), call_value closure index.main#4 [](unwrap_failure(result%4)), unwrap_ok(result%4))
+    }, {
+        let result%2: Result<integer, DecodeError | InvalidJson> = call index.ids("[{\"id\":3},{\"id\":4}]")
+        if(is_failure(result%2), call_value closure index.main#2 [](unwrap_failure(result%2)), unwrap_ok(result%2))
+    }, call @skate.array.string[].join(ada%1.tags#1, "/") }
+}
+
+fn index.main#1(error%0: DecodeError | InvalidJson): { name: string, tags: never[] } {
+    return record { "", []: never[] }
+}
+
+fn index.main#2(error%0: DecodeError | InvalidJson): integer {
+    return 0: integer
+}
+
+fn index.main#3(error%0: DecodeError | InvalidJson): string {
+    return "error"
+}
+
+fn index.main#4(error%0: DecodeError | InvalidJson): string {
+    return "error"
+}
+
+fn index.main#5(error%0: DecodeError | InvalidJson): string {
+    return "error"
+}

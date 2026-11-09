@@ -45,9 +45,9 @@ language as currently designed; this file lists what comes after it.
   depends on which files are imported. An implementation written outside
   the type's file has only its public API to work from, which is why
   `Timestamp` exports the microsecond pair.
-- **JSON that feels native**, designed 2026-11-07: typed decoding with an
+- **JSON that feels native**, designed 2026-11-07 (typed decoding with an
   inline record type, `request.decodeJson(type { name: string, tags: string[] })`,
-  the `type` keyword marking the braces as a type; untyped `Json` looked up with
+  is built): untyped `Json` looked up with
   brackets, `payload['user']?.['name']` and `payload['items']?.[0]`, giving
   `Json | null`; one `payload['price']?.as(decimal)` in place of the five `as…`
   functions; and `json.keys` for fields whose names aren't known.

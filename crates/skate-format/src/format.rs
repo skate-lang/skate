@@ -266,7 +266,7 @@ impl Formatter {
             RECORD_TYPE_FIELD | OBJECT_FIELD | NAMED_ARG => self.field(node),
             UNION_TYPE => self.union_type(node),
             FUNCTION_TYPE | MATCH_ARM | DEFAULT => self.spaced(node),
-            TYPE_VAR_TYPE | META_TYPE | IS_EXPR => self.spaced(node),
+            TYPE_VAR_TYPE | META_TYPE | IS_EXPR | TYPE_ARG_EXPR => self.spaced(node),
             LITERAL => self.literal(node),
             PREFIX_EXPR => self.prefix_expr(node),
             BIN_EXPR => self.bin_expr(node),

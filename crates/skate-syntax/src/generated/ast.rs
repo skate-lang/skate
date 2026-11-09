@@ -2402,6 +2402,9 @@ impl AstNode for TypeArgExpr {
 }
 
 impl TypeArgExpr {
+    pub fn type_token(&self) -> Option<SyntaxToken> {
+        support::token(&self.syntax, TYPE_KW)
+    }
     pub fn ty(&self) -> Option<Type> {
         support::child(&self.syntax)
     }

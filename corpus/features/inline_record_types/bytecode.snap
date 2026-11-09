@@ -1,0 +1,218 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a record type written inline as an argument, marked by `type`"
+---
+fn index.person (src/index.sk8) params=1 captures=0 frame=9
+    ; r0=text r1=result
+    0  LoadConst r4, type { name: string, tags: string[] } ; 19:25
+    1  Move r5, r0                          ; 19:64
+    2  Call r4, @skate.json.Json.decode     ; 19:13
+    3  Move r1, r4
+    4  IsFailure r6, r1                     ; 19:9
+    5  JumpIfFalse r6, -> 10
+    6  Move r8, r1
+    7  AppendTrace r8, site 19:9
+    8  Return r8
+    9  Return r7
+   10  UnwrapOk r3, r1
+   11  MakeOk r2, r3                        ; 19:6
+   12  Return r2
+
+fn index.ids (src/index.sk8) params=1 captures=0 frame=11
+    ; r0=text r1=total r2=result r3=items r4=index r5=row
+    0  LoadInt r1, 0                        ; 23:21
+    1  LoadConst r6, type { id: integer }[] ; 24:42
+    2  Move r7, r0                          ; 24:66
+    3  Call r6, @skate.json.Json.decode     ; 24:30
+    4  Move r2, r6
+    5  IsFailure r8, r2                     ; 24:26
+    6  JumpIfFalse r8, -> 11
+    7  Move r10, r2
+    8  AppendTrace r10, site 24:26
+    9  Return r10
+   10  Return r9
+   11  UnwrapOk r3, r2
+   12  LoadInt r4, 0                        ; 24:5
+   13  ArrayLen r7, r3
+   14  CmpS64 r6, r4, r7, >=
+   15  JumpIfTrue r6, -> 22
+   16  ArrayElement r5, r3, r4
+   17  LoadInt r6, 1
+   18  AddS64 r4, r4, r6
+   19  GetField r6, r5, .id, #0             ; 25:18
+   20  AddS64 r1, r1, r6                    ; 25:9
+   21  Jump -> 13
+   22  MakeOk r6, r1                        ; 27:12
+   23  Return r6
+
+fn index.absent (src/index.sk8) params=1 captures=0 frame=10
+    ; r0=text r1=result r2=row r3=tested r4=found
+    0  LoadConst r5, type null | { id: integer } ; 31:36
+    1  Move r6, r0                          ; 31:65
+    2  Call r5, @skate.json.Json.decode     ; 31:24
+    3  Move r1, r5
+    4  IsFailure r7, r1                     ; 31:20
+    5  JumpIfFalse r7, -> 10
+    6  Move r9, r1
+    7  AppendTrace r9, site 31:20
+    8  Return r9
+    9  Return r8
+   10  UnwrapOk r2, r1
+   11  Move r3, r2                          ; 33:9
+   12  IsKind r5, r3, function
+   13  JumpIfFalse r5, -> 16
+   14  Move r4, r3
+   15  LoadBool r5, true
+   16  JumpIfFalse r5, -> 21
+   17  GetField r8, r4, .id, #0             ; 34:21
+   18  ToText r7, r8, s64                   ; 34:19
+   19  MakeOk r6, r7                        ; 34:16
+   20  Return r6
+   21  LoadConst r6, "none"                 ; 36:15
+   22  MakeOk r5, r6                        ; 36:12
+   23  Return r5
+
+fn index.label (src/index.sk8) params=1 captures=0 frame=10
+    ; r0=text r1=result
+    0  LoadConst r5, type { id: string }    ; 45:69
+    1  Move r6, r0                          ; 45:90
+    2  Call r5, @skate.json.Json.decode     ; 45:57
+    3  Move r1, r5
+    4  IsFailure r7, r1                     ; 45:53
+    5  JumpIfFalse r7, -> 10
+    6  Move r9, r1
+    7  AppendTrace r9, site 45:53
+    8  Return r9
+    9  Return r8
+   10  UnwrapOk r4, r1
+   11  GetField r3, r4, .id, #0             ; 45:52
+   12  MakeOk r2, r3                        ; 45:49
+   13  Return r2
+
+fn index.nested (src/index.sk8) params=1 captures=0 frame=8
+    ; r0=text r1=result r2=post
+    0  LoadConst r3, type { user: { name: string } } ; 50:37
+    1  Move r4, r0                          ; 50:70
+    2  Call r3, @skate.json.Json.decode     ; 50:25
+    3  Move r1, r3
+    4  IsFailure r5, r1                     ; 50:21
+    5  JumpIfFalse r5, -> 10
+    6  Move r7, r1
+    7  AppendTrace r7, site 50:21
+    8  Return r7
+    9  Return r6
+   10  UnwrapOk r2, r1
+   11  GetField r5, r2, .user, #0           ; 51:15
+   12  GetField r4, r5, .name, #0
+   13  MakeOk r3, r4                        ; 51:12
+   14  Return r3
+
+fn index.main (src/index.sk8) params=0 captures=0 frame=40
+    ; r0=result r1=ada r2=result r3=result r4=result r5=result
+    0  LoadConst r6, "{\"name\":\"Ada\",\"tags\":[\"x\",\"y\"]}" ; 64:9
+    1  Call r6, index.person                ; 63:20
+    2  Move r0, r6
+    3  IsFailure r7, r0
+    4  JumpIfFalse r7, -> 11
+    5  MakeClosure r9, index.main#1         ; 65:13
+    6  Move r8, r9
+    7  UnwrapFailure r10, r0                ; 63:20
+    8  CallClosure r8, r10, 1
+    9  Move r1, r10
+   10  Jump -> 12
+   11  UnwrapOk r1, r0
+   12  LoadConst r14, "null"                ; 70:24
+   13  Call r14, index.absent               ; 70:17
+   14  Move r3, r14
+   15  IsFailure r15, r3
+   16  JumpIfFalse r15, -> 23
+   17  MakeClosure r17, index.main#3        ; 70:38
+   18  Move r16, r17
+   19  UnwrapFailure r18, r3                ; 70:17
+   20  CallClosure r16, r18, 1
+   21  Move r7, r18
+   22  Jump -> 24
+   23  UnwrapOk r7, r3
+   24  Copy r19, r1                         ; 68:30
+   25  LoadConst r20, type { name: string, tags: string[] } ; 68:18
+   26  Call r19, @skate.json.Json.encode
+   27  Move r8, r19
+   28  LoadConst r21, "{\"id\":\"x7\"}"     ; 72:22
+   29  Call r21, index.label                ; 72:16
+   30  Move r5, r21
+   31  IsFailure r22, r5
+   32  JumpIfFalse r22, -> 39
+   33  MakeClosure r24, index.main#5        ; 72:43
+   34  Move r23, r24
+   35  UnwrapFailure r25, r5                ; 72:16
+   36  CallClosure r23, r25, 1
+   37  Move r9, r25
+   38  Jump -> 40
+   39  UnwrapOk r9, r5
+   40  LoadConst r27, type { id: integer }  ; 73:27
+   41  Call r27, index.emptyList<{ id: integer }> ; 73:17
+   42  Move r26, r27
+   43  Call r26, @skate.array.$Item[].length
+   44  Move r10, r26
+   45  LoadConst r28, "{\"user\":{\"name\":\"Lin\"}}" ; 71:24
+   46  Call r28, index.nested               ; 71:17
+   47  Move r4, r28
+   48  IsFailure r29, r4
+   49  JumpIfFalse r29, -> 56
+   50  MakeClosure r31, index.main#4        ; 71:57
+   51  Move r30, r31
+   52  UnwrapFailure r32, r4                ; 71:17
+   53  CallClosure r30, r32, 1
+   54  Move r11, r32
+   55  Jump -> 57
+   56  UnwrapOk r11, r4
+   57  LoadConst r33, "[{\"id\":3},{\"id\":4}]" ; 69:18
+   58  Call r33, index.ids                  ; 69:14
+   59  Move r2, r33
+   60  IsFailure r34, r2
+   61  JumpIfFalse r34, -> 68
+   62  MakeClosure r36, index.main#2        ; 69:47
+   63  Move r35, r36
+   64  UnwrapFailure r37, r2                ; 69:14
+   65  CallClosure r35, r37, 1
+   66  Move r12, r37
+   67  Jump -> 69
+   68  UnwrapOk r12, r2
+   69  GetField r38, r1, .tags, #1          ; 67:15
+   70  LoadConst r39, "/"                   ; 67:29
+   71  Call r38, @skate.array.string[].join ; 67:15
+   72  Move r13, r38
+   73  MakeRecord r6, { absent: string, encoded: string, label: string, listed: integer, nested: string, sum: integer, tags: string }, r7 ; 66:12
+   74  Return r6
+
+fn index.main#1 (src/index.sk8) params=1 captures=0 frame=5
+    ; r0=error
+    0  LoadConst r2, ""                     ; 65:35
+    1  MakeArray r3, r4, 0                  ; 65:45
+    2  MakeRecord r1, { name: string, tags: never[] }, r2 ; 65:27
+    3  Return r1
+
+fn index.main#2 (src/index.sk8) params=1 captures=0 frame=2
+    ; r0=error
+    0  LoadInt r1, 0                        ; 69:61
+    1  Return r1
+
+fn index.main#3 (src/index.sk8) params=1 captures=0 frame=2
+    ; r0=error
+    0  LoadConst r1, "error"                ; 70:52
+    1  Return r1
+
+fn index.main#4 (src/index.sk8) params=1 captures=0 frame=2
+    ; r0=error
+    0  LoadConst r1, "error"                ; 71:71
+    1  Return r1
+
+fn index.main#5 (src/index.sk8) params=1 captures=0 frame=2
+    ; r0=error
+    0  LoadConst r1, "error"                ; 72:57
+    1  Return r1
+
+fn index.emptyList<{ id: integer }> (src/index.sk8) params=1 captures=0 frame=3
+    ; r0=$Item
+    0  MakeArray r1, r2, 0                  ; 8:48
+    1  Return r1

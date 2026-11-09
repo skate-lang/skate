@@ -39,13 +39,13 @@ export constant main = (): void => {
     // built-in needs: its values are written, not constructed, so
     // `integer({ … })` would be nonsense.
     constant builtin = integer;
-    // An anonymous record type where a type argument goes. Both of
-    // these used to type-check and then poison the function with
-    // nothing reported, so the only output was E0800's "report a
-    // compiler bug".
+    // An anonymous record type where a type argument goes, without the
+    // `type` that marks it. Both of these used to type-check and then
+    // poison the function with nothing reported, so the only output was
+    // E0800's "report a compiler bug".
     constant anonymous = decode({ id: integer }, '{}');
     // The same shape with a value in it, which reaches the message
-    // about what the parameter wants.
+    // about what the parameter wants, not the one asking for `type`.
     constant valued = decode({ id: 1 }, '{}');
     // A `native` standard-library type where plain data is wanted. The
     // runtime makes its values, so it has no fields of its own -- and an

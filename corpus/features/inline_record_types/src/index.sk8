@@ -1,0 +1,75 @@
+// feature: a record type written inline as an argument, marked by `type`
+// describes: "Generics"
+// expect: { absent: 'none', encoded: '{"name":"Ada","tags":["x","y"]}', label: 'x7', listed: 0, nested: 'Lin', sum: 7, tags: 'x/y' }
+
+import @skate.json [InvalidJson, Json];
+import @skate.errors [DecodeError];
+
+constant emptyList = ($Item: type): $Item[] => [];
+
+// Braces alone in an argument make a record value, so a record type
+// passed as one has `type` in front. Nothing has to be declared first.
+// A `type` that isn't needed is the parser's error, E0165, in
+// corpus/err/needless_type.sk8.
+constant person = (
+    text: string,
+): Result<
+    { name: string, tags: string[] },
+    DecodeError | InvalidJson,
+> => ok(try Json.decode(type { name: string, tags: string[] }, text));
+
+// `[]` and `| null` follow the braces, and the one `type` covers them.
+constant ids = (text: string): Result<integer, DecodeError | InvalidJson> => {
+    mutable total = 0;
+    for (constant row in try Json.decode(type { id: integer }[], text)) {
+        total += row.id;
+    }
+    return ok(total);
+};
+
+constant absent = (text: string): Result<string, DecodeError | InvalidJson> => {
+    constant row = try Json.decode(type { id: integer } | null, text);
+    // Where only a type can go, as after `is`, braces need no `type`.
+    if (row is found: { id: integer }) {
+        return ok(`{found.id}`);
+    }
+    return ok('none');
+};
+
+// Records with the same field names share a layout at run time, as
+// `{ id: integer }` above and `{ id: string }` here do, and so do
+// `main`'s fallback `{ name: '', tags: [] }` and `person`'s type. Each
+// is still decoded as its own type says.
+constant label = (
+    text: string,
+): Result<string, DecodeError | InvalidJson> => ok((try Json.decode(type { id: string }, text)).id);
+
+// Inside a type, braces are a type already, so a nested record needs no
+// second `type`.
+constant nested = (text: string): Result<string, DecodeError | InvalidJson> => {
+    constant post = try Json.decode(type { user: { name: string } }, text);
+    return ok(post.user.name);
+};
+
+export constant main = (): {
+    tags: string,
+    encoded: string,
+    sum: integer,
+    absent: string,
+    nested: string,
+    label: string,
+    listed: integer,
+} => {
+    constant ada = person(
+        '{"name":"Ada","tags":["x","y"]}',
+    ).catch((error) => ok({ name: '', tags: [] }));
+    return {
+        tags: ada.tags.join('/'),
+        encoded: Json.encode(ada),
+        sum: ids('[{"id":3},{"id":4}]').catch((error) => ok(0)),
+        absent: absent('null').catch((error) => ok('error')),
+        nested: nested('{"user":{"name":"Lin"}}').catch((error) => ok('error')),
+        label: label('{"id":"x7"}').catch((error) => ok('error')),
+        listed: emptyList(type { id: integer }).length,
+    };
+};

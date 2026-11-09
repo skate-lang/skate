@@ -1,0 +1,14 @@
+// feature: braces passed where a type goes, without `type` in front
+// describes: "Generics"
+// expect: error E0430
+
+import @skate.json [Json];
+
+export constant main = (): integer => {
+    // With no `[]` or `|`, the braces parse as a record value.
+    constant one = Json.decode({ id: integer }, '{}');
+    // These parse as types, and still ask for the `type`.
+    constant many = Json.decode({ id: integer }[], '[]');
+    constant tagged = Json.decode({ name: string, tags: string[] }, '{}');
+    return 0;
+};

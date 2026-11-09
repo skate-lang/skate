@@ -58,7 +58,7 @@ error[E0417]: `emptyList` takes a type here, not a value
    │                                       ━━━━━━ a value of `string` where `$Item` expects a type
    │
    ├ note: `$Item: type` is a type parameter: the call passes a type, such as `User`, `string[]` or `User | null`, and `emptyList` works with values of it.
-   ╰ help: pass a type's name; a type bigger than `T[]` or `T | null` needs an alias first, `type UserPage = Page<User>;`
+   ╰ help: pass a type: its name, `T[]`, `T | null`, or a record type such as `type { id: integer }`; a generic type such as `Page<User>` needs a name first, `type UserPage = Page<User>;`
 
 error[E0418]: `User` is a type, not a value
    ╭▸ src/index.sk8:33:35
@@ -117,14 +117,17 @@ error[E0418]: `integer` is a type, not a value
    ├ note: Types are passed as arguments only to a function's `$Name: type` parameters; anywhere else a value is needed.
    ╰ help: a value of `integer` is written directly, such as `0`
 
-error[E0418]: `integer` is a type, not a value
-   ╭▸ src/index.sk8:46:39
+error[E0430]: `decode` takes a type here: write `type { id: integer }`
+   ╭▸ src/index.sk8:46:33
    │
 46 │     constant anonymous = decode({ id: integer }, '{}');
-   │                                       ━━━━━━━ a type
+   │                                 ━━━━━━━━━━━━━━━ braces alone make a record value
    │
-   ├ note: Types are passed as arguments only to a function's `$Name: type` parameters; anywhere else a value is needed.
-   ╰ help: a value of `integer` is written directly, such as `0`
+   ╰ note: In an argument, `{ … }` makes a record value, as in `{ id: 1 }`, and `type { … }` makes a record type.
+help: add `type` (`skate check --write` can apply this)
+   ╭╴
+46 │     constant anonymous = decode(type { id: integer }, '{}');
+   ╰╴                                ++++
 
 error[E0417]: `decode` takes a type here, not a value
    ╭▸ src/index.sk8:49:30
@@ -133,7 +136,7 @@ error[E0417]: `decode` takes a type here, not a value
    │                              ━━━━━━━━━ a value of `{ id: integer }` where `$Row` expects a type
    │
    ├ note: `$Row: type` is a type parameter: the call passes a type, such as `User`, `string[]` or `User | null`, and `decode` works with values of it.
-   ╰ help: pass a type's name; a type bigger than `T[]` or `T | null` needs an alias first, `type UserPage = Page<User>;`
+   ╰ help: pass a type: its name, `T[]`, `T | null`, or a record type such as `type { id: integer }`; a generic type such as `Page<User>` needs a name first, `type UserPage = Page<User>;`
 
 error[E0416]: `decode` only works with plain data, and `Headers` isn't plain data
    ╭▸ src/index.sk8:55:23

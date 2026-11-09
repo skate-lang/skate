@@ -1,0 +1,283 @@
+---
+source: crates/skate-syntax/tests/corpus.rs
+expression: "format!(\"{diagnostics}\\n----- tree -----\\n{}\", parse.debug_tree())"
+input_file: corpus/err/needless_type.sk8
+---
+error[E0165]: braces here are a type already, so they need no `type`
+   ╭▸ needless_type.sk8:11:25
+   │
+11 │ constant greet = (user: type { name: string }): string => user.name;
+   │                         ━━━━ remove `type`
+   │
+   ╰ note: `type { … }` is for a function's arguments, where braces alone would make a record value. Anywhere a type is written, `{ … }` is a record type.
+help: remove `type` (`skate check --write` can apply this)
+   ╭╴
+11 - constant greet = (user: type { name: string }): string => user.name;
+11 + constant greet = (user: { name: string }): string => user.name;
+   ╰╴
+
+error[E0165]: only braces need `type` in front
+   ╭▸ needless_type.sk8:15:33
+   │
+15 │     constant user = Json.decode(type User, '{}');
+   │                                 ━━━━ remove `type`
+   │
+   ╰ note: `type { … }` passes a record type, where braces alone would make a record value. A type's name, `User[]` or `string | null` reads as a type already.
+help: remove `type` (`skate check --write` can apply this)
+   ╭╴
+15 -     constant user = Json.decode(type User, '{}');
+15 +     constant user = Json.decode(User, '{}');
+   ╰╴
+
+error[E0165]: braces here are a type already, so they need no `type`
+   ╭▸ needless_type.sk8:17:48
+   │
+17 │     constant post = Json.decode(type { author: type { name: string } }, '{}');
+   │                                                ━━━━ remove `type`
+   │
+   ╰ note: `type { … }` is for a function's arguments, where braces alone would make a record value. Anywhere a type is written, `{ … }` is a record type.
+help: remove `type` (`skate check --write` can apply this)
+   ╭╴
+17 -     constant post = Json.decode(type { author: type { name: string } }, '{}');
+17 +     constant post = Json.decode(type { author: { name: string } }, '{}');
+   ╰╴
+
+
+----- tree -----
+SOURCE_FILE@0..712
+  COMMENT@0..71 "// `type` where nothing but a type could be meant (E0165). Its sibling,"
+  WHITESPACE@71..72 "\n"
+  COMMENT@72..133 "// braces passed without `type` (E0430), is the checker's, in"
+  WHITESPACE@133..134 "\n"
+  COMMENT@134..206 "// corpus/features/inline_record_types/rejects/braces_without_type; this"
+  WHITESPACE@206..207 "\n"
+  COMMENT@207..264 "// one is here because the editor grammar can't parse it."
+  WHITESPACE@264..266 "\n\n"
+  IMPORT_DECL@266..292
+    IMPORT_KW@266..272 "import"
+    WHITESPACE@272..273 " "
+    IMPORT_PATH@273..284
+      NAME@273..279
+        HOOK_NAME@273..279 "@skate"
+      DOT@279..280 "."
+      NAME@280..284
+        IDENT@280..284 "json"
+    WHITESPACE@284..285 " "
+    IMPORT_LIST@285..291
+      L_BRACK@285..286 "["
+      IMPORT_ITEM@286..290
+        NAME_REF@286..290
+          IDENT@286..290 "Json"
+      R_BRACK@290..291 "]"
+    SEMICOLON@291..292 ";"
+  WHITESPACE@292..294 "\n\n"
+  TYPE_DECL@294..323
+    TYPE_KW@294..298 "type"
+    WHITESPACE@298..299 " "
+    NAME@299..303
+      IDENT@299..303 "User"
+    WHITESPACE@303..304 " "
+    EQ@304..305 "="
+    WHITESPACE@305..306 " "
+    RECORD_TYPE@306..322
+      L_CURLY@306..307 "{"
+      WHITESPACE@307..308 " "
+      RECORD_TYPE_FIELD@308..320
+        NAME@308..312
+          IDENT@308..312 "name"
+        TYPE_ANNOTATION@312..320
+          COLON@312..313 ":"
+          WHITESPACE@313..314 " "
+          PATH_TYPE@314..320
+            NAME_REF@314..320
+              IDENT@314..320 "string"
+      WHITESPACE@320..321 " "
+      R_CURLY@321..322 "}"
+    SEMICOLON@322..323 ";"
+  WHITESPACE@323..325 "\n\n"
+  BINDING_DECL@325..429
+    COMMENT@325..360 "// An annotation is a type already."
+    WHITESPACE@360..361 "\n"
+    CONSTANT_KW@361..369 "constant"
+    WHITESPACE@369..370 " "
+    IDENT_PAT@370..375
+      NAME@370..375
+        IDENT@370..375 "greet"
+    WHITESPACE@375..376 " "
+    EQ@376..377 "="
+    WHITESPACE@377..378 " "
+    LAMBDA_EXPR@378..428
+      PARAM_LIST@378..407
+        L_PAREN@378..379 "("
+        PARAM@379..406
+          IDENT_PAT@379..383
+            NAME@379..383
+              IDENT@379..383 "user"
+          TYPE_ANNOTATION@383..406
+            COLON@383..384 ":"
+            WHITESPACE@384..385 " "
+            RECORD_TYPE@385..406
+              ERROR@385..389
+                TYPE_KW@385..389 "type"
+              WHITESPACE@389..390 " "
+              L_CURLY@390..391 "{"
+              WHITESPACE@391..392 " "
+              RECORD_TYPE_FIELD@392..404
+                NAME@392..396
+                  IDENT@392..396 "name"
+                TYPE_ANNOTATION@396..404
+                  COLON@396..397 ":"
+                  WHITESPACE@397..398 " "
+                  PATH_TYPE@398..404
+                    NAME_REF@398..404
+                      IDENT@398..404 "string"
+              WHITESPACE@404..405 " "
+              R_CURLY@405..406 "}"
+        R_PAREN@406..407 ")"
+      RET_TYPE@407..415
+        COLON@407..408 ":"
+        WHITESPACE@408..409 " "
+        PATH_TYPE@409..415
+          NAME_REF@409..415
+            IDENT@409..415 "string"
+      WHITESPACE@415..416 " "
+      FAT_ARROW@416..418 "=>"
+      WHITESPACE@418..419 " "
+      FIELD_EXPR@419..428
+        NAME_REF@419..423
+          IDENT@419..423 "user"
+        DOT@423..424 "."
+        NAME_REF@424..428
+          IDENT@424..428 "name"
+    SEMICOLON@428..429 ";"
+  WHITESPACE@429..431 "\n\n"
+  BINDING_DECL@431..711
+    EXPORT_KW@431..437 "export"
+    WHITESPACE@437..438 " "
+    CONSTANT_KW@438..446 "constant"
+    WHITESPACE@446..447 " "
+    IDENT_PAT@447..451
+      NAME@447..451
+        IDENT@447..451 "main"
+    WHITESPACE@451..452 " "
+    EQ@452..453 "="
+    WHITESPACE@453..454 " "
+    LAMBDA_EXPR@454..710
+      PARAM_LIST@454..456
+        L_PAREN@454..455 "("
+        R_PAREN@455..456 ")"
+      RET_TYPE@456..465
+        COLON@456..457 ":"
+        WHITESPACE@457..458 " "
+        PATH_TYPE@458..465
+          NAME_REF@458..465
+            IDENT@458..465 "integer"
+      WHITESPACE@465..466 " "
+      FAT_ARROW@466..468 "=>"
+      WHITESPACE@468..469 " "
+      BLOCK_EXPR@469..710
+        L_CURLY@469..470 "{"
+        WHITESPACE@470..475 "\n    "
+        BINDING_DECL@475..558
+          COMMENT@475..508 "// A type's name reads as a type."
+          WHITESPACE@508..513 "\n    "
+          CONSTANT_KW@513..521 "constant"
+          WHITESPACE@521..522 " "
+          IDENT_PAT@522..526
+            NAME@522..526
+              IDENT@522..526 "user"
+          WHITESPACE@526..527 " "
+          EQ@527..528 "="
+          WHITESPACE@528..529 " "
+          CALL_EXPR@529..557
+            FIELD_EXPR@529..540
+              NAME_REF@529..533
+                IDENT@529..533 "Json"
+              DOT@533..534 "."
+              NAME_REF@534..540
+                IDENT@534..540 "decode"
+            ARG_LIST@540..557
+              L_PAREN@540..541 "("
+              TYPE_ARG_EXPR@541..550
+                ERROR@541..545
+                  TYPE_KW@541..545 "type"
+                WHITESPACE@545..546 " "
+                PATH_TYPE@546..550
+                  NAME_REF@546..550
+                    IDENT@546..550 "User"
+              COMMA@550..551 ","
+              WHITESPACE@551..552 " "
+              LITERAL@552..556
+                STRING@552..556 "'{}'"
+              R_PAREN@556..557 ")"
+          SEMICOLON@557..558 ";"
+        WHITESPACE@558..563 "\n    "
+        BINDING_DECL@563..694
+          COMMENT@563..615 "// Inside `type { … }`, braces are a type already."
+          WHITESPACE@615..620 "\n    "
+          CONSTANT_KW@620..628 "constant"
+          WHITESPACE@628..629 " "
+          IDENT_PAT@629..633
+            NAME@629..633
+              IDENT@629..633 "post"
+          WHITESPACE@633..634 " "
+          EQ@634..635 "="
+          WHITESPACE@635..636 " "
+          CALL_EXPR@636..693
+            FIELD_EXPR@636..647
+              NAME_REF@636..640
+                IDENT@636..640 "Json"
+              DOT@640..641 "."
+              NAME_REF@641..647
+                IDENT@641..647 "decode"
+            ARG_LIST@647..693
+              L_PAREN@647..648 "("
+              TYPE_ARG_EXPR@648..686
+                TYPE_KW@648..652 "type"
+                WHITESPACE@652..653 " "
+                RECORD_TYPE@653..686
+                  L_CURLY@653..654 "{"
+                  WHITESPACE@654..655 " "
+                  RECORD_TYPE_FIELD@655..684
+                    NAME@655..661
+                      IDENT@655..661 "author"
+                    TYPE_ANNOTATION@661..684
+                      COLON@661..662 ":"
+                      WHITESPACE@662..663 " "
+                      RECORD_TYPE@663..684
+                        ERROR@663..667
+                          TYPE_KW@663..667 "type"
+                        WHITESPACE@667..668 " "
+                        L_CURLY@668..669 "{"
+                        WHITESPACE@669..670 " "
+                        RECORD_TYPE_FIELD@670..682
+                          NAME@670..674
+                            IDENT@670..674 "name"
+                          TYPE_ANNOTATION@674..682
+                            COLON@674..675 ":"
+                            WHITESPACE@675..676 " "
+                            PATH_TYPE@676..682
+                              NAME_REF@676..682
+                                IDENT@676..682 "string"
+                        WHITESPACE@682..683 " "
+                        R_CURLY@683..684 "}"
+                  WHITESPACE@684..685 " "
+                  R_CURLY@685..686 "}"
+              COMMA@686..687 ","
+              WHITESPACE@687..688 " "
+              LITERAL@688..692
+                STRING@688..692 "'{}'"
+              R_PAREN@692..693 ")"
+          SEMICOLON@693..694 ";"
+        WHITESPACE@694..699 "\n    "
+        EXPR_STMT@699..708
+          RETURN_EXPR@699..707
+            RETURN_KW@699..705 "return"
+            WHITESPACE@705..706 " "
+            LITERAL@706..707
+              INT_NUMBER@706..707 "0"
+          SEMICOLON@707..708 ";"
+        WHITESPACE@708..709 "\n"
+        R_CURLY@709..710 "}"
+    SEMICOLON@710..711 ";"
+  WHITESPACE@711..712 "\n"
