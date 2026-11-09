@@ -12,11 +12,7 @@ export type Json = native;
 
 // The text isn't JSON: `line` and `column` (from 1, in characters) say
 // where it went wrong, `reason` how.
-export type InvalidJson extends Error, HttpError = {
-    line: integer,
-    column: integer,
-    reason: string,
-};
+export type InvalidJson extends HttpError = { line: integer, column: integer, reason: string };
 export constant message = (self: InvalidJson): string => native;
 export constant status = (self: InvalidJson): integer => Status.badRequest;
 

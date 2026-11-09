@@ -79,8 +79,10 @@ export type Request extends Message = { method: Method, url: Url };
 export type Response extends Message = { status: integer };
 
 // An error that maps to an HTTP status, such as 404 for a missing page:
-// `type NotFound extends Error, HttpError = { … };`.
-export type HttpError = { status: (self: Self) => integer };
+// `type NotFound extends HttpError = { … };`. It's an `Error` too, so it
+// has a `message` as well as a `status`, and an app's `errorResponse`
+// can answer any `HttpError` with both, whatever its type.
+export type HttpError extends Error = { status: (self: Self) => integer };
 
 // Status codes by name: `response.setStatus(Status.notImplemented)`. They're
 // plain `integer`s, so any other code works too. The standard codes
@@ -138,7 +140,7 @@ export constant Status.httpVersionNotSupported = 505;
 
 // The request's body isn't the kind of content asked for: `contentType`
 // is what the request said it is (`null` if it didn't say).
-export type UnsupportedMediaType extends Error, HttpError = {
+export type UnsupportedMediaType extends HttpError = {
     expected: string,
     contentType: string | null,
 };
@@ -148,7 +150,7 @@ export constant status = (self: UnsupportedMediaType): integer => Status.unsuppo
 // A urlencoded body that isn't: a `%` escape that isn't two hex digits,
 // or bytes that aren't UTF-8 once the escapes are undone. `reason` says
 // which, and `at` is the character the reader stopped at.
-export type InvalidForm extends Error, HttpError = { reason: string, at: integer };
+export type InvalidForm extends HttpError = { reason: string, at: integer };
 export constant message = (self: InvalidForm): string => native;
 export constant status = (self: InvalidForm): integer => Status.badRequest;
 

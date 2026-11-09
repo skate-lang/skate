@@ -1,0 +1,51 @@
+// feature: an `HttpError` is an `Error`, so one `match` arm answers any of them with its status and message
+// describes: "Web runtime model" "Errors"
+// expect: { missing: '404 no entry 7', notJson: '400 invalid JSON at line 1, column 1: expected a value, found the end of the text', other: '500', succeeded: 'found 3' }
+
+import @skate.http [HttpError, Status];
+import @skate.json [Json];
+import @skate.errors [SimpleError];
+
+// An app's own error with a status. `extends HttpError` is all it takes:
+// an `HttpError` is an `Error`, so it needs a `message` as well as a
+// `status`.
+type NoEntry extends HttpError = { id: integer };
+constant message = (self: NoEntry): string => `no entry {self.id}`;
+constant status = (self: NoEntry): integer => Status.notFound;
+
+// A function whose every failure becomes a status says `Error`: the
+// caller doesn't handle the cases one by one, so there's no union to list.
+constant find = (id: integer): Result<string, Error> => {
+    fail NoEntry({ id }) if (id == 7);
+    fail SimpleError({ reason: 'the disk is full' }) if (id == 0);
+    return ok(`found {id}`);
+};
+
+// The standard library's `HttpError`s pass through `Error` the same way.
+constant parse = (
+    text: string,
+): Result<string, Error> => ok(Json.encode(try Json.decode(Json, text)));
+
+// A success gives its own value. On a failure, one arm for every `HttpError`, the app's own and the standard
+// library's alike, reading both its status and its message. Anything else
+// is the server's own failure, whose details the client never sees.
+constant answer = (
+    handled: Result<string, Error>,
+): string => handled.catch((error) => ok(
+    match (error) {
+        e: HttpError => `{e.status()} {e.message()}`,
+        else => '500',
+    },
+));
+
+export constant main = (): {
+    succeeded: string,
+    missing: string,
+    notJson: string,
+    other: string,
+} => ({
+    succeeded: answer(find(3)),
+    missing: answer(find(7)),
+    notJson: answer(parse('')),
+    other: answer(find(0)),
+});
