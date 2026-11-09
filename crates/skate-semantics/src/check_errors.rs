@@ -1365,6 +1365,84 @@ pub(crate) enum Lookup {
 }
 
 /// E0325: no field, property or function by that name.
+/// E0431: a `Json` looked up with a key that is neither a member's name
+/// nor an item's position.
+pub(crate) fn json_key(file: FileId, at: Range<usize>, base: &str, found: &str) -> Diagnostic {
+    Diagnostic::error(
+        "E0431",
+        format!("a `Json` is looked up with a `string` or an `integer`, not a `{found}`"),
+    )
+    .primary(span(file, at), format!("this is `{found}`"))
+    .note("A `string` names an object's member, and an `integer` is an array item's position, from 0.")
+    .help(format!(
+        "look up a member with `{base}['name']`, or an item with `{base}[0]`"
+    ))
+}
+
+/// E0325 on a `Json`: `payload.user`, or a function it had before its
+/// members were looked up with brackets. `fix` replaces the whole read
+/// or call with its bracket or `as` form.
+pub(crate) fn json_member(
+    file: FileId,
+    at: Range<usize>,
+    base: &str,
+    name: &str,
+    called: bool,
+    fix: Option<(Range<usize>, String)>,
+) -> Diagnostic {
+    let (message, note) = match name {
+        "get" if called => (
+            "`Json` has no function `get`: a JSON member is looked up with `[ ]`".to_string(),
+            "`[ ]` gives the member as `Json | null`: `null` when there's no such member.".to_string(),
+        ),
+        "at" if called => (
+            "`Json` has no function `at`: a JSON item is looked up with `[ ]`".to_string(),
+            "`[ ]` with a position from 0 gives the item as `Json | null`: `null` when there's no such item.".to_string(),
+        ),
+        "asMap" if called => (
+            "`Json` has no function `asMap`: an object's member names are its `keys`".to_string(),
+            "`keys` gives the names as `string[] | null`, `null` when the value isn't an object, and `[ ]` looks each one up.".to_string(),
+        ),
+        "asString" | "asDecimal" | "asBoolean" | "asArray" if called => (
+            format!("`Json` has no function `{name}`: a JSON value is read with `as`"),
+            "`as(T)` gives the value as a `T`, or `null` when it isn't one: `as(string)`, `as(decimal)`, `as(Json[])` or a type of your own.".to_string(),
+        ),
+        _ if called => (
+            format!("`Json` has no function `{name}`"),
+            "What `Json` has: `[ ]` to look up a member or an item, `as(T)` to read a value as a type, `keys` for an object's member names, and `isNull`.".to_string(),
+        ),
+        _ => (
+            format!("`Json` has no member `{name}`: a JSON member is looked up with `[ ]`"),
+            format!("`{base}` is a `Json`, any JSON value, so which members it has isn't known until the program runs. `[ ]` gives a member as `Json | null`."),
+        ),
+    };
+    let diagnostic = Diagnostic::error("E0325", message)
+        .primary(span(file, at), "not a member of `Json`")
+        .note(note);
+    match (name, fix) {
+        (_, Some((range, text))) => {
+            // `get`, `at` and the `as…` functions did what the new form
+            // does; a field read becomes a lookup, which may miss.
+            let applicability = if called {
+                Applicability::Mechanical
+            } else {
+                Applicability::NeedsReview
+            };
+            diagnostic.suggest(
+                format!("write `{text}`"),
+                [Edit::replace(span(file, range), text.clone())],
+                applicability,
+            )
+        }
+        ("asMap", None) => diagnostic.help(format!(
+            "use `{base}.keys` for the member names, and look each one up with `{base}[…]`"
+        )),
+        (_, None) => diagnostic.help(format!(
+            "look a member up with `{base}['{name}']`, or read the value as the type you expect, such as `{base}.as(string)`"
+        )),
+    }
+}
+
 pub(crate) fn unknown_member(
     file: FileId,
     at: Range<usize>,

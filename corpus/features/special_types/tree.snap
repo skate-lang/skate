@@ -366,9 +366,11 @@ SOURCE_FILE
   BINDING_DECL
     COMMENT "// `Json` is also a value, for JSON whose shape isn't known: it is taken"
     WHITESPACE "\n"
-    COMMENT "// apart with `get` and `at`, which give `null` when the member or item"
+    COMMENT "// apart with `[ ]`, which gives `null` when the member or item isn't"
     WHITESPACE "\n"
-    COMMENT "// isn't there, and read with `asString` and the rest."
+    COMMENT "// there, and read with `as`. The lookups themselves are in"
+    WHITESPACE "\n"
+    COMMENT "// `json_lookup`."
     WHITESPACE "\n"
     CONSTANT_KW "constant"
     WHITESPACE " "
@@ -455,33 +457,26 @@ SOURCE_FILE
           BIN_EXPR
             CALL_EXPR
               FIELD_EXPR
-                CALL_EXPR
-                  FIELD_EXPR
-                    CALL_EXPR
-                      FIELD_EXPR
-                        NAME_REF
-                          IDENT "event"
-                        DOT "."
-                        NAME_REF
-                          IDENT "get"
-                      ARG_LIST
-                        L_PAREN "("
-                        LITERAL
-                          STRING "'user'"
-                        R_PAREN ")"
-                    QUESTION_DOT "?."
+                INDEX_EXPR
+                  INDEX_EXPR
                     NAME_REF
-                      IDENT "get"
-                  ARG_LIST
-                    L_PAREN "("
+                      IDENT "event"
+                    L_BRACK "["
                     LITERAL
-                      STRING "'name'"
-                    R_PAREN ")"
+                      STRING "'user'"
+                    R_BRACK "]"
+                  QUESTION_DOT "?."
+                  L_BRACK "["
+                  LITERAL
+                    STRING "'name'"
+                  R_BRACK "]"
                 QUESTION_DOT "?."
                 NAME_REF
-                  IDENT "asString"
+                  AS_KW "as"
               ARG_LIST
                 L_PAREN "("
+                NAME_REF
+                  IDENT "string"
                 R_PAREN ")"
             WHITESPACE " "
             QUESTION2 "??"
@@ -499,28 +494,19 @@ SOURCE_FILE
           WHITESPACE " "
           EQ "="
           WHITESPACE " "
-          CALL_EXPR
-            FIELD_EXPR
-              CALL_EXPR
-                FIELD_EXPR
-                  NAME_REF
-                    IDENT "event"
-                  DOT "."
-                  NAME_REF
-                    IDENT "get"
-                ARG_LIST
-                  L_PAREN "("
-                  LITERAL
-                    STRING "'tags'"
-                  R_PAREN ")"
-              QUESTION_DOT "?."
+          INDEX_EXPR
+            INDEX_EXPR
               NAME_REF
-                IDENT "at"
-            ARG_LIST
-              L_PAREN "("
+                IDENT "event"
+              L_BRACK "["
               LITERAL
-                INT_NUMBER "1"
-              R_PAREN ")"
+                STRING "'tags'"
+              R_BRACK "]"
+            QUESTION_DOT "?."
+            L_BRACK "["
+            LITERAL
+              INT_NUMBER "1"
+            R_BRACK "]"
           SEMICOLON ";"
         WHITESPACE "\n    "
         BINDING_DECL
@@ -535,23 +521,20 @@ SOURCE_FILE
           BIN_EXPR
             CALL_EXPR
               FIELD_EXPR
-                CALL_EXPR
-                  FIELD_EXPR
-                    NAME_REF
-                      IDENT "event"
-                    DOT "."
-                    NAME_REF
-                      IDENT "get"
-                  ARG_LIST
-                    L_PAREN "("
-                    LITERAL
-                      STRING "'missing'"
-                    R_PAREN ")"
+                INDEX_EXPR
+                  NAME_REF
+                    IDENT "event"
+                  L_BRACK "["
+                  LITERAL
+                    STRING "'missing'"
+                  R_BRACK "]"
                 QUESTION_DOT "?."
                 NAME_REF
-                  IDENT "asString"
+                  AS_KW "as"
               ARG_LIST
                 L_PAREN "("
+                NAME_REF
+                  IDENT "string"
                 R_PAREN ")"
             WHITESPACE " "
             QUESTION2 "??"
@@ -561,9 +544,9 @@ SOURCE_FILE
           SEMICOLON ";"
         WHITESPACE "\n    "
         BINDING_DECL
-          COMMENT "// `asArray` and `asBoolean` read the two shapes the others don't:"
+          COMMENT "// `as` reads any plain-data type, and gives `null` when the value"
           WHITESPACE "\n    "
-          COMMENT "// each gives `null` when the value is of another kind."
+          COMMENT "// is of another kind."
           WHITESPACE "\n    "
           CONSTANT_KW "constant"
           WHITESPACE " "
@@ -576,23 +559,25 @@ SOURCE_FILE
           BIN_EXPR
             CALL_EXPR
               FIELD_EXPR
-                CALL_EXPR
-                  FIELD_EXPR
-                    NAME_REF
-                      IDENT "event"
-                    DOT "."
-                    NAME_REF
-                      IDENT "get"
-                  ARG_LIST
-                    L_PAREN "("
-                    LITERAL
-                      STRING "'tags'"
-                    R_PAREN ")"
+                INDEX_EXPR
+                  NAME_REF
+                    IDENT "event"
+                  L_BRACK "["
+                  LITERAL
+                    STRING "'tags'"
+                  R_BRACK "]"
                 QUESTION_DOT "?."
                 NAME_REF
-                  IDENT "asArray"
+                  AS_KW "as"
               ARG_LIST
                 L_PAREN "("
+                TYPE_ARG_EXPR
+                  ARRAY_TYPE
+                    PATH_TYPE
+                      NAME_REF
+                        IDENT "Json"
+                    L_BRACK "["
+                    R_BRACK "]"
                 R_PAREN ")"
             WHITESPACE " "
             QUESTION2 "??"
@@ -614,23 +599,20 @@ SOURCE_FILE
           BIN_EXPR
             CALL_EXPR
               FIELD_EXPR
-                CALL_EXPR
-                  FIELD_EXPR
-                    NAME_REF
-                      IDENT "event"
-                    DOT "."
-                    NAME_REF
-                      IDENT "get"
-                  ARG_LIST
-                    L_PAREN "("
-                    LITERAL
-                      STRING "'live'"
-                    R_PAREN ")"
+                INDEX_EXPR
+                  NAME_REF
+                    IDENT "event"
+                  L_BRACK "["
+                  LITERAL
+                    STRING "'live'"
+                  R_BRACK "]"
                 QUESTION_DOT "?."
                 NAME_REF
-                  IDENT "asBoolean"
+                  AS_KW "as"
               ARG_LIST
                 L_PAREN "("
+                NAME_REF
+                  IDENT "boolean"
                 R_PAREN ")"
             WHITESPACE " "
             QUESTION2 "??"
@@ -650,23 +632,25 @@ SOURCE_FILE
           WHITESPACE " "
           CALL_EXPR
             FIELD_EXPR
-              CALL_EXPR
-                FIELD_EXPR
-                  NAME_REF
-                    IDENT "event"
-                  DOT "."
-                  NAME_REF
-                    IDENT "get"
-                ARG_LIST
-                  L_PAREN "("
-                  LITERAL
-                    STRING "'user'"
-                  R_PAREN ")"
+              INDEX_EXPR
+                NAME_REF
+                  IDENT "event"
+                L_BRACK "["
+                LITERAL
+                  STRING "'user'"
+                R_BRACK "]"
               QUESTION_DOT "?."
               NAME_REF
-                IDENT "asArray"
+                AS_KW "as"
             ARG_LIST
               L_PAREN "("
+              TYPE_ARG_EXPR
+                ARRAY_TYPE
+                  PATH_TYPE
+                    NAME_REF
+                      IDENT "Json"
+                  L_BRACK "["
+                  R_BRACK "]"
               R_PAREN ")"
           SEMICOLON ";"
         WHITESPACE "\n    "

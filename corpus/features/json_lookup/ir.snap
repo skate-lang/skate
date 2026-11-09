@@ -1,0 +1,56 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a `Json` value looked up with `[ ]`, read with `as(T)`, and its member names from `keys`"
+---
+fn index.document(): Json {
+    return {
+        let result%0: Result<Json, DecodeError | InvalidJson> = call @skate.json.Json.decode(type Json, "{\"user\":{\"name\":\"Ada\",\"tags\":[\"a\",\"b\"]},\"price\":1.75,\"note\":null,\"count\":7}")
+        if(is_failure(result%0), panic("the document is JSON", cause: result%0), unwrap_ok(result%0))
+    }
+}
+
+fn index.main(): { absent: boolean, item: string, keys: string, mismatch: string, name: string, nested: string, note: boolean, price: decimal, total: integer, wrongKind: boolean } {
+    let payload%0: Json = call index.document()
+    let tags%2: Json | null = {
+        let value%1: Json | null = call @skate.json.Json.get(payload%0, "user")
+        if(test(value%1 is null), coerce(null to Json | null), call @skate.json.Json.get(downcast(value%1 to Json), "tags"))
+    }
+    let field%3: string = "count"
+    return record { equal(call @skate.json.Json.get(payload%0, "missing"), null), or_else({
+        let value%7: Json | null = {
+            let value%6: Json | null = tags%2
+            if(test(value%6 is null), coerce(null to Json | null), call @skate.json.Json.at(downcast(value%6 to Json), 1: integer))
+        }
+        if(test(value%7 is null), coerce(null to string | null), call @skate.json.Json.as(downcast(value%7 to Json), type string))
+    }, "none"), or_else({
+        let value%10: string[] | null = call @skate.json.Json.keys(payload%0)
+        if(test(value%10 is null), coerce(null to string | null), coerce(call @skate.array.string[].join(downcast(value%10 to string[]), ",") to string | null))
+    }, "not an object"), or_else({
+        let value%13: Json | null = call @skate.json.Json.get(payload%0, "price")
+        if(test(value%13 is null), coerce(null to string | null), call @skate.json.Json.as(downcast(value%13 to Json), type string))
+    }, "none"), or_else({
+        let value%5: Json | null = {
+            let value%4: Json | null = call @skate.json.Json.get(payload%0, "user")
+            if(test(value%4 is null), coerce(null to Json | null), call @skate.json.Json.get(downcast(value%4 to Json), "name"))
+        }
+        if(test(value%5 is null), coerce(null to string | null), call @skate.json.Json.as(downcast(value%5 to Json), type string))
+    }, "none"), or_else({
+        let value%15: { name: string, tags: string[] } | null = {
+            let value%14: Json | null = call @skate.json.Json.get(payload%0, "user")
+            if(test(value%14 is null), coerce(null to { name: string, tags: string[] } | null), call @skate.json.Json.as(downcast(value%14 to Json), type { name: string, tags: string[] }))
+        }
+        if(test(value%15 is null), coerce(null to string | null), coerce(downcast(value%15 to { name: string, tags: string[] }).name#0 to string | null))
+    }, "none"), or_else({
+        let value%11: Json | null = call @skate.json.Json.get(payload%0, "note")
+        if(test(value%11 is null), coerce(null to boolean | null), coerce(call @skate.json.Json.isNull(downcast(value%11 to Json)) to boolean | null))
+    }, false), or_else({
+        let value%8: Json | null = call @skate.json.Json.get(payload%0, "price")
+        if(test(value%8 is null), coerce(null to decimal | null), call @skate.json.Json.as(downcast(value%8 to Json), type decimal))
+    }, 0: decimal), or_else({
+        let value%9: Json | null = call @skate.json.Json.get(payload%0, field%3)
+        if(test(value%9 is null), coerce(null to integer | null), call @skate.json.Json.as(downcast(value%9 to Json), type integer))
+    }, 0: integer), and(equal({
+        let value%12: Json | null = tags%2
+        if(test(value%12 is null), coerce(null to Json | null), call @skate.json.Json.get(downcast(value%12 to Json), "name"))
+    }, null), equal(call @skate.json.Json.at(payload%0, 0: integer), null)) }
+}

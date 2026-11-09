@@ -1,0 +1,19 @@
+// feature: a `Json` member read with a dot, or with the functions it had before brackets
+// describes: "Special types"
+// expect: error E0325
+
+import @skate.json [Json];
+
+export constant main = (): string => {
+    constant payload = Json.decode(Json, '{"user":{"name":"Ada"}}') ?? panic('JSON');
+    // A dot reads a member the compiler knows; JSON's aren't known.
+    constant user = payload.user;
+    // `get`, `at` and the `as…` functions, which brackets and `as`
+    // replaced. Each one's fix writes the new form.
+    constant found = payload.get('user');
+    constant name = payload['name']?.asString() ?? 'none';
+    constant first = payload['tags']?.at(0);
+    constant count = payload.asMap()?.length ?? 0;
+    constant other = payload.size();
+    return name;
+};

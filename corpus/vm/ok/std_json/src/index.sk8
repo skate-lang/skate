@@ -46,7 +46,7 @@ export constant main = (): string[] => {
         '{"user": {"name": "Ana", "tags": ["a", null]}, "n": 1.0}',
     ) ??
         panic('valid');
-    constant user = event.get('user');
+    constant user = event['user'];
     constant kept = Json.decode(Event, '{"kind": "signup", "payload": {"b": [1, 2.50]}}') ??
         panic('valid');
     return [
@@ -61,16 +61,16 @@ export constant main = (): string[] => {
         describe(Json.decode(Order, '{"id": 7, "lines": [], "status": "shipped"}')),
         describe(Json.decode(Order, '{"id": 7, "status": "open"}')),
         describe(Json.decode(Order, '{"id": 7,\n "lines": [],\n}')),
-        shown(user?.get('name')),
-        user?.get('name')?.asString() ?? 'no name',
-        shown(user?.get('tags')?.at(1)),
-        shown(user?.get('tags')?.at(2)),
-        shown(event.get('n')),
+        shown(user?.['name']),
+        user?.['name']?.as(string) ?? 'no name',
+        shown(user?.['tags']?.[1]),
+        shown(user?.['tags']?.[2]),
+        shown(event['n']),
         Json.encode(defaults),
         // A std function written in Skate, not native.
         `status {InvalidJson({ line: 1, column: 1, reason: 'x' }).status()}`,
-        `{event.get('n')?.asDecimal() ?? 0}`,
-        `{event.asMap()?.length ?? 0} members`,
+        `{event['n']?.as(decimal) ?? 0}`,
+        `{event.keys?.length ?? 0} members`,
         Json.encode(event),
         Json.encode(kept),
         Json.encode(Json.decode(Order, orderText) ?? panic('valid')),

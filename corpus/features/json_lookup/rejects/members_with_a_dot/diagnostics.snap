@@ -1,0 +1,73 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a `Json` member read with a dot, or with the functions it had before brackets"
+---
+error[E0325]: `Json` has no member `user`: a JSON member is looked up with `[ ]`
+   ╭▸ src/index.sk8:10:29
+   │
+10 │     constant user = payload.user;
+   │                             ━━━━ not a member of `Json`
+   │
+   ╰ note: `payload` is a `Json`, any JSON value, so which members it has isn't known until the program runs. `[ ]` gives a member as `Json | null`.
+help: write `payload['user']`
+   ╭╴
+10 -     constant user = payload.user;
+10 +     constant user = payload['user'];
+   ╰╴
+
+error[E0325]: `Json` has no function `get`: a JSON member is looked up with `[ ]`
+   ╭▸ src/index.sk8:13:30
+   │
+13 │     constant found = payload.get('user');
+   │                              ━━━ not a member of `Json`
+   │
+   ╰ note: `[ ]` gives the member as `Json | null`: `null` when there's no such member.
+help: write `payload['user']` (`skate check --write` can apply this)
+   ╭╴
+13 -     constant found = payload.get('user');
+13 +     constant found = payload['user'];
+   ╰╴
+
+error[E0325]: `Json` has no function `asString`: a JSON value is read with `as`
+   ╭▸ src/index.sk8:14:38
+   │
+14 │     constant name = payload['name']?.asString() ?? 'none';
+   │                                      ━━━━━━━━ not a member of `Json`
+   │
+   ╰ note: `as(T)` gives the value as a `T`, or `null` when it isn't one: `as(string)`, `as(decimal)`, `as(Json[])` or a type of your own.
+help: write `payload['name']?.as(string)` (`skate check --write` can apply this)
+   ╭╴
+14 -     constant name = payload['name']?.asString() ?? 'none';
+14 +     constant name = payload['name']?.as(string) ?? 'none';
+   ╰╴
+
+error[E0325]: `Json` has no function `at`: a JSON item is looked up with `[ ]`
+   ╭▸ src/index.sk8:15:39
+   │
+15 │     constant first = payload['tags']?.at(0);
+   │                                       ━━ not a member of `Json`
+   │
+   ╰ note: `[ ]` with a position from 0 gives the item as `Json | null`: `null` when there's no such item.
+help: write `payload['tags']?.[0]` (`skate check --write` can apply this)
+   ╭╴
+15 -     constant first = payload['tags']?.at(0);
+15 +     constant first = payload['tags']?.[0];
+   ╰╴
+
+error[E0325]: `Json` has no function `asMap`: an object's member names are its `keys`
+   ╭▸ src/index.sk8:16:30
+   │
+16 │     constant count = payload.asMap()?.length ?? 0;
+   │                              ━━━━━ not a member of `Json`
+   │
+   ├ note: `keys` gives the names as `string[] | null`, `null` when the value isn't an object, and `[ ]` looks each one up.
+   ╰ help: use `payload.keys` for the member names, and look each one up with `payload[…]`
+
+error[E0325]: `Json` has no function `size`
+   ╭▸ src/index.sk8:17:30
+   │
+17 │     constant other = payload.size();
+   │                              ━━━━ not a member of `Json`
+   │
+   ├ note: What `Json` has: `[ ]` to look up a member or an item, `as(T)` to read a value as a type, `keys` for an object's member names, and `isNull`.
+   ╰ help: look a member up with `payload['size']`, or read the value as the type you expect, such as `payload.as(string)`

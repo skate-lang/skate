@@ -45,12 +45,9 @@ language as currently designed; this file lists what comes after it.
   depends on which files are imported. An implementation written outside
   the type's file has only its public API to work from, which is why
   `Timestamp` exports the microsecond pair.
-- **JSON that feels native**, designed 2026-11-07 (typed decoding with an
-  inline record type, `request.decodeJson(type { name: string, tags: string[] })`,
-  is built): untyped `Json` looked up with
-  brackets, `payload['user']?.['name']` and `payload['items']?.[0]`, giving
-  `Json | null`; one `payload['price']?.as(decimal)` in place of the five `as…`
-  functions; and `json.keys` for fields whose names aren't known.
+- **`Map<string, D>` as plain data**, so a JSON object whose member names
+  aren't known can be decoded as a `Map`: `type Prices = Map<string, decimal>;`,
+  then `Json.decode(Prices, text)`. Until then, `json.keys` walks them.
 - **Cookies**, designed with sessions, in `@skate.http`: `request.cookies`
   (a `Map`, parsed like `query`), `response.setCookie(name, value, …)` and
   `response.removeCookie(name)` (`remove`, as for `removeHeader`), with secure defaults (`HttpOnly`, `Secure`,

@@ -26,7 +26,7 @@ fn index.walked(text%0: string): string {
             let value%3: Json | null = call @skate.json.Json.get(event%2, "user")
             if(test(value%3 is null), coerce(null to Json | null), call @skate.json.Json.get(downcast(value%3 to Json), "name"))
         }
-        if(test(value%4 is null), coerce(null to string | null), call @skate.json.Json.asString(downcast(value%4 to Json)))
+        if(test(value%4 is null), coerce(null to string | null), call @skate.json.Json.as(downcast(value%4 to Json), type string))
     }, "anonymous")
     let second%7: Json | null = {
         let value%6: Json | null = call @skate.json.Json.get(event%2, "tags")
@@ -34,19 +34,19 @@ fn index.walked(text%0: string): string {
     }
     let absent%9: string = or_else({
         let value%8: Json | null = call @skate.json.Json.get(event%2, "missing")
-        if(test(value%8 is null), coerce(null to string | null), call @skate.json.Json.asString(downcast(value%8 to Json)))
+        if(test(value%8 is null), coerce(null to string | null), call @skate.json.Json.as(downcast(value%8 to Json), type string))
     }, "no")
     let tags%11: Json[] = or_else({
         let value%10: Json | null = call @skate.json.Json.get(event%2, "tags")
-        if(test(value%10 is null), coerce(null to Json[] | null), call @skate.json.Json.asArray(downcast(value%10 to Json)))
+        if(test(value%10 is null), coerce(null to Json[] | null), call @skate.json.Json.as(downcast(value%10 to Json), type Json[]))
     }, []: Json[])
     let live%13: boolean = or_else({
         let value%12: Json | null = call @skate.json.Json.get(event%2, "live")
-        if(test(value%12 is null), coerce(null to boolean | null), call @skate.json.Json.asBoolean(downcast(value%12 to Json)))
+        if(test(value%12 is null), coerce(null to boolean | null), call @skate.json.Json.as(downcast(value%12 to Json), type boolean))
     }, false)
     let wrong%15: Json[] | null = {
         let value%14: Json | null = call @skate.json.Json.get(event%2, "user")
-        if(test(value%14 is null), coerce(null to Json[] | null), call @skate.json.Json.asArray(downcast(value%14 to Json)))
+        if(test(value%14 is null), coerce(null to Json[] | null), call @skate.json.Json.as(downcast(value%14 to Json), type Json[]))
     }
     return add(add(add(add(add(add(add(add(add(add(name%5, "/"), if(equal(second%7, null), "absent", "there")), "/"), absent%9), "/"), to_text(call @skate.array.$Item[].length(tags%11))), "/"), to_text(live%13)), "/"), if(equal(wrong%15, null), "not an array", "an array"))
 }

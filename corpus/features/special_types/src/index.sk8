@@ -29,18 +29,19 @@ constant decoded = (text: string): string => match (Json.decode(Order, text)) {
 };
 
 // `Json` is also a value, for JSON whose shape isn't known: it is taken
-// apart with `get` and `at`, which give `null` when the member or item
-// isn't there, and read with `asString` and the rest.
+// apart with `[ ]`, which gives `null` when the member or item isn't
+// there, and read with `as`. The lookups themselves are in
+// `json_lookup`.
 constant walked = (text: string): string => {
     constant event = Json.decode(Json, text) ?? panic('the text is valid JSON');
-    constant name = event.get('user')?.get('name')?.asString() ?? 'anonymous';
-    constant second = event.get('tags')?.at(1);
-    constant absent = event.get('missing')?.asString() ?? 'no';
-    // `asArray` and `asBoolean` read the two shapes the others don't:
-    // each gives `null` when the value is of another kind.
-    constant tags = event.get('tags')?.asArray() ?? [];
-    constant live = event.get('live')?.asBoolean() ?? false;
-    constant wrong = event.get('user')?.asArray();
+    constant name = event['user']?.['name']?.as(string) ?? 'anonymous';
+    constant second = event['tags']?.[1];
+    constant absent = event['missing']?.as(string) ?? 'no';
+    // `as` reads any plain-data type, and gives `null` when the value
+    // is of another kind.
+    constant tags = event['tags']?.as(Json[]) ?? [];
+    constant live = event['live']?.as(boolean) ?? false;
+    constant wrong = event['user']?.as(Json[]);
     return `{name}/{(second == null) ? 'absent' : 'there'}/{absent}/{tags.length}/{live}/{(wrong == null) ? 'not an array' : 'an array'}`;
 };
 

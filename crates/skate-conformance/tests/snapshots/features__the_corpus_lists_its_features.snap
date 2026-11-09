@@ -51,6 +51,9 @@ inline_record_types: a record type written inline as an argument, marked by `typ
 inline_record_types/rejects/braces_without_type: braces passed where a type goes, without `type` in front -> error E0430
 is_bindings: `is` type tests, with and without a binding -> 'Ada is an admin at level 3; Bo is a guest; nobody signed in'
 is_bindings/rejects/binding_in_a_ternary: an `is` binding outside the condition of `if` or `while` -> error E0114
+json_lookup: a `Json` value looked up with `[ ]`, read with `as(T)`, and its member names from `keys` -> { absent: true, item: 'b', keys: 'user,price,note,count', mismatch: 'none', name: 'Ada', nested: 'Ada', note: true, price: 1.75, total: 7, wrongKind: true }
+json_lookup/rejects/key_of_another_type: a `Json` looked up with a key that's neither a member's name nor an item's position -> error E0431
+json_lookup/rejects/members_with_a_dot: a `Json` member read with a dot, or with the functions it had before brackets -> error E0325
 local_types: a `type` declared inside a function, nominal and scoped to its block -> { boxed: 'seven', narrowed: '3', rows: '1:a/2:b', typed: '5c' }
 loop_control: `break` and `continue`, in `for` and `while` -> { firstEven: 4, skipped: 3, tries: 3 }
 match_statements: a `match` statement whose arms return, as the last statement of a function -> { chosen: '10/20', nested: 'deep', trailing: '1' }

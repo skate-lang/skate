@@ -1,0 +1,51 @@
+// feature: a `Json` value looked up with `[ ]`, read with `as(T)`, and its member names from `keys`
+// describes: "Special types" "Collections and lookup"
+// expect: { absent: true, item: 'b', keys: 'user,price,note,count', mismatch: 'none', name: 'Ada', nested: 'Ada', note: true, price: 1.75, total: 7, wrongKind: true }
+
+import @skate.json [Json];
+
+// A document whose shape isn't known in advance.
+constant document = (): Json => Json.decode(
+    Json,
+    '{"user":{"name":"Ada","tags":["a","b"]},"price":1.75,"note":null,"count":7}',
+) ??
+    panic('the document is JSON');
+
+export constant main = (): {
+    name: string,
+    item: string,
+    price: decimal,
+    total: integer,
+    keys: string,
+    absent: boolean,
+    note: boolean,
+    wrongKind: boolean,
+    mismatch: string,
+    nested: string,
+} => {
+    constant payload = document();
+    // A string looks up a member, an integer an item; either gives
+    // `Json | null`, and `?.[` carries on past a miss.
+    constant tags = payload['user']?.['tags'];
+    // A variable works as a key too, as for a `Map`.
+    constant field = 'count';
+    return {
+        name: payload['user']?.['name']?.as(string) ?? 'none',
+        item: tags?.[1]?.as(string) ?? 'none',
+        price: payload['price']?.as(decimal) ?? 0,
+        total: payload[field]?.as(integer) ?? 0,
+        keys: payload.keys?.join(',') ?? 'not an object',
+        // A member that isn't there is `null`; one that is JSON's `null`
+        // is a `Json`, and says so with `isNull`.
+        absent: payload['missing'] == null,
+        note: payload['note']?.isNull ?? false,
+        // Looking a member up in an array, or an item in an object,
+        // misses rather than failing.
+        wrongKind: tags?.['name'] == null && payload[0] == null,
+        // `as` gives `null` for a value of another kind: the price is a
+        // number, not a string.
+        mismatch: payload['price']?.as(string) ?? 'none',
+        // Any plain-data type can be read, a record type included.
+        nested: payload['user']?.as(type { name: string, tags: string[] })?.name ?? 'none',
+    };
+};

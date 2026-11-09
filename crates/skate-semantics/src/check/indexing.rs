@@ -207,6 +207,9 @@ impl Checker<'_> {
         base_ty: TypeId,
         key: &SyntaxNode,
     ) -> Expr {
+        if self.is_json(base_ty) {
+            return self.json_lookup(node, base, base_ty, key);
+        }
         if let Some(field) = self.literal_field(base_ty, key) {
             let (field, ty) = match field {
                 Some(found) => found,
@@ -240,6 +243,60 @@ impl Checker<'_> {
         }
         let result = self.get(node, &access, base, key);
         self.lenient(node, result, access.value)
+    }
+
+    /// `json['key']` and `json[0]`: a call of `@skate.json`'s own `get` or
+    /// `at`, which give `Json | null`. Not an `@get` hook, which takes
+    /// one type of key.
+    fn json_lookup(
+        &mut self,
+        node: &SyntaxNode,
+        base: Expr,
+        base_ty: TypeId,
+        key: &SyntaxNode,
+    ) -> Expr {
+        let key_value = self.infer(key);
+        if self.sig.types.involves_error(key_value.ty) {
+            return self.error_expr(node);
+        }
+        let string = self.sig.types.string;
+        let integer = self.sig.types.integer;
+        let name = if self.sig.types.fits(key_value.ty, string) {
+            "get"
+        } else if self.sig.types.fits(key_value.ty, integer) {
+            "at"
+        } else {
+            let file = self.file();
+            let base_text = node
+                .children()
+                .find(|c| is_expr(c.kind()))
+                .map(|c| c.text().to_string())
+                .unwrap_or_default();
+            let found = self.sig.types.display(key_value.ty);
+            self.analysis.diagnostics.push(errors::json_key(
+                file,
+                trimmed_range(key),
+                base_text.trim(),
+                &found,
+            ));
+            return self.error_expr(node);
+        };
+        let Some(def) = self.find_any_self_function(base_ty, name) else {
+            return self.error_expr(node);
+        };
+        let callee = self.functions[&def];
+        let TypeKind::Function(function) = self.sig.types.kind(self.sig.functions[&def].ty).clone()
+        else {
+            return self.error_expr(node);
+        };
+        self.make(
+            node,
+            ExprKind::Call {
+                callee,
+                args: vec![base, key_value],
+            },
+            function.ret,
+        )
     }
 
     /// A `Result` from `@get` as a value or `null`.

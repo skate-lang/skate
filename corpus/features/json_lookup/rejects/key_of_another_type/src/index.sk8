@@ -1,0 +1,12 @@
+// feature: a `Json` looked up with a key that's neither a member's name nor an item's position
+// describes: "Collections and lookup"
+// expect: error E0431
+
+import @skate.json [Json];
+
+export constant main = (): string => {
+    constant payload = Json.decode(Json, '[1, 2]') ?? panic('JSON');
+    constant position = 1.5;
+    constant item = payload[position];
+    return 'read';
+};

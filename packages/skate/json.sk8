@@ -5,9 +5,9 @@ import @skate.errors [DecodeError];
 import @skate.http [HttpError, Status];
 
 // Any JSON value, for JSON whose shape isn't known in advance:
-// `Json.decode(Json, text)`, or a field such as `payload: Json`. Take
-// values out with `get`, `at` and the `as…` functions. It's plain data,
-// so it can be encoded again.
+// `Json.decode(Json, text)`, or a field such as `payload: Json`. Look
+// members up with `payload['user']` and items with `payload[0]`, and
+// read a value with `as`. It's plain data, so it can be encoded again.
 export type Json = native;
 
 // The text isn't JSON: `line` and `column` (from 1, in characters) say
@@ -33,22 +33,23 @@ export constant Json.decode = (
 // arrays as arrays, a `decimal` with its places (`1.50`).
 export constant Json.encode = (value: $Value extends Data): string => native;
 
-// The member named `key`, or `null` if there's none or this isn't an
-// object.
-export constant get = (self: Json, key: string): Json | null => native;
+// `json['key']` and `json[0]` are read with these: the member named
+// `key`, or `null` if there's none or this isn't an object; the item at
+// `index` (from 0), or `null` if there's none or this isn't an array.
+// The checker calls them, so they aren't exported.
+constant get = (self: Json, key: string): Json | null => native;
+constant at = (self: Json, index: integer): Json | null => native;
 
-// The item at `index` (from 0), or `null` if there's none or this isn't
-// an array.
-export constant at = (self: Json, index: integer): Json | null => native;
+// The value read as a `$Value`, or `null` if it isn't one:
+// `payload['price']?.as(decimal) ?? 0`. It reads as `Json.decode` does,
+// but says nothing of why a value didn't fit; to know that, decode the
+// whole document as the type you expect.
+export constant as = (self: Json, $Value: type extends Data): $Value | null => native;
 
-// The value, or `null` if it's another kind of JSON value.
-export constant asString = (self: Json): string | null => native;
-// `null` for a number too large or too precise for a `decimal`, too.
-export constant asDecimal = (self: Json): decimal | null => native;
-export constant asBoolean = (self: Json): boolean | null => native;
-export constant asArray = (self: Json): Json[] | null => native;
-export constant asMap = (self: Json): Map<string, Json> | null => native;
+// The names of an object's members, in the order they were written, or
+// `null` if this isn't an object.
+export property keys = (self: Json): string[] | null => native;
 
-// Whether the value is JSON's `null`: `get` and `at` give `null` for a
-// member or item that isn't there, and a `Json` for one that is `null`.
+// Whether the value is JSON's `null`: `json['key']` gives `null` for a
+// member that isn't there, and a `Json` for one that is `null`.
 export property isNull = (self: Json): boolean => native;

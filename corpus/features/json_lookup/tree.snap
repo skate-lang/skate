@@ -1,0 +1,642 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a `Json` value looked up with `[ ]`, read with `as(T)`, and its member names from `keys`"
+---
+SOURCE_FILE
+  COMMENT "// feature: a `Json` value looked up with `[ ]`, read with `as(T)`, and its member names from `keys`"
+  WHITESPACE "\n"
+  COMMENT "// describes: \"Special types\" \"Collections and lookup\""
+  WHITESPACE "\n"
+  COMMENT "// expect: { absent: true, item: 'b', keys: 'user,price,note,count', mismatch: 'none', name: 'Ada', nested: 'Ada', note: true, price: 1.75, total: 7, wrongKind: true }"
+  WHITESPACE "\n\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "json"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "Json"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// A document whose shape isn't known in advance."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "document"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "Json"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BIN_EXPR
+        CALL_EXPR
+          FIELD_EXPR
+            NAME_REF
+              IDENT "Json"
+            DOT "."
+            NAME_REF
+              IDENT "decode"
+          ARG_LIST
+            L_PAREN "("
+            WHITESPACE "\n    "
+            NAME_REF
+              IDENT "Json"
+            COMMA ","
+            WHITESPACE "\n    "
+            LITERAL
+              STRING "'{\"user\":{\"name\":\"Ada\",\"tags\":[\"a\",\"b\"]},\"price\":1.75,\"note\":null,\"count\":7}'"
+            COMMA ","
+            WHITESPACE "\n"
+            R_PAREN ")"
+        WHITESPACE " "
+        QUESTION2 "??"
+        WHITESPACE "\n    "
+        CALL_EXPR
+          NAME_REF
+            IDENT "panic"
+          ARG_LIST
+            L_PAREN "("
+            LITERAL
+              STRING "'the document is JSON'"
+            R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "main"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        RECORD_TYPE
+          L_CURLY "{"
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "name"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "item"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "price"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "decimal"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "total"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "integer"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "keys"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "absent"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "boolean"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "note"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "boolean"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "wrongKind"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "boolean"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "mismatch"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "nested"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n"
+          R_CURLY "}"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "payload"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "document"
+            ARG_LIST
+              L_PAREN "("
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          COMMENT "// A string looks up a member, an integer an item; either gives"
+          WHITESPACE "\n    "
+          COMMENT "// `Json | null`, and `?.[` carries on past a miss."
+          WHITESPACE "\n    "
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "tags"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          INDEX_EXPR
+            INDEX_EXPR
+              NAME_REF
+                IDENT "payload"
+              L_BRACK "["
+              LITERAL
+                STRING "'user'"
+              R_BRACK "]"
+            QUESTION_DOT "?."
+            L_BRACK "["
+            LITERAL
+              STRING "'tags'"
+            R_BRACK "]"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          COMMENT "// A variable works as a key too, as for a `Map`."
+          WHITESPACE "\n    "
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "field"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          LITERAL
+            STRING "'count'"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            OBJECT_EXPR
+              L_CURLY "{"
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "name"
+                COLON ":"
+                WHITESPACE " "
+                BIN_EXPR
+                  CALL_EXPR
+                    FIELD_EXPR
+                      INDEX_EXPR
+                        INDEX_EXPR
+                          NAME_REF
+                            IDENT "payload"
+                          L_BRACK "["
+                          LITERAL
+                            STRING "'user'"
+                          R_BRACK "]"
+                        QUESTION_DOT "?."
+                        L_BRACK "["
+                        LITERAL
+                          STRING "'name'"
+                        R_BRACK "]"
+                      QUESTION_DOT "?."
+                      NAME_REF
+                        AS_KW "as"
+                    ARG_LIST
+                      L_PAREN "("
+                      NAME_REF
+                        IDENT "string"
+                      R_PAREN ")"
+                  WHITESPACE " "
+                  QUESTION2 "??"
+                  WHITESPACE " "
+                  LITERAL
+                    STRING "'none'"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "item"
+                COLON ":"
+                WHITESPACE " "
+                BIN_EXPR
+                  CALL_EXPR
+                    FIELD_EXPR
+                      INDEX_EXPR
+                        NAME_REF
+                          IDENT "tags"
+                        QUESTION_DOT "?."
+                        L_BRACK "["
+                        LITERAL
+                          INT_NUMBER "1"
+                        R_BRACK "]"
+                      QUESTION_DOT "?."
+                      NAME_REF
+                        AS_KW "as"
+                    ARG_LIST
+                      L_PAREN "("
+                      NAME_REF
+                        IDENT "string"
+                      R_PAREN ")"
+                  WHITESPACE " "
+                  QUESTION2 "??"
+                  WHITESPACE " "
+                  LITERAL
+                    STRING "'none'"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "price"
+                COLON ":"
+                WHITESPACE " "
+                BIN_EXPR
+                  CALL_EXPR
+                    FIELD_EXPR
+                      INDEX_EXPR
+                        NAME_REF
+                          IDENT "payload"
+                        L_BRACK "["
+                        LITERAL
+                          STRING "'price'"
+                        R_BRACK "]"
+                      QUESTION_DOT "?."
+                      NAME_REF
+                        AS_KW "as"
+                    ARG_LIST
+                      L_PAREN "("
+                      NAME_REF
+                        IDENT "decimal"
+                      R_PAREN ")"
+                  WHITESPACE " "
+                  QUESTION2 "??"
+                  WHITESPACE " "
+                  LITERAL
+                    INT_NUMBER "0"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "total"
+                COLON ":"
+                WHITESPACE " "
+                BIN_EXPR
+                  CALL_EXPR
+                    FIELD_EXPR
+                      INDEX_EXPR
+                        NAME_REF
+                          IDENT "payload"
+                        L_BRACK "["
+                        NAME_REF
+                          IDENT "field"
+                        R_BRACK "]"
+                      QUESTION_DOT "?."
+                      NAME_REF
+                        AS_KW "as"
+                    ARG_LIST
+                      L_PAREN "("
+                      NAME_REF
+                        IDENT "integer"
+                      R_PAREN ")"
+                  WHITESPACE " "
+                  QUESTION2 "??"
+                  WHITESPACE " "
+                  LITERAL
+                    INT_NUMBER "0"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "keys"
+                COLON ":"
+                WHITESPACE " "
+                BIN_EXPR
+                  CALL_EXPR
+                    FIELD_EXPR
+                      FIELD_EXPR
+                        NAME_REF
+                          IDENT "payload"
+                        DOT "."
+                        NAME_REF
+                          IDENT "keys"
+                      QUESTION_DOT "?."
+                      NAME_REF
+                        IDENT "join"
+                    ARG_LIST
+                      L_PAREN "("
+                      LITERAL
+                        STRING "','"
+                      R_PAREN ")"
+                  WHITESPACE " "
+                  QUESTION2 "??"
+                  WHITESPACE " "
+                  LITERAL
+                    STRING "'not an object'"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                COMMENT "// A member that isn't there is `null`; one that is JSON's `null`"
+                WHITESPACE "\n        "
+                COMMENT "// is a `Json`, and says so with `isNull`."
+                WHITESPACE "\n        "
+                NAME_REF
+                  IDENT "absent"
+                COLON ":"
+                WHITESPACE " "
+                BIN_EXPR
+                  INDEX_EXPR
+                    NAME_REF
+                      IDENT "payload"
+                    L_BRACK "["
+                    LITERAL
+                      STRING "'missing'"
+                    R_BRACK "]"
+                  WHITESPACE " "
+                  EQ2 "=="
+                  WHITESPACE " "
+                  LITERAL
+                    NULL_KW "null"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "note"
+                COLON ":"
+                WHITESPACE " "
+                BIN_EXPR
+                  FIELD_EXPR
+                    INDEX_EXPR
+                      NAME_REF
+                        IDENT "payload"
+                      L_BRACK "["
+                      LITERAL
+                        STRING "'note'"
+                      R_BRACK "]"
+                    QUESTION_DOT "?."
+                    NAME_REF
+                      IDENT "isNull"
+                  WHITESPACE " "
+                  QUESTION2 "??"
+                  WHITESPACE " "
+                  LITERAL
+                    FALSE_KW "false"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                COMMENT "// Looking a member up in an array, or an item in an object,"
+                WHITESPACE "\n        "
+                COMMENT "// misses rather than failing."
+                WHITESPACE "\n        "
+                NAME_REF
+                  IDENT "wrongKind"
+                COLON ":"
+                WHITESPACE " "
+                BIN_EXPR
+                  BIN_EXPR
+                    INDEX_EXPR
+                      NAME_REF
+                        IDENT "tags"
+                      QUESTION_DOT "?."
+                      L_BRACK "["
+                      LITERAL
+                        STRING "'name'"
+                      R_BRACK "]"
+                    WHITESPACE " "
+                    EQ2 "=="
+                    WHITESPACE " "
+                    LITERAL
+                      NULL_KW "null"
+                  WHITESPACE " "
+                  AMP2 "&&"
+                  WHITESPACE " "
+                  BIN_EXPR
+                    INDEX_EXPR
+                      NAME_REF
+                        IDENT "payload"
+                      L_BRACK "["
+                      LITERAL
+                        INT_NUMBER "0"
+                      R_BRACK "]"
+                    WHITESPACE " "
+                    EQ2 "=="
+                    WHITESPACE " "
+                    LITERAL
+                      NULL_KW "null"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                COMMENT "// `as` gives `null` for a value of another kind: the price is a"
+                WHITESPACE "\n        "
+                COMMENT "// number, not a string."
+                WHITESPACE "\n        "
+                NAME_REF
+                  IDENT "mismatch"
+                COLON ":"
+                WHITESPACE " "
+                BIN_EXPR
+                  CALL_EXPR
+                    FIELD_EXPR
+                      INDEX_EXPR
+                        NAME_REF
+                          IDENT "payload"
+                        L_BRACK "["
+                        LITERAL
+                          STRING "'price'"
+                        R_BRACK "]"
+                      QUESTION_DOT "?."
+                      NAME_REF
+                        AS_KW "as"
+                    ARG_LIST
+                      L_PAREN "("
+                      NAME_REF
+                        IDENT "string"
+                      R_PAREN ")"
+                  WHITESPACE " "
+                  QUESTION2 "??"
+                  WHITESPACE " "
+                  LITERAL
+                    STRING "'none'"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                COMMENT "// Any plain-data type can be read, a record type included."
+                WHITESPACE "\n        "
+                NAME_REF
+                  IDENT "nested"
+                COLON ":"
+                WHITESPACE " "
+                BIN_EXPR
+                  FIELD_EXPR
+                    CALL_EXPR
+                      FIELD_EXPR
+                        INDEX_EXPR
+                          NAME_REF
+                            IDENT "payload"
+                          L_BRACK "["
+                          LITERAL
+                            STRING "'user'"
+                          R_BRACK "]"
+                        QUESTION_DOT "?."
+                        NAME_REF
+                          AS_KW "as"
+                      ARG_LIST
+                        L_PAREN "("
+                        TYPE_ARG_EXPR
+                          TYPE_KW "type"
+                          WHITESPACE " "
+                          RECORD_TYPE
+                            L_CURLY "{"
+                            WHITESPACE " "
+                            RECORD_TYPE_FIELD
+                              NAME
+                                IDENT "name"
+                              TYPE_ANNOTATION
+                                COLON ":"
+                                WHITESPACE " "
+                                PATH_TYPE
+                                  NAME_REF
+                                    IDENT "string"
+                            COMMA ","
+                            WHITESPACE " "
+                            RECORD_TYPE_FIELD
+                              NAME
+                                IDENT "tags"
+                              TYPE_ANNOTATION
+                                COLON ":"
+                                WHITESPACE " "
+                                ARRAY_TYPE
+                                  PATH_TYPE
+                                    NAME_REF
+                                      IDENT "string"
+                                  L_BRACK "["
+                                  R_BRACK "]"
+                            WHITESPACE " "
+                            R_CURLY "}"
+                        R_PAREN ")"
+                    QUESTION_DOT "?."
+                    NAME_REF
+                      IDENT "name"
+                  WHITESPACE " "
+                  QUESTION2 "??"
+                  WHITESPACE " "
+                  LITERAL
+                    STRING "'none'"
+              COMMA ","
+              WHITESPACE "\n    "
+              R_CURLY "}"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n"

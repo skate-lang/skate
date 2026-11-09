@@ -109,7 +109,22 @@ impl Checker<'_> {
     }
 
     /// The `self` function `name` callable on a value of type `receiver`.
+    ///
+    /// The standard library's unexported `self` functions are its own
+    /// workings, such as the lookups `json['key']` is lowered to, so a
+    /// program never finds them: `payload.get('key')` is a member
+    /// `Json` doesn't have, not one it hides.
     pub(super) fn find_self_function(&mut self, receiver: TypeId, name: &str) -> Option<DefId> {
+        let found = self.find_any_self_function(receiver, name)?;
+        let def = self.analysis.def(found);
+        let private_std =
+            !def.exported && def.file != self.file() && self.program.info(def.file).is_std;
+        (!private_std).then_some(found)
+    }
+
+    /// [`Self::find_self_function`], including the standard library's
+    /// own: for the checker to call what it lowers to.
+    pub(super) fn find_any_self_function(&mut self, receiver: TypeId, name: &str) -> Option<DefId> {
         // `$E extends Entity` has everything an `Entity` has.
         let declared = match *self.sig.types.kind(receiver) {
             TypeKind::Param(param) => self.sig.types.bounds.get(&param).copied(),
@@ -209,6 +224,27 @@ impl Checker<'_> {
             ));
             return;
         }
+        if !fields_only {
+            // `value?.name` reads the member of what isn't `null`.
+            let null = self.sig.types.null;
+            let null_safe = name_node.parent().is_some_and(|field| {
+                field
+                    .children_with_tokens()
+                    .any(|e| e.kind() == QUESTION_DOT)
+            });
+            let members = self.sig.types.members(receiver);
+            let present = if null_safe {
+                self.sig
+                    .types
+                    .union(members.into_iter().filter(|&m| m != null))
+            } else {
+                receiver
+            };
+            if self.is_json(present) {
+                self.json_member_error(name_node, name, null_safe);
+                return;
+            }
+        }
         let fields = self.sig.types.fields(receiver);
         let built_in = fields.is_none();
         let mut known: Vec<String> = fields
@@ -240,6 +276,49 @@ impl Checker<'_> {
         ));
     }
 
+    /// E0325 on a `Json`, whose members are looked up with brackets:
+    /// `payload.user`, or a function it had before brackets,
+    /// `payload.get('user')` and `payload.asString()`.
+    fn json_member_error(&mut self, name_node: &SyntaxNode, name: &str, null_safe: bool) {
+        let file = self.file();
+        let Some(field) = name_node.parent().filter(|p| p.kind() == FIELD_EXPR) else {
+            return;
+        };
+        let base = field
+            .children()
+            .find(|c| is_expr(c.kind()))
+            .map(|c| c.text().to_string())
+            .unwrap_or_default();
+        let base = base.trim();
+        let call = field.parent().filter(|p| p.kind() == CALL_EXPR);
+        let args: Vec<String> = call
+            .iter()
+            .flat_map(|call| call.children().filter(|c| c.kind() == ARG_LIST))
+            .flat_map(|list| list.children().filter(|c| is_expr(c.kind())))
+            .map(|arg| arg.text().to_string().trim().to_string())
+            .collect();
+        let (dot, bracket) = if null_safe { ("?.", "?.[") } else { (".", "[") };
+        let fix = match (name, call.is_some(), args.as_slice()) {
+            ("get" | "at", true, [key]) => Some((call.clone(), format!("{base}{bracket}{key}]"))),
+            ("asString", true, []) => Some((call.clone(), format!("{base}{dot}as(string)"))),
+            ("asDecimal", true, []) => Some((call.clone(), format!("{base}{dot}as(decimal)"))),
+            ("asBoolean", true, []) => Some((call.clone(), format!("{base}{dot}as(boolean)"))),
+            ("asArray", true, []) => Some((call.clone(), format!("{base}{dot}as(Json[])"))),
+            ("asMap", ..) => None,
+            (_, false, _) => Some((Some(field.clone()), format!("{base}{bracket}'{name}']"))),
+            _ => None,
+        };
+        let fix = fix.and_then(|(node, text)| node.map(|n| (trimmed_range(&n), text)));
+        self.analysis.diagnostics.push(errors::json_member(
+            file,
+            name_range(name_node),
+            base,
+            name,
+            call.is_some(),
+            fix,
+        ));
+    }
+
     /// Whether a value is a template of any language: text, a query or a
     /// page, with or without open placeholders.
     fn is_template(&self, ty: TypeId) -> bool {
@@ -248,6 +327,17 @@ impl Checker<'_> {
                 self.sig.types.kind(ty),
                 TypeKind::Text(_) | TypeKind::Html(_) | TypeKind::Sql(_)
             )
+    }
+
+    /// Whether a value is the standard library's `Json`.
+    pub(super) fn is_json(&self, ty: TypeId) -> bool {
+        match self.sig.types.kind(ty) {
+            TypeKind::Named(decl, _) => {
+                let decl = self.sig.types.decl(*decl);
+                decl.name == "Json" && self.program.info(decl.file).is_std
+            }
+            _ => false,
+        }
     }
 
     /// Which built-in collection a value is, for member habits.

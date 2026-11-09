@@ -8,7 +8,7 @@
 use indexmap::IndexMap;
 use rust_decimal::Decimal;
 use skate_bytecode::{TypeDesc, Width};
-use skate_vm::{Args, Json, Key, Trap, Value, Vm};
+use skate_vm::{Args, Json, Trap, Value, Vm};
 
 use crate::{Natives, panic, wrong};
 
@@ -17,11 +17,8 @@ pub(crate) const NATIVES: Natives = &[
     ("@skate.json.Json.encode", json_encode),
     ("@skate.json.Json.get", get),
     ("@skate.json.Json.at", at),
-    ("@skate.json.Json.asString", as_string),
-    ("@skate.json.Json.asDecimal", as_decimal),
-    ("@skate.json.Json.asBoolean", as_boolean),
-    ("@skate.json.Json.asArray", as_array),
-    ("@skate.json.Json.asMap", as_map),
+    ("@skate.json.Json.as", as_type),
+    ("@skate.json.Json.keys", keys),
     ("@skate.json.Json.isNull", is_null),
     ("@skate.json.InvalidJson.message", invalid_json_message),
 ];
@@ -906,40 +903,21 @@ fn at(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     })
 }
 
-fn as_string(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
-    Ok(match node(vm.arg(args, 0)) {
-        Json::String(text) => Value::str(text.as_str()),
-        _ => Value::Null,
-    })
+/// `json.as(T)`: the value read as a `T`, as a typed decode reads it,
+/// or `null` when it isn't one.
+fn as_type(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let Value::Type(ty) = vm.arg(args, 1).clone() else {
+        return Err(wrong("`as` without a type"));
+    };
+    Ok(decode(vm, &ty, vm.arg(args, 0), "$", Source::Json).unwrap_or(Value::Null))
 }
 
-fn as_decimal(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+fn keys(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     Ok(match node(vm.arg(args, 0)) {
-        Json::Number(text) => exact_decimal(text).map_or(Value::Null, Value::decimal),
-        _ => Value::Null,
-    })
-}
-
-fn as_boolean(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
-    Ok(match node(vm.arg(args, 0)) {
-        Json::Bool(b) => Value::Bool(*b),
-        _ => Value::Null,
-    })
-}
-
-fn as_array(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
-    Ok(match node(vm.arg(args, 0)) {
-        Json::Array(items) => Value::array(items.clone()),
-        _ => Value::Null,
-    })
-}
-
-fn as_map(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
-    Ok(match node(vm.arg(args, 0)) {
-        Json::Object(members) => Value::map(
+        Json::Object(members) => Value::array(
             members
-                .iter()
-                .map(|(name, v)| (Key(Value::str(name.as_str())), v.clone()))
+                .keys()
+                .map(|name| Value::str(name.as_str()))
                 .collect(),
         ),
         _ => Value::Null,
