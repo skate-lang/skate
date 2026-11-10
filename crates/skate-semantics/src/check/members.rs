@@ -1229,26 +1229,49 @@ impl Checker<'_> {
         if name == "catch" && matches!(self.sig.types.kind(receiver_ty), TypeKind::Result(..)) {
             return self.catch_call(node, receiver, args);
         }
-        // A body helper given a status too: the status is `setStatus`'s
-        // job, for every body alike.
-        if matches!(name.as_str(), "html" | "json" | "text")
-            && args.len() == 2
+        // The body helpers by the names other frameworks use (`json`,
+        // which `fetch` uses for reading one), or given a status too,
+        // which is `setStatus`'s job for every body alike.
+        let helper = match name.as_str() {
+            "html" | "json" | "text" => Some((
+                true,
+                format!("set{}{}", name[..1].to_uppercase(), &name[1..]),
+            )),
+            "setHtml" | "setJson" | "setText" if args.len() == 2 => Some((false, name.clone())),
+            _ => None,
+        };
+        if let Some((renamed, helper)) = helper
             && let TypeKind::Named(decl, _) = *self.sig.types.kind(receiver_ty)
             && self.sig.types.decl(decl).name == "Response"
             && self.program.info(self.sig.types.decl(decl).file).module == "@skate.http"
         {
             self.check_args_loosely(args);
-            let status = args[1].text().to_string().trim().to_string();
-            let value = args[0].text().to_string().trim().to_string();
+            let value = args
+                .first()
+                .map(|a| a.text().to_string().trim().to_string())
+                .unwrap_or_default();
+            let status = args.get(1).map(|a| a.text().to_string().trim().to_string());
             let receiver_text = base.text().to_string().trim().to_string();
-            self.analysis.diagnostics.push(errors::status_on_body(
-                file,
-                trimmed_range(&args[1]),
-                &name,
-                &receiver_text,
-                &value,
-                &status,
-            ));
+            self.analysis.diagnostics.push(if renamed {
+                errors::body_helper_renamed(
+                    file,
+                    trimmed_range(&name_node),
+                    &name,
+                    &helper,
+                    &receiver_text,
+                    &value,
+                    status.as_deref(),
+                )
+            } else {
+                errors::status_on_body(
+                    file,
+                    trimmed_range(&args[1]),
+                    &helper,
+                    &receiver_text,
+                    &value,
+                    status.as_deref().unwrap_or_default(),
+                )
+            });
             return self.error_expr(node);
         }
         // `render` is what other template libraries call it: here one

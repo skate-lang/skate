@@ -3132,7 +3132,38 @@ pub(crate) fn identifier_not_text(file: FileId, at: Range<usize>, ty: &str) -> D
     .help("put a `string` in the hole, such as `\"{column.name}\"`")
 }
 
-/// E0401 for `response.json(value, status)`: the status is set with
+/// E0325 for `response.json(value)`: the body helpers start with `set`,
+/// as `setStatus` does, and the name is the one other frameworks use (and
+/// `fetch` uses for reading a body). With a status too, the fix sets it
+/// first.
+pub(crate) fn body_helper_renamed(
+    file: FileId,
+    at: Range<usize>,
+    old: &str,
+    helper: &str,
+    response: &str,
+    value: &str,
+    status: Option<&str>,
+) -> Diagnostic {
+    let diagnostic = Diagnostic::error(
+        "E0325",
+        format!("`Response` has no `{old}`: it's `{helper}`"),
+    )
+    .primary(span(file, at.clone()), format!("use `{helper}`"))
+    .note("The helpers that give a response its body start with `set`, as `setStatus` and `setHeader` do: each gives back a copy with that part replaced.");
+    match status {
+        None => diagnostic.suggest(
+            format!("write `{response}.{helper}({value})`"),
+            [Edit::replace(span(file, at), helper)],
+            Applicability::Mechanical,
+        ),
+        Some(status) => diagnostic.help(format!(
+            "set the status first: `{response}.setStatus({status}).{helper}({value})`"
+        )),
+    }
+}
+
+/// E0401 for `response.setJson(value, status)`: the status is set with
 /// `setStatus`, the same for every body.
 pub(crate) fn status_on_body(
     file: FileId,
@@ -3147,7 +3178,7 @@ pub(crate) fn status_on_body(
         format!("`{function}` takes the body only, not a status"),
     )
     .primary(span(file, at), "a status here")
-    .note("A response's status is set with `setStatus`, the same way whatever its body is; `html`, `json` and `text` keep the status the response already has.")
+    .note("A response's status is set with `setStatus`, the same way whatever its body is; `setHtml`, `setJson` and `setText` keep the status the response already has.")
     .help(format!(
         "set the status first: `{response}.setStatus({status}).{function}({value})`"
     ))

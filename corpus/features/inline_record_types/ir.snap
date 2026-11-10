@@ -10,7 +10,7 @@ fn index.person(text%0: string): Result<{ name: string, tags: string[] }, Decode
     return ok({
         let result%1: Result<{ name: string, tags: string[] }, DecodeError | InvalidJson> = call @skate.json.Json.decode(type { name: string, tags: string[] }, text%0)
         if is_failure(result%1) {
-            return propagate(result%1) @s9
+            return propagate(result%1) @s29
         }
         unwrap_ok(result%1)
     })
@@ -21,7 +21,7 @@ fn index.ids(text%0: string): Result<integer, DecodeError | InvalidJson> {
     let items%3: { id: integer }[] = {
         let result%2: Result<{ id: integer }[], DecodeError | InvalidJson> = call @skate.json.Json.decode(type { id: integer }[], text%0)
         if is_failure(result%2) {
-            return propagate(result%2) @s16
+            return propagate(result%2) @s36
         }
         unwrap_ok(result%2)
     }
@@ -41,7 +41,7 @@ fn index.absent(text%0: string): Result<string, DecodeError | InvalidJson> {
     let row%2: { id: integer } | null = {
         let result%1: Result<{ id: integer } | null, DecodeError | InvalidJson> = call @skate.json.Json.decode(type { id: integer } | null, text%0)
         if is_failure(result%1) {
-            return propagate(result%1) @s28
+            return propagate(result%1) @s48
         }
         unwrap_ok(result%1)
     }
@@ -61,7 +61,7 @@ fn index.label(text%0: string): Result<string, DecodeError | InvalidJson> {
     return ok({
         let result%1: Result<{ id: string }, DecodeError | InvalidJson> = call @skate.json.Json.decode(type { id: string }, text%0)
         if is_failure(result%1) {
-            return propagate(result%1) @s43
+            return propagate(result%1) @s63
         }
         unwrap_ok(result%1)
     }.id#0)
@@ -71,7 +71,7 @@ fn index.nested(text%0: string): Result<string, DecodeError | InvalidJson> {
     let post%2: { user: { name: string } } = {
         let result%1: Result<{ user: { name: string } }, DecodeError | InvalidJson> = call @skate.json.Json.decode(type { user: { name: string } }, text%0)
         if is_failure(result%1) {
-            return propagate(result%1) @s50
+            return propagate(result%1) @s70
         }
         unwrap_ok(result%1)
     }

@@ -263,7 +263,7 @@ constant unused = (text: string): string => text.trim();
 
 export constant main = (request: Request, response: Response): Response => {
     constant starts = (text: string): boolean => text.startsWith('/');
-    return response.text((starts(request.url.path)) ? 'yes' : 'no');
+    return response.setText((starts(request.url.path)) ? 'yes' : 'no');
 };
 ",
     )
@@ -278,7 +278,7 @@ export constant main = (request: Request, response: Response): Response => {
             "index.main",
             "@skate.string.string.trim",
             "@skate.string.string.startsWith",
-            "@skate.http.Response.text",
+            "@skate.http.Response.setText",
         ] {
             assert!(has(reached), "{emit} lacks {reached}:\n{text}");
         }
@@ -324,7 +324,7 @@ fn tests_are_checked_but_not_built() {
 
 export constant double = (n: integer): integer => n * 2;
 
-export constant main = (request: Request, response: Response): Response => response.text('hi');
+export constant main = (request: Request, response: Response): Response => response.setText('hi');
 ",
     )
     .unwrap();

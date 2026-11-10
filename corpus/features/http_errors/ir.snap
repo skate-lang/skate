@@ -7,19 +7,19 @@ fn index.NoEntry.message(self%0: NoEntry): string {
 }
 
 fn index.NoEntry.status(self%0: NoEntry): integer {
-    return g2
+    return g3
 }
 
 fn index.find(id%0: integer): Result<string, Error> {
     if equal(id%0, 7: integer) {
         {
-            return failure(coerce(NoEntry { id%0 } to Error)) @s16
+            return failure(coerce(NoEntry { id%0 } to Error)) @s36
             null
         }
     }
     if equal(id%0, 0: integer) {
         {
-            return failure(coerce(SimpleError { "the disk is full" } to Error)) @s24
+            return failure(coerce(SimpleError { "the disk is full" } to Error)) @s44
             null
         }
     }
@@ -30,7 +30,7 @@ fn index.parse(text%0: string): Result<string, Error> {
     return ok(call @skate.json.Json.encode({
         let result%1: Result<Json, DecodeError | InvalidJson> = call @skate.json.Json.decode(type Json, text%0)
         if is_failure(result%1) {
-            return propagate(result%1) @s34
+            return propagate(result%1) @s54
         }
         unwrap_ok(result%1)
     }, type Json))
@@ -52,7 +52,7 @@ fn index.answer#1(error%0: Error): string {
         let matched%1: Error = error%0
         if(test(matched%1 is HttpError), {
             let e%2: HttpError = downcast(matched%1 to HttpError)
-            add(add(to_text(call_required r0(e%2)), " "), call_required r1(e%2))
+            add(add(to_text(call_required r1(e%2)), " "), call_required r0(e%2))
         }, if(true, "500", unreachable))
     }
 }

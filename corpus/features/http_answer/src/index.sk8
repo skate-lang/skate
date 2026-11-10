@@ -1,0 +1,35 @@
+// feature: `response.answer(failed)` gives an `HttpError` its status and message, and anything else a bare 500 with its message logged, never sent
+// describes: "Web runtime model" "Errors"
+// expect: { client: '404 text/plain; charset=utf-8 no entry 7', kept: '201 application/json {"id":3}', logged: ['error: the disk is full'], server: '500  ' }
+
+import @skate.http [HttpError, Response, Status];
+import @skate.errors [SimpleError];
+import @skate.test [logged, response];
+
+type NoEntry extends HttpError = { id: integer };
+constant message = (self: NoEntry): string => `no entry {self.id}`;
+constant status = (self: NoEntry): integer => Status.notFound;
+
+constant find = (id: integer): Result<Response, Error> => {
+    fail NoEntry({ id }) if (id == 7);
+    fail SimpleError({ reason: 'the disk is full' }) if (id == 0);
+    return ok(response().setStatus(Status.created).setJson({ id }));
+};
+
+// What a client receives: the status, the content type and the body.
+constant sent = (answered: Response): string =>
+    `{answered.status} {answered.headers.get('content-type') ?? ''} {string(answered.body) ?? panic('the body is text')}`;
+
+constant handle = (id: integer): string =>
+    sent(find(id).catch((error) => ok(response().answer(error))));
+
+export constant main = (): { client: string, server: string, logged: string[], kept: string } => {
+    constant client = handle(7);
+    constant server = handle(0);
+    return {
+        client,
+        server,
+        logged: logged().map((entry) => `{entry.level}: {entry.message}`),
+        kept: handle(3),
+    };
+};

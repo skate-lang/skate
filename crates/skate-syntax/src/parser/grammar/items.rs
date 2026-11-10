@@ -278,7 +278,7 @@ fn foreign_statement(p: &mut Parser<'_>) -> bool {
         ),
         "echo" | "print" if expressions::at_expr_start_after(p) => (
             "Skate has no `echo`",
-            "return a `Response` from the handler (`Response.html(…)`, `Response.json(…)`) instead of printing",
+            "return a `Response` from the handler (`response.setHtml(…)`, `response.setJson(…)`) instead of printing",
         ),
         "public" | "private" | "protected" | "final" => {
             let replacement = if word == "public" { "export " } else { "" };

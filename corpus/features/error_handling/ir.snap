@@ -13,7 +13,7 @@ fn index.Unavailable.message(self%0: Unavailable): string {
 fn index.find(id%0: integer): Result<string, NotFound> {
     if greater(id%0, 1: integer) {
         {
-            return failure(NotFound { id%0 }) @s18
+            return failure(NotFound { id%0 }) @s38
             null
         }
     }
@@ -24,7 +24,7 @@ fn index.load(id%0: integer): Result<string, NotFound> {
     let name%2: string = {
         let result%1: Result<string, NotFound> = call index.find(id%0)
         if is_failure(result%1) {
-            return propagate(result%1) @s25
+            return propagate(result%1) @s45
         }
         unwrap_ok(result%1)
     }
@@ -35,7 +35,7 @@ fn index.fetch(id%0: integer): Result<string, NotFound | Unavailable> {
     let name%2: string = {
         let result%1: Result<string, NotFound> = call index.load(id%0)
         if(is_failure(result%1), {
-            return continue_trace(failure(coerce(Unavailable { "user" } to NotFound | Unavailable)) @s35, from: result%1)
+            return continue_trace(failure(coerce(Unavailable { "user" } to NotFound | Unavailable)) @s55, from: result%1)
             null
         }, unwrap_ok(result%1))
     }
@@ -54,7 +54,7 @@ fn index.describe(result%0: Result<string, NotFound>): string {
         let matched%1: Result<string, NotFound> = result%0
         if(test(matched%1 is Error), {
             let error%2: Error = downcast(matched%1 to Error)
-            call_required r0(error%2)
+            call_required r2(error%2)
         }, if(true, "found", unreachable))
     }
 }
@@ -67,7 +67,7 @@ fn index.halves(texts%0: string[]): Result<string, InvalidNumber> {
     let numbers%2: integer[] = {
         let result%1: Result<integer[], InvalidNumber> = call @skate.array.$Item[].tryMap(texts%0, coerce(closure index.halves#1 [] to (item: string) => Result<integer, InvalidNumber>))
         if is_failure(result%1) {
-            return propagate(result%1) @s64
+            return propagate(result%1) @s84
         }
         unwrap_ok(result%1)
     }

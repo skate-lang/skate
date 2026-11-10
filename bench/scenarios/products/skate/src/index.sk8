@@ -24,7 +24,7 @@ export constant main = (request: Request, response: Response): Response => {
         sql`SELECT id, name, category, description, price, added_on AS addedOn FROM products ORDER BY id`,
     ) ??
         panic('the products can\'t be read');
-    return response.html(page(all));
+    return response.setHtml(page(all));
 };
 
 constant page = (all: Product[]): Html => html`<!DOCTYPE html>

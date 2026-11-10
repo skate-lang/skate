@@ -3,11 +3,11 @@ source: crates/skate-compile/tests/compile.rs
 expression: "skate_bytecode::disassemble_files(&code, &keep)"
 input_file: corpus/semantic/ok/app/skate.toml
 ---
-global g2 routes = index.routes
-global g4 items = index.items
-global g5 greeting = index.greeting
-global g6 title = index.title
-global g7 internal = lib.users.internal
+global g3 routes = index.routes
+global g5 items = index.items
+global g6 greeting = index.greeting
+global g7 title = index.title
+global g8 internal = lib.users.internal
 
 fn index.main (src/index.sk8) params=2 captures=0 frame=9
     ; r0=request r1=response r2=user
@@ -18,7 +18,7 @@ fn index.main (src/index.sk8) params=2 captures=0 frame=9
     4  IsNull r5, r2
     5  JumpIfFalse r5, -> 12
     6  Move r7, r1                          ; 10:56
-    7  LoadGlobal r8, g3 Status.notFound    ; 10:75
+    7  LoadGlobal r8, g4 Status.notFound    ; 10:75
     8  Call r7, @skate.http.Response.setStatus ; 10:56
     9  Move r6, r7
    10  Return r6                            ; 10:49
@@ -33,7 +33,7 @@ fn index.main (src/index.sk8) params=2 captures=0 frame=9
 
 fn index.home (src/index.sk8) params=1 captures=0 frame=3
     ; r0=request
-    0  LoadGlobal r2, g2 routes             ; 14:48
+    0  LoadGlobal r2, g3 routes             ; 14:48
     1  Call r2, @skate.array.$Item[].length
     2  Move r1, r2
     3  Return r1
@@ -66,7 +66,7 @@ fn index.page (src/index.sk8) params=1 captures=0 frame=17
    16  JumpIfFalse r15, -> 19
    17  GetField r16, r4, .visits, #2        ; 22:16
    18  Return r16
-   19  LoadGlobal r5, g4 items              ; 24:27
+   19  LoadGlobal r5, g5 items              ; 24:27
    20  LoadInt r6, 0                        ; 24:5
    21  ArrayLen r15, r5
    22  CmpS64 r14, r6, r15, >=
@@ -157,7 +157,7 @@ fn index.greeting (src/index.sk8) params=0 captures=0 frame=1
 
 fn index.title (src/index.sk8) params=0 captures=0 frame=6
     0  LoadConst r2, "<h1>"                 ; 36:18
-    1  LoadGlobal r4, g5 greeting           ; 36:28
+    1  LoadGlobal r4, g6 greeting           ; 36:28
     2  Escape r3, r4, Text
     3  ConcatStr r1, r2, r3                 ; 36:18
     4  LoadConst r5, "</h1>"

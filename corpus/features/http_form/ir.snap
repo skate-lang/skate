@@ -2,9 +2,11 @@
 source: crates/skate-conformance/tests/features.rs
 description: "`message.decodeForm(Type)`, a urlencoded body read into a record type"
 ---
-global g2 urlencoded: string = index.urlencoded
+global g3 urlencoded: string = index.urlencoded
 
-dispatch r0 Error.message: SimpleError => @skate.errors.SimpleError.message, OutOfRange => @skate.errors.OutOfRange.message, MissingKey => @skate.errors.MissingKey.message, IndexOutOfRange => @skate.errors.IndexOutOfRange.message, InvalidUtf8 => @skate.errors.InvalidUtf8.message, InvalidHex => @skate.errors.InvalidHex.message, InvalidBase64 => @skate.errors.InvalidBase64.message, InvalidNumber => @skate.errors.InvalidNumber.message, ConfigurationError => @skate.errors.ConfigurationError.message, ConnectError => @skate.errors.ConnectError.message, DecodeError => @skate.errors.DecodeError.message, InvalidTimestamp => @skate.errors.InvalidTimestamp.message, UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidJson => @skate.json.InvalidJson.message, QueryError => @skate.sql.QueryError.message, RowCountError => @skate.sql.RowCountError.message
+dispatch r0 HttpError.message: UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidJson => @skate.json.InvalidJson.message
+dispatch r1 HttpError.status: UnsupportedMediaType => @skate.http.UnsupportedMediaType.status, InvalidForm => @skate.http.InvalidForm.status, InvalidJson => @skate.json.InvalidJson.status
+dispatch r2 Error.message: SimpleError => @skate.errors.SimpleError.message, OutOfRange => @skate.errors.OutOfRange.message, MissingKey => @skate.errors.MissingKey.message, IndexOutOfRange => @skate.errors.IndexOutOfRange.message, InvalidUtf8 => @skate.errors.InvalidUtf8.message, InvalidHex => @skate.errors.InvalidHex.message, InvalidBase64 => @skate.errors.InvalidBase64.message, InvalidNumber => @skate.errors.InvalidNumber.message, ConfigurationError => @skate.errors.ConfigurationError.message, ConnectError => @skate.errors.ConnectError.message, DecodeError => @skate.errors.DecodeError.message, InvalidTimestamp => @skate.errors.InvalidTimestamp.message, UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidJson => @skate.json.InvalidJson.message, QueryError => @skate.sql.QueryError.message, RowCountError => @skate.sql.RowCountError.message
 
 fn index.posted(body%0: string, contentType%1: string): Request {
     return Request { call @skate.http.Headers.from(map_from_record(record { contentType%1 })), bytes_from_text(body%0), coerce("POST" to Method), Url { "http", "example.test", 80: integer, "/entries", "/entries", call @skate.http.Query.from(map_from_record(record {  })), "" } }
@@ -30,7 +32,7 @@ fn index.read(body%0: string, contentType%1: string): string {
 }
 
 fn index.main(): { escaped: string, missing: string, multipart: string, notANumber: string, repeated: string, torn: string } {
-    return record { call index.read("name=Ada&message=caf%C3%A9&votes=3&tags=solo", g2), call index.read("name=Ada&votes=1&tags=a", g2), call index.read("name=Ada&message=x&votes=1&tags=a", "multipart/form-data"), call index.read("name=Ada&message=x&votes=lots&tags=a", g2), call index.read("name=Ada&message=Hello+there&votes=3&tags[]=a&tags[]=b", g2), call index.read("name=Ada&message=%zz&votes=1&tags=a", g2) }
+    return record { call index.read("name=Ada&message=caf%C3%A9&votes=3&tags=solo", g3), call index.read("name=Ada&votes=1&tags=a", g3), call index.read("name=Ada&message=x&votes=1&tags=a", "multipart/form-data"), call index.read("name=Ada&message=x&votes=lots&tags=a", g3), call index.read("name=Ada&message=Hello+there&votes=3&tags[]=a&tags[]=b", g3), call index.read("name=Ada&message=%zz&votes=1&tags=a", g3) }
 }
 
 fn index.urlencoded(): string {

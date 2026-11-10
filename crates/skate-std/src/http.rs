@@ -31,9 +31,9 @@ pub(crate) const NATIVES: Natives = &[
     ("@skate.http.$M extends Message.setHeader", set_header),
     ("@skate.http.$M extends Message.addHeader", add_header),
     ("@skate.http.$M extends Message.removeHeader", remove_header),
-    ("@skate.http.Response.html", response_html),
-    ("@skate.http.Response.json", response_json),
-    ("@skate.http.Response.text", response_text),
+    ("@skate.http.Response.setHtml", response_html),
+    ("@skate.http.Response.setJson", response_json),
+    ("@skate.http.Response.setText", response_text),
     ("@skate.http.Response.setStatus", response_set_status),
     ("@skate.http.Response.redirect", response_redirect),
     ("@skate.http.Message.bodyFormat", message_body_format),
@@ -455,7 +455,7 @@ fn response_json(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     // After `value`, the compiler passes the value's type: see
     // `wire_types`.
     let Value::Type(ty) = vm.arg(args, 2).clone() else {
-        return Err(wrong("`Response.json` without a type"));
+        return Err(wrong("`Response.setJson` without a type"));
     };
     let mut body = String::new();
     crate::json::encode(vm, Some(&ty), vm.arg(args, 1), &mut body)?;

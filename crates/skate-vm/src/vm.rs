@@ -381,9 +381,12 @@ impl<'c> Vm<'c> {
     }
 
     /// Writes one entry for the running native's caller: the app's
-    /// `log(level, message)`, which ends with where it was written.
+    /// `log(level, message)`, which ends with where it was written. A
+    /// standard-library function that logs (`response.answer`) is
+    /// placed at the app's line that called it, the one a reader can
+    /// act on.
     pub fn log(&mut self, level: skate_log::Level, message: &str) {
-        let at = self.caller();
+        let at = self.app_caller();
         let position = format!("{}:{}", at.file, at.line);
         match &mut self.logging {
             Logging::Stderr => {
@@ -600,6 +603,23 @@ impl<'c> Vm<'c> {
     }
 
     /// Where the running native was called from.
+    /// The innermost caller outside the standard library: the app's line
+    /// a standard-library function was called from.
+    fn app_caller(&self) -> Location {
+        for frame in self.frames.iter().rev() {
+            let function = &self.code.functions[frame.function as usize];
+            let in_std = self
+                .code
+                .files
+                .get(function.file as usize)
+                .is_some_and(|file| file.starts_with("<@"));
+            if !in_std {
+                return self.location(frame.function, frame.pc.saturating_sub(1));
+            }
+        }
+        self.caller()
+    }
+
     pub fn caller(&self) -> Location {
         match self.frames.last() {
             Some(frame) => self.location(frame.function, frame.pc.saturating_sub(1)),

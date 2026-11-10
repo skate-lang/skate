@@ -11,7 +11,7 @@
 //! gains a function.
 //!
 //! It is the same string the compiler looks a `native` body up by
-//! (`@skate.http.Response.json`), so a native's symbol and its symbol
+//! (`@skate.http.Response.setJson`), so a native's symbol and its symbol
 //! in a rendering are one name.
 
 use std::collections::HashMap;

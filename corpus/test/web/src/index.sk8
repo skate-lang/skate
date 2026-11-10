@@ -12,10 +12,10 @@ export constant main = (
     request: Request,
     response: Response,
 ): Response => match (request.url.path) {
-    '/' => response.html(html`<h1>Hello {request.url.query.get('name') ?? 'you'}</h1>`),
-    '/user' => response.json(User({ id: 1, name: 'Ada', balance: 12.50 })),
+    '/' => response.setHtml(html`<h1>Hello {request.url.query.get('name') ?? 'you'}</h1>`),
+    '/user' => response.setJson(User({ id: 1, name: 'Ada', balance: 12.50 })),
     '/created' => response.setStatus(Status.created),
-    '/users' => response.setStatus(Status.created).json(grace),
+    '/users' => response.setStatus(Status.created).setJson(grace),
     '/old' => response.redirect('/new'),
     '/moved' => response.redirect('/new', Status.permanentRedirect),
     else => response.setStatus(Status.notFound),

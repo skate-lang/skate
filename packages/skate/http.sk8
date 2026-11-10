@@ -3,6 +3,7 @@
 import @skate.errors [DecodeError];
 import @skate.html [Html];
 import @skate.json [InvalidJson];
+import @skate.log [log];
 
 // The methods a request can have: `QUERY` (a `GET` with a body) is
 // still a draft. The server answers any other method with 501.
@@ -80,8 +81,8 @@ export type Response extends Message = { status: integer };
 
 // An error that maps to an HTTP status, such as 404 for a missing page:
 // `type NotFound extends HttpError = { … };`. It's an `Error` too, so it
-// has a `message` as well as a `status`, and an app's `errorResponse`
-// can answer any `HttpError` with both, whatever its type.
+// has a `message` as well as a `status`, and `response.answer(failed)`
+// answers any `HttpError` with both, whatever its type.
 export type HttpError extends Error = { status: (self: Self) => integer };
 
 // Status codes by name: `response.setStatus(Status.notImplemented)`. They're
@@ -209,13 +210,13 @@ export constant removeHeader = (self: $M extends Message, name: string): $M => n
 // which carries the server's defaults -- can't be stepped around.
 
 // The page as the body, with `text/html; charset=utf-8`.
-export constant html = (self: Response, body: Html<{}>): Response => native;
+export constant setHtml = (self: Response, body: Html<{}>): Response => native;
 // `value` as JSON, with `application/json`. The status is the one the
-// response already has, as for `html` and `text`: set another with
-// `setStatus`, `response.setStatus(Status.created).json(order)`.
-export constant json = (self: Response, value: $Value extends Data): Response => native;
+// response already has, as for `setHtml` and `setText`: set another
+// with `setStatus`, `response.setStatus(Status.created).setJson(order)`.
+export constant setJson = (self: Response, value: $Value extends Data): Response => native;
 // `content` as the body, with `text/plain; charset=utf-8`.
-export constant text = (self: Response, content: string): Response => native;
+export constant setText = (self: Response, content: string): Response => native;
 // The same response with another status. Named as `setHeader` is, since
 // `status` is the field it changes.
 export constant setStatus = (self: Response, code: integer): Response => native;
@@ -227,3 +228,15 @@ export constant redirect = (
     url: string,
     status: integer = Status.seeOther,
 ): Response => native;
+
+// Answers a failure. An `HttpError` gets its status, and its message as
+// text: it's an error the client caused, and the message is written for
+// them. Anything else gets a bare 500, since its message may say more
+// than a stranger should read (a query, a path), and the message goes to
+// the log instead, under the request's reference. An app that wants
+// another answer, JSON errors or a page, writes its own.
+export constant answer = (self: Response, failed: Error): Response => {
+    return self.setText(failed.message()).setStatus(failed.status()) if (failed is HttpError);
+    log('error', failed.message());
+    return self.setStatus(Status.internalServerError);
+};

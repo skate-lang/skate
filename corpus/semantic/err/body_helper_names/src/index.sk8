@@ -1,0 +1,11 @@
+// The body helpers start with `set`, as `setStatus` does: `json`, the
+// name other frameworks use (and `fetch` uses for reading a body), is
+// corrected to `setJson`, and given a status too, the fix sets it first.
+import @skate.html [html];
+import @skate.http [Request, Response, Status];
+
+export constant main = (request: Request, response: Response): Response => response.json({ id: 1 });
+
+constant page = (response: Response): Response => response.html(html`<p>gone</p>`, Status.notFound);
+
+constant note = (response: Response): Response => response.text('hi');

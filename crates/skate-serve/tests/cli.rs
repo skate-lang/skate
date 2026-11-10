@@ -20,7 +20,7 @@ const INDEX: &str = "import @skate.http [Request, Response];
 export constant main = (
     request: Request,
     response: Response,
-): Response => response.json(request.url.path);
+): Response => response.setJson(request.url.path);
 ";
 
 struct Server {
@@ -329,10 +329,10 @@ type User = { id: integer, name: string, balance: decimal };
 export constant main = (request: Request, response: Response): Response => {
     match (request.url.path) {
         '/' => {
-            return response.html(html`<h1>Hello {request.url.query.get('name') ?? 'you'}</h1>`);
+            return response.setHtml(html`<h1>Hello {request.url.query.get('name') ?? 'you'}</h1>`);
         },
         '/user' => {
-            return response.json(User({ id: 1, name: 'Ada', balance: 12.50 }));
+            return response.setJson(User({ id: 1, name: 'Ada', balance: 12.50 }));
         },
         '/created' => {
             return response.setStatus(201);
@@ -466,17 +466,17 @@ export constant main = (request: Request, response: Response): Response => {
         },
         '/failure' => {
             constant user = load('7') ?? panic('no user to show');
-            return response.json(user);
+            return response.setJson(user);
         },
         '/empty' => {
             return response.setStatus(204);
         },
         '/read' => {
             constant user = response.decodeJson(Named) ?? return response.setStatus(415);
-            return response.text(user.name);
+            return response.setText(user.name);
         },
         '/link' => {
-            return response.html(html`<a href=\"{request.url.query.get('to') ?? ''}\">go</a>`);
+            return response.setHtml(html`<a href=\"{request.url.query.get('to') ?? ''}\">go</a>`);
         },
         else => {
             return response.setStatus(Status.notFound);
@@ -559,7 +559,7 @@ fn production_errors_show_only_a_reference() {
         .unwrap_or_else(|| panic!("no warning:\n{log}"));
     assert_eq!(
         warning.message,
-        "blocked a URL in `href` at src/index.sk8:29:49 (in `main`): \"javascript:alert(1)\""
+        "blocked a URL in `href` at src/index.sk8:29:52 (in `main`): \"javascript:alert(1)\""
     );
     assert_ne!(warning.reference, "-", "{log}");
     server.stop();
@@ -646,7 +646,7 @@ import @skate.log [log];
 export constant main = (request: Request, response: Response): Response => {
     log('debug', 'only in development');
     log('info', `read {request.url.path.length} entries`);
-    return response.text('ok');
+    return response.setText('ok');
 };
 ";
 
@@ -820,7 +820,7 @@ type Parameters = { payments: 'sandbox' | 'live' };
 
 constant parameters = try ProfileParameters.decode(Parameters, ProfileParameters.all());
 
-export constant main = (request: Request, response: Response): Response => response.text(
+export constant main = (request: Request, response: Response): Response => response.setText(
     `{parameters.payments}/{ProfileParameters.all()['payments']?.as(string) ?? 'none'}`,
 );
 ",
@@ -924,7 +924,7 @@ export constant main = (request: Request, response: Response): Response => {
     while (count < 30000000) {
         count = count + 1;
     }
-    return response.text(`{count}`);
+    return response.setText(`{count}`);
 };
 ",
     );
@@ -1033,4 +1033,39 @@ fn serves_without_the_tests() {
     assert_eq!(server.get("/up"), (200, "\"/up\"".to_string()));
     let log = server.stop();
     assert!(!log.contains("only the tests compute this"), "{log}");
+}
+
+/// `response.answer` answers a failure that isn't an `HttpError` with a
+/// bare 500, and logs its message under the request's reference at the
+/// app's line that called `answer`, not a line inside the standard
+/// library, which a reader couldn't act on.
+#[test]
+fn an_answered_failure_is_logged_at_the_app_s_line() {
+    let dir = tempfile::tempdir().unwrap();
+    project(
+        dir.path(),
+        "[profiles.production.server]\naddress = '127.0.0.1:0'\n",
+        "import @skate.errors [SimpleError];
+import @skate.http [Request, Response];
+
+constant find = (): Result<Response, Error> => {
+    fail SimpleError({ reason: 'the disk is full' });
+};
+
+export constant main = (request: Request, response: Response): Response =>
+    find().catch((error) => ok(response.answer(error)));
+",
+    );
+    let server = start(dir.path());
+    assert_eq!(server.get("/"), (500, String::new()));
+    let log = server.stop();
+    let failed: Vec<Line> = lines(&log)
+        .into_iter()
+        .filter(|l| l.reference != "-" && l.level == "error")
+        .collect();
+    assert_eq!(
+        failed[0].message, "the disk is full (src/index.sk8:9)",
+        "{log}"
+    );
+    assert_eq!(failed[0].reference, failed[1].reference, "{log}");
 }
