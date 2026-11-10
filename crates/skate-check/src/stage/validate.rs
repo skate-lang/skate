@@ -58,7 +58,16 @@ fn in_project(sources: &Sources, project: &skate_semantics::Project) -> Result<V
     let config = project.root.join(skate_config::FILE_NAME);
     if let Ok(text) = std::fs::read_to_string(&config) {
         let file = files.add(skate_config::FILE_NAME, text.clone());
-        diagnostics.extend(skate_config::parse(&text, file).1);
+        let (settings, problems) = skate_config::parse(&text, file);
+        diagnostics.extend(problems);
+        // Every profile's parameters, against the types the code reads
+        // them into.
+        diagnostics.extend(skate_semantics::parameters::check(
+            &analysis,
+            &settings,
+            file,
+            skate_std::is_wire_timestamp,
+        ));
     }
     Ok(Validated {
         files,

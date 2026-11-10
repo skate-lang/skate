@@ -66,6 +66,16 @@ language as currently designed; this file lists what comes after it.
 - **Project initialisation.** How a new project is created: directory
   layout, a starter entry point, configuration.
 - **Doc comments**, probably `///`.
+- **More guards against a secret in `skate.toml`'s parameters.** A
+  `Secret<…>` field in a type passed to `ProfileParameters.decode` refused
+  when the program is checked, naming the environment (with `Secret`); and
+  a warning on credential-like key names (`password`, `token`, `api_key`),
+  built once its false positives are measured against real configuration
+  files (`token_lifetime = '1h'` is the kind it would misfire on). A URL
+  with a password in it is already refused.
+- **TOML dates and times as parameters.** Refused for now: of TOML's four
+  kinds only the offset date-time is an instant, so reading the others into
+  a `Timestamp` needs its own decision.
 - **The rest of `@skate.process`:** `arguments` (blocked on script mode's
   entry point -- args may arrive as a `main` parameter instead), `exit`,
   `pid` and signal handling. `arguments` and `exit` are refused in web

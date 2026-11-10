@@ -244,3 +244,111 @@ fn short_help_is_the_whole_help() {
             .contains("--no-format")
     );
 }
+
+/// A project in a temporary directory: `skate.toml` and `src/index.sk8`.
+fn project(config: &str, index: &str) -> tempfile::TempDir {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join("skate.toml"), config).unwrap();
+    std::fs::create_dir(dir.path().join("src")).unwrap();
+    std::fs::write(dir.path().join("src/index.sk8"), index).unwrap();
+    dir
+}
+
+const PARAMETERS: &str = "import @skate.process [ProfileParameters];
+
+type Parameters = { payments: 'sandbox' | 'live', page_size: integer, banner: string | null };
+
+export constant parameters = try ProfileParameters.decode(Parameters, ProfileParameters.all());
+";
+
+/// Every profile's parameters are read against the type, the built-in
+/// ones and a declared one alike. Each profile here has exactly one
+/// mistake, so each code must come from its own profile.
+#[test]
+fn every_profiles_parameters_are_checked_against_the_type() {
+    let runtime = "[profiles.qa.server]\naddress = '127.0.0.1:8080'\nworkers = 2\nqueue = { capacity = 256, wait = '10s' }\nshutdown_timeout = '30s'\n[profiles.qa.limits]\ntime = '30s'\nmemory = '128MB'\nbody = '8MB'\n[profiles.qa.log]\nminimum_level = 'info'\nrequests = false\n";
+    let config = format!(
+        "[profiles.development.parameters]\npayments = 'sandbox'\npage_size = '20'\n\n[profiles.production.parameters]\npayments = 'live'\n\n[profiles.qa.parameters]\npayments = 'sandbox'\npage_size = 5\nbaner = 'QA'\n\n{runtime}"
+    );
+    let dir = project(&config, PARAMETERS);
+    let output = check(&["--no-lint".as_ref(), dir.path().as_os_str()]);
+    let text = stderr(&output);
+    assert_eq!(output.status.code(), Some(1), "{text}");
+    assert!(
+        text.contains("error[E0709]: `profiles.development.parameters.page_size` should be `integer`, but it's the string '20'"),
+        "{text}"
+    );
+    assert!(text.contains("write it without quotes: `20`"), "{text}");
+    assert!(
+        text.contains("error[E0708]: profile `production` doesn't set `page_size`"),
+        "{text}"
+    );
+    assert!(
+        text.contains("error[E0711]: `[profiles.qa.parameters]` sets `baner`, which nothing reads"),
+        "{text}"
+    );
+    assert!(text.contains("did you mean `banner`?"), "{text}");
+    assert!(text.contains("3 errors"), "{text}");
+}
+
+/// The same project with every profile right passes, and a profile with
+/// no table at all is told once, with a table to paste.
+#[test]
+fn a_profile_with_no_parameters_is_told_once() {
+    let fixed = "[profiles.development.parameters]\npayments = 'sandbox'\npage_size = 20\n\n[profiles.production.parameters]\npayments = 'live'\npage_size = 50\n";
+    let dir = project(fixed, PARAMETERS);
+    let output = check(&["--no-lint".as_ref(), dir.path().as_os_str()]);
+    assert!(output.status.success(), "{}", stderr(&output));
+
+    let dir = project(
+        "[profiles.development.parameters]\npayments = 'sandbox'\npage_size = 20\n",
+        PARAMETERS,
+    );
+    let output = check(&["--no-lint".as_ref(), dir.path().as_os_str()]);
+    let text = stderr(&output);
+    assert!(
+        text.contains("error[E0708]: profile `production` doesn't set 2 parameters"),
+        "{text}"
+    );
+    let pasted: Vec<&str> = text
+        .lines()
+        .map(str::trim)
+        .skip_while(|line| *line != "[profiles.production.parameters]")
+        .take(3)
+        .collect();
+    assert_eq!(
+        pasted,
+        [
+            "[profiles.production.parameters]",
+            "payments = 'sandbox'",
+            "page_size = 0"
+        ],
+        "{text}"
+    );
+    assert!(text.contains("1 error"), "{text}");
+}
+
+/// A type passed through the program's own generic function can't be seen
+/// at the call, so nothing is checked: the decoder refuses at load.
+#[test]
+fn a_type_behind_a_generic_function_isnt_checked() {
+    let index = "import @skate.process [ProfileParameters];
+import @skate.errors [DecodeError];
+
+type Parameters = { payments: 'sandbox' | 'live' };
+
+constant read = ($Read: type extends Data): Result<$Read, DecodeError> => ProfileParameters.decode(
+    $Read,
+    ProfileParameters.all(),
+);
+
+export constant parameters = try read(Parameters);
+";
+    let dir = project("", index);
+    let output = check(&[
+        "--no-lint".as_ref(),
+        "--no-format".as_ref(),
+        dir.path().as_os_str(),
+    ]);
+    assert!(output.status.success(), "{}", stderr(&output));
+}

@@ -23,6 +23,7 @@ mod cycles;
 mod forms;
 mod hooks;
 pub mod ir;
+pub mod parameters;
 mod program;
 mod resolve;
 mod returns;
@@ -109,6 +110,19 @@ pub struct Analysis {
     pub module: ir::Module,
     /// The type of each checked expression, by file and range.
     expr_types: Vec<(FileId, Range<usize>, types::TypeId)>,
+    /// Each `ProfileParameters.decode(T, …)` in the program's own code
+    /// whose `T` is a type rather than a type variable: what `skate check`
+    /// reads every profile's parameters against.
+    pub profile_decodes: Vec<ProfileDecode>,
+}
+
+/// A type the program reads a profile's parameters into, and where.
+#[derive(Debug, Clone)]
+pub struct ProfileDecode {
+    pub ty: types::TypeId,
+    pub file: FileId,
+    /// The type argument.
+    pub range: Range<usize>,
 }
 
 impl Analysis {

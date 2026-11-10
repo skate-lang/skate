@@ -143,6 +143,49 @@ fn config_codes(example: &str) -> Vec<String> {
         .collect()
 }
 
+/// The diagnostic codes a project made of this `skate.toml` and these
+/// files produces when every profile's parameters are read against the
+/// program: the example's `// file: skate.toml` part is the settings.
+fn parameter_codes(example: &str) -> Vec<String> {
+    let (toml, code) = example
+        .strip_prefix("// file: skate.toml\n")
+        .and_then(|rest| rest.split_once("// file: "))
+        .map(|(toml, code)| (toml, format!("// file: {code}")))
+        .expect("a parameters example starts with `// file: skate.toml`");
+    let mut codes = config_codes(toml);
+    let mut program = skate_semantics::Program::new();
+    let mut files: Vec<(String, String)> = Vec::new();
+    for line in code.lines() {
+        if let Some(path) = line.strip_prefix("// file: ") {
+            files.push((path.to_string(), String::new()));
+        } else if let Some((_, text)) = files.last_mut() {
+            text.push_str(line);
+            text.push('\n');
+        }
+    }
+    for (path, text) in &files {
+        let module = path
+            .trim_start_matches("src/")
+            .trim_end_matches(".sk8")
+            .replace('/', ".");
+        let id = program.add_file(&module, path, text.clone());
+        if module == "index" {
+            program.entrypoint = Some(id);
+        }
+    }
+    let analysis = skate_semantics::analyze(&program);
+    codes.extend(analysis.diagnostics.iter().map(|d| d.code.clone()));
+    let mut files = program.files.clone();
+    let file = files.add("skate.toml", toml);
+    let config = skate_config::parse(toml, file).0;
+    codes.extend(
+        skate_semantics::parameters::check(&analysis, &config, file, |_| true)
+            .into_iter()
+            .map(|d| d.code),
+    );
+    codes
+}
+
 /// Each entry is independent -- its own `Program`, its own analysis --
 /// so they are checked in parallel. Serially this was the slowest test
 /// in the workspace by a factor of two, because every one of the 248
@@ -156,12 +199,17 @@ fn wrong_examples_produce_their_code_and_right_examples_nothing() {
         // Syntax codes (E00xx, E01xx) only need the parser; their examples
         // needn't declare every name they use.
         let semantic = !code.starts_with("E00") && !code.starts_with("E01");
-        // `skate.toml`'s codes have TOML examples: E0700 to E0709. The
+        // `skate.toml`'s codes have TOML examples: E0700 to E0707. The
         // rest of E07xx is the project's own, such as the shape of its
-        // `main`, and those examples are Skate.
+        // `main` and the parameters it reads, and those examples are
+        // Skate.
         let config = matches!(&code[..4], "E070");
+        // A profile's parameters read against the program: both files.
+        let parameters = matches!(&code[..], "E0708" | "E0709" | "E0711");
         let codes_for = |example: &str, semantic: bool| {
-            if config {
+            if parameters {
+                parameter_codes(example)
+            } else if config {
                 config_codes(example)
             } else if code.starts_with('F') {
                 // The format stage's codes: the layout, as `skate check`

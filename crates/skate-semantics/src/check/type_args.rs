@@ -336,6 +336,37 @@ impl Checker<'_> {
         }
     }
 
+    /// Keeps the type a program reads its profile parameters into, so
+    /// `skate check` can read every profile's table against it. A type
+    /// variable is left to the decoder, which refuses at load what it
+    /// can't read.
+    pub(super) fn note_profile_decode(
+        &mut self,
+        ty: TypeId,
+        def: DefId,
+        file: FileId,
+        argument: Option<&SyntaxNode>,
+    ) {
+        let callee = self.analysis.def(def);
+        let is_decode = callee.name == "ProfileParameters.decode"
+            && self.program.info(callee.file).module == "@skate.process"
+            && self.program.info(callee.file).is_std;
+        if !is_decode || self.program.info(file).is_std || self.sig.types.involves_error(ty) {
+            return;
+        }
+        if self.sig.types.param_inside(ty).is_some() {
+            return;
+        }
+        let Some(argument) = argument else {
+            return;
+        };
+        self.analysis.profile_decodes.push(crate::ProfileDecode {
+            ty,
+            file,
+            range: trimmed_range(argument),
+        });
+    }
+
     /// What keeps a type from being read out of environment variables,
     /// for `Environment.decode`: each field has to be one piece of text
     /// or something read from one. A type variable isn't looked into: a

@@ -4413,6 +4413,7 @@ impl Checker<'_> {
                 ));
                 return self.error_expr(node);
             }
+            self.note_profile_decode(actual, def, file, args.first());
         }
         let ret = self.sig.types.substitute(function.ret, &bound);
         // Defaults for the parameters left out: a call to the default's
