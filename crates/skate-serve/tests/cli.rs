@@ -831,3 +831,148 @@ export constant main = (request: Request, response: Response): Response => respo
     let server = start_with(dir.path(), &["--profile", "development"]);
     assert_eq!(server.get("/").1, "sandbox/sandbox");
 }
+
+impl Server {
+    /// Sends `bytes` as they are, then reads whatever comes back until the
+    /// server closes: for requests the server refuses before `main`.
+    fn raw(&self, bytes: &[u8]) -> String {
+        let address = self.address.strip_prefix("http://").expect("a TCP server");
+        let mut stream = std::net::TcpStream::connect(address).unwrap();
+        stream.write_all(bytes).unwrap();
+        let mut response = Vec::new();
+        let _ = stream.read_to_end(&mut response);
+        String::from_utf8_lossy(&response).into_owned()
+    }
+}
+
+/// The line the server wrote for a refusal, found by what it starts with
+/// once its duration is taken out.
+fn refusal(log: &str, start: &str) -> Line {
+    lines(log)
+        .into_iter()
+        .find(|line| without_duration(&line.message).starts_with(start))
+        .unwrap_or_else(|| panic!("no line starting {start:?} in:\n{log}"))
+}
+
+/// What the server answers before `main` is logged, in production with
+/// request entries off, so nothing else would show it: the status, why,
+/// and the setting behind it, with a reference.
+#[test]
+fn requests_the_server_refuses_are_logged() {
+    let dir = tempfile::tempdir().unwrap();
+    project(
+        dir.path(),
+        "[profiles.production.server]\naddress = '127.0.0.1:0'\n[profiles.production.limits]\nbody = '16B'\ntime = '1s'\n",
+        INDEX,
+    );
+    let server = start(dir.path());
+    let too_big = server.raw(
+        b"POST /upload HTTP/1.1\r\nHost: t\r\nContent-Length: 32\r\nConnection: close\r\n\r\n0123456789abcdef0123456789abcdef",
+    );
+    assert!(too_big.starts_with("HTTP/1.1 413"), "{too_big}");
+    let slow = server
+        .raw(b"POST /slow HTTP/1.1\r\nHost: t\r\nContent-Length: 10\r\nConnection: close\r\n\r\n");
+    assert!(slow.starts_with("HTTP/1.1 408"), "{slow}");
+    let broken = server.raw(
+        b"POST /broken HTTP/1.1\r\nHost: t\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\nZZ\r\n",
+    );
+    assert!(broken.starts_with("HTTP/1.1 400"), "{broken}");
+    let garbage = server.raw(b"NOT A REQUEST\r\n\r\n");
+    assert!(garbage.starts_with("HTTP/1.1 400"), "{garbage}");
+    let log = server.log();
+
+    let line = refusal(&log, "POST /upload 413 _ms: ");
+    assert_eq!(line.level, "warning");
+    assert_eq!(
+        without_duration(&line.message),
+        "POST /upload 413 _ms: the body is over limits.body (16B)"
+    );
+    assert_ne!(line.reference, "-", "a refused request has a reference");
+    let line = refusal(&log, "POST /slow 408 _ms: ");
+    assert_eq!(
+        without_duration(&line.message),
+        "POST /slow 408 _ms: the body took longer than limits.time (1s) to arrive"
+    );
+    assert_eq!(line.level, "warning");
+    let line = refusal(&log, "POST /broken 400 _ms: the body couldn't be read");
+    assert_eq!(line.level, "warning");
+    let line = refusal(
+        &log,
+        "a request the server couldn't read was answered 400: ",
+    );
+    assert_eq!(line.level, "warning");
+    assert_ne!(line.reference, "-");
+}
+
+/// A busy server's two refusals, both 503 and both `error`: a full
+/// queue, and a request that waited too long for a worker. One worker
+/// and a queue of one: the first request runs, the second waits, the
+/// third finds the queue full, and the second has waited too long by
+/// the time the worker is free.
+#[test]
+fn a_busy_servers_refusals_are_logged() {
+    let dir = tempfile::tempdir().unwrap();
+    project(
+        dir.path(),
+        "[profiles.production.server]\naddress = '127.0.0.1:0'\nworkers = 1\nqueue = { capacity = 1, wait = '100ms' }\n",
+        "import @skate.http [Request, Response];
+
+export constant main = (request: Request, response: Response): Response => {
+    // About 4 seconds in a debug build: the worker stays busy while the
+    // other two requests arrive.
+    mutable count = 0;
+    while (count < 30000000) {
+        count = count + 1;
+    }
+    return response.text(`{count}`);
+};
+",
+    );
+    let server = Arc::new(start(dir.path()));
+    let send = |path: &'static str| {
+        let server = Arc::clone(&server);
+        std::thread::spawn(move || server.get(path))
+    };
+    let running = send("/running");
+    std::thread::sleep(Duration::from_millis(300));
+    let waiting = send("/waiting");
+    std::thread::sleep(Duration::from_millis(300));
+    let (status, _) = server.get("/full");
+    assert_eq!(status, 503);
+    assert_eq!(running.join().unwrap().0, 200);
+    assert_eq!(waiting.join().unwrap().0, 503);
+    let log = server.log();
+    let line = refusal(&log, "GET /full 503 _ms: ");
+    assert_eq!(
+        without_duration(&line.message),
+        "GET /full 503 _ms: the queue is full (server.queue.capacity 1)"
+    );
+    assert_eq!(line.level, "error");
+    let line = refusal(&log, "GET /waiting 503 _ms: ");
+    assert_eq!(
+        without_duration(&line.message),
+        "GET /waiting 503 _ms: waited longer than server.queue.wait (100ms) for a worker"
+    );
+    assert_eq!(line.level, "error");
+}
+
+/// Headers that never finish arriving close the connection with no
+/// answer, and the log says so. Slow: the deadline is 10 seconds.
+#[test]
+fn a_connection_whose_headers_never_arrive_is_logged() {
+    let dir = tempfile::tempdir().unwrap();
+    project(
+        dir.path(),
+        "[profiles.production.server]\naddress = '127.0.0.1:0'\n",
+        INDEX,
+    );
+    let server = start(dir.path());
+    let answer = server.raw(b"GET / HTTP/1.1\r\nHost: t\r\n");
+    assert_eq!(answer, "", "closed without an answer");
+    let log = server.log();
+    let line = refusal(
+        &log,
+        "a connection's request headers took longer than 10s to arrive, so it was closed without an answer",
+    );
+    assert_eq!(line.level, "warning");
+}

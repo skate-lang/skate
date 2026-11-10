@@ -172,6 +172,16 @@ impl Pool {
             return;
         }
         if job.queued.elapsed() > self.wait {
+            // Refused by the server, so always logged (see `refused` in
+            // `listen`): the app never saw it.
+            let message = format!(
+                "{} 503 {}ms: waited longer than server.queue.wait ({}) for a worker",
+                job.request.line(),
+                job.request.arrived.elapsed().as_millis(),
+                skate_config::show_duration(self.wait)
+            );
+            self.log
+                .write(&Entry::new(Level::Error, &message).reference(&job.request.reference));
             let _ = job.reply.send(busy());
             return;
         }

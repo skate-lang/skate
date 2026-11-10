@@ -22,7 +22,7 @@ use tokio::net::{TcpListener, UnixListener};
 use tokio::sync::oneshot;
 
 use crate::pool::{Job, Pool, busy};
-use skate_log::{Entry, Level};
+use skate_log::{Entry, Level, Reference};
 
 use crate::{Current, GRACE, Request, Response, Settings};
 
@@ -211,6 +211,7 @@ where
     S: AsyncRead + AsyncWrite + Unpin + Send + 'static,
 {
     let (pool, settings) = (Arc::clone(pool), Arc::clone(settings));
+    let log = Arc::clone(&settings.log);
     let service = service_fn(move |request| {
         let (pool, settings) = (Arc::clone(&pool), Arc::clone(&settings));
         async move { Ok::<_, Infallible>(respond(request, pool, settings).await) }
@@ -221,8 +222,76 @@ where
         .serve_connection(TokioIo::new(stream), service);
     let connection = graceful.watch(connection);
     tokio::spawn(async move {
-        let _ = connection.await;
+        if let Err(error) = connection.await
+            && let Some((level, message)) = rejection(&error)
+        {
+            log.write(&Entry::new(level, &message).reference(&Reference::new()));
+        }
     });
+}
+
+/// What to log for a connection hyper ended itself, before any request
+/// reached `respond`: a request it couldn't read (answered 400, 414 or
+/// 431 by hyper, which says so in its error), or headers that didn't
+/// arrive in time (the connection closed with no answer). `None` for the
+/// rest, a client going away: that isn't the server refusing anything,
+/// and every closed browser tab would be a warning.
+fn rejection(error: &hyper::Error) -> Option<(Level, String)> {
+    if error.is_timeout() {
+        return Some((
+            Level::Warning,
+            format!(
+                "a connection's request headers took longer than {} to arrive, so it was closed without an answer",
+                skate_config::show_duration(HEADERS)
+            ),
+        ));
+    }
+    if !error.is_parse() {
+        return None;
+    }
+    // hyper's own description is the only thing that tells its parse
+    // errors apart; it answers each as `on_error` in its h1 role does.
+    let reason = error.to_string();
+    let status = if reason.contains("URI too long") {
+        "answered 414"
+    } else if reason.contains("message head is too large") {
+        "answered 431"
+    } else if reason.contains("HTTP2 preface") {
+        "closed without an answer"
+    } else {
+        "answered 400"
+    };
+    Some((
+        Level::Warning,
+        format!("a request the server couldn't read was {status}: {reason}"),
+    ))
+}
+
+/// The line for a request the server answered itself, before `main`:
+/// `POST /upload 413 12ms: the body is over limits.body (8MB)`, at
+/// `warning` for a client's request it refused and `error` for 503, the
+/// server being too busy. Always written: the app never saw the request,
+/// so nothing else can say it happened.
+fn refused(
+    settings: &Settings,
+    line: &str,
+    reference: &Reference,
+    arrived: Instant,
+    status: u16,
+    reason: &str,
+) {
+    let level = if status >= 500 {
+        Level::Error
+    } else {
+        Level::Warning
+    };
+    let message = format!(
+        "{line} {status} {}ms: {reason}",
+        arrived.elapsed().as_millis()
+    );
+    settings
+        .log
+        .write(&Entry::new(level, &message).reference(reference));
 }
 
 async fn respond(
@@ -231,20 +300,35 @@ async fn respond(
     settings: Arc<Settings>,
 ) -> hyper::Response<Full<Bytes>> {
     let arrived = Instant::now();
+    // Made now, so a request refused before `main` has one in its line.
+    let reference = Reference::new();
     let (parts, body) = request.into_parts();
+    let line = format!("{} {}", parts.method, parts.uri.path());
     let limit = usize::try_from(settings.body).unwrap_or(usize::MAX);
     let read = tokio::time::timeout(settings.time, Limited::new(body, limit).collect()).await;
     let body = match read {
         Err(_) => {
+            let reason = format!(
+                "the body took longer than limits.time ({}) to arrive",
+                skate_config::show_duration(settings.time)
+            );
+            refused(&settings, &line, &reference, arrived, 408, &reason);
             return reply(Response::text(
                 408,
                 "Request Timeout: the body took too long to arrive\n",
             ));
         }
         Ok(Err(error)) if error.downcast_ref::<LengthLimitError>().is_some() => {
+            let reason = format!(
+                "the body is over limits.body ({})",
+                skate_config::show_size(settings.body)
+            );
+            refused(&settings, &line, &reference, arrived, 413, &reason);
             return reply(Response::text(413, "Content Too Large\n"));
         }
-        Ok(Err(_)) => {
+        Ok(Err(error)) => {
+            let reason = format!("the body couldn't be read: {error}");
+            refused(&settings, &line, &reference, arrived, 400, &reason);
             return reply(Response::text(
                 400,
                 "Bad Request: the body couldn't be read\n",
@@ -272,7 +356,7 @@ async fn respond(
             })
             .collect(),
         body,
-        reference: skate_log::Reference::new(),
+        reference,
         arrived,
     };
     // Kept for the line about a request that never answers: the request
@@ -287,6 +371,11 @@ async fn respond(
         abandoned: Arc::clone(&abandoned),
     };
     if !pool.submit(job) {
+        let reason = format!(
+            "the queue is full (server.queue.capacity {})",
+            settings.server.queue.capacity
+        );
+        refused(&settings, &line, &reference, arrived, 503, &reason);
         return reply(busy());
     }
     let patience = settings.server.queue.wait + settings.time + GRACE;
