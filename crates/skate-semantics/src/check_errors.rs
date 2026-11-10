@@ -1555,6 +1555,51 @@ pub(crate) fn unknown_member(
     }
 }
 
+/// E0325 for a member that a type extending the value's has:
+/// `failed.status()` where `failed` is an `Error` and `status` is
+/// `HttpError`'s. The value may not be one, so it has to be checked first.
+pub(crate) fn member_of_subtype(
+    file: FileId,
+    at: Range<usize>,
+    type_name: &str,
+    name: &str,
+    known: &[String],
+    subtype: &str,
+    is_function: bool,
+) -> Diagnostic {
+    let listed = known
+        .iter()
+        .map(|k| format!("`{k}`"))
+        .collect::<Vec<_>>()
+        .join(", ");
+    let has = if known.is_empty() {
+        format!("`{type_name}` itself has nothing to use.")
+    } else {
+        format!("What every `{type_name}` has: {listed}.")
+    };
+    let read = if is_function {
+        format!("{name}()")
+    } else {
+        name.to_string()
+    };
+    let binding = subtype
+        .chars()
+        .next()
+        .map(|c| c.to_ascii_lowercase())
+        .unwrap_or('x');
+    Diagnostic::error(
+        "E0325",
+        format!("`{type_name}` has no field, property or function `{name}`"),
+    )
+    .primary(span(file, at), format!("only some `{type_name}`s have it"))
+    .note(format!(
+        "`{name}` is on `{subtype}`, which extends `{type_name}`, and this value may not be one. {has}"
+    ))
+    .help(format!(
+        "check that it is one first, in a `match` arm for that type: `{binding}: {subtype} => {binding}.{read}`"
+    ))
+}
+
 /// Whether the member `known` is a near miss for the unknown `name`: a
 /// close spelling, or a longer name it starts (`toUpper` for
 /// `toUpperCase`), but never its opposite (`get` for `set`).

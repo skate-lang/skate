@@ -1,0 +1,10 @@
+// feature: only an `HttpError` has a `status`, so reading it from any `Error` is refused, naming the type that has it
+// describes: "Web runtime model"
+// expect: error E0325
+
+import @skate.errors [SimpleError];
+
+// Any `Error`: this one has no status, so there is nothing to read.
+export constant status = (failed: Error): integer => failed.status();
+
+export constant main = (): integer => status(SimpleError({ reason: 'no' }));

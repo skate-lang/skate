@@ -1,0 +1,9 @@
+// feature: every `Error` has a `message`, which a misspelling is pointed to
+// describes: "Web runtime model"
+// expect: error E0325
+
+import @skate.errors [SimpleError];
+
+export constant explain = (failed: Error): string => failed.mesage();
+
+export constant main = (): string => explain(SimpleError({ reason: 'no' }));

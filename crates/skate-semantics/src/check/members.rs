@@ -253,9 +253,42 @@ impl Checker<'_> {
             .map(|f| f.name.clone())
             .collect();
         if !fields_only {
-            known.extend(self.self_functions_of(receiver));
+            // What a type requires is what every value of it has:
+            // `Error`'s `message`.
+            if let TypeKind::Named(decl, _) = *self.sig.types.kind(receiver) {
+                for requirement in &self.sig.types.decl(decl).requirements {
+                    if !known.contains(&requirement.name) {
+                        known.push(requirement.name.clone());
+                    }
+                }
+            }
+            // A requirement and the `self` function meeting it are one
+            // member.
+            for function in self.self_functions_of(receiver) {
+                if !known.contains(&function) {
+                    known.push(function);
+                }
+            }
         }
         let type_name = self.sig.types.display(receiver);
+        // `failed.status()` on an `Error`: the member is on a type that
+        // extends it, which the value has to be checked for first.
+        if !fields_only
+            && !known.iter().any(|k| k == name)
+            && let TypeKind::Named(decl, _) = *self.sig.types.kind(receiver)
+            && let Some((subtype, is_function)) = self.subtype_with(decl, name)
+        {
+            self.analysis.diagnostics.push(errors::member_of_subtype(
+                file,
+                name_range(name_node),
+                &type_name,
+                name,
+                &known,
+                &subtype,
+                is_function,
+            ));
+            return;
+        }
         // A type of the standard library's can't be changed, so it's
         // treated as a built-in one: only the help differs.
         let declared_in = match self.sig.types.kind(receiver) {
@@ -283,6 +316,35 @@ impl Checker<'_> {
             &known,
             lookup,
         ));
+    }
+
+    /// A type extending `decl` that has a member called `name`, and
+    /// whether that member is a function. The nearest wins (`HttpError`
+    /// over the errors extending it, which inherit its `status`), then
+    /// the first by name, so the message doesn't depend on declaration
+    /// order.
+    fn subtype_with(&self, decl: TypeDeclId, name: &str) -> Option<(String, bool)> {
+        let mut found: Vec<(usize, String, bool)> = self
+            .sig
+            .types
+            .decls()
+            .filter(|(_, d)| d.ancestors.contains(&decl))
+            .filter_map(|(_, d)| {
+                let depth = d.ancestors.len();
+                if d.fields.iter().any(|f| f.name == name) {
+                    Some((depth, d.name.clone(), false))
+                } else if d.requirements.iter().any(|r| r.name == name) {
+                    Some((depth, d.name.clone(), true))
+                } else {
+                    None
+                }
+            })
+            .collect();
+        found.sort();
+        found
+            .into_iter()
+            .next()
+            .map(|(_, subtype, is_function)| (subtype, is_function))
     }
 
     /// E0325 on a `Json`, whose members are looked up with brackets:
