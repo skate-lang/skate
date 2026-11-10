@@ -216,7 +216,7 @@ fn config_prints_every_setting() {
     assert!(output.status.success());
     let text = String::from_utf8(output.stdout).unwrap();
     assert_eq!(text, skate_config::example());
-    assert!(text.contains("[server]"), "{text}");
+    assert!(text.contains("[profiles.production.server]"), "{text}");
 }
 
 #[test]

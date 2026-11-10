@@ -2,62 +2,62 @@
 source: crates/skate-config/src/tests.rs
 expression: out
 ---
-=== [server
+=== [project
 error[E0700]: skate.toml isn't valid TOML
-  ╭▸ skate.toml:1:8
+  ╭▸ skate.toml:1:9
   │
-1 │ [server
-  │        ━ unclosed table, expected `]`
+1 │ [project
+  │         ━ unclosed table, expected `]`
   │
   ├ note: `skate.toml` is TOML: `[section]` headings, then `name = value` lines, with text in quotes.
   ╰ help: `skate explain config` prints a file with every setting
 
 
-=== [sever]
-error[E0701]: skate.toml has no section `[sever]`
+=== [projet]
+error[E0701]: skate.toml has no section `[projet]`
   ╭▸ skate.toml:1:2
   │
-1 │ [sever]
-  │  ━━━━━ unknown section
+1 │ [projet]
+  │  ━━━━━━ unknown section
   │
-  ╰ note: The sections are `[project]`, `[server]`, `[limits]`.
-help: did you mean `server`?
+  ╰ note: The sections are `[project]`, `[profiles]`.
+help: did you mean `project`?
   ╭╴
-1 │ [server]
-  ╰╴   +
+1 │ [project]
+  ╰╴      +
 
 
-=== [server]
+=== [profiles.production.server]
 adress = '127.0.0.1:80'
-error[E0701]: `[server]` has no setting `adress`
+error[E0701]: `[profiles.production.server]` has no setting `adress`
   ╭▸ skate.toml:2:1
   │
 2 │ adress = '127.0.0.1:80'
   │ ━━━━━━ unknown setting
   │
-  ╰ note: The settings in `[server]` are `address`, `workers`, `queue`, `shutdown_timeout`.
+  ╰ note: The settings in `[profiles.production.server]` are `address`, `workers`, `queue`, `shutdown_timeout`.
 help: did you mean `address`?
   ╭╴
 2 │ address = '127.0.0.1:80'
   ╰╴  +
 
 
-=== [server]
+=== [profiles.production.server]
 queue = { capacty = 10 }
-error[E0701]: `[server.queue]` has no setting `capacty`
+error[E0701]: `[profiles.production.server.queue]` has no setting `capacty`
   ╭▸ skate.toml:2:11
   │
 2 │ queue = { capacty = 10 }
   │           ━━━━━━━ unknown setting
   │
-  ╰ note: The settings in `[server.queue]` are `capacity`, `wait`.
+  ╰ note: The settings in `[profiles.production.server.queue]` are `capacity`, `wait`.
 help: did you mean `capacity`?
   ╭╴
 2 │ queue = { capacity = 10 }
   ╰╴               +
 
 
-=== [limits]
+=== [profiles.production.limits]
 time = 30
 error[E0702]: `time` is a duration in quotes, such as `'30s'`
   ╭▸ skate.toml:2:8
@@ -69,7 +69,7 @@ error[E0702]: `time` is a duration in quotes, such as `'30s'`
   ╰ help: `skate explain config` shows every setting with its default
 
 
-=== [limits]
+=== [profiles.production.limits]
 memory = '128 MB'
 error[E0703]: ` MB` isn't a unit of size
   ╭▸ skate.toml:2:10
@@ -80,7 +80,7 @@ error[E0703]: ` MB` isn't a unit of size
   ╰ help: write a whole number and a unit (`B`, `KB`, `MB` or `GB`), such as `'128MB'`
 
 
-=== [limits]
+=== [profiles.production.limits]
 time = '30sec'
 error[E0703]: `sec` isn't a unit of time
   ╭▸ skate.toml:2:8
@@ -91,7 +91,7 @@ error[E0703]: `sec` isn't a unit of time
   ╰ help: write a whole number and a unit (`ms`, `s`, `m` or `h`), such as `'30s'`
 
 
-=== [limits]
+=== [profiles.production.limits]
 body = '0B'
 error[E0703]: a size of zero leaves nothing
   ╭▸ skate.toml:2:8
@@ -102,7 +102,7 @@ error[E0703]: a size of zero leaves nothing
   ╰ help: write a whole number and a unit (`B`, `KB`, `MB` or `GB`), such as `'128MB'`
 
 
-=== [server]
+=== [profiles.production.server]
 address = 'localhost'
 error[E0703]: `localhost` has no port
   ╭▸ skate.toml:2:11
@@ -113,7 +113,7 @@ error[E0703]: `localhost` has no port
   ╰ help: write `host:port`, such as `'127.0.0.1:8080'`, or `'unix:/run/app.sock'` for a Unix socket
 
 
-=== [server]
+=== [profiles.production.server]
 address = '::1:80'
 error[E0703]: an IPv6 address is written in brackets, such as `[::1]:8080`
   ╭▸ skate.toml:2:11
@@ -124,7 +124,7 @@ error[E0703]: an IPv6 address is written in brackets, such as `[::1]:8080`
   ╰ help: write `host:port`, such as `'127.0.0.1:8080'`, or `'unix:/run/app.sock'` for a Unix socket
 
 
-=== [server]
+=== [profiles.production.server]
 workers = 0
 error[E0703]: this must be a whole number of at least 1
   ╭▸ skate.toml:2:11
@@ -135,7 +135,7 @@ error[E0703]: this must be a whole number of at least 1
   ╰ help: write a positive whole number
 
 
-=== [server]
+=== [profiles.production.server]
 workers = { minimum = 8, maximum = 2 }
 error[E0703]: `minimum` (8) is more than `maximum` (2)
   ╭▸ skate.toml:2:11
@@ -146,7 +146,7 @@ error[E0703]: `minimum` (8) is more than `maximum` (2)
   ╰ help: make `maximum` at least `minimum`
 
 
-=== [server]
+=== [profiles.production.server]
 workers = { minimum = 2 }
 error[E0703]: a range of workers needs both `minimum` and `maximum`
   ╭▸ skate.toml:2:11
@@ -157,12 +157,73 @@ error[E0703]: a range of workers needs both `minimum` and `maximum`
   ╰ help: write `workers = { minimum = 2, maximum = 16 }`, or a number for a fixed count
 
 
-=== server = 1
-error[E0702]: `server` is a section, `[server]`, with its settings below it
-  ╭▸ skate.toml:1:10
+=== [profiles.production.sever]
+error[E0701]: `[profiles.production]` has no section `sever`
+  ╭▸ skate.toml:1:22
   │
-1 │ server = 1
-  │          ━ this is a whole number
+1 │ [profiles.production.sever]
+  │                      ━━━━━ unknown section
+  │
+  ╰ note: A profile's sections are `server`, `limits`, `log`.
+help: did you mean `server`?
+  ╭╴
+1 │ [profiles.production.server]
+  ╰╴                       +
+
+
+=== [profiles.production.log]
+minimum_level = 'warn'
+error[E0703]: `'warn'` isn't a level
+  ╭▸ skate.toml:2:17
+  │
+2 │ minimum_level = 'warn'
+  │                 ━━━━━━ the value of `minimum_level`
+  │
+  ╰ help: did you mean `'warning'`? The levels are `'debug'`, `'info'`, `'warning'` and `'error'`
+
+
+=== [profiles.production.log]
+requests = 'yes'
+error[E0702]: `requests` is `true` or `false`
+  ╭▸ skate.toml:2:12
+  │
+2 │ requests = 'yes'
+  │            ━━━━━ this is text
+  │
+  ╰ help: `skate explain config` shows every setting with its default
+
+
+=== [profiles.prodution.server]
+workers = 2
+error[E0705]: profile `prodution` doesn't set 9 settings
+  ╭▸ skate.toml:1:11
+  │
+1 │ [profiles.prodution.server]
+  │           ━━━━━━━━━ 9 settings missing
+  │
+  ├ note: A profile you declare sets every setting itself, so each one is a decision you made; only `development` and `production` have defaults.
+  ╰ help: set each of these in `[profiles.prodution]`; the values shown are production's defaults:
+              server.address = '127.0.0.1:8080'
+              server.queue.capacity = 256
+              server.queue.wait = '10s'
+              server.shutdown_timeout = '30s'
+              limits.time = '30s'
+              limits.memory = '128MB'
+              limits.body = '8MB'
+              log.minimum_level = 'info'
+              log.requests = false
+help: did you mean `production`?
+  ╭╴
+1 │ [profiles.production.server]
+  ╰╴               +
+
+
+=== profiles = 1
+error[E0702]: `profiles` is a table of profiles, such as `[profiles.production.server]`
+  ╭▸ skate.toml:1:12
+  │
+1 │ profiles = 1
+  │            ━ this is a whole number
   │
   ╰ help: `skate explain config` shows every setting with its default
 
@@ -176,3 +237,15 @@ error[E0703]: a path can't be empty
   │          ━━ the value of `source`
   │
   ╰ help: write a directory or file name, or remove the line for the default
+
+
+=== [server]
+address = '0.0.0.0:80'
+error[E0704]: `[server]` belongs to a profile
+  ╭▸ skate.toml:1:2
+  │
+1 │ [server]
+  │  ━━━━━━ not in any profile
+  │
+  ├ note: How the program runs is set per profile, so each deployment's settings are read in one place: `production` (what `skate serve` runs by default) and `development` (`--profile development`).
+  ╰ help: move it under the profile it's for, such as `[profiles.production.server]`, and repeat it under `[profiles.development.server]` if development should have it too

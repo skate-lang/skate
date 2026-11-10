@@ -1,15 +1,23 @@
 //! `skate.toml`: a project's settings.
 //!
-//! [`parse`] reads the file into a [`Config`], every setting optional
-//! with a default, and reports mistakes as diagnostics in the file: TOML
-//! that doesn't parse (E0700), a section or setting that doesn't exist
-//! (E0701, with the closest name), a value of the wrong type (E0702) and
-//! a value that can't be right (E0703). [`example`] is the annotated
-//! file listing every setting, as `skate explain config` prints it.
+//! [`parse`] reads the file into a [`Config`]: `[project]`, what the
+//! program is, and one [`Profile`] per deployment, how it runs. The
+//! `development` and `production` profiles exist without being written,
+//! every setting with a default; a profile the project declares
+//! (`[profiles.qa.server]`) must set every setting itself, so each is a
+//! decision its author made.
+//!
+//! Mistakes are diagnostics in the file: TOML that doesn't parse
+//! (E0700), a section or setting that doesn't exist (E0701, with the
+//! closest name), a value of the wrong type (E0702), a value that can't
+//! be right (E0703), a runtime setting outside any profile (E0704) and a
+//! declared profile that leaves settings out (E0705). [`example`] is the
+//! annotated file listing every setting, as `skate explain config`
+//! prints it.
 
 mod schema;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::ops::Range;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -18,7 +26,9 @@ use skate_diagnostics::{Applicability, Diagnostic, Edit, FileId, Files, Span};
 use toml::Spanned;
 use toml::de::{DeTable, DeValue};
 
-use schema::{Kind, SECTIONS, Setting};
+use schema::{DEVELOPMENT, Kind, PRODUCTION, PROFILE_SECTIONS, SECTIONS, Section, Setting};
+
+pub use skate_log::Level;
 
 /// The file's name, next to which a project's code lives.
 pub const FILE_NAME: &str = "skate.toml";
@@ -27,8 +37,52 @@ pub const FILE_NAME: &str = "skate.toml";
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Config {
     pub project: ProjectSettings,
+    /// `development` and `production` first, then the profiles the file
+    /// declares, in its order.
+    pub profiles: Vec<Profile>,
+}
+
+impl Config {
+    /// The profile of this name, if there is one.
+    pub fn profile(&self, name: &str) -> Option<&Profile> {
+        self.profiles.iter().find(|profile| profile.name == name)
+    }
+
+    /// The names of every profile, for a message listing them.
+    pub fn profile_names(&self) -> Vec<&str> {
+        self.profiles.iter().map(|p| p.name.as_str()).collect()
+    }
+}
+
+/// The profile `skate serve` runs under when none is named: the one that
+/// shows the public nothing it shouldn't.
+pub const DEFAULT_PROFILE: &str = PRODUCTION;
+
+/// How one deployment runs.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Profile {
+    pub name: String,
     pub server: ServerSettings,
     pub limits: LimitSettings,
+    pub log: LogSettings,
+}
+
+impl Profile {
+    /// Whether this is the built-in `development` profile, the only one
+    /// whose error pages show the details: no other profile can turn
+    /// them on, so a declared one can't put them in front of the public.
+    pub fn is_development(&self) -> bool {
+        self.name == DEVELOPMENT
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LogSettings {
+    /// Entries below it aren't written.
+    pub minimum_level: Level,
+    /// Whether every request gets an entry, or only those answered with
+    /// 500 or above.
+    pub requests: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -118,13 +172,12 @@ impl Default for Config {
 /// Reads `text` (the contents of `file`), reporting its mistakes. A
 /// setting with a mistake keeps its default.
 pub fn parse(text: &str, file: FileId) -> (Config, Vec<Diagnostic>) {
-    let mut reader = Reader {
-        file,
-        values: HashMap::new(),
-        diagnostics: Vec::new(),
-    };
+    let mut reader = Reader::new(file);
     match DeTable::parse(text) {
-        Ok(table) => reader.top_level(table.get_ref()),
+        Ok(table) => {
+            reader.top_level(table.get_ref());
+            reader.complete_profiles();
+        }
         Err(error) => {
             let at = error.span().unwrap_or(0..0);
             reader.diagnostics.push(
@@ -176,16 +229,33 @@ enum Value {
     Workers(Workers),
     Duration(Duration),
     Size(u64),
+    Level(Level),
+    Boolean(bool),
 }
 
 struct Reader {
     file: FileId,
-    /// By path: `server.queue.wait`.
+    /// By path: `profiles.production.server.queue.wait`.
     values: HashMap<String, Value>,
+    /// Every setting written, valid or not, by path: a declared profile
+    /// is told only about the ones it didn't write at all.
+    written: HashSet<String>,
+    /// The profiles the file names, with where their names are.
+    declared: Vec<(String, Range<usize>)>,
     diagnostics: Vec<Diagnostic>,
 }
 
 impl Reader {
+    fn new(file: FileId) -> Reader {
+        Reader {
+            file,
+            values: HashMap::new(),
+            written: HashSet::new(),
+            declared: Vec::new(),
+            diagnostics: Vec::new(),
+        }
+    }
+
     fn span(&self, range: Range<usize>) -> Span {
         Span {
             file: self.file,
@@ -197,8 +267,25 @@ impl Reader {
     fn top_level(&mut self, table: &DeTable<'_>) {
         for (key, value) in table {
             let name = key.get_ref().as_ref();
+            if name == "profiles" {
+                match value.get_ref() {
+                    DeValue::Table(profiles) => self.profiles(profiles),
+                    other => self.wrong_type(
+                        value.span(),
+                        name,
+                        "a table of profiles, such as `[profiles.production.server]`",
+                        other,
+                    ),
+                }
+                continue;
+            }
+            if PROFILE_SECTIONS.iter().any(|s| s.name == name) {
+                self.outside_profile(key.span(), name);
+                continue;
+            }
             let Some(section) = SECTIONS.iter().find(|s| s.name == name) else {
-                let names: Vec<&str> = SECTIONS.iter().map(|s| s.name).collect();
+                let mut names: Vec<&str> = SECTIONS.iter().map(|s| s.name).collect();
+                names.push("profiles");
                 self.unknown(key.span(), name, None, &names);
                 continue;
             };
@@ -214,6 +301,64 @@ impl Reader {
         }
     }
 
+    /// `[profiles]`: each key a profile, each holding the sections of
+    /// [`PROFILE_SECTIONS`].
+    fn profiles(&mut self, table: &DeTable<'_>) {
+        for (key, value) in table {
+            let name = key.get_ref().as_ref().to_string();
+            if !self.declared.iter().any(|(declared, _)| *declared == name) {
+                self.declared.push((name.clone(), key.span()));
+            }
+            let path = format!("profiles.{name}");
+            let DeValue::Table(sections) = value.get_ref() else {
+                self.wrong_type(
+                    value.span(),
+                    &name,
+                    &format!("a profile's settings, such as `[{path}.server]`"),
+                    value.get_ref(),
+                );
+                continue;
+            };
+            for (key, value) in sections {
+                let section_name = key.get_ref().as_ref();
+                let Some(section) = PROFILE_SECTIONS.iter().find(|s| s.name == section_name) else {
+                    let names: Vec<&str> = PROFILE_SECTIONS.iter().map(|s| s.name).collect();
+                    self.unknown_section(key.span(), section_name, &path, &names);
+                    continue;
+                };
+                let section_path = format!("{path}.{section_name}");
+                match value.get_ref() {
+                    DeValue::Table(inner) => self.settings(inner, &section_path, section.settings),
+                    other => self.wrong_type(
+                        value.span(),
+                        section_name,
+                        &format!("a section, `[{section_path}]`, with its settings below it"),
+                        other,
+                    ),
+                }
+            }
+        }
+    }
+
+    /// A declared profile must write every setting: tells it which it
+    /// didn't. The built-in two have defaults, so they're never told.
+    fn complete_profiles(&mut self) {
+        let declared = std::mem::take(&mut self.declared);
+        for (name, at) in &declared {
+            if name == DEVELOPMENT || name == PRODUCTION {
+                continue;
+            }
+            let missing: Vec<(String, &'static Setting)> = leaves(PROFILE_SECTIONS)
+                .into_iter()
+                .filter(|(path, _)| !self.written.contains(&format!("profiles.{name}.{path}")))
+                .collect();
+            if !missing.is_empty() {
+                self.incomplete(at.clone(), name, &missing);
+            }
+        }
+        self.declared = declared;
+    }
+
     fn settings(&mut self, table: &DeTable<'_>, path: &str, settings: &'static [Setting]) {
         for (key, value) in table {
             let name = key.get_ref().as_ref();
@@ -223,6 +368,9 @@ impl Reader {
                 continue;
             };
             let path = format!("{path}.{name}");
+            if !matches!(setting.kind, Kind::Table(_)) {
+                self.written.insert(path.clone());
+            }
             if let Kind::Table(inner) = setting.kind {
                 match value.get_ref() {
                     DeValue::Table(table) => self.settings(table, &path, inner),
@@ -289,6 +437,23 @@ impl Reader {
                     None
                 }
             },
+            (Kind::Level, DeValue::String(text)) => match level(text) {
+                Some(level) => Some(Value::Level(level)),
+                None => {
+                    let close = LEVELS
+                        .iter()
+                        .find(|l| close_enough(text, l) || l.starts_with(&**text));
+                    let help = match close {
+                        Some(close) => format!(
+                            "did you mean `'{close}'`? The levels are `'debug'`, `'info'`, `'warning'` and `'error'`"
+                        ),
+                        None => "write `'debug'`, `'info'`, `'warning'` or `'error'`".to_string(),
+                    };
+                    self.invalid(at, name, &format!("`'{text}'` isn't a level"), &help);
+                    None
+                }
+            },
+            (Kind::Boolean, DeValue::Boolean(on)) => Some(Value::Boolean(*on)),
             (kind, other) => {
                 let wanted = match kind {
                     Kind::Path => "a path in quotes, such as `'src'`".to_string(),
@@ -300,6 +465,8 @@ impl Reader {
                     }
                     Kind::Duration => "a duration in quotes, such as `'30s'`".to_string(),
                     Kind::Size => "a size in quotes, such as `'128MB'`".to_string(),
+                    Kind::Level => "a level in quotes, such as `'info'`".to_string(),
+                    Kind::Boolean => "`true` or `false`".to_string(),
                     Kind::Table(_) => unreachable!("tables are read by `settings`"),
                 };
                 self.wrong_type(at, name, &wanted, other);
@@ -383,6 +550,33 @@ impl Reader {
 
     // ---- diagnostics ----
 
+    /// E0701: a section of a profile that doesn't exist.
+    fn unknown_section(&mut self, at: Range<usize>, name: &str, profile: &str, names: &[&str]) {
+        let listed = names
+            .iter()
+            .map(|n| format!("`{n}`"))
+            .collect::<Vec<_>>()
+            .join(", ");
+        let mut diagnostic =
+            Diagnostic::error("E0701", format!("`[{profile}]` has no section `{name}`"))
+                .primary(self.span(at.clone()), "unknown section")
+                .note(format!("A profile's sections are {listed}."));
+        match names.iter().find(|n| close_enough(name, n)) {
+            Some(close) => {
+                diagnostic = diagnostic.suggest(
+                    format!("did you mean `{close}`?"),
+                    [Edit::replace(self.span(at), *close)],
+                    Applicability::NeedsReview,
+                );
+            }
+            None => {
+                diagnostic =
+                    diagnostic.help("remove it; `skate explain config` lists every setting");
+            }
+        }
+        self.diagnostics.push(diagnostic);
+    }
+
     /// E0701: a section or setting that doesn't exist.
     fn unknown(&mut self, at: Range<usize>, name: &str, section: Option<&str>, names: &[&str]) {
         let (message, label) = match section {
@@ -429,6 +623,55 @@ impl Reader {
         self.diagnostics.push(diagnostic);
     }
 
+    /// E0704: a runtime setting's section at the top of the file, where
+    /// it would apply to no profile in particular.
+    fn outside_profile(&mut self, at: Range<usize>, name: &str) {
+        self.diagnostics.push(
+            Diagnostic::error(
+                "E0704",
+                format!("`[{name}]` belongs to a profile"),
+            )
+            .primary(self.span(at), "not in any profile")
+            .note("How the program runs is set per profile, so each deployment's settings are read in one place: `production` (what `skate serve` runs by default) and `development` (`--profile development`).")
+            .help(format!("move it under the profile it's for, such as `[profiles.{PRODUCTION}.{name}]`, and repeat it under `[profiles.{DEVELOPMENT}.{name}]` if development should have it too")),
+        );
+    }
+
+    /// E0705: a declared profile that leaves settings out.
+    fn incomplete(&mut self, at: Range<usize>, name: &str, missing: &[(String, &Setting)]) {
+        let count = missing.len();
+        let setting_word = if count == 1 { "setting" } else { "settings" };
+        let mut lines = String::new();
+        for (path, setting) in missing {
+            let default = match setting.default {
+                Some(default) => default.to_string(),
+                None => std::thread::available_parallelism()
+                    .map_or(4, |count| count.get())
+                    .to_string(),
+            };
+            lines.push_str(&format!("\n    {path} = {default}"));
+        }
+        let mut diagnostic = Diagnostic::error(
+            "E0705",
+            format!("profile `{name}` doesn't set {count} {setting_word}"),
+        )
+        .primary(self.span(at.clone()), format!("{count} {setting_word} missing"))
+        .note(format!("A profile you declare sets every setting itself, so each one is a decision you made; only `{DEVELOPMENT}` and `{PRODUCTION}` have defaults."));
+        if let Some(close) = [DEVELOPMENT, PRODUCTION]
+            .iter()
+            .find(|b| close_enough(name, b))
+        {
+            diagnostic = diagnostic.suggest(
+                format!("did you mean `{close}`?"),
+                [Edit::replace(self.span(at), *close)],
+                Applicability::NeedsReview,
+            );
+        }
+        self.diagnostics.push(diagnostic.help(format!(
+            "set each of these in `[profiles.{name}]`; the values shown are production's defaults:{lines}"
+        )));
+    }
+
     /// E0702: a value of the wrong type.
     fn wrong_type(&mut self, at: Range<usize>, name: &str, wanted: &str, found: &DeValue<'_>) {
         let with_unit = wanted.contains("duration") || wanted.contains("size");
@@ -462,36 +705,44 @@ impl Reader {
     // ---- the result ----
 
     fn config(&self) -> Config {
-        let text = |path: &str| match self.get(path) {
-            Value::Text(text) => text,
-            other => unreachable!("{path} is {other:?}"),
+        let project = ProjectSettings {
+            source: self.text("project.source", None),
+            entrypoint: self.text("project.entrypoint", None),
         };
-        let duration = |path: &str| match self.get(path) {
+        let mut names = vec![DEVELOPMENT.to_string(), PRODUCTION.to_string()];
+        for (name, _) in &self.declared {
+            if !names.contains(name) {
+                names.push(name.clone());
+            }
+        }
+        let profiles = names.into_iter().map(|name| self.profile(name)).collect();
+        Config { project, profiles }
+    }
+
+    fn profile(&self, name: String) -> Profile {
+        let get = |path: &str| self.get(&format!("profiles.{name}.{path}"), Some(&name));
+        let duration = |path: &str| match get(path) {
             Value::Duration(duration) => duration,
             other => unreachable!("{path} is {other:?}"),
         };
-        let size = |path: &str| match self.get(path) {
+        let size = |path: &str| match get(path) {
             Value::Size(size) => size,
             other => unreachable!("{path} is {other:?}"),
         };
-        Config {
-            project: ProjectSettings {
-                source: text("project.source"),
-                entrypoint: text("project.entrypoint"),
-            },
+        Profile {
             server: ServerSettings {
-                address: match self.get("server.address") {
+                address: match get("server.address") {
                     Value::Address(address) => address,
                     other => unreachable!("{other:?}"),
                 },
-                workers: match self.values.get("server.workers") {
+                workers: match self.values.get(&format!("profiles.{name}.server.workers")) {
                     Some(Value::Workers(workers)) => *workers,
                     _ => Workers::Fixed(
                         std::thread::available_parallelism().map_or(4, |count| count.get()),
                     ),
                 },
                 queue: QueueSettings {
-                    capacity: match self.get("server.queue.capacity") {
+                    capacity: match get("server.queue.capacity") {
                         Value::Count(count) => count,
                         other => unreachable!("{other:?}"),
                     },
@@ -504,17 +755,46 @@ impl Reader {
                 memory: size("limits.memory"),
                 body: size("limits.body"),
             },
+            log: LogSettings {
+                minimum_level: match get("log.minimum_level") {
+                    Value::Level(level) => level,
+                    other => unreachable!("{other:?}"),
+                },
+                requests: match get("log.requests") {
+                    Value::Boolean(on) => on,
+                    other => unreachable!("{other:?}"),
+                },
+            },
+            name,
         }
     }
 
-    /// A setting's value, or its default.
-    fn get(&self, path: &str) -> Value {
+    fn text(&self, path: &str, profile: Option<&str>) -> String {
+        match self.get(path, profile) {
+            Value::Text(text) => text,
+            other => unreachable!("{path} is {other:?}"),
+        }
+    }
+
+    /// A setting's value, or its default: the `development` profile's own
+    /// where it has one, otherwise the schema's (production's), which a
+    /// declared profile only falls back to while it's being reported for
+    /// leaving the setting out.
+    fn get(&self, path: &str, profile: Option<&str>) -> Value {
         if let Some(value) = self.values.get(path) {
             return value.clone();
         }
-        let mut parts = path.split('.');
+        let (sections, rest) = match profile {
+            Some(profile) => (
+                PROFILE_SECTIONS,
+                path.strip_prefix(&format!("profiles.{profile}."))
+                    .unwrap_or_else(|| panic!("{path} isn't in profile {profile}")),
+            ),
+            None => (SECTIONS, path),
+        };
+        let mut parts = rest.split('.');
         let section = parts.next().unwrap_or_default();
-        let mut settings = SECTIONS
+        let mut settings = sections
             .iter()
             .find(|s| s.name == section)
             .map_or(&[][..], |s| s.settings);
@@ -531,17 +811,46 @@ impl Reader {
             setting = found;
         }
         let setting = setting.unwrap_or_else(|| panic!("no setting {path}"));
-        let default = setting.default.expect("a default");
-        let value = DeValue::parse(default).expect("a valid default");
-        let mut reader = Reader {
-            file: self.file,
-            values: HashMap::new(),
-            diagnostics: Vec::new(),
+        let default = match (profile, setting.development) {
+            (Some(DEVELOPMENT), Some(development)) => development,
+            _ => setting.default.expect("a default"),
         };
+        let value = DeValue::parse(default).expect("a valid default");
+        let mut reader = Reader::new(self.file);
         reader
             .value(setting, &value)
             .unwrap_or_else(|| panic!("the default of {path} is invalid"))
     }
+}
+
+/// Every setting that holds a value, by its path within the sections.
+fn leaves(sections: &'static [Section]) -> Vec<(String, &'static Setting)> {
+    fn walk(prefix: &str, settings: &'static [Setting], out: &mut Vec<(String, &'static Setting)>) {
+        for setting in settings {
+            let path = format!("{prefix}.{}", setting.name);
+            match setting.kind {
+                Kind::Table(inner) => walk(&path, inner, out),
+                _ => out.push((path, setting)),
+            }
+        }
+    }
+    let mut out = Vec::new();
+    for section in sections {
+        walk(section.name, section.settings, &mut out);
+    }
+    out
+}
+
+const LEVELS: [&str; 4] = ["debug", "info", "warning", "error"];
+
+fn level(text: &str) -> Option<Level> {
+    Some(match text {
+        "debug" => Level::Debug,
+        "info" => Level::Info,
+        "warning" => Level::Warning,
+        "error" => Level::Error,
+        _ => return None,
+    })
 }
 
 fn address(text: &str) -> Result<Address, String> {

@@ -17,6 +17,10 @@ pub(crate) enum Kind {
     Duration,
     /// `'128MB'`, `'512KB'`, `'1GB'`, `'100B'`.
     Size,
+    /// `'debug'`, `'info'`, `'warning'` or `'error'`.
+    Level,
+    /// `true` or `false`.
+    Boolean,
     /// A table of its own settings.
     Table(&'static [Setting]),
 }
@@ -25,9 +29,12 @@ pub(crate) enum Kind {
 pub(crate) struct Setting {
     pub name: &'static str,
     pub kind: Kind,
-    /// The default as written in TOML; `None` when it depends on the
-    /// machine (said in `doc`).
+    /// The default as written in TOML, the `production` profile's for a
+    /// profile's setting; `None` when it depends on the machine (said in
+    /// `doc`).
     pub default: Option<&'static str>,
+    /// The `development` profile's default, where it differs.
+    pub development: Option<&'static str>,
     pub doc: &'static str,
 }
 
@@ -38,40 +45,52 @@ pub(crate) struct Section {
     pub settings: &'static [Setting],
 }
 
+/// The two profiles that exist without being declared, and have defaults.
+pub(crate) const DEVELOPMENT: &str = "development";
+pub(crate) const PRODUCTION: &str = "production";
+
 const QUEUE: &[Setting] = &[
     Setting {
         name: "capacity",
         kind: Kind::Count,
         default: Some("256"),
+        development: None,
         doc: "how many requests may wait for a worker. When the queue is\nfull, a new request is answered at once with 503 Service Unavailable.",
     },
     Setting {
         name: "wait",
         kind: Kind::Duration,
         default: Some("'10s'"),
+        development: None,
         doc: "how long a request may wait for a worker. One that waited\nlonger is answered with 503 without running.",
     },
 ];
 
-pub(crate) const SECTIONS: &[Section] = &[
-    Section {
-        name: "project",
-        doc: "Where the project's code is.",
-        settings: &[
-            Setting {
-                name: "source",
-                kind: Kind::Path,
-                default: Some("'src'"),
-                doc: "The directory of the project's .sk8 files, relative to this file.\nImports are resolved from it.",
-            },
-            Setting {
-                name: "entrypoint",
-                kind: Kind::Path,
-                default: Some("'index.sk8'"),
-                doc: "The file `skate serve` starts from, relative to `source`. It exports\n`main`.",
-            },
-        ],
-    },
+/// The sections at the top of the file: what the program is, the same in
+/// every deployment. `[profiles]` is read on its own.
+pub(crate) const SECTIONS: &[Section] = &[Section {
+    name: "project",
+    doc: "Where the project's code is. The same in every profile.",
+    settings: &[
+        Setting {
+            name: "source",
+            kind: Kind::Path,
+            default: Some("'src'"),
+            development: None,
+            doc: "The directory of the project's .sk8 files, relative to this file.\nImports are resolved from it.",
+        },
+        Setting {
+            name: "entrypoint",
+            kind: Kind::Path,
+            default: Some("'index.sk8'"),
+            development: None,
+            doc: "The file `skate serve` starts from, relative to `source`. It exports\n`main`.",
+        },
+    ],
+}];
+
+/// The sections of a profile: how one deployment runs.
+pub(crate) const PROFILE_SECTIONS: &[Section] = &[
     Section {
         name: "server",
         doc: "How `skate serve` listens and runs requests.",
@@ -80,24 +99,28 @@ pub(crate) const SECTIONS: &[Section] = &[
                 name: "address",
                 kind: Kind::Address,
                 default: Some("'127.0.0.1:8080'"),
+                development: None,
                 doc: "Where to listen: a TCP address ('127.0.0.1:8080', '0.0.0.0:80',\n'[::1]:8080'), or a Unix socket ('unix:/run/app.sock'). Run behind a\nreverse proxy that handles TLS.",
             },
             Setting {
                 name: "workers",
                 kind: Kind::Workers,
                 default: None,
+                development: None,
                 doc: "How many requests run at once, each on its own worker thread: a number,\nor { minimum = 2, maximum = 16 } to start with the minimum and add\nworkers while requests are waiting. The default is the number of CPU\ncores.",
             },
             Setting {
                 name: "queue",
                 kind: Kind::Table(QUEUE),
                 default: Some("{ capacity = 256, wait = '10s' }"),
+                development: None,
                 doc: "Requests waiting for a worker:",
             },
             Setting {
                 name: "shutdown_timeout",
                 kind: Kind::Duration,
                 default: Some("'30s'"),
+                development: None,
                 doc: "On shutdown, how long to let running and waiting requests finish\nbefore stopping anyway.",
             },
         ],
@@ -110,19 +133,42 @@ pub(crate) const SECTIONS: &[Section] = &[
                 name: "time",
                 kind: Kind::Duration,
                 default: Some("'30s'"),
+                development: None,
                 doc: "Wall-clock time for running the request.",
             },
             Setting {
                 name: "memory",
                 kind: Kind::Size,
                 default: Some("'128MB'"),
+                development: None,
                 doc: "Memory for the request's Skate values (not the whole process's).",
             },
             Setting {
                 name: "body",
                 kind: Kind::Size,
                 default: Some("'8MB'"),
+                development: None,
                 doc: "The largest request body accepted.",
+            },
+        ],
+    },
+    Section {
+        name: "log",
+        doc: "The log: one entry per line on standard error.",
+        settings: &[
+            Setting {
+                name: "minimum_level",
+                kind: Kind::Level,
+                default: Some("'info'"),
+                development: Some("'debug'"),
+                doc: "The least an entry may matter and still be written: 'debug', 'info',\n'warning' or 'error'. The development profile keeps everything.",
+            },
+            Setting {
+                name: "requests",
+                kind: Kind::Boolean,
+                default: Some("false"),
+                development: Some("true"),
+                doc: "Whether every request gets an entry when it's answered (`GET /entries\n200 3ms`). One answered with 500 or above always does. Off in\nproduction, where a reverse proxy usually keeps the access log.",
             },
         ],
     },
@@ -138,9 +184,47 @@ pub(crate) fn example() -> String {
         out.push('\n');
         comment(&mut out, section.doc);
         out.push_str(&format!("[{}]\n", section.name));
-        for setting in section.settings {
+        settings(&mut out, section.settings, false);
+    }
+    out.push('\n');
+    comment(
+        &mut out,
+        "How the program runs differs by deployment, so the rest is set per\nprofile. `skate serve --profile <name>` picks one, and `production` is\nthe default; `development` adds detailed error pages. You may declare\nmore (`[profiles.qa.server]` and so on), and a profile you declare must\nset every setting itself: only these two have defaults.",
+    );
+    for section in PROFILE_SECTIONS {
+        out.push('\n');
+        comment(&mut out, section.doc);
+        out.push_str(&format!("[profiles.{PRODUCTION}.{}]\n", section.name));
+        settings(&mut out, section.settings, false);
+    }
+    out.push('\n');
+    comment(
+        &mut out,
+        "The development profile has the same defaults, but for these:",
+    );
+    for section in PROFILE_SECTIONS {
+        if section.settings.iter().all(|s| s.development.is_none()) {
+            continue;
+        }
+        out.push('\n');
+        out.push_str(&format!("[profiles.{DEVELOPMENT}.{}]\n", section.name));
+        settings(&mut out, section.settings, true);
+    }
+    out
+}
+
+/// The settings of a section, each with its doc and its default commented
+/// out; with `development`, only those whose development default differs.
+fn settings(out: &mut String, settings: &[Setting], development: bool) {
+    for setting in settings {
+        let default = match (development, setting.development) {
+            (true, None) => continue,
+            (true, Some(default)) => Some(default),
+            (false, _) => setting.default,
+        };
+        if !development {
             out.push('\n');
-            comment(&mut out, setting.doc);
+            comment(out, setting.doc);
             if let Kind::Table(inner) = setting.kind {
                 for item in inner {
                     for (i, line) in item.doc.lines().enumerate() {
@@ -152,13 +236,12 @@ pub(crate) fn example() -> String {
                     }
                 }
             }
-            match setting.default {
-                Some(default) => out.push_str(&format!("# {} = {default}\n", setting.name)),
-                None => out.push_str(&format!("# {} = 4\n", setting.name)),
-            }
+        }
+        match default {
+            Some(default) => out.push_str(&format!("# {} = {default}\n", setting.name)),
+            None => out.push_str(&format!("# {} = 4\n", setting.name)),
         }
     }
-    out
 }
 
 fn comment(out: &mut String, text: &str) {

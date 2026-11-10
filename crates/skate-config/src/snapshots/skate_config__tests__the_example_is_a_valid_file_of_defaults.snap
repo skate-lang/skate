@@ -7,7 +7,7 @@ expression: text
 # Every setting is optional: an empty file works. The values below,
 # commented out, are the defaults; uncomment a line to change it.
 
-# Where the project's code is.
+# Where the project's code is. The same in every profile.
 [project]
 
 # The directory of the project's .sk8 files, relative to this file.
@@ -18,8 +18,14 @@ expression: text
 # `main`.
 # entrypoint = 'index.sk8'
 
+# How the program runs differs by deployment, so the rest is set per
+# profile. `skate serve --profile <name>` picks one, and `production` is
+# the default; `development` adds detailed error pages. You may declare
+# more (`[profiles.qa.server]` and so on), and a profile you declare must
+# set every setting itself: only these two have defaults.
+
 # How `skate serve` listens and runs requests.
-[server]
+[profiles.production.server]
 
 # Where to listen: a TCP address ('127.0.0.1:8080', '0.0.0.0:80',
 # '[::1]:8080'), or a Unix socket ('unix:/run/app.sock'). Run behind a
@@ -45,7 +51,7 @@ expression: text
 
 # What one request may use. A request over a limit is stopped with an
 # error (500), or for the body refused (413).
-[limits]
+[profiles.production.limits]
 
 # Wall-clock time for running the request.
 # time = '30s'
@@ -55,3 +61,21 @@ expression: text
 
 # The largest request body accepted.
 # body = '8MB'
+
+# The log: one entry per line on standard error.
+[profiles.production.log]
+
+# The least an entry may matter and still be written: 'debug', 'info',
+# 'warning' or 'error'. The development profile keeps everything.
+# minimum_level = 'info'
+
+# Whether every request gets an entry when it's answered (`GET /entries
+# 200 3ms`). One answered with 500 or above always does. Off in
+# production, where a reverse proxy usually keeps the access log.
+# requests = false
+
+# The development profile has the same defaults, but for these:
+
+[profiles.development.log]
+# minimum_level = 'debug'
+# requests = true
