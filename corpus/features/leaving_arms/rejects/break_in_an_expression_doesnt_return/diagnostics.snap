@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a loop left by a `break` inside an expression ends, so a function whose last statement is that loop can end without returning"
+---
+error[E0351]: this function can end without returning a value
+  ╭▸ src/index.sk8:5:10
+  │
+5 │ constant f = (n: integer): integer => {
+  │          ━ it promises an `integer`
+  │
+  ├ note: Every path through a function that returns something has to return it. A path that just ends would have to give back `null`, which isn't a value of the type.
+  ╰ help: return a value on the path that doesn't, or give the function a type that says it may be absent

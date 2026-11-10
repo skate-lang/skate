@@ -1,0 +1,14 @@
+// feature: a loop left by a `break` inside an expression ends, so a function whose last statement is that loop can end without returning
+// describes: "Control flow"
+// expect: error E0351
+
+constant f = (n: integer): integer => {
+    while (true) {
+        constant v = match (n) {
+            1 => 1,
+            else => break,
+        };
+    }
+};
+
+export constant main = (): integer => f(2);

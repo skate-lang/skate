@@ -11,7 +11,7 @@ use std::ops::Range;
 
 use skate_diagnostics::FileId;
 
-use crate::ir::{Block, Const, Expr, ExprKind, SpanId, Stmt};
+use crate::ir::{Block, Const, Expr, ExprKind, Place, SpanId, SqlPart, Stmt, TemplatePart};
 use crate::{Analysis, check_errors as errors};
 
 pub(crate) fn check(analysis: &mut Analysis) {
@@ -80,17 +80,92 @@ pub(crate) fn diverges(block: &Block, never: crate::types::TypeId) -> bool {
 }
 
 /// Whether a `break` for this loop can be reached in the block: one
-/// inside a nested loop belongs to that loop, not this one.
+/// inside a nested loop belongs to that loop, not this one. A `break`
+/// can also sit inside an expression (`items[0] ?? break`, a `match`
+/// arm, a ternary branch), so expressions are looked into as well.
 fn breaks(block: &Block) -> bool {
     block.stmts.iter().any(|stmt| match stmt {
         Stmt::Break => true,
         Stmt::If(condition, then, otherwise) => match literal(condition) {
             Some(true) => breaks(then),
             Some(false) => breaks(otherwise),
-            None => breaks(then) || breaks(otherwise),
+            None => expr_breaks(condition) || breaks(then) || breaks(otherwise),
         },
-        _ => false,
+        Stmt::Return(value) => value.as_ref().is_some_and(expr_breaks),
+        Stmt::Expr(value) | Stmt::Let(_, value) => expr_breaks(value),
+        Stmt::Assign(place, value) => place_breaks(place) || expr_breaks(value),
+        Stmt::Loop(_) | Stmt::Continue => false,
     })
+}
+
+/// Whether a `break` for the enclosing loop is inside the expression.
+/// Every kind is listed, so a new one has to say whether it can hold
+/// one. A closure's body is another function, which a `break` can't
+/// leave.
+fn expr_breaks(expr: &Expr) -> bool {
+    let any = |exprs: &[Expr]| exprs.iter().any(expr_breaks);
+    match &expr.kind {
+        ExprKind::Const(_)
+        | ExprKind::Null
+        | ExprKind::Local(_)
+        | ExprKind::Global(_)
+        | ExprKind::Function(_)
+        | ExprKind::TypeArg(_)
+        | ExprKind::Unreachable
+        | ExprKind::Error => false,
+        ExprKind::MakeRecord { fields, .. } => any(fields),
+        ExprKind::MakeArray(items) => any(items),
+        ExprKind::Call { args, .. }
+        | ExprKind::CallRequired { args, .. }
+        | ExprKind::CallHook { args, .. } => any(args),
+        ExprKind::CallMutating { place, args, .. } => place_breaks(place) || any(args),
+        ExprKind::CallValue { callee, args } => expr_breaks(callee) || any(args),
+        ExprKind::MakeClosure { captures, .. } => any(captures),
+        ExprKind::PrimOp(_, args) => any(args),
+        ExprKind::GetField(value, _)
+        | ExprKind::Coerce(value)
+        | ExprKind::TypeTest(value, _)
+        | ExprKind::Downcast(value)
+        | ExprKind::MakeOk(value)
+        | ExprKind::MakeFailure(value, _)
+        | ExprKind::IsFailure(value)
+        | ExprKind::UnwrapOk(value)
+        | ExprKind::UnwrapFailure(value)
+        | ExprKind::Propagate(value, _) => expr_breaks(value),
+        ExprKind::If(condition, then, otherwise) => {
+            expr_breaks(condition) || expr_breaks(then) || expr_breaks(otherwise)
+        }
+        ExprKind::OrElse(value, fallback) | ExprKind::ContinueTrace(value, fallback) => {
+            expr_breaks(value) || expr_breaks(fallback)
+        }
+        ExprKind::Block(block, value) => breaks(block) || expr_breaks(value),
+        ExprKind::Panic(message, cause) => {
+            expr_breaks(message) || cause.as_deref().is_some_and(expr_breaks)
+        }
+        ExprKind::Template(parts) => parts.iter().any(|part| match part {
+            TemplatePart::Value(value) => expr_breaks(value),
+            TemplatePart::Text(_) | TemplatePart::Placeholder(..) => false,
+        }),
+        ExprKind::Render(template, fillings) => {
+            expr_breaks(template) || fillings.iter().any(|filling| expr_breaks(&filling.value))
+        }
+        ExprKind::Sql(parts) => parts.iter().any(|part| match part {
+            SqlPart::Bind(value)
+            | SqlPart::Fragment(value)
+            | SqlPart::Identifier(value)
+            | SqlPart::Direction(value) => expr_breaks(value),
+            SqlPart::Text(_) | SqlPart::Placeholder(_) => false,
+        }),
+        ExprKind::Escape(value, _) => expr_breaks(value),
+    }
+}
+
+fn place_breaks(place: &Place) -> bool {
+    match place {
+        Place::Local(_) => false,
+        Place::Field(base, _) => place_breaks(base),
+        Place::Index(base, index) => place_breaks(base) || expr_breaks(index),
+    }
 }
 
 /// A condition that is written as `true` or `false`.
