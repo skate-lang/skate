@@ -1463,13 +1463,44 @@ impl Checker<'_> {
         );
     }
 
+    /// The type `base` names, as it is declared: its own name and file.
+    /// `import … [Environment as Variables]` makes `Variables` name
+    /// `Environment`, and two files may each declare a `Config`, so the
+    /// text written before the dot says neither. A built-in type
+    /// (`integer`) has no declaration to resolve to, and is its text.
+    fn owner(&self, base: &SyntaxNode) -> (String, Option<FileId>) {
+        let file = self.file();
+        match self.analysis.resolution(file, name_range(base).start) {
+            Some(Resolution::Def(def)) if self.analysis.def(*def).kind == DefKind::Type => {
+                let def = self.analysis.def(*def);
+                (def.name.clone(), Some(def.file))
+            }
+            _ => (name_text(base), None),
+        }
+    }
+
+    /// The associated declarations of the type `base` names.
+    fn associated_defs(&self, base: &SyntaxNode) -> Vec<(DefId, &crate::Def)> {
+        let (type_name, file) = self.owner(base);
+        self.analysis
+            .defs
+            .iter()
+            .enumerate()
+            .filter(
+                |(_, d)| matches!(&d.kind, DefKind::Associated { type_name: t } if *t == type_name),
+            )
+            .filter(|(_, d)| file.is_none_or(|file| d.file == file))
+            .map(|(i, d)| (DefId(i as u32), d))
+            .collect()
+    }
+
     /// The associated declaration `Type.name`.
     fn associated(&self, base: &SyntaxNode, name: &str) -> Option<DefId> {
-        let type_name = name_text(base);
+        let (type_name, _) = self.owner(base);
         let full = format!("{type_name}.{name}");
-        self.analysis
-            .defs_named(&full)
-            .find(|(_, d)| matches!(d.kind, DefKind::Associated { .. }))
+        self.associated_defs(base)
+            .into_iter()
+            .find(|(_, d)| d.name == full)
             .map(|(id, _)| id)
     }
 
@@ -1537,18 +1568,17 @@ impl Checker<'_> {
     }
 
     fn report_unknown_associated(&mut self, base: &SyntaxNode, name: &str) {
+        // Shown as written, so a renamed import reads as the reader's own
+        // name; looked up as declared.
         let type_name = name_text(base);
+        let (declared, declared_in) = self.owner(base);
         let file = self.file();
-        let built_in = crate::builtins::TYPES.contains(&type_name.as_str())
-            || self.analysis.defs.iter().any(|d| {
-                d.kind == DefKind::Type && d.name == type_name && self.program.info(d.file).is_std
-            });
+        let built_in = crate::builtins::TYPES.contains(&declared.as_str())
+            || declared_in.is_some_and(|f| self.program.info(f).is_std);
         let known: Vec<String> = self
-            .analysis
-            .defs
-            .iter()
-            .filter(|d| matches!(&d.kind, DefKind::Associated { type_name: t } if *t == type_name))
-            .map(|d| d.name[type_name.len() + 1..].to_string())
+            .associated_defs(base)
+            .into_iter()
+            .map(|(_, d)| d.name[declared.len() + 1..].to_string())
             .collect();
         let at = trimmed_range(base);
         self.analysis.diagnostics.push(unknown_member(

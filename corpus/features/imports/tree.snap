@@ -7,7 +7,7 @@ SOURCE_FILE
   WHITESPACE "\n"
   COMMENT "// describes: \"Files and imports\""
   WHITESPACE "\n"
-  COMMENT "// expect: { imported: 'Ada <ada@example.com>', renamed: 'admin', shared: 2, typed: 'Bo' }"
+  COMMENT "// expect: { associated: 'basic|archived basic', imported: 'Ada <ada@example.com>', renamed: 'admin', shared: 2, typed: 'Bo' }"
   WHITESPACE "\n\n"
   IMPORT_DECL
     COMMENT "// A file is named by its dotted path from the source root, and the"
@@ -70,6 +70,52 @@ SOURCE_FILE
       IMPORT_ITEM
         NAME_REF
           IDENT "count"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  IMPORT_DECL
+    COMMENT "// Two files declare a `Plan`, so one is renamed. A renamed type keeps"
+    WHITESPACE "\n"
+    COMMENT "// its associated functions: `ArchivedPlan.basic()` is the archive's."
+    WHITESPACE "\n"
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        IDENT "lib"
+      DOT "."
+      NAME
+        IDENT "plans"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "Plan"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        IDENT "lib"
+      DOT "."
+      NAME
+        IDENT "archive"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "Plan"
+        WHITESPACE " "
+        RENAME
+          AS_KW "as"
+          WHITESPACE " "
+          NAME
+            IDENT "ArchivedPlan"
       R_BRACK "]"
     SEMICOLON ";"
   WHITESPACE "\n\n"
@@ -180,6 +226,17 @@ SOURCE_FILE
               PATH_TYPE
                 NAME_REF
                   IDENT "integer"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "associated"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
           COMMA ","
           WHITESPACE "\n"
           R_CURLY "}"
@@ -300,6 +357,56 @@ SOURCE_FILE
                   WHITESPACE " "
                   NAME_REF
                     IDENT "count"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                COMMENT "// Each name reaches the functions of the type it names, not of"
+                WHITESPACE "\n        "
+                COMMENT "// the first type with that spelling."
+                WHITESPACE "\n        "
+                NAME_REF
+                  IDENT "associated"
+                COLON ":"
+                WHITESPACE " "
+                TEMPLATE_LITERAL
+                  TEMPLATE_START "`"
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    FIELD_EXPR
+                      CALL_EXPR
+                        FIELD_EXPR
+                          NAME_REF
+                            IDENT "Plan"
+                          DOT "."
+                          NAME_REF
+                            IDENT "basic"
+                        ARG_LIST
+                          L_PAREN "("
+                          R_PAREN ")"
+                      DOT "."
+                      NAME_REF
+                        IDENT "name"
+                    HOLE_END "}"
+                  TEMPLATE_FRAGMENT
+                    TEMPLATE_TEXT "|"
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    FIELD_EXPR
+                      CALL_EXPR
+                        FIELD_EXPR
+                          NAME_REF
+                            IDENT "ArchivedPlan"
+                          DOT "."
+                          NAME_REF
+                            IDENT "basic"
+                        ARG_LIST
+                          L_PAREN "("
+                          R_PAREN ")"
+                      DOT "."
+                      NAME_REF
+                        IDENT "name"
+                    HOLE_END "}"
+                  TEMPLATE_END "`"
               COMMA ","
               WHITESPACE "\n    "
               R_CURLY "}"

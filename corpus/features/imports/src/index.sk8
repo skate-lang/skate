@@ -1,12 +1,16 @@
 // feature: importing names from another file by its dotted path, with `as` renaming
 // describes: "Files and imports"
-// expect: { imported: 'Ada <ada@example.com>', renamed: 'admin', shared: 2, typed: 'Bo' }
+// expect: { associated: 'basic|archived basic', imported: 'Ada <ada@example.com>', renamed: 'admin', shared: 2, typed: 'Bo' }
 
 // A file is named by its dotted path from the source root, and the
 // names it uses are listed in brackets: no wildcards, no default
 // export, and no relative paths.
 import lib.users [User, loadUser as load, adminRole as renamedRole];
 import lib.counts [count];
+// Two files declare a `Plan`, so one is renamed. A renamed type keeps
+// its associated functions: `ArchivedPlan.basic()` is the archive's.
+import lib.plans [Plan];
+import lib.archive [Plan as ArchivedPlan];
 
 // A type imported from another file is the same nominal type there and
 // here, and its `self` functions come with it.
@@ -17,6 +21,7 @@ export constant main = (): {
     renamed: string,
     typed: string,
     shared: integer,
+    associated: string,
 } => {
     constant ada = load(1);
     return {
@@ -27,5 +32,8 @@ export constant main = (): {
         // A top-level constant in another file is computed once, so
         // both reads see the one value.
         shared: count + count,
+        // Each name reaches the functions of the type it names, not of
+        // the first type with that spelling.
+        associated: `{Plan.basic().name}|{ArchivedPlan.basic().name}`,
     };
 };

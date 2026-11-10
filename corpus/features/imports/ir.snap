@@ -12,9 +12,17 @@ fn index.typed(user%0: User): string {
     return user%0.name#0
 }
 
-fn index.main(): { imported: string, renamed: string, shared: integer, typed: string } {
+fn index.main(): { associated: string, imported: string, renamed: string, shared: integer, typed: string } {
     let ada%0: User = call lib.users.loadUser(1: integer)
-    return record { call lib.users.User.label(ada%0), g2, add(g3, g3), call index.typed(User { "Bo", "bo@example.com" }) }
+    return record { add(add(call lib.plans.Plan.basic().name#0, "|"), call lib.archive.Plan.basic().name#0), call lib.users.User.label(ada%0), g2, add(g3, g3), call index.typed(User { "Bo", "bo@example.com" }) }
+}
+
+fn lib.archive.Plan.basic(): Plan {
+    return Plan { "archived basic" }
+}
+
+fn lib.plans.Plan.basic(): Plan {
+    return Plan { "basic" }
 }
 
 fn lib.users.User.label(self%0: User): string {

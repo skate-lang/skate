@@ -8,28 +8,47 @@ global g4 secret = lib.users.secret
 
 fn index.typed (src/index.sk8) params=1 captures=0 frame=2
     ; r0=user
-    0  GetField r1, r0, .name, #0           ; 13:42
+    0  GetField r1, r0, .name, #0           ; 17:42
     1  Return r1
 
-fn index.main (src/index.sk8) params=0 captures=0 frame=12
+fn index.main (src/index.sk8) params=0 captures=0 frame=21
     ; r0=ada
-    0  LoadInt r1, 1                        ; 21:25
-    1  Call r1, lib.users.loadUser          ; 21:20
+    0  LoadInt r1, 1                        ; 26:25
+    1  Call r1, lib.users.loadUser          ; 26:20
     2  Move r0, r1
-    3  Move r6, r0                          ; 24:19
-    4  Call r6, lib.users.User.label
-    5  Move r2, r6
-    6  LoadGlobal r3, g2 adminRole          ; 25:18
-    7  LoadGlobal r7, g3 count              ; 29:17
-    8  LoadGlobal r8, g3 count              ; 29:25
-    9  AddS64 r4, r7, r8                    ; 29:17
-   10  LoadConst r10, "Bo"                  ; 26:35
-   11  LoadConst r11, "bo@example.com"      ; 26:48
-   12  MakeRecord r9, User, r10             ; 26:27
-   13  Call r9, index.typed                 ; 26:16
-   14  Move r5, r9
-   15  MakeRecord r1, { imported: string, renamed: string, shared: integer, typed: string }, r2 ; 22:12
-   16  Return r1
+    3  Call r10, lib.plans.Plan.basic       ; 37:23
+    4  Move r9, r10
+    5  GetField r8, r9, .name, #0
+    6  LoadConst r11, "|"                   ; 37:21
+    7  ConcatStr r7, r8, r11
+    8  Call r14, lib.archive.Plan.basic     ; 37:43
+    9  Move r13, r14
+   10  GetField r12, r13, .name, #0
+   11  ConcatStr r2, r7, r12                ; 37:21
+   12  Move r15, r0                         ; 29:19
+   13  Call r15, lib.users.User.label
+   14  Move r3, r15
+   15  LoadGlobal r4, g2 adminRole          ; 30:18
+   16  LoadGlobal r16, g3 count             ; 34:17
+   17  LoadGlobal r17, g3 count             ; 34:25
+   18  AddS64 r5, r16, r17                  ; 34:17
+   19  LoadConst r19, "Bo"                  ; 31:35
+   20  LoadConst r20, "bo@example.com"      ; 31:48
+   21  MakeRecord r18, User, r19            ; 31:27
+   22  Call r18, index.typed                ; 31:16
+   23  Move r6, r18
+   24  MakeRecord r1, { associated: string, imported: string, renamed: string, shared: integer, typed: string }, r2 ; 27:12
+   25  Return r1
+
+fn lib.archive.Plan.basic (src/lib/archive.sk8) params=0 captures=0 frame=2
+    0  LoadConst r1, "archived basic"       ; 6:55
+    1  MakeRecord r0, Plan, r1              ; 6:47
+    2  Return r0
+
+fn lib.plans.Plan.basic (src/lib/plans.sk8) params=0 captures=0 frame=2
+    0  LoadConst r1, "basic"                ; 5:55
+    1  MakeRecord r0, Plan, r1              ; 5:47
+    2  Return r0
 
 fn lib.users.User.label (src/lib/users.sk8) params=1 captures=0 frame=8
     ; r0=self
