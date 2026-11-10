@@ -25,7 +25,7 @@ import @skate.sql [sql, Database, DatabaseError];
 //
 // `try` passes a failure on: if the URL were wrong, the program wouldn't
 // load, and `skate serve` would say why.
-constant guestbook = try Database.configure('sqlite:guestbook.sqlite');
+constant db = try Database.configure('sqlite:guestbook.sqlite');
 
 // Record types. Their fields are the columns a query reads and the
 // members a JSON body has: the type is the schema. None is exported, so
@@ -58,7 +58,7 @@ constant status = (self: EmptyField): integer => Status.unprocessableContent;
 // the line that wrote it, and the profile in `skate.toml` says which
 // levels are kept (production drops `'debug'`).
 export constant main = (request: Request, response: Response): Response =>
-    respond({ db: guestbook, log }, request, response);
+    respond({ db, log }, request, response);
 
 // The response to `request`.
 //
@@ -86,8 +86,8 @@ export constant respond = (context: Context, request: Request, response: Respons
 
 // Creates the table the first time. `sql` templates never put values
 // into the SQL text: a hole `{…}` is always a bound parameter.
-constant setUp = (db: Database): Result<void, DatabaseError> => {
-    try db.execute(
+constant setUp = (database: Database): Result<void, DatabaseError> => {
+    try database.execute(
         sql`CREATE TABLE IF NOT EXISTS entries (
             id INTEGER PRIMARY KEY,
             name TEXT NOT NULL,
