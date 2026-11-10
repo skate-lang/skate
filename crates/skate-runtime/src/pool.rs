@@ -9,6 +9,8 @@ use std::time::{Duration, Instant};
 use crossbeam_channel::{Receiver, RecvTimeoutError, Sender};
 use tokio::sync::oneshot;
 
+use skate_log::{Entry, Level, Log};
+
 use crate::{Current, Reply, Request, Response};
 
 /// Each worker's stack: the VM's interpreter loop nests for natives that
@@ -43,12 +45,14 @@ pub(crate) struct Pool {
     stuck: AtomicUsize,
     threads: Mutex<Vec<JoinHandle<()>>>,
     next: AtomicUsize,
+    log: Arc<Log>,
 }
 
 impl Pool {
     pub fn start(
         server: &skate_config::ServerSettings,
         current: Arc<Current>,
+        log: Arc<Log>,
     ) -> std::io::Result<Arc<Pool>> {
         let (sender, receiver) = crossbeam_channel::bounded(server.queue.capacity);
         let pool = Arc::new(Pool {
@@ -63,6 +67,7 @@ impl Pool {
             stuck: AtomicUsize::new(0),
             threads: Mutex::new(Vec::new()),
             next: AtomicUsize::new(0),
+            log,
         });
         for _ in 0..pool.minimum {
             pool.alive.fetch_add(1, Ordering::SeqCst);
@@ -106,9 +111,9 @@ impl Pool {
             (stuck < self.maximum).then_some(stuck + 1)
         });
         if !replaced {
-            eprintln!(
-                "skate serve: {} workers are stuck; not replacing more",
-                self.maximum
+            self.log.line(
+                Level::Error,
+                &format!("{} workers are stuck; not replacing more", self.maximum),
             );
             return;
         }
@@ -171,11 +176,18 @@ impl Pool {
             return;
         }
         let handler = self.current.get();
+        let (line, reference) = (job.request.line(), job.request.reference.clone());
+        let arrived = job.request.arrived;
         let reply = Reply::new(job.reply);
         // A panic drops the reply unsent: the client gets 500.
         let run = std::panic::AssertUnwindSafe(|| handler.handle(job.request, reply));
         if std::panic::catch_unwind(run).is_err() {
-            eprintln!("skate serve: a bug in Skate stopped a request");
+            let message = format!(
+                "{line} 500 {}ms: a bug in Skate stopped the request",
+                arrived.elapsed().as_millis()
+            );
+            self.log
+                .write(&Entry::new(Level::Error, &message).reference(&reference));
         }
     }
 

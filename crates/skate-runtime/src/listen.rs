@@ -22,6 +22,8 @@ use tokio::net::{TcpListener, UnixListener};
 use tokio::sync::oneshot;
 
 use crate::pool::{Job, Pool, busy};
+use skate_log::{Entry, Level};
+
 use crate::{Current, GRACE, Request, Response, Settings};
 
 /// How long a client may take to send a request's headers.
@@ -81,7 +83,8 @@ pub fn serve(
         .enable_all()
         .build()
         .map_err(ServeError::Start)?;
-    let pool = Pool::start(&settings.server, current).map_err(ServeError::Start)?;
+    let pool = Pool::start(&settings.server, current, Arc::clone(&settings.log))
+        .map_err(ServeError::Start)?;
     let settings = Arc::new(settings);
     let listener = runtime.block_on(listen(&settings.server.address))?;
     let bound = match &listener {
@@ -94,10 +97,14 @@ pub fn serve(
     ready(&bound);
 
     let timeout = settings.server.shutdown_timeout;
+    let log = Arc::clone(&settings.log);
     let deadline = runtime.block_on(accept(listener, Arc::clone(&pool), settings, shutdown));
     let deadline = deadline.unwrap_or_else(|| Instant::now() + timeout);
     if !pool.shutdown(deadline) {
-        eprintln!("skate serve: stopping with requests still running (shutdown_timeout passed)");
+        log.line(
+            Level::Warning,
+            "stopping with requests still running (shutdown_timeout passed)",
+        );
     }
     if let Bound::Unix(path) = &bound {
         let _ = std::fs::remove_file(path);
@@ -164,7 +171,9 @@ async fn accept(
                 Ok(Stream::Tcp(stream)) => connection(stream, &graceful, &pool, &settings),
                 Ok(Stream::Unix(stream)) => connection(stream, &graceful, &pool, &settings),
                 Err(error) => {
-                    eprintln!("skate serve: couldn't accept a connection: {error}");
+                    settings
+                        .log
+                        .line(Level::Warning, &format!("couldn't accept a connection: {error}"));
                     tokio::time::sleep(Duration::from_millis(50)).await;
                 }
             },
@@ -177,7 +186,10 @@ async fn accept(
         .await
         .is_err()
     {
-        eprintln!("skate serve: closing connections still open after shutdown_timeout");
+        settings.log.line(
+            Level::Warning,
+            "closing connections still open after shutdown_timeout",
+        );
     }
     Some(deadline)
 }
@@ -218,6 +230,7 @@ async fn respond(
     pool: Arc<Pool>,
     settings: Arc<Settings>,
 ) -> hyper::Response<Full<Bytes>> {
+    let arrived = Instant::now();
     let (parts, body) = request.into_parts();
     let limit = usize::try_from(settings.body).unwrap_or(usize::MAX);
     let read = tokio::time::timeout(settings.time, Limited::new(body, limit).collect()).await;
@@ -259,7 +272,12 @@ async fn respond(
             })
             .collect(),
         body,
+        reference: skate_log::Reference::new(),
+        arrived,
     };
+    // Kept for the line about a request that never answers: the request
+    // itself goes to the worker.
+    let (line, reference) = (request.line(), request.reference.clone());
     let (sender, receiver) = oneshot::channel();
     let abandoned = Arc::new(AtomicBool::new(false));
     let job = Job {
@@ -277,9 +295,13 @@ async fn respond(
         Ok(Err(_)) => reply(Response::text(500, "Internal Server Error\n")),
         Err(_) => {
             abandoned.store(true, Ordering::SeqCst);
-            eprintln!(
-                "skate serve: a request ran past its time limit and didn't stop; replacing its worker"
+            let message = format!(
+                "{line} 500 {}ms: ran past its time limit and didn't stop; replacing its worker",
+                arrived.elapsed().as_millis()
             );
+            settings
+                .log
+                .write(&Entry::new(Level::Error, &message).reference(&reference));
             pool.replace_stuck();
             reply(Response::text(500, "Internal Server Error\n"))
         }

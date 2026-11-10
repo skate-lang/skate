@@ -9,6 +9,7 @@ use std::time::Duration;
 
 use clap::Parser;
 use skate_cli::{CommonArgs, Output, exit};
+use skate_log::{Entry, Level, Log};
 use skate_program::{LoadError, Loaded};
 use skate_runtime::{Current, Handler, Reply, Request, Response, Settings};
 use skate_semantics::Project;
@@ -56,6 +57,12 @@ const LOADING: Limits = Limits {
 fn main() -> ExitCode {
     let args = Args::parse();
     let output = Output::detect(&args.common);
+    // Development keeps every entry; production drops `debug` ones.
+    let log = Arc::new(Log::stderr(if args.dev {
+        Level::Debug
+    } else {
+        Level::Info
+    }));
     let path = if args.project.is_dir() {
         args.project.join(skate_config::FILE_NAME)
     } else {
@@ -64,20 +71,23 @@ fn main() -> ExitCode {
     let read = match skate_config::read(&path) {
         Ok(read) => read,
         Err(message) => {
-            eprintln!("error: {message}");
+            log.line(Level::Error, &message);
             return ExitCode::from(exit::FAILURE);
         }
     };
     if !read.diagnostics.is_empty() {
         skate_cli::report(&read.diagnostics, &read.files, &output);
-        eprintln!("skate serve: not starting: {} has errors", path.display());
+        log.line(
+            Level::Error,
+            &format!("not starting: {} has errors", path.display()),
+        );
         return ExitCode::from(exit::FAILURE);
     }
     let config = read.config;
     let project = match Project::from_config(&path) {
         Ok(project) => project,
         Err(message) => {
-            eprintln!("error: {message}");
+            log.line(Level::Error, &message);
             return ExitCode::from(exit::FAILURE);
         }
     };
@@ -85,16 +95,20 @@ fn main() -> ExitCode {
         Ok(loaded) => loaded,
         Err(LoadError::Diagnostics { diagnostics, files }) => {
             skate_cli::report(&diagnostics, &files, &output);
-            eprintln!("skate serve: not starting: the project has errors");
+            log.line(Level::Error, "not starting: the project has errors");
             return ExitCode::from(exit::FAILURE);
         }
         Err(LoadError::Trap(trap)) => {
-            eprintln!("{trap}");
-            eprintln!("skate serve: not starting: computing the top-level values stopped");
+            let (first, detail) = problem::lines(&trap);
+            let message = format!("not starting: computing the top-level values stopped: {first}");
+            log.write(&Entry::new(Level::Error, &message).detail(&detail));
             return ExitCode::from(exit::FAILURE);
         }
         Err(error) => {
-            eprintln!("error: the project couldn't be loaded: {error}");
+            log.line(
+                Level::Error,
+                &format!("not starting: the project couldn't be loaded: {error}"),
+            );
             return ExitCode::from(exit::FAILURE);
         }
     };
@@ -102,8 +116,10 @@ fn main() -> ExitCode {
     let main = match &loaded.web_main {
         Ok(main) => *main,
         Err(problem) => {
-            eprintln!("error: {problem}");
-            eprintln!("skate serve: not starting: there's no `main` to call");
+            log.line(
+                Level::Error,
+                &format!("not starting: there's no `main` to call: {problem}"),
+            );
             return ExitCode::from(exit::FAILURE);
         }
     };
@@ -116,6 +132,10 @@ fn main() -> ExitCode {
             ..Limits::default()
         },
         dev: args.dev,
+        // An entry for each request: development shows them; in
+        // production a proxy usually keeps the access log.
+        requests: args.dev,
+        log: Arc::clone(&log),
     };
     let workers = match config.server.workers {
         skate_config::Workers::Fixed(count) => format!("{count} workers"),
@@ -132,32 +152,43 @@ fn main() -> ExitCode {
         server: config.server,
         time: config.limits.time,
         body: config.limits.body,
+        log: Arc::clone(&log),
     };
-    let served = skate_runtime::serve(settings, Current::new(Box::new(handler)), stop(), |bound| {
-        eprintln!("skate serve: listening on {bound} ({workers}, {mode})");
-        if let skate_runtime::Bound::Tcp(address) = bound
-            && args.dev
-            && !address.ip().is_loopback()
-        {
-            eprintln!(
-                "skate serve: warning: --dev on {address}, which isn't only this machine: error pages show source code and values to anyone who can connect"
+    let stopping = stop(Arc::clone(&log));
+    let served = skate_runtime::serve(
+        settings,
+        Current::new(Box::new(handler)),
+        stopping,
+        |bound| {
+            log.line(
+                Level::Info,
+                &format!("listening on {bound} ({workers}, {mode})"),
             );
-        }
-    });
+            if let skate_runtime::Bound::Tcp(address) = bound
+                && args.dev
+                && !address.ip().is_loopback()
+            {
+                log.line(
+                Level::Warning,
+                &format!("--dev on {address}, which isn't only this machine: error pages show source code and values to anyone who can connect"),
+            );
+            }
+        },
+    );
     match served {
         Ok(()) => {
-            eprintln!("skate serve: stopped");
+            log.line(Level::Info, "stopped");
             ExitCode::from(exit::SUCCESS)
         }
         Err(error) => {
-            eprintln!("error: {error}");
+            log.line(Level::Error, &error.to_string());
             ExitCode::from(exit::FAILURE)
         }
     }
 }
 
 /// Completes on Ctrl-C or SIGTERM.
-async fn stop() {
+async fn stop(log: Arc<Log>) {
     use tokio::signal::unix::{SignalKind, signal};
     let terminate = async {
         match signal(SignalKind::terminate()) {
@@ -171,7 +202,7 @@ async fn stop() {
         _ = tokio::signal::ctrl_c() => {}
         () = terminate => {}
     }
-    eprintln!("skate serve: shutting down");
+    log.line(Level::Info, "shutting down");
 }
 
 /// Runs requests on the loaded program: `main(request, output)` on a
@@ -183,6 +214,33 @@ struct Program {
     limits: Limits,
     /// Detailed error responses.
     dev: bool,
+    /// Whether every request gets an entry, or only those answered with
+    /// 500 or above.
+    requests: bool,
+    log: Arc<Log>,
+}
+
+impl Program {
+    /// The request's entry, written once it's answered: `GET /entries
+    /// 200 3ms`. A status of 500 or above is always written, at `error`,
+    /// because it carries the reference a proxy's log can't have; below
+    /// that, only when every request gets one.
+    fn answered(&self, request: &Request, status: u16) {
+        let level = if status >= 500 {
+            Level::Error
+        } else if self.requests {
+            Level::Info
+        } else {
+            return;
+        };
+        let message = format!(
+            "{} {status} {}ms",
+            request.line(),
+            request.arrived.elapsed().as_millis()
+        );
+        self.log
+            .write(&Entry::new(level, &message).reference(&request.reference));
+    }
 }
 
 impl Handler for Program {
@@ -191,6 +249,7 @@ impl Handler for Program {
         // a method the server doesn't recognise).
         if !skate_std::http::METHODS.contains(&request.method.as_str()) {
             reply.send(Response::text(501, "Not Implemented\n"));
+            self.answered(&request, 501);
             return;
         }
         let mut session = self.loaded.session(self.limits);
@@ -208,57 +267,61 @@ impl Handler for Program {
         let result = session.call(self.main, vec![value, seed]);
         for blocked in session.take_blocked_urls() {
             let at = &blocked.at;
-            eprintln!(
-                "skate serve: {} {}: warning: blocked a URL in `{}` at {}:{}:{} (in `{}`): {:?}",
-                request.method,
-                request.target,
-                blocked.attribute,
-                at.file,
-                at.line,
-                at.column,
-                at.function,
-                blocked.value
+            let message = format!(
+                "blocked a URL in `{}` at {}:{}:{} (in `{}`): {:?}",
+                blocked.attribute, at.file, at.line, at.column, at.function, blocked.value
             );
+            self.log
+                .write(&Entry::new(Level::Warning, &message).reference(&request.reference));
         }
         // A body turned down for its content type: the client has its
         // 415, but the operator would otherwise see nothing, and a
         // missing `content-type` is the commonest reason a `curl` or a
-        // `fetch` doesn't work. Development only -- in production this
-        // is a line any stranger could ask for.
-        if self.dev {
-            for refused in session.take_refused_bodies() {
-                let at = &refused.at;
-                let found = match &refused.found {
-                    Some(found) => format!("it said `{found}`"),
-                    None => String::from("it said nothing"),
-                };
-                eprintln!(
-                    "skate serve: {} {}: note: the body wasn't read as `{}` because {found}, at {}:{}:{} (in `{}`)",
-                    request.method,
-                    request.target,
-                    refused.expected,
-                    at.file,
-                    at.line,
-                    at.column,
-                    at.function
-                );
-            }
+        // `fetch` doesn't work. A `debug` entry, so development shows it
+        // and production, where any stranger could ask for the line,
+        // drops it.
+        for refused in session.take_refused_bodies() {
+            let at = &refused.at;
+            let found = match &refused.found {
+                Some(found) => format!("it said `{found}`"),
+                None => String::from("it said nothing"),
+            };
+            let message = format!(
+                "the body wasn't read as `{}` because {found}, at {}:{}:{} (in `{}`)",
+                refused.expected, at.file, at.line, at.column, at.function
+            );
+            self.log
+                .write(&Entry::new(Level::Debug, &message).reference(&request.reference));
         }
         let problem = match result {
             Err(trap) => Problem::Stopped(trap),
             Ok(value) => {
                 let answer = skate_std::http::sent(session.vm(), &value);
+                let status = answer.status;
                 reply.send(Response {
-                    status: answer.status,
+                    status,
                     headers: answer.headers,
                     body: answer.body,
                 });
+                self.answered(&request, status);
                 return;
             }
         };
-        let reference = problem::reference();
-        problem::log(&request, &problem, &reference);
-        let response = problem::response(&request, &problem, &reference, self.dev, &self.loaded);
+        let response = problem::response(&request, &problem, self.dev, &self.loaded);
         reply.send(response);
+        // The request's entry and the failure in one: what stopped it on
+        // the first line, then the trace.
+        let Problem::Stopped(trap) = &problem;
+        let (first, detail) = problem::lines(trap);
+        let message = format!(
+            "{} 500 {}ms: {first}",
+            request.line(),
+            request.arrived.elapsed().as_millis()
+        );
+        self.log.write(
+            &Entry::new(Level::Error, &message)
+                .reference(&request.reference)
+                .detail(&detail),
+        );
     }
 }

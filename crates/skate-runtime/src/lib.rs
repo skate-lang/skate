@@ -30,6 +30,22 @@ pub struct Request {
     pub headers: Vec<(String, String)>,
     /// The body as it arrived; `message.text()` reads it as text.
     pub body: Vec<u8>,
+    /// Made when the request arrives, and written on every log entry
+    /// the request makes.
+    pub reference: skate_log::Reference,
+    /// When it arrived, before its body was read: how long a request
+    /// took is measured from here.
+    pub arrived: std::time::Instant,
+}
+
+impl Request {
+    /// The request as its log entries name it: the method and the path
+    /// as it arrived, without the query string, which often holds tokens
+    /// and email addresses: `GET /entries`.
+    pub fn line(&self) -> String {
+        let path = self.target.split('?').next().unwrap_or_default();
+        format!("{} {path}", self.method)
+    }
 }
 
 /// A response to send.
@@ -91,6 +107,8 @@ pub struct Settings {
     pub time: Duration,
     /// The largest body accepted (413 above it).
     pub body: u64,
+    /// Where the server's own lines go, beside the app's.
+    pub log: Arc<skate_log::Log>,
 }
 
 /// How long past its time limit a request may run (in a native that

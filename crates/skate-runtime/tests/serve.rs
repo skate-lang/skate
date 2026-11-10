@@ -56,6 +56,7 @@ fn server(address: Address, workers: Workers, queue: QueueSettings, pause: Durat
         },
         time: Duration::from_secs(5),
         body: 1024,
+        log: Arc::new(skate_log::Log::stderr(skate_log::Level::Info)),
     };
     let (stop, stopped) = tokio::sync::oneshot::channel::<()>();
     let (ready, bound) = mpsc::channel();

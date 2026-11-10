@@ -1,13 +1,10 @@
 //! What a request that went wrong gets, and what the log says about it.
 //!
-//! Every problem has a short reference, in the log entry and in the
-//! response, so a report from a user leads to the log. In production the
+//! Every request has a reference, on each of its log entries and in a
+//! 500's response, so a report from a user leads to the whole request in
+//! the log. In production the
 //! client gets a plain 500 with the reference; with `--dev`, the details:
 //! an HTML page for a browser, JSON for anything else.
-
-use std::collections::hash_map::RandomState;
-use std::hash::{BuildHasher, Hasher};
-use std::sync::atomic::{AtomicU64, Ordering};
 
 use serde_json::json;
 use skate_html::escape_text;
@@ -22,36 +19,26 @@ pub(crate) enum Problem {
     Stopped(Trap),
 }
 
-/// A short, likely unique reference: six hex digits.
-pub(crate) fn reference() -> String {
-    static COUNT: AtomicU64 = AtomicU64::new(0);
-    let mut hasher = RandomState::new().build_hasher();
-    hasher.write_u64(COUNT.fetch_add(1, Ordering::Relaxed));
-    format!("{:06x}", hasher.finish() & 0xff_ffff)
-}
-
-/// The log entry: what went wrong, where, with the whole trace.
-pub(crate) fn log(request: &Request, problem: &Problem, reference: &str) {
-    let mut entry = format!(
-        "skate serve: {} {} failed (ref {reference})",
-        request.method, request.target
-    );
-    entry.push_str(":\n");
-    let Problem::Stopped(trap) = problem;
-    for line in trap.to_string().lines() {
-        entry.push_str(&format!("    {line}\n"));
-    }
-    eprint!("{entry}");
+/// A trap as log lines: what stopped the program, and then each line of
+/// its trace (the stack, the failure and its error return trace) without
+/// the indentation `Display` gives them, since the log indents a
+/// continuation itself.
+pub(crate) fn lines(trap: &Trap) -> (String, Vec<String>) {
+    let text = trap.to_string();
+    let mut lines = text.lines();
+    let first = lines.next().unwrap_or_default().to_string();
+    let detail = lines.map(|line| line.trim_start().to_string()).collect();
+    (first, detail)
 }
 
 /// The response for a problem with a request that hasn't been answered.
 pub(crate) fn response(
     request: &Request,
     problem: &Problem,
-    reference: &str,
     dev: bool,
     loaded: &Loaded,
 ) -> Response {
+    let reference = request.reference.as_str();
     if !dev {
         return Response::text(500, format!("Internal Server Error (ref {reference})\n"));
     }

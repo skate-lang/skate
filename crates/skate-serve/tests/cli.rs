@@ -61,7 +61,7 @@ fn start_with(dir: &Path, flags: &[&str]) -> Server {
     for line in lines.by_ref() {
         let line = line.unwrap();
         log.lock().unwrap().push_str(&format!("{line}\n"));
-        if let Some(rest) = line.strip_prefix("skate serve: listening on ") {
+        if let Some(rest) = message(&line).strip_prefix("listening on ") {
             address = Some(rest.split(' ').next().unwrap().to_string());
             break;
         }
@@ -74,6 +74,77 @@ fn start_with(dir: &Path, flags: &[&str]) -> Server {
         }
     });
     server
+}
+
+/// A log line's message: everything from column 47, after the time, the
+/// level and the reference, which have fixed widths.
+fn message(line: &str) -> &str {
+    line.get(46..).unwrap_or_default()
+}
+
+/// One log line, read by its columns.
+#[derive(Debug, PartialEq)]
+struct Line {
+    level: String,
+    reference: String,
+    message: String,
+}
+
+/// Every line of the log, each checked against the format: an RFC 3339
+/// time in UTC to the millisecond, the level padded to 7, the reference
+/// (12 hex digits, or `-` outside a request) padded to 12.
+fn lines(log: &str) -> Vec<Line> {
+    log.lines()
+        .filter(|line| !line.is_empty())
+        .map(|line| {
+            let time = &line[..24];
+            assert!(
+                time.as_bytes()[10] == b'T' && time.ends_with('Z') && time.as_bytes()[19] == b'.',
+                "not a log line: {line:?}"
+            );
+            assert_eq!(&line[24..25], " ", "{line:?}");
+            let level = line[25..32].trim_end().to_string();
+            assert!(
+                ["debug", "info", "warning", "error"].contains(&level.as_str()),
+                "{line:?}"
+            );
+            let reference = line[33..45].trim_end().to_string();
+            assert!(
+                reference == "-"
+                    || (reference.len() == 12 && reference.bytes().all(|b| b.is_ascii_hexdigit())),
+                "{line:?}"
+            );
+            Line {
+                level,
+                reference,
+                message: message(line).to_string(),
+            }
+        })
+        .collect()
+}
+
+/// The lines of one request, in order.
+fn request_lines(log: &str, reference: &str) -> Vec<Line> {
+    lines(log)
+        .into_iter()
+        .filter(|line| line.reference == reference)
+        .collect()
+}
+
+/// `GET /x 500 41ms: …` with the duration, which varies, taken out:
+/// `GET /x 500 _ms: …`.
+fn without_duration(message: &str) -> String {
+    let Some((head, rest)) = message.split_once("ms") else {
+        return message.to_string();
+    };
+    match head.rsplit_once(' ') {
+        Some((before, digits))
+            if !digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit()) =>
+        {
+            format!("{before} _ms{rest}")
+        }
+        _ => message.to_string(),
+    }
 }
 
 impl Server {
@@ -276,12 +347,36 @@ fn main_answers_each_request() {
     );
     assert_eq!(server.request("QUERY", "/created", "").0, 201);
 
-    // A panic: 500, and the log says what it said.
+    // A panic: 500, and one entry says what it said, its trace on lines
+    // of their own that carry the same prefix.
     assert_eq!(server.get("/broken").0, 500);
     let log = server.log();
-    assert!(log.contains("GET /broken failed (ref "), "{log}");
-    assert!(log.contains("the handler broke"), "{log}");
-    assert!(log.contains("at main (src/index.sk8:"), "{log}");
+    let failed: Vec<Line> = lines(&log)
+        .into_iter()
+        .filter(|line| line.level == "error" && line.reference != "-")
+        .collect();
+    let messages: Vec<String> = failed
+        .iter()
+        .map(|l| without_duration(&l.message))
+        .collect();
+    // The 501 is an `error` too: every status of 500 or above is
+    // written, even in production, where requests below 500 aren't.
+    assert_eq!(messages[0], "TRACE / 501 _ms", "{log}");
+    assert_eq!(
+        messages[1], "GET /broken 500 _ms: the handler broke",
+        "{log}"
+    );
+    assert!(
+        messages[2].starts_with("  at main (src/index.sk8:"),
+        "{log}"
+    );
+    assert_eq!(failed[1].reference, failed[2].reference, "{log}");
+    assert!(
+        !lines(&log)
+            .iter()
+            .any(|l| l.message.starts_with("GET /user 200")),
+        "production writes no entry for a request below 500:\n{log}"
+    );
     server.stop();
 }
 
@@ -366,10 +461,12 @@ export constant main = (request: Request, response: Response): Response => {
 type Named = { name: string };
 ";
 
-/// The `(ref …)` in a body or log line.
+/// The `(ref …)` in a response body: twelve hex digits.
 fn reference(text: &str) -> &str {
     let start = text.find("(ref ").expect("a reference") + 5;
-    &text[start..start + 6]
+    let reference = &text[start..start + 12];
+    assert_eq!(&text[start + 12..start + 13], ")", "{text}");
+    reference
 }
 
 #[test]
@@ -381,14 +478,22 @@ fn production_errors_show_only_a_reference() {
     assert_eq!(status, 500);
     assert!(body.starts_with("Internal Server Error (ref "), "{body}");
     assert!(!body.contains("no user"), "{body}");
+    // The whole story is in the log under the page's reference: the
+    // panic, its cause and the trace, each line an `error` of its own.
     let log = server.log();
-    let line = format!("GET /failure failed (ref {})", reference(&body));
-    assert!(log.contains(&line), "{log}");
-    // The whole story is in the log: the panic, its cause, the trace.
-    assert!(log.contains("no user to show"), "{log}");
-    assert!(log.contains("failed at find (src/index.sk8:6:5)"), "{log}");
+    let story = request_lines(&log, reference(&body));
+    assert!(story.iter().all(|line| line.level == "error"), "{log}");
+    let messages: Vec<String> = story.iter().map(|l| without_duration(&l.message)).collect();
+    assert_eq!(
+        messages[0], "GET /failure 500 _ms: no user to show",
+        "{log}"
+    );
     assert!(
-        log.contains("passed on at load (src/index.sk8:8:21)"),
+        messages.contains(&"  failed at find (src/index.sk8:6:5)".to_string()),
+        "{log}"
+    );
+    assert!(
+        messages.contains(&"  passed on at load (src/index.sk8:8:21)".to_string()),
         "{log}"
     );
 
@@ -417,13 +522,16 @@ fn production_errors_show_only_a_reference() {
         (status, body.as_str()),
         (200, "<a href=\"about:invalid#blocked\">go</a>")
     );
-    assert!(
-        server.log().contains(
-            "warning: blocked a URL in `href` at src/index.sk8:29:49 (in `main`): \"javascript:alert(1)\""
-        ),
-        "{}",
-        server.log()
+    let log = server.log();
+    let warning = lines(&log)
+        .into_iter()
+        .find(|line| line.level == "warning")
+        .unwrap_or_else(|| panic!("no warning:\n{log}"));
+    assert_eq!(
+        warning.message,
+        "blocked a URL in `href` at src/index.sk8:29:49 (in `main`): \"javascript:alert(1)\""
     );
+    assert_ne!(warning.reference, "-", "{log}");
     server.stop();
 }
 
@@ -433,16 +541,31 @@ fn development_errors_show_the_details() {
     project(dir.path(), "[server]\naddress = '127.0.0.1:0'\n", ERRORS);
     let server = start_with(dir.path(), &["--dev"]);
 
-    // A body turned down for its content type is a note in the log, so
+    // A body turned down for its content type is a `debug` entry, so
     // the operator sees why a client's request didn't work -- a missing
-    // `content-type` being the commonest reason a `curl` doesn't.
+    // `content-type` being the commonest reason a `curl` doesn't -- and
+    // development writes an entry for every request, under the same
+    // reference.
     assert_eq!(server.get("/read").0, 415);
+    let log = server.log();
+    let note = lines(&log)
+        .into_iter()
+        .find(|line| line.level == "debug")
+        .unwrap_or_else(|| panic!("no debug entry:\n{log}"));
     assert!(
-        server
-            .log()
-            .contains("the body wasn't read as `application/json` because it said nothing"),
-        "{}",
-        server.log()
+        note.message.starts_with(
+            "the body wasn't read as `application/json` because it said nothing, at src/index.sk8:"
+        ),
+        "{log}"
+    );
+    let story: Vec<(String, String)> = request_lines(&log, &note.reference)
+        .into_iter()
+        .map(|line| (line.level, without_duration(&line.message)))
+        .collect();
+    assert_eq!(story.len(), 2, "{log}");
+    assert_eq!(
+        story[1],
+        ("info".to_string(), "GET /read 415 _ms".to_string())
     );
 
     // A browser gets a page: the message, the code, the traces.
@@ -472,11 +595,14 @@ fn development_errors_show_the_details() {
     assert_eq!(json["problem"]["stack"][0]["function"], "main");
     assert_eq!(json["request"], "GET /panic");
     let log = server.log();
-    let line = format!(
-        "GET /panic failed (ref {})",
-        json["reference"].as_str().unwrap()
+    let reference = json["reference"].as_str().unwrap();
+    assert_eq!(reference.len(), 12, "{body}");
+    let story = request_lines(&log, reference);
+    assert_eq!(
+        without_duration(&story[0].message),
+        "GET /panic 500 _ms: the handler broke",
+        "{log}"
     );
-    assert!(log.contains(&line), "{log}");
     server.stop();
 }
 
@@ -486,6 +612,17 @@ fn development_mode_on_a_public_address_warns() {
     project(dir.path(), "[server]\naddress = '0.0.0.0:0'\n", INDEX);
     let server = start_with(dir.path(), &["--dev"]);
     let log = server.stop();
-    assert!(log.contains("warning: --dev on 0.0.0.0:"), "{log}");
-    assert!(log.contains(", development)"), "{log}");
+    let all = lines(&log);
+    assert!(
+        all.iter().any(|l| l.level == "warning"
+            && l.reference == "-"
+            && l.message.starts_with("--dev on 0.0.0.0:")),
+        "{log}"
+    );
+    assert!(
+        all.iter().any(|l| l.level == "info"
+            && l.message.starts_with("listening on ")
+            && l.message.ends_with(", development)")),
+        "{log}"
+    );
 }
