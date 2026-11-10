@@ -11,7 +11,9 @@
 //! (E0700), a section or setting that doesn't exist (E0701, with the
 //! closest name), a value of the wrong type (E0702), a value that can't
 //! be right (E0703), a runtime setting outside any profile (E0704) and a
-//! declared profile that leaves settings out (E0705). [`example`] is the
+//! declared profile that leaves settings out (E0705), and a parameter
+//! TOML can hold but the program can't read (E0706) and a URL with a
+//! password in it (E0707). [`example`] is the
 //! annotated file listing every setting, as `skate explain config`
 //! prints it.
 
@@ -65,6 +67,49 @@ pub struct Profile {
     pub server: ServerSettings,
     pub limits: LimitSettings,
     pub log: LogSettings,
+    /// `[profiles.<name>.parameters]`: the app's own values for this
+    /// profile, read with `ProfileParameters.all()`.
+    pub parameters: Parameters,
+}
+
+/// A profile's `parameters` table, its keys in the file's order. A
+/// profile that writes none has an empty one, with no `at`.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Parameters {
+    /// Where the table is: its `[profiles.<name>.parameters]` heading
+    /// (or the key, for an inline table), for a message about a key it
+    /// lacks.
+    pub at: Option<Range<usize>>,
+    pub entries: Vec<ParameterEntry>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ParameterEntry {
+    pub key: String,
+    /// Where the key is written.
+    pub key_at: Range<usize>,
+    pub value: Parameter,
+}
+
+/// A parameter's value, as JSON holds it: TOML's typed values without
+/// its dates, which [`parse`] refuses.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Parameter {
+    pub kind: ParameterKind,
+    /// Where the value is written.
+    pub at: Range<usize>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ParameterKind {
+    String(String),
+    /// A whole number in decimal, or a fraction as JSON writes one, so
+    /// nothing is rounded before the program's type chooses how to read
+    /// it.
+    Number(String),
+    Boolean(bool),
+    Array(Vec<Parameter>),
+    Table(Parameters),
 }
 
 impl Profile {
@@ -242,6 +287,8 @@ struct Reader {
     written: HashSet<String>,
     /// The profiles the file names, with where their names are.
     declared: Vec<(String, Range<usize>)>,
+    /// Each profile's `parameters` table, by profile name.
+    parameters: HashMap<String, Parameters>,
     diagnostics: Vec<Diagnostic>,
 }
 
@@ -252,6 +299,7 @@ impl Reader {
             values: HashMap::new(),
             written: HashSet::new(),
             declared: Vec::new(),
+            parameters: HashMap::new(),
             diagnostics: Vec::new(),
         }
     }
@@ -321,8 +369,25 @@ impl Reader {
             };
             for (key, value) in sections {
                 let section_name = key.get_ref().as_ref();
+                if section_name == PARAMETERS {
+                    let table_path = format!("{path}.{PARAMETERS}");
+                    match value.get_ref() {
+                        DeValue::Table(inner) => {
+                            let read = self.parameter_table(inner, key.span(), &table_path);
+                            self.parameters.insert(name.clone(), read);
+                        }
+                        other => self.wrong_type(
+                            value.span(),
+                            section_name,
+                            &format!("a table, `[{table_path}]`, with the app's values below it"),
+                            other,
+                        ),
+                    }
+                    continue;
+                }
                 let Some(section) = PROFILE_SECTIONS.iter().find(|s| s.name == section_name) else {
-                    let names: Vec<&str> = PROFILE_SECTIONS.iter().map(|s| s.name).collect();
+                    let mut names: Vec<&str> = PROFILE_SECTIONS.iter().map(|s| s.name).collect();
+                    names.push(PARAMETERS);
                     self.unknown_section(key.span(), section_name, &path, &names);
                     continue;
                 };
@@ -548,7 +613,104 @@ impl Reader {
         Some(Value::Workers(Workers::Range { minimum, maximum }))
     }
 
+    /// A `parameters` table, or a table inside one: each value kept as
+    /// JSON would hold it. What JSON has no word for is reported and left
+    /// out, so the program's own check names what's missing too.
+    fn parameter_table(&mut self, table: &DeTable<'_>, at: Range<usize>, path: &str) -> Parameters {
+        let mut entries = Vec::new();
+        for (key, value) in table {
+            let name = key.get_ref().as_ref();
+            let key_path = format!("{path}.{name}");
+            if let Some(value) = self.parameter(value, &key_path) {
+                entries.push(ParameterEntry {
+                    key: name.to_string(),
+                    key_at: key.span(),
+                    value,
+                });
+            }
+        }
+        // The parser's tables are sorted by key; a program reading `keys`
+        // gets them as written.
+        entries.sort_by_key(|entry| entry.key_at.start);
+        Parameters {
+            at: Some(at),
+            entries,
+        }
+    }
+
+    fn parameter(&mut self, value: &Spanned<DeValue<'_>>, path: &str) -> Option<Parameter> {
+        let at = value.span();
+        let kind = match value.get_ref() {
+            DeValue::String(text) => {
+                if has_url_password(text) {
+                    self.password_in_url(at, path);
+                    return None;
+                }
+                ParameterKind::String(text.to_string())
+            }
+            DeValue::Integer(integer) => {
+                let digits = integer.as_str().replace('_', "");
+                let (negative, digits) = match digits.strip_prefix('-') {
+                    Some(rest) => (true, rest.to_string()),
+                    None => (false, digits.trim_start_matches('+').to_string()),
+                };
+                // TOML's integers are 64-bit, so this can't overflow.
+                let magnitude = i128::from_str_radix(&digits, integer.radix()).unwrap_or(0);
+                ParameterKind::Number((if negative { -magnitude } else { magnitude }).to_string())
+            }
+            DeValue::Float(float) => {
+                let text = float.as_str().replace('_', "");
+                let text = text.trim_start_matches('+');
+                if text.ends_with("inf") || text.ends_with("nan") {
+                    self.no_parameter(at, path, &format!("`{text}` isn't a number a program can read"), "write a finite number, or leave the key out and make the field `float | null`");
+                    return None;
+                }
+                ParameterKind::Number(text.to_string())
+            }
+            DeValue::Boolean(on) => ParameterKind::Boolean(*on),
+            DeValue::Datetime(_) => {
+                self.no_parameter(
+                    at,
+                    path,
+                    "a parameter can't be a TOML date or time yet",
+                    "write the instant as text in RFC 3339 with `Z`, such as `'2026-11-10T09:00:00Z'`, and read it into a `Timestamp` field",
+                );
+                return None;
+            }
+            DeValue::Array(items) => {
+                let mut read = Vec::new();
+                for (i, item) in items.iter().enumerate() {
+                    read.push(self.parameter(item, &format!("{path}[{i}]"))?);
+                }
+                ParameterKind::Array(read)
+            }
+            DeValue::Table(table) => {
+                ParameterKind::Table(self.parameter_table(table, at.clone(), path))
+            }
+        };
+        Some(Parameter { kind, at })
+    }
+
     // ---- diagnostics ----
+
+    /// E0706: a parameter the program couldn't read.
+    fn no_parameter(&mut self, at: Range<usize>, path: &str, problem: &str, help: &str) {
+        self.diagnostics.push(
+            Diagnostic::error("E0706", problem.to_string())
+                .primary(self.span(at), format!("the value of `{path}`"))
+                .help(help.to_string()),
+        );
+    }
+
+    /// E0707: a password written into a URL, in a file that's committed.
+    fn password_in_url(&mut self, at: Range<usize>, path: &str) {
+        self.diagnostics.push(
+            Diagnostic::error("E0707", format!("`{path}` has a password in it"))
+                .primary(self.span(at), "a URL with a password")
+                .note("`skate.toml` is committed, so a secret in it is in every copy of the repository and in its history for good.")
+                .help("read the URL from an environment variable instead, with `Environment.decode`, and remove it from here"),
+        );
+    }
 
     /// E0701: a section of a profile that doesn't exist.
     fn unknown_section(&mut self, at: Range<usize>, name: &str, profile: &str, names: &[&str]) {
@@ -755,6 +917,7 @@ impl Reader {
                 memory: size("limits.memory"),
                 body: size("limits.body"),
             },
+            parameters: self.parameters.get(&name).cloned().unwrap_or_default(),
             log: LogSettings {
                 minimum_level: match get("log.minimum_level") {
                     Value::Level(level) => level,
@@ -843,6 +1006,32 @@ fn leaves(sections: &'static [Section]) -> Vec<(String, &'static Setting)> {
 
 const LEVELS: [&str; 4] = ["debug", "info", "warning", "error"];
 
+/// The section of a profile that holds the app's own values, rather than
+/// the runtime's settings.
+const PARAMETERS: &str = "parameters";
+
+/// Whether `text` is a URL with a password in it:
+/// `postgres://app:hunter2@db/app`. An empty password (`app:@db`) isn't
+/// a secret.
+fn has_url_password(text: &str) -> bool {
+    let Some((scheme, rest)) = text.split_once("://") else {
+        return false;
+    };
+    let scheme_ok = scheme
+        .chars()
+        .next()
+        .is_some_and(|c| c.is_ascii_alphabetic())
+        && scheme
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '+' | '-' | '.'));
+    let authority = rest.split(['/', '?', '#']).next().unwrap_or("");
+    let password = authority
+        .rsplit_once('@')
+        .and_then(|(userinfo, _)| userinfo.split_once(':'))
+        .map(|(_, password)| password);
+    scheme_ok && password.is_some_and(|p| !p.is_empty())
+}
+
 fn level(text: &str) -> Option<Level> {
     Some(match text {
         "debug" => Level::Debug,
@@ -913,7 +1102,8 @@ fn size(text: &str) -> Result<u64, String> {
 }
 
 /// Close enough to be a typo of `b`.
-fn close_enough(a: &str, b: &str) -> bool {
+/// Whether `a` is close enough to `b` to be offered as a "did you mean".
+pub fn close_enough(a: &str, b: &str) -> bool {
     let limit = if b.len() <= 4 { 1 } else { 2 };
     a != b && edit_distance(&a.to_lowercase(), b) <= limit
 }

@@ -164,7 +164,7 @@ error[E0701]: `[profiles.production]` has no section `sever`
 1 │ [profiles.production.sever]
   │                      ━━━━━ unknown section
   │
-  ╰ note: A profile's sections are `server`, `limits`, `log`.
+  ╰ note: A profile's sections are `server`, `limits`, `log`, `parameters`.
 help: did you mean `server`?
   ╭╴
 1 │ [profiles.production.server]
@@ -249,3 +249,48 @@ error[E0704]: `[server]` belongs to a profile
   │
   ├ note: How the program runs is set per profile, so each deployment's settings are read in one place: `production` (what `skate serve` runs by default) and `development` (`--profile development`).
   ╰ help: move it under the profile it's for, such as `[profiles.production.server]`, and repeat it under `[profiles.development.server]` if development should have it too
+
+
+=== [profiles.production]
+parameters = 'live'
+error[E0702]: `parameters` is a table, `[profiles.production.parameters]`, with the app's values below it
+  ╭▸ skate.toml:2:14
+  │
+2 │ parameters = 'live'
+  │              ━━━━━━ this is text
+  │
+  ╰ help: `skate explain config` shows every setting with its default
+
+
+=== [profiles.production.parameters]
+launch = 2026-11-10T09:00:00
+error[E0706]: a parameter can't be a TOML date or time yet
+  ╭▸ skate.toml:2:10
+  │
+2 │ launch = 2026-11-10T09:00:00
+  │          ━━━━━━━━━━━━━━━━━━━ the value of `profiles.production.parameters.launch`
+  │
+  ╰ help: write the instant as text in RFC 3339 with `Z`, such as `'2026-11-10T09:00:00Z'`, and read it into a `Timestamp` field
+
+
+=== [profiles.production.parameters]
+ratio = inf
+error[E0706]: `inf` isn't a number a program can read
+  ╭▸ skate.toml:2:9
+  │
+2 │ ratio = inf
+  │         ━━━ the value of `profiles.production.parameters.ratio`
+  │
+  ╰ help: write a finite number, or leave the key out and make the field `float | null`
+
+
+=== [profiles.production.parameters]
+database = 'postgres://app:hunter2@db/app'
+error[E0707]: `profiles.production.parameters.database` has a password in it
+  ╭▸ skate.toml:2:12
+  │
+2 │ database = 'postgres://app:hunter2@db/app'
+  │            ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ a URL with a password
+  │
+  ├ note: `skate.toml` is committed, so a secret in it is in every copy of the repository and in its history for good.
+  ╰ help: read the URL from an environment variable instead, with `Environment.decode`, and remove it from here

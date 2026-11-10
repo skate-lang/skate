@@ -212,6 +212,10 @@ fn mistakes() {
         "profiles = 1\n",
         "[project]\nsource = ''\n",
         "[server]\naddress = '0.0.0.0:80'\n",
+        "[profiles.production]\nparameters = 'live'\n",
+        "[profiles.production.parameters]\nlaunch = 2026-11-10T09:00:00\n",
+        "[profiles.production.parameters]\nratio = inf\n",
+        "[profiles.production.parameters]\ndatabase = 'postgres://app:hunter2@db/app'\n",
     ];
     let mut out = String::new();
     for case in cases {
@@ -253,4 +257,91 @@ fn rest_is_setting(line: &str) -> bool {
         rest.split_once(" = ")
             .is_some_and(|(name, _)| name.chars().all(|c| c.is_ascii_lowercase() || c == '_'))
     })
+}
+
+/// The values as the program will read them, with where each is.
+fn parameters(text: &str) -> (Vec<(String, ParameterKind)>, String) {
+    let (config, problems) = check(text);
+    let entries = production(&config)
+        .parameters
+        .entries
+        .iter()
+        .map(|entry| (entry.key.clone(), entry.value.kind.clone()))
+        .collect();
+    (entries, problems)
+}
+
+fn number(text: &str) -> ParameterKind {
+    ParameterKind::Number(text.to_string())
+}
+
+/// TOML spells a whole number several ways; the program gets one, in
+/// decimal, so `0x1F` isn't read as the text `1F` and `1_000` isn't read
+/// as `1`. A fraction keeps its digits.
+#[test]
+fn parameters_keep_toml_values_in_order() {
+    let (entries, problems) = parameters(
+        "[profiles.production.parameters]\nhex = 0x1F\nbig = 1_000\nnegative = -7\nplus = +3\nfraction = 0.25\nexponent = 1e3\non = false\nname = 'shop'\nlist = [1, 'a']\nmail = { from = 'x' }\n",
+    );
+    assert_eq!(problems, "");
+    let keys: Vec<&str> = entries.iter().map(|(k, _)| k.as_str()).collect();
+    assert_eq!(
+        keys,
+        [
+            "hex", "big", "negative", "plus", "fraction", "exponent", "on", "name", "list", "mail"
+        ]
+    );
+    let value = |key: &str| entries.iter().find(|(k, _)| k == key).unwrap().1.clone();
+    assert_eq!(value("hex"), number("31"));
+    assert_eq!(value("big"), number("1000"));
+    assert_eq!(value("negative"), number("-7"));
+    assert_eq!(value("plus"), number("3"));
+    assert_eq!(value("fraction"), number("0.25"));
+    assert_eq!(value("exponent"), number("1e3"));
+    assert_eq!(value("on"), ParameterKind::Boolean(false));
+    assert_eq!(value("name"), ParameterKind::String("shop".into()));
+    let ParameterKind::Array(items) = value("list") else {
+        panic!("an array");
+    };
+    let items: Vec<ParameterKind> = items.into_iter().map(|item| item.kind).collect();
+    assert_eq!(items, [number("1"), ParameterKind::String("a".into())]);
+    let ParameterKind::Table(mail) = value("mail") else {
+        panic!("a table");
+    };
+    assert_eq!(mail.entries[0].key, "from");
+}
+
+/// Each profile has its own table, and one that writes none has an empty
+/// one with nowhere to point: the built-in profiles exist unwritten.
+#[test]
+fn each_profile_has_its_own_parameters() {
+    let (config, problems) = check("[profiles.development.parameters]\npayments = 'sandbox'\n");
+    assert_eq!(problems, "");
+    let development = &development(&config).parameters;
+    assert_eq!(development.entries.len(), 1);
+    assert!(development.at.is_some());
+    assert_eq!(production(&config).parameters, Parameters::default());
+}
+
+/// Only a URL's password is refused: an empty one, a user with no
+/// password, and text with a colon and an `@` that isn't a URL all pass,
+/// so the check tells a credential from its nearest harmless shapes.
+#[test]
+fn only_a_url_with_a_password_is_refused() {
+    for harmless in [
+        "'postgres://app@db/app'",
+        "'postgres://app:@db/app'",
+        "'mailto:ops@example.com'",
+        "'note: write to ops@example.com'",
+        "'https://example.com/a:b@c'",
+    ] {
+        let (_, problems) = parameters(&format!(
+            "[profiles.production.parameters]\nx = {harmless}\n"
+        ));
+        assert_eq!(problems, "", "{harmless}");
+    }
+    let (entries, problems) =
+        parameters("[profiles.production.parameters]\nx = 'redis://:secret@cache:6379'\n");
+    assert!(problems.contains("error[E0707]"), "{problems}");
+    assert!(entries.is_empty());
 }
