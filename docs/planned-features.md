@@ -65,6 +65,11 @@ language as currently designed; this file lists what comes after it.
   to end.
 - **Project initialisation.** How a new project is created: directory
   layout, a starter entry point, configuration.
+- **Reloading a running server.** In production, SIGHUP reloads the
+  program and `skate.toml`: requests in flight finish on the old version,
+  each request is pinned to one, and a failed reload keeps the old one
+  serving. Under the development profile, files are watched and rebuilt
+  on change. SIGUSR1 and SIGUSR2 are left unused.
 - **Doc comments**, probably `///`.
 - **More guards against a secret in `skate.toml`'s parameters.** A
   `Secret<…>` field in a type passed to `ProfileParameters.decode` refused
