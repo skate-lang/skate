@@ -335,13 +335,14 @@ export constant main = (request: Request, response: Response): Response => {
 - **Logging (later).** `import @skate.log [log, Log];` gives one function, `log(level, message)`, with `Level` being `'debug' | 'info' | 'warning' | 'error'` and the message a `string`: `` log('debug', `read {entries.length} entries`) ``. Its type `Log` is an ordinary function type, so by convention it's passed down in the app's context like the database (`type Context = { db: Database, log: Log }`, then `context.log(…)`), though nothing stops a file importing it. Each profile's `log.minimum_level` drops the entries below it (`'debug'` and up in development, `'info'` and up in production), and entries go to standard error, the app's and the server's alike, one entry per line:
 
   ```
-  2026-11-09T14:02:59.004Z info    -            skate serve: listening on 127.0.0.1:8080 (4 workers, production)
+  2026-11-09T14:02:59.004Z info    -            listening on 127.0.0.1:8080 (4 workers, production)
   2026-11-09T14:03:00.123Z debug   7f3a9c04e1b2 read 3 entries (src/index.sk8:98)
-  2026-11-09T14:03:00.131Z error   7f3a9c04e1b2 answered 500: `json.decode` failed: …
-  2026-11-09T14:03:00.131Z error   7f3a9c04e1b2   at src/index.sk8:40 in respond
+  2026-11-09T14:03:00.124Z info    7f3a9c04e1b2 GET /entries 200 3ms
+  2026-11-09T14:03:05.310Z error   0b44e1d97a2c POST /sign 500 41ms: `json.decode` failed: …
+  2026-11-09T14:03:05.310Z error   0b44e1d97a2c   at src/index.sk8:40 in respond
   ```
 
-  The columns are fixed, so the message always starts at column 47 (`cut -c47-`). The time is RFC 3339, always UTC (`Z`) to the millisecond. The level is padded to seven characters. The reference is the request's (`-` outside one), made when the request starts, so every entry of a request carries it and `grep 7f3a9c04e1b2` gives its whole story. An app's entry ends with where it was written. Every line of a trace carries the full prefix, so `grep`, `journalctl -p` and `cut` never lose one.
+  The columns are fixed, so the message always starts at column 47 (`cut -c47-`). The time is RFC 3339, always UTC (`Z`) to the millisecond. The level is padded to seven characters. The reference is the request's (`-` outside one), made when the request starts, so every entry of a request carries it and `grep 7f3a9c04e1b2` gives its whole story. An app's entry ends with where it was written. The server writes one entry as each request finishes, with its method, path, status and duration (no query string): at `info` if the profile's `log.requests` is on (by default in development, off in production, where a proxy usually keeps the access log), and always, at `error`, for a status of 500 or above. Every line of a trace carries the full prefix, so `grep`, `journalctl -p` and `cut` never lose one.
 
   **A message is escaped**, so one entry is always one line and a logged value can't forge an entry or hide one: a newline, carriage return and tab are written `\n`, `\r` and `\t`; other control characters (including the ESC that starts a terminal colour code) and the bidirectional overrides that can reorder how a line displays are written `\u{…}`; and a backslash is doubled, so a `\n` the app wrote can't be mistaken for an escaped newline. Everything else, including text in any script, is written as it is. The rules follow Apache httpd's.
 - **Routes** follow the URL Pattern API (`:id`, `*`, `{/:slug}?`). Route tables are static.
