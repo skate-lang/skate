@@ -215,7 +215,7 @@ fn serves_concurrent_requests_on_tcp() {
     let dir = tempfile::tempdir().unwrap();
     project(
         dir.path(),
-        "[server]\naddress = '127.0.0.1:0'\nworkers = 4\n",
+        "[profiles.production.server]\naddress = '127.0.0.1:0'\nworkers = 4\n",
         INDEX,
     );
     let server = Arc::new(start(dir.path()));
@@ -246,7 +246,10 @@ fn serves_on_a_unix_socket() {
     let socket = dir.path().join("app.sock");
     project(
         dir.path(),
-        &format!("[server]\naddress = 'unix:{}'\n", socket.display()),
+        &format!(
+            "[profiles.production.server]\naddress = 'unix:{}'\n",
+            socket.display()
+        ),
         INDEX,
     );
     let server = start(dir.path());
@@ -254,6 +257,22 @@ fn serves_on_a_unix_socket() {
     assert_eq!(server.get("/").0, 200);
     server.stop();
     assert!(!socket.exists());
+}
+
+/// Runs `skate serve` with `flags`, expecting it to refuse to start;
+/// returns stderr.
+fn refused_with(flags: &[&str], config: &str, index: &str) -> String {
+    let dir = tempfile::tempdir().unwrap();
+    project(dir.path(), config, index);
+    let output = Command::new(env!("CARGO_BIN_EXE_skate-serve"))
+        .args(flags)
+        .arg(dir.path())
+        .output()
+        .unwrap();
+    let stderr = String::from_utf8(output.stderr).unwrap();
+    assert_eq!(output.status.code(), Some(1), "{stderr}");
+    assert!(stderr.contains("not starting"), "{stderr}");
+    stderr
 }
 
 /// Runs `skate serve` expecting it to refuse to start; returns stderr.
@@ -273,7 +292,7 @@ fn refused(config: &str, index: &str) -> String {
 #[test]
 fn refuses_to_start_with_errors_in_the_code() {
     let stderr = refused(
-        "[server]\naddress = '127.0.0.1:0'\n",
+        "[profiles.production.server]\naddress = '127.0.0.1:0'\n",
         "export constant count: integer = 'three';\n",
     );
     assert!(stderr.contains("error[E0304]"), "{stderr}");
@@ -282,7 +301,7 @@ fn refuses_to_start_with_errors_in_the_code() {
 #[test]
 fn refuses_to_start_when_a_top_level_value_fails() {
     let stderr = refused(
-        "[server]\naddress = '127.0.0.1:0'\n",
+        "[profiles.production.server]\naddress = '127.0.0.1:0'\n",
         "export constant port: integer = panic('no port configured');\n",
     );
     assert!(stderr.contains("no port configured"), "{stderr}");
@@ -294,7 +313,10 @@ fn refuses_to_start_when_a_top_level_value_fails() {
 
 #[test]
 fn refuses_to_start_with_errors_in_the_settings() {
-    let stderr = refused("[server]\nadress = '127.0.0.1:0'\n", INDEX);
+    let stderr = refused(
+        "[profiles.production.server]\nadress = '127.0.0.1:0'\n",
+        INDEX,
+    );
     assert!(stderr.contains("error[E0701]"), "{stderr}");
     assert!(stderr.contains("did you mean `address`?"), "{stderr}");
 }
@@ -328,7 +350,11 @@ export constant main = (request: Request, response: Response): Response => {
 #[test]
 fn main_answers_each_request() {
     let dir = tempfile::tempdir().unwrap();
-    project(dir.path(), "[server]\naddress = '127.0.0.1:0'\n", ROUTES);
+    project(
+        dir.path(),
+        "[profiles.production.server]\naddress = '127.0.0.1:0'\n",
+        ROUTES,
+    );
     let server = start(dir.path());
     assert_eq!(
         server.get("/?name=%3Cb%3E+x"),
@@ -383,14 +409,14 @@ fn main_answers_each_request() {
 #[test]
 fn refuses_to_start_without_a_main_to_call() {
     let stderr = refused(
-        "[server]\naddress = '127.0.0.1:0'\n",
+        "[profiles.production.server]\naddress = '127.0.0.1:0'\n",
         "export constant greeting = 'hello';\n",
     );
     assert!(stderr.contains("doesn't export a `main`"), "{stderr}");
     // A `main` of the wrong shape is now caught by the checker, before
     // the server looks at it: E0710 rather than a refusal at load.
     let stderr = refused(
-        "[server]\naddress = '127.0.0.1:0'\n",
+        "[profiles.production.server]\naddress = '127.0.0.1:0'\n",
         "export constant main = (path: string): string => path;\n",
     );
     assert!(stderr.contains("E0710"), "{stderr}");
@@ -405,7 +431,7 @@ fn refuses_to_start_without_a_main_to_call() {
 #[test]
 fn refuses_a_main_that_returns_a_result() {
     let stderr = refused(
-        "[server]\naddress = '127.0.0.1:0'\n",
+        "[profiles.production.server]\naddress = '127.0.0.1:0'\n",
         "import @skate.http [Request, Response];
 import @skate.errors [SimpleError];
 
@@ -472,7 +498,11 @@ fn reference(text: &str) -> &str {
 #[test]
 fn production_errors_show_only_a_reference() {
     let dir = tempfile::tempdir().unwrap();
-    project(dir.path(), "[server]\naddress = '127.0.0.1:0'\n", ERRORS);
+    project(
+        dir.path(),
+        "[profiles.production.server]\naddress = '127.0.0.1:0'\n",
+        ERRORS,
+    );
     let server = start(dir.path());
     let (status, body) = server.get_with("/failure", "Accept: text/html\r\n");
     assert_eq!(status, 500);
@@ -538,8 +568,12 @@ fn production_errors_show_only_a_reference() {
 #[test]
 fn development_errors_show_the_details() {
     let dir = tempfile::tempdir().unwrap();
-    project(dir.path(), "[server]\naddress = '127.0.0.1:0'\n", ERRORS);
-    let server = start_with(dir.path(), &["--dev"]);
+    project(
+        dir.path(),
+        "[profiles.development.server]\naddress = '127.0.0.1:0'\n",
+        ERRORS,
+    );
+    let server = start_with(dir.path(), &["--profile", "development"]);
 
     // A body turned down for its content type is a `debug` entry, so
     // the operator sees why a client's request didn't work -- a missing
@@ -607,16 +641,95 @@ fn development_errors_show_the_details() {
 }
 
 #[test]
+fn dev_is_refused_with_the_profile_to_use() {
+    let dir = tempfile::tempdir().unwrap();
+    project(dir.path(), "", INDEX);
+    let output = Command::new(env!("CARGO_BIN_EXE_skate-serve"))
+        .arg("--dev")
+        .arg(dir.path())
+        .output()
+        .unwrap();
+    let stderr = String::from_utf8(output.stderr).unwrap();
+    assert_eq!(output.status.code(), Some(1), "{stderr}");
+    let all = lines(&stderr);
+    assert_eq!(all.len(), 1, "{stderr}");
+    assert_eq!(all[0].level, "error");
+    assert_eq!(
+        all[0].message,
+        "not starting: `--dev` is now `--profile development`: run `skate serve --profile development`"
+    );
+}
+
+#[test]
+fn an_unknown_profile_is_refused_naming_the_profiles() {
+    let stderr = refused_with(&["--profile", "staging"], QA, INDEX);
+    let all = lines(&stderr);
+    assert!(
+        all[0].message.contains(
+            "has no profile `staging`; its profiles are `development`, `production`, `qa`."
+        ),
+        "{stderr}"
+    );
+}
+
+/// A declared profile, every setting written.
+const QA: &str = "[profiles.qa.server]\naddress = '127.0.0.1:0'\nworkers = 2\nqueue = { capacity = 16, wait = '5s' }\nshutdown_timeout = '5s'\n\n[profiles.qa.limits]\ntime = '10s'\nmemory = '64MB'\nbody = '1MB'\n\n[profiles.qa.log]\nminimum_level = 'debug'\nrequests = true\n";
+
+#[test]
+fn a_declared_profile_runs_with_its_own_settings_and_no_detailed_pages() {
+    let dir = tempfile::tempdir().unwrap();
+    project(dir.path(), QA, ERRORS);
+    let server = start_with(dir.path(), &["--profile", "qa"]);
+    // Its log keeps every request, as `log.requests` says, but the
+    // error page is production's: only the built-in development
+    // profile shows details.
+    let (status, body) = server.get_with("/failure", "Accept: text/html\r\n");
+    assert_eq!(status, 500);
+    assert!(body.starts_with("Internal Server Error (ref "), "{body}");
+    assert_eq!(server.get("/empty").0, 204);
+    let log = server.stop();
+    let all = lines(&log);
+    assert!(
+        all.iter()
+            .any(|l| l.message.starts_with("listening on ")
+                && l.message.ends_with("(2 workers, qa)")),
+        "{log}"
+    );
+    assert!(
+        all.iter()
+            .any(|l| l.level == "info" && without_duration(&l.message) == "GET /empty 204 _ms"),
+        "{log}"
+    );
+}
+
+#[test]
+fn a_declared_profile_missing_settings_is_refused() {
+    let stderr = refused_with(
+        &["--profile", "qa"],
+        "[profiles.qa.server]\nworkers = 2\n",
+        INDEX,
+    );
+    assert!(
+        stderr.contains("error[E0705]: profile `qa` doesn't set 9 settings"),
+        "{stderr}"
+    );
+}
+
+#[test]
 fn development_mode_on_a_public_address_warns() {
     let dir = tempfile::tempdir().unwrap();
-    project(dir.path(), "[server]\naddress = '0.0.0.0:0'\n", INDEX);
-    let server = start_with(dir.path(), &["--dev"]);
+    project(
+        dir.path(),
+        "[profiles.development.server]\naddress = '0.0.0.0:0'\n",
+        INDEX,
+    );
+    let server = start_with(dir.path(), &["--profile", "development"]);
     let log = server.stop();
     let all = lines(&log);
     assert!(
         all.iter().any(|l| l.level == "warning"
             && l.reference == "-"
-            && l.message.starts_with("--dev on 0.0.0.0:")),
+            && l.message.starts_with("the development profile on 0.0.0.0:")),
         "{log}"
     );
     assert!(

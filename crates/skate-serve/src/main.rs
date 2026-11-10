@@ -23,8 +23,9 @@ static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
 /// Run a project as a web server
 ///
 /// Loads every file the entrypoint reaches, computes the top-level
-/// values, and serves HTTP on the address in `skate.toml` (by default
-/// 127.0.0.1:8080). It refuses to start when the project has errors.
+/// values, and serves HTTP on the profile's address in `skate.toml` (by
+/// default 127.0.0.1:8080). The profile is `production` unless
+/// `--profile` names another. It refuses to start when the project has errors.
 /// Stop it with Ctrl-C or SIGTERM: running requests finish first.
 #[derive(Parser)]
 #[command(
@@ -38,8 +39,13 @@ struct Args {
     #[arg(default_value = "skate.toml")]
     project: PathBuf,
 
-    /// Development mode: detailed error pages
-    #[arg(long)]
+    /// The profile to run under: its settings in `skate.toml`, and for
+    /// `development`, detailed error pages
+    #[arg(long, value_name = "NAME", default_value = skate_config::DEFAULT_PROFILE)]
+    profile: String,
+
+    /// Replaced by `--profile development`; refused with that fix.
+    #[arg(long, hide = true)]
     dev: bool,
 
     #[command(flatten)]
@@ -57,12 +63,16 @@ const LOADING: Limits = Limits {
 fn main() -> ExitCode {
     let args = Args::parse();
     let output = Output::detect(&args.common);
-    // Development keeps every entry; production drops `debug` ones.
-    let log = Arc::new(Log::stderr(if args.dev {
-        Level::Debug
-    } else {
-        Level::Info
-    }));
+    // Until the profile is read, what can go wrong is an error: written
+    // at any minimum level a profile could have.
+    let log = Log::stderr(Level::Error);
+    if args.dev {
+        log.line(
+            Level::Error,
+            "not starting: `--dev` is now `--profile development`: run `skate serve --profile development`",
+        );
+        return ExitCode::from(exit::FAILURE);
+    }
     let path = if args.project.is_dir() {
         args.project.join(skate_config::FILE_NAME)
     } else {
@@ -84,6 +94,25 @@ fn main() -> ExitCode {
         return ExitCode::from(exit::FAILURE);
     }
     let config = read.config;
+    let Some(profile) = config.profile(&args.profile).cloned() else {
+        let names = config
+            .profile_names()
+            .iter()
+            .map(|name| format!("`{name}`"))
+            .collect::<Vec<_>>()
+            .join(", ");
+        log.line(
+            Level::Error,
+            &format!(
+                "not starting: {} has no profile `{}`; its profiles are {names}. Declare one as `[profiles.{}.server]` and the rest, or pick one of those",
+                path.display(),
+                args.profile,
+                args.profile
+            ),
+        );
+        return ExitCode::from(exit::FAILURE);
+    };
+    let log = Arc::new(Log::stderr(profile.log.minimum_level));
     let project = match Project::from_config(&path) {
         Ok(project) => project,
         Err(message) => {
@@ -127,31 +156,26 @@ fn main() -> ExitCode {
         main,
         loaded: Arc::new(loaded),
         limits: Limits {
-            time: Some(config.limits.time),
-            memory: usize::try_from(config.limits.memory).ok(),
+            time: Some(profile.limits.time),
+            memory: usize::try_from(profile.limits.memory).ok(),
             ..Limits::default()
         },
-        dev: args.dev,
-        // An entry for each request: development shows them; in
-        // production a proxy usually keeps the access log.
-        requests: args.dev,
+        dev: profile.is_development(),
+        requests: profile.log.requests,
         log: Arc::clone(&log),
     };
-    let workers = match config.server.workers {
+    let workers = match profile.server.workers {
         skate_config::Workers::Fixed(count) => format!("{count} workers"),
         skate_config::Workers::Range { minimum, maximum } => {
             format!("{minimum} to {maximum} workers")
         }
     };
-    let mode = if args.dev {
-        "development"
-    } else {
-        "production"
-    };
+    let mode = profile.name.clone();
+    let development = profile.is_development();
     let settings = Settings {
-        server: config.server,
-        time: config.limits.time,
-        body: config.limits.body,
+        server: profile.server,
+        time: profile.limits.time,
+        body: profile.limits.body,
         log: Arc::clone(&log),
     };
     let stopping = stop(Arc::clone(&log));
@@ -165,12 +189,12 @@ fn main() -> ExitCode {
                 &format!("listening on {bound} ({workers}, {mode})"),
             );
             if let skate_runtime::Bound::Tcp(address) = bound
-                && args.dev
+                && development
                 && !address.ip().is_loopback()
             {
                 log.line(
                 Level::Warning,
-                &format!("--dev on {address}, which isn't only this machine: error pages show source code and values to anyone who can connect"),
+                &format!("the development profile on {address}, which isn't only this machine: error pages show source code and values to anyone who can connect"),
             );
             }
         },
@@ -212,7 +236,8 @@ struct Program {
     main: u32,
     /// Each request's limits.
     limits: Limits,
-    /// Detailed error responses.
+    /// Detailed error responses: the built-in `development` profile
+    /// only.
     dev: bool,
     /// Whether every request gets an entry, or only those answered with
     /// 500 or above.

@@ -366,7 +366,7 @@ class SkateStack(Stack):
         (run_dir / "skate.toml").write_text(
             "[project]\n"
             f"source = '{ctx.app_dir / 'src'}'\n"
-            "\n[server]\n"
+            "\n[profiles.production.server]\n"
             f"address = '127.0.0.1:{self.port}'\n"
             f"workers = {ctx.workers}\n"
         )

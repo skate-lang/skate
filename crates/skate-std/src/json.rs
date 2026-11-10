@@ -600,7 +600,7 @@ fn member_path(path: &str, name: &str) -> String {
 fn found(json: &Json, from: Source) -> String {
     // An environment variable's value is never shown. A `DATABASE_URL`
     // or an `API_TOKEN` that fails to decode would otherwise put a
-    // credential in the boot log and on the `--dev` page, and the
+    // credential in the boot log and on the development error page, and the
     // decoder cannot know which variable holds a secret. The type it
     // wanted is the actionable half, and a literal union lists the
     // values it would have accepted.

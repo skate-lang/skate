@@ -3,7 +3,8 @@
 //! Every request has a reference, on each of its log entries and in a
 //! 500's response, so a report from a user leads to the whole request in
 //! the log. In production the
-//! client gets a plain 500 with the reference; with `--dev`, the details:
+//! client gets a plain 500 with the reference; under the `development`
+//! profile, the details:
 //! an HTML page for a browser, JSON for anything else.
 
 use serde_json::json;
@@ -104,7 +105,7 @@ fn page(request: &Request, problem: &Problem, reference: &str, loaded: &Loaded) 
         }
     }
     format!(
-        "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>500 · {}</title>\n<style>{STYLE}</style>\n</head>\n<body>\n{body}<p class=\"note\">Shown because the server runs with <code>--dev</code>. In production the client sees only the reference.</p>\n</body>\n</html>\n",
+        "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>500 · {}</title>\n<style>{STYLE}</style>\n</head>\n<body>\n{body}<p class=\"note\">Shown because the server runs the <code>development</code> profile. In production the client sees only the reference.</p>\n</body>\n</html>\n",
         text(&title)
     )
 }
