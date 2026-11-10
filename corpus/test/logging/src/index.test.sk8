@@ -1,0 +1,25 @@
+import @skate.log [log];
+import @skate.test [assertEqual, it, logged];
+import index [count];
+
+// A test reads what its code logged, oldest first, every level.
+it('says what it counted', () => {
+    assertEqual(count(log, []), 0);
+    assertEqual(
+        logged().map((entry) => `{entry.level}: {entry.message}`),
+        ['debug: counting 0 names', 'warning: nothing to count'],
+    );
+});
+
+// Each test starts with none of the last one's entries; and a passing
+// test's entries aren't shown.
+it('logs only its own entries', () => {
+    assertEqual(count(log, ['Ada']), 1);
+    assertEqual(logged().length, 1);
+});
+
+// A failing test's entries are shown under its failure: the lead-up.
+it('counts two names', () => {
+    log('info', 'about to count');
+    assertEqual(count(log, ['Ada']), 2);
+});

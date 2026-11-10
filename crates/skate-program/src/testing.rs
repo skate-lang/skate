@@ -56,6 +56,11 @@ pub fn run_tests(loaded: &Loaded, limits: Limits) -> Vec<FileReport> {
 fn run_file(loaded: &Loaded, file: String, function: u32, limits: Limits) -> FileReport {
     let mut session = loaded.session(limits);
     session.set_host(Box::new(Recorder::default()));
+    // Kept, every level, whatever `skate.toml` says: a test's entries
+    // are read with `logged()` and shown when it fails.
+    session
+        .vm_mut()
+        .set_logging(skate_vm::Logging::Capture(Vec::new()));
     let stopped = session.call(function, Vec::new()).err();
     let tests = session
         .take_host()

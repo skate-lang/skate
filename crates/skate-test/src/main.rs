@@ -119,6 +119,21 @@ fn human_report(reports: &[FileReport], output: &Output) -> String {
                     failed += 1;
                     out.push_str(&format!("  {} {name}\n", paint("31", "✗")));
                     out.push_str(&indented(&trap.to_string(), 6));
+                    // What it logged, which a passing test's report leaves
+                    // out: the lead-up to the failure.
+                    if !test.log.is_empty() {
+                        out.push_str("      logged:\n");
+                        for entry in &test.log {
+                            let mut message = String::new();
+                            skate_log::escape(&entry.message, &mut message);
+                            out.push_str(&format!(
+                                "        {:<7} {message} ({}:{})\n",
+                                entry.level.name(),
+                                entry.at.file,
+                                entry.at.line
+                            ));
+                        }
+                    }
                 }
             }
         }
@@ -171,6 +186,12 @@ fn json_report(reports: &[FileReport]) -> Json {
                     "name": test.name,
                     "passed": test.failure.is_none(),
                     "failure": test.failure.as_ref().map(skate_program::json::trap),
+                    "log": test.log.iter().map(|entry| json!({
+                        "level": entry.level.name(),
+                        "message": entry.message,
+                        "file": entry.at.file,
+                        "line": entry.at.line,
+                    })).collect::<Vec<_>>(),
                 })).collect::<Vec<_>>(),
                 "stopped": report.stopped.as_ref().map(skate_program::json::trap),
             })

@@ -29,7 +29,7 @@ fn reports_passing_failing_and_stopped_files() {
     // caught (the bytes a driver binds), so it is the last project
     // whose failures should arrive under someone else's name.
     let expected = |name: &str| match name {
-        "mixed" | "stopped" => 1,
+        "logging" | "mixed" | "stopped" => 1,
         _ => 0,
     };
     insta::glob!("../../../corpus/test", "*/skate.toml", |config| {
@@ -81,6 +81,34 @@ fn json_lists_every_test_with_its_failure() {
     let cause = &tests[3]["failure"]["failure"];
     assert_eq!(cause["errorType"], "NotFound");
     assert_eq!(cause["trace"][0]["function"], "find");
+}
+
+#[test]
+fn a_failing_test_shows_what_it_logged_and_a_passing_one_doesnt() {
+    let project = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../corpus/test/logging");
+    let (report, code) = run(&project, &[]);
+    assert_eq!(code, 1, "{report}");
+    assert!(
+        report.contains(
+            "      logged:\n        info    about to count (src/index.test.sk8:23)\n        debug   counting 1 names (src/index.sk8:6)\n"
+        ),
+        "{report}"
+    );
+    // The two passing tests logged too, and their entries stay out.
+    assert!(!report.contains("counting 0 names"), "{report}");
+    assert_eq!(report.matches("logged:").count(), 1, "{report}");
+
+    let (report, _) = run(&project, &["--format=json"]);
+    let report: serde_json::Value = serde_json::from_str(&report).expect("JSON");
+    let tests = report["files"][0]["tests"].as_array().expect("tests");
+    assert_eq!(
+        tests[2]["log"],
+        serde_json::json!([
+            { "level": "info", "message": "about to count", "file": "src/index.test.sk8", "line": 23 },
+            { "level": "debug", "message": "counting 1 names", "file": "src/index.sk8", "line": 6 },
+        ])
+    );
+    assert_eq!(tests[0]["log"].as_array().map(Vec::len), Some(2));
 }
 
 #[test]
