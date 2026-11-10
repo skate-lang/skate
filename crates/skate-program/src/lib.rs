@@ -102,6 +102,15 @@ impl std::fmt::Display for LoadError {
     }
 }
 
+/// Whether a loaded or compiled program keeps the project's test files.
+/// They're checked either way; only `skate test` runs them, so a server
+/// and a `.sk8r` leave them out.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Tests {
+    Include,
+    LeaveOut,
+}
+
 /// Loads a project with the standard library's natives, under the
 /// `development` profile's parameters (as `skate test` does by default).
 pub fn load(project: &Project) -> Result<Loaded, LoadError> {
@@ -111,6 +120,7 @@ pub fn load(project: &Project) -> Result<Loaded, LoadError> {
         skate_std::natives(),
         Limits::default(),
         &parameters,
+        Tests::Include,
     )
 }
 
@@ -125,12 +135,13 @@ pub fn development_parameters(project: &Project) -> Result<Parameters, String> {
 }
 
 /// Loads a project with these natives, computing the constants under
-/// these limits with these profile parameters.
+/// these limits with these profile parameters, with or without its tests.
 pub fn load_with(
     project: &Project,
     natives: NativeTable,
     limits: Limits,
     parameters: &Parameters,
+    tests: Tests,
 ) -> Result<Loaded, LoadError> {
     load_with_options(
         project,
@@ -138,6 +149,7 @@ pub fn load_with(
         limits,
         parameters,
         &skate_compile::Options::default(),
+        tests,
     )
 }
 
@@ -174,8 +186,9 @@ pub fn load_with_options(
     limits: Limits,
     parameters: &Parameters,
     options: &skate_compile::Options,
+    tests: Tests,
 ) -> Result<Loaded, LoadError> {
-    let (compiled, program) = compile_with(project, options)?;
+    let (compiled, program) = compile_with(project, options, tests)?;
     load_compiled(
         compiled,
         Some(program),
@@ -188,9 +201,10 @@ pub fn load_with_options(
 
 /// Checks a project and compiles it, as `skate build` does: what
 /// [`load_compiled`] runs, without the top-level constants (they're
-/// computed where the program runs, under that profile's parameters).
+/// computed where the program runs, under that profile's parameters),
+/// and without its tests, which are checked and left out.
 pub fn compile(project: &Project) -> Result<Compiled, LoadError> {
-    let (compiled, _) = compile_with(project, &skate_compile::Options::default())?;
+    let (compiled, _) = compile_with(project, &skate_compile::Options::default(), Tests::LeaveOut)?;
     skate_bytecode::verify(&compiled.code).map_err(LoadError::Compiler)?;
     Ok(compiled)
 }
@@ -199,8 +213,9 @@ pub fn compile(project: &Project) -> Result<Compiled, LoadError> {
 fn compile_with(
     project: &Project,
     options: &skate_compile::Options,
+    tests: Tests,
 ) -> Result<(Compiled, Program), LoadError> {
-    let (program, analysis) = analyze(project)?;
+    let (program, analysis) = analyze(project, tests)?;
     let code = skate_compile::compile(&program, &analysis, options);
     let web_main = web_main(&program, &analysis, &code);
     let compiled = Compiled {
@@ -217,8 +232,13 @@ fn compile_with(
 }
 
 /// Reads and checks a project: its source and what the checker made of
-/// it (the intermediate form), or its errors.
-pub fn analyze(project: &Project) -> Result<(Program, skate_semantics::Analysis), LoadError> {
+/// it (the intermediate form), or its errors. Test files are checked
+/// either way; left out, they're then dropped and the rest checked again,
+/// which can't fail, since nothing imports a test file.
+pub fn analyze(
+    project: &Project,
+    tests: Tests,
+) -> Result<(Program, skate_semantics::Analysis), LoadError> {
     let program = Program::load(project).map_err(LoadError::Io)?;
     let analysis = skate_semantics::analyze(&program);
     // The analysis leaves syntax errors to the parser's own diagnostics.
@@ -234,6 +254,11 @@ pub fn analyze(project: &Project) -> Result<(Program, skate_semantics::Analysis)
             diagnostics: errors,
             files: program.files.clone(),
         });
+    }
+    if tests == Tests::LeaveOut && program.has_tests() {
+        let program = program.without_tests();
+        let analysis = skate_semantics::analyze(&program);
+        return Ok((program, analysis));
     }
     Ok((program, analysis))
 }

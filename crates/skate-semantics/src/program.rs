@@ -74,6 +74,29 @@ impl Program {
             .expect("file is in the program")
     }
 
+    /// The same program without its test files: what a server runs and
+    /// `skate build` ships. Nothing can import a test file, so nothing
+    /// else depends on one.
+    pub fn without_tests(&self) -> Program {
+        let mut program = Program::new();
+        for info in &self.infos {
+            if info.is_std || info.is_test {
+                continue;
+            }
+            let file = self.files.get(info.id);
+            let id = program.add_file(&info.module, &file.name, file.text.clone());
+            if self.entrypoint == Some(info.id) {
+                program.entrypoint = Some(id);
+            }
+        }
+        program
+    }
+
+    /// Whether the program has a test file.
+    pub fn has_tests(&self) -> bool {
+        self.infos.iter().any(|info| info.is_test)
+    }
+
     /// Loads every `.sk8` file under a project's source root.
     pub fn load(project: &Project) -> Result<Program, String> {
         Program::load_with_overlays(project, &std::collections::HashMap::new())

@@ -34,6 +34,7 @@ fn load(name: &str, moves: bool) -> Loaded {
         Limits::default(),
         &Default::default(),
         &options,
+        skate_program::Tests::LeaveOut,
     )
     .unwrap_or_else(|error| panic!("{error}"))
 }

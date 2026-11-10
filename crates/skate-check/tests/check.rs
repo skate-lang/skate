@@ -215,7 +215,7 @@ fn a_compiled_file_is_checked_as_serve_would() {
     assert_eq!(
         stderr(&output),
         format!(
-            "{}: bytecode from Skate {}, serves `main`, 3 files, 17 functions: no problems found (structure only: types aren't checked yet)\n",
+            "{}: bytecode from Skate {}, serves `main`, 2 files, 14 functions: no problems found (structure only: types aren't checked yet)\n",
             file.display(),
             env!("CARGO_PKG_VERSION")
         )

@@ -163,7 +163,13 @@ fn main() -> ExitCode {
     let loaded = if compiled {
         load_file(&args.project, &project, &profile.parameters)
     } else {
-        skate_program::load_with(&project, skate_std::natives(), LOADING, &profile.parameters)
+        skate_program::load_with(
+            &project,
+            skate_std::natives(),
+            LOADING,
+            &profile.parameters,
+            skate_program::Tests::LeaveOut,
+        )
     };
     let loaded = match loaded {
         Ok(loaded) => loaded,

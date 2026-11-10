@@ -89,19 +89,23 @@ fn main() -> ExitCode {
             return ExitCode::from(exit::FAILURE);
         }
     };
-    let loaded =
-        match skate_program::load_with(&project, skate_std::natives(), LIMITS, &profile.parameters)
-        {
-            Ok(loaded) => loaded,
-            Err(LoadError::Diagnostics { diagnostics, files }) => {
-                skate_cli::report(&diagnostics, &files, &output);
-                return ExitCode::from(exit::FAILURE);
-            }
-            Err(error) => {
-                eprintln!("error: the project couldn't be loaded: {error}");
-                return ExitCode::from(exit::FAILURE);
-            }
-        };
+    let loaded = match skate_program::load_with(
+        &project,
+        skate_std::natives(),
+        LIMITS,
+        &profile.parameters,
+        skate_program::Tests::Include,
+    ) {
+        Ok(loaded) => loaded,
+        Err(LoadError::Diagnostics { diagnostics, files }) => {
+            skate_cli::report(&diagnostics, &files, &output);
+            return ExitCode::from(exit::FAILURE);
+        }
+        Err(error) => {
+            eprintln!("error: the project couldn't be loaded: {error}");
+            return ExitCode::from(exit::FAILURE);
+        }
+    };
     let reports = run_tests(&loaded, LIMITS);
     let failed = reports
         .iter()

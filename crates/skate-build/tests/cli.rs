@@ -80,7 +80,7 @@ fn every_form_writes_a_file() {
     assert!(build(&app, &["--emit", "listing"]).status.success());
     let listing = std::fs::read_to_string(app.join("app.sk8listing")).unwrap();
     let header = format!(
-        "; bytecode from Skate {}, serves `main`, 3 files, 17 functions\n",
+        "; bytecode from Skate {}, serves `main`, 2 files, 14 functions\n",
         env!("CARGO_PKG_VERSION")
     );
     assert!(listing.starts_with(&header), "{listing}");
@@ -303,6 +303,76 @@ export constant main = (request: Request, response: Response): Response => {
     );
     assert!(
         stdout(&output).contains("fn @skate.string.string.toUpperCase ("),
+        "{}",
+        stderr(&output)
+    );
+}
+
+/// A project's test files are checked but not built: a `.sk8r` carries
+/// no tests, nor the standard library's testing functions, and the text
+/// forms show what it's made from. A test file with an error still stops
+/// the build, as it stops `skate check`.
+#[test]
+fn tests_are_checked_but_not_built() {
+    let dir = tempfile::tempdir().unwrap();
+    let app = dir.path().join("app");
+    std::fs::create_dir_all(app.join("src")).unwrap();
+    std::fs::write(app.join("skate.toml"), "").unwrap();
+    std::fs::write(
+        app.join("src/index.sk8"),
+        "import @skate.http [Request, Response];
+
+export constant double = (n: integer): integer => n * 2;
+
+export constant main = (request: Request, response: Response): Response => response.text('hi');
+",
+    )
+    .unwrap();
+    let test = "import @skate.test [it, assertEqual];
+import index [double];
+
+constant expected = 4;
+
+it('doubles', () => assertEqual(double(2), expected));
+";
+    std::fs::write(app.join("src/index.test.sk8"), test).unwrap();
+    for emit in ["listing", "intermediate"] {
+        let output = build(&app, &["--emit", emit, "-o", "-"]);
+        assert!(output.status.success(), "{}", stderr(&output));
+        let text = stdout(&output);
+        assert!(text.contains("index.double"), "{emit}:\n{text}");
+        assert!(
+            !text.contains("index.test"),
+            "{emit} has the tests:\n{text}"
+        );
+        assert!(
+            !text.contains("@skate.test"),
+            "{emit} has the testing functions:\n{text}"
+        );
+    }
+    assert!(build(&app, &[]).status.success());
+    let bytes = std::fs::read(app.join("app.sk8r")).unwrap();
+    let compiled = skate_program::Compiled::from_bytes(&bytes).unwrap();
+    assert!(
+        compiled
+            .files
+            .iter()
+            .all(|(module, _)| module != "index.test")
+    );
+    assert!(compiled.code.test_files.is_empty());
+
+    std::fs::write(
+        app.join("src/index.test.sk8"),
+        test.replace(
+            "constant expected = 4;",
+            "constant expected: integer = 'four';",
+        ),
+    )
+    .unwrap();
+    let output = build(&app, &[]);
+    assert_eq!(output.status.code(), Some(1));
+    assert!(
+        stderr(&output).contains("src/index.test.sk8"),
         "{}",
         stderr(&output)
     );

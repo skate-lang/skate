@@ -1012,3 +1012,25 @@ fn serves_a_compiled_file_without_the_source() {
         "{stderr}"
     );
 }
+
+/// A server runs the program without its tests. A test file whose
+/// top-level value would stop a load (as `refuses_to_start_when_a_top_level_value_fails`
+/// shows one in the program does) leaves the server to start.
+#[test]
+fn serves_without_the_tests() {
+    let dir = tempfile::tempdir().unwrap();
+    project(
+        dir.path(),
+        "[profiles.production.server]\naddress = '127.0.0.1:0'\n",
+        INDEX,
+    );
+    std::fs::write(
+        dir.path().join("src/index.test.sk8"),
+        "constant fixture: integer = panic('only the tests compute this');\n",
+    )
+    .unwrap();
+    let server = start(dir.path());
+    assert_eq!(server.get("/up"), (200, "\"/up\"".to_string()));
+    let log = server.stop();
+    assert!(!log.contains("only the tests compute this"), "{log}");
+}

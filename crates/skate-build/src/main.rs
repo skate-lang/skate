@@ -188,7 +188,8 @@ fn from_source(
     };
     let built = match emit {
         Emit::Intermediate => {
-            let (_, analysis) = skate_program::analyze(&project).map_err(failed)?;
+            let (_, analysis) =
+                skate_program::analyze(&project, skate_program::Tests::LeaveOut).map_err(failed)?;
             let module = &analysis.module;
             if let Some(name) = only {
                 let symbols = (0..module.functions.len() as u32)
