@@ -3,11 +3,14 @@
 // the tests, and only test files may have top-level calls.
 //
 // The tests call `respond` directly with requests the harness builds, so
-// no server or network is involved.
+// no server or network is involved, and with a context of their own: a
+// private database, and `@skate.log`'s `log`, whose entries `skate test`
+// keeps for `logged()` and shows under a test that fails.
 
 import @skate.http [Headers, Response];
+import @skate.log [log];
 import @skate.sql [Database];
-import @skate.test [describe, it, assert, assertEqual, request, response];
+import @skate.test [describe, it, assert, assertEqual, logged, request, response];
 import index [main, respond];
 
 // A private, empty database. Connections are released after each `it`,
@@ -21,13 +24,13 @@ constant memory = (): Database => Database.configure('sqlite::memory:') ?? panic
 constant get = (
     db: Database,
     path: string,
-): Response => respond(db, request('GET', path), response());
+): Response => respond({ db, log }, request('GET', path), response());
 
 constant post = (
     db: Database,
     body: string,
 ): Response => respond(
-    db,
+    { db, log },
     request(
         'POST',
         '/entries',
@@ -50,6 +53,18 @@ describe('the guestbook page', () => {
         assertEqual(page.status, 200);
         assertEqual(page.headers.get('content-type'), 'text/html; charset=utf-8');
         assert(text(page).contains('Nobody has signed yet.'));
+    });
+    // `logged()` is what the code under test logged, oldest first, at
+    // every level: production would drop this `'debug'` entry, but a
+    // test sees it.
+    it('logs how many entries it read', () => {
+        constant db = memory();
+        post(db, '{"name": "Ada", "message": "First!"}');
+        get(db, '/');
+        assertEqual(
+            logged().map((entry) => `{entry.level}: {entry.message}`),
+            ['debug: entries read: 1'],
+        );
     });
     it('lists entries, newest first and escaped', () => {
         constant db = memory();
@@ -82,6 +97,15 @@ describe('signing', () => {
     // work, which is where the 422 above comes from.
     it('refuses JSON of the wrong shape as a server error', () => {
         assertEqual(post(memory(), '{"name": "Ada"}').status, 500);
+        // The client gets a bare 500; why is in the log.
+        assertEqual(
+            logged().map((entry) => `{entry.level}: {entry.message}`),
+            ['error: `$.message` should be `string`, but it\'s missing'],
+        );
+    });
+    it('logs nothing for a client\'s mistake', () => {
+        post(memory(), '{"name": "Ada", "message": "  "}');
+        assertEqual(logged().length, 0);
     });
     it('refuses text that isn\'t JSON', () => {
         constant refused = post(memory(), '{"name": "Ada",}');
@@ -90,7 +114,7 @@ describe('signing', () => {
     });
     it('refuses a body that isn\'t JSON', () => {
         constant refused = respond(
-            memory(),
+            { db: memory(), log },
             request(
                 'POST',
                 '/entries',
@@ -111,7 +135,7 @@ describe('signing from the page\'s form', () => {
     it('redirects back to the page', () => {
         constant db = memory();
         constant signed = respond(
-            db,
+            { db, log },
             request(
                 'POST',
                 '/entries',
@@ -127,7 +151,7 @@ describe('signing from the page\'s form', () => {
     });
     it('reads a form whatever case its content type is in', () => {
         constant signed = respond(
-            memory(),
+            { db: memory(), log },
             request(
                 'POST',
                 '/entries',
@@ -140,7 +164,7 @@ describe('signing from the page\'s form', () => {
     });
     it('refuses a blank field as the JSON route does', () => {
         constant refused = respond(
-            memory(),
+            { db: memory(), log },
             request(
                 'POST',
                 '/entries',
