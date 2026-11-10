@@ -1,0 +1,68 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`ProfileParameters.decode(Type, ProfileParameters.all())`, a profile's parameters read into a record type"
+---
+global g2 parameters: Parameters = index.parameters
+global g3 productionLike: Json = index.productionLike
+global g4 notAPayment: Json = index.notAPayment
+global g5 noPageSize: Json = index.noPageSize
+
+dispatch r0 Error.message: SimpleError => @skate.errors.SimpleError.message, OutOfRange => @skate.errors.OutOfRange.message, MissingKey => @skate.errors.MissingKey.message, IndexOutOfRange => @skate.errors.IndexOutOfRange.message, InvalidUtf8 => @skate.errors.InvalidUtf8.message, InvalidHex => @skate.errors.InvalidHex.message, InvalidBase64 => @skate.errors.InvalidBase64.message, InvalidNumber => @skate.errors.InvalidNumber.message, ConfigurationError => @skate.errors.ConfigurationError.message, ConnectError => @skate.errors.ConnectError.message, DecodeError => @skate.errors.DecodeError.message, InvalidTimestamp => @skate.errors.InvalidTimestamp.message, UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidJson => @skate.json.InvalidJson.message, QueryError => @skate.sql.QueryError.message, RowCountError => @skate.sql.RowCountError.message
+
+fn index.described(source%0: Json): string {
+    let read%1: Result<Parameters, DecodeError> = call @skate.process.ProfileParameters.decode(type Parameters, source%0)
+    return {
+        let matched%2: Result<Parameters, DecodeError> = read%1
+        if(test(matched%2 is DecodeError), {
+            let failed%3: DecodeError = downcast(matched%2 to DecodeError)
+            call @skate.errors.DecodeError.message(failed%3)
+        }, if(test(matched%2 is Parameters), {
+            let found%4: Parameters = downcast(matched%2 to Parameters)
+            add(add(add(add(add(add(add(add(to_text(found%4.payments#0), "|"), to_text(found%4.page_size#1)), "|"), to_text(call @skate.array.$Item[].length(found%4.admins#3))), "|"), or_else(found%4.banner#4, "none")), "|"), to_text(or_else(found%4.mail#5.retries#1, 0: integer)))
+        }, unreachable))
+    }
+}
+
+fn index.main(): { handWritten: string, keys: string, missing: string, read: string, wrongValue: string } {
+    return record { call index.described(g3), call @skate.array.string[].join(or_else(call @skate.json.Json.keys(call @skate.process.ProfileParameters.all()), []: string[]), ","), call index.described(g5), add(add(add(add(add(add(add(add(add(add(add(add(to_text(g2.payments#0), "|"), to_text(g2.page_size#1)), "|"), to_text(g2.ratio#2)), "|"), to_text(call @skate.array.$Item[].length(g2.admins#3))), "|"), or_else(g2.banner#4, "none")), "|"), g2.mail#5.from#0), "|"), if(equal(g2.mail#5.retries#1, null), "none", to_text(g2.mail#5.retries#1))), call index.described(g4) }
+}
+
+fn index.parameters(): Parameters {
+    return {
+        let result%0: Result<Parameters, DecodeError> = call @skate.process.ProfileParameters.decode(type Parameters, call @skate.process.ProfileParameters.all())
+        if is_failure(result%0) {
+            return propagate(result%0) @s8
+        }
+        unwrap_ok(result%0)
+    }
+}
+
+fn index.productionLike(): Json {
+    return {
+        let result%0: Result<Json, DecodeError | InvalidJson> = call @skate.json.Json.decode(type Json, "{ \"payments\": \"live\", \"page_size\": 50, \"ratio\": 1.5, \"admins\": [], \"banner\": \"Live\", \"mail\": { \"from\": \"x\", \"retries\": 3 } }")
+        if is_failure(result%0) {
+            return propagate(result%0) @s38
+        }
+        unwrap_ok(result%0)
+    }
+}
+
+fn index.notAPayment(): Json {
+    return {
+        let result%0: Result<Json, DecodeError | InvalidJson> = call @skate.json.Json.decode(type Json, "{ \"payments\": \"test\", \"page_size\": 1, \"ratio\": 1, \"admins\": [], \"mail\": { \"from\": \"x\" } }")
+        if is_failure(result%0) {
+            return propagate(result%0) @s43
+        }
+        unwrap_ok(result%0)
+    }
+}
+
+fn index.noPageSize(): Json {
+    return {
+        let result%0: Result<Json, DecodeError | InvalidJson> = call @skate.json.Json.decode(type Json, "{ \"payments\": \"live\", \"ratio\": 1, \"admins\": [], \"mail\": { \"from\": \"x\" } }")
+        if is_failure(result%0) {
+            return propagate(result%0) @s48
+        }
+        unwrap_ok(result%0)
+    }
+}

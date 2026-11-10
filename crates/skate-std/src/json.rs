@@ -397,6 +397,14 @@ pub fn decode_environment(vm: &Vm<'_>, ty: &TypeDesc, value: &Value) -> Value {
     decode(vm, ty, value, "", Source::Environment).unwrap_or_else(|failure| failure)
 }
 
+/// The same for a profile's parameters, which arrive typed, as JSON's
+/// values do. The root path is empty, as for the environment: a
+/// parameter is named `payments`, the key in `skate.toml`. The value may
+/// be shown, since the file it came from is committed.
+pub fn decode_parameters(vm: &Vm<'_>, ty: &TypeDesc, value: &Value) -> Value {
+    decode(vm, ty, value, "", Source::Json).unwrap_or_else(|failure| failure)
+}
+
 /// Where the tree came from. JSON says what each value is -- `1` is a
 /// number and `"1"` is a string -- while a form's values are all text,
 /// so there the field's type says how to read its text.

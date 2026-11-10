@@ -1,0 +1,72 @@
+// feature: `ProfileParameters.decode(Type, ProfileParameters.all())`, a profile's parameters read into a record type
+// describes: "The environment"
+// expect: { handWritten: 'live|50|0|Live|3', keys: 'payments,page_size,ratio,admins,mail', missing: '`page_size` should be `integer`, but it\'s missing', read: 'sandbox|20|0.25|2|none|dev@example.com|none', wrongValue: '`payments` should be `\'sandbox\' | \'live\'`, but it\'s the string "test"' }
+
+import @skate.process [ProfileParameters];
+import @skate.errors [DecodeError];
+import @skate.json [Json];
+
+// How the app behaves under each profile, set in `skate.toml` and
+// checked there by `skate check` for every profile.
+type Parameters = {
+    payments: 'sandbox' | 'live',
+    page_size: integer,
+    ratio: decimal,
+    admins: string[],
+    // A profile may leave it out: development does.
+    banner: string | null,
+    mail: { from: string, retries: integer | null },
+};
+
+constant parameters = try ProfileParameters.decode(Parameters, ProfileParameters.all());
+
+// `decode` reads any `Json`, not only the profile's.
+constant described = (source: Json): string => {
+    constant read: Result<Parameters, DecodeError> = ProfileParameters.decode(Parameters, source);
+    return match (read) {
+        failed: DecodeError => failed.message(),
+        found: Parameters => `{found.payments}|{found.page_size}|{found.admins.length}|{
+            found.banner ?? 'none'
+        }|{found.mail.retries ?? 0}`,
+    };
+};
+
+// Sources written by hand. A test can try production-like values this
+// way without running under production.
+constant productionLike = try Json.decode(
+    Json,
+    '{ "payments": "live", "page_size": 50, "ratio": 1.5, "admins": [], "banner": "Live", "mail": { "from": "x", "retries": 3 } }',
+);
+constant notAPayment = try Json.decode(
+    Json,
+    '{ "payments": "test", "page_size": 1, "ratio": 1, "admins": [], "mail": { "from": "x" } }',
+);
+constant noPageSize = try Json.decode(
+    Json,
+    '{ "payments": "live", "ratio": 1, "admins": [], "mail": { "from": "x" } }',
+);
+
+export constant main = (): {
+    read: string,
+    keys: string,
+    handWritten: string,
+    wrongValue: string,
+    missing: string,
+} => {
+    return {
+        // Development's table: values arrive typed, `ratio` exactly, and
+        // the keys development leaves out are `null`.
+        read: `{parameters.payments}|{parameters.page_size}|{parameters.ratio}|{
+            parameters.admins.length
+        }|{parameters.banner ?? 'none'}|{parameters.mail.from}|{
+            (parameters.mail.retries == null) ? 'none' : `{parameters.mail.retries}`
+        }`,
+        // The keys as `skate.toml` writes them, not sorted.
+        keys: (ProfileParameters.all().keys ?? []).join(','),
+        handWritten: described(productionLike),
+        // A parameter's value is shown, unlike an environment variable's:
+        // the file it comes from is committed.
+        wrongValue: described(notAPayment),
+        missing: described(noPageSize),
+    };
+};

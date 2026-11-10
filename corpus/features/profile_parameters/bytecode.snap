@@ -1,0 +1,203 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`ProfileParameters.decode(Type, ProfileParameters.all())`, a profile's parameters read into a record type"
+---
+global g2 parameters = index.parameters
+global g3 productionLike = index.productionLike
+global g4 notAPayment = index.notAPayment
+global g5 noPageSize = index.noPageSize
+
+fn index.described (src/index.sk8) params=1 captures=0 frame=37
+    ; r0=source r1=read r2=matched r3=failed r4=found
+    0  LoadConst r5, type Parameters        ; 25:79
+    1  Move r6, r0                          ; 25:91
+    2  Call r5, @skate.process.ProfileParameters.decode ; 25:54
+    3  Move r1, r5
+    4  Move r2, r1                          ; 26:19
+    5  IsFailure r7, r2                     ; 26:12
+    6  LoadBool r6, false
+    7  JumpIfFalse r7, -> 10
+    8  UnwrapFailure r8, r2
+    9  IsTag r6, r8, DecodeError
+   10  JumpIfFalse r6, -> 16
+   11  UnwrapFailure r3, r2
+   12  Move r9, r3                          ; 27:32
+   13  Call r9, @skate.errors.DecodeError.message
+   14  Move r5, r9
+   15  Jump -> 55                           ; 26:12
+   16  IsFailure r11, r2
+   17  LoadBool r10, false
+   18  JumpIfTrue r11, -> 21
+   19  UnwrapOk r12, r2
+   20  IsTag r10, r12, Parameters
+   21  JumpIfFalse r10, -> 54
+   22  UnwrapOk r4, r2
+   23  GetField r21, r4, .payments, #0      ; 28:32
+   24  ToText r20, r21, s64
+   25  LoadConst r22, "|"                   ; 28:30
+   26  ConcatStr r19, r20, r22
+   27  GetField r24, r4, .page_size, #1     ; 28:49
+   28  ToText r23, r24, s64
+   29  ConcatStr r18, r19, r23              ; 28:30
+   30  LoadConst r25, "|"
+   31  ConcatStr r17, r18, r25
+   32  GetField r28, r4, .admins, #3        ; 28:67
+   33  Call r28, @skate.array.$Item[].length
+   34  Move r27, r28
+   35  ToText r26, r27, s64
+   36  ConcatStr r16, r17, r26              ; 28:30
+   37  LoadConst r29, "|"
+   38  ConcatStr r15, r16, r29
+   39  GetField r30, r4, .banner, #4        ; 29:13
+   40  IsNull r31, r30
+   41  JumpIfFalse r31, -> 43
+   42  LoadConst r30, "none"                ; 29:29
+   43  ConcatStr r14, r15, r30              ; 28:30
+   44  LoadConst r32, "|"
+   45  ConcatStr r13, r14, r32
+   46  GetField r35, r4, .mail, #5          ; 30:12
+   47  GetField r34, r35, .retries, #1
+   48  IsNull r36, r34
+   49  JumpIfFalse r36, -> 51
+   50  LoadInt r34, 0                       ; 30:34
+   51  ToText r33, r34, s64                 ; 30:12
+   52  ConcatStr r5, r13, r33               ; 28:30
+   53  Jump -> 55                           ; 26:12
+   54  Unreachable
+   55  Return r5
+
+fn index.main (src/index.sk8) params=0 captures=0 frame=60
+    0  LoadGlobal r6, g3 productionLike     ; 66:32
+    1  Call r6, index.described             ; 66:22
+    2  Move r1, r6
+    3  Call r10, @skate.process.ProfileParameters.all ; 65:16
+    4  Move r9, r10
+    5  Call r9, @skate.json.Json.keys
+    6  Move r7, r9
+    7  IsNull r11, r7
+    8  JumpIfFalse r11, -> 10
+    9  MakeArray r7, r12, 0                 ; 65:48
+   10  LoadConst r8, ","                    ; 65:57
+   11  Call r7, @skate.array.string[].join  ; 65:15
+   12  Move r2, r7
+   13  LoadGlobal r13, g5 noPageSize        ; 70:28
+   14  Call r13, index.described            ; 70:18
+   15  Move r3, r13
+   16  LoadGlobal r27, g2 parameters        ; 59:17
+   17  GetField r26, r27, .payments, #0
+   18  ToText r25, r26, s64
+   19  LoadConst r28, "|"                   ; 59:15
+   20  ConcatStr r24, r25, r28
+   21  LoadGlobal r31, g2 parameters        ; 59:39
+   22  GetField r30, r31, .page_size, #1
+   23  ToText r29, r30, s64
+   24  ConcatStr r23, r24, r29              ; 59:15
+   25  LoadConst r32, "|"
+   26  ConcatStr r22, r23, r32
+   27  LoadGlobal r35, g2 parameters        ; 59:62
+   28  GetField r34, r35, .ratio, #2
+   29  ToText r33, r34, decimal
+   30  ConcatStr r21, r22, r33              ; 59:15
+   31  LoadConst r36, "|"
+   32  ConcatStr r20, r21, r36
+   33  LoadGlobal r40, g2 parameters        ; 60:13
+   34  GetField r39, r40, .admins, #3
+   35  Call r39, @skate.array.$Item[].length
+   36  Move r38, r39
+   37  ToText r37, r38, s64
+   38  ConcatStr r19, r20, r37              ; 59:15
+   39  LoadConst r41, "|"
+   40  ConcatStr r18, r19, r41
+   41  LoadGlobal r43, g2 parameters        ; 61:12
+   42  GetField r42, r43, .banner, #4
+   43  IsNull r44, r42
+   44  JumpIfFalse r44, -> 46
+   45  LoadConst r42, "none"                ; 61:33
+   46  ConcatStr r17, r18, r42              ; 59:15
+   47  LoadConst r45, "|"
+   48  ConcatStr r16, r17, r45
+   49  LoadGlobal r48, g2 parameters        ; 61:42
+   50  GetField r47, r48, .mail, #5
+   51  GetField r46, r47, .from, #0
+   52  ConcatStr r15, r16, r46              ; 59:15
+   53  LoadConst r49, "|"
+   54  ConcatStr r14, r15, r49
+   55  LoadGlobal r54, g2 parameters        ; 62:14
+   56  GetField r53, r54, .mail, #5
+   57  GetField r52, r53, .retries, #1
+   58  LoadNull r55                         ; 62:41
+   59  Eq r51, r52, r55                     ; 62:14
+   60  JumpIfFalse r51, -> 63               ; 62:13
+   61  LoadConst r50, "none"                ; 62:49
+   62  Jump -> 67                           ; 62:13
+   63  LoadGlobal r58, g2 parameters        ; 62:60
+   64  GetField r57, r58, .mail, #5
+   65  GetField r56, r57, .retries, #1
+   66  ToText r50, r56, s64                 ; 62:58
+   67  ConcatStr r4, r14, r50               ; 59:15
+   68  LoadGlobal r59, g4 notAPayment       ; 69:31
+   69  Call r59, index.described            ; 69:21
+   70  Move r5, r59
+   71  MakeRecord r0, { handWritten: string, keys: string, missing: string, read: string, wrongValue: string }, r1 ; 56:12
+   72  Return r0
+
+fn index.parameters (src/index.sk8) params=0 captures=0 frame=8
+    ; r0=result
+    0  LoadConst r2, type Parameters        ; 21:52
+    1  Call r4, @skate.process.ProfileParameters.all ; 21:64
+    2  Move r3, r4
+    3  Call r2, @skate.process.ProfileParameters.decode ; 21:27
+    4  Move r0, r2
+    5  IsFailure r5, r0                     ; 21:23
+    6  JumpIfFalse r5, -> 11
+    7  Move r7, r0
+    8  AppendTrace r7, site 21:23
+    9  Return r7
+   10  Return r6
+   11  UnwrapOk r1, r0
+   12  Return r1
+
+fn index.productionLike (src/index.sk8) params=0 captures=0 frame=7
+    ; r0=result
+    0  LoadConst r2, type Json              ; 37:5
+    1  LoadConst r3, "{ \"payments\": \"live\", \"page_size\": 50, \"ratio\": 1.5, \"admins\": [], \"banner\": \"Live\", \"mail\": { \"from\": \"x\", \"retries\": 3 } }" ; 38:5
+    2  Call r2, @skate.json.Json.decode     ; 36:31
+    3  Move r0, r2
+    4  IsFailure r4, r0                     ; 36:27
+    5  JumpIfFalse r4, -> 10
+    6  Move r6, r0
+    7  AppendTrace r6, site 36:27
+    8  Return r6
+    9  Return r5
+   10  UnwrapOk r1, r0
+   11  Return r1
+
+fn index.notAPayment (src/index.sk8) params=0 captures=0 frame=7
+    ; r0=result
+    0  LoadConst r2, type Json              ; 41:5
+    1  LoadConst r3, "{ \"payments\": \"test\", \"page_size\": 1, \"ratio\": 1, \"admins\": [], \"mail\": { \"from\": \"x\" } }" ; 42:5
+    2  Call r2, @skate.json.Json.decode     ; 40:28
+    3  Move r0, r2
+    4  IsFailure r4, r0                     ; 40:24
+    5  JumpIfFalse r4, -> 10
+    6  Move r6, r0
+    7  AppendTrace r6, site 40:24
+    8  Return r6
+    9  Return r5
+   10  UnwrapOk r1, r0
+   11  Return r1
+
+fn index.noPageSize (src/index.sk8) params=0 captures=0 frame=7
+    ; r0=result
+    0  LoadConst r2, type Json              ; 45:5
+    1  LoadConst r3, "{ \"payments\": \"live\", \"ratio\": 1, \"admins\": [], \"mail\": { \"from\": \"x\" } }" ; 46:5
+    2  Call r2, @skate.json.Json.decode     ; 44:27
+    3  Move r0, r2
+    4  IsFailure r4, r0                     ; 44:23
+    5  JumpIfFalse r4, -> 10
+    6  Move r6, r0
+    7  AppendTrace r6, site 44:23
+    8  Return r6
+    9  Return r5
+   10  UnwrapOk r1, r0
+   11  Return r1

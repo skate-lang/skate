@@ -29,6 +29,12 @@ struct Args {
     #[arg(default_value = "skate.toml")]
     project: PathBuf,
 
+    /// The profile whose parameters the program reads. Never
+    /// `production` unless named, so a test can't reach live services
+    /// by leaving this out
+    #[arg(long, value_name = "NAME", default_value = "development")]
+    profile: String,
+
     #[command(flatten)]
     common: CommonArgs,
 }
@@ -49,17 +55,33 @@ fn main() -> ExitCode {
     } else {
         args.project.clone()
     };
-    match skate_config::read(&config) {
+    let read = match skate_config::read(&config) {
         Ok(read) if !read.diagnostics.is_empty() => {
             skate_cli::report(&read.diagnostics, &read.files, &output);
             return ExitCode::from(exit::FAILURE);
         }
-        Ok(_) => {}
+        Ok(read) => read,
         Err(message) => {
             eprintln!("error: {message}");
             return ExitCode::from(exit::FAILURE);
         }
-    }
+    };
+    let Some(profile) = read.config.profile(&args.profile) else {
+        let names = read
+            .config
+            .profile_names()
+            .iter()
+            .map(|name| format!("`{name}`"))
+            .collect::<Vec<_>>()
+            .join(", ");
+        eprintln!(
+            "error: {} has no profile `{}`; its profiles are {names}. Declare one as `[profiles.{}.server]` and the rest, or pick one of those",
+            config.display(),
+            args.profile,
+            args.profile
+        );
+        return ExitCode::from(exit::FAILURE);
+    };
     let project = match Project::from_config(&config) {
         Ok(project) => project,
         Err(message) => {
@@ -67,17 +89,19 @@ fn main() -> ExitCode {
             return ExitCode::from(exit::FAILURE);
         }
     };
-    let loaded = match skate_program::load_with(&project, skate_std::natives(), LIMITS) {
-        Ok(loaded) => loaded,
-        Err(LoadError::Diagnostics { diagnostics, files }) => {
-            skate_cli::report(&diagnostics, &files, &output);
-            return ExitCode::from(exit::FAILURE);
-        }
-        Err(error) => {
-            eprintln!("error: the project couldn't be loaded: {error}");
-            return ExitCode::from(exit::FAILURE);
-        }
-    };
+    let loaded =
+        match skate_program::load_with(&project, skate_std::natives(), LIMITS, &profile.parameters)
+        {
+            Ok(loaded) => loaded,
+            Err(LoadError::Diagnostics { diagnostics, files }) => {
+                skate_cli::report(&diagnostics, &files, &output);
+                return ExitCode::from(exit::FAILURE);
+            }
+            Err(error) => {
+                eprintln!("error: the project couldn't be loaded: {error}");
+                return ExitCode::from(exit::FAILURE);
+            }
+        };
     let reports = run_tests(&loaded, LIMITS);
     let failed = reports
         .iter()

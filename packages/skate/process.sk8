@@ -1,7 +1,8 @@
 // The process: what the operating system handed it.
-// `import @skate.process [Environment];`
+// `import @skate.process [Environment, ProfileParameters];`
 
 import @skate.errors [DecodeError];
+import @skate.json [Json];
 
 // The environment variables, as names to values. A plain `Map`, so
 // every map operation reads it -- `environment['MODE'] ?? 'prod'`,
@@ -18,3 +19,26 @@ export constant Environment.decode = (
     $Settings: type extends Data,
     variables: Environment,
 ): Result<$Settings, DecodeError> => native;
+
+// The profile's parameters: the `[profiles.<name>.parameters]` table in
+// `skate.toml` of the profile the program runs under. TOML's values are
+// typed and nest, so they arrive as `Json`, and a test writes one with
+// `Json.decode(Json, '{ "payments": "sandbox" }')`.
+//
+// The two sources hold different things and are never merged. The
+// environment holds secrets and what differs between machines; a
+// profile's parameters hold how the app behaves there, in a file that's
+// reviewed and committed. Anything you'd be uncomfortable seeing in
+// `git log` goes in the environment.
+export type ProfileParameters = Json;
+
+// The parameters of the profile the program runs under.
+export constant ProfileParameters.all = (): ProfileParameters => native;
+
+// The parameters read into a record type: a field from the key of the
+// same name, which a profile may leave out only if the field allows
+// `null`. `skate check` reads every profile's table against the type.
+export constant ProfileParameters.decode = (
+    $Parameters: type extends Data,
+    parameters: ProfileParameters,
+): Result<$Parameters, DecodeError> => native;

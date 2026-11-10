@@ -1,0 +1,888 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`ProfileParameters.decode(Type, ProfileParameters.all())`, a profile's parameters read into a record type"
+---
+SOURCE_FILE
+  COMMENT "// feature: `ProfileParameters.decode(Type, ProfileParameters.all())`, a profile's parameters read into a record type"
+  WHITESPACE "\n"
+  COMMENT "// describes: \"The environment\""
+  WHITESPACE "\n"
+  COMMENT "// expect: { handWritten: 'live|50|0|Live|3', keys: 'payments,page_size,ratio,admins,mail', missing: '`page_size` should be `integer`, but it\\'s missing', read: 'sandbox|20|0.25|2|none|dev@example.com|none', wrongValue: '`payments` should be `\\'sandbox\\' | \\'live\\'`, but it\\'s the string \"test\"' }"
+  WHITESPACE "\n\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "process"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "ProfileParameters"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "errors"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "DecodeError"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "json"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "Json"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  TYPE_DECL
+    COMMENT "// How the app behaves under each profile, set in `skate.toml` and"
+    WHITESPACE "\n"
+    COMMENT "// checked there by `skate check` for every profile."
+    WHITESPACE "\n"
+    TYPE_KW "type"
+    WHITESPACE " "
+    NAME
+      IDENT "Parameters"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    RECORD_TYPE
+      L_CURLY "{"
+      WHITESPACE "\n    "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "payments"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          UNION_TYPE
+            LITERAL_TYPE
+              LITERAL
+                STRING "'sandbox'"
+            WHITESPACE " "
+            PIPE "|"
+            WHITESPACE " "
+            LITERAL_TYPE
+              LITERAL
+                STRING "'live'"
+      COMMA ","
+      WHITESPACE "\n    "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "page_size"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          PATH_TYPE
+            NAME_REF
+              IDENT "integer"
+      COMMA ","
+      WHITESPACE "\n    "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "ratio"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          PATH_TYPE
+            NAME_REF
+              IDENT "decimal"
+      COMMA ","
+      WHITESPACE "\n    "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "admins"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          ARRAY_TYPE
+            PATH_TYPE
+              NAME_REF
+                IDENT "string"
+            L_BRACK "["
+            R_BRACK "]"
+      COMMA ","
+      WHITESPACE "\n    "
+      RECORD_TYPE_FIELD
+        COMMENT "// A profile may leave it out: development does."
+        WHITESPACE "\n    "
+        NAME
+          IDENT "banner"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          UNION_TYPE
+            PATH_TYPE
+              NAME_REF
+                IDENT "string"
+            WHITESPACE " "
+            PIPE "|"
+            WHITESPACE " "
+            LITERAL_TYPE
+              LITERAL
+                NULL_KW "null"
+      COMMA ","
+      WHITESPACE "\n    "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "mail"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          RECORD_TYPE
+            L_CURLY "{"
+            WHITESPACE " "
+            RECORD_TYPE_FIELD
+              NAME
+                IDENT "from"
+              TYPE_ANNOTATION
+                COLON ":"
+                WHITESPACE " "
+                PATH_TYPE
+                  NAME_REF
+                    IDENT "string"
+            COMMA ","
+            WHITESPACE " "
+            RECORD_TYPE_FIELD
+              NAME
+                IDENT "retries"
+              TYPE_ANNOTATION
+                COLON ":"
+                WHITESPACE " "
+                UNION_TYPE
+                  PATH_TYPE
+                    NAME_REF
+                      IDENT "integer"
+                  WHITESPACE " "
+                  PIPE "|"
+                  WHITESPACE " "
+                  LITERAL_TYPE
+                    LITERAL
+                      NULL_KW "null"
+            WHITESPACE " "
+            R_CURLY "}"
+      COMMA ","
+      WHITESPACE "\n"
+      R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "parameters"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    PREFIX_EXPR
+      TRY_KW "try"
+      WHITESPACE " "
+      CALL_EXPR
+        FIELD_EXPR
+          NAME_REF
+            IDENT "ProfileParameters"
+          DOT "."
+          NAME_REF
+            IDENT "decode"
+        ARG_LIST
+          L_PAREN "("
+          NAME_REF
+            IDENT "Parameters"
+          COMMA ","
+          WHITESPACE " "
+          CALL_EXPR
+            FIELD_EXPR
+              NAME_REF
+                IDENT "ProfileParameters"
+              DOT "."
+              NAME_REF
+                IDENT "all"
+            ARG_LIST
+              L_PAREN "("
+              R_PAREN ")"
+          R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// `decode` reads any `Json`, not only the profile's."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "described"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "source"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Json"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "read"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Result"
+              GENERIC_ARG_LIST
+                LT "<"
+                PATH_TYPE
+                  NAME_REF
+                    IDENT "Parameters"
+                COMMA ","
+                WHITESPACE " "
+                PATH_TYPE
+                  NAME_REF
+                    IDENT "DecodeError"
+                GT ">"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            FIELD_EXPR
+              NAME_REF
+                IDENT "ProfileParameters"
+              DOT "."
+              NAME_REF
+                IDENT "decode"
+            ARG_LIST
+              L_PAREN "("
+              NAME_REF
+                IDENT "Parameters"
+              COMMA ","
+              WHITESPACE " "
+              NAME_REF
+                IDENT "source"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            MATCH_EXPR
+              MATCH_KW "match"
+              WHITESPACE " "
+              L_PAREN "("
+              NAME_REF
+                IDENT "read"
+              R_PAREN ")"
+              WHITESPACE " "
+              L_CURLY "{"
+              WHITESPACE "\n        "
+              MATCH_ARM
+                BINDING_PAT
+                  NAME
+                    IDENT "failed"
+                  COLON ":"
+                  WHITESPACE " "
+                  PATH_TYPE
+                    NAME_REF
+                      IDENT "DecodeError"
+                WHITESPACE " "
+                FAT_ARROW "=>"
+                WHITESPACE " "
+                CALL_EXPR
+                  FIELD_EXPR
+                    NAME_REF
+                      IDENT "failed"
+                    DOT "."
+                    NAME_REF
+                      IDENT "message"
+                  ARG_LIST
+                    L_PAREN "("
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              MATCH_ARM
+                BINDING_PAT
+                  NAME
+                    IDENT "found"
+                  COLON ":"
+                  WHITESPACE " "
+                  PATH_TYPE
+                    NAME_REF
+                      IDENT "Parameters"
+                WHITESPACE " "
+                FAT_ARROW "=>"
+                WHITESPACE " "
+                TEMPLATE_LITERAL
+                  TEMPLATE_START "`"
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    FIELD_EXPR
+                      NAME_REF
+                        IDENT "found"
+                      DOT "."
+                      NAME_REF
+                        IDENT "payments"
+                    HOLE_END "}"
+                  TEMPLATE_FRAGMENT
+                    TEMPLATE_TEXT "|"
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    FIELD_EXPR
+                      NAME_REF
+                        IDENT "found"
+                      DOT "."
+                      NAME_REF
+                        IDENT "page_size"
+                    HOLE_END "}"
+                  TEMPLATE_FRAGMENT
+                    TEMPLATE_TEXT "|"
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    FIELD_EXPR
+                      FIELD_EXPR
+                        NAME_REF
+                          IDENT "found"
+                        DOT "."
+                        NAME_REF
+                          IDENT "admins"
+                      DOT "."
+                      NAME_REF
+                        IDENT "length"
+                    HOLE_END "}"
+                  TEMPLATE_FRAGMENT
+                    TEMPLATE_TEXT "|"
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    WHITESPACE "\n            "
+                    BIN_EXPR
+                      FIELD_EXPR
+                        NAME_REF
+                          IDENT "found"
+                        DOT "."
+                        NAME_REF
+                          IDENT "banner"
+                      WHITESPACE " "
+                      QUESTION2 "??"
+                      WHITESPACE " "
+                      LITERAL
+                        STRING "'none'"
+                    WHITESPACE "\n        "
+                    HOLE_END "}"
+                  TEMPLATE_FRAGMENT
+                    TEMPLATE_TEXT "|"
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    BIN_EXPR
+                      FIELD_EXPR
+                        FIELD_EXPR
+                          NAME_REF
+                            IDENT "found"
+                          DOT "."
+                          NAME_REF
+                            IDENT "mail"
+                        DOT "."
+                        NAME_REF
+                          IDENT "retries"
+                      WHITESPACE " "
+                      QUESTION2 "??"
+                      WHITESPACE " "
+                      LITERAL
+                        INT_NUMBER "0"
+                    HOLE_END "}"
+                  TEMPLATE_END "`"
+              COMMA ","
+              WHITESPACE "\n    "
+              R_CURLY "}"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// Sources written by hand. A test can try production-like values this"
+    WHITESPACE "\n"
+    COMMENT "// way without running under production."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "productionLike"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    PREFIX_EXPR
+      TRY_KW "try"
+      WHITESPACE " "
+      CALL_EXPR
+        FIELD_EXPR
+          NAME_REF
+            IDENT "Json"
+          DOT "."
+          NAME_REF
+            IDENT "decode"
+        ARG_LIST
+          L_PAREN "("
+          WHITESPACE "\n    "
+          NAME_REF
+            IDENT "Json"
+          COMMA ","
+          WHITESPACE "\n    "
+          LITERAL
+            STRING "'{ \"payments\": \"live\", \"page_size\": 50, \"ratio\": 1.5, \"admins\": [], \"banner\": \"Live\", \"mail\": { \"from\": \"x\", \"retries\": 3 } }'"
+          COMMA ","
+          WHITESPACE "\n"
+          R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "notAPayment"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    PREFIX_EXPR
+      TRY_KW "try"
+      WHITESPACE " "
+      CALL_EXPR
+        FIELD_EXPR
+          NAME_REF
+            IDENT "Json"
+          DOT "."
+          NAME_REF
+            IDENT "decode"
+        ARG_LIST
+          L_PAREN "("
+          WHITESPACE "\n    "
+          NAME_REF
+            IDENT "Json"
+          COMMA ","
+          WHITESPACE "\n    "
+          LITERAL
+            STRING "'{ \"payments\": \"test\", \"page_size\": 1, \"ratio\": 1, \"admins\": [], \"mail\": { \"from\": \"x\" } }'"
+          COMMA ","
+          WHITESPACE "\n"
+          R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "noPageSize"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    PREFIX_EXPR
+      TRY_KW "try"
+      WHITESPACE " "
+      CALL_EXPR
+        FIELD_EXPR
+          NAME_REF
+            IDENT "Json"
+          DOT "."
+          NAME_REF
+            IDENT "decode"
+        ARG_LIST
+          L_PAREN "("
+          WHITESPACE "\n    "
+          NAME_REF
+            IDENT "Json"
+          COMMA ","
+          WHITESPACE "\n    "
+          LITERAL
+            STRING "'{ \"payments\": \"live\", \"ratio\": 1, \"admins\": [], \"mail\": { \"from\": \"x\" } }'"
+          COMMA ","
+          WHITESPACE "\n"
+          R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "main"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        RECORD_TYPE
+          L_CURLY "{"
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "read"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "keys"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "handWritten"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "wrongValue"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "missing"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n"
+          R_CURLY "}"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            OBJECT_EXPR
+              L_CURLY "{"
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                COMMENT "// Development's table: values arrive typed, `ratio` exactly, and"
+                WHITESPACE "\n        "
+                COMMENT "// the keys development leaves out are `null`."
+                WHITESPACE "\n        "
+                NAME_REF
+                  IDENT "read"
+                COLON ":"
+                WHITESPACE " "
+                TEMPLATE_LITERAL
+                  TEMPLATE_START "`"
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    FIELD_EXPR
+                      NAME_REF
+                        IDENT "parameters"
+                      DOT "."
+                      NAME_REF
+                        IDENT "payments"
+                    HOLE_END "}"
+                  TEMPLATE_FRAGMENT
+                    TEMPLATE_TEXT "|"
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    FIELD_EXPR
+                      NAME_REF
+                        IDENT "parameters"
+                      DOT "."
+                      NAME_REF
+                        IDENT "page_size"
+                    HOLE_END "}"
+                  TEMPLATE_FRAGMENT
+                    TEMPLATE_TEXT "|"
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    FIELD_EXPR
+                      NAME_REF
+                        IDENT "parameters"
+                      DOT "."
+                      NAME_REF
+                        IDENT "ratio"
+                    HOLE_END "}"
+                  TEMPLATE_FRAGMENT
+                    TEMPLATE_TEXT "|"
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    WHITESPACE "\n            "
+                    FIELD_EXPR
+                      FIELD_EXPR
+                        NAME_REF
+                          IDENT "parameters"
+                        DOT "."
+                        NAME_REF
+                          IDENT "admins"
+                      DOT "."
+                      NAME_REF
+                        IDENT "length"
+                    WHITESPACE "\n        "
+                    HOLE_END "}"
+                  TEMPLATE_FRAGMENT
+                    TEMPLATE_TEXT "|"
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    BIN_EXPR
+                      FIELD_EXPR
+                        NAME_REF
+                          IDENT "parameters"
+                        DOT "."
+                        NAME_REF
+                          IDENT "banner"
+                      WHITESPACE " "
+                      QUESTION2 "??"
+                      WHITESPACE " "
+                      LITERAL
+                        STRING "'none'"
+                    HOLE_END "}"
+                  TEMPLATE_FRAGMENT
+                    TEMPLATE_TEXT "|"
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    FIELD_EXPR
+                      FIELD_EXPR
+                        NAME_REF
+                          IDENT "parameters"
+                        DOT "."
+                        NAME_REF
+                          IDENT "mail"
+                      DOT "."
+                      NAME_REF
+                        IDENT "from"
+                    HOLE_END "}"
+                  TEMPLATE_FRAGMENT
+                    TEMPLATE_TEXT "|"
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    WHITESPACE "\n            "
+                    TERNARY_EXPR
+                      PAREN_EXPR
+                        L_PAREN "("
+                        BIN_EXPR
+                          FIELD_EXPR
+                            FIELD_EXPR
+                              NAME_REF
+                                IDENT "parameters"
+                              DOT "."
+                              NAME_REF
+                                IDENT "mail"
+                            DOT "."
+                            NAME_REF
+                              IDENT "retries"
+                          WHITESPACE " "
+                          EQ2 "=="
+                          WHITESPACE " "
+                          LITERAL
+                            NULL_KW "null"
+                        R_PAREN ")"
+                      WHITESPACE " "
+                      QUESTION "?"
+                      WHITESPACE " "
+                      LITERAL
+                        STRING "'none'"
+                      WHITESPACE " "
+                      COLON ":"
+                      WHITESPACE " "
+                      TEMPLATE_LITERAL
+                        TEMPLATE_START "`"
+                        TEMPLATE_HOLE
+                          HOLE_START "{"
+                          FIELD_EXPR
+                            FIELD_EXPR
+                              NAME_REF
+                                IDENT "parameters"
+                              DOT "."
+                              NAME_REF
+                                IDENT "mail"
+                            DOT "."
+                            NAME_REF
+                              IDENT "retries"
+                          HOLE_END "}"
+                        TEMPLATE_END "`"
+                    WHITESPACE "\n        "
+                    HOLE_END "}"
+                  TEMPLATE_END "`"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                COMMENT "// The keys as `skate.toml` writes them, not sorted."
+                WHITESPACE "\n        "
+                NAME_REF
+                  IDENT "keys"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  FIELD_EXPR
+                    PAREN_EXPR
+                      L_PAREN "("
+                      BIN_EXPR
+                        FIELD_EXPR
+                          CALL_EXPR
+                            FIELD_EXPR
+                              NAME_REF
+                                IDENT "ProfileParameters"
+                              DOT "."
+                              NAME_REF
+                                IDENT "all"
+                            ARG_LIST
+                              L_PAREN "("
+                              R_PAREN ")"
+                          DOT "."
+                          NAME_REF
+                            IDENT "keys"
+                        WHITESPACE " "
+                        QUESTION2 "??"
+                        WHITESPACE " "
+                        ARRAY_EXPR
+                          L_BRACK "["
+                          R_BRACK "]"
+                      R_PAREN ")"
+                    DOT "."
+                    NAME_REF
+                      IDENT "join"
+                  ARG_LIST
+                    L_PAREN "("
+                    LITERAL
+                      STRING "','"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "handWritten"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "described"
+                  ARG_LIST
+                    L_PAREN "("
+                    NAME_REF
+                      IDENT "productionLike"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                COMMENT "// A parameter's value is shown, unlike an environment variable's:"
+                WHITESPACE "\n        "
+                COMMENT "// the file it comes from is committed."
+                WHITESPACE "\n        "
+                NAME_REF
+                  IDENT "wrongValue"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "described"
+                  ARG_LIST
+                    L_PAREN "("
+                    NAME_REF
+                      IDENT "notAPayment"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "missing"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "described"
+                  ARG_LIST
+                    L_PAREN "("
+                    NAME_REF
+                      IDENT "noPageSize"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n    "
+              R_CURLY "}"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n"

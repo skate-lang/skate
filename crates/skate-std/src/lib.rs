@@ -19,6 +19,13 @@ mod string;
 pub mod testing;
 mod timestamp;
 
+/// Whether `text` is an instant as a decoder reads one into a `Timestamp`
+/// (RFC 3339, or a database's own form): for checking a value before it
+/// runs.
+pub fn is_wire_timestamp(text: &str) -> bool {
+    timestamp::from_wire(text).is_some()
+}
+
 use skate_vm::{Args, NativeFn, NativeTable, Trap, TrapKind, Value, Vm};
 
 /// The language's own natives and the standard library's.

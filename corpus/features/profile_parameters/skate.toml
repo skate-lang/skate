@@ -1,0 +1,19 @@
+[project]
+
+# The runs read development's table, as `skate test` does by default, so
+# its values differ from production's in every key: the result shows
+# which profile was read.
+[profiles.development.parameters]
+payments = 'sandbox'
+page_size = 20
+ratio = 0.25
+admins = ['a@example.com', 'b@example.com']
+mail = { from = 'dev@example.com' }
+
+[profiles.production.parameters]
+payments = 'live'
+page_size = 50
+ratio = 1.5
+admins = []
+banner = 'Live'
+mail = { from = 'shop@example.com', retries = 3 }

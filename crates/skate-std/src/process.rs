@@ -4,6 +4,10 @@
 //! [`environment_decode`] reads a record type out of one -- out of any
 //! `Map<string, string>`, so a test decodes a map it built by hand and a
 //! `.env` reader could later decode the same type.
+//!
+//! [`parameters_all`] is the profile's `parameters` table, which the host
+//! hands the VM, and [`parameters_decode`] reads a record type out of it
+//! -- out of any `Json`, so a test decodes one it wrote.
 
 use std::collections::HashSet;
 use std::ffi::OsString;
@@ -16,6 +20,8 @@ use crate::{Natives, wrong};
 pub(crate) const NATIVES: Natives = &[
     ("@skate.process.Environment.all", environment_all),
     ("@skate.process.Environment.decode", environment_decode),
+    ("@skate.process.ProfileParameters.all", parameters_all),
+    ("@skate.process.ProfileParameters.decode", parameters_decode),
 ];
 
 fn environment_all(_vm: &mut Vm<'_>, _args: Args) -> Result<Value, Trap> {
@@ -82,6 +88,24 @@ fn environment_decode(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
         &ty,
         &Value::json(Json::Object(shape)),
     ))
+}
+
+fn parameters_all(vm: &mut Vm<'_>, _args: Args) -> Result<Value, Trap> {
+    // Every host that runs a program names a profile, so a VM without
+    // parameters is a host's bug rather than an empty table.
+    vm.parameters()
+        .map(|parameters| parameters.thaw())
+        .ok_or_else(|| wrong("`ProfileParameters.all` in a VM its host gave no profile"))
+}
+
+/// `ProfileParameters.decode(Parameters, parameters)`: the tree read into
+/// a record type as JSON is, since TOML's values say what they are.
+fn parameters_decode(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let Value::Type(ty) = vm.arg(args, 0).clone() else {
+        return Err(wrong("`ProfileParameters.decode` without a type"));
+    };
+    let parameters = vm.arg(args, 1).clone();
+    Ok(crate::json::decode_parameters(vm, &ty, &parameters))
 }
 
 #[cfg(test)]

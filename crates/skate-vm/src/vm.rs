@@ -156,6 +156,9 @@ pub struct Vm<'c> {
     /// The project's directory (where `skate.toml` is), which relative
     /// paths in the program's settings are relative to.
     directory: Option<std::path::PathBuf>,
+    /// The profile's parameters, as a frozen `Json`, if the host gave
+    /// them: what `ProfileParameters.all()` returns.
+    parameters: Option<&'c FrozenValue>,
     /// Where the program's `log` calls go.
     logging: Logging,
 }
@@ -247,6 +250,7 @@ impl<'c> Vm<'c> {
             refused: Vec::new(),
             logging: Logging::Stderr,
             directory: None,
+            parameters: None,
         }
     }
 
@@ -336,6 +340,16 @@ impl<'c> Vm<'c> {
     /// Gives natives the host's state (see [`Vm::host_mut`]).
     pub fn set_directory(&mut self, directory: std::path::PathBuf) {
         self.directory = Some(directory);
+    }
+
+    /// Gives `ProfileParameters.all()` the profile's parameters.
+    pub fn set_parameters(&mut self, parameters: &'c FrozenValue) {
+        self.parameters = Some(parameters);
+    }
+
+    /// The profile's parameters, if the host gave them.
+    pub fn parameters(&self) -> Option<&'c FrozenValue> {
+        self.parameters
     }
 
     /// The project's directory, if the host gave one: relative paths in

@@ -143,3 +143,64 @@ fn a_mistake_in_the_settings_stops_before_running() {
     assert_eq!(output.status.code(), Some(1));
     assert!(stderr.contains("error[E0701]"), "{stderr}");
 }
+
+/// A project whose one test passes only under the profile whose
+/// `payments` it expects: development's and production's differ, so the
+/// result says which profile's parameters the program read.
+fn parameters_project(expected: &str) -> tempfile::TempDir {
+    let dir = tempfile::tempdir().expect("a directory");
+    std::fs::write(
+        dir.path().join("skate.toml"),
+        "[profiles.development.parameters]\npayments = 'sandbox'\n\n[profiles.production.parameters]\npayments = 'live'\n",
+    )
+    .unwrap();
+    std::fs::create_dir(dir.path().join("src")).unwrap();
+    std::fs::write(
+        dir.path().join("src/index.test.sk8"),
+        format!(
+            "import @skate.test [it, assertEqual];
+import @skate.process [ProfileParameters];
+
+type Parameters = {{ payments: 'sandbox' | 'live' }};
+
+constant parameters = try ProfileParameters.decode(Parameters, ProfileParameters.all());
+
+it('reads its profile', () => {{
+    assertEqual(parameters.payments, '{expected}');
+}});
+"
+        ),
+    )
+    .unwrap();
+    dir
+}
+
+/// Tests run under `development` unless a profile is named, so they never
+/// read production's parameters by leaving the flag out.
+#[test]
+fn tests_read_development_parameters_unless_told_otherwise() {
+    let (report, code) = run(parameters_project("sandbox").path(), &[]);
+    assert_eq!(code, 0, "{report}");
+    let (report, code) = run(parameters_project("live").path(), &[]);
+    assert_eq!(code, 1, "not production by default:\n{report}");
+    let (report, code) = run(
+        parameters_project("live").path(),
+        &["--profile", "production"],
+    );
+    assert_eq!(code, 0, "{report}");
+}
+
+#[test]
+fn an_unknown_profile_stops_before_running() {
+    let output = Command::new(env!("CARGO_BIN_EXE_skate-test"))
+        .arg(parameters_project("sandbox").path())
+        .args(["--profile", "staging"])
+        .output()
+        .expect("skate-test runs");
+    let stderr = String::from_utf8(output.stderr).expect("UTF-8");
+    assert_eq!(output.status.code(), Some(1));
+    assert!(
+        stderr.contains("has no profile `staging`; its profiles are `development`, `production`"),
+        "{stderr}"
+    );
+}

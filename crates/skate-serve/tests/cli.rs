@@ -803,3 +803,31 @@ fn development_mode_on_a_public_address_warns() {
         "{log}"
     );
 }
+
+/// Each profile's parameters reach the program: a top-level constant
+/// computed at load, and a request reading the source itself. The two
+/// profiles' values differ, so the answer says which was read.
+#[test]
+fn the_profiles_parameters_reach_the_program() {
+    let dir = tempfile::tempdir().unwrap();
+    project(
+        dir.path(),
+        "[profiles.production.server]\naddress = '127.0.0.1:0'\n[profiles.production.parameters]\npayments = 'live'\n\n[profiles.development.server]\naddress = '127.0.0.1:0'\n[profiles.development.parameters]\npayments = 'sandbox'\n",
+        "import @skate.http [Request, Response];
+import @skate.process [ProfileParameters];
+
+type Parameters = { payments: 'sandbox' | 'live' };
+
+constant parameters = try ProfileParameters.decode(Parameters, ProfileParameters.all());
+
+export constant main = (request: Request, response: Response): Response => response.text(
+    `{parameters.payments}/{ProfileParameters.all()['payments']?.as(string) ?? 'none'}`,
+);
+",
+    );
+    let server = start(dir.path());
+    assert_eq!(server.get("/").1, "live/live");
+    drop(server);
+    let server = start_with(dir.path(), &["--profile", "development"]);
+    assert_eq!(server.get("/").1, "sandbox/sandbox");
+}

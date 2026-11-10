@@ -26,7 +26,8 @@ fn run_with(config: &std::path::Path, limits: Limits) -> Result<String, String> 
 
 fn run_on_this_thread(config: &std::path::Path, limits: Limits) -> Result<String, String> {
     let project = Project::from_config(config).unwrap();
-    let loaded = skate_program::load_with(&project, skate_std::natives(), limits)
+    let parameters = skate_program::development_parameters(&project)?;
+    let loaded = skate_program::load_with(&project, skate_std::natives(), limits, &parameters)
         .map_err(|error| error.to_string())?;
     let main = loaded
         .entry_function("main")
@@ -86,7 +87,9 @@ fn a_bug_in_a_native_stops_only_its_session() {
     let project = Project::from_config(&config).unwrap();
     let mut natives = skate_std::natives();
     natives.register("map_from_record", broken);
-    let loaded = skate_program::load_with(&project, natives, Limits::default()).unwrap();
+    let loaded =
+        skate_program::load_with(&project, natives, Limits::default(), &Default::default())
+            .unwrap();
     let main = loaded.entry_function("main").unwrap();
     let mut session = loaded.session(Limits::default());
     let trap = session.call(main, Vec::new()).unwrap_err();

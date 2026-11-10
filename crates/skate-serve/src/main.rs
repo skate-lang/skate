@@ -120,7 +120,12 @@ fn main() -> ExitCode {
             return ExitCode::from(exit::FAILURE);
         }
     };
-    let loaded = match skate_program::load_with(&project, skate_std::natives(), LOADING) {
+    let loaded = match skate_program::load_with(
+        &project,
+        skate_std::natives(),
+        LOADING,
+        &profile.parameters,
+    ) {
         Ok(loaded) => loaded,
         Err(LoadError::Diagnostics { diagnostics, files }) => {
             skate_cli::report(&diagnostics, &files, &output);

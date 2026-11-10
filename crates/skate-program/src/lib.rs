@@ -1,8 +1,8 @@
 //! Loads a Skate program and runs its functions.
 //!
 //! [`load`] checks a project, compiles it, verifies the bytecode and
-//! computes the top-level constants once; [`Loaded::session`] runs
-//! functions over the result. `skate serve`, `skate test` and the VM's
+//! computes the top-level constants once, under a profile's parameters;
+//! [`Loaded::session`] runs functions over the result. `skate serve`, `skate test` and the VM's
 //! tests all go through here.
 
 pub mod json;
@@ -11,10 +11,11 @@ pub mod testing;
 use std::path::PathBuf;
 
 use skate_bytecode::Code;
+use skate_config::{Parameter, ParameterKind, Parameters};
 use skate_diagnostics::{Diagnostic, Files, Level};
 use skate_semantics::types::TypeKind;
 use skate_semantics::{Program, Project};
-use skate_vm::{FrozenValue, Limits, NativeTable, Trap, TrapKind, Value, Vm};
+use skate_vm::{FrozenValue, Json, Limits, NativeTable, Trap, TrapKind, Value, Vm};
 
 /// A program ready to run.
 pub struct Loaded {
@@ -27,6 +28,9 @@ pub struct Loaded {
     pub directory: PathBuf,
     /// The entrypoint's `main` as a server calls it, or why it can't be.
     pub web_main: Result<u32, String>,
+    /// The profile's parameters, a frozen `Json`: what
+    /// `ProfileParameters.all()` returns in every session.
+    pub parameters: FrozenValue,
 }
 
 // One loaded program serves every worker thread.
@@ -67,19 +71,68 @@ impl std::fmt::Display for LoadError {
     }
 }
 
-/// Loads a project with the standard library's natives.
+/// Loads a project with the standard library's natives, under the
+/// `development` profile's parameters (as `skate test` does by default).
 pub fn load(project: &Project) -> Result<Loaded, LoadError> {
-    load_with(project, skate_std::natives(), Limits::default())
+    let parameters = development_parameters(project).map_err(LoadError::Io)?;
+    load_with(
+        project,
+        skate_std::natives(),
+        Limits::default(),
+        &parameters,
+    )
+}
+
+/// The `development` profile's parameters in the project's `skate.toml`:
+/// what a run that names no profile gets, except `skate serve`'s.
+pub fn development_parameters(project: &Project) -> Result<Parameters, String> {
+    let config = skate_config::read(&project.root.join(skate_config::FILE_NAME))?.config;
+    Ok(config
+        .profile("development")
+        .map(|profile| profile.parameters.clone())
+        .unwrap_or_default())
 }
 
 /// Loads a project with these natives, computing the constants under
-/// these limits.
+/// these limits with these profile parameters.
 pub fn load_with(
     project: &Project,
     natives: NativeTable,
     limits: Limits,
+    parameters: &Parameters,
 ) -> Result<Loaded, LoadError> {
-    load_with_options(project, natives, limits, &skate_compile::Options::default())
+    load_with_options(
+        project,
+        natives,
+        limits,
+        parameters,
+        &skate_compile::Options::default(),
+    )
+}
+
+/// A `parameters` table as the `Json` a program reads.
+pub fn parameters_json(parameters: &Parameters) -> FrozenValue {
+    fn table(parameters: &Parameters) -> FrozenValue {
+        FrozenValue::Json(Box::new(Json::Object(
+            parameters
+                .entries
+                .iter()
+                .map(|entry| (entry.key.clone(), value(&entry.value)))
+                .collect(),
+        )))
+    }
+    fn value(parameter: &Parameter) -> FrozenValue {
+        match &parameter.kind {
+            ParameterKind::String(text) => FrozenValue::Json(Box::new(Json::String(text.clone()))),
+            ParameterKind::Number(text) => FrozenValue::Json(Box::new(Json::Number(text.clone()))),
+            ParameterKind::Boolean(on) => FrozenValue::Json(Box::new(Json::Bool(*on))),
+            ParameterKind::Array(items) => {
+                FrozenValue::Json(Box::new(Json::Array(items.iter().map(value).collect())))
+            }
+            ParameterKind::Table(inner) => table(inner),
+        }
+    }
+    table(parameters)
 }
 
 /// `load_with`, compiling with these options (to measure what an
@@ -88,6 +141,7 @@ pub fn load_with_options(
     project: &Project,
     natives: NativeTable,
     limits: Limits,
+    parameters: &Parameters,
     options: &skate_compile::Options,
 ) -> Result<Loaded, LoadError> {
     let program = Program::load(project).map_err(LoadError::Io)?;
@@ -109,8 +163,10 @@ pub fn load_with_options(
     let code = skate_compile::compile(&program, &analysis, options);
     let web_main = web_main(&program, &analysis, &code);
     skate_bytecode::verify(&code).map_err(LoadError::Compiler)?;
+    let parameters = parameters_json(parameters);
     let mut loading = Vm::loading(&code, &natives, limits);
     loading.set_directory(project.root.clone());
+    loading.set_parameters(&parameters);
     let values = loading.compute_globals().map_err(LoadError::Trap)?;
     let globals = values
         .iter()
@@ -124,6 +180,7 @@ pub fn load_with_options(
         natives,
         directory: project.root.clone(),
         web_main,
+        parameters,
     })
 }
 
@@ -224,6 +281,7 @@ impl Loaded {
     pub fn session(&self, limits: Limits) -> Session<'_> {
         let mut vm = Vm::session(&self.code, &self.natives, &self.globals, limits);
         vm.set_directory(self.directory.clone());
+        vm.set_parameters(&self.parameters);
         Session {
             vm,
             code: &self.code,

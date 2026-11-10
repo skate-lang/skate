@@ -30,6 +30,7 @@ fn load(name: &str, moves: bool) -> Loaded {
         &project,
         skate_vm::NativeTable::new(),
         Limits::default(),
+        &Default::default(),
         &options,
     )
     .unwrap_or_else(|error| panic!("{error}"))
