@@ -17,3 +17,5 @@ pub use op::{
     Op, Operand, Reg, RequirementId, Site, SlotId, Tag, Width,
 };
 pub use verify::{VerifyError, verify};
+
+include!(concat!(env!("OUT_DIR"), "/format.rs"));

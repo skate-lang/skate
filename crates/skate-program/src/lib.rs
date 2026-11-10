@@ -5,8 +5,11 @@
 //! [`Loaded::session`] runs functions over the result. `skate serve`, `skate test` and the VM's
 //! tests all go through here.
 
+pub mod compiled;
 pub mod json;
 pub mod testing;
+
+pub use compiled::{Compiled, ReadError};
 
 use std::path::PathBuf;
 
@@ -19,7 +22,13 @@ use skate_vm::{FrozenValue, Json, Limits, NativeTable, Trap, TrapKind, Value, Vm
 
 /// A program ready to run.
 pub struct Loaded {
-    pub program: Program,
+    /// The source, when it was loaded from source rather than from a
+    /// compiled file: the development error page shows from it.
+    pub program: Option<Program>,
+    /// Each file's import path and file name.
+    pub files: Vec<(String, String)>,
+    /// The entrypoint's import path.
+    pub entrypoint: Option<String>,
     pub code: Code,
     /// The top-level constants, computed and frozen.
     pub globals: Vec<FrozenValue>,
@@ -52,6 +61,9 @@ pub enum LoadError {
     Trap(Trap),
     /// The project couldn't be read.
     Io(String),
+    /// A compiled program calls natives this runtime doesn't have: it was
+    /// built against another standard library.
+    MissingNatives(Vec<String>),
 }
 
 impl std::fmt::Display for LoadError {
@@ -67,6 +79,25 @@ impl std::fmt::Display for LoadError {
             LoadError::Compiler(error) => write!(f, "{error}"),
             LoadError::Trap(trap) => write!(f, "{trap}"),
             LoadError::Io(message) => write!(f, "{message}"),
+            LoadError::MissingNatives(names) => {
+                // A program built against another standard library may
+                // miss dozens; the first few say which library.
+                let shown: Vec<&str> = names.iter().take(5).map(String::as_str).collect();
+                let more = match names.len().saturating_sub(shown.len()) {
+                    0 => String::new(),
+                    n => format!(" and {n} more"),
+                };
+                write!(
+                    f,
+                    "the program calls {} this Skate doesn't have ({}{more}); build it again with this version",
+                    if names.len() == 1 {
+                        "a native function"
+                    } else {
+                        "native functions"
+                    },
+                    shown.join(", ")
+                )
+            }
         }
     }
 }
@@ -144,6 +175,31 @@ pub fn load_with_options(
     parameters: &Parameters,
     options: &skate_compile::Options,
 ) -> Result<Loaded, LoadError> {
+    let (compiled, program) = compile_with(project, options)?;
+    load_compiled(
+        compiled,
+        Some(program),
+        natives,
+        limits,
+        parameters,
+        project.root.clone(),
+    )
+}
+
+/// Checks a project and compiles it, as `skate build` does: what
+/// [`load_compiled`] runs, without the top-level constants (they're
+/// computed where the program runs, under that profile's parameters).
+pub fn compile(project: &Project) -> Result<Compiled, LoadError> {
+    let (compiled, _) = compile_with(project, &skate_compile::Options::default())?;
+    skate_bytecode::verify(&compiled.code).map_err(LoadError::Compiler)?;
+    Ok(compiled)
+}
+
+/// Checks and compiles a project with these options, keeping its source.
+fn compile_with(
+    project: &Project,
+    options: &skate_compile::Options,
+) -> Result<(Compiled, Program), LoadError> {
     let program = Program::load(project).map_err(LoadError::Io)?;
     let analysis = skate_semantics::analyze(&program);
     // The analysis leaves syntax errors to the parser's own diagnostics.
@@ -162,10 +218,51 @@ pub fn load_with_options(
     }
     let code = skate_compile::compile(&program, &analysis, options);
     let web_main = web_main(&program, &analysis, &code);
+    let compiled = Compiled {
+        files: program
+            .infos
+            .iter()
+            .map(|info| (info.module.clone(), program.files.get(info.id).name.clone()))
+            .collect(),
+        entrypoint: program.entrypoint.map(|id| program.info(id).module.clone()),
+        code,
+        web_main,
+    };
+    Ok((compiled, program))
+}
+
+/// Loads a compiled program: verifies it, checks this runtime has every
+/// native it calls, and computes the top-level constants under these
+/// limits and profile parameters. `program` is its source, when there is
+/// one. `directory` is where relative paths in settings resolve from.
+pub fn load_compiled(
+    compiled: Compiled,
+    program: Option<Program>,
+    natives: NativeTable,
+    limits: Limits,
+    parameters: &Parameters,
+    directory: PathBuf,
+) -> Result<Loaded, LoadError> {
+    let Compiled {
+        code,
+        files,
+        entrypoint,
+        web_main,
+    } = compiled;
+    // Checked whatever made it: a file can be from anywhere.
     skate_bytecode::verify(&code).map_err(LoadError::Compiler)?;
+    let missing: Vec<String> = code
+        .natives
+        .iter()
+        .filter(|name| natives.get(name).is_none())
+        .cloned()
+        .collect();
+    if !missing.is_empty() {
+        return Err(LoadError::MissingNatives(missing));
+    }
     let parameters = parameters_json(parameters);
     let mut loading = Vm::loading(&code, &natives, limits);
-    loading.set_directory(project.root.clone());
+    loading.set_directory(directory.clone());
     loading.set_parameters(&parameters);
     let values = loading.compute_globals().map_err(LoadError::Trap)?;
     let globals = values
@@ -175,10 +272,12 @@ pub fn load_with_options(
         .map_err(LoadError::Trap)?;
     Ok(Loaded {
         program,
+        files,
+        entrypoint,
         code,
         globals,
         natives,
-        directory: project.root.clone(),
+        directory,
         web_main,
         parameters,
     })
@@ -260,8 +359,7 @@ impl Loaded {
     /// A top-level function of a file, by the file's import path
     /// (`index`, `lib.users`) and the function's name.
     pub fn function(&self, module: &str, name: &str) -> Option<u32> {
-        let info = self.program.infos.iter().find(|i| i.module == module)?;
-        let file_name = &self.program.files.get(info.id).name;
+        let (_, file_name) = self.files.iter().find(|(m, _)| m == module)?;
         let file = self.code.files.iter().position(|f| f == file_name)? as u32;
         self.code
             .functions
@@ -272,8 +370,7 @@ impl Loaded {
 
     /// A top-level function of the entrypoint (`src/index.sk8`).
     pub fn entry_function(&self, name: &str) -> Option<u32> {
-        let entry = self.program.entrypoint?;
-        let module = self.program.info(entry).module.clone();
+        let module = self.entrypoint.clone()?;
         self.function(&module, name)
     }
 

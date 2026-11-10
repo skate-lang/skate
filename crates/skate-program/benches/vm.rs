@@ -26,9 +26,11 @@ fn load(name: &str, moves: bool) -> Loaded {
         .join("skate.toml");
     let project = Project::from_config(&config).expect("a project");
     let options = skate_compile::Options { moves };
+    // Loading checks every native a program lists is there, whether or
+    // not it's called; the benchmarks call none, so this costs nothing.
     skate_program::load_with_options(
         &project,
-        skate_vm::NativeTable::new(),
+        skate_std::natives(),
         Limits::default(),
         &Default::default(),
         &options,

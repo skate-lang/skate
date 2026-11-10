@@ -1,0 +1,106 @@
+//! A compiled program as a file: what `skate build` writes (a `.sk8r`)
+//! and a server loads without the source.
+//!
+//! The file is a header and the program: `SK8R`, the bytecode format's
+//! fingerprint ([`skate_bytecode::FORMAT`]), the version of Skate that
+//! wrote it, then the program encoded with `postcard`. A file from a
+//! different build of Skate is refused by its fingerprint before any of
+//! it is read, and says which version wrote it, so the answer ("build it
+//! again with this one") is in the message.
+
+use serde::{Deserialize, Serialize};
+use skate_bytecode::Code;
+
+/// The four bytes a compiled program file starts with.
+const MAGIC: &[u8; 4] = b"SK8R";
+
+/// The Skate version that wrote a file, for the message when another
+/// can't read it.
+const VERSION: &str = env!("CARGO_PKG_VERSION");
+
+/// A compiled program, without the source it came from.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Compiled {
+    pub code: Code,
+    /// Each file's import path and its file name (`lib.users`,
+    /// `src/lib/users.sk8`), for finding a function by file.
+    pub files: Vec<(String, String)>,
+    /// The entrypoint's import path, if the project has one.
+    pub entrypoint: Option<String>,
+    /// The entrypoint's `main` as a server calls it, or why it can't be.
+    pub web_main: Result<u32, String>,
+}
+
+/// Why a file couldn't be read as a compiled program.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ReadError {
+    /// It doesn't start with `SK8R`.
+    NotCompiled,
+    /// Another build of Skate wrote it.
+    OtherBuild { version: String },
+    /// The header is right and the rest isn't: damaged or cut short.
+    Damaged(String),
+}
+
+impl std::fmt::Display for ReadError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            ReadError::NotCompiled => write!(
+                f,
+                "this isn't a compiled Skate program: one starts with `SK8R`, as `skate build` writes it"
+            ),
+            ReadError::OtherBuild { version } => write!(
+                f,
+                "this was built by Skate {version}, whose bytecode this Skate ({VERSION}) can't read; build it again with this version"
+            ),
+            ReadError::Damaged(reason) => write!(
+                f,
+                "this compiled program is damaged or incomplete ({reason}); build it again"
+            ),
+        }
+    }
+}
+
+impl Compiled {
+    /// The program as the bytes of a `.sk8r` file.
+    pub fn to_bytes(&self) -> Vec<u8> {
+        let mut out = Vec::new();
+        out.extend_from_slice(MAGIC);
+        out.extend_from_slice(&skate_bytecode::FORMAT.to_le_bytes());
+        let version = VERSION.as_bytes();
+        out.extend_from_slice(&(version.len() as u16).to_le_bytes());
+        out.extend_from_slice(version);
+        let payload = postcard::to_allocvec(self).expect("a compiled program encodes");
+        out.extend_from_slice(&payload);
+        out
+    }
+
+    /// Reads the bytes of a `.sk8r` file. The bytecode isn't verified
+    /// here; loading it does that, as for any program.
+    pub fn from_bytes(bytes: &[u8]) -> Result<Compiled, ReadError> {
+        let rest = bytes.strip_prefix(MAGIC).ok_or(ReadError::NotCompiled)?;
+        let damaged = |what: &str| ReadError::Damaged(what.to_string());
+        let (format, rest) = rest
+            .split_at_checked(8)
+            .ok_or_else(|| damaged("no format"))?;
+        let (length, rest) = rest
+            .split_at_checked(2)
+            .ok_or_else(|| damaged("no version"))?;
+        let length = u16::from_le_bytes([length[0], length[1]]) as usize;
+        let (version, payload) = rest
+            .split_at_checked(length)
+            .ok_or_else(|| damaged("the version is cut short"))?;
+        let format = u64::from_le_bytes(format.try_into().expect("eight bytes"));
+        if format != skate_bytecode::FORMAT {
+            return Err(ReadError::OtherBuild {
+                version: String::from_utf8_lossy(version).into_owned(),
+            });
+        }
+        let (compiled, extra) = postcard::take_from_bytes(payload)
+            .map_err(|error| ReadError::Damaged(error.to_string()))?;
+        if !extra.is_empty() {
+            return Err(damaged("bytes after the program"));
+        }
+        Ok(compiled)
+    }
+}

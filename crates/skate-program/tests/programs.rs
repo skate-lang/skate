@@ -101,3 +101,142 @@ fn a_bug_in_a_native_stops_only_its_session() {
     // The session's state can't be trusted any more: it stays stopped.
     assert_eq!(session.call(main, Vec::new()).unwrap_err(), trap);
 }
+
+/// Runs `main` from a program loaded from the bytes of a `.sk8r`: compiled,
+/// written, read back and loaded with no source at hand.
+fn run_from_file(config: &std::path::Path) -> Result<String, String> {
+    let config = config.to_path_buf();
+    std::thread::Builder::new()
+        .stack_size(16 * 1024 * 1024)
+        .spawn(move || {
+            let limits = Limits::default();
+            let project = Project::from_config(&config).unwrap();
+            let parameters = skate_program::development_parameters(&project)?;
+            let bytes = skate_program::compile(&project)
+                .map_err(|error| error.to_string())?
+                .to_bytes();
+            let compiled =
+                skate_program::Compiled::from_bytes(&bytes).map_err(|e| e.to_string())?;
+            let loaded = skate_program::load_compiled(
+                compiled,
+                None,
+                skate_std::natives(),
+                limits,
+                &parameters,
+                project.root.clone(),
+            )
+            .map_err(|error| error.to_string())?;
+            let main = loaded.entry_function("main").expect("a `main`");
+            let mut session = loaded.session(limits);
+            let value = session
+                .call(main, Vec::new())
+                .map_err(|trap| trap.to_string())?;
+            Ok(session.render(&value))
+        })
+        .expect("a thread")
+        .join()
+        .expect("the run finished")
+}
+
+/// Every program gives the same result run from a compiled file as from
+/// its source: the file keeps everything a run needs, and nothing a run
+/// reads from the source is missing without it.
+#[test]
+fn every_program_runs_the_same_from_a_compiled_file() {
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../corpus/vm/ok");
+    let mut count = 0;
+    for entry in std::fs::read_dir(dir).unwrap() {
+        let config = entry.unwrap().path().join("skate.toml");
+        if !config.is_file() {
+            continue;
+        }
+        let from_source = run(&config);
+        let from_file = run_from_file(&config);
+        assert_eq!(from_file, from_source, "{}", config.display());
+        count += 1;
+    }
+    assert!(count > 10, "only {count} programs were tried");
+}
+
+/// The ways a file isn't a program this Skate can run, each its own
+/// message, told apart from the nearest: a file from another build is
+/// refused by its fingerprint before any of it is read, one cut short or
+/// with bytes after the program is damaged, and one that isn't a program
+/// at all says so.
+#[test]
+fn a_file_that_isnt_a_program_this_skate_can_run_is_refused() {
+    let config = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../corpus/vm/ok/collections/skate.toml");
+    let project = Project::from_config(&config).unwrap();
+    let bytes = skate_program::compile(&project).unwrap().to_bytes();
+    use skate_program::{Compiled, ReadError};
+    assert!(Compiled::from_bytes(&bytes).is_ok());
+
+    assert_eq!(
+        Compiled::from_bytes(b"#!/bin/sh\n").unwrap_err(),
+        ReadError::NotCompiled
+    );
+    let mut other = bytes.clone();
+    other[4] ^= 0xff;
+    match Compiled::from_bytes(&other).unwrap_err() {
+        ReadError::OtherBuild { version } => assert_eq!(version, env!("CARGO_PKG_VERSION")),
+        error => panic!("expected another build, got {error:?}"),
+    }
+    let short = &bytes[..bytes.len() - 10];
+    assert!(matches!(
+        Compiled::from_bytes(short).unwrap_err(),
+        ReadError::Damaged(_)
+    ));
+    let mut longer = bytes.clone();
+    longer.push(0);
+    assert_eq!(
+        Compiled::from_bytes(&longer).unwrap_err(),
+        ReadError::Damaged("bytes after the program".to_string())
+    );
+    assert!(
+        ReadError::OtherBuild {
+            version: "0.9.0".into()
+        }
+        .to_string()
+        .contains("built by Skate 0.9.0")
+    );
+}
+
+/// A compiled program calling natives this runtime lacks (built against
+/// another standard library) is refused at load, naming them, rather
+/// than failing when one is first called.
+#[test]
+fn a_program_calling_a_missing_native_is_refused() {
+    let config = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../corpus/vm/ok/collections/skate.toml");
+    let project = Project::from_config(&config).unwrap();
+    let compiled = skate_program::compile(&project).unwrap();
+    let wanted = compiled.code.natives.clone();
+    assert!(!wanted.is_empty(), "the program calls natives");
+    let error = skate_program::load_compiled(
+        compiled,
+        None,
+        skate_vm::NativeTable::new(),
+        Limits::default(),
+        &Default::default(),
+        project.root.clone(),
+    )
+    .err()
+    .expect("refused");
+    // The standard library's natives, which the table supplies; the
+    // language's own are the VM's and never missing.
+    let skate_program::LoadError::MissingNatives(names) = &error else {
+        panic!("expected missing natives, got {error}");
+    };
+    assert!(names.iter().all(|name| wanted.contains(name)), "{names:?}");
+    assert!(
+        names.iter().all(|name| name.starts_with("@skate.")),
+        "{names:?}"
+    );
+    let shown = error.to_string();
+    assert!(shown.contains(&names[0]), "{shown}");
+    assert!(
+        shown.contains(&format!("and {} more", names.len() - 5)),
+        "{shown}"
+    );
+}

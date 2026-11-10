@@ -143,12 +143,15 @@ fn locations(stack: &[Location]) -> String {
 }
 
 /// Two lines either side of where the program stopped, that line marked.
+/// Nothing for a program loaded from a compiled file, which has no source.
 fn excerpt(location: &Location, loaded: &Loaded) -> String {
-    let source = loaded
-        .program
+    let Some(program) = &loaded.program else {
+        return String::new();
+    };
+    let source = program
         .infos
         .iter()
-        .map(|info| loaded.program.files.get(info.id))
+        .map(|info| program.files.get(info.id))
         .find(|file| file.name == location.file);
     let Some(source) = source else {
         return String::new();

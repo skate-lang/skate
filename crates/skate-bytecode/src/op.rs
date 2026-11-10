@@ -9,56 +9,68 @@
 //! relative to the next instruction.
 
 /// A register in the current frame.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(
+    serde::Serialize, serde::Deserialize, Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord,
+)]
 pub struct Reg(pub u16);
 
 /// A constant, within the function's window of the constant pool.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Konst(pub u16);
 
 /// A jump offset, relative to the next instruction.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Off(pub i32);
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(
+    serde::Serialize, serde::Deserialize, Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord,
+)]
 pub struct FunctionId(pub u32);
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(
+    serde::Serialize, serde::Deserialize, Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord,
+)]
 pub struct GlobalId(pub u32);
 
 /// A record layout: a named record type, or an anonymous shape.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(
+    serde::Serialize, serde::Deserialize, Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord,
+)]
 pub struct Tag(pub u16);
 
 /// A field name, interned program-wide.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(
+    serde::Serialize, serde::Deserialize, Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord,
+)]
 pub struct FieldId(pub u16);
 
 /// Where a field usually is in a record of the static type; checked
 /// against the record's layout, with a lookup by `FieldId` when it isn't.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Hint(pub u8);
 
 /// A trace site, within the function's window of the site table.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Site(pub u16);
 
 /// A native function of the program's native table.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(
+    serde::Serialize, serde::Deserialize, Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord,
+)]
 pub struct NativeId(pub u16);
 
 /// A requirement's dispatch table.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RequirementId(pub u16);
 
 /// A hook called on values of a type variable, dispatched on the
 /// operands' runtime types.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct HookId(pub u16);
 
 /// Where a value goes in an HTML template: an entry of the slot table.
 /// [`SlotId::NONE`] for a text template's placeholder.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(serde::Serialize, serde::Deserialize, Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct SlotId(pub u16);
 
 impl SlotId {
@@ -66,16 +78,16 @@ impl SlotId {
 }
 
 /// A count of registers or arguments.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Count(pub u16);
 
 /// A capture of the running closure.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Capture(pub u16);
 
 /// A number type other than the three with opcodes of their own
 /// (`integer`, `float`, `decimal`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(serde::Serialize, serde::Deserialize, Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Width {
     S8,
     S16,
@@ -108,7 +120,7 @@ impl Width {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CmpOp {
     Lt,
     Le,
@@ -128,7 +140,7 @@ impl CmpOp {
 }
 
 /// The kinds of built-in value a type test can ask about.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
     Bool,
     Int,
@@ -163,7 +175,7 @@ impl Kind {
 }
 
 /// An operand as the disassembler and the verifier see it.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(serde::Serialize, serde::Deserialize, Debug, Clone, Copy, PartialEq)]
 pub enum Operand {
     Reg(Reg),
     Const(Konst),
@@ -212,7 +224,7 @@ to_operand! {
 macro_rules! define_ops {
     ($( $(#[doc = $doc:literal])* $name:ident { $($field:ident : $ty:ty),* $(,)? } )*) => {
         /// One instruction.
-        #[derive(Debug, Clone, Copy, PartialEq)]
+        #[derive(serde::Serialize, serde::Deserialize, Debug, Clone, Copy, PartialEq)]
         pub enum Op {
             $( $(#[doc = $doc])* $name { $($field: $ty),* }, )*
         }

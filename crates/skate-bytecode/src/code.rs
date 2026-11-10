@@ -6,7 +6,7 @@ use std::ops::Range;
 
 use crate::op::{FieldId, FunctionId, Op, RequirementId, Tag};
 
-#[derive(Debug, Default, Clone)]
+#[derive(serde::Serialize, serde::Deserialize, Debug, Default, Clone)]
 pub struct Code {
     pub functions: Vec<Function>,
     /// Every function's constants; each function has a window.
@@ -43,7 +43,7 @@ pub struct Code {
     pub test_files: Vec<(u32, FunctionId)>,
 }
 
-#[derive(Debug, Clone)]
+#[derive(serde::Serialize, serde::Deserialize, Debug, Clone)]
 pub struct Function {
     /// The constant's name, or the enclosing one's with an ordinal for a
     /// lambda (`main#1`); an instance of a function taking types adds
@@ -80,7 +80,7 @@ pub struct Function {
 }
 
 /// A source location.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Debug, Clone, PartialEq, Eq)]
 pub struct Location {
     pub file: u32,
     pub line: u32,
@@ -89,7 +89,7 @@ pub struct Location {
     pub function: String,
 }
 
-#[derive(Debug, Clone)]
+#[derive(serde::Serialize, serde::Deserialize, Debug, Clone)]
 pub struct Layout {
     pub name: String,
     /// Declared order for a named type, name order for a shape.
@@ -102,20 +102,20 @@ pub struct Layout {
     pub named: bool,
 }
 
-#[derive(Debug, Clone)]
+#[derive(serde::Serialize, serde::Deserialize, Debug, Clone)]
 pub struct Dispatch {
     pub name: String,
     pub table: Vec<(Tag, FunctionId)>,
 }
 
-#[derive(Debug, Clone)]
+#[derive(serde::Serialize, serde::Deserialize, Debug, Clone)]
 pub struct HookTable {
     pub name: String,
     /// For each operand type (all operands have the variable's type).
     pub table: Vec<(Tag, FunctionId)>,
 }
 
-#[derive(Debug, Clone)]
+#[derive(serde::Serialize, serde::Deserialize, Debug, Clone)]
 pub struct Global {
     pub name: String,
     /// Computes the value, once per program load.
@@ -126,7 +126,7 @@ pub struct Global {
     pub result: bool,
 }
 
-#[derive(Debug, Default, Clone, Copy)]
+#[derive(serde::Serialize, serde::Deserialize, Debug, Default, Clone, Copy)]
 pub struct KnownErrors {
     pub out_of_range: Option<Tag>,
     pub missing_key: Option<Tag>,
@@ -136,7 +136,7 @@ pub struct KnownErrors {
 }
 
 /// A value in the constant pool.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(serde::Serialize, serde::Deserialize, Debug, Clone, PartialEq)]
 pub enum Constant {
     Int(i64),
     Float(f64),
@@ -158,7 +158,7 @@ pub enum Constant {
 
 /// A `decimal` as a 96-bit coefficient and a scale (0 to 28): the
 /// value is `coefficient / 10^scale`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct DecimalBits {
     pub lo: u32,
     pub mid: u32,
@@ -233,7 +233,7 @@ impl std::fmt::Display for DecimalBits {
 
 /// A type as natives see it: enough to decode data into it and to name
 /// it in messages.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(serde::Serialize, serde::Deserialize, Debug, Clone, PartialEq, Eq, Hash)]
 pub enum TypeDesc {
     Null,
     Bool,

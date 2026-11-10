@@ -39,7 +39,7 @@ pub struct Loc {
 }
 
 /// Where a hole sits, which decides how its value is escaped.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(serde::Serialize, serde::Deserialize, Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Context {
     /// Element content: text is escaped; `Html` is inserted as markup.
     Text,
@@ -83,7 +83,7 @@ impl Hole {
 }
 
 /// Where a value goes in a template, which decides how it's written.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(serde::Serialize, serde::Deserialize, Debug, Clone, PartialEq, Eq, Hash)]
 pub struct Slot {
     pub context: Context,
     pub whole: Option<WholeAttribute>,
@@ -133,7 +133,7 @@ impl Slot {
 }
 
 /// An attribute whose quoted value is one hole: `·disabled="{x}"`.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(serde::Serialize, serde::Deserialize, Debug, Clone, PartialEq, Eq, Hash)]
 pub struct WholeAttribute {
     /// Up to the value: the space before the name, the name, `=` and the
     /// opening quote.
