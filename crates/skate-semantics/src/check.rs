@@ -1066,11 +1066,19 @@ impl Checker<'_> {
                 // shape is tested first.
                 let file = self.file();
                 let found = self.sig.types.display(ty);
+                // The positions, and the rest's own name (`...others`),
+                // which the suggested arm keeps.
                 let names: Vec<String> = pattern
                     .children()
+                    .filter(|p| p.kind() != REST_PAT)
                     .filter_map(|p| p.children().find(|c| c.kind() == NAME))
                     .map(|name| name_text(&name))
                     .collect();
+                let rest = pattern
+                    .children()
+                    .filter(|p| p.kind() == REST_PAT)
+                    .find_map(|p| p.children().find(|c| c.kind() == NAME))
+                    .map(|name| name_text(&name));
                 // The value as it's written, for the `match` to suggest:
                 // a declaration's initialiser.
                 let written = pattern
@@ -1084,6 +1092,7 @@ impl Checker<'_> {
                     &found,
                     &names,
                     written.as_deref(),
+                    rest.as_deref(),
                 ));
                 self.poison();
                 for part in pattern.children() {
@@ -2709,12 +2718,23 @@ impl Checker<'_> {
                         .push(errors::impossible_test(file, at, &pattern, &found));
                 } else if let Some(part) = incomparable.filter(|_| related) {
                     let (whole, part) = (types.display(lt), types.display(part));
+                    // `callback == null`: the value can't be compared, but
+                    // it can be tested.
+                    let null = types.null;
+                    let tested = if rt == null {
+                        Some(left.text().to_string().trim().to_string())
+                    } else if lt == null {
+                        Some(right.text().to_string().trim().to_string())
+                    } else {
+                        None
+                    };
                     self.analysis.diagnostics.push(errors::not_comparable(
                         file,
                         trimmed_range(node),
                         op.text(),
                         &whole,
                         &part,
+                        tested.as_deref(),
                     ));
                 } else if !related && !types.involves_error(lt) && !types.involves_error(rt) {
                     let (l, r) = (types.display(lt), types.display(rt));

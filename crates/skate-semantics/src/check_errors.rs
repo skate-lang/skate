@@ -540,6 +540,7 @@ pub(crate) fn array_destructured(
     found: &str,
     names: &[String],
     value: Option<&str>,
+    rest: Option<&str>,
 ) -> Diagnostic {
     let arm: String = names
         .iter()
@@ -547,6 +548,7 @@ pub(crate) fn array_destructured(
         .collect::<Vec<_>>()
         .join("");
     let scrutinee = value.unwrap_or("items");
+    let rest = rest.unwrap_or("rest");
     Diagnostic::error(
         "E0345",
         format!("`{found}` has no length until it runs, so it can't be destructured by position"),
@@ -554,7 +556,7 @@ pub(crate) fn array_destructured(
     .primary(span(file, at), format!("this expects {} items", names.len()))
     .note("An array can hold any number of items, so a binding for each position would have no value when there are fewer. Nothing is taken apart by position: a `match` arm asks the shape first, and a record names its parts.")
     .help(format!(
-        "test its shape in a `match`, which gives every case a value: `match ({scrutinee}) {{ [{arm}...rest] => …, else => … }}`"
+        "test its shape in a `match`, which gives every case a value: `match ({scrutinee}) {{ [{arm}...{rest}] => …, else => … }}`"
     ))
 }
 
@@ -1884,6 +1886,7 @@ pub(crate) fn not_comparable(
     op: &str,
     whole: &str,
     part: &str,
+    null_test: Option<&str>,
 ) -> Diagnostic {
     // A type variable reaches here only when it has no constraint: a
     // bound one is as comparable as its bound, so the part named would be
@@ -1909,14 +1912,22 @@ pub(crate) fn not_comparable(
     .note(format!(
         "`==` and `!=` compare values part by part, and {why}."
     ))
-    .help(if variable {
-        "limit the variable with `extends`, such as `$Item extends Data` for plain data, or compare a part of it you can name"
+    .help(if let Some(value) = null_test {
+        // Comparing with `null` only asks whether it's there, which `is`
+        // answers for any type, and narrows `value` where it passes.
+        if op == "==" {
+            format!("test for `null` with `is`, which works on any value: `{value} is null`")
+        } else {
+            format!("test for `null` with `is`, which works on any value: `({value} is null) == false`")
+        }
+    } else if variable {
+        "limit the variable with `extends`, such as `$Item extends Data` for plain data, or compare a part of it you can name".to_string()
     } else if whole != part {
-        "compare the parts that can be compared, such as an `id` field"
+        "compare the parts that can be compared, such as an `id` field".to_string()
     } else if part.starts_with("Iterator") {
-        "go through the items with a `for` loop and compare them one by one"
+        "go through the items with a `for` loop and compare them one by one".to_string()
     } else {
-        "compare what the functions produce, or give the values an identity to compare (an `id` or a name)"
+        "compare what the functions produce, or give the values an identity to compare (an `id` or a name)".to_string()
     })
 }
 

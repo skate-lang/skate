@@ -444,6 +444,7 @@ impl Checker<'_> {
                 "==",
                 &shown,
                 &part,
+                None,
             ));
             return self.error_expr(node);
         }

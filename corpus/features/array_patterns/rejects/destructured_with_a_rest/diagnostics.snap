@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "destructuring with a rest outside a `match` is refused too, and the suggested arm keeps the rest's own name"
+---
+error[E0345]: `integer[]` has no length until it runs, so it can't be destructured by position
+  ╭▸ src/index.sk8:6:14
+  │
+6 │     constant [x, ...others] = xs;
+  │              ━━━━━━━━━━━━━━ this expects 1 items
+  │
+  ├ note: An array can hold any number of items, so a binding for each position would have no value when there are fewer. Nothing is taken apart by position: a `match` arm asks the shape first, and a record names its parts.
+  ╰ help: test its shape in a `match`, which gives every case a value: `match (xs) { [x, ...others] => …, else => … }`

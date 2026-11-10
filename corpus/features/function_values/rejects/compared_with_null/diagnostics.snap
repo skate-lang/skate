@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a function can't be compared, even with `null`, and the help tests for `null` with `is` instead"
+---
+error[E0328]: values of `(() => integer) | null` can't be compared with `==`
+  ╭▸ src/index.sk8:6:18
+  │
+6 │     return 0 if (callback == null);
+  │                  ━━━━━━━━━━━━━━━━ holds `() => integer`, which can't be compared
+  │
+  ├ note: `==` and `!=` compare values part by part, and functions can't be compared: whether two do the same thing isn't something a program can tell.
+  ╰ help: test for `null` with `is`, which works on any value: `callback is null`

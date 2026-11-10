@@ -1,0 +1,10 @@
+// feature: a function can't be compared, even with `null`, and the help tests for `null` with `is` instead
+// describes: "Functions"
+// expect: error E0328
+
+constant run = (callback: (() => integer) | null): integer => {
+    return 0 if (callback == null);
+    return callback();
+};
+
+export constant main = (): integer => run(() => 4);
