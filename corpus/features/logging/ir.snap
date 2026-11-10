@@ -1,0 +1,31 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`log(level, message)` from `@skate.log`, passed in a context or called directly"
+---
+fn index.quiet(level%0: Level, message%1: string): void {
+    return
+}
+
+fn index.handle(context%0: Context, count%1: integer): void {
+    call_value context%0.log#0(coerce("debug" to Level), add(add("read ", to_text(count%1)), " entries"))
+    let level%2: Level = if(greater(count%1, 2: integer), coerce("warning" to Level), coerce("info" to Level))
+    call_value context%0.log#0(level%2, add(to_text(count%1), " is many"))
+}
+
+fn index.main(): Seen {
+    call index.handle(Context { index.quiet }, 3: integer)
+    let quietly%0: string = if(equal(call @skate.array.$Item[].length(call @skate.test.logged()), 0: integer), "nothing logged", "something logged")
+    call index.handle(Context { @skate.log.log }, 3: integer)
+    call @skate.log.log(coerce("info" to Level), "direct")
+    call @skate.log.log(coerce("error" to Level), "a \\ b")
+    let entries%1: LogEntry[] = call @skate.test.logged()
+    return Seen { call @skate.array.string[].join(call @skate.array.$Item[].map(entries%1, coerce(closure index.main#1 [] to (item: LogEntry) => string)), "|"), call @skate.array.string[].join(coerce(call @skate.array.$Item[].map(entries%1, coerce(closure index.main#2 [] to (item: LogEntry) => Level)) to string[]), ","), quietly%0 }
+}
+
+fn index.main#1(entry%0: LogEntry): string {
+    return add(add(to_text(entry%0.level#0), " "), entry%0.message#1)
+}
+
+fn index.main#2(entry%0: LogEntry): Level {
+    return entry%0.level#0
+}

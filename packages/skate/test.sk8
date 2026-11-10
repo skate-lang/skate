@@ -1,6 +1,7 @@
 // Writing tests in `*.test.sk8` files.
 
 import @skate.http [Headers, Method, Request, Response];
+import @skate.log [Level];
 
 export constant describe = (name: string, body: () => void): void => native;
 export constant it = (name: string, body: () => void): void => native;
@@ -21,3 +22,13 @@ export constant request = (
 // The seed response the server would hand `main`, carrying the same
 // defaults, so a test and the server reach one by the same route.
 export constant response = (): Response => native;
+
+// One entry the program logged: its level, and the message as it was
+// written, before the log escaped it.
+export type LogEntry = { level: Level, message: string };
+
+// Every entry this test has logged so far, oldest first, at every level
+// whatever `skate.toml` says. A test reads what its code logged here
+// rather than through a logger of its own, since a logger that kept
+// entries would need state Skate programs don't have.
+export constant logged = (): LogEntry[] => native;

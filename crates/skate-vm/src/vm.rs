@@ -156,6 +156,30 @@ pub struct Vm<'c> {
     /// The project's directory (where `skate.toml` is), which relative
     /// paths in the program's settings are relative to.
     directory: Option<std::path::PathBuf>,
+    /// Where the program's `log` calls go.
+    logging: Logging,
+}
+
+/// Where a run's log entries go.
+pub enum Logging {
+    /// Standard error, from `info` up: what a run gets when its host says
+    /// nothing, such as computing the top-level values.
+    Stderr,
+    /// A host's log, with the reference of the request the run is for.
+    To {
+        log: std::sync::Arc<skate_log::Log>,
+        reference: Option<skate_log::Reference>,
+    },
+    /// Kept for the host to read, every level: a test's entries.
+    Capture(Vec<Logged>),
+}
+
+/// An entry a run logged, as the app wrote it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Logged {
+    pub level: skate_log::Level,
+    pub message: String,
+    pub at: Location,
 }
 
 /// A value an HTML template wrote as `about:invalid#blocked` because
@@ -221,6 +245,7 @@ impl<'c> Vm<'c> {
             host: None,
             blocked: Vec::new(),
             refused: Vec::new(),
+            logging: Logging::Stderr,
             directory: None,
         }
     }
@@ -317,6 +342,55 @@ impl<'c> Vm<'c> {
     /// settings (`sqlite:data.db`) are relative to it.
     pub fn directory(&self) -> Option<&std::path::Path> {
         self.directory.as_deref()
+    }
+
+    /// Where the program's `log` calls go from now on.
+    pub fn set_logging(&mut self, logging: Logging) {
+        self.logging = logging;
+    }
+
+    /// The entries captured since the last call, when logging is
+    /// [`Logging::Capture`].
+    pub fn take_logged(&mut self) -> Vec<Logged> {
+        match &mut self.logging {
+            Logging::Capture(entries) => std::mem::take(entries),
+            _ => Vec::new(),
+        }
+    }
+
+    /// The entries captured so far, oldest first, left in place.
+    pub fn logged(&self) -> &[Logged] {
+        match &self.logging {
+            Logging::Capture(entries) => entries,
+            _ => &[],
+        }
+    }
+
+    /// Writes one entry for the running native's caller: the app's
+    /// `log(level, message)`, which ends with where it was written.
+    pub fn log(&mut self, level: skate_log::Level, message: &str) {
+        let at = self.caller();
+        let position = format!("{}:{}", at.file, at.line);
+        match &mut self.logging {
+            Logging::Stderr => {
+                static STDERR: std::sync::OnceLock<skate_log::Log> = std::sync::OnceLock::new();
+                let log = STDERR.get_or_init(|| skate_log::Log::stderr(skate_log::Level::Info));
+                log.write(&skate_log::Entry {
+                    position: Some(&position),
+                    ..skate_log::Entry::new(level, message)
+                });
+            }
+            Logging::To { log, reference } => log.write(&skate_log::Entry {
+                reference: reference.as_ref(),
+                position: Some(&position),
+                ..skate_log::Entry::new(level, message)
+            }),
+            Logging::Capture(entries) => entries.push(Logged {
+                level,
+                message: message.to_string(),
+                at,
+            }),
+        }
     }
 
     pub fn set_host(&mut self, host: Box<dyn Any>) {

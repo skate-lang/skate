@@ -1,0 +1,40 @@
+// feature: `log(level, message)` from `@skate.log`, passed in a context or called directly
+// describes: "Web runtime model"
+// expect: Seen { entries: 'debug read 3 entries|warning 3 is many|info direct|error a \\ b', levels: 'debug,warning,info,error', quiet: 'nothing logged' }
+
+import @skate.log [Level, log, Log];
+import @skate.test [logged];
+
+// What a handler is given: `log` is an ordinary function value, so a
+// context holds it beside the database.
+type Context = { log: Log };
+
+// Any function of `Log`'s type will do: one that logs nothing.
+constant quiet = (level: Level, message: string): void => {
+    return;
+};
+
+constant handle = (context: Context, count: integer): void => {
+    context.log('debug', `read {count} entries`);
+    // The level is a value, so the program can choose it.
+    constant level: Level = (count > 2) ? 'warning' : 'info';
+    context.log(level, `{count} is many`);
+};
+
+type Seen = { entries: string, levels: string, quiet: string };
+
+export constant main = (): Seen => {
+    handle({ log: quiet }, 3);
+    constant quietly = (logged().length == 0) ? 'nothing logged' : 'something logged';
+    handle({ log }, 3);
+    log('info', 'direct');
+    // The message is kept as it was written, its backslash single:
+    // escaping is the log's business when it writes the line.
+    log('error', 'a \\ b');
+    constant entries = logged();
+    return {
+        entries: entries.map((entry) => `{entry.level} {entry.message}`).join('|'),
+        quiet: quietly,
+        levels: entries.map((entry) => entry.level).join(','),
+    };
+};

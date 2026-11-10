@@ -57,6 +57,8 @@ json_lookup/rejects/key_of_another_type: a `Json` looked up with a key that's ne
 json_lookup/rejects/members_with_a_dot: a `Json` member read with a dot, or with the functions it had before brackets -> error E0325
 json_maps: a JSON object read into a `Map` with `string` keys, and a `Map` written as an object -> { found: 0.25, invalid: '$.pear decimal the string "cheap"', nested: true, order: 'b,a', prices: '{"pear":1.50,"apple":0.25}', written: '{"k":[1,2]}' }
 local_types: a `type` declared inside a function, nominal and scoped to its block -> { boxed: 'seven', narrowed: '3', rows: '1:a/2:b', typed: '5c' }
+logging: `log(level, message)` from `@skate.log`, passed in a context or called directly -> Seen { entries: 'debug read 3 entries|warning 3 is many|info direct|error a \\ b', levels: 'debug,warning,info,error', quiet: 'nothing logged' }
+logging/rejects/unknown_level: a log level is one of four, so a misspelt one is refused when the program is checked -> error E0304
 loop_control: `break` and `continue`, in `for` and `while` -> { firstEven: 4, skipped: 3, tries: 3 }
 match_statements: a `match` statement whose arms return, as the last statement of a function -> { chosen: '10/20', nested: 'deep', trailing: '1' }
 match_types: `match` on types and literals, with alternatives, an `else` arm, and as a statement -> { colours: 'green/amber/grey', kinds: 'round:12/straight:0/straight:0', results: 'missing/found', statement: 'round/other' }

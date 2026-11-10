@@ -188,6 +188,33 @@ pub(crate) fn mismatch(
             .help(format!(
                 "take the value with `try {text}`, or decide what a failure does: `{text} ?? return …`"
             )),
+        // A literal that isn't one of the values: a misspelling, almost
+        // always, so the values and the nearest of them are the fix.
+        Shape::Literals { text, cases }
+            if text.len() >= 2 && text.starts_with('\'') && text.ends_with('\'') =>
+        {
+            let written = &text[1..text.len() - 1];
+            let listed = cases
+                .iter()
+                .map(|c| format!("`{c}`"))
+                .collect::<Vec<_>>()
+                .join(", ");
+            let diagnostic =
+                diagnostic.note(format!("`{expected}` is one of {listed}, and nothing else."));
+            let near = cases.iter().find(|case| {
+                let value = case.trim_matches('\'');
+                crate::collect::close_enough(written, value)
+                    || (!written.is_empty() && value.starts_with(written))
+            });
+            match near {
+                Some(near) => diagnostic.suggest(
+                    format!("did you mean `{near}`?"),
+                    [Edit::replace(span(file, at.clone()), near.clone())],
+                    Applicability::NeedsReview,
+                ),
+                None => diagnostic.help(format!("write one of {listed}")),
+            }
+        }
         Shape::Literals { text, cases } => {
             let arms: Vec<String> = cases.iter().map(|c| format!("{c} => …")).collect();
             diagnostic.help(format!(

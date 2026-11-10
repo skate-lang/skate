@@ -55,13 +55,12 @@ const EXAMPLE_TYPES: &[&str] = &[
     "CreateUserError",
 ];
 
-/// Types §12 describes that **do not exist**. `Logger` is named there and
-/// in §7 as a resource handle beside `Database`, and nothing declares it;
-/// a logger belongs to the queued `@skate.http` message redesign. Each
-/// name here is a promise the code doesn't keep yet, so the list must
-/// empty as they are built — `no_pending_type_has_been_built` fails if one
-/// of them exists and the entry stays.
-const PENDING_TYPES: &[&str] = &["Logger"];
+/// Types the document names that **do not exist** yet. Each name here is
+/// a promise the code doesn't keep, so the list must empty as they are
+/// built — `no_pending_type_has_been_built` fails if one of them exists
+/// and the entry stays. (`Logger` was the last: logging became the plain
+/// `log` function of `@skate.log`, and the document stopped naming it.)
+const PENDING_TYPES: &[&str] = &[];
 
 struct Block {
     /// 1-based, as the document reads.

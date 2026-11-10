@@ -323,6 +323,11 @@ pub fn run_project(config: &Path) -> Result<String, String> {
                 .entry_function("main")
                 .ok_or("no `main` in src/index.sk8")?;
             let mut session = loaded.session(limits);
+            // Kept rather than written, so a case reads its own entries
+            // with `logged()` and its expectation says what they were.
+            session
+                .vm_mut()
+                .set_logging(skate_vm::Logging::Capture(Vec::new()));
             let value = session
                 .call(main, Vec::new())
                 .map_err(|trap| trap.to_string())?;

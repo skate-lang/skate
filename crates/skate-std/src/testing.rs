@@ -11,7 +11,28 @@ pub(crate) const NATIVES: Natives = &[
     ("@skate.test.it", it),
     ("@skate.test.assert", assert),
     ("@skate.test.assertEqual", assert_equal),
+    ("@skate.test.logged", logged),
 ];
+
+/// The entries the run captured, oldest first: none unless its host
+/// captures them, as the test runner does.
+fn logged(vm: &mut Vm<'_>, _args: Args) -> Result<Value, Trap> {
+    let entries = vm
+        .logged()
+        .to_vec()
+        .into_iter()
+        .map(|entry| {
+            vm.std_record(
+                "LogEntry",
+                &[
+                    ("level", Value::str(entry.level.name())),
+                    ("message", Value::str(entry.message)),
+                ],
+            )
+        })
+        .collect();
+    Ok(Value::array(entries))
+}
 
 /// What a test file's run found: each test, by its `describe` names and
 /// its own, and how it ended.
@@ -27,6 +48,8 @@ pub struct TestResult {
     pub name: Vec<String>,
     /// Why it failed: a failed assertion, or any other trap.
     pub failure: Option<Trap>,
+    /// What it logged, every level, oldest first: shown when it fails.
+    pub log: Vec<skate_vm::Logged>,
 }
 
 fn recorder<'a>(vm: &'a mut Vm<'_>) -> Result<&'a mut Recorder, Trap> {
@@ -49,7 +72,11 @@ fn it(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let mut full = recorder(vm)?.path.clone();
     full.push(name);
     let depth = vm.depth();
+    // Each test's entries are its own: `logged()` in it, and its report,
+    // see what it logged and nothing from before it.
+    vm.take_logged();
     let mut failure = vm.call_value_as_run(&body, Vec::new()).err();
+    let log = vm.take_logged();
     // Each test starts with no connections: an in-memory database is
     // empty again.
     crate::sql::release();
@@ -72,6 +99,7 @@ fn it(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     recorder(vm)?.tests.push(TestResult {
         name: full,
         failure,
+        log,
     });
     Ok(Value::Null)
 }

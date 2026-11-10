@@ -1,0 +1,100 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`log(level, message)` from `@skate.log`, passed in a context or called directly"
+---
+fn index.quiet (src/index.sk8) params=2 captures=0 frame=2
+    ; r0=level r1=message
+    0  ReturnNull
+
+fn index.handle (src/index.sk8) params=2 captures=0 frame=11
+    ; r0=context r1=count r2=level
+    0  GetField r4, r0, .log, #0            ; 18:5
+    1  LoadConst r5, "debug"                ; 18:17
+    2  LoadConst r8, "read "                ; 18:26
+    3  ToText r9, r1, s64                   ; 18:33
+    4  ConcatStr r7, r8, r9                 ; 18:26
+    5  LoadConst r10, " entries"
+    6  ConcatStr r6, r7, r10
+    7  CallClosure r4, r5, 2                ; 18:5
+    8  Move r3, r5
+    9  LoadInt r4, 2                        ; 20:38
+   10  CmpS64 r3, r1, r4, >                 ; 20:30
+   11  JumpIfFalse r3, -> 14                ; 20:29
+   12  LoadConst r2, "warning"              ; 20:43
+   13  Jump -> 15                           ; 20:29
+   14  LoadConst r2, "info"                 ; 20:55
+   15  GetField r4, r0, .log, #0            ; 21:5
+   16  Move r5, r2                          ; 21:17
+   17  ToText r7, r1, s64                   ; 21:26
+   18  LoadConst r8, " is many"             ; 21:24
+   19  ConcatStr r6, r7, r8
+   20  CallClosure r4, r5, 2                ; 21:5
+   21  Move r3, r5
+   22  ReturnNull
+
+fn index.main (src/index.sk8) params=0 captures=0 frame=16
+    ; r0=quietly r1=entries
+    0  MakeClosure r5, index.quiet          ; 27:19
+    1  MakeRecord r3, Context, r5           ; 27:12
+    2  LoadInt r4, 3                        ; 27:28
+    3  Call r3, index.handle                ; 27:5
+    4  Move r2, r3
+    5  Call r5, @skate.test.logged          ; 28:25
+    6  Move r4, r5
+    7  Call r4, @skate.array.$Item[].length
+    8  Move r3, r4
+    9  LoadInt r6, 0                        ; 28:44
+   10  Eq r2, r3, r6                        ; 28:25
+   11  JumpIfFalse r2, -> 14                ; 28:24
+   12  LoadConst r0, "nothing logged"       ; 28:49
+   13  Jump -> 15                           ; 28:24
+   14  LoadConst r0, "something logged"     ; 28:68
+   15  MakeClosure r5, @skate.log.log       ; 29:14
+   16  MakeRecord r3, Context, r5           ; 29:12
+   17  LoadInt r4, 3                        ; 29:21
+   18  Call r3, index.handle                ; 29:5
+   19  Move r2, r3
+   20  LoadConst r3, "info"                 ; 30:9
+   21  LoadConst r4, "direct"               ; 30:17
+   22  Call r3, @skate.log.log              ; 30:5
+   23  Move r2, r3
+   24  LoadConst r3, "error"                ; 33:9
+   25  LoadConst r4, "a \\ b"               ; 33:18
+   26  Call r3, @skate.log.log              ; 33:5
+   27  Move r2, r3
+   28  Call r2, @skate.test.logged          ; 34:24
+   29  Move r1, r2
+   30  Copy r8, r1                          ; 36:18
+   31  MakeClosure r10, index.main#1        ; 36:30
+   32  Move r9, r10
+   33  Call r8, @skate.array.$Item[].map    ; 36:18
+   34  Move r6, r8
+   35  LoadConst r7, "|"                    ; 36:79
+   36  Call r6, @skate.array.string[].join  ; 36:18
+   37  Move r3, r6
+   38  Move r13, r1                         ; 38:17
+   39  MakeClosure r15, index.main#2        ; 38:29
+   40  Move r14, r15
+   41  Call r13, @skate.array.$Item[].map   ; 38:17
+   42  Move r11, r13
+   43  LoadConst r12, ","                   ; 38:58
+   44  Call r11, @skate.array.string[].join ; 38:17
+   45  Move r4, r11
+   46  Move r5, r0                          ; 37:16
+   47  MakeRecord r2, Seen, r3              ; 35:12
+   48  Return r2
+
+fn index.main#1 (src/index.sk8) params=1 captures=0 frame=7
+    ; r0=entry
+    0  GetField r4, r0, .level, #0          ; 36:43
+    1  ToText r3, r4, s64
+    2  LoadConst r5, " "                    ; 36:41
+    3  ConcatStr r2, r3, r5
+    4  GetField r6, r0, .message, #1        ; 36:57
+    5  ConcatStr r1, r2, r6                 ; 36:41
+    6  Return r1
+
+fn index.main#2 (src/index.sk8) params=1 captures=0 frame=2
+    ; r0=entry
+    0  GetField r1, r0, .level, #0          ; 38:40
+    1  Return r1

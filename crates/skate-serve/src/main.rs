@@ -278,6 +278,10 @@ impl Handler for Program {
             return;
         }
         let mut session = self.loaded.session(self.limits);
+        session.vm_mut().set_logging(skate_vm::Logging::To {
+            log: Arc::clone(&self.log),
+            reference: Some(request.reference.clone()),
+        });
         let value = skate_std::http::request(
             session.vm(),
             &request.method,

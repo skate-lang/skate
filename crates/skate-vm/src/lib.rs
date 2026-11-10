@@ -21,4 +21,4 @@ pub use value::{
     Closure, Dec, Failure, Handle, Iter, IterSource, Json, Key, Query, Record, Resource, Shared,
     SqlPiece, Value, equal, unshare,
 };
-pub use vm::{Args, BlockedUrl, Limits, NativeFn, NativeTable, RefusedBody, Vm};
+pub use vm::{Args, BlockedUrl, Limits, Logged, Logging, NativeFn, NativeTable, RefusedBody, Vm};

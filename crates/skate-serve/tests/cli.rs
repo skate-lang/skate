@@ -640,6 +640,70 @@ fn development_errors_show_the_details() {
     server.stop();
 }
 
+const LOGGING: &str = "import @skate.http [Request, Response];
+import @skate.log [log];
+
+export constant main = (request: Request, response: Response): Response => {
+    log('debug', 'only in development');
+    log('info', `read {request.url.path.length} entries`);
+    return response.text('ok');
+};
+";
+
+#[test]
+fn the_app_s_entries_carry_the_request_s_reference_and_their_line() {
+    let dir = tempfile::tempdir().unwrap();
+    project(
+        dir.path(),
+        "[profiles.production.server]\naddress = '127.0.0.1:0'\n\n[profiles.development.server]\naddress = '127.0.0.1:0'\n",
+        LOGGING,
+    );
+    // Production: `info` and up, and no entry for the request itself.
+    let server = start(dir.path());
+    assert_eq!(server.get("/abc?token=x").0, 200);
+    let log = server.stop();
+    let entries: Vec<Line> = lines(&log)
+        .into_iter()
+        .filter(|l| l.reference != "-")
+        .collect();
+    assert_eq!(entries.len(), 1, "{log}");
+    assert_eq!(entries[0].level, "info");
+    assert_eq!(entries[0].message, "read 4 entries (src/index.sk8:6)");
+
+    // Development: every level, then the request's own entry, all under
+    // one reference.
+    let server = start_with(dir.path(), &["--profile", "development"]);
+    assert_eq!(server.get("/abc?token=x").0, 200);
+    let log = server.stop();
+    let entries: Vec<Line> = lines(&log)
+        .into_iter()
+        .filter(|l| l.reference != "-")
+        .collect();
+    let seen: Vec<(String, String)> = entries
+        .iter()
+        .map(|l| (l.level.clone(), without_duration(&l.message)))
+        .collect();
+    assert_eq!(
+        seen,
+        [
+            (
+                "debug".to_string(),
+                "only in development (src/index.sk8:5)".to_string()
+            ),
+            (
+                "info".to_string(),
+                "read 4 entries (src/index.sk8:6)".to_string()
+            ),
+            ("info".to_string(), "GET /abc 200 _ms".to_string()),
+        ],
+        "{log}"
+    );
+    assert!(
+        entries.iter().all(|l| l.reference == entries[0].reference),
+        "{log}"
+    );
+}
+
 #[test]
 fn dev_is_refused_with_the_profile_to_use() {
     let dir = tempfile::tempdir().unwrap();
