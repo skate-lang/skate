@@ -13,10 +13,8 @@ constant emptyList = ($Item: type): $Item[] => [];
 // corpus/err/needless_type.sk8.
 constant person = (
     text: string,
-): Result<
-    { name: string, tags: string[] },
-    DecodeError | InvalidJson,
-> => ok(try Json.decode(type { name: string, tags: string[] }, text));
+): Result<{ name: string, tags: string[] }, DecodeError | InvalidJson> =>
+    ok(try Json.decode(type { name: string, tags: string[] }, text));
 
 // `[]` and `| null` follow the braces, and the one `type` covers them.
 constant ids = (text: string): Result<integer, DecodeError | InvalidJson> => {
@@ -40,9 +38,8 @@ constant absent = (text: string): Result<string, DecodeError | InvalidJson> => {
 // `{ id: integer }` above and `{ id: string }` here do, and so do
 // `main`'s fallback `{ name: '', tags: [] }` and `person`'s type. Each
 // is still decoded as its own type says.
-constant label = (
-    text: string,
-): Result<string, DecodeError | InvalidJson> => ok((try Json.decode(type { id: string }, text)).id);
+constant label = (text: string): Result<string, DecodeError | InvalidJson> =>
+    ok((try Json.decode(type { id: string }, text)).id);
 
 // Inside a type, braces are a type already, so a nested record needs no
 // second `type`.
@@ -60,9 +57,8 @@ export constant main = (): {
     label: string,
     listed: integer,
 } => {
-    constant ada = person(
-        '{"name":"Ada","tags":["x","y"]}',
-    ).catch((error) => ok({ name: '', tags: [] }));
+    constant ada = person('{"name":"Ada","tags":["x","y"]}').catch((error) =>
+        ok({ name: '', tags: [] }));
     return {
         tags: ada.tags.join('/'),
         encoded: Json.encode(ada),

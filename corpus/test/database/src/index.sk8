@@ -19,10 +19,8 @@ export constant setUp = (db: Database): Result<void, DatabaseError> => {
 export constant cheaperThan = (
     db: Database,
     limit: decimal,
-): Result<
-    Product[],
-    DatabaseError | DecodeError,
-> => db.all(Product, sql`SELECT * FROM products WHERE CAST(price AS REAL) < {limit} ORDER BY id`);
+): Result<Product[], DatabaseError | DecodeError> =>
+    db.all(Product, sql`SELECT * FROM products WHERE CAST(price AS REAL) < {limit} ORDER BY id`);
 
 // Instants in a column. `DATETIME` rather than `TEXT` because tools key
 // their date handling on the declared type, and `NOT NULL` because a
@@ -42,26 +40,22 @@ export constant addEvent = (
 
 // The same insert through a placeholder given later, which is the other
 // place a bound value is made.
-export constant eventAdder = (): Sql<
-    { name: string, at: Timestamp },
-> => sql`INSERT INTO events (name, at) VALUES ({$name}, {$at})`;
+export constant eventAdder = (): Sql<{ name: string, at: Timestamp }> =>
+    sql`INSERT INTO events (name, at) VALUES ({$name}, {$at})`;
 
 // What the column holds, as the bytes SQLite stored: the point of a
 // dialect is that these are its own form, not ours.
 export constant storedAt = (
     db: Database,
     name: string,
-): Result<
-    string,
-    DatabaseError | RowCountError | DecodeError,
-> => db.one(string, sql`SELECT at FROM events WHERE name = {name}`);
+): Result<string, DatabaseError | RowCountError | DecodeError> =>
+    db.one(string, sql`SELECT at FROM events WHERE name = {name}`);
 
 // A query as the database would run it, for reading. The direction is a
 // `string` the program computes, so an unusable one is only found when
 // the query runs -- which is the case a preview is for.
-export constant sortedBy = (
-    direction: string,
-): Sql => sql`SELECT name FROM events ORDER BY at {direction}`;
+export constant sortedBy = (direction: string): Sql =>
+    sql`SELECT name FROM events ORDER BY at {direction}`;
 
 export constant previewOf = (db: Database, query: Sql): string => db.preview(query);
 
@@ -69,9 +63,8 @@ export constant previewOf = (db: Database, query: Sql): string => db.preview(que
 // through a placeholder, read back out of the column, and written as
 // JSON. The forms differ and the instant does not, which is the whole
 // point of the type travelling with the value.
-export constant eventsSince = (): Sql<
-    { now: Timestamp },
-> => sql`SELECT name, at FROM events WHERE at < {$now} ORDER BY at`;
+export constant eventsSince = (): Sql<{ now: Timestamp }> =>
+    sql`SELECT name, at FROM events WHERE at < {$now} ORDER BY at`;
 
 export constant boundText = (
     db: Database,
@@ -125,10 +118,8 @@ export type Event = { name: string, at: Timestamp };
 export constant eventNamed = (
     db: Database,
     name: string,
-): Result<
-    Event,
-    DatabaseError | RowCountError | DecodeError,
-> => db.one(Event, sql`SELECT name, at FROM events WHERE name = {name}`);
+): Result<Event, DatabaseError | RowCountError | DecodeError> =>
+    db.one(Event, sql`SELECT name, at FROM events WHERE name = {name}`);
 
 export constant namesByTime = (db: Database): Result<string, DatabaseError | DecodeError> => {
     type Name = { name: string };

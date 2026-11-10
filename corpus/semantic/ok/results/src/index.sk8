@@ -29,13 +29,11 @@ constant name = (id: integer): string => {
     return user.name;
 };
 
-constant fallback = (
-    id: integer,
-): User => find(id).catch((error) => User({ id: 0, name: 'guest' }));
+constant fallback = (id: integer): User =>
+    find(id).catch((error) => User({ id: 0, name: 'guest' }));
 
-constant translated = (
-    id: integer,
-): Result<User, Invalid> => find(id).catch((error) => failure(Invalid({ field: 'id' })));
+constant translated = (id: integer): Result<User, Invalid> =>
+    find(id).catch((error) => failure(Invalid({ field: 'id' })));
 
 constant describe = (id: integer): string => match (find(id)) {
     user: User => user.name,

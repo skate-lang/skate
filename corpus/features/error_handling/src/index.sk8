@@ -35,9 +35,8 @@ constant fetch = (id: integer): Result<string, NotFound | Unavailable> => {
 
 // `.catch` returns `ok(…)` to recover, and the result has no failure
 // left: `Result<T, never>` is just `T`.
-constant recovered = (
-    id: integer,
-): string => load(id).catch((error) => ok(`recovered: {error.message()}`));
+constant recovered = (id: integer): string =>
+    load(id).catch((error) => ok(`recovered: {error.message()}`));
 
 // An arm may also widen the failure to `Error`, the requirement every
 // error type implements, rather than name the concrete type: what it

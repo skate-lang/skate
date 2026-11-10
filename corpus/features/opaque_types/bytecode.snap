@@ -14,101 +14,101 @@ fn index.Timestamp.toEpochMillis (src/index.sk8) params=1 captures=0 frame=2
 
 fn index.@compare (src/index.sk8) params=2 captures=0 frame=7
     ; r0=left r1=right
-    0  Move r5, r0                          ; 28:16
+    0  Move r5, r0                          ; 26:5
     1  Call r5, index.Timestamp.toEpochMillis
     2  Move r3, r5
-    3  Move r6, r1                          ; 28:45
+    3  Move r6, r1                          ; 26:34
     4  Call r6, index.Timestamp.toEpochMillis
     5  Move r4, r6
-    6  Call r3, @skate.number.integer.compare ; 28:16
+    6  Call r3, @skate.number.integer.compare ; 26:5
     7  Move r2, r3
     8  Return r2
 
 fn index.roundTrip (src/index.sk8) params=0 captures=0 frame=4
-    0  LoadConst r3, 1700000000000          ; 34:64
-    1  Call r3, index.Timestamp.fromEpochMillis ; 34:38
+    0  LoadConst r3, 1700000000000          ; 32:64
+    1  Call r3, index.Timestamp.fromEpochMillis ; 32:38
     2  Move r2, r3
     3  Call r2, index.Timestamp.toEpochMillis
     4  Move r1, r2
-    5  ToText r0, r1, s64                   ; 34:36
+    5  ToText r0, r1, s64                   ; 32:36
     6  Return r0
 
 fn index.compared (src/index.sk8) params=0 captures=0 frame=10
     ; r0=a r1=b r2=c
-    0  LoadConst r3, 1700000000000          ; 39:44
-    1  Call r3, index.Timestamp.fromEpochMillis ; 39:18
+    0  LoadConst r3, 1700000000000          ; 37:44
+    1  Call r3, index.Timestamp.fromEpochMillis ; 37:18
     2  Move r0, r3
-    3  LoadConst r3, 1700000000000          ; 40:44
-    4  Call r3, index.Timestamp.fromEpochMillis ; 40:18
+    3  LoadConst r3, 1700000000000          ; 38:44
+    4  Call r3, index.Timestamp.fromEpochMillis ; 38:18
     5  Move r1, r3
-    6  LoadInt r3, 5                        ; 41:44
-    7  Call r3, index.Timestamp.fromEpochMillis ; 41:18
+    6  LoadInt r3, 5                        ; 39:44
+    7  Call r3, index.Timestamp.fromEpochMillis ; 39:18
     8  Move r2, r3
-    9  Eq r6, r0, r1                        ; 42:14
+    9  Eq r6, r0, r1                        ; 40:14
    10  ToText r5, r6, s64
-   11  LoadConst r7, "/"                    ; 42:12
+   11  LoadConst r7, "/"                    ; 40:12
    12  ConcatStr r4, r5, r7
-   13  Eq r9, r0, r2                        ; 42:23
+   13  Eq r9, r0, r2                        ; 40:23
    14  ToText r8, r9, s64
-   15  ConcatStr r3, r4, r8                 ; 42:12
+   15  ConcatStr r3, r4, r8                 ; 40:12
    16  Return r3
 
 fn index.encoded (src/index.sk8) params=0 captures=0 frame=6
-    0  LoadInt r3, 1                        ; 49:17
-    1  LoadConst r5, 1700000000000          ; 49:57
-    2  Call r5, index.Timestamp.fromEpochMillis ; 49:31
+    0  LoadInt r3, 1                        ; 47:29
+    1  LoadConst r5, 1700000000000          ; 47:69
+    2  Call r5, index.Timestamp.fromEpochMillis ; 47:43
     3  Move r4, r5
-    4  MakeRecord r1, Order, r3             ; 49:11
-    5  LoadConst r2, type Order             ; 48:34
+    4  MakeRecord r1, Order, r3             ; 47:23
+    5  LoadConst r2, type Order             ; 47:5
     6  Call r1, @skate.json.Json.encode
     7  Move r0, r1
     8  Return r0
 
 fn index.ordered (src/index.sk8) params=0 captures=0 frame=26
     ; r0=a r1=b
-    0  LoadInt r2, 1                        ; 55:44
-    1  Call r2, index.Timestamp.fromEpochMillis ; 55:18
+    0  LoadInt r2, 1                        ; 52:44
+    1  Call r2, index.Timestamp.fromEpochMillis ; 52:18
     2  Move r0, r2
-    3  LoadInt r2, 2                        ; 56:44
-    4  Call r2, index.Timestamp.fromEpochMillis ; 56:18
+    3  LoadInt r2, 2                        ; 53:44
+    4  Call r2, index.Timestamp.fromEpochMillis ; 53:18
     5  Move r1, r2
-    6  Copy r9, r0                          ; 57:14
-    7  Copy r10, r1                         ; 57:18
-    8  Call r9, index.@compare              ; 57:14
+    6  Copy r9, r0                          ; 54:14
+    7  Copy r10, r1                         ; 54:18
+    8  Call r9, index.@compare              ; 54:14
     9  Move r8, r9
    10  LoadConst r11, "less"
    11  Eq r7, r8, r11
    12  ToText r6, r7, s64
-   13  LoadConst r12, "/"                   ; 57:12
+   13  LoadConst r12, "/"                   ; 54:12
    14  ConcatStr r5, r6, r12
-   15  Copy r16, r0                         ; 57:22
-   16  Move r17, r1                         ; 57:26
-   17  Call r16, index.@compare             ; 57:22
+   15  Copy r16, r0                         ; 54:22
+   16  Move r17, r1                         ; 54:26
+   17  Call r16, index.@compare             ; 54:22
    18  Move r15, r16
    19  LoadConst r18, "greater"
    20  Eq r14, r15, r18
    21  ToText r13, r14, s64
-   22  ConcatStr r4, r5, r13                ; 57:12
+   22  ConcatStr r4, r5, r13                ; 54:12
    23  LoadConst r19, "/"
    24  ConcatStr r3, r4, r19
-   25  Copy r23, r0                         ; 57:30
-   26  Move r24, r0                         ; 57:35
-   27  Call r23, index.@compare             ; 57:30
+   25  Copy r23, r0                         ; 54:30
+   26  Move r24, r0                         ; 54:35
+   27  Call r23, index.@compare             ; 54:30
    28  Move r22, r23
    29  LoadConst r25, "greater"
    30  Ne r21, r22, r25
    31  ToText r20, r21, s64
-   32  ConcatStr r2, r3, r20                ; 57:12
+   32  ConcatStr r2, r3, r20                ; 54:12
    33  Return r2
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=9
-    0  Call r5, index.compared              ; 65:43
+    0  Call r5, index.compared              ; 62:43
     1  Move r1, r5
-    2  Call r6, index.encoded               ; 65:84
+    2  Call r6, index.encoded               ; 62:84
     3  Move r2, r6
-    4  Call r7, index.ordered               ; 65:64
+    4  Call r7, index.ordered               ; 62:64
     5  Move r3, r7
-    6  Call r8, index.roundTrip             ; 65:20
+    6  Call r8, index.roundTrip             ; 62:20
     7  Move r4, r8
-    8  MakeRecord r0, { compared: string, encoded: string, ordered: string, roundTrip: string }, r1 ; 65:7
+    8  MakeRecord r0, { compared: string, encoded: string, ordered: string, roundTrip: string }, r1 ; 62:7
     9  Return r0

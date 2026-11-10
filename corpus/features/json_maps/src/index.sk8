@@ -39,12 +39,13 @@ export constant main = (): {
         found: prices['apple'] ?? 0,
         order: order.extras.keys().toArray().join(','),
         written: Json.encode(Map({ k: [1, 2] })),
-        invalid: invalid().catch((error) => ok(
-            match (error) {
-                decode: DecodeError => `{decode.path} {decode.expected} {decode.found}`,
-                else => 'not JSON',
-            },
-        )),
+        invalid: invalid().catch((error) =>
+            ok(
+                match (error) {
+                    decode: DecodeError => `{decode.path} {decode.expected} {decode.found}`,
+                    else => 'not JSON',
+                },
+            )),
         nested: flags?.flags?.['beta'] ?? false,
     };
 };

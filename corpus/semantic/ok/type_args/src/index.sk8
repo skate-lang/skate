@@ -5,10 +5,8 @@ type User = { name: string, tags: string[], manager: User | null };
 export constant emptyList = ($Item: type): $Item[] => [];
 
 // A type parameter is passed on like any type.
-export constant firstRow = (
-    store: Store,
-    $Row: type extends Data,
-): $Row | null => store.one($Row, 'first');
+export constant firstRow = (store: Store, $Row: type extends Data): $Row | null =>
+    store.one($Row, 'first');
 
 export constant run = (store: Store): void => {
     constant names = emptyList(string);

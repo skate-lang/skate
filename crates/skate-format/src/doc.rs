@@ -24,6 +24,11 @@ pub enum Doc {
     HardLine,
     /// Printed flat if it fits, broken otherwise.
     Group(Vec<Doc>),
+    /// A group that starts with a place to break, such as a lambda's body
+    /// after `=>`. Printed as a `Group`; but when it comes after the group
+    /// being measured, it ends the line there, so that group (the
+    /// parameter list) fits by breaking here rather than itself.
+    BreakFirst(Vec<Doc>),
     /// Contents indented one level (applies after line breaks inside).
     Indent(Vec<Doc>),
     /// Text that appears only when the enclosing group breaks (trailing
@@ -42,6 +47,10 @@ pub fn text(text: impl Into<String>) -> Doc {
 
 pub fn group(docs: Vec<Doc>) -> Doc {
     Doc::Group(docs)
+}
+
+pub fn break_first(docs: Vec<Doc>) -> Doc {
+    Doc::BreakFirst(docs)
 }
 
 pub fn indent(docs: Vec<Doc>) -> Doc {
@@ -107,7 +116,7 @@ pub fn print(doc: &Doc) -> String {
                     stack.push((indent_level + INDENT, mode, doc));
                 }
             }
-            Doc::Group(docs) => {
+            Doc::Group(docs) | Doc::BreakFirst(docs) => {
                 let flat = mode == Mode::Flat || fits(docs, WIDTH.saturating_sub(column), &stack);
                 let mode = if flat { Mode::Flat } else { Mode::Break };
                 for doc in docs.iter().rev() {
@@ -176,8 +185,11 @@ fn fits(docs: &[Doc], width: usize, rest: &[(usize, Mode, &Doc)]) -> bool {
                     stack.push((mode, doc, in_rest));
                 }
             }
+            // After the group being measured, a place it may break is
+            // where the line can end.
+            Doc::BreakFirst(_) if in_rest => return remaining >= 0,
             // A group still to be decided is measured flat.
-            Doc::Group(docs) => {
+            Doc::Group(docs) | Doc::BreakFirst(docs) => {
                 for doc in docs.iter().rev() {
                     stack.push((Mode::Flat, doc, in_rest));
                 }

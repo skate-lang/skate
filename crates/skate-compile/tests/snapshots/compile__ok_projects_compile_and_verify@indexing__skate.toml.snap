@@ -19,7 +19,7 @@ fn index.firstOr (src/index.sk8) params=2 captures=0 frame=7
 
 fn index.price (src/index.sk8) params=2 captures=0 frame=5
     ; r0=prices r1=name r2=entry
-    0  IndexGet r2, r0, r1                  ; 10:22
+    0  IndexGet r2, r0, r1                  ; 8:5
     1  IsFailure r4, r2
     2  JumpIfFalse r4, -> 5
     3  LoadNull r3
@@ -29,58 +29,58 @@ fn index.price (src/index.sk8) params=2 captures=0 frame=5
 
 fn index.priceOf (src/index.sk8) params=2 captures=0 frame=3
     ; r0=prices r1=name
-    0  IndexGet r2, r0, r1                  ; 16:35
+    0  IndexGet r2, r0, r1                  ; 14:35
     1  Return r2
 
 fn index.third (src/index.sk8) params=1 captures=0 frame=3
     ; r0=counts
-    0  LoadInt r2, 2                        ; 18:96
-    1  IndexGet r1, r0, r2                  ; 18:82
+    0  LoadInt r2, 2                        ; 16:96
+    1  IndexGet r1, r0, r2                  ; 16:82
     2  Return r1
 
 fn index.update (src/index.sk8) params=2 captures=0 frame=13
     ; r0=counts r1=prices r2=changed r3=entry r4=byName r5=grid
-    0  Move r2, r0                          ; 21:23
-    1  LoadInt r6, 0                        ; 22:13
-    2  LoadInt r7, 1                        ; 22:18
+    0  Move r2, r0                          ; 19:23
+    1  LoadInt r6, 0                        ; 20:13
+    2  LoadInt r7, 1                        ; 20:18
     3  IndexSet r2, r6, r7
-    4  LoadInt r6, 1                        ; 23:13
+    4  LoadInt r6, 1                        ; 21:13
     5  LoadInt r9, 1
-    6  IndexGet r3, r2, r9                  ; 23:5
+    6  IndexGet r3, r2, r9                  ; 21:5
     7  IsFailure r10, r3
     8  JumpIfFalse r10, -> 12
     9  LoadConst r11, "no entry to update at this key"
    10  Panic r11
    11  Jump -> 13
    12  UnwrapOk r8, r3
-   13  LoadInt r12, 10                      ; 23:19
-   14  AddS64 r7, r8, r12                   ; 23:5
+   13  LoadInt r12, 10                      ; 21:19
+   14  AddS64 r7, r8, r12                   ; 21:5
    15  IndexSet r2, r6, r7
-   16  Move r4, r1                          ; 24:22
-   17  LoadConst r6, "tea"                  ; 25:12
-   18  LoadConst r7, 1.50d                  ; 25:21
+   16  Move r4, r1                          ; 22:22
+   17  LoadConst r6, "tea"                  ; 23:12
+   18  LoadConst r7, 1.50d                  ; 23:21
    19  IndexSet r4, r6, r7
-   20  LoadInt r7, 0                        ; 26:35
-   21  MakeArray r6, r7, 1                  ; 26:34
-   22  MakeArray r5, r6, 1                  ; 26:33
-   23  LoadInt r6, 0                        ; 27:10
-   24  LoadInt r7, 0                        ; 27:13
-   25  LoadInt r8, 5                        ; 27:18
+   20  LoadInt r7, 0                        ; 24:35
+   21  MakeArray r6, r7, 1                  ; 24:34
+   22  MakeArray r5, r6, 1                  ; 24:33
+   23  LoadInt r6, 0                        ; 25:10
+   24  LoadInt r7, 0                        ; 25:13
+   25  LoadInt r8, 5                        ; 25:18
    26  IndexTake r9, r5, r6
    27  IndexSet r9, r7, r8
    28  IndexSet r5, r6, r9
-   29  Move r6, r2                          ; 28:12
+   29  Move r6, r2                          ; 26:12
    30  Return r6
 
 fn index.nameOf (src/index.sk8) params=1 captures=0 frame=2
     ; r0=user
-    0  GetField r1, r0, .name, #1           ; 32:77
+    0  GetField r1, r0, .name, #1           ; 30:77
     1  Return r1
 
 fn index.nested (src/index.sk8) params=1 captures=0 frame=12
     ; r0=data r1=entry r2=value r3=entry
-    0  LoadConst r5, "user"                 ; 36:19
-    1  IndexGet r1, r0, r5                  ; 36:14
+    0  LoadConst r5, "user"                 ; 33:10
+    1  IndexGet r1, r0, r5                  ; 33:5
     2  IsFailure r6, r1
     3  JumpIfFalse r6, -> 6
     4  LoadNull r2
@@ -91,8 +91,8 @@ fn index.nested (src/index.sk8) params=1 captures=0 frame=12
     9  LoadNull r4
    10  Jump -> 19
    11  Move r8, r2
-   12  LoadConst r9, "city"                 ; 36:29
-   13  IndexGet r3, r8, r9                  ; 36:14
+   12  LoadConst r9, "city"                 ; 33:20
+   13  IndexGet r3, r8, r9                  ; 33:5
    14  IsFailure r10, r3
    15  JumpIfFalse r10, -> 18
    16  LoadNull r4
@@ -100,15 +100,15 @@ fn index.nested (src/index.sk8) params=1 captures=0 frame=12
    18  UnwrapOk r4, r3
    19  IsNull r11, r4
    20  JumpIfFalse r11, -> 22
-   21  LoadConst r4, "n/a"                  ; 36:40
+   21  LoadConst r4, "n/a"                  ; 33:31
    22  Return r4
 
 fn index.shout (src/index.sk8) params=1 captures=0 frame=11
     ; r0=lines r1=copy r2=entry r3=first r4=iterator r5=line
-    0  Move r1, r0                          ; 39:20
-    1  Copy r6, r1                          ; 40:22
-    2  LoadInt r7, 0                        ; 40:27
-    3  Call r6, lib.lines.@get              ; 40:22
+    0  Move r1, r0                          ; 36:20
+    1  Copy r6, r1                          ; 37:22
+    2  LoadInt r7, 0                        ; 37:27
+    3  Call r6, lib.lines.@get              ; 37:22
     4  Move r2, r6
     5  IsFailure r8, r2
     6  JumpIfFalse r8, -> 9
@@ -117,16 +117,16 @@ fn index.shout (src/index.sk8) params=1 captures=0 frame=11
     9  UnwrapOk r3, r2
    10  IsNull r9, r3
    11  JumpIfFalse r9, -> 13
-   12  LoadConst r3, ""                     ; 40:33
-   13  LoadInt r8, 0                        ; 41:10
-   14  LoadConst r10, "!"                   ; 41:23
-   15  ConcatStr r9, r3, r10                ; 41:15
-   16  Move r7, r1                          ; 41:5
+   12  LoadConst r3, ""                     ; 37:33
+   13  LoadInt r8, 0                        ; 38:10
+   14  LoadConst r10, "!"                   ; 38:23
+   15  ConcatStr r9, r3, r10                ; 38:15
+   16  Move r7, r1                          ; 38:5
    17  Call r7, lib.lines.@set
    18  Move r1, r8
    19  Move r6, r7
-   20  Copy r6, r1                          ; 42:27
-   21  Call r6, lib.lines.@iterate          ; 42:5
+   20  Copy r6, r1                          ; 39:27
+   21  Call r6, lib.lines.@iterate          ; 39:5
    22  Move r4, r6
    23  Copy r7, r4
    24  CallNative r7, native iterator_done, 1
@@ -135,22 +135,22 @@ fn index.shout (src/index.sk8) params=1 captures=0 frame=11
    27  Copy r6, r4
    28  CallNative r6, native iterator_next, 1
    29  Move r5, r6
-   30  LoadConst r7, ""                     ; 43:21
-   31  Eq r6, r5, r7                        ; 43:13
+   30  LoadConst r7, ""                     ; 40:21
+   31  Eq r6, r5, r7                        ; 40:13
    32  JumpIfTrue r6, -> 34
    33  Jump -> 23
-   34  Move r6, r1                          ; 47:12
+   34  Move r6, r1                          ; 44:12
    35  Return r6
 
 fn lib.lines.@get (src/lib/lines.sk8) params=2 captures=0 frame=4
     ; r0=self r1=index
-    0  GetField r3, r0, .all, #0            ; 10:39
+    0  GetField r3, r0, .all, #0            ; 8:5
     1  IndexGet r2, r3, r1
     2  Return r2
 
 fn lib.lines.@set (src/lib/lines.sk8) params=3 captures=0 frame=5 mutable_self
     ; r0=self r1=index r2=line
-    0  Move r3, r2                          ; 13:23
+    0  Move r3, r2                          ; 11:23
     1  TakeField r4, r0, .all, #0
     2  IndexSet r4, r1, r3
     3  SetField r0, .all, #0, r4
@@ -158,5 +158,5 @@ fn lib.lines.@set (src/lib/lines.sk8) params=3 captures=0 frame=5 mutable_self
 
 fn lib.lines.@iterate (src/lib/lines.sk8) params=1 captures=0 frame=2
     ; r0=self
-    0  GetField r1, r0, .source, #1         ; 16:63
+    0  GetField r1, r0, .source, #1         ; 14:63
     1  Return r1

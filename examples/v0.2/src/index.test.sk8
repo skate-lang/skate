@@ -21,24 +21,20 @@ constant memory = (): Database => Database.configure('sqlite::memory:') ?? panic
 // `request(method, url)` builds the request the server would, taking the
 // URL apart into a path and a query, and `response()` the seed response
 // the server hands `main`.
-constant get = (
-    db: Database,
-    path: string,
-): Response => respond({ db, log }, request('GET', path), response());
+constant get = (db: Database, path: string): Response =>
+    respond({ db, log }, request('GET', path), response());
 
-constant post = (
-    db: Database,
-    body: string,
-): Response => respond(
-    { db, log },
-    request(
-        'POST',
-        '/entries',
-        headers = Headers({ 'content-type': 'application/json' }),
-        body = bytes(body),
-    ),
-    response(),
-);
+constant post = (db: Database, body: string): Response =>
+    respond(
+        { db, log },
+        request(
+            'POST',
+            '/entries',
+            headers = Headers({ 'content-type': 'application/json' }),
+            body = bytes(body),
+        ),
+        response(),
+    );
 
 // A body is `bytes`, so a test that reads it as text says so with the
 // language's own conversion. These bodies are text the handler wrote,

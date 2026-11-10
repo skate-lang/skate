@@ -71,14 +71,15 @@ constant clock = (): string => {
 // passes `Json.encode` the type beside the value: the number alone
 // couldn't say which it was. A `Ticket` has no codec, so it is written
 // as what it holds.
-constant encoded = (): string => Json.encode(
-    Event({
-        name: 'launch',
-        at: Timestamp.fromSeconds(1_762_041_600),
-        ticket: Ticket.of(7),
-        ended: null,
-    }),
-);
+constant encoded = (): string =>
+    Json.encode(
+        Event({
+            name: 'launch',
+            at: Timestamp.fromSeconds(1_762_041_600),
+            ticket: Ticket.of(7),
+            ended: null,
+        }),
+    );
 
 // An opaque type has no tag at runtime, so a type test can't look for
 // one. The only union it can be in is `T | null` (E0320 refuses the

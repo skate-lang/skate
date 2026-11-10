@@ -22,10 +22,8 @@ export constant toEpochMillis = (self: Timestamp): s64 => self;
 // Ordering comes from a hook declared with the type, which is the only
 // route an opaque type has: `s64`'s own `<` doesn't come along (E0412
 // allows a hook because one operand is a type declared here).
-export constant @compare = (
-    left: Timestamp,
-    right: Timestamp,
-): Ordering => left.toEpochMillis().compare(right.toEpochMillis());
+export constant @compare = (left: Timestamp, right: Timestamp): Ordering =>
+    left.toEpochMillis().compare(right.toEpochMillis());
 
 type Order = { id: integer, createdAt: Timestamp };
 
@@ -45,9 +43,8 @@ constant compared = (): string => {
 // Encoding only reads as well, so an opaque field crosses the boundary
 // as what it holds. Decoding would *build* one, and is refused:
 // `rejects/decoded`.
-constant encoded = (): string => Json.encode(
-    Order({ id: 1, createdAt: Timestamp.fromEpochMillis(1700000000000) }),
-);
+constant encoded = (): string =>
+    Json.encode(Order({ id: 1, createdAt: Timestamp.fromEpochMillis(1700000000000) }));
 
 // `<`, `>` and `<=` come from the hook above, not from `s64`. The hook
 // itself is never called by name -- `a.compare(b)` is not a member.

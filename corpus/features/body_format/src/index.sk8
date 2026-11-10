@@ -6,22 +6,21 @@ import @skate.http [BodyFormat, Headers, Query, Request, Url];
 
 // `bodyFormat` is declared on `Message`, so it is read through a
 // `Request` the way `decodeJson` is called through one.
-constant sent = (
-    headers: Headers,
-): Request => Request({
-    method: 'POST',
-    url: Url({
-        scheme: 'http',
-        host: 'example.test',
-        port: 80,
-        path: '/entries',
-        rawPath: '/entries',
-        query: Query({}),
-        rawQuery: '',
-    }),
-    headers: headers,
-    body: bytes(''),
-});
+constant sent = (headers: Headers): Request =>
+    Request({
+        method: 'POST',
+        url: Url({
+            scheme: 'http',
+            host: 'example.test',
+            port: 80,
+            path: '/entries',
+            rawPath: '/entries',
+            query: Query({}),
+            rawQuery: '',
+        }),
+        headers: headers,
+        body: bytes(''),
+    });
 
 // A property, so it is read without `()`. `none` for `null`, because a
 // hole renders `null` as nothing at all and the witness could then not

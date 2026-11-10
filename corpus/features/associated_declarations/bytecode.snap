@@ -6,58 +6,58 @@ global g2 Circle.unit = index.Circle.unit
 
 fn index.Circle.fromDiameter (src/index.sk8) params=1 captures=0 frame=4
     ; r0=diameter
-    0  LoadConst r3, 2.0d                   ; 12:42
-    1  DivDec r2, r0, r3                    ; 12:31
-    2  MakeRecord r1, Circle, r2            ; 12:21
+    0  LoadConst r3, 2.0d                   ; 11:33
+    1  DivDec r2, r0, r3                    ; 11:22
+    2  MakeRecord r1, Circle, r2            ; 11:12
     3  Return r1
 
 fn index.Circle.empty (src/index.sk8) params=0 captures=0 frame=2
-    0  LoadConst r1, 0.00d                  ; 18:66
-    1  Call r1, index.Circle.fromDiameter   ; 18:46
+    0  LoadConst r1, 0.00d                  ; 17:66
+    1  Call r1, index.Circle.fromDiameter   ; 17:46
     2  Move r0, r1
     3  Return r0
 
 fn index.Routes.match (src/index.sk8) params=2 captures=0 frame=5
     ; r0=routes r1=path
-    0  Move r3, r1                          ; 27:15
-    1  GetField r4, r0, .prefix, #0         ; 27:31
-    2  Call r3, @skate.string.string.startsWith ; 27:15
+    0  Move r3, r1                          ; 24:5
+    1  GetField r4, r0, .prefix, #0         ; 24:21
+    2  Call r3, @skate.string.string.startsWith ; 24:5
     3  Move r2, r3
     4  Return r2
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=24
     ; r0=routes
-    0  LoadConst r1, "/users"               ; 35:40
-    1  MakeRecord r0, Routes, r1            ; 35:30
-    2  LoadConst r8, 5.0d                   ; 41:45
-    3  Call r8, index.Circle.fromDiameter   ; 41:25
+    0  LoadConst r1, "/users"               ; 32:40
+    1  MakeRecord r0, Routes, r1            ; 32:30
+    2  LoadConst r8, 5.0d                   ; 38:45
+    3  Call r8, index.Circle.fromDiameter   ; 38:25
     4  Move r7, r8
     5  GetField r6, r7, .radius, #0
-    6  ToText r2, r6, decimal               ; 41:23
-    7  Copy r12, r0                         ; 44:33
-    8  LoadConst r13, "/users/1"            ; 44:41
-    9  Call r12, index.Routes.match         ; 44:20
+    6  ToText r2, r6, decimal               ; 38:23
+    7  Copy r12, r0                         ; 41:33
+    8  LoadConst r13, "/users/1"            ; 41:41
+    9  Call r12, index.Routes.match         ; 41:20
    10  Move r11, r12
    11  ToText r10, r11, s64
-   12  LoadConst r14, "/"                   ; 44:18
+   12  LoadConst r14, "/"                   ; 41:18
    13  ConcatStr r9, r10, r14
-   14  Move r17, r0                         ; 44:68
-   15  LoadConst r18, "/posts"              ; 44:76
-   16  Call r17, index.Routes.match         ; 44:55
+   14  Move r17, r0                         ; 41:68
+   15  LoadConst r18, "/posts"              ; 41:76
+   16  Call r17, index.Routes.match         ; 41:55
    17  Move r16, r17
    18  ToText r15, r16, s64
-   19  ConcatStr r3, r9, r15                ; 44:18
-   20  LoadGlobal r20, g2 Circle.unit       ; 42:17
+   19  ConcatStr r3, r9, r15                ; 41:18
+   20  LoadGlobal r20, g2 Circle.unit       ; 39:17
    21  GetField r19, r20, .radius, #0
-   22  ToText r4, r19, decimal              ; 42:15
-   23  Call r23, index.Circle.empty         ; 43:17
+   22  ToText r4, r19, decimal              ; 39:15
+   23  Call r23, index.Circle.empty         ; 40:17
    24  Move r22, r23
    25  GetField r21, r22, .radius, #0
-   26  ToText r5, r21, decimal              ; 43:15
-   27  MakeRecord r1, { fromDiameter: string, matched: string, unit: string, zero: string }, r2 ; 36:12
+   26  ToText r5, r21, decimal              ; 40:15
+   27  MakeRecord r1, { fromDiameter: string, matched: string, unit: string, zero: string }, r2 ; 33:12
    28  Return r1
 
 fn index.Circle.unit (src/index.sk8) params=0 captures=0 frame=2
-    0  LoadConst r1, 1.00d                  ; 15:48
-    1  MakeRecord r0, Circle, r1            ; 15:38
+    0  LoadConst r1, 1.00d                  ; 14:48
+    1  MakeRecord r0, Circle, r1            ; 14:38
     2  Return r0

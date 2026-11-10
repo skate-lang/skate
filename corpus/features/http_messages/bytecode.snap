@@ -13,31 +13,31 @@ fn index.headers (src/index.sk8) params=0 captures=0 frame=5
     7  Return r0
 
 fn index.address (src/index.sk8) params=0 captures=0 frame=11
-    0  LoadConst r1, "http"                 ; 15:13
-    1  LoadConst r2, "example.test"         ; 16:11
-    2  LoadInt r3, 80                       ; 17:11
-    3  LoadConst r4, "/café"               ; 18:11
-    4  LoadConst r5, "/caf%C3%A9"           ; 19:14
-    5  LoadConst r10, "a"                   ; 20:25
-    6  MakeRecord r9, { tag: string }, r10  ; 20:18
-    7  CallNative r9, native map_from_record, 1 ; 20:12
+    0  LoadConst r1, "http"                 ; 16:17
+    1  LoadConst r2, "example.test"         ; 17:15
+    2  LoadInt r3, 80                       ; 18:15
+    3  LoadConst r4, "/café"               ; 19:15
+    4  LoadConst r5, "/caf%C3%A9"           ; 20:18
+    5  LoadConst r10, "a"                   ; 21:29
+    6  MakeRecord r9, { tag: string }, r10  ; 21:22
+    7  CallNative r9, native map_from_record, 1 ; 21:16
     8  Move r8, r9
     9  Call r8, @skate.http.Query.from
    10  Move r6, r8
-   11  LoadConst r7, "tag=a"                ; 21:15
-   12  MakeRecord r0, Url, r1               ; 14:35
+   11  LoadConst r7, "tag=a"                ; 22:19
+   12  MakeRecord r0, Url, r1               ; 15:9
    13  Return r0
 
 fn index.described (src/index.sk8) params=1 captures=0 frame=8
     ; r0=message r1=result
-    0  GetField r3, r0, .body, #1           ; 32:21
-    1  CallNative r3, native text_from_bytes, 1 ; 32:14
+    0  GetField r3, r0, .body, #1           ; 32:12
+    1  CallNative r3, native text_from_bytes, 1 ; 32:5
     2  Move r1, r3
     3  IsFailure r4, r1
     4  JumpIfFalse r4, -> 11
-    5  MakeClosure r6, index.described#1    ; 32:41
+    5  MakeClosure r6, index.described#1    ; 32:32
     6  Move r5, r6
-    7  UnwrapFailure r7, r1                 ; 32:14
+    7  UnwrapFailure r7, r1                 ; 32:5
     8  CallClosure r5, r7, 1
     9  Move r2, r7
    10  Jump -> 12
@@ -221,7 +221,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=95
 
 fn index.described#1 (src/index.sk8) params=1 captures=0 frame=3
     ; r0=error
-    0  Move r2, r0                          ; 32:55
+    0  Move r2, r0                          ; 32:46
     1  Call r2, @skate.errors.InvalidUtf8.message
     2  Move r1, r2
     3  Return r1

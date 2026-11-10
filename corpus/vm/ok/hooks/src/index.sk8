@@ -14,10 +14,8 @@ constant @compare = (left: Money, right: Money): 'less' | 'equal' | 'greater' =>
 };
 
 type Shelf = { books: string[] };
-constant @get = (
-    self: Shelf,
-    index: integer,
-): Result<string, IndexOutOfRange> => self.books.lookup(index);
+constant @get = (self: Shelf, index: integer): Result<string, IndexOutOfRange> =>
+    self.books.lookup(index);
 constant @set = (self: mutable Shelf, index: integer, book: string): void => {
     self.books[index] = book;
 };

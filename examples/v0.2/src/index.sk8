@@ -57,10 +57,8 @@ constant status = (self: EmptyField): integer => Status.unprocessableContent;
 // server's log on standard error, each with the request's reference and
 // the line that wrote it, and the profile in `skate.toml` says which
 // levels are kept (production drops `'debug'`).
-export constant main = (
-    request: Request,
-    response: Response,
-): Response => respond({ db: guestbook, log }, request, response);
+export constant main = (request: Request, response: Response): Response =>
+    respond({ db: guestbook, log }, request, response);
 
 // The response to `request`.
 //
@@ -171,9 +169,8 @@ constant page = (entries: Entry[]): Html => html`<!DOCTYPE html>
 
 // One entry. Reusable pieces of a page are plain functions returning
 // `Html`; `entries.map(item)` above calls it for each entry.
-constant item = (
-    entry: Entry,
-): Html => html`<li><strong>{entry.name}</strong>: {entry.message}</li>`;
+constant item = (entry: Entry): Html =>
+    html`<li><strong>{entry.name}</strong>: {entry.message}</li>`;
 
 // A client's mistake gets its status and its message; anything else is
 // the server's own failure, and gets a bare 500, so no details reach the

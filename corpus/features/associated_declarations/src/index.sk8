@@ -7,9 +7,8 @@ type Circle = { radius: decimal };
 // An associated function belongs to the type rather than to a value, so
 // it takes no `self` and is called on the type's name. This is how a
 // conversion into your own type is written.
-export constant Circle.fromDiameter = (
-    diameter: decimal,
-): Circle => Circle({ radius: diameter / 2.0 });
+export constant Circle.fromDiameter = (diameter: decimal): Circle =>
+    Circle({ radius: diameter / 2.0 });
 
 // An associated constant, built once.
 export constant Circle.unit = Circle({ radius: 1.00 });
@@ -21,10 +20,8 @@ type Routes = { prefix: string };
 
 // A keyword is usable as a name where the name is always reached
 // through `.`, which an associated declaration always is.
-export constant Routes.match = (
-    routes: Routes,
-    path: string,
-): boolean => path.startsWith(routes.prefix);
+export constant Routes.match = (routes: Routes, path: string): boolean =>
+    path.startsWith(routes.prefix);
 
 export constant main = (): {
     fromDiameter: string,

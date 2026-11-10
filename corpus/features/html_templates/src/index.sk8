@@ -21,19 +21,16 @@ constant blocked = (link: string): Html => html`<a href="{link}">x</a>`;
 
 // A `boolean` or `null` hole as a whole attribute value puts the
 // attribute in or leaves it out.
-constant flags = (
-    checked: boolean,
-    disabled: boolean,
-): Html => html`<input type="checkbox" checked="{checked}" disabled="{disabled}">`;
+constant flags = (checked: boolean, disabled: boolean): Html =>
+    html`<input type="checkbox" checked="{checked}" disabled="{disabled}">`;
 
 // There are no components: a reusable piece is a function returning
 // `Html`, called in a hole, where it goes in as markup rather than as
 // escaped text.
 constant badge = (name: string): Html => html`<span class="badge">{name}</span>`;
 
-constant list = (
-    names: string[],
-): Html => html`<ul>{names.map((name) => html`<li>{badge(name)}</li>`)}</ul>`;
+constant list = (names: string[]): Html =>
+    html`<ul>{names.map((name) => html`<li>{badge(name)}</li>`)}</ul>`;
 
 // A placeholder in element text also takes `Html`, with the same rules
 // as a hole in the same place.

@@ -4,9 +4,8 @@
 type Box = { label: string };
 
 constant greet = (self: Box, greeting: string): string => `{greeting}, {self.label}`;
-constant inner = (
-    self: Box,
-): Box | null => (self.label == 'outer') ? Box({ label: 'inner' }) : null;
+constant inner = (self: Box): Box | null =>
+    (self.label == 'outer') ? Box({ label: 'inner' }) : null;
 
 export constant main = (): (string | null)[] => {
     constant some: Box | null = Box({ label: 'outer' });

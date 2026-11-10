@@ -9,23 +9,21 @@ import @skate.errors [DecodeError];
 // the shape the handler expects.
 type Signing = { name: string, message: string, votes: integer, tags: string[] };
 
-constant posted = (
-    body: string,
-    contentType: string,
-): Request => Request({
-    method: 'POST',
-    url: Url({
-        scheme: 'http',
-        host: 'example.test',
-        port: 80,
-        path: '/entries',
-        rawPath: '/entries',
-        query: Query({}),
-        rawQuery: '',
-    }),
-    headers: Headers({ 'content-type': contentType }),
-    body: bytes(body),
-});
+constant posted = (body: string, contentType: string): Request =>
+    Request({
+        method: 'POST',
+        url: Url({
+            scheme: 'http',
+            host: 'example.test',
+            port: 80,
+            path: '/entries',
+            rawPath: '/entries',
+            query: Query({}),
+            rawQuery: '',
+        }),
+        headers: Headers({ 'content-type': contentType }),
+        body: bytes(body),
+    });
 
 // Each way it can go: read, or one of the three failures the signature
 // names.

@@ -18,20 +18,15 @@ constant strings = (a: string, b: string): string => `{a < b}/{a <= b}/{a > b}/{
 // There is no `!`: `x == false` is how a boolean is negated, and it
 // composes, so `(x == false) == false` is `x` again. `==` binds tighter
 // than `&&`, so the last one is `(flag == false) && true`.
-constant negated = (
-    flag: boolean,
-): string => `{flag == false}/{(flag == false) == false}/{flag == false && true}`;
+constant negated = (flag: boolean): string =>
+    `{flag == false}/{(flag == false) == false}/{flag == false && true}`;
 
 type Point = { x: integer, y: integer };
 
 // `==` and `!=` are structural, and include the runtime type tag, so
 // two records of the same type with the same fields are equal.
-constant equality = (
-    a: Point,
-    b: Point,
-    name: string,
-    other: string,
-): string => `{a == b}/{a != b}/{a.x == b.x}/{name != other}`;
+constant equality = (a: Point, b: Point, name: string, other: string): string =>
+    `{a == b}/{a != b}/{a.x == b.x}/{name != other}`;
 
 // `==` on values of a type variable needs the variable constrained: an
 // unconstrained one stands for any type, functions included, and there is

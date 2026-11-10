@@ -11,7 +11,7 @@ use std::collections::HashMap;
 use skate_syntax::SyntaxKind::{self, *};
 use skate_syntax::{SyntaxNode, SyntaxToken};
 
-use crate::doc::{Doc, concat, group, indent, text};
+use crate::doc::{Doc, break_first, concat, group, indent, text};
 
 /// A comment and what's around it in the source.
 #[derive(Debug, Clone)]
@@ -683,18 +683,32 @@ impl Formatter {
     /// `return value;` becomes `=> value` (`=> ({ … })` for an object).
     fn lambda(&mut self, node: &SyntaxNode) -> Doc {
         let mut docs = Vec::new();
+        let mut after_arrow = false;
         for element in children(node) {
             match element.kind() {
                 FAT_ARROW => {
                     docs.push(text(" "));
                     docs.push(self.element(&element));
-                    docs.push(text(" "));
+                    after_arrow = true;
                 }
                 BLOCK_EXPR => {
                     let block = element.as_node().expect("block is a node").clone();
                     match lone_return_value(&block) {
-                        Some(value) => docs.push(self.lone_return(&block, &value)),
-                        None => docs.push(self.block(&block)),
+                        Some(value) => {
+                            let body = self.lone_return(&block, &value);
+                            docs.push(arrow_body(&value, body));
+                        }
+                        None => {
+                            docs.push(text(" "));
+                            docs.push(self.block(&block));
+                        }
+                    }
+                }
+                _ if after_arrow => {
+                    let body = self.element(&element);
+                    match element.as_node() {
+                        Some(value) => docs.push(arrow_body(value, body)),
+                        None => docs.extend([text(" "), body]),
                     }
                 }
                 _ => docs.push(self.element(&element)),
@@ -787,6 +801,35 @@ impl Formatter {
         }
         self.spaced(node)
     }
+}
+
+/// An expression body after `=>`: on the same line when it fits, else on
+/// the next, indented, so a short parameter list stays on one line rather
+/// than being split to make room. A body that opens a block of its own
+/// (`match`, an object, an array, a lambda, a template written over
+/// several lines) stays on the `=>` line and breaks inside, as a block
+/// body does, and so does `native`.
+fn arrow_body(value: &SyntaxNode, body: Doc) -> Doc {
+    // `=> ({ … })`: the parentheses only let an object be a body.
+    let mut value = value.clone();
+    while value.kind() == PAREN_EXPR {
+        match value.children().next() {
+            Some(inner) => value = inner,
+            None => break,
+        }
+    }
+    let opens_block = match value.kind() {
+        MATCH_EXPR | OBJECT_EXPR | ARRAY_EXPR | LAMBDA_EXPR => true,
+        TEMPLATE_LITERAL => value.text().to_string().contains('\n'),
+        // A standard-library declaration's `native` says where the body
+        // is; alone on a line it would read as an expression.
+        NAME_REF => value.text() == "native",
+        _ => false,
+    };
+    if opens_block {
+        return concat(vec![text(" "), body]);
+    }
+    break_first(vec![indent(vec![Doc::Line, body])])
 }
 
 fn first_token(element: &skate_syntax::SyntaxElement) -> Option<SyntaxToken> {

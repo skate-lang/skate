@@ -40,42 +40,42 @@ fn index.blocked (src/index.sk8) params=1 captures=0 frame=6
 
 fn index.flags (src/index.sk8) params=2 captures=0 frame=9
     ; r0=checked r1=disabled
-    0  LoadConst r5, "<input type=\"checkbox\"" ; 27:12
-    1  Escape r6, r0, Attribute whole "checked" ; 27:50
-    2  ConcatStr r4, r5, r6                 ; 27:12
-    3  Escape r7, r1, Attribute whole "disabled" ; 27:71
-    4  ConcatStr r3, r4, r7                 ; 27:12
+    0  LoadConst r5, "<input type=\"checkbox\"" ; 25:5
+    1  Escape r6, r0, Attribute whole "checked" ; 25:43
+    2  ConcatStr r4, r5, r6                 ; 25:5
+    3  Escape r7, r1, Attribute whole "disabled" ; 25:64
+    4  ConcatStr r3, r4, r7                 ; 25:5
     5  LoadConst r8, ">"
     6  ConcatStr r2, r3, r8
     7  Return r2
 
 fn index.badge (src/index.sk8) params=1 captures=0 frame=6
     ; r0=name
-    0  LoadConst r3, "<span class=\"badge\">" ; 32:42
-    1  Escape r4, r0, Text                  ; 32:68
-    2  ConcatStr r2, r3, r4                 ; 32:42
+    0  LoadConst r3, "<span class=\"badge\">" ; 30:42
+    1  Escape r4, r0, Text                  ; 30:68
+    2  ConcatStr r2, r3, r4                 ; 30:42
     3  LoadConst r5, "</span>"
     4  ConcatStr r1, r2, r5
     5  Return r1
 
 fn index.list (src/index.sk8) params=1 captures=0 frame=11
     ; r0=names
-    0  LoadConst r3, "<ul>"                 ; 36:12
-    1  Move r7, r0                          ; 36:22
-    2  MakeClosure r9, index.list#1         ; 36:32
+    0  LoadConst r3, "<ul>"                 ; 33:5
+    1  Move r7, r0                          ; 33:15
+    2  MakeClosure r9, index.list#1         ; 33:25
     3  Move r8, r9
-    4  Call r7, @skate.array.$Item[].map    ; 36:22
+    4  Call r7, @skate.array.$Item[].map    ; 33:15
     5  Move r5, r7
     6  LoadConst r6, ""
     7  CallNative r5, native template_join, 2
     8  Move r4, r5
-    9  ConcatStr r2, r3, r4                 ; 36:12
+    9  ConcatStr r2, r3, r4                 ; 33:5
    10  LoadConst r10, "</ul>"
    11  ConcatStr r1, r2, r10
    12  Return r1
 
 fn index.page (src/index.sk8) params=0 captures=0 frame=1
-    0  TemplateNew r0                       ; 40:45
+    0  TemplateNew r0                       ; 37:45
     1  TemplateText r0, "<main>"
     2  TemplateSlot r0, "body", Text
     3  TemplateText r0, "</main>"
@@ -83,43 +83,43 @@ fn index.page (src/index.sk8) params=0 captures=0 frame=1
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=21
     ; r0=values
-    0  LoadConst r9, "\"Grace\""            ; 52:26
-    1  Call r9, index.attribute             ; 52:16
+    0  LoadConst r9, "\"Grace\""            ; 49:26
+    1  Call r9, index.attribute             ; 49:16
     2  Move r2, r9
-    3  LoadConst r10, "javascript:alert(1)" ; 54:22
-    4  Call r10, index.blocked              ; 54:14
+    3  LoadConst r10, "javascript:alert(1)" ; 51:22
+    4  Call r10, index.blocked              ; 51:14
     5  Move r3, r10
-    6  LoadBool r11, true                   ; 55:18
-    7  LoadBool r12, false                  ; 55:24
-    8  Call r11, index.flags                ; 55:12
+    6  LoadBool r11, true                   ; 52:18
+    7  LoadBool r12, false                  ; 52:24
+    8  Call r11, index.flags                ; 52:12
     9  Move r4, r11
-   10  LoadConst r14, "Ada & <Lovelace>"    ; 56:17
-   11  MakeArray r13, r14, 1                ; 56:16
-   12  Call r13, index.list                 ; 56:11
+   10  LoadConst r14, "Ada & <Lovelace>"    ; 53:17
+   11  MakeArray r13, r14, 1                ; 53:16
+   12  Call r13, index.list                 ; 53:11
    13  Move r5, r13
-   14  LoadConst r15, "<p>hi</p>"           ; 57:35
-   15  MakeRecord r0, { body: Html }, r15   ; 57:27
-   16  Call r17, index.page                 ; 57:15
+   14  LoadConst r15, "<p>hi</p>"           ; 54:35
+   15  MakeRecord r0, { body: Html }, r15   ; 54:27
+   16  Call r17, index.page                 ; 54:15
    17  Move r16, r17
-   18  GetField r18, r0, .body, #0          ; 57:27
+   18  GetField r18, r0, .body, #0          ; 54:27
    19  TemplateFillMarkup r16, "body", r18
    20  TemplateFinish r6, r16
-   21  LoadConst r19, "Ada & <Lovelace>"    ; 51:16
-   22  Call r19, index.text                 ; 51:11
+   21  LoadConst r19, "Ada & <Lovelace>"    ; 48:16
+   22  Call r19, index.text                 ; 48:11
    23  Move r7, r19
-   24  LoadConst r20, "a b&c"               ; 53:14
-   25  Call r20, index.url                  ; 53:10
+   24  LoadConst r20, "a b&c"               ; 50:14
+   25  Call r20, index.url                  ; 50:10
    26  Move r8, r20
-   27  MakeRecord r1, { attribute: Html, blocked: Html, flags: Html, list: Html, rendered: Html, text: Html, url: Html }, r2 ; 50:7
+   27  MakeRecord r1, { attribute: Html, blocked: Html, flags: Html, list: Html, rendered: Html, text: Html, url: Html }, r2 ; 47:7
    28  Return r1
 
 fn index.list#1 (src/index.sk8) params=1 captures=0 frame=7
     ; r0=name
-    0  LoadConst r3, "<li>"                 ; 36:42
-    1  Move r5, r0                          ; 36:58
-    2  Call r5, index.badge                 ; 36:52
+    0  LoadConst r3, "<li>"                 ; 33:35
+    1  Move r5, r0                          ; 33:51
+    2  Call r5, index.badge                 ; 33:45
     3  Move r4, r5
-    4  ConcatStr r2, r3, r4                 ; 36:42
+    4  ConcatStr r2, r3, r4                 ; 33:35
     5  LoadConst r6, "</li>"
     6  ConcatStr r1, r2, r6
     7  Return r1

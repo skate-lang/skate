@@ -41,17 +41,14 @@ constant branches = (name: string | null): string => {
 };
 
 // A ternary's branches; `Admin | Guest` without `Admin` is `Guest`.
-constant ternary = (
-    person: Admin | Guest,
-): string => (person is Admin) ? `admin {person.level}` : `guest {person.visits}`;
+constant ternary = (person: Admin | Guest): string =>
+    (person is Admin) ? `admin {person.level}` : `guest {person.visits}`;
 
 // The right of `&&` runs when the left passed, and the right of `||`
 // when it failed. The witness for `&&` compares with the length, which
 // `count` can't be `null` for.
-constant andThen = (
-    name: string | null,
-    count: integer | null,
-): boolean => name != null && count != null && count > name.length;
+constant andThen = (name: string | null, count: integer | null): boolean =>
+    name != null && count != null && count > name.length;
 constant orElse = (name: string | null): boolean => name == null || name.length == 0;
 
 // An unnamed arm narrows the subject, and `else` has what the arms
@@ -101,9 +98,8 @@ constant chain = (x: Admin | Guest | null): string => {
 };
 
 // `(test) == false` is the test failing.
-constant negated = (
-    failed: Error,
-): integer => ((failed is HttpError) == false) ? 500 : failed.status();
+constant negated = (failed: Error): integer =>
+    ((failed is HttpError) == false) ? 500 : failed.status();
 
 // A `while` body runs while its condition holds.
 constant countdown = (start: integer | null): integer => {

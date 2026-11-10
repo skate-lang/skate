@@ -12,12 +12,8 @@ export constant @toString = (self: Money): string => `Money({self.cents})`;
 
 // Numbers show exactly: a `decimal` keeps its places, a `float` shows
 // its shortest exact form, and a `boolean` shows as `true` or `false`.
-constant numbers = (
-    count: integer,
-    price: decimal,
-    ratio: float,
-    ready: boolean,
-): string => `{count} {price} {ratio} {ready}`;
+constant numbers = (count: integer, price: decimal, ratio: float, ready: boolean): string =>
+    `{count} {price} {ratio} {ready}`;
 
 // `null` shows as nothing at all.
 constant nothing = (missing: string | null): string => `before{missing}|after`;
@@ -32,10 +28,8 @@ constant combined = (first: string, second: string): string => `{first} and ` + 
 // An array isn't shown in a hole, so the items are turned into text and
 // joined. `join` belongs to `string[]`, so items that aren't text go
 // through a hole of their own first -- which is what E0600 suggests.
-constant joined = (
-    counts: integer[],
-    prices: Money[],
-): string => `{counts.map((item) => `{item}`).join(', ')} {prices.map((item) => `{item}`).join('/')}`;
+constant joined = (counts: integer[], prices: Money[]): string =>
+    `{counts.map((item) => `{item}`).join(', ')} {prices.map((item) => `{item}`).join('/')}`;
 
 // A finished template of another language shows as its own text: a page
 // as its markup, a query as the SQL it will run. It is shown as it

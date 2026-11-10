@@ -114,3 +114,32 @@ fn rewrites() {
         "constant q = sql`SELECT {id}`;\n"
     );
 }
+
+/// A lambda whose expression body doesn't fit breaks after `=>` before
+/// it splits a parameter list that would fit on the line: two lines, not
+/// four. Each case beside it is a nearest wrong answer: a parameter list
+/// too long for one line still splits, and a body that opens its own
+/// block (`match`, a template over several lines) stays on the `=>` line.
+#[test]
+fn an_expression_body_breaks_after_the_arrow_first() {
+    let short_parameters = "export constant main = (request: Request, response: Response): Response => respond({ db: guestbook, log }, request, response);\n";
+    assert_eq!(
+        fmt(short_parameters),
+        "export constant main = (request: Request, response: Response): Response =>\n    respond({ db: guestbook, log }, request, response);\n"
+    );
+    let fits = "constant short = (a: integer): integer => a + 1;\n";
+    assert_eq!(fmt(fits), fits);
+    let long_parameters = "constant long = (firstParameter: integer, secondParameter: integer, thirdParameter: integer): integer => firstParameter + secondParameter;\n";
+    assert_eq!(
+        fmt(long_parameters),
+        "constant long = (\n    firstParameter: integer,\n    secondParameter: integer,\n    thirdParameter: integer,\n): integer => firstParameter + secondParameter;\n"
+    );
+    let block = "constant label = (payment: Card | Cash, extra: string, more: string): string => match (payment) {\n    Card => 'c',\n    else => 'x',\n};\n";
+    assert_eq!(fmt(block), block);
+    let object = "export constant main = (): {\n    integers: string,\n    floats: string,\n    decimals: string,\n    quotients: string,\n    widths: string,\n} => ({\n    integers: integers(17, 5),\n    floats: floats(7.5, 2.0),\n    decimals: decimals(10.50, 0.25),\n    quotients: quotients(10.00, 4, 2.00, 3),\n    widths: widths(24, 8),\n});\n";
+    assert_eq!(fmt(object), object);
+    let native = "export constant slice = (\n    self: $Item[],\n    start: integer,\n    end: integer = self.length,\n): $Item[] => native;\n";
+    assert_eq!(fmt(native), native);
+    let template = "constant page = (title: string, heading: string, more: string): Html => html`\n    <h1>{title}</h1>\n`;\n";
+    assert_eq!(fmt(template), template);
+}

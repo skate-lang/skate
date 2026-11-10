@@ -10,25 +10,19 @@ type Money = { cents: integer };
 constant arithmetic = (money: Money): string => `{2 + 3 * 4}/{(2 + 3) * 4}/{-money.cents}`;
 
 // `&&` binds tighter than `||`, so this is `a || (b && c)`.
-constant logic = (
-    a: boolean,
-    b: boolean,
-    c: boolean,
-): string => `{a || b && c}/{(a || b) && c}/{a == false || c}`;
+constant logic = (a: boolean, b: boolean, c: boolean): string =>
+    `{a || b && c}/{(a || b) && c}/{a == false || c}`;
 
 // `??` is right-associative and chainable: the first value that isn't
 // `null` wins.
-constant chained = (
-    first: string | null,
-    second: string | null,
-): string => first ?? second ?? 'none';
+constant chained = (first: string | null, second: string | null): string =>
+    first ?? second ?? 'none';
 
 // `??` can't be mixed with a comparison without parentheses, because
 // either reading would surprise someone: `(x ?? 0) > 5` says which is
 // meant.
-constant parenthesised = (
-    count: integer | null,
-): string => `{(count ?? 0) > 5}/{(count ?? 0) > 5 && count == null}`;
+constant parenthesised = (count: integer | null): string =>
+    `{(count ?? 0) > 5}/{(count ?? 0) > 5 && count == null}`;
 
 // The ternary's condition is in parentheses, and ternaries don't nest.
 constant ternary = (count: integer): string => (count > 0) ? 'some' : 'none';

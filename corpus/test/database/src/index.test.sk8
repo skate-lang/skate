@@ -31,15 +31,17 @@ constant said = (
         string,
         ConfigurationError | ConnectError | QueryError | RowCountError | DecodeError,
     >,
-): string => result.catch((error) => ok(
-    match (error) {
-        e: ConfigurationError => e.message(),
-        e: ConnectError => e.message(),
-        e: QueryError => e.message(),
-        e: RowCountError => e.message(),
-        e: DecodeError => e.message(),
-    },
-));
+): string =>
+    result.catch((error) =>
+        ok(
+            match (error) {
+                e: ConfigurationError => e.message(),
+                e: ConnectError => e.message(),
+                e: QueryError => e.message(),
+                e: RowCountError => e.message(),
+                e: DecodeError => e.message(),
+            },
+        ));
 
 // A raw insert, as another writer would make it: the text goes into
 // the SQL as a bound value, and the constraint judges it.
@@ -415,9 +417,8 @@ describe('reading instants', () => {
             'words',
             'impossible',
         ];
-        constant refused = names.map((
-            name,
-        ) => `{said(readAt(db, name)).startsWith('`at` should be `Timestamp`')}`);
+        constant refused = names.map((name) =>
+            `{said(readAt(db, name)).startsWith('`at` should be `Timestamp`')}`);
         assertEqual(refused.join(' '), names.map((name) => 'true').join(' '));
     });
 });

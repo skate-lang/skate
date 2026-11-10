@@ -11,10 +11,8 @@ type Money = { cents: integer };
 // values are, whether or not they are exported.
 constant @add = (left: Money, right: Money): Money => Money({ cents: left.cents + right.cents });
 
-constant @subtract = (
-    left: Money,
-    right: Money,
-): Money => Money({ cents: left.cents - right.cents });
+constant @subtract = (left: Money, right: Money): Money =>
+    Money({ cents: left.cents - right.cents });
 
 // The two operands needn't have the same type, and `2 * a` finds the
 // same hook as `a * 2`.
@@ -35,10 +33,8 @@ constant @compare = (left: Money, right: Money): Ordering => left.cents.compare(
 // `shelf.lookup(i)` is precise.
 type Shelf = { books: string[] };
 
-constant @get = (
-    self: Shelf,
-    index: integer,
-): Result<string, IndexOutOfRange> => self.books.lookup(index);
+constant @get = (self: Shelf, index: integer): Result<string, IndexOutOfRange> =>
+    self.books.lookup(index);
 
 constant @set = (self: mutable Shelf, index: integer, book: string): void => {
     self.books[index] = book;

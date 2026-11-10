@@ -7,10 +7,8 @@
 //
 // `7 / 2` is `3.5`: dividing whole numbers gives a `decimal`, so
 // `17 / 5` is exactly `3.4` and never a truncated `3`.
-constant integers = (
-    a: integer,
-    b: integer,
-): string => `{a + b}/{a - b}/{a * b}/{a / b}/{a % b}/{-a}`;
+constant integers = (a: integer, b: integer): string =>
+    `{a + b}/{a - b}/{a * b}/{a / b}/{a % b}/{-a}`;
 
 // A literal takes the type the context expects, so `7.5` here is a
 // `float` rather than the `decimal` a fractional literal defaults to.
@@ -18,22 +16,16 @@ constant floats = (a: float, b: float): string => `{a + b}/{a - b}/{a * b}/{a / 
 
 // A `decimal` keeps its places: two places times two places is four,
 // and a remainder keeps the places of the value it came from.
-constant decimals = (
-    a: decimal,
-    b: decimal,
-): string => `{a + b}/{a - b}/{a * b}/{a / b}/{a % b}/{-a}`;
+constant decimals = (a: decimal, b: decimal): string =>
+    `{a + b}/{a - b}/{a * b}/{a / b}/{a % b}/{-a}`;
 
 // A quotient keeps as few places as show it exactly, and no fewer than
 // the dividend's places less the divisor's: a two-place amount divided
 // by a whole number keeps its two places, the same amount divided by a
 // two-place number doesn't need them, and a quotient that doesn't come
 // out exact fills every place a `decimal` holds.
-constant quotients = (
-    amount: decimal,
-    whole: decimal,
-    places: decimal,
-    third: decimal,
-): string => `{amount / whole}/{amount / places}/{amount / third}`;
+constant quotients = (amount: decimal, whole: decimal, places: decimal, third: decimal): string =>
+    `{amount / whole}/{amount / places}/{amount / third}`;
 
 // The same operators at a declared width, which the compiler emits as
 // its own set of instructions. The width is signed so that negation has

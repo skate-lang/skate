@@ -10,10 +10,8 @@ constant applyTwice = (value: integer, step: (x: integer) => integer): integer =
 // find, so it calls the field.
 type Handler = { label: string, run: (input: string) => string };
 
-constant runAll = (
-    handlers: Handler[],
-    input: string,
-): string => handlers.map((handler) => `{handler.run(input)}`).join('/');
+constant runAll = (handlers: Handler[], input: string): string =>
+    handlers.map((handler) => `{handler.run(input)}`).join('/');
 
 // A lambda passed as an argument may write its result's type. One that
 // ends in `[]` or holds a `|` was read as a type argument, as

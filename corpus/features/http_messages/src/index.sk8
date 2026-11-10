@@ -11,15 +11,16 @@ constant headers = (): Headers => Headers({ 'Content-Type': 'application/json', 
 
 // A `Url` is an ordinary record, so a test or a client can write one.
 // `path` is decoded and `rawPath` is as it arrived.
-constant address = (): Url => Url({
-    scheme: 'http',
-    host: 'example.test',
-    port: 80,
-    path: '/café',
-    rawPath: '/caf%C3%A9',
-    query: Query({ tag: 'a' }),
-    rawQuery: 'tag=a',
-});
+constant address = (): Url =>
+    Url({
+        scheme: 'http',
+        host: 'example.test',
+        port: 80,
+        path: '/café',
+        rawPath: '/caf%C3%A9',
+        query: Query({ tag: 'a' }),
+        rawQuery: 'tag=a',
+    });
 
 // `Request` and `Response` share a `Message` parent holding the headers
 // and the body, so a function that needs no more than those two takes a
@@ -27,9 +28,8 @@ constant address = (): Url => Url({
 // A body is bytes, so reading it as text can fail. The language's own
 // conversion does it -- there is no member for what `string(…)` already
 // says -- and `.catch` turns the failure into what it says instead.
-constant described = (
-    message: Message,
-): string => string(message.body).catch((error) => ok(error.message()));
+constant described = (message: Message): string =>
+    string(message.body).catch((error) => ok(error.message()));
 
 export constant main = (): {
     added: string,

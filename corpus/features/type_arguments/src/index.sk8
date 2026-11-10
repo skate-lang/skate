@@ -25,9 +25,8 @@ constant listOf = ($Item: type extends Data, count: integer): $Item[] => [];
 
 // The standard library's own use of the same rule: the type says what
 // the text should decode to.
-constant decode = (
-    text: string,
-): Result<User[], DecodeError | InvalidJson> => ok(try Json.decode(User[], text));
+constant decode = (text: string): Result<User[], DecodeError | InvalidJson> =>
+    ok(try Json.decode(User[], text));
 
 export constant main = (): {
     pushed: integer,
@@ -43,10 +42,8 @@ export constant main = (): {
     names.push('a');
     constant rows = emptyList(User[]);
     constant users = decode('[{"name":"Ada","id":1}]').catch((error) => ok([]));
-    constant page = Json.decode(
-        IntegerPage,
-        '{"items":[4,5,6],"total":9}',
-    ).catch((error) => ok(Page({ items: [0], total: 0 })));
+    constant page = Json.decode(IntegerPage, '{"items":[4,5,6],"total":9}').catch((error) =>
+        ok(Page({ items: [0], total: 0 })));
     return {
         pushed: names.length,
         rows: rows.length,
