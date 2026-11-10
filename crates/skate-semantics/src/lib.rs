@@ -25,6 +25,7 @@ mod hooks;
 pub mod ir;
 pub mod parameters;
 mod program;
+pub mod reach;
 mod resolve;
 mod returns;
 mod signatures;

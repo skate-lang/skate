@@ -9,6 +9,7 @@
 //! sideways between bytecode's two forms (a `.sk8r` to its listing),
 //! never back: what a later stage drops can't be recovered from it.
 
+use std::collections::HashSet;
 use std::io::{IsTerminal, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -194,8 +195,16 @@ fn from_source(
                     .map(|i| module.symbol(skate_semantics::ir::FunctionId(i)));
                 found(name, symbols)?;
             }
-            skate_semantics::ir::pretty_where(module, &analysis.types, &|_, symbol| {
-                only.is_none_or(|name| is_named(symbol, name))
+            let reached = skate_semantics::reach::reachable(module);
+            let reached: HashSet<&str> = module
+                .symbols
+                .iter()
+                .zip(reached)
+                .filter_map(|(symbol, reached)| reached.then_some(symbol.as_str()))
+                .collect();
+            skate_semantics::ir::pretty_where(module, &analysis.types, &|_, symbol| match only {
+                Some(name) => is_named(symbol, name),
+                None => reached.contains(symbol),
             })
             .into_bytes()
         }
@@ -235,16 +244,31 @@ fn from_bytecode(input: &Path, emit: Emit, only: Option<&str>) -> Result<(Vec<u8
     Ok((text.into_bytes(), input.with_extension(emit.extension())))
 }
 
-/// The bytecode as text, headed by what the program is.
+/// The bytecode as text, headed by what the program is: the functions it
+/// can reach, or the one `--only` names, which may be any.
 fn listing(compiled: &Compiled, only: Option<&str>) -> Result<String, Stop> {
     let code = &compiled.code;
     if let Some(name) = only {
         found(name, code.functions.iter().map(|f| f.symbol.as_str()))?;
+        let body =
+            skate_bytecode::disassemble_where(code, &|function| is_named(&function.symbol, name));
+        return Ok(format!("; {}\n\n{body}", compiled.describe()));
     }
+    let reached: HashSet<&str> = code
+        .functions
+        .iter()
+        .zip(skate_bytecode::reachable(code))
+        .filter_map(|(function, reached)| reached.then_some(function.symbol.as_str()))
+        .collect();
     let body = skate_bytecode::disassemble_where(code, &|function| {
-        only.is_none_or(|name| is_named(&function.symbol, name))
+        reached.contains(function.symbol.as_str())
     });
-    Ok(format!("; {}\n\n{body}", compiled.describe()))
+    Ok(format!(
+        "; {}\n; the {} functions it can reach, of {}; `--only <name>` shows any one\n\n{body}",
+        compiled.describe(),
+        reached.len(),
+        code.functions.len()
+    ))
 }
 
 /// Whether a function is the one `--only` names or written inside it: a

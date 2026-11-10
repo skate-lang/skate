@@ -240,3 +240,40 @@ fn a_program_calling_a_missing_native_is_refused() {
         "{shown}"
     );
 }
+
+/// The two reachability walks, over the intermediate form and over the
+/// bytecode, keep the same functions for every program: a `.sk8r`'s
+/// listing shows what the source's intermediate form shows.
+#[test]
+fn both_forms_reach_the_same_functions() {
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../corpus/vm/ok");
+    let mut count = 0;
+    for entry in std::fs::read_dir(dir).unwrap() {
+        let config = entry.unwrap().path().join("skate.toml");
+        if !config.is_file() {
+            continue;
+        }
+        let project = Project::from_config(&config).unwrap();
+        let (_, analysis) = skate_program::analyze(&project).unwrap();
+        let module = &analysis.module;
+        let mut from_intermediate: Vec<&str> = module
+            .symbols
+            .iter()
+            .zip(skate_semantics::reach::reachable(module))
+            .filter_map(|(symbol, reached)| reached.then_some(symbol.as_str()))
+            .collect();
+        let compiled = skate_program::compile(&project).unwrap();
+        let mut from_bytecode: Vec<&str> = compiled
+            .code
+            .functions
+            .iter()
+            .zip(skate_bytecode::reachable(&compiled.code))
+            .filter_map(|(function, reached)| reached.then_some(function.symbol.as_str()))
+            .collect();
+        from_intermediate.sort_unstable();
+        from_bytecode.sort_unstable();
+        assert_eq!(from_bytecode, from_intermediate, "{}", config.display());
+        count += 1;
+    }
+    assert!(count > 10, "only {count} programs were tried");
+}

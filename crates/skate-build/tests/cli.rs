@@ -244,3 +244,66 @@ fn a_project_with_errors_is_not_built() {
     );
     assert!(!app.join("app.sk8r").exists());
 }
+
+/// The text forms show what the program can reach: its own functions,
+/// even one nothing calls yet, and the standard library's that they
+/// call, through a lambda too, but not their neighbours in the same
+/// standard-library file. `--only` shows any function, reached or not.
+#[test]
+fn text_forms_show_what_the_program_can_reach() {
+    let dir = tempfile::tempdir().unwrap();
+    let app = dir.path().join("app");
+    std::fs::create_dir_all(app.join("src")).unwrap();
+    std::fs::write(app.join("skate.toml"), "").unwrap();
+    std::fs::write(
+        app.join("src/index.sk8"),
+        "import @skate.http [Request, Response];
+
+constant unused = (text: string): string => text.trim();
+
+export constant main = (request: Request, response: Response): Response => {
+    constant starts = (text: string): boolean => text.startsWith('/');
+    return response.text((starts(request.url.path)) ? 'yes' : 'no');
+};
+",
+    )
+    .unwrap();
+    for (emit, function) in [("listing", "fn {} ("), ("intermediate", "fn {}(")] {
+        let output = build(&app, &["--emit", emit, "-o", "-"]);
+        assert!(output.status.success(), "{}", stderr(&output));
+        let text = stdout(&output);
+        let has = |name: &str| text.contains(&function.replace("{}", name));
+        for reached in [
+            "index.unused",
+            "index.main",
+            "@skate.string.string.trim",
+            "@skate.string.string.startsWith",
+            "@skate.http.Response.text",
+        ] {
+            assert!(has(reached), "{emit} lacks {reached}:\n{text}");
+        }
+        for unreached in [
+            "@skate.string.string.toUpperCase",
+            "@skate.string.string.contains",
+            "@skate.sql.Database.configure",
+        ] {
+            assert!(!has(unreached), "{emit} has {unreached}:\n{text}");
+        }
+    }
+    let output = build(
+        &app,
+        &[
+            "--emit",
+            "listing",
+            "--only",
+            "@skate.string.string.toUpperCase",
+            "-o",
+            "-",
+        ],
+    );
+    assert!(
+        stdout(&output).contains("fn @skate.string.string.toUpperCase ("),
+        "{}",
+        stderr(&output)
+    );
+}

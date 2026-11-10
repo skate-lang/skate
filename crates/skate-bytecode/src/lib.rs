@@ -5,6 +5,7 @@
 mod code;
 mod disasm;
 mod op;
+mod reach;
 mod verify;
 
 pub use code::{
@@ -16,6 +17,7 @@ pub use op::{
     Capture, CmpOp, Count, FieldId, FunctionId, GlobalId, Hint, HookId, Kind, Konst, NativeId, Off,
     Op, Operand, Reg, RequirementId, Site, SlotId, Tag, Width,
 };
+pub use reach::reachable;
 pub use verify::{VerifyError, verify};
 
 include!(concat!(env!("OUT_DIR"), "/format.rs"));
