@@ -143,3 +143,34 @@ fn an_expression_body_breaks_after_the_arrow_first() {
     let template = "constant page = (title: string, heading: string, more: string): Html => html`\n    <h1>{title}</h1>\n`;\n";
     assert_eq!(fmt(template), template);
 }
+
+/// A call that hugs its last argument, too long for the next line, breaks
+/// inside that argument and stays on the `=>` line with the parameters
+/// together: `=> Request({`. Its nearest wrong answers: one that fits on
+/// the next line goes there whole; a lambda argument printed as an
+/// expression doesn't hug; a block lambda does.
+#[test]
+fn a_call_that_hugs_its_argument_stays_on_the_arrow_line() {
+    assert_eq!(
+        fmt(
+            "constant sent = (headers: Headers): Request => Request({ method: 'POST', url: Url({ scheme: 'http', host: 'example.test', port: 80 }), headers: headers });\n"
+        ),
+        "constant sent = (headers: Headers): Request => Request({\n    method: 'POST',\n    url: Url({ scheme: 'http', host: 'example.test', port: 80 }),\n    headers: headers,\n});\n"
+    );
+    // A call that fits on the next line goes there whole, rather than
+    // breaking its object over three lines.
+    let fits_next = "export constant Circle.fromDiameter = (diameter: decimal): Circle =>\n    Circle({ radius: diameter / 2.0 });\n";
+    assert_eq!(fmt(fits_next), fits_next);
+    assert_eq!(
+        fmt(
+            "constant mapped = (items: integer[]): string[] => items.map((item) => { return `{item} and some more text to make it long enough`; });\n"
+        ),
+        "constant mapped = (items: integer[]): string[] =>\n    items.map((item) => `{item} and some more text to make it long enough`);\n"
+    );
+    assert_eq!(
+        fmt(
+            "constant looped = (items: integer[]): integer => items.reduce(0, (total, item) => { constant next = total + item; return next; });\n"
+        ),
+        "constant looped = (items: integer[]): integer => items.reduce(0, (total, item) => {\n    constant next = total + item;\n    return next;\n});\n"
+    );
+}

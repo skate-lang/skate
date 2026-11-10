@@ -11,7 +11,7 @@ use std::collections::HashMap;
 use skate_syntax::SyntaxKind::{self, *};
 use skate_syntax::{SyntaxNode, SyntaxToken};
 
-use crate::doc::{Doc, break_first, concat, group, indent, text};
+use crate::doc::{Doc, arrow_body as arrow_body_doc, concat, group, indent, text};
 
 /// A comment and what's around it in the source.
 #[derive(Debug, Clone)]
@@ -634,18 +634,7 @@ impl Formatter {
     /// lambda last after simple arguments, hugs the parentheses:
     /// `items.map((item) => { … })`, `describe('x', () => { … })`.
     fn arg_list(&mut self, node: &SyntaxNode) -> Doc {
-        let args = child_nodes(node);
-        let huggable =
-            |arg: &SyntaxNode| matches!(arg.kind(), LAMBDA_EXPR | OBJECT_EXPR | ARRAY_EXPR);
-        let block_lambda = |arg: &SyntaxNode| {
-            arg.kind() == LAMBDA_EXPR && arg.children().any(|child| child.kind() == BLOCK_EXPR)
-        };
-        let hug = match args.as_slice() {
-            [only] => huggable(only),
-            [before @ .., last] => block_lambda(last) && !before.iter().any(huggable),
-            [] => false,
-        };
-        if !hug {
+        if !hugs_arguments(node) {
             return self.list(node, L_PAREN, R_PAREN, false);
         }
         let mut docs = Vec::new();
@@ -829,7 +818,44 @@ fn arrow_body(value: &SyntaxNode, body: Doc) -> Doc {
     if opens_block {
         return concat(vec![text(" "), body]);
     }
-    break_first(vec![indent(vec![Doc::Line, body])])
+    // `=> Request({`: a call that hugs its last argument can break inside
+    // it, so when it doesn't fit on the next line either it stays on the
+    // `=>` line like a block.
+    // Only an argument that is printed as a block: a lambda whose block
+    // is a lone `return` is printed as an expression, and an expression
+    // lambda moves to the next line with its call, as any body does.
+    let breaks_inside = |arg: &SyntaxNode| match arg.kind() {
+        OBJECT_EXPR | ARRAY_EXPR => true,
+        LAMBDA_EXPR => arg
+            .children()
+            .find(|child| child.kind() == BLOCK_EXPR)
+            .is_some_and(|block| lone_return_value(&block).is_none()),
+        _ => false,
+    };
+    let hugging_call = value.kind() == CALL_EXPR
+        && value
+            .children()
+            .find(|child| child.kind() == ARG_LIST)
+            .is_some_and(|list| {
+                hugs_arguments(&list) && child_nodes(&list).last().is_some_and(breaks_inside)
+            });
+    arrow_body_doc(body, hugging_call)
+}
+
+/// Whether an argument list hugs its last argument: one object, array or
+/// lambda alone, or a block lambda after plain arguments. The call's line
+/// then ends inside that argument, `f({` or `f(a, (x) => {`.
+fn hugs_arguments(list: &SyntaxNode) -> bool {
+    let args = child_nodes(list);
+    let huggable = |arg: &SyntaxNode| matches!(arg.kind(), LAMBDA_EXPR | OBJECT_EXPR | ARRAY_EXPR);
+    let block_lambda = |arg: &SyntaxNode| {
+        arg.kind() == LAMBDA_EXPR && arg.children().any(|child| child.kind() == BLOCK_EXPR)
+    };
+    match args.as_slice() {
+        [only] => huggable(only),
+        [before @ .., last] => block_lambda(last) && !before.iter().any(huggable),
+        [] => false,
+    }
 }
 
 fn first_token(element: &skate_syntax::SyntaxElement) -> Option<SyntaxToken> {
