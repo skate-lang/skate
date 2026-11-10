@@ -35,7 +35,8 @@ static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
     disable_help_flag = true
 )]
 struct Args {
-    /// The project's `skate.toml` (or its directory)
+    /// The project's `skate.toml` (or its directory), or a `.sk8r` that
+    /// `skate build` wrote beside it, to run without the source
     #[arg(default_value = "skate.toml")]
     project: PathBuf,
 
@@ -50,6 +51,26 @@ struct Args {
 
     #[command(flatten)]
     common: CommonArgs,
+}
+
+/// Loads a `.sk8r`: no source, so no checking, only verifying.
+fn load_file(
+    file: &std::path::Path,
+    project: &Project,
+    parameters: &skate_config::Parameters,
+) -> Result<Loaded, LoadError> {
+    let bytes = std::fs::read(file)
+        .map_err(|error| LoadError::Io(format!("couldn't read {}: {error}", file.display())))?;
+    let compiled = skate_program::Compiled::from_bytes(&bytes)
+        .map_err(|error| LoadError::Io(format!("{}: {error}", file.display())))?;
+    skate_program::load_compiled(
+        compiled,
+        None,
+        skate_std::natives(),
+        LOADING,
+        parameters,
+        project.root.clone(),
+    )
 }
 
 /// What computing the top-level values may take, once at startup.
@@ -73,11 +94,30 @@ fn main() -> ExitCode {
         );
         return ExitCode::from(exit::FAILURE);
     }
+    // A `.sk8r` runs under the profiles of the `skate.toml` beside it,
+    // where `skate build` writes it, and resolves paths from there.
+    let compiled = args.project.extension().is_some_and(|e| e == "sk8r");
     let path = if args.project.is_dir() {
         args.project.join(skate_config::FILE_NAME)
+    } else if compiled {
+        args.project
+            .parent()
+            .unwrap_or(std::path::Path::new(""))
+            .join(skate_config::FILE_NAME)
     } else {
         args.project.clone()
     };
+    if compiled && !path.is_file() {
+        log.line(
+            Level::Error,
+            &format!(
+                "not starting: a `.sk8r` runs with the `skate.toml` beside it, for its profiles, and there's none at {}: put {} in the project's directory, where `skate build` writes it",
+                path.display(),
+                args.project.display()
+            ),
+        );
+        return ExitCode::from(exit::FAILURE);
+    }
     let read = match skate_config::read(&path) {
         Ok(read) => read,
         Err(message) => {
@@ -120,12 +160,12 @@ fn main() -> ExitCode {
             return ExitCode::from(exit::FAILURE);
         }
     };
-    let loaded = match skate_program::load_with(
-        &project,
-        skate_std::natives(),
-        LOADING,
-        &profile.parameters,
-    ) {
+    let loaded = if compiled {
+        load_file(&args.project, &project, &profile.parameters)
+    } else {
+        skate_program::load_with(&project, skate_std::natives(), LOADING, &profile.parameters)
+    };
+    let loaded = match loaded {
         Ok(loaded) => loaded,
         Err(LoadError::Diagnostics { diagnostics, files }) => {
             skate_cli::report(&diagnostics, &files, &output);

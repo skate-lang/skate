@@ -976,3 +976,39 @@ fn a_connection_whose_headers_never_arrive_is_logged() {
     );
     assert_eq!(line.level, "warning");
 }
+
+/// A `.sk8r` serves under the profiles of the `skate.toml` beside it,
+/// with the source gone: everything a request needs is in the file.
+#[test]
+fn serves_a_compiled_file_without_the_source() {
+    let dir = tempfile::tempdir().unwrap();
+    project(
+        dir.path(),
+        "[profiles.production.server]\naddress = '127.0.0.1:0'\n",
+        INDEX,
+    );
+    let config = dir.path().join("skate.toml");
+    let built = skate_semantics::Project::from_config(&config).unwrap();
+    let file = dir.path().join("app.sk8r");
+    std::fs::write(&file, skate_program::compile(&built).unwrap().to_bytes()).unwrap();
+    std::fs::remove_dir_all(dir.path().join("src")).unwrap();
+    let server = start(&file);
+    assert_eq!(
+        server.get("/from/file"),
+        (200, "\"/from/file\"".to_string())
+    );
+    server.stop();
+
+    // Without a `skate.toml` beside it there are no profiles to run under.
+    std::fs::remove_file(&config).unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_skate-serve"))
+        .arg(&file)
+        .output()
+        .unwrap();
+    let stderr = String::from_utf8(output.stderr).unwrap();
+    assert_eq!(output.status.code(), Some(1), "{stderr}");
+    assert!(
+        stderr.contains("a `.sk8r` runs with the `skate.toml` beside it"),
+        "{stderr}"
+    );
+}

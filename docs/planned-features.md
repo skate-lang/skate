@@ -100,6 +100,13 @@ language as currently designed; this file lists what comes after it.
 
 ## Possible
 
+- **Building from the intermediate form.** `skate build app.sk8intermediate
+  --emit bytecode`, for experimenting with the compiler and finding
+  obscure bugs by editing what the checker produced. It needs the
+  intermediate text frozen into a format that parses, and a second type
+  check for what's read in, since the compiler trusts the intermediate
+  form only because its own checker made it.
+
 - **Requirement members with their own type variables.** `get: (self:
   Self, $Value: type extends Data, key: string) => $Value | null`, so any
   `Cache` can read any type. Refused for now (E0352); built for the first
