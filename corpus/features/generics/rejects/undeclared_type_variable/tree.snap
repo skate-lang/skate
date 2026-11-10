@@ -1,0 +1,62 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a type variable a type's body uses must be in the list after its name, since a use writes them by position"
+---
+SOURCE_FILE
+  COMMENT "// feature: a type variable a type's body uses must be in the list after its name, since a use writes them by position"
+  WHITESPACE "\n"
+  COMMENT "// describes: \"Generics\""
+  WHITESPACE "\n"
+  COMMENT "// expect: error E0352"
+  WHITESPACE "\n\n"
+  TYPE_DECL
+    TYPE_KW "type"
+    WHITESPACE " "
+    NAME
+      IDENT "Box"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    RECORD_TYPE
+      L_CURLY "{"
+      WHITESPACE " "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "item"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          TYPE_VAR_TYPE
+            TYPE_VAR "$Item"
+      WHITESPACE " "
+      R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "main"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "integer"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      LITERAL
+        INT_NUMBER "1"
+    SEMICOLON ";"
+  WHITESPACE "\n"

@@ -1,0 +1,15 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a requirement member can't have a type variable of its own yet"
+---
+error[E0352]: `$Value` isn't declared by `Cache`
+  ╭▸ src/index.sk8:5:50
+  │
+5 │ type Cache = { get: (self: Self, key: string) => $Value | null };
+  │                                                  ━━━━━━ not in `Cache`'s list of type variables
+  │
+  ╰ note: A requirement can't have a type variable of its own yet, so each `Cache` would have to answer for every `$Value`. A type's variables are listed after its name, and a use says what they are.
+help: declare it on the type: `Cache<$Value>` (`skate check --write` can apply this)
+  ╭╴
+5 │ type Cache<$Value> = { get: (self: Self, key: string) => $Value | null };
+  ╰╴          ++++++++

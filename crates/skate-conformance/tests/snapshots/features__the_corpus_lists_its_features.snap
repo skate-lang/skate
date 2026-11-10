@@ -41,8 +41,12 @@ generic_self/rejects/only_the_bounds_members: a `$E` has what its bound has, and
 generic_self/rejects/provides_a_requirement: a requirement is provided by each subtype, not once by a generic `self` function -> error E0324
 generic_self/rejects/spread_loses_fields: a spread of a `$E` has only the fields `Entity` is sure to have, so it isn't a `$E` -> error E0304
 generic_self/rejects/standard_library_bound: a generic `self` function's bound must be declared in its file, which a standard-library type isn't -> error E0204
-generics: type variables inferred from the arguments, `extends` constraints, and a generic type read and constructed -> { constructed: 'Emma/0/0/-1', either: 2, first: 'a', largest: 9, missing: 'none', named: 'Ada', paged: 'x', picked: 4, third: 3, total: 3 }
+generics: type variables inferred from the arguments, `extends` constraints, and a generic type read and constructed -> { asValues: '<1>,<2>|<3>|<4>|<true>', constructed: 'Emma/0/0/-1', either: 2, first: 'a', largest: 9, missing: 'none', named: 'Ada', paged: 'x', picked: 4, third: 3, total: 3 }
+generics/rejects/generic_value_constraint: a generic function used as a value is checked against its `extends` for the types it's given, as a direct call is -> error E0416
+generics/rejects/generic_value_nothing_fixes: a generic function used as a value where nothing says its types is refused, suggesting where to say them -> error E0432
+generics/rejects/requirement_with_its_own_variable: a requirement member can't have a type variable of its own yet -> error E0352
 generics/rejects/type_argument_unfixed: constructing a generic type whose variable nothing fixes -> error E0350
+generics/rejects/undeclared_type_variable: a type variable a type's body uses must be in the list after its name, since a use writes them by position -> error E0352
 hooks: hooks the language calls for you: the operators, `[ ]` and `for` -> { arithmetic: '250/50/300/75/50/-150', compared: 'true/false/true', indexed: 'a/c/out of range', walked: '3,2,1' }
 html_templates: `html` templates, where a hole is escaped, encoded or dropped according to where it sits -> { attribute: '<p title="&#34;Grace&#34;">ok</p>', blocked: '<a href="about:invalid#blocked">x</a>', flags: '<input type="checkbox" checked>', list: '<ul><li><span class="badge">Ada &amp; &lt;Lovelace&gt;</span></li></ul>', rendered: '<main><p>hi</p></main>', text: '<p>Ada &amp; &lt;Lovelace&gt;</p>', url: '<a href="/search?q=a%20b%26c">find</a>' }
 http_errors: an `HttpError` is an `Error`, so one `match` arm answers any of them with its status and message -> { missing: '404 no entry 7', notJson: '400 invalid JSON at line 1, column 1: expected a value, found the end of the text', other: '500', succeeded: 'found 3' }

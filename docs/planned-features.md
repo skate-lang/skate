@@ -112,6 +112,11 @@ language as currently designed; this file lists what comes after it.
 
 ## Possible
 
+- **Requirement members with their own type variables.** `get: (self:
+  Self, $Value: type extends Data, key: string) => $Value | null`, so any
+  `Cache` can read any type. Refused for now (E0352); built for the first
+  real requirement that needs it, possibly the codec protocols.
+
 - **An official migrations package.** Creating and changing a database's
   schema isn't a language question; an `@skate` package could do it, as
   Laravel, Rails and goose do for their ecosystems.

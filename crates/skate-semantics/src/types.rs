@@ -231,6 +231,8 @@ pub struct Types {
     decls: Vec<TypeDecl>,
     /// Names of type variables, for display.
     param_names: Vec<String>,
+    /// What declares each variable that has an owner: a function or type.
+    param_owners: HashMap<TypeParamId, String>,
     /// Alias names, preferred when displaying a type.
     aliases: HashMap<TypeId, String>,
     /// What each constrained type variable extends: `$N extends { @add }`.
@@ -279,6 +281,7 @@ impl Types {
             ids: HashMap::new(),
             decls: Vec::new(),
             param_names: Vec::new(),
+            param_owners: HashMap::new(),
             aliases: HashMap::new(),
             bounds: HashMap::new(),
             error: TypeId(0),
@@ -394,6 +397,78 @@ impl Types {
         let id = TypeParamId(u32::try_from(self.param_names.len()).expect("few type variables"));
         self.param_names.push(name.to_string());
         id
+    }
+
+    /// Records what declares a type variable (`show`, `Context`), for a
+    /// message where two variables of the same name meet.
+    pub fn set_param_owner(&mut self, id: TypeParamId, owner: &str) {
+        self.param_owners.insert(id, owner.to_string());
+    }
+
+    /// The variables in `ty`, each once, in the order they appear.
+    pub fn params_in(&self, ty: TypeId) -> Vec<TypeParamId> {
+        fn walk(types: &Types, ty: TypeId, out: &mut Vec<TypeParamId>) {
+            match types.kind(ty) {
+                TypeKind::Param(id) | TypeKind::TypeArg(id) => {
+                    if !out.contains(id) {
+                        out.push(*id);
+                    }
+                }
+                TypeKind::Text(inner)
+                | TypeKind::Html(inner)
+                | TypeKind::Sql(inner)
+                | TypeKind::Array(inner)
+                | TypeKind::Set(inner)
+                | TypeKind::Iterator(inner) => walk(types, *inner, out),
+                TypeKind::Map(a, b) | TypeKind::Result(a, b) => {
+                    walk(types, *a, out);
+                    walk(types, *b, out);
+                }
+                TypeKind::Union(items) | TypeKind::Named(_, items) => {
+                    for &item in items {
+                        walk(types, item, out);
+                    }
+                }
+                TypeKind::Record(fields) => {
+                    for field in fields {
+                        walk(types, field.ty, out);
+                    }
+                }
+                TypeKind::Function(function) => {
+                    for param in &function.params {
+                        walk(types, param.ty, out);
+                    }
+                    walk(types, function.ret, out);
+                }
+                _ => {}
+            }
+        }
+        let mut out = Vec::new();
+        walk(self, ty, &mut out);
+        out
+    }
+
+    /// When two different variables in `a` and `b` share a name, a note
+    /// saying whose each is: two types that print the same and differ.
+    pub fn same_named_params(&self, a: TypeId, b: TypeId) -> Option<String> {
+        let (left, right) = (self.params_in(a), self.params_in(b));
+        for &l in &left {
+            for &r in &right {
+                let name = &self.param_names[l.0 as usize];
+                if l != r && name == &self.param_names[r.0 as usize] {
+                    let owner = |id: TypeParamId| match self.param_owners.get(&id) {
+                        Some(owner) => format!("`{owner}`'s"),
+                        None => "another".to_string(),
+                    };
+                    return Some(format!(
+                        "These are two different type variables named `{name}`: {} and {}. Each stands for its own type, so one can't be used for the other.",
+                        owner(r),
+                        owner(l)
+                    ));
+                }
+            }
+        }
+        None
     }
 
     /// Remembers `name` as the alias to show for `ty`, when the alias
@@ -915,6 +990,46 @@ impl Types {
 
 #[cfg(test)]
 mod tests {
+
+    /// Two variables named `$V`, one `show`'s and one `Holder`'s, print
+    /// alike in a type; the note says whose each is. One variable on both
+    /// sides, or two of different names, gets no note.
+    #[test]
+    fn same_named_variables_say_whose_they_are() {
+        let mut types = Types::new();
+        let string = types.string;
+        let shows = types.add_param("$V");
+        types.set_param_owner(shows, "show");
+        let holders = types.add_param("$V");
+        types.set_param_owner(holders, "Holder");
+        let other = types.add_param("$W");
+        let function = |types: &mut Types, param: TypeParamId| {
+            let ty = types.intern(TypeKind::Param(param));
+            types.intern(TypeKind::Function(FnType {
+                params: vec![FnParam {
+                    name: "value".to_string(),
+                    ty,
+                    has_default: false,
+                }],
+                ret: string,
+            }))
+        };
+        let (a, b, c) = (
+            function(&mut types, shows),
+            function(&mut types, holders),
+            function(&mut types, other),
+        );
+        assert_eq!(types.display(a), types.display(b));
+        assert_eq!(
+            types.same_named_params(a, b).as_deref(),
+            Some(
+                "These are two different type variables named `$V`: `Holder`'s and `show`'s. Each stands for its own type, so one can't be used for the other."
+            )
+        );
+        assert_eq!(types.same_named_params(a, a), None);
+        assert_eq!(types.same_named_params(a, c), None);
+    }
+
     use super::*;
 
     fn decl(types: &mut Types, name: &str, fields: Vec<Field>) -> TypeDeclId {

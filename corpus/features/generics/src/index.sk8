@@ -1,6 +1,6 @@
 // feature: type variables inferred from the arguments, `extends` constraints, and a generic type read and constructed
 // describes: "Generics"
-// expect: { constructed: 'Emma/0/0/-1', either: 2, first: 'a', largest: 9, missing: 'none', named: 'Ada', paged: 'x', picked: 4, third: 3, total: 3 }
+// expect: { asValues: '<1>,<2>|<3>|<4>|<true>', constructed: 'Emma/0/0/-1', either: 2, first: 'a', largest: 9, missing: 'none', named: 'Ada', paged: 'x', picked: 4, third: 3, total: 3 }
 
 // A type variable is declared by use: `$Item` appears in a parameter's
 // type, so it is inferred from the argument, with no `<…>` at the call.
@@ -67,6 +67,18 @@ type User = { name: string, id: integer };
 // fields say which (`Page<integer>`), since the union doesn't.
 constant totalOf = (page: Page<string> | Page<integer>): integer => page.total;
 
+// A generic function used as a value takes its types from where it
+// goes: `map` wants an `(item: integer) => …`, so `show` is used with
+// `$Shown = integer`, its `extends` checked as a direct call's would be.
+constant show = (value: $Shown extends { @toString }): string => `<{value}>`;
+type Shower<$Shown> = { render: (value: $Shown) => string };
+constant shownAs = (value: $Shown extends { @toString }): string[] => [value].map(show);
+constant asValues = (): string => {
+    constant one: (value: integer) => string = show;
+    constant held: Shower<integer> = Shower({ render: show });
+    return [[1, 2].map(show).join(','), one(3), held.render(4), shownAs(true).join('')].join('|');
+};
+
 export constant main = (): {
     first: string,
     missing: string,
@@ -78,6 +90,7 @@ export constant main = (): {
     named: string,
     constructed: string,
     either: integer,
+    asValues: string,
 } => {
     constant page = counted([1, 2, 3]);
     constant coins = [Money({ cents: 5 }), Money({ cents: 9 }), Money({ cents: 1 })];
@@ -94,5 +107,6 @@ export constant main = (): {
         named: nameOf(User({ name: 'Ada', id: 1 })),
         constructed: `{titled('Emma').items[0] ?? '-'}/{blank().total}/{blankOrNone(true)?.total ?? -1}/{blankOrNone(false)?.total ?? -1}`,
         either: totalOf(Page({ items: [7, 8], total: 2 })),
+        asValues: asValues(),
     };
 };

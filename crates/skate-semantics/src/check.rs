@@ -380,6 +380,7 @@ impl Checker<'_> {
         let mut vars = TypeVars {
             names: HashMap::new(),
             open: false,
+            owner: None,
         };
         for &var in &signature.vars {
             let ty = self.sig.types.intern(TypeKind::Param(var));
@@ -1981,6 +1982,12 @@ impl Checker<'_> {
                 shape,
             )
         };
+        // `expected (value: $V) => string, found (value: $V) => string`:
+        // two variables that print alike.
+        let diagnostic = match self.sig.types.same_named_params(expected, found) {
+            Some(note) => diagnostic.note(note),
+            None => diagnostic,
+        };
         self.analysis.diagnostics.push(diagnostic);
         self.point_to_narrowing(node);
     }
@@ -2276,7 +2283,7 @@ impl Checker<'_> {
                 Some(inner) => self.expr(&inner, expected),
                 None => self.error_expr(node),
             },
-            NAME_REF => self.name(node),
+            NAME_REF => self.name(node, expected),
             PREFIX_EXPR => self.prefix(node, expected),
             BIN_EXPR => self.binary(node, expected),
             TERNARY_EXPR => self.ternary(node, expected),
@@ -2435,7 +2442,9 @@ impl Checker<'_> {
             .unwrap_or(default)
     }
 
-    fn name(&mut self, node: &SyntaxNode) -> Expr {
+    /// A name read as a value. `expected` is what it's wanted as, which
+    /// a generic function takes its types from (`[1, 2].map(show)`).
+    fn name(&mut self, node: &SyntaxNode, expected: Option<TypeId>) -> Expr {
         let file = self.file();
         let at = name_range(node);
         match self.analysis.resolution(file, at.start).cloned() {
@@ -2464,6 +2473,9 @@ impl Checker<'_> {
                                 &shown,
                             ));
                             return self.error_expr(node);
+                        }
+                        if !self.sig.functions[&def].vars.is_empty() {
+                            return self.generic_function_value(node, def, fid, expected);
                         }
                         self.make(node, ExprKind::Function(fid), ty)
                     }
@@ -3603,7 +3615,9 @@ impl Checker<'_> {
                     let key = field.children().find(|c| c.kind() == NAME_REF);
                     match key {
                         Some(key) => {
-                            let v = self.name(&key);
+                            // `{ show }` gives `show` the field's type, as
+                            // `{ show: show }` would.
+                            let v = self.name(&key, field_ty);
                             match field_ty {
                                 Some(ty) => self.coerce(v, ty, &key),
                                 None => v,
@@ -4471,7 +4485,11 @@ impl Checker<'_> {
         for phase in [false, true] {
             for (i, slot) in slots.iter().enumerate() {
                 let Some(arg) = slot else { continue };
-                if (arg.kind() == LAMBDA_EXPR) != phase {
+                // A lambda, or a generic function passed bare, waits until
+                // the other arguments have fixed what they can: both take
+                // their types from what's wanted.
+                let deferred = arg.kind() == LAMBDA_EXPR || self.generic_function_ref(arg);
+                if deferred != phase {
                     continue;
                 }
                 let param_ty = function.params[i].ty;
@@ -4502,7 +4520,11 @@ impl Checker<'_> {
                     // Variables not yet known can't guide an argument's
                     // own inference (`[1, 2]` for `$Item[]`); a lambda
                     // still gets its parameter types from what's bound.
-                    let value = if phase {
+                    let value = if phase && arg.kind() != LAMBDA_EXPR {
+                        // A generic function takes what's known (`$Item`
+                        // of `map`) and gives back the rest (`$Result`).
+                        self.expr(arg, Some(wanted))
+                    } else if phase {
                         // What the lambda returns is worked out from its
                         // body when it fixes a variable (`$Result` of
                         // `map`).
@@ -4704,6 +4726,7 @@ impl Checker<'_> {
         let vars = TypeVars {
             names: HashMap::new(),
             open: false,
+            owner: None,
         };
         // Another body: what tests narrowed where it was reached from
         // doesn't hold in it.
@@ -4849,6 +4872,111 @@ impl Checker<'_> {
 
     /// Binds the type variables in `pattern` from the matching parts of
     /// `actual`, first assignment winning.
+    /// Whether `node` names a generic top-level function, used as a value.
+    fn generic_function_ref(&self, node: &SyntaxNode) -> bool {
+        if node.kind() != NAME_REF {
+            return false;
+        }
+        let file = self.file();
+        match self.analysis.resolution(file, name_range(node).start) {
+            Some(Resolution::Def(def)) => {
+                self.analysis.def(*def).kind == DefKind::Function
+                    && self
+                        .sig
+                        .functions
+                        .get(def)
+                        .is_some_and(|signature| !signature.vars.is_empty())
+            }
+            _ => false,
+        }
+    }
+
+    /// A generic function used as a value: its types come from where it
+    /// goes, as a direct call's come from its arguments. `[1, 2].map(show)`
+    /// uses `show` with `$V = integer`, since `map` wants an `(item:
+    /// integer) => …`. A variable nothing fixes is an error (E0432); a
+    /// value that stays generic, choosing its types at each call, is
+    /// beyond Skate.
+    fn generic_function_value(
+        &mut self,
+        node: &SyntaxNode,
+        def: DefId,
+        fid: FunctionId,
+        expected: Option<TypeId>,
+    ) -> Expr {
+        let file = self.file();
+        let name = self.analysis.def(def).name.clone();
+        let signature = self.sig.functions[&def].clone();
+        let wanted = expected.and_then(|e| {
+            let functions: Vec<TypeId> = self
+                .sig
+                .types
+                .members(e)
+                .into_iter()
+                .filter(|&m| matches!(self.sig.types.kind(m), TypeKind::Function(_)))
+                .collect();
+            match functions.as_slice() {
+                [one] => Some(*one),
+                _ => None,
+            }
+        });
+        let mut bound: HashMap<TypeParamId, TypeId> = HashMap::new();
+        if let Some(wanted) = wanted {
+            self.bind(signature.ty, wanted, &mut bound);
+        }
+        let unfixed: Vec<String> = signature
+            .vars
+            .iter()
+            .filter(|var| !bound.contains_key(var))
+            .map(|&var| {
+                let ty = self.sig.types.intern(TypeKind::Param(var));
+                self.sig.types.display(ty)
+            })
+            .collect();
+        if !unfixed.is_empty() {
+            let shown = self.sig.types.display(signature.ty);
+            self.analysis
+                .diagnostics
+                .push(errors::generic_value_unfixed(
+                    file,
+                    trimmed_range(node),
+                    &name,
+                    &unfixed,
+                    &shown,
+                ));
+            return self.error_expr(node);
+        }
+        for &var in &signature.vars {
+            let actual = bound[&var];
+            if let Some(problem) = self.unsatisfied(var, actual, def) {
+                let param_ty = self.sig.types.intern(TypeKind::Param(var));
+                let (var_name, shown) = (
+                    self.sig.types.display(param_ty),
+                    self.sig.types.display(actual),
+                );
+                let constraint = self
+                    .sig
+                    .types
+                    .bounds
+                    .get(&var)
+                    .map(|&b| self.sig.types.display(b))
+                    .unwrap_or_default();
+                self.analysis.diagnostics.push(errors::unsatisfied(
+                    file,
+                    trimmed_range(node),
+                    &shown,
+                    &var_name,
+                    &constraint,
+                    &problem,
+                    &name,
+                ));
+                return self.error_expr(node);
+            }
+        }
+        let ty = self.sig.types.substitute(signature.ty, &bound);
+        self.make(node, ExprKind::Function(fid), ty)
+    }
+
     fn bind(&mut self, pattern: TypeId, actual: TypeId, bound: &mut HashMap<TypeParamId, TypeId>) {
         let (pk, ak) = (
             self.sig.types.kind(pattern).clone(),

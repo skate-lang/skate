@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a generic function used as a value where nothing says its types is refused, suggesting where to say them"
+---
+error[E0432]: `show` is generic, so it needs to know its types here
+  ╭▸ src/index.sk8:7:17
+  │
+7 │ constant kept = show;
+  │                 ━━━━ `$Shown` isn't fixed by anything here
+  │
+  ├ note: `show` is `(value: $Shown) => string`. Used as a value, it takes its types from where it goes, such as the parameter it's passed to or an annotation; here nothing says what `$Shown` should be.
+  ╰ help: say the function's type where it's stored, such as `constant f: (value: $Shown) => string = show;` with real types in place of `$Shown`, or pass it straight to what uses it, where the types come from the call

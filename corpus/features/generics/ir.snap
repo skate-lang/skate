@@ -72,10 +72,24 @@ fn index.totalOf(page%0: Page<integer> | Page<string>): integer {
     return page%0.total#1
 }
 
-fn index.main(): { constructed: string, either: integer, first: string, largest: integer, missing: string, named: string, paged: string, picked: integer, third: integer, total: integer } {
+fn index.show(value%0: $Shown): string {
+    return add(add("<", call_hook @toString(value%0)), ">")
+}
+
+fn index.shownAs(value%0: $Shown): string[] {
+    return call @skate.array.$Item[].map([value%0]: $Shown[], coerce(index.show to (item: $Shown) => string))
+}
+
+fn index.asValues(): string {
+    let one%0: (value: integer) => string = index.show
+    let held%1: Shower<integer> = Shower { index.show }
+    return call @skate.array.string[].join([call @skate.array.string[].join(call @skate.array.$Item[].map([1: integer, 2: integer]: integer[], coerce(index.show to (item: integer) => string)), ","), call_value one%0(3: integer), call_value held%1.render#0(4: integer), call @skate.array.string[].join(call index.shownAs(true), "")]: string[], "|")
+}
+
+fn index.main(): { asValues: string, constructed: string, either: integer, first: string, largest: integer, missing: string, named: string, paged: string, picked: integer, third: integer, total: integer } {
     let page%0: Page<integer> = call index.counted([1: integer, 2: integer, 3: integer]: integer[])
     let coins%1: Money[] = [Money { 5: integer }, Money { 9: integer }, Money { 1: integer }]: Money[]
-    return record { add(add(add(add(add(add(or_else({
+    return record { call index.asValues(), add(add(add(add(add(add(or_else({
         let entry%4: Result<string, IndexOutOfRange> = get(call index.titled("Emma").items#0, 0: integer)
         if(is_failure(entry%4), coerce(null to string | null), coerce(unwrap_ok(entry%4) to string | null))
     }, "-"), "/"), to_text(call index.blank().total#1)), "/"), to_text(or_else({

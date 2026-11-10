@@ -1,0 +1,15 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a type variable a type's body uses must be in the list after its name, since a use writes them by position"
+---
+error[E0352]: `$Item` isn't declared by `Box`
+  ╭▸ src/index.sk8:5:20
+  │
+5 │ type Box = { item: $Item };
+  │                    ━━━━━ not in `Box`'s list of type variables
+  │
+  ╰ note: A type's variables are listed after its name, so a use says what each is: `Box<$Item>` with a type in its place.
+help: declare it on the type: `Box<$Item>` (`skate check --write` can apply this)
+  ╭╴
+5 │ type Box<$Item> = { item: $Item };
+  ╰╴        +++++++

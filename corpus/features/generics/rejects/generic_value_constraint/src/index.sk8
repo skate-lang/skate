@@ -1,0 +1,11 @@
+// feature: a generic function used as a value is checked against its `extends` for the types it's given, as a direct call is
+// describes: "Generics"
+// expect: error E0416
+
+type Thing = { id: integer };
+
+constant show = (value: $Shown extends { @toString }): string => `<{value}>`;
+
+constant shown = (things: Thing[]): string[] => things.map(show);
+
+export constant main = (): integer => 1;

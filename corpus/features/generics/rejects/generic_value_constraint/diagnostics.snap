@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a generic function used as a value is checked against its `extends` for the types it's given, as a direct call is"
+---
+error[E0416]: `show` can't be used with `Thing`: it has no `@toString`
+  ╭▸ src/index.sk8:9:60
+  │
+9 │ constant shown = (things: Thing[]): string[] => things.map(show);
+  │                                                            ━━━━ `Thing` is used here
+  │
+  ├ note: `show` is declared with `$Shown extends { @toString }`. `$Shown` stands for the type you call it with, and `extends` limits that to types that have what `{ @toString }` lists, so the function can rely on what they have.
+  ╰ help: pass a value of a type that has it; if `Thing` is your own type, declare what's missing in its file, such as `export constant @add = (left: Thing, right: Thing): Thing => …;` for `+`

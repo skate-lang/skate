@@ -47,6 +47,19 @@ pub(crate) struct TypeVars {
     /// Whether a new `$Name` may be declared here (in a signature), or
     /// must already exist (in a body).
     pub open: bool,
+    /// In a type declaration's body: the type, whose `<…>` list is where
+    /// a variable is declared, for the error when one isn't.
+    pub owner: Option<VarOwner>,
+}
+
+/// A type declaration that owns the variables in its `<…>` list.
+#[derive(Debug, Clone)]
+pub(crate) struct VarOwner {
+    pub name: String,
+    /// Where a declaration of the variable goes: just after the name
+    /// (no list yet) or just before the list's `>`.
+    pub insert_at: usize,
+    pub has_list: bool,
 }
 
 /// Where a type declaration is: its file and the start of its name.
@@ -191,9 +204,11 @@ impl Signatures {
         let mut vars = TypeVars {
             names: outer.names.clone(),
             open: true,
+            owner: None,
         };
         let mut params = Vec::new();
-        if let Some(list) = node.children().find(|c| c.kind() == GENERIC_PARAM_LIST) {
+        let generic_list = node.children().find(|c| c.kind() == GENERIC_PARAM_LIST);
+        if let Some(list) = &generic_list {
             for param in list
                 .descendants_with_tokens()
                 .filter(|e| e.kind() == TYPE_VAR)
@@ -203,10 +218,27 @@ impl Signatures {
                     .map(|t| crate::collect::sigil_name(t.text()))
                     .unwrap_or_default();
                 let id = self.types.add_param(&text);
+                self.types.set_param_owner(id, &name);
                 vars.names.insert(text, id);
                 params.push(id);
             }
         }
+        // The body uses only the variables the list declares (and an
+        // enclosing function's, for a local type): the list says what
+        // `Box<integer>` means, so a variable the body would add has no
+        // position in it.
+        vars.open = false;
+        vars.owner = Some(VarOwner {
+            name: name.clone(),
+            insert_at: match &generic_list {
+                Some(list) => usize::from(list.text_range().end()) - 1,
+                None => node
+                    .children()
+                    .find(|c| c.kind() == NAME)
+                    .map_or(key.1 + name.len(), |n| usize::from(n.text_range().end())),
+            },
+            has_list: generic_list.is_some(),
+        });
         let body = node.children().filter(|c| c.kind().is_type()).last();
         let is_record = body.as_ref().is_some_and(|b| b.kind() == RECORD_TYPE);
         // `= native` (resolution allows the name only in std files).
@@ -533,8 +565,21 @@ impl Signatures {
                     return self.types.intern(TypeKind::Param(id));
                 }
                 if !vars.open {
-                    // The resolver reports type variables used where none
-                    // is declared.
+                    // In a type's body: its list is where it's declared.
+                    if let Some(owner) = vars.owner.clone() {
+                        let in_requirement = in_requirement_member(node);
+                        analysis
+                            .diagnostics
+                            .push(crate::check_errors::undeclared_type_variable(
+                                file,
+                                trimmed_range(node),
+                                &text,
+                                &owner,
+                                in_requirement,
+                            ));
+                    }
+                    // Elsewhere the resolver reports type variables used
+                    // where none is declared.
                     return self.types.error;
                 }
                 let id = self.types.add_param(&text);
@@ -1193,6 +1238,10 @@ pub(crate) fn collect(
             continue;
         };
         let signature = signatures.lambda_signature(analysis, file, &lambda);
+        let owner = analysis.def(def).name.clone();
+        for &var in &signature.vars {
+            signatures.types.set_param_owner(var, &owner);
+        }
         signatures.functions.insert(def, signature);
     }
     signatures
@@ -1211,6 +1260,7 @@ impl Signatures {
         let mut vars = TypeVars {
             names: HashMap::new(),
             open: true,
+            owner: None,
         };
         let params = lambda
             .children()
@@ -1240,4 +1290,26 @@ impl Signatures {
                 .intern(TypeKind::Function(FnType { params, ret })),
         }
     }
+}
+
+/// Whether a type variable is in a requirement member: a function type
+/// whose first parameter is `self`, inside a record type's field.
+fn in_requirement_member(node: &SyntaxNode) -> bool {
+    node.ancestors()
+        .filter(|a| a.kind() == FUNCTION_TYPE)
+        .any(|function| {
+            function
+                .children()
+                .find(|c| c.kind() == PARAM_LIST)
+                .and_then(|list| list.children().next())
+                .is_some_and(|param| {
+                    let text = param.text().to_string();
+                    let name = text
+                        .trim_start()
+                        .split([':', ' '])
+                        .next()
+                        .unwrap_or_default();
+                    name == "self"
+                })
+        })
 }

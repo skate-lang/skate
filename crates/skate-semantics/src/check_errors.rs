@@ -700,6 +700,65 @@ pub(crate) fn void_value(file: FileId, at: Range<usize>, top_level: bool) -> Dia
     }
 }
 
+/// E0352: a type variable a type's body uses and its `<…>` list doesn't
+/// declare. In a requirement member it's one the member would own, which
+/// isn't supported yet.
+pub(crate) fn undeclared_type_variable(
+    file: FileId,
+    at: Range<usize>,
+    var: &str,
+    owner: &crate::signatures::VarOwner,
+    in_requirement: bool,
+) -> Diagnostic {
+    let type_name = &owner.name;
+    let (insert, shown) = if owner.has_list {
+        (format!(", {var}"), format!("`{type_name}<…, {var}>`"))
+    } else {
+        (format!("<{var}>"), format!("`{type_name}<{var}>`"))
+    };
+    let diagnostic = Diagnostic::error("E0352", format!("`{var}` isn't declared by `{type_name}`"))
+        .primary(
+            span(file, at),
+            format!("not in `{type_name}`'s list of type variables"),
+        );
+    let diagnostic = if in_requirement {
+        diagnostic.note(format!("A requirement can't have a type variable of its own yet, so each `{type_name}` would have to answer for every `{var}`. A type's variables are listed after its name, and a use says what they are."))
+    } else {
+        diagnostic.note(format!("A type's variables are listed after its name, so a use says what each is: {shown} with a type in its place."))
+    };
+    diagnostic.suggest(
+        format!("declare it on the type: {shown}"),
+        [Edit::insert(
+            span(file, owner.insert_at..owner.insert_at),
+            insert,
+        )],
+        Applicability::Mechanical,
+    )
+}
+
+/// E0432: a generic function used as a value where nothing says what its
+/// type variables are.
+pub(crate) fn generic_value_unfixed(
+    file: FileId,
+    at: Range<usize>,
+    name: &str,
+    unfixed: &[String],
+    signature: &str,
+) -> Diagnostic {
+    let listed = unfixed
+        .iter()
+        .map(|v| format!("`{v}`"))
+        .collect::<Vec<_>>()
+        .join(" and ");
+    Diagnostic::error(
+        "E0432",
+        format!("`{name}` is generic, so it needs to know its types here"),
+    )
+    .primary(span(file, at), format!("{listed} isn't fixed by anything here"))
+    .note(format!("`{name}` is `{signature}`. Used as a value, it takes its types from where it goes, such as the parameter it's passed to or an annotation; here nothing says what {listed} should be."))
+    .help(format!("say the function's type where it's stored, such as `constant f: {signature} = {name};` with real types in place of {listed}, or pass it straight to what uses it, where the types come from the call"))
+}
+
 /// E0313: constructing a value that already has the type.
 pub(crate) fn already_type(
     file: FileId,
