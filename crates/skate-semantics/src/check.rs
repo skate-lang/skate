@@ -138,6 +138,9 @@ struct Checker<'a> {
     /// What each test proves, by file and range, for the condition it's
     /// part of.
     tests: HashMap<(FileId, usize, usize), narrowing::Facts>,
+    /// What an expression proves for the code after it when it ran to
+    /// the end: `x ?? return 0` that `x` isn't `null`, by file and range.
+    afters: HashMap<(FileId, usize, usize), Vec<narrowing::Narrow>>,
 }
 
 pub(crate) fn check(
@@ -165,6 +168,7 @@ pub(crate) fn check(
         local_members: HashMap::new(),
         narrowed: Vec::new(),
         tests: HashMap::new(),
+        afters: HashMap::new(),
     };
     for (file, parse) in parsed {
         for decl in parse
@@ -886,6 +890,7 @@ impl Checker<'_> {
             Some(ty) => self.check_annotated(decl, &value, ty),
             None => self.infer(&value),
         };
+        self.hold_after(&value);
         let ty = match annotation {
             Some(ty) => ty,
             None => self.binding_type(&value, lowered.ty),
@@ -1101,11 +1106,13 @@ impl Checker<'_> {
         let guard = stmt.children().find(|c| c.kind() == POSTFIX_IF);
         if value.kind() == MATCH_EXPR && guard.is_none() {
             let _ = self.match_expr(&value, None, Some(out));
+            self.hold_after(&value);
             return;
         }
         let Some(guard) = guard else {
             let lowered = self.statement_expr(&value);
             out.push(lowered);
+            self.hold_after(&value);
             return;
         };
         // The condition first: the statement runs only when it passed,
@@ -3024,6 +3031,20 @@ impl Checker<'_> {
             return self.error_expr(node);
         }
         let fallback = self.expr(right, expected.or(Some(present)));
+        // `x ?? return 0`: past it, `x` wasn't `null`.
+        if fallback.ty == self.sig.types.never
+            && let Some(key) = self.narrowable(left)
+        {
+            let test = trimmed_range(node);
+            self.record_after(
+                node,
+                vec![narrowing::Narrow {
+                    key,
+                    ty: present,
+                    test,
+                }],
+            );
+        }
         let ty = match expected {
             Some(e) => e,
             None => self.join(right, present, fallback.ty, Joined::Branches),
@@ -3050,6 +3071,7 @@ impl Checker<'_> {
         };
         let facts = self.facts(cond);
         let (yes, no) = (facts.when_true, facts.when_false);
+        let (after_yes, after_no) = (yes.clone(), no.clone());
         let (a, b, ty) = match expected {
             Some(e) => (
                 self.with_facts(yes, |checker| checker.check(then, e)),
@@ -3063,6 +3085,14 @@ impl Checker<'_> {
                 (a, b, ty)
             }
         };
+        // `(x == null) ? return 0 : x.a`: past it, the branch that
+        // leaves wasn't taken.
+        let never = self.sig.types.never;
+        if a.ty == never && b.ty != never {
+            self.record_after(node, after_no);
+        } else if b.ty == never && a.ty != never {
+            self.record_after(node, after_yes);
+        }
         self.make(
             node,
             ExprKind::If(Box::new(cond_value), Box::new(a), Box::new(b)),

@@ -7,7 +7,7 @@ SOURCE_FILE
   WHITESPACE "\n"
   COMMENT "// describes: \"Type tests\""
   WHITESPACE "\n"
-  COMMENT "// expect: { andThen: 'true/false/false', blockGuard: 'FI/none', branches: 'BO/none', chain: 'nobody/admin 2/guest 4', countdown: '3/0', flag: 'unset/on/off', guard: 'ADA/none', literal: 'one 2/null/6', loaded: 'http 404/broken/title post 2', matched: '4242/R1/V9', negated: '404/500', orElse: 'true/false/true', pairs: '0/12/-1', postfix: '404/500', ternary: 'admin 3/guest 1', topLevel: 'ADA/none', withinLambda: 'E1,E2' }"
+  COMMENT "// expect: { andThen: 'true/false/false', blockGuard: 'FI/none', branches: 'BO/none', chain: 'nobody/admin 2/guest 4', countdown: '3/0', flag: 'unset/on/off', guard: 'ADA/none', leaving: 'AB:ab/none|6/-1|8/200/-1|10/6', literal: 'one 2/null/6', loaded: 'http 404/broken/title post 2', matched: '4242/R1/V9', negated: '404/500', orElse: 'true/false/true', pairs: '0/12/-1', postfix: '404/500', ternary: 'admin 3/guest 1', topLevel: 'ADA/none', withinLambda: 'E1,E2' }"
   WHITESPACE "\n\n"
   IMPORT_DECL
     IMPORT_KW "import"
@@ -2439,6 +2439,486 @@ SOURCE_FILE
     SEMICOLON ";"
   WHITESPACE "\n\n"
   BINDING_DECL
+    COMMENT "// A statement whose whole value leaves on one side narrows the rest of"
+    WHITESPACE "\n"
+    COMMENT "// the block: `?? return`, a ternary branch that returns, a `match` whose"
+    WHITESPACE "\n"
+    COMMENT "// arms for some types return (the other arms' types remain)."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "orReturn"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "name"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            UNION_TYPE
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+              WHITESPACE " "
+              PIPE "|"
+              WHITESPACE " "
+              LITERAL_TYPE
+                LITERAL
+                  NULL_KW "null"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "fallback"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          BIN_EXPR
+            NAME_REF
+              IDENT "name"
+            WHITESPACE " "
+            QUESTION2 "??"
+            WHITESPACE " "
+            RETURN_EXPR
+              RETURN_KW "return"
+              WHITESPACE " "
+              LITERAL
+                STRING "'none'"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            TEMPLATE_LITERAL
+              TEMPLATE_START "`"
+              TEMPLATE_HOLE
+                HOLE_START "{"
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "shout"
+                  ARG_LIST
+                    L_PAREN "("
+                    NAME_REF
+                      IDENT "name"
+                    R_PAREN ")"
+                HOLE_END "}"
+              TEMPLATE_FRAGMENT
+                TEMPLATE_TEXT ":"
+              TEMPLATE_HOLE
+                HOLE_START "{"
+                NAME_REF
+                  IDENT "fallback"
+                HOLE_END "}"
+              TEMPLATE_END "`"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "ternaryReturn"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "x"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            UNION_TYPE
+              PATH_TYPE
+                NAME_REF
+                  IDENT "Admin"
+              WHITESPACE " "
+              PIPE "|"
+              WHITESPACE " "
+              LITERAL_TYPE
+                LITERAL
+                  NULL_KW "null"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "integer"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "first"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          TERNARY_EXPR
+            PAREN_EXPR
+              L_PAREN "("
+              BIN_EXPR
+                NAME_REF
+                  IDENT "x"
+                WHITESPACE " "
+                EQ2 "=="
+                WHITESPACE " "
+                LITERAL
+                  NULL_KW "null"
+              R_PAREN ")"
+            WHITESPACE " "
+            QUESTION "?"
+            WHITESPACE " "
+            RETURN_EXPR
+              RETURN_KW "return"
+              WHITESPACE " "
+              PREFIX_EXPR
+                MINUS "-"
+                LITERAL
+                  INT_NUMBER "1"
+            WHITESPACE " "
+            COLON ":"
+            WHITESPACE " "
+            FIELD_EXPR
+              NAME_REF
+                IDENT "x"
+              DOT "."
+              NAME_REF
+                IDENT "level"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            BIN_EXPR
+              NAME_REF
+                IDENT "first"
+              WHITESPACE " "
+              PLUS "+"
+              WHITESPACE " "
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "x"
+                DOT "."
+                NAME_REF
+                  IDENT "level"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "matchReturn"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "x"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            UNION_TYPE
+              PATH_TYPE
+                NAME_REF
+                  IDENT "Admin"
+              WHITESPACE " "
+              PIPE "|"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "Guest"
+              WHITESPACE " "
+              PIPE "|"
+              WHITESPACE " "
+              LITERAL_TYPE
+                LITERAL
+                  NULL_KW "null"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "integer"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "n"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          MATCH_EXPR
+            MATCH_KW "match"
+            WHITESPACE " "
+            L_PAREN "("
+            NAME_REF
+              IDENT "x"
+            R_PAREN ")"
+            WHITESPACE " "
+            L_CURLY "{"
+            WHITESPACE "\n        "
+            MATCH_ARM
+              TYPE_PAT
+                PATH_TYPE
+                  NAME_REF
+                    IDENT "Admin"
+              WHITESPACE " "
+              FAT_ARROW "=>"
+              WHITESPACE " "
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "x"
+                DOT "."
+                NAME_REF
+                  IDENT "level"
+            COMMA ","
+            WHITESPACE "\n        "
+            MATCH_ARM
+              TYPE_PAT
+                PATH_TYPE
+                  NAME_REF
+                    IDENT "Guest"
+              WHITESPACE " "
+              FAT_ARROW "=>"
+              WHITESPACE " "
+              BLOCK_EXPR
+                L_CURLY "{"
+                WHITESPACE "\n            "
+                EXPR_STMT
+                  RETURN_EXPR
+                    RETURN_KW "return"
+                    WHITESPACE " "
+                    BIN_EXPR
+                      FIELD_EXPR
+                        NAME_REF
+                          IDENT "x"
+                        DOT "."
+                        NAME_REF
+                          IDENT "visits"
+                      WHITESPACE " "
+                      STAR "*"
+                      WHITESPACE " "
+                      LITERAL
+                        INT_NUMBER "100"
+                  SEMICOLON ";"
+                WHITESPACE "\n        "
+                R_CURLY "}"
+            COMMA ","
+            WHITESPACE "\n        "
+            MATCH_ARM
+              LITERAL_PAT
+                LITERAL
+                  NULL_KW "null"
+              WHITESPACE " "
+              FAT_ARROW "=>"
+              WHITESPACE " "
+              BLOCK_EXPR
+                L_CURLY "{"
+                WHITESPACE "\n            "
+                EXPR_STMT
+                  RETURN_EXPR
+                    RETURN_KW "return"
+                    WHITESPACE " "
+                    PREFIX_EXPR
+                      MINUS "-"
+                      LITERAL
+                        INT_NUMBER "1"
+                  SEMICOLON ";"
+                WHITESPACE "\n        "
+                R_CURLY "}"
+            COMMA ","
+            WHITESPACE "\n    "
+            R_CURLY "}"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            BIN_EXPR
+              NAME_REF
+                IDENT "n"
+              WHITESPACE " "
+              PLUS "+"
+              WHITESPACE " "
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "x"
+                DOT "."
+                NAME_REF
+                  IDENT "level"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "statementReturn"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "x"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            UNION_TYPE
+              PATH_TYPE
+                NAME_REF
+                  IDENT "Admin"
+              WHITESPACE " "
+              PIPE "|"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "Guest"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "integer"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          MATCH_EXPR
+            MATCH_KW "match"
+            WHITESPACE " "
+            L_PAREN "("
+            NAME_REF
+              IDENT "x"
+            R_PAREN ")"
+            WHITESPACE " "
+            L_CURLY "{"
+            WHITESPACE "\n        "
+            MATCH_ARM
+              TYPE_PAT
+                PATH_TYPE
+                  NAME_REF
+                    IDENT "Guest"
+              WHITESPACE " "
+              FAT_ARROW "=>"
+              WHITESPACE " "
+              BLOCK_EXPR
+                L_CURLY "{"
+                WHITESPACE "\n            "
+                EXPR_STMT
+                  RETURN_EXPR
+                    RETURN_KW "return"
+                    WHITESPACE " "
+                    FIELD_EXPR
+                      NAME_REF
+                        IDENT "x"
+                      DOT "."
+                      NAME_REF
+                        IDENT "visits"
+                  SEMICOLON ";"
+                WHITESPACE "\n        "
+                R_CURLY "}"
+            COMMA ","
+            WHITESPACE "\n        "
+            MATCH_ARM
+              ELSE_PAT
+                ELSE_KW "else"
+              WHITESPACE " "
+              FAT_ARROW "=>"
+              WHITESPACE " "
+              BLOCK_EXPR
+                L_CURLY "{"
+                R_CURLY "}"
+            COMMA ","
+            WHITESPACE "\n    "
+            R_CURLY "}"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            BIN_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "x"
+                DOT "."
+                NAME_REF
+                  IDENT "level"
+              WHITESPACE " "
+              STAR "*"
+              WHITESPACE " "
+              LITERAL
+                INT_NUMBER "2"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
     EXPORT_KW "export"
     WHITESPACE " "
     CONSTANT_KW "constant"
@@ -2638,6 +3118,17 @@ SOURCE_FILE
           RECORD_TYPE_FIELD
             NAME
               IDENT "loaded"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "leaving"
             TYPE_ANNOTATION
               COLON ":"
               WHITESPACE " "
@@ -3532,6 +4023,236 @@ SOURCE_FILE
                     L_PAREN "("
                     LITERAL
                       STRING "'/'"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "leaving"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  FIELD_EXPR
+                    ARRAY_EXPR
+                      L_BRACK "["
+                      WHITESPACE "\n            "
+                      TEMPLATE_LITERAL
+                        TEMPLATE_START "`"
+                        TEMPLATE_HOLE
+                          HOLE_START "{"
+                          CALL_EXPR
+                            NAME_REF
+                              IDENT "orReturn"
+                            ARG_LIST
+                              L_PAREN "("
+                              LITERAL
+                                STRING "'ab'"
+                              R_PAREN ")"
+                          HOLE_END "}"
+                        TEMPLATE_FRAGMENT
+                          TEMPLATE_TEXT "/"
+                        TEMPLATE_HOLE
+                          HOLE_START "{"
+                          CALL_EXPR
+                            NAME_REF
+                              IDENT "orReturn"
+                            ARG_LIST
+                              L_PAREN "("
+                              LITERAL
+                                NULL_KW "null"
+                              R_PAREN ")"
+                          HOLE_END "}"
+                        TEMPLATE_END "`"
+                      COMMA ","
+                      WHITESPACE "\n            "
+                      TEMPLATE_LITERAL
+                        TEMPLATE_START "`"
+                        TEMPLATE_HOLE
+                          HOLE_START "{"
+                          CALL_EXPR
+                            NAME_REF
+                              IDENT "ternaryReturn"
+                            ARG_LIST
+                              L_PAREN "("
+                              CALL_EXPR
+                                NAME_REF
+                                  IDENT "Admin"
+                                ARG_LIST
+                                  L_PAREN "("
+                                  OBJECT_EXPR
+                                    L_CURLY "{"
+                                    WHITESPACE " "
+                                    OBJECT_FIELD
+                                      NAME_REF
+                                        IDENT "level"
+                                      COLON ":"
+                                      WHITESPACE " "
+                                      LITERAL
+                                        INT_NUMBER "3"
+                                    WHITESPACE " "
+                                    R_CURLY "}"
+                                  R_PAREN ")"
+                              R_PAREN ")"
+                          HOLE_END "}"
+                        TEMPLATE_FRAGMENT
+                          TEMPLATE_TEXT "/"
+                        TEMPLATE_HOLE
+                          HOLE_START "{"
+                          CALL_EXPR
+                            NAME_REF
+                              IDENT "ternaryReturn"
+                            ARG_LIST
+                              L_PAREN "("
+                              LITERAL
+                                NULL_KW "null"
+                              R_PAREN ")"
+                          HOLE_END "}"
+                        TEMPLATE_END "`"
+                      COMMA ","
+                      WHITESPACE "\n            "
+                      TEMPLATE_LITERAL
+                        TEMPLATE_START "`"
+                        TEMPLATE_HOLE
+                          HOLE_START "{"
+                          CALL_EXPR
+                            NAME_REF
+                              IDENT "matchReturn"
+                            ARG_LIST
+                              L_PAREN "("
+                              CALL_EXPR
+                                NAME_REF
+                                  IDENT "Admin"
+                                ARG_LIST
+                                  L_PAREN "("
+                                  OBJECT_EXPR
+                                    L_CURLY "{"
+                                    WHITESPACE " "
+                                    OBJECT_FIELD
+                                      NAME_REF
+                                        IDENT "level"
+                                      COLON ":"
+                                      WHITESPACE " "
+                                      LITERAL
+                                        INT_NUMBER "4"
+                                    WHITESPACE " "
+                                    R_CURLY "}"
+                                  R_PAREN ")"
+                              R_PAREN ")"
+                          HOLE_END "}"
+                        TEMPLATE_FRAGMENT
+                          TEMPLATE_TEXT "/"
+                        TEMPLATE_HOLE
+                          HOLE_START "{"
+                          CALL_EXPR
+                            NAME_REF
+                              IDENT "matchReturn"
+                            ARG_LIST
+                              L_PAREN "("
+                              CALL_EXPR
+                                NAME_REF
+                                  IDENT "Guest"
+                                ARG_LIST
+                                  L_PAREN "("
+                                  OBJECT_EXPR
+                                    L_CURLY "{"
+                                    WHITESPACE " "
+                                    OBJECT_FIELD
+                                      NAME_REF
+                                        IDENT "visits"
+                                      COLON ":"
+                                      WHITESPACE " "
+                                      LITERAL
+                                        INT_NUMBER "2"
+                                    WHITESPACE " "
+                                    R_CURLY "}"
+                                  R_PAREN ")"
+                              R_PAREN ")"
+                          HOLE_END "}"
+                        TEMPLATE_FRAGMENT
+                          TEMPLATE_TEXT "/"
+                        TEMPLATE_HOLE
+                          HOLE_START "{"
+                          CALL_EXPR
+                            NAME_REF
+                              IDENT "matchReturn"
+                            ARG_LIST
+                              L_PAREN "("
+                              LITERAL
+                                NULL_KW "null"
+                              R_PAREN ")"
+                          HOLE_END "}"
+                        TEMPLATE_END "`"
+                      COMMA ","
+                      WHITESPACE "\n            "
+                      TEMPLATE_LITERAL
+                        TEMPLATE_START "`"
+                        TEMPLATE_HOLE
+                          HOLE_START "{"
+                          CALL_EXPR
+                            NAME_REF
+                              IDENT "statementReturn"
+                            ARG_LIST
+                              L_PAREN "("
+                              CALL_EXPR
+                                NAME_REF
+                                  IDENT "Admin"
+                                ARG_LIST
+                                  L_PAREN "("
+                                  OBJECT_EXPR
+                                    L_CURLY "{"
+                                    WHITESPACE " "
+                                    OBJECT_FIELD
+                                      NAME_REF
+                                        IDENT "level"
+                                      COLON ":"
+                                      WHITESPACE " "
+                                      LITERAL
+                                        INT_NUMBER "5"
+                                    WHITESPACE " "
+                                    R_CURLY "}"
+                                  R_PAREN ")"
+                              R_PAREN ")"
+                          HOLE_END "}"
+                        TEMPLATE_FRAGMENT
+                          TEMPLATE_TEXT "/"
+                        TEMPLATE_HOLE
+                          HOLE_START "{"
+                          CALL_EXPR
+                            NAME_REF
+                              IDENT "statementReturn"
+                            ARG_LIST
+                              L_PAREN "("
+                              CALL_EXPR
+                                NAME_REF
+                                  IDENT "Guest"
+                                ARG_LIST
+                                  L_PAREN "("
+                                  OBJECT_EXPR
+                                    L_CURLY "{"
+                                    WHITESPACE " "
+                                    OBJECT_FIELD
+                                      NAME_REF
+                                        IDENT "visits"
+                                      COLON ":"
+                                      WHITESPACE " "
+                                      LITERAL
+                                        INT_NUMBER "6"
+                                    WHITESPACE " "
+                                    R_CURLY "}"
+                                  R_PAREN ")"
+                              R_PAREN ")"
+                          HOLE_END "}"
+                        TEMPLATE_END "`"
+                      COMMA ","
+                      WHITESPACE "\n        "
+                      R_BRACK "]"
+                    DOT "."
+                    NAME_REF
+                      IDENT "join"
+                  ARG_LIST
+                    L_PAREN "("
+                    LITERAL
+                      STRING "'|'"
                     R_PAREN ")"
               COMMA ","
               WHITESPACE "\n    "

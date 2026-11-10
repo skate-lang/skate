@@ -1,6 +1,6 @@
 // feature: a passing `is`, `== null` or `!= null` test narrows a constant or parameter, and a failed one leaves what's left
 // describes: "Type tests"
-// expect: { andThen: 'true/false/false', blockGuard: 'FI/none', branches: 'BO/none', chain: 'nobody/admin 2/guest 4', countdown: '3/0', flag: 'unset/on/off', guard: 'ADA/none', literal: 'one 2/null/6', loaded: 'http 404/broken/title post 2', matched: '4242/R1/V9', negated: '404/500', orElse: 'true/false/true', pairs: '0/12/-1', postfix: '404/500', ternary: 'admin 3/guest 1', topLevel: 'ADA/none', withinLambda: 'E1,E2' }
+// expect: { andThen: 'true/false/false', blockGuard: 'FI/none', branches: 'BO/none', chain: 'nobody/admin 2/guest 4', countdown: '3/0', flag: 'unset/on/off', guard: 'ADA/none', leaving: 'AB:ab/none|6/-1|8/200/-1|10/6', literal: 'one 2/null/6', loaded: 'http 404/broken/title post 2', matched: '4242/R1/V9', negated: '404/500', orElse: 'true/false/true', pairs: '0/12/-1', postfix: '404/500', ternary: 'admin 3/guest 1', topLevel: 'ADA/none', withinLambda: 'E1,E2' }
 
 import @skate.http [HttpError, Status];
 import @skate.errors [SimpleError];
@@ -150,6 +150,39 @@ constant loaded = (id: integer): string => {
     return 'broken';
 };
 
+// A statement whose whole value leaves on one side narrows the rest of
+// the block: `?? return`, a ternary branch that returns, a `match` whose
+// arms for some types return (the other arms' types remain).
+constant orReturn = (name: string | null): string => {
+    constant fallback = name ?? return 'none';
+    return `{shout(name)}:{fallback}`;
+};
+constant ternaryReturn = (x: Admin | null): integer => {
+    constant first = (x == null) ? return -1 : x.level;
+    return first + x.level;
+};
+constant matchReturn = (x: Admin | Guest | null): integer => {
+    constant n = match (x) {
+        Admin => x.level,
+        Guest => {
+            return x.visits * 100;
+        },
+        null => {
+            return -1;
+        },
+    };
+    return n + x.level;
+};
+constant statementReturn = (x: Admin | Guest): integer => {
+    match (x) {
+        Guest => {
+            return x.visits;
+        },
+        else => {},
+    }
+    return x.level * 2;
+};
+
 export constant main = (): {
     postfix: string,
     guard: string,
@@ -168,6 +201,7 @@ export constant main = (): {
     flag: string,
     pairs: string,
     loaded: string,
+    leaving: string,
 } => {
     return {
         postfix: `{postfix(NoEntry({ id: 1 }))}/{postfix(SimpleError({ reason: 'disk' }))}`,
@@ -192,5 +226,11 @@ export constant main = (): {
         flag: [flag(null), flag(true), flag(false)].join('/'),
         pairs: `{pairs([])}/{pairs(['a', 'b'])}/{pairs(null)}`,
         loaded: [loaded(0), loaded(1), loaded(2)].join('/'),
+        leaving: [
+            `{orReturn('ab')}/{orReturn(null)}`,
+            `{ternaryReturn(Admin({ level: 3 }))}/{ternaryReturn(null)}`,
+            `{matchReturn(Admin({ level: 4 }))}/{matchReturn(Guest({ visits: 2 }))}/{matchReturn(null)}`,
+            `{statementReturn(Admin({ level: 5 }))}/{statementReturn(Guest({ visits: 6 }))}`,
+        ].join('|'),
     };
 };

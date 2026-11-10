@@ -826,6 +826,9 @@ impl Checker<'_> {
         let statement = out.is_some();
         // A name as the subject narrows in each arm.
         let subject = self.narrowable(&scrutinee_node);
+        // Per arm: whether it always leaves, and what it narrowed the
+        // subject to (`None`: nothing, so all of it).
+        let mut outcomes: Vec<(bool, Option<TypeId>)> = Vec::new();
         let mut arms: Vec<(Expr, Vec<Stmt>, Option<Expr>, Block)> = Vec::new();
         let mut items = self.items(scrutinee);
         // The array shapes the arms cover: the exact lengths, and the
@@ -890,11 +893,37 @@ impl Checker<'_> {
                 Some(key) => self.arm_narrowing(key, &checked, &before, scrutinee, &pattern),
                 None => Vec::new(),
             };
+            let narrowed_to = facts.first().map(|narrow| narrow.ty);
             let body = arm.children().filter(|c| is_expr(c.kind())).last();
             let (value, block) = self.with_facts(facts, |checker| {
                 checker.arm_body(body, statement, expected, &arm, &mut arm_types)
             });
+            let never = self.sig.types.never;
+            let leaves = match &value {
+                Some(value) => value.ty == never,
+                None => crate::returns::diverges(&block, never),
+            };
+            outcomes.push((leaves, narrowed_to));
             arms.push((test, binds, value, block));
+        }
+        // Past the `match`, the subject is what the arms that don't
+        // leave matched: `B => { return …; }` takes `B` away.
+        if let Some(key) = subject
+            && outcomes.iter().any(|(leaves, _)| *leaves)
+            && !matches!(self.sig.types.kind(scrutinee), TypeKind::Result(..))
+        {
+            let staying: Option<Vec<TypeId>> = outcomes
+                .iter()
+                .filter(|(leaves, _)| !leaves)
+                .map(|(_, ty)| *ty)
+                .collect();
+            if let Some(staying) = staying.filter(|types| !types.is_empty()) {
+                let ty = self.sig.types.union(staying);
+                if ty != scrutinee {
+                    let test = trimmed_range(node);
+                    self.record_after(node, vec![super::narrowing::Narrow { key, ty, test }]);
+                }
+            }
         }
         self.finish_match(
             node, items, has_else, from, exact, scrutinee, statement, out, arms, arm_types, temp,

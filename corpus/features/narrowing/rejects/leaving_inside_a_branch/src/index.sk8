@@ -1,0 +1,10 @@
+// feature: a `?? return` inside a branch might not run, so it narrows nothing after the statement
+// describes: "Type tests"
+// expect: error E0338
+
+constant length = (name: string | null, flag: boolean): integer => {
+    constant n = (flag) ? (name ?? return 0).length : 1;
+    return name.length + n;
+};
+
+export constant main = (): integer => length('ada', true);

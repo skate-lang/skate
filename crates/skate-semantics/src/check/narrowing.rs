@@ -271,6 +271,29 @@ impl Checker<'_> {
         }
     }
 
+    /// Records what `node` proves for the code after it, if it ran to
+    /// its end.
+    pub(super) fn record_after(&mut self, node: &SyntaxNode, facts: Vec<Narrow>) {
+        if facts.is_empty() {
+            return;
+        }
+        let file = self.file();
+        let at = trimmed_range(node);
+        self.afters.insert((file, at.start, at.end), facts);
+    }
+
+    /// Holds for the rest of the block what a statement's whole value
+    /// proved. Only a whole value: one nested in a branch or an operand
+    /// might not have run.
+    pub(super) fn hold_after(&mut self, value: &SyntaxNode) {
+        let value = strip_parens(value);
+        let file = self.file();
+        let at = trimmed_range(&value);
+        if let Some(facts) = self.afters.get(&(file, at.start, at.end)).cloned() {
+            self.hold_for_rest(facts);
+        }
+    }
+
     /// What the name declared at `key` is narrowed to here, if anything.
     /// Narrowed to `never` is code no value reaches, where the name keeps
     /// its declared type rather than making every use an error.
