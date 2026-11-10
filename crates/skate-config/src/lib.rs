@@ -1077,6 +1077,30 @@ fn amount<'a>(text: &'a str, what: &str) -> Result<(u64, &'a str), String> {
     Ok((number, unit))
 }
 
+/// A duration as `skate.toml` writes it, in the largest unit that holds
+/// it whole: `'30s'`, `'1500ms'`, `'2m'`. For a message naming a setting's
+/// value.
+pub fn show_duration(duration: Duration) -> String {
+    let ms = duration.as_millis();
+    for (per, unit) in [(3_600_000, "h"), (60_000, "m"), (1_000, "s")] {
+        if ms > 0 && ms % per == 0 {
+            return format!("{}{unit}", ms / per);
+        }
+    }
+    format!("{ms}ms")
+}
+
+/// A size as `skate.toml` writes it, in the largest unit that holds it
+/// whole: `'8MB'`, `'1536KB'`, `'10B'`.
+pub fn show_size(bytes: u64) -> String {
+    for (per, unit) in [(1u64 << 30, "GB"), (1 << 20, "MB"), (1 << 10, "KB")] {
+        if bytes > 0 && bytes % per == 0 {
+            return format!("{}{unit}", bytes / per);
+        }
+    }
+    format!("{bytes}B")
+}
+
 fn duration(text: &str) -> Result<Duration, String> {
     let (number, unit) = amount(text, "duration")?;
     let per = match unit {

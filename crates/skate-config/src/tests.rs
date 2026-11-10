@@ -345,3 +345,24 @@ fn only_a_url_with_a_password_is_refused() {
     assert!(problems.contains("error[E0707]"), "{problems}");
     assert!(entries.is_empty());
 }
+
+/// Written back as the file would write them, in the largest whole unit,
+/// so `1500ms` isn't rounded to `1s` and `1536KB` isn't `1MB`.
+#[test]
+fn durations_and_sizes_are_shown_as_written() {
+    assert_eq!(show_duration(Duration::from_secs(30)), "30s");
+    assert_eq!(show_duration(Duration::from_millis(1500)), "1500ms");
+    assert_eq!(show_duration(Duration::from_secs(120)), "2m");
+    assert_eq!(show_duration(Duration::from_secs(7200)), "2h");
+    assert_eq!(show_duration(Duration::ZERO), "0ms");
+    assert_eq!(show_size(8 << 20), "8MB");
+    assert_eq!(show_size(1536 << 10), "1536KB");
+    assert_eq!(show_size(10), "10B");
+    assert_eq!(show_size(1 << 30), "1GB");
+    // Each round-trips through the parser.
+    assert_eq!(
+        duration(&show_duration(Duration::from_millis(1500))),
+        Ok(Duration::from_millis(1500))
+    );
+    assert_eq!(size(&show_size(1536 << 10)), Ok(1536 << 10));
+}
