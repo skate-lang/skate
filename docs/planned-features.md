@@ -60,9 +60,9 @@ language as currently designed; this file lists what comes after it.
 - **Long-lived connections and background jobs.** WebSockets and
   server-sent events on top of streamed responses, and jobs run by a worker
   from a database-backed queue.
-- **Isolated test databases.** A way for tests to get their own database,
-  both for handlers called with a test context and for running `main` end
-  to end.
+- **Worked examples** of what isn't the language's job: a test database
+  (tests build their own `Database.configure('sqlite::memory:')` and
+  context), and answering 404 and 405 from an app's own routing.
 - **Project initialisation.** How a new project is created: directory
   layout, a starter entry point, configuration.
 - **Reloading a running server.** In production, SIGHUP reloads the
@@ -111,6 +111,10 @@ language as currently designed; this file lists what comes after it.
   `^[0-9 +()-]+$`).
 
 ## Possible
+
+- **An official migrations package.** Creating and changing a database's
+  schema isn't a language question; an `@skate` package could do it, as
+  Laravel, Rails and goose do for their ecosystems.
 
 - **Bulk queries.** A database function that runs one query with open
   placeholders once per set of values (`Sql<$Params>` with `$Params[]`),
