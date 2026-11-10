@@ -50,6 +50,7 @@ pub(crate) fn resolve(
             local_types: Vec::new(),
             local_self_functions: HashMap::new(),
             in_type_decl: false,
+            recording_locals: true,
             current: Vec::new(),
             depth: 0,
             loops: vec![0],
@@ -94,6 +95,9 @@ struct Resolver<'a> {
     /// type they belong to.
     local_self_functions: HashMap<usize, String>,
     in_type_decl: bool,
+    /// Off while declaring parameters and local types, which aren't
+    /// recorded in `Analysis::locals`.
+    recording_locals: bool,
     /// The top-level definitions whose code is being walked, and the
     /// lambda depth at which their code runs when they're computed or
     /// called (0 for values, 1 for functions).
@@ -228,6 +232,9 @@ impl Resolver<'_> {
                     "choose another name, such as a more specific one than `{name}`"
                 )));
         }
+        if self.recording_locals && !self.is_std {
+            self.analysis.locals.push((self.file, range.clone()));
+        }
         if let Some(scope) = self.stack.last_mut() {
             scope.insert(name, range);
         }
@@ -304,6 +311,19 @@ impl Resolver<'_> {
         }
     }
 
+    /// Declares a parameter's names, or a pattern's. A parameter belongs
+    /// to a signature, which the caller often dictates, so it isn't a
+    /// local the lint for unread names asks about.
+    fn declare_parameter(&mut self, node: &SyntaxNode, pattern: bool) {
+        let recording = std::mem::replace(&mut self.recording_locals, false);
+        if pattern {
+            self.declare_pattern(node);
+        } else {
+            self.declare(node);
+        }
+        self.recording_locals = recording;
+    }
+
     fn local_assoc(&mut self, assoc: &SyntaxNode) {
         // `Row.make` in the block that declares the local type `Row`.
         if let Some(type_ref) = assoc.children().find(|c| c.kind() == NAME_REF)
@@ -360,7 +380,9 @@ impl Resolver<'_> {
             return;
         };
         // Declared before its body, so the type can refer to itself.
+        let recording = std::mem::replace(&mut self.recording_locals, false);
         self.declare(&name);
+        self.recording_locals = recording;
         if let Some(types) = self.local_types.last_mut() {
             types.insert(name_text(&name));
         }
@@ -915,7 +937,7 @@ impl Resolver<'_> {
                         TYPE_ANNOTATION | DEFAULT => self.walk(&child),
                         RENAME => {
                             if let Some(name) = child.children().find(|c| c.kind() == NAME) {
-                                self.declare(&name);
+                                self.declare_parameter(&name, false);
                             }
                         }
                         _ => {}
@@ -926,7 +948,7 @@ impl Resolver<'_> {
                     && let Some(pattern) =
                         param.children().find(|c| c.kind().is_declaration_pattern())
                 {
-                    self.declare_pattern(&pattern);
+                    self.declare_parameter(&pattern, true);
                 }
             }
         }

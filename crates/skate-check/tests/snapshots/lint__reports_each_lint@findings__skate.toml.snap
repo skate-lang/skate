@@ -157,5 +157,41 @@ warning[L0002]: `label` is never used
    ├ note: A value nobody reads is either left over from earlier code, or a sign that something meant to use it doesn't.
    ╰ help: remove `label`, or use it where it was meant to be used
 
+warning[L0002]: `name` is never used
+   ╭▸ src/index.sk8:84:20
+   │
+84 │     constant { id, name } = person;
+   │                    ━━━━ declared here, never read
+   ╰╴
+help: leave `name` out of the pattern (`skate check --write` can apply this)
+   ╭╴
+84 -     constant { id, name } = person;
+84 +     constant { id } = person;
+   ╰╴
+
+warning[L0002]: `card` is never used
+   ╭▸ src/index.sk8:91:9
+   │
+91 │         card: Card => 1,
+   │         ━━━━ declared here, never read
+   ╰╴
+help: test the type without naming the value: `Card` (`skate check --write` can apply this)
+   ╭╴
+91 -         card: Card => 1,
+91 +         Card => 1,
+   ╰╴
+
+warning[L0002]: `transfer` is never used
+   ╭▸ src/index.sk8:98:20
+   │
+98 │     if (payment is transfer: Transfer) {
+   │                    ━━━━━━━━ declared here, never read
+   ╰╴
+help: test the type without naming the value: `Transfer` (`skate check --write` can apply this)
+   ╭╴
+98 -     if (payment is transfer: Transfer) {
+98 +     if (payment is Transfer) {
+   ╰╴
+
 For more detail on why, run `skate explain L0001`, or the same for L0002, L0003, L0004, L0005, L0006, L0007, L0008, L0009, N0001.
-checked 1 file: 14 warnings, 1 notice
+checked 1 file: 17 warnings, 1 notice

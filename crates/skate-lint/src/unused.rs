@@ -168,33 +168,94 @@ fn local_uses<'a>(
         })
 }
 
-/// L0002: local constants (and `mutable`s) nothing reads.
+/// L0002: local names nothing reads: constants and `mutable`s, names
+/// destructured from a record, `is` and `match` bindings. Not
+/// parameters, which belong to a signature that the caller often
+/// dictates, nor names the syntax requires: a plain `for` variable, an
+/// array pattern's elements (leaving one out changes the length
+/// matched), or a record field named beside a rest, which is named so
+/// the rest leaves it out.
 pub(crate) fn locals(analysis: &Analysis, file: FileId, root: &SyntaxNode) -> Vec<Diagnostic> {
     let mut found = Vec::new();
-    for decl in root.descendants().filter(|n| n.kind() == BINDING_DECL) {
-        // Top-level declarations are definitions: see `top_level`.
-        if decl.parent().is_some_and(|p| p.kind() == SOURCE_FILE) {
+    for (_, range) in analysis.locals.iter().filter(|(f, _)| *f == file) {
+        if local_uses(analysis, file, range).next().is_some() {
             continue;
         }
-        let Some(pattern) = decl
-            .children()
-            .find(|c| matches!(c.kind(), IDENT_PAT | RECORD_PAT | ARRAY_PAT))
+        // The declaring name: a `Name`, or the key of `{ id }`.
+        let Some(name) = root
+            .descendants()
+            .find(|n| matches!(n.kind(), NAME | NAME_REF) && trimmed_range(n) == *range)
         else {
             continue;
         };
-        for name in declared_names(&pattern) {
-            let range = trimmed_range(&name);
-            if local_uses(analysis, file, &range).next().is_some() {
-                continue;
-            }
-            let text = name.text().to_string();
-            found.push(
-                Diagnostic::warning("L0002", format!("`{text}` is never used"))
-                    .primary(span(file, range), "declared here, never read")
+        let text = name.text().to_string();
+        let Some(parent) = name.parent() else {
+            continue;
+        };
+        let warning = Diagnostic::warning("L0002", format!("`{text}` is never used"))
+            .primary(span(file, range.clone()), "declared here, never read");
+        let diagnostic = match parent.kind() {
+            IDENT_PAT => match parent.parent().map(|p| p.kind()) {
+                Some(BINDING_DECL) => warning
                     .note("A value nobody reads is either left over from earlier code, or a sign that something meant to use it doesn't.")
                     .help(format!("remove `{text}`, or use it where it was meant to be used")),
-            );
-        }
+                _ => continue,
+            },
+            // `admin: Admin` after `is` or in a `match` arm.
+            BINDING_PAT => {
+                let Some(ty) = parent.children().find(|c| c.kind() != NAME) else {
+                    continue;
+                };
+                let ty = ty.text().to_string();
+                warning.suggest(
+                    format!("test the type without naming the value: `{ty}`"),
+                    [Edit::replace(span(file, trimmed_range(&parent)), ty)],
+                    Applicability::Mechanical,
+                )
+            }
+            // `{ id }`, `{ id as key }` and `{ ...rest }` in a record pattern.
+            RECORD_PAT_FIELD | RENAME | REST_PAT => {
+                let field = if parent.kind() == RECORD_PAT_FIELD {
+                    parent.clone()
+                } else {
+                    match parent.parent() {
+                        Some(field) if field.kind() == RECORD_PAT_FIELD => field,
+                        _ => continue,
+                    }
+                };
+                let Some(pattern) = field.parent() else {
+                    continue;
+                };
+                let fields: Vec<SyntaxNode> = pattern
+                    .children()
+                    .filter(|c| c.kind() == RECORD_PAT_FIELD)
+                    .collect();
+                let has_rest = |f: &SyntaxNode| f.children().any(|c| c.kind() == REST_PAT);
+                // Named beside a rest so the rest leaves it out.
+                if !has_rest(&field) && fields.iter().any(has_rest) {
+                    continue;
+                }
+                let kept: Vec<String> = fields
+                    .iter()
+                    .filter(|f| **f != field)
+                    .map(|f| f.text().to_string().trim().to_string())
+                    .collect();
+                if kept.is_empty() {
+                    warning.help("nothing destructured here is used: remove the destructuring")
+                } else {
+                    warning.suggest(
+                        format!("leave `{text}` out of the pattern"),
+                        [Edit::replace(
+                            span(file, trimmed_range(&pattern)),
+                            format!("{{ {} }}", kept.join(", ")),
+                        )],
+                        Applicability::Mechanical,
+                    )
+                }
+            }
+            _ => continue,
+        };
+        found.push(diagnostic);
     }
     found
 }

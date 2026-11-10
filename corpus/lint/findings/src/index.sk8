@@ -68,3 +68,35 @@ export constant money = (cents: integer): string => {
     constant label = (self: Money): string => `{self.cents}c`;
     return `{Money({ cents: cents }).cents}c`;
 };
+
+type Person = { id: integer, name: string, secret: string };
+
+// L0002: `name` destructured, `card` and `transfer` bound, and none read.
+// Never reported: the parameter `unread`, the loop's `item`, the array
+// pattern's `first` and `second`, the lambda's `each`, and `secret`,
+// which is named so that `rest` leaves it out.
+export constant shapes = (
+    person: Person,
+    unread: integer,
+    payment: Card | Transfer,
+    items: integer[],
+): integer => {
+    constant { id, name } = person;
+    constant { secret, ...rest } = person;
+    mutable count = 0;
+    for (constant item in items) {
+        count = count + rest.id;
+    }
+    constant kind = match (payment) {
+        card: Card => 1,
+        else => 2,
+    };
+    constant pair = match (items) {
+        [first, second] => 2,
+        else => 0,
+    };
+    if (payment is transfer: Transfer) {
+        return kind + pair + count + id + items.map((each) => 1).length;
+    }
+    return 0;
+};

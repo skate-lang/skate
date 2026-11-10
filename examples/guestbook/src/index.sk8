@@ -100,11 +100,12 @@ constant setUp = (db: Database): Result<void, DatabaseError> => {
 // fit its field would be a `DecodeError`; nothing is half-filled.
 //
 // Every route handler takes the same three arguments and gives the same
-// `Result`, so `respond` calls them all alike. This one doesn't read the
-// request, and the `_` in `_request` says so.
+// `Result`, so `respond` calls them all alike, though this one doesn't
+// read the request. An unread parameter is never a warning: a signature
+// is often the caller's to decide.
 constant handleHome = (
     context: Context,
-    _request: Request,
+    request: Request,
     response: Response,
 ): Result<Response, Error> => {
     try setUp(context.db);

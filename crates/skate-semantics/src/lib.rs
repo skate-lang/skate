@@ -115,6 +115,10 @@ pub struct Analysis {
     /// whose `T` is a type rather than a type variable: what `skate check`
     /// reads every profile's parameters against.
     pub profile_decodes: Vec<ProfileDecode>,
+    /// Where each local value is declared, by file and name range: not
+    /// parameters, local types or top-level names, which are definitions.
+    /// What the lint for names nothing reads looks through.
+    pub locals: Vec<(FileId, Range<usize>)>,
 }
 
 /// A type the program reads a profile's parameters into, and where.

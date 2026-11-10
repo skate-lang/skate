@@ -49,3 +49,31 @@ export constant money = (cents: integer): string => {
     constant label = (self: Money): string => `{self.cents}c`;
     return Money({ cents: cents }).label();
 };
+
+type Person = { id: integer, name: string, secret: string };
+
+export constant shapes = (
+    person: Person,
+    unread: integer,
+    payment: Card | Transfer,
+    items: integer[],
+): integer => {
+    constant { id } = person;
+    constant { secret, ...rest } = person;
+    mutable count = 0;
+    for (constant item in items) {
+        count = count + rest.id;
+    }
+    constant kind = match (payment) {
+        Card => 1,
+        else => 2,
+    };
+    constant pair = match (items) {
+        [first, second] => 2,
+        else => 0,
+    };
+    if (payment is Transfer) {
+        return kind + pair + count + id + items.map((each) => 1).length;
+    }
+    return 0;
+};

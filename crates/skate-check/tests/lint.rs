@@ -46,6 +46,42 @@ fn json_uses_the_shared_document() {
     }
 }
 
+/// L0002 names exactly the locals nothing reads where a name can be left
+/// out: a local constant, a destructured field, `match` and `is`
+/// bindings. Never a parameter, a `for` variable, an array pattern's
+/// elements, a lambda's parameter or a field named beside a rest; and
+/// `allow` silences the ones it names. The nearest wrong answers: every
+/// local (would add `unread`, `item`, `first`, `second`, `each`,
+/// `secret`), or the old constants-only lint (would drop `name`, `card`
+/// and `transfer`).
+#[test]
+fn unused_names_are_reported_where_a_name_can_go() {
+    let project = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../corpus/lint/findings");
+    let (report, _) = run(&project, &["--format=json", "--quiet"]);
+    let report: serde_json::Value = serde_json::from_str(&report).expect("JSON");
+    let mut names: Vec<String> = report["diagnostics"]
+        .as_array()
+        .expect("diagnostics")
+        .iter()
+        .filter(|d| d["code"] == "L0002")
+        .filter_map(|d| d["message"].as_str())
+        .map(str::to_string)
+        .collect();
+    names.sort();
+    assert_eq!(
+        names,
+        [
+            "`card` is never used",
+            "`label` is never used",
+            "`name` is never used",
+            "`third` is never used",
+            "`transfer` is never used",
+            "`unused` is never used",
+            "the function `helper` is never used",
+        ]
+    );
+}
+
 #[test]
 fn a_project_with_errors_isnt_linted() {
     let project = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../corpus/semantic/err/types");
