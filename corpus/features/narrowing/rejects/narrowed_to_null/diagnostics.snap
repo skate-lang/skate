@@ -1,0 +1,15 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a name a test narrowed to `null` has nothing to read, and the message points at the test"
+---
+error[E0325]: `user` is always `null` here, so it has no `name`
+   ╭▸ src/index.sk8:11:17
+   │
+ 8 │     if (user != null) {
+   │         ──────────── `user` was narrowed by this test
+   ‡
+11 │     return user.name;
+   │                 ━━━━ read from `null`
+   │
+   ├ note: After that test, `user` is `null` here.
+   ╰ help: read `name` where the test found a value, or handle `null` here without reading from `user`

@@ -1,0 +1,16 @@
+// feature: a bare generic type can't be tested on a value that could be two of its instantiations, since the test can't tell them apart
+// describes: "Type tests"
+// expect: error E0509
+
+type Page<$Item> = { items: $Item[], total: integer };
+type User = { name: string };
+type Order = { id: integer };
+
+constant first = (page: Page<User> | Page<Order>): string => match (page) {
+    Page => page.items[0]?.name ?? 'empty',
+    else => 'orders',
+};
+
+constant orders: Page<Order> = Page({ items: [Order({ id: 5 })], total: 1 });
+
+export constant main = (): string => first(orders);

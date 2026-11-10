@@ -1,0 +1,158 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a name a test narrowed to `null` has nothing to read, and the message points at the test"
+---
+SOURCE_FILE
+  COMMENT "// feature: a name a test narrowed to `null` has nothing to read, and the message points at the test"
+  WHITESPACE "\n"
+  COMMENT "// describes: \"Type tests\""
+  WHITESPACE "\n"
+  COMMENT "// expect: error E0325"
+  WHITESPACE "\n\n"
+  TYPE_DECL
+    TYPE_KW "type"
+    WHITESPACE " "
+    NAME
+      IDENT "User"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    RECORD_TYPE
+      L_CURLY "{"
+      WHITESPACE " "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "name"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          PATH_TYPE
+            NAME_REF
+              IDENT "string"
+      WHITESPACE " "
+      R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "name"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "user"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            UNION_TYPE
+              PATH_TYPE
+                NAME_REF
+                  IDENT "User"
+              WHITESPACE " "
+              PIPE "|"
+              WHITESPACE " "
+              LITERAL_TYPE
+                LITERAL
+                  NULL_KW "null"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        IF_STMT
+          IF_KW "if"
+          WHITESPACE " "
+          CONDITION
+            L_PAREN "("
+            BIN_EXPR
+              NAME_REF
+                IDENT "user"
+              WHITESPACE " "
+              NEQ "!="
+              WHITESPACE " "
+              LITERAL
+                NULL_KW "null"
+            R_PAREN ")"
+          WHITESPACE " "
+          BLOCK_EXPR
+            L_CURLY "{"
+            WHITESPACE "\n        "
+            EXPR_STMT
+              RETURN_EXPR
+                RETURN_KW "return"
+                WHITESPACE " "
+                FIELD_EXPR
+                  NAME_REF
+                    IDENT "user"
+                  DOT "."
+                  NAME_REF
+                    IDENT "name"
+              SEMICOLON ";"
+            WHITESPACE "\n    "
+            R_CURLY "}"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            FIELD_EXPR
+              NAME_REF
+                IDENT "user"
+              DOT "."
+              NAME_REF
+                IDENT "name"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "main"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      CALL_EXPR
+        NAME_REF
+          IDENT "name"
+        ARG_LIST
+          L_PAREN "("
+          LITERAL
+            NULL_KW "null"
+          R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n"

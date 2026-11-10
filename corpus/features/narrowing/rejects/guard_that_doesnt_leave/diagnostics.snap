@@ -1,0 +1,16 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a postfix `if` on a statement that doesn't leave is refused, and narrows nothing after it, so the `??` below stays needed"
+---
+error[E0503]: a postfix `if` only guards `return`, `fail`, `break`, `continue` or a call that never returns
+  ╭▸ src/index.sk8:8:28
+  │
+8 │     log('info', 'no name') if (name == null);
+  │                            ━━━━━━━━━━━━━━━━━ guarded here
+  │
+  ╰ note: `return x if (c);` reads as a guard; for anything else an `if` block shows plainly what runs when.
+help: write an `if` block (`skate check --write` can apply this)
+  ╭╴
+8 -     log('info', 'no name') if (name == null);
+8 +     if (name == null) { log('info', 'no name'); }
+  ╰╴

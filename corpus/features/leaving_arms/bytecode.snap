@@ -4,52 +4,171 @@ description: "an arm of a `match` expression may be a block when it ends by leav
 ---
 fn index.greet (src/index.sk8) params=1 captures=0 frame=10
     ; r0=found r1=matched r2=u r3=user
-    0  Move r1, r0                          ; 11:28
-    1  IsTag r4, r1, User                   ; 11:21
+    0  Move r1, r0                          ; 12:28
+    1  IsTag r4, r1, User                   ; 12:21
     2  JumpIfFalse r4, -> 6
     3  Move r2, r1
-    4  Move r3, r2                          ; 12:20
-    5  Jump -> 17                           ; 11:21
+    4  Move r3, r2                          ; 13:20
+    5  Jump -> 17                           ; 12:21
     6  LoadBool r5, true
     7  JumpIfFalse r5, -> 16
-    8  LoadConst r7, "warning"              ; 16:17
-    9  LoadConst r8, "no user"              ; 16:28
-   10  Call r7, @skate.log.log              ; 16:13
+    8  LoadConst r7, "warning"              ; 17:17
+    9  LoadConst r8, "no user"              ; 17:28
+   10  Call r7, @skate.log.log              ; 17:13
    11  Move r6, r7
-   12  LoadConst r9, "nobody"               ; 17:20
-   13  Return r9                            ; 15:17
+   12  LoadConst r9, "nobody"               ; 18:20
+   13  Return r9                            ; 16:17
    14  Unreachable
-   15  Jump -> 17                           ; 11:21
+   15  Jump -> 17                           ; 12:21
    16  Unreachable
-   17  LoadConst r5, "hi "                  ; 20:12
-   18  GetField r6, r3, .name, #0           ; 20:17
-   19  ConcatStr r4, r5, r6                 ; 20:12
+   17  LoadConst r5, "hi "                  ; 21:12
+   18  GetField r6, r3, .name, #0           ; 21:17
+   19  ConcatStr r4, r5, r6                 ; 21:12
    20  Return r4
 
-fn index.main (src/index.sk8) params=0 captures=0 frame=12
-    ; r0=found r1=missing
-    0  LoadConst r3, "Ada"                  ; 24:41
-    1  MakeRecord r2, User, r3              ; 24:33
-    2  Call r2, index.greet                 ; 24:22
-    3  Move r0, r2
-    4  LoadNull r2                          ; 25:30
-    5  Call r2, index.greet                 ; 25:24
-    6  Move r1, r2
-    7  Move r3, r0                          ; 26:14
-    8  Call r10, @skate.test.logged         ; 26:38
-    9  Move r8, r10
-   10  MakeClosure r11, index.main#1        ; 26:51
-   11  Move r9, r11
-   12  Call r8, @skate.array.$Item[].map    ; 26:38
-   13  Move r6, r8
-   14  LoadConst r7, ","                    ; 26:82
-   15  Call r6, @skate.array.string[].join  ; 26:38
-   16  Move r4, r6
-   17  Move r5, r1                          ; 26:21
-   18  MakeRecord r2, { found: string, logged: string, missing: string }, r3 ; 26:12
-   19  Return r2
+fn index.total (src/index.sk8) params=1 captures=0 frame=12
+    ; r0=items r1=sum r2=items r3=index r4=item r5=matched r6=n
+    0  LoadInt r1, 0                        ; 30:19
+    1  Move r2, r0                          ; 31:27
+    2  LoadInt r3, 0                        ; 31:5
+    3  ArrayLen r8, r2
+    4  CmpS64 r7, r3, r8, >=
+    5  JumpIfTrue r7, -> 30
+    6  ArrayElement r4, r2, r3
+    7  LoadInt r7, 1
+    8  AddS64 r3, r3, r7
+    9  Copy r5, r4                          ; 32:29
+   10  IsTag r7, r5, A                      ; 32:22
+   11  JumpIfFalse r7, -> 15
+   12  Move r8, r4                          ; 33:18
+   13  GetField r6, r8, .a, #0
+   14  Jump -> 28                           ; 32:22
+   15  IsTag r9, r5, B
+   16  JumpIfFalse r9, -> 22
+   17  LoadInt r10, 100                     ; 35:29
+   18  AddS64 r1, r1, r10                   ; 35:23
+   19  Jump -> 3                            ; 34:18
+   20  Unreachable
+   21  Jump -> 28                           ; 32:22
+   22  LoadBool r11, true
+   23  JumpIfFalse r11, -> 27
+   24  Jump -> 30                           ; 38:21
+   25  Unreachable
+   26  Jump -> 28                           ; 32:22
+   27  Unreachable
+   28  AddS64 r1, r1, r6                    ; 42:15
+   29  Jump -> 3
+   30  Move r7, r1                          ; 44:12
+   31  Return r7
+
+fn index.required (src/index.sk8) params=1 captures=0 frame=8
+    ; r0=x r1=matched r2=n
+    0  Copy r1, r0                          ; 47:25
+    1  IsNull r3, r1                        ; 47:18
+    2  JumpIfFalse r3, -> 7
+    3  LoadConst r5, "a value was required" ; 49:19
+    4  Panic r5                             ; 49:13
+    5  Unreachable                          ; 48:17
+    6  Jump -> 13                           ; 47:18
+    7  LoadBool r6, true
+    8  JumpIfFalse r6, -> 12
+    9  Move r7, r0                          ; 51:17
+   10  GetField r2, r7, .a, #0
+   11  Jump -> 13                           ; 47:18
+   12  Unreachable
+   13  Move r3, r2                          ; 53:12
+   14  Return r3
+
+fn index.doubled (src/index.sk8) params=1 captures=0 frame=16
+    ; r0=x r1=matched r2=n
+    0  Copy r1, r0                          ; 56:25
+    1  IsTag r3, r1, A                      ; 56:18
+    2  JumpIfFalse r3, -> 6
+    3  Move r4, r0                          ; 57:14
+    4  GetField r2, r4, .a, #0
+    5  Jump -> 26                           ; 56:18
+    6  IsTag r5, r1, B
+    7  JumpIfFalse r5, -> 16
+    8  Move r9, r0                          ; 59:23
+    9  GetField r8, r9, .b, #0
+   10  LoadInt r10, 2                       ; 59:29
+   11  MulS64 r7, r8, r10                   ; 59:23
+   12  MakeOk r6, r7                        ; 59:20
+   13  Return r6                            ; 58:14
+   14  Unreachable
+   15  Jump -> 26                           ; 56:18
+   16  IsNull r11, r1
+   17  JumpIfFalse r11, -> 25
+   18  LoadConst r15, "nothing"             ; 62:40
+   19  MakeRecord r14, SimpleError, r15     ; 62:30
+   20  MakeFailure r13, r14, site 62:13     ; 62:13
+   21  Return r13
+   22  LoadNull r12
+   23  Unreachable                          ; 61:17
+   24  Jump -> 26                           ; 56:18
+   25  Unreachable
+   26  MakeOk r3, r2                        ; 65:12
+   27  Return r3
+
+fn index.main (src/index.sk8) params=0 captures=0 frame=41
+    ; r0=found r1=missing r2=result
+    0  LoadConst r4, "Ada"                  ; 69:41
+    1  MakeRecord r3, User, r4              ; 69:33
+    2  Call r3, index.greet                 ; 69:22
+    3  Move r0, r3
+    4  LoadNull r3                          ; 70:30
+    5  Call r3, index.greet                 ; 70:24
+    6  Move r1, r3
+    7  Move r4, r0                          ; 72:9
+    8  LoadInt r19, 1                       ; 77:32
+    9  MakeRecord r14, A, r19               ; 77:27
+   10  LoadInt r20, 2                       ; 77:45
+   11  MakeRecord r15, B, r20               ; 77:40
+   12  LoadInt r21, 3                       ; 77:58
+   13  MakeRecord r16, A, r21               ; 77:53
+   14  LoadNull r17                         ; 77:64
+   15  LoadInt r22, 50                      ; 77:77
+   16  MakeRecord r18, A, r22               ; 77:72
+   17  MakeArray r13, r14, 5                ; 77:24
+   18  Call r13, index.total                ; 77:18
+   19  Move r12, r13
+   20  ToText r11, r12, s64
+   21  LoadConst r23, "/"                   ; 77:16
+   22  ConcatStr r10, r11, r23
+   23  LoadInt r27, 7                       ; 77:103
+   24  MakeRecord r26, A, r27               ; 77:98
+   25  Call r26, index.required             ; 77:87
+   26  Move r25, r26
+   27  ToText r24, r25, s64
+   28  ConcatStr r9, r10, r24               ; 77:16
+   29  LoadConst r28, "/"
+   30  ConcatStr r8, r9, r28
+   31  LoadInt r32, 4                       ; 77:126
+   32  MakeRecord r31, B, r32               ; 77:121
+   33  Call r31, index.doubled              ; 77:111
+   34  Move r2, r31
+   35  IsFailure r33, r2
+   36  JumpIfFalse r33, -> 40
+   37  LoadConst r34, "x"                   ; 77:141
+   38  PanicWithCause r34, r2               ; 77:135
+   39  Jump -> 41                           ; 77:111
+   40  UnwrapOk r30, r2
+   41  ToText r29, r30, s64
+   42  ConcatStr r5, r8, r29                ; 77:16
+   43  Call r39, @skate.test.logged         ; 74:17
+   44  Move r37, r39
+   45  MakeClosure r40, index.main#1        ; 74:30
+   46  Move r38, r40
+   47  Call r37, @skate.array.$Item[].map   ; 74:17
+   48  Move r35, r37
+   49  LoadConst r36, ","                   ; 74:61
+   50  Call r35, @skate.array.string[].join ; 74:17
+   51  Move r6, r35
+   52  Move r7, r1                          ; 73:9
+   53  MakeRecord r3, { found: string, kinds: string, logged: string, missing: string }, r4 ; 71:12
+   54  Return r3
 
 fn index.main#1 (src/index.sk8) params=1 captures=0 frame=2
     ; r0=entry
-    0  GetField r1, r0, .message, #1        ; 26:62
+    0  GetField r1, r0, .message, #1        ; 74:41
     1  Return r1

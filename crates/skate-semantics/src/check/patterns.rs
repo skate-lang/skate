@@ -4,7 +4,8 @@
 
 use super::*;
 use crate::check_errors::{
-    block_arm_stays, impossible_test, misplaced_binding, non_exhaustive, unchecked_arguments,
+    ambiguous_arguments, block_arm_stays, impossible_test, misplaced_binding, non_exhaustive,
+    unchecked_arguments,
 };
 use crate::ir::Test;
 
@@ -107,9 +108,24 @@ impl Checker<'_> {
                         ));
                         return self.sig.types.error;
                     }
-                    let member = self.testable(scrutinee).into_iter().find(|&m| {
+                    let members: Vec<TypeId> = self.testable(scrutinee).into_iter().filter(|&m| {
                         matches!(self.sig.types.kind(m), TypeKind::Named(d, _) if self.sig.types.decl(*d).ancestors.contains(&decl))
-                    });
+                    }).collect();
+                    // `Page` on `Page<User> | Page<Order>`: the test can't
+                    // tell them apart, so neither set of arguments can be
+                    // assumed.
+                    if members.len() > 1 {
+                        let shown: Vec<String> =
+                            members.iter().map(|&m| self.sig.types.display(m)).collect();
+                        self.analysis.diagnostics.push(ambiguous_arguments(
+                            file,
+                            trimmed_range(node),
+                            &type_name,
+                            &shown,
+                        ));
+                        return self.sig.types.error;
+                    }
+                    let member = members.first().copied();
                     return match member {
                         Some(m) => match self.sig.types.kind(m).clone() {
                             TypeKind::Named(d, args) if d == decl => {
@@ -823,7 +839,12 @@ impl Checker<'_> {
             let Some(pattern) = arm.children().find(|c| is_pattern(c.kind())) else {
                 continue;
             };
+            let reported = self.analysis.diagnostics.len();
             let checked = self.check_pattern(&pattern, scrutinee);
+            if self.analysis.diagnostics.len() > reported {
+                // An arm a narrowed subject can't match: say which test.
+                self.point_to_narrowing(&scrutinee_node);
+            }
             let before = items.clone();
             let dead = !checked.alts.is_empty()
                 && !self.sig.types.involves_error(scrutinee)
@@ -901,11 +922,24 @@ impl Checker<'_> {
                 return Vec::new();
             }
             let mut left = Vec::new();
+            let bools: Vec<bool> = before
+                .iter()
+                .filter_map(|item| match item {
+                    Item::Bool(b) => Some(*b),
+                    Item::Member(_) => None,
+                })
+                .collect();
             for item in before {
-                match item {
-                    Item::Member(member) => left.push(*member),
-                    Item::Bool(_) => return Vec::new(),
+                if let Item::Member(member) = item {
+                    left.push(*member);
                 }
+            }
+            // `boolean` was split into `true` and `false`: both left is
+            // `boolean` again, one is that literal.
+            match bools.as_slice() {
+                [] => {}
+                [only] => left.push(self.sig.types.intern(TypeKind::Literal(Lit::Bool(*only)))),
+                _ => left.push(self.sig.types.boolean),
             }
             if left.is_empty() {
                 return Vec::new();
@@ -918,14 +952,22 @@ impl Checker<'_> {
                 .iter()
                 .filter_map(|alt| match alt {
                     Alt::Type(ty) | Alt::Value(ty) => Some(*ty),
-                    _ => None,
+                    // `[first, ...rest]` on a nullable array: an array.
+                    Alt::Array { array, .. } => Some(*array),
+                    Alt::Else => None,
                 })
                 .collect();
             if types.is_empty() {
                 return Vec::new();
             }
             let pattern_ty = self.sig.types.union(types);
-            self.passed(scrutinee, pattern_ty)
+            // A reported pattern: the subject is the error type in the
+            // arm, so its uses aren't reported again.
+            if self.sig.types.involves_error(pattern_ty) {
+                Some(self.sig.types.error)
+            } else {
+                self.passed(scrutinee, pattern_ty)
+            }
         };
         ty.map(|ty| super::narrowing::Narrow { key, ty, test })
             .into_iter()

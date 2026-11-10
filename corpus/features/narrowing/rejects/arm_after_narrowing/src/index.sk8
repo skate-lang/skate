@@ -1,0 +1,17 @@
+// feature: a `match` arm that a narrowed subject can't reach is refused, pointing at the test that narrowed it
+// describes: "Type tests"
+// expect: error E0507
+
+type Card = { lastFour: string };
+type Cash = { reference: string };
+
+constant label = (payment: Card | Cash | null): string => {
+    return 'none' if (payment == null);
+    return match (payment) {
+        Card => payment.lastFour,
+        Cash => payment.reference,
+        null => 'none',
+    };
+};
+
+export constant main = (): string => label(null);

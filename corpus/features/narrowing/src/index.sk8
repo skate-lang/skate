@@ -1,6 +1,6 @@
 // feature: a passing `is`, `== null` or `!= null` test narrows a constant or parameter, and a failed one leaves what's left
 // describes: "Type tests"
-// expect: { andThen: 'true/false', branches: 'BO/none', guard: 'ADA/none', matched: '4242/R1/V9', orElse: 'true/false', postfix: '404/500', ternary: 'admin 3/guest', topLevel: 'ADA', withinLambda: 'E1,E2' }
+// expect: { andThen: 'true/false/false', blockGuard: 'FI/none', branches: 'BO/none', chain: 'nobody/admin 2/guest 4', countdown: '3/0', flag: 'unset/on/off', guard: 'ADA/none', literal: 'one 2/null/6', loaded: 'http 404/broken/title post 2', matched: '4242/R1/V9', negated: '404/500', orElse: 'true/false/true', pairs: '0/12/-1', postfix: '404/500', ternary: 'admin 3/guest 1', topLevel: 'ADA/none', withinLambda: 'E1,E2' }
 
 import @skate.http [HttpError, Status];
 import @skate.errors [SimpleError];
@@ -43,7 +43,7 @@ constant branches = (name: string | null): string => {
 // A ternary's branches; `Admin | Guest` without `Admin` is `Guest`.
 constant ternary = (
     person: Admin | Guest,
-): string => (person is Admin) ? `admin {person.level}` : `guest`;
+): string => (person is Admin) ? `admin {person.level}` : `guest {person.visits}`;
 
 // The right of `&&` runs when the left passed, and the right of `||`
 // when it failed. The witness for `&&` compares with the length, which
@@ -72,9 +72,82 @@ constant withinLambda = (prefix: string | null): string[] => {
 // A top-level constant can't change either, so it narrows too.
 constant configured: string | null = 'ada';
 
+constant unset: string | null = null;
+
 constant topLevel = (): string => {
     return 'none' if (configured == null);
     return shout(configured);
+};
+constant topLevelUnset = (): string => {
+    return 'none' if (unset == null);
+    return shout(unset);
+};
+
+// A block that always leaves narrows the rest, as a postfix `if` does,
+// and an `else if` chain keeps what each of its tests ruled out.
+constant blockGuard = (name: string | null): string => {
+    if (name == null) {
+        return 'none';
+    }
+    return shout(name);
+};
+constant chain = (x: Admin | Guest | null): string => {
+    if (x == null) {
+        return 'nobody';
+    } else if (x is Admin) {
+        return `admin {x.level}`;
+    }
+    return `guest {x.visits}`;
+};
+
+// `(test) == false` is the test failing.
+constant negated = (
+    failed: Error,
+): integer => ((failed is HttpError) == false) ? 500 : failed.status();
+
+// A `while` body runs while its condition holds.
+constant countdown = (start: integer | null): integer => {
+    mutable total = 0;
+    while (start != null && total < start) {
+        total = total + 1;
+    }
+    return total;
+};
+
+// A literal arm narrows to the type the literal is one of, not to the
+// literal; `boolean`, split into `true` and `false`, comes back whole.
+constant literal = (n: integer | null): string => match (n) {
+    1 => `one {n + 1}`,
+    null => 'null',
+    else => `{n + 1}`,
+};
+constant flag = (on: boolean | null): string => match (on) {
+    null => 'unset',
+    else => (on) ? 'on' : 'off',
+};
+
+// An array pattern narrows a nullable array.
+constant pairs = (items: string[] | null): integer => match (items) {
+    [] => items.length,
+    [first, ...rest] => items.length + 10,
+    else => -1,
+};
+
+// A `Result` narrows on its tested side: an error's family, or the
+// success.
+type Post = { title: string };
+type Broken extends Error = { why: string };
+export constant message = (self: Broken): string => self.why;
+constant load = (id: integer): Result<Post, NoEntry | Broken> => {
+    fail NoEntry({ id }) if (id == 0);
+    fail Broken({ why: 'disk' }) if (id == 1);
+    return ok(Post({ title: `post {id}` }));
+};
+constant loaded = (id: integer): string => {
+    constant result = load(id);
+    return `http {result.status()}` if (result is HttpError);
+    return `title {result.title}` if (result is Post);
+    return 'broken';
 };
 
 export constant main = (): {
@@ -87,6 +160,14 @@ export constant main = (): {
     matched: string,
     withinLambda: string,
     topLevel: string,
+    blockGuard: string,
+    chain: string,
+    negated: string,
+    countdown: string,
+    literal: string,
+    flag: string,
+    pairs: string,
+    loaded: string,
 } => {
     return {
         postfix: `{postfix(NoEntry({ id: 1 }))}/{postfix(SimpleError({ reason: 'disk' }))}`,
@@ -94,14 +175,22 @@ export constant main = (): {
         branches: `{branches('bo')}/{branches(null)}`,
         ternary: `{ternary(Admin({ level: 3 }))}/{ternary(Guest({ visits: 1 }))}`,
         // 5 > 2, then a missing count.
-        andThen: `{andThen('ab', 5)}/{andThen('ab', null)}`,
-        orElse: `{orElse('')}/{orElse('x')}`,
+        andThen: `{andThen('ab', 5)}/{andThen('ab', null)}/{andThen(null, 5)}`,
+        orElse: `{orElse('')}/{orElse('x')}/{orElse(null)}`,
         matched: [
             matched(Card({ lastFour: '4242' })),
             matched(Cash({ reference: 'R1' })),
             matched(Voucher({ code: 'V9' })),
         ].join('/'),
         withinLambda: withinLambda('e').join(','),
-        topLevel: topLevel(),
+        topLevel: `{topLevel()}/{topLevelUnset()}`,
+        blockGuard: `{blockGuard('fi')}/{blockGuard(null)}`,
+        chain: [chain(null), chain(Admin({ level: 2 })), chain(Guest({ visits: 4 }))].join('/'),
+        negated: `{negated(NoEntry({ id: 3 }))}/{negated(SimpleError({ reason: 'x' }))}`,
+        countdown: `{countdown(3)}/{countdown(null)}`,
+        literal: [literal(1), literal(null), literal(5)].join('/'),
+        flag: [flag(null), flag(true), flag(false)].join('/'),
+        pairs: `{pairs([])}/{pairs(['a', 'b'])}/{pairs(null)}`,
+        loaded: [loaded(0), loaded(1), loaded(2)].join('/'),
     };
 };

@@ -1,0 +1,227 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a `match` arm that a narrowed subject can't reach is refused, pointing at the test that narrowed it"
+---
+SOURCE_FILE
+  COMMENT "// feature: a `match` arm that a narrowed subject can't reach is refused, pointing at the test that narrowed it"
+  WHITESPACE "\n"
+  COMMENT "// describes: \"Type tests\""
+  WHITESPACE "\n"
+  COMMENT "// expect: error E0507"
+  WHITESPACE "\n\n"
+  TYPE_DECL
+    TYPE_KW "type"
+    WHITESPACE " "
+    NAME
+      IDENT "Card"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    RECORD_TYPE
+      L_CURLY "{"
+      WHITESPACE " "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "lastFour"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          PATH_TYPE
+            NAME_REF
+              IDENT "string"
+      WHITESPACE " "
+      R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  TYPE_DECL
+    TYPE_KW "type"
+    WHITESPACE " "
+    NAME
+      IDENT "Cash"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    RECORD_TYPE
+      L_CURLY "{"
+      WHITESPACE " "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "reference"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          PATH_TYPE
+            NAME_REF
+              IDENT "string"
+      WHITESPACE " "
+      R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "label"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "payment"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            UNION_TYPE
+              PATH_TYPE
+                NAME_REF
+                  IDENT "Card"
+              WHITESPACE " "
+              PIPE "|"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "Cash"
+              WHITESPACE " "
+              PIPE "|"
+              WHITESPACE " "
+              LITERAL_TYPE
+                LITERAL
+                  NULL_KW "null"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            LITERAL
+              STRING "'none'"
+          WHITESPACE " "
+          POSTFIX_IF
+            IF_KW "if"
+            WHITESPACE " "
+            CONDITION
+              L_PAREN "("
+              BIN_EXPR
+                NAME_REF
+                  IDENT "payment"
+                WHITESPACE " "
+                EQ2 "=="
+                WHITESPACE " "
+                LITERAL
+                  NULL_KW "null"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            MATCH_EXPR
+              MATCH_KW "match"
+              WHITESPACE " "
+              L_PAREN "("
+              NAME_REF
+                IDENT "payment"
+              R_PAREN ")"
+              WHITESPACE " "
+              L_CURLY "{"
+              WHITESPACE "\n        "
+              MATCH_ARM
+                TYPE_PAT
+                  PATH_TYPE
+                    NAME_REF
+                      IDENT "Card"
+                WHITESPACE " "
+                FAT_ARROW "=>"
+                WHITESPACE " "
+                FIELD_EXPR
+                  NAME_REF
+                    IDENT "payment"
+                  DOT "."
+                  NAME_REF
+                    IDENT "lastFour"
+              COMMA ","
+              WHITESPACE "\n        "
+              MATCH_ARM
+                TYPE_PAT
+                  PATH_TYPE
+                    NAME_REF
+                      IDENT "Cash"
+                WHITESPACE " "
+                FAT_ARROW "=>"
+                WHITESPACE " "
+                FIELD_EXPR
+                  NAME_REF
+                    IDENT "payment"
+                  DOT "."
+                  NAME_REF
+                    IDENT "reference"
+              COMMA ","
+              WHITESPACE "\n        "
+              MATCH_ARM
+                LITERAL_PAT
+                  LITERAL
+                    NULL_KW "null"
+                WHITESPACE " "
+                FAT_ARROW "=>"
+                WHITESPACE " "
+                LITERAL
+                  STRING "'none'"
+              COMMA ","
+              WHITESPACE "\n    "
+              R_CURLY "}"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "main"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      CALL_EXPR
+        NAME_REF
+          IDENT "label"
+        ARG_LIST
+          L_PAREN "("
+          LITERAL
+            NULL_KW "null"
+          R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n"

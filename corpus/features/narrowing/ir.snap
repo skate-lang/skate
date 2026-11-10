@@ -3,9 +3,10 @@ source: crates/skate-conformance/tests/features.rs
 description: "a passing `is`, `== null` or `!= null` test narrows a constant or parameter, and a failed one leaves what's left"
 ---
 global g3 configured: string | null = index.configured
+global g4 unset: string | null = index.unset
 
 dispatch r0 HttpError.status: UnsupportedMediaType => @skate.http.UnsupportedMediaType.status, InvalidForm => @skate.http.InvalidForm.status, InvalidJson => @skate.json.InvalidJson.status, NoEntry => index.NoEntry.status
-dispatch r1 Error.message: SimpleError => @skate.errors.SimpleError.message, OutOfRange => @skate.errors.OutOfRange.message, MissingKey => @skate.errors.MissingKey.message, IndexOutOfRange => @skate.errors.IndexOutOfRange.message, InvalidUtf8 => @skate.errors.InvalidUtf8.message, InvalidHex => @skate.errors.InvalidHex.message, InvalidBase64 => @skate.errors.InvalidBase64.message, InvalidNumber => @skate.errors.InvalidNumber.message, ConfigurationError => @skate.errors.ConfigurationError.message, ConnectError => @skate.errors.ConnectError.message, DecodeError => @skate.errors.DecodeError.message, InvalidTimestamp => @skate.errors.InvalidTimestamp.message, UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidJson => @skate.json.InvalidJson.message, QueryError => @skate.sql.QueryError.message, RowCountError => @skate.sql.RowCountError.message, NoEntry => index.NoEntry.message
+dispatch r1 Error.message: SimpleError => @skate.errors.SimpleError.message, OutOfRange => @skate.errors.OutOfRange.message, MissingKey => @skate.errors.MissingKey.message, IndexOutOfRange => @skate.errors.IndexOutOfRange.message, InvalidUtf8 => @skate.errors.InvalidUtf8.message, InvalidHex => @skate.errors.InvalidHex.message, InvalidBase64 => @skate.errors.InvalidBase64.message, InvalidNumber => @skate.errors.InvalidNumber.message, ConfigurationError => @skate.errors.ConfigurationError.message, ConnectError => @skate.errors.ConnectError.message, DecodeError => @skate.errors.DecodeError.message, InvalidTimestamp => @skate.errors.InvalidTimestamp.message, UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidJson => @skate.json.InvalidJson.message, QueryError => @skate.sql.QueryError.message, RowCountError => @skate.sql.RowCountError.message, NoEntry => index.NoEntry.message, Broken => index.Broken.message
 
 fn index.NoEntry.message(self%0: NoEntry): string {
     return add("no entry ", to_text(self%0.id#0))
@@ -48,7 +49,7 @@ fn index.ternary(person%0: Admin | Guest): string {
     return if({
         let tested%1: Admin | Guest = person%0
         test(tested%1 is Admin)
-    }, add("admin ", to_text(downcast(person%0 to Admin).level#0)), "guest")
+    }, add("admin ", to_text(downcast(person%0 to Admin).level#0)), add("guest ", to_text(downcast(person%0 to Guest).visits#0)))
 }
 
 fn index.andThen(name%0: string | null, count%1: integer | null): boolean {
@@ -80,8 +81,118 @@ fn index.topLevel(): string {
     return call index.shout(downcast(g3 to string))
 }
 
-fn index.main(): { andThen: string, branches: string, guard: string, matched: string, orElse: string, postfix: string, ternary: string, topLevel: string, withinLambda: string } {
-    return record { add(add(to_text(call index.andThen(coerce("ab" to string | null), coerce(5: integer to integer | null))), "/"), to_text(call index.andThen(coerce("ab" to string | null), coerce(null to integer | null)))), add(add(call index.branches(coerce("bo" to string | null)), "/"), call index.branches(coerce(null to string | null))), add(add(call index.guard(coerce("ada" to string | null)), "/"), call index.guard(coerce(null to string | null))), call @skate.array.string[].join([call index.matched(coerce(Card { "4242" } to Card | Cash | Voucher)), call index.matched(coerce(Cash { "R1" } to Card | Cash | Voucher)), call index.matched(coerce(Voucher { "V9" } to Card | Cash | Voucher))]: string[], "/"), add(add(to_text(call index.orElse(coerce("" to string | null))), "/"), to_text(call index.orElse(coerce("x" to string | null)))), add(add(to_text(call index.postfix(coerce(NoEntry { 1: integer } to Error))), "/"), to_text(call index.postfix(coerce(SimpleError { "disk" } to Error)))), add(add(call index.ternary(coerce(Admin { 3: integer } to Admin | Guest)), "/"), call index.ternary(coerce(Guest { 1: integer } to Admin | Guest))), call index.topLevel(), call @skate.array.string[].join(call index.withinLambda(coerce("e" to string | null)), ",") }
+fn index.topLevelUnset(): string {
+    if equal(g4, null) {
+        return "none"
+    }
+    return call index.shout(downcast(g4 to string))
+}
+
+fn index.blockGuard(name%0: string | null): string {
+    if equal(name%0, null) {
+        return "none"
+    }
+    return call index.shout(downcast(name%0 to string))
+}
+
+fn index.chain(x%0: Admin | Guest | null): string {
+    if equal(x%0, null) {
+        return "nobody"
+    } else {
+        if {
+            let tested%1: Admin | Guest = downcast(x%0 to Admin | Guest)
+            test(tested%1 is Admin)
+        } {
+            return add("admin ", to_text(downcast(x%0 to Admin).level#0))
+        }
+    }
+    return add("guest ", to_text(downcast(x%0 to Guest).visits#0))
+}
+
+fn index.negated(failed%0: Error): integer {
+    return if(equal({
+        let tested%1: Error = failed%0
+        test(tested%1 is HttpError)
+    }, false), 500: integer, call_required r0(downcast(failed%0 to HttpError)))
+}
+
+fn index.countdown(start%0: integer | null): integer {
+    let mutable total%1: integer = 0: integer
+    loop {
+        if and(not_equal(start%0, null), less(total%1, downcast(start%0 to integer))) {
+        } else {
+            break
+        }
+        total%1 = add(total%1, 1: integer)
+    }
+    return total%1
+}
+
+fn index.literal(n%0: integer | null): string {
+    return {
+        let matched%1: integer | null = n%0
+        if(equal(matched%1, 1: 1), add("one ", to_text(add(downcast(n%0 to integer), 1: integer))), if(test(matched%1 is null), "null", if(true, to_text(add(downcast(n%0 to integer), 1: integer)), unreachable)))
+    }
+}
+
+fn index.flag(on%0: boolean | null): string {
+    return {
+        let matched%1: boolean | null = on%0
+        if(test(matched%1 is null), "unset", if(true, if(downcast(on%0 to boolean), "on", "off"), unreachable))
+    }
+}
+
+fn index.pairs(items%0: string[] | null): integer {
+    return {
+        let matched%1: string[] | null = items%0
+        if(and(test(matched%1 is string[]), equal(length(downcast(matched%1 to string[])), 0: integer)), call @skate.array.$Item[].length(downcast(items%0 to string[])), if(and(test(matched%1 is string[]), greater_equal(length(downcast(matched%1 to string[])), 1: integer)), {
+            let items%2: string[] = downcast(matched%1 to string[])
+            let first%3: string = element(items%2, 0: integer)
+            let rest%4: string[] = call @skate.array.$Item[].slice(items%2, 1: integer, length(items%2))
+            add(call @skate.array.$Item[].length(downcast(items%0 to string[])), 10: integer)
+        }, if(true, -1: integer, unreachable)))
+    }
+}
+
+fn index.Broken.message(self%0: Broken): string {
+    return self%0.why#0
+}
+
+fn index.load(id%0: integer): Result<Post, NoEntry | Broken> {
+    if equal(id%0, 0: integer) {
+        {
+            return failure(coerce(NoEntry { id%0 } to NoEntry | Broken)) @s203
+            null
+        }
+    }
+    if equal(id%0, 1: integer) {
+        {
+            return failure(coerce(Broken { "disk" } to NoEntry | Broken)) @s211
+            null
+        }
+    }
+    return ok(Post { add("post ", to_text(id%0)) })
+}
+
+fn index.loaded(id%0: integer): string {
+    let result%1: Result<Post, NoEntry | Broken> = call index.load(id%0)
+    if {
+        let tested%2: Result<Post, NoEntry | Broken> = result%1
+        test(tested%2 is HttpError)
+    } {
+        return add("http ", to_text(call_required r0(downcast(result%1 to HttpError))))
+    }
+    if {
+        let tested%3: Result<Post, NoEntry | Broken> = result%1
+        test(tested%3 is Post)
+    } {
+        return add("title ", downcast(result%1 to Post).title#0)
+    }
+    return "broken"
+}
+
+fn index.main(): { andThen: string, blockGuard: string, branches: string, chain: string, countdown: string, flag: string, guard: string, literal: string, loaded: string, matched: string, negated: string, orElse: string, pairs: string, postfix: string, ternary: string, topLevel: string, withinLambda: string } {
+    return record { add(add(add(add(to_text(call index.andThen(coerce("ab" to string | null), coerce(5: integer to integer | null))), "/"), to_text(call index.andThen(coerce("ab" to string | null), coerce(null to integer | null)))), "/"), to_text(call index.andThen(coerce(null to string | null), coerce(5: integer to integer | null)))), add(add(call index.blockGuard(coerce("fi" to string | null)), "/"), call index.blockGuard(coerce(null to string | null))), add(add(call index.branches(coerce("bo" to string | null)), "/"), call index.branches(coerce(null to string | null))), call @skate.array.string[].join([call index.chain(coerce(null to Admin | Guest | null)), call index.chain(coerce(Admin { 2: integer } to Admin | Guest | null)), call index.chain(coerce(Guest { 4: integer } to Admin | Guest | null))]: string[], "/"), add(add(to_text(call index.countdown(coerce(3: integer to integer | null))), "/"), to_text(call index.countdown(coerce(null to integer | null)))), call @skate.array.string[].join([call index.flag(coerce(null to boolean | null)), call index.flag(coerce(true to boolean | null)), call index.flag(coerce(false to boolean | null))]: string[], "/"), add(add(call index.guard(coerce("ada" to string | null)), "/"), call index.guard(coerce(null to string | null))), call @skate.array.string[].join([call index.literal(coerce(1: integer to integer | null)), call index.literal(coerce(null to integer | null)), call index.literal(coerce(5: integer to integer | null))]: string[], "/"), call @skate.array.string[].join([call index.loaded(0: integer), call index.loaded(1: integer), call index.loaded(2: integer)]: string[], "/"), call @skate.array.string[].join([call index.matched(coerce(Card { "4242" } to Card | Cash | Voucher)), call index.matched(coerce(Cash { "R1" } to Card | Cash | Voucher)), call index.matched(coerce(Voucher { "V9" } to Card | Cash | Voucher))]: string[], "/"), add(add(to_text(call index.negated(coerce(NoEntry { 3: integer } to Error))), "/"), to_text(call index.negated(coerce(SimpleError { "x" } to Error)))), add(add(add(add(to_text(call index.orElse(coerce("" to string | null))), "/"), to_text(call index.orElse(coerce("x" to string | null)))), "/"), to_text(call index.orElse(coerce(null to string | null)))), add(add(add(add(to_text(call index.pairs(coerce([]: never[] to string[] | null))), "/"), to_text(call index.pairs(coerce(["a", "b"]: string[] to string[] | null)))), "/"), to_text(call index.pairs(coerce(null to string[] | null)))), add(add(to_text(call index.postfix(coerce(NoEntry { 1: integer } to Error))), "/"), to_text(call index.postfix(coerce(SimpleError { "disk" } to Error)))), add(add(call index.ternary(coerce(Admin { 3: integer } to Admin | Guest)), "/"), call index.ternary(coerce(Guest { 1: integer } to Admin | Guest))), add(add(call index.topLevel(), "/"), call index.topLevelUnset()), call @skate.array.string[].join(call index.withinLambda(coerce("e" to string | null)), ",") }
 }
 
 fn index.withinLambda#1(n%0: integer): string captures [prefix%1: string | null] {
@@ -90,4 +201,8 @@ fn index.withinLambda#1(n%0: integer): string captures [prefix%1: string | null]
 
 fn index.configured(): string | null {
     return coerce("ada" to string | null)
+}
+
+fn index.unset(): string | null {
+    return coerce(null to string | null)
 }

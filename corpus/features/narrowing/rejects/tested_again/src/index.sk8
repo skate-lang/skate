@@ -1,0 +1,10 @@
+// feature: testing for `null` again where a test ruled it out always gives the same answer, and the message says which test
+// describes: "Type tests"
+// expect: error E0311
+
+constant known = (name: string | null): boolean => {
+    return false if (name == null);
+    return name != null;
+};
+
+export constant main = (): boolean => known('ada');

@@ -224,6 +224,25 @@ impl Checker<'_> {
             ));
             return;
         }
+        // A name a test narrowed to `null`: nothing can be read from it,
+        // and the test that made it so is the thing to see.
+        if receiver == self.sig.types.null
+            && let Some(base) = name_node
+                .parent()
+                .filter(|field| field.kind() == FIELD_EXPR)
+                .and_then(|field| field.children().find(|c| is_expr(c.kind())))
+            && self.narrowed_by(&base).is_some()
+        {
+            let text = base.text().to_string();
+            self.analysis.diagnostics.push(errors::always_null(
+                file,
+                name_range(name_node),
+                text.trim(),
+                name,
+            ));
+            self.point_to_narrowing(&base);
+            return;
+        }
         // `greeting.toUpperCase()` on a `string | null`: the member is
         // there once the value isn't `null`, so that's what to say, not
         // that `string | null` lacks it.

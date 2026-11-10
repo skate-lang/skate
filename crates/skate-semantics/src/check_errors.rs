@@ -1261,6 +1261,35 @@ pub(crate) fn unchecked_arguments(file: FileId, at: Range<usize>, type_name: &st
     .help(format!("test for `{type_name}` without arguments where the value's type says which `{type_name}` it is"))
 }
 
+/// E0509: a bare generic type tested on a value that could be more than
+/// one instantiation of it.
+pub(crate) fn ambiguous_arguments(
+    file: FileId,
+    at: Range<usize>,
+    type_name: &str,
+    members: &[String],
+) -> Diagnostic {
+    let listed = members
+        .iter()
+        .map(|m| format!("`{m}`"))
+        .collect::<Vec<_>>()
+        .join(" or ");
+    Diagnostic::error(
+        "E0509",
+        format!("this `{type_name}` could be {listed}, and a test can't tell which"),
+    )
+    .primary(span(file, at), format!("matches every `{type_name}`"))
+    .note(format!("A value carries the type it was built as, `{type_name}`, but not the types its type variables stood for, so a test can tell `{type_name}` from other types, not one `{type_name}<…>` from another."))
+    .help(format!("give each its own type that holds the `{type_name}`, such as `type UserPage = {{ page: {} }};`, so a test can tell them apart", members[0]))
+}
+
+/// E0325: a member of a name a test narrowed to `null`.
+pub(crate) fn always_null(file: FileId, at: Range<usize>, value: &str, name: &str) -> Diagnostic {
+    Diagnostic::error("E0325", format!("`{value}` is always `null` here, so it has no `{name}`"))
+        .primary(span(file, at), "read from `null`")
+        .help(format!("read `{name}` where the test found a value, or handle `null` here without reading from `{value}`"))
+}
+
 /// E0322: a literal or construction of an abstract type.
 pub(crate) fn abstract_construction(
     file: FileId,

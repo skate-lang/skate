@@ -1,0 +1,15 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "testing for `null` again where a test ruled it out always gives the same answer, and the message says which test"
+---
+error[E0311]: `!=` can't be used with `string` and `null`
+  ╭▸ src/index.sk8:7:12
+  │
+6 │     return false if (name == null);
+  │                      ──────────── `name` was narrowed by this test
+7 │     return name != null;
+  │            ━━━━━━━━━━━━ `string` != `null`
+  │
+  ├ note: Values of unrelated types are never equal, so this comparison would always give the same answer.
+  ├ note: After that test, `name` is `string` here, so it can't be `null`.
+  ╰ help: remove this test: it always gives the same answer

@@ -1,9 +1,10 @@
 // feature: an arm of a `match` expression may be a block when it ends by leaving, so it can log on its way out
 // describes: "Control flow"
-// expect: { found: 'hi Ada', logged: 'no user', missing: 'nobody' }
+// expect: { found: 'hi Ada', kinds: '104/7/8', logged: 'no user', missing: 'nobody' }
 
 import @skate.log [log];
 import @skate.test [logged];
+import @skate.errors [SimpleError];
 
 type User = { name: string };
 
@@ -20,8 +21,59 @@ constant greet = (found: User | null): string => {
     return `hi {user.name}`;
 };
 
-export constant main = (): { found: string, missing: string, logged: string } => {
+type A = { a: integer };
+type B = { b: integer };
+
+// Every way out: `continue` and `break` leave the loop's turn or the
+// loop, `panic` stops, `return` and `fail` leave the function.
+constant total = (items: (A | B | null)[]): integer => {
+    mutable sum = 0;
+    for (constant item in items) {
+        constant n = match (item) {
+            A => item.a,
+            B => {
+                sum = sum + 100;
+                continue;
+            },
+            else => {
+                break;
+            },
+        };
+        sum = sum + n;
+    }
+    return sum;
+};
+constant required = (x: A | null): integer => {
+    constant n = match (x) {
+        null => {
+            panic('a value was required');
+        },
+        else => x.a,
+    };
+    return n;
+};
+constant doubled = (x: A | B | null): Result<integer, Error> => {
+    constant n = match (x) {
+        A => x.a,
+        B => {
+            return ok(x.b * 2);
+        },
+        null => {
+            fail SimpleError({ reason: 'nothing' });
+        },
+    };
+    return ok(n);
+};
+
+export constant main = (): { found: string, missing: string, logged: string, kinds: string } => {
     constant found = greet(User({ name: 'Ada' }));
     constant missing = greet(null);
-    return { found, missing, logged: logged().map((entry) => entry.message).join(',') };
+    return {
+        found,
+        missing,
+        logged: logged().map((entry) => entry.message).join(','),
+        // 1, then 100 for the `B`, then 3, then the `null` stops the
+        // loop before the 50.
+        kinds: `{total([A({ a: 1 }), B({ b: 2 }), A({ a: 3 }), null, A({ a: 50 })])}/{required(A({ a: 7 }))}/{doubled(B({ b: 4 })) ?? panic('x')}`,
+    };
 };

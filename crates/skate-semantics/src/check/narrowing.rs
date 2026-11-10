@@ -88,10 +88,27 @@ impl Checker<'_> {
         let Some(key) = self.narrowable(subject) else {
             return;
         };
-        if self.sig.types.involves_error(current) || self.sig.types.involves_error(pattern) {
+        if self.sig.types.involves_error(current) {
             return;
         }
         let test = trimmed_range(node);
+        // A pattern that was reported: where it passed, the name is the
+        // error type, so what it's used for isn't reported again.
+        if self.sig.types.involves_error(pattern) {
+            let error = self.sig.types.error;
+            let facts = Facts {
+                when_true: vec![Narrow {
+                    key,
+                    ty: error,
+                    test,
+                }],
+                when_false: Vec::new(),
+            };
+            let file = self.file();
+            let at = trimmed_range(node);
+            self.tests.insert((file, at.start, at.end), facts);
+            return;
+        }
         let mut facts = Facts::default();
         if let TypeKind::Result(..) = self.sig.types.kind(current) {
             // As a binding reads it: the success or an error, unwrapped.
@@ -154,7 +171,19 @@ impl Checker<'_> {
             .all(|&m| matches!(self.sig.types.kind(m), TypeKind::Literal(_)));
         let ty = if !hits.is_empty() {
             self.sig.types.union(hits)
-        } else if !literal && self.sig.types.fits(pattern, current) {
+        } else if literal {
+            // `1 =>` on `integer | null`: the members the literal is one
+            // of (`integer`), never the literal itself.
+            let holding: Vec<TypeId> = self
+                .testable(current)
+                .into_iter()
+                .filter(|&member| self.sig.types.fits(pattern, member))
+                .collect();
+            if holding.is_empty() {
+                return None;
+            }
+            self.sig.types.union(holding)
+        } else if self.sig.types.fits(pattern, current) {
             pattern
         } else {
             return None;
@@ -308,9 +337,17 @@ impl Checker<'_> {
         self.make(node, ExprKind::Downcast(Box::new(global)), narrow)
     }
 
+    /// Where the name `operand` was narrowed, if a test narrowed it here.
+    pub(super) fn narrowed_by(&mut self, operand: &SyntaxNode) -> Option<Range<usize>> {
+        let key = self.narrowable(operand)?;
+        self.narrowing_of(key).map(|narrow| narrow.test.clone())
+    }
+
     /// Adds "narrowed by this test" to the diagnostic just reported, when
     /// `operand` is a name a test narrowed: the reader didn't write the
-    /// type the message names.
+    /// type the message names. A test the narrowing made pointless (a
+    /// second `x == null`) is told to go, rather than to compare other
+    /// types.
     pub(super) fn point_to_narrowing(&mut self, operand: &SyntaxNode) {
         let Some(key) = self.narrowable(operand) else {
             return;
@@ -321,17 +358,38 @@ impl Checker<'_> {
         let file = self.file();
         let name = strip_parens(operand).text().to_string().trim().to_string();
         let shown = self.sig.types.display(narrow.ty);
-        if let Some(last) = self.analysis.diagnostics.pop() {
-            self.analysis.diagnostics.push(
-                last.secondary(
-                    span(file, narrow.test),
-                    format!("`{name}` was narrowed by this test"),
-                )
-                .note(format!(
-                    "After that test, `{name}` is `{shown}` here, so it has already been handled."
-                )),
-            );
+        let Some(mut last) = self.analysis.diagnostics.pop() else {
+            return;
+        };
+        let null = self.sig.types.null;
+        let can_be_null = self.sig.types.members(narrow.ty).contains(&null);
+        let note = match last.code.as_str() {
+            "E0317" | "E0311" | "E0338" if !can_be_null => {
+                format!("After that test, `{name}` is `{shown}` here, so it can't be `null`.")
+            }
+            "E0507" => {
+                format!("After that test, `{name}` is `{shown}` here, so this test can't pass.")
+            }
+            _ => format!("After that test, `{name}` is `{shown}` here."),
+        };
+        match last.code.as_str() {
+            "E0311" => {
+                last.help.clear();
+                last = last.help("remove this test: it always gives the same answer");
+            }
+            "E0507" => {
+                last.help.clear();
+                last = last.help("remove this test or arm: it can't pass here");
+            }
+            _ => {}
         }
+        self.analysis.diagnostics.push(
+            last.secondary(
+                span(file, narrow.test),
+                format!("`{name}` was narrowed by this test"),
+            )
+            .note(note),
+        );
     }
 }
 

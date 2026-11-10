@@ -833,8 +833,9 @@ impl Checker<'_> {
             EXPR_STMT => self.expr_stmt(stmt, out),
             ASSIGN_STMT => self.assign(stmt, out),
             IF_STMT => {
-                let lowered = self.if_stmt(stmt);
+                let (lowered, after) = self.if_stmt(stmt);
                 out.push(lowered);
+                self.hold_for_rest(after);
             }
             WHILE_STMT => {
                 let condition = stmt.children().find(|c| c.kind() == CONDITION);
@@ -1116,7 +1117,6 @@ impl Checker<'_> {
             .map(|c| self.condition_facts(c))
             .unwrap_or_default();
         let lowered = self.with_facts(facts.when_true, |checker| checker.statement_expr(&value));
-        self.hold_for_rest(facts.when_false);
         let guarded = matches!(
             value.kind(),
             RETURN_EXPR | FAIL_EXPR | BREAK_EXPR | CONTINUE_EXPR
@@ -1124,7 +1124,10 @@ impl Checker<'_> {
             Stmt::Expr(e) => e.ty == self.sig.types.never || self.sig.types.is_error(e.ty),
             _ => true,
         };
-        if !guarded {
+        if guarded {
+            // Past a statement that leaves, the condition failed.
+            self.hold_for_rest(facts.when_false);
+        } else {
             self.unguardable(stmt, &guard, value.text().to_string().trim());
         }
         match cond {
@@ -1490,7 +1493,10 @@ impl Checker<'_> {
             .map(|e| e.text_range().into())
     }
 
-    fn if_stmt(&mut self, stmt: &SyntaxNode) -> Stmt {
+    /// An `if`, and what's known after it: when one side always leaves,
+    /// the other side's facts, including what an `else if` chain proved.
+    /// The caller holds them, so a chain's are held once, at the top.
+    fn if_stmt(&mut self, stmt: &SyntaxNode) -> (Stmt, Vec<narrowing::Narrow>) {
         let condition = stmt.children().find(|c| c.kind() == CONDITION);
         let cond = match &condition {
             Some(c) => self.condition(c),
@@ -1506,32 +1512,45 @@ impl Checker<'_> {
                 .map(|b| checker.block(&b))
                 .unwrap_or_default()
         });
-        let otherwise = self.with_facts(facts.when_false.clone(), |checker| {
-            match stmt.children().find(|c| c.kind() == ELSE_BRANCH) {
-                Some(branch) => match branch
-                    .children()
-                    .find(|c| matches!(c.kind(), IF_STMT | BLOCK_EXPR))
-                {
-                    Some(inner) if inner.kind() == IF_STMT => Block {
-                        stmts: vec![checker.if_stmt(&inner)],
-                    },
-                    Some(block) => checker.block(&block),
-                    None => Block::default(),
-                },
-                None => Block::default(),
-            }
+        let (otherwise, chained) = self.with_facts(facts.when_false.clone(), |checker| match stmt
+            .children()
+            .find(|c| c.kind() == ELSE_BRANCH)
+        {
+            Some(branch) => match branch
+                .children()
+                .find(|c| matches!(c.kind(), IF_STMT | BLOCK_EXPR))
+            {
+                Some(inner) if inner.kind() == IF_STMT => {
+                    let (lowered, after) = checker.if_stmt(&inner);
+                    (
+                        Block {
+                            stmts: vec![lowered],
+                        },
+                        after,
+                    )
+                }
+                Some(block) => (checker.block(&block), Vec::new()),
+                None => (Block::default(), Vec::new()),
+            },
+            None => (Block::default(), Vec::new()),
         });
         // A branch that always leaves proves the other side's facts for
         // the rest of the block.
         let never = self.sig.types.never;
         let then_leaves = crate::returns::diverges(&then, never);
         let else_leaves = crate::returns::diverges(&otherwise, never);
-        if then_leaves && !else_leaves {
-            self.hold_for_rest(facts.when_false);
+        // The `else if`'s own facts were found under this one's failing
+        // side, so they come after it and are the narrower.
+        let after = if then_leaves && !else_leaves {
+            let mut after = facts.when_false;
+            after.extend(chained);
+            after
         } else if else_leaves && !then_leaves {
-            self.hold_for_rest(facts.when_true);
-        }
-        Stmt::If(cond, then, otherwise)
+            facts.when_true
+        } else {
+            Vec::new()
+        };
+        (Stmt::If(cond, then, otherwise), after)
     }
 
     /// What a `CONDITION` node's expression proves.
@@ -1919,7 +1938,12 @@ impl Checker<'_> {
             errors::anonymous_for_named(file, at, &name, node.text().to_string().trim())
         } else {
             let because = self.because(found, expected);
-            let expectation = self.expectation(expected);
+            let mut expectation = self.expectation(expected);
+            // A narrowed name's type is the test's doing, not something to
+            // write into a signature.
+            if self.narrowed_by(node).is_some() {
+                expectation.change = None;
+            }
             let shape = self.shape(node, found, expected);
             errors::mismatch(
                 file,
@@ -1932,6 +1956,7 @@ impl Checker<'_> {
             )
         };
         self.analysis.diagnostics.push(diagnostic);
+        self.point_to_narrowing(node);
     }
 
     /// Where `expected` comes from, when the value being checked is

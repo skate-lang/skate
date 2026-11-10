@@ -17,10 +17,67 @@ fn index.greet(found%0: User | null): string {
     return add("hi ", user%3.name#0)
 }
 
-fn index.main(): { found: string, logged: string, missing: string } {
+fn index.total(items%0: (A | B | null)[]): integer {
+    let mutable sum%1: integer = 0: integer
+    let items%2: (A | B | null)[] = items%0
+    let mutable index%3: integer = 0: integer
+    loop {
+        if greater_equal(index%3, length(items%2)) {
+            break
+        }
+        let item%4: A | B | null = element(items%2, index%3)
+        index%3 = add(index%3, 1: integer)
+        let n%6: integer = {
+            let matched%5: A | B | null = item%4
+            if(test(matched%5 is A), downcast(item%4 to A).a#0, if(test(matched%5 is B), {
+                sum%1 = add(sum%1, 100: integer)
+                continue
+                unreachable
+            }, if(true, {
+                break
+                unreachable
+            }, unreachable)))
+        }
+        sum%1 = add(sum%1, n%6)
+    }
+    return sum%1
+}
+
+fn index.required(x%0: A | null): integer {
+    let n%2: integer = {
+        let matched%1: A | null = x%0
+        if(test(matched%1 is null), {
+            panic("a value was required")
+            unreachable
+        }, if(true, downcast(x%0 to A).a#0, unreachable))
+    }
+    return n%2
+}
+
+fn index.doubled(x%0: A | B | null): Result<integer, Error> {
+    let n%2: integer = {
+        let matched%1: A | B | null = x%0
+        if(test(matched%1 is A), downcast(x%0 to A).a#0, if(test(matched%1 is B), {
+            return ok(multiply(downcast(x%0 to B).b#0, 2: integer))
+            unreachable
+        }, if(test(matched%1 is null), {
+            {
+                return failure(coerce(SimpleError { "nothing" } to Error)) @s57
+                null
+            }
+            unreachable
+        }, unreachable)))
+    }
+    return ok(n%2)
+}
+
+fn index.main(): { found: string, kinds: string, logged: string, missing: string } {
     let found%0: string = call index.greet(coerce(User { "Ada" } to User | null))
     let missing%1: string = call index.greet(coerce(null to User | null))
-    return record { found%0, call @skate.array.string[].join(call @skate.array.$Item[].map(call @skate.test.logged(), coerce(closure index.main#1 [] to (item: LogEntry) => string)), ","), missing%1 }
+    return record { found%0, add(add(add(add(to_text(call index.total([coerce(A { 1: integer } to A | B | null), coerce(B { 2: integer } to A | B | null), coerce(A { 3: integer } to A | B | null), coerce(null to A | B | null), coerce(A { 50: integer } to A | B | null)]: (A | B | null)[])), "/"), to_text(call index.required(coerce(A { 7: integer } to A | null)))), "/"), to_text({
+        let result%2: Result<integer, Error> = call index.doubled(coerce(B { 4: integer } to A | B | null))
+        if(is_failure(result%2), panic("x", cause: result%2), unwrap_ok(result%2))
+    })), call @skate.array.string[].join(call @skate.array.$Item[].map(call @skate.test.logged(), coerce(closure index.main#1 [] to (item: LogEntry) => string)), ","), missing%1 }
 }
 
 fn index.main#1(entry%0: LogEntry): string {

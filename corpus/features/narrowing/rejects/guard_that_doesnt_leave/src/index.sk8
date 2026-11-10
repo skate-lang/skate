@@ -1,0 +1,12 @@
+// feature: a postfix `if` on a statement that doesn't leave is refused, and narrows nothing after it, so the `??` below stays needed
+// describes: "Type tests"
+// expect: error E0503
+
+import @skate.log [log];
+
+constant greet = (name: string | null): string => {
+    log('info', 'no name') if (name == null);
+    return name ?? 'anonymous';
+};
+
+export constant main = (): string => greet(null);

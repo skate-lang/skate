@@ -17,7 +17,7 @@ use skate_semantics::ir::{
     self, Block, Const, Expr, ExprKind, FieldRef, LocalId, Place, PrimOp, SpanId, SqlPart, Stmt,
     TemplatePart, Test,
 };
-use skate_semantics::types::{Lit, TypeId, TypeKind};
+use skate_semantics::types::{Lit, TypeDeclId, TypeId, TypeKind};
 
 use crate::liveness::{self, keys, root};
 use crate::{Compiler, Substitution, float_width, int_width, tag};
@@ -1021,9 +1021,32 @@ impl Emitter<'_, '_> {
         };
         // Either direction: an arm may narrow to one member of the error
         // union (`error: DecodeError`) or widen to a requirement every
-        // member implements (`error: Error`).
-        let on_error = self.c.types.fits(target, error) || self.c.types.fits(error, target);
+        // member implements (`error: Error`). And by family, as
+        // `test_side` decides the test: `r is HttpError` on
+        // `Result<Post, NotFound | Broken>` is about the error side when
+        // any member is an `HttpError`, though neither type fits the
+        // other. The two must agree, or a passed test unwraps the side
+        // it didn't test.
+        let on_error = self.c.types.fits(target, error)
+            || self.c.types.fits(error, target)
+            || self.c.types.members(target).iter().any(|&t| {
+                let TypeKind::Named(tested, _) = *self.c.types.kind(t) else {
+                    return false;
+                };
+                self.related_to_error(error, tested)
+            });
         Some(on_error && !self.c.types.is_error(target))
+    }
+
+    /// Whether a member of the error union `error` is the named type
+    /// `decl`, extends it, or is extended by it.
+    fn related_to_error(&self, error: TypeId, decl: TypeDeclId) -> bool {
+        self.c.types.members(error).iter().any(|&m| {
+            matches!(self.c.types.kind(m), TypeKind::Named(d, _)
+                if *d == decl
+                    || self.c.types.decl(*d).ancestors.contains(&decl)
+                    || self.c.types.decl(decl).ancestors.contains(d))
+        })
     }
 
     /// For a type test on a value of a `Result` type: which side it
@@ -1033,12 +1056,7 @@ impl Emitter<'_, '_> {
             return None;
         };
         Some(match test {
-            Test::Tag(decl) => self
-                .c
-                .types
-                .members(error)
-                .iter()
-                .any(|&m| matches!(self.c.types.kind(m), TypeKind::Named(d, _) if self.c.types.decl(*d).ancestors.contains(decl) || self.c.types.decl(*decl).ancestors.contains(d))),
+            Test::Tag(decl) => self.related_to_error(error, *decl),
             _ => false,
         })
     }
