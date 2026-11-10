@@ -269,7 +269,13 @@ impl Checker<'_> {
                     .fields(present)
                     .is_some_and(|fields| fields.iter().any(|f| f.name == name))
                     || (!fields_only && self.find_self_function(present, name).is_some());
-                if has {
+                if !has {
+                    // Nothing here has it, `null` or not: say so of the
+                    // type without `null`, whose members can be listed.
+                    self.member_error(name_node, present, name, fields_only);
+                    return;
+                }
+                {
                     let shown = self.present_if_tested(&base, receiver);
                     let text = base.text().to_string();
                     self.analysis.diagnostics.push(errors::maybe_null(
@@ -569,6 +575,17 @@ impl Checker<'_> {
                 name_range(name_node),
                 present.as_deref(),
             ));
+            return self.error_expr(node);
+        }
+        // `post.titel` on a `Post | null`: no alternative has it, so it's a
+        // misspelling, not a `null` to handle; it's reported of the type
+        // without `null`, with its members and a "did you mean".
+        if reads.is_empty() && members.contains(&null) {
+            let present = self
+                .sig
+                .types
+                .union(members.iter().copied().filter(|&m| m != null));
+            self.member_error(name_node, present, &name, false);
             return self.error_expr(node);
         }
         if !missing.is_empty() {

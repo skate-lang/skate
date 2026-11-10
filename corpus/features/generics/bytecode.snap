@@ -52,26 +52,26 @@ fn index.blank (src/index.sk8) params=0 captures=0 frame=4
 
 fn index.blankOrNone (src/index.sk8) params=1 captures=0 frame=5
     ; r0=wanted
-    0  JumpIfFalse r0, -> 5                 ; 36:27
-    1  MakeArray r2, r4, 0                  ; 36:52
-    2  LoadInt r3, 0                        ; 36:63
-    3  MakeRecord r1, Page, r2              ; 36:43
-    4  Jump -> 6                            ; 36:27
-    5  LoadNull r1                          ; 36:70
+    0  JumpIfFalse r0, -> 5                 ; 35:5
+    1  MakeArray r2, r4, 0                  ; 35:30
+    2  LoadInt r3, 0                        ; 35:41
+    3  MakeRecord r1, Page, r2              ; 35:21
+    4  Jump -> 6                            ; 35:5
+    5  LoadNull r1                          ; 35:48
     6  Return r1
 
 fn index.@compare (src/index.sk8) params=2 captures=0 frame=5
     ; r0=self r1=other
-    0  GetField r3, r0, .cents, #0          ; 43:69
-    1  GetField r4, r1, .cents, #0          ; 43:88
-    2  Call r3, @skate.number.integer.compare ; 43:69
+    0  GetField r3, r0, .cents, #0          ; 42:69
+    1  GetField r4, r1, .cents, #0          ; 42:88
+    2  Call r3, @skate.number.integer.compare ; 42:69
     3  Move r2, r3
     4  Return r2
 
 fn index.largest (src/index.sk8) params=1 captures=0 frame=11
     ; r0=items r1=entry r2=best r3=items r4=index r5=item
-    0  LoadInt r6, 0                        ; 50:26
-    1  IndexGet r1, r0, r6                  ; 50:20
+    0  LoadInt r6, 0                        ; 49:26
+    1  IndexGet r1, r0, r6                  ; 49:20
     2  IsFailure r7, r1
     3  JumpIfFalse r7, -> 6
     4  LoadNull r2
@@ -79,178 +79,190 @@ fn index.largest (src/index.sk8) params=1 captures=0 frame=11
     6  UnwrapOk r2, r1
     7  IsNull r8, r2
     8  JumpIfFalse r8, -> 12
-    9  LoadNull r9                          ; 50:39
-   10  Return r9                            ; 50:32
+    9  LoadNull r9                          ; 49:39
+   10  Return r9                            ; 49:32
    11  LoadNull r2
-   12  Move r3, r0                          ; 51:27
-   13  LoadInt r4, 0                        ; 51:5
+   12  Move r3, r0                          ; 50:27
+   13  LoadInt r4, 0                        ; 50:5
    14  ArrayLen r7, r3
    15  CmpS64 r6, r4, r7, >=
    16  JumpIfTrue r6, -> 29
    17  ArrayElement r5, r3, r4
    18  LoadInt r6, 1
    19  AddS64 r4, r4, r6
-   20  Copy r8, r5                          ; 52:13
-   21  Copy r9, r2                          ; 52:20
-   22  CallHook r8, @compare, 2             ; 52:13
+   20  Copy r8, r5                          ; 51:13
+   21  Copy r9, r2                          ; 51:20
+   22  CallHook r8, @compare, 2             ; 51:13
    23  Move r7, r8
    24  LoadConst r10, "greater"
    25  Eq r6, r7, r10
    26  JumpIfFalse r6, -> 28
-   27  Move r2, r5                          ; 53:20
+   27  Move r2, r5                          ; 52:20
    28  Jump -> 14
-   29  Move r6, r2                          ; 56:12
+   29  Move r6, r2                          ; 55:12
    30  Return r6
 
 fn index.larger (src/index.sk8) params=2 captures=0 frame=8
     ; r0=a r1=b
-    0  Copy r5, r0                          ; 59:67
-    1  Copy r6, r1                          ; 59:71
-    2  CallHook r5, @compare, 2             ; 59:67
+    0  Copy r5, r0                          ; 58:67
+    1  Copy r6, r1                          ; 58:71
+    2  CallHook r5, @compare, 2             ; 58:67
     3  Move r4, r5
     4  LoadConst r7, "greater"
     5  Eq r3, r4, r7
-    6  JumpIfFalse r3, -> 9                 ; 59:66
-    7  Move r2, r0                          ; 59:76
-    8  Jump -> 10                           ; 59:66
-    9  Move r2, r1                          ; 59:80
+    6  JumpIfFalse r3, -> 9                 ; 58:66
+    7  Move r2, r0                          ; 58:76
+    8  Jump -> 10                           ; 58:66
+    9  Move r2, r1                          ; 58:80
    10  Return r2
 
 fn index.nameOf (src/index.sk8) params=1 captures=0 frame=2
     ; r0=value
-    0  GetField r1, r0, .name, #0           ; 63:70
+    0  GetField r1, r0, .name, #0           ; 62:70
     1  Return r1
 
-fn index.main (src/index.sk8) params=0 captures=0 frame=79
+fn index.totalOf (src/index.sk8) params=1 captures=0 frame=2
+    ; r0=page
+    0  GetField r1, r0, .total, #1          ; 68:69
+    1  Return r1
+
+fn index.main (src/index.sk8) params=0 captures=0 frame=85
     ; r0=page r1=coins r2=entry r3=entry r4=entry r5=value r6=value
-    0  LoadInt r8, 1                        ; 78:30
-    1  LoadInt r9, 2                        ; 78:33
-    2  LoadInt r10, 3                       ; 78:36
-    3  MakeArray r7, r8, 3                  ; 78:29
-    4  Call r7, index.counted               ; 78:21
+    0  LoadInt r8, 1                        ; 82:30
+    1  LoadInt r9, 2                        ; 82:33
+    2  LoadInt r10, 3                       ; 82:36
+    3  MakeArray r7, r8, 3                  ; 82:29
+    4  Call r7, index.counted               ; 82:21
     5  Move r0, r7
-    6  LoadInt r10, 5                       ; 79:38
-    7  MakeRecord r7, Money, r10            ; 79:29
-    8  LoadInt r11, 9                       ; 79:59
-    9  MakeRecord r8, Money, r11            ; 79:50
-   10  LoadInt r12, 1                       ; 79:80
-   11  MakeRecord r9, Money, r12            ; 79:71
-   12  MakeArray r1, r7, 3                  ; 79:22
-   13  LoadConst r25, "Emma"                ; 91:31
-   14  Call r25, index.titled               ; 91:24
-   15  Move r24, r25
-   16  GetField r23, r24, .items, #0
-   17  LoadInt r26, 0                       ; 91:45
-   18  IndexGet r4, r23, r26                ; 91:24
-   19  IsFailure r27, r4
-   20  JumpIfFalse r27, -> 23
-   21  LoadNull r22
+    6  LoadInt r10, 5                       ; 83:38
+    7  MakeRecord r7, Money, r10            ; 83:29
+    8  LoadInt r11, 9                       ; 83:59
+    9  MakeRecord r8, Money, r11            ; 83:50
+   10  LoadInt r12, 1                       ; 83:80
+   11  MakeRecord r9, Money, r12            ; 83:71
+   12  MakeArray r1, r7, 3                  ; 83:22
+   13  LoadConst r26, "Emma"                ; 95:31
+   14  Call r26, index.titled               ; 95:24
+   15  Move r25, r26
+   16  GetField r24, r25, .items, #0
+   17  LoadInt r27, 0                       ; 95:45
+   18  IndexGet r4, r24, r27                ; 95:24
+   19  IsFailure r28, r4
+   20  JumpIfFalse r28, -> 23
+   21  LoadNull r23
    22  Jump -> 24
-   23  UnwrapOk r22, r4
-   24  IsNull r28, r22
-   25  JumpIfFalse r28, -> 27
-   26  LoadConst r22, "-"                   ; 91:51
-   27  LoadConst r29, "/"                   ; 91:22
-   28  ConcatStr r21, r22, r29
-   29  Call r33, index.blank                ; 91:57
-   30  Move r32, r33
-   31  GetField r31, r32, .total, #1
-   32  ToText r30, r31, s64
-   33  ConcatStr r20, r21, r30              ; 91:22
-   34  LoadConst r34, "/"
-   35  ConcatStr r19, r20, r34
-   36  LoadBool r37, true                   ; 91:85
-   37  Call r37, index.blankOrNone          ; 91:73
-   38  Move r5, r37
-   39  IsNull r38, r5
-   40  JumpIfFalse r38, -> 43
-   41  LoadNull r36
+   23  UnwrapOk r23, r4
+   24  IsNull r29, r23
+   25  JumpIfFalse r29, -> 27
+   26  LoadConst r23, "-"                   ; 95:51
+   27  LoadConst r30, "/"                   ; 95:22
+   28  ConcatStr r22, r23, r30
+   29  Call r34, index.blank                ; 95:57
+   30  Move r33, r34
+   31  GetField r32, r33, .total, #1
+   32  ToText r31, r32, s64
+   33  ConcatStr r21, r22, r31              ; 95:22
+   34  LoadConst r35, "/"
+   35  ConcatStr r20, r21, r35
+   36  LoadBool r38, true                   ; 95:85
+   37  Call r38, index.blankOrNone          ; 95:73
+   38  Move r5, r38
+   39  IsNull r39, r5
+   40  JumpIfFalse r39, -> 43
+   41  LoadNull r37
    42  Jump -> 45
-   43  Move r39, r5
-   44  GetField r36, r39, .total, #1
-   45  IsNull r40, r36
-   46  JumpIfFalse r40, -> 48
-   47  LoadInt r36, -1                      ; 91:102
-   48  ToText r35, r36, s64                 ; 91:73
-   49  ConcatStr r18, r19, r35              ; 91:22
-   50  LoadConst r41, "/"
-   51  ConcatStr r17, r18, r41
-   52  LoadBool r44, false                  ; 91:118
-   53  Call r44, index.blankOrNone          ; 91:106
-   54  Move r6, r44
-   55  IsNull r45, r6
-   56  JumpIfFalse r45, -> 59
-   57  LoadNull r43
+   43  Move r40, r5
+   44  GetField r37, r40, .total, #1
+   45  IsNull r41, r37
+   46  JumpIfFalse r41, -> 48
+   47  LoadInt r37, -1                      ; 95:102
+   48  ToText r36, r37, s64                 ; 95:73
+   49  ConcatStr r19, r20, r36              ; 95:22
+   50  LoadConst r42, "/"
+   51  ConcatStr r18, r19, r42
+   52  LoadBool r45, false                  ; 95:118
+   53  Call r45, index.blankOrNone          ; 95:106
+   54  Move r6, r45
+   55  IsNull r46, r6
+   56  JumpIfFalse r46, -> 59
+   57  LoadNull r44
    58  Jump -> 61
-   59  Move r46, r6
-   60  GetField r43, r46, .total, #1
-   61  IsNull r47, r43
-   62  JumpIfFalse r47, -> 64
-   63  LoadInt r43, -1                      ; 91:136
-   64  ToText r42, r43, s64                 ; 91:106
-   65  ConcatStr r8, r17, r42               ; 91:22
-   66  LoadConst r49, "a"                   ; 81:23
-   67  LoadConst r50, "b"                   ; 81:28
-   68  MakeArray r48, r49, 2                ; 81:22
-   69  Call r48, index.first                ; 81:16
-   70  Move r9, r48
-   71  IsNull r51, r9
-   72  JumpIfFalse r51, -> 74
-   73  LoadConst r9, "none"                 ; 81:37
-   74  Move r53, r1                         ; 88:27
-   75  Call r53, index.largest              ; 88:19
-   76  Move r52, r53
-   77  IsNull r54, r52
-   78  JumpIfFalse r54, -> 81
-   79  LoadInt r55, 0                       ; 88:52
-   80  MakeRecord r52, Money, r55           ; 88:43
-   81  GetField r10, r52, .cents, #0        ; 88:18
-   82  MakeArray r56, r57, 0                ; 84:24
-   83  Call r56, index.first                ; 84:18
-   84  Move r11, r56
-   85  IsNull r58, r11
-   86  JumpIfFalse r58, -> 88
-   87  LoadConst r11, "none"                ; 84:31
-   88  LoadConst r60, "Ada"                 ; 90:36
-   89  LoadInt r61, 1                       ; 90:47
-   90  MakeRecord r59, User, r60            ; 90:28
-   91  Call r59, index.nameOf               ; 90:16
-   92  Move r12, r59
-   93  LoadConst r65, "x"                   ; 87:23
-   94  MakeArray r64, r65, 1                ; 87:22
-   95  Call r64, index.paged                ; 87:16
-   96  Move r63, r64
-   97  GetField r62, r63, .items, #0
-   98  LoadInt r66, 0                       ; 87:35
-   99  IndexGet r3, r62, r66                ; 87:16
-  100  IsFailure r67, r3
-  101  JumpIfFalse r67, -> 104
-  102  LoadNull r13
-  103  Jump -> 105
-  104  UnwrapOk r13, r3
-  105  IsNull r68, r13
-  106  JumpIfFalse r68, -> 108
-  107  LoadConst r13, "none"                ; 87:41
-  108  LoadInt r72, 4                       ; 89:39
-  109  MakeRecord r70, Money, r72           ; 89:30
-  110  LoadInt r73, 2                       ; 89:60
-  111  MakeRecord r71, Money, r73           ; 89:51
-  112  Call r70, index.larger               ; 89:17
-  113  Move r69, r70
-  114  GetField r14, r69, .cents, #0
-  115  Copy r75, r0                         ; 86:24
-  116  Call r75, index.itemsOf              ; 86:16
-  117  Move r74, r75
-  118  LoadInt r76, 2                       ; 86:30
-  119  IndexGet r2, r74, r76                ; 86:16
-  120  IsFailure r77, r2
-  121  JumpIfFalse r77, -> 124
-  122  LoadNull r15
-  123  Jump -> 125
-  124  UnwrapOk r15, r2
-  125  IsNull r78, r15
-  126  JumpIfFalse r78, -> 128
-  127  LoadInt r15, 0                       ; 86:36
-  128  GetField r16, r0, .total, #1         ; 85:16
-  129  MakeRecord r7, { constructed: string, first: string, largest: integer, missing: string, named: string, paged: string, picked: integer, third: integer, total: integer }, r8 ; 80:12
-  130  Return r7
+   59  Move r47, r6
+   60  GetField r44, r47, .total, #1
+   61  IsNull r48, r44
+   62  JumpIfFalse r48, -> 64
+   63  LoadInt r44, -1                      ; 95:136
+   64  ToText r43, r44, s64                 ; 95:106
+   65  ConcatStr r8, r18, r43               ; 95:22
+   66  LoadInt r52, 7                       ; 96:40
+   67  LoadInt r53, 8                       ; 96:43
+   68  MakeArray r50, r52, 2                ; 96:39
+   69  LoadInt r51, 2                       ; 96:54
+   70  MakeRecord r49, Page, r50            ; 96:30
+   71  Call r49, index.totalOf              ; 96:17
+   72  Move r9, r49
+   73  LoadConst r55, "a"                   ; 85:23
+   74  LoadConst r56, "b"                   ; 85:28
+   75  MakeArray r54, r55, 2                ; 85:22
+   76  Call r54, index.first                ; 85:16
+   77  Move r10, r54
+   78  IsNull r57, r10
+   79  JumpIfFalse r57, -> 81
+   80  LoadConst r10, "none"                ; 85:37
+   81  Move r59, r1                         ; 92:27
+   82  Call r59, index.largest              ; 92:19
+   83  Move r58, r59
+   84  IsNull r60, r58
+   85  JumpIfFalse r60, -> 88
+   86  LoadInt r61, 0                       ; 92:52
+   87  MakeRecord r58, Money, r61           ; 92:43
+   88  GetField r11, r58, .cents, #0        ; 92:18
+   89  MakeArray r62, r63, 0                ; 88:24
+   90  Call r62, index.first                ; 88:18
+   91  Move r12, r62
+   92  IsNull r64, r12
+   93  JumpIfFalse r64, -> 95
+   94  LoadConst r12, "none"                ; 88:31
+   95  LoadConst r66, "Ada"                 ; 94:36
+   96  LoadInt r67, 1                       ; 94:47
+   97  MakeRecord r65, User, r66            ; 94:28
+   98  Call r65, index.nameOf               ; 94:16
+   99  Move r13, r65
+  100  LoadConst r71, "x"                   ; 91:23
+  101  MakeArray r70, r71, 1                ; 91:22
+  102  Call r70, index.paged                ; 91:16
+  103  Move r69, r70
+  104  GetField r68, r69, .items, #0
+  105  LoadInt r72, 0                       ; 91:35
+  106  IndexGet r3, r68, r72                ; 91:16
+  107  IsFailure r73, r3
+  108  JumpIfFalse r73, -> 111
+  109  LoadNull r14
+  110  Jump -> 112
+  111  UnwrapOk r14, r3
+  112  IsNull r74, r14
+  113  JumpIfFalse r74, -> 115
+  114  LoadConst r14, "none"                ; 91:41
+  115  LoadInt r78, 4                       ; 93:39
+  116  MakeRecord r76, Money, r78           ; 93:30
+  117  LoadInt r79, 2                       ; 93:60
+  118  MakeRecord r77, Money, r79           ; 93:51
+  119  Call r76, index.larger               ; 93:17
+  120  Move r75, r76
+  121  GetField r15, r75, .cents, #0
+  122  Copy r81, r0                         ; 90:24
+  123  Call r81, index.itemsOf              ; 90:16
+  124  Move r80, r81
+  125  LoadInt r82, 2                       ; 90:30
+  126  IndexGet r2, r80, r82                ; 90:16
+  127  IsFailure r83, r2
+  128  JumpIfFalse r83, -> 131
+  129  LoadNull r16
+  130  Jump -> 132
+  131  UnwrapOk r16, r2
+  132  IsNull r84, r16
+  133  JumpIfFalse r84, -> 135
+  134  LoadInt r16, 0                       ; 90:36
+  135  GetField r17, r0, .total, #1         ; 89:16
+  136  MakeRecord r7, { constructed: string, either: integer, first: string, largest: integer, missing: string, named: string, paged: string, picked: integer, third: integer, total: integer }, r8 ; 84:12
+  137  Return r7

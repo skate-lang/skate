@@ -1,0 +1,28 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a member no alternative has, on a value that might be `null`, is a misspelling reported of the type without `null`, with a \"did you mean\""
+---
+error[E0325]: `Post` has no field, property or function `titel`
+  ╭▸ src/index.sk8:7:54
+  │
+7 │ constant title = (post: Post | null): string => post.titel;
+  │                                                      ━━━━━ not a member of `Post`
+  │
+  ╰ note: What `Post` has: `title`.
+help: did you mean `title`?
+  ╭╴
+7 - constant title = (post: Post | null): string => post.titel;
+7 + constant title = (post: Post | null): string => post.title;
+  ╰╴
+
+error[E0325]: `string` has no field, property or function `toUpperCas`
+  ╭▸ src/index.sk8:9:64
+  │
+9 │ constant shout = (greeting: string | null): string => greeting.toUpperCas();
+  │                                                                ━━━━━━━━━━ not a member of `string`
+  │
+  ╰ note: What `string` has: `byteLength`, `compare`, `contains`, `endsWith`, `indexOf`, `lastIndexOf`, `length`, `padEnd`, `padStart`, `replace`, `split`, `startsWith`, `toLowerCase`, `toUpperCase`, `trim`.
+help: did you mean `toUpperCase`?
+  ╭╴
+9 │ constant shout = (greeting: string | null): string => greeting.toUpperCase();
+  ╰╴                                                                         +

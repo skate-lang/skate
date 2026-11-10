@@ -687,11 +687,17 @@ pub(crate) fn operator(
 }
 
 /// E0312: a `void` call used as a value.
-pub(crate) fn void_value(file: FileId, at: Range<usize>) -> Diagnostic {
-    Diagnostic::error("E0312", "this returns nothing, so it can't be used as a value")
+pub(crate) fn void_value(file: FileId, at: Range<usize>, top_level: bool) -> Diagnostic {
+    let diagnostic = Diagnostic::error("E0312", "this returns nothing, so it can't be used as a value")
         .primary(span(file, at), "returns `void`")
-        .note("A function returning `void` is called for what it does; there's no value to keep or pass on.")
-        .help("call it as a statement of its own")
+        .note("A function returning `void` is called for what it does; there's no value to keep or pass on.");
+    // The top level holds declarations only (E0207), so "a statement of
+    // its own" would be refused there.
+    if top_level {
+        diagnostic.help("the top level holds only declarations, so call it from a function: from `main`, or from one that returns the value it sets up and is bound here")
+    } else {
+        diagnostic.help("call it as a statement of its own")
+    }
 }
 
 /// E0313: constructing a value that already has the type.
@@ -1712,11 +1718,19 @@ pub(crate) fn not_on_a_place(
 }
 
 /// E0511: `ok(…)` with nothing saying what error type it has.
-pub(crate) fn ok_needs_type(file: FileId, at: Range<usize>, value: &str) -> Diagnostic {
+/// `binding` is the declaration the `ok(…)` is the value of, as its
+/// keyword and name, so the help annotates the reader's own.
+pub(crate) fn ok_needs_type(
+    file: FileId,
+    at: Range<usize>,
+    value: &str,
+    binding: Option<(&str, &str)>,
+) -> Diagnostic {
+    let (keyword, name) = binding.unwrap_or(("constant", "result"));
     Diagnostic::error("E0511", "can't tell what error type this `Result` has")
         .primary(span(file, at), "`ok(…)` with no error type")
         .note("`ok(value)` takes its error type from where it goes: a return type, a parameter, an annotation. Here nothing says which errors this `Result` can hold.")
-        .help(format!("annotate where it's stored: `mutable result: Result<{value}, SomeError> = ok(…);`"))
+        .help(format!("annotate where it's stored: `{keyword} {name}: Result<{value}, SomeError> = …;`, naming the errors it can hold"))
 }
 
 /// E0513: `fail` or `try` in a function that doesn't return a `Result`.

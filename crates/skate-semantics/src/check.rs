@@ -678,9 +678,11 @@ impl Checker<'_> {
     fn binding_type(&mut self, value: &SyntaxNode, ty: TypeId) -> TypeId {
         if ty == self.sig.types.void {
             let file = self.file();
-            self.analysis
-                .diagnostics
-                .push(errors::void_value(file, trimmed_range(value)));
+            self.analysis.diagnostics.push(errors::void_value(
+                file,
+                trimmed_range(value),
+                self.at_top_level(),
+            ));
             return self.sig.types.error;
         }
         self.sig.types.widen(ty)
@@ -758,6 +760,12 @@ impl Checker<'_> {
             .iter()
             .any(|&(_, d)| d == decl);
         Some((id, local.ty, captured))
+    }
+
+    /// Whether the code being checked is a top-level value's initialiser,
+    /// where only declarations stand: no statements.
+    fn at_top_level(&self) -> bool {
+        self.frames.last().is_some_and(|frame| frame.top_level)
     }
 
     fn poison(&mut self) {
@@ -1884,9 +1892,11 @@ impl Checker<'_> {
         }
         if value.ty == types.void && expected != types.void {
             let file = self.file();
-            self.analysis
-                .diagnostics
-                .push(errors::void_value(file, trimmed_range(node)));
+            self.analysis.diagnostics.push(errors::void_value(
+                file,
+                trimmed_range(node),
+                self.at_top_level(),
+            ));
             return Expr {
                 ty: self.sig.types.error,
                 ..value
@@ -5149,16 +5159,20 @@ impl Checker<'_> {
         let params = self.sig.types.decl(decl).params.clone();
         let mut bound: HashMap<TypeParamId, TypeId> = HashMap::new();
         // The expected type may be the type itself or, since there is no
-        // `T?`, one alternative of a union with `null`.
+        // `T?`, one alternative of a union with `null`. A union of two
+        // instantiations (`Page<User> | Page<Order>`) doesn't say which
+        // this is, so the value's own fields do.
         if let Some(expected) = expected {
             let members = self.sig.types.members(expected);
-            let same = members
+            let same: Vec<Vec<TypeId>> = members
                 .into_iter()
-                .find_map(|m| match self.sig.types.kind(m).clone() {
+                .filter_map(|m| match self.sig.types.kind(m).clone() {
                     TypeKind::Named(wanted, args) if wanted == decl => Some(args),
                     _ => None,
-                });
-            if let Some(args) = same {
+                })
+                .collect();
+            if let [args] = same.as_slice() {
+                let args = args.clone();
                 for (&param, arg) in params.iter().zip(args) {
                     bound.insert(param, arg);
                 }

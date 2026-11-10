@@ -1,0 +1,11 @@
+// feature: a member no alternative has, on a value that might be `null`, is a misspelling reported of the type without `null`, with a "did you mean"
+// describes: "Unions and absence"
+// expect: error E0325
+
+type Post = { title: string };
+
+constant title = (post: Post | null): string => post.titel;
+
+constant shout = (greeting: string | null): string => greeting.toUpperCas();
+
+export constant main = (): string => title(Post({ title: 'x' }));

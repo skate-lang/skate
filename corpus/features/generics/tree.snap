@@ -7,7 +7,7 @@ SOURCE_FILE
   WHITESPACE "\n"
   COMMENT "// describes: \"Generics\""
   WHITESPACE "\n"
-  COMMENT "// expect: { constructed: 'Emma/0/0/-1', first: 'a', largest: 9, missing: 'none', named: 'Ada', paged: 'x', picked: 4, third: 3, total: 3 }"
+  COMMENT "// expect: { constructed: 'Emma/0/0/-1', either: 2, first: 'a', largest: 9, missing: 'none', named: 'Ada', paged: 'x', picked: 4, third: 3, total: 3 }"
   WHITESPACE "\n\n"
   BINDING_DECL
     COMMENT "// A type variable is declared by use: `$Item` appears in a parameter's"
@@ -457,7 +457,6 @@ SOURCE_FILE
     LAMBDA_EXPR
       PARAM_LIST
         L_PAREN "("
-        WHITESPACE "\n    "
         PARAM
           IDENT_PAT
             NAME
@@ -468,8 +467,6 @@ SOURCE_FILE
             PATH_TYPE
               NAME_REF
                 IDENT "boolean"
-        COMMA ","
-        WHITESPACE "\n"
         R_PAREN ")"
       RET_TYPE
         COLON ":"
@@ -492,7 +489,7 @@ SOURCE_FILE
               NULL_KW "null"
       WHITESPACE " "
       FAT_ARROW "=>"
-      WHITESPACE " "
+      WHITESPACE "\n    "
       TERNARY_EXPR
         PAREN_EXPR
           L_PAREN "("
@@ -965,6 +962,69 @@ SOURCE_FILE
     SEMICOLON ";"
   WHITESPACE "\n\n"
   BINDING_DECL
+    COMMENT "// Built where either of two instantiations fits: the value's own"
+    WHITESPACE "\n"
+    COMMENT "// fields say which (`Page<integer>`), since the union doesn't."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "totalOf"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "page"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            UNION_TYPE
+              PATH_TYPE
+                NAME_REF
+                  IDENT "Page"
+                GENERIC_ARG_LIST
+                  LT "<"
+                  PATH_TYPE
+                    NAME_REF
+                      IDENT "string"
+                  GT ">"
+              WHITESPACE " "
+              PIPE "|"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "Page"
+                GENERIC_ARG_LIST
+                  LT "<"
+                  PATH_TYPE
+                    NAME_REF
+                      IDENT "integer"
+                  GT ">"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "integer"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      FIELD_EXPR
+        NAME_REF
+          IDENT "page"
+        DOT "."
+        NAME_REF
+          IDENT "total"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
     EXPORT_KW "export"
     WHITESPACE " "
     CONSTANT_KW "constant"
@@ -1082,6 +1142,17 @@ SOURCE_FILE
               PATH_TYPE
                 NAME_REF
                   IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "either"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "integer"
           COMMA ","
           WHITESPACE "\n"
           R_CURLY "}"
@@ -1564,6 +1635,53 @@ SOURCE_FILE
                           INT_NUMBER "1"
                     HOLE_END "}"
                   TEMPLATE_END "`"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "either"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "totalOf"
+                  ARG_LIST
+                    L_PAREN "("
+                    CALL_EXPR
+                      NAME_REF
+                        IDENT "Page"
+                      ARG_LIST
+                        L_PAREN "("
+                        OBJECT_EXPR
+                          L_CURLY "{"
+                          WHITESPACE " "
+                          OBJECT_FIELD
+                            NAME_REF
+                              IDENT "items"
+                            COLON ":"
+                            WHITESPACE " "
+                            ARRAY_EXPR
+                              L_BRACK "["
+                              LITERAL
+                                INT_NUMBER "7"
+                              COMMA ","
+                              WHITESPACE " "
+                              LITERAL
+                                INT_NUMBER "8"
+                              R_BRACK "]"
+                          COMMA ","
+                          WHITESPACE " "
+                          OBJECT_FIELD
+                            NAME_REF
+                              IDENT "total"
+                            COLON ":"
+                            WHITESPACE " "
+                            LITERAL
+                              INT_NUMBER "2"
+                          WHITESPACE " "
+                          R_CURLY "}"
+                        R_PAREN ")"
+                    R_PAREN ")"
               COMMA ","
               WHITESPACE "\n    "
               R_CURLY "}"

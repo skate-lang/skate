@@ -123,10 +123,12 @@ impl Checker<'_> {
                 if !self.sig.types.involves_error(value.ty) {
                     let widened = self.sig.types.widen(value.ty);
                     let shown = self.sig.types.display(widened);
+                    let binding = enclosing_binding(node);
                     self.analysis.diagnostics.push(ok_needs_type(
                         file,
                         trimmed_range(node),
                         &shown,
+                        binding.as_ref().map(|(k, n)| (k.as_str(), n.as_str())),
                     ));
                 }
                 self.error_expr(node)
@@ -696,4 +698,24 @@ fn continue_trace(result: &mut Expr, handled: &Expr) {
         ty,
         span,
     };
+}
+
+/// The declaration whose value holds `node`, as its keyword and name
+/// (`constant handled`), not looking past the function it's in.
+fn enclosing_binding(node: &SyntaxNode) -> Option<(String, String)> {
+    let decl = node
+        .ancestors()
+        .take_while(|n| n.kind() != LAMBDA_EXPR)
+        .find(|n| n.kind() == BINDING_DECL)?;
+    let keyword = decl
+        .children_with_tokens()
+        .find(|e| matches!(e.kind(), CONSTANT_KW | MUTABLE_KW))?;
+    let name = decl
+        .children()
+        .find(|c| c.kind() == IDENT_PAT)
+        .and_then(|pattern| pattern.children().find(|c| c.kind() == NAME))?;
+    Some((
+        keyword.to_string(),
+        name.text().to_string().trim().to_string(),
+    ))
 }

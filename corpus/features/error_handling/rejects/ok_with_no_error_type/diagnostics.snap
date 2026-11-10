@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`ok(…)` where nothing says the error type is refused, and the help annotates the reader's own binding"
+---
+error[E0511]: can't tell what error type this `Result` has
+  ╭▸ src/index.sk8:9:14
+  │
+9 │         1 => ok(1),
+  │              ━━━━━ `ok(…)` with no error type
+  │
+  ├ note: `ok(value)` takes its error type from where it goes: a return type, a parameter, an annotation. Here nothing says which errors this `Result` can hold.
+  ╰ help: annotate where it's stored: `constant outcome: Result<integer, SomeError> = …;`, naming the errors it can hold

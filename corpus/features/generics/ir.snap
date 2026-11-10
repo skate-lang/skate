@@ -68,7 +68,11 @@ fn index.nameOf(value%0: $Item): string {
     return value%0.name#0
 }
 
-fn index.main(): { constructed: string, first: string, largest: integer, missing: string, named: string, paged: string, picked: integer, third: integer, total: integer } {
+fn index.totalOf(page%0: Page<integer> | Page<string>): integer {
+    return page%0.total#1
+}
+
+fn index.main(): { constructed: string, either: integer, first: string, largest: integer, missing: string, named: string, paged: string, picked: integer, third: integer, total: integer } {
     let page%0: Page<integer> = call index.counted([1: integer, 2: integer, 3: integer]: integer[])
     let coins%1: Money[] = [Money { 5: integer }, Money { 9: integer }, Money { 1: integer }]: Money[]
     return record { add(add(add(add(add(add(or_else({
@@ -80,7 +84,7 @@ fn index.main(): { constructed: string, first: string, largest: integer, missing
     }, -1: integer))), "/"), to_text(or_else({
         let value%6: Page<string> | null = call index.blankOrNone(false)
         if(test(value%6 is null), coerce(null to integer | null), coerce(downcast(value%6 to Page<string>).total#1 to integer | null))
-    }, -1: integer))), or_else(call index.first(["a", "b"]: string[]), "none"), or_else(call index.largest(coins%1), Money { 0: integer }).cents#0, or_else(call index.first([]: never[]), "none"), call index.nameOf(User { "Ada", 1: integer }), or_else({
+    }, -1: integer))), call index.totalOf(coerce(Page { [7: integer, 8: integer]: integer[], 2: integer } to Page<integer> | Page<string>)), or_else(call index.first(["a", "b"]: string[]), "none"), or_else(call index.largest(coins%1), Money { 0: integer }).cents#0, or_else(call index.first([]: never[]), "none"), call index.nameOf(User { "Ada", 1: integer }), or_else({
         let entry%3: Result<string, IndexOutOfRange> = get(call index.paged(["x"]: string[]).items#0, 0: integer)
         if(is_failure(entry%3), coerce(null to string | null), coerce(unwrap_ok(entry%3) to string | null))
     }, "none"), call index.larger(Money { 4: integer }, Money { 2: integer }).cents#0, or_else({

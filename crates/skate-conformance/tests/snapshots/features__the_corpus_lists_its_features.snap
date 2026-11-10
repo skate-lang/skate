@@ -27,6 +27,7 @@ environment/rejects/nested_field: a variable's name is all that identifies it, s
 environment/rejects/not_a_record: `Environment.decode` fills a record's fields, so it refuses a type that has none -> error E0429
 environment/rejects/optional_array_field: an optional array field can't be filled either: `| null` doesn't change what a variable holds -> error E0429
 error_handling: `fail`, `try`, `??` and `.catch` on a `Result`, and an error union across two error types -> { caught: 'recovered: no user 9', described: 'no user 9', fallback: 'anonymous/Ada', handled: 'unavailable', passedOn: 'no user 9', stopped: 'not a number: x', tried: '2/4' }
+error_handling/rejects/ok_with_no_error_type: `ok(…)` where nothing says the error type is refused, and the help annotates the reader's own binding -> error E0511
 fallback_argument: `??` with an empty array as the fallback, passed as an argument -> { missing: 0, present: 2 }
 function_values: function-typed parameters and fields, lambdas as values, and what a closure captures -> { captured: '1/5', checked: 'ok', handlers: 'HI/hi', listed: 'a/b', made: 7, maybe: 'none', twice: 3 }
 function_values/rejects/compared_with_null: a function can't be compared, even with `null`, and the help tests for `null` with `is` instead -> error E0328
@@ -40,7 +41,7 @@ generic_self/rejects/only_the_bounds_members: a `$E` has what its bound has, and
 generic_self/rejects/provides_a_requirement: a requirement is provided by each subtype, not once by a generic `self` function -> error E0324
 generic_self/rejects/spread_loses_fields: a spread of a `$E` has only the fields `Entity` is sure to have, so it isn't a `$E` -> error E0304
 generic_self/rejects/standard_library_bound: a generic `self` function's bound must be declared in its file, which a standard-library type isn't -> error E0204
-generics: type variables inferred from the arguments, `extends` constraints, and a generic type read and constructed -> { constructed: 'Emma/0/0/-1', first: 'a', largest: 9, missing: 'none', named: 'Ada', paged: 'x', picked: 4, third: 3, total: 3 }
+generics: type variables inferred from the arguments, `extends` constraints, and a generic type read and constructed -> { constructed: 'Emma/0/0/-1', either: 2, first: 'a', largest: 9, missing: 'none', named: 'Ada', paged: 'x', picked: 4, third: 3, total: 3 }
 generics/rejects/type_argument_unfixed: constructing a generic type whose variable nothing fixes -> error E0350
 hooks: hooks the language calls for you: the operators, `[ ]` and `for` -> { arithmetic: '250/50/300/75/50/-150', compared: 'true/false/true', indexed: 'a/c/out of range', walked: '3,2,1' }
 html_templates: `html` templates, where a hole is escaped, encoded or dropped according to where it sits -> { attribute: '<p title="&#34;Grace&#34;">ok</p>', blocked: '<a href="about:invalid#blocked">x</a>', flags: '<input type="checkbox" checked>', list: '<ul><li><span class="badge">Ada &amp; &lt;Lovelace&gt;</span></li></ul>', rendered: '<main><p>hi</p></main>', text: '<p>Ada &amp; &lt;Lovelace&gt;</p>', url: '<a href="/search?q=a%20b%26c">find</a>' }
@@ -121,7 +122,9 @@ unions: unions of named types and of literals, with `null` joining one, and fiel
 unions/rejects/call_on_a_nullable: calling a `self` function on a value that might be `null` is refused the same way, not as a missing function -> error E0338
 unions/rejects/differing_parameters: a `self` function called through a union needs the same parameters on every alternative -> error E0348
 unions/rejects/member_of_a_nullable: a field of a value that might be `null` is refused, pointing to `?.` and to handling `null` first -> error E0338
+unions/rejects/misspelt_member_of_a_nullable: a member no alternative has, on a value that might be `null`, is a misspelling reported of the type without `null`, with a "did you mean" -> error E0325
 unions/rejects/mutating_through_a_union: a `mutable self` function can't be called through a union -> error E0349
 void_results: `ok()` returns success from a `Result<void, …>` function -> { clean: 'yes', first: 'a name is needed', quiet: 'ok', quietFailed: 'a name is needed', refused: 2, stopped: 'a name is needed' }
+void_results/rejects/bound_at_the_top_level: a call that returns nothing can't be bound at the top level either, and the help says where it can go, since the top level holds no statements -> error E0312
 void_results/rejects/ok_with_a_value: `ok` takes no argument when the function returns `Result<void, …>` -> error E0401
 void_results/rejects/stored_void_result: a `Result<void, …>` carries nothing, so `try` on one gives no value to bind -> error E0312
