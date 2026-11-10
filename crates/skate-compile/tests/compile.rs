@@ -190,6 +190,10 @@ fn the_corpus_covers_every_ir_node() {
                     stmts(body, seen);
                     "Loop"
                 }
+                Stmt::Defer(body) => {
+                    stmts(body, seen);
+                    "Defer"
+                }
                 Stmt::Break => "Break",
                 Stmt::Continue => "Continue",
                 Stmt::Return(e) => {

@@ -257,7 +257,7 @@ impl Formatter {
             EXPR_STMT => self.expr_stmt(node),
             POSTFIX_IF => self.spaced(node),
             ASSIGN_STMT => self.assign_stmt(node),
-            IF_STMT | ELSE_BRANCH | WHILE_STMT => self.spaced(node),
+            IF_STMT | ELSE_BRANCH | WHILE_STMT | DEFER_STMT => self.spaced(node),
             FOR_STMT => self.for_stmt(node),
             CONDITION | PAREN_EXPR | PAREN_TYPE => self.tight(node),
             RECORD_PAT | RECORD_TYPE | OBJECT_EXPR => self.list(node, L_CURLY, R_CURLY, true),

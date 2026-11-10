@@ -1,0 +1,334 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`defer` runs a statement when its block ends, on every way out of it, newest first"
+---
+fn index.steps (src/index.sk8) params=0 captures=0 frame=7
+    0  Call r5, @skate.test.logged          ; 10:32
+    1  Move r3, r5
+    2  MakeClosure r6, index.steps#1        ; 10:45
+    3  Move r4, r6
+    4  Call r3, @skate.array.$Item[].map    ; 10:32
+    5  Move r1, r3
+    6  LoadConst r2, ","                    ; 10:76
+    7  Call r1, @skate.array.string[].join  ; 10:32
+    8  Move r0, r1
+    9  Return r0
+
+fn index.note (src/index.sk8) params=1 captures=0 frame=4
+    ; r0=text
+    0  LoadConst r2, "info"                 ; 11:45
+    1  Move r3, r0                          ; 11:53
+    2  Call r2, @skate.log.log              ; 11:41
+    3  Move r1, r2
+    4  ReturnNull
+
+fn index.order (src/index.sk8) params=0 captures=0 frame=2
+    0  LoadConst r1, "body"                 ; 17:10
+    1  Call r1, index.note                  ; 17:5
+    2  Move r0, r1
+    3  LoadConst r1, "second"               ; 16:16
+    4  Call r1, index.note                  ; 16:11
+    5  Move r0, r1
+    6  LoadConst r1, "first"                ; 15:16
+    7  Call r1, index.note                  ; 15:11
+    8  Move r0, r1
+    9  ReturnNull
+
+fn index.blockScope (src/index.sk8) params=0 captures=0 frame=3
+    0  LoadBool r0, true                    ; 23:9
+    1  JumpIfFalse r0, -> 8
+    2  LoadConst r2, "in block"             ; 25:14
+    3  Call r2, index.note                  ; 25:9
+    4  Move r1, r2
+    5  LoadConst r2, "inner block ends"     ; 24:20
+    6  Call r2, index.note                  ; 24:15
+    7  Move r1, r2
+    8  LoadConst r1, "after block"          ; 27:10
+    9  Call r1, index.note                  ; 27:5
+   10  Move r0, r1
+   11  ReturnNull
+
+fn index.returned (src/index.sk8) params=0 captures=0 frame=7
+    ; r0=count
+    0  LoadInt r0, 1                        ; 33:21
+    1  LoadInt r0, 2                        ; 35:13
+    2  LoadInt r2, 10                       ; 36:20
+    3  MulS64 r1, r0, r2                    ; 36:12
+    4  LoadConst r5, "deferred saw "        ; 34:16
+    5  ToText r6, r0, s64                   ; 34:31
+    6  ConcatStr r4, r5, r6                 ; 34:16
+    7  Call r4, index.note                  ; 34:11
+    8  Move r3, r4
+    9  Return r1
+
+fn index.failing (src/index.sk8) params=0 captures=0 frame=6
+    0  LoadConst r3, "no"                   ; 43:32
+    1  MakeRecord r2, SimpleError, r3       ; 43:22
+    2  MakeFailure r1, r2, site 43:5        ; 43:5
+    3  LoadConst r5, "inner cleaned up"     ; 42:16
+    4  Call r5, index.note                  ; 42:11
+    5  Move r4, r5
+    6  Return r1                            ; 43:5
+    7  LoadNull r0
+    8  LoadConst r1, "inner cleaned up"     ; 42:16
+    9  Call r1, index.note                  ; 42:11
+   10  Move r0, r1
+   11  ReturnNull
+
+fn index.propagated (src/index.sk8) params=0 captures=0 frame=8
+    ; r0=result r1=value
+    0  Call r2, index.failing               ; 47:26
+    1  Move r0, r2
+    2  IsFailure r3, r0                     ; 47:22
+    3  JumpIfFalse r3, -> 14
+    4  Move r5, r0
+    5  AppendTrace r5, site 47:22
+    6  LoadConst r7, "outer cleaned up"     ; 46:16
+    7  Call r7, index.note                  ; 46:11
+    8  Move r6, r7
+    9  Return r5                            ; 47:22
+   10  LoadConst r7, "outer cleaned up"     ; 46:16
+   11  Call r7, index.note                  ; 46:11
+   12  Move r6, r7
+   13  Return r4                            ; 47:22
+   14  UnwrapOk r1, r0
+   15  LoadConst r3, "not reached"          ; 48:10
+   16  Call r3, index.note                  ; 48:5
+   17  Move r2, r3
+   18  MakeOk r2, r1                        ; 49:12
+   19  LoadConst r4, "outer cleaned up"     ; 46:16
+   20  Call r4, index.note                  ; 46:11
+   21  Move r3, r4
+   22  Return r2
+
+fn index.loop (src/index.sk8) params=0 captures=0 frame=9
+    ; r0=items r1=index r2=n
+    0  LoadInt r3, 1                        ; 55:25
+    1  LoadInt r4, 2                        ; 55:28
+    2  LoadInt r5, 3                        ; 55:31
+    3  LoadInt r6, 4                        ; 55:34
+    4  MakeArray r0, r3, 4                  ; 55:24
+    5  LoadInt r1, 0                        ; 55:5
+    6  ArrayLen r4, r0
+    7  CmpS64 r3, r1, r4, >=
+    8  JumpIfTrue r3, -> 41
+    9  ArrayElement r2, r0, r1
+   10  LoadInt r3, 1
+   11  AddS64 r1, r1, r3
+   12  LoadInt r4, 2                        ; 57:27
+   13  Eq r3, r2, r4                        ; 57:22
+   14  JumpIfFalse r3, -> 21
+   15  LoadConst r7, "end "                 ; 56:20
+   16  ToText r8, r2, s64                   ; 56:26
+   17  ConcatStr r6, r7, r8                 ; 56:20
+   18  Call r6, index.note                  ; 56:15
+   19  Move r5, r6
+   20  Jump -> 6
+   21  LoadInt r4, 3                        ; 58:24
+   22  Eq r3, r2, r4                        ; 58:19
+   23  JumpIfFalse r3, -> 30
+   24  LoadConst r7, "end "                 ; 56:20
+   25  ToText r8, r2, s64                   ; 56:26
+   26  ConcatStr r6, r7, r8                 ; 56:20
+   27  Call r6, index.note                  ; 56:15
+   28  Move r5, r6
+   29  Jump -> 41
+   30  LoadConst r5, "body "                ; 59:14
+   31  ToText r6, r2, s64                   ; 59:21
+   32  ConcatStr r4, r5, r6                 ; 59:14
+   33  Call r4, index.note                  ; 59:9
+   34  Move r3, r4
+   35  LoadConst r5, "end "                 ; 56:20
+   36  ToText r6, r2, s64                   ; 56:26
+   37  ConcatStr r4, r5, r6                 ; 56:20
+   38  Call r4, index.note                  ; 56:15
+   39  Move r3, r4
+   40  Jump -> 6
+   41  ReturnNull
+
+fn index.skipped (src/index.sk8) params=1 captures=0 frame=6
+    ; r0=keep r1=kept
+    0  LoadBool r1, false                   ; 66:20
+    1  Move r1, r0                          ; 70:12
+    2  LoadBool r3, false                   ; 67:23
+    3  Eq r2, r1, r3                        ; 67:15
+    4  JumpIfFalse r2, -> 8
+    5  LoadConst r5, "undone"               ; 68:14
+    6  Call r5, index.note                  ; 68:9
+    7  Move r4, r5
+    8  ReturnNull
+
+fn index.main (src/index.sk8) params=0 captures=0 frame=50
+    ; r0=ordered r1=arg0 r2=arg1 r3=arg2 r4=arg0 r5=arg1 r6=arg2 r7=scoped r8=arg0 r9=arg1 r10=arg2 r11=arg0 r12=arg1 r13=arg2 r14=afterReturn r15=tested r16=arg0 r17=arg1 r18=arg2 r19=arg0 r20=arg1 r21=arg2 r22=passedOn r23=arg0 r24=arg1 r25=arg2 r26=arg0 r27=arg1 r28=arg2 r29=looped r30=arg0 r31=arg1 r32=arg2 r33=arg0 r34=arg1 r35=arg2 r36=undone
+    0  Call r38, index.order                ; 81:5
+    1  Move r37, r38
+    2  Call r37, index.steps                ; 82:24
+    3  Move r0, r37
+    4  Call r38, index.blockScope           ; 83:5
+    5  Move r37, r38
+    6  Call r39, index.steps                ; 84:23
+    7  Move r1, r39
+    8  LoadConst r2, ","                    ; 84:37
+    9  Copy r40, r1                         ; 84:23
+   10  Copy r41, r2                         ; 84:37
+   11  Call r40, @skate.string.split#default.limit ; 84:23
+   12  Move r3, r40
+   13  Move r42, r1
+   14  Move r43, r2                         ; 84:37
+   15  Move r44, r3                         ; 84:23
+   16  Call r42, @skate.string.string.split
+   17  Move r4, r42
+   18  LoadInt r5, 3                        ; 84:48
+   19  Copy r45, r4                         ; 84:23
+   20  Copy r46, r5                         ; 84:48
+   21  Call r45, @skate.array.slice#default.end ; 84:23
+   22  Move r6, r45
+   23  Move r47, r4
+   24  Move r48, r5                         ; 84:48
+   25  Move r49, r6                         ; 84:23
+   26  Call r47, @skate.array.$Item[].slice
+   27  Move r37, r47
+   28  LoadConst r38, ","                   ; 84:56
+   29  Call r37, @skate.array.string[].join ; 84:23
+   30  Move r7, r37
+   31  LoadConst r39, "returned "           ; 85:10
+   32  Call r42, index.returned             ; 85:21
+   33  Move r41, r42
+   34  ToText r40, r41, s64
+   35  ConcatStr r38, r39, r40              ; 85:10
+   36  Call r38, index.note                 ; 85:5
+   37  Move r37, r38
+   38  Call r39, index.steps                ; 86:28
+   39  Move r8, r39
+   40  LoadConst r9, ","                    ; 86:42
+   41  Copy r40, r8                         ; 86:28
+   42  Copy r41, r9                         ; 86:42
+   43  Call r40, @skate.string.split#default.limit ; 86:28
+   44  Move r10, r40
+   45  Move r42, r8
+   46  Move r43, r9                         ; 86:42
+   47  Move r44, r10                        ; 86:28
+   48  Call r42, @skate.string.string.split
+   49  Move r11, r42
+   50  LoadInt r12, 6                       ; 86:53
+   51  Copy r45, r11                        ; 86:28
+   52  Copy r46, r12                        ; 86:53
+   53  Call r45, @skate.array.slice#default.end ; 86:28
+   54  Move r13, r45
+   55  Move r47, r11
+   56  Move r48, r12                        ; 86:53
+   57  Move r49, r13                        ; 86:28
+   58  Call r47, @skate.array.$Item[].slice
+   59  Move r37, r47
+   60  LoadConst r38, ","                   ; 86:61
+   61  Call r37, @skate.array.string[].join ; 86:28
+   62  Move r14, r37
+   63  Call r40, index.propagated           ; 87:11
+   64  Move r15, r40
+   65  IsFailure r41, r15
+   66  LoadBool r39, false
+   67  JumpIfFalse r41, -> 70
+   68  UnwrapFailure r42, r15
+   69  IsTag r39, r42, Error
+   70  JumpIfFalse r39, -> 73               ; 87:10
+   71  LoadConst r38, "failed"              ; 87:36
+   72  Jump -> 74                           ; 87:10
+   73  LoadConst r38, "ok"                  ; 87:47
+   74  Call r38, index.note                 ; 87:5
+   75  Move r37, r38
+   76  Call r39, index.steps                ; 88:25
+   77  Move r16, r39
+   78  LoadConst r17, ","                   ; 88:39
+   79  Copy r40, r16                        ; 88:25
+   80  Copy r41, r17                        ; 88:39
+   81  Call r40, @skate.string.split#default.limit ; 88:25
+   82  Move r18, r40
+   83  Move r42, r16
+   84  Move r43, r17                        ; 88:39
+   85  Move r44, r18                        ; 88:25
+   86  Call r42, @skate.string.string.split
+   87  Move r19, r42
+   88  LoadInt r20, 8                       ; 88:50
+   89  Copy r45, r19                        ; 88:25
+   90  Copy r46, r20                        ; 88:50
+   91  Call r45, @skate.array.slice#default.end ; 88:25
+   92  Move r21, r45
+   93  Move r47, r19
+   94  Move r48, r20                        ; 88:50
+   95  Move r49, r21                        ; 88:25
+   96  Call r47, @skate.array.$Item[].slice
+   97  Move r37, r47
+   98  LoadConst r38, ","                   ; 88:58
+   99  Call r37, @skate.array.string[].join ; 88:25
+  100  Move r22, r37
+  101  Call r38, index.loop                 ; 89:5
+  102  Move r37, r38
+  103  Call r39, index.steps                ; 90:23
+  104  Move r23, r39
+  105  LoadConst r24, ","                   ; 90:37
+  106  Copy r40, r23                        ; 90:23
+  107  Copy r41, r24                        ; 90:37
+  108  Call r40, @skate.string.split#default.limit ; 90:23
+  109  Move r25, r40
+  110  Move r42, r23
+  111  Move r43, r24                        ; 90:37
+  112  Move r44, r25                        ; 90:23
+  113  Call r42, @skate.string.string.split
+  114  Move r26, r42
+  115  LoadInt r27, 11                      ; 90:48
+  116  Copy r45, r26                        ; 90:23
+  117  Copy r46, r27                        ; 90:48
+  118  Call r45, @skate.array.slice#default.end ; 90:23
+  119  Move r28, r45
+  120  Move r47, r26
+  121  Move r48, r27                        ; 90:48
+  122  Move r49, r28                        ; 90:23
+  123  Call r47, @skate.array.$Item[].slice
+  124  Move r37, r47
+  125  LoadConst r38, ","                   ; 90:57
+  126  Call r37, @skate.array.string[].join ; 90:23
+  127  Move r29, r37
+  128  LoadBool r38, true                   ; 91:13
+  129  Call r38, index.skipped              ; 91:5
+  130  Move r37, r38
+  131  LoadBool r38, false                  ; 92:13
+  132  Call r38, index.skipped              ; 92:5
+  133  Move r37, r38
+  134  Call r39, index.steps                ; 93:23
+  135  Move r30, r39
+  136  LoadConst r31, ","                   ; 93:37
+  137  Copy r40, r30                        ; 93:23
+  138  Copy r41, r31                        ; 93:37
+  139  Call r40, @skate.string.split#default.limit ; 93:23
+  140  Move r32, r40
+  141  Move r42, r30
+  142  Move r43, r31                        ; 93:37
+  143  Move r44, r32                        ; 93:23
+  144  Call r42, @skate.string.string.split
+  145  Move r33, r42
+  146  LoadInt r34, 15                      ; 93:48
+  147  Copy r45, r33                        ; 93:23
+  148  Copy r46, r34                        ; 93:48
+  149  Call r45, @skate.array.slice#default.end ; 93:23
+  150  Move r35, r45
+  151  Move r47, r33
+  152  Move r48, r34                        ; 93:48
+  153  Move r49, r35                        ; 93:23
+  154  Call r47, @skate.array.$Item[].slice
+  155  Move r37, r47
+  156  LoadConst r38, ","                   ; 93:57
+  157  Call r37, @skate.array.string[].join ; 93:23
+  158  Move r36, r37
+  159  Move r38, r7                         ; 96:21
+  160  Move r39, r29                        ; 99:15
+  161  Move r40, r0                         ; 95:16
+  162  Move r41, r22                        ; 98:21
+  163  Move r42, r14                        ; 97:19
+  164  Move r43, r36                        ; 100:18
+  165  MakeRecord r37, { blockScope: string, loop: string, order: string, propagated: string, returned: string, skipped: string }, r38 ; 94:12
+  166  Return r37
+
+fn index.steps#1 (src/index.sk8) params=1 captures=0 frame=2
+    ; r0=entry
+    0  GetField r1, r0, .message, #1        ; 10:56
+    1  Return r1

@@ -1,0 +1,14 @@
+// feature: a deferred statement runs while its block is being left, so it can't leave in turn: `return`, `fail`, `try`, `break` and `continue` are refused
+// describes: "Control flow"
+// expect: error E0521
+
+import @skate.errors [SimpleError];
+
+constant check = (): Result<integer, SimpleError> => ok(1);
+
+constant cleanup = (): Result<integer, SimpleError> => {
+    defer try check();
+    return ok(1);
+};
+
+export constant main = (): integer => 1;

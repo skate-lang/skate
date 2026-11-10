@@ -126,7 +126,7 @@ impl Purity<'_> {
             Stmt::If(cond, then, otherwise) => {
                 self.expr(cond) || self.block(then) || self.block(otherwise)
             }
-            Stmt::Loop(body) => self.block(body),
+            Stmt::Loop(body) | Stmt::Defer(body) => self.block(body),
             Stmt::Return(value) => value.as_ref().is_some_and(|e| self.expr(e)),
             Stmt::Break | Stmt::Continue => false,
         })
@@ -180,7 +180,7 @@ fn dropped<'a>(block: &'a Block, out: &mut Vec<&'a Expr>) {
                 dropped(then, out);
                 dropped(otherwise, out);
             }
-            Stmt::Loop(body) => dropped(body, out),
+            Stmt::Loop(body) | Stmt::Defer(body) => dropped(body, out),
             _ => {}
         }
     }

@@ -35,6 +35,7 @@ fn statement_kind(p: &mut Parser<'_>) {
         IF_KW => if_stmt(p),
         FOR_KW => for_stmt(p),
         WHILE_KW => while_stmt(p),
+        DEFER_KW => defer_stmt(p),
         MATCH_KW => match_stmt(p),
         ELSE_KW => {
             p.error(
@@ -1069,6 +1070,15 @@ fn is_c_style_for(p: &Parser<'_>) -> bool {
         return false;
     };
     (1..close).any(|n| p.nth(n) == SEMICOLON)
+}
+
+/// `defer <statement>`: the statement, with its own `;` or block, runs
+/// when the enclosing block ends. What it may be is the checker's to say.
+fn defer_stmt(p: &mut Parser<'_>) {
+    let m = p.start();
+    p.bump(DEFER_KW);
+    statement(p);
+    m.complete(p, DEFER_STMT);
 }
 
 fn while_stmt(p: &mut Parser<'_>) {

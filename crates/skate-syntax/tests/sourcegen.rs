@@ -58,8 +58,8 @@ const PUNCTUATION: &[(&str, &str)] = &[
 ];
 
 const KEYWORDS: &[&str] = &[
-    "as", "break", "constant", "continue", "else", "export", "extends", "fail", "false", "for",
-    "if", "import", "in", "is", "match", "mutable", "null", "return", "true", "try", "type",
+    "as", "break", "constant", "continue", "defer", "else", "export", "extends", "fail", "false",
+    "for", "if", "import", "in", "is", "match", "mutable", "null", "return", "true", "try", "type",
     "while",
 ];
 

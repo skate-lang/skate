@@ -76,6 +76,8 @@ pub(crate) fn diverges(block: &Block, never: crate::types::TypeId) -> bool {
         // A loop is left by a `break` of its own; without one, control
         // only leaves it by returning or stopping.
         Stmt::Loop(body) => !breaks(body),
+        // Registered here, run as the block ends: it never leaves.
+        Stmt::Defer(_) => false,
     })
 }
 
@@ -94,7 +96,8 @@ fn breaks(block: &Block) -> bool {
         Stmt::Return(value) => value.as_ref().is_some_and(expr_breaks),
         Stmt::Expr(value) | Stmt::Let(_, value) => expr_breaks(value),
         Stmt::Assign(place, value) => place_breaks(place) || expr_breaks(value),
-        Stmt::Loop(_) | Stmt::Continue => false,
+        // A `defer` can't `break` (E0521).
+        Stmt::Loop(_) | Stmt::Continue | Stmt::Defer(_) => false,
     })
 }
 
@@ -185,7 +188,7 @@ fn last_span(block: &Block) -> Option<SpanId> {
         Stmt::If(condition, then, otherwise) => last_span(otherwise)
             .or_else(|| last_span(then))
             .or(Some(condition.span)),
-        Stmt::Loop(body) => last_span(body),
+        Stmt::Loop(body) | Stmt::Defer(body) => last_span(body),
         Stmt::Break | Stmt::Continue => None,
     })
 }

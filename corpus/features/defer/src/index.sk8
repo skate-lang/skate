@@ -1,0 +1,102 @@
+// feature: `defer` runs a statement when its block ends, on every way out of it, newest first
+// describes: "Control flow"
+// expect: { blockScope: 'in block,inner block ends,after block', loop: 'body 1,end 1,end 2,end 3', order: 'body,second,first', propagated: 'inner cleaned up,outer cleaned up,failed', returned: 'deferred saw 2,returned 20', skipped: 'undone' }
+
+import @skate.errors [SimpleError];
+import @skate.log [log];
+import @skate.test [logged];
+
+// What each case did, in order, read back from the log.
+constant steps = (): string => logged().map((entry) => entry.message).join(',');
+constant note = (text: string): void => log('info', text);
+
+// Newest first: the second `defer` runs before the first.
+constant order = (): void => {
+    defer note('first');
+    defer note('second');
+    note('body');
+};
+
+// A `defer` belongs to its block, so it runs when the `if` block ends,
+// not when the function does.
+constant blockScope = (): void => {
+    if (true) {
+        defer note('inner block ends');
+        note('in block');
+    }
+    note('after block');
+};
+
+// The deferred statement runs after `return` has its value, and sees
+// `count` as it is then.
+constant returned = (): integer => {
+    mutable count = 1;
+    defer note(`deferred saw {count}`);
+    count = 2;
+    return count * 10;
+};
+
+// A failure passed on by `try` leaves both functions, running each one's
+// `defer` on the way.
+constant failing = (): Result<integer, SimpleError> => {
+    defer note('inner cleaned up');
+    fail SimpleError({ reason: 'no' });
+};
+constant propagated = (): Result<integer, SimpleError> => {
+    defer note('outer cleaned up');
+    constant value = try failing();
+    note('not reached');
+    return ok(value);
+};
+
+// `continue` and `break` leave the loop's block, so each turn's `defer`
+// runs, and none after the `break`.
+constant loop = (): void => {
+    for (constant n in [1, 2, 3, 4]) {
+        defer note(`end {n}`);
+        continue if (n == 2);
+        break if (n == 3);
+        note(`body {n}`);
+    }
+};
+
+// There's no cancelling a `defer`: a cleanup that should sometimes be
+// skipped says so itself.
+constant skipped = (keep: boolean): void => {
+    mutable kept = false;
+    defer if (kept == false) {
+        note('undone');
+    }
+    kept = keep;
+};
+
+export constant main = (): {
+    order: string,
+    blockScope: string,
+    returned: string,
+    propagated: string,
+    loop: string,
+    skipped: string,
+} => {
+    order();
+    constant ordered = steps();
+    blockScope();
+    constant scoped = steps().split(',').slice(3).join(',');
+    note(`returned {returned()}`);
+    constant afterReturn = steps().split(',').slice(6).join(',');
+    note((propagated() is Error) ? 'failed' : 'ok');
+    constant passedOn = steps().split(',').slice(8).join(',');
+    loop();
+    constant looped = steps().split(',').slice(11).join(',');
+    skipped(true);
+    skipped(false);
+    constant undone = steps().split(',').slice(15).join(',');
+    return {
+        order: ordered,
+        blockScope: scoped,
+        returned: afterReturn,
+        propagated: passedOn,
+        loop: looped,
+        skipped: undone,
+    };
+};

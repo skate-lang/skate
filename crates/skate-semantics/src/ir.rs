@@ -141,6 +141,9 @@ pub enum Stmt {
     Break,
     Continue,
     Return(Option<Expr>),
+    /// `defer <statement>`: run when the enclosing block ends, on every
+    /// way out of it, in reverse order of the `defer`s. It can't leave.
+    Defer(Block),
 }
 
 /// Where an assignment writes: a local, or a field or element within one.
@@ -600,6 +603,12 @@ impl Printer<'_> {
             }
             Stmt::Loop(body) => {
                 self.out.push_str("loop {\n");
+                self.block(body, depth + 1);
+                self.indent(depth);
+                self.out.push_str("}\n");
+            }
+            Stmt::Defer(body) => {
+                self.out.push_str("defer {\n");
                 self.block(body, depth + 1);
                 self.indent(depth);
                 self.out.push_str("}\n");

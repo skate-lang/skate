@@ -45,6 +45,7 @@ pub enum Stmt {
     IfStmt(IfStmt),
     ForStmt(ForStmt),
     WhileStmt(WhileStmt),
+    DeferStmt(DeferStmt),
 }
 
 impl AstNode for Stmt {
@@ -60,6 +61,7 @@ impl AstNode for Stmt {
                 | IF_STMT
                 | FOR_STMT
                 | WHILE_STMT
+                | DEFER_STMT
         )
     }
     fn cast(syntax: SyntaxNode) -> Option<Self> {
@@ -72,6 +74,7 @@ impl AstNode for Stmt {
             IF_STMT => Stmt::IfStmt(IfStmt { syntax }),
             FOR_STMT => Stmt::ForStmt(ForStmt { syntax }),
             WHILE_STMT => Stmt::WhileStmt(WhileStmt { syntax }),
+            DEFER_STMT => Stmt::DeferStmt(DeferStmt { syntax }),
             _ => return None,
         };
         Some(node)
@@ -86,6 +89,7 @@ impl AstNode for Stmt {
             Stmt::IfStmt(it) => &it.syntax,
             Stmt::ForStmt(it) => &it.syntax,
             Stmt::WhileStmt(it) => &it.syntax,
+            Stmt::DeferStmt(it) => &it.syntax,
         }
     }
 }
@@ -451,6 +455,33 @@ impl WhileStmt {
         support::child(&self.syntax)
     }
     pub fn block_expr(&self) -> Option<BlockExpr> {
+        support::child(&self.syntax)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct DeferStmt {
+    pub(crate) syntax: SyntaxNode,
+}
+
+impl AstNode for DeferStmt {
+    type Language = SkateLanguage;
+    fn can_cast(kind: SyntaxKind) -> bool {
+        kind == DEFER_STMT
+    }
+    fn cast(syntax: SyntaxNode) -> Option<Self> {
+        Self::can_cast(syntax.kind()).then_some(Self { syntax })
+    }
+    fn syntax(&self) -> &SyntaxNode {
+        &self.syntax
+    }
+}
+
+impl DeferStmt {
+    pub fn defer_token(&self) -> Option<SyntaxToken> {
+        support::token(&self.syntax, DEFER_KW)
+    }
+    pub fn stmt(&self) -> Option<Stmt> {
         support::child(&self.syntax)
     }
 }

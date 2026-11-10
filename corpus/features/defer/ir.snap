@@ -1,0 +1,171 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`defer` runs a statement when its block ends, on every way out of it, newest first"
+---
+fn index.steps(): string {
+    return call @skate.array.string[].join(call @skate.array.$Item[].map(call @skate.test.logged(), coerce(closure index.steps#1 [] to (item: LogEntry) => string)), ",")
+}
+
+fn index.note(text%0: string): void {
+    call @skate.log.log(coerce("info" to Level), text%0)
+}
+
+fn index.order(): void {
+    defer {
+        call index.note("first")
+    }
+    defer {
+        call index.note("second")
+    }
+    call index.note("body")
+}
+
+fn index.blockScope(): void {
+    if true {
+        defer {
+            call index.note("inner block ends")
+        }
+        call index.note("in block")
+    }
+    call index.note("after block")
+}
+
+fn index.returned(): integer {
+    let mutable count%0: integer = 1: integer
+    defer {
+        call index.note(add("deferred saw ", to_text(count%0)))
+    }
+    count%0 = 2: integer
+    return multiply(count%0, 10: integer)
+}
+
+fn index.failing(): Result<integer, SimpleError> {
+    defer {
+        call index.note("inner cleaned up")
+    }
+    {
+        return failure(SimpleError { "no" }) @s41
+        null
+    }
+}
+
+fn index.propagated(): Result<integer, SimpleError> {
+    defer {
+        call index.note("outer cleaned up")
+    }
+    let value%1: integer = {
+        let result%0: Result<integer, SimpleError> = call index.failing()
+        if is_failure(result%0) {
+            return propagate(result%0) @s47
+        }
+        unwrap_ok(result%0)
+    }
+    call index.note("not reached")
+    return ok(value%1)
+}
+
+fn index.loop(): void {
+    let items%0: integer[] = [1: integer, 2: integer, 3: integer, 4: integer]: integer[]
+    let mutable index%1: integer = 0: integer
+    loop {
+        if greater_equal(index%1, length(items%0)) {
+            break
+        }
+        let n%2: integer = element(items%0, index%1)
+        index%1 = add(index%1, 1: integer)
+        defer {
+            call index.note(add("end ", to_text(n%2)))
+        }
+        if equal(n%2, 2: integer) {
+            continue
+        }
+        if equal(n%2, 3: integer) {
+            break
+        }
+        call index.note(add("body ", to_text(n%2)))
+    }
+}
+
+fn index.skipped(keep%0: boolean): void {
+    let mutable kept%1: boolean = false
+    defer {
+        if equal(kept%1, false) {
+            call index.note("undone")
+        }
+    }
+    kept%1 = keep%0
+}
+
+fn index.main(): { blockScope: string, loop: string, order: string, propagated: string, returned: string, skipped: string } {
+    call index.order()
+    let ordered%0: string = call index.steps()
+    call index.blockScope()
+    let scoped%7: string = call @skate.array.string[].join({
+        let arg0%4: string[] = {
+            let arg0%1: string = call index.steps()
+            let arg1%2: string = ","
+            let arg2%3: integer | null = call @skate.string.split#default.limit(arg0%1, arg1%2)
+            call @skate.string.string.split(arg0%1, arg1%2, arg2%3)
+        }
+        let arg1%5: integer = 3: integer
+        let arg2%6: integer = call @skate.array.slice#default.end(arg0%4, arg1%5)
+        call @skate.array.$Item[].slice(arg0%4, arg1%5, arg2%6)
+    }, ",")
+    call index.note(add("returned ", to_text(call index.returned())))
+    let afterReturn%14: string = call @skate.array.string[].join({
+        let arg0%11: string[] = {
+            let arg0%8: string = call index.steps()
+            let arg1%9: string = ","
+            let arg2%10: integer | null = call @skate.string.split#default.limit(arg0%8, arg1%9)
+            call @skate.string.string.split(arg0%8, arg1%9, arg2%10)
+        }
+        let arg1%12: integer = 6: integer
+        let arg2%13: integer = call @skate.array.slice#default.end(arg0%11, arg1%12)
+        call @skate.array.$Item[].slice(arg0%11, arg1%12, arg2%13)
+    }, ",")
+    call index.note(if({
+        let tested%15: Result<integer, SimpleError> = call index.propagated()
+        test(tested%15 is Error)
+    }, "failed", "ok"))
+    let passedOn%22: string = call @skate.array.string[].join({
+        let arg0%19: string[] = {
+            let arg0%16: string = call index.steps()
+            let arg1%17: string = ","
+            let arg2%18: integer | null = call @skate.string.split#default.limit(arg0%16, arg1%17)
+            call @skate.string.string.split(arg0%16, arg1%17, arg2%18)
+        }
+        let arg1%20: integer = 8: integer
+        let arg2%21: integer = call @skate.array.slice#default.end(arg0%19, arg1%20)
+        call @skate.array.$Item[].slice(arg0%19, arg1%20, arg2%21)
+    }, ",")
+    call index.loop()
+    let looped%29: string = call @skate.array.string[].join({
+        let arg0%26: string[] = {
+            let arg0%23: string = call index.steps()
+            let arg1%24: string = ","
+            let arg2%25: integer | null = call @skate.string.split#default.limit(arg0%23, arg1%24)
+            call @skate.string.string.split(arg0%23, arg1%24, arg2%25)
+        }
+        let arg1%27: integer = 11: integer
+        let arg2%28: integer = call @skate.array.slice#default.end(arg0%26, arg1%27)
+        call @skate.array.$Item[].slice(arg0%26, arg1%27, arg2%28)
+    }, ",")
+    call index.skipped(true)
+    call index.skipped(false)
+    let undone%36: string = call @skate.array.string[].join({
+        let arg0%33: string[] = {
+            let arg0%30: string = call index.steps()
+            let arg1%31: string = ","
+            let arg2%32: integer | null = call @skate.string.split#default.limit(arg0%30, arg1%31)
+            call @skate.string.string.split(arg0%30, arg1%31, arg2%32)
+        }
+        let arg1%34: integer = 15: integer
+        let arg2%35: integer = call @skate.array.slice#default.end(arg0%33, arg1%34)
+        call @skate.array.$Item[].slice(arg0%33, arg1%34, arg2%35)
+    }, ",")
+    return record { scoped%7, looped%29, ordered%0, passedOn%22, afterReturn%14, undone%36 }
+}
+
+fn index.steps#1(entry%0: LogEntry): string {
+    return entry%0.message#1
+}

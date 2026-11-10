@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`defer` belongs inside a function body: the top level holds only declarations"
+---
+error[E0207]: only declarations can appear at the top level of a file
+  ╭▸ src/index.sk8:7:1
+  │
+7 │ defer log('info', 'never');
+  │ ━━━━━━━━━━━━━━━━━━━━━━━━━━━ not a declaration
+  │
+  ├ note: A file's top level holds `import`, `type` and `constant` declarations; code runs inside functions. Only test files (`*.test.sk8`) may make top-level calls.
+  ╰ help: move this into a function, or into a `*.test.sk8` file if it's a test

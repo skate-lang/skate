@@ -759,6 +759,27 @@ pub(crate) fn generic_value_unfixed(
     .help(format!("say the function's type where it's stored, such as `constant f: {signature} = {name};` with real types in place of {listed}, or pass it straight to what uses it, where the types come from the call"))
 }
 
+/// E0521: something that leaves inside a `defer`.
+pub(crate) fn leaves_defer(file: FileId, at: Range<usize>, word: &str) -> Diagnostic {
+    let help = if word == "try" {
+        "handle the failure inside it, such as with `??` or `.catch`, or move the step out of the `defer` to where `try` can pass the failure on"
+    } else {
+        "move it out of the `defer`, to where the block can leave"
+    };
+    Diagnostic::error("E0521", format!("`{word}` can't leave a `defer`"))
+        .primary(span(file, at), "would leave from inside the `defer`")
+        .note("A deferred statement runs while the block is already being left, on every way out of it, so it can't leave in turn: there's nowhere for a value or a failure to go.")
+        .help(help)
+}
+
+/// E0522: a declaration deferred, which would be gone as soon as it ran.
+pub(crate) fn deferred_declaration(file: FileId, at: Range<usize>) -> Diagnostic {
+    Diagnostic::error("E0522", "a declaration can't be deferred")
+        .primary(span(file, at), "declared only to be dropped")
+        .note("A deferred statement runs as its block ends, so a name it declared would be gone at once.")
+        .help("defer what should happen at the end, such as a call: `defer db.rollback();`")
+}
+
 /// E0313: constructing a value that already has the type.
 pub(crate) fn already_type(
     file: FileId,

@@ -25,6 +25,7 @@ const STMT_RECOVERY: &[SyntaxKind] = &[
     IF_KW,
     FOR_KW,
     WHILE_KW,
+    DEFER_KW,
     MATCH_KW,
     RETURN_KW,
     FAIL_KW,
@@ -293,6 +294,7 @@ const STATEMENT_KEYWORDS: &[SyntaxKind] = &[
     IF_KW,
     FOR_KW,
     WHILE_KW,
+    DEFER_KW,
     BREAK_KW,
     CONTINUE_KW,
 ];

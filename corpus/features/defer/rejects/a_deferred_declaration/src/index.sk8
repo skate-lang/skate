@@ -1,0 +1,10 @@
+// feature: a declaration can't be deferred, since the name would be gone as soon as it ran
+// describes: "Control flow"
+// expect: error E0522
+
+constant f = (): integer => {
+    defer constant done = 1;
+    return 1;
+};
+
+export constant main = (): integer => f();

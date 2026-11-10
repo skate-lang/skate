@@ -98,6 +98,7 @@ module.exports = grammar({
         $.if_statement,
         $.for_statement,
         $.while_statement,
+        $.defer_statement,
         $.match_statement,
       ),
 
@@ -190,6 +191,8 @@ module.exports = grammar({
       ),
 
     while_statement: ($) => seq('while', $.condition, $.block),
+
+    defer_statement: ($) => seq('defer', $._statement),
 
     block: ($) => seq('{', repeat($._statement), '}'),
 

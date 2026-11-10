@@ -124,7 +124,7 @@
           ]
         },
         {
-          "begin": "\\b(?!(?:as|break|constant|continue|else|export|extends|fail|false|for|if|import|in|is|match|mutable|null|return|true|try|type|while|async|await|class|discard|elif|elseif|final|new|private|protected|public|typeof|where)\\b)([A-Za-z_][A-Za-z0-9_]*)\\s*(`)",
+          "begin": "\\b(?!(?:as|break|constant|continue|defer|else|export|extends|fail|false|for|if|import|in|is|match|mutable|null|return|true|try|type|while|async|await|class|discard|elif|elseif|final|new|private|protected|public|typeof|where)\\b)([A-Za-z_][A-Za-z0-9_]*)\\s*(`)",
           "end": "`",
           "name": "string.template.skate",
           "beginCaptures": {
@@ -235,7 +235,7 @@
 
     "function-declaration": {
       "comment": "`constant name = (…) => …`, and `constant Type.name = …` for associated functions.",
-      "match": "\\b(constant|mutable|property)\\s+(?:([A-Za-z_][A-Za-z0-9_]*)\\s*(\\.)\\s*)?(?!(?:as|break|constant|continue|else|export|extends|fail|false|for|if|import|in|is|match|mutable|null|return|true|try|type|while|async|await|class|discard|elif|elseif|final|new|private|protected|public|typeof|where)\\b)([A-Za-z_][A-Za-z0-9_]*)(?=\\s*(?::[^=;]*)?=(?![=>])\\s*(?:\\((?:[^()]|\\([^()]*\\))*\\)\\s*(?::[^;]*?)?=>|\\(\\s*$))",
+      "match": "\\b(constant|mutable|property)\\s+(?:([A-Za-z_][A-Za-z0-9_]*)\\s*(\\.)\\s*)?(?!(?:as|break|constant|continue|defer|else|export|extends|fail|false|for|if|import|in|is|match|mutable|null|return|true|try|type|while|async|await|class|discard|elif|elseif|final|new|private|protected|public|typeof|where)\\b)([A-Za-z_][A-Za-z0-9_]*)(?=\\s*(?::[^=;]*)?=(?![=>])\\s*(?:\\((?:[^()]|\\([^()]*\\))*\\)\\s*(?::[^;]*?)?=>|\\(\\s*$))",
       "captures": {
         "1": { "name": "storage.type.skate" },
         "2": { "name": "entity.name.type.skate" },
@@ -247,7 +247,7 @@
     "value-declaration": {
       "patterns": [
         {
-          "match": "\\b(constant)\\s+(?:([A-Za-z_][A-Za-z0-9_]*)\\s*(\\.)\\s*)?(?!(?:as|break|constant|continue|else|export|extends|fail|false|for|if|import|in|is|match|mutable|null|return|true|try|type|while|async|await|class|discard|elif|elseif|final|new|private|protected|public|typeof|where)\\b)([A-Za-z_][A-Za-z0-9_]*)\\b",
+          "match": "\\b(constant)\\s+(?:([A-Za-z_][A-Za-z0-9_]*)\\s*(\\.)\\s*)?(?!(?:as|break|constant|continue|defer|else|export|extends|fail|false|for|if|import|in|is|match|mutable|null|return|true|try|type|while|async|await|class|discard|elif|elseif|final|new|private|protected|public|typeof|where)\\b)([A-Za-z_][A-Za-z0-9_]*)\\b",
           "captures": {
             "1": { "name": "storage.type.skate" },
             "2": { "name": "entity.name.type.skate" },
@@ -256,7 +256,7 @@
           }
         },
         {
-          "match": "\\b(mutable)\\s+(?!(?:as|break|constant|continue|else|export|extends|fail|false|for|if|import|in|is|match|mutable|null|return|true|try|type|while|async|await|class|discard|elif|elseif|final|new|private|protected|public|typeof|where)\\b)([A-Za-z_][A-Za-z0-9_]*)\\b",
+          "match": "\\b(mutable)\\s+(?!(?:as|break|constant|continue|defer|else|export|extends|fail|false|for|if|import|in|is|match|mutable|null|return|true|try|type|while|async|await|class|discard|elif|elseif|final|new|private|protected|public|typeof|where)\\b)([A-Za-z_][A-Za-z0-9_]*)\\b",
           "captures": {
             "1": { "name": "storage.type.skate" },
             "2": { "name": "variable.other.readwrite.skate" }
@@ -283,7 +283,7 @@
 
     "keyword-property": {
       "comment": "Keywords and reserved words used as field names: `{ class: 'card' }`, `{ match: boolean }`.",
-      "match": "\\b(?:as|break|constant|continue|else|export|extends|fail|for|if|import|in|is|match|mutable|return|try|type|while|async|await|class|discard|elif|elseif|final|new|private|protected|public|typeof|where)\\b(?=\\s*:)",
+      "match": "\\b(?:as|break|constant|continue|defer|else|export|extends|fail|for|if|import|in|is|match|mutable|return|try|type|while|async|await|class|discard|elif|elseif|final|new|private|protected|public|typeof|where)\\b(?=\\s*:)",
       "name": "variable.other.property.skate"
     },
 
@@ -318,7 +318,7 @@
       "patterns": [
         { "match": "\\b(?:if|else|match)\\b", "name": "keyword.control.conditional.skate" },
         { "match": "\\b(?:for|while)\\b", "name": "keyword.control.loop.skate" },
-        { "match": "\\b(?:return|fail|break|continue|try)\\b", "name": "keyword.control.flow.skate" },
+        { "match": "\\b(?:return|fail|break|continue|try|defer)\\b", "name": "keyword.control.flow.skate" },
         { "match": "\\bimport\\b", "name": "keyword.control.import.skate" },
         { "match": "\\bexport\\b", "name": "storage.modifier.skate" },
         { "match": "\\b(?:constant|mutable)\\b|\\bproperty\\b(?=\\s+[A-Za-z_][A-Za-z0-9_]*\\s*=)", "name": "storage.type.skate" },

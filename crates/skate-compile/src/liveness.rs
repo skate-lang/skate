@@ -20,10 +20,21 @@ type Live = BTreeSet<LocalId>;
 
 /// The reads of locals that are last uses.
 pub(crate) fn last_uses(function: &Function) -> HashSet<usize> {
+    // A deferred statement runs at a block's exits, after what looks
+    // like a local's last use, so a local it reads is never moved out:
+    // a first pass finds them.
+    let mut finding = Pass {
+        marks: HashSet::new(),
+        loops: Vec::new(),
+        marking: false,
+        deferred: Live::new(),
+    };
+    finding.block(&function.body, Live::new());
     let mut pass = Pass {
         marks: HashSet::new(),
         loops: Vec::new(),
         marking: true,
+        deferred: finding.deferred,
     };
     pass.block(&function.body, Live::new());
     pass.marks
@@ -35,6 +46,8 @@ struct Pass {
     /// goes) and after it (where `break` goes).
     loops: Vec<(Live, Live)>,
     marking: bool,
+    /// Locals a deferred statement reads: never moved out.
+    deferred: Live,
 }
 
 pub(crate) fn key(expr: &Expr) -> usize {
@@ -89,6 +102,16 @@ impl Pass {
                 .unwrap_or_default(),
             Stmt::Return(Some(value)) => self.expr(value, Live::new()),
             Stmt::Return(None) => Live::new(),
+            // Its reads happen at the block's exits; the locals it reads
+            // are kept from moves altogether (`deferred`).
+            Stmt::Defer(body) => {
+                let marking = self.marking;
+                self.marking = false;
+                let read = self.block(body, Live::new());
+                self.marking = marking;
+                self.deferred.extend(read);
+                after
+            }
         }
     }
 
@@ -132,7 +155,7 @@ impl Pass {
         match &expr.kind {
             ExprKind::Local(local) => {
                 let mut live = after;
-                if !live.contains(local) && self.marking {
+                if !live.contains(local) && self.marking && !self.deferred.contains(local) {
                     self.marks.insert(key(expr));
                 }
                 live.insert(*local);

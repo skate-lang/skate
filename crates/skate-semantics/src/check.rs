@@ -845,6 +845,7 @@ impl Checker<'_> {
             BINDING_DECL => self.binding(stmt, out),
             EXPR_STMT => self.expr_stmt(stmt, out),
             ASSIGN_STMT => self.assign(stmt, out),
+            DEFER_STMT => self.defer_stmt(stmt, out),
             IF_STMT => {
                 let (lowered, after) = self.if_stmt(stmt);
                 out.push(lowered);
@@ -1115,6 +1116,32 @@ impl Checker<'_> {
             }
             _ => self.poison(),
         }
+    }
+
+    /// `defer <statement>`: lowered as it is, to run when the block ends.
+    /// It can't leave (nothing can be propagated out of it), and a
+    /// declaration in it would be gone at once.
+    fn defer_stmt(&mut self, stmt: &SyntaxNode, out: &mut Vec<Stmt>) {
+        let Some(inner) = stmt.children().next() else {
+            return;
+        };
+        let file = self.file();
+        if matches!(inner.kind(), BINDING_DECL | TYPE_DECL | IMPORT_DECL) {
+            self.analysis
+                .diagnostics
+                .push(errors::deferred_declaration(file, trimmed_range(&inner)));
+            return;
+        }
+        for (at, word) in leaving_inside(&inner) {
+            self.analysis
+                .diagnostics
+                .push(errors::leaves_defer(file, at, &word));
+        }
+        // Its own block: what it declares, and what its tests narrow,
+        // stay inside it.
+        let mut body = Vec::new();
+        self.with_facts(Vec::new(), |checker| checker.stmt(&inner, &mut body));
+        out.push(Stmt::Defer(Block { stmts: body }));
     }
 
     fn expr_stmt(&mut self, stmt: &SyntaxNode, out: &mut Vec<Stmt>) {
@@ -5592,6 +5619,59 @@ pub(crate) fn int_value(text: &str) -> Option<Lit> {
         negative: negative && magnitude != 0,
         magnitude,
     })
+}
+
+/// The ways `node` could leave a `defer` it's in: `return`, `fail` and
+/// `try` leave the function, and `break` and `continue` a loop around the
+/// `defer`. Inside a lambda they're the lambda's own; a `break` or
+/// `continue` inside a loop the `defer` holds is that loop's.
+fn leaving_inside(node: &SyntaxNode) -> Vec<(Range<usize>, String)> {
+    let mut found = Vec::new();
+    for element in node.descendants_with_tokens() {
+        let (kind, at, word) = match &element {
+            rowan::NodeOrToken::Node(n) => match n.kind() {
+                RETURN_EXPR => (RETURN_EXPR, trimmed_range(n), "return"),
+                FAIL_EXPR => (FAIL_EXPR, trimmed_range(n), "fail"),
+                BREAK_EXPR => (BREAK_EXPR, trimmed_range(n), "break"),
+                CONTINUE_EXPR => (CONTINUE_EXPR, trimmed_range(n), "continue"),
+                _ => continue,
+            },
+            rowan::NodeOrToken::Token(t) if t.kind() == TRY_KW => {
+                let start = usize::from(t.text_range().start());
+                (TRY_KW, start..start + 3, "try")
+            }
+            _ => continue,
+        };
+        let parent = match &element {
+            rowan::NodeOrToken::Node(n) => n.parent(),
+            rowan::NodeOrToken::Token(t) => t.parent(),
+        };
+        let mut owned = false;
+        let mut current = parent;
+        // Up to and including the deferred statement itself, which may be
+        // the loop a `break` belongs to (`defer for (…) { break; }`).
+        while let Some(ancestor) = current {
+            match ancestor.kind() {
+                LAMBDA_EXPR => {
+                    owned = true;
+                    break;
+                }
+                FOR_STMT | WHILE_STMT if matches!(kind, BREAK_EXPR | CONTINUE_EXPR) => {
+                    owned = true;
+                    break;
+                }
+                _ => {}
+            }
+            if ancestor == *node {
+                break;
+            }
+            current = ancestor.parent();
+        }
+        if !owned {
+            found.push((at, word.to_string()));
+        }
+    }
+    found
 }
 
 #[cfg(test)]

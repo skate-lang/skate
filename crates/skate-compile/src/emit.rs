@@ -95,6 +95,7 @@ pub(crate) fn function(
         mapped: None,
         loops: Vec::new(),
         last_uses,
+        defers: Vec::new(),
     };
     for (i, &capture) in f.captures.iter().enumerate() {
         let d = emitter.reg(capture);
@@ -157,11 +158,19 @@ struct Emitter<'c, 'a> {
     mapped: Option<SpanId>,
     loops: Vec<LoopLabels>,
     last_uses: HashSet<usize>,
+    /// For each block being emitted, its `defer`s so far, in order: each
+    /// is emitted inline, newest first, wherever control leaves the
+    /// block (its end, `return`, a propagated failure, `break` and
+    /// `continue`).
+    defers: Vec<Vec<Block>>,
 }
 
 struct LoopLabels {
     head: usize,
     breaks: Vec<usize>,
+    /// How many blocks enclose the loop: `break` and `continue` run the
+    /// `defer`s of the blocks inside it.
+    depth: usize,
 }
 
 /// How an arithmetic or comparison operand type is handled.
@@ -246,11 +255,49 @@ impl Emitter<'_, '_> {
     // ---- statements ----
 
     fn block(&mut self, block: &Block) {
+        self.defers.push(Vec::new());
         for stmt in &block.stmts {
             let mark = self.next;
             self.stmt(stmt);
             self.next = mark;
         }
+        self.end_block(block);
+    }
+
+    /// Runs the block's own `defer`s, newest first, unless it ended by
+    /// leaving (which ran them already), and forgets them.
+    fn end_block(&mut self, block: &Block) {
+        let leaves = matches!(
+            block.stmts.last(),
+            Some(Stmt::Return(_) | Stmt::Break | Stmt::Continue)
+        );
+        if !leaves {
+            let from = self.defers.len().saturating_sub(1);
+            self.run_defers(from);
+        }
+        self.defers.pop();
+    }
+
+    /// Emits the pending `defer`s of every block from `from` inwards,
+    /// newest first: what leaving them runs.
+    fn run_defers(&mut self, from: usize) {
+        let pending: Vec<Block> = self.defers[from.min(self.defers.len())..]
+            .iter()
+            .rev()
+            .flat_map(|blocks| blocks.iter().rev().cloned())
+            .collect();
+        for deferred in &pending {
+            let mark = self.next;
+            self.block(deferred);
+            self.next = mark;
+        }
+    }
+
+    /// Whether leaving to a loop's head or end would skip a `defer`.
+    fn defers_since(&self, depth: usize) -> bool {
+        self.defers[depth.min(self.defers.len())..]
+            .iter()
+            .any(|blocks| !blocks.is_empty())
     }
 
     fn stmt(&mut self, stmt: &Stmt) {
@@ -273,6 +320,10 @@ impl Emitter<'_, '_> {
             // unless the condition holds): one jump out of the loop.
             Stmt::If(cond, then, otherwise)
                 if !self.loops.is_empty()
+                    && !self
+                        .loops
+                        .last()
+                        .is_some_and(|l| self.defers_since(l.depth))
                     && ((otherwise.stmts.is_empty()
                         && matches!(then.stmts[..], [Stmt::Break]))
                         || (then.stmts.is_empty()
@@ -307,6 +358,7 @@ impl Emitter<'_, '_> {
                 self.loops.push(LoopLabels {
                     head,
                     breaks: Vec::new(),
+                    depth: self.defers.len(),
                 });
                 self.block(body);
                 self.jump_to(head);
@@ -316,23 +368,39 @@ impl Emitter<'_, '_> {
                 }
             }
             Stmt::Break => {
+                if let Some(depth) = self.loops.last().map(|l| l.depth) {
+                    self.run_defers(depth);
+                }
                 let at = self.jump(Op::Jump { off: Off(0) });
                 if let Some(labels) = self.loops.last_mut() {
                     labels.breaks.push(at);
                 }
             }
             Stmt::Continue => {
+                if let Some(depth) = self.loops.last().map(|l| l.depth) {
+                    self.run_defers(depth);
+                }
                 if let Some(head) = self.loops.last().map(|l| l.head) {
                     self.jump_to(head);
                 }
             }
+            // The value first, then the `defer`s, then the return: a
+            // deferred statement sees the block as it was left.
             Stmt::Return(Some(value)) => {
                 let r = self.temp();
                 self.expr_into(value, r);
+                self.run_defers(0);
                 self.push(Op::Return { r });
             }
             Stmt::Return(None) => {
+                self.run_defers(0);
                 self.push(Op::ReturnNull {});
+            }
+            // Registered now, emitted where the block is left.
+            Stmt::Defer(body) => {
+                if let Some(blocks) = self.defers.last_mut() {
+                    blocks.push(body.clone());
+                }
             }
         }
     }
@@ -658,10 +726,14 @@ impl Emitter<'_, '_> {
                 self.patch(to_end);
             }
             ExprKind::Block(block, value) => {
+                self.defers.push(Vec::new());
                 for stmt in &block.stmts {
                     self.stmt(stmt);
                 }
                 self.expr_into(value, d);
+                let from = self.defers.len() - 1;
+                self.run_defers(from);
+                self.defers.pop();
             }
             ExprKind::Panic(message, None) => {
                 let r = self.operand(message);
@@ -824,6 +896,7 @@ impl Emitter<'_, '_> {
                 self.expr_into(value, r);
                 let site = self.site(*span);
                 self.push(Op::AppendTrace { r, site });
+                self.run_defers(0);
                 self.push(Op::Return { r });
             }
             ExprKind::TypeArg(ty) => {

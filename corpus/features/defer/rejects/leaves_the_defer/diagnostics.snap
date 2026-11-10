@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a deferred statement runs while its block is being left, so it can't leave in turn: `return`, `fail`, `try`, `break` and `continue` are refused"
+---
+error[E0521]: `try` can't leave a `defer`
+   ╭▸ src/index.sk8:10:11
+   │
+10 │     defer try check();
+   │           ━━━ would leave from inside the `defer`
+   │
+   ├ note: A deferred statement runs while the block is already being left, on every way out of it, so it can't leave in turn: there's nowhere for a value or a failure to go.
+   ╰ help: handle the failure inside it, such as with `??` or `.catch`, or move the step out of the `defer` to where `try` can pass the failure on

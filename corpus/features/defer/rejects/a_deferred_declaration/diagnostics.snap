@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a declaration can't be deferred, since the name would be gone as soon as it ran"
+---
+error[E0522]: a declaration can't be deferred
+  ╭▸ src/index.sk8:6:11
+  │
+6 │     defer constant done = 1;
+  │           ━━━━━━━━━━━━━━━━━━ declared only to be dropped
+  │
+  ├ note: A deferred statement runs as its block ends, so a name it declared would be gone at once.
+  ╰ help: defer what should happen at the end, such as a call: `defer db.rollback();`
