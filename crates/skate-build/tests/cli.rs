@@ -1,0 +1,246 @@
+//! `skate build` as a program: what it writes and where, the level rule
+//! (forward, or sideways between bytecode's two forms, never back), and
+//! each refusal's fix. That a `.sk8r` runs the same as its source is
+//! `skate-program`'s `every_program_runs_the_same_from_a_compiled_file`;
+//! serving one is `skate-serve`'s `serves_a_compiled_file_without_the_source`.
+
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output};
+
+/// A copy of a corpus project in a fresh directory named `app`, so what
+/// `skate build` writes beside it lands in the copy.
+fn project(name: &str) -> (tempfile::TempDir, PathBuf) {
+    let from = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../corpus")
+        .join(name);
+    let dir = tempfile::tempdir().unwrap();
+    let to = dir.path().join("app");
+    copy(&from, &to);
+    (dir, to)
+}
+
+fn copy(from: &Path, to: &Path) {
+    std::fs::create_dir_all(to).unwrap();
+    for entry in std::fs::read_dir(from).unwrap() {
+        let entry = entry.unwrap();
+        let target = to.join(entry.file_name());
+        if entry.file_type().unwrap().is_dir() {
+            copy(&entry.path(), &target);
+        } else {
+            std::fs::copy(entry.path(), target).unwrap();
+        }
+    }
+}
+
+fn build(dir: &Path, args: &[&str]) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_skate-build"))
+        .args(args)
+        .current_dir(dir)
+        .output()
+        .unwrap()
+}
+
+fn stderr(output: &Output) -> String {
+    String::from_utf8_lossy(&output.stderr).into_owned()
+}
+
+fn stdout(output: &Output) -> String {
+    String::from_utf8_lossy(&output.stdout).into_owned()
+}
+
+/// Refused as a usage error; returns the message.
+fn refused(dir: &Path, args: &[&str]) -> String {
+    let output = build(dir, args);
+    assert_eq!(output.status.code(), Some(2), "{}", stderr(&output));
+    assert!(!dir.join("app.sk8r").exists() || args.contains(&"app.sk8r"));
+    stderr(&output)
+}
+
+/// Bare `skate build` writes `<project>.sk8r` beside `skate.toml`, named
+/// after the project's directory, and says how to serve and read it.
+#[test]
+fn builds_the_current_project_beside_its_settings() {
+    let (_dir, app) = project("semantic/ok/app");
+    let output = build(&app, &[]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    assert_eq!(
+        stderr(&output),
+        "wrote app.sk8r: serve it with `skate serve app.sk8r`, or read it with `skate build app.sk8r --emit listing`\n"
+    );
+    let bytes = std::fs::read(app.join("app.sk8r")).unwrap();
+    assert!(bytes.starts_with(b"SK8R"));
+    assert!(stdout(&output).is_empty());
+}
+
+/// Every form is written to a file: the text forms too, under their
+/// own extensions, and `-o` names another place.
+#[test]
+fn every_form_writes_a_file() {
+    let (_dir, app) = project("semantic/ok/app");
+    assert!(build(&app, &["--emit", "listing"]).status.success());
+    let listing = std::fs::read_to_string(app.join("app.sk8listing")).unwrap();
+    let header = format!(
+        "; bytecode from Skate {}, serves `main`, 3 files, 17 functions\n",
+        env!("CARGO_PKG_VERSION")
+    );
+    assert!(listing.starts_with(&header), "{listing}");
+    assert!(
+        listing.contains("fn index.main (src/index.sk8)"),
+        "{listing}"
+    );
+    assert!(build(&app, &["--emit", "intermediate"]).status.success());
+    let intermediate = std::fs::read_to_string(app.join("app.sk8intermediate")).unwrap();
+    assert!(
+        intermediate.contains("fn index.main(request%0: Request, response%1: Response): Response"),
+        "{intermediate}"
+    );
+    let output = build(&app, &["-o", "elsewhere.bin"]);
+    assert_eq!(
+        stderr(&output),
+        "wrote elsewhere.bin: serve it with `skate serve elsewhere.bin`, or read it with `skate build elsewhere.bin --emit listing`\n"
+    );
+    assert!(app.join("elsewhere.bin").is_file() && !app.join("app.sk8r").exists());
+}
+
+/// `-o -` writes to standard output, and nothing else is printed.
+#[test]
+fn a_dash_writes_to_standard_output() {
+    let (_dir, app) = project("semantic/ok/app");
+    let output = build(&app, &["--emit", "listing", "-o", "-"]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    assert!(stdout(&output).starts_with("; bytecode from Skate"));
+    assert!(stderr(&output).is_empty(), "{}", stderr(&output));
+    assert!(!app.join("app.sk8listing").exists());
+    // Not a terminal here, so the binary form goes through too.
+    let output = build(&app, &["-o", "-"]);
+    assert!(output.stdout.starts_with(b"SK8R"));
+}
+
+/// `--only` narrows a text form to one function and those written inside
+/// it (a lambda, `index.main#1`), not another whose name starts the same.
+#[test]
+fn only_narrows_to_one_function() {
+    let (_dir, app) = project("semantic/ok/app");
+    let output = build(
+        &app,
+        &["--emit", "listing", "--only", "index.main", "-o", "-"],
+    );
+    assert!(output.status.success(), "{}", stderr(&output));
+    let text = stdout(&output);
+    let functions: Vec<&str> = text.lines().filter(|l| l.starts_with("fn ")).collect();
+    assert_eq!(
+        functions,
+        ["fn index.main (src/index.sk8) params=2 captures=0 frame=9"],
+        "{text}"
+    );
+    let output = build(
+        &app,
+        &[
+            "--emit",
+            "intermediate",
+            "--only",
+            "lib.users.findUser",
+            "-o",
+            "-",
+        ],
+    );
+    let text = stdout(&output);
+    let functions: Vec<&str> = text.lines().filter(|l| l.starts_with("fn ")).collect();
+    assert_eq!(functions.len(), 1, "{text}");
+    assert!(functions[0].starts_with("fn lib.users.findUser("), "{text}");
+}
+
+/// A name without its file is refused with the full one to use.
+#[test]
+fn only_suggests_the_name_with_its_file() {
+    let (_dir, app) = project("semantic/ok/app");
+    assert_eq!(
+        refused(&app, &["--emit", "listing", "--only", "main"]),
+        "error: there's no function `main` in the program: did you mean `--only index.main`?\n"
+    );
+    assert!(
+        refused(&app, &["--emit", "listing", "--only", "nowhere"])
+            .contains("functions are named by file and name, as the listing names them")
+    );
+    assert_eq!(
+        refused(&app, &["--only", "index.main"]),
+        "error: `--only` narrows a listing or the intermediate form, and a `.sk8r` must hold the whole program to run: to read one function, run `skate build --emit listing --only index.main`\n"
+    );
+}
+
+/// Sideways: a `.sk8r`'s listing is the listing its source gives, so
+/// the file lost nothing a listing shows.
+#[test]
+fn a_compiled_file_lists_as_its_source_does() {
+    let (_dir, app) = project("semantic/ok/app");
+    assert!(build(&app, &[]).status.success());
+    let from_file = build(&app, &["app.sk8r", "--emit", "listing", "-o", "-"]);
+    assert!(from_file.status.success(), "{}", stderr(&from_file));
+    let from_source = build(&app, &["--emit", "listing", "-o", "-"]);
+    assert_eq!(stdout(&from_file), stdout(&from_source));
+    // Written beside it by default.
+    assert!(
+        build(&app, &["app.sk8r", "--emit", "listing"])
+            .status
+            .success()
+    );
+    assert!(app.join("app.sk8listing").is_file());
+}
+
+/// Never back: a `.sk8r` has no types left to make the intermediate
+/// form from, and is already bytecode.
+#[test]
+fn bytecode_does_not_build_backwards() {
+    let (_dir, app) = project("semantic/ok/app");
+    assert!(build(&app, &[]).status.success());
+    assert_eq!(
+        refused(&app, &["app.sk8r"]),
+        "error: `app.sk8r` is already bytecode: to read it, run `skate build app.sk8r --emit listing`\n"
+    );
+    assert!(
+        refused(&app, &["app.sk8r", "--emit", "intermediate"])
+            .contains("run `skate build --emit intermediate` in the project it was built from")
+    );
+}
+
+/// The names people reach for are corrected to the ones Skate uses, and
+/// what isn't built yet says so.
+#[test]
+fn emit_corrects_other_names() {
+    let (_dir, app) = project("semantic/ok/app");
+    assert_eq!(
+        refused(&app, &["--emit", "ir"]),
+        "error: the intermediate representation is `--emit intermediate`: run `skate build --emit intermediate`\n"
+    );
+    assert!(refused(&app, &["--emit", "assembly"]).contains("run `skate build --emit listing`"));
+    assert!(refused(&app, &["--emit", "native"]).contains("native binaries come later"));
+    assert!(
+        refused(&app, &["--emit", "pdf"])
+            .contains("`--emit` takes `bytecode`, `listing` or `intermediate`, not `pdf`")
+    );
+    assert!(refused(&app, &["src/index.sk8"]).contains("builds a project, not one file"));
+}
+
+/// A project with errors isn't built: they're reported, and no file is
+/// left behind to serve.
+#[test]
+fn a_project_with_errors_is_not_built() {
+    let dir = tempfile::tempdir().unwrap();
+    let app = dir.path().join("app");
+    std::fs::create_dir_all(app.join("src")).unwrap();
+    std::fs::write(app.join("skate.toml"), "").unwrap();
+    std::fs::write(
+        app.join("src/index.sk8"),
+        "export constant count: integer = 'three';\n",
+    )
+    .unwrap();
+    let output = build(&app, &[]);
+    assert_eq!(output.status.code(), Some(1));
+    let text = stderr(&output);
+    assert!(text.contains("error[E0304]"), "{text}");
+    assert!(
+        text.ends_with("not built: the project has errors\n"),
+        "{text}"
+    );
+    assert!(!app.join("app.sk8r").exists());
+}

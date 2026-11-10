@@ -1,5 +1,5 @@
-//! The disassembler: a program as text, for `skate check --emit
-//! bytecode` and snapshot tests.
+//! The disassembler: a program as text, for `skate build --emit
+//! listing` and snapshot tests.
 //!
 //! One block per function: a header with its symbol, file, parameter
 //! count and frame size, the names of the registers holding locals, then
@@ -19,14 +19,19 @@ use crate::code::{Code, Constant, Function, TypeDesc};
 use crate::op::{Operand, Reg, SlotId};
 
 pub fn disassemble(code: &Code) -> String {
-    disassemble_files(code, &|_| true)
+    disassemble_where(code, &|_| true)
 }
 
 /// The functions whose file `keep` accepts.
 pub fn disassemble_files(code: &Code, keep: &dyn Fn(u32) -> bool) -> String {
+    disassemble_where(code, &|function| keep(function.file))
+}
+
+/// The functions `keep` accepts, and the globals they initialise.
+pub fn disassemble_where(code: &Code, keep: &dyn Fn(&Function) -> bool) -> String {
     let mut out = String::new();
     for (i, global) in code.globals.iter().enumerate() {
-        if keep(code.function(global.init).file) {
+        if keep(code.function(global.init)) {
             let _ = writeln!(
                 out,
                 "global g{i} {} = {}",
@@ -37,7 +42,7 @@ pub fn disassemble_files(code: &Code, keep: &dyn Fn(u32) -> bool) -> String {
     }
     let mut first = out.is_empty();
     for function in &code.functions {
-        if !keep(function.file) {
+        if !keep(function) {
             continue;
         }
         if !first {

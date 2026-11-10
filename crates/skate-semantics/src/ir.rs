@@ -447,19 +447,39 @@ pub enum Test {
     NotNull,
 }
 
-/// Writes the module as text, for `skate check --emit=ir` and snapshots.
+/// Writes the module as text, for `skate build --emit intermediate` and
+/// snapshots.
 pub fn pretty(module: &Module, types: &Types) -> String {
-    pretty_files(module, types, &|_| true)
+    write_module(module, types, &|_, _| true, true)
 }
 
 /// Writes the globals and functions of the files `keep` accepts.
 pub fn pretty_files(module: &Module, types: &Types, keep: &dyn Fn(FileId) -> bool) -> String {
+    write_module(module, types, &|file, _| keep(file), true)
+}
+
+/// Writes the globals, dispatch tables and functions whose function
+/// `keep` accepts, given its file and its symbol (`index.total`).
+pub fn pretty_where(module: &Module, types: &Types, keep: &dyn Fn(FileId, &str) -> bool) -> String {
+    write_module(module, types, keep, false)
+}
+
+/// `every_dispatch` writes every dispatch table, as the whole program or
+/// some of its files show them; otherwise only those calling a function
+/// `keep` accepts.
+fn write_module(
+    module: &Module,
+    types: &Types,
+    keep: &dyn Fn(FileId, &str) -> bool,
+    every_dispatch: bool,
+) -> String {
+    let kept = |id: FunctionId| keep(module.function(id).file, module.symbol(id));
     let mut out = String::new();
     let globals = module
         .globals
         .iter()
         .enumerate()
-        .filter(|(_, g)| keep(module.function(g.init).file))
+        .filter(|(_, g)| kept(g.init))
         .collect::<Vec<_>>();
     for (i, global) in &globals {
         let _ = writeln!(
@@ -473,7 +493,12 @@ pub fn pretty_files(module: &Module, types: &Types, keep: &dyn Fn(FileId) -> boo
     if !globals.is_empty() {
         out.push('\n');
     }
+    let mut dispatched = false;
     for (i, dispatch) in module.dispatch.iter().enumerate() {
+        if !every_dispatch && !dispatch.table.iter().any(|&(_, f)| kept(f)) {
+            continue;
+        }
+        dispatched = true;
         let table: Vec<String> = dispatch
             .table
             .iter()
@@ -487,12 +512,12 @@ pub fn pretty_files(module: &Module, types: &Types, keep: &dyn Fn(FileId) -> boo
             table.join(", ")
         );
     }
-    if !module.dispatch.is_empty() {
+    if dispatched {
         out.push('\n');
     }
     let mut first = true;
     for (i, function) in module.functions.iter().enumerate() {
-        if !keep(function.file) {
+        if !kept(FunctionId(i as u32)) {
             continue;
         }
         if !first {

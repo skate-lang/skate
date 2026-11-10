@@ -185,29 +185,59 @@ fn files_outside_projects_get_a_syntax_check() {
     assert!(stderr(&output).contains("syntax only"));
 }
 
-/// Both renderings name a function by its file and its own name, never
-/// by its index in the program's function table: an index moves
-/// whenever a file before it gains a function, so `f142` says nothing
-/// about which function it is and every standard-library addition used
-/// to rewrite it everywhere. `index.total` is `total` in `src/index.sk8`
-/// -- the same form `skate_semantics::symbols` builds.
+/// `--emit` moved to `skate build`, which names functions by file and
+/// name as this did; the old flag says where it went.
 #[test]
-fn emit_names_functions_by_file_and_name() {
+fn emit_points_to_build() {
     let project = corpus("semantic/ok/loops");
-    let ir = check(&["--emit".as_ref(), "ir".as_ref(), project.as_os_str()]);
-    assert!(ir.status.success(), "{}", stderr(&ir));
-    let text = String::from_utf8_lossy(&ir.stdout);
-    assert!(
-        text.contains("fn index.total(counts%0: integer[]): integer"),
-        "{text}"
+    let output = check(&["--emit".as_ref(), "ir".as_ref(), project.as_os_str()]);
+    assert!(!output.status.success());
+    assert_eq!(
+        stderr(&output),
+        "error: `--emit` has moved to `skate build`, which writes it to a file: run `skate build --emit intermediate` (add `-o -` to print it)\n"
     );
-    assert!(!text.contains("fn f"), "an id, not a name:\n{text}");
-    let bytecode = check(&["--emit".as_ref(), "bytecode".as_ref(), project.as_os_str()]);
-    assert!(bytecode.status.success(), "{}", stderr(&bytecode));
-    let text = String::from_utf8_lossy(&bytecode.stdout);
-    assert!(text.contains("frame=") && text.contains("Return"), "{text}");
-    assert!(text.contains("fn index.total (src/index.sk8)"), "{text}");
-    assert!(!text.contains("fn f"), "an id, not a name:\n{text}");
+}
+
+/// A `.sk8r` is checked as `skate serve` would check it before running
+/// it, and the summary says what it is and how far the check goes. One
+/// that isn't a program, or is from another build, fails with why.
+#[test]
+fn a_compiled_file_is_checked_as_serve_would() {
+    let dir = tempfile::tempdir().unwrap();
+    let project =
+        skate_semantics::Project::from_config(&corpus("semantic/ok/app").join("skate.toml"))
+            .unwrap();
+    let mut bytes = skate_program::compile(&project).unwrap().to_bytes();
+    let file = dir.path().join("app.sk8r");
+    std::fs::write(&file, &bytes).unwrap();
+    let output = check(&[file.as_os_str()]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    assert_eq!(
+        stderr(&output),
+        format!(
+            "{}: bytecode from Skate {}, serves `main`, 3 files, 17 functions: no problems found (structure only: types aren't checked yet)\n",
+            file.display(),
+            env!("CARGO_PKG_VERSION")
+        )
+    );
+
+    bytes[4] ^= 0xff;
+    std::fs::write(&file, &bytes).unwrap();
+    let output = check(&[file.as_os_str()]);
+    assert_eq!(output.status.code(), Some(1));
+    assert!(
+        stderr(&output).contains("this was built by Skate"),
+        "{}",
+        stderr(&output)
+    );
+    std::fs::write(&file, b"<html>").unwrap();
+    let output = check(&[file.as_os_str()]);
+    assert_eq!(output.status.code(), Some(1));
+    assert!(
+        stderr(&output).contains("this isn't a compiled Skate program"),
+        "{}",
+        stderr(&output)
+    );
 }
 
 /// With no path, `skate check` checks the project it's run in, as

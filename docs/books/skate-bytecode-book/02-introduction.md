@@ -62,7 +62,7 @@ If you need to know what one instruction does, go to Appendix A, which points to
 Every listing can be reproduced. Put a program in `src/index.sk8` next to a `skate.toml` containing the line `[project]`, then run:
 
 ```sh
-skate check --emit=bytecode src/index.sk8
+skate build --emit listing
 ```
 
-`--emit=ir` prints the typed IR the bytecode is made from instead, which is useful for seeing what the compiler started with. Disassembling small programs of your own and predicting the output before you look is the quickest way to learn the instruction set.
+That writes the program's listing, the bytecode as text, to a `.sk8listing` file beside `skate.toml`, named after the project's directory. It holds the whole program, the standard library included; `--only index.main` narrows it to one function, named by file and name as the listing names it, and `-o -` prints it instead. `--emit intermediate` writes the typed IR the bytecode is made from instead, which is useful for seeing what the compiler started with. Disassembling small programs of your own and predicting the output before you look is the quickest way to learn the instruction set.

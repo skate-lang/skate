@@ -1,10 +1,10 @@
 //! The `skate check` program: validates .sk8 files, lints them and
-//! checks their layout, and with `--write` fixes and formats them.
+//! checks their layout, and with `--write` fixes and formats them. Given
+//! a `.sk8r`, checks it as `skate serve` would before running it.
 
 mod sources;
 mod stage;
 
-use std::collections::HashSet;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
@@ -25,6 +25,9 @@ use stage::validate::Validated;
 /// `--write`, which applies the safe fixes and formats the files, then
 /// reports what's left. Allow a lint where it's intended with a comment
 /// naming its code and why: `// allow L0002: kept for the tests`.
+///
+/// Given a `.sk8r` that `skate build` wrote, checks it as `skate serve`
+/// would before running it, and says what it is.
 #[derive(Parser)]
 #[command(
     name = "skate check",
@@ -34,8 +37,8 @@ use stage::validate::Validated;
 )]
 struct Args {
     /// Files or directories to check (directories are searched for .sk8
-    /// files); by default, the current directory, and so the project it
-    /// belongs to
+    /// files), or `.sk8r` files; by default, the current directory, and
+    /// so the project it belongs to
     #[arg(default_value = ".")]
     paths: Vec<PathBuf>,
 
@@ -55,9 +58,8 @@ struct Args {
     #[arg(long)]
     no_format: bool,
 
-    /// Also print what the checker produces: `ir` prints the typed IR of
-    /// the checked files, `bytecode` the instructions they compile to
-    #[arg(long, value_name = "WHAT", value_parser = ["ir", "bytecode"])]
+    /// Moved to `skate build --emit`; refused with that fix.
+    #[arg(long, value_name = "WHAT", hide = true)]
     emit: Option<String>,
 
     #[command(flatten)]
@@ -81,7 +83,38 @@ fn main() -> ExitCode {
 }
 
 fn run(args: &Args, output: &Output) -> Result<u8, String> {
-    let mut sources = Sources::read(&args.paths)?;
+    if let Some(what) = &args.emit {
+        let instead = if what == "ir" {
+            "intermediate"
+        } else {
+            "listing"
+        };
+        return Err(format!(
+            "`--emit` has moved to `skate build`, which writes it to a file: run `skate build --emit {instead}` (add `-o -` to print it)"
+        ));
+    }
+    let (compiled, paths): (Vec<PathBuf>, Vec<PathBuf>) = args
+        .paths
+        .iter()
+        .cloned()
+        .partition(|path| path.extension().is_some_and(|e| e == "sk8r"));
+    let mut status = exit::SUCCESS;
+    if !compiled.is_empty() {
+        if args.write {
+            return Err(
+                "`--write` changes source, and a `.sk8r` is rebuilt rather than edited: run `skate build` in its project".to_string(),
+            );
+        }
+        for path in &compiled {
+            if !check_compiled(path, output) {
+                status = exit::FAILURE;
+            }
+        }
+        if paths.is_empty() {
+            return Ok(status);
+        }
+    }
+    let mut sources = Sources::read(&paths)?;
     // Nothing checked is never a pass. It read as one -- "checked 0
     // files: no problems found" -- for a path with no `.sk8` under it,
     // which is a false negative to build a conclusion on.
@@ -138,36 +171,41 @@ fn run(args: &Args, output: &Output) -> Result<u8, String> {
         diagnostics.extend(stage::format::check(&sources, &validated));
     }
     diagnostics.sort_by_key(|d| d.primary_span().map(|s| (s.file, s.start)));
-    emit(args.emit.as_deref(), &validated);
-    Ok(report(&diagnostics, &validated, output, wrote, not_linted))
+    Ok(status.max(report(&diagnostics, &validated, output, wrote, not_linted)))
 }
 
-/// `--emit`: the typed IR or the bytecode of the requested files.
-fn emit(what: Option<&str>, validated: &Validated) {
-    let (Some(what), Some((program, analysis))) = (what, &validated.program) else {
-        return;
-    };
-    let wanted: HashSet<_> = validated.ids.values().copied().collect();
-    if what == "bytecode" {
-        let code = skate_compile::compile(program, analysis, &skate_compile::Options::default());
-        let names: HashSet<&str> = wanted
-            .iter()
-            .map(|&file| program.files.get(file).name.as_str())
-            .collect();
-        print!(
-            "{}",
-            skate_bytecode::disassemble_files(&code, &|file| {
-                names.contains(code.files[file as usize].as_str())
-            })
-        );
-    }
-    if what == "ir" {
-        print!(
-            "{}",
-            skate_semantics::ir::pretty_files(&analysis.module, &analysis.types, &|file| {
-                wanted.contains(&file)
-            })
-        );
+/// Checks a `.sk8r` as `skate serve` would before running it: written
+/// by this Skate, whole, its bytecode verifying and every native it
+/// calls here. Prints what it is, or what's wrong; returns whether it
+/// passed.
+fn check_compiled(path: &std::path::Path, output: &Output) -> bool {
+    let name = path.display();
+    let checked = std::fs::read(path)
+        .map_err(|error| format!("couldn't read {name}: {error}"))
+        .and_then(|bytes| {
+            skate_program::Compiled::from_bytes(&bytes).map_err(|error| format!("{name}: {error}"))
+        })
+        .and_then(|compiled| {
+            skate_program::validate(&compiled.code, &skate_std::natives())
+                .map(|()| compiled)
+                .map_err(|error| format!("{name}: {error}"))
+        });
+    match checked {
+        Ok(compiled) => {
+            if output.format == Format::Human && !output.quiet {
+                // Until the typed verifier: the bytecode's structure is
+                // checked, not the types of the values flowing through it.
+                eprintln!(
+                    "{name}: {}: no problems found (structure only: types aren't checked yet)",
+                    compiled.describe()
+                );
+            }
+            true
+        }
+        Err(message) => {
+            eprintln!("error: {message}");
+            false
+        }
     }
 }
 

@@ -13,4 +13,4 @@ Compiles the checked IR (from `skate-semantics`) to bytecode
   so values changed in loops stay unique (`Options { moves: false }`
   turns this off, for measurements and bisecting).
 
-`skate check --emit bytecode` prints the disassembly.
+`skate build --emit listing` writes the disassembly (a listing).

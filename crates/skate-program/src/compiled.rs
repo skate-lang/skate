@@ -62,6 +62,40 @@ impl std::fmt::Display for ReadError {
 }
 
 impl Compiled {
+    /// What the program is, in a line: what `skate check app.sk8r` prints
+    /// and a listing starts with. Only the project's own files and
+    /// functions are counted, not the standard library's.
+    pub fn describe(&self) -> String {
+        let own: Vec<&str> = self
+            .files
+            .iter()
+            .filter(|(module, _)| !module.starts_with('@'))
+            .map(|(_, name)| name.as_str())
+            .collect();
+        let functions = self
+            .code
+            .functions
+            .iter()
+            .filter(|f| {
+                f.native.is_none()
+                    && self
+                        .code
+                        .files
+                        .get(f.file as usize)
+                        .is_some_and(|file| own.contains(&file.as_str()))
+            })
+            .count();
+        let serves = match &self.web_main {
+            Ok(_) => "serves `main`",
+            Err(_) => "no web `main`",
+        };
+        format!(
+            "bytecode from Skate {VERSION}, {serves}, {}, {}",
+            count(own.len(), "file"),
+            count(functions, "function")
+        )
+    }
+
     /// The program as the bytes of a `.sk8r` file.
     pub fn to_bytes(&self) -> Vec<u8> {
         let mut out = Vec::new();
@@ -102,5 +136,13 @@ impl Compiled {
             return Err(damaged("bytes after the program"));
         }
         Ok(compiled)
+    }
+}
+
+fn count(n: usize, word: &str) -> String {
+    if n == 1 {
+        format!("1 {word}")
+    } else {
+        format!("{n} {word}s")
     }
 }

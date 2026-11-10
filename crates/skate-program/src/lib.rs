@@ -200,6 +200,25 @@ fn compile_with(
     project: &Project,
     options: &skate_compile::Options,
 ) -> Result<(Compiled, Program), LoadError> {
+    let (program, analysis) = analyze(project)?;
+    let code = skate_compile::compile(&program, &analysis, options);
+    let web_main = web_main(&program, &analysis, &code);
+    let compiled = Compiled {
+        files: program
+            .infos
+            .iter()
+            .map(|info| (info.module.clone(), program.files.get(info.id).name.clone()))
+            .collect(),
+        entrypoint: program.entrypoint.map(|id| program.info(id).module.clone()),
+        code,
+        web_main,
+    };
+    Ok((compiled, program))
+}
+
+/// Reads and checks a project: its source and what the checker made of
+/// it (the intermediate form), or its errors.
+pub fn analyze(project: &Project) -> Result<(Program, skate_semantics::Analysis), LoadError> {
     let program = Program::load(project).map_err(LoadError::Io)?;
     let analysis = skate_semantics::analyze(&program);
     // The analysis leaves syntax errors to the parser's own diagnostics.
@@ -216,19 +235,25 @@ fn compile_with(
             files: program.files.clone(),
         });
     }
-    let code = skate_compile::compile(&program, &analysis, options);
-    let web_main = web_main(&program, &analysis, &code);
-    let compiled = Compiled {
-        files: program
-            .infos
-            .iter()
-            .map(|info| (info.module.clone(), program.files.get(info.id).name.clone()))
-            .collect(),
-        entrypoint: program.entrypoint.map(|id| program.info(id).module.clone()),
-        code,
-        web_main,
-    };
-    Ok((compiled, program))
+    Ok((program, analysis))
+}
+
+/// What loading checks before running anything: the bytecode verifies
+/// (whatever made it: a file can be from anywhere), and this runtime has
+/// every native it calls. What `skate check app.sk8r` checks.
+pub fn validate(code: &Code, natives: &NativeTable) -> Result<(), LoadError> {
+    skate_bytecode::verify(code).map_err(LoadError::Compiler)?;
+    let missing: Vec<String> = code
+        .natives
+        .iter()
+        .filter(|name| natives.get(name).is_none())
+        .cloned()
+        .collect();
+    if missing.is_empty() {
+        Ok(())
+    } else {
+        Err(LoadError::MissingNatives(missing))
+    }
 }
 
 /// Loads a compiled program: verifies it, checks this runtime has every
@@ -249,17 +274,7 @@ pub fn load_compiled(
         entrypoint,
         web_main,
     } = compiled;
-    // Checked whatever made it: a file can be from anywhere.
-    skate_bytecode::verify(&code).map_err(LoadError::Compiler)?;
-    let missing: Vec<String> = code
-        .natives
-        .iter()
-        .filter(|name| natives.get(name).is_none())
-        .cloned()
-        .collect();
-    if !missing.is_empty() {
-        return Err(LoadError::MissingNatives(missing));
-    }
+    validate(&code, &natives)?;
     let parameters = parameters_json(parameters);
     let mut loading = Vm::loading(&code, &natives, limits);
     loading.set_directory(directory.clone());

@@ -22,7 +22,8 @@ export constant main = (): integer => clamp(7, 5) + clamp(3, 5);
 If you want to follow along, put the program in `src/index.sk8` next to a `skate.toml` holding the line `[project]`, then run:
 
 ```sh
-skate check --emit=bytecode src/index.sk8
+skate build --emit listing --only index.main -o -
+skate build --emit listing --only index.clamp -o -
 ```
 
 ### The bytecode

@@ -62,7 +62,7 @@ The IR is still a tree, but a plainer one:
 - **Sugar is spelled out.** `x += 1` becomes `x = x + 1`; named and default arguments become ordinary positional ones; implicit conversions between types become an explicit node.
 - **Control flow is structured.** There are `if`s, loops and `return`s, but no jumps. Turning structure into jumps is the emitter's job.
 
-`skate check --emit=ir` prints the IR. For our program it shows, among the standard library's entries:
+`skate build --emit intermediate` writes the IR to a file (`-o -` prints it). For our program it shows, among the standard library's entries:
 
 ```text
 fn index.clamp(n%0: integer, limit%1: integer): integer {
@@ -93,7 +93,7 @@ The emitter's main jobs are:
 - **Deciding when a value moves.** When a variable is used for the last time, the emitter can hand its value over rather than share it (a `Move` rather than a `Copy`). Working out which uses are last is called *liveness analysis*, and the emitter runs it on every function first. Chapter 16 explains why this matters.
 - **Filling the tables.** Every string literal, record type, field name and source location the instructions mention is added to the right table, and the instruction refers to it by number.
 
-`skate check --emit=bytecode` prints the result in a readable text form, produced by the disassembler. For our program:
+`skate build --emit listing` writes the result in a readable text form, a listing, produced by the disassembler. For our program:
 
 ```text
 fn index.clamp (src/index.sk8) params=2 captures=0 frame=4
