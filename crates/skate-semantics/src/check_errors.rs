@@ -2416,22 +2416,31 @@ pub(crate) fn property_assigned(file: FileId, at: Range<usize>, name: &str) -> D
         .help("assign the fields it's computed from instead")
 }
 
-/// E0338: a field or property read from a value that might be `null`.
+/// E0338: a member read from, or called on, a value that might be
+/// `null`. `present` is the value's type without `null`, when a test
+/// would narrow it to that (the value is a constant or parameter).
 pub(crate) fn maybe_null(
     file: FileId,
     at: Range<usize>,
     value: &str,
     name: Range<usize>,
+    present: Option<&str>,
 ) -> Diagnostic {
     let dot = name.start.saturating_sub(1)..name.start;
-    Diagnostic::error("E0338", format!("`{value}` might be `null`"))
+    let diagnostic = Diagnostic::error("E0338", format!("`{value}` might be `null`"))
         .primary(span(file, at), "can be `null`")
         .note("Reading a member of `null` has no answer. `?.` reads it when the value isn't `null`, and gives `null` when it is.")
         .suggest(
             "read it with `?.`",
             [Edit::replace(span(file, dot), "?.")],
             Applicability::NeedsReview,
-        )
+        );
+    match present {
+        Some(present) => diagnostic.help(format!(
+            "to keep the value's type, handle `null` first: after `return … if ({value} == null);`, `{value}` has the type `{present}`"
+        )),
+        None => diagnostic,
+    }
 }
 
 /// E0339: a member read through a union that not every alternative has.

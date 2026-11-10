@@ -1,0 +1,16 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "calling a `self` function on a value that might be `null` is refused the same way, not as a missing function"
+---
+error[E0338]: `greeting` might be `null`
+  ╭▸ src/index.sk8:5:55
+  │
+5 │ constant shout = (greeting: string | null): string => greeting.toUpperCase();
+  │                                                       ━━━━━━━━ can be `null`
+  │
+  ├ note: Reading a member of `null` has no answer. `?.` reads it when the value isn't `null`, and gives `null` when it is.
+  ╰ help: to keep the value's type, handle `null` first: after `return … if (greeting == null);`, `greeting` has the type `string`
+help: read it with `?.`
+  ╭╴
+5 │ constant shout = (greeting: string | null): string => greeting?.toUpperCase();
+  ╰╴                                                              +

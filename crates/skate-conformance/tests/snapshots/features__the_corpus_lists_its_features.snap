@@ -71,7 +71,7 @@ narrowing: a passing `is`, `== null` or `!= null` test narrows a constant or par
 narrowing/rejects/field_isnt_narrowed: a field isn't narrowed by a test, so the help names the value instead -> error E0304
 narrowing/rejects/handled_again: handling `null` again where a test ruled it out is the usual error, pointing at the test -> error E0317
 narrowing/rejects/mutable_isnt_narrowed: a `mutable` isn't narrowed, since it could change between the test and the use; the help names the value instead -> error E0304
-narrowing/rejects/no_narrowing_in_another_body: what a test narrowed holds only in its own function, not in a top-level constant first checked from there -> error E0325
+narrowing/rejects/no_narrowing_in_another_body: what a test narrowed holds only in its own function, not in a top-level constant first checked from there -> error E0338
 narrowing/rejects/result_keeps_its_errors: ruling out one error of a `Result` leaves its type as it was -> error E0304
 opaque_types: opaque types: a type of its own, whose representation only its own file can see -> { compared: 'true/false', encoded: '{"id":1,"createdAt":1700000000000}', ordered: 'true/false/true', roundTrip: '1700000000000' }
 opaque_types/rejects/built_elsewhere: only the file that declares an opaque type can build one -> error E0427
@@ -108,7 +108,9 @@ timestamps: `Timestamp`: an instant, hiding the number it holds, written as RFC 
 timestamps/rejects/from_a_form: a `Timestamp` is read from JSON and from a column, and not yet from a form -> error E0416
 type_arguments: a type passed as an ordinary argument, for a variable that appears only in the return type -> { constrained: 0, decoded: 'Ada', nothing: 'none', paged: '3/9', pushed: 1, rows: 0 }
 unions: unions of named types and of literals, with `null` joining one, and fields, properties and `self` functions read or called through the union -> { described: 'paid by card 4242/paid by Deutsche', dispatched: 'paid by card 4242/unpaid', generic: '7', greeted: 'hello Ada', holder: 'Ada/Bo', inherited: 'Ada/Bo', initial: 'ADA/DEUTSCHE', matched: '4242/Deutsche', nickname: 'Amazing/n/a', status: 'green/amber' }
+unions/rejects/call_on_a_nullable: calling a `self` function on a value that might be `null` is refused the same way, not as a missing function -> error E0338
 unions/rejects/differing_parameters: a `self` function called through a union needs the same parameters on every alternative -> error E0348
+unions/rejects/member_of_a_nullable: a field of a value that might be `null` is refused, pointing to `?.` and to handling `null` first -> error E0338
 unions/rejects/mutating_through_a_union: a `mutable self` function can't be called through a union -> error E0349
 void_results: `ok()` returns success from a `Result<void, …>` function -> { clean: 'yes', first: 'a name is needed', quiet: 'ok', quietFailed: 'a name is needed', refused: 2, stopped: 'a name is needed' }
 void_results/rejects/ok_with_a_value: `ok` takes no argument when the function returns `Result<void, …>` -> error E0401

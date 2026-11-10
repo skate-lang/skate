@@ -2,11 +2,15 @@
 source: crates/skate-conformance/tests/features.rs
 description: "what a test narrowed holds only in its own function, not in a top-level constant first checked from there"
 ---
-error[E0325]: `string | null` has no field, property or function `toUpperCase`
-   ╭▸ src/index.sk8:14:29
+error[E0338]: `greeting` might be `null`
+   ╭▸ src/index.sk8:14:20
    │
 14 │ constant shouted = greeting.toUpperCase();
-   │                             ━━━━━━━━━━━ not a member of `string | null`
+   │                    ━━━━━━━━ can be `null`
    │
-   ├ note: `string | null` has no fields, properties or functions to use.
-   ╰ help: use one of these, or pass the value to a function of your own: `toUpperCase(value)`
+   ├ note: Reading a member of `null` has no answer. `?.` reads it when the value isn't `null`, and gives `null` when it is.
+   ╰ help: to keep the value's type, handle `null` first: after `return … if (greeting == null);`, `greeting` has the type `string`
+help: read it with `?.`
+   ╭╴
+14 │ constant shouted = greeting?.toUpperCase();
+   ╰╴                           +

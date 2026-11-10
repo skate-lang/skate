@@ -224,6 +224,46 @@ impl Checker<'_> {
             ));
             return;
         }
+        // `greeting.toUpperCase()` on a `string | null`: the member is
+        // there once the value isn't `null`, so that's what to say, not
+        // that `string | null` lacks it.
+        if let Some(base) = name_node
+            .parent()
+            .filter(|field| field.kind() == FIELD_EXPR)
+            .filter(|field| {
+                !field
+                    .children_with_tokens()
+                    .any(|e| e.kind() == QUESTION_DOT)
+            })
+            .and_then(|field| field.children().find(|c| is_expr(c.kind())))
+        {
+            let null = self.sig.types.null;
+            let members = self.sig.types.members(receiver);
+            if members.len() > 1 && members.contains(&null) {
+                let present = self
+                    .sig
+                    .types
+                    .union(members.into_iter().filter(|&m| m != null));
+                let has = self
+                    .sig
+                    .types
+                    .fields(present)
+                    .is_some_and(|fields| fields.iter().any(|f| f.name == name))
+                    || (!fields_only && self.find_self_function(present, name).is_some());
+                if has {
+                    let shown = self.present_if_tested(&base, receiver);
+                    let text = base.text().to_string();
+                    self.analysis.diagnostics.push(errors::maybe_null(
+                        file,
+                        trimmed_range(&base),
+                        text.trim(),
+                        name_range(name_node),
+                        shown.as_deref(),
+                    ));
+                    return;
+                }
+            }
+        }
         if !fields_only {
             // `value?.name` reads the member of what isn't `null`.
             let null = self.sig.types.null;
@@ -351,6 +391,19 @@ impl Checker<'_> {
             .into_iter()
             .next()
             .map(|(_, subtype, is_function)| (subtype, is_function))
+    }
+
+    /// The type `value` (of type `ty`) has without `null`, if a test of it
+    /// would narrow it: it's a constant or parameter.
+    fn present_if_tested(&mut self, value: &SyntaxNode, ty: TypeId) -> Option<String> {
+        self.narrowable(value)?;
+        let null = self.sig.types.null;
+        let members = self.sig.types.members(ty);
+        let present = self
+            .sig
+            .types
+            .union(members.into_iter().filter(|&m| m != null));
+        Some(self.sig.types.display(present))
     }
 
     /// E0325 on a `Json`, whose members are looked up with brackets:
@@ -488,12 +541,14 @@ impl Checker<'_> {
         let file = self.file();
         let null = self.sig.types.null;
         if missing == [null] {
+            let present = self.present_if_tested(base, union_ty);
             let base_text = base.text().to_string();
             self.analysis.diagnostics.push(errors::maybe_null(
                 file,
                 trimmed_range(base),
                 base_text.trim(),
                 name_range(name_node),
+                present.as_deref(),
             ));
             return self.error_expr(node);
         }
@@ -577,12 +632,14 @@ impl Checker<'_> {
         if !missing.is_empty() {
             let null = self.sig.types.null;
             if missing == [null] {
+                let present = self.present_if_tested(base, union_ty);
                 let base_text = base.text().to_string();
                 self.analysis.diagnostics.push(errors::maybe_null(
                     file,
                     trimmed_range(base),
                     base_text.trim(),
                     name_range(name_node),
+                    present.as_deref(),
                 ));
             } else {
                 let union = self.sig.types.display(union_ty);
