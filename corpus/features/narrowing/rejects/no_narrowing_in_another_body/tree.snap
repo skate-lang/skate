@@ -1,0 +1,123 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "what a test narrowed holds only in its own function, not in a top-level constant first checked from there"
+---
+SOURCE_FILE
+  COMMENT "// feature: what a test narrowed holds only in its own function, not in a top-level constant first checked from there"
+  WHITESPACE "\n"
+  COMMENT "// describes: \"Type tests\""
+  WHITESPACE "\n"
+  COMMENT "// expect: error E0325"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "greeting"
+    TYPE_ANNOTATION
+      COLON ":"
+      WHITESPACE " "
+      UNION_TYPE
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+        WHITESPACE " "
+        PIPE "|"
+        WHITESPACE " "
+        LITERAL_TYPE
+          LITERAL
+            NULL_KW "null"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LITERAL
+      STRING "'hi'"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "main"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            LITERAL
+              STRING "'hello'"
+          WHITESPACE " "
+          POSTFIX_IF
+            IF_KW "if"
+            WHITESPACE " "
+            CONDITION
+              L_PAREN "("
+              BIN_EXPR
+                NAME_REF
+                  IDENT "greeting"
+                WHITESPACE " "
+                EQ2 "=="
+                WHITESPACE " "
+                LITERAL
+                  NULL_KW "null"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            NAME_REF
+              IDENT "shouted"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// Checked when `main` first reads it, inside `main`'s narrowing, but"
+    WHITESPACE "\n"
+    COMMENT "// `greeting` is still `string | null` here."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "shouted"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    CALL_EXPR
+      FIELD_EXPR
+        NAME_REF
+          IDENT "greeting"
+        DOT "."
+        NAME_REF
+          IDENT "toUpperCase"
+      ARG_LIST
+        L_PAREN "("
+        R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n"

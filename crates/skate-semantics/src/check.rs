@@ -383,6 +383,9 @@ impl Checker<'_> {
         }
         let ret = function.as_ref().map(|f| f.ret);
         let ret_at = ret_type_range(&lambda);
+        // Another body: what tests narrowed where it was reached from
+        // doesn't hold in it.
+        let outer_narrowing = std::mem::take(&mut self.narrowed);
         self.frames.push(Frame {
             file,
             name: def.name.clone(),
@@ -407,6 +410,7 @@ impl Checker<'_> {
             None => Block::default(),
         };
         let frame = self.frames.pop().expect("pushed above");
+        self.narrowed = outer_narrowing;
         let function = &mut self.module.functions[fid.0 as usize];
         function.params = params;
         function.locals = frame.locals;
@@ -534,6 +538,9 @@ impl Checker<'_> {
     fn check_test_top_level(&mut self, file: FileId, root: &SyntaxNode) {
         let saved = std::mem::take(&mut self.frames);
         let void = self.sig.types.void;
+        // Another body: what tests narrowed where it was reached from
+        // doesn't hold in it.
+        let outer_narrowing = std::mem::take(&mut self.narrowed);
         self.frames.push(Frame {
             file,
             name: "top level".to_string(),
@@ -559,6 +566,7 @@ impl Checker<'_> {
             }
         }
         let frame = self.frames.pop().expect("pushed above");
+        self.narrowed = outer_narrowing;
         self.frames = saved;
         let fid = self.add_function(Function {
             name: "top level".to_string(),
@@ -584,6 +592,9 @@ impl Checker<'_> {
         // Destructuring at the top level is lowered later.
         let simple = matches!(pattern.kind(), IDENT_PAT | ASSOC_PAT);
         let saved = std::mem::take(&mut self.frames);
+        // Another body: what tests narrowed where it was reached from
+        // doesn't hold in it.
+        let outer_narrowing = std::mem::take(&mut self.narrowed);
         self.frames.push(Frame {
             file: def.file,
             name: def.name.clone(),
@@ -612,6 +623,7 @@ impl Checker<'_> {
             None => self.binding_type(&value, lowered.ty),
         };
         let mut frame = self.frames.pop().expect("pushed above");
+        self.narrowed = outer_narrowing;
         self.frames = saved;
         if !simple {
             let file = def.file;
@@ -2428,7 +2440,7 @@ impl Checker<'_> {
                             self.globals.insert(def, gid);
                         }
                         match self.globals.get(&def) {
-                            Some(&gid) => self.make(node, ExprKind::Global(gid), ty),
+                            Some(&gid) => self.read_global(node, gid, ty, def),
                             None => {
                                 let mut e = self.error_expr(node);
                                 e.ty = ty;
@@ -4608,6 +4620,9 @@ impl Checker<'_> {
             names: HashMap::new(),
             open: false,
         };
+        // Another body: what tests narrowed where it was reached from
+        // doesn't hold in it.
+        let outer_narrowing = std::mem::take(&mut self.narrowed);
         self.frames.push(Frame {
             file: callee.file,
             name: format!("{}#default.{}", callee.name, function.params[index].name),
@@ -4640,6 +4655,7 @@ impl Checker<'_> {
         }
         let value = self.check(&default, function.params[index].ty);
         let frame = self.frames.pop().expect("pushed above");
+        self.narrowed = outer_narrowing;
         self.frames = saved;
         let id = self.add_function(Function {
             name: frame.name,

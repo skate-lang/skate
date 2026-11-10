@@ -1,0 +1,14 @@
+// feature: what a test narrowed holds only in its own function, not in a top-level constant first checked from there
+// describes: "Type tests"
+// expect: error E0325
+
+constant greeting: string | null = 'hi';
+
+export constant main = (): string => {
+    return 'hello' if (greeting == null);
+    return shouted;
+};
+
+// Checked when `main` first reads it, inside `main`'s narrowing, but
+// `greeting` is still `string | null` here.
+constant shouted = greeting.toUpperCase();

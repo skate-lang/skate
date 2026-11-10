@@ -1,6 +1,6 @@
 // feature: a passing `is`, `== null` or `!= null` test narrows a constant or parameter, and a failed one leaves what's left
 // describes: "Type tests"
-// expect: { andThen: 'true/false', branches: 'BO/none', guard: 'ADA/none', matched: '4242/R1/V9', orElse: 'true/false', postfix: '404/500', ternary: 'admin 3/guest', withinLambda: 'E1,E2' }
+// expect: { andThen: 'true/false', branches: 'BO/none', guard: 'ADA/none', matched: '4242/R1/V9', orElse: 'true/false', postfix: '404/500', ternary: 'admin 3/guest', topLevel: 'ADA', withinLambda: 'E1,E2' }
 
 import @skate.http [HttpError, Status];
 import @skate.errors [SimpleError];
@@ -69,6 +69,14 @@ constant withinLambda = (prefix: string | null): string[] => {
     return [1, 2].map((n) => `{shout(prefix)}{n}`);
 };
 
+// A top-level constant can't change either, so it narrows too.
+constant configured: string | null = 'ada';
+
+constant topLevel = (): string => {
+    return 'none' if (configured == null);
+    return shout(configured);
+};
+
 export constant main = (): {
     postfix: string,
     guard: string,
@@ -78,6 +86,7 @@ export constant main = (): {
     orElse: string,
     matched: string,
     withinLambda: string,
+    topLevel: string,
 } => {
     return {
         postfix: `{postfix(NoEntry({ id: 1 }))}/{postfix(SimpleError({ reason: 'disk' }))}`,
@@ -93,5 +102,6 @@ export constant main = (): {
             matched(Voucher({ code: 'V9' })),
         ].join('/'),
         withinLambda: withinLambda('e').join(','),
+        topLevel: topLevel(),
     };
 };

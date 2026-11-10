@@ -55,16 +55,23 @@ impl Checker<'_> {
             return None;
         }
         let file = self.file();
-        let Some(Resolution::Local { range, .. }) = self
+        match self
             .analysis
             .resolution(file, name_range(&node).start)
-            .cloned()
-        else {
-            return None;
-        };
-        let (id, _, _) = self.local(range.start)?;
-        let frame = self.frames.last()?;
-        (!frame.locals[id.0 as usize].mutable).then_some((file, range.start))
+            .cloned()?
+        {
+            Resolution::Local { range, .. } => {
+                let (id, _, _) = self.local(range.start)?;
+                let frame = self.frames.last()?;
+                (!frame.locals[id.0 as usize].mutable).then_some((file, range.start))
+            }
+            // A top-level constant: there is no top-level `mutable`.
+            Resolution::Def(def) => {
+                let def = self.analysis.def(def);
+                (def.kind == DefKind::Value).then_some((def.file, def.name_range.start))
+            }
+            Resolution::Builtin => None,
+        }
     }
 
     /// Records what the test at `node` proves about `subject`, whose type
@@ -276,6 +283,29 @@ impl Checker<'_> {
             span,
         };
         self.make(node, ExprKind::Downcast(Box::new(local)), narrow)
+    }
+
+    /// A read of a top-level constant, narrowed when a test governs it.
+    pub(super) fn read_global(
+        &mut self,
+        node: &SyntaxNode,
+        id: GlobalId,
+        ty: TypeId,
+        def: DefId,
+    ) -> Expr {
+        let declared = self.analysis.def(def);
+        let key = (declared.file, declared.name_range.start);
+        let Some(narrow) = self.narrowing_of(key).map(|n| n.ty).filter(|&n| n != ty) else {
+            return self.make(node, ExprKind::Global(id), ty);
+        };
+        let file = self.file();
+        let span = self.span(file, trimmed_range(node));
+        let global = Expr {
+            kind: ExprKind::Global(id),
+            ty,
+            span,
+        };
+        self.make(node, ExprKind::Downcast(Box::new(global)), narrow)
     }
 
     /// Adds "narrowed by this test" to the diagnostic just reported, when
