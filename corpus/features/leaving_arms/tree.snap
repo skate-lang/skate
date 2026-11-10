@@ -1,0 +1,397 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "an arm of a `match` expression may be a block when it ends by leaving, so it can log on its way out"
+---
+SOURCE_FILE
+  COMMENT "// feature: an arm of a `match` expression may be a block when it ends by leaving, so it can log on its way out"
+  WHITESPACE "\n"
+  COMMENT "// describes: \"Control flow\""
+  WHITESPACE "\n"
+  COMMENT "// expect: { found: 'hi Ada', logged: 'no user', missing: 'nobody' }"
+  WHITESPACE "\n\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "log"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "log"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "test"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "logged"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  TYPE_DECL
+    TYPE_KW "type"
+    WHITESPACE " "
+    NAME
+      IDENT "User"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    RECORD_TYPE
+      L_CURLY "{"
+      WHITESPACE " "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "name"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          PATH_TYPE
+            NAME_REF
+              IDENT "string"
+      WHITESPACE " "
+      R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "greet"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "found"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            UNION_TYPE
+              PATH_TYPE
+                NAME_REF
+                  IDENT "User"
+              WHITESPACE " "
+              PIPE "|"
+              WHITESPACE " "
+              LITERAL_TYPE
+                LITERAL
+                  NULL_KW "null"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "user"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          MATCH_EXPR
+            MATCH_KW "match"
+            WHITESPACE " "
+            L_PAREN "("
+            NAME_REF
+              IDENT "found"
+            R_PAREN ")"
+            WHITESPACE " "
+            L_CURLY "{"
+            WHITESPACE "\n        "
+            MATCH_ARM
+              BINDING_PAT
+                NAME
+                  IDENT "u"
+                COLON ":"
+                WHITESPACE " "
+                PATH_TYPE
+                  NAME_REF
+                    IDENT "User"
+              WHITESPACE " "
+              FAT_ARROW "=>"
+              WHITESPACE " "
+              NAME_REF
+                IDENT "u"
+            COMMA ","
+            WHITESPACE "\n        "
+            MATCH_ARM
+              COMMENT "// A block gives no value, so it must leave: here it logs, then"
+              WHITESPACE "\n        "
+              COMMENT "// returns from `greet`."
+              WHITESPACE "\n        "
+              ELSE_PAT
+                ELSE_KW "else"
+              WHITESPACE " "
+              FAT_ARROW "=>"
+              WHITESPACE " "
+              BLOCK_EXPR
+                L_CURLY "{"
+                WHITESPACE "\n            "
+                EXPR_STMT
+                  CALL_EXPR
+                    NAME_REF
+                      IDENT "log"
+                    ARG_LIST
+                      L_PAREN "("
+                      LITERAL
+                        STRING "'warning'"
+                      COMMA ","
+                      WHITESPACE " "
+                      LITERAL
+                        STRING "'no user'"
+                      R_PAREN ")"
+                  SEMICOLON ";"
+                WHITESPACE "\n            "
+                EXPR_STMT
+                  RETURN_EXPR
+                    RETURN_KW "return"
+                    WHITESPACE " "
+                    LITERAL
+                      STRING "'nobody'"
+                  SEMICOLON ";"
+                WHITESPACE "\n        "
+                R_CURLY "}"
+            COMMA ","
+            WHITESPACE "\n    "
+            R_CURLY "}"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            TEMPLATE_LITERAL
+              TEMPLATE_START "`"
+              TEMPLATE_FRAGMENT
+                TEMPLATE_TEXT "hi "
+              TEMPLATE_HOLE
+                HOLE_START "{"
+                FIELD_EXPR
+                  NAME_REF
+                    IDENT "user"
+                  DOT "."
+                  NAME_REF
+                    IDENT "name"
+                HOLE_END "}"
+              TEMPLATE_END "`"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "main"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        RECORD_TYPE
+          L_CURLY "{"
+          WHITESPACE " "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "found"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE " "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "missing"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE " "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "logged"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          WHITESPACE " "
+          R_CURLY "}"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "found"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "greet"
+            ARG_LIST
+              L_PAREN "("
+              CALL_EXPR
+                NAME_REF
+                  IDENT "User"
+                ARG_LIST
+                  L_PAREN "("
+                  OBJECT_EXPR
+                    L_CURLY "{"
+                    WHITESPACE " "
+                    OBJECT_FIELD
+                      NAME_REF
+                        IDENT "name"
+                      COLON ":"
+                      WHITESPACE " "
+                      LITERAL
+                        STRING "'Ada'"
+                    WHITESPACE " "
+                    R_CURLY "}"
+                  R_PAREN ")"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "missing"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "greet"
+            ARG_LIST
+              L_PAREN "("
+              LITERAL
+                NULL_KW "null"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            OBJECT_EXPR
+              L_CURLY "{"
+              WHITESPACE " "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "found"
+              COMMA ","
+              WHITESPACE " "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "missing"
+              COMMA ","
+              WHITESPACE " "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "logged"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  FIELD_EXPR
+                    CALL_EXPR
+                      FIELD_EXPR
+                        CALL_EXPR
+                          NAME_REF
+                            IDENT "logged"
+                          ARG_LIST
+                            L_PAREN "("
+                            R_PAREN ")"
+                        DOT "."
+                        NAME_REF
+                          IDENT "map"
+                      ARG_LIST
+                        L_PAREN "("
+                        LAMBDA_EXPR
+                          PARAM_LIST
+                            L_PAREN "("
+                            PARAM
+                              IDENT_PAT
+                                NAME
+                                  IDENT "entry"
+                            R_PAREN ")"
+                          WHITESPACE " "
+                          FAT_ARROW "=>"
+                          WHITESPACE " "
+                          FIELD_EXPR
+                            NAME_REF
+                              IDENT "entry"
+                            DOT "."
+                            NAME_REF
+                              IDENT "message"
+                        R_PAREN ")"
+                    DOT "."
+                    NAME_REF
+                      IDENT "join"
+                  ARG_LIST
+                    L_PAREN "("
+                    LITERAL
+                      STRING "','"
+                    R_PAREN ")"
+              WHITESPACE " "
+              R_CURLY "}"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n"

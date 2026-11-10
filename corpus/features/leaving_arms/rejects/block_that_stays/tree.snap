@@ -1,0 +1,104 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a block arm in a `match` expression that doesn't leave has no value to give"
+---
+SOURCE_FILE
+  COMMENT "// feature: a block arm in a `match` expression that doesn't leave has no value to give"
+  WHITESPACE "\n"
+  COMMENT "// describes: \"Control flow\""
+  WHITESPACE "\n"
+  COMMENT "// expect: error E0520"
+  WHITESPACE "\n\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "log"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "log"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "main"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      MATCH_EXPR
+        MATCH_KW "match"
+        WHITESPACE " "
+        L_PAREN "("
+        LITERAL
+          INT_NUMBER "2"
+        R_PAREN ")"
+        WHITESPACE " "
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        MATCH_ARM
+          LITERAL_PAT
+            LITERAL
+              INT_NUMBER "1"
+          WHITESPACE " "
+          FAT_ARROW "=>"
+          WHITESPACE " "
+          LITERAL
+            STRING "'one'"
+        COMMA ","
+        WHITESPACE "\n    "
+        MATCH_ARM
+          ELSE_PAT
+            ELSE_KW "else"
+          WHITESPACE " "
+          FAT_ARROW "=>"
+          WHITESPACE " "
+          BLOCK_EXPR
+            L_CURLY "{"
+            WHITESPACE "\n        "
+            EXPR_STMT
+              CALL_EXPR
+                NAME_REF
+                  IDENT "log"
+                ARG_LIST
+                  L_PAREN "("
+                  LITERAL
+                    STRING "'info'"
+                  COMMA ","
+                  WHITESPACE " "
+                  LITERAL
+                    STRING "'another code'"
+                  R_PAREN ")"
+              SEMICOLON ";"
+            WHITESPACE "\n    "
+            R_CURLY "}"
+        COMMA ","
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n"

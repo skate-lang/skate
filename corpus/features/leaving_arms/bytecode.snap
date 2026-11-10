@@ -1,0 +1,55 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "an arm of a `match` expression may be a block when it ends by leaving, so it can log on its way out"
+---
+fn index.greet (src/index.sk8) params=1 captures=0 frame=10
+    ; r0=found r1=matched r2=u r3=user
+    0  Move r1, r0                          ; 11:28
+    1  IsTag r4, r1, User                   ; 11:21
+    2  JumpIfFalse r4, -> 6
+    3  Move r2, r1
+    4  Move r3, r2                          ; 12:20
+    5  Jump -> 17                           ; 11:21
+    6  LoadBool r5, true
+    7  JumpIfFalse r5, -> 16
+    8  LoadConst r7, "warning"              ; 16:17
+    9  LoadConst r8, "no user"              ; 16:28
+   10  Call r7, @skate.log.log              ; 16:13
+   11  Move r6, r7
+   12  LoadConst r9, "nobody"               ; 17:20
+   13  Return r9                            ; 15:17
+   14  Unreachable
+   15  Jump -> 17                           ; 11:21
+   16  Unreachable
+   17  LoadConst r5, "hi "                  ; 20:12
+   18  GetField r6, r3, .name, #0           ; 20:17
+   19  ConcatStr r4, r5, r6                 ; 20:12
+   20  Return r4
+
+fn index.main (src/index.sk8) params=0 captures=0 frame=12
+    ; r0=found r1=missing
+    0  LoadConst r3, "Ada"                  ; 24:41
+    1  MakeRecord r2, User, r3              ; 24:33
+    2  Call r2, index.greet                 ; 24:22
+    3  Move r0, r2
+    4  LoadNull r2                          ; 25:30
+    5  Call r2, index.greet                 ; 25:24
+    6  Move r1, r2
+    7  Move r3, r0                          ; 26:14
+    8  Call r10, @skate.test.logged         ; 26:38
+    9  Move r8, r10
+   10  MakeClosure r11, index.main#1        ; 26:51
+   11  Move r9, r11
+   12  Call r8, @skate.array.$Item[].map    ; 26:38
+   13  Move r6, r8
+   14  LoadConst r7, ","                    ; 26:82
+   15  Call r6, @skate.array.string[].join  ; 26:38
+   16  Move r4, r6
+   17  Move r5, r1                          ; 26:21
+   18  MakeRecord r2, { found: string, logged: string, missing: string }, r3 ; 26:12
+   19  Return r2
+
+fn index.main#1 (src/index.sk8) params=1 captures=0 frame=2
+    ; r0=entry
+    0  GetField r1, r0, .message, #1        ; 26:62
+    1  Return r1

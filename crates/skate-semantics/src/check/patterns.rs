@@ -4,7 +4,7 @@
 
 use super::*;
 use crate::check_errors::{
-    impossible_test, misplaced_binding, non_exhaustive, unchecked_arguments,
+    block_arm_stays, impossible_test, misplaced_binding, non_exhaustive, unchecked_arguments,
 };
 use crate::ir::Test;
 
@@ -947,6 +947,35 @@ impl Checker<'_> {
             Some(body) if statement => {
                 let stmt = self.statement_expr(&body);
                 (None, Block { stmts: vec![stmt] })
+            }
+            // A block in a `match` expression gives no value, so it must
+            // leave: log on the way out, then `return`.
+            Some(body) if body.kind() == BLOCK_EXPR => {
+                let block = self.block(&body);
+                let never = self.sig.types.never;
+                if !crate::returns::diverges(&block, never) {
+                    let file = self.file();
+                    self.analysis
+                        .diagnostics
+                        .push(block_arm_stays(file, trimmed_range(&body)));
+                    return (Some(self.error_expr(&body)), Block::default());
+                }
+                let file = self.file();
+                let span = self.span(file, trimmed_range(&body));
+                arm_types.push((body.clone(), never));
+                let left = Expr {
+                    kind: ExprKind::Block(
+                        block,
+                        Box::new(Expr {
+                            kind: ExprKind::Unreachable,
+                            ty: never,
+                            span,
+                        }),
+                    ),
+                    ty: never,
+                    span,
+                };
+                (Some(left), Block::default())
             }
             Some(body) => {
                 let value = match expected {

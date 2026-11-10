@@ -247,7 +247,6 @@ pub(super) fn match_at_statement_start(p: &mut Parser<'_>) -> bool {
     let arms = match_body(p);
     let marker = m.complete(p, MATCH_EXPR);
     if p.at_any(&[DOT, QUESTION_DOT]) {
-        report_block_arms(p, &arms);
         let lhs = postfix(p, marker, start);
         operator_loop(
             p,
@@ -280,22 +279,6 @@ pub(super) fn match_at_statement_start(p: &mut Parser<'_>) -> bool {
         p.error(error);
     }
     false
-}
-
-/// Reports block arms in a `match` used as an expression.
-fn report_block_arms(p: &mut Parser<'_>, arms: &[ArmBody]) {
-    for arm in arms.iter().filter(|arm| arm.block) {
-        p.error(
-            SyntaxError::new(
-                "E0128",
-                "a `match` expression's arms are expressions, not blocks",
-                arm.body.start..arm.body.start + 1,
-                "block arm",
-            )
-            .note("Each arm produces the value directly: `'paid' => 'Paid',`.")
-            .help("for several steps, move them into a function, or use a `match` statement that assigns to a `mutable`"),
-        );
-    }
 }
 
 /// Whether tokens `a` and `b` ahead are adjacent (no space between).
@@ -510,8 +493,9 @@ fn primary(p: &mut Parser<'_>) -> Option<CompletedMarker> {
             ARRAY_EXPR
         }
         MATCH_KW => {
-            let arms = match_body(p);
-            report_block_arms(p, &arms);
+            // A block arm here is allowed when it ends by leaving, which
+            // the checker decides.
+            match_body(p);
             MATCH_EXPR
         }
         TEMPLATE_START => {

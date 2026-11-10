@@ -1,0 +1,12 @@
+// feature: a block arm in a `match` expression that doesn't leave has no value to give
+// describes: "Control flow"
+// expect: error E0520
+
+import @skate.log [log];
+
+export constant main = (): string => match (2) {
+    1 => 'one',
+    else => {
+        log('info', 'another code');
+    },
+};

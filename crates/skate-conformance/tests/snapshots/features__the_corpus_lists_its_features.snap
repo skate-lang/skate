@@ -58,6 +58,8 @@ json_lookup: a `Json` value looked up with `[ ]`, read with `as(T)`, and its mem
 json_lookup/rejects/key_of_another_type: a `Json` looked up with a key that's neither a member's name nor an item's position -> error E0431
 json_lookup/rejects/members_with_a_dot: a `Json` member read with a dot, or with the functions it had before brackets -> error E0325
 json_maps: a JSON object read into a `Map` with `string` keys, and a `Map` written as an object -> { found: 0.25, invalid: '$.pear decimal the string "cheap"', nested: true, order: 'b,a', prices: '{"pear":1.50,"apple":0.25}', written: '{"k":[1,2]}' }
+leaving_arms: an arm of a `match` expression may be a block when it ends by leaving, so it can log on its way out -> { found: 'hi Ada', logged: 'no user', missing: 'nobody' }
+leaving_arms/rejects/block_that_stays: a block arm in a `match` expression that doesn't leave has no value to give -> error E0520
 local_types: a `type` declared inside a function, nominal and scoped to its block -> { boxed: 'seven', narrowed: '3', rows: '1:a/2:b', typed: '5c' }
 logging: `log(level, message)` from `@skate.log`, passed in a context or called directly -> Seen { entries: 'debug read 3 entries|warning 3 is many|info direct|error a \\ b', levels: 'debug,warning,info,error', quiet: 'nothing logged' }
 logging/rejects/unknown_level: a log level is one of four, so a misspelt one is refused when the program is checked -> error E0304

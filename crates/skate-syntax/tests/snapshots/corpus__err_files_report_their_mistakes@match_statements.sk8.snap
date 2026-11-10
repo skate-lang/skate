@@ -15,19 +15,10 @@ help: wrap the arm in a block (`skate check --write` can apply this)
 3 │         'paid' => { ship(order); },
   ╰╴                  +            +++
 
-error[E0128]: a `match` expression's arms are expressions, not blocks
-  ╭▸ match_statements.sk8:9:19
-  │
-9 │         'paid' => {
-  │                   ━ block arm
-  │
-  ├ note: Each arm produces the value directly: `'paid' => 'Paid',`.
-  ╰ help: for several steps, move them into a function, or use a `match` statement that assigns to a `mutable`
-
 
 ----- tree -----
-SOURCE_FILE@0..252
-  BINDING_DECL@0..251
+SOURCE_FILE@0..131
+  BINDING_DECL@0..130
     CONSTANT_KW@0..8 "constant"
     WHITESPACE@8..9 " "
     IDENT_PAT@9..10
@@ -36,14 +27,14 @@ SOURCE_FILE@0..252
     WHITESPACE@10..11 " "
     EQ@11..12 "="
     WHITESPACE@12..13 " "
-    LAMBDA_EXPR@13..250
+    LAMBDA_EXPR@13..129
       PARAM_LIST@13..15
         L_PAREN@13..14 "("
         R_PAREN@14..15 ")"
       WHITESPACE@15..16 " "
       FAT_ARROW@16..18 "=>"
       WHITESPACE@18..19 " "
-      BLOCK_EXPR@19..250
+      BLOCK_EXPR@19..129
         L_CURLY@19..20 "{"
         WHITESPACE@20..25 "\n    "
         EXPR_STMT@25..127
@@ -96,57 +87,7 @@ SOURCE_FILE@0..252
             COMMA@120..121 ","
             WHITESPACE@121..126 "\n    "
             R_CURLY@126..127 "}"
-        WHITESPACE@127..132 "\n    "
-        BINDING_DECL@132..248
-          CONSTANT_KW@132..140 "constant"
-          WHITESPACE@140..141 " "
-          IDENT_PAT@141..146
-            NAME@141..146
-              IDENT@141..146 "label"
-          WHITESPACE@146..147 " "
-          EQ@147..148 "="
-          WHITESPACE@148..149 " "
-          MATCH_EXPR@149..247
-            MATCH_KW@149..154 "match"
-            WHITESPACE@154..155 " "
-            L_PAREN@155..156 "("
-            NAME_REF@156..162
-              IDENT@156..162 "status"
-            R_PAREN@162..163 ")"
-            WHITESPACE@163..164 " "
-            L_CURLY@164..165 "{"
-            WHITESPACE@165..174 "\n        "
-            MATCH_ARM@174..215
-              LITERAL_PAT@174..180
-                LITERAL@174..180
-                  STRING@174..180 "'paid'"
-              WHITESPACE@180..181 " "
-              FAT_ARROW@181..183 "=>"
-              WHITESPACE@183..184 " "
-              BLOCK_EXPR@184..215
-                L_CURLY@184..185 "{"
-                WHITESPACE@185..198 "\n            "
-                EXPR_STMT@198..205
-                  LITERAL@198..204
-                    STRING@198..204 "'Paid'"
-                  SEMICOLON@204..205 ";"
-                WHITESPACE@205..214 "\n        "
-                R_CURLY@214..215 "}"
-            COMMA@215..216 ","
-            WHITESPACE@216..225 "\n        "
-            MATCH_ARM@225..240
-              ELSE_PAT@225..229
-                ELSE_KW@225..229 "else"
-              WHITESPACE@229..230 " "
-              FAT_ARROW@230..232 "=>"
-              WHITESPACE@232..233 " "
-              LITERAL@233..240
-                STRING@233..240 "'Other'"
-            COMMA@240..241 ","
-            WHITESPACE@241..246 "\n    "
-            R_CURLY@246..247 "}"
-          SEMICOLON@247..248 ";"
-        WHITESPACE@248..249 "\n"
-        R_CURLY@249..250 "}"
-    SEMICOLON@250..251 ";"
-  WHITESPACE@251..252 "\n"
+        WHITESPACE@127..128 "\n"
+        R_CURLY@128..129 "}"
+    SEMICOLON@129..130 ";"
+  WHITESPACE@130..131 "\n"

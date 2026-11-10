@@ -3083,3 +3083,15 @@ pub(crate) fn missing_return(file: FileId, at: Range<usize>, ret: &str) -> Diagn
         .note("Every path through a function that returns something has to return it. A path that just ends would have to give back `null`, which isn't a value of the type.")
         .help("return a value on the path that doesn't, or give the function a type that says it may be absent")
 }
+
+/// E0520: a block arm in a `match` expression that doesn't leave.
+pub(crate) fn block_arm_stays(file: FileId, at: Range<usize>) -> Diagnostic {
+    let start = at.start..at.start + 1;
+    Diagnostic::error(
+        "E0520",
+        "a block arm in a `match` expression has to leave",
+    )
+    .primary(span(file, start), "this block doesn't always end with `return`, `fail`, `break` or `continue`")
+    .note("A `match` expression's arm gives its value directly: `'paid' => 'Paid',`. A block gives no value, so it's allowed only when it leaves, as when an arm logs on the way out: `else => { log('warning', 'unknown'); return response; },`.")
+    .help("give the value directly, or end the block by leaving; for several steps that make a value, move them into a function and call it in the arm")
+}

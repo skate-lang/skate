@@ -1,0 +1,28 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "an arm of a `match` expression may be a block when it ends by leaving, so it can log on its way out"
+---
+fn index.greet(found%0: User | null): string {
+    let user%3: User = {
+        let matched%1: User | null = found%0
+        if(test(matched%1 is User), {
+            let u%2: User = downcast(matched%1 to User)
+            u%2
+        }, if(true, {
+            call @skate.log.log(coerce("warning" to Level), "no user")
+            return "nobody"
+            unreachable
+        }, unreachable))
+    }
+    return add("hi ", user%3.name#0)
+}
+
+fn index.main(): { found: string, logged: string, missing: string } {
+    let found%0: string = call index.greet(coerce(User { "Ada" } to User | null))
+    let missing%1: string = call index.greet(coerce(null to User | null))
+    return record { found%0, call @skate.array.string[].join(call @skate.array.$Item[].map(call @skate.test.logged(), coerce(closure index.main#1 [] to (item: LogEntry) => string)), ","), missing%1 }
+}
+
+fn index.main#1(entry%0: LogEntry): string {
+    return entry%0.message#1
+}

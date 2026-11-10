@@ -1,0 +1,27 @@
+// feature: an arm of a `match` expression may be a block when it ends by leaving, so it can log on its way out
+// describes: "Control flow"
+// expect: { found: 'hi Ada', logged: 'no user', missing: 'nobody' }
+
+import @skate.log [log];
+import @skate.test [logged];
+
+type User = { name: string };
+
+constant greet = (found: User | null): string => {
+    constant user = match (found) {
+        u: User => u,
+        // A block gives no value, so it must leave: here it logs, then
+        // returns from `greet`.
+        else => {
+            log('warning', 'no user');
+            return 'nobody';
+        },
+    };
+    return `hi {user.name}`;
+};
+
+export constant main = (): { found: string, missing: string, logged: string } => {
+    constant found = greet(User({ name: 'Ada' }));
+    constant missing = greet(null);
+    return { found, missing, logged: logged().map((entry) => entry.message).join(',') };
+};
