@@ -1,0 +1,67 @@
+// feature: `beginTransaction`, `commit` and a deferred `rollback`: a transfer is kept whole or not at all
+// describes: "Control flow"
+// expect: { committed: 'ada 70, bo 30', doubleBegin: 'a transaction is already open; commit it before beginning another', failedHalfway: 'ada 100, bo 0', noTransaction: 'no transaction is open; begin one with `beginTransaction()`' }
+
+import @skate.sql [Database, DatabaseError, sql];
+import @skate.errors [SimpleError];
+
+type Balance = { name: string, amount: integer };
+
+constant opened = (): Result<Database, Error> => {
+    constant db = try Database.configure('sqlite::memory:');
+    try db.execute(sql`CREATE TABLE accounts (name TEXT PRIMARY KEY, amount INTEGER)`);
+    try db.execute(sql`INSERT INTO accounts (name, amount) VALUES ('ada', 100), ('bo', 0)`);
+    return ok(db);
+};
+
+constant balances = (db: Database): Result<string, Error> => {
+    constant rows = try db.all(Balance, sql`SELECT name, amount FROM accounts ORDER BY name`);
+    return ok(rows.map((row) => `{row.name} {row.amount}`).join(', '));
+};
+
+// The rollback is registered as soon as the transaction begins, so every
+// early way out undoes it; once committed it does nothing.
+constant transfer = (db: Database, amount: integer, failHalfway: boolean): Result<void, Error> => {
+    try db.beginTransaction();
+    defer db.rollback();
+    try db.execute(sql`UPDATE accounts SET amount = amount - {amount} WHERE name = 'ada'`);
+    fail SimpleError({ reason: 'stopped halfway' }) if (failHalfway);
+    try db.execute(sql`UPDATE accounts SET amount = amount + {amount} WHERE name = 'bo'`);
+    try db.commit();
+    return ok();
+};
+
+constant reason = (outcome: Result<void, DatabaseError>): string => match (outcome) {
+    failed: DatabaseError => failed.message(),
+    else => 'no error',
+};
+
+constant run = (): Result<
+    { committed: string, failedHalfway: string, doubleBegin: string, noTransaction: string },
+    Error,
+> => {
+    constant halfway = try opened();
+    constant stopped = transfer(halfway, 30, true);
+    constant whole = try opened();
+    try transfer(whole, 30, false);
+    constant twice = try opened();
+    try twice.beginTransaction();
+    constant again = twice.beginTransaction();
+    twice.rollback();
+    constant none = try opened();
+    return ok({
+        // The failure left after the first update: rolled back, so Ada
+        // still has her 100.
+        failedHalfway: (stopped is Error) ? try balances(halfway) : 'not stopped',
+        committed: try balances(whole),
+        doubleBegin: reason(again),
+        noTransaction: reason(none.commit()),
+    });
+};
+
+export constant main = (): {
+    committed: string,
+    failedHalfway: string,
+    doubleBegin: string,
+    noTransaction: string,
+} => run() ?? panic('the database');

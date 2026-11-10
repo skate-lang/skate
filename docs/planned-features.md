@@ -93,18 +93,6 @@ language as currently designed; this file lists what comes after it.
   globbed as the standard library, so an empty file there would be
   advertised as an importable package. Spawning other processes is
   deliberately not here, and is not planned.
-- **Database transactions** (next database feature): `db.beginTransaction()`,
-  `db.commit()` and `db.rollback()`, named after the SQL they send. Cleanup
-  is `defer`, so the rollback is registered as soon as the transaction
-  begins, and does nothing once it's committed:
-
-  ```sk8
-  try db.beginTransaction();
-  defer db.rollback();
-  try db.execute(sql`UPDATE accounts SET …`);
-  try db.commit();
-  ```
-
 - **Regular expressions** (a `@skate.regex` package), and on top of them
   `isEmail` (HTML's `<input type="email">` rule, the practical standard)
   and checking that text holds only allowed characters (phone numbers:

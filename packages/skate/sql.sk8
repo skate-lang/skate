@@ -68,6 +68,26 @@ export property connected = (self: Database): boolean => native;
 // rather than something that happens when a query reaches a string.
 export constant preview = (self: Database, query: Sql): string => native;
 
+// Begins a transaction: the changes after it are kept only when it's
+// committed. Undo it on every early way out with a `defer` right after:
+//
+//     try db.beginTransaction();
+//     defer db.rollback();
+//     try db.execute(sql`UPDATE accounts SET …`);
+//     try db.commit();
+//
+// One at a time: beginning another while one is open is a `QueryError`.
+export constant beginTransaction = (self: Database): Result<void, DatabaseError> => native;
+
+// Keeps the open transaction's changes. With none open, a `QueryError`.
+export constant commit = (self: Database): Result<void, DatabaseError> => native;
+
+// Undoes the open transaction's changes. Does nothing when none is open,
+// so a deferred `rollback` does nothing once the transaction is committed.
+// It never fails; a connection released with a transaction still open
+// (`disconnect`, or the request ending) is rolled back too.
+export constant rollback = (self: Database): void => native;
+
 // Runs a query for what it changes: `INSERT`, `UPDATE`, `CREATE TABLE`.
 // Any rows it returns are dropped.
 export constant execute = (self: Database, query: Sql): Result<Executed, DatabaseError> => native;

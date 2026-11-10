@@ -35,6 +35,9 @@ pub(crate) const NATIVES: Natives = &[
     ("@skate.sql.Database.all", all),
     ("@skate.sql.Database.one", one),
     ("@skate.sql.Database.oneOrNull", one_or_null),
+    ("@skate.sql.Database.beginTransaction", begin_transaction),
+    ("@skate.sql.Database.commit", commit),
+    ("@skate.sql.Database.rollback", rollback),
     ("@skate.sql.QueryError.message", query_error_message),
     ("@skate.sql.RowCountError.message", row_count_error_message),
 ];
@@ -229,6 +232,68 @@ fn disconnect(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     if let Some(open) = OPEN.with(|open| open.borrow_mut().remove(&resource.id)) {
         give_back(open);
     }
+    Ok(Value::Null)
+}
+
+/// `BEGIN`: a transaction on this request's connection. One at a time:
+/// a second while one is open is a `QueryError` rather than a nested
+/// transaction SQLite would refuse anyway.
+fn begin_transaction(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let resource = resource(vm, args)?;
+    let ran = with_connection(vm, &resource, |connection| {
+        if !connection.is_autocommit() {
+            return Ok(false);
+        }
+        connection.execute_batch("BEGIN").map(|()| true)
+    });
+    match ran {
+        Err(failure) => Ok(failure),
+        Ok(Err(error)) => sqlite_failure(vm, error, "BEGIN"),
+        Ok(Ok(false)) => Ok(query_error(
+            vm,
+            "a transaction is already open; commit it before beginning another",
+            "BEGIN",
+        )),
+        Ok(Ok(true)) => Ok(Value::ok(Value::Null)),
+    }
+}
+
+/// `COMMIT`: the open transaction's changes kept. With none open, a
+/// `QueryError`: a commit that keeps nothing is a mistake to hear about.
+fn commit(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let resource = resource(vm, args)?;
+    let ran = with_connection(vm, &resource, |connection| {
+        if connection.is_autocommit() {
+            return Ok(false);
+        }
+        connection.execute_batch("COMMIT").map(|()| true)
+    });
+    match ran {
+        Err(failure) => Ok(failure),
+        Ok(Err(error)) => sqlite_failure(vm, error, "COMMIT"),
+        Ok(Ok(false)) => Ok(query_error(
+            vm,
+            "no transaction is open; begin one with `beginTransaction()`",
+            "COMMIT",
+        )),
+        Ok(Ok(true)) => Ok(Value::ok(Value::Null)),
+    }
+}
+
+/// `ROLLBACK`: the open transaction's changes undone. Nothing when none is
+/// open, so `defer db.rollback();` after `beginTransaction()` undoes every
+/// early exit and does nothing once committed. It never fails: its own
+/// error has nowhere to go from a `defer`, and a connection left in a
+/// transaction is rolled back when the request releases it.
+fn rollback(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let resource = resource(vm, args)?;
+    OPEN.with(|open| {
+        if let Some(open) = open.borrow().get(&resource.id)
+            && !open.connection.is_autocommit()
+        {
+            let _ = open.connection.execute_batch("ROLLBACK");
+        }
+    });
     Ok(Value::Null)
 }
 
