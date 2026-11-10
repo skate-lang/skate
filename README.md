@@ -6,7 +6,7 @@ on Skate's bytecode VM, from source or from a file `skate build` compiled,
 with SQLite, HTML and SQL templates and JSON, and `skate test` runs their
 tests. `skate check`, `lint`, `fmt`, `fix` and `explain`, a language
 server, and extensions for Zed and VS Code help write it.
-[`examples/v0.2`](examples/v0.2) is a small app to start from.
+[`examples/guestbook`](examples/guestbook) is a small app to start from.
 
 [`docs/language.md`](docs/language.md) describes the language as it's
 currently designed, and [`docs/planned-features.md`](docs/planned-features.md)
