@@ -331,6 +331,19 @@ export constant main = (request: Request, response: Response): Response => {
 - **Production by default; `--dev` opts in** to development behaviour. In production, the server reloads on SIGHUP: requests in flight finish on the old code, and a failed reload keeps the old version.
 - **Errors to responses:** the standard abstract **`HttpError`** extends `Error` and requires a `status`, so an error with a status is declared `type NotFound extends HttpError = { … };`. The app's own `errorResponse(error)` maps any `HttpError` to its status and message in one `match` arm (`e: HttpError => response.text(e.message()).setStatus(e.status())`) and anything else to 500, with details and the error return trace only in `--dev`.
 - **When a request goes wrong** (a panic, a failure passed to `panic`, or a limit), the log gets the whole story with a short reference, and the client a 500. In production the 500 says only `Internal Server Error (ref 7f3a9c)`; with `--dev` it shows the details: an HTML page for a browser (the message, the code around it, the stack and the error return trace) and JSON for anything else. An HTML template's blocked URL is a warning in the log.
+- **Profiles (later).** `skate.toml` holds one section per deployment, `[profiles.development]` and `[profiles.production]` built in and others declared as needed (`[profiles.qa]`), each listing its own runtime settings with no shared base: `server.workers = 2`, `log.minimum_level = 'debug'`. `skate serve --profile development` picks one, and **`production` is the default**, so a forgotten flag can't put development error pages in front of the public. The `development` profile replaces `--dev`.
+- **Logging (later).** `import @skate.log [log, Log];` gives one function, `log(level, message)`, with `Level` being `'debug' | 'info' | 'warning' | 'error'` and the message a `string`: `` log('debug', `read {entries.length} entries`) ``. Its type `Log` is an ordinary function type, so by convention it's passed down in the app's context like the database (`type Context = { db: Database, log: Log }`, then `context.log(…)`), though nothing stops a file importing it. Each profile's `log.minimum_level` drops the entries below it (`'debug'` and up in development, `'info'` and up in production), and entries go to standard error, the app's and the server's alike, one entry per line:
+
+  ```
+  2026-11-09T14:02:59.004Z info    -            skate serve: listening on 127.0.0.1:8080 (4 workers, production)
+  2026-11-09T14:03:00.123Z debug   7f3a9c04e1b2 read 3 entries (src/index.sk8:98)
+  2026-11-09T14:03:00.131Z error   7f3a9c04e1b2 answered 500: `json.decode` failed: …
+  2026-11-09T14:03:00.131Z error   7f3a9c04e1b2   at src/index.sk8:40 in respond
+  ```
+
+  The columns are fixed, so the message always starts at column 47 (`cut -c47-`). The time is RFC 3339, always UTC (`Z`) to the millisecond. The level is padded to seven characters. The reference is the request's (`-` outside one), made when the request starts, so every entry of a request carries it and `grep 7f3a9c04e1b2` gives its whole story. An app's entry ends with where it was written. Every line of a trace carries the full prefix, so `grep`, `journalctl -p` and `cut` never lose one.
+
+  **A message is escaped**, so one entry is always one line and a logged value can't forge an entry or hide one: a newline, carriage return and tab are written `\n`, `\r` and `\t`; other control characters (including the ESC that starts a terminal colour code) and the bidirectional overrides that can reorder how a line displays are written `\u{…}`; and a backslash is doubled, so a `\n` the app wrote can't be mistaken for an escaped newline. Everything else, including text in any script, is written as it is. The rules follow Apache httpd's.
 - **Routes** follow the URL Pattern API (`:id`, `*`, `{/:slug}?`). Route tables are static.
 
 ## 13. Concurrency (later)
