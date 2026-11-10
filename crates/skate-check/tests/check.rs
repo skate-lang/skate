@@ -352,3 +352,20 @@ export constant parameters = try read(Parameters);
     ]);
     assert!(output.status.success(), "{}", stderr(&output));
 }
+
+/// `skate check skate.toml` from the project's own directory: the file's
+/// parent is the empty path there, which once failed to read as
+/// "couldn't read : No such file or directory".
+#[test]
+fn the_settings_file_named_alone_checks_its_project() {
+    let dir = project("", "export constant main = (): integer => 1;\n");
+    let output = Command::new(env!("CARGO_BIN_EXE_skate-check"))
+        .args(["--no-lint", "skate.toml"])
+        .current_dir(dir.path())
+        .env("NO_COLOR", "1")
+        .output()
+        .unwrap();
+    let text = stderr(&output);
+    assert!(output.status.success(), "{text}");
+    assert!(text.contains("checked 1 file: no problems found"), "{text}");
+}

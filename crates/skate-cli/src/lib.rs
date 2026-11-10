@@ -177,7 +177,13 @@ pub fn sk8_files(paths: &[std::path::PathBuf]) -> Result<Vec<std::path::PathBuf>
             // sources, so nothing matched it. It names the project.
             if path.file_name().is_some_and(|name| name == "skate.toml") {
                 let mut found = Vec::new();
-                collect(path.parent().unwrap_or(Path::new(".")), &mut found)?;
+                // `skate.toml` alone has the empty path as its parent,
+                // which names no directory: it's the current one.
+                let dir = path
+                    .parent()
+                    .filter(|dir| !dir.as_os_str().is_empty())
+                    .unwrap_or(Path::new("."));
+                collect(dir, &mut found)?;
                 found.sort();
                 all.extend(found);
                 continue;
