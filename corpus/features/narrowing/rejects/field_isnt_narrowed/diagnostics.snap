@@ -1,0 +1,14 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a field isn't narrowed by a test, so the help names the value instead"
+---
+error[E0304]: expected `string`, found `string | null`
+   ╭▸ src/index.sk8:12:18
+   │
+ 7 │ constant shout = (name: string): string => name.toUpperCase();
+   │                   ──────────── `shout` takes `name: string` here
+   ‡
+12 │     return shout(user.displayName);
+   │                  ━━━━━━━━━━━━━━━━ this is `string | null`
+   │
+   ╰ help: handle `null` first: `user.displayName ?? …`, or test it and name the value: `if (user.displayName is displayName: string) { … }`

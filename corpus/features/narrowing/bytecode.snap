@@ -1,0 +1,242 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a passing `is`, `== null` or `!= null` test narrows a constant or parameter, and a failed one leaves what's left"
+---
+fn index.NoEntry.message (src/index.sk8) params=1 captures=0 frame=5
+    ; r0=self
+    0  LoadConst r2, "no entry "            ; 9:54
+    1  GetField r4, r0, .id, #0             ; 9:65
+    2  ToText r3, r4, s64
+    3  ConcatStr r1, r2, r3                 ; 9:54
+    4  Return r1
+
+fn index.NoEntry.status (src/index.sk8) params=1 captures=0 frame=2
+    ; r0=self
+    0  LoadGlobal r1, g2 Status.notFound    ; 10:54
+    1  Return r1
+
+fn index.shout (src/index.sk8) params=1 captures=0 frame=3
+    ; r0=name
+    0  Move r2, r0                          ; 19:44
+    1  Call r2, @skate.string.string.toUpperCase
+    2  Move r1, r2
+    3  Return r1
+
+fn index.postfix (src/index.sk8) params=1 captures=0 frame=5
+    ; r0=failed r1=tested
+    0  Copy r1, r0                          ; 24:32
+    1  IsTag r2, r1, HttpError
+    2  JumpIfFalse r2, -> 7
+    3  Move r4, r0                          ; 24:12
+    4  CallRequired r4, required status, 1
+    5  Move r3, r4
+    6  Return r3
+    7  LoadInt r2, 500                      ; 25:12
+    8  Return r2
+
+fn index.guard (src/index.sk8) params=1 captures=0 frame=4
+    ; r0=name
+    0  LoadNull r2                          ; 30:31
+    1  Eq r1, r0, r2                        ; 30:23
+    2  JumpIfFalse r1, -> 5
+    3  LoadConst r3, "none"                 ; 30:12
+    4  Return r3
+    5  Move r2, r0                          ; 31:18
+    6  Call r2, index.shout                 ; 31:12
+    7  Move r1, r2
+    8  Return r1
+
+fn index.branches (src/index.sk8) params=1 captures=0 frame=5
+    ; r0=name
+    0  LoadNull r2                          ; 36:17
+    1  Ne r1, r0, r2                        ; 36:9
+    2  JumpIfFalse r1, -> 8
+    3  Move r4, r0                          ; 37:22
+    4  Call r4, index.shout                 ; 37:16
+    5  Move r3, r4
+    6  Return r3
+    7  Jump -> 10
+    8  LoadConst r3, "none"                 ; 39:16
+    9  Return r3
+   10  ReturnNull
+
+fn index.ternary (src/index.sk8) params=1 captures=0 frame=8
+    ; r0=person r1=tested
+    0  Copy r1, r0                          ; 46:15
+    1  IsTag r3, r1, Admin
+    2  JumpIfFalse r3, -> 9                 ; 46:14
+    3  LoadConst r4, "admin "               ; 46:34
+    4  Move r7, r0                          ; 46:42
+    5  GetField r6, r7, .level, #0
+    6  ToText r5, r6, s64
+    7  ConcatStr r2, r4, r5                 ; 46:34
+    8  Jump -> 10                           ; 46:14
+    9  LoadConst r2, "guest"                ; 46:59
+   10  Return r2
+
+fn index.andThen (src/index.sk8) params=2 captures=0 frame=8
+    ; r0=name r1=count
+    0  LoadNull r3                          ; 54:23
+    1  Ne r2, r0, r3                        ; 54:15
+    2  JumpIfFalse r2, -> 5
+    3  LoadNull r4                          ; 54:40
+    4  Ne r2, r1, r4                        ; 54:31
+    5  JumpIfFalse r2, -> 11                ; 54:15
+    6  Move r5, r1                          ; 54:48
+    7  Move r7, r0                          ; 54:56
+    8  Call r7, @skate.string.string.length
+    9  Move r6, r7
+   10  CmpS64 r2, r5, r6, >                 ; 54:48
+   11  Return r2
+
+fn index.orElse (src/index.sk8) params=1 captures=0 frame=6
+    ; r0=name
+    0  LoadNull r2                          ; 55:61
+    1  Eq r1, r0, r2                        ; 55:53
+    2  JumpIfTrue r1, -> 8
+    3  Move r4, r0                          ; 55:69
+    4  Call r4, @skate.string.string.length
+    5  Move r3, r4
+    6  LoadInt r5, 0                        ; 55:84
+    7  Eq r1, r3, r5                        ; 55:69
+    8  Return r1
+
+fn index.matched (src/index.sk8) params=1 captures=0 frame=9
+    ; r0=payment r1=matched
+    0  Copy r1, r0                          ; 59:71
+    1  IsTag r3, r1, Card                   ; 59:64
+    2  JumpIfFalse r3, -> 6
+    3  Move r4, r0                          ; 60:13
+    4  GetField r2, r4, .lastFour, #0
+    5  Jump -> 17                           ; 59:64
+    6  IsTag r5, r1, Cash
+    7  JumpIfFalse r5, -> 11
+    8  Move r6, r0                          ; 61:13
+    9  GetField r2, r6, .reference, #0
+   10  Jump -> 17                           ; 59:64
+   11  LoadBool r7, true
+   12  JumpIfFalse r7, -> 16
+   13  Move r8, r0                          ; 62:13
+   14  GetField r2, r8, .code, #0
+   15  Jump -> 17                           ; 59:64
+   16  Unreachable
+   17  Return r2
+
+fn index.withinLambda (src/index.sk8) params=1 captures=0 frame=8
+    ; r0=prefix
+    0  LoadNull r2                          ; 68:29
+    1  Eq r1, r0, r2                        ; 68:19
+    2  JumpIfFalse r1, -> 5
+    3  MakeArray r3, r4, 0                  ; 68:12
+    4  Return r3
+    5  LoadInt r4, 1                        ; 69:13
+    6  LoadInt r5, 2                        ; 69:16
+    7  MakeArray r2, r4, 2                  ; 69:12
+    8  Move r7, r0                          ; 69:23
+    9  MakeClosure r6, index.withinLambda#1
+   10  Move r3, r6
+   11  Call r2, @skate.array.$Item[].map    ; 69:12
+   12  Move r1, r2
+   13  Return r1
+
+fn index.main (src/index.sk8) params=0 captures=0 frame=71
+    0  LoadConst r12, "ab"                  ; 88:28
+    1  LoadInt r13, 5                       ; 88:34
+    2  Call r12, index.andThen              ; 88:20
+    3  Move r11, r12
+    4  ToText r10, r11, s64
+    5  LoadConst r14, "/"                   ; 88:18
+    6  ConcatStr r9, r10, r14
+    7  LoadConst r17, "ab"                  ; 88:47
+    8  LoadNull r18                         ; 88:53
+    9  Call r17, index.andThen              ; 88:39
+   10  Move r16, r17
+   11  ToText r15, r16, s64
+   12  ConcatStr r1, r9, r15                ; 88:18
+   13  LoadConst r21, "bo"                  ; 85:30
+   14  Call r21, index.branches             ; 85:21
+   15  Move r20, r21
+   16  LoadConst r22, "/"                   ; 85:19
+   17  ConcatStr r19, r20, r22
+   18  LoadNull r24                         ; 85:47
+   19  Call r24, index.branches             ; 85:38
+   20  Move r23, r24
+   21  ConcatStr r2, r19, r23               ; 85:19
+   22  LoadConst r27, "ada"                 ; 84:24
+   23  Call r27, index.guard                ; 84:18
+   24  Move r26, r27
+   25  LoadConst r28, "/"                   ; 84:16
+   26  ConcatStr r25, r26, r28
+   27  LoadNull r30                         ; 84:39
+   28  Call r30, index.guard                ; 84:33
+   29  Move r29, r30
+   30  ConcatStr r3, r25, r29               ; 84:16
+   31  LoadConst r37, "4242"                ; 91:38
+   32  MakeRecord r36, Card, r37            ; 91:26
+   33  Call r36, index.matched              ; 91:13
+   34  Move r33, r36
+   35  LoadConst r39, "R1"                  ; 92:39
+   36  MakeRecord r38, Cash, r39            ; 92:26
+   37  Call r38, index.matched              ; 92:13
+   38  Move r34, r38
+   39  LoadConst r41, "V9"                  ; 93:37
+   40  MakeRecord r40, Voucher, r41         ; 93:29
+   41  Call r40, index.matched              ; 93:13
+   42  Move r35, r40
+   43  MakeArray r31, r33, 3                ; 90:18
+   44  LoadConst r32, "/"                   ; 94:16
+   45  Call r31, @skate.array.string[].join ; 90:18
+   46  Move r4, r31
+   47  LoadConst r45, ""                    ; 89:26
+   48  Call r45, index.orElse               ; 89:19
+   49  Move r44, r45
+   50  ToText r43, r44, s64
+   51  LoadConst r46, "/"                   ; 89:17
+   52  ConcatStr r42, r43, r46
+   53  LoadConst r49, "x"                   ; 89:39
+   54  Call r49, index.orElse               ; 89:32
+   55  Move r48, r49
+   56  ToText r47, r48, s64
+   57  ConcatStr r5, r42, r47               ; 89:17
+   58  LoadInt r54, 1                       ; 83:42
+   59  MakeRecord r53, NoEntry, r54         ; 83:36
+   60  Call r53, index.postfix              ; 83:20
+   61  Move r52, r53
+   62  ToText r51, r52, s64
+   63  LoadConst r55, "/"                   ; 83:18
+   64  ConcatStr r50, r51, r55
+   65  LoadConst r59, "disk"                ; 83:80
+   66  MakeRecord r58, SimpleError, r59     ; 83:70
+   67  Call r58, index.postfix              ; 83:50
+   68  Move r57, r58
+   69  ToText r56, r57, s64
+   70  ConcatStr r6, r50, r56               ; 83:18
+   71  LoadInt r63, 3                       ; 86:43
+   72  MakeRecord r62, Admin, r63           ; 86:34
+   73  Call r62, index.ternary              ; 86:20
+   74  Move r61, r62
+   75  LoadConst r64, "/"                   ; 86:18
+   76  ConcatStr r60, r61, r64
+   77  LoadInt r67, 1                       ; 86:75
+   78  MakeRecord r66, Guest, r67           ; 86:65
+   79  Call r66, index.ternary              ; 86:51
+   80  Move r65, r66
+   81  ConcatStr r7, r60, r65               ; 86:18
+   82  LoadConst r70, "e"                   ; 95:36
+   83  Call r70, index.withinLambda         ; 95:23
+   84  Move r68, r70
+   85  LoadConst r69, ","                   ; 95:46
+   86  Call r68, @skate.array.string[].join ; 95:23
+   87  Move r8, r68
+   88  MakeRecord r0, { andThen: string, branches: string, guard: string, matched: string, orElse: string, postfix: string, ternary: string, withinLambda: string }, r1 ; 82:12
+   89  Return r0
+
+fn index.withinLambda#1 (src/index.sk8) params=1 captures=1 frame=6
+    ; r0=n r1=prefix
+    0  GetCapture r1, capture 0
+    1  Move r4, r1                          ; 69:38
+    2  Call r4, index.shout                 ; 69:32
+    3  Move r3, r4
+    4  ToText r5, r0, s64                   ; 69:47
+    5  ConcatStr r2, r3, r5                 ; 69:30
+    6  Return r2

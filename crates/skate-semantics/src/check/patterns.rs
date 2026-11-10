@@ -685,9 +685,32 @@ impl Checker<'_> {
         else {
             return self.error_expr(node);
         };
+        let reported = self.analysis.diagnostics.len();
         let checked = self.check_pattern(&pattern, scrutinee);
+        if self.analysis.diagnostics.len() > reported {
+            // `x is null` on a name a test already narrowed.
+            self.point_to_narrowing(&value_node);
+        }
         if checked.binding.is_some() {
             self.check_binding_place(node);
+        }
+        // What the test proves about its subject, when that's a name.
+        let tested = match &checked.binding {
+            Some((_, ty)) => Some(*ty),
+            None => {
+                let types: Vec<TypeId> = checked
+                    .alts
+                    .iter()
+                    .filter_map(|alt| match alt {
+                        Alt::Type(ty) | Alt::Value(ty) => Some(*ty),
+                        _ => None,
+                    })
+                    .collect();
+                (!types.is_empty()).then(|| self.sig.types.union(types))
+            }
+        };
+        if let Some(pattern_ty) = tested {
+            self.record_test(node, &value_node, scrutinee, pattern_ty, false);
         }
         let file = self.file();
         let span = self.span(file, trimmed_range(node));
@@ -785,6 +808,8 @@ impl Checker<'_> {
         let span = self.span(file, trimmed_range(node));
         let temp = self.new_local("matched", scrutinee, false);
         let statement = out.is_some();
+        // A name as the subject narrows in each arm.
+        let subject = self.narrowable(&scrutinee_node);
         let mut arms: Vec<(Expr, Vec<Stmt>, Option<Expr>, Block)> = Vec::new();
         let mut items = self.items(scrutinee);
         // The array shapes the arms cover: the exact lengths, and the
@@ -799,6 +824,7 @@ impl Checker<'_> {
                 continue;
             };
             let checked = self.check_pattern(&pattern, scrutinee);
+            let before = items.clone();
             let dead = !checked.alts.is_empty()
                 && !self.sig.types.involves_error(scrutinee)
                 && checked
@@ -839,25 +865,120 @@ impl Checker<'_> {
             }
             let test = self.pattern_test(&checked, temp, scrutinee, span);
             let binds = self.bind_pattern(&checked, temp, scrutinee, span);
-            let body = arm.children().filter(|c| is_expr(c.kind())).last();
-            let (value, block) = match body {
-                Some(body) if statement && body.kind() == BLOCK_EXPR => (None, self.block(&body)),
-                Some(body) if statement => {
-                    let stmt = self.statement_expr(&body);
-                    (None, Block { stmts: vec![stmt] })
-                }
-                Some(body) => {
-                    let value = match expected {
-                        Some(e) => self.check(&body, e),
-                        None => self.infer(&body),
-                    };
-                    arm_types.push((body.clone(), value.ty));
-                    (Some(value), Block::default())
-                }
-                None => (Some(self.error_expr(&arm)), Block::default()),
+            let facts = match subject {
+                Some(key) => self.arm_narrowing(key, &checked, &before, scrutinee, &pattern),
+                None => Vec::new(),
             };
+            let body = arm.children().filter(|c| is_expr(c.kind())).last();
+            let (value, block) = self.with_facts(facts, |checker| {
+                checker.arm_body(body, statement, expected, &arm, &mut arm_types)
+            });
             arms.push((test, binds, value, block));
         }
+        self.finish_match(
+            node, items, has_else, from, exact, scrutinee, statement, out, arms, arm_types, temp,
+            value, span, expected, file,
+        )
+    }
+
+    /// What an arm proves about the subject `key`: the type it matched,
+    /// or for `else` what the arms before it left.
+    fn arm_narrowing(
+        &mut self,
+        key: super::narrowing::Key,
+        checked: &Checked,
+        before: &[Item],
+        scrutinee: TypeId,
+        pattern: &SyntaxNode,
+    ) -> Vec<super::narrowing::Narrow> {
+        if self.sig.types.involves_error(scrutinee) {
+            return Vec::new();
+        }
+        let test = trimmed_range(pattern);
+        let ty = if checked.alts.iter().any(|alt| matches!(alt, Alt::Else)) {
+            // What's left of a `Result` isn't narrowed (see `narrowing`).
+            if matches!(self.sig.types.kind(scrutinee), TypeKind::Result(..)) {
+                return Vec::new();
+            }
+            let mut left = Vec::new();
+            for item in before {
+                match item {
+                    Item::Member(member) => left.push(*member),
+                    Item::Bool(_) => return Vec::new(),
+                }
+            }
+            if left.is_empty() {
+                return Vec::new();
+            }
+            let ty = self.sig.types.union(left);
+            (ty != scrutinee).then_some(ty)
+        } else {
+            let types: Vec<TypeId> = checked
+                .alts
+                .iter()
+                .filter_map(|alt| match alt {
+                    Alt::Type(ty) | Alt::Value(ty) => Some(*ty),
+                    _ => None,
+                })
+                .collect();
+            if types.is_empty() {
+                return Vec::new();
+            }
+            let pattern_ty = self.sig.types.union(types);
+            self.passed(scrutinee, pattern_ty)
+        };
+        ty.map(|ty| super::narrowing::Narrow { key, ty, test })
+            .into_iter()
+            .collect()
+    }
+
+    /// An arm's body: a block or a statement in a `match` statement, a
+    /// value in a `match` expression.
+    fn arm_body(
+        &mut self,
+        body: Option<SyntaxNode>,
+        statement: bool,
+        expected: Option<TypeId>,
+        arm: &SyntaxNode,
+        arm_types: &mut Vec<(SyntaxNode, TypeId)>,
+    ) -> (Option<Expr>, Block) {
+        match body {
+            Some(body) if statement && body.kind() == BLOCK_EXPR => (None, self.block(&body)),
+            Some(body) if statement => {
+                let stmt = self.statement_expr(&body);
+                (None, Block { stmts: vec![stmt] })
+            }
+            Some(body) => {
+                let value = match expected {
+                    Some(e) => self.check(&body, e),
+                    None => self.infer(&body),
+                };
+                arm_types.push((body.clone(), value.ty));
+                (Some(value), Block::default())
+            }
+            None => (Some(self.error_expr(arm)), Block::default()),
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn finish_match(
+        &mut self,
+        node: &SyntaxNode,
+        mut items: Vec<Item>,
+        has_else: bool,
+        from: Option<usize>,
+        exact: Vec<usize>,
+        scrutinee: TypeId,
+        statement: bool,
+        out: Option<&mut Vec<Stmt>>,
+        arms: Vec<(Expr, Vec<Stmt>, Option<Expr>, Block)>,
+        arm_types: Vec<(SyntaxNode, TypeId)>,
+        temp: LocalId,
+        value: Expr,
+        span: SpanId,
+        expected: Option<TypeId>,
+        file: FileId,
+    ) -> Expr {
         // Every array is covered when the shapes leave no length out:
         // `[]` with `[first, ...rest]`, or `[]`, `[one]` and
         // `[first, second, ...rest]`.

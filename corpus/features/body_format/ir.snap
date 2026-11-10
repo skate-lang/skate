@@ -8,7 +8,7 @@ fn index.sent(headers%0: Headers): Request {
 
 fn index.format(headers%0: Headers): string {
     let found%1: 'json' | 'form' | null = call @skate.http.Message.bodyFormat(coerce(call index.sent(headers%0) to Message))
-    return if(equal(found%1, null), "none", to_text(found%1))
+    return if(equal(found%1, null), "none", to_text(downcast(found%1 to BodyFormat)))
 }
 
 fn index.of(contentType%0: string): string {

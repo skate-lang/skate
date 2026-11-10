@@ -90,6 +90,9 @@ pub(crate) enum Shape {
         text: String,
         only_null: bool,
         widen: Option<(FileId, Range<usize>)>,
+        /// For a value a test can't narrow (a `mutable`, a field, a
+        /// call): the name to give it and the type it has once tested.
+        binding: Option<(String, String)>,
     },
     /// A `Result<T, E>` where a `T` is expected.
     Result {
@@ -163,13 +166,16 @@ pub(crate) fn mismatch(
             text,
             only_null,
             widen,
+            binding,
         } => {
-            diagnostic = if only_null {
-                diagnostic.help(give)
-            } else {
-                diagnostic.help(format!(
+            diagnostic = match (only_null, binding) {
+                (true, _) => diagnostic.help(give),
+                (false, None) => diagnostic.help(format!(
                     "handle `null` first: `{text} ?? …`, or test it: `if ({text} != null) {{ … }}`"
-                ))
+                )),
+                (false, Some((name, present))) => diagnostic.help(format!(
+                    "handle `null` first: `{text} ?? …`, or test it and name the value: `if ({text} is {name}: {present}) {{ … }}`"
+                )),
             };
             if let Some((widen_file, widen)) = widen {
                 diagnostic = diagnostic.suggest(
@@ -1564,8 +1570,8 @@ pub(crate) fn member_of_subtype(
     type_name: &str,
     name: &str,
     known: &[String],
-    subtype: &str,
-    is_function: bool,
+    (subtype, is_function): (&str, bool),
+    receiver: Option<&str>,
 ) -> Diagnostic {
     let listed = known
         .iter()
@@ -1595,9 +1601,16 @@ pub(crate) fn member_of_subtype(
     .note(format!(
         "`{name}` is on `{subtype}`, which extends `{type_name}`, and this value may not be one. {has}"
     ))
-    .help(format!(
-        "check that it is one first, in a `match` arm for that type: `{binding}: {subtype} => {binding}.{read}`"
-    ))
+    .help(match receiver {
+        // A constant or parameter is the narrower type where a test for
+        // it passed.
+        Some(name) => format!(
+            "test it first, and `{name}` has the type `{subtype}` where the test passed: `if ({name} is {subtype}) {{ … {name}.{read} … }}`"
+        ),
+        None => format!(
+            "check that it is one first, in a `match` arm for that type: `{binding}: {subtype} => {binding}.{read}`"
+        ),
+    })
 }
 
 /// Whether the member `known` is a near miss for the unknown `name`: a

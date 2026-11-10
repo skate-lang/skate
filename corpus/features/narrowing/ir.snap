@@ -1,0 +1,77 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a passing `is`, `== null` or `!= null` test narrows a constant or parameter, and a failed one leaves what's left"
+---
+fn index.NoEntry.message(self%0: NoEntry): string {
+    return add("no entry ", to_text(self%0.id#0))
+}
+
+fn index.NoEntry.status(self%0: NoEntry): integer {
+    return g2
+}
+
+fn index.shout(name%0: string): string {
+    return call @skate.string.string.toUpperCase(name%0)
+}
+
+fn index.postfix(failed%0: Error): integer {
+    if {
+        let tested%1: Error = failed%0
+        test(tested%1 is HttpError)
+    } {
+        return call_required r0(downcast(failed%0 to HttpError))
+    }
+    return 500: integer
+}
+
+fn index.guard(name%0: string | null): string {
+    if equal(name%0, null) {
+        return "none"
+    }
+    return call index.shout(downcast(name%0 to string))
+}
+
+fn index.branches(name%0: string | null): string {
+    if not_equal(name%0, null) {
+        return call index.shout(downcast(name%0 to string))
+    } else {
+        return "none"
+    }
+}
+
+fn index.ternary(person%0: Admin | Guest): string {
+    return if({
+        let tested%1: Admin | Guest = person%0
+        test(tested%1 is Admin)
+    }, add("admin ", to_text(downcast(person%0 to Admin).level#0)), "guest")
+}
+
+fn index.andThen(name%0: string | null, count%1: integer | null): boolean {
+    return and(and(not_equal(name%0, null), not_equal(count%1, null)), greater(downcast(count%1 to integer), call @skate.string.string.length(downcast(name%0 to string))))
+}
+
+fn index.orElse(name%0: string | null): boolean {
+    return or(equal(name%0, null), equal(call @skate.string.string.length(downcast(name%0 to string)), 0: integer))
+}
+
+fn index.matched(payment%0: Card | Cash | Voucher): string {
+    return {
+        let matched%1: Card | Cash | Voucher = payment%0
+        if(test(matched%1 is Card), downcast(payment%0 to Card).lastFour#0, if(test(matched%1 is Cash), downcast(payment%0 to Cash).reference#0, if(true, downcast(payment%0 to Voucher).code#0, unreachable)))
+    }
+}
+
+fn index.withinLambda(prefix%0: string | null): string[] {
+    if equal(prefix%0, null) {
+        return []: string[]
+    }
+    return call @skate.array.$Item[].map([1: integer, 2: integer]: integer[], coerce(closure index.withinLambda#1 [prefix%0] to (item: integer) => string))
+}
+
+fn index.main(): { andThen: string, branches: string, guard: string, matched: string, orElse: string, postfix: string, ternary: string, withinLambda: string } {
+    return record { add(add(to_text(call index.andThen(coerce("ab" to string | null), coerce(5: integer to integer | null))), "/"), to_text(call index.andThen(coerce("ab" to string | null), coerce(null to integer | null)))), add(add(call index.branches(coerce("bo" to string | null)), "/"), call index.branches(coerce(null to string | null))), add(add(call index.guard(coerce("ada" to string | null)), "/"), call index.guard(coerce(null to string | null))), call @skate.array.string[].join([call index.matched(coerce(Card { "4242" } to Card | Cash | Voucher)), call index.matched(coerce(Cash { "R1" } to Card | Cash | Voucher)), call index.matched(coerce(Voucher { "V9" } to Card | Cash | Voucher))]: string[], "/"), add(add(to_text(call index.orElse(coerce("" to string | null))), "/"), to_text(call index.orElse(coerce("x" to string | null)))), add(add(to_text(call index.postfix(coerce(NoEntry { 1: integer } to Error))), "/"), to_text(call index.postfix(coerce(SimpleError { "disk" } to Error)))), add(add(call index.ternary(coerce(Admin { 3: integer } to Admin | Guest)), "/"), call index.ternary(coerce(Guest { 1: integer } to Admin | Guest))), call @skate.array.string[].join(call index.withinLambda(coerce("e" to string | null)), ",") }
+}
+
+fn index.withinLambda#1(n%0: integer): string captures [prefix%1: string | null] {
+    return add(call index.shout(downcast(prefix%1 to string)), to_text(n%0))
+}

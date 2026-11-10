@@ -1,0 +1,97 @@
+// feature: a passing `is`, `== null` or `!= null` test narrows a constant or parameter, and a failed one leaves what's left
+// describes: "Type tests"
+// expect: { andThen: 'true/false', branches: 'BO/none', guard: 'ADA/none', matched: '4242/R1/V9', orElse: 'true/false', postfix: '404/500', ternary: 'admin 3/guest', withinLambda: 'E1,E2' }
+
+import @skate.http [HttpError, Status];
+import @skate.errors [SimpleError];
+
+type NoEntry extends HttpError = { id: integer };
+export constant message = (self: NoEntry): string => `no entry {self.id}`;
+export constant status = (self: NoEntry): integer => Status.notFound;
+
+type Admin = { level: integer };
+type Guest = { visits: integer };
+
+type Card = { lastFour: string };
+type Cash = { reference: string };
+type Voucher = { code: string };
+
+constant shout = (name: string): string => name.toUpperCase();
+
+// The statement of a postfix `if` runs only when the test passed, so
+// there `failed` is an `HttpError` and has a `status`.
+constant postfix = (failed: Error): integer => {
+    return failed.status() if (failed is HttpError);
+    return 500;
+};
+
+// A guard clause: past it, the test failed, so `name` isn't `null`.
+constant guard = (name: string | null): string => {
+    return 'none' if (name == null);
+    return shout(name);
+};
+
+// Both sides of an `if`.
+constant branches = (name: string | null): string => {
+    if (name != null) {
+        return shout(name);
+    } else {
+        return 'none';
+    }
+};
+
+// A ternary's branches; `Admin | Guest` without `Admin` is `Guest`.
+constant ternary = (
+    person: Admin | Guest,
+): string => (person is Admin) ? `admin {person.level}` : `guest`;
+
+// The right of `&&` runs when the left passed, and the right of `||`
+// when it failed. The witness for `&&` compares with the length, which
+// `count` can't be `null` for.
+constant andThen = (
+    name: string | null,
+    count: integer | null,
+): boolean => name != null && count != null && count > name.length;
+constant orElse = (name: string | null): boolean => name == null || name.length == 0;
+
+// An unnamed arm narrows the subject, and `else` has what the arms
+// before it left: here only `Voucher`.
+constant matched = (payment: Card | Cash | Voucher): string => match (payment) {
+    Card => payment.lastFour,
+    Cash => payment.reference,
+    else => payment.code,
+};
+
+// A lambda copies what it captures, so a name narrowed where the lambda
+// is written is narrowed inside it.
+constant withinLambda = (prefix: string | null): string[] => {
+    return [] if (prefix == null);
+    return [1, 2].map((n) => `{shout(prefix)}{n}`);
+};
+
+export constant main = (): {
+    postfix: string,
+    guard: string,
+    branches: string,
+    ternary: string,
+    andThen: string,
+    orElse: string,
+    matched: string,
+    withinLambda: string,
+} => {
+    return {
+        postfix: `{postfix(NoEntry({ id: 1 }))}/{postfix(SimpleError({ reason: 'disk' }))}`,
+        guard: `{guard('ada')}/{guard(null)}`,
+        branches: `{branches('bo')}/{branches(null)}`,
+        ternary: `{ternary(Admin({ level: 3 }))}/{ternary(Guest({ visits: 1 }))}`,
+        // 5 > 2, then a missing count.
+        andThen: `{andThen('ab', 5)}/{andThen('ab', null)}`,
+        orElse: `{orElse('')}/{orElse('x')}`,
+        matched: [
+            matched(Card({ lastFour: '4242' })),
+            matched(Cash({ reference: 'R1' })),
+            matched(Voucher({ code: 'V9' })),
+        ].join('/'),
+        withinLambda: withinLambda('e').join(','),
+    };
+};

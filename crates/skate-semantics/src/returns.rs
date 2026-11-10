@@ -58,7 +58,7 @@ pub(crate) fn check(analysis: &mut Analysis) {
 
 /// Whether control never reaches the end of the block by falling
 /// through: it returns, stops, or leaves an enclosing loop.
-fn diverges(block: &Block, never: crate::types::TypeId) -> bool {
+pub(crate) fn diverges(block: &Block, never: crate::types::TypeId) -> bool {
     block.stmts.iter().any(|stmt| match stmt {
         Stmt::Return(_) => true,
         // Control leaves this block for the loop around it.

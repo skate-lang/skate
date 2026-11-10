@@ -1,0 +1,14 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a `mutable` isn't narrowed, since it could change between the test and the use; the help names the value instead"
+---
+error[E0304]: expected `string`, found `string | null`
+   ╭▸ src/index.sk8:10:18
+   │
+ 5 │ constant shout = (name: string): string => name.toUpperCase();
+   │                   ──────────── `shout` takes `name: string` here
+   ‡
+10 │     return shout(name);
+   │                  ━━━━ this is `string | null`
+   │
+   ╰ help: handle `null` first: `name ?? …`, or test it and name the value: `if (name is value: string) { … }`

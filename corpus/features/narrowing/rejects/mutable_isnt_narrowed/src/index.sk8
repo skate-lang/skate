@@ -1,0 +1,11 @@
+// feature: a `mutable` isn't narrowed, since it could change between the test and the use; the help names the value instead
+// describes: "Type tests"
+// expect: error E0304
+
+constant shout = (name: string): string => name.toUpperCase();
+
+export constant main = (): string => {
+    mutable name: string | null = 'ada';
+    return 'none' if (name == null);
+    return shout(name);
+};

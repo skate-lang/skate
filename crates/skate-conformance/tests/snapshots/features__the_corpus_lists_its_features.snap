@@ -65,6 +65,11 @@ loop_control: `break` and `continue`, in `for` and `while` -> { firstEven: 4, sk
 match_statements: a `match` statement whose arms return, as the last statement of a function -> { chosen: '10/20', nested: 'deep', trailing: '1' }
 match_types: `match` on types and literals, with alternatives, an `else` arm, and as a statement -> { colours: 'green/amber/grey', kinds: 'round:12/straight:0/straight:0', results: 'missing/found', statement: 'round/other' }
 named_arguments: named arguments and defaults at a call -> 'Ada:3 Bo:1 Cy:7 Dee:1'
+narrowing: a passing `is`, `== null` or `!= null` test narrows a constant or parameter, and a failed one leaves what's left -> { andThen: 'true/false', branches: 'BO/none', guard: 'ADA/none', matched: '4242/R1/V9', orElse: 'true/false', postfix: '404/500', ternary: 'admin 3/guest', withinLambda: 'E1,E2' }
+narrowing/rejects/field_isnt_narrowed: a field isn't narrowed by a test, so the help names the value instead -> error E0304
+narrowing/rejects/handled_again: handling `null` again where a test ruled it out is the usual error, pointing at the test -> error E0317
+narrowing/rejects/mutable_isnt_narrowed: a `mutable` isn't narrowed, since it could change between the test and the use; the help names the value instead -> error E0304
+narrowing/rejects/result_keeps_its_errors: ruling out one error of a `Result` leaves its type as it was -> error E0304
 opaque_types: opaque types: a type of its own, whose representation only its own file can see -> { compared: 'true/false', encoded: '{"id":1,"createdAt":1700000000000}', ordered: 'true/false/true', roundTrip: '1700000000000' }
 opaque_types/rejects/built_elsewhere: only the file that declares an opaque type can build one -> error E0427
 opaque_types/rejects/decoded: an opaque type can be encoded and not decoded -> error E0416

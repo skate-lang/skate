@@ -1,0 +1,16 @@
+// feature: ruling out one error of a `Result` leaves its type as it was
+// describes: "Type tests"
+// expect: error E0304
+
+import @skate.errors [SimpleError];
+
+type NotFound extends Error = { id: integer };
+export constant message = (self: NotFound): string => `no {self.id}`;
+
+constant load = (id: integer): Result<string, NotFound | SimpleError> => ok('post');
+
+export constant main = (): Result<string, SimpleError> => {
+    constant loaded = load(1);
+    return ok('missing') if (loaded is NotFound);
+    return loaded;
+};

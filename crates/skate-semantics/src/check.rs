@@ -27,6 +27,7 @@ mod conversions;
 mod html;
 mod indexing;
 mod members;
+mod narrowing;
 mod operators;
 mod patterns;
 mod results;
@@ -132,6 +133,11 @@ struct Checker<'a> {
     /// The `mutable self` function whose receiver is being worked out as
     /// a place, so an error says what changes it.
     changed_by: Option<String>,
+    /// What tests have narrowed names to, innermost scope last.
+    narrowed: Vec<HashMap<narrowing::Key, narrowing::Narrow>>,
+    /// What each test proves, by file and range, for the condition it's
+    /// part of.
+    tests: HashMap<(FileId, usize, usize), narrowing::Facts>,
 }
 
 pub(crate) fn check(
@@ -157,6 +163,8 @@ pub(crate) fn check(
         expr_types: Vec::new(),
         changed_by: None,
         local_members: HashMap::new(),
+        narrowed: Vec::new(),
+        tests: HashMap::new(),
     };
     for (file, parse) in parsed {
         for decl in parse
@@ -798,9 +806,12 @@ impl Checker<'_> {
                 .unwrap_or_default();
             self.sig.declare_local(self.analysis, file, &decl, &vars);
         }
-        for stmt in block.children() {
-            self.stmt(&stmt, &mut out.stmts);
-        }
+        // What an early exit proves holds to the end of the block.
+        self.with_facts(Vec::new(), |checker| {
+            for stmt in block.children() {
+                checker.stmt(&stmt, &mut out.stmts);
+            }
+        });
         out
     }
 
@@ -814,15 +825,18 @@ impl Checker<'_> {
                 out.push(lowered);
             }
             WHILE_STMT => {
-                let cond = stmt
-                    .children()
-                    .find(|c| c.kind() == CONDITION)
-                    .map(|c| self.condition(&c));
-                let body = stmt
-                    .children()
-                    .find(|c| c.kind() == BLOCK_EXPR)
-                    .map(|b| self.block(&b))
+                let condition = stmt.children().find(|c| c.kind() == CONDITION);
+                let cond = condition.as_ref().map(|c| self.condition(c));
+                let facts = condition
+                    .as_ref()
+                    .map(|c| self.condition_facts(c))
                     .unwrap_or_default();
+                let body = self.with_facts(facts.when_true, |checker| {
+                    stmt.children()
+                        .find(|c| c.kind() == BLOCK_EXPR)
+                        .map(|b| checker.block(&b))
+                        .unwrap_or_default()
+                });
                 let mut loop_body = Block::default();
                 if let Some(cond) = cond {
                     loop_body.stmts.push(Stmt::If(
@@ -1076,15 +1090,21 @@ impl Checker<'_> {
             let _ = self.match_expr(&value, None, Some(out));
             return;
         }
-        let lowered = self.statement_expr(&value);
         let Some(guard) = guard else {
+            let lowered = self.statement_expr(&value);
             out.push(lowered);
             return;
         };
-        let cond = guard
-            .children()
-            .find(|c| c.kind() == CONDITION)
-            .map(|c| self.condition(&c));
+        // The condition first: the statement runs only when it passed,
+        // and the rest of the block only when it didn't.
+        let condition = guard.children().find(|c| c.kind() == CONDITION);
+        let cond = condition.as_ref().map(|c| self.condition(c));
+        let facts = condition
+            .as_ref()
+            .map(|c| self.condition_facts(c))
+            .unwrap_or_default();
+        let lowered = self.with_facts(facts.when_true, |checker| checker.statement_expr(&value));
+        self.hold_for_rest(facts.when_false);
         let guarded = matches!(
             value.kind(),
             RETURN_EXPR | FAIL_EXPR | BREAK_EXPR | CONTINUE_EXPR
@@ -1459,29 +1479,55 @@ impl Checker<'_> {
     }
 
     fn if_stmt(&mut self, stmt: &SyntaxNode) -> Stmt {
-        let cond = match stmt.children().find(|c| c.kind() == CONDITION) {
-            Some(c) => self.condition(&c),
+        let condition = stmt.children().find(|c| c.kind() == CONDITION);
+        let cond = match &condition {
+            Some(c) => self.condition(c),
             None => self.error_expr(stmt),
         };
-        let then = stmt
-            .children()
-            .find(|c| c.kind() == BLOCK_EXPR)
-            .map(|b| self.block(&b))
+        let facts = condition
+            .as_ref()
+            .map(|c| self.condition_facts(c))
             .unwrap_or_default();
-        let otherwise = match stmt.children().find(|c| c.kind() == ELSE_BRANCH) {
-            Some(branch) => match branch
-                .children()
-                .find(|c| matches!(c.kind(), IF_STMT | BLOCK_EXPR))
-            {
-                Some(inner) if inner.kind() == IF_STMT => Block {
-                    stmts: vec![self.if_stmt(&inner)],
+        let then = self.with_facts(facts.when_true.clone(), |checker| {
+            stmt.children()
+                .find(|c| c.kind() == BLOCK_EXPR)
+                .map(|b| checker.block(&b))
+                .unwrap_or_default()
+        });
+        let otherwise = self.with_facts(facts.when_false.clone(), |checker| {
+            match stmt.children().find(|c| c.kind() == ELSE_BRANCH) {
+                Some(branch) => match branch
+                    .children()
+                    .find(|c| matches!(c.kind(), IF_STMT | BLOCK_EXPR))
+                {
+                    Some(inner) if inner.kind() == IF_STMT => Block {
+                        stmts: vec![checker.if_stmt(&inner)],
+                    },
+                    Some(block) => checker.block(&block),
+                    None => Block::default(),
                 },
-                Some(block) => self.block(&block),
                 None => Block::default(),
-            },
-            None => Block::default(),
-        };
+            }
+        });
+        // A branch that always leaves proves the other side's facts for
+        // the rest of the block.
+        let never = self.sig.types.never;
+        let then_leaves = crate::returns::diverges(&then, never);
+        let else_leaves = crate::returns::diverges(&otherwise, never);
+        if then_leaves && !else_leaves {
+            self.hold_for_rest(facts.when_false);
+        } else if else_leaves && !then_leaves {
+            self.hold_for_rest(facts.when_true);
+        }
         Stmt::If(cond, then, otherwise)
+    }
+
+    /// What a `CONDITION` node's expression proves.
+    fn condition_facts(&self, cond: &SyntaxNode) -> narrowing::Facts {
+        cond.children()
+            .find(|c| is_expr(c.kind()))
+            .map(|value| self.facts(&value))
+            .unwrap_or_default()
     }
 
     /// `for (constant item in items) { … }`: arrays by index, other
@@ -1930,6 +1976,9 @@ impl Checker<'_> {
             };
         }
         let text = short_text(node);
+        // A test narrows only a name that can't change; anything else is
+        // tested by naming the value.
+        let narrows = self.narrowable(node).is_some();
         let types = &mut self.sig.types;
         let null = types.null;
         let members = types.members(found);
@@ -1938,6 +1987,18 @@ impl Checker<'_> {
             let only_null = rest.is_empty();
             let rest = types.union(rest);
             if only_null || types.fits(rest, expected) {
+                let binding = (!narrows).then(|| {
+                    let name = text
+                        .rsplit('.')
+                        .next()
+                        .filter(|last| {
+                            *last != text
+                                && last.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+                        })
+                        .unwrap_or("value")
+                        .to_string();
+                    (name, types.display(rest))
+                });
                 let widen = match self.frames.last().and_then(|f| f.expecting.clone()) {
                     Some((ty, Origin::Return(Some(at)))) if ty == expected => {
                         Some((self.file(), at))
@@ -1948,6 +2009,7 @@ impl Checker<'_> {
                     text,
                     only_null,
                     widen,
+                    binding,
                 };
             }
         }
@@ -2315,7 +2377,7 @@ impl Checker<'_> {
         let at = name_range(node);
         match self.analysis.resolution(file, at.start).cloned() {
             Some(Resolution::Local { range, .. }) => match self.local(range.start) {
-                Some((id, ty, _)) => self.make(node, ExprKind::Local(id), ty),
+                Some((id, ty, _)) => self.read_local(node, id, ty, range.start),
                 None => {
                     // A local type used as a value.
                     if self.sig.entries.contains_key(&(file, range.start)) {
@@ -2554,6 +2616,7 @@ impl Checker<'_> {
                 let left_value = self.operand(&left, &right, None);
                 let right_value = self.expr(&right, Some(left_value.ty));
                 let (lt, rt) = (left_value.ty, right_value.ty);
+                let reported = self.analysis.diagnostics.len();
                 let file = self.file();
                 let types = &mut self.sig.types;
                 let related = types.fits(lt, rt) || types.fits(rt, lt) || {
@@ -2638,6 +2701,22 @@ impl Checker<'_> {
                         None,
                     ));
                 }
+                // `x == null` and `x != null` narrow `x`; one on a name a test
+                // already narrowed says which test.
+                let null = self.sig.types.null;
+                let tested = if rt == null {
+                    Some((&left, lt))
+                } else if lt == null {
+                    Some((&right, rt))
+                } else {
+                    None
+                };
+                if let Some((subject, subject_ty)) = tested {
+                    if self.analysis.diagnostics.len() > reported {
+                        self.point_to_narrowing(subject);
+                    }
+                    self.record_test(node, subject, subject_ty, null, op.kind() == NEQ);
+                }
                 let prim = if op.kind() == EQ2 {
                     PrimOp::Equal
                 } else {
@@ -2653,7 +2732,15 @@ impl Checker<'_> {
             AMP2 | PIPE2 => {
                 let boolean = self.sig.types.boolean;
                 let l = self.check(&left, boolean);
-                let r = self.check(&right, boolean);
+                // The right runs only when the left passed (`&&`) or
+                // failed (`||`).
+                let facts = self.facts(&left);
+                let holding = if op.kind() == AMP2 {
+                    facts.when_true
+                } else {
+                    facts.when_false
+                };
+                let r = self.with_facts(holding, |checker| checker.check(&right, boolean));
                 let prim = if op.kind() == AMP2 {
                     PrimOp::And
                 } else {
@@ -2882,6 +2969,7 @@ impl Checker<'_> {
             self.analysis
                 .diagnostics
                 .push(errors::never_null(file, trimmed_range(left), &found));
+            self.point_to_narrowing(left);
             let _ = self.infer(right);
             return self.error_expr(node);
         }
@@ -2923,11 +3011,17 @@ impl Checker<'_> {
             }
             _ => self.check(cond, boolean),
         };
+        let facts = self.facts(cond);
+        let (yes, no) = (facts.when_true, facts.when_false);
         let (a, b, ty) = match expected {
-            Some(e) => (self.check(then, e), self.check(otherwise, e), e),
+            Some(e) => (
+                self.with_facts(yes, |checker| checker.check(then, e)),
+                self.with_facts(no, |checker| checker.check(otherwise, e)),
+                e,
+            ),
             None => {
-                let a = self.infer(then);
-                let b = self.infer(otherwise);
+                let a = self.with_facts(yes, |checker| checker.infer(then));
+                let b = self.with_facts(no, |checker| checker.infer(otherwise));
                 let ty = self.join(otherwise, a.ty, b.ty, Joined::Branches);
                 (a, b, ty)
             }

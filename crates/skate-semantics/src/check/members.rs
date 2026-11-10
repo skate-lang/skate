@@ -278,14 +278,20 @@ impl Checker<'_> {
             && let TypeKind::Named(decl, _) = *self.sig.types.kind(receiver)
             && let Some((subtype, is_function)) = self.subtype_with(decl, name)
         {
+            // A name a test can narrow; anything else needs a `match`.
+            let tested = name_node
+                .parent()
+                .and_then(|field| field.children().find(|c| is_expr(c.kind())))
+                .filter(|value| self.narrowable(value).is_some())
+                .map(|value| value.text().to_string().trim().to_string());
             self.analysis.diagnostics.push(errors::member_of_subtype(
                 file,
                 name_range(name_node),
                 &type_name,
                 name,
                 &known,
-                &subtype,
-                is_function,
+                (&subtype, is_function),
+                tested.as_deref(),
             ));
             return;
         }

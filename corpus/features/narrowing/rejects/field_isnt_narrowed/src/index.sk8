@@ -1,0 +1,13 @@
+// feature: a field isn't narrowed by a test, so the help names the value instead
+// describes: "Type tests"
+// expect: error E0304
+
+type User = { displayName: string | null };
+
+constant shout = (name: string): string => name.toUpperCase();
+
+export constant main = (): string => {
+    constant user = User({ displayName: 'Ada' });
+    return 'none' if (user.displayName == null);
+    return shout(user.displayName);
+};

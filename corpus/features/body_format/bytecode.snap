@@ -24,7 +24,7 @@ fn index.sent (src/index.sk8) params=1 captures=0 frame=17
    17  MakeRecord r1, Request, r2           ; 11:23
    18  Return r1
 
-fn index.format (src/index.sk8) params=1 captures=0 frame=5
+fn index.format (src/index.sk8) params=1 captures=0 frame=6
     ; r0=headers r1=found
     0  Move r3, r0                          ; 30:46
     1  Call r3, index.sent                  ; 30:41
@@ -35,9 +35,10 @@ fn index.format (src/index.sk8) params=1 captures=0 frame=5
     6  Eq r3, r1, r4                        ; 31:13
     7  JumpIfFalse r3, -> 10                ; 31:12
     8  LoadConst r2, "none"                 ; 31:30
-    9  Jump -> 11                           ; 31:12
-   10  ToText r2, r1, s64                   ; 31:39
-   11  Return r2
+    9  Jump -> 12                           ; 31:12
+   10  Move r5, r1                          ; 31:41
+   11  ToText r2, r5, s64                   ; 31:39
+   12  Return r2
 
 fn index.of (src/index.sk8) params=1 captures=0 frame=6
     ; r0=contentType

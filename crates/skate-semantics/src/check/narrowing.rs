@@ -1,0 +1,337 @@
+//! Narrowing: a passing test narrows a name that can't change.
+//!
+//! `if (failed is HttpError) { failed.status() }` reads `failed` as an
+//! `HttpError` inside the block, and `return … if (user == null);` reads
+//! `user` as a `User` after it. A test records what it proves about its
+//! subject when it's lowered ([`Checker::record_test`]); a condition's
+//! facts are gathered from its parts ([`Checker::facts`]) and pushed for
+//! the code the condition governs, and a read of the name inside wraps
+//! the local in a `Downcast` to the narrower type ([`Checker::narrowed`]).
+//!
+//! Only names that can't change narrow: a constant or parameter of the
+//! function, never a `mutable`. A lambda's captured copy can't be
+//! assigned, so a name narrowed where the lambda is written stays so
+//! inside it. A `Result`'s failing side doesn't narrow (the emitter
+//! would unwrap a value that may have failed).
+
+use std::ops::Range;
+
+use super::*;
+
+/// A narrowed name: where it's declared.
+pub(super) type Key = (FileId, usize);
+
+/// What a test proves about a name.
+#[derive(Clone, Debug)]
+pub(super) struct Narrow {
+    pub(super) key: Key,
+    pub(super) ty: TypeId,
+    /// The test that proved it, for a message about a value it narrowed.
+    pub(super) test: Range<usize>,
+}
+
+/// What a condition proves when it's true and when it's false.
+#[derive(Clone, Debug, Default)]
+pub(super) struct Facts {
+    pub(super) when_true: Vec<Narrow>,
+    pub(super) when_false: Vec<Narrow>,
+}
+
+impl Facts {
+    fn swapped(self) -> Facts {
+        Facts {
+            when_true: self.when_false,
+            when_false: self.when_true,
+        }
+    }
+}
+
+impl Checker<'_> {
+    /// The declaration of the name `node` reads, if it's one that can
+    /// narrow: a local constant or parameter, through parentheses.
+    pub(super) fn narrowable(&mut self, node: &SyntaxNode) -> Option<Key> {
+        let node = strip_parens(node);
+        if node.kind() != NAME_REF {
+            return None;
+        }
+        let file = self.file();
+        let Some(Resolution::Local { range, .. }) = self
+            .analysis
+            .resolution(file, name_range(&node).start)
+            .cloned()
+        else {
+            return None;
+        };
+        let (id, _, _) = self.local(range.start)?;
+        let frame = self.frames.last()?;
+        (!frame.locals[id.0 as usize].mutable).then_some((file, range.start))
+    }
+
+    /// Records what the test at `node` proves about `subject`, whose type
+    /// where it's tested is `current`: true, it's a `pattern`; false, it's
+    /// what's left, when that is a type.
+    pub(super) fn record_test(
+        &mut self,
+        node: &SyntaxNode,
+        subject: &SyntaxNode,
+        current: TypeId,
+        pattern: TypeId,
+        negated: bool,
+    ) {
+        let Some(key) = self.narrowable(subject) else {
+            return;
+        };
+        if self.sig.types.involves_error(current) || self.sig.types.involves_error(pattern) {
+            return;
+        }
+        let test = trimmed_range(node);
+        let mut facts = Facts::default();
+        if let TypeKind::Result(..) = self.sig.types.kind(current) {
+            // As a binding reads it: the success or an error, unwrapped.
+            facts.when_true.push(Narrow {
+                key,
+                ty: pattern,
+                test,
+            });
+        } else {
+            let members = self.testable(current);
+            let (hits, rest): (Vec<TypeId>, Vec<TypeId>) = members
+                .iter()
+                .partition(|&&member| self.sig.types.fits(member, pattern));
+            if let Some(ty) = self.passed(current, pattern) {
+                facts.when_true.push(Narrow {
+                    key,
+                    ty,
+                    test: test.clone(),
+                });
+            }
+            // What's left is a type only when the test split a union. When
+            // it took every alternative, nothing is left: `never`, which a
+            // read ignores, so an earlier fact can't stand in for it.
+            if !hits.is_empty() {
+                let ty = if rest.is_empty() {
+                    self.sig.types.never
+                } else {
+                    self.sig.types.union(rest)
+                };
+                facts.when_false.push(Narrow { key, ty, test });
+            }
+        }
+        let facts = if negated { facts.swapped() } else { facts };
+        let file = self.file();
+        let at = trimmed_range(node);
+        self.tests.insert((file, at.start, at.end), facts);
+    }
+
+    /// What a value of type `current` is once it passed a test for
+    /// `pattern`: the members that fit, or the pattern itself when it
+    /// extends the value's type (`failed is HttpError` on an `Error`);
+    /// `None` when that tells nothing new.
+    pub(super) fn passed(&mut self, current: TypeId, pattern: TypeId) -> Option<TypeId> {
+        if let TypeKind::Result(..) = self.sig.types.kind(current) {
+            return (pattern != current).then_some(pattern);
+        }
+        let hits: Vec<TypeId> = self
+            .testable(current)
+            .into_iter()
+            .filter(|&member| self.sig.types.fits(member, pattern))
+            .collect();
+        // A type extending the value's narrows it (`failed is HttpError`
+        // on an `Error`); a literal doesn't narrow `integer` or `string`
+        // to itself, which would make `n` after `1 =>` the type `1`.
+        let literal = self
+            .sig
+            .types
+            .members(pattern)
+            .iter()
+            .all(|&m| matches!(self.sig.types.kind(m), TypeKind::Literal(_)));
+        let ty = if !hits.is_empty() {
+            self.sig.types.union(hits)
+        } else if !literal && self.sig.types.fits(pattern, current) {
+            pattern
+        } else {
+            return None;
+        };
+        (ty != current).then_some(ty)
+    }
+
+    /// What the condition `node` proves: its recorded tests, through
+    /// parentheses, `&&`, `||` and a comparison with `false` or `true`.
+    pub(super) fn facts(&self, node: &SyntaxNode) -> Facts {
+        let node = strip_parens(node);
+        let file = self.file();
+        let at = trimmed_range(&node);
+        if let Some(facts) = self.tests.get(&(file, at.start, at.end)) {
+            return facts.clone();
+        }
+        if node.kind() != BIN_EXPR {
+            return Facts::default();
+        }
+        let operands: Vec<SyntaxNode> = node.children().filter(|c| is_expr(c.kind())).collect();
+        let [left, right] = operands.as_slice() else {
+            return Facts::default();
+        };
+        match operator_token(&node).map(|t| t.kind()) {
+            // Both held; the right was checked with the left's facts, so
+            // its come later and are the narrower.
+            Some(AMP2) => {
+                let mut when_true = self.facts(left).when_true;
+                when_true.extend(self.facts(right).when_true);
+                Facts {
+                    when_true,
+                    when_false: Vec::new(),
+                }
+            }
+            Some(PIPE2) => {
+                let mut when_false = self.facts(left).when_false;
+                when_false.extend(self.facts(right).when_false);
+                Facts {
+                    when_true: Vec::new(),
+                    when_false,
+                }
+            }
+            // `(c) == false` is `c` failing; `(c) == true` is `c`.
+            Some(op @ (EQ2 | NEQ)) => {
+                let (test, literal) = match (bool_literal(left), bool_literal(right)) {
+                    (None, Some(b)) => (left, b),
+                    (Some(b), None) => (right, b),
+                    _ => return Facts::default(),
+                };
+                let facts = self.facts(test);
+                if literal == (op == EQ2) {
+                    facts
+                } else {
+                    facts.swapped()
+                }
+            }
+            _ => Facts::default(),
+        }
+    }
+
+    /// Runs `body` with `facts` holding, and forgets them after.
+    pub(super) fn with_facts<T>(
+        &mut self,
+        facts: Vec<Narrow>,
+        body: impl FnOnce(&mut Self) -> T,
+    ) -> T {
+        self.narrowed.push(
+            facts
+                .into_iter()
+                .map(|narrow| (narrow.key, narrow))
+                .collect(),
+        );
+        let result = body(self);
+        self.narrowed.pop();
+        result
+    }
+
+    /// Makes `facts` hold for the rest of the enclosing block: after an
+    /// early exit, the test that would have left is known to have failed.
+    pub(super) fn hold_for_rest(&mut self, facts: Vec<Narrow>) {
+        if let Some(scope) = self.narrowed.last_mut() {
+            for narrow in facts {
+                scope.insert(narrow.key, narrow);
+            }
+        }
+    }
+
+    /// What the name declared at `key` is narrowed to here, if anything.
+    /// Narrowed to `never` is code no value reaches, where the name keeps
+    /// its declared type rather than making every use an error.
+    pub(super) fn narrowing_of(&self, key: Key) -> Option<&Narrow> {
+        let never = self.sig.types.never;
+        self.narrowed
+            .iter()
+            .rev()
+            .find_map(|scope| scope.get(&key))
+            .filter(|narrow| narrow.ty != never)
+    }
+
+    /// A read of a local, narrowed when a test governs it.
+    pub(super) fn read_local(
+        &mut self,
+        node: &SyntaxNode,
+        id: LocalId,
+        ty: TypeId,
+        decl: usize,
+    ) -> Expr {
+        let key = (self.file(), decl);
+        let narrowed = self
+            .narrowing_of(key)
+            .map(|narrow| narrow.ty)
+            .filter(|&narrow| narrow != ty)
+            .filter(|_| {
+                self.frames
+                    .last()
+                    .is_some_and(|f| !f.locals[id.0 as usize].mutable)
+            });
+        let Some(narrow) = narrowed else {
+            return self.make(node, ExprKind::Local(id), ty);
+        };
+        let file = self.file();
+        let span = self.span(file, trimmed_range(node));
+        let local = Expr {
+            kind: ExprKind::Local(id),
+            ty,
+            span,
+        };
+        self.make(node, ExprKind::Downcast(Box::new(local)), narrow)
+    }
+
+    /// Adds "narrowed by this test" to the diagnostic just reported, when
+    /// `operand` is a name a test narrowed: the reader didn't write the
+    /// type the message names.
+    pub(super) fn point_to_narrowing(&mut self, operand: &SyntaxNode) {
+        let Some(key) = self.narrowable(operand) else {
+            return;
+        };
+        let Some(narrow) = self.narrowing_of(key).cloned() else {
+            return;
+        };
+        let file = self.file();
+        let name = strip_parens(operand).text().to_string().trim().to_string();
+        let shown = self.sig.types.display(narrow.ty);
+        if let Some(last) = self.analysis.diagnostics.pop() {
+            self.analysis.diagnostics.push(
+                last.secondary(
+                    span(file, narrow.test),
+                    format!("`{name}` was narrowed by this test"),
+                )
+                .note(format!(
+                    "After that test, `{name}` is `{shown}` here, so it has already been handled."
+                )),
+            );
+        }
+    }
+}
+
+fn strip_parens(node: &SyntaxNode) -> SyntaxNode {
+    let mut node = node.clone();
+    while node.kind() == PAREN_EXPR {
+        match node.children().find(|c| is_expr(c.kind())) {
+            Some(inner) => node = inner,
+            None => break,
+        }
+    }
+    node
+}
+
+fn bool_literal(node: &SyntaxNode) -> Option<bool> {
+    let node = strip_parens(node);
+    if node.kind() != LITERAL {
+        return None;
+    }
+    match node.text().to_string().trim() {
+        "true" => Some(true),
+        "false" => Some(false),
+        _ => None,
+    }
+}
+
+fn span(file: FileId, range: Range<usize>) -> skate_diagnostics::Span {
+    skate_diagnostics::Span {
+        file,
+        start: range.start,
+        end: range.end,
+    }
+}
