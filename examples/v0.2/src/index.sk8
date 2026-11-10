@@ -180,26 +180,17 @@ constant item = (
 // client. They go to the log instead, under the request's reference,
 // beside the server's own entry for the 500 (`POST /entries 500 4ms`).
 //
-// `e: HttpError =>` matches every error with a status, ours and the
-// standard library's alike (a body that isn't JSON is a 400, one of the
-// wrong content type a 415), and names it `e` as an `HttpError` in the
-// arm. A `DecodeError` isn't one, because the same error reports a
-// database row that doesn't fit its type, which is the server's mistake
-// rather than the client's (so a JSON body of the wrong shape is a 500
-// here, too; the tests say so). `text` sets the body and the content
-// type that goes with it, and `setStatus` the status: each gives back a
-// new response, so they chain.
-//
-// This `match` stands on its own, so each arm is a block, and it can
-// both log and answer.
+// `failed is HttpError` passes for every error with a status, ours and
+// the standard library's alike (a body that isn't JSON is a 400, one of
+// the wrong content type a 415), and where it passed `failed` is an
+// `HttpError`, so its `status` can be read. A `DecodeError` isn't one,
+// because the same error reports a database row that doesn't fit its
+// type, which is the server's mistake rather than the client's (so a
+// JSON body of the wrong shape is a 500 here, too; the tests say so).
+// `text` sets the body and the content type that goes with it, and
+// `setStatus` the status: each gives back a new response, so they chain.
 constant errorResponse = (context: Context, failed: Error, response: Response): Response => {
-    match (failed) {
-        e: HttpError => {
-            return response.text(e.message()).setStatus(e.status());
-        },
-        else => {
-            context.log('error', failed.message());
-            return response.setStatus(Status.internalServerError);
-        },
-    }
+    return response.text(failed.message()).setStatus(failed.status()) if (failed is HttpError);
+    context.log('error', failed.message());
+    return response.setStatus(Status.internalServerError);
 };
