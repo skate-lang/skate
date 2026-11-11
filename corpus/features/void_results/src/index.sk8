@@ -1,6 +1,6 @@
 // feature: `ok()` returns success from a `Result<void, …>` function
 // describes: "Errors"
-// expect: { clean: 'yes', first: 'a name is needed', quiet: 'ok', quietFailed: 'a name is needed', refused: 2, stopped: 'a name is needed' }
+// expect: { clean: 'yes', first: 'a name is needed', matched: 'ok refused ok', quiet: 'ok', quietFailed: 'a name is needed', refused: 2, stopped: 'a name is needed' }
 
 import @skate.errors [SimpleError];
 
@@ -30,7 +30,16 @@ constant checkQuietly = (name: string): Result<void, SimpleError> => {
     }
 };
 
+// A `match` names the success side `void`: there's no value on it,
+// so the arm takes no binding. (It once compiled to a test that never
+// held, and trapped.)
+constant outcome = (name: string): string => match (check(name)) {
+    SimpleError => 'refused',
+    void => 'ok',
+};
+
 export constant main = (): {
+    matched: string,
     refused: integer,
     first: string,
     stopped: string,
@@ -65,6 +74,7 @@ export constant main = (): {
         quietFailed = error.message;
     }
     return {
+        matched: `{outcome('Ada')} {outcome('')} {outcome('Grace')}`,
         refused: refused,
         first: first,
         stopped: stopped,

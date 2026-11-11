@@ -41,7 +41,14 @@ fn index.checkQuietly(name%0: string): Result<void, SimpleError> {
     }
 }
 
-fn index.main(): { clean: string, first: string, quiet: string, quietFailed: string, refused: integer, stopped: string } {
+fn index.outcome(name%0: string): string {
+    return {
+        let matched%1: Result<void, SimpleError> = call index.check(name%0)
+        if(test(matched%1 is SimpleError), "refused", if(test(matched%1 is void), "ok", unreachable))
+    }
+}
+
+fn index.main(): { clean: string, first: string, matched: string, quiet: string, quietFailed: string, refused: integer, stopped: string } {
     let mutable refused%0: integer = 0: integer
     let mutable first%1: string = ""
     let items%2: string[] = ["Ada", "  ", "Grace", ""]: string[]
@@ -99,5 +106,5 @@ fn index.main(): { clean: string, first: string, quiet: string, quietFailed: str
     } {
         quietFailed%14 = call @skate.errors.SimpleError.message(error%16)
     }
-    return record { clean%10, first%1, quiet%12, quietFailed%14, refused%0, stopped%7 }
+    return record { clean%10, first%1, add(add(add(add(call index.outcome("Ada"), " "), call index.outcome("")), " "), call index.outcome("Grace")), quiet%12, quietFailed%14, refused%0, stopped%7 }
 }

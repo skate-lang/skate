@@ -63,24 +63,48 @@ fn index.checkQuietly (src/index.sk8) params=1 captures=0 frame=10
    12  LoadNull r6
    13  ReturnNull
 
-fn index.main (src/index.sk8) params=0 captures=0 frame=26
+fn index.outcome (src/index.sk8) params=1 captures=0 frame=10
+    ; r0=name r1=matched
+    0  Move r3, r0                          ; 36:59
+    1  Call r3, index.check                 ; 36:53
+    2  Move r1, r3
+    3  IsFailure r5, r1                     ; 36:46
+    4  LoadBool r4, false
+    5  JumpIfFalse r5, -> 8
+    6  UnwrapFailure r6, r1
+    7  IsTag r4, r6, SimpleError
+    8  JumpIfFalse r4, -> 11
+    9  LoadConst r2, "refused"              ; 37:20
+   10  Jump -> 20                           ; 36:46
+   11  IsFailure r8, r1
+   12  LoadBool r7, false
+   13  JumpIfTrue r8, -> 16
+   14  UnwrapOk r9, r1
+   15  LoadBool r7, true
+   16  JumpIfFalse r7, -> 19
+   17  LoadConst r2, "ok"                   ; 38:13
+   18  Jump -> 20                           ; 36:46
+   19  Unreachable
+   20  Return r2
+
+fn index.main (src/index.sk8) params=0 captures=0 frame=36
     ; r0=refused r1=first r2=items r3=index r4=name r5=tested r6=error r7=stopped r8=tested r9=error r10=clean r11=tested r12=quiet r13=tested r14=quietFailed r15=tested r16=error
-    0  LoadInt r0, 0                        ; 41:23
-    1  LoadConst r1, ""                     ; 42:21
-    2  LoadConst r17, "Ada"                 ; 43:28
-    3  LoadConst r18, "  "                  ; 43:35
-    4  LoadConst r19, "Grace"               ; 43:41
-    5  LoadConst r20, ""                    ; 43:50
-    6  MakeArray r2, r17, 4                 ; 43:27
-    7  LoadInt r3, 0                        ; 43:5
+    0  LoadInt r0, 0                        ; 50:23
+    1  LoadConst r1, ""                     ; 51:21
+    2  LoadConst r17, "Ada"                 ; 52:28
+    3  LoadConst r18, "  "                  ; 52:35
+    4  LoadConst r19, "Grace"               ; 52:41
+    5  LoadConst r20, ""                    ; 52:50
+    6  MakeArray r2, r17, 4                 ; 52:27
+    7  LoadInt r3, 0                        ; 52:5
     8  ArrayLen r18, r2
     9  CmpS64 r17, r3, r18, >=
    10  JumpIfTrue r17, -> 38
    11  ArrayElement r4, r2, r3
    12  LoadInt r17, 1
    13  AddS64 r3, r3, r17
-   14  Move r18, r4                         ; 44:19
-   15  Call r18, index.check                ; 44:13
+   14  Move r18, r4                         ; 53:19
+   15  Call r18, index.check                ; 53:13
    16  Move r5, r18
    17  IsFailure r19, r5
    18  LoadBool r17, false
@@ -91,24 +115,24 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=26
    23  UnwrapFailure r6, r5
    24  LoadBool r17, true
    25  JumpIfFalse r17, -> 37
-   26  LoadInt r21, 1                       ; 45:24
-   27  AddS64 r0, r0, r21                   ; 45:13
-   28  Copy r23, r1                         ; 46:17
+   26  LoadInt r21, 1                       ; 54:24
+   27  AddS64 r0, r0, r21                   ; 54:13
+   28  Copy r23, r1                         ; 55:17
    29  Call r23, @skate.string.string.length
    30  Move r22, r23
-   31  LoadInt r24, 0                       ; 46:33
-   32  Eq r21, r22, r24                     ; 46:17
+   31  LoadInt r24, 0                       ; 55:33
+   32  Eq r21, r22, r24                     ; 55:17
    33  JumpIfFalse r21, -> 37
-   34  Copy r25, r6                         ; 47:25
+   34  Copy r25, r6                         ; 56:25
    35  Call r25, @skate.errors.SimpleError.message
    36  Move r1, r25
    37  Jump -> 8
-   38  LoadConst r7, "none"                 ; 51:23
-   39  LoadConst r19, "Ada"                 ; 52:19
-   40  LoadConst r20, ""                    ; 52:26
-   41  LoadConst r21, "Grace"               ; 52:30
-   42  MakeArray r18, r19, 3                ; 52:18
-   43  Call r18, index.checkAll             ; 52:9
+   38  LoadConst r7, "none"                 ; 60:23
+   39  LoadConst r19, "Ada"                 ; 61:19
+   40  LoadConst r20, ""                    ; 61:26
+   41  LoadConst r21, "Grace"               ; 61:30
+   42  MakeArray r18, r19, 3                ; 61:18
+   43  Call r18, index.checkAll             ; 61:9
    44  Move r8, r18
    45  IsFailure r22, r8
    46  LoadBool r17, false
@@ -119,14 +143,14 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=26
    51  UnwrapFailure r9, r8
    52  LoadBool r17, true
    53  JumpIfFalse r17, -> 57
-   54  Move r24, r9                         ; 53:19
+   54  Move r24, r9                         ; 62:19
    55  Call r24, @skate.errors.SimpleError.message
    56  Move r7, r24
-   57  LoadConst r10, "yes"                 ; 55:21
-   58  LoadConst r19, "Ada"                 ; 56:19
-   59  LoadConst r20, "Grace"               ; 56:26
-   60  MakeArray r18, r19, 2                ; 56:18
-   61  Call r18, index.checkAll             ; 56:9
+   57  LoadConst r10, "yes"                 ; 64:21
+   58  LoadConst r19, "Ada"                 ; 65:19
+   59  LoadConst r20, "Grace"               ; 65:26
+   60  MakeArray r18, r19, 2                ; 65:18
+   61  Call r18, index.checkAll             ; 65:9
    62  Move r11, r18
    63  IsFailure r21, r11
    64  LoadBool r17, false
@@ -134,10 +158,10 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=26
    66  UnwrapFailure r22, r11
    67  IsTag r17, r22, SimpleError
    68  JumpIfFalse r17, -> 70
-   69  LoadConst r10, "no"                  ; 57:17
-   70  LoadConst r12, "ok"                  ; 59:21
-   71  LoadConst r18, "Ada"                 ; 60:22
-   72  Call r18, index.checkQuietly         ; 60:9
+   69  LoadConst r10, "no"                  ; 66:17
+   70  LoadConst r12, "ok"                  ; 68:21
+   71  LoadConst r18, "Ada"                 ; 69:22
+   72  Call r18, index.checkQuietly         ; 69:9
    73  Move r13, r18
    74  IsFailure r19, r13
    75  LoadBool r17, false
@@ -145,10 +169,10 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=26
    77  UnwrapFailure r20, r13
    78  IsTag r17, r20, SimpleError
    79  JumpIfFalse r17, -> 81
-   80  LoadConst r12, "failed"              ; 61:17
-   81  LoadConst r14, "none"                ; 63:27
-   82  LoadConst r18, " "                   ; 64:22
-   83  Call r18, index.checkQuietly         ; 64:9
+   80  LoadConst r12, "failed"              ; 70:17
+   81  LoadConst r14, "none"                ; 72:27
+   82  LoadConst r18, " "                   ; 73:22
+   83  Call r18, index.checkQuietly         ; 73:9
    84  Move r15, r18
    85  IsFailure r19, r15
    86  LoadBool r17, false
@@ -159,14 +183,29 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=26
    91  UnwrapFailure r16, r15
    92  LoadBool r17, true
    93  JumpIfFalse r17, -> 97
-   94  Move r21, r16                        ; 65:23
+   94  Move r21, r16                        ; 74:23
    95  Call r21, @skate.errors.SimpleError.message
    96  Move r14, r21
-   97  Move r18, r10                        ; 71:16
-   98  Move r19, r1                         ; 69:16
-   99  Move r20, r12                        ; 72:16
-  100  Move r21, r14                        ; 73:22
-  101  Move r22, r0                         ; 68:18
-  102  Move r23, r7                         ; 70:18
-  103  MakeRecord r17, { clean: string, first: string, quiet: string, quietFailed: string, refused: integer, stopped: string }, r18 ; 67:12
-  104  Return r17
+   97  Move r18, r10                        ; 81:16
+   98  Move r19, r1                         ; 79:16
+   99  LoadConst r29, "Ada"                 ; 77:28
+  100  Call r29, index.outcome              ; 77:20
+  101  Move r28, r29
+  102  LoadConst r30, " "                   ; 77:18
+  103  ConcatStr r27, r28, r30
+  104  LoadConst r32, ""                    ; 77:45
+  105  Call r32, index.outcome              ; 77:37
+  106  Move r31, r32
+  107  ConcatStr r26, r27, r31              ; 77:18
+  108  LoadConst r33, " "
+  109  ConcatStr r25, r26, r33
+  110  LoadConst r35, "Grace"               ; 77:59
+  111  Call r35, index.outcome              ; 77:51
+  112  Move r34, r35
+  113  ConcatStr r20, r25, r34              ; 77:18
+  114  Move r21, r12                        ; 82:16
+  115  Move r22, r14                        ; 83:22
+  116  Move r23, r0                         ; 78:18
+  117  Move r24, r7                         ; 80:18
+  118  MakeRecord r17, { clean: string, first: string, matched: string, quiet: string, quietFailed: string, refused: integer, stopped: string }, r18 ; 76:12
+  119  Return r17

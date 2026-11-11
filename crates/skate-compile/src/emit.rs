@@ -699,6 +699,10 @@ impl Emitter<'_, '_> {
                     },
                     Test::Null => Op::IsNull { d, a: side },
                     Test::NotNull => Op::IsNotNull { d, a: side },
+                    // The success side of a `Result<void, …>` holds no
+                    // value to test: not failing is all `void =>` asks.
+                    // (`void` has no kind, and was tested as a function.)
+                    Test::Kind(ty) if self.is_void(*ty) => Op::LoadBool { d, value: true },
                     Test::Kind(ty) => Op::IsKind {
                         d,
                         a: side,
@@ -1142,6 +1146,10 @@ impl Emitter<'_, '_> {
             Num::Width(w) => Some(w),
             _ => None,
         }
+    }
+
+    fn is_void(&self, ty: TypeId) -> bool {
+        matches!(self.c.types.kind(ty), TypeKind::Void)
     }
 
     fn kind(&self, ty: TypeId) -> Kind {
