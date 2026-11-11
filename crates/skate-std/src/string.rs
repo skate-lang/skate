@@ -63,7 +63,12 @@ fn ends_with(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
 }
 
 /// A `limit` argument: `None` for no limit; below 1 panics.
-fn limit(vm: &Vm<'_>, args: Args, i: usize, function: &str) -> Result<Option<usize>, Trap> {
+pub(crate) fn limit(
+    vm: &Vm<'_>,
+    args: Args,
+    i: usize,
+    function: &str,
+) -> Result<Option<usize>, Trap> {
     match vm.arg(args, i) {
         Value::Null => Ok(None),
         value => match usize::try_from(value.as_int()) {

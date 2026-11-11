@@ -765,12 +765,26 @@ impl Types {
                 let widened = self.widen_literal(lit);
                 widened == sup
             }
+            // Text naming some of the placeholders wanted, each accepting
+            // what it's given: what fills a template may offer more
+            // values than it uses. `` `{$day}/{$month}` `` fits a regex
+            // replacement's `Text<{ day: string, month: string, year:
+            // string }>`, and so does `'-'`.
+            (TypeKind::Text(a), TypeKind::Text(b)) => {
+                let (Some(have), Some(wanted)) = (self.fields(*a), self.fields(*b)) else {
+                    return false;
+                };
+                have.iter().all(|h| {
+                    wanted
+                        .iter()
+                        .find(|w| w.name == h.name)
+                        .is_some_and(|w| self.fits(w.ty, h.ty))
+                })
+            }
             // The same placeholders, each accepting what the wanted one
-            // is given: `Text<{ name: { @toString } }>` fits
-            // `Text<{ name: string }>`.
-            (TypeKind::Text(a), TypeKind::Text(b))
-            | (TypeKind::Html(a), TypeKind::Html(b))
-            | (TypeKind::Sql(a), TypeKind::Sql(b)) => {
+            // is given: `Html<{ name: { @toString } }>` fits
+            // `Html<{ name: string }>`.
+            (TypeKind::Html(a), TypeKind::Html(b)) | (TypeKind::Sql(a), TypeKind::Sql(b)) => {
                 let (Some(have), Some(wanted)) = (self.fields(*a), self.fields(*b)) else {
                     return false;
                 };

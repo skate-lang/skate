@@ -1,0 +1,123 @@
+// feature: `` regex`…` `` patterns: whole-text and searching matches, typed groups (absent ones `null`), escaped `string` holes, spliced `Regex` holes, template replacement, `\d` as `[0-9]`, and the standard constants
+// describes: "Templates and embedded languages"
+// expect: { all: ['1', '22'], digits: 'false true true true', e164: 'yynnnn', email: 'yyyynnnn', escaped: 'true false', first: '2026-11-11 at 2 year 2026', hexColor: 'yyynnn', hostname: 'yyyynnnn', ipv4: 'yynnnn', optional: 'null 42 -', rearranged: 'on 11.11 and 2027-01-02', replaced: 'a$1\\b$1\\c', semanticVersion: 'yynnn', slug: 'yynnnn', split: ['a', 'b', 'c'], splitLimit: ['a', 'b,c'], uuid: 'yyynnn', version: '1.0.0 beta exp.sha.5114f85', whole: 'none' }
+
+import @skate.regex [regex, Regex];
+
+constant isoDate = regex`(?<year>\d\{4})-(?<month>\d\{2})-(?<day>\d\{2})`;
+
+// `sign` may not take part, so it's `string | null`.
+constant signed = regex`(?<sign>-)?(?<digits>\d+)`;
+
+// `y` for each text that fits the pattern whole, `n` for each that
+// doesn't: one witness per accepted and refused case.
+constant checks = (pattern: Regex<$Groups>, texts: string[]): string =>
+    texts.map((text) => (pattern.matches(text)) ? 'y' : 'n').join('');
+
+export constant main = (): {
+    all: string[],
+    digits: string,
+    e164: string,
+    email: string,
+    escaped: string,
+    first: string,
+    hexColor: string,
+    hostname: string,
+    ipv4: string,
+    optional: string,
+    rearranged: string,
+    replaced: string,
+    semanticVersion: string,
+    slug: string,
+    split: string[],
+    splitLimit: string[],
+    uuid: string,
+    version: string,
+    whole: string,
+} => {
+    // A hole's text is matched exactly: `.*` here is a dot and a star.
+    constant dots = '.*';
+    // `start` counts characters: the `é` before is one.
+    constant first = isoDate.firstMatch('é 2026-11-11!');
+    constant absent = signed.wholeMatch('42');
+    constant present = signed.wholeMatch('-42');
+    // A spliced pattern brings its groups.
+    constant version = regex`v{Regex.semanticVersion}`.wholeMatch('v1.0.0-beta+exp.sha.5114f85');
+    constant label63 = 'a'.padEnd(63, 'b');
+    constant label64 = 'a'.padEnd(64, 'b');
+    return {
+        // Only part of the text is a date, so the whole doesn't match.
+        whole: (isoDate.wholeMatch('due 2026-11-11') == null) ? 'none' : 'found',
+        first: `{first?.text ?? ''} at {first?.start ?? -1} year {first?.groups?.year ?? ''}`,
+        // `\d` is ASCII; `\p\{Nd}` is a digit in any script.
+        digits: `{regex`\d+`.matches('١٢٣')} {regex`\p\{Nd}+`.matches('١٢٣')} {regex`[\d]+`.matches('42')} {regex`\D+`.matches('١٢٣')}`,
+        escaped: `{regex`a{dots}b`.matches('a.*b')} {regex`a{dots}b`.matches('axyzb')}`,
+        optional: `{absent?.groups?.sign ?? 'null'} {absent?.groups?.digits ?? ''} {present?.groups?.sign ?? 'null'}`,
+        // `$` and `\` in a replacement are themselves.
+        replaced: regex`x`.replace('axbxc', '$1\\'),
+        // A replacement may name some of the groups; `limit` stops early.
+        rearranged: isoDate.replace('on 2026-11-11 and 2027-01-02', `{$day}.{$month}`, limit = 1),
+        all: regex`\d+`.allMatches('1 22 333', limit = 2).map((found) => found.text),
+        split: regex`\s*,\s*`.split('a , b,c'),
+        splitLimit: regex`,`.split('a,b,c', limit = 2),
+        version: `{version?.groups?.major ?? ''}.{version?.groups?.minor ?? ''}.{version?.groups?.patch ?? ''} {version?.groups?.prerelease ?? 'null'} {version?.groups?.build ?? 'null'}`,
+        hostname: checks(
+            Regex.hostname,
+            [
+                'localhost',
+                'xn--bcher-kva.example',
+                '1.2.3.4',
+                label63,
+                label64,
+                'example.com.',
+                '-a.com',
+                'under_score.example',
+            ],
+        ),
+        email: checks(
+            Regex.email,
+            [
+                'ann+tag@example.co.uk',
+                'o\'brien@example.ie',
+                'a@b',
+                'a..b@example.com',
+                'ann',
+                'ann @example.com',
+                'josé@example.com',
+                'ann@example.com.',
+            ],
+        ),
+        ipv4: checks(
+            Regex.ipv4,
+            ['0.0.0.0', '255.255.255.255', '256.1.1.1', '01.2.3.4', '127.1', '1.2.3.4/24'],
+        ),
+        uuid: checks(
+            Regex.uuid,
+            [
+                '550e8400-e29b-41d4-a716-446655440000',
+                '00000000-0000-0000-0000-000000000000',
+                'FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF',
+                '{550e8400-e29b-41d4-a716-446655440000}',
+                '550e8400e29b41d4a716446655440000',
+                '550e8400-e29b-41d4-a716-44665544000',
+            ],
+        ),
+        e164: checks(
+            Regex.e164,
+            [
+                '+15555550123',
+                '+123456789012345',
+                '+1234567890123456',
+                '15555550123',
+                '+0123',
+                '+1 555 555 0123',
+            ],
+        ),
+        slug: checks(Regex.slug, ['hello-world', '2026-11-11', 'Hello', 'a--b', '-a', '']),
+        hexColor: checks(Regex.hexColor, ['#fff', '#ff00', '#1A2B3C80', '#ff', '#fffff', 'fff']),
+        semanticVersion: checks(
+            Regex.semanticVersion,
+            ['1.2.3', '1.0.0--', 'v1.2.3', '01.2.3', '1.2'],
+        ),
+    };
+};

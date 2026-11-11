@@ -815,6 +815,15 @@ pub(super) fn sources(node: &SyntaxNode) -> Vec<Source> {
                 gap(&mut sources, start);
                 sources.push(Source::Hole(child.clone()));
             }
+            // A pattern's counted repeat written `{2,4}`: the parser
+            // reported it (E0169) and it reads as the `\{2,4}` meant.
+            ERROR => {
+                sources.push(Source::Text {
+                    text: child.text().to_string(),
+                    start,
+                    escapes: Vec::new(),
+                });
+            }
             TEMPLATE_PLACEHOLDER => {
                 gap(&mut sources, start);
                 let name = child.text().to_string();

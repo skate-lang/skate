@@ -428,13 +428,18 @@ fn primary(p: &mut Parser<'_>) -> Option<CompletedMarker> {
             return Some(function_expression_habit(p));
         }
         IDENT => {
+            let regex = p.nth_text(0) == "regex";
             p.bump(IDENT);
             let name = m.complete(p, NAME_REF);
             // A name followed by a template labels it (`` sql`…` ``, also
             // with a space): nothing else can follow a name that way.
             if p.at(TEMPLATE_START) {
                 let template = name.precede(p);
-                template_body(p);
+                if regex {
+                    regex_template_body(p);
+                } else {
+                    template_body(p);
+                }
                 return Some(template.complete(p, TEMPLATE_LITERAL));
             }
             return Some(name);
@@ -1472,6 +1477,17 @@ fn arm_pattern(p: &mut Parser<'_>) -> bool {
 }
 
 fn template_body(p: &mut Parser<'_>) {
+    template_body_with(p, false);
+}
+
+/// A `` regex`…` `` template: as any other, except that a hole holding
+/// only a count (`{4}`, `{2,4}`, `{2,}`) is a counted repeat written the
+/// way other languages write it, and gets its own error and fix.
+fn regex_template_body(p: &mut Parser<'_>) {
+    template_body_with(p, true);
+}
+
+fn template_body_with(p: &mut Parser<'_>, regex: bool) {
     p.bump(TEMPLATE_START);
     loop {
         match p.current() {
@@ -1485,6 +1501,7 @@ fn template_body(p: &mut Parser<'_>) {
                 p.bump(PLACEHOLDER);
                 part.complete(p, TEMPLATE_PLACEHOLDER);
             }
+            HOLE_START if regex && counted_repeat(p) => regex_count(p),
             HOLE_START => template_hole(p),
             TEMPLATE_END => {
                 p.bump(TEMPLATE_END);
@@ -1494,6 +1511,46 @@ fn template_body(p: &mut Parser<'_>) {
             _ => break,
         }
     }
+}
+
+/// Whether the hole at the cursor holds only a count: `{4}`, `{2,4}`,
+/// `{2,}`.
+fn counted_repeat(p: &Parser<'_>) -> bool {
+    if p.nth(1) != INT_NUMBER {
+        return false;
+    }
+    match p.nth(2) {
+        HOLE_END => true,
+        COMMA => match p.nth(3) {
+            HOLE_END => true,
+            INT_NUMBER => p.nth(4) == HOLE_END,
+            _ => false,
+        },
+        _ => false,
+    }
+}
+
+/// `{2,4}` in a `regex` template: E0169, fixed by escaping the `{`.
+fn regex_count(p: &mut Parser<'_>) {
+    let m = p.start();
+    let start = p.current_range().start;
+    while !p.at(HOLE_END) {
+        p.bump_any();
+    }
+    let end = p.current_range().end;
+    p.bump(HOLE_END);
+    let count = p.text_at(start..end);
+    p.error(
+        SyntaxError::new(
+            "E0169",
+            format!("a counted repeat in a pattern is written `\\{count}`"),
+            start..end,
+            "`{` starts a hole in a template",
+        )
+        .note("A template's `{` holds Skate code, so a pattern escapes the `{` of a counted repeat: `\\d\\{4}` is four digits.")
+        .fix(format!("write `\\{count}`"), start..start, "\\", true),
+    );
+    m.complete(p, ERROR);
 }
 
 fn template_hole(p: &mut Parser<'_>) {

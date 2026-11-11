@@ -1,0 +1,55 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a counted repeat written as other languages write it, `\\d{4}`, is refused in a `regex` template with a fix escaping the `{`"
+---
+SOURCE_FILE
+  COMMENT "// feature: a counted repeat written as other languages write it, `\\d{4}`, is refused in a `regex` template with a fix escaping the `{`"
+  WHITESPACE "\n"
+  COMMENT "// describes: \"Templates and embedded languages\""
+  WHITESPACE "\n"
+  COMMENT "// expect: error E0169"
+  WHITESPACE "\n\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "regex"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "regex"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "year"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    TEMPLATE_LITERAL
+      NAME_REF
+        IDENT "regex"
+      TEMPLATE_START "`"
+      TEMPLATE_FRAGMENT
+        TEMPLATE_TEXT "\\d"
+      ERROR
+        HOLE_START "{"
+        INT_NUMBER "2"
+        COMMA ","
+        INT_NUMBER "4"
+        HOLE_END "}"
+      TEMPLATE_END "`"
+    SEMICOLON ";"
+  WHITESPACE "\n"

@@ -115,6 +115,10 @@ record_spread/rejects/field_still_missing: a field no spread supplies is still m
 record_spread/rejects/not_a_record: only a record has fields to spread into a record literal -> error E0344
 record_spread/rejects/subtype_fields: a spread that would drop a subtype's fields is refused, with the two ways to say what to do instead -> error E0342
 record_spread/rejects/wrong_field_type: a spread whose field can't be the record's is refused rather than copied -> error E0343
+regex: `` regex`…` `` patterns: whole-text and searching matches, typed groups (absent ones `null`), escaped `string` holes, spliced `Regex` holes, template replacement, `\d` as `[0-9]`, and the standard constants -> { all: ['1', '22'], digits: 'false true true true', e164: 'yynnnn', email: 'yyyynnnn', escaped: 'true false', first: '2026-11-11 at 2 year 2026', hexColor: 'yyynnn', hostname: 'yyyynnnn', ipv4: 'yynnnn', optional: 'null 42 -', rearranged: 'on 11.11 and 2027-01-02', replaced: 'a$1\\b$1\\c', semanticVersion: 'yynnn', slug: 'yynnnn', split: ['a', 'b', 'c'], splitLimit: ['a', 'b,c'], uuid: 'yyynnn', version: '1.0.0 beta exp.sha.5114f85', whole: 'none' }
+regex/rejects/counted_repeat: a counted repeat written as other languages write it, `\d{4}`, is refused in a `regex` template with a fix escaping the `{` -> error E0169
+regex/rejects/hole_value: a hole in a pattern holds a `string`, matched exactly, or a `Regex`, spliced in; an `integer` is refused -> error E0685
+regex/rejects/lookaround: a lookahead is refused when the program is checked, since a pattern runs in time proportional to the text -> error E0681
 requirements: a type's `self`-function requirements, provided by its subtypes and dispatched through the abstract type -> { named: 'Ada', shapes: 'circle:12/square:9', widest: 'circle' }
 requirements/rejects/abstract_value: an abstract type has no literals, so a value can't be built from it -> error E0322
 self_functions: `self` functions and getters, called or read with `.` on a value of their type -> { chained: 'ADA L', length: 5, property: 'Ada L', self: 'AL', subtype: 'Ada L is an admin' }

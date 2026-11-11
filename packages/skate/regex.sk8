@@ -1,0 +1,122 @@
+// Regular expressions: regex`[a-z0-9]+(-[a-z0-9]+)*`, checked when the
+// program is checked. `import @skate.regex [regex, Regex];`
+//
+// A pattern runs in time proportional to the text it reads, whatever the
+// pattern, so no input can make one hang. That rules out lookaround and
+// backreferences, which say what to write instead. `\d` is `[0-9]`; a
+// digit in any script is `\p\{Nd}`. A counted repeat is written
+// `\d\{4}`, since `{` starts a hole in a template. A hole holding a
+// `string` matches that text exactly, never as pattern syntax; a hole
+// holding a `Regex` splices it in, groups and all.
+
+// A pattern whose named groups (`(?<year>\d\{4})`) are the fields of
+// `$Groups`: `string`, or `string | null` for a group that may not take
+// part in a match.
+export type Regex<$Groups> = native;
+export constant regex = native;
+
+// A match: the text it covers, where that starts (in characters), and
+// its named groups.
+export type Match<$Groups> = { text: string, start: integer, groups: $Groups };
+
+// The match when the whole of `text` fits the pattern, or `null`.
+export constant wholeMatch = (self: Regex<$Groups>, text: string): Match<$Groups> | null => native;
+
+// The first match anywhere in `text`, or `null`.
+export constant firstMatch = (self: Regex<$Groups>, text: string): Match<$Groups> | null => native;
+
+// Every match in `text`, in order and not overlapping; with a `limit`,
+// at most that many.
+export constant allMatches = (
+    self: Regex<$Groups>,
+    text: string,
+    limit: integer | null = null,
+): Match<$Groups>[] => native;
+
+// Whether the whole of `text` fits: what a rule wants. Whether it occurs
+// anywhere is `firstMatch(text) != null`.
+export constant matches = (self: Regex<$Groups>, text: string): boolean => native;
+
+// `text` with each match replaced by `to`; with a `limit`, only the first
+// that many. `to` is text whose `{$name}` placeholders are the groups:
+// `` isoDate.replace(text, `{$day}/{$month}/{$year}`) ``. Nothing else in
+// it is special, and a group that didn't take part writes nothing.
+export constant replace = (
+    self: Regex<$Groups>,
+    text: string,
+    to: Text<$Groups>,
+    limit: integer | null = null,
+): string => native;
+
+// The parts of `text` between matches; with a `limit`, at most that many
+// parts, the last holding the rest.
+export constant split = (
+    self: Regex<$Groups>,
+    text: string,
+    limit: integer | null = null,
+): string[] => native;
+
+// Patterns for common formats, each following the standard it names and
+// matching only what that standard says (use them with `matches` or
+// `wholeMatch` to test a whole field, or splice one into a pattern of
+// your own: `` regex`mailto:{Regex.email}` ``). Some formats aren't here
+// because a pattern can't tell: a URL, a date, an IPv6 address, a card
+// or postal number. Those need a parser.
+
+// A host name (RFC 1123): labels of 1 to 63 letters, digits and hyphens,
+// joined by dots, a label not starting or ending with a hyphen.
+// Accepts `localhost`, `example.com`, `xn--bcher-kva.example` (an
+// internationalised name arrives as punycode) and, as the standard
+// allows, `1.2.3.4`. Refuses a trailing dot, `_` and `*`. It can't check
+// the 253-character limit on the whole name: compare `length` too.
+export constant Regex.hostname = regex`[a-zA-Z0-9](?:[a-zA-Z0-9-]\{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]\{0,61}[a-zA-Z0-9])?)*`;
+
+// An email address as a browser's `<input type="email">` accepts it (the
+// WHATWG HTML rule, not RFC 5322, whose full grammar no pattern can
+// hold): `ann+tag@example.co.uk`, and also `a@b` and `a..b@example.com`.
+// Refuses quoted local parts, `Ann <ann@example.com>` and
+// internationalised addresses (`josé@…`). Only sending a message shows
+// that an address exists.
+export constant Regex.email = regex`[a-zA-Z0-9.!#$%&'*+/=?^_\`\{|}~-]+@{Regex.hostname}`;
+
+// An IPv4 address in dotted decimal: four numbers from 0 to 255, without
+// leading zeros (`01.2.3.4` is octal to some parsers) or the short forms
+// (`127.1`). Says nothing about whether it's private or loopback. IPv6
+// needs a parser: its text has many spellings for one address.
+export constant Regex.ipv4 = regex`(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.)\{3}(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)`;
+
+// A UUID's shape (RFC 9562): 32 hexadecimal digits as 8-4-4-4-12, either
+// case, any version, and the nil and max UUIDs. Refuses braces,
+// `urn:uuid:` and the form without hyphens. The version and variant
+// digits aren't checked: a parser of UUIDs is the way to read those.
+export constant Regex.uuid = regex`[0-9a-fA-F]\{8}-[0-9a-fA-F]\{4}-[0-9a-fA-F]\{4}-[0-9a-fA-F]\{4}-[0-9a-fA-F]\{12}`;
+
+// A phone number as stored (ITU-T E.164): `+`, then up to 15 digits, the
+// first not `0`: `+15555550123`. Not a phone number as people type it
+// (`(555) 555-0123`): remove spaces and punctuation first. Says nothing
+// about whether the number is in use.
+export constant Regex.e164 = regex`\+[1-9]\d\{1,14}`;
+
+// A URL slug: lowercase ASCII letters and digits, in runs joined by
+// single hyphens: `hello-world`, `2026-11-11`. Refuses `Hello`, `-a`,
+// `a--b` and the empty text.
+export constant Regex.slug = regex`[a-z0-9]+(?:-[a-z0-9]+)*`;
+
+// A colour in CSS hex notation (CSS Color 4): `#` and 3, 4, 6 or 8
+// hexadecimal digits: `#fff`, `#1a2b3c80`.
+export constant Regex.hexColor = regex`#(?:[0-9a-fA-F]\{3,4}|[0-9a-fA-F]\{6}|[0-9a-fA-F]\{8})`;
+
+// A semantic version (semver.org 2.0.0, its own pattern): `1.2.3`,
+// `1.0.0-alpha.1+build.5`, with each part as a group. Refuses `v1.2.3`
+// and leading zeros. Comparing versions needs code, not the pattern.
+export constant Regex.semanticVersion = regex`(?<major>0|[1-9]\d*)\.(?<minor>0|[1-9]\d*)\.(?<patch>0|[1-9]\d*)(?:-(?<prerelease>(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\+(?<build>[0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*))?`;
+
+// What a `regex` template compiles to: the pattern text, built when the
+// expression runs (holes are escaped or spliced), and its groups' type.
+constant literal = (source: string, $Groups: type): Regex<$Groups> => native;
+
+// A `string` hole's text, escaped so it matches only itself.
+constant escapeText = (text: string): string => native;
+
+// A `Regex` hole's pattern, as written.
+constant source = (self: Regex<$Groups>): string => native;

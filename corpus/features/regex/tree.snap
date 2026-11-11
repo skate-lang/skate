@@ -1,0 +1,1678 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`` regex`…` `` patterns: whole-text and searching matches, typed groups (absent ones `null`), escaped `string` holes, spliced `Regex` holes, template replacement, `\\d` as `[0-9]`, and the standard constants"
+---
+SOURCE_FILE
+  COMMENT "// feature: `` regex`…` `` patterns: whole-text and searching matches, typed groups (absent ones `null`), escaped `string` holes, spliced `Regex` holes, template replacement, `\\d` as `[0-9]`, and the standard constants"
+  WHITESPACE "\n"
+  COMMENT "// describes: \"Templates and embedded languages\""
+  WHITESPACE "\n"
+  COMMENT "// expect: { all: ['1', '22'], digits: 'false true true true', e164: 'yynnnn', email: 'yyyynnnn', escaped: 'true false', first: '2026-11-11 at 2 year 2026', hexColor: 'yyynnn', hostname: 'yyyynnnn', ipv4: 'yynnnn', optional: 'null 42 -', rearranged: 'on 11.11 and 2027-01-02', replaced: 'a$1\\\\b$1\\\\c', semanticVersion: 'yynnn', slug: 'yynnnn', split: ['a', 'b', 'c'], splitLimit: ['a', 'b,c'], uuid: 'yyynnn', version: '1.0.0 beta exp.sha.5114f85', whole: 'none' }"
+  WHITESPACE "\n\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "regex"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "regex"
+      COMMA ","
+      WHITESPACE " "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "Regex"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "isoDate"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    TEMPLATE_LITERAL
+      NAME_REF
+        IDENT "regex"
+      TEMPLATE_START "`"
+      TEMPLATE_FRAGMENT
+        TEMPLATE_TEXT "(?<year>\\d\\{4})-(?<month>\\d\\{2})-(?<day>\\d\\{2})"
+      TEMPLATE_END "`"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// `sign` may not take part, so it's `string | null`."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "signed"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    TEMPLATE_LITERAL
+      NAME_REF
+        IDENT "regex"
+      TEMPLATE_START "`"
+      TEMPLATE_FRAGMENT
+        TEMPLATE_TEXT "(?<sign>-)?(?<digits>\\d+)"
+      TEMPLATE_END "`"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// `y` for each text that fits the pattern whole, `n` for each that"
+    WHITESPACE "\n"
+    COMMENT "// doesn't: one witness per accepted and refused case."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "checks"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "pattern"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Regex"
+              GENERIC_ARG_LIST
+                LT "<"
+                TYPE_VAR_TYPE
+                  TYPE_VAR "$Groups"
+                GT ">"
+        COMMA ","
+        WHITESPACE " "
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "texts"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            ARRAY_TYPE
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+              L_BRACK "["
+              R_BRACK "]"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE "\n    "
+      CALL_EXPR
+        FIELD_EXPR
+          CALL_EXPR
+            FIELD_EXPR
+              NAME_REF
+                IDENT "texts"
+              DOT "."
+              NAME_REF
+                IDENT "map"
+            ARG_LIST
+              L_PAREN "("
+              LAMBDA_EXPR
+                PARAM_LIST
+                  L_PAREN "("
+                  PARAM
+                    IDENT_PAT
+                      NAME
+                        IDENT "text"
+                  R_PAREN ")"
+                WHITESPACE " "
+                FAT_ARROW "=>"
+                WHITESPACE " "
+                TERNARY_EXPR
+                  PAREN_EXPR
+                    L_PAREN "("
+                    CALL_EXPR
+                      FIELD_EXPR
+                        NAME_REF
+                          IDENT "pattern"
+                        DOT "."
+                        NAME_REF
+                          IDENT "matches"
+                      ARG_LIST
+                        L_PAREN "("
+                        NAME_REF
+                          IDENT "text"
+                        R_PAREN ")"
+                    R_PAREN ")"
+                  WHITESPACE " "
+                  QUESTION "?"
+                  WHITESPACE " "
+                  LITERAL
+                    STRING "'y'"
+                  WHITESPACE " "
+                  COLON ":"
+                  WHITESPACE " "
+                  LITERAL
+                    STRING "'n'"
+              R_PAREN ")"
+          DOT "."
+          NAME_REF
+            IDENT "join"
+        ARG_LIST
+          L_PAREN "("
+          LITERAL
+            STRING "''"
+          R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "main"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        RECORD_TYPE
+          L_CURLY "{"
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "all"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              ARRAY_TYPE
+                PATH_TYPE
+                  NAME_REF
+                    IDENT "string"
+                L_BRACK "["
+                R_BRACK "]"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "digits"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "e164"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "email"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "escaped"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "first"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "hexColor"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "hostname"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "ipv4"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "optional"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "rearranged"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "replaced"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "semanticVersion"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "slug"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "split"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              ARRAY_TYPE
+                PATH_TYPE
+                  NAME_REF
+                    IDENT "string"
+                L_BRACK "["
+                R_BRACK "]"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "splitLimit"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              ARRAY_TYPE
+                PATH_TYPE
+                  NAME_REF
+                    IDENT "string"
+                L_BRACK "["
+                R_BRACK "]"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "uuid"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "version"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "whole"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n"
+          R_CURLY "}"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          COMMENT "// A hole's text is matched exactly: `.*` here is a dot and a star."
+          WHITESPACE "\n    "
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "dots"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          LITERAL
+            STRING "'.*'"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          COMMENT "// `start` counts characters: the `é` before is one."
+          WHITESPACE "\n    "
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "first"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            FIELD_EXPR
+              NAME_REF
+                IDENT "isoDate"
+              DOT "."
+              NAME_REF
+                IDENT "firstMatch"
+            ARG_LIST
+              L_PAREN "("
+              LITERAL
+                STRING "'é 2026-11-11!'"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "absent"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            FIELD_EXPR
+              NAME_REF
+                IDENT "signed"
+              DOT "."
+              NAME_REF
+                IDENT "wholeMatch"
+            ARG_LIST
+              L_PAREN "("
+              LITERAL
+                STRING "'42'"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "present"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            FIELD_EXPR
+              NAME_REF
+                IDENT "signed"
+              DOT "."
+              NAME_REF
+                IDENT "wholeMatch"
+            ARG_LIST
+              L_PAREN "("
+              LITERAL
+                STRING "'-42'"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          COMMENT "// A spliced pattern brings its groups."
+          WHITESPACE "\n    "
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "version"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            FIELD_EXPR
+              TEMPLATE_LITERAL
+                NAME_REF
+                  IDENT "regex"
+                TEMPLATE_START "`"
+                TEMPLATE_FRAGMENT
+                  TEMPLATE_TEXT "v"
+                TEMPLATE_HOLE
+                  HOLE_START "{"
+                  FIELD_EXPR
+                    NAME_REF
+                      IDENT "Regex"
+                    DOT "."
+                    NAME_REF
+                      IDENT "semanticVersion"
+                  HOLE_END "}"
+                TEMPLATE_END "`"
+              DOT "."
+              NAME_REF
+                IDENT "wholeMatch"
+            ARG_LIST
+              L_PAREN "("
+              LITERAL
+                STRING "'v1.0.0-beta+exp.sha.5114f85'"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "label63"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            FIELD_EXPR
+              LITERAL
+                STRING "'a'"
+              DOT "."
+              NAME_REF
+                IDENT "padEnd"
+            ARG_LIST
+              L_PAREN "("
+              LITERAL
+                INT_NUMBER "63"
+              COMMA ","
+              WHITESPACE " "
+              LITERAL
+                STRING "'b'"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "label64"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            FIELD_EXPR
+              LITERAL
+                STRING "'a'"
+              DOT "."
+              NAME_REF
+                IDENT "padEnd"
+            ARG_LIST
+              L_PAREN "("
+              LITERAL
+                INT_NUMBER "64"
+              COMMA ","
+              WHITESPACE " "
+              LITERAL
+                STRING "'b'"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            OBJECT_EXPR
+              L_CURLY "{"
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                COMMENT "// Only part of the text is a date, so the whole doesn't match."
+                WHITESPACE "\n        "
+                NAME_REF
+                  IDENT "whole"
+                COLON ":"
+                WHITESPACE " "
+                TERNARY_EXPR
+                  PAREN_EXPR
+                    L_PAREN "("
+                    BIN_EXPR
+                      CALL_EXPR
+                        FIELD_EXPR
+                          NAME_REF
+                            IDENT "isoDate"
+                          DOT "."
+                          NAME_REF
+                            IDENT "wholeMatch"
+                        ARG_LIST
+                          L_PAREN "("
+                          LITERAL
+                            STRING "'due 2026-11-11'"
+                          R_PAREN ")"
+                      WHITESPACE " "
+                      EQ2 "=="
+                      WHITESPACE " "
+                      LITERAL
+                        NULL_KW "null"
+                    R_PAREN ")"
+                  WHITESPACE " "
+                  QUESTION "?"
+                  WHITESPACE " "
+                  LITERAL
+                    STRING "'none'"
+                  WHITESPACE " "
+                  COLON ":"
+                  WHITESPACE " "
+                  LITERAL
+                    STRING "'found'"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "first"
+                COLON ":"
+                WHITESPACE " "
+                TEMPLATE_LITERAL
+                  TEMPLATE_START "`"
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    BIN_EXPR
+                      FIELD_EXPR
+                        NAME_REF
+                          IDENT "first"
+                        QUESTION_DOT "?."
+                        NAME_REF
+                          IDENT "text"
+                      WHITESPACE " "
+                      QUESTION2 "??"
+                      WHITESPACE " "
+                      LITERAL
+                        STRING "''"
+                    HOLE_END "}"
+                  TEMPLATE_FRAGMENT
+                    TEMPLATE_TEXT " at "
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    BIN_EXPR
+                      FIELD_EXPR
+                        NAME_REF
+                          IDENT "first"
+                        QUESTION_DOT "?."
+                        NAME_REF
+                          IDENT "start"
+                      WHITESPACE " "
+                      QUESTION2 "??"
+                      WHITESPACE " "
+                      PREFIX_EXPR
+                        MINUS "-"
+                        LITERAL
+                          INT_NUMBER "1"
+                    HOLE_END "}"
+                  TEMPLATE_FRAGMENT
+                    TEMPLATE_TEXT " year "
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    BIN_EXPR
+                      FIELD_EXPR
+                        FIELD_EXPR
+                          NAME_REF
+                            IDENT "first"
+                          QUESTION_DOT "?."
+                          NAME_REF
+                            IDENT "groups"
+                        QUESTION_DOT "?."
+                        NAME_REF
+                          IDENT "year"
+                      WHITESPACE " "
+                      QUESTION2 "??"
+                      WHITESPACE " "
+                      LITERAL
+                        STRING "''"
+                    HOLE_END "}"
+                  TEMPLATE_END "`"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                COMMENT "// `\\d` is ASCII; `\\p\\{Nd}` is a digit in any script."
+                WHITESPACE "\n        "
+                NAME_REF
+                  IDENT "digits"
+                COLON ":"
+                WHITESPACE " "
+                TEMPLATE_LITERAL
+                  TEMPLATE_START "`"
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    CALL_EXPR
+                      FIELD_EXPR
+                        TEMPLATE_LITERAL
+                          NAME_REF
+                            IDENT "regex"
+                          TEMPLATE_START "`"
+                          TEMPLATE_FRAGMENT
+                            TEMPLATE_TEXT "\\d+"
+                          TEMPLATE_END "`"
+                        DOT "."
+                        NAME_REF
+                          IDENT "matches"
+                      ARG_LIST
+                        L_PAREN "("
+                        LITERAL
+                          STRING "'١٢٣'"
+                        R_PAREN ")"
+                    HOLE_END "}"
+                  TEMPLATE_FRAGMENT
+                    TEMPLATE_TEXT " "
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    CALL_EXPR
+                      FIELD_EXPR
+                        TEMPLATE_LITERAL
+                          NAME_REF
+                            IDENT "regex"
+                          TEMPLATE_START "`"
+                          TEMPLATE_FRAGMENT
+                            TEMPLATE_TEXT "\\p\\{Nd}+"
+                          TEMPLATE_END "`"
+                        DOT "."
+                        NAME_REF
+                          IDENT "matches"
+                      ARG_LIST
+                        L_PAREN "("
+                        LITERAL
+                          STRING "'١٢٣'"
+                        R_PAREN ")"
+                    HOLE_END "}"
+                  TEMPLATE_FRAGMENT
+                    TEMPLATE_TEXT " "
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    CALL_EXPR
+                      FIELD_EXPR
+                        TEMPLATE_LITERAL
+                          NAME_REF
+                            IDENT "regex"
+                          TEMPLATE_START "`"
+                          TEMPLATE_FRAGMENT
+                            TEMPLATE_TEXT "[\\d]+"
+                          TEMPLATE_END "`"
+                        DOT "."
+                        NAME_REF
+                          IDENT "matches"
+                      ARG_LIST
+                        L_PAREN "("
+                        LITERAL
+                          STRING "'42'"
+                        R_PAREN ")"
+                    HOLE_END "}"
+                  TEMPLATE_FRAGMENT
+                    TEMPLATE_TEXT " "
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    CALL_EXPR
+                      FIELD_EXPR
+                        TEMPLATE_LITERAL
+                          NAME_REF
+                            IDENT "regex"
+                          TEMPLATE_START "`"
+                          TEMPLATE_FRAGMENT
+                            TEMPLATE_TEXT "\\D+"
+                          TEMPLATE_END "`"
+                        DOT "."
+                        NAME_REF
+                          IDENT "matches"
+                      ARG_LIST
+                        L_PAREN "("
+                        LITERAL
+                          STRING "'١٢٣'"
+                        R_PAREN ")"
+                    HOLE_END "}"
+                  TEMPLATE_END "`"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "escaped"
+                COLON ":"
+                WHITESPACE " "
+                TEMPLATE_LITERAL
+                  TEMPLATE_START "`"
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    CALL_EXPR
+                      FIELD_EXPR
+                        TEMPLATE_LITERAL
+                          NAME_REF
+                            IDENT "regex"
+                          TEMPLATE_START "`"
+                          TEMPLATE_FRAGMENT
+                            TEMPLATE_TEXT "a"
+                          TEMPLATE_HOLE
+                            HOLE_START "{"
+                            NAME_REF
+                              IDENT "dots"
+                            HOLE_END "}"
+                          TEMPLATE_FRAGMENT
+                            TEMPLATE_TEXT "b"
+                          TEMPLATE_END "`"
+                        DOT "."
+                        NAME_REF
+                          IDENT "matches"
+                      ARG_LIST
+                        L_PAREN "("
+                        LITERAL
+                          STRING "'a.*b'"
+                        R_PAREN ")"
+                    HOLE_END "}"
+                  TEMPLATE_FRAGMENT
+                    TEMPLATE_TEXT " "
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    CALL_EXPR
+                      FIELD_EXPR
+                        TEMPLATE_LITERAL
+                          NAME_REF
+                            IDENT "regex"
+                          TEMPLATE_START "`"
+                          TEMPLATE_FRAGMENT
+                            TEMPLATE_TEXT "a"
+                          TEMPLATE_HOLE
+                            HOLE_START "{"
+                            NAME_REF
+                              IDENT "dots"
+                            HOLE_END "}"
+                          TEMPLATE_FRAGMENT
+                            TEMPLATE_TEXT "b"
+                          TEMPLATE_END "`"
+                        DOT "."
+                        NAME_REF
+                          IDENT "matches"
+                      ARG_LIST
+                        L_PAREN "("
+                        LITERAL
+                          STRING "'axyzb'"
+                        R_PAREN ")"
+                    HOLE_END "}"
+                  TEMPLATE_END "`"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "optional"
+                COLON ":"
+                WHITESPACE " "
+                TEMPLATE_LITERAL
+                  TEMPLATE_START "`"
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    BIN_EXPR
+                      FIELD_EXPR
+                        FIELD_EXPR
+                          NAME_REF
+                            IDENT "absent"
+                          QUESTION_DOT "?."
+                          NAME_REF
+                            IDENT "groups"
+                        QUESTION_DOT "?."
+                        NAME_REF
+                          IDENT "sign"
+                      WHITESPACE " "
+                      QUESTION2 "??"
+                      WHITESPACE " "
+                      LITERAL
+                        STRING "'null'"
+                    HOLE_END "}"
+                  TEMPLATE_FRAGMENT
+                    TEMPLATE_TEXT " "
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    BIN_EXPR
+                      FIELD_EXPR
+                        FIELD_EXPR
+                          NAME_REF
+                            IDENT "absent"
+                          QUESTION_DOT "?."
+                          NAME_REF
+                            IDENT "groups"
+                        QUESTION_DOT "?."
+                        NAME_REF
+                          IDENT "digits"
+                      WHITESPACE " "
+                      QUESTION2 "??"
+                      WHITESPACE " "
+                      LITERAL
+                        STRING "''"
+                    HOLE_END "}"
+                  TEMPLATE_FRAGMENT
+                    TEMPLATE_TEXT " "
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    BIN_EXPR
+                      FIELD_EXPR
+                        FIELD_EXPR
+                          NAME_REF
+                            IDENT "present"
+                          QUESTION_DOT "?."
+                          NAME_REF
+                            IDENT "groups"
+                        QUESTION_DOT "?."
+                        NAME_REF
+                          IDENT "sign"
+                      WHITESPACE " "
+                      QUESTION2 "??"
+                      WHITESPACE " "
+                      LITERAL
+                        STRING "'null'"
+                    HOLE_END "}"
+                  TEMPLATE_END "`"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                COMMENT "// `$` and `\\` in a replacement are themselves."
+                WHITESPACE "\n        "
+                NAME_REF
+                  IDENT "replaced"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  FIELD_EXPR
+                    TEMPLATE_LITERAL
+                      NAME_REF
+                        IDENT "regex"
+                      TEMPLATE_START "`"
+                      TEMPLATE_FRAGMENT
+                        TEMPLATE_TEXT "x"
+                      TEMPLATE_END "`"
+                    DOT "."
+                    NAME_REF
+                      IDENT "replace"
+                  ARG_LIST
+                    L_PAREN "("
+                    LITERAL
+                      STRING "'axbxc'"
+                    COMMA ","
+                    WHITESPACE " "
+                    LITERAL
+                      STRING "'$1\\\\'"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                COMMENT "// A replacement may name some of the groups; `limit` stops early."
+                WHITESPACE "\n        "
+                NAME_REF
+                  IDENT "rearranged"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  FIELD_EXPR
+                    NAME_REF
+                      IDENT "isoDate"
+                    DOT "."
+                    NAME_REF
+                      IDENT "replace"
+                  ARG_LIST
+                    L_PAREN "("
+                    LITERAL
+                      STRING "'on 2026-11-11 and 2027-01-02'"
+                    COMMA ","
+                    WHITESPACE " "
+                    TEMPLATE_LITERAL
+                      TEMPLATE_START "`"
+                      TEMPLATE_PLACEHOLDER
+                        PLACEHOLDER "{$day}"
+                      TEMPLATE_FRAGMENT
+                        TEMPLATE_TEXT "."
+                      TEMPLATE_PLACEHOLDER
+                        PLACEHOLDER "{$month}"
+                      TEMPLATE_END "`"
+                    COMMA ","
+                    WHITESPACE " "
+                    NAMED_ARG
+                      NAME_REF
+                        IDENT "limit"
+                      WHITESPACE " "
+                      EQ "="
+                      WHITESPACE " "
+                      LITERAL
+                        INT_NUMBER "1"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "all"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  FIELD_EXPR
+                    CALL_EXPR
+                      FIELD_EXPR
+                        TEMPLATE_LITERAL
+                          NAME_REF
+                            IDENT "regex"
+                          TEMPLATE_START "`"
+                          TEMPLATE_FRAGMENT
+                            TEMPLATE_TEXT "\\d+"
+                          TEMPLATE_END "`"
+                        DOT "."
+                        NAME_REF
+                          IDENT "allMatches"
+                      ARG_LIST
+                        L_PAREN "("
+                        LITERAL
+                          STRING "'1 22 333'"
+                        COMMA ","
+                        WHITESPACE " "
+                        NAMED_ARG
+                          NAME_REF
+                            IDENT "limit"
+                          WHITESPACE " "
+                          EQ "="
+                          WHITESPACE " "
+                          LITERAL
+                            INT_NUMBER "2"
+                        R_PAREN ")"
+                    DOT "."
+                    NAME_REF
+                      IDENT "map"
+                  ARG_LIST
+                    L_PAREN "("
+                    LAMBDA_EXPR
+                      PARAM_LIST
+                        L_PAREN "("
+                        PARAM
+                          IDENT_PAT
+                            NAME
+                              IDENT "found"
+                        R_PAREN ")"
+                      WHITESPACE " "
+                      FAT_ARROW "=>"
+                      WHITESPACE " "
+                      FIELD_EXPR
+                        NAME_REF
+                          IDENT "found"
+                        DOT "."
+                        NAME_REF
+                          IDENT "text"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "split"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  FIELD_EXPR
+                    TEMPLATE_LITERAL
+                      NAME_REF
+                        IDENT "regex"
+                      TEMPLATE_START "`"
+                      TEMPLATE_FRAGMENT
+                        TEMPLATE_TEXT "\\s*,\\s*"
+                      TEMPLATE_END "`"
+                    DOT "."
+                    NAME_REF
+                      IDENT "split"
+                  ARG_LIST
+                    L_PAREN "("
+                    LITERAL
+                      STRING "'a , b,c'"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "splitLimit"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  FIELD_EXPR
+                    TEMPLATE_LITERAL
+                      NAME_REF
+                        IDENT "regex"
+                      TEMPLATE_START "`"
+                      TEMPLATE_FRAGMENT
+                        TEMPLATE_TEXT ","
+                      TEMPLATE_END "`"
+                    DOT "."
+                    NAME_REF
+                      IDENT "split"
+                  ARG_LIST
+                    L_PAREN "("
+                    LITERAL
+                      STRING "'a,b,c'"
+                    COMMA ","
+                    WHITESPACE " "
+                    NAMED_ARG
+                      NAME_REF
+                        IDENT "limit"
+                      WHITESPACE " "
+                      EQ "="
+                      WHITESPACE " "
+                      LITERAL
+                        INT_NUMBER "2"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "version"
+                COLON ":"
+                WHITESPACE " "
+                TEMPLATE_LITERAL
+                  TEMPLATE_START "`"
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    BIN_EXPR
+                      FIELD_EXPR
+                        FIELD_EXPR
+                          NAME_REF
+                            IDENT "version"
+                          QUESTION_DOT "?."
+                          NAME_REF
+                            IDENT "groups"
+                        QUESTION_DOT "?."
+                        NAME_REF
+                          IDENT "major"
+                      WHITESPACE " "
+                      QUESTION2 "??"
+                      WHITESPACE " "
+                      LITERAL
+                        STRING "''"
+                    HOLE_END "}"
+                  TEMPLATE_FRAGMENT
+                    TEMPLATE_TEXT "."
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    BIN_EXPR
+                      FIELD_EXPR
+                        FIELD_EXPR
+                          NAME_REF
+                            IDENT "version"
+                          QUESTION_DOT "?."
+                          NAME_REF
+                            IDENT "groups"
+                        QUESTION_DOT "?."
+                        NAME_REF
+                          IDENT "minor"
+                      WHITESPACE " "
+                      QUESTION2 "??"
+                      WHITESPACE " "
+                      LITERAL
+                        STRING "''"
+                    HOLE_END "}"
+                  TEMPLATE_FRAGMENT
+                    TEMPLATE_TEXT "."
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    BIN_EXPR
+                      FIELD_EXPR
+                        FIELD_EXPR
+                          NAME_REF
+                            IDENT "version"
+                          QUESTION_DOT "?."
+                          NAME_REF
+                            IDENT "groups"
+                        QUESTION_DOT "?."
+                        NAME_REF
+                          IDENT "patch"
+                      WHITESPACE " "
+                      QUESTION2 "??"
+                      WHITESPACE " "
+                      LITERAL
+                        STRING "''"
+                    HOLE_END "}"
+                  TEMPLATE_FRAGMENT
+                    TEMPLATE_TEXT " "
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    BIN_EXPR
+                      FIELD_EXPR
+                        FIELD_EXPR
+                          NAME_REF
+                            IDENT "version"
+                          QUESTION_DOT "?."
+                          NAME_REF
+                            IDENT "groups"
+                        QUESTION_DOT "?."
+                        NAME_REF
+                          IDENT "prerelease"
+                      WHITESPACE " "
+                      QUESTION2 "??"
+                      WHITESPACE " "
+                      LITERAL
+                        STRING "'null'"
+                    HOLE_END "}"
+                  TEMPLATE_FRAGMENT
+                    TEMPLATE_TEXT " "
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    BIN_EXPR
+                      FIELD_EXPR
+                        FIELD_EXPR
+                          NAME_REF
+                            IDENT "version"
+                          QUESTION_DOT "?."
+                          NAME_REF
+                            IDENT "groups"
+                        QUESTION_DOT "?."
+                        NAME_REF
+                          IDENT "build"
+                      WHITESPACE " "
+                      QUESTION2 "??"
+                      WHITESPACE " "
+                      LITERAL
+                        STRING "'null'"
+                    HOLE_END "}"
+                  TEMPLATE_END "`"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "hostname"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "checks"
+                  ARG_LIST
+                    L_PAREN "("
+                    WHITESPACE "\n            "
+                    FIELD_EXPR
+                      NAME_REF
+                        IDENT "Regex"
+                      DOT "."
+                      NAME_REF
+                        IDENT "hostname"
+                    COMMA ","
+                    WHITESPACE "\n            "
+                    ARRAY_EXPR
+                      L_BRACK "["
+                      WHITESPACE "\n                "
+                      LITERAL
+                        STRING "'localhost'"
+                      COMMA ","
+                      WHITESPACE "\n                "
+                      LITERAL
+                        STRING "'xn--bcher-kva.example'"
+                      COMMA ","
+                      WHITESPACE "\n                "
+                      LITERAL
+                        STRING "'1.2.3.4'"
+                      COMMA ","
+                      WHITESPACE "\n                "
+                      NAME_REF
+                        IDENT "label63"
+                      COMMA ","
+                      WHITESPACE "\n                "
+                      NAME_REF
+                        IDENT "label64"
+                      COMMA ","
+                      WHITESPACE "\n                "
+                      LITERAL
+                        STRING "'example.com.'"
+                      COMMA ","
+                      WHITESPACE "\n                "
+                      LITERAL
+                        STRING "'-a.com'"
+                      COMMA ","
+                      WHITESPACE "\n                "
+                      LITERAL
+                        STRING "'under_score.example'"
+                      COMMA ","
+                      WHITESPACE "\n            "
+                      R_BRACK "]"
+                    COMMA ","
+                    WHITESPACE "\n        "
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "email"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "checks"
+                  ARG_LIST
+                    L_PAREN "("
+                    WHITESPACE "\n            "
+                    FIELD_EXPR
+                      NAME_REF
+                        IDENT "Regex"
+                      DOT "."
+                      NAME_REF
+                        IDENT "email"
+                    COMMA ","
+                    WHITESPACE "\n            "
+                    ARRAY_EXPR
+                      L_BRACK "["
+                      WHITESPACE "\n                "
+                      LITERAL
+                        STRING "'ann+tag@example.co.uk'"
+                      COMMA ","
+                      WHITESPACE "\n                "
+                      LITERAL
+                        STRING "'o\\'brien@example.ie'"
+                      COMMA ","
+                      WHITESPACE "\n                "
+                      LITERAL
+                        STRING "'a@b'"
+                      COMMA ","
+                      WHITESPACE "\n                "
+                      LITERAL
+                        STRING "'a..b@example.com'"
+                      COMMA ","
+                      WHITESPACE "\n                "
+                      LITERAL
+                        STRING "'ann'"
+                      COMMA ","
+                      WHITESPACE "\n                "
+                      LITERAL
+                        STRING "'ann @example.com'"
+                      COMMA ","
+                      WHITESPACE "\n                "
+                      LITERAL
+                        STRING "'josé@example.com'"
+                      COMMA ","
+                      WHITESPACE "\n                "
+                      LITERAL
+                        STRING "'ann@example.com.'"
+                      COMMA ","
+                      WHITESPACE "\n            "
+                      R_BRACK "]"
+                    COMMA ","
+                    WHITESPACE "\n        "
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "ipv4"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "checks"
+                  ARG_LIST
+                    L_PAREN "("
+                    WHITESPACE "\n            "
+                    FIELD_EXPR
+                      NAME_REF
+                        IDENT "Regex"
+                      DOT "."
+                      NAME_REF
+                        IDENT "ipv4"
+                    COMMA ","
+                    WHITESPACE "\n            "
+                    ARRAY_EXPR
+                      L_BRACK "["
+                      LITERAL
+                        STRING "'0.0.0.0'"
+                      COMMA ","
+                      WHITESPACE " "
+                      LITERAL
+                        STRING "'255.255.255.255'"
+                      COMMA ","
+                      WHITESPACE " "
+                      LITERAL
+                        STRING "'256.1.1.1'"
+                      COMMA ","
+                      WHITESPACE " "
+                      LITERAL
+                        STRING "'01.2.3.4'"
+                      COMMA ","
+                      WHITESPACE " "
+                      LITERAL
+                        STRING "'127.1'"
+                      COMMA ","
+                      WHITESPACE " "
+                      LITERAL
+                        STRING "'1.2.3.4/24'"
+                      R_BRACK "]"
+                    COMMA ","
+                    WHITESPACE "\n        "
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "uuid"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "checks"
+                  ARG_LIST
+                    L_PAREN "("
+                    WHITESPACE "\n            "
+                    FIELD_EXPR
+                      NAME_REF
+                        IDENT "Regex"
+                      DOT "."
+                      NAME_REF
+                        IDENT "uuid"
+                    COMMA ","
+                    WHITESPACE "\n            "
+                    ARRAY_EXPR
+                      L_BRACK "["
+                      WHITESPACE "\n                "
+                      LITERAL
+                        STRING "'550e8400-e29b-41d4-a716-446655440000'"
+                      COMMA ","
+                      WHITESPACE "\n                "
+                      LITERAL
+                        STRING "'00000000-0000-0000-0000-000000000000'"
+                      COMMA ","
+                      WHITESPACE "\n                "
+                      LITERAL
+                        STRING "'FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF'"
+                      COMMA ","
+                      WHITESPACE "\n                "
+                      LITERAL
+                        STRING "'{550e8400-e29b-41d4-a716-446655440000}'"
+                      COMMA ","
+                      WHITESPACE "\n                "
+                      LITERAL
+                        STRING "'550e8400e29b41d4a716446655440000'"
+                      COMMA ","
+                      WHITESPACE "\n                "
+                      LITERAL
+                        STRING "'550e8400-e29b-41d4-a716-44665544000'"
+                      COMMA ","
+                      WHITESPACE "\n            "
+                      R_BRACK "]"
+                    COMMA ","
+                    WHITESPACE "\n        "
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "e164"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "checks"
+                  ARG_LIST
+                    L_PAREN "("
+                    WHITESPACE "\n            "
+                    FIELD_EXPR
+                      NAME_REF
+                        IDENT "Regex"
+                      DOT "."
+                      NAME_REF
+                        IDENT "e164"
+                    COMMA ","
+                    WHITESPACE "\n            "
+                    ARRAY_EXPR
+                      L_BRACK "["
+                      WHITESPACE "\n                "
+                      LITERAL
+                        STRING "'+15555550123'"
+                      COMMA ","
+                      WHITESPACE "\n                "
+                      LITERAL
+                        STRING "'+123456789012345'"
+                      COMMA ","
+                      WHITESPACE "\n                "
+                      LITERAL
+                        STRING "'+1234567890123456'"
+                      COMMA ","
+                      WHITESPACE "\n                "
+                      LITERAL
+                        STRING "'15555550123'"
+                      COMMA ","
+                      WHITESPACE "\n                "
+                      LITERAL
+                        STRING "'+0123'"
+                      COMMA ","
+                      WHITESPACE "\n                "
+                      LITERAL
+                        STRING "'+1 555 555 0123'"
+                      COMMA ","
+                      WHITESPACE "\n            "
+                      R_BRACK "]"
+                    COMMA ","
+                    WHITESPACE "\n        "
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "slug"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "checks"
+                  ARG_LIST
+                    L_PAREN "("
+                    FIELD_EXPR
+                      NAME_REF
+                        IDENT "Regex"
+                      DOT "."
+                      NAME_REF
+                        IDENT "slug"
+                    COMMA ","
+                    WHITESPACE " "
+                    ARRAY_EXPR
+                      L_BRACK "["
+                      LITERAL
+                        STRING "'hello-world'"
+                      COMMA ","
+                      WHITESPACE " "
+                      LITERAL
+                        STRING "'2026-11-11'"
+                      COMMA ","
+                      WHITESPACE " "
+                      LITERAL
+                        STRING "'Hello'"
+                      COMMA ","
+                      WHITESPACE " "
+                      LITERAL
+                        STRING "'a--b'"
+                      COMMA ","
+                      WHITESPACE " "
+                      LITERAL
+                        STRING "'-a'"
+                      COMMA ","
+                      WHITESPACE " "
+                      LITERAL
+                        STRING "''"
+                      R_BRACK "]"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "hexColor"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "checks"
+                  ARG_LIST
+                    L_PAREN "("
+                    FIELD_EXPR
+                      NAME_REF
+                        IDENT "Regex"
+                      DOT "."
+                      NAME_REF
+                        IDENT "hexColor"
+                    COMMA ","
+                    WHITESPACE " "
+                    ARRAY_EXPR
+                      L_BRACK "["
+                      LITERAL
+                        STRING "'#fff'"
+                      COMMA ","
+                      WHITESPACE " "
+                      LITERAL
+                        STRING "'#ff00'"
+                      COMMA ","
+                      WHITESPACE " "
+                      LITERAL
+                        STRING "'#1A2B3C80'"
+                      COMMA ","
+                      WHITESPACE " "
+                      LITERAL
+                        STRING "'#ff'"
+                      COMMA ","
+                      WHITESPACE " "
+                      LITERAL
+                        STRING "'#fffff'"
+                      COMMA ","
+                      WHITESPACE " "
+                      LITERAL
+                        STRING "'fff'"
+                      R_BRACK "]"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "semanticVersion"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "checks"
+                  ARG_LIST
+                    L_PAREN "("
+                    WHITESPACE "\n            "
+                    FIELD_EXPR
+                      NAME_REF
+                        IDENT "Regex"
+                      DOT "."
+                      NAME_REF
+                        IDENT "semanticVersion"
+                    COMMA ","
+                    WHITESPACE "\n            "
+                    ARRAY_EXPR
+                      L_BRACK "["
+                      LITERAL
+                        STRING "'1.2.3'"
+                      COMMA ","
+                      WHITESPACE " "
+                      LITERAL
+                        STRING "'1.0.0--'"
+                      COMMA ","
+                      WHITESPACE " "
+                      LITERAL
+                        STRING "'v1.2.3'"
+                      COMMA ","
+                      WHITESPACE " "
+                      LITERAL
+                        STRING "'01.2.3'"
+                      COMMA ","
+                      WHITESPACE " "
+                      LITERAL
+                        STRING "'1.2'"
+                      R_BRACK "]"
+                    COMMA ","
+                    WHITESPACE "\n        "
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n    "
+              R_CURLY "}"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n"

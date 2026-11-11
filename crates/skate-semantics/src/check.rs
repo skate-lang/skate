@@ -30,6 +30,7 @@ mod members;
 mod narrowing;
 mod operators;
 mod patterns;
+mod regex;
 mod results;
 mod sql;
 mod templates;
@@ -3256,6 +3257,9 @@ impl Checker<'_> {
         }
         if self.is_sql_label(&label) {
             return self.sql_template(node);
+        }
+        if self.is_regex_label(&label) {
+            return self.regex_template(node);
         }
         // Another name as a label: the resolver reported it; the holes'
         // expressions are still checked.
