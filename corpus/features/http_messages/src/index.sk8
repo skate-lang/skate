@@ -57,14 +57,10 @@ export constant main = (): {
     // `Response`, which `.status` below needs.
     constant twice = request.addHeader('set-cookie', 'a').addHeader('set-cookie', 'b');
     constant plain = request.setHeader('content-type', 'text/plain');
-    constant chained = Response({
-        status: 201,
-        headers: Headers({}),
-        body: bytes(''),
-    }).setHeader(
-        'content-type',
-        'text/plain',
-    ).addHeader('set-cookie', 'a').removeHeader('content-type');
+    constant chained = Response({ status: 201, headers: Headers({}), body: bytes('') })
+        .setHeader('content-type', 'text/plain')
+        .addHeader('set-cookie', 'a')
+        .removeHeader('content-type');
     return {
         folded: request.headers.get('CONTENT-TYPE') ?? 'none',
         missing: `{request.headers.get('accept') ?? 'none'}/{request.headers.has('accept')}/{request.headers.all('accept').length}`,

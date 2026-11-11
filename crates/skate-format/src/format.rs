@@ -54,6 +54,29 @@ fn significant_tokens(node: &SyntaxNode) -> impl Iterator<Item = SyntaxToken> {
 }
 
 /// The significant child elements (nodes and non-trivia tokens) of a node.
+/// How many method calls make a chain worth laying out call by call:
+/// two read fine either way, and keep the layout they had.
+const CHAIN: usize = 3;
+
+/// The calls of a method chain, outermost first: each a `FIELD_EXPR`
+/// callee (`… .require`) and its `CALL_EXPR`. Stops at the first callee
+/// that isn't a member, which is the chain's base.
+fn chain_links(node: &SyntaxNode) -> Vec<(SyntaxNode, SyntaxNode)> {
+    let mut links = Vec::new();
+    let mut at = node.clone();
+    while at.kind() == CALL_EXPR {
+        let Some(callee) = at.first_child().filter(|c| c.kind() == FIELD_EXPR) else {
+            break;
+        };
+        links.push((callee.clone(), at.clone()));
+        match callee.first_child() {
+            Some(base) => at = base,
+            None => break,
+        }
+    }
+    links
+}
+
 fn children(node: &SyntaxNode) -> Vec<skate_syntax::SyntaxElement> {
     node.children_with_tokens()
         .filter(|element| !element.kind().is_trivia())
@@ -281,10 +304,49 @@ impl Formatter {
             RETURN_EXPR => self.return_expr(node),
             FAIL_EXPR => self.spaced(node),
             TEMPLATE_LITERAL => self.template(node),
+            CALL_EXPR if chain_links(node).len() >= CHAIN => self.chain(node),
             // Names, paths, calls, fields, indexing, spreads, simple
             // patterns and types: their parts sit next to each other.
             _ => self.tight(node),
         }
+    }
+
+    /// A chain of method calls, `Validator.create(T).require(…).require(…)`:
+    /// on one line if it fits, otherwise one call per line, indented
+    /// under where the chain starts. A chain that starts with a type's
+    /// name keeps its first call there (`Validator.create(T)`), since
+    /// that's what makes the value the rest work on.
+    fn chain(&mut self, node: &SyntaxNode) -> Doc {
+        let links = chain_links(node);
+        let head = links
+            .last()
+            .and_then(|(field, _)| field.first_child())
+            .expect("a chain has a base");
+        let keeps_first = head.kind() == NAME_REF
+            && head
+                .text()
+                .to_string()
+                .trim()
+                .starts_with(|c: char| c.is_ascii_uppercase());
+        let mut first = vec![self.node(&head)];
+        let mut rest = Vec::new();
+        for (i, (field, call)) in links.iter().rev().enumerate() {
+            let mut link = Vec::new();
+            for element in children(field).iter().skip(1) {
+                link.push(self.element(element));
+            }
+            for element in children(call).iter().skip(1) {
+                link.push(self.element(element));
+            }
+            if i == 0 && keeps_first {
+                first.push(concat(link));
+            } else {
+                rest.push(Doc::SoftLine);
+                rest.push(concat(link));
+            }
+        }
+        first.push(indent(rest));
+        group(first)
     }
 
     /// An element: a node formatted by kind, or a token as written.

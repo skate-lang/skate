@@ -174,3 +174,24 @@ fn a_call_that_hugs_its_argument_stays_on_the_arrow_line() {
         "constant looped = (items: integer[]): integer => items.reduce(0, (total, item) => {\n    constant next = total + item;\n    return next;\n});\n"
     );
 }
+
+/// A chain of three calls or more that doesn't fit: one call per line,
+/// and a chain that starts from a type's name keeps its first call
+/// there. The witnesses: the same chain fitting stays on one line, two
+/// calls keep the layout they had, and a chain from a value breaks
+/// before its first call.
+#[test]
+fn a_long_method_chain_puts_each_call_on_its_own_line() {
+    let long = "constant rules = Validator.create(NewEntry).require('/name', (entry) => entry.name.length > 0, 'blank').require('/message', (entry) => entry.message.length > 0, 'blank');\n";
+    assert_eq!(
+        fmt(long),
+        "constant rules = Validator.create(NewEntry)\n    .require('/name', (entry) => entry.name.length > 0, 'blank')\n    .require('/message', (entry) => entry.message.length > 0, 'blank');\n"
+    );
+    let short = "constant tidy = Text.create(x).trim().lower();\n";
+    assert_eq!(fmt(short), short);
+    let from_value = "constant names = entries.filter((entry) => entry.name.length > 0).map((entry) => entry.name.trim()).join(', ');\n";
+    assert_eq!(
+        fmt(from_value),
+        "constant names = entries\n    .filter((entry) => entry.name.length > 0)\n    .map((entry) => entry.name.trim())\n    .join(', ');\n"
+    );
+}
