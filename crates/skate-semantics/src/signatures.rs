@@ -274,6 +274,7 @@ impl Signatures {
             // Filled in below, once the declaration exists: the
             // representation is lowered in the type's own scope.
             opaque: None,
+            unknown_parent: false,
         });
         self.types.decl_mut(id).ancestors.push(id);
         self.entries.insert(key, TypeEntry::Decl(id));
@@ -321,12 +322,15 @@ impl Signatures {
         let mut requirements: Vec<Requirement> = Vec::new();
         let mut hooks: Vec<String> = Vec::new();
         let mut ancestors = vec![id];
+        let mut unknown_parent = false;
         if let Some(clause) = node.children().find(|c| c.kind() == EXTENDS_CLAUSE) {
             for parent in clause.children().filter(|c| c.kind().is_type()) {
                 let ty = self.lower(analysis, file, &parent, &mut vars);
                 parents.push(ty);
                 match self.types.kind(ty).clone() {
+                    TypeKind::Error => unknown_parent = true,
                     TypeKind::Named(parent_decl, _) => {
+                        unknown_parent |= self.types.decl(parent_decl).unknown_parent;
                         for &ancestor in &self.types.decl(parent_decl).ancestors.clone() {
                             if !ancestors.contains(&ancestor) {
                                 ancestors.push(ancestor);
@@ -367,7 +371,6 @@ impl Signatures {
                             }
                         }
                     }
-                    TypeKind::Error => {}
                     _ => analysis.diagnostics.push(
                         Diagnostic::error(
                             "E0302",
@@ -468,6 +471,7 @@ impl Signatures {
         decl.parents = parents;
         decl.fields = fields;
         decl.ancestors = ancestors;
+        decl.unknown_parent = unknown_parent;
         decl.requirements = requirements;
         decl.hooks = hooks;
         TypeEntry::Decl(id)

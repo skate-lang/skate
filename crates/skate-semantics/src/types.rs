@@ -212,6 +212,11 @@ pub struct TypeDecl {
     /// is how a handle once passed for plain data, so anything walking
     /// a type's parts has to ask about this.
     pub opaque: Option<TypeId>,
+    /// A parent couldn't be resolved (its import or declaration has
+    /// already been reported), here or further up, so the type may be
+    /// anything it was meant to extend: it fits any named type, rather
+    /// than giving a second error for the same mistake.
+    pub unknown_parent: bool,
 }
 
 /// A required `self` function: `message: (self: Self) => string`.
@@ -772,7 +777,8 @@ impl Types {
                 self.fits(*va, *vb) && self.fits(*ea, *eb)
             }
             (TypeKind::Named(a, args_a), TypeKind::Named(b, args_b)) => {
-                self.decl(*a).ancestors.contains(b) && args_a == args_b
+                self.decl(*a).unknown_parent
+                    || (self.decl(*a).ancestors.contains(b) && args_a == args_b)
             }
             // A named record fits an anonymous shape that its fields
             // satisfy; an anonymous record never becomes a named one.
@@ -1052,6 +1058,7 @@ mod tests {
             hooks: Vec::new(),
             native: false,
             opaque: None,
+            unknown_parent: false,
         });
         types.decl_mut(id).ancestors.push(id);
         id

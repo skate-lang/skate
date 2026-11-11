@@ -1694,9 +1694,31 @@ impl Checker<'_> {
                     .unwrap_or(arg.clone()),
                 _ => arg.clone(),
             };
-            if !matches!(value.kind(), TYPE_ARG_EXPR | LAMBDA_EXPR) {
+            // The callee is unknown, so a type named here may well be
+            // the argument of a `$Name: type` parameter: not a mistake.
+            if !matches!(value.kind(), TYPE_ARG_EXPR | LAMBDA_EXPR) && !self.names_a_type(&value) {
                 let _ = self.infer(&value);
             }
+        }
+    }
+
+    /// Whether an expression is a bare name of a type: a declared type,
+    /// a local one, or a built-in such as `string`.
+    fn names_a_type(&self, value: &SyntaxNode) -> bool {
+        if value.kind() != NAME_REF {
+            return false;
+        }
+        let file = self.file();
+        let at = name_range(value);
+        match self.analysis.resolution(file, at.start) {
+            Some(Resolution::Def(def)) => matches!(self.analysis.def(*def).kind, DefKind::Type),
+            Some(Resolution::Local { range, .. }) => {
+                self.sig.entries.contains_key(&(file, range.start))
+            }
+            Some(Resolution::Builtin) => {
+                crate::builtins::TYPES.contains(&value.text().to_string().trim())
+            }
+            None => false,
         }
     }
 

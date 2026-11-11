@@ -316,10 +316,17 @@ fn report_unlowered(
                 .map(|label| (label.span.file, label.span.start))
         })
         .collect();
+    // A function can also be poisoned from outside its own range: by a
+    // name or type its file couldn't import or declare. So an error on
+    // one of its file's imports or type declarations, or anywhere in a
+    // file it imports (transitively), explains it too. A mistake in a
+    // file it doesn't depend on still can't hide it.
+    let upstream = upstream_errors(program, parsed, &errors);
     let explained = |file: FileId, range: &Range<usize>| {
-        errors
-            .iter()
-            .any(|&(f, at)| f == file && range.contains(&at))
+        upstream.contains(&file)
+            || errors
+                .iter()
+                .any(|&(f, at)| f == file && range.contains(&at))
     };
     let unlowered: Vec<(FileId, Range<usize>, String)> = analysis
         .module
@@ -351,6 +358,64 @@ fn report_unlowered(
             .diagnostics
             .push(check_errors::unsupported_unknown(file, range, &name));
     }
+}
+
+/// The files whose functions may have been poisoned by an error outside
+/// them: one with an error on an import or a type declaration of its
+/// own, or one that imports (directly or not) a file with any error.
+fn upstream_errors(
+    program: &Program,
+    parsed: &[(FileId, skate_syntax::Parse)],
+    errors: &[(FileId, usize)],
+) -> std::collections::HashSet<FileId> {
+    use skate_syntax::SyntaxKind::{IMPORT_DECL, IMPORT_PATH, NAME, TYPE_DECL};
+    let mut imports: HashMap<FileId, Vec<FileId>> = HashMap::new();
+    let mut tainted: std::collections::HashSet<FileId> = std::collections::HashSet::new();
+    let erroneous: std::collections::HashSet<FileId> = errors.iter().map(|&(f, _)| f).collect();
+    for (file, parse) in parsed {
+        for item in parse.syntax_node().children() {
+            let range = skate_syntax::trimmed_range(&item);
+            let declares = matches!(item.kind(), IMPORT_DECL | TYPE_DECL);
+            if declares
+                && errors
+                    .iter()
+                    .any(|&(f, at)| f == *file && range.contains(&at))
+            {
+                tainted.insert(*file);
+            }
+            if item.kind() != IMPORT_DECL {
+                continue;
+            }
+            let Some(path) = item.children().find(|c| c.kind() == IMPORT_PATH) else {
+                continue;
+            };
+            let module: Vec<String> = path
+                .children()
+                .filter(|c| c.kind() == NAME)
+                .map(|n| collect::name_text(&n))
+                .collect();
+            let module = module.join(".");
+            if let Some(info) = program.infos.iter().find(|i| i.module == module) {
+                imports.entry(*file).or_default().push(info.id);
+            }
+        }
+    }
+    // A file is tainted when anything it reaches has an error.
+    for (file, _) in parsed {
+        let mut seen = std::collections::HashSet::new();
+        let mut stack = imports.get(file).cloned().unwrap_or_default();
+        while let Some(next) = stack.pop() {
+            if !seen.insert(next) {
+                continue;
+            }
+            if erroneous.contains(&next) {
+                tainted.insert(*file);
+                break;
+            }
+            stack.extend(imports.get(&next).cloned().unwrap_or_default());
+        }
+    }
+    tainted
 }
 
 /// E0710: the entrypoint's `main` must be one of the shapes the server
@@ -396,7 +461,13 @@ fn check_entrypoint(program: &Program, analysis: &mut Analysis) {
     let fits = takes_both && is_http(function.ret, "Response");
     let returns_result = takes_both
         && matches!(*types.kind(function.ret), crate::types::TypeKind::Result(value, _) if is_http(value, "Response"));
-    if fits || params.is_empty() {
+    // A type that couldn't be resolved was reported where it's named;
+    // judging the shape from it would report the same mistake again.
+    let unknown = params
+        .iter()
+        .chain(std::iter::once(&function.ret))
+        .any(|&ty| types.involves_error(ty));
+    if fits || params.is_empty() || unknown {
         return;
     }
     let shown: Vec<String> = function
@@ -519,5 +590,92 @@ mod tests {
             .map(|d| d.code.as_str())
             .collect();
         assert!(errors.is_empty(), "the checker added {errors:?}");
+    }
+
+    fn error_codes(analysis: &Analysis) -> Vec<(String, FileId)> {
+        analysis
+            .diagnostics
+            .iter()
+            .filter(|d| d.level == Level::Error)
+            .map(|d| {
+                let file = d.primary_span().map(|s| s.file).expect("a primary span");
+                (d.code.clone(), file)
+            })
+            .collect()
+    }
+
+    /// A misspelt package is one mistake, and gets one error. Its names
+    /// reached a type's parent, `main`'s signature, a call's type
+    /// argument and a second file's lambdas: each used to add an error
+    /// of its own, 18 in the guestbook, most of them false (a lowering
+    /// gap, `EmptyField` not being an `Error`).
+    #[test]
+    fn a_misspelt_import_is_one_error() {
+        let mut program = Program::new();
+        let index = program.add_file(
+            "index",
+            "src/index.sk8",
+            concat!(
+                "import @skte.http [HttpError, Request, Response, Status];\n",
+                "type Entry = { name: string };\n",
+                "type Blank extends HttpError = {\n",
+                "    field: string,\n",
+                "    getter message: string = (self) => self.field,\n",
+                "    getter status: integer = (self) => Status.unprocessableContent,\n",
+                "};\n",
+                "constant fails = (): Result<string, Error> => failure(Blank({ field: 'name' }));\n",
+                "constant read = (request: Request): Result<Entry, Error> => request.decodeJson(Entry);\n",
+                "export constant main = (request: Request, response: Response): Response => response;\n",
+            )
+            .into(),
+        );
+        let other = program.add_file(
+            "lib.other",
+            "src/lib/other.sk8",
+            concat!(
+                "import index [main];\n",
+                "constant each = [1, 2].map((n) => n + 1);\n",
+            )
+            .into(),
+        );
+        let _ = other;
+        program.entrypoint = Some(index);
+        let analysis = analyze(&program);
+        assert_eq!(error_codes(&analysis), [("E0200".to_string(), index)]);
+    }
+
+    /// The nearest wrong answer: silencing too much. A type whose parent
+    /// is unknown may be any named type, but it's still not a `string`;
+    /// and a mistake in a file that doesn't import the broken one is
+    /// still reported.
+    #[test]
+    fn an_unknown_parent_still_isnt_a_string() {
+        let mut program = Program::new();
+        let index = program.add_file(
+            "index",
+            "src/index.sk8",
+            concat!(
+                "import @skte.http [HttpError];\n",
+                "type Blank extends HttpError = { field: string };\n",
+                "constant text: string = Blank({ field: 'name' });\n",
+            )
+            .into(),
+        );
+        let other = program.add_file(
+            "lib.other",
+            "src/lib/other.sk8",
+            "constant two: string = 2;\n".into(),
+        );
+        program.entrypoint = Some(index);
+        let analysis = analyze(&program);
+        let codes = error_codes(&analysis);
+        assert!(codes.contains(&("E0200".to_string(), index)), "{codes:?}");
+        assert!(
+            codes
+                .iter()
+                .any(|(code, file)| code == "E0304" && *file == index),
+            "{codes:?}"
+        );
+        assert!(codes.iter().any(|(_, file)| *file == other), "{codes:?}");
     }
 }
