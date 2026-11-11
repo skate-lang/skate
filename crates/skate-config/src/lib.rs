@@ -1126,7 +1126,12 @@ fn amount<'a>(text: &'a str, what: &str) -> Result<(u64, &'a str), String> {
 /// value.
 pub fn show_duration(duration: Duration) -> String {
     let ms = duration.as_millis();
-    for (per, unit) in [(3_600_000, "h"), (60_000, "m"), (1_000, "s")] {
+    for (per, unit) in [
+        (86_400_000, "d"),
+        (3_600_000, "h"),
+        (60_000, "m"),
+        (1_000, "s"),
+    ] {
         if ms > 0 && ms % per == 0 {
             return format!("{}{unit}", ms / per);
         }
