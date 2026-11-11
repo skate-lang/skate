@@ -64,6 +64,14 @@ pub(crate) enum Shape {
     ParentForChild {
         text: String,
     },
+    /// The same generic type with other arguments: `Request<{ id:
+    /// integer }>` where `Request` is expected. `generic` is the type
+    /// with its variable spelled out, `Request<$Params>`, and `parent`
+    /// a type it extends that every instance fits (`Message`), if any.
+    OtherArguments {
+        generic: String,
+        parent: Option<String>,
+    },
     /// Two named types with nothing between them; `buildable` when the
     /// expected one can be built from a record.
     SeparateTypes {
@@ -321,6 +329,23 @@ pub(crate) fn mismatch(
                 ));
             match &expectation.change {
                 Some(change) => diagnostic.help(format!("or change {change} to `{found}`")),
+                None => diagnostic,
+            }
+        }
+        Shape::OtherArguments { generic, parent } => {
+            let diagnostic = diagnostic.note(format!(
+                "`{found}` and `{expected}` are `{generic}` with different arguments, and one doesn't stand in for the other."
+            ));
+            let diagnostic = match &expectation.change {
+                Some(change) => diagnostic.help(format!(
+                    "make {change} generic, `{generic}`, to take any of them"
+                )),
+                None => diagnostic,
+            };
+            match parent {
+                Some(parent) => diagnostic.help(format!(
+                    "or take a `{parent}`, which every `{generic}` is, if that's all it needs"
+                )),
                 None => diagnostic,
             }
         }

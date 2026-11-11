@@ -496,6 +496,25 @@ pub fn decode_form(
     read(vm, ty, value, Source::Form, Paths::Pointer, max)
 }
 
+/// A URL's query read into a type, as a form is (text read as the
+/// field's type, a repeated name filling an array), with issues named by
+/// the parameters: a query is no document to point into.
+pub fn decode_query(
+    vm: &Vm<'_>,
+    ty: &TypeDesc,
+    value: &Value,
+    max: Option<usize>,
+) -> Result<Value, Issues> {
+    read(vm, ty, value, Source::Form, Paths::Names, max)
+}
+
+/// A route's values, read from text into the parameters' type: a
+/// repeated parameter arrives as an array, an absent optional one as
+/// `null`. Paths in issues are the parameters' names.
+pub fn decode_path(vm: &Vm<'_>, ty: &TypeDesc, value: &Value) -> Result<Value, Issues> {
+    read(vm, ty, value, Source::Path, Paths::Names, Some(100))
+}
+
 /// The same for a tree built from environment variables, which are text
 /// as a form's values are -- and differ from a form in one way that
 /// matters: a name cannot repeat, so nothing fills an array.
@@ -629,13 +648,15 @@ enum Source {
     Json,
     Form,
     Environment,
+    /// A route's values, from a request's path.
+    Path,
 }
 
 impl Source {
     /// Whether every value arrived as text, so the field's type says how
     /// to read it rather than the value saying what it is.
     fn is_text(self) -> bool {
-        matches!(self, Source::Form | Source::Environment)
+        matches!(self, Source::Form | Source::Environment | Source::Path)
     }
 }
 
@@ -644,6 +665,14 @@ impl Source {
 /// `None` leaves it as it is, so the mismatch names the text.
 fn as_form_value(ty: &TypeDesc, json: &Json, from: Source) -> Option<Json> {
     match (ty, json) {
+        // A path is an identifier: `42` is the entry, and `042` or
+        // `+42` would be a second URL for it, so an integer there is
+        // read only in its one spelling.
+        (TypeDesc::Int(_) | TypeDesc::IntLiteral(_), Json::String(text))
+            if from == Source::Path =>
+        {
+            canonical_integer(text).then(|| Json::Number(text.clone()))
+        }
         (
             TypeDesc::Int(_) | TypeDesc::IntLiteral(_) | TypeDesc::Float(_) | TypeDesc::Decimal,
             Json::String(text),
@@ -666,6 +695,15 @@ fn as_form_value(ty: &TypeDesc, json: &Json, from: Source) -> Option<Json> {
         }
         _ => None,
     }
+}
+
+/// `0`, `42`, `-7`: no sign but a minus, no leading zeros, no `-0`.
+fn canonical_integer(text: &str) -> bool {
+    let digits = text.strip_prefix('-').unwrap_or(text);
+    !digits.is_empty()
+        && digits.bytes().all(|b| b.is_ascii_digit())
+        && (digits == "0" || !digits.starts_with('0'))
+        && text != "-0"
 }
 
 /// Whether the text is shaped like a JSON number, so that reading it as

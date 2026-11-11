@@ -1,0 +1,16 @@
+// feature: a handler states its route's parameters, so a request matched by a route of other types can't be given to it: `:id` as `string` isn't `:id` as `integer`
+// describes: "Web runtime model"
+// expect: error E0304
+
+import @skate.http [Request, Response, Route];
+import @skate.test [createRequest, createResponse];
+
+constant handleEntry = (request: Request<{ id: integer }>, response: Response): Response =>
+    response.setText(`{request.params.id + 1}`);
+
+constant slugRoute = Route.create('/entries/:id', type { id: string });
+
+export constant main = (): integer => {
+    constant matched = slugRoute.match(createRequest('GET', '/entries/7')) ?? return 0;
+    return handleEntry(matched, createResponse()).status;
+};

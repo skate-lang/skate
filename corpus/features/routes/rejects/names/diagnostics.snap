@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a route's names must be its parameters' fields, and a repeated one must fill an array: here `:tag+` with a `string` field"
+---
+error[E0691]: `{ tag: string }`'s `tag` doesn't fit `:tag`
+   ╭▸ src/index.sk8:13:52
+   │
+13 │ constant pages = Routes.create(type {}).add('GET', '/tags/:tag+', handleTags);
+   │                                                    ━━━━━━━━━━━━━ `:tag` repeats, so `tag` must be an array, such as `tag: string[]`
+   │
+   ├ note: A repeated parameter (`:tag+`, `:tag*`) gives every segment it matched, and an optional one (`:slug?`, or one in an optional group) may match nothing.
+   ╰ help: `:tag` repeats, so `tag` must be an array, such as `tag: string[]`

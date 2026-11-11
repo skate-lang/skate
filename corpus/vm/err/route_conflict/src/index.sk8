@@ -1,0 +1,22 @@
+// Routes added in a loop can't be checked when the program is, so a
+// table built this way refuses a conflicting route when it's added, as
+// the program loads: `skate check` passes it, and loading stops.
+import @skate.http [Request, Response, Routes];
+
+constant handleEntry = (
+    context: {},
+    request: Request<{ id: integer }>,
+    response: Response,
+): Result<Response, Error> => ok(response);
+
+constant build = (): Routes<{}> => {
+    mutable table = Routes.create(type {});
+    for (constant prefix in ['a', 'a']) {
+        table = table.add('GET', `/{prefix}/:id`, handleEntry);
+    }
+    return table;
+};
+
+constant pages = build();
+
+export constant main = (): integer => pages.methods.length;

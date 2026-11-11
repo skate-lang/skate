@@ -305,6 +305,7 @@ fn key_resource(kind: &str, material: &[u8]) -> Value {
         id: NEXT_KEY.fetch_add(1, Ordering::Relaxed),
         kind: kind.to_string(),
         settings,
+        ty: None,
     }))
 }
 

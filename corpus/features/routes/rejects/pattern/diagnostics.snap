@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a route's pattern written as a literal is checked when the program is: a `:` must name its parameter"
+---
+error[E0690]: `/entries/:` isn't a route pattern
+  ╭▸ src/index.sk8:7:46
+  │
+7 │ constant entryRoute = Route.create('/entries/:', type { id: integer });
+  │                                              ━ a `:` names a parameter: `:id`
+  │
+  ├ note: A route's pattern is URL Pattern syntax for the path: `/entries/:id`, `:id(\d+)`, `*`, `{/:slug}?`, `:tag+`.
+  ╰ help: correct the pattern; `skate explain E0690` lists the syntax

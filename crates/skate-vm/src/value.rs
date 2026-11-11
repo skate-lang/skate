@@ -231,6 +231,9 @@ pub struct Resource {
     pub kind: String,
     /// What to connect to, as the natives read it.
     pub settings: String,
+    /// A type the resource reads values into, for a resource of a
+    /// generic type: a `Route<$Params>`'s parameters.
+    pub ty: Option<skate_bytecode::TypeDesc>,
 }
 
 /// A native handle's state, which only its natives know the type of.

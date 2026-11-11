@@ -1,0 +1,15 @@
+// feature: a route's names must be its parameters' fields, and a repeated one must fill an array: here `:tag+` with a `string` field
+// describes: "Web runtime model"
+// expect: error E0691
+
+import @skate.http [Request, Response, Routes];
+
+constant handleTags = (
+    context: {},
+    request: Request<{ tag: string }>,
+    response: Response,
+): Result<Response, Error> => ok(response.setText(request.params.tag));
+
+constant pages = Routes.create(type {}).add('GET', '/tags/:tag+', handleTags);
+
+export constant main = (): integer => pages.methods.length;

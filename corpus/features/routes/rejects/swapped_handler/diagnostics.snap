@@ -1,0 +1,17 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a handler states its route's parameters, so a request matched by a route of other types can't be given to it: `:id` as `string` isn't `:id` as `integer`"
+---
+error[E0304]: expected `Request<{ id: integer }>`, found `Request<{ id: string }>`
+   ╭▸ src/index.sk8:15:24
+   │
+ 8 │ constant handleEntry = (request: Request<{ id: integer }>, response: Response): Response =>
+   │                         ───────────────────────────────── `handleEntry` takes `request: Request<{ id: integer }>` here
+   ‡
+15 │     return handleEntry(matched, createResponse()).status;
+   │                        ━━━━━━━ this is `Request<{ id: string }>`
+   │
+   ├ note: Its field `params` is `{ id: string }`, where `{ id: integer }` is expected.
+   ├ note: `Request<{ id: string }>` and `Request<{ id: integer }>` are `Request<$Params>` with different arguments, and one doesn't stand in for the other.
+   ├ help: make the type of `handleEntry`'s parameter `request` generic, `Request<$Params>`, to take any of them
+   ╰ help: or take a `Message`, which every `Request<$Params>` is, if that's all it needs

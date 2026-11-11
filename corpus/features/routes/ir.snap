@@ -1,0 +1,232 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a query decodes into a type with every issue named by parameter (400); a route table picks the most specific route whatever the order, reads typed values from the raw path, falls back past a value that doesn't fit, and answers 404, 405 with `allow`, and HEAD; a route fills a path and matches by hand"
+---
+global g8 literalFirst: Routes<Context> = index.literalFirst
+global g9 paramFirst: Routes<Context> = index.paramFirst
+global g10 pages: Routes<Context> = index.pages
+global g11 editRoute: Route<{ id: integer }> = index.editRoute
+
+dispatch r0 HttpError.message: UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, InvalidJson => @skate.json.InvalidJson.message
+dispatch r1 HttpError.status: UnsupportedMediaType => @skate.http.UnsupportedMediaType.status, InvalidForm => @skate.http.InvalidForm.status, InvalidBody => @skate.http.InvalidBody.status, InvalidQuery => @skate.http.InvalidQuery.status, BadRequest => @skate.http.BadRequest.status, Forbidden => @skate.http.Forbidden.status, NotFound => @skate.http.NotFound.status, Conflict => @skate.http.Conflict.status, MethodNotAllowed => @skate.http.MethodNotAllowed.status, InvalidJson => @skate.json.InvalidJson.status
+dispatch r2 Error.message: InvalidPasswordHash => @skate.crypto.InvalidPasswordHash.message, InvalidKey => @skate.crypto.InvalidKey.message, InvalidCiphertext => @skate.crypto.InvalidCiphertext.message, InvalidSignature => @skate.crypto.InvalidSignature.message, SimpleError => @skate.errors.SimpleError.message, OutOfRange => @skate.errors.OutOfRange.message, MissingKey => @skate.errors.MissingKey.message, IndexOutOfRange => @skate.errors.IndexOutOfRange.message, InvalidUtf8 => @skate.errors.InvalidUtf8.message, InvalidHex => @skate.errors.InvalidHex.message, InvalidBase64 => @skate.errors.InvalidBase64.message, InvalidBase32 => @skate.errors.InvalidBase32.message, InvalidNumber => @skate.errors.InvalidNumber.message, ConfigurationError => @skate.errors.ConfigurationError.message, ConnectError => @skate.errors.ConnectError.message, DecodeError => @skate.errors.DecodeError.message, InvalidTimestamp => @skate.errors.InvalidTimestamp.message, UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, InvalidJson => @skate.json.InvalidJson.message, QueryError => @skate.sql.QueryError.message, RowCountError => @skate.sql.RowCountError.message
+
+fn index.handleHome(context%0: Context, request%1: Request, response%2: Response): Result<Response, Error> {
+    return ok(call @skate.http.Response.setText(response%2, "home"))
+}
+
+fn index.handleForm(context%0: Context, request%1: Request, response%2: Response): Result<Response, Error> {
+    return ok(call @skate.http.Response.setText(response%2, "new form"))
+}
+
+fn index.handleSigning(context%0: Context, request%1: Request<{ id: integer }>, response%2: Response): Result<Response, Error> {
+    return ok(call @skate.http.Response.setText(response%2, add("signed ", to_text(request%1.params#4.id#0))))
+}
+
+fn index.handleEntry(context%0: Context, request%1: Request<{ id: integer }>, response%2: Response): Result<Response, Error> {
+    return ok(call @skate.http.Response.setText(response%2, add("entry ", to_text(add(request%1.params#4.id#0, 1: integer)))))
+}
+
+fn index.handleName(context%0: Context, request%1: Request<{ name: string }>, response%2: Response): Result<Response, Error> {
+    return ok(call @skate.http.Response.setText(response%2, add("entry ", request%1.params#4.name#0)))
+}
+
+fn index.handleComments(context%0: Context, request%1: Request<{ id: string }>, response%2: Response): Result<Response, Error> {
+    return ok(call @skate.http.Response.setText(response%2, add("comments on ", request%1.params#4.id#0)))
+}
+
+fn index.handleTags(context%0: Context, request%1: Request<{ tag: string[] }>, response%2: Response): Result<Response, Error> {
+    return ok(call @skate.http.Response.setText(response%2, add("tags ", call @skate.array.string[].join(request%1.params#4.tag#0, "+"))))
+}
+
+fn index.handleYear(context%0: Context, request%1: Request<{ year: integer }>, response%2: Response): Result<Response, Error> {
+    return ok(call @skate.http.Response.setText(response%2, add("year ", to_text(request%1.params#4.year#0))))
+}
+
+fn index.handleFileId(context%0: Context, request%1: Request<{ id: integer }>, response%2: Response): Result<Response, Error> {
+    return ok(call @skate.http.Response.setText(response%2, add("file number ", to_text(request%1.params#4.id#0))))
+}
+
+fn index.handleFile(context%0: Context, request%1: Request, response%2: Response): Result<Response, Error> {
+    return ok(call @skate.http.Response.setText(response%2, add("file ", {
+        let arg0%3: string = request%1.url#3.path#3
+        let arg1%4: string = "/files/"
+        let arg2%5: string = ""
+        let arg3%6: integer | null = call @skate.string.replace#default.limit(arg0%3, arg1%4, arg2%5)
+        call @skate.string.string.replace(arg0%3, arg1%4, arg2%5, arg3%6)
+    })))
+}
+
+fn index.run(table%0: Routes<Context>, method%1: 'GET' | 'HEAD' | 'POST' | 'DELETE', path%2: string, format%3: 'json' | 'text'): string {
+    let response%4: Response = call @skate.test.createResponse()
+    let sent%10: Response = {
+        let result%9: Result<Response, Error> = call @skate.http.Routes.dispatch(table%0, Context { "test" }, {
+            let arg0%5: Method = coerce(method%1 to Method)
+            let arg1%6: string = path%2
+            let arg2%7: Headers = call @skate.test.createRequest#default.headers(arg0%5, arg1%6)
+            let arg3%8: bytes = call @skate.test.createRequest#default.body(arg0%5, arg1%6, arg2%7)
+            call @skate.test.createRequest(arg0%5, arg1%6, arg2%7, arg3%8)
+        }, response%4)
+        if(is_failure(result%9), call_value closure index.run#1 [response%4, format%3](unwrap_failure(result%9)), unwrap_ok(result%9))
+    }
+    let body%12: string = {
+        let result%11: Result<string, InvalidUtf8> = text_from_bytes(sent%10.body#1)
+        if(is_failure(result%11), panic("the body is text", cause: result%11), unwrap_ok(result%11))
+    }
+    if and(equal(sent%10.status#2, 405: integer), equal(format%3, "text")) {
+        return add("405 ", or_else(call @skate.http.Headers.get(sent%10.headers#0, "allow"), "no allow header"))
+    }
+    if equal(sent%10.status#2, 404: integer) {
+        return "404"
+    }
+    return add(add(to_text(sent%10.status#2), " "), body%12)
+}
+
+fn index.listing(target%0: string): string {
+    return {
+        let matched%9: Result<Listing, InvalidQuery> = {
+            let arg0%5: Query = {
+                let arg0%1: Method = coerce("GET" to Method)
+                let arg1%2: string = target%0
+                let arg2%3: Headers = call @skate.test.createRequest#default.headers(arg0%1, arg1%2)
+                let arg3%4: bytes = call @skate.test.createRequest#default.body(arg0%1, arg1%2, arg2%3)
+                call @skate.test.createRequest(arg0%1, arg1%2, arg2%3, arg3%4)
+            }.url#3.query#5
+            let arg1%6: Listing = type Listing
+            let arg2%7: integer | null = call @skate.http.decode#default.maxIssues(arg0%5, arg1%6)
+            let arg3%8: Validator<Listing> | null = call @skate.http.decode#default.rules(arg0%5, arg1%6, arg2%7)
+            call @skate.http.Query.decode(arg0%5, arg1%6, arg2%7, arg3%8)
+        }
+        if(test(matched%9 is Error), {
+            let failed%10: Error = downcast(matched%9 to Error)
+            call index.answered(call @skate.http.Response.answer(call @skate.test.createResponse(), failed%10, coerce("json" to 'json' | 'text')))
+        }, if(test(matched%9 is Listing), {
+            let found%11: Listing = downcast(matched%9 to Listing)
+            add(add(add("page ", to_text(found%11.page#0)), " tags "), call @skate.array.string[].join(found%11.tag#1, "+"))
+        }, unreachable))
+    }
+}
+
+fn index.answered(sent%0: Response): string {
+    return add(add(to_text(sent%0.status#2), " "), {
+        let result%1: Result<string, InvalidUtf8> = text_from_bytes(sent%0.body#1)
+        if(is_failure(result%1), panic("text", cause: result%1), unwrap_ok(result%1))
+    })
+}
+
+fn index.byHand(path%0: string): string {
+    let matched%5: Request<{ id: integer }> = or_else(call @skate.http.Route.match(g11, {
+        let arg0%1: Method = coerce("GET" to Method)
+        let arg1%2: string = path%0
+        let arg2%3: Headers = call @skate.test.createRequest#default.headers(arg0%1, arg1%2)
+        let arg3%4: bytes = call @skate.test.createRequest#default.body(arg0%1, arg1%2, arg2%3)
+        call @skate.test.createRequest(arg0%1, arg1%2, arg2%3, arg3%4)
+    }), {
+        return "no match"
+        null
+    })
+    return add("edit ", to_text(matched%5.params#4.id#0))
+}
+
+fn index.main(): { backedOut: string, badQuery: string, byHand: string, canonical: string, encoded: string, fallBack: string, filled: string, head: string, literalFirst: string, notFound: string, paramFirst: string, query: string, repeated: string, typed: string, wrongMethod: string, wrongMethodJson: string, year: string } {
+    let posts%0: Route<{ slug: string | null }> = call @skate.http.Route.create("/posts{/:slug}?", type { slug: string | null })
+    let tags%1: Route<{ tag: string[] }> = call @skate.http.Route.create("/tags/:tag+", type { tag: string[] })
+    let entries%2: Route<{ id: string }> = call @skate.http.Route.create("/entries/:id", type { id: string })
+    return record { {
+        let arg0%15: Routes<Context> = g10
+        let arg1%16: 'GET' | 'HEAD' | 'POST' | 'DELETE' = coerce("GET" to 'GET' | 'HEAD' | 'POST' | 'DELETE')
+        let arg2%17: string = "/entries/new/comments"
+        let arg3%18: 'json' | 'text' = call index.run#default.format(arg0%15, arg1%16, arg2%17)
+        call index.run(arg0%15, arg1%16, arg2%17, arg3%18)
+    }, call index.listing("/entries?page=two&tag=a"), add(add(call index.byHand("/entries/5/edit"), " / "), call index.byHand("/entries/x/edit")), {
+        let arg0%19: Routes<Context> = g10
+        let arg1%20: 'GET' | 'HEAD' | 'POST' | 'DELETE' = coerce("GET" to 'GET' | 'HEAD' | 'POST' | 'DELETE')
+        let arg2%21: string = "/entries/042"
+        let arg3%22: 'json' | 'text' = call index.run#default.format(arg0%19, arg1%20, arg2%21)
+        call index.run(arg0%19, arg1%20, arg2%21, arg3%22)
+    }, {
+        let arg0%35: Routes<Context> = g10
+        let arg1%36: 'GET' | 'HEAD' | 'POST' | 'DELETE' = coerce("GET" to 'GET' | 'HEAD' | 'POST' | 'DELETE')
+        let arg2%37: string = "/names/a%2Fb"
+        let arg3%38: 'json' | 'text' = call index.run#default.format(arg0%35, arg1%36, arg2%37)
+        call index.run(arg0%35, arg1%36, arg2%37, arg3%38)
+    }, {
+        let arg0%47: Routes<Context> = g10
+        let arg1%48: 'GET' | 'HEAD' | 'POST' | 'DELETE' = coerce("GET" to 'GET' | 'HEAD' | 'POST' | 'DELETE')
+        let arg2%49: string = "/files/abc"
+        let arg3%50: 'json' | 'text' = call index.run#default.format(arg0%47, arg1%48, arg2%49)
+        call index.run(arg0%47, arg1%48, arg2%49, arg3%50)
+    }, call @skate.array.string[].join([call @skate.http.Route.fill(entries%2, record { "a/b" }), call @skate.http.Route.fill(posts%0, record { coerce(null to string | null) }), call @skate.http.Route.fill(posts%0, record { coerce("hi" to string | null) }), call @skate.http.Route.fill(tags%1, record { ["a", "b"]: string[] })]: string[], " "), {
+        let arg0%31: Routes<Context> = g10
+        let arg1%32: 'GET' | 'HEAD' | 'POST' | 'DELETE' = coerce("HEAD" to 'GET' | 'HEAD' | 'POST' | 'DELETE')
+        let arg2%33: string = "/"
+        let arg3%34: 'json' | 'text' = call index.run#default.format(arg0%31, arg1%32, arg2%33)
+        call index.run(arg0%31, arg1%32, arg2%33, arg3%34)
+    }, {
+        let arg0%3: Routes<Context> = g8
+        let arg1%4: 'GET' | 'HEAD' | 'POST' | 'DELETE' = coerce("GET" to 'GET' | 'HEAD' | 'POST' | 'DELETE')
+        let arg2%5: string = "/entries/new"
+        let arg3%6: 'json' | 'text' = call index.run#default.format(arg0%3, arg1%4, arg2%5)
+        call index.run(arg0%3, arg1%4, arg2%5, arg3%6)
+    }, {
+        let arg0%23: Routes<Context> = g10
+        let arg1%24: 'GET' | 'HEAD' | 'POST' | 'DELETE' = coerce("GET" to 'GET' | 'HEAD' | 'POST' | 'DELETE')
+        let arg2%25: string = "/entries/41/likes"
+        let arg3%26: 'json' | 'text' = call index.run#default.format(arg0%23, arg1%24, arg2%25)
+        call index.run(arg0%23, arg1%24, arg2%25, arg3%26)
+    }, {
+        let arg0%7: Routes<Context> = g9
+        let arg1%8: 'GET' | 'HEAD' | 'POST' | 'DELETE' = coerce("GET" to 'GET' | 'HEAD' | 'POST' | 'DELETE')
+        let arg2%9: string = "/entries/new"
+        let arg3%10: 'json' | 'text' = call index.run#default.format(arg0%7, arg1%8, arg2%9)
+        call index.run(arg0%7, arg1%8, arg2%9, arg3%10)
+    }, call index.listing("/entries?page=2&tag=a&tag=b"), {
+        let arg0%39: Routes<Context> = g10
+        let arg1%40: 'GET' | 'HEAD' | 'POST' | 'DELETE' = coerce("GET" to 'GET' | 'HEAD' | 'POST' | 'DELETE')
+        let arg2%41: string = "/tags/a/b"
+        let arg3%42: 'json' | 'text' = call index.run#default.format(arg0%39, arg1%40, arg2%41)
+        call index.run(arg0%39, arg1%40, arg2%41, arg3%42)
+    }, {
+        let arg0%11: Routes<Context> = g10
+        let arg1%12: 'GET' | 'HEAD' | 'POST' | 'DELETE' = coerce("GET" to 'GET' | 'HEAD' | 'POST' | 'DELETE')
+        let arg2%13: string = "/entries/41"
+        let arg3%14: 'json' | 'text' = call index.run#default.format(arg0%11, arg1%12, arg2%13)
+        call index.run(arg0%11, arg1%12, arg2%13, arg3%14)
+    }, {
+        let arg0%27: Routes<Context> = g10
+        let arg1%28: 'GET' | 'HEAD' | 'POST' | 'DELETE' = coerce("DELETE" to 'GET' | 'HEAD' | 'POST' | 'DELETE')
+        let arg2%29: string = "/entries/41"
+        let arg3%30: 'json' | 'text' = call index.run#default.format(arg0%27, arg1%28, arg2%29)
+        call index.run(arg0%27, arg1%28, arg2%29, arg3%30)
+    }, call index.run(g10, coerce("DELETE" to 'GET' | 'HEAD' | 'POST' | 'DELETE'), "/entries/41", coerce("json" to 'json' | 'text')), {
+        let arg0%43: Routes<Context> = g10
+        let arg1%44: 'GET' | 'HEAD' | 'POST' | 'DELETE' = coerce("GET" to 'GET' | 'HEAD' | 'POST' | 'DELETE')
+        let arg2%45: string = "/years/2026"
+        let arg3%46: 'json' | 'text' = call index.run#default.format(arg0%43, arg1%44, arg2%45)
+        call index.run(arg0%43, arg1%44, arg2%45, arg3%46)
+    } }
+}
+
+fn index.literalFirst(): Routes<Context> {
+    return call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.create(type Context), coerce("GET" to Method), "/entries/new", index.handleForm, type {}), coerce("GET" to Method), "/entries/:id", index.handleComments, type { id: string })
+}
+
+fn index.paramFirst(): Routes<Context> {
+    return call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.create(type Context), coerce("GET" to Method), "/entries/:id", index.handleComments, type { id: string }), coerce("GET" to Method), "/entries/new", index.handleForm, type {})
+}
+
+fn index.pages(): Routes<Context> {
+    return call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.create(type Context), coerce("GET" to Method), "/", index.handleHome, type {}), coerce("GET" to Method), "/entries/new", index.handleForm, type {}), coerce("GET" to Method), "/entries/:id", index.handleEntry, type { id: integer }), coerce("POST" to Method), "/entries/:id", index.handleSigning, type { id: integer }), coerce("GET" to Method), "/entries/:id/comments", index.handleComments, type { id: string }), coerce("GET" to Method), "/names/:name", index.handleName, type { name: string }), coerce("GET" to Method), "/tags/:tag+", index.handleTags, type { tag: string[] }), coerce("GET" to Method), "/years/:year(\\d+)", index.handleYear, type { year: integer }), coerce("GET" to Method), "/files/:id", index.handleFileId, type { id: integer }), coerce("GET" to Method), "/files/*", index.handleFile, type {})
+}
+
+fn index.run#1(error%0: Error): Response captures [response%1: Response, format%2: 'json' | 'text'] {
+    return call @skate.http.Response.answer(response%1, error%0, format%2)
+}
+
+fn index.editRoute(): Route<{ id: integer }> {
+    return call @skate.http.Route.create("/entries/:id/edit", type { id: integer })
+}
+
+fn index.run#default.format(table%0: Routes<Context>, method%1: 'GET' | 'HEAD' | 'POST' | 'DELETE', path%2: string): 'json' | 'text' {
+    return coerce("text" to 'json' | 'text')
+}

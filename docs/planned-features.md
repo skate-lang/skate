@@ -21,7 +21,7 @@ language as currently designed; this file lists what comes after it.
 - **The request pipeline.** Typed middleware (for example,
   authentication producing a context with a `user`), prefix groups of
   routes, and sessions (the current direction: read-only unless a route
-  declares that it writes them). Routing itself is below.
+  declares that it writes them). Routing is built (`docs/language.md` §12).
 - **Codec protocols**, one requirement bundle per boundary, declared by
   the format rather than by the language: `JsonCodec`, `SqlCodec` and so
   on, which is how a type that hides what it holds crosses a wire. Today
@@ -88,19 +88,6 @@ language as currently designed; this file lists what comes after it.
   globbed as the standard library, so an empty file there would be
   advertised as an importable package. Spawning other processes is
   deliberately not here, and is not planned.
-
-- **Routing** (decided 2026-11-11, not built). A router in
-  `@skate.http`: `Routes.create(Context).add('GET', '/entries/:id',
-  handleEntry)`, patterns in URL Pattern syntax, the parameters' type
-  taken from the handler's `Request<{ id: integer }>`, the most specific
-  route winning whatever the order, conflicts refused by `skate check`.
-  `pages.dispatch(context, request, response)` fails with `NotFound` or
-  `MethodNotAllowed` (405 with `Allow`) for `answer` to send. `GET`
-  routes answer `HEAD`. Below it, `Route.create(pattern, type)` with
-  `match(request)` and `fill(values)` for apps with their own dispatch
-  and for links. Queries decode into types (`InvalidQuery`, 400).
-  Needs default type arguments (`Request<$Params = {}>`) and generic
-  records as subtypes of what they extend.
 
 - **Beside regular expressions** (built: `docs/language.md` §11):
   `Regex.compile(text)` for a pattern whose syntax arrives at run time (a

@@ -1,0 +1,171 @@
+// feature: a query decodes into a type with every issue named by parameter (400); a route table picks the most specific route whatever the order, reads typed values from the raw path, falls back past a value that doesn't fit, and answers 404, 405 with `allow`, and HEAD; a route fills a path and matches by hand
+// describes: "Web runtime model"
+// expect: { backedOut: '200 comments on new', badQuery: '400 {"title":"Bad Request","status":400,"detail":"`page` should be `integer`, but it\'s the string \\"two\\"","errors":[{"parameter":"page","detail":"should be `integer`, but it\'s the string \\"two\\""}]}', byHand: 'edit 5 / no match', canonical: '404', encoded: '200 entry a/b', fallBack: '200 file abc', filled: '/entries/a%2Fb /posts /posts/hi /tags/a/b', head: '200 home', literalFirst: '200 new form', notFound: '404', paramFirst: '200 new form', query: 'page 2 tags a+b', repeated: '200 tags a+b', typed: '200 entry 42', wrongMethod: '405 GET, HEAD, POST', wrongMethodJson: '405 {"title":"Method Not Allowed","status":405,"detail":"this page answers GET, HEAD, POST"}', year: '200 year 2026' }
+
+import @skate.http [Request, Response, Route, Routes];
+import @skate.test [createRequest, createResponse];
+
+type Context = { site: string };
+
+constant handleHome = (
+    context: Context,
+    request: Request,
+    response: Response,
+): Result<Response, Error> => ok(response.setText('home'));
+constant handleForm = (
+    context: Context,
+    request: Request,
+    response: Response,
+): Result<Response, Error> => ok(response.setText('new form'));
+constant handleSigning = (
+    context: Context,
+    request: Request<{ id: integer }>,
+    response: Response,
+): Result<Response, Error> => ok(response.setText(`signed {request.params.id}`));
+// `:id` is an `integer` because the handler says so.
+constant handleEntry = (
+    context: Context,
+    request: Request<{ id: integer }>,
+    response: Response,
+): Result<Response, Error> => ok(response.setText(`entry {request.params.id + 1}`));
+constant handleName = (
+    context: Context,
+    request: Request<{ name: string }>,
+    response: Response,
+): Result<Response, Error> => ok(response.setText(`entry {request.params.name}`));
+constant handleComments = (
+    context: Context,
+    request: Request<{ id: string }>,
+    response: Response,
+): Result<Response, Error> => ok(response.setText(`comments on {request.params.id}`));
+constant handleTags = (
+    context: Context,
+    request: Request<{ tag: string[] }>,
+    response: Response,
+): Result<Response, Error> => ok(response.setText(`tags {request.params.tag.join('+')}`));
+constant handleYear = (
+    context: Context,
+    request: Request<{ year: integer }>,
+    response: Response,
+): Result<Response, Error> => ok(response.setText(`year {request.params.year}`));
+constant handleFileId = (
+    context: Context,
+    request: Request<{ id: integer }>,
+    response: Response,
+): Result<Response, Error> => ok(response.setText(`file number {request.params.id}`));
+constant handleFile = (
+    context: Context,
+    request: Request,
+    response: Response,
+): Result<Response, Error> =>
+    ok(response.setText(`file {request.url.path.replace('/files/', '')}`));
+
+// The same two routes added in both orders: the literal wins either way,
+// though `new` fits the parameter (a `string`) just as well.
+constant literalFirst = Routes.create(Context)
+    .add('GET', '/entries/new', handleForm)
+    .add('GET', '/entries/:id', handleComments);
+constant paramFirst = Routes.create(Context)
+    .add('GET', '/entries/:id', handleComments)
+    .add('GET', '/entries/new', handleForm);
+
+constant pages = Routes.create(Context)
+    .add('GET', '/', handleHome)
+    .add('GET', '/entries/new', handleForm)
+    .add('GET', '/entries/:id', handleEntry)
+    .add('POST', '/entries/:id', handleSigning)
+    .add('GET', '/entries/:id/comments', handleComments)
+    .add('GET', '/names/:name', handleName)
+    .add('GET', '/tags/:tag+', handleTags)
+    .add('GET', '/years/:year(\\d+)', handleYear)
+    // `/files/abc` fits the pattern `:id` but not its `integer`, so the
+    // wildcard, less specific, takes it.
+    .add('GET', '/files/:id', handleFileId)
+    .add('GET', '/files/*', handleFile);
+
+constant run = (
+    table: Routes<Context>,
+    method: 'GET' | 'POST' | 'HEAD' | 'DELETE',
+    path: string,
+    format: 'text' | 'json' = 'text',
+): string => {
+    constant response = createResponse();
+    constant sent = table.dispatch(
+        { site: 'test' },
+        createRequest(method, path),
+        response,
+    ).catch((error) => ok(response.answer(error, format)));
+    constant body = string(sent.body) ?? panic('the body is text');
+    return `405 {sent.headers.get('allow') ?? 'no allow header'}` if (sent.status == 405 &&
+        format == 'text');
+    return '404' if (sent.status == 404);
+    return `{sent.status} {body}`;
+};
+
+type Listing = { page: integer, tag: string[] };
+constant listing = (
+    target: string,
+): string => match (createRequest('GET', target).url.query.decode(Listing)) {
+    failed: Error => answered(createResponse().answer(failed, 'json')),
+    found: Listing => `page {found.page} tags {found.tag.join('+')}`,
+};
+constant answered = (sent: Response): string =>
+    `{sent.status} {string(sent.body) ?? panic('text')}`;
+
+// A route on its own, matched by hand and filled.
+constant editRoute = Route.create('/entries/:id/edit', type { id: integer });
+constant byHand = (path: string): string => {
+    constant matched = editRoute.match(createRequest('GET', path)) ?? return 'no match';
+    return `edit {matched.params.id}`;
+};
+
+export constant main = (): {
+    backedOut: string,
+    badQuery: string,
+    byHand: string,
+    canonical: string,
+    encoded: string,
+    fallBack: string,
+    filled: string,
+    head: string,
+    literalFirst: string,
+    notFound: string,
+    paramFirst: string,
+    query: string,
+    repeated: string,
+    typed: string,
+    wrongMethod: string,
+    wrongMethodJson: string,
+    year: string,
+} => {
+    constant posts = Route.create('/posts{/:slug}?', type { slug: string | null });
+    constant tags = Route.create('/tags/:tag+', type { tag: string[] });
+    constant entries = Route.create('/entries/:id', type { id: string });
+    return {
+        literalFirst: run(literalFirst, 'GET', '/entries/new'),
+        paramFirst: run(paramFirst, 'GET', '/entries/new'),
+        typed: run(pages, 'GET', '/entries/41'),
+        // `/entries/new/comments` isn't `/entries/new`: the table backs
+        // out of the literal and the parameter takes it.
+        backedOut: run(pages, 'GET', '/entries/new/comments'),
+        canonical: run(pages, 'GET', '/entries/042'),
+        notFound: run(pages, 'GET', '/entries/41/likes'),
+        wrongMethod: run(pages, 'DELETE', '/entries/41'),
+        wrongMethodJson: run(pages, 'DELETE', '/entries/41', 'json'),
+        head: run(pages, 'HEAD', '/'),
+        encoded: run(pages, 'GET', '/names/a%2Fb'),
+        repeated: run(pages, 'GET', '/tags/a/b'),
+        year: run(pages, 'GET', '/years/2026'),
+        fallBack: run(pages, 'GET', '/files/abc'),
+        byHand: `{byHand('/entries/5/edit')} / {byHand('/entries/x/edit')}`,
+        // A query decodes like a form, every issue named by its parameter.
+        query: listing('/entries?page=2&tag=a&tag=b'),
+        badQuery: listing('/entries?page=two&tag=a'),
+        filled: [
+            entries.fill({ id: 'a/b' }),
+            posts.fill({ slug: null }),
+            posts.fill({ slug: 'hi' }),
+            tags.fill({ tag: ['a', 'b'] }),
+        ].join(' '),
+    };
+};

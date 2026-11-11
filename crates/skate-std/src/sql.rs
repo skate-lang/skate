@@ -118,6 +118,7 @@ fn configure(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
         id: NEXT.fetch_add(1, Ordering::Relaxed),
         kind: "Database".to_string(),
         settings,
+        ty: None,
     })))
 }
 

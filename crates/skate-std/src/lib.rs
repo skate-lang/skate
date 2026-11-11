@@ -17,6 +17,7 @@ mod log;
 mod number;
 mod process;
 mod regex;
+mod route;
 pub mod sql;
 mod string;
 pub mod testing;
@@ -46,6 +47,7 @@ pub fn natives() -> NativeTable {
         .chain(number::NATIVES)
         .chain(process::NATIVES)
         .chain(regex::NATIVES)
+        .chain(route::NATIVES)
         .chain(sql::NATIVES)
         .chain(testing::NATIVES)
         .chain(string::NATIVES)

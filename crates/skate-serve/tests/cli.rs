@@ -1069,3 +1069,30 @@ export constant main = (request: Request, response: Response): Response =>
     );
     assert_eq!(failed[0].reference, failed[1].reference, "{log}");
 }
+
+/// A `GET` route answers `HEAD` (the router routes it), and the server
+/// sends `HEAD` the headers without the body, as RFC 9110 asks: a link
+/// checker or a monitor gets the page's status, not a 405 or a body.
+#[test]
+fn answers_head_without_a_body() {
+    let dir = tempfile::tempdir().unwrap();
+    project(
+        dir.path(),
+        "[profiles.production.server]\naddress = '127.0.0.1:0'\n",
+        "import @skate.http [Request, Response, Routes];\n\
+         constant handleHome = (context: {}, request: Request, response: Response): Result<Response, Error> =>\n    \
+         ok(response.setText('the page'));\n\
+         constant pages = Routes.create(type {}).add('GET', '/', handleHome);\n\
+         export constant main = (request: Request, response: Response): Response =>\n    \
+         pages.dispatch({}, request, response).catch((error) => ok(response.answer(error)));\n",
+    );
+    let server = start(dir.path());
+    assert_eq!(server.get("/"), (200, "the page".to_string()));
+    assert_eq!(server.request("HEAD", "/", ""), (200, String::new()));
+    let (status, body) = server.request("POST", "/", "");
+    assert_eq!(
+        (status, body.as_str()),
+        (405, "this page answers GET, HEAD")
+    );
+    server.stop();
+}

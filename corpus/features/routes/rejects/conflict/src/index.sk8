@@ -1,0 +1,22 @@
+// feature: two routes for one method that a path could take with neither more specific are refused: two parameters of different types at one position conflict
+// describes: "Web runtime model"
+// expect: error E0692
+
+import @skate.http [Request, Response, Routes];
+
+constant handleEntry = (
+    context: {},
+    request: Request<{ id: integer }>,
+    response: Response,
+): Result<Response, Error> => ok(response);
+constant handlePost = (
+    context: {},
+    request: Request<{ slug: string }>,
+    response: Response,
+): Result<Response, Error> => ok(response);
+
+constant pages = Routes.create(type {})
+    .add('GET', '/entries/:id', handleEntry)
+    .add('GET', '/entries/:slug', handlePost);
+
+export constant main = (): integer => pages.methods.length;

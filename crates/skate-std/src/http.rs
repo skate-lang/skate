@@ -23,6 +23,7 @@ pub(crate) const NATIVES: Natives = &[
     ("@skate.http.Query.has", query_has),
     ("@skate.http.Query.keys", query_keys),
     ("@skate.http.Query.from", query_from),
+    ("@skate.http.Query.decode", query_into),
     // A hook's symbol carries no type name, so one std file holds one
     // `@toString`.
     ("@skate.http.@toString", url_to_string),
@@ -182,6 +183,42 @@ fn query_from(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     from_map(vm, args, Fields::Query)
 }
 
+/// `query.decode(Type)`: the query's parameters as a form's are read,
+/// one value as text and several as an array, then decoded with every
+/// issue named by its parameter.
+fn query_into(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let Value::Map(by_name) = vm.arg(args, 0).clone() else {
+        return Err(wrong("decoded a query that isn't a multi-map"));
+    };
+    let Value::Type(ty) = vm.arg(args, 1).clone() else {
+        return Err(wrong("`query.decode` without a type"));
+    };
+    let max = crate::json::max_issues(vm.arg(args, 2))?;
+    let rules = vm.arg(args, 3).clone();
+    let object = by_name
+        .iter()
+        .map(|(name, values)| {
+            let texts: Vec<Value> = match values {
+                Value::Array(items) => items
+                    .iter()
+                    .map(|v| Value::json(Json::String(v.as_str().to_string())))
+                    .collect(),
+                other => vec![Value::json(Json::String(other.as_str().to_string()))],
+            };
+            let value = match texts.as_slice() {
+                [only] => only.clone(),
+                _ => Value::json(Json::Array(texts)),
+            };
+            (name.0.as_str().to_string(), value)
+        })
+        .collect();
+    let shape = Value::json(Json::Object(object));
+    match crate::json::decode_query(vm, &ty, &shape, max) {
+        Err(issues) => Ok(crate::json::issues_failure(vm, "InvalidQuery", issues)),
+        Ok(value) => crate::json::checked(vm, value, &rules, max, "InvalidQuery"),
+    }
+}
+
 /// A response a handler returned, as the runtime sends it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Sent {
@@ -294,7 +331,7 @@ fn url_to_string(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
 /// A path decoded: `%XX` is a byte, and `+` is *not* a space (that is a
 /// query-string rule only). Bytes that aren't UTF-8 stay as written,
 /// since a path is text.
-fn path_decode(text: &str) -> String {
+pub(crate) fn path_decode(text: &str) -> String {
     percent_decode(text, false)
 }
 

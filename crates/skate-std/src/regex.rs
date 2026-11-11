@@ -95,6 +95,7 @@ fn literal(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
         id: hasher.finish(),
         kind: KIND.to_string(),
         settings,
+        ty: None,
     })))
 }
 

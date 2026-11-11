@@ -2,8 +2,8 @@
 source: crates/skate-conformance/tests/features.rs
 description: "`` regex`…` `` patterns: whole-text and searching matches, typed groups (absent ones `null`), escaped `string` holes, spliced `Regex` holes, template replacement, `\\d` as `[0-9]`, and the standard constants"
 ---
-global g7 isoDate = index.isoDate
-global g8 signed = index.signed
+global g8 isoDate = index.isoDate
+global g9 signed = index.signed
 
 fn index.checks (src/index.sk8) params=2 captures=0 frame=9
     ; r0=pattern r1=texts
@@ -21,20 +21,20 @@ fn index.checks (src/index.sk8) params=2 captures=0 frame=9
 fn index.main (src/index.sk8) params=0 captures=0 frame=299
     ; r0=dots r1=first r2=absent r3=present r4=version r5=label63 r6=label64 r7=value r8=value r9=value r10=value r11=value r12=value r13=value r14=value r15=value r16=value r17=arg0 r18=arg1 r19=arg2 r20=arg3 r21=arg0 r22=arg1 r23=arg2 r24=value r25=value r26=value r27=value r28=value r29=value r30=value r31=value r32=value r33=value
     0  LoadConst r0, ".*"                   ; 39:21
-    1  LoadGlobal r34, g7 isoDate           ; 41:22
+    1  LoadGlobal r34, g8 isoDate           ; 41:22
     2  LoadConst r35, "é 2026-11-11!"      ; 41:41
     3  Call r34, @skate.regex.Regex.firstMatch ; 41:22
     4  Move r1, r34
-    5  LoadGlobal r34, g8 signed            ; 42:23
+    5  LoadGlobal r34, g9 signed            ; 42:23
     6  LoadConst r35, "42"                  ; 42:41
     7  Call r34, @skate.regex.Regex.wholeMatch ; 42:23
     8  Move r2, r34
-    9  LoadGlobal r34, g8 signed            ; 43:24
+    9  LoadGlobal r34, g9 signed            ; 43:24
    10  LoadConst r35, "-42"                 ; 43:42
    11  Call r34, @skate.regex.Regex.wholeMatch ; 43:24
    12  Move r3, r34
    13  LoadConst r39, "v(?:"                ; 45:24
-   14  LoadGlobal r41, g9 Regex.semanticVersion ; 45:32
+   14  LoadGlobal r41, g10 Regex.semanticVersion ; 45:32
    15  Call r41, @skate.regex.Regex.source  ; 45:24
    16  Move r40, r41
    17  ConcatStr r38, r39, r40
@@ -109,7 +109,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=299
    86  Move r89, r90
    87  ToText r88, r89, s64
    88  ConcatStr r36, r62, r88              ; 53:17
-   89  LoadGlobal r94, g14 Regex.e164       ; 106:13
+   89  LoadGlobal r94, g15 Regex.e164       ; 106:13
    90  LoadConst r96, "+15555550123"        ; 108:17
    91  LoadConst r97, "+123456789012345"    ; 109:17
    92  LoadConst r98, "+1234567890123456"   ; 110:17
@@ -119,7 +119,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=299
    96  MakeArray r95, r96, 6                ; 107:13
    97  Call r94, index.checks               ; 105:15
    98  Move r37, r94
-   99  LoadGlobal r102, g11 Regex.email     ; 78:13
+   99  LoadGlobal r102, g12 Regex.email     ; 78:13
   100  LoadConst r104, "ann+tag@example.co.uk" ; 80:17
   101  LoadConst r105, "o'brien@example.ie" ; 81:17
   102  LoadConst r106, "a@b"                ; 82:17
@@ -205,7 +205,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=299
   182  JumpIfFalse r155, -> 184
   183  LoadConst r150, ""                   ; 51:90
   184  ConcatStr r40, r136, r150            ; 51:16
-  185  LoadGlobal r156, g16 Regex.hexColor  ; 117:26
+  185  LoadGlobal r156, g17 Regex.hexColor  ; 117:26
   186  LoadConst r158, "#fff"               ; 117:43
   187  LoadConst r159, "#ff00"              ; 117:51
   188  LoadConst r160, "#1A2B3C80"          ; 117:60
@@ -215,7 +215,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=299
   192  MakeArray r157, r158, 6              ; 117:42
   193  Call r156, index.checks              ; 117:19
   194  Move r41, r156
-  195  LoadGlobal r164, g10 Regex.hostname  ; 65:13
+  195  LoadGlobal r164, g11 Regex.hostname  ; 65:13
   196  LoadConst r166, "localhost"          ; 67:17
   197  LoadConst r167, "xn--bcher-kva.example" ; 68:17
   198  LoadConst r168, "1.2.3.4"            ; 69:17
@@ -227,7 +227,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=299
   204  MakeArray r165, r166, 8              ; 66:13
   205  Call r164, index.checks              ; 64:19
   206  Move r42, r164
-  207  LoadGlobal r174, g12 Regex.ipv4      ; 91:13
+  207  LoadGlobal r174, g13 Regex.ipv4      ; 91:13
   208  LoadConst r176, "0.0.0.0"            ; 92:14
   209  LoadConst r177, "255.255.255.255"    ; 92:25
   210  LoadConst r178, "256.1.1.1"          ; 92:44
@@ -291,7 +291,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=299
   268  JumpIfFalse r204, -> 270
   269  LoadConst r199, "null"               ; 55:110
   270  ConcatStr r44, r182, r199            ; 55:19
-  271  LoadGlobal r205, g7 isoDate          ; 59:21
+  271  LoadGlobal r205, g8 isoDate          ; 59:21
   272  LoadConst r206, "on 2026-11-11 and 2027-01-02" ; 59:37
   273  TemplateNew r207                     ; 59:69
   274  TemplateSlot r207, "day", text
@@ -317,7 +317,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=299
   294  Move r217, r20                       ; 57:19
   295  Call r214, @skate.regex.Regex.replace
   296  Move r46, r214
-  297  LoadGlobal r218, g9 Regex.semanticVersion ; 119:13
+  297  LoadGlobal r218, g10 Regex.semanticVersion ; 119:13
   298  LoadConst r220, "1.2.3"              ; 120:14
   299  LoadConst r221, "1.0.0--"            ; 120:23
   300  LoadConst r222, "v1.2.3"             ; 120:34
@@ -326,7 +326,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=299
   303  MakeArray r219, r220, 5              ; 120:13
   304  Call r218, index.checks              ; 118:26
   305  Move r47, r218
-  306  LoadGlobal r225, g15 Regex.slug      ; 116:22
+  306  LoadGlobal r225, g16 Regex.slug      ; 116:22
   307  LoadConst r227, "hello-world"        ; 116:35
   308  LoadConst r228, "2026-11-11"         ; 116:50
   309  LoadConst r229, "Hello"              ; 116:64
@@ -358,7 +358,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=299
   335  LoadInt r242, 2                      ; 62:53
   336  Call r240, @skate.regex.Regex.split  ; 62:21
   337  Move r50, r240
-  338  LoadGlobal r245, g13 Regex.uuid      ; 95:13
+  338  LoadGlobal r245, g14 Regex.uuid      ; 95:13
   339  LoadConst r247, "550e8400-e29b-41d4-a716-446655440000" ; 97:17
   340  LoadConst r248, "00000000-0000-0000-0000-000000000000" ; 98:17
   341  LoadConst r249, "FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF" ; 99:17
@@ -460,7 +460,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=299
   437  JumpIfFalse r293, -> 439
   438  LoadConst r288, "null"               ; 63:179
   439  ConcatStr r52, r253, r288            ; 63:18
-  440  LoadGlobal r296, g7 isoDate          ; 50:17
+  440  LoadGlobal r296, g8 isoDate          ; 50:17
   441  LoadConst r297, "due 2026-11-11"     ; 50:36
   442  Call r296, @skate.regex.Regex.wholeMatch ; 50:17
   443  Move r295, r296

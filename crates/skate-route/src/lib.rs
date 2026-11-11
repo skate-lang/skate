@@ -1,0 +1,915 @@
+//! Route patterns in URL Pattern syntax, for the path part only:
+//! `/entries/:id`, `:id(\d+)`, `*`, `{/:slug}?`, `:tag+`, `:tag*`.
+//!
+//! One parser serves the checker, which reads a pattern written as a
+//! literal and checks its names against the parameters' type, and the
+//! runtime, which matches requests with it. Matching is a regular
+//! expression over the request's *raw* path, so `%2F` stays inside its
+//! segment; the runtime decodes each value after.
+//!
+//! Specificity follows Go 1.22's rule, strictly: a pattern is more
+//! specific than another when it matches a strict subset of what the
+//! other matches, judged segment by segment (a literal beats a
+//! parameter, a parameter beats a wildcard); two patterns that can match
+//! the same path with neither more specific are a conflict, including
+//! two parameters of different kinds at one position.
+
+use std::fmt::Write as _;
+
+/// How many times a part may appear.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Modifier {
+    One,
+    /// `?`
+    Optional,
+    /// `+`
+    OneOrMore,
+    /// `*`
+    ZeroOrMore,
+}
+
+impl Modifier {
+    fn suffix(self) -> &'static str {
+        match self {
+            Modifier::One => "",
+            Modifier::Optional => "?",
+            Modifier::OneOrMore => "+",
+            Modifier::ZeroOrMore => "*",
+        }
+    }
+
+    fn optional(self) -> bool {
+        matches!(self, Modifier::Optional | Modifier::ZeroOrMore)
+    }
+
+    fn repeated(self) -> bool {
+        matches!(self, Modifier::OneOrMore | Modifier::ZeroOrMore)
+    }
+}
+
+/// One piece of a pattern.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Part {
+    /// Text matched as written.
+    Text(String),
+    /// `:name`, `:name(regex)`, an unnamed `(regex)`, or `*`.
+    Capture {
+        name: Option<String>,
+        /// The constraint, already in the engine's syntax (`\d` is
+        /// `[0-9]`, as in a `regex` template).
+        regex: Option<String>,
+        /// `*`: anything, slashes included.
+        wildcard: bool,
+        /// A `/` before it, taken into it so that `?` makes the slash
+        /// optional too: `/posts/:slug?` matches `/posts`.
+        prefix: String,
+        modifier: Modifier,
+    },
+    /// `{…}`, optionally with a modifier: `{/:slug}?`.
+    Group {
+        parts: Vec<Part>,
+        modifier: Modifier,
+    },
+}
+
+/// A parsed pattern.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Pattern {
+    pub source: String,
+    pub parts: Vec<Part>,
+}
+
+/// What's wrong with a pattern, and where (a byte offset in it).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PatternError {
+    pub at: usize,
+    pub message: String,
+}
+
+/// A named parameter: its name, and whether it may be absent or repeat,
+/// which decide the field type it needs (`T | null`, `T[]`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Param {
+    pub name: String,
+    pub optional: bool,
+    pub repeated: bool,
+}
+
+/// How two patterns relate.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Relation {
+    /// No path matches both.
+    Disjoint,
+    /// Every path the second matches that the first also matches, the
+    /// first takes: it's more specific.
+    MoreSpecific,
+    LessSpecific,
+    /// Some path matches both and neither is more specific.
+    Conflict,
+}
+
+pub fn parse(source: &str) -> Result<Pattern, PatternError> {
+    if !source.starts_with('/') {
+        return Err(PatternError {
+            at: 0,
+            message: "a route's pattern is a path, starting with `/`".into(),
+        });
+    }
+    let mut parser = Parser {
+        source,
+        at: 0,
+        names: Vec::new(),
+    };
+    let parts = parser.parts(false)?;
+    Ok(Pattern {
+        source: source.to_string(),
+        parts,
+    })
+}
+
+struct Parser<'a> {
+    source: &'a str,
+    at: usize,
+    names: Vec<String>,
+}
+
+impl Parser<'_> {
+    fn peek(&self) -> Option<char> {
+        self.source[self.at..].chars().next()
+    }
+
+    fn bump(&mut self) -> Option<char> {
+        let c = self.peek()?;
+        self.at += c.len_utf8();
+        Some(c)
+    }
+
+    fn error<T>(&self, at: usize, message: impl Into<String>) -> Result<T, PatternError> {
+        Err(PatternError {
+            at,
+            message: message.into(),
+        })
+    }
+
+    fn modifier(&mut self) -> Modifier {
+        let modifier = match self.peek() {
+            Some('?') => Modifier::Optional,
+            Some('+') => Modifier::OneOrMore,
+            Some('*') => Modifier::ZeroOrMore,
+            _ => return Modifier::One,
+        };
+        self.bump();
+        modifier
+    }
+
+    fn parts(&mut self, in_group: bool) -> Result<Vec<Part>, PatternError> {
+        let mut parts = Vec::new();
+        let mut text = String::new();
+        let flush = |parts: &mut Vec<Part>, text: &mut String| {
+            if !text.is_empty() {
+                parts.push(Part::Text(std::mem::take(text)));
+            }
+        };
+        while let Some(c) = self.peek() {
+            let start = self.at;
+            match c {
+                '\\' => {
+                    self.bump();
+                    match self.bump() {
+                        Some(escaped) => text.push(escaped),
+                        None => return self.error(start, "a `\\` at the end escapes nothing"),
+                    }
+                }
+                ':' | '(' | '*' => {
+                    // A `/` just before a parameter belongs to it, so
+                    // `?` can make the slash optional too. Not inside a
+                    // group, which says its own prefix.
+                    let prefix = if !in_group && text.ends_with('/') {
+                        text.pop();
+                        String::from("/")
+                    } else {
+                        String::new()
+                    };
+                    flush(&mut parts, &mut text);
+                    parts.push(self.capture(prefix)?);
+                }
+                '{' => {
+                    if in_group {
+                        return self.error(start, "groups `{…}` can't be nested");
+                    }
+                    self.bump();
+                    flush(&mut parts, &mut text);
+                    let inner = self.parts(true)?;
+                    if self.bump() != Some('}') {
+                        return self.error(start, "this `{` is never closed with `}`");
+                    }
+                    let modifier = self.modifier();
+                    if modifier.repeated() && contains_name(&inner) {
+                        return self.error(
+                            start,
+                            "a group with a named parameter can't repeat: repeat the parameter instead (`:tag+`)",
+                        );
+                    }
+                    parts.push(Part::Group {
+                        parts: inner,
+                        modifier,
+                    });
+                }
+                '}' if in_group => break,
+                '}' => return self.error(start, "a `}` with no `{` before it"),
+                '?' | '+' => {
+                    return self.error(
+                        start,
+                        format!(
+                            "`{c}` follows a parameter, a `*` or a group, and nothing here; write `\\{c}` for the character"
+                        ),
+                    );
+                }
+                _ => {
+                    self.bump();
+                    text.push(c);
+                }
+            }
+        }
+        flush(&mut parts, &mut text);
+        Ok(parts)
+    }
+
+    fn capture(&mut self, prefix: String) -> Result<Part, PatternError> {
+        let start = self.at;
+        let mut name = None;
+        let mut regex = None;
+        let mut wildcard = false;
+        match self.bump() {
+            Some(':') => {
+                let begin = self.at;
+                while let Some(c) = self.peek() {
+                    let ok = c == '_'
+                        || c.is_ascii_alphabetic()
+                        || (self.at > begin && c.is_ascii_digit());
+                    if !ok {
+                        break;
+                    }
+                    self.bump();
+                }
+                if self.at == begin {
+                    return self.error(start, "a `:` names a parameter: `:id`");
+                }
+                let found = self.source[begin..self.at].to_string();
+                if self.names.contains(&found) {
+                    return self.error(start, format!("`:{found}` is named twice"));
+                }
+                self.names.push(found.clone());
+                name = Some(found);
+                if self.peek() == Some('(') {
+                    self.bump();
+                    regex = Some(self.regex(start)?);
+                }
+            }
+            Some('(') => regex = Some(self.regex(start)?),
+            _ => wildcard = true,
+        }
+        let modifier = self.modifier();
+        Ok(Part::Capture {
+            name,
+            regex,
+            wildcard,
+            prefix,
+            modifier,
+        })
+    }
+
+    /// The constraint after `(`, up to its `)`, checked and translated.
+    fn regex(&mut self, start: usize) -> Result<String, PatternError> {
+        let begin = self.at;
+        let mut depth = 0;
+        let mut in_class = false;
+        loop {
+            let Some(c) = self.bump() else {
+                return self.error(start, "this `(` is never closed with `)`");
+            };
+            match c {
+                '\\' => {
+                    self.bump();
+                }
+                '[' => in_class = true,
+                ']' => in_class = false,
+                '(' if !in_class => depth += 1,
+                ')' if !in_class && depth == 0 => break,
+                ')' if !in_class => depth -= 1,
+                _ => {}
+            }
+        }
+        let raw = &self.source[begin..self.at - 1];
+        if raw.is_empty() {
+            return self.error(
+                start,
+                "an empty `()` matches nothing: write a pattern inside",
+            );
+        }
+        let translated = translate(raw);
+        if let Err(error) = regex_syntax::ParserBuilder::new()
+            .build()
+            .parse(&translated)
+        {
+            let message = error.to_string();
+            let why = message
+                .lines()
+                .last()
+                .unwrap_or("")
+                .trim()
+                .trim_start_matches("error: ");
+            return self.error(
+                start,
+                format!("this constraint isn't a pattern the engine can run: {why}"),
+            );
+        }
+        if has_capture(&translated) {
+            return self.error(
+                start,
+                "a constraint can't capture: write `(?:…)` for a group inside it",
+            );
+        }
+        Ok(translated)
+    }
+}
+
+fn contains_name(parts: &[Part]) -> bool {
+    parts.iter().any(|part| match part {
+        Part::Capture { name, .. } => name.is_some(),
+        Part::Group { parts, .. } => contains_name(parts),
+        Part::Text(_) => false,
+    })
+}
+
+/// `\d` and `\D` as Skate's `regex` templates read them: ASCII digits
+/// only, so a constraint can't pass text `integer` then refuses.
+fn translate(raw: &str) -> String {
+    let mut out = String::new();
+    let mut chars = raw.chars().peekable();
+    let mut in_class = false;
+    while let Some(c) = chars.next() {
+        match c {
+            '\\' => match chars.next() {
+                Some('d') if in_class => out.push_str("0-9"),
+                Some('D') if in_class => out.push_str("\\x00-/:-\\x{10FFFF}"),
+                Some('d') => out.push_str("[0-9]"),
+                Some('D') => out.push_str("[^0-9]"),
+                Some(other) => {
+                    out.push('\\');
+                    out.push(other);
+                }
+                None => out.push('\\'),
+            },
+            '[' => {
+                in_class = true;
+                out.push(c);
+            }
+            ']' => {
+                in_class = false;
+                out.push(c);
+            }
+            _ => out.push(c),
+        }
+    }
+    out
+}
+
+/// Whether a translated constraint has a capturing group.
+fn has_capture(regex: &str) -> bool {
+    let bytes = regex.as_bytes();
+    let mut in_class = false;
+    let mut i = 0;
+    while i < bytes.len() {
+        match bytes[i] {
+            b'\\' => i += 1,
+            b'[' => in_class = true,
+            b']' => in_class = false,
+            b'(' if !in_class => {
+                if bytes.get(i + 1) != Some(&b'?') {
+                    return true;
+                }
+                // `(?<name>` and `(?P<name>` capture; `(?<=` would be
+                // lookbehind, which the engine refuses anyway.
+                if matches!(bytes.get(i + 2), Some(b'<' | b'P')) {
+                    return true;
+                }
+            }
+            _ => {}
+        }
+        i += 1;
+    }
+    false
+}
+
+impl Pattern {
+    /// The named parameters, in order.
+    pub fn params(&self) -> Vec<Param> {
+        let mut out = Vec::new();
+        collect_params(&self.parts, false, &mut out);
+        out
+    }
+
+    /// Whether the pattern has a capture with no name (`*`, `(…)`),
+    /// whose text reaches no field.
+    pub fn has_unnamed(&self) -> bool {
+        fn walk(parts: &[Part]) -> bool {
+            parts.iter().any(|part| match part {
+                Part::Capture { name, .. } => name.is_none(),
+                Part::Group { parts, .. } => walk(parts),
+                Part::Text(_) => false,
+            })
+        }
+        walk(&self.parts)
+    }
+
+    /// The regular expression matching a raw path, anchored, with a
+    /// named group for each named parameter.
+    pub fn regex(&self) -> String {
+        let mut out = String::from("^");
+        write_parts(&self.parts, &mut out);
+        out.push('$');
+        out
+    }
+
+    /// The path for these values, each percent-encoded. `value` gives a
+    /// parameter's values (one, several for a repeated one, none for an
+    /// absent optional one).
+    pub fn fill(&self, value: &dyn Fn(&str) -> Vec<String>) -> Result<String, String> {
+        let mut out = String::new();
+        fill_parts(&self.parts, value, &mut out)?;
+        if out.is_empty() {
+            out.push('/');
+        }
+        Ok(out)
+    }
+
+    /// The shapes this pattern's paths can take, segment by segment: one
+    /// per way of including or leaving out its optional parts.
+    fn variants(&self) -> Vec<Vec<Seg>> {
+        let mut pieces: Vec<Vec<Piece>> = vec![Vec::new()];
+        expand(&self.parts, &mut pieces);
+        pieces.iter().map(|p| segments(p)).collect()
+    }
+
+    /// How this pattern relates to `other`: which wins a path both
+    /// match, or whether they conflict.
+    pub fn relation(&self, other: &Pattern) -> Relation {
+        let (mine, theirs) = (self.variants(), other.variants());
+        // Whether every shape of one is inside some shape of the other:
+        // the paths it matches are a subset of the other's.
+        let mut overlap = false;
+        let mine_inside = mine.iter().all(|a| {
+            theirs.iter().any(|b| {
+                let rel = compare(a, b);
+                overlap |= !matches!(rel, Rel::Disjoint);
+                matches!(rel, Rel::Equal | Rel::More)
+            })
+        });
+        let theirs_inside = theirs.iter().all(|b| {
+            mine.iter().any(|a| {
+                let rel = compare(a, b);
+                overlap |= !matches!(rel, Rel::Disjoint);
+                matches!(rel, Rel::Equal | Rel::Less)
+            })
+        });
+        // `all` stops early, so look at every pair for an overlap.
+        if !overlap {
+            overlap = mine.iter().any(|a| {
+                theirs
+                    .iter()
+                    .any(|b| !matches!(compare(a, b), Rel::Disjoint))
+            });
+        }
+        match (overlap, mine_inside, theirs_inside) {
+            (false, _, _) => Relation::Disjoint,
+            (true, true, false) => Relation::MoreSpecific,
+            (true, false, true) => Relation::LessSpecific,
+            // The same paths, or some in common with neither inside the
+            // other.
+            _ => Relation::Conflict,
+        }
+    }
+}
+
+fn collect_params(parts: &[Part], optional: bool, out: &mut Vec<Param>) {
+    for part in parts {
+        match part {
+            Part::Capture {
+                name: Some(name),
+                modifier,
+                ..
+            } => out.push(Param {
+                name: name.clone(),
+                optional: optional || modifier.optional(),
+                repeated: modifier.repeated(),
+            }),
+            Part::Capture { .. } | Part::Text(_) => {}
+            Part::Group { parts, modifier } => {
+                collect_params(parts, optional || modifier.optional(), out);
+            }
+        }
+    }
+}
+
+fn escape(text: &str) -> String {
+    regex_syntax::escape(text)
+}
+
+fn write_parts(parts: &[Part], out: &mut String) {
+    for part in parts {
+        match part {
+            Part::Text(text) => out.push_str(&escape(text)),
+            Part::Capture {
+                name,
+                regex,
+                wildcard,
+                prefix,
+                modifier,
+            } => {
+                let inner = match (regex, wildcard) {
+                    (Some(regex), _) => format!("(?:{regex})"),
+                    (None, true) => String::from(".*"),
+                    (None, false) => String::from("[^/]+"),
+                };
+                let prefix = escape(prefix);
+                // A repeated parameter captures every repetition, slashes
+                // and all, and the runtime splits it.
+                let body = if modifier.repeated() {
+                    format!("{inner}(?:{prefix}{inner})*")
+                } else {
+                    inner
+                };
+                let captured = match name {
+                    Some(name) => format!("(?<{name}>{body})"),
+                    None => format!("(?:{body})"),
+                };
+                if modifier.optional() {
+                    let _ = write!(out, "(?:{prefix}{captured})?");
+                } else {
+                    let _ = write!(out, "{prefix}{captured}");
+                }
+            }
+            Part::Group { parts, modifier } => {
+                out.push_str("(?:");
+                write_parts(parts, out);
+                out.push(')');
+                out.push_str(modifier.suffix());
+            }
+        }
+    }
+}
+
+/// Percent-encodes a value for one path segment: everything but the
+/// characters a segment may hold as they are (RFC 3986 `pchar`).
+pub fn encode_segment(value: &str) -> String {
+    let mut out = String::new();
+    for byte in value.bytes() {
+        let plain = byte.is_ascii_alphanumeric()
+            || matches!(
+                byte,
+                b'-' | b'.'
+                    | b'_'
+                    | b'~'
+                    | b'!'
+                    | b'$'
+                    | b'&'
+                    | b'\''
+                    | b'('
+                    | b')'
+                    | b'*'
+                    | b'+'
+                    | b','
+                    | b';'
+                    | b'='
+                    | b':'
+                    | b'@'
+            );
+        if plain {
+            out.push(byte as char);
+        } else {
+            let _ = write!(out, "%{byte:02X}");
+        }
+    }
+    out
+}
+
+fn fill_parts(
+    parts: &[Part],
+    value: &dyn Fn(&str) -> Vec<String>,
+    out: &mut String,
+) -> Result<(), String> {
+    for part in parts {
+        match part {
+            Part::Text(text) => out.push_str(text),
+            Part::Capture { name: None, .. } => {
+                return Err(
+                    "the pattern has a part with no name (`*` or `(…)`), which no value can fill"
+                        .into(),
+                );
+            }
+            Part::Capture {
+                name: Some(name),
+                prefix,
+                modifier,
+                ..
+            } => {
+                let values = value(name);
+                if values.is_empty() {
+                    if modifier.optional() {
+                        continue;
+                    }
+                    return Err(format!("`{name}` has no value"));
+                }
+                for v in &values {
+                    out.push_str(prefix);
+                    out.push_str(&encode_segment(v));
+                }
+            }
+            Part::Group { parts, modifier } => {
+                let mut inner = String::new();
+                match fill_parts(parts, value, &mut inner) {
+                    Ok(()) => out.push_str(&inner),
+                    Err(_) if modifier.optional() && !names_given(parts, value) => {}
+                    Err(error) => return Err(error),
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+fn names_given(parts: &[Part], value: &dyn Fn(&str) -> Vec<String>) -> bool {
+    parts.iter().any(|part| match part {
+        Part::Capture {
+            name: Some(name), ..
+        } => !value(name).is_empty(),
+        Part::Group { parts, .. } => names_given(parts, value),
+        _ => false,
+    })
+}
+
+/// A piece of one expanded shape: text, or a capture.
+#[derive(Debug, Clone)]
+enum Piece {
+    Text(String),
+    /// A capture's kind: its constraint, `None` for a plain parameter.
+    Param(Option<String>),
+    /// A wildcard or a repeated parameter: one or more segments.
+    Rest,
+}
+
+/// Every way of including or leaving out optional parts; a pattern with
+/// too many is capped at the first 256 shapes, which only weakens the
+/// conflict check, never the matching.
+fn expand(parts: &[Part], pieces: &mut Vec<Vec<Piece>>) {
+    for part in parts {
+        match part {
+            Part::Text(text) => {
+                for p in pieces.iter_mut() {
+                    p.push(Piece::Text(text.clone()));
+                }
+            }
+            Part::Capture {
+                regex,
+                wildcard,
+                prefix,
+                modifier,
+                ..
+            } => {
+                let piece = if *wildcard || modifier.repeated() {
+                    Piece::Rest
+                } else {
+                    Piece::Param(regex.clone())
+                };
+                let mut with: Vec<Vec<Piece>> = pieces
+                    .iter()
+                    .map(|p| {
+                        let mut p = p.clone();
+                        p.push(Piece::Text(prefix.clone()));
+                        p.push(piece.clone());
+                        p
+                    })
+                    .collect();
+                if modifier.optional() && pieces.len() < 256 {
+                    pieces.append(&mut with);
+                } else {
+                    *pieces = with;
+                }
+            }
+            Part::Group { parts, modifier } => {
+                let mut with = pieces.clone();
+                expand(parts, &mut with);
+                if modifier.optional() && pieces.len() < 256 {
+                    pieces.append(&mut with);
+                } else {
+                    *pieces = with;
+                }
+            }
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Seg {
+    Lit(String),
+    /// A parameter's segment, by its kind: the constraint, or the whole
+    /// segment's shape when text sits beside the parameter.
+    Param(Option<String>),
+    Rest,
+}
+
+fn segments(pieces: &[Piece]) -> Vec<Seg> {
+    // Each segment as text and the captures in it.
+    let mut segs: Vec<(String, Vec<Piece>)> = vec![(String::new(), Vec::new())];
+    for piece in pieces {
+        match piece {
+            Piece::Text(text) => {
+                for c in text.chars() {
+                    if c == '/' {
+                        segs.push((String::new(), Vec::new()));
+                    } else {
+                        let last = segs.last_mut().expect("one segment at least");
+                        last.0.push(c);
+                    }
+                }
+            }
+            other => {
+                let last = segs.last_mut().expect("one segment at least");
+                last.0.push('\u{0}');
+                last.1.push(other.clone());
+            }
+        }
+    }
+    // The leading `/` makes an empty first segment.
+    if segs
+        .first()
+        .is_some_and(|(t, c)| t.is_empty() && c.is_empty())
+    {
+        segs.remove(0);
+    }
+    segs.into_iter()
+        .map(|(text, captures)| match captures.as_slice() {
+            [] => Seg::Lit(text),
+            _ if captures.iter().any(|c| matches!(c, Piece::Rest)) => Seg::Rest,
+            [Piece::Param(constraint)] if text == "\u{0}" => Seg::Param(constraint.clone()),
+            _ => Seg::Param(Some(format!("{text:?}{captures:?}"))),
+        })
+        .collect()
+}
+
+enum Rel {
+    Disjoint,
+    Equal,
+    More,
+    Less,
+    Incomparable,
+}
+
+fn compare(a: &[Seg], b: &[Seg]) -> Rel {
+    let mut more = false;
+    let mut less = false;
+    let mut i = 0;
+    loop {
+        match (a.get(i), b.get(i)) {
+            (None, None) => break,
+            (Some(Seg::Rest), Some(Seg::Rest)) => break,
+            (Some(Seg::Rest), Some(_)) => {
+                less = true;
+                break;
+            }
+            (Some(_), Some(Seg::Rest)) => {
+                more = true;
+                break;
+            }
+            (None, Some(_)) | (Some(_), None) => return Rel::Disjoint,
+            (Some(x), Some(y)) => match (x, y) {
+                (Seg::Lit(p), Seg::Lit(q)) if p == q => {}
+                (Seg::Lit(_), Seg::Lit(_)) => return Rel::Disjoint,
+                (Seg::Lit(_), Seg::Param(_)) => more = true,
+                (Seg::Param(_), Seg::Lit(_)) => less = true,
+                (Seg::Param(p), Seg::Param(q)) if p == q => {}
+                (Seg::Param(_), Seg::Param(_)) => return Rel::Incomparable,
+                _ => unreachable!("rests are handled above"),
+            },
+        }
+        i += 1;
+    }
+    match (more, less) {
+        (false, false) => Rel::Equal,
+        (true, false) => Rel::More,
+        (false, true) => Rel::Less,
+        (true, true) => Rel::Incomparable,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn p(source: &str) -> Pattern {
+        parse(source).unwrap_or_else(|e| panic!("{source}: {e:?}"))
+    }
+
+    #[test]
+    fn params_and_their_shapes() {
+        let params = p("/posts/:year(\\d+)/:slug?/{tags/:tag+}?").params();
+        let shown: Vec<(&str, bool, bool)> = params
+            .iter()
+            .map(|p| (p.name.as_str(), p.optional, p.repeated))
+            .collect();
+        assert_eq!(
+            shown,
+            [
+                ("year", false, false),
+                ("slug", true, false),
+                ("tag", true, true)
+            ]
+        );
+        // The regex the runtime matches with is valid for the engine.
+        assert!(regex_syntax::parse(&p("/posts/:year(\\d+)/:slug?/{tags/:tag+}?").regex()).is_ok());
+    }
+
+    #[test]
+    fn the_regex_keeps_a_parameter_inside_its_segment() {
+        assert_eq!(p("/entries/:id").regex(), "^/entries/(?<id>[^/]+)$");
+        assert_eq!(p("/posts/:slug?").regex(), "^/posts(?:/(?<slug>[^/]+))?$");
+        assert_eq!(p("/n/:id(\\d+)").regex(), "^/n/(?<id>(?:[0-9]+))$");
+    }
+
+    #[test]
+    fn mistakes_are_reported_where_they_are() {
+        let error = parse("/entries/:").unwrap_err();
+        assert_eq!(error.at, 9);
+        assert!(parse("entries").is_err());
+        assert!(parse("/a/:id/:id").unwrap_err().message.contains("twice"));
+        assert!(parse("/a/:id((?=x))").is_err());
+        assert!(
+            parse("/a/:id((x))")
+                .unwrap_err()
+                .message
+                .contains("capture")
+        );
+        assert!(parse("/a/{b").is_err());
+        assert!(parse("/a?").is_err());
+    }
+
+    #[test]
+    fn fill_encodes_each_value() {
+        let pattern = p("/entries/:id/:name?");
+        let filled = pattern
+            .fill(&|name| match name {
+                "id" => vec!["7".into()],
+                _ => vec![],
+            })
+            .unwrap();
+        assert_eq!(filled, "/entries/7");
+        let filled = pattern
+            .fill(&|name| match name {
+                "id" => vec!["a/b".into()],
+                _ => vec!["x y".into()],
+            })
+            .unwrap();
+        assert_eq!(filled, "/entries/a%2Fb/x%20y");
+        assert!(p("/files/*").fill(&|_| vec![]).is_err());
+    }
+
+    #[test]
+    fn a_literal_beats_a_parameter_whatever_the_order() {
+        let literal = p("/entries/new");
+        let param = p("/entries/:id");
+        assert_eq!(literal.relation(&param), Relation::MoreSpecific);
+        assert_eq!(param.relation(&literal), Relation::LessSpecific);
+        assert_eq!(
+            p("/files/:name").relation(&p("/files/*")),
+            Relation::MoreSpecific
+        );
+        assert_eq!(p("/a").relation(&p("/b")), Relation::Disjoint);
+        assert_eq!(p("/a/:x").relation(&p("/a/:x/b")), Relation::Disjoint);
+    }
+
+    #[test]
+    fn two_kinds_of_parameter_at_one_position_conflict() {
+        assert_eq!(
+            p("/entries/:id").relation(&p("/entries/:slug")),
+            Relation::Conflict
+        );
+        assert_eq!(
+            p("/entries/:id(\\d+)").relation(&p("/entries/:slug")),
+            Relation::Conflict
+        );
+        // A path both match, with each more specific somewhere.
+        assert_eq!(p("/:a/b").relation(&p("/a/:b")), Relation::Conflict);
+        assert_eq!(p("/x").relation(&p("/x")), Relation::Conflict);
+    }
+
+    #[test]
+    fn optional_parts_are_judged_in_every_shape() {
+        // `/posts` is one of `/posts/:slug?`'s shapes, so a literal
+        // `/posts` is more specific there and disjoint elsewhere.
+        assert_eq!(
+            p("/posts").relation(&p("/posts/:slug?")),
+            Relation::MoreSpecific
+        );
+    }
+}

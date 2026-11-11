@@ -2,14 +2,14 @@
 source: crates/skate-conformance/tests/features.rs
 description: "ML-DSA-87 signatures in `@skate.crypto`: `SigningKey` and `VerifyingKey` from PEM, `sign`, `verify`, a signing key's `verifyingKey`, and `toPem`"
 ---
-global g7 firstPem: string = index.firstPem
-global g8 secondPem: string = index.secondPem
-global g9 first: SigningKey = index.first
-global g10 second: SigningKey = index.second
+global g8 firstPem: string = index.firstPem
+global g9 secondPem: string = index.secondPem
+global g10 first: SigningKey = index.first
+global g11 second: SigningKey = index.second
 
-dispatch r0 HttpError.message: UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, InvalidJson => @skate.json.InvalidJson.message
-dispatch r1 HttpError.status: UnsupportedMediaType => @skate.http.UnsupportedMediaType.status, InvalidForm => @skate.http.InvalidForm.status, InvalidBody => @skate.http.InvalidBody.status, BadRequest => @skate.http.BadRequest.status, Forbidden => @skate.http.Forbidden.status, NotFound => @skate.http.NotFound.status, Conflict => @skate.http.Conflict.status, InvalidJson => @skate.json.InvalidJson.status
-dispatch r2 Error.message: InvalidPasswordHash => @skate.crypto.InvalidPasswordHash.message, InvalidKey => @skate.crypto.InvalidKey.message, InvalidCiphertext => @skate.crypto.InvalidCiphertext.message, InvalidSignature => @skate.crypto.InvalidSignature.message, SimpleError => @skate.errors.SimpleError.message, OutOfRange => @skate.errors.OutOfRange.message, MissingKey => @skate.errors.MissingKey.message, IndexOutOfRange => @skate.errors.IndexOutOfRange.message, InvalidUtf8 => @skate.errors.InvalidUtf8.message, InvalidHex => @skate.errors.InvalidHex.message, InvalidBase64 => @skate.errors.InvalidBase64.message, InvalidBase32 => @skate.errors.InvalidBase32.message, InvalidNumber => @skate.errors.InvalidNumber.message, ConfigurationError => @skate.errors.ConfigurationError.message, ConnectError => @skate.errors.ConnectError.message, DecodeError => @skate.errors.DecodeError.message, InvalidTimestamp => @skate.errors.InvalidTimestamp.message, UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, InvalidJson => @skate.json.InvalidJson.message, QueryError => @skate.sql.QueryError.message, RowCountError => @skate.sql.RowCountError.message
+dispatch r0 HttpError.message: UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, InvalidJson => @skate.json.InvalidJson.message
+dispatch r1 HttpError.status: UnsupportedMediaType => @skate.http.UnsupportedMediaType.status, InvalidForm => @skate.http.InvalidForm.status, InvalidBody => @skate.http.InvalidBody.status, InvalidQuery => @skate.http.InvalidQuery.status, BadRequest => @skate.http.BadRequest.status, Forbidden => @skate.http.Forbidden.status, NotFound => @skate.http.NotFound.status, Conflict => @skate.http.Conflict.status, MethodNotAllowed => @skate.http.MethodNotAllowed.status, InvalidJson => @skate.json.InvalidJson.status
+dispatch r2 Error.message: InvalidPasswordHash => @skate.crypto.InvalidPasswordHash.message, InvalidKey => @skate.crypto.InvalidKey.message, InvalidCiphertext => @skate.crypto.InvalidCiphertext.message, InvalidSignature => @skate.crypto.InvalidSignature.message, SimpleError => @skate.errors.SimpleError.message, OutOfRange => @skate.errors.OutOfRange.message, MissingKey => @skate.errors.MissingKey.message, IndexOutOfRange => @skate.errors.IndexOutOfRange.message, InvalidUtf8 => @skate.errors.InvalidUtf8.message, InvalidHex => @skate.errors.InvalidHex.message, InvalidBase64 => @skate.errors.InvalidBase64.message, InvalidBase32 => @skate.errors.InvalidBase32.message, InvalidNumber => @skate.errors.InvalidNumber.message, ConfigurationError => @skate.errors.ConfigurationError.message, ConnectError => @skate.errors.ConnectError.message, DecodeError => @skate.errors.DecodeError.message, InvalidTimestamp => @skate.errors.InvalidTimestamp.message, UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, InvalidJson => @skate.json.InvalidJson.message, QueryError => @skate.sql.QueryError.message, RowCountError => @skate.sql.RowCountError.message
 
 fn index.checked(key%0: VerifyingKey, data%1: bytes, signature%2: bytes): string {
     {
@@ -34,9 +34,9 @@ fn index.keyProblem(text%0: string): string {
 
 fn index.main(): { badKey: string, checks: string, length: integer, pemLines: integer, roundTrip: string, signedTwice: string } {
     let data%0: bytes = bytes_from_text("a licence for ann@example.com")
-    let signature%1: bytes = call @skate.crypto.SigningKey.sign(g9, data%0)
-    let checks%2: string = call @skate.array.string[].join([call index.checked(call @skate.crypto.SigningKey.verifyingKey(g9), data%0, signature%1), call index.checked(call @skate.crypto.SigningKey.verifyingKey(g9), bytes_from_text("a licence for ann@example.org"), signature%1), call index.checked(call @skate.crypto.SigningKey.verifyingKey(g10), data%0, signature%1), call index.checked(call @skate.crypto.SigningKey.verifyingKey(g9), data%0, call @skate.bytes.bytes.slice(signature%1, 0: integer, subtract(call @skate.bytes.bytes.length(signature%1), 1: integer)))]: string[], " ")
-    let published%3: string = call @skate.crypto.VerifyingKey.toPem(call @skate.crypto.SigningKey.verifyingKey(g9))
+    let signature%1: bytes = call @skate.crypto.SigningKey.sign(g10, data%0)
+    let checks%2: string = call @skate.array.string[].join([call index.checked(call @skate.crypto.SigningKey.verifyingKey(g10), data%0, signature%1), call index.checked(call @skate.crypto.SigningKey.verifyingKey(g10), bytes_from_text("a licence for ann@example.org"), signature%1), call index.checked(call @skate.crypto.SigningKey.verifyingKey(g11), data%0, signature%1), call index.checked(call @skate.crypto.SigningKey.verifyingKey(g10), data%0, call @skate.bytes.bytes.slice(signature%1, 0: integer, subtract(call @skate.bytes.bytes.length(signature%1), 1: integer)))]: string[], " ")
+    let published%3: string = call @skate.crypto.VerifyingKey.toPem(call @skate.crypto.SigningKey.verifyingKey(g10))
     let readBack%5: VerifyingKey = {
         let result%4: Result<VerifyingKey, InvalidKey> = call @skate.crypto.VerifyingKey.parse(published%3)
         if(is_failure(result%4), panic("a public key", cause: result%4), unwrap_ok(result%4))
@@ -46,7 +46,7 @@ fn index.main(): { badKey: string, checks: string, length: integer, pemLines: in
         let arg1%7: string = "\n"
         let arg2%8: integer | null = call @skate.string.split#default.limit(arg0%6, arg1%7)
         call @skate.string.string.split(arg0%6, arg1%7, arg2%8)
-    }), call index.checked(readBack%5, data%0, signature%1), if(equal(call @skate.crypto.SigningKey.sign(g9, data%0), signature%1), "the same", "different") }
+    }), call index.checked(readBack%5, data%0, signature%1), if(equal(call @skate.crypto.SigningKey.sign(g10, data%0), signature%1), "the same", "different") }
 }
 
 fn index.firstPem(): string {
@@ -59,14 +59,14 @@ fn index.secondPem(): string {
 
 fn index.first(): SigningKey {
     return {
-        let result%0: Result<SigningKey, InvalidKey> = call @skate.crypto.SigningKey.parse(g7)
+        let result%0: Result<SigningKey, InvalidKey> = call @skate.crypto.SigningKey.parse(g8)
         if(is_failure(result%0), panic("a key", cause: result%0), unwrap_ok(result%0))
     }
 }
 
 fn index.second(): SigningKey {
     return {
-        let result%0: Result<SigningKey, InvalidKey> = call @skate.crypto.SigningKey.parse(g8)
+        let result%0: Result<SigningKey, InvalidKey> = call @skate.crypto.SigningKey.parse(g9)
         if(is_failure(result%0), panic("a key", cause: result%0), unwrap_ok(result%0))
     }
 }

@@ -32,6 +32,7 @@ mod operators;
 mod patterns;
 mod regex;
 mod results;
+mod routes;
 mod sql;
 mod templates;
 mod type_args;
@@ -2251,6 +2252,24 @@ impl Checker<'_> {
             return Some(errors::Shape::FromList {
                 text: text.to_string(),
                 joins: item == types.string && expected == types.string,
+            });
+        }
+        if let (TypeKind::Named(have, _), TypeKind::Named(want, _)) = (&found_kind, &expected_kind)
+            && have == want
+        {
+            let decl = types.decl(*have).clone();
+            let vars: Vec<String> = decl
+                .params
+                .iter()
+                .map(|&p| {
+                    let ty = types.intern(TypeKind::Param(p));
+                    types.display(ty)
+                })
+                .collect();
+            let parent = decl.parents.first().map(|&p| types.display(p));
+            return Some(errors::Shape::OtherArguments {
+                generic: format!("{}<{}>", decl.name, vars.join(", ")),
+                parent,
             });
         }
         if let (TypeKind::Named(have, _), TypeKind::Named(want, _)) = (&found_kind, &expected_kind)
@@ -4730,6 +4749,20 @@ impl Checker<'_> {
                 return self.error_expr(node);
             }
             self.note_profile_decode(actual, def, file, args.first());
+        }
+        // A route pattern written as a literal, checked now rather than
+        // when the program loads.
+        if matches!(name.as_str(), "Route.create" | "add")
+            && self.program.info(callee_def.file).module == "@skate.http"
+        {
+            let params = vars
+                .iter()
+                .find(|&&var| {
+                    let ty = self.sig.types.intern(TypeKind::Param(var));
+                    self.sig.types.display(ty) == "$Params"
+                })
+                .and_then(|var| bound.get(var).copied());
+            self.check_route_call(node, &name, &slots, params);
         }
         let ret = self.sig.types.substitute(function.ret, &bound);
         // Defaults for the parameters left out: a call to the default's

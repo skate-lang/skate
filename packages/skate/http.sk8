@@ -52,6 +52,18 @@ export constant keys = (self: Query): string[] => native;
 // Written from a record, as a `Map` is: `Query({ tag: 'new' })`.
 constant Query.from = (entries: Map<string, string>): Query => native;
 
+// The query read into a `$Params`, as a form is: text read as the
+// field's type, a name given more than once filling an array field.
+// Every parameter that doesn't fit is reported at once, up to
+// `maxIssues`, in an `InvalidQuery` (400) whose issues name the
+// parameters: `request.url.query.decode(type { page: integer })`.
+export constant decode = (
+    self: Query,
+    $Params: type extends Data,
+    maxIssues: integer | null = 100,
+    rules: Validator<$Params> | null = null,
+): Result<$Params, InvalidQuery> => native;
+
 // A request's address, taken apart. `path` is decoded, so a request for
 // `/caf%C3%A9` has a `path` of `/café` and a `rawPath` of `/caf%C3%A9`.
 // `path` is for showing: match with a `Route`, which splits `rawPath`
@@ -183,6 +195,13 @@ export type InvalidBody extends DecodeError, HttpError = {
     getter status: integer = (self) => Status.unprocessableContent,
 };
 
+// A URL's query that doesn't fit the type it's read into: a 400, the
+// address being wrong rather than a body. Each issue's `path` is the
+// parameter's name (`page`), since a query is no document to point into.
+export type InvalidQuery extends DecodeError, HttpError = {
+    getter status: integer = (self) => Status.badRequest,
+};
+
 // Refusals a handler makes itself, each named for its status, with a
 // `reason` that is the message the client reads:
 // ``fail NotFound({ reason: `no entry {id}` })``. A body that doesn't fit
@@ -207,6 +226,14 @@ export type Conflict extends HttpError = {
     reason: string,
     getter message: string = (self) => self.reason,
     getter status: integer = (self) => Status.conflict,
+};
+
+// A page that exists, asked for with a method it doesn't answer: a 405,
+// whose `allow` header `answer` sets from `allowed`, as RFC 9110 asks.
+export type MethodNotAllowed extends HttpError = {
+    allowed: Method[],
+    getter message: string = (self) => `this page answers {self.allowed.join(', ')}`,
+    getter status: integer = (self) => Status.methodNotAllowed,
 };
 
 // Which reader a body is for. `multipart/form-data` is a `'form'`, so
@@ -298,7 +325,9 @@ export constant redirect = (
 // RFC 9457 problem details (`application/problem+json`): `{ "title":
 // "Not Found", "status": 404, "detail": "no entry 7" }`, and for an
 // `InvalidBody` an `errors` array with each issue as `{ "pointer":
-// "/name", "detail": "can't be empty" }`. A 500 never says why: as
+// "/name", "detail": "can't be empty" }` (`{ "parameter": "page", … }`
+// for an `InvalidQuery`). A 405 carries an `allow` header listing the
+// methods the page answers. A 500 never says why: as
 // text it has no body, and as JSON it's `{ "title": "Internal Server
 // Error", "status": 500 }`.
 export constant answer = (
@@ -306,11 +335,29 @@ export constant answer = (
     failed: Error,
     format: 'text' | 'json' = 'text',
 ): Response => {
+    // A 405 says which methods the page does answer (RFC 9110 requires
+    // it), in either format.
+    mutable response = self;
+    if (failed is wrongMethod: MethodNotAllowed) {
+        response = self.setHeader('allow', wrongMethod.allowed.join(', '));
+    }
+    return response.answerWith(failed, format);
+};
+
+// `answer`, given the response to start from.
+constant answerWith = (self: Response, failed: Error, format: 'text' | 'json'): Response => {
     if (failed is refused: HttpError) {
         return self.setText(refused.message).setStatus(refused.status) if (format == 'text');
         constant title = reasonPhrase(refused.status);
         constant detail = refused.message;
         constant status = refused.status;
+        // A query's issues name parameters, which aren't JSON Pointers:
+        // JSON:API's `parameter` says so.
+        if (failed is query: InvalidQuery) {
+            constant errors = query.issues.map((issue) =>
+                ProblemParameter({ parameter: issue.path, detail: issue.reason }));
+            return self.setJson(QueryProblem({ title, status, detail, errors })).asProblem(status);
+        }
         if (failed is invalid: DecodeError) {
             constant errors = invalid.issues.map((issue) =>
                 ProblemIssue({ pointer: issue.path, detail: issue.reason }));
@@ -335,6 +382,8 @@ type InvalidProblem = { title: string, status: integer, detail: string, errors: 
 type ServerProblem = { title: string, status: integer };
 // One issue in a problem's `errors`, in JSON:API's error-object shape.
 type ProblemIssue = { pointer: string, detail: string };
+type QueryProblem = { title: string, status: integer, detail: string, errors: ProblemParameter[] };
+type ProblemParameter = { parameter: string, detail: string };
 
 // The status, and the media type RFC 9457 registers.
 constant asProblem = (self: Response, status: integer): Response =>
@@ -343,3 +392,78 @@ constant asProblem = (self: Response, status: integer): Response =>
 // The reason phrase RFC 9110 gives a status (`'Not Found'`), or
 // `'Unknown Status'` for a code it doesn't name.
 constant reasonPhrase = (code: integer): string => native;
+
+// A route: a path pattern in URL Pattern syntax (`/entries/:id`,
+// `:id(\d+)`, `*`, `{/:slug}?`, `:tag+`), whose values are read into
+// `$Params`. It matches a request's raw path segment by segment, so a
+// `%2F` stays inside its segment, and a value that doesn't fit its type
+// (`/entries/abc`, or `042`, for an `integer`) means the route doesn't
+// match. Most apps write routes in a `Routes` table; a route on its own
+// is for building links (`fill`) and for dispatching by hand (`match`).
+export type Route<$Params> = native;
+
+// A route for `pattern`, its values read into `Params`, whose fields are
+// the pattern's names: `Route.create('/entries/:id', type { id: integer })`.
+export constant Route.create = (
+    pattern: string,
+    $Params: type extends Data,
+): Route<$Params> => native;
+
+// The request with the route's values in `params`, or `null` when the
+// route doesn't take it.
+export constant match = (self: Route<$Params>, request: Request): Request<$Params> | null => native;
+
+// The path for `values`, each percent-encoded: `entryRoute.fill({ id: 7 })`
+// is `'/entries/7'`. Every parameter needs a value, except an optional
+// one, which `null` leaves out.
+export constant fill = (self: Route<$Params>, values: $Params): string => native;
+
+// The routes of an app, each a method, a pattern and a handler: the most
+// specific route takes a request, whatever order they were added in, and
+// two that could take the same path with neither more specific are
+// refused. A `GET` route answers `HEAD` too.
+//
+// `pages.dispatch(context, request, response)` runs the handler, or fails
+// with `NotFound` or `MethodNotAllowed`, for `response.answer` to send.
+// Build one with `Routes.create` and `add`, which check each route's
+// handler against its pattern; the fields are the table's workings.
+export type Routes<
+    $Context,
+> = {
+    methods: Method[],
+    routes: Route<{}>[],
+    handlers: ((
+        context: $Context,
+        request: Request,
+        response: Response,
+    ) => Result<Response, Error>)[],
+};
+
+// An empty table for handlers given a `Context`: `Routes.create(Context)`.
+export constant Routes.create = ($Context: type): Routes<$Context> =>
+    Routes({ methods: [], routes: [], handlers: [] });
+
+// A copy with one more route. The parameters' type is the handler's:
+// `handleEntry`'s `request: Request<{ id: integer }>` makes `/entries/:id`'s
+// `:id` an `integer`, and the pattern's names must be its fields.
+export constant add = (
+    self: Routes<$Context>,
+    method: Method,
+    pattern: string,
+    handler: (
+        context: $Context,
+        request: Request<$Params extends Data>,
+        response: Response,
+    ) => Result<Response, Error>,
+): Routes<$Context> => native;
+
+// The handler of the most specific route that takes the request, or a
+// `NotFound` (no route has the path) or a `MethodNotAllowed` (one does,
+// for other methods). A route whose values don't fit its types doesn't
+// take the request, so a less specific one may.
+export constant dispatch = (
+    self: Routes<$Context>,
+    context: $Context,
+    request: Request,
+    response: Response,
+): Result<Response, Error> => native;

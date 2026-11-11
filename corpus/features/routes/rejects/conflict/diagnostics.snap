@@ -1,0 +1,14 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "two routes for one method that a path could take with neither more specific are refused: two parameters of different types at one position conflict"
+---
+error[E0692]: the routes `GET /entries/:slug` and `GET /entries/:id` conflict
+   ╭▸ src/index.sk8:20:17
+   │
+19 │     .add('GET', '/entries/:id', handleEntry)
+   │                 ────────────── and this one
+20 │     .add('GET', '/entries/:slug', handlePost);
+   │                 ━━━━━━━━━━━━━━━━ this route
+   │
+   ├ note: A path both could take would have no clear winner: neither pattern is more specific (a literal segment beats a parameter, a parameter beats a wildcard), and two parameters of different kinds at one position conflict.
+   ╰ help: make one more specific, with a literal segment, or remove one

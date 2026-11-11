@@ -338,20 +338,34 @@ constant answered = route.handle(context).catch((error) => ok(response.answer(er
 
 ## 12. Web runtime model
 
-<!-- fragment: routing isn't designed, so `routes` and `Context` here stand for an app's own -->
 ```sk8
 // src/index.sk8, the entrypoint
-export type Context = { request: Request, db: Database };
+import @skate.http [NotFound, Routes];
+
+type Context = { db: Database };
+type Entry = { id: integer, title: string };
 
 // checked once, at startup; nothing connects until the first query
 constant database = Database.configure('sqlite:./data.db') ?? panic('invalid database settings');
 
-export constant main = (request: Request, response: Response): Response => {
-    constant route = routes.match(request) ?? return response.setStatus(Status.notFound);
-    constant context = Context({ request, db: database });
-    constant handled = route.handle(context, response);
-    return handled.catch((error) => ok(response.answer(error)));
+constant handleEntry = (
+    context: Context,
+    request: Request<{ id: integer }>,
+    response: Response,
+): Result<Response, Error> => {
+    constant entry = try context.db.oneOrNull(
+        Entry,
+        sql`SELECT id, title FROM entries WHERE id = {request.params.id}`,
+    ) ??
+        fail NotFound({ reason: `no entry {request.params.id}` });
+    return ok(response.setText(entry.title));
 };
+
+constant pages = Routes.create(Context).add('GET', '/entries/:id', handleEntry);
+
+export constant main = (request: Request, response: Response): Response =>
+    pages.dispatch({ db: database }, request, response).catch((error) =>
+        ok(response.answer(error)));
 ```
 
 - **`skate serve [--profile <name>] [path/to/skate.toml]`.** The source root defaults to `src/` next to `skate.toml`, and the entrypoint to `index.sk8` there. Every file the entrypoint can reach is compiled at startup, and the top-level values are computed; the server refuses to start if either fails, showing why. **Test files are checked but not run**: an error in one stops the server, but their top-level values aren't computed and their code isn't loaded.
@@ -388,7 +402,8 @@ export constant main = (request: Request, response: Response): Response => {
   **A message is escaped**, so one entry is always one line and a logged value can't forge an entry or hide one: a newline, carriage return and tab are written `\n`, `\r` and `\t`; other control characters (including the ESC that starts a terminal colour code) and the bidirectional overrides that can reorder how a line displays are written `\u{…}`; and a backslash is doubled, so a `\n` the app wrote can't be mistaken for an escaped newline. Everything else, including text in any script, is written as it is. The rules follow Apache httpd's.
 
   **What the server answers itself is always logged**, whatever `log.requests` says, because the app never sees those requests: a body over `limits.body` (413), one slower than `limits.time` to arrive (408) or one that can't be read (400) is a `warning`, and a full queue or a request that waited longer than `server.queue.wait` (503) is an `error`, each naming the setting behind it: `POST /upload 413 12ms: the body is over limits.body (8MB)`. A request the server couldn't read at all (a malformed request line or headers, answered 400, 414 or 431) and headers that didn't arrive within 10 seconds (the connection is closed) get a `warning` too. A client closing its connection isn't logged.
-- **Routes** follow the URL Pattern API (`:id`, `*`, `{/:slug}?`). Route tables are static.
+- **Routing.** A **`Routes`** table, `Routes.create(Context).add('GET', '/entries/:id', handleEntry)…`, holds a method, a pattern and a handler per route, and `pages.dispatch(context, request, response)` runs the handler of the route that takes the request. **Patterns are URL Pattern syntax**, for the path: `:id`, `:id(\\d+)` (a constraint, a regular expression with `\d` as `[0-9]`), `*`, `{/:slug}?`, `:tag+`, `:tag*`. **The parameters' type is the handler's**: `handleEntry`'s `request: Request<{ id: integer }>` makes `:id` an `integer`, read into `request.params`. A request no route has matched is plain **`Request`**, a `Request<{}>`. **The most specific route wins, whatever order they were added in**: a literal segment beats a parameter, a parameter beats a wildcard, and a route whose values don't fit its types (`/entries/abc`, or `042`, since a path's integers have one spelling) doesn't take the request, so a less specific one may. Two routes for one method that a path could match with neither more specific **conflict**, two parameters of different kinds at one position included: a table written as one chain of `add` calls is checked when the program is (E0692), and one built another way refuses the route as the program loads. Patterns and their names against the handler's type are checked when the program is too (E0690, E0691); a repeated parameter fills an array, an optional one a field that allows `null`. Matching splits the raw path into segments before decoding each, so `%2F` stays inside its segment. **`dispatch` fails with `NotFound`**, or with **`MethodNotAllowed`** (405) when a route has the path for other methods, whose `allow` header `answer` sets; a `GET` route answers `HEAD`, and the server sends `HEAD` no body. **`Route.create('/entries/:id', type { id: integer })`** makes a route on its own: `entryRoute.fill({ id: 7 })` builds `/entries/7`, each value percent-encoded, and `entryRoute.match(request)` gives a `Request<{ id: integer }> | null`, for an app that dispatches by hand. A helper that takes any matched request takes a `Message` (headers and body) or is generic, `Request<$Params>`. Prefix groups and middleware are **(later)**.
+- **A query decodes into a type**: `request.url.query.decode(type { page: integer })`, as a form's body does, with every parameter that doesn't fit reported at once in an **`InvalidQuery`** (400), whose issues name the parameters (`answer`'s JSON lists them as `{ "parameter": "page", … }`).
 
 ### Cryptography
 
@@ -504,4 +519,4 @@ A test builds what it needs: there's no test context handed to it. For a databas
 
 **Provisional** (may change once real Skate code exists): errors as values; `try` for passing failures on; `fail`; `else if`; `string` as `Text<{}>`; what a hole does depending on its value's type; fractional literals defaulting to `decimal`; unions of a single primitive kind; operator hooks that can't fail; named arguments only on direct calls; automatic `Data`; no shadowing; nominal records with structural unions; the `tryMap` family; the concurrency model.
 
-**Not designed yet:** the request pipeline (handler shape, router, middleware, sessions); project initialisation; hooks for types you don't own; stored data that no longer decodes after a reload; WebSockets, server-sent events and background jobs; running a file as a script (`skate run`); compiled mode's memory model; calling native libraries. [`planned-features.md`](planned-features.md) lists what's planned and what's being considered.
+**Not designed yet:** the rest of the request pipeline (middleware, prefix groups of routes, sessions); project initialisation; hooks for types you don't own; stored data that no longer decodes after a reload; WebSockets, server-sent events and background jobs; running a file as a script (`skate run`); compiled mode's memory model; calling native libraries. [`planned-features.md`](planned-features.md) lists what's planned and what's being considered.
