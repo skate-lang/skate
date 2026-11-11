@@ -5,7 +5,7 @@
 import @skate.http [Headers, Request, Response];
 import @skate.session [DatabaseStore, Sessions, SessionTooLarge];
 import @skate.sql [Database];
-import @skate.test [createRequest, createResponse];
+import @skate.test [createResponse];
 import @skate.timestamp [Duration];
 
 type Visitor = { name: string };
@@ -14,7 +14,7 @@ type Older = { age: integer };
 // A request carrying the cookie a response set.
 constant carrying = (response: Response): Request => {
     constant line = response.headers.get('set-cookie') ?? '';
-    return createRequest('GET', '/', headers = Headers({ cookie: (line.split(';'))[0] ?? '' }));
+    return Request.create('GET', '/', headers = Headers({ cookie: (line.split(';'))[0] ?? '' }));
 };
 
 constant nameOf = (visitor: Visitor | null): string => visitor?.name ?? 'none';
@@ -35,7 +35,7 @@ export constant main = (): {
     constant sessions = Sessions.create(Visitor, store);
 
     // A first visit: no cookie, so no session, until one is saved.
-    constant first = sessions.lock(createRequest('GET', '/')) ?? panic('lock');
+    constant first = sessions.lock(Request.create('GET', '/')) ?? panic('lock');
     constant saved = first.save(createResponse(), Visitor({ name: 'Ada' })) ?? panic('save');
     constant again = carrying(saved);
     // `read` doesn't lock; `waitForWriter` waits for a write in flight and
@@ -47,7 +47,7 @@ export constant main = (): {
 
     // An identifier this store never issued reads as no session, and
     // saving gives a new one rather than adopting it.
-    constant forged = createRequest(
+    constant forged = Request.create(
         'GET',
         '/',
         headers = Headers({ cookie: '__Host-session=made-up' }),
@@ -78,7 +78,7 @@ export constant main = (): {
     );
     constant idle = Sessions.create(Visitor, store, idle = Duration.fromSeconds(0));
     constant lasting = Sessions.create(Visitor, store, idle = null);
-    constant kept = (lasting.lock(createRequest('GET', '/')) ??
+    constant kept = (lasting.lock(Request.create('GET', '/')) ??
         panic('lock')).save(createResponse(), Visitor({ name: 'Ada' })) ??
         panic('save');
 
@@ -87,12 +87,12 @@ export constant main = (): {
     constant older = Sessions.create(Older, store);
 
     // Over 64 KB of data is refused.
-    constant big = (sessions.lock(createRequest('GET', '/')) ??
+    constant big = (sessions.lock(Request.create('GET', '/')) ??
         panic('lock')).save(createResponse(), Visitor({ name: 'x'.padEnd(70_000, 'x') }));
 
     // Without `secure` (plain HTTP in development), no prefix.
     constant plainHttp = Sessions.create(Visitor, store, secure = false);
-    constant insecure = (plainHttp.lock(createRequest('GET', '/')) ??
+    constant insecure = (plainHttp.lock(Request.create('GET', '/')) ??
         panic('lock')).save(createResponse(), Visitor({ name: 'Ada' })) ??
         panic('save');
 

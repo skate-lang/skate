@@ -3,7 +3,7 @@
 // expect: { backedOut: '200 comments on new', badQuery: '400 {"title":"Bad Request","status":400,"detail":"`page` should be `integer`, but it\'s the string \\"two\\"","errors":[{"parameter":"page","detail":"should be `integer`, but it\'s the string \\"two\\""}]}', byHand: 'edit 5 / no match', canonical: '404', encoded: '200 entry a/b', fallBack: '200 file abc', filled: '/entries/a%2Fb /posts /posts/hi /tags/a/b', head: '200 home', literalFirst: '200 new form', notFound: '404', paramFirst: '200 new form', query: 'page 2 tags a+b', repeated: '200 tags a+b', typed: '200 entry 42', wrongMethod: '405 GET, HEAD, POST', wrongMethodJson: '405 {"title":"Method Not Allowed","status":405,"detail":"this page answers GET, HEAD, POST"}', year: '200 year 2026' }
 
 import @skate.http [Request, Response, Route, Routes];
-import @skate.test [createRequest, createResponse];
+import @skate.test [createResponse];
 
 type Context = { site: string };
 
@@ -92,7 +92,7 @@ constant run = (
     constant response = createResponse();
     constant sent = table.dispatch(
         { site: 'test' },
-        createRequest(method, path),
+        Request.create(method, path),
         response,
     ).catch((error) => ok(response.answer(error, format)));
     constant body = string(sent.body) ?? panic('the body is text');
@@ -105,7 +105,7 @@ constant run = (
 type Listing = { page: integer, tag: string[] };
 constant listing = (
     target: string,
-): string => match (createRequest('GET', target).url.query.decode(Listing)) {
+): string => match (Request.create('GET', target).url.query.decode(Listing)) {
     failed: Error => answered(createResponse().answer(failed, 'json')),
     found: Listing => `page {found.page} tags {found.tag.join('+')}`,
 };
@@ -115,7 +115,7 @@ constant answered = (sent: Response): string =>
 // A route on its own, matched by hand and filled.
 constant editRoute = Route.create('/entries/:id/edit', type { id: integer });
 constant byHand = (path: string): string => {
-    constant matched = editRoute.match(createRequest('GET', path)) ?? return 'no match';
+    constant matched = editRoute.match(Request.create('GET', path)) ?? return 'no match';
     return `edit {matched.params.id}`;
 };
 

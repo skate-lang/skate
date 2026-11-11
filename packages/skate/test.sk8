@@ -1,6 +1,6 @@
 // Writing tests in `*.test.sk8` files.
 
-import @skate.http [Headers, Method, Request, Response];
+import @skate.http [Response];
 import @skate.log [Level];
 
 export constant describe = (name: string, body: () => void): void => native;
@@ -8,16 +8,8 @@ export constant it = (name: string, body: () => void): void => native;
 export constant assert = (condition: boolean): void => native;
 export constant assertEqual = (actual: $Value, expected: $Value): void => native;
 
-// A request for calling `main` in a test. The URL is taken apart as the
-// server takes one apart, so `createRequest('GET', '/users?page=2')` has a
-// `path` and a `query`; `host` comes from a `host` header when one is
-// given.
-export constant createRequest = (
-    method: Method,
-    url: string,
-    headers: Headers = Headers({}),
-    body: bytes = bytes(''),
-): Request => native;
+// A test builds its request with `@skate.http`'s `Request.create`, as a
+// program builds one to send: `Request.create('GET', '/users?page=2')`.
 
 // The seed response the server would hand `main`, carrying the same
 // defaults, so a test and the server reach one by the same route.

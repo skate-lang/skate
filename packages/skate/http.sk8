@@ -171,6 +171,22 @@ constant readCookies = (headers: Headers): Map<string, string> => {
 // top-level link but not on a form posted from elsewhere.
 export type SameSite = 'Strict' | 'Lax' | 'None';
 
+// A request the program builds: to send with an `HttpClient`, or to call
+// `main` with in a test. `path` is the path as sent, starting with `/`,
+// and may carry a query (`'/users?page=2'`), taken apart as the server
+// takes one apart; `query` adds parameters after it. A path with values
+// in it is filled by its route, which escapes each one for its segment:
+// `Request.create('POST', captureRoute.fill({ id: intent.id }))`. The
+// host is the `host` header's, if given; a client sends to its own
+// destination whatever the request says.
+export constant Request.create = (
+    method: Method,
+    path: string,
+    query: Query = Query({}),
+    headers: Headers = Headers({}),
+    body: bytes = bytes(''),
+): Request => native;
+
 export type Response extends Message = { status: integer };
 
 // An error that maps to an HTTP status, such as 404 for a missing page:

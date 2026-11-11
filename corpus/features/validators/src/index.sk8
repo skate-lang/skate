@@ -4,7 +4,6 @@
 
 import @skate.errors [DecodeError, Issue, Validator];
 import @skate.http [Headers, HttpError, InvalidBody, Request];
-import @skate.test [createRequest];
 
 type NewEntry = { name: string, message: string };
 
@@ -21,7 +20,7 @@ constant issuesOf = (result: Result<$Value, Error>): Issue[] => match (result) {
 };
 
 constant posted = (contentType: string, body: string): Request =>
-    createRequest(
+    Request.create(
         'POST',
         '/entries',
         headers = Headers({ 'content-type': contentType }),

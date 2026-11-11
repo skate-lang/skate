@@ -7,12 +7,12 @@
 // private database, and `@skate.log`'s `log`, whose entries `skate test`
 // keeps for `logged()` and shows under a test that fails.
 
-import @skate.http [Headers, Response];
+import @skate.http [Headers, Request, Response];
 import @skate.json [Json];
 import @skate.log [log];
 import @skate.session [DatabaseStore, Sessions];
 import @skate.sql [Database];
-import @skate.test [describe, it, assert, assertEqual, logged, createRequest, createResponse];
+import @skate.test [describe, it, assert, assertEqual, logged, createResponse];
 import index [main, respond, Context, Visitor];
 
 // A private, empty database. Connections are released after each `it`,
@@ -28,21 +28,21 @@ constant contextOf = (db: Database): Context => {
     return { db, log, sessions: Sessions.create(Visitor, store, secure = false) };
 };
 
-// `createRequest(method, url)` builds the request the server would,
+// `Request.create(method, url)` builds the request the server would,
 // taking the URL apart into a path and a query, and `createResponse()`
 // the seed response the server hands `main`. `cookie` is what a browser
 // sends back: see `cookieOf`.
 constant get = (db: Database, path: string, cookie: string = ''): Response =>
     respond(
         contextOf(db),
-        createRequest('GET', path, headers = Headers({ cookie })),
+        Request.create('GET', path, headers = Headers({ cookie })),
         createResponse(),
     );
 
 constant post = (db: Database, body: string): Response =>
     respond(
         contextOf(db),
-        createRequest(
+        Request.create(
             'POST',
             '/entries',
             headers = Headers({ 'content-type': 'application/json' }),
@@ -60,7 +60,7 @@ constant postForm = (
 ): Response =>
     respond(
         contextOf(db),
-        createRequest(
+        Request.create(
             'POST',
             '/entries',
             headers = Headers({ 'content-type': contentType, cookie }),
@@ -279,6 +279,6 @@ describe('remembering a signer', () => {
 // rather than asking a mock what was sent.
 describe('main', () => {
     it('sends 404 for an unknown page', () => {
-        assertEqual(main(createRequest('GET', '/missing'), createResponse()).status, 404);
+        assertEqual(main(Request.create('GET', '/missing'), createResponse()).status, 404);
     });
 });

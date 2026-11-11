@@ -51,7 +51,7 @@ pub(crate) const NATIVES: Natives = &[
         "@skate.http.UnsupportedMediaType.message",
         unsupported_media_type_message,
     ),
-    ("@skate.test.createRequest", test_request),
+    ("@skate.http.Request.create", request_create),
     ("@skate.test.createResponse", test_response),
 ];
 
@@ -617,18 +617,54 @@ fn remove_header(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     })
 }
 
-/// `@skate.test`'s `createRequest(method, url, headers, body)`: the request a
-/// test calls `main` with, taken apart as the server takes one apart.
-fn test_request(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+/// `Request.create(method, path, query, headers, body)`: a request the
+/// program builds, taken apart as the server takes one apart. A path that
+/// doesn't start with `/`, or holds a fragment or a space, is a bug in
+/// the program, not data to report.
+fn request_create(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let method = vm.arg(args, 0).as_str().to_string();
-    let target = vm.arg(args, 1).as_str().to_string();
-    let given = vm.arg(args, 2).clone();
-    let headers = multi_map_pairs(&given);
-    let Value::Bytes(body) = vm.arg(args, 3) else {
-        return Err(wrong("a test request's body isn't `bytes`"));
+    let mut target = vm.arg(args, 1).as_str().to_string();
+    if !target.starts_with('/') {
+        return Err(panic(format!(
+            "a request's path starts with `/`, and `{target}` doesn't: give the path, and configure the client with the destination"
+        )));
+    }
+    if target.contains('#') || target.contains(char::is_whitespace) {
+        return Err(panic(format!(
+            "`{target}` can't be a request's path: it has a fragment or a space"
+        )));
+    }
+    let added = multi_map_pairs(vm.arg(args, 2));
+    if !added.is_empty() {
+        let encoded: Vec<String> = added
+            .iter()
+            .map(|(name, value)| format!("{}={}", query_encode(name), query_encode(value)))
+            .collect();
+        target.push(if target.contains('?') { '&' } else { '?' });
+        target.push_str(&encoded.join("&"));
+    }
+    let headers = multi_map_pairs(vm.arg(args, 3));
+    let Value::Bytes(body) = vm.arg(args, 4) else {
+        return Err(wrong("a request's body isn't `bytes`"));
     };
     let body = body.to_vec();
     Ok(request(vm, &method, &target, &headers, &body))
+}
+
+/// A query name or value written for a URL: `+` for a space, every byte
+/// outside the unreserved set as `%XX`.
+fn query_encode(text: &str) -> String {
+    let mut out = String::new();
+    for byte in text.bytes() {
+        match byte {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'.' | b'_' | b'~' => {
+                out.push(char::from(byte));
+            }
+            b' ' => out.push('+'),
+            _ => out.push_str(&format!("%{byte:02X}")),
+        }
+    }
+    out
 }
 
 /// The seed response the server hands `main`: 200, no headers, no body.

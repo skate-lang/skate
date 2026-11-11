@@ -1,0 +1,76 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`Request.create` builds a request as the server would take one apart: a query in the path and `query` parameters after it, escaped, the host from a `host` header"
+---
+fn index.main (src/index.sk8) params=0 captures=0 frame=27
+    ; r0=arg0 r1=arg1 r2=arg2 r3=arg3 r4=arg4 r5=request r6=arg0 r7=arg1 r8=arg2 r9=arg3 r10=arg4 r11=twice
+    0  LoadConst r0, "GET"                  ; 15:9
+    1  LoadConst r1, "/users?page=2"        ; 16:9
+    2  LoadConst r14, "a b"                 ; 17:30
+    3  MakeRecord r13, { tag: string }, r14 ; 17:23
+    4  CallNative r13, native map_from_record, 1 ; 17:17
+    5  Move r12, r13
+    6  Call r12, @skate.http.Query.from
+    7  Move r2, r12
+    8  LoadConst r17, "api.example.com"     ; 18:35
+    9  MakeRecord r16, { host: string }, r17 ; 18:27
+   10  CallNative r16, native map_from_record, 1 ; 18:19
+   11  Move r15, r16
+   12  Call r15, @skate.http.Headers.from
+   13  Move r3, r15
+   14  Copy r18, r0                         ; 15:9
+   15  Copy r19, r1                         ; 16:9
+   16  Copy r20, r2                         ; 17:17
+   17  Copy r21, r3                         ; 18:19
+   18  Call r18, @skate.http.Request.create#default.body ; 14:24
+   19  Move r4, r18
+   20  Move r22, r0                         ; 15:9
+   21  Move r23, r1                         ; 16:9
+   22  Move r24, r2                         ; 17:17
+   23  Move r25, r3                         ; 18:19
+   24  Move r26, r4                         ; 14:24
+   25  Call r22, @skate.http.Request.create
+   26  Move r5, r22
+   27  LoadConst r6, "GET"                  ; 21:9
+   28  LoadConst r7, "/users?page=2&tag=a+b" ; 22:9
+   29  LoadConst r14, "&x"                  ; 23:30
+   30  MakeRecord r13, { tag: string }, r14 ; 23:23
+   31  CallNative r13, native map_from_record, 1 ; 23:17
+   32  Move r12, r13
+   33  Call r12, @skate.http.Query.from
+   34  Move r8, r12
+   35  LoadConst r17, "api.example.com"     ; 24:35
+   36  MakeRecord r16, { host: string }, r17 ; 24:27
+   37  CallNative r16, native map_from_record, 1 ; 24:19
+   38  Move r15, r16
+   39  Call r15, @skate.http.Headers.from
+   40  Move r9, r15
+   41  Copy r18, r6                         ; 21:9
+   42  Copy r19, r7                         ; 22:9
+   43  Copy r20, r8                         ; 23:17
+   44  Copy r21, r9                         ; 24:19
+   45  Call r18, @skate.http.Request.create#default.body ; 20:22
+   46  Move r10, r18
+   47  Move r22, r6                         ; 21:9
+   48  Move r23, r7                         ; 22:9
+   49  Move r24, r8                         ; 23:17
+   50  Move r25, r9                         ; 24:19
+   51  Move r26, r10                        ; 20:22
+   52  Call r22, @skate.http.Request.create
+   53  Move r11, r22
+   54  GetField r18, r5, .url, #3           ; 31:15
+   55  GetField r13, r18, .host, #1
+   56  GetField r19, r11, .url, #3          ; 28:17
+   57  GetField r14, r19, .rawQuery, #6
+   58  GetField r20, r5, .url, #3           ; 30:15
+   59  GetField r15, r20, .path, #3
+   60  GetField r23, r11, .url, #3          ; 29:15
+   61  GetField r21, r23, .query, #5
+   62  LoadConst r22, "tag"                 ; 29:35
+   63  Call r21, @skate.http.Query.all      ; 29:15
+   64  Move r16, r21
+   65  GetField r24, r11, .url, #3          ; 32:16
+   66  Call r24, @skate.http.@toString      ; 32:14
+   67  Move r17, r24
+   68  MakeRecord r12, { host: string, merged: string, path: string, tags: string[], url: string }, r13 ; 26:12
+   69  Return r12

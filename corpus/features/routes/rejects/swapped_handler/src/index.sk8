@@ -3,7 +3,7 @@
 // expect: error E0304
 
 import @skate.http [Request, Response, Route];
-import @skate.test [createRequest, createResponse];
+import @skate.test [createResponse];
 
 constant handleEntry = (request: Request<{ id: integer }>, response: Response): Response =>
     response.setText(`{request.params.id + 1}`);
@@ -11,6 +11,6 @@ constant handleEntry = (request: Request<{ id: integer }>, response: Response): 
 constant slugRoute = Route.create('/entries/:id', type { id: string });
 
 export constant main = (): integer => {
-    constant matched = slugRoute.match(createRequest('GET', '/entries/7')) ?? return 0;
+    constant matched = slugRoute.match(Request.create('GET', '/entries/7')) ?? return 0;
     return handleEntry(matched, createResponse()).status;
 };

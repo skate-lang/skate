@@ -2,15 +2,15 @@
 // describes: "Cookies, locks and sessions"
 // expect: { aged: 'theme=dark%20blue%3B%20x; Path=/; Max-Age=86400; Secure; HttpOnly; SameSite=Lax', encoded: 'Url.encodeComponent: caf%C3%A9%20%3B%2F~ back: café ;/~ broken: none', read: '1 | dark blue | none | 2 cookies', written: ['theme=light; Path=/; Secure; HttpOnly; SameSite=Lax', 'other=x; Path=/a; SameSite=Strict', 'gone=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Lax'] }
 
-import @skate.http [Headers, Url];
-import @skate.test [createRequest, createResponse];
+import @skate.http [Headers, Request, Url];
+import @skate.test [createResponse];
 import @skate.timestamp [Duration];
 
 export constant main = (): { encoded: string, read: string, written: string[], aged: string } => {
     // Two cookies named `a` (the browser sends the most specific path
     // first: that one is kept), an encoded value, and one whose escape is
     // broken, which is left out rather than half-read.
-    constant request = createRequest(
+    constant request = Request.create(
         'GET',
         '/',
         headers = Headers({ cookie: 'a=1; theme=dark%20blue; a=2; bad=%zz' }),

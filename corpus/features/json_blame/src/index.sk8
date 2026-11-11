@@ -2,9 +2,9 @@
 // describes: "Errors" "Web runtime model"
 // expect: { body: '400 text/plain; charset=utf-8', own: '500 ', ownIsHttp: 'no' }
 
-import @skate.http [Headers, HttpError, Response];
+import @skate.http [Headers, HttpError, Request, Response];
 import @skate.json [Json];
-import @skate.test [createRequest, createResponse];
+import @skate.test [createResponse];
 
 type Order = { id: integer };
 
@@ -18,7 +18,7 @@ constant answered = (result: Result<Order, Error>): string => {
 
 export constant main = (): { body: string, own: string, ownIsHttp: string } => {
     constant broken = '{"id": 7,}';
-    constant request = createRequest(
+    constant request = Request.create(
         'POST',
         '/orders',
         headers = Headers({ 'content-type': 'application/json' }),

@@ -23,22 +23,29 @@ fn index.answered(result%0: Result<Order, Error>): string {
 
 fn index.main(): { body: string, own: string, ownIsHttp: string } {
     let broken%0: string = "{\"id\": 7,}"
-    let request%1: Request = call @skate.test.createRequest(coerce("POST" to Method), "/orders", call @skate.http.Headers.from(map_from_record(record { "application/json" })), bytes_from_text(broken%0))
-    let own%6: Result<Order, DecodeError | InvalidJson> = {
-        let arg0%2: Order = type Order
-        let arg1%3: string = broken%0
-        let arg2%4: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%2, arg1%3)
-        let arg3%5: Validator<Order> | null = call @skate.json.Json.decode#default.rules(arg0%2, arg1%3, arg2%4)
-        call @skate.json.Json.decode(arg0%2, arg1%3, arg2%4, arg3%5)
+    let request%6: Request = {
+        let arg0%1: Method = coerce("POST" to Method)
+        let arg1%2: string = "/orders"
+        let arg2%3: Query = call @skate.http.Request.create#default.query(arg0%1, arg1%2)
+        let arg3%4: Headers = call @skate.http.Headers.from(map_from_record(record { "application/json" }))
+        let arg4%5: bytes = bytes_from_text(broken%0)
+        call @skate.http.Request.create(arg0%1, arg1%2, arg2%3, arg3%4, arg4%5)
+    }
+    let own%11: Result<Order, DecodeError | InvalidJson> = {
+        let arg0%7: Order = type Order
+        let arg1%8: string = broken%0
+        let arg2%9: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%7, arg1%8)
+        let arg3%10: Validator<Order> | null = call @skate.json.Json.decode#default.rules(arg0%7, arg1%8, arg2%9)
+        call @skate.json.Json.decode(arg0%7, arg1%8, arg2%9, arg3%10)
     }
     return record { call index.answered(coerce({
-        let arg0%7: Request = request%1
-        let arg1%8: Order = type Order
-        let arg2%9: integer | null = call @skate.http.decodeJson#default.maxIssues(arg0%7, arg1%8)
-        let arg3%10: Validator<Order> | null = call @skate.http.decodeJson#default.rules(arg0%7, arg1%8, arg2%9)
-        call @skate.http.Request.decodeJson(arg0%7, arg1%8, arg2%9, arg3%10)
-    } to Result<Order, Error>)), call index.answered(coerce(own%6 to Result<Order, Error>)), {
-        let matched%11: Result<Order, DecodeError | InvalidJson> = own%6
-        if(test(matched%11 is HttpError), "yes", if(test(matched%11 is Error), "no", if(test(matched%11 is Order), "decoded", unreachable)))
+        let arg0%12: Request = request%6
+        let arg1%13: Order = type Order
+        let arg2%14: integer | null = call @skate.http.decodeJson#default.maxIssues(arg0%12, arg1%13)
+        let arg3%15: Validator<Order> | null = call @skate.http.decodeJson#default.rules(arg0%12, arg1%13, arg2%14)
+        call @skate.http.Request.decodeJson(arg0%12, arg1%13, arg2%14, arg3%15)
+    } to Result<Order, Error>)), call index.answered(coerce(own%11 to Result<Order, Error>)), {
+        let matched%16: Result<Order, DecodeError | InvalidJson> = own%11
+        if(test(matched%16 is HttpError), "yes", if(test(matched%16 is Error), "no", if(test(matched%16 is Order), "decoded", unreachable)))
     } }
 }
