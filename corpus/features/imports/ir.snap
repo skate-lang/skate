@@ -2,13 +2,13 @@
 source: crates/skate-conformance/tests/features.rs
 description: "importing names from another file by its dotted path, with `as` renaming"
 ---
-global g3 adminRole: string = lib.users.adminRole
-global g4 count: integer = lib.counts.count
-global g5 secret: string = lib.users.secret
+global g4 adminRole: string = lib.users.adminRole
+global g5 count: integer = lib.counts.count
+global g6 secret: string = lib.users.secret
 
-dispatch r0 HttpError.message: UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidJson => @skate.json.InvalidJson.message
-dispatch r1 HttpError.status: UnsupportedMediaType => @skate.http.UnsupportedMediaType.status, InvalidForm => @skate.http.InvalidForm.status, InvalidJson => @skate.json.InvalidJson.status
-dispatch r2 Error.message: SimpleError => @skate.errors.SimpleError.message, OutOfRange => @skate.errors.OutOfRange.message, MissingKey => @skate.errors.MissingKey.message, IndexOutOfRange => @skate.errors.IndexOutOfRange.message, InvalidUtf8 => @skate.errors.InvalidUtf8.message, InvalidHex => @skate.errors.InvalidHex.message, InvalidBase64 => @skate.errors.InvalidBase64.message, InvalidNumber => @skate.errors.InvalidNumber.message, ConfigurationError => @skate.errors.ConfigurationError.message, ConnectError => @skate.errors.ConnectError.message, DecodeError => @skate.errors.DecodeError.message, InvalidTimestamp => @skate.errors.InvalidTimestamp.message, UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidJson => @skate.json.InvalidJson.message, QueryError => @skate.sql.QueryError.message, RowCountError => @skate.sql.RowCountError.message
+dispatch r0 HttpError.message: UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, BodyMismatch => @skate.http.BodyMismatch.message, InvalidJson => @skate.json.InvalidJson.message
+dispatch r1 HttpError.status: UnsupportedMediaType => @skate.http.UnsupportedMediaType.status, InvalidForm => @skate.http.InvalidForm.status, BodyMismatch => @skate.http.BodyMismatch.status, InvalidJson => @skate.json.InvalidJson.status
+dispatch r2 Error.message: SimpleError => @skate.errors.SimpleError.message, OutOfRange => @skate.errors.OutOfRange.message, MissingKey => @skate.errors.MissingKey.message, IndexOutOfRange => @skate.errors.IndexOutOfRange.message, InvalidUtf8 => @skate.errors.InvalidUtf8.message, InvalidHex => @skate.errors.InvalidHex.message, InvalidBase64 => @skate.errors.InvalidBase64.message, InvalidNumber => @skate.errors.InvalidNumber.message, ConfigurationError => @skate.errors.ConfigurationError.message, ConnectError => @skate.errors.ConnectError.message, DecodeError => @skate.errors.DecodeError.message, InvalidTimestamp => @skate.errors.InvalidTimestamp.message, UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, BodyMismatch => @skate.http.BodyMismatch.message, InvalidJson => @skate.json.InvalidJson.message, QueryError => @skate.sql.QueryError.message, RowCountError => @skate.sql.RowCountError.message
 
 fn index.typed(user%0: User): string {
     return user%0.name#0
@@ -16,7 +16,7 @@ fn index.typed(user%0: User): string {
 
 fn index.main(): { associated: string, imported: string, renamed: string, shared: integer, typed: string } {
     let ada%0: User = call lib.users.loadUser(1: integer)
-    return record { add(add(call lib.plans.Plan.basic().name#0, "|"), call lib.archive.Plan.basic().name#0), call lib.users.User.label(ada%0), g3, add(g4, g4), call index.typed(User { "Bo", "bo@example.com" }) }
+    return record { add(add(call lib.plans.Plan.basic().name#0, "|"), call lib.archive.Plan.basic().name#0), call lib.users.User.label(ada%0), g4, add(g5, g5), call index.typed(User { "Bo", "bo@example.com" }) }
 }
 
 fn lib.archive.Plan.basic(): Plan {

@@ -2,19 +2,19 @@
 source: crates/skate-conformance/tests/features.rs
 description: "a passing `is`, `== null` or `!= null` test narrows a constant or parameter, and a failed one leaves what's left"
 ---
-global g4 configured: string | null = index.configured
-global g5 unset: string | null = index.unset
+global g5 configured: string | null = index.configured
+global g6 unset: string | null = index.unset
 
-dispatch r0 HttpError.message: UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidJson => @skate.json.InvalidJson.message, NoEntry => index.NoEntry.message
-dispatch r1 HttpError.status: UnsupportedMediaType => @skate.http.UnsupportedMediaType.status, InvalidForm => @skate.http.InvalidForm.status, InvalidJson => @skate.json.InvalidJson.status, NoEntry => index.NoEntry.status
-dispatch r2 Error.message: SimpleError => @skate.errors.SimpleError.message, OutOfRange => @skate.errors.OutOfRange.message, MissingKey => @skate.errors.MissingKey.message, IndexOutOfRange => @skate.errors.IndexOutOfRange.message, InvalidUtf8 => @skate.errors.InvalidUtf8.message, InvalidHex => @skate.errors.InvalidHex.message, InvalidBase64 => @skate.errors.InvalidBase64.message, InvalidNumber => @skate.errors.InvalidNumber.message, ConfigurationError => @skate.errors.ConfigurationError.message, ConnectError => @skate.errors.ConnectError.message, DecodeError => @skate.errors.DecodeError.message, InvalidTimestamp => @skate.errors.InvalidTimestamp.message, UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidJson => @skate.json.InvalidJson.message, QueryError => @skate.sql.QueryError.message, RowCountError => @skate.sql.RowCountError.message, NoEntry => index.NoEntry.message, Broken => index.Broken.message
+dispatch r0 HttpError.message: UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, BodyMismatch => @skate.http.BodyMismatch.message, InvalidJson => @skate.json.InvalidJson.message, NoEntry => index.NoEntry.message
+dispatch r1 HttpError.status: UnsupportedMediaType => @skate.http.UnsupportedMediaType.status, InvalidForm => @skate.http.InvalidForm.status, BodyMismatch => @skate.http.BodyMismatch.status, InvalidJson => @skate.json.InvalidJson.status, NoEntry => index.NoEntry.status
+dispatch r2 Error.message: SimpleError => @skate.errors.SimpleError.message, OutOfRange => @skate.errors.OutOfRange.message, MissingKey => @skate.errors.MissingKey.message, IndexOutOfRange => @skate.errors.IndexOutOfRange.message, InvalidUtf8 => @skate.errors.InvalidUtf8.message, InvalidHex => @skate.errors.InvalidHex.message, InvalidBase64 => @skate.errors.InvalidBase64.message, InvalidNumber => @skate.errors.InvalidNumber.message, ConfigurationError => @skate.errors.ConfigurationError.message, ConnectError => @skate.errors.ConnectError.message, DecodeError => @skate.errors.DecodeError.message, InvalidTimestamp => @skate.errors.InvalidTimestamp.message, UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, BodyMismatch => @skate.http.BodyMismatch.message, InvalidJson => @skate.json.InvalidJson.message, QueryError => @skate.sql.QueryError.message, RowCountError => @skate.sql.RowCountError.message, NoEntry => index.NoEntry.message, Broken => index.Broken.message
 
 fn index.NoEntry.message(self%0: NoEntry): string {
     return add("no entry ", to_text(self%0.id#0))
 }
 
 fn index.NoEntry.status(self%0: NoEntry): integer {
-    return g3
+    return g4
 }
 
 fn index.shout(name%0: string): string {
@@ -76,17 +76,17 @@ fn index.withinLambda(prefix%0: string | null): string[] {
 }
 
 fn index.topLevel(): string {
-    if equal(g4, null) {
-        return "none"
-    }
-    return call index.shout(downcast(g4 to string))
-}
-
-fn index.topLevelUnset(): string {
     if equal(g5, null) {
         return "none"
     }
     return call index.shout(downcast(g5 to string))
+}
+
+fn index.topLevelUnset(): string {
+    if equal(g6, null) {
+        return "none"
+    }
+    return call index.shout(downcast(g6 to string))
 }
 
 fn index.blockGuard(name%0: string | null): string {
@@ -162,13 +162,13 @@ fn index.Broken.message(self%0: Broken): string {
 fn index.load(id%0: integer): Result<Post, NoEntry | Broken> {
     if equal(id%0, 0: integer) {
         {
-            return failure(coerce(NoEntry { id%0 } to NoEntry | Broken)) @s223
+            return failure(coerce(NoEntry { id%0 } to NoEntry | Broken)) @s225
             null
         }
     }
     if equal(id%0, 1: integer) {
         {
-            return failure(coerce(Broken { "disk" } to NoEntry | Broken)) @s231
+            return failure(coerce(Broken { "disk" } to NoEntry | Broken)) @s233
             null
         }
     }

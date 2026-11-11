@@ -562,7 +562,10 @@ fn message_json(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
         return Ok(Value::failure(error, Vec::new()));
     };
     let body = body.to_string();
-    Ok(crate::json::decode_text(vm, &ty, &body))
+    Ok(as_body_mismatch(
+        vm,
+        crate::json::decode_text(vm, &ty, &body),
+    ))
 }
 
 /// The first value of a message's header, or `None`.
@@ -617,7 +620,27 @@ fn message_form(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
         }
     };
     let shape = form_shape(pairs);
-    Ok(crate::json::decode_form(vm, &ty, &shape))
+    Ok(as_body_mismatch(
+        vm,
+        crate::json::decode_form(vm, &ty, &shape),
+    ))
+}
+
+/// A body's `DecodeError` as a `BodyMismatch`, the same three fields:
+/// a body that doesn't fit is the client's mistake, a 422, while the
+/// decoder's own error is shared with database rows, the server's.
+fn as_body_mismatch(vm: &Vm<'_>, decoded: Value) -> Value {
+    let Value::Failure(failure) = &decoded else {
+        return decoded;
+    };
+    if !vm.is_std_record(&failure.error, "DecodeError") {
+        return decoded;
+    }
+    let fields = ["path", "expected", "found"].map(|name| (name, vm.field(&failure.error, name)));
+    Value::failure(
+        vm.std_record("BodyMismatch", &fields),
+        failure.trace.clone(),
+    )
 }
 
 /// A urlencoded body's name/value pairs, escapes undone. Strict on

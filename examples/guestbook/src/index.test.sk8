@@ -88,17 +88,13 @@ describe('signing', () => {
         assertEqual(refused.status, 422);
         assertEqual(readText(refused), '`message` can\'t be empty');
     });
-    // A `DecodeError` is shared with database rows, where a mismatch is
-    // the server's fault, so it isn't an `HttpError` and `response.answer`
-    // gives 500. Validation of a decoded value is the handler's own
-    // work, which is where the 422 above comes from.
-    it('refuses JSON of the wrong shape as a server error', () => {
-        assertEqual(post(createDatabase(), '{"name": "Ada"}').status, 500);
-        // The client gets a bare 500; why is in the log.
-        assertEqual(
-            logged().map((entry) => `{entry.level}: {entry.message}`),
-            ['error: `$.message` should be `string`, but it\'s missing'],
-        );
+    // A body of the wrong shape is the client's mistake too: the
+    // client is told which field, and nothing is logged.
+    it('refuses JSON of the wrong shape', () => {
+        constant refused = post(createDatabase(), '{"name": "Ada"}');
+        assertEqual(refused.status, 422);
+        assertEqual(readText(refused), '`$.message` should be `string`, but it\'s missing');
+        assertEqual(logged().length, 0);
     });
     it('logs nothing for a client\'s mistake', () => {
         post(createDatabase(), '{"name": "Ada", "message": "  "}');

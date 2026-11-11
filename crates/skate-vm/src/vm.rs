@@ -561,6 +561,18 @@ impl<'c> Vm<'c> {
         self.error_record(tag, values)
     }
 
+    /// Whether `value` is a record of the standard-library type named
+    /// `type_name`.
+    pub fn is_std_record(&self, value: &Value, type_name: &str) -> bool {
+        let Value::Record(record) = value else {
+            return false;
+        };
+        self.code
+            .std_types
+            .iter()
+            .any(|(name, tag)| name == type_name && tag.0 == record.tag)
+    }
+
     /// When the running request or test must stop: a native that waits
     /// never waits past it.
     pub fn deadline(&self) -> Option<Instant> {

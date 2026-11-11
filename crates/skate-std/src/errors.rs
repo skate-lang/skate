@@ -16,6 +16,8 @@ pub(crate) const NATIVES: Natives = &[
     ),
     ("@skate.errors.ConnectError.message", connect_error),
     ("@skate.errors.DecodeError.message", decode_error),
+    // A request body's mismatch says what a `DecodeError` would.
+    ("@skate.http.BodyMismatch.message", decode_error),
     ("@skate.errors.InvalidUtf8.message", invalid_utf8),
     ("@skate.errors.InvalidHex.message", invalid_hex),
     ("@skate.errors.InvalidBase64.message", invalid_base64),

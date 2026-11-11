@@ -1,6 +1,5 @@
 // Requests and responses for web mode.
 
-import @skate.errors [DecodeError];
 import @skate.html [Html];
 import @skate.json [InvalidJson];
 import @skate.log [log];
@@ -155,6 +154,14 @@ export type InvalidForm extends HttpError = { reason: string, at: integer };
 export constant message = (self: InvalidForm): string => native;
 export constant status = (self: InvalidForm): integer => Status.badRequest;
 
+// A body that was read but doesn't fit the type asked for: `path` says
+// where (`$.message`), `expected` the type, `found` what was there. It's
+// the client's mistake, so it answers 422. The same mismatch in a
+// database row is a `DecodeError`, which is the server's.
+export type BodyMismatch extends HttpError = { path: string, expected: string, found: string };
+export constant message = (self: BodyMismatch): string => native;
+export constant status = (self: BodyMismatch): integer => Status.unprocessableContent;
+
 // Which reader a body is for. `multipart/form-data` is a `'form'`, so
 // a file input reaches `decodeForm` and is refused by name there,
 // rather than the JSON reader telling a form to send JSON.
@@ -175,13 +182,13 @@ export property bodyFormat = (self: Message): BodyFormat | null => native;
 //
 // Form values arrive as text, so they are read into the field's type as
 // `Json.decode` reads text into one: `'42'` fits an `integer` field and
-// `'x'` fails with a `DecodeError` naming the field. A name given more
+// `'x'` fails with a `BodyMismatch` naming the field. A name given more
 // than once fills an array field, and a trailing `[]` is stripped from a
 // name, so `tag[]=a&tag[]=b` and `tag=a&tag=b` are the same.
 export constant decodeForm = (
     self: Message,
     $Form: type extends Data,
-): Result<$Form, UnsupportedMediaType | InvalidForm | DecodeError> => native;
+): Result<$Form, UnsupportedMediaType | InvalidForm | BodyMismatch> => native;
 
 // The body read as JSON into a `$Body`, as `Json.decode($Body, body)`
 // does. The request must say its body is JSON: a `content-type` of
@@ -190,7 +197,7 @@ export constant decodeForm = (
 export constant decodeJson = (
     self: Message,
     $Body: type extends Data,
-): Result<$Body, UnsupportedMediaType | InvalidJson | DecodeError> => native;
+): Result<$Body, UnsupportedMediaType | InvalidJson | BodyMismatch> => native;
 
 // A copy with `name` set to `value`, in place of any values it had; a
 // copy with `value` added after the ones it had; a copy without `name`.

@@ -81,12 +81,9 @@ export constant respond = (context: Context, request: Request, response: Respons
     };
     // `.catch` turns a failure into a value, so `respond` itself can't
     // fail. `response.answer` gives a client's mistake (an `HttpError`,
-    // such as `EmptyField` or a body that isn't JSON) its status and its
-    // message, and anything else a bare 500, logging why under the
-    // request's reference. A `DecodeError` isn't an `HttpError`, since it
-    // also reports a database row that doesn't fit its type, the server's
-    // mistake: so a JSON body of the wrong shape is a 500 too, and the
-    // tests say so.
+    // such as `EmptyField` or a body of the wrong shape) its status and
+    // its message, and anything else, such as a database that can't be
+    // reached, a bare 500, logging why under the request's reference.
     return handled.catch((error) => ok(response.answer(error)));
 };
 
@@ -141,7 +138,7 @@ constant handleSigning = (
     // type. `request.decodeForm(NewEntry)` reads a urlencoded body and
     // `request.decodeJson(NewEntry)` a JSON one. Both fail with
     // `UnsupportedMediaType` unless the request says which it is, and
-    // with `DecodeError` for a body of the wrong shape.
+    // with `BodyMismatch` (422) for a body of the wrong shape.
     constant entry = (fromForm)
         ? try request.decodeForm(NewEntry)
         : try request.decodeJson(NewEntry);

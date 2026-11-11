@@ -2,8 +2,7 @@
 // describes: "Special types"
 // expect: error E0416
 
-import @skate.http [Message, UnsupportedMediaType, InvalidForm];
-import @skate.errors [DecodeError];
+import @skate.http [BodyMismatch, Message, UnsupportedMediaType, InvalidForm];
 import @skate.timestamp [Timestamp];
 
 type Booking = { name: string, at: Timestamp };
@@ -17,7 +16,7 @@ type Booking = { name: string, at: Timestamp };
 // here and refused when a request arrives.
 constant book = (
     request: Message,
-): Result<string, UnsupportedMediaType | InvalidForm | DecodeError> => {
+): Result<string, UnsupportedMediaType | InvalidForm | BodyMismatch> => {
     constant booking = try request.decodeForm(Booking);
     return ok(booking.name);
 };
