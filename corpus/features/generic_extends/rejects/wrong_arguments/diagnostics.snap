@@ -1,0 +1,17 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a generic record fits its parent only with its own arguments: a `Page<string>` isn't a `Listing<integer>`"
+---
+error[E0304]: expected `Listing<integer>`, found `Page<string>`
+   ╭▸ src/index.sk8:10:45
+   │
+ 8 │ constant total = (listing: Listing<integer>): integer => listing.items.length;
+   │                   ───────────────────────── `total` takes `listing: Listing<integer>` here
+ 9 │
+10 │ export constant main = (): integer => total(Page({ items: ['a'], number: 1 }));
+   │                                             ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ this is `Page<string>`
+   │
+   ├ note: Its field `items` is `string[]`, where `integer[]` is expected.
+   ├ note: `Page<string>` and `Listing<integer>` are separate types, even if their fields match: a named type says what a value is, not only what it holds.
+   ├ help: pass a `Listing<integer>` here, built with `Listing<integer>({ … })`
+   ╰ help: or, if every `Page<string>` should count as a `Listing<integer>`, declare it so: `type Page<string> extends Listing<integer> = { … };`

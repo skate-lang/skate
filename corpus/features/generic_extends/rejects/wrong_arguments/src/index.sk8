@@ -1,0 +1,10 @@
+// feature: a generic record fits its parent only with its own arguments: a `Page<string>` isn't a `Listing<integer>`
+// describes: "Generics"
+// expect: error E0304
+
+type Listing<$Item> = { items: $Item[] };
+type Page<$Item> extends Listing<$Item> = { number: integer };
+
+constant total = (listing: Listing<integer>): integer => listing.items.length;
+
+export constant main = (): integer => total(Page({ items: ['a'], number: 1 }));

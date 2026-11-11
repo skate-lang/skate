@@ -1,0 +1,36 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a generic record is a subtype of what it extends, with its own type arguments put into the parent"
+---
+fn index.$N extends Named.greet(self%0: $N): string {
+    return add("hi ", self%0.name#0)
+}
+
+fn index.nameOf(named%0: Named): string {
+    return named%0.name#0
+}
+
+fn index.total(listing%0: Listing<integer>): integer {
+    let mutable sum%1: integer = 0: integer
+    let items%2: integer[] = listing%0.items#0
+    let mutable index%3: integer = 0: integer
+    loop {
+        if greater_equal(index%3, length(items%2)) {
+            break
+        }
+        let n%4: integer = element(items%2, index%3)
+        index%3 = add(index%3, 1: integer)
+        sum%1 = add(sum%1, n%4)
+    }
+    return sum%1
+}
+
+fn index.count(listing%0: Listing<$Item>): integer {
+    return call @skate.array.$Item[].length(listing%0.items#0)
+}
+
+fn index.main(): { counted: integer, greeted: string, named: string, total: integer } {
+    let tagged%0: Tagged<integer> = Tagged { "Ada", 3: integer }
+    let page%1: Page<integer> = Page { [3: integer, 4: integer]: integer[], 1: integer }
+    return record { call index.count(coerce(page%1 to Listing<integer>)), call index.$N extends Named.greet(tagged%0), call index.nameOf(coerce(tagged%0 to Named)), call index.total(coerce(page%1 to Listing<integer>)) }
+}

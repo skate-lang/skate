@@ -217,6 +217,10 @@ pub struct TypeDecl {
     /// anything it was meant to extend: it fits any named type, rather
     /// than giving a second error for the same mistake.
     pub unknown_parent: bool,
+    /// A type variable's default, by position (`$Params = {}`): used
+    /// when the type is written with fewer arguments. Only trailing
+    /// variables have one.
+    pub defaults: Vec<Option<TypeId>>,
 }
 
 /// A required `self` function: `message: (self: Self) => string`.
@@ -803,8 +807,42 @@ impl Types {
                 self.fits(*va, *vb) && self.fits(*ea, *eb)
             }
             (TypeKind::Named(a, args_a), TypeKind::Named(b, args_b)) => {
-                self.decl(*a).unknown_parent
-                    || (self.decl(*a).ancestors.contains(b) && args_a == args_b)
+                if self.decl(*a).unknown_parent {
+                    return true;
+                }
+                if a == b {
+                    return args_a == args_b;
+                }
+                if !self.decl(*a).ancestors.contains(b) {
+                    return false;
+                }
+                // Neither is generic: being an ancestor is enough.
+                if args_a.is_empty() && args_b.is_empty() {
+                    return true;
+                }
+                // A subtype fits its parent as the parent is written in
+                // its `extends` clause, with this type's arguments put
+                // in: `Box<integer>` is a `Base`, and `Page<User>` is a
+                // `Listing<User>` when `Page<$T> extends Listing<$T>`.
+                let (a, args_a) = (*a, args_a.clone());
+                let map: HashMap<TypeParamId, TypeId> = self
+                    .decl(a)
+                    .params
+                    .iter()
+                    .copied()
+                    .zip(args_a.iter().copied())
+                    .collect();
+                let parents = self.decl(a).parents.clone();
+                parents.into_iter().any(|parent| {
+                    let reaches = matches!(
+                        self.kind(parent),
+                        TypeKind::Named(p, _) if self.decl(*p).ancestors.contains(b)
+                    );
+                    reaches && {
+                        let parent = self.substitute(parent, &map);
+                        self.fits(parent, sup)
+                    }
+                })
             }
             // A named record fits an anonymous shape that its fields
             // satisfy; an anonymous record never becomes a named one.
@@ -1085,6 +1123,7 @@ mod tests {
             native: false,
             opaque: None,
             unknown_parent: false,
+            defaults: Vec::new(),
         });
         types.decl_mut(id).ancestors.push(id);
         id

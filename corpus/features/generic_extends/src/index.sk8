@@ -1,0 +1,33 @@
+// feature: a generic record is a subtype of what it extends, with its own type arguments put into the parent
+// describes: "Generics"
+// expect: { counted: 2, greeted: 'hi Ada', named: 'Ada', total: 7 }
+
+type Named = { name: string };
+type Tagged<$T> extends Named = { tag: $T };
+
+// The parent is generic too: `Page<$Item>` is a `Listing<$Item>`, so a
+// `Page<integer>` is a `Listing<integer>` (and not a `Listing<string>`).
+type Listing<$Item> = { items: $Item[] };
+type Page<$Item> extends Listing<$Item> = { number: integer };
+
+constant greet = (self: $N extends Named): string => `hi {self.name}`;
+constant nameOf = (named: Named): string => named.name;
+constant total = (listing: Listing<integer>): integer => {
+    mutable sum = 0;
+    for (constant n in listing.items) {
+        sum += n;
+    }
+    return sum;
+};
+constant count = (listing: Listing<$Item>): integer => listing.items.length;
+
+export constant main = (): { counted: integer, greeted: string, named: string, total: integer } => {
+    constant tagged = Tagged({ name: 'Ada', tag: 3 });
+    constant page = Page({ items: [3, 4], number: 1 });
+    return {
+        named: nameOf(tagged),
+        greeted: tagged.greet(),
+        total: total(page),
+        counted: count(page),
+    };
+};
