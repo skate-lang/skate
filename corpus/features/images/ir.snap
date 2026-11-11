@@ -1,0 +1,159 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`Image.parse` reads a picture upright with its metadata gone, `resize` fits it to a box with `'cover'` or `'inside'` without enlarging unless asked, `toJpeg` and `toPng` write it, and bad input is an `InvalidImage`"
+---
+global g8 rotatedHex: string = index.rotatedHex
+global g9 alphaHex: string = index.alphaHex
+global g10 wideHex: string = index.wideHex
+global g11 bombHex: string = index.bombHex
+global g12 truncatedHex: string = index.truncatedHex
+global g13 heicHex: string = index.heicHex
+
+dispatch r0 HttpError.message: UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, InvalidJsonBody => @skate.json.InvalidJson.message
+dispatch r1 HttpError.status: UnsupportedMediaType => @skate.http.UnsupportedMediaType.status, InvalidForm => @skate.http.InvalidForm.status, InvalidBody => @skate.http.InvalidBody.status, InvalidQuery => @skate.http.InvalidQuery.status, BadRequest => @skate.http.BadRequest.status, Forbidden => @skate.http.Forbidden.status, NotFound => @skate.http.NotFound.status, Conflict => @skate.http.Conflict.status, MethodNotAllowed => @skate.http.MethodNotAllowed.status, InvalidJsonBody => @skate.http.InvalidJsonBody.status
+dispatch r2 Error.message: InvalidPasswordHash => @skate.crypto.InvalidPasswordHash.message, InvalidKey => @skate.crypto.InvalidKey.message, InvalidCiphertext => @skate.crypto.InvalidCiphertext.message, InvalidSignature => @skate.crypto.InvalidSignature.message, SimpleError => @skate.errors.SimpleError.message, OutOfRange => @skate.errors.OutOfRange.message, MissingKey => @skate.errors.MissingKey.message, IndexOutOfRange => @skate.errors.IndexOutOfRange.message, InvalidUtf8 => @skate.errors.InvalidUtf8.message, InvalidHex => @skate.errors.InvalidHex.message, InvalidBase64 => @skate.errors.InvalidBase64.message, InvalidBase32 => @skate.errors.InvalidBase32.message, InvalidNumber => @skate.errors.InvalidNumber.message, ConfigurationError => @skate.errors.ConfigurationError.message, ConnectError => @skate.errors.ConnectError.message, DecodeError => @skate.errors.DecodeError.message, InvalidTimestamp => @skate.errors.InvalidTimestamp.message, UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, InvalidJsonBody => @skate.json.InvalidJson.message, InvalidJson => @skate.json.InvalidJson.message, InvalidImage => @skate.image.InvalidImage.message, QueryError => @skate.sql.QueryError.message, RowCountError => @skate.sql.RowCountError.message
+
+fn index.fromHex(text%0: string): bytes {
+    return {
+        let result%1: Result<bytes, InvalidHex> = call @skate.bytes.bytes.fromHex(text%0)
+        if(is_failure(result%1), panic("valid fixture", cause: result%1), unwrap_ok(result%1))
+    }
+}
+
+fn index.read(text%0: string): Image {
+    return {
+        let result%3: Result<Image, InvalidImage> = {
+            let arg0%1: bytes = call index.fromHex(text%0)
+            let arg1%2: integer = call @skate.image.Image.parse#default.maxPixels(arg0%1)
+            call @skate.image.Image.parse(arg0%1, arg1%2)
+        }
+        if(is_failure(result%3), panic("a readable fixture", cause: result%3), unwrap_ok(result%3))
+    }
+}
+
+fn index.size(image%0: Image): string {
+    return add(add(to_text(call @skate.image.Image.width(image%0)), "x"), to_text(call @skate.image.Image.height(image%0)))
+}
+
+fn index.problem(data%0: bytes, maxPixels%1: integer): string {
+    return {
+        let matched%2: Result<Image, InvalidImage> = call @skate.image.Image.parse(data%0, maxPixels%1)
+        if(test(matched%2 is InvalidImage), {
+            let failed%3: InvalidImage = downcast(matched%2 to InvalidImage)
+            coerce(failed%3.problem#0 to string)
+        }, if(test(matched%2 is not null), "read", unreachable))
+    }
+}
+
+fn index.main(): { bomb: string, cover: string, coverSmall: string, damaged: string, enlarged: string, flattened: string, heic: string, inside: string, jpeg: string, limit: string, noExif: boolean, notEnlarged: string, png: string, reparsed: string, transparent: boolean, upright: string } {
+    let rotated%0: Image = call index.read(g8)
+    let wide%1: Image = call index.read(g10)
+    let alpha%2: Image = call index.read(g9)
+    let rewritten%5: bytes = {
+        let arg0%3: Image = rotated%0
+        let arg1%4: integer = call @skate.image.toJpeg#default.quality(arg0%3)
+        call @skate.image.Image.toJpeg(arg0%3, arg1%4)
+    }
+    let heicReason%10: string = {
+        let matched%8: Result<Image, InvalidImage> = {
+            let arg0%6: bytes = call index.fromHex(g13)
+            let arg1%7: integer = call @skate.image.Image.parse#default.maxPixels(arg0%6)
+            call @skate.image.Image.parse(arg0%6, arg1%7)
+        }
+        if(test(matched%8 is InvalidImage), {
+            let failed%9: InvalidImage = downcast(matched%8 to InvalidImage)
+            add(add(to_text(failed%9.problem#0), " "), if(call @skate.string.string.contains(failed%9.reason#1, "HEIC"), "HEIC", "?"))
+        }, if(test(matched%8 is not null), "read", unreachable))
+    }
+    let fits%12: Image = {
+        let result%11: Result<Image, InvalidImage> = call @skate.image.Image.parse(call index.fromHex(g10), 800: integer)
+        if(is_failure(result%11), panic("fits", cause: result%11), unwrap_ok(result%11))
+    }
+    return record { {
+        let arg0%43: bytes = call index.fromHex(g11)
+        let arg1%44: integer = call index.problem#default.maxPixels(arg0%43)
+        call index.problem(arg0%43, arg1%44)
+    }, call index.size({
+        let arg0%16: Image = wide%1
+        let arg1%17: integer = 10: integer
+        let arg2%18: integer = 10: integer
+        let arg3%19: Fit = coerce("cover" to Fit)
+        let arg4%20: boolean = call @skate.image.resize#default.enlarge(arg0%16, arg1%17, arg2%18, arg3%19)
+        call @skate.image.Image.resize(arg0%16, arg1%17, arg2%18, arg3%19, arg4%20)
+    }), call index.size({
+        let arg0%31: Image = wide%1
+        let arg1%32: integer = 100: integer
+        let arg2%33: integer = 100: integer
+        let arg3%34: Fit = coerce("cover" to Fit)
+        let arg4%35: boolean = call @skate.image.resize#default.enlarge(arg0%31, arg1%32, arg2%33, arg3%34)
+        call @skate.image.Image.resize(arg0%31, arg1%32, arg2%33, arg3%34, arg4%35)
+    }), {
+        let arg0%45: bytes = call index.fromHex(g12)
+        let arg1%46: integer = call index.problem#default.maxPixels(arg0%45)
+        call index.problem(arg0%45, arg1%46)
+    }, call index.size(call @skate.image.Image.resize(wide%1, 100: integer, 100: integer, coerce("inside" to Fit), true)), to_text(call @skate.image.Image.hasAlpha({
+        let result%40: Result<Image, InvalidImage> = {
+            let arg0%38: bytes = {
+                let arg0%36: Image = alpha%2
+                let arg1%37: integer = call @skate.image.toJpeg#default.quality(arg0%36)
+                call @skate.image.Image.toJpeg(arg0%36, arg1%37)
+            }
+            let arg1%39: integer = call @skate.image.Image.parse#default.maxPixels(arg0%38)
+            call @skate.image.Image.parse(arg0%38, arg1%39)
+        }
+        if(is_failure(result%40), panic("its own JPEG", cause: result%40), unwrap_ok(result%40))
+    })), heicReason%10, call index.size({
+        let arg0%21: Image = wide%1
+        let arg1%22: integer = 10: integer
+        let arg2%23: integer = 10: integer
+        let arg3%24: Fit = coerce("inside" to Fit)
+        let arg4%25: boolean = call @skate.image.resize#default.enlarge(arg0%21, arg1%22, arg2%23, arg3%24)
+        call @skate.image.Image.resize(arg0%21, arg1%22, arg2%23, arg3%24, arg4%25)
+    }), call @skate.bytes.bytes.toHex(call @skate.bytes.bytes.slice({
+        let arg0%41: Image = alpha%2
+        let arg1%42: integer = call @skate.image.toJpeg#default.quality(arg0%41)
+        call @skate.image.Image.toJpeg(arg0%41, arg1%42)
+    }, 0: integer, 3: integer)), add(add(call index.problem(call index.fromHex(g10), 799: integer), " "), call index.size(fits%12)), equal(call @skate.string.string.contains(call @skate.bytes.bytes.toHex(rewritten%5), "457869660000"), false), call index.size({
+        let arg0%26: Image = wide%1
+        let arg1%27: integer = 100: integer
+        let arg2%28: integer = 100: integer
+        let arg3%29: Fit = coerce("inside" to Fit)
+        let arg4%30: boolean = call @skate.image.resize#default.enlarge(arg0%26, arg1%27, arg2%28, arg3%29)
+        call @skate.image.Image.resize(arg0%26, arg1%27, arg2%28, arg3%29, arg4%30)
+    }), call @skate.bytes.bytes.toHex(call @skate.bytes.bytes.slice(call @skate.image.Image.toPng(wide%1), 0: integer, 4: integer)), call index.size({
+        let result%15: Result<Image, InvalidImage> = {
+            let arg0%13: bytes = rewritten%5
+            let arg1%14: integer = call @skate.image.Image.parse#default.maxPixels(arg0%13)
+            call @skate.image.Image.parse(arg0%13, arg1%14)
+        }
+        if(is_failure(result%15), panic("its own JPEG", cause: result%15), unwrap_ok(result%15))
+    }), call @skate.image.Image.hasAlpha(alpha%2), call index.size(rotated%0) }
+}
+
+fn index.rotatedHex(): string {
+    return add(add(add(add(add(add(add(add(add(add(add(add(add(add(add(add(add(add(add(add("ffd8ffe1002245786966000049492a0008000000010012010300010000000600", "000000000000ffe000104a46494600010200000100010000ffc0001108000200"), "0403011100021101031101ffdb004300100b0c0e0c0a100e0d0e121110131828"), "1a181616183123251d283a333d3c3933383740485c4e404457453738506d5157"), "5f626768673e4d71797064785c656763ffdb0043011112121815182f1a1a2f63"), "4238426363636363636363636363636363636363636363636363636363636363"), "636363636363636363636363636363636363636363ffc4001f00000105010101"), "01010100000000000000000102030405060708090a0bffc400b5100002010303"), "020403050504040000017d010203000411051221314106135161072271143281"), "91a1082342b1c11552d1f02433627282090a161718191a25262728292a343536"), "3738393a434445464748494a535455565758595a636465666768696a73747576"), "7778797a838485868788898a92939495969798999aa2a3a4a5a6a7a8a9aab2b3"), "b4b5b6b7b8b9bac2c3c4c5c6c7c8c9cad2d3d4d5d6d7d8d9dae1e2e3e4e5e6e7"), "e8e9eaf1f2f3f4f5f6f7f8f9faffc4001f010003010101010101010101000000"), "0000000102030405060708090a0bffc400b51100020102040403040705040400"), "010277000102031104052131061241510761711322328108144291a1b1c10923"), "3352f0156272d10a162434e125f11718191a262728292a35363738393a434445"), "464748494a535455565758595a636465666768696a737475767778797a828384"), "85868788898a92939495969798999aa2a3a4a5a6a7a8a9aab2b3b4b5b6b7b8b9"), "bac2c3c4c5c6c7c8c9cad2d3d4d5d6d7d8d9dae2e3e4e5e6e7e8e9eaf2f3f4f5"), "f6f7f8f9faffda000c03010002110311003f002803ffd9")
+}
+
+fn index.alphaHex(): string {
+    return add(add(add("89504e470d0a1a0a0000000d49484452000000040000000208060000007fa87d", "630000002d494441547801012200ddff0000000000ff0000ffff0000ffff0000"), "ff00ff0000ffff0000ffff0000ffff0000ffd0510df3e606a64c000000004945"), "4e44ae426082")
+}
+
+fn index.wideHex(): string {
+    return add(add(add(add(add("89504e470d0a1a0a0000000d4948445200000028000000140806000000ff467f", "bb00000083494441547801edc003a0245996c6f1ff77ee8dc8cca7724b63ae6d"), "dbb66ddbb66ddbb66d698c9e964aaf9e323322eef976b76a7aa6873b6bd5affe"), "f11ffff11ff33f17c1ff6c04ffb311fccf46f03f1bc1ff6c04ffb311fccf46f0"), "3f1bc1ff6c04ffb311fccf46f03f1bc1ff6c04ffb311fccf46f03f1bc1ff6c04"), "ffb311fccfc63f0276e8034be79c3e970000000049454e44ae426082")
+}
+
+fn index.bombHex(): string {
+    return add(add(add("89504e470d0a1a0a0000000d49484452000075300000753008060000006627f8", "ba0000002d494441547801012200ddff00010101010101010101010101010101"), "010001010101010101010101010101010101024200213d4799ef000000004945"), "4e44ae426082")
+}
+
+fn index.truncatedHex(): string {
+    return add(add(add(add(add(add(add(add(add("ffd8ffe000104a46494600010200000100010000ffc000110800020004030111", "00021101031101ffdb004300100b0c0e0c0a100e0d0e1211101318281a181616"), "183123251d283a333d3c3933383740485c4e404457453738506d51575f626768"), "673e4d71797064785c656763ffdb0043011112121815182f1a1a2f6342384263"), "6363636363636363636363636363636363636363636363636363636363636363"), "6363636363636363636363636363636363ffc4001f0000010501010101010100"), "000000000000000102030405060708090a0bffc400b510000201030302040305"), "0504040000017d01020300041105122131410613516107227114328191a10823"), "42b1c11552d1f02433627282090a161718191a25262728292a3435363738393a"), "434445464748494a535455565758595a636465666768696a73")
+}
+
+fn index.heicHex(): string {
+    return "000000186674797068656963000000006d69663168656963"
+}
+
+fn index.problem#default.maxPixels(data%0: bytes): integer {
+    return 25000000: integer
+}

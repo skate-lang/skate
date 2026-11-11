@@ -12,6 +12,7 @@ mod crypto;
 pub use crypto::{new_encryption_key, new_signing_key};
 mod errors;
 pub mod http;
+pub mod image;
 pub mod json;
 mod log;
 mod number;
@@ -42,6 +43,7 @@ pub fn natives() -> NativeTable {
         .chain(crypto::NATIVES)
         .chain(errors::NATIVES)
         .chain(http::NATIVES)
+        .chain(image::NATIVES)
         .chain(json::NATIVES)
         .chain(log::NATIVES)
         .chain(number::NATIVES)

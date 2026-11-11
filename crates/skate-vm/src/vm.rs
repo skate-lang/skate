@@ -302,6 +302,26 @@ impl<'c> Vm<'c> {
         Ok(())
     }
 
+    /// How many more bytes of values the run may take before its memory
+    /// limit: for a native about to make a large value, which should
+    /// refuse before allocating rather than be stopped after. `usize::MAX`
+    /// with no limit.
+    pub fn room_left(&self) -> usize {
+        match self.limits.memory {
+            Some(limit) => limit.saturating_sub(heap::used().wrapping_sub(self.baseline)),
+            None => usize::MAX,
+        }
+    }
+
+    /// The memory-limit trap if `bytes` more wouldn't fit: called by a
+    /// native before it allocates them.
+    pub fn room_for(&self, bytes: usize) -> Result<(), Trap> {
+        match self.limits.memory {
+            Some(limit) if bytes > self.room_left() => Err(self.out_of_memory(limit)),
+            _ => Ok(()),
+        }
+    }
+
     #[inline]
     fn check_memory(&self) -> Result<(), Trap> {
         if let Some(limit) = self.limits.memory

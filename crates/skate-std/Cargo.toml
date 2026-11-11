@@ -16,6 +16,11 @@ skate-log = { path = "../skate-log" }
 # The one cryptographic library: called from `src/crypto.rs` only, so a
 # validated module can replace it there. One build, no `fips` feature.
 aws-lc-rs = "1.19"
+# Pictures: decoding and encoding (four formats, no `rayon`: a request
+# uses its own worker) and Lanczos3 resampling, all pure Rust. Called
+# from `src/image.rs` only.
+fast_image_resize = { version = "5", default-features = false }
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "gif"] }
 indexmap = "2.14"
 jiff = { version = "0.2.38", default-features = false, features = ["std"] }
 regex = { version = "1.13", default-features = false, features = ["std", "unicode", "perf"] }

@@ -97,6 +97,14 @@ language as currently designed; this file lists what comes after it.
   pattern can't answer; and `IpAddress.parse` for both families, since
   IPv6 text has many spellings for one address.
 
+- **More of `@skate.image`.** Built: `Image.parse`, `resize` with
+  `'cover'` and `'inside'`, `toJpeg` and `toPng`. To come, as functions on
+  `Image` that give a new one: `toWebp` (encoding through libwebp) first,
+  then crop with an anchor, `'contain'` with a background colour, rotate
+  and flip, blur and sharpen, overlays and text, reading AVIF and HEIC,
+  animation, reading a JPEG at a reduced size, and converting a file's
+  colour profile to sRGB (colours are kept as the file has them today).
+
 ## Possible
 
 - **A lint for keywords used as names.** A warning wherever a keyword

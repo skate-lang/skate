@@ -1,0 +1,133 @@
+// feature: `Image.parse` reads a picture upright with its metadata gone, `resize` fits it to a box with `'cover'` or `'inside'` without enlarging unless asked, `toJpeg` and `toPng` write it, and bad input is an `InvalidImage`
+// describes: "Images"
+// expect: { bomb: 'tooLarge', cover: '10x10', coverSmall: '20x20', damaged: 'damaged', enlarged: '100x50', flattened: 'false', heic: 'unsupported HEIC', inside: '10x5', jpeg: 'ffd8ff', limit: 'tooLarge 40x20', noExif: true, notEnlarged: '40x20', png: '89504e47', reparsed: '2x4', transparent: true, upright: '2x4' }
+
+import @skate.image [Image, InvalidImage];
+
+// Fixtures, written as hex: a source can't read files. Each is made to
+// tell the right answer from the nearest wrong one.
+
+// A 4x2 grey JPEG whose EXIF says orientation 6 (turn 90 degrees
+// clockwise): read upright it's 2x4; ignoring the tag would give 4x2.
+constant rotatedHex = 'ffd8ffe1002245786966000049492a0008000000010012010300010000000600' +
+    '000000000000ffe000104a46494600010200000100010000ffc0001108000200' +
+    '0403011100021101031101ffdb004300100b0c0e0c0a100e0d0e121110131828' +
+    '1a181616183123251d283a333d3c3933383740485c4e404457453738506d5157' +
+    '5f626768673e4d71797064785c656763ffdb0043011112121815182f1a1a2f63' +
+    '4238426363636363636363636363636363636363636363636363636363636363' +
+    '636363636363636363636363636363636363636363ffc4001f00000105010101' +
+    '01010100000000000000000102030405060708090a0bffc400b5100002010303' +
+    '020403050504040000017d010203000411051221314106135161072271143281' +
+    '91a1082342b1c11552d1f02433627282090a161718191a25262728292a343536' +
+    '3738393a434445464748494a535455565758595a636465666768696a73747576' +
+    '7778797a838485868788898a92939495969798999aa2a3a4a5a6a7a8a9aab2b3' +
+    'b4b5b6b7b8b9bac2c3c4c5c6c7c8c9cad2d3d4d5d6d7d8d9dae1e2e3e4e5e6e7' +
+    'e8e9eaf1f2f3f4f5f6f7f8f9faffc4001f010003010101010101010101000000' +
+    '0000000102030405060708090a0bffc400b51100020102040403040705040400' +
+    '010277000102031104052131061241510761711322328108144291a1b1c10923' +
+    '3352f0156272d10a162434e125f11718191a262728292a35363738393a434445' +
+    '464748494a535455565758595a636465666768696a737475767778797a828384' +
+    '85868788898a92939495969798999aa2a3a4a5a6a7a8a9aab2b3b4b5b6b7b8b9' +
+    'bac2c3c4c5c6c7c8c9cad2d3d4d5d6d7d8d9dae2e3e4e5e6e7e8e9eaf2f3f4f5' +
+    'f6f7f8f9faffda000c03010002110311003f002803ffd9';
+
+// A 4x2 opaque red PNG with one fully see-through pixel.
+constant alphaHex = '89504e470d0a1a0a0000000d49484452000000040000000208060000007fa87d' +
+    '630000002d494441547801012200ddff0000000000ff0000ffff0000ffff0000' +
+    'ff00ff0000ffff0000ffff0000ffff0000ffd0510df3e606a64c000000004945' +
+    '4e44ae426082';
+
+// A 40x20 opaque PNG: wide, so `'cover'` and `'inside'` differ, and
+// small, so a 100x100 box would enlarge it.
+constant wideHex = '89504e470d0a1a0a0000000d4948445200000028000000140806000000ff467f' +
+    'bb00000083494441547801edc003a0245996c6f1ff77ee8dc8cca7724b63ae6d' +
+    'dbb66ddbb66ddbb66d698c9e964aaf9e323322eef976b76a7aa6873b6bd5affe' +
+    'f11ffff11ff33f17c1ff6c04ffb311fccf46f03f1bc1ff6c04ffb311fccf46f0' +
+    '3f1bc1ff6c04ffb311fccf46f03f1bc1ff6c04ffb311fccf46f03f1bc1ff6c04' +
+    'ffb311fccfc63f0276e8034be79c3e970000000049454e44ae426082';
+
+// A PNG whose header claims 30000x30000 (900 million pixels) over the
+// data of a 4x2 one: refused from the header, before any pixels.
+constant bombHex = '89504e470d0a1a0a0000000d49484452000075300000753008060000006627f8' +
+    'ba0000002d494441547801012200ddff00010101010101010101010101010101' +
+    '010001010101010101010101010101010101024200213d4799ef000000004945' +
+    '4e44ae426082';
+
+// A JPEG cut in half.
+constant truncatedHex = 'ffd8ffe000104a46494600010200000100010000ffc000110800020004030111' +
+    '00021101031101ffdb004300100b0c0e0c0a100e0d0e1211101318281a181616' +
+    '183123251d283a333d3c3933383740485c4e404457453738506d51575f626768' +
+    '673e4d71797064785c656763ffdb0043011112121815182f1a1a2f6342384263' +
+    '6363636363636363636363636363636363636363636363636363636363636363' +
+    '6363636363636363636363636363636363ffc4001f0000010501010101010100' +
+    '000000000000000102030405060708090a0bffc400b510000201030302040305' +
+    '0504040000017d01020300041105122131410613516107227114328191a10823' +
+    '42b1c11552d1f02433627282090a161718191a25262728292a3435363738393a' +
+    '434445464748494a535455565758595a636465666768696a73';
+
+// The first bytes of a HEIC file, which isn't read yet.
+constant heicHex = '000000186674797068656963000000006d69663168656963';
+
+constant fromHex = (text: string): bytes => bytes.fromHex(text) ?? panic('valid fixture');
+
+constant read = (text: string): Image => Image.parse(fromHex(text)) ?? panic('a readable fixture');
+
+constant size = (image: Image): string => `{image.width}x{image.height}`;
+
+constant problem = (
+    data: bytes,
+    maxPixels: integer = 25_000_000,
+): string => match (Image.parse(data, maxPixels = maxPixels)) {
+    failed: InvalidImage => failed.problem,
+    Image => 'read',
+};
+
+export constant main = (): {
+    bomb: string,
+    cover: string,
+    coverSmall: string,
+    damaged: string,
+    enlarged: string,
+    flattened: string,
+    heic: string,
+    inside: string,
+    jpeg: string,
+    limit: string,
+    noExif: boolean,
+    notEnlarged: string,
+    png: string,
+    reparsed: string,
+    transparent: boolean,
+    upright: string,
+} => {
+    constant rotated = read(rotatedHex);
+    constant wide = read(wideHex);
+    constant alpha = read(alphaHex);
+    // Written out and read back: still upright, because the pixels were
+    // turned and the tag dropped (a kept tag would turn it again).
+    constant rewritten = rotated.toJpeg();
+    constant heicReason = match (Image.parse(fromHex(heicHex))) {
+        failed: InvalidImage => `{failed.problem} {(failed.reason.contains('HEIC')) ? 'HEIC' : '?'}`,
+        Image => 'read',
+    };
+    constant fits = Image.parse(fromHex(wideHex), maxPixels = 800) ?? panic('fits');
+    return {
+        upright: size(rotated),
+        reparsed: size(Image.parse(rewritten) ?? panic('its own JPEG')),
+        noExif: rewritten.toHex().contains('457869660000') == false,
+        cover: size(wide.resize(10, 10, 'cover')),
+        inside: size(wide.resize(10, 10, 'inside')),
+        notEnlarged: size(wide.resize(100, 100, 'inside')),
+        enlarged: size(wide.resize(100, 100, 'inside', enlarge = true)),
+        coverSmall: size(wide.resize(100, 100, 'cover')),
+        transparent: alpha.hasAlpha,
+        // JPEG has no transparency: the see-through pixel is flattened.
+        flattened: `{(Image.parse(alpha.toJpeg()) ?? panic('its own JPEG')).hasAlpha}`,
+        jpeg: alpha.toJpeg().slice(0, 3).toHex(),
+        png: wide.toPng().slice(0, 4).toHex(),
+        bomb: problem(fromHex(bombHex)),
+        limit: `{problem(fromHex(wideHex), maxPixels = 799)} {size(fits)}`,
+        damaged: problem(fromHex(truncatedHex)),
+        heic: heicReason,
+    };
+};

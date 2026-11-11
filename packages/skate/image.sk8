@@ -1,0 +1,69 @@
+// Pictures: reading one from bytes, resizing it, and writing it back
+// out. `import @skate.image [Image];`
+//
+// A thumbnail is three steps:
+// `(try Image.parse(upload)).resize(320, 320, 'cover').toJpeg()`.
+
+import @skate.typing [opaque];
+
+// What a picture is once read: its size and its pixels, upright and in
+// sRGB, four bytes a pixel (red, green, blue, alpha). Nothing else of
+// the file is kept.
+type ImagePixels = { width: integer, height: integer, hasAlpha: boolean, pixels: bytes };
+
+// A picture: a grid of pixels, as immutable as `bytes`. It's always
+// upright and in sRGB, and it carries none of the file's metadata, so
+// what's made from it can't leak where a photo was taken.
+export type Image = opaque(ImagePixels);
+
+// Bytes that `Image.parse` couldn't read as a picture. `problem` says
+// which kind of trouble, for code that answers each differently;
+// `reason` says it for a person. It carries no HTTP status: where the
+// bytes came from decides whose mistake it is.
+export type InvalidImage extends Error = {
+    problem: 'unsupported' | 'damaged' | 'tooLarge',
+    reason: string,
+    getter message: string = (self) => self.reason,
+};
+
+// The picture in `data`: a JPEG, PNG, WebP or GIF (its first frame),
+// told apart by the bytes themselves. It's turned upright from the
+// camera's orientation tag and converted to sRGB, and everything else
+// in the file is dropped. A picture with more than `maxPixels` pixels,
+// or wider or taller than 32,767, is refused before any memory is taken
+// for it.
+export constant Image.parse = (
+    data: bytes,
+    maxPixels: integer = 25_000_000,
+): Result<Image, InvalidImage> => native;
+
+export property width = (self: Image): integer => native;
+export property height = (self: Image): integer => native;
+
+// Whether any pixel is at all see-through. JPEG can't keep that, so
+// this is what chooses between `toPng` and `toJpeg`.
+export property hasAlpha = (self: Image): boolean => native;
+
+// How a picture is fitted to a box: `'cover'` fills the box and crops
+// what overflows, from the centre; `'inside'` keeps the whole picture,
+// as large as fits.
+export type Fit = 'cover' | 'inside';
+
+// The picture at another size, resampled with Lanczos3. Its shape is
+// never distorted. A picture smaller than the box isn't enlarged unless
+// `enlarge` says so: under `'cover'` it's cropped to the box's shape
+// instead. A size below 1 panics.
+export constant resize = (
+    self: Image,
+    width: integer,
+    height: integer,
+    fit: Fit,
+    enlarge: boolean = false,
+): Image => native;
+
+// The picture as a JPEG. `quality` is 1 to 100 (anything else panics).
+// JPEG has no transparency: see-through pixels are shown over white.
+export constant toJpeg = (self: Image, quality: integer = 80): bytes => native;
+
+// The picture as a PNG: exact, and keeps transparency.
+export constant toPng = (self: Image): bytes => native;

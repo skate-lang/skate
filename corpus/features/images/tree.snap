@@ -1,0 +1,1638 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`Image.parse` reads a picture upright with its metadata gone, `resize` fits it to a box with `'cover'` or `'inside'` without enlarging unless asked, `toJpeg` and `toPng` write it, and bad input is an `InvalidImage`"
+---
+SOURCE_FILE
+  COMMENT "// feature: `Image.parse` reads a picture upright with its metadata gone, `resize` fits it to a box with `'cover'` or `'inside'` without enlarging unless asked, `toJpeg` and `toPng` write it, and bad input is an `InvalidImage`"
+  WHITESPACE "\n"
+  COMMENT "// describes: \"Images\""
+  WHITESPACE "\n"
+  COMMENT "// expect: { bomb: 'tooLarge', cover: '10x10', coverSmall: '20x20', damaged: 'damaged', enlarged: '100x50', flattened: 'false', heic: 'unsupported HEIC', inside: '10x5', jpeg: 'ffd8ff', limit: 'tooLarge 40x20', noExif: true, notEnlarged: '40x20', png: '89504e47', reparsed: '2x4', transparent: true, upright: '2x4' }"
+  WHITESPACE "\n\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "image"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "Image"
+      COMMA ","
+      WHITESPACE " "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "InvalidImage"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  COMMENT "// Fixtures, written as hex: a source can't read files. Each is made to"
+  WHITESPACE "\n"
+  COMMENT "// tell the right answer from the nearest wrong one."
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// A 4x2 grey JPEG whose EXIF says orientation 6 (turn 90 degrees"
+    WHITESPACE "\n"
+    COMMENT "// clockwise): read upright it's 2x4; ignoring the tag would give 4x2."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "rotatedHex"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    BIN_EXPR
+      BIN_EXPR
+        BIN_EXPR
+          BIN_EXPR
+            BIN_EXPR
+              BIN_EXPR
+                BIN_EXPR
+                  BIN_EXPR
+                    BIN_EXPR
+                      BIN_EXPR
+                        BIN_EXPR
+                          BIN_EXPR
+                            BIN_EXPR
+                              BIN_EXPR
+                                BIN_EXPR
+                                  BIN_EXPR
+                                    BIN_EXPR
+                                      BIN_EXPR
+                                        BIN_EXPR
+                                          BIN_EXPR
+                                            LITERAL
+                                              STRING "'ffd8ffe1002245786966000049492a0008000000010012010300010000000600'"
+                                            WHITESPACE " "
+                                            PLUS "+"
+                                            WHITESPACE "\n    "
+                                            LITERAL
+                                              STRING "'000000000000ffe000104a46494600010200000100010000ffc0001108000200'"
+                                          WHITESPACE " "
+                                          PLUS "+"
+                                          WHITESPACE "\n    "
+                                          LITERAL
+                                            STRING "'0403011100021101031101ffdb004300100b0c0e0c0a100e0d0e121110131828'"
+                                        WHITESPACE " "
+                                        PLUS "+"
+                                        WHITESPACE "\n    "
+                                        LITERAL
+                                          STRING "'1a181616183123251d283a333d3c3933383740485c4e404457453738506d5157'"
+                                      WHITESPACE " "
+                                      PLUS "+"
+                                      WHITESPACE "\n    "
+                                      LITERAL
+                                        STRING "'5f626768673e4d71797064785c656763ffdb0043011112121815182f1a1a2f63'"
+                                    WHITESPACE " "
+                                    PLUS "+"
+                                    WHITESPACE "\n    "
+                                    LITERAL
+                                      STRING "'4238426363636363636363636363636363636363636363636363636363636363'"
+                                  WHITESPACE " "
+                                  PLUS "+"
+                                  WHITESPACE "\n    "
+                                  LITERAL
+                                    STRING "'636363636363636363636363636363636363636363ffc4001f00000105010101'"
+                                WHITESPACE " "
+                                PLUS "+"
+                                WHITESPACE "\n    "
+                                LITERAL
+                                  STRING "'01010100000000000000000102030405060708090a0bffc400b5100002010303'"
+                              WHITESPACE " "
+                              PLUS "+"
+                              WHITESPACE "\n    "
+                              LITERAL
+                                STRING "'020403050504040000017d010203000411051221314106135161072271143281'"
+                            WHITESPACE " "
+                            PLUS "+"
+                            WHITESPACE "\n    "
+                            LITERAL
+                              STRING "'91a1082342b1c11552d1f02433627282090a161718191a25262728292a343536'"
+                          WHITESPACE " "
+                          PLUS "+"
+                          WHITESPACE "\n    "
+                          LITERAL
+                            STRING "'3738393a434445464748494a535455565758595a636465666768696a73747576'"
+                        WHITESPACE " "
+                        PLUS "+"
+                        WHITESPACE "\n    "
+                        LITERAL
+                          STRING "'7778797a838485868788898a92939495969798999aa2a3a4a5a6a7a8a9aab2b3'"
+                      WHITESPACE " "
+                      PLUS "+"
+                      WHITESPACE "\n    "
+                      LITERAL
+                        STRING "'b4b5b6b7b8b9bac2c3c4c5c6c7c8c9cad2d3d4d5d6d7d8d9dae1e2e3e4e5e6e7'"
+                    WHITESPACE " "
+                    PLUS "+"
+                    WHITESPACE "\n    "
+                    LITERAL
+                      STRING "'e8e9eaf1f2f3f4f5f6f7f8f9faffc4001f010003010101010101010101000000'"
+                  WHITESPACE " "
+                  PLUS "+"
+                  WHITESPACE "\n    "
+                  LITERAL
+                    STRING "'0000000102030405060708090a0bffc400b51100020102040403040705040400'"
+                WHITESPACE " "
+                PLUS "+"
+                WHITESPACE "\n    "
+                LITERAL
+                  STRING "'010277000102031104052131061241510761711322328108144291a1b1c10923'"
+              WHITESPACE " "
+              PLUS "+"
+              WHITESPACE "\n    "
+              LITERAL
+                STRING "'3352f0156272d10a162434e125f11718191a262728292a35363738393a434445'"
+            WHITESPACE " "
+            PLUS "+"
+            WHITESPACE "\n    "
+            LITERAL
+              STRING "'464748494a535455565758595a636465666768696a737475767778797a828384'"
+          WHITESPACE " "
+          PLUS "+"
+          WHITESPACE "\n    "
+          LITERAL
+            STRING "'85868788898a92939495969798999aa2a3a4a5a6a7a8a9aab2b3b4b5b6b7b8b9'"
+        WHITESPACE " "
+        PLUS "+"
+        WHITESPACE "\n    "
+        LITERAL
+          STRING "'bac2c3c4c5c6c7c8c9cad2d3d4d5d6d7d8d9dae2e3e4e5e6e7e8e9eaf2f3f4f5'"
+      WHITESPACE " "
+      PLUS "+"
+      WHITESPACE "\n    "
+      LITERAL
+        STRING "'f6f7f8f9faffda000c03010002110311003f002803ffd9'"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// A 4x2 opaque red PNG with one fully see-through pixel."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "alphaHex"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    BIN_EXPR
+      BIN_EXPR
+        BIN_EXPR
+          LITERAL
+            STRING "'89504e470d0a1a0a0000000d49484452000000040000000208060000007fa87d'"
+          WHITESPACE " "
+          PLUS "+"
+          WHITESPACE "\n    "
+          LITERAL
+            STRING "'630000002d494441547801012200ddff0000000000ff0000ffff0000ffff0000'"
+        WHITESPACE " "
+        PLUS "+"
+        WHITESPACE "\n    "
+        LITERAL
+          STRING "'ff00ff0000ffff0000ffff0000ffff0000ffd0510df3e606a64c000000004945'"
+      WHITESPACE " "
+      PLUS "+"
+      WHITESPACE "\n    "
+      LITERAL
+        STRING "'4e44ae426082'"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// A 40x20 opaque PNG: wide, so `'cover'` and `'inside'` differ, and"
+    WHITESPACE "\n"
+    COMMENT "// small, so a 100x100 box would enlarge it."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "wideHex"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    BIN_EXPR
+      BIN_EXPR
+        BIN_EXPR
+          BIN_EXPR
+            BIN_EXPR
+              LITERAL
+                STRING "'89504e470d0a1a0a0000000d4948445200000028000000140806000000ff467f'"
+              WHITESPACE " "
+              PLUS "+"
+              WHITESPACE "\n    "
+              LITERAL
+                STRING "'bb00000083494441547801edc003a0245996c6f1ff77ee8dc8cca7724b63ae6d'"
+            WHITESPACE " "
+            PLUS "+"
+            WHITESPACE "\n    "
+            LITERAL
+              STRING "'dbb66ddbb66ddbb66d698c9e964aaf9e323322eef976b76a7aa6873b6bd5affe'"
+          WHITESPACE " "
+          PLUS "+"
+          WHITESPACE "\n    "
+          LITERAL
+            STRING "'f11ffff11ff33f17c1ff6c04ffb311fccf46f03f1bc1ff6c04ffb311fccf46f0'"
+        WHITESPACE " "
+        PLUS "+"
+        WHITESPACE "\n    "
+        LITERAL
+          STRING "'3f1bc1ff6c04ffb311fccf46f03f1bc1ff6c04ffb311fccf46f03f1bc1ff6c04'"
+      WHITESPACE " "
+      PLUS "+"
+      WHITESPACE "\n    "
+      LITERAL
+        STRING "'ffb311fccfc63f0276e8034be79c3e970000000049454e44ae426082'"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// A PNG whose header claims 30000x30000 (900 million pixels) over the"
+    WHITESPACE "\n"
+    COMMENT "// data of a 4x2 one: refused from the header, before any pixels."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "bombHex"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    BIN_EXPR
+      BIN_EXPR
+        BIN_EXPR
+          LITERAL
+            STRING "'89504e470d0a1a0a0000000d49484452000075300000753008060000006627f8'"
+          WHITESPACE " "
+          PLUS "+"
+          WHITESPACE "\n    "
+          LITERAL
+            STRING "'ba0000002d494441547801012200ddff00010101010101010101010101010101'"
+        WHITESPACE " "
+        PLUS "+"
+        WHITESPACE "\n    "
+        LITERAL
+          STRING "'010001010101010101010101010101010101024200213d4799ef000000004945'"
+      WHITESPACE " "
+      PLUS "+"
+      WHITESPACE "\n    "
+      LITERAL
+        STRING "'4e44ae426082'"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// A JPEG cut in half."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "truncatedHex"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    BIN_EXPR
+      BIN_EXPR
+        BIN_EXPR
+          BIN_EXPR
+            BIN_EXPR
+              BIN_EXPR
+                BIN_EXPR
+                  BIN_EXPR
+                    BIN_EXPR
+                      LITERAL
+                        STRING "'ffd8ffe000104a46494600010200000100010000ffc000110800020004030111'"
+                      WHITESPACE " "
+                      PLUS "+"
+                      WHITESPACE "\n    "
+                      LITERAL
+                        STRING "'00021101031101ffdb004300100b0c0e0c0a100e0d0e1211101318281a181616'"
+                    WHITESPACE " "
+                    PLUS "+"
+                    WHITESPACE "\n    "
+                    LITERAL
+                      STRING "'183123251d283a333d3c3933383740485c4e404457453738506d51575f626768'"
+                  WHITESPACE " "
+                  PLUS "+"
+                  WHITESPACE "\n    "
+                  LITERAL
+                    STRING "'673e4d71797064785c656763ffdb0043011112121815182f1a1a2f6342384263'"
+                WHITESPACE " "
+                PLUS "+"
+                WHITESPACE "\n    "
+                LITERAL
+                  STRING "'6363636363636363636363636363636363636363636363636363636363636363'"
+              WHITESPACE " "
+              PLUS "+"
+              WHITESPACE "\n    "
+              LITERAL
+                STRING "'6363636363636363636363636363636363ffc4001f0000010501010101010100'"
+            WHITESPACE " "
+            PLUS "+"
+            WHITESPACE "\n    "
+            LITERAL
+              STRING "'000000000000000102030405060708090a0bffc400b510000201030302040305'"
+          WHITESPACE " "
+          PLUS "+"
+          WHITESPACE "\n    "
+          LITERAL
+            STRING "'0504040000017d01020300041105122131410613516107227114328191a10823'"
+        WHITESPACE " "
+        PLUS "+"
+        WHITESPACE "\n    "
+        LITERAL
+          STRING "'42b1c11552d1f02433627282090a161718191a25262728292a3435363738393a'"
+      WHITESPACE " "
+      PLUS "+"
+      WHITESPACE "\n    "
+      LITERAL
+        STRING "'434445464748494a535455565758595a636465666768696a73'"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// The first bytes of a HEIC file, which isn't read yet."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "heicHex"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LITERAL
+      STRING "'000000186674797068656963000000006d69663168656963'"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "fromHex"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "text"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "string"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "bytes"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BIN_EXPR
+        CALL_EXPR
+          FIELD_EXPR
+            NAME_REF
+              IDENT "bytes"
+            DOT "."
+            NAME_REF
+              IDENT "fromHex"
+          ARG_LIST
+            L_PAREN "("
+            NAME_REF
+              IDENT "text"
+            R_PAREN ")"
+        WHITESPACE " "
+        QUESTION2 "??"
+        WHITESPACE " "
+        CALL_EXPR
+          NAME_REF
+            IDENT "panic"
+          ARG_LIST
+            L_PAREN "("
+            LITERAL
+              STRING "'valid fixture'"
+            R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "read"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "text"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "string"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "Image"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BIN_EXPR
+        CALL_EXPR
+          FIELD_EXPR
+            NAME_REF
+              IDENT "Image"
+            DOT "."
+            NAME_REF
+              IDENT "parse"
+          ARG_LIST
+            L_PAREN "("
+            CALL_EXPR
+              NAME_REF
+                IDENT "fromHex"
+              ARG_LIST
+                L_PAREN "("
+                NAME_REF
+                  IDENT "text"
+                R_PAREN ")"
+            R_PAREN ")"
+        WHITESPACE " "
+        QUESTION2 "??"
+        WHITESPACE " "
+        CALL_EXPR
+          NAME_REF
+            IDENT "panic"
+          ARG_LIST
+            L_PAREN "("
+            LITERAL
+              STRING "'a readable fixture'"
+            R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "size"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "image"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Image"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      TEMPLATE_LITERAL
+        TEMPLATE_START "`"
+        TEMPLATE_HOLE
+          HOLE_START "{"
+          FIELD_EXPR
+            NAME_REF
+              IDENT "image"
+            DOT "."
+            NAME_REF
+              IDENT "width"
+          HOLE_END "}"
+        TEMPLATE_FRAGMENT
+          TEMPLATE_TEXT "x"
+        TEMPLATE_HOLE
+          HOLE_START "{"
+          FIELD_EXPR
+            NAME_REF
+              IDENT "image"
+            DOT "."
+            NAME_REF
+              IDENT "height"
+          HOLE_END "}"
+        TEMPLATE_END "`"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "problem"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        WHITESPACE "\n    "
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "data"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "bytes"
+        COMMA ","
+        WHITESPACE "\n    "
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "maxPixels"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "integer"
+          WHITESPACE " "
+          DEFAULT
+            EQ "="
+            WHITESPACE " "
+            LITERAL
+              INT_NUMBER "25_000_000"
+        COMMA ","
+        WHITESPACE "\n"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      MATCH_EXPR
+        MATCH_KW "match"
+        WHITESPACE " "
+        L_PAREN "("
+        CALL_EXPR
+          FIELD_EXPR
+            NAME_REF
+              IDENT "Image"
+            DOT "."
+            NAME_REF
+              IDENT "parse"
+          ARG_LIST
+            L_PAREN "("
+            NAME_REF
+              IDENT "data"
+            COMMA ","
+            WHITESPACE " "
+            NAMED_ARG
+              NAME_REF
+                IDENT "maxPixels"
+              WHITESPACE " "
+              EQ "="
+              WHITESPACE " "
+              NAME_REF
+                IDENT "maxPixels"
+            R_PAREN ")"
+        R_PAREN ")"
+        WHITESPACE " "
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        MATCH_ARM
+          BINDING_PAT
+            NAME
+              IDENT "failed"
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "InvalidImage"
+          WHITESPACE " "
+          FAT_ARROW "=>"
+          WHITESPACE " "
+          FIELD_EXPR
+            NAME_REF
+              IDENT "failed"
+            DOT "."
+            NAME_REF
+              IDENT "problem"
+        COMMA ","
+        WHITESPACE "\n    "
+        MATCH_ARM
+          TYPE_PAT
+            PATH_TYPE
+              NAME_REF
+                IDENT "Image"
+          WHITESPACE " "
+          FAT_ARROW "=>"
+          WHITESPACE " "
+          LITERAL
+            STRING "'read'"
+        COMMA ","
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "main"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        RECORD_TYPE
+          L_CURLY "{"
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "bomb"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "cover"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "coverSmall"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "damaged"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "enlarged"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "flattened"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "heic"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "inside"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "jpeg"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "limit"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "noExif"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "boolean"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "notEnlarged"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "png"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "reparsed"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "transparent"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "boolean"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "upright"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n"
+          R_CURLY "}"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "rotated"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "read"
+            ARG_LIST
+              L_PAREN "("
+              NAME_REF
+                IDENT "rotatedHex"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "wide"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "read"
+            ARG_LIST
+              L_PAREN "("
+              NAME_REF
+                IDENT "wideHex"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "alpha"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "read"
+            ARG_LIST
+              L_PAREN "("
+              NAME_REF
+                IDENT "alphaHex"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          COMMENT "// Written out and read back: still upright, because the pixels were"
+          WHITESPACE "\n    "
+          COMMENT "// turned and the tag dropped (a kept tag would turn it again)."
+          WHITESPACE "\n    "
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "rewritten"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            FIELD_EXPR
+              NAME_REF
+                IDENT "rotated"
+              DOT "."
+              NAME_REF
+                IDENT "toJpeg"
+            ARG_LIST
+              L_PAREN "("
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "heicReason"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          MATCH_EXPR
+            MATCH_KW "match"
+            WHITESPACE " "
+            L_PAREN "("
+            CALL_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "Image"
+                DOT "."
+                NAME_REF
+                  IDENT "parse"
+              ARG_LIST
+                L_PAREN "("
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "fromHex"
+                  ARG_LIST
+                    L_PAREN "("
+                    NAME_REF
+                      IDENT "heicHex"
+                    R_PAREN ")"
+                R_PAREN ")"
+            R_PAREN ")"
+            WHITESPACE " "
+            L_CURLY "{"
+            WHITESPACE "\n        "
+            MATCH_ARM
+              BINDING_PAT
+                NAME
+                  IDENT "failed"
+                COLON ":"
+                WHITESPACE " "
+                PATH_TYPE
+                  NAME_REF
+                    IDENT "InvalidImage"
+              WHITESPACE " "
+              FAT_ARROW "=>"
+              WHITESPACE " "
+              TEMPLATE_LITERAL
+                TEMPLATE_START "`"
+                TEMPLATE_HOLE
+                  HOLE_START "{"
+                  FIELD_EXPR
+                    NAME_REF
+                      IDENT "failed"
+                    DOT "."
+                    NAME_REF
+                      IDENT "problem"
+                  HOLE_END "}"
+                TEMPLATE_FRAGMENT
+                  TEMPLATE_TEXT " "
+                TEMPLATE_HOLE
+                  HOLE_START "{"
+                  TERNARY_EXPR
+                    PAREN_EXPR
+                      L_PAREN "("
+                      CALL_EXPR
+                        FIELD_EXPR
+                          FIELD_EXPR
+                            NAME_REF
+                              IDENT "failed"
+                            DOT "."
+                            NAME_REF
+                              IDENT "reason"
+                          DOT "."
+                          NAME_REF
+                            IDENT "contains"
+                        ARG_LIST
+                          L_PAREN "("
+                          LITERAL
+                            STRING "'HEIC'"
+                          R_PAREN ")"
+                      R_PAREN ")"
+                    WHITESPACE " "
+                    QUESTION "?"
+                    WHITESPACE " "
+                    LITERAL
+                      STRING "'HEIC'"
+                    WHITESPACE " "
+                    COLON ":"
+                    WHITESPACE " "
+                    LITERAL
+                      STRING "'?'"
+                  HOLE_END "}"
+                TEMPLATE_END "`"
+            COMMA ","
+            WHITESPACE "\n        "
+            MATCH_ARM
+              TYPE_PAT
+                PATH_TYPE
+                  NAME_REF
+                    IDENT "Image"
+              WHITESPACE " "
+              FAT_ARROW "=>"
+              WHITESPACE " "
+              LITERAL
+                STRING "'read'"
+            COMMA ","
+            WHITESPACE "\n    "
+            R_CURLY "}"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "fits"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          BIN_EXPR
+            CALL_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "Image"
+                DOT "."
+                NAME_REF
+                  IDENT "parse"
+              ARG_LIST
+                L_PAREN "("
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "fromHex"
+                  ARG_LIST
+                    L_PAREN "("
+                    NAME_REF
+                      IDENT "wideHex"
+                    R_PAREN ")"
+                COMMA ","
+                WHITESPACE " "
+                NAMED_ARG
+                  NAME_REF
+                    IDENT "maxPixels"
+                  WHITESPACE " "
+                  EQ "="
+                  WHITESPACE " "
+                  LITERAL
+                    INT_NUMBER "800"
+                R_PAREN ")"
+            WHITESPACE " "
+            QUESTION2 "??"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "panic"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'fits'"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            OBJECT_EXPR
+              L_CURLY "{"
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "upright"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "size"
+                  ARG_LIST
+                    L_PAREN "("
+                    NAME_REF
+                      IDENT "rotated"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "reparsed"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "size"
+                  ARG_LIST
+                    L_PAREN "("
+                    BIN_EXPR
+                      CALL_EXPR
+                        FIELD_EXPR
+                          NAME_REF
+                            IDENT "Image"
+                          DOT "."
+                          NAME_REF
+                            IDENT "parse"
+                        ARG_LIST
+                          L_PAREN "("
+                          NAME_REF
+                            IDENT "rewritten"
+                          R_PAREN ")"
+                      WHITESPACE " "
+                      QUESTION2 "??"
+                      WHITESPACE " "
+                      CALL_EXPR
+                        NAME_REF
+                          IDENT "panic"
+                        ARG_LIST
+                          L_PAREN "("
+                          LITERAL
+                            STRING "'its own JPEG'"
+                          R_PAREN ")"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "noExif"
+                COLON ":"
+                WHITESPACE " "
+                BIN_EXPR
+                  CALL_EXPR
+                    FIELD_EXPR
+                      CALL_EXPR
+                        FIELD_EXPR
+                          NAME_REF
+                            IDENT "rewritten"
+                          DOT "."
+                          NAME_REF
+                            IDENT "toHex"
+                        ARG_LIST
+                          L_PAREN "("
+                          R_PAREN ")"
+                      DOT "."
+                      NAME_REF
+                        IDENT "contains"
+                    ARG_LIST
+                      L_PAREN "("
+                      LITERAL
+                        STRING "'457869660000'"
+                      R_PAREN ")"
+                  WHITESPACE " "
+                  EQ2 "=="
+                  WHITESPACE " "
+                  LITERAL
+                    FALSE_KW "false"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "cover"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "size"
+                  ARG_LIST
+                    L_PAREN "("
+                    CALL_EXPR
+                      FIELD_EXPR
+                        NAME_REF
+                          IDENT "wide"
+                        DOT "."
+                        NAME_REF
+                          IDENT "resize"
+                      ARG_LIST
+                        L_PAREN "("
+                        LITERAL
+                          INT_NUMBER "10"
+                        COMMA ","
+                        WHITESPACE " "
+                        LITERAL
+                          INT_NUMBER "10"
+                        COMMA ","
+                        WHITESPACE " "
+                        LITERAL
+                          STRING "'cover'"
+                        R_PAREN ")"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "inside"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "size"
+                  ARG_LIST
+                    L_PAREN "("
+                    CALL_EXPR
+                      FIELD_EXPR
+                        NAME_REF
+                          IDENT "wide"
+                        DOT "."
+                        NAME_REF
+                          IDENT "resize"
+                      ARG_LIST
+                        L_PAREN "("
+                        LITERAL
+                          INT_NUMBER "10"
+                        COMMA ","
+                        WHITESPACE " "
+                        LITERAL
+                          INT_NUMBER "10"
+                        COMMA ","
+                        WHITESPACE " "
+                        LITERAL
+                          STRING "'inside'"
+                        R_PAREN ")"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "notEnlarged"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "size"
+                  ARG_LIST
+                    L_PAREN "("
+                    CALL_EXPR
+                      FIELD_EXPR
+                        NAME_REF
+                          IDENT "wide"
+                        DOT "."
+                        NAME_REF
+                          IDENT "resize"
+                      ARG_LIST
+                        L_PAREN "("
+                        LITERAL
+                          INT_NUMBER "100"
+                        COMMA ","
+                        WHITESPACE " "
+                        LITERAL
+                          INT_NUMBER "100"
+                        COMMA ","
+                        WHITESPACE " "
+                        LITERAL
+                          STRING "'inside'"
+                        R_PAREN ")"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "enlarged"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "size"
+                  ARG_LIST
+                    L_PAREN "("
+                    CALL_EXPR
+                      FIELD_EXPR
+                        NAME_REF
+                          IDENT "wide"
+                        DOT "."
+                        NAME_REF
+                          IDENT "resize"
+                      ARG_LIST
+                        L_PAREN "("
+                        LITERAL
+                          INT_NUMBER "100"
+                        COMMA ","
+                        WHITESPACE " "
+                        LITERAL
+                          INT_NUMBER "100"
+                        COMMA ","
+                        WHITESPACE " "
+                        LITERAL
+                          STRING "'inside'"
+                        COMMA ","
+                        WHITESPACE " "
+                        NAMED_ARG
+                          NAME_REF
+                            IDENT "enlarge"
+                          WHITESPACE " "
+                          EQ "="
+                          WHITESPACE " "
+                          LITERAL
+                            TRUE_KW "true"
+                        R_PAREN ")"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "coverSmall"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "size"
+                  ARG_LIST
+                    L_PAREN "("
+                    CALL_EXPR
+                      FIELD_EXPR
+                        NAME_REF
+                          IDENT "wide"
+                        DOT "."
+                        NAME_REF
+                          IDENT "resize"
+                      ARG_LIST
+                        L_PAREN "("
+                        LITERAL
+                          INT_NUMBER "100"
+                        COMMA ","
+                        WHITESPACE " "
+                        LITERAL
+                          INT_NUMBER "100"
+                        COMMA ","
+                        WHITESPACE " "
+                        LITERAL
+                          STRING "'cover'"
+                        R_PAREN ")"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "transparent"
+                COLON ":"
+                WHITESPACE " "
+                FIELD_EXPR
+                  NAME_REF
+                    IDENT "alpha"
+                  DOT "."
+                  NAME_REF
+                    IDENT "hasAlpha"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                COMMENT "// JPEG has no transparency: the see-through pixel is flattened."
+                WHITESPACE "\n        "
+                NAME_REF
+                  IDENT "flattened"
+                COLON ":"
+                WHITESPACE " "
+                TEMPLATE_LITERAL
+                  TEMPLATE_START "`"
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    FIELD_EXPR
+                      PAREN_EXPR
+                        L_PAREN "("
+                        BIN_EXPR
+                          CALL_EXPR
+                            FIELD_EXPR
+                              NAME_REF
+                                IDENT "Image"
+                              DOT "."
+                              NAME_REF
+                                IDENT "parse"
+                            ARG_LIST
+                              L_PAREN "("
+                              CALL_EXPR
+                                FIELD_EXPR
+                                  NAME_REF
+                                    IDENT "alpha"
+                                  DOT "."
+                                  NAME_REF
+                                    IDENT "toJpeg"
+                                ARG_LIST
+                                  L_PAREN "("
+                                  R_PAREN ")"
+                              R_PAREN ")"
+                          WHITESPACE " "
+                          QUESTION2 "??"
+                          WHITESPACE " "
+                          CALL_EXPR
+                            NAME_REF
+                              IDENT "panic"
+                            ARG_LIST
+                              L_PAREN "("
+                              LITERAL
+                                STRING "'its own JPEG'"
+                              R_PAREN ")"
+                        R_PAREN ")"
+                      DOT "."
+                      NAME_REF
+                        IDENT "hasAlpha"
+                    HOLE_END "}"
+                  TEMPLATE_END "`"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "jpeg"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  FIELD_EXPR
+                    CALL_EXPR
+                      FIELD_EXPR
+                        CALL_EXPR
+                          FIELD_EXPR
+                            NAME_REF
+                              IDENT "alpha"
+                            DOT "."
+                            NAME_REF
+                              IDENT "toJpeg"
+                          ARG_LIST
+                            L_PAREN "("
+                            R_PAREN ")"
+                        DOT "."
+                        NAME_REF
+                          IDENT "slice"
+                      ARG_LIST
+                        L_PAREN "("
+                        LITERAL
+                          INT_NUMBER "0"
+                        COMMA ","
+                        WHITESPACE " "
+                        LITERAL
+                          INT_NUMBER "3"
+                        R_PAREN ")"
+                    DOT "."
+                    NAME_REF
+                      IDENT "toHex"
+                  ARG_LIST
+                    L_PAREN "("
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "png"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  FIELD_EXPR
+                    CALL_EXPR
+                      FIELD_EXPR
+                        CALL_EXPR
+                          FIELD_EXPR
+                            NAME_REF
+                              IDENT "wide"
+                            DOT "."
+                            NAME_REF
+                              IDENT "toPng"
+                          ARG_LIST
+                            L_PAREN "("
+                            R_PAREN ")"
+                        DOT "."
+                        NAME_REF
+                          IDENT "slice"
+                      ARG_LIST
+                        L_PAREN "("
+                        LITERAL
+                          INT_NUMBER "0"
+                        COMMA ","
+                        WHITESPACE " "
+                        LITERAL
+                          INT_NUMBER "4"
+                        R_PAREN ")"
+                    DOT "."
+                    NAME_REF
+                      IDENT "toHex"
+                  ARG_LIST
+                    L_PAREN "("
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "bomb"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "problem"
+                  ARG_LIST
+                    L_PAREN "("
+                    CALL_EXPR
+                      NAME_REF
+                        IDENT "fromHex"
+                      ARG_LIST
+                        L_PAREN "("
+                        NAME_REF
+                          IDENT "bombHex"
+                        R_PAREN ")"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "limit"
+                COLON ":"
+                WHITESPACE " "
+                TEMPLATE_LITERAL
+                  TEMPLATE_START "`"
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    CALL_EXPR
+                      NAME_REF
+                        IDENT "problem"
+                      ARG_LIST
+                        L_PAREN "("
+                        CALL_EXPR
+                          NAME_REF
+                            IDENT "fromHex"
+                          ARG_LIST
+                            L_PAREN "("
+                            NAME_REF
+                              IDENT "wideHex"
+                            R_PAREN ")"
+                        COMMA ","
+                        WHITESPACE " "
+                        NAMED_ARG
+                          NAME_REF
+                            IDENT "maxPixels"
+                          WHITESPACE " "
+                          EQ "="
+                          WHITESPACE " "
+                          LITERAL
+                            INT_NUMBER "799"
+                        R_PAREN ")"
+                    HOLE_END "}"
+                  TEMPLATE_FRAGMENT
+                    TEMPLATE_TEXT " "
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    CALL_EXPR
+                      NAME_REF
+                        IDENT "size"
+                      ARG_LIST
+                        L_PAREN "("
+                        NAME_REF
+                          IDENT "fits"
+                        R_PAREN ")"
+                    HOLE_END "}"
+                  TEMPLATE_END "`"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "damaged"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "problem"
+                  ARG_LIST
+                    L_PAREN "("
+                    CALL_EXPR
+                      NAME_REF
+                        IDENT "fromHex"
+                      ARG_LIST
+                        L_PAREN "("
+                        NAME_REF
+                          IDENT "truncatedHex"
+                        R_PAREN ")"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "heic"
+                COLON ":"
+                WHITESPACE " "
+                NAME_REF
+                  IDENT "heicReason"
+              COMMA ","
+              WHITESPACE "\n    "
+              R_CURLY "}"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n"

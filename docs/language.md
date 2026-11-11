@@ -432,6 +432,26 @@ constant step = totp.verify(form.code, after = user.lastTotpStep) ?? fail Forbid
 - **Signatures:** `SigningKey.parse(pem)` and `VerifyingKey.parse(pem)` read ML-DSA-87 keys (FIPS 204, post-quantum), `key.sign(data)` gives 4,627 bytes, and `verifyingKey.verify(data, signature)` fails with `InvalidSignature`; `signingKey.verifyingKey` is the public half, and `toPem()` writes it for whoever checks. For a service that checks what another signed, with only the public key. `skate keys signing` makes a pair, and `skate keys encryption` an `EncryptionKey`.
 - **Not provided:** checking RSA, ECDSA or Ed25519 signatures (tokens from identity providers, passkeys, webhooks signed that way), MD5, and reading bcrypt or Argon2 hashes. No outside service checks ML-DSA signatures yet, and a pairing with a classical signature (as Germany's BSI and the EU recommend) is **(later)**.
 
+### Images
+
+<!-- fragment: lines from a handler that returns a `Result<Response, Error>` -->
+```sk8
+import @skate.image [Image];
+
+constant photo = try Image.parse(request.body);                       // a JPEG, PNG, WebP or GIF
+constant thumbnail = photo.resize(320, 320, 'cover').toJpeg();
+return ok(response.setBody(thumbnail, 'image/jpeg'));
+```
+
+`@skate.image` reads a picture, resizes it and writes it back out: enough for thumbnails, with room for more.
+
+- **`Image.parse(data, maxPixels = 25_000_000)`** reads a JPEG, PNG, WebP or GIF (its first frame), told apart by the bytes themselves, and does all its work at once, so nothing after it can fail. **It always turns the picture upright** from the camera's orientation tag **and drops everything else in the file**, GPS position included, so what's made from it can't leak where a photo was taken. Colours are kept as the file has them; converting a file's own colour profile to sRGB is **(later)**. A picture with more than `maxPixels` pixels, or a side over 32,767, is refused from its header before any memory is taken for it, and one that would pass the request's memory limit stops the request as any other value would.
+- **A failure is an `InvalidImage`** with `problem: 'unsupported' | 'damaged' | 'tooLarge'` and a `reason` naming the format or the numbers; it carries no HTTP status, since where the bytes came from decides whose mistake it is. A decoder that fails on broken data is `'damaged'`, never a crash.
+- **`width`, `height` and `hasAlpha`** are properties. **An `Image` holds its pixels**, so it isn't plain data; it's written out with **`toJpeg(quality = 80)`** (1 to 100; JPEG has no transparency, so see-through pixels are shown over white) or **`toPng()`** (exact, transparency kept).
+- **`resize(width, height, fit, enlarge = false)`** fits the picture to a box without distorting it: `'cover'` fills the box and crops what overflows from the centre, `'inside'` keeps the whole picture as large as fits. There's no default fit. A picture smaller than the box isn't enlarged unless `enlarge` says so (under `'cover'` it's cropped to the box's shape at its own size). Resampling is Lanczos3. To fix only the width, give the picture's own height with `'inside'`: `resize(1600, photo.height, 'inside')`.
+- **A thumbnail takes a worker's time** (tens of milliseconds for a phone photo), so make it once, when the picture arrives, and store it (`bytes` binds as a BLOB), rather than for each view.
+- **(later):** WebP output, crop and rotate, `'contain'` with a background colour, blur and sharpen, overlays and text, AVIF and HEIC, animation, reading at a reduced size.
+
 ## 13. Concurrency (later)
 
 **No async functions.** I/O goes through handles, and the runtime behind a handle decides whether waiting blocks a thread or yields to a scheduler, so the same libraries serve both modes. Concurrency comes from standard functions that return ordinary values, `parallel([…])` and `race([…])`, whose group owns timeouts and cancellation. **None of this exists**, and the names are provisional: a request runs on one VM, so nothing here can run Skate code simultaneously — what such functions could deliver is overlapped *waiting*, which is `Promise.all`'s semantics rather than parallelism. What may be passed in (handle operations the runtime can issue, or arbitrary functions, which would need a VM each) is undecided, and it decides whether `parallel` can be an honest name.
