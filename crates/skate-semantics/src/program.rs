@@ -173,6 +173,32 @@ impl Program {
         overlays: &std::collections::HashMap<PathBuf, String>,
     ) -> Result<Program, String> {
         let mut program = Program::new();
+        program.dependencies = project.dependencies.clone();
+        for package in &project.packages {
+            program.packages.push(package.info.clone());
+            let mut paths = Vec::new();
+            collect(&package.source_root, &mut paths)?;
+            paths.sort();
+            for path in paths {
+                // A package's tests are its own: a dependent never runs them.
+                if path.to_string_lossy().ends_with(".test.sk8") {
+                    continue;
+                }
+                let text = std::fs::read_to_string(&path)
+                    .map_err(|error| format!("couldn't read {}: {error}", path.display()))?;
+                let local = module_path(&package.source_root, &path);
+                let relative = path.strip_prefix(&package.source_root).unwrap_or(&path);
+                // Not `<@…>`: that marks the standard library's files,
+                // which a log entry skips to find the app's line.
+                let display = format!(
+                    "{} {}/{}",
+                    package.info.name,
+                    package.info.version,
+                    relative.display()
+                );
+                program.add_package_file(&package.info.name, &local, &display, text);
+            }
+        }
         let mut paths = Vec::new();
         collect(&project.source_root, &mut paths)?;
         paths.sort();
@@ -228,6 +254,19 @@ pub struct Project {
     /// The file the server starts from (default `index.sk8` in the source
     /// root).
     pub entrypoint: PathBuf,
+    /// The project's direct dependencies, by name.
+    pub dependencies: Vec<String>,
+    /// Every package in the program, from the lock and the package cache,
+    /// each checked against its hash.
+    pub packages: Vec<PackageSource>,
+}
+
+/// A dependency to load: its identity, and where its files are.
+#[derive(Debug, Clone)]
+pub struct PackageSource {
+    pub info: PackageInfo,
+    /// Its `source` directory in the package cache.
+    pub source_root: PathBuf,
 }
 
 impl Project {
@@ -256,17 +295,41 @@ impl Project {
     /// `entrypoint`). Mistakes in the file are `skate_config::read`'s to
     /// report; a setting with one keeps its default here.
     pub fn from_config(config: &Path) -> Result<Project, String> {
-        let settings = skate_config::read(config)?.config.project;
+        let read = skate_config::read(config)?.config;
+        let settings = &read.project;
         let root = config
             .parent()
             .expect("config has a directory")
             .to_path_buf();
         let source_root = root.join(&settings.source);
         let entrypoint = source_root.join(&settings.entrypoint);
+        let packages = skate_lock::installed(&root, &read)?
+            .into_iter()
+            .map(|installed| {
+                let manifest = installed.config.package.as_ref();
+                PackageSource {
+                    info: PackageInfo {
+                        name: installed.locked.name.clone(),
+                        version: installed.locked.version.to_string(),
+                        exports: manifest.map(|p| p.exports.clone()).unwrap_or_default(),
+                        dependencies: installed
+                            .config
+                            .dependencies
+                            .iter()
+                            .map(|d| d.name.clone())
+                            .collect(),
+                        capabilities: manifest.map(|p| p.capabilities.clone()).unwrap_or_default(),
+                    },
+                    source_root: installed.root.join(&installed.config.project.source),
+                }
+            })
+            .collect();
         Ok(Project {
             root,
             source_root,
             entrypoint,
+            dependencies: read.dependencies.iter().map(|d| d.name.clone()).collect(),
+            packages,
         })
     }
 }

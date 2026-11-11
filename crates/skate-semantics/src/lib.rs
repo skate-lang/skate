@@ -39,7 +39,7 @@ use crate::types::TypeId;
 use std::ops::Range;
 
 pub use builtins::TYPES as BUILTIN_TYPES;
-pub use program::{FileInfo, PackageInfo, Program, Project, STD_FILES};
+pub use program::{FileInfo, PackageInfo, PackageSource, Program, Project, STD_FILES};
 use skate_diagnostics::{Diagnostic, FileId, Level, Span};
 
 /// Identifies a definition within one analysis.
