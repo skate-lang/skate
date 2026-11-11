@@ -1,8 +1,8 @@
 // feature: `message.decodeForm(Type)`, a urlencoded body read into a record type
 // describes: "Web runtime model"
-// expect: { escaped: 'Ada/café/3/solo', missing: '`$.message` should be `string`, but it\'s missing', multipart: 'the request\'s body should be `application/x-www-form-urlencoded`, but its content type is `multipart/form-data`', notANumber: '`$.votes` should be `integer`, but it\'s the string "lots"', repeated: 'Ada/Hello there/3/a,b', torn: 'the body isn\'t a urlencoded form: a `%` escape needs two hexadecimal digits after it, at 17' }
+// expect: { escaped: 'Ada/café/3/solo', missing: '`/message` should be `string`, but it\'s missing', multipart: 'the request\'s body should be `application/x-www-form-urlencoded`, but its content type is `multipart/form-data`', notANumber: '`/votes` should be `integer`, but it\'s the string "lots"', repeated: 'Ada/Hello there/3/a,b', torn: 'the body isn\'t a urlencoded form: a `%` escape needs two hexadecimal digits after it, at 17' }
 
-import @skate.http [BodyMismatch, Headers, InvalidForm, Query, Request, UnsupportedMediaType, Url];
+import @skate.http [Headers, InvalidBody, InvalidForm, Query, Request, UnsupportedMediaType, Url];
 
 // A form's fields are a record type, as a JSON body's are: the type is
 // the shape the handler expects.
@@ -31,7 +31,7 @@ constant read = (
 ): string => match (posted(body, contentType).decodeForm(Signing)) {
     e: UnsupportedMediaType => e.message,
     e: InvalidForm => e.message,
-    e: BodyMismatch => e.message,
+    e: InvalidBody => e.message,
     signed: Signing => `{signed.name}/{signed.message}/{signed.votes}/{signed.tags.join(',')}`,
 };
 
@@ -53,7 +53,7 @@ export constant main = (): {
         escaped: read('name=Ada&message=caf%C3%A9&votes=3&tags=solo', urlencoded),
         // Form values are text, so each is read into its field's type:
         // `'3'` fits `integer` above, and text that isn't a number
-        // fails with a `BodyMismatch` naming the field.
+        // fails with an `InvalidBody` naming the field.
         notANumber: read('name=Ada&message=x&votes=lots&tags=a', urlencoded),
         missing: read('name=Ada&votes=1&tags=a', urlencoded),
         // A file input needs `multipart/form-data`, which waits for

@@ -14,13 +14,19 @@ fn index.listOf($Item%0: type, count%1: integer): $Item[] {
     return []: $Item[]
 }
 
-fn index.decode(text%0: string): Result<User[], InvalidJson | DecodeError> {
+fn index.decode(text%0: string): Result<User[], DecodeError | InvalidJson> {
     return ok({
-        let result%1: Result<User[], InvalidJson | DecodeError> = call @skate.json.Json.decode(type User[], text%0)
-        if is_failure(result%1) {
-            return propagate(result%1) @s33
+        let result%5: Result<User[], DecodeError | InvalidJson> = {
+            let arg0%1: User[] = type User[]
+            let arg1%2: string = text%0
+            let arg2%3: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%1, arg1%2)
+            let arg3%4: Validator<User[]> | null = call @skate.json.Json.decode#default.rules(arg0%1, arg1%2, arg2%3)
+            call @skate.json.Json.decode(arg0%1, arg1%2, arg2%3, arg3%4)
         }
-        unwrap_ok(result%1)
+        if is_failure(result%5) {
+            return propagate(result%5) @s120
+        }
+        unwrap_ok(result%5)
     })
 }
 
@@ -29,26 +35,32 @@ fn index.main(): { constrained: integer, decoded: string, nothing: string, paged
     call_mutating @skate.array.$Item[].push(names%0, "a") into names%0
     let rows%1: User[][] = call index.emptyList(type User[])
     let users%3: User[] = {
-        let result%2: Result<User[], InvalidJson | DecodeError> = call index.decode("[{\"name\":\"Ada\",\"id\":1}]")
+        let result%2: Result<User[], DecodeError | InvalidJson> = call index.decode("[{\"name\":\"Ada\",\"id\":1}]")
         if(is_failure(result%2), coerce(call_value closure index.main#1 [](unwrap_failure(result%2)) to User[]), unwrap_ok(result%2))
     }
-    let page%5: Page<integer> = {
-        let result%4: Result<Page<integer>, InvalidJson | DecodeError> = call @skate.json.Json.decode(type Page<integer>, "{\"items\":[4,5,6],\"total\":9}")
-        if(is_failure(result%4), call_value closure index.main#2 [](unwrap_failure(result%4)), unwrap_ok(result%4))
+    let page%9: Page<integer> = {
+        let result%8: Result<Page<integer>, DecodeError | InvalidJson> = {
+            let arg0%4: Page<integer> = type Page<integer>
+            let arg1%5: string = "{\"items\":[4,5,6],\"total\":9}"
+            let arg2%6: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%4, arg1%5)
+            let arg3%7: Validator<Page<integer>> | null = call @skate.json.Json.decode#default.rules(arg0%4, arg1%5, arg2%6)
+            call @skate.json.Json.decode(arg0%4, arg1%5, arg2%6, arg3%7)
+        }
+        if(is_failure(result%8), call_value closure index.main#2 [](unwrap_failure(result%8)), unwrap_ok(result%8))
     }
     return record { call @skate.array.$Item[].length(call index.listOf(type integer, 2: integer)), or_else({
-        let value%7: User | null = {
-            let entry%6: Result<User, IndexOutOfRange> = get(users%3, 0: integer)
-            if(is_failure(entry%6), coerce(null to User | null), coerce(unwrap_ok(entry%6) to User | null))
+        let value%11: User | null = {
+            let entry%10: Result<User, IndexOutOfRange> = get(users%3, 0: integer)
+            if(is_failure(entry%10), coerce(null to User | null), coerce(unwrap_ok(entry%10) to User | null))
         }
-        if(test(value%7 is null), coerce(null to string | null), coerce(downcast(value%7 to User).name#0 to string | null))
-    }, "none"), or_else(call index.noneOf(type string | null), "none"), add(add(to_text(call @skate.array.$Item[].length(page%5.items#0)), "/"), to_text(page%5.total#1)), call @skate.array.$Item[].length(names%0), call @skate.array.$Item[].length(rows%1) }
+        if(test(value%11 is null), coerce(null to string | null), coerce(downcast(value%11 to User).name#0 to string | null))
+    }, "none"), or_else(call index.noneOf(type string | null), "none"), add(add(to_text(call @skate.array.$Item[].length(page%9.items#0)), "/"), to_text(page%9.total#1)), call @skate.array.$Item[].length(names%0), call @skate.array.$Item[].length(rows%1) }
 }
 
-fn index.main#1(error%0: InvalidJson | DecodeError): never[] {
+fn index.main#1(error%0: DecodeError | InvalidJson): never[] {
     return []: never[]
 }
 
-fn index.main#2(error%0: InvalidJson | DecodeError): Page<integer> {
+fn index.main#2(error%0: DecodeError | InvalidJson): Page<integer> {
     return Page { [0: integer]: integer[], 0: integer }
 }

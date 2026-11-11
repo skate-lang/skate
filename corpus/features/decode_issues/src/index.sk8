@@ -1,0 +1,72 @@
+// feature: a decoder reports every mismatch, at JSON Pointers, up to `maxIssues`; a union that fits nothing is one issue
+// describes: "Errors" "Special types"
+// expect: { capped: '100 true', escaped: ['/scores/a~1b', '/scores/c~0d'], every: '101 false', few: '2 true `/0` should be `integer`, but it\'s the string "x"; `/1` should be `integer`, but it\'s the string "x"; and more', fits: 'ok', order: ['/id', '/lines/1/price'], reasons: '`/id` should be `integer`, but it\'s the string "x"; `/lines/1/price` should be `decimal`, but it\'s the string "2"', root: 'the value should be `Order`, but it\'s an array of 0 items', union: ['/status should be `\'open\' | \'paid\'`, but it\'s the string "x"'] }
+
+import @skate.errors [DecodeError, Issue];
+import @skate.json [Json];
+
+type Line = { sku: string, price: decimal };
+type Order = { id: integer, note: string, lines: Line[] };
+type Scores = { scores: Map<string, integer> };
+type Payment = { status: 'open' | 'paid' };
+
+// The issues of a failed decode, or none when it fitted.
+constant issuesOf = (result: Result<$Value, Error>): Issue[] => match (result) {
+    failed: DecodeError => failed.issues,
+    else => [],
+};
+
+constant messageOf = (result: Result<$Value, Error>): string => match (result) {
+    failed: Error => failed.message,
+    else => 'ok',
+};
+
+constant counted = (result: Result<$Value, Error>): string => match (result) {
+    failed: DecodeError => `{failed.issues.length} {failed.truncated}`,
+    else => 'ok',
+};
+
+// Two mismatches, one deep in an array, and a field between them that
+// fits: reporting only the first would give one path, and reporting the
+// fitting `note` would give three.
+constant order = '{"id": "x", "note": "fine", "lines": [{"sku": "a", "price": 1}, {"sku": "b", "price": "2"}]}';
+
+// 101 items that aren't integers: one more than the default cap.
+constant tooMany = (): string => {
+    mutable items: string[] = [];
+    while (items.length < 101) {
+        items.push('"x"');
+    }
+    return `[{items.join(',')}]`;
+};
+
+export constant main = (): {
+    capped: string,
+    escaped: string[],
+    every: string,
+    few: string,
+    fits: string,
+    order: string[],
+    reasons: string,
+    root: string,
+    union: string[],
+} => {
+    constant few = Json.decode(integer[], tooMany(), maxIssues = 2);
+    return {
+        order: issuesOf(Json.decode(Order, order)).map((issue) => issue.path),
+        reasons: messageOf(Json.decode(Order, order)),
+        // A member's name may hold `/` or `~`, which a pointer escapes as
+        // `~1` and `~0`.
+        escaped: issuesOf(
+            Json.decode(Scores, '{"scores": {"a/b": "x", "c~d": "y"}}'),
+        ).map((issue) => issue.path),
+        capped: counted(Json.decode(integer[], tooMany())),
+        every: counted(Json.decode(integer[], tooMany(), maxIssues = null)),
+        few: `{counted(few)} {messageOf(few)}`,
+        // Fitting no member is one issue at the union, not one per member.
+        union: issuesOf(Json.decode(Payment, '{"status": "x"}')).map((issue) =>
+            `{issue.path} {issue.reason}`),
+        root: messageOf(Json.decode(Order, '[]')),
+        fits: messageOf(Json.decode(Order, '{"id": 1, "note": "", "lines": []}')),
+    };
+};

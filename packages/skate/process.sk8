@@ -1,7 +1,7 @@
 // The process: what the operating system handed it.
 // `import @skate.process [Environment, ProfileParameters];`
 
-import @skate.errors [DecodeError];
+import @skate.errors [DecodeError, Validator];
 import @skate.json [Json];
 
 // The environment variables, as names to values. A plain `Map`, so
@@ -18,6 +18,8 @@ export constant Environment.all = (): Environment => native;
 export constant Environment.decode = (
     $Settings: type extends Data,
     variables: Environment,
+    maxIssues: integer | null = 100,
+    rules: Validator<$Settings> | null = null,
 ): Result<$Settings, DecodeError> => native;
 
 // The profile's parameters: the `[profiles.<name>.parameters]` table in
@@ -41,4 +43,6 @@ export constant ProfileParameters.all = (): ProfileParameters => native;
 export constant ProfileParameters.decode = (
     $Parameters: type extends Data,
     parameters: ProfileParameters,
+    maxIssues: integer | null = 100,
+    rules: Validator<$Parameters> | null = null,
 ): Result<$Parameters, DecodeError> => native;

@@ -10,192 +10,218 @@ fn index.encoded (src/index.sk8) params=1 captures=0 frame=4
     3  Move r1, r2
     4  Return r1
 
-fn index.decoded (src/index.sk8) params=1 captures=0 frame=27
-    ; r0=text r1=matched r2=order
-    0  LoadConst r4, type Order             ; 23:65
-    1  Move r5, r0                          ; 23:72
-    2  Call r4, @skate.json.Json.decode     ; 23:53
-    3  Move r1, r4
-    4  IsFailure r7, r1                     ; 23:46
-    5  LoadBool r6, false
-    6  JumpIfTrue r7, -> 9
-    7  UnwrapOk r8, r1
-    8  IsTag r6, r8, Order
-    9  JumpIfFalse r6, -> 28
-   10  UnwrapOk r2, r1
-   11  GetField r13, r2, .id, #0            ; 24:23
-   12  ToText r12, r13, s64
-   13  LoadConst r14, "/"                   ; 24:21
-   14  ConcatStr r11, r12, r14
-   15  GetField r17, r2, .lines, #2         ; 24:34
-   16  Call r17, @skate.array.$Item[].length
-   17  Move r16, r17
-   18  ToText r15, r16, s64
-   19  ConcatStr r10, r11, r15              ; 24:21
-   20  LoadConst r18, "/"
-   21  ConcatStr r9, r10, r18
-   22  GetField r19, r2, .note, #1          ; 24:55
-   23  IsNull r20, r19
-   24  JumpIfFalse r20, -> 26
-   25  LoadConst r19, "none"                ; 24:69
-   26  ConcatStr r3, r9, r19                ; 24:21
-   27  Jump -> 45                           ; 23:46
-   28  IsFailure r22, r1
-   29  LoadBool r21, false
-   30  JumpIfFalse r22, -> 33
-   31  UnwrapFailure r23, r1
-   32  IsTag r21, r23, DecodeError
-   33  JumpIfFalse r21, -> 36
-   34  LoadConst r3, "missing a field"      ; 25:20
-   35  Jump -> 45                           ; 23:46
-   36  IsFailure r25, r1
-   37  LoadBool r24, false
-   38  JumpIfFalse r25, -> 41
-   39  UnwrapFailure r26, r1
-   40  IsTag r24, r26, InvalidJson
-   41  JumpIfFalse r24, -> 44
-   42  LoadConst r3, "not JSON"             ; 28:20
-   43  Jump -> 45                           ; 23:46
-   44  Unreachable
-   45  Return r3
+fn index.decoded (src/index.sk8) params=1 captures=0 frame=38
+    ; r0=text r1=arg0 r2=arg1 r3=arg2 r4=arg3 r5=matched r6=order
+    0  LoadConst r1, type Order             ; 23:65
+    1  Move r2, r0                          ; 23:72
+    2  Copy r8, r1                          ; 23:65
+    3  Copy r9, r2                          ; 23:72
+    4  Call r8, @skate.json.Json.decode#default.maxIssues ; 23:53
+    5  Move r3, r8
+    6  Copy r10, r1                         ; 23:65
+    7  Copy r11, r2                         ; 23:72
+    8  Copy r12, r3                         ; 23:53
+    9  Call r10, @skate.json.Json.decode#default.rules
+   10  Move r4, r10
+   11  Move r13, r1                         ; 23:65
+   12  Move r14, r2                         ; 23:72
+   13  Move r15, r3                         ; 23:53
+   14  Move r16, r4
+   15  Call r13, @skate.json.Json.decode
+   16  Move r5, r13
+   17  IsFailure r18, r5                    ; 23:46
+   18  LoadBool r17, false
+   19  JumpIfTrue r18, -> 22
+   20  UnwrapOk r19, r5
+   21  IsTag r17, r19, Order
+   22  JumpIfFalse r17, -> 41
+   23  UnwrapOk r6, r5
+   24  GetField r24, r6, .id, #0            ; 24:23
+   25  ToText r23, r24, s64
+   26  LoadConst r25, "/"                   ; 24:21
+   27  ConcatStr r22, r23, r25
+   28  GetField r28, r6, .lines, #2         ; 24:34
+   29  Call r28, @skate.array.$Item[].length
+   30  Move r27, r28
+   31  ToText r26, r27, s64
+   32  ConcatStr r21, r22, r26              ; 24:21
+   33  LoadConst r29, "/"
+   34  ConcatStr r20, r21, r29
+   35  GetField r30, r6, .note, #1          ; 24:55
+   36  IsNull r31, r30
+   37  JumpIfFalse r31, -> 39
+   38  LoadConst r30, "none"                ; 24:69
+   39  ConcatStr r7, r20, r30               ; 24:21
+   40  Jump -> 58                           ; 23:46
+   41  IsFailure r33, r5
+   42  LoadBool r32, false
+   43  JumpIfFalse r33, -> 46
+   44  UnwrapFailure r34, r5
+   45  IsTag r32, r34, DecodeError
+   46  JumpIfFalse r32, -> 49
+   47  LoadConst r7, "missing a field"      ; 25:20
+   48  Jump -> 58                           ; 23:46
+   49  IsFailure r36, r5
+   50  LoadBool r35, false
+   51  JumpIfFalse r36, -> 54
+   52  UnwrapFailure r37, r5
+   53  IsTag r35, r37, InvalidJson
+   54  JumpIfFalse r35, -> 57
+   55  LoadConst r7, "not JSON"             ; 28:20
+   56  Jump -> 58                           ; 23:46
+   57  Unreachable
+   58  Return r7
 
-fn index.walked (src/index.sk8) params=1 captures=0 frame=41
-    ; r0=text r1=result r2=event r3=value r4=value r5=name r6=value r7=second r8=value r9=absent r10=value r11=tags r12=value r13=live r14=value r15=wrong
-    0  LoadConst r16, type Json             ; 36:34
-    1  Move r17, r0                         ; 36:40
-    2  Call r16, @skate.json.Json.decode    ; 36:22
-    3  Move r1, r16
-    4  IsFailure r18, r1
-    5  JumpIfFalse r18, -> 9
-    6  LoadConst r19, "the text is valid JSON" ; 36:55
-    7  PanicWithCause r19, r1               ; 36:49
-    8  Jump -> 10                           ; 36:22
-    9  UnwrapOk r2, r1
-   10  Copy r16, r2                         ; 37:21
-   11  LoadConst r17, "user"                ; 37:27
-   12  Call r16, @skate.json.Json.get       ; 37:21
-   13  Move r3, r16
-   14  IsNull r18, r3
-   15  JumpIfFalse r18, -> 18
-   16  LoadNull r4
-   17  Jump -> 22
-   18  Move r19, r3
-   19  LoadConst r20, "name"                ; 37:37
-   20  Call r19, @skate.json.Json.get       ; 37:21
-   21  Move r4, r19
-   22  IsNull r21, r4
-   23  JumpIfFalse r21, -> 26
-   24  LoadNull r5
-   25  Jump -> 30
-   26  Move r22, r4
-   27  LoadConst r23, type string           ; 37:49
-   28  Call r22, @skate.json.Json.as        ; 37:21
-   29  Move r5, r22
-   30  IsNull r24, r5
-   31  JumpIfFalse r24, -> 33
-   32  LoadConst r5, "anonymous"            ; 37:60
-   33  Copy r16, r2                         ; 38:23
-   34  LoadConst r17, "tags"                ; 38:29
-   35  Call r16, @skate.json.Json.get       ; 38:23
-   36  Move r6, r16
-   37  IsNull r18, r6
-   38  JumpIfFalse r18, -> 41
-   39  LoadNull r7
-   40  Jump -> 45
-   41  Move r19, r6
-   42  LoadInt r20, 1                       ; 38:39
-   43  Call r19, @skate.json.Json.at        ; 38:23
-   44  Move r7, r19
-   45  Copy r16, r2                         ; 39:23
-   46  LoadConst r17, "missing"             ; 39:29
-   47  Call r16, @skate.json.Json.get       ; 39:23
-   48  Move r8, r16
-   49  IsNull r18, r8
-   50  JumpIfFalse r18, -> 53
-   51  LoadNull r9
-   52  Jump -> 57
-   53  Move r19, r8
-   54  LoadConst r20, type string           ; 39:44
-   55  Call r19, @skate.json.Json.as        ; 39:23
-   56  Move r9, r19
-   57  IsNull r21, r9
-   58  JumpIfFalse r21, -> 60
-   59  LoadConst r9, "no"                   ; 39:55
-   60  Copy r16, r2                         ; 42:21
-   61  LoadConst r17, "tags"                ; 42:27
-   62  Call r16, @skate.json.Json.get       ; 42:21
-   63  Move r10, r16
-   64  IsNull r18, r10
-   65  JumpIfFalse r18, -> 68
-   66  LoadNull r11
-   67  Jump -> 72
-   68  Move r19, r10
-   69  LoadConst r20, type Json[]           ; 42:39
-   70  Call r19, @skate.json.Json.as        ; 42:21
-   71  Move r11, r19
-   72  IsNull r21, r11
-   73  JumpIfFalse r21, -> 75
-   74  MakeArray r11, r22, 0                ; 42:50
-   75  Copy r16, r2                         ; 43:21
-   76  LoadConst r17, "live"                ; 43:27
-   77  Call r16, @skate.json.Json.get       ; 43:21
-   78  Move r12, r16
-   79  IsNull r18, r12
-   80  JumpIfFalse r18, -> 83
-   81  LoadNull r13
-   82  Jump -> 87
-   83  Move r19, r12
-   84  LoadConst r20, type boolean          ; 43:39
-   85  Call r19, @skate.json.Json.as        ; 43:21
-   86  Move r13, r19
-   87  IsNull r21, r13
-   88  JumpIfFalse r21, -> 90
-   89  LoadBool r13, false                  ; 43:51
-   90  Move r16, r2                         ; 44:22
-   91  LoadConst r17, "user"                ; 44:28
-   92  Call r16, @skate.json.Json.get       ; 44:22
-   93  Move r14, r16
-   94  IsNull r18, r14
-   95  JumpIfFalse r18, -> 98
-   96  LoadNull r15
-   97  Jump -> 102
-   98  Move r19, r14
-   99  LoadConst r20, type Json[]           ; 44:40
-  100  Call r19, @skate.json.Json.as        ; 44:22
-  101  Move r15, r19
-  102  LoadConst r26, "/"                   ; 45:12
-  103  ConcatStr r25, r5, r26
-  104  LoadNull r29                         ; 45:32
-  105  Eq r28, r7, r29                      ; 45:22
-  106  JumpIfFalse r28, -> 109              ; 45:21
-  107  LoadConst r27, "absent"              ; 45:40
-  108  Jump -> 110                          ; 45:21
-  109  LoadConst r27, "there"               ; 45:51
-  110  ConcatStr r24, r25, r27              ; 45:12
-  111  LoadConst r30, "/"
-  112  ConcatStr r23, r24, r30
-  113  ConcatStr r22, r23, r9
-  114  LoadConst r31, "/"
-  115  ConcatStr r21, r22, r31
-  116  Move r34, r11                        ; 45:70
-  117  Call r34, @skate.array.$Item[].length
-  118  Move r33, r34
-  119  ToText r32, r33, s64
-  120  ConcatStr r20, r21, r32              ; 45:12
-  121  LoadConst r35, "/"
-  122  ConcatStr r19, r20, r35
-  123  ToText r36, r13, s64                 ; 45:84
-  124  ConcatStr r18, r19, r36              ; 45:12
-  125  LoadConst r37, "/"
-  126  ConcatStr r17, r18, r37
-  127  LoadNull r40                         ; 45:101
-  128  Eq r39, r15, r40                     ; 45:92
-  129  JumpIfFalse r39, -> 132              ; 45:91
-  130  LoadConst r38, "not an array"        ; 45:109
-  131  Jump -> 133                          ; 45:91
-  132  LoadConst r38, "an array"            ; 45:126
-  133  ConcatStr r16, r17, r38              ; 45:12
-  134  Return r16
+fn index.walked (src/index.sk8) params=1 captures=0 frame=45
+    ; r0=text r1=arg0 r2=arg1 r3=arg2 r4=arg3 r5=result r6=event r7=value r8=value r9=name r10=value r11=second r12=value r13=absent r14=value r15=tags r16=value r17=live r18=value r19=wrong
+    0  LoadConst r1, type Json              ; 36:34
+    1  Move r2, r0                          ; 36:40
+    2  Copy r20, r1                         ; 36:34
+    3  Copy r21, r2                         ; 36:40
+    4  Call r20, @skate.json.Json.decode#default.maxIssues ; 36:22
+    5  Move r3, r20
+    6  Copy r22, r1                         ; 36:34
+    7  Copy r23, r2                         ; 36:40
+    8  Copy r24, r3                         ; 36:22
+    9  Call r22, @skate.json.Json.decode#default.rules
+   10  Move r4, r22
+   11  Move r25, r1                         ; 36:34
+   12  Move r26, r2                         ; 36:40
+   13  Move r27, r3                         ; 36:22
+   14  Move r28, r4
+   15  Call r25, @skate.json.Json.decode
+   16  Move r5, r25
+   17  IsFailure r29, r5
+   18  JumpIfFalse r29, -> 22
+   19  LoadConst r30, "the text is valid JSON" ; 36:55
+   20  PanicWithCause r30, r5               ; 36:49
+   21  Jump -> 23                           ; 36:22
+   22  UnwrapOk r6, r5
+   23  Copy r20, r6                         ; 37:21
+   24  LoadConst r21, "user"                ; 37:27
+   25  Call r20, @skate.json.Json.get       ; 37:21
+   26  Move r7, r20
+   27  IsNull r22, r7
+   28  JumpIfFalse r22, -> 31
+   29  LoadNull r8
+   30  Jump -> 35
+   31  Move r23, r7
+   32  LoadConst r24, "name"                ; 37:37
+   33  Call r23, @skate.json.Json.get       ; 37:21
+   34  Move r8, r23
+   35  IsNull r25, r8
+   36  JumpIfFalse r25, -> 39
+   37  LoadNull r9
+   38  Jump -> 43
+   39  Move r26, r8
+   40  LoadConst r27, type string           ; 37:49
+   41  Call r26, @skate.json.Json.as        ; 37:21
+   42  Move r9, r26
+   43  IsNull r28, r9
+   44  JumpIfFalse r28, -> 46
+   45  LoadConst r9, "anonymous"            ; 37:60
+   46  Copy r20, r6                         ; 38:23
+   47  LoadConst r21, "tags"                ; 38:29
+   48  Call r20, @skate.json.Json.get       ; 38:23
+   49  Move r10, r20
+   50  IsNull r22, r10
+   51  JumpIfFalse r22, -> 54
+   52  LoadNull r11
+   53  Jump -> 58
+   54  Move r23, r10
+   55  LoadInt r24, 1                       ; 38:39
+   56  Call r23, @skate.json.Json.at        ; 38:23
+   57  Move r11, r23
+   58  Copy r20, r6                         ; 39:23
+   59  LoadConst r21, "missing"             ; 39:29
+   60  Call r20, @skate.json.Json.get       ; 39:23
+   61  Move r12, r20
+   62  IsNull r22, r12
+   63  JumpIfFalse r22, -> 66
+   64  LoadNull r13
+   65  Jump -> 70
+   66  Move r23, r12
+   67  LoadConst r24, type string           ; 39:44
+   68  Call r23, @skate.json.Json.as        ; 39:23
+   69  Move r13, r23
+   70  IsNull r25, r13
+   71  JumpIfFalse r25, -> 73
+   72  LoadConst r13, "no"                  ; 39:55
+   73  Copy r20, r6                         ; 42:21
+   74  LoadConst r21, "tags"                ; 42:27
+   75  Call r20, @skate.json.Json.get       ; 42:21
+   76  Move r14, r20
+   77  IsNull r22, r14
+   78  JumpIfFalse r22, -> 81
+   79  LoadNull r15
+   80  Jump -> 85
+   81  Move r23, r14
+   82  LoadConst r24, type Json[]           ; 42:39
+   83  Call r23, @skate.json.Json.as        ; 42:21
+   84  Move r15, r23
+   85  IsNull r25, r15
+   86  JumpIfFalse r25, -> 88
+   87  MakeArray r15, r26, 0                ; 42:50
+   88  Copy r20, r6                         ; 43:21
+   89  LoadConst r21, "live"                ; 43:27
+   90  Call r20, @skate.json.Json.get       ; 43:21
+   91  Move r16, r20
+   92  IsNull r22, r16
+   93  JumpIfFalse r22, -> 96
+   94  LoadNull r17
+   95  Jump -> 100
+   96  Move r23, r16
+   97  LoadConst r24, type boolean          ; 43:39
+   98  Call r23, @skate.json.Json.as        ; 43:21
+   99  Move r17, r23
+  100  IsNull r25, r17
+  101  JumpIfFalse r25, -> 103
+  102  LoadBool r17, false                  ; 43:51
+  103  Move r20, r6                         ; 44:22
+  104  LoadConst r21, "user"                ; 44:28
+  105  Call r20, @skate.json.Json.get       ; 44:22
+  106  Move r18, r20
+  107  IsNull r22, r18
+  108  JumpIfFalse r22, -> 111
+  109  LoadNull r19
+  110  Jump -> 115
+  111  Move r23, r18
+  112  LoadConst r24, type Json[]           ; 44:40
+  113  Call r23, @skate.json.Json.as        ; 44:22
+  114  Move r19, r23
+  115  LoadConst r30, "/"                   ; 45:12
+  116  ConcatStr r29, r9, r30
+  117  LoadNull r33                         ; 45:32
+  118  Eq r32, r11, r33                     ; 45:22
+  119  JumpIfFalse r32, -> 122              ; 45:21
+  120  LoadConst r31, "absent"              ; 45:40
+  121  Jump -> 123                          ; 45:21
+  122  LoadConst r31, "there"               ; 45:51
+  123  ConcatStr r28, r29, r31              ; 45:12
+  124  LoadConst r34, "/"
+  125  ConcatStr r27, r28, r34
+  126  ConcatStr r26, r27, r13
+  127  LoadConst r35, "/"
+  128  ConcatStr r25, r26, r35
+  129  Move r38, r15                        ; 45:70
+  130  Call r38, @skate.array.$Item[].length
+  131  Move r37, r38
+  132  ToText r36, r37, s64
+  133  ConcatStr r24, r25, r36              ; 45:12
+  134  LoadConst r39, "/"
+  135  ConcatStr r23, r24, r39
+  136  ToText r40, r17, s64                 ; 45:84
+  137  ConcatStr r22, r23, r40              ; 45:12
+  138  LoadConst r41, "/"
+  139  ConcatStr r21, r22, r41
+  140  LoadNull r44                         ; 45:101
+  141  Eq r43, r19, r44                     ; 45:92
+  142  JumpIfFalse r43, -> 145              ; 45:91
+  143  LoadConst r42, "not an array"        ; 45:109
+  144  Jump -> 146                          ; 45:91
+  145  LoadConst r42, "an array"            ; 45:126
+  146  ConcatStr r20, r21, r42              ; 45:12
+  147  Return r20
 
 fn index.escapes (src/index.sk8) params=0 captures=0 frame=7
     0  LoadConst r3, "a\\b"                 ; 56:54

@@ -72,14 +72,59 @@ export type ConnectError extends Error = {
     getter message: string = (self) => native,
 };
 
-// Data didn't fit the type it was read as: `path` says where (a
-// column), `expected` the type, `found` what was there.
+// One thing wrong with a value that was read: `path` says where, a
+// JSON Pointer into the value (`/lines/0/price`, `` for the whole of
+// it) or a bare name where there's no document (a variable, `PORT`, or
+// a column, `created_at`), and `reason` what's wrong there (`should be
+// `integer`, but it's the string "x"`, or a rule's own reason).
+export type Issue = { path: string, reason: string };
+
+// Data didn't fit the type it was read as, or broke a rule a
+// `Validator` states: every issue found, in the order of the type's
+// fields. A decoder stops after `maxIssues` (100 by default), and then
+// `truncated` is `true`: there was more wrong than `issues` holds.
 export type DecodeError extends Error = {
-    path: string,
-    expected: string,
-    found: string,
+    issues: Issue[],
+    truncated: boolean,
     getter message: string = (self) => native,
 };
+
+// One rule of a `Validator`: what must hold of the value, where in it
+// to report, and why.
+export type Rule<$Value> = { path: string, holds: (value: $Value) => boolean, reason: string };
+
+// Rules for values of one type, written against the type rather than
+// a value, so they can be kept in a file of their own and reused:
+//
+//     export constant entryRules = Validator.create(NewEntry)
+//         .require('/name', (entry) => entry.name.trim().length > 0, 'can\'t be empty');
+//
+// Run them on a value with `check`, or hand them to a decoder:
+// `request.decodeJson(NewEntry, rules = entryRules)` reads the body and
+// then checks it, and every broken rule is an issue of the one error.
+export type Validator<$Value> = { rules: Rule<$Value>[] };
+
+// A validator for values of `$Value`, with no rules yet.
+export constant Validator.create = ($Value: type): Validator<$Value> => Validator({ rules: [] });
+
+// A copy with one more rule: `holds` must be true of the value, or the
+// check reports `reason` at `path`. It copies rather than changes, so a
+// validator can be a top-level constant and the calls chain.
+export constant require = (
+    self: Validator<$Value>,
+    path: string,
+    holds: (value: $Value) => boolean,
+    reason: string,
+): Validator<$Value> => Validator({ rules: [...self.rules, Rule({ path, holds, reason })] });
+
+// Every rule run on `value`: success if all hold, otherwise a failure
+// of the type asked for (`InvalidBody` for a request's body, which
+// answers 422; `DecodeError` anywhere else) holding every broken rule.
+export constant check = (
+    self: Validator<$Value>,
+    value: $Value,
+    $Failure: type extends DecodeError,
+): Result<void, $Failure> => native;
 
 // Text wasn't an instant: `reason` says why, `text` is what was read.
 // A missing offset is the usual cause -- text without one doesn't say

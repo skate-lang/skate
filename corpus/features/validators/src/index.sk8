@@ -1,0 +1,92 @@
+// feature: a `Validator` states rules for a type; `check` and a decoder's `rules` report every broken rule as an issue of one error
+// describes: "Errors" "Web runtime model"
+// expect: { checked: ['/name can\'t be empty', '/message can\'t be empty'], form: '422 /name /message', json: '422 /name /message', passes: 'ok', shapeFirst: ['/message should be `string`, but it\'s missing'], typed: '422 not an HttpError' }
+
+import @skate.errors [DecodeError, Issue, Validator];
+import @skate.http [Headers, HttpError, InvalidBody, Request];
+import @skate.test [createRequest];
+
+type NewEntry = { name: string, message: string };
+
+// Written against the type, so the rules can live anywhere and be
+// reused; the third holds for every value below, so it never shows.
+constant entryRules = Validator.create(NewEntry)
+    .require('/name', (entry) => entry.name.trim().length > 0, 'can\'t be empty')
+    .require('/message', (entry) => entry.message.trim().length > 0, 'can\'t be empty')
+    .require('/message', (entry) => entry.message.length <= 280, 'is too long');
+
+constant issuesOf = (result: Result<$Value, Error>): Issue[] => match (result) {
+    failed: DecodeError => failed.issues,
+    else => [],
+};
+
+constant posted = (contentType: string, body: string): Request =>
+    createRequest(
+        'POST',
+        '/entries',
+        headers = Headers({ 'content-type': contentType }),
+        body = bytes(body),
+    );
+
+// The status and the paths a request decoder's failure carries.
+constant refused = (result: Result<NewEntry, Error>): string => match (result) {
+    failed: InvalidBody => `{failed.status} {failed.issues.map((issue) => issue.path).join(' ')}`,
+    failed: Error => `not an InvalidBody: {failed.message}`,
+    else => 'decoded',
+};
+
+// `check` fails with the type it's given: an `InvalidBody` answers
+// 422, and a plain `DecodeError` isn't an `HttpError` at all.
+constant typed = (): string => {
+    constant blank = NewEntry({ name: '', message: 'hi' });
+    constant asBody = match (entryRules.check(blank, InvalidBody)) {
+        failed: HttpError => `{failed.status}`,
+        else => 'passed',
+    };
+    constant plain = match (entryRules.check(blank, DecodeError)) {
+        failed: HttpError => `{failed.status}`,
+        Error => 'not an HttpError',
+        else => 'passed',
+    };
+    return `{asBody} {plain}`;
+};
+
+export constant main = (): {
+    checked: string[],
+    form: string,
+    json: string,
+    passes: string,
+    shapeFirst: string[],
+    typed: string,
+} => {
+    constant blank = NewEntry({ name: ' ', message: '' });
+    return {
+        // Both broken rules, in the order they were stated.
+        checked: issuesOf(entryRules.check(blank, DecodeError)).map((issue) =>
+            `{issue.path} {issue.reason}`),
+        passes: match (entryRules.check(NewEntry({ name: 'Ada', message: 'Hi' }), DecodeError)) {
+            failed: Error => failed.message,
+            else => 'ok',
+        },
+        // A decoder given the rules checks them once the body fits, and
+        // a form names its fields with the same pointers as JSON.
+        json: refused(
+            posted(
+                'application/json',
+                '{"name": " ", "message": ""}',
+            ).decodeJson(NewEntry, rules = entryRules),
+        ),
+        form: refused(
+            posted(
+                'application/x-www-form-urlencoded',
+                'name=+&message=',
+            ).decodeForm(NewEntry, rules = entryRules),
+        ),
+        // A body that doesn't fit isn't checked against the rules: they
+        // need a value. Only the shape is reported, not the blank name.
+        shapeFirst: issuesOf(
+            posted('application/json', '{"name": ""}').decodeJson(NewEntry, rules = entryRules),
+        ).map((issue) => `{issue.path} {issue.reason}`),
+        typed: typed(),
+    };
+};

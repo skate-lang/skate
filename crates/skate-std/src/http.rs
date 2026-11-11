@@ -40,6 +40,7 @@ pub(crate) const NATIVES: Natives = &[
     ("@skate.http.Message.decodeJson", message_json),
     ("@skate.http.Message.decodeForm", message_form),
     ("@skate.http.InvalidForm.message", invalid_form_message),
+    ("@skate.http.reasonPhrase", reason_phrase),
     (
         "@skate.http.UnsupportedMediaType.message",
         unsupported_media_type_message,
@@ -519,6 +520,59 @@ fn test_response(vm: &mut Vm<'_>, _: Args) -> Result<Value, Trap> {
     Ok(seed(vm))
 }
 
+/// `reasonPhrase(code)`: RFC 9110's name for a status, as the `Status`
+/// constants are named (and 429 from RFC 6585).
+fn reason_phrase(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let phrase = match vm.arg(args, 0).as_int() {
+        100 => "Continue",
+        101 => "Switching Protocols",
+        200 => "OK",
+        201 => "Created",
+        202 => "Accepted",
+        203 => "Non-Authoritative Information",
+        204 => "No Content",
+        205 => "Reset Content",
+        206 => "Partial Content",
+        300 => "Multiple Choices",
+        301 => "Moved Permanently",
+        302 => "Found",
+        303 => "See Other",
+        304 => "Not Modified",
+        307 => "Temporary Redirect",
+        308 => "Permanent Redirect",
+        400 => "Bad Request",
+        401 => "Unauthorized",
+        402 => "Payment Required",
+        403 => "Forbidden",
+        404 => "Not Found",
+        405 => "Method Not Allowed",
+        406 => "Not Acceptable",
+        407 => "Proxy Authentication Required",
+        408 => "Request Timeout",
+        409 => "Conflict",
+        410 => "Gone",
+        411 => "Length Required",
+        412 => "Precondition Failed",
+        413 => "Content Too Large",
+        414 => "URI Too Long",
+        415 => "Unsupported Media Type",
+        416 => "Range Not Satisfiable",
+        417 => "Expectation Failed",
+        421 => "Misdirected Request",
+        422 => "Unprocessable Content",
+        426 => "Upgrade Required",
+        429 => "Too Many Requests",
+        500 => "Internal Server Error",
+        501 => "Not Implemented",
+        502 => "Bad Gateway",
+        503 => "Service Unavailable",
+        504 => "Gateway Timeout",
+        505 => "HTTP Version Not Supported",
+        _ => "Unknown Status",
+    };
+    Ok(Value::str(phrase))
+}
+
 fn check_status(status: i64) -> Result<u16, Trap> {
     match u16::try_from(status) {
         Ok(code @ 100..=599) => Ok(code),
@@ -562,10 +616,15 @@ fn message_json(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
         return Ok(Value::failure(error, Vec::new()));
     };
     let body = body.to_string();
-    Ok(as_body_mismatch(
-        vm,
-        crate::json::decode_text(vm, &ty, &body),
-    ))
+    let max = crate::json::max_issues(vm.arg(args, 2))?;
+    let rules = vm.arg(args, 3).clone();
+    match crate::json::decode_text(vm, &ty, &body, max) {
+        Err(crate::json::Failed::Invalid(failure)) => Ok(failure),
+        Err(crate::json::Failed::Issues(issues)) => {
+            Ok(crate::json::issues_failure(vm, "InvalidBody", issues))
+        }
+        Ok(value) => crate::json::checked(vm, value, &rules, max, "InvalidBody"),
+    }
 }
 
 /// The first value of a message's header, or `None`.
@@ -620,27 +679,12 @@ fn message_form(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
         }
     };
     let shape = form_shape(pairs);
-    Ok(as_body_mismatch(
-        vm,
-        crate::json::decode_form(vm, &ty, &shape),
-    ))
-}
-
-/// A body's `DecodeError` as a `BodyMismatch`, the same three fields:
-/// a body that doesn't fit is the client's mistake, a 422, while the
-/// decoder's own error is shared with database rows, the server's.
-fn as_body_mismatch(vm: &Vm<'_>, decoded: Value) -> Value {
-    let Value::Failure(failure) = &decoded else {
-        return decoded;
-    };
-    if !vm.is_std_record(&failure.error, "DecodeError") {
-        return decoded;
+    let max = crate::json::max_issues(vm.arg(args, 2))?;
+    let rules = vm.arg(args, 3).clone();
+    match crate::json::decode_form(vm, &ty, &shape, max) {
+        Err(issues) => Ok(crate::json::issues_failure(vm, "InvalidBody", issues)),
+        Ok(value) => crate::json::checked(vm, value, &rules, max, "InvalidBody"),
     }
-    let fields = ["path", "expected", "found"].map(|name| (name, vm.field(&failure.error, name)));
-    Value::failure(
-        vm.std_record("BodyMismatch", &fields),
-        failure.trace.clone(),
-    )
 }
 
 /// A urlencoded body's name/value pairs, escapes undone. Strict on

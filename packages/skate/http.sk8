@@ -1,5 +1,6 @@
 // Requests and responses for web mode.
 
+import @skate.errors [DecodeError, Validator];
 import @skate.html [Html];
 import @skate.json [InvalidJson];
 import @skate.log [log];
@@ -168,16 +169,39 @@ export type InvalidForm extends HttpError = {
     getter status: integer = (self) => Status.badRequest,
 };
 
-// A body that was read but doesn't fit the type asked for: `path` says
-// where (`$.message`), `expected` the type, `found` what was there. It's
-// the client's mistake, so it answers 422. The same mismatch in a
-// database row is a `DecodeError`, which is the server's.
-export type BodyMismatch extends HttpError = {
-    path: string,
-    expected: string,
-    found: string,
-    getter message: string = (self) => native,
+// A request's body that was read but doesn't fit the type asked for,
+// or breaks the rules it was read with: a `DecodeError` with every
+// issue, at JSON Pointers into the body (`/lines/0/price`), forms
+// included. It's the client's mistake, so it answers 422; the same
+// mismatch in a database row is a plain `DecodeError`, the server's.
+export type InvalidBody extends DecodeError, HttpError = {
     getter status: integer = (self) => Status.unprocessableContent,
+};
+
+// Refusals a handler makes itself, each named for its status, with a
+// `reason` that is the message the client reads:
+// ``fail NotFound({ reason: `no entry {id}` })``. A body that doesn't fit
+// its type or its rules is an `InvalidBody` instead. For an error with
+// fields of its own, extend `HttpError`.
+export type BadRequest extends HttpError = {
+    reason: string,
+    getter message: string = (self) => self.reason,
+    getter status: integer = (self) => Status.badRequest,
+};
+export type Forbidden extends HttpError = {
+    reason: string,
+    getter message: string = (self) => self.reason,
+    getter status: integer = (self) => Status.forbidden,
+};
+export type NotFound extends HttpError = {
+    reason: string,
+    getter message: string = (self) => self.reason,
+    getter status: integer = (self) => Status.notFound,
+};
+export type Conflict extends HttpError = {
+    reason: string,
+    getter message: string = (self) => self.reason,
+    getter status: integer = (self) => Status.conflict,
 };
 
 // Which reader a body is for. `multipart/form-data` is a `'form'`, so
@@ -192,22 +216,35 @@ export type BodyFormat = 'json' | 'form';
 //
 // Form values arrive as text, so they are read into the field's type as
 // `Json.decode` reads text into one: `'42'` fits an `integer` field and
-// `'x'` fails with a `BodyMismatch` naming the field. A name given more
+// `'x'` fails with an `InvalidBody` naming the field. A name given more
 // than once fills an array field, and a trailing `[]` is stripped from a
 // name, so `tag[]=a&tag[]=b` and `tag=a&tag=b` are the same.
+//
+// As for `decodeJson`, every issue is reported, up to `maxIssues`, and
+// `rules` are checked once the form fits its type.
 export constant decodeForm = (
     self: Message,
     $Form: type extends Data,
-): Result<$Form, UnsupportedMediaType | InvalidForm | BodyMismatch> => native;
+    maxIssues: integer | null = 100,
+    rules: Validator<$Form> | null = null,
+): Result<$Form, UnsupportedMediaType | InvalidForm | InvalidBody> => native;
 
 // The body read as JSON into a `$Body`, as `Json.decode($Body, body)`
 // does. The request must say its body is JSON: a `content-type` of
 // `application/json` or any `…+json` type, otherwise it's an
 // `UnsupportedMediaType`.
+//
+// A body that doesn't fit is an `InvalidBody` with every issue, up to
+// `maxIssues` (`null` for every one). Given `rules` (a `Validator`), a
+// body that fits is then checked against them, and every broken rule is
+// an issue of the same `InvalidBody`:
+// `request.decodeJson(NewEntry, rules = entryRules)`.
 export constant decodeJson = (
     self: Message,
     $Body: type extends Data,
-): Result<$Body, UnsupportedMediaType | InvalidJson | BodyMismatch> => native;
+    maxIssues: integer | null = 100,
+    rules: Validator<$Body> | null = null,
+): Result<$Body, UnsupportedMediaType | InvalidJson | InvalidBody> => native;
 
 // A copy with `name` set to `value`, in place of any values it had; a
 // copy with `value` added after the ones it had; a copy without `name`.
@@ -246,14 +283,58 @@ export constant redirect = (
     status: integer = Status.seeOther,
 ): Response => native;
 
-// Answers a failure. An `HttpError` gets its status, and its message as
-// text: it's an error the client caused, and the message is written for
+// Answers a failure. An `HttpError` gets its status, and its message:
+// it's an error the client caused, and the message is written for
 // them. Anything else gets a bare 500, since its message may say more
 // than a stranger should read (a query, a path), and the message goes to
-// the log instead, under the request's reference. An app that wants
-// another answer, JSON errors or a page, writes its own.
-export constant answer = (self: Response, failed: Error): Response => {
-    return self.setText(failed.message).setStatus(failed.status) if (failed is HttpError);
+// the log instead, under the request's reference.
+//
+// `format` says how: `'text'`, the message as plain text, or `'json'`,
+// RFC 9457 problem details (`application/problem+json`): `{ "title":
+// "Not Found", "status": 404, "detail": "no entry 7" }`, and for an
+// `InvalidBody` an `errors` array with each issue as `{ "pointer":
+// "/name", "detail": "can't be empty" }`. A 500 never says why: as
+// text it has no body, and as JSON it's `{ "title": "Internal Server
+// Error", "status": 500 }`.
+export constant answer = (
+    self: Response,
+    failed: Error,
+    format: 'text' | 'json' = 'text',
+): Response => {
+    if (failed is refused: HttpError) {
+        return self.setText(refused.message).setStatus(refused.status) if (format == 'text');
+        constant title = reasonPhrase(refused.status);
+        constant detail = refused.message;
+        constant status = refused.status;
+        if (failed is invalid: DecodeError) {
+            constant errors = invalid.issues.map((issue) =>
+                ProblemIssue({ pointer: issue.path, detail: issue.reason }));
+            return self.setJson(
+                InvalidProblem({ title, status, detail, errors }),
+            ).asProblem(status);
+        }
+        return self.setJson(Problem({ title, status, detail })).asProblem(status);
+    }
     log('error', failed.message);
-    return self.setStatus(Status.internalServerError);
+    return self.setStatus(Status.internalServerError) if (format == 'text');
+    return self.setJson(
+        ServerProblem({ title: 'Internal Server Error', status: Status.internalServerError }),
+    ).asProblem(Status.internalServerError);
 };
+
+// RFC 9457 problem details, as `answer` writes them: record types so
+// the members keep this order. `type` is left out (it means
+// `about:blank`), and `title` is then the status's reason phrase.
+type Problem = { title: string, status: integer, detail: string };
+type InvalidProblem = { title: string, status: integer, detail: string, errors: ProblemIssue[] };
+type ServerProblem = { title: string, status: integer };
+// One issue in a problem's `errors`, in JSON:API's error-object shape.
+type ProblemIssue = { pointer: string, detail: string };
+
+// The status, and the media type RFC 9457 registers.
+constant asProblem = (self: Response, status: integer): Response =>
+    self.setStatus(status).setHeader('content-type', 'application/problem+json');
+
+// The reason phrase RFC 9110 gives a status (`'Not Found'`), or
+// `'Unknown Status'` for a code it doesn't name.
+constant reasonPhrase = (code: integer): string => native;

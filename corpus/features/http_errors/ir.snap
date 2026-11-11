@@ -13,13 +13,13 @@ fn index.NoEntry.status(self%0: NoEntry): integer {
 fn index.find(id%0: integer): Result<string, Error> {
     if equal(id%0, 7: integer) {
         {
-            return failure(coerce(NoEntry { id%0 } to Error)) @s38
+            return failure(coerce(NoEntry { id%0 } to Error)) @s120
             null
         }
     }
     if equal(id%0, 0: integer) {
         {
-            return failure(coerce(SimpleError { "the disk is full" } to Error)) @s46
+            return failure(coerce(SimpleError { "the disk is full" } to Error)) @s128
             null
         }
     }
@@ -28,11 +28,17 @@ fn index.find(id%0: integer): Result<string, Error> {
 
 fn index.parse(text%0: string): Result<string, Error> {
     return ok(call @skate.json.Json.encode({
-        let result%1: Result<Json, InvalidJson | DecodeError> = call @skate.json.Json.decode(type Json, text%0)
-        if is_failure(result%1) {
-            return propagate(result%1) @s56
+        let result%5: Result<Json, DecodeError | InvalidJson> = {
+            let arg0%1: Json = type Json
+            let arg1%2: string = text%0
+            let arg2%3: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%1, arg1%2)
+            let arg3%4: Validator<Json> | null = call @skate.json.Json.decode#default.rules(arg0%1, arg1%2, arg2%3)
+            call @skate.json.Json.decode(arg0%1, arg1%2, arg2%3, arg3%4)
         }
-        unwrap_ok(result%1)
+        if is_failure(result%5) {
+            return propagate(result%5) @s142
+        }
+        unwrap_ok(result%5)
     }, type Json))
 }
 

@@ -1,0 +1,312 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a decoder reports every mismatch, at JSON Pointers, up to `maxIssues`; a union that fits nothing is one issue"
+---
+global g7 order = index.order
+
+fn index.issuesOf (src/index.sk8) params=1 captures=0 frame=9
+    ; r0=result r1=matched r2=failed
+    0  Move r1, r0                          ; 14:72
+    1  IsFailure r5, r1                     ; 14:65
+    2  LoadBool r4, false
+    3  JumpIfFalse r5, -> 6
+    4  UnwrapFailure r6, r1
+    5  IsTag r4, r6, DecodeError
+    6  JumpIfFalse r4, -> 10
+    7  UnwrapFailure r2, r1
+    8  GetField r3, r2, .issues, #0         ; 15:28
+    9  Jump -> 15                           ; 14:65
+   10  LoadBool r7, true
+   11  JumpIfFalse r7, -> 14
+   12  MakeArray r3, r8, 0                  ; 16:13
+   13  Jump -> 15                           ; 14:65
+   14  Unreachable
+   15  Return r3
+
+fn index.messageOf (src/index.sk8) params=1 captures=0 frame=9
+    ; r0=result r1=matched r2=failed
+    0  Move r1, r0                          ; 19:72
+    1  IsFailure r5, r1                     ; 19:65
+    2  LoadBool r4, false
+    3  JumpIfFalse r5, -> 6
+    4  UnwrapFailure r6, r1
+    5  IsTag r4, r6, Error
+    6  JumpIfFalse r4, -> 12
+    7  UnwrapFailure r2, r1
+    8  Move r7, r2                          ; 20:22
+    9  CallRequired r7, required message, 1
+   10  Move r3, r7
+   11  Jump -> 17                           ; 19:65
+   12  LoadBool r8, true
+   13  JumpIfFalse r8, -> 16
+   14  LoadConst r3, "ok"                   ; 21:13
+   15  Jump -> 17                           ; 19:65
+   16  Unreachable
+   17  Return r3
+
+fn index.counted (src/index.sk8) params=1 captures=0 frame=15
+    ; r0=result r1=matched r2=failed
+    0  Move r1, r0                          ; 24:70
+    1  IsFailure r5, r1                     ; 24:63
+    2  LoadBool r4, false
+    3  JumpIfFalse r5, -> 6
+    4  UnwrapFailure r6, r1
+    5  IsTag r4, r6, DecodeError
+    6  JumpIfFalse r4, -> 18
+    7  UnwrapFailure r2, r1
+    8  GetField r10, r2, .issues, #0        ; 25:30
+    9  Call r10, @skate.array.$Item[].length
+   10  Move r9, r10
+   11  ToText r8, r9, s64
+   12  LoadConst r11, " "                   ; 25:28
+   13  ConcatStr r7, r8, r11
+   14  GetField r13, r2, .truncated, #1     ; 25:53
+   15  ToText r12, r13, s64
+   16  ConcatStr r3, r7, r12                ; 25:28
+   17  Jump -> 23                           ; 24:63
+   18  LoadBool r14, true
+   19  JumpIfFalse r14, -> 22
+   20  LoadConst r3, "ok"                   ; 26:13
+   21  Jump -> 23                           ; 24:63
+   22  Unreachable
+   23  Return r3
+
+fn index.tooMany (src/index.sk8) params=0 captures=0 frame=8
+    ; r0=items
+    0  MakeArray r0, r1, 0                  ; 36:31
+    1  Copy r3, r0                          ; 37:12
+    2  Call r3, @skate.array.$Item[].length
+    3  Move r2, r3
+    4  LoadInt r4, 101                      ; 37:27
+    5  CmpS64 r1, r2, r4, <                 ; 37:12
+    6  JumpIfFalse r1, -> 13
+    7  LoadConst r3, "\"x\""                ; 38:20
+    8  Move r2, r0                          ; 38:9
+    9  Call r2, @skate.array.$Item[].push
+   10  Move r0, r3
+   11  Move r1, r2
+   12  Jump -> 1
+   13  LoadConst r3, "["                    ; 40:12
+   14  Move r5, r0                          ; 40:15
+   15  LoadConst r6, ","                    ; 40:26
+   16  Call r5, @skate.array.string[].join  ; 40:15
+   17  Move r4, r5
+   18  ConcatStr r2, r3, r4                 ; 40:12
+   19  LoadConst r7, "]"
+   20  ConcatStr r1, r2, r7
+   21  Return r1
+
+fn index.main (src/index.sk8) params=0 captures=0 frame=142
+    ; r0=arg0 r1=arg1 r2=arg2 r3=arg3 r4=few r5=arg0 r6=arg1 r7=arg2 r8=arg3 r9=arg0 r10=arg1 r11=arg2 r12=arg3 r13=arg0 r14=arg1 r15=arg2 r16=arg3 r17=arg0 r18=arg1 r19=arg2 r20=arg3 r21=arg0 r22=arg1 r23=arg2 r24=arg3 r25=arg0 r26=arg1 r27=arg2 r28=arg3 r29=arg0 r30=arg1 r31=arg2 r32=arg3 r33=arg0 r34=arg1 r35=arg2 r36=arg3
+    0  LoadConst r0, type integer[]         ; 54:32
+    1  Call r37, index.tooMany              ; 54:43
+    2  Move r1, r37
+    3  LoadInt r2, 2                        ; 54:66
+    4  Copy r38, r0                         ; 54:32
+    5  Copy r39, r1                         ; 54:43
+    6  Copy r40, r2                         ; 54:66
+    7  Call r38, @skate.json.Json.decode#default.rules ; 54:20
+    8  Move r3, r38
+    9  Move r41, r0                         ; 54:32
+   10  Move r42, r1                         ; 54:43
+   11  Move r43, r2                         ; 54:66
+   12  Move r44, r3                         ; 54:20
+   13  Call r41, @skate.json.Json.decode
+   14  Move r4, r41
+   15  LoadConst r17, type integer[]        ; 63:37
+   16  Call r48, index.tooMany              ; 63:48
+   17  Move r18, r48
+   18  Copy r49, r17                        ; 63:37
+   19  Copy r50, r18                        ; 63:48
+   20  Call r49, @skate.json.Json.decode#default.maxIssues ; 63:25
+   21  Move r19, r49
+   22  Copy r51, r17                        ; 63:37
+   23  Copy r52, r18                        ; 63:48
+   24  Copy r53, r19                        ; 63:25
+   25  Call r51, @skate.json.Json.decode#default.rules
+   26  Move r20, r51
+   27  Move r54, r17                        ; 63:37
+   28  Move r55, r18                        ; 63:48
+   29  Move r56, r19                        ; 63:25
+   30  Move r57, r20
+   31  Call r54, @skate.json.Json.decode
+   32  Move r47, r54
+   33  Call r47, index.counted              ; 63:17
+   34  Move r38, r47
+   35  LoadConst r13, type Scores           ; 61:25
+   36  LoadConst r14, "{\"scores\": {\"a/b\": \"x\", \"c~d\": \"y\"}}" ; 61:33
+   37  Copy r61, r13                        ; 61:25
+   38  Copy r62, r14                        ; 61:33
+   39  Call r61, @skate.json.Json.decode#default.maxIssues ; 61:13
+   40  Move r15, r61
+   41  Copy r63, r13                        ; 61:25
+   42  Copy r64, r14                        ; 61:33
+   43  Copy r65, r15                        ; 61:13
+   44  Call r63, @skate.json.Json.decode#default.rules
+   45  Move r16, r63
+   46  Move r66, r13                        ; 61:25
+   47  Move r67, r14                        ; 61:33
+   48  Move r68, r15                        ; 61:13
+   49  Move r69, r16
+   50  Call r66, @skate.json.Json.decode
+   51  Move r60, r66
+   52  Call r60, index.issuesOf             ; 60:18
+   53  Move r58, r60
+   54  MakeClosure r70, index.main#2        ; 62:15
+   55  Move r59, r70
+   56  Call r58, @skate.array.$Item[].map   ; 60:18
+   57  Move r39, r58
+   58  LoadConst r21, type integer[]        ; 64:36
+   59  Call r72, index.tooMany              ; 64:47
+   60  Move r22, r72
+   61  LoadNull r23                         ; 64:70
+   62  Copy r73, r21                        ; 64:36
+   63  Copy r74, r22                        ; 64:47
+   64  Copy r75, r23                        ; 64:70
+   65  Call r73, @skate.json.Json.decode#default.rules ; 64:24
+   66  Move r24, r73
+   67  Move r76, r21                        ; 64:36
+   68  Move r77, r22                        ; 64:47
+   69  Move r78, r23                        ; 64:70
+   70  Move r79, r24                        ; 64:24
+   71  Call r76, @skate.json.Json.decode
+   72  Move r71, r76
+   73  Call r71, index.counted              ; 64:16
+   74  Move r40, r71
+   75  Copy r82, r4                         ; 65:24
+   76  Call r82, index.counted              ; 65:16
+   77  Move r81, r82
+   78  LoadConst r83, " "                   ; 65:14
+   79  ConcatStr r80, r81, r83
+   80  Move r85, r4                         ; 65:41
+   81  Call r85, index.messageOf            ; 65:31
+   82  Move r84, r85
+   83  ConcatStr r41, r80, r84              ; 65:14
+   84  LoadConst r33, type Order            ; 70:37
+   85  LoadConst r34, "{\"id\": 1, \"note\": \"\", \"lines\": []}" ; 70:44
+   86  Copy r87, r33                        ; 70:37
+   87  Copy r88, r34                        ; 70:44
+   88  Call r87, @skate.json.Json.decode#default.maxIssues ; 70:25
+   89  Move r35, r87
+   90  Copy r89, r33                        ; 70:37
+   91  Copy r90, r34                        ; 70:44
+   92  Copy r91, r35                        ; 70:25
+   93  Call r89, @skate.json.Json.decode#default.rules
+   94  Move r36, r89
+   95  Move r92, r33                        ; 70:37
+   96  Move r93, r34                        ; 70:44
+   97  Move r94, r35                        ; 70:25
+   98  Move r95, r36
+   99  Call r92, @skate.json.Json.decode
+  100  Move r86, r92
+  101  Call r86, index.messageOf            ; 70:15
+  102  Move r42, r86
+  103  LoadConst r5, type Order             ; 56:37
+  104  LoadGlobal r6, g7 order              ; 56:44
+  105  Copy r99, r5                         ; 56:37
+  106  Copy r100, r6                        ; 56:44
+  107  Call r99, @skate.json.Json.decode#default.maxIssues ; 56:25
+  108  Move r7, r99
+  109  Copy r101, r5                        ; 56:37
+  110  Copy r102, r6                        ; 56:44
+  111  Copy r103, r7                        ; 56:25
+  112  Call r101, @skate.json.Json.decode#default.rules
+  113  Move r8, r101
+  114  Move r104, r5                        ; 56:37
+  115  Move r105, r6                        ; 56:44
+  116  Move r106, r7                        ; 56:25
+  117  Move r107, r8
+  118  Call r104, @skate.json.Json.decode
+  119  Move r98, r104
+  120  Call r98, index.issuesOf             ; 56:16
+  121  Move r96, r98
+  122  MakeClosure r108, index.main#1       ; 56:56
+  123  Move r97, r108
+  124  Call r96, @skate.array.$Item[].map   ; 56:16
+  125  Move r43, r96
+  126  LoadConst r9, type Order             ; 57:40
+  127  LoadGlobal r10, g7 order             ; 57:47
+  128  Copy r110, r9                        ; 57:40
+  129  Copy r111, r10                       ; 57:47
+  130  Call r110, @skate.json.Json.decode#default.maxIssues ; 57:28
+  131  Move r11, r110
+  132  Copy r112, r9                        ; 57:40
+  133  Copy r113, r10                       ; 57:47
+  134  Copy r114, r11                       ; 57:28
+  135  Call r112, @skate.json.Json.decode#default.rules
+  136  Move r12, r112
+  137  Move r115, r9                        ; 57:40
+  138  Move r116, r10                       ; 57:47
+  139  Move r117, r11                       ; 57:28
+  140  Move r118, r12
+  141  Call r115, @skate.json.Json.decode
+  142  Move r109, r115
+  143  Call r109, index.messageOf           ; 57:18
+  144  Move r44, r109
+  145  LoadConst r29, type Order            ; 69:37
+  146  LoadConst r30, "[]"                  ; 69:44
+  147  Copy r120, r29                       ; 69:37
+  148  Copy r121, r30                       ; 69:44
+  149  Call r120, @skate.json.Json.decode#default.maxIssues ; 69:25
+  150  Move r31, r120
+  151  Copy r122, r29                       ; 69:37
+  152  Copy r123, r30                       ; 69:44
+  153  Copy r124, r31                       ; 69:25
+  154  Call r122, @skate.json.Json.decode#default.rules
+  155  Move r32, r122
+  156  Move r125, r29                       ; 69:37
+  157  Move r126, r30                       ; 69:44
+  158  Move r127, r31                       ; 69:25
+  159  Move r128, r32
+  160  Call r125, @skate.json.Json.decode
+  161  Move r119, r125
+  162  Call r119, index.messageOf           ; 69:15
+  163  Move r45, r119
+  164  LoadConst r25, type Payment          ; 67:37
+  165  LoadConst r26, "{\"status\": \"x\"}" ; 67:46
+  166  Copy r132, r25                       ; 67:37
+  167  Copy r133, r26                       ; 67:46
+  168  Call r132, @skate.json.Json.decode#default.maxIssues ; 67:25
+  169  Move r27, r132
+  170  Copy r134, r25                       ; 67:37
+  171  Copy r135, r26                       ; 67:46
+  172  Copy r136, r27                       ; 67:25
+  173  Call r134, @skate.json.Json.decode#default.rules
+  174  Move r28, r134
+  175  Move r137, r25                       ; 67:37
+  176  Move r138, r26                       ; 67:46
+  177  Move r139, r27                       ; 67:25
+  178  Move r140, r28
+  179  Call r137, @skate.json.Json.decode
+  180  Move r131, r137
+  181  Call r131, index.issuesOf            ; 67:16
+  182  Move r129, r131
+  183  MakeClosure r141, index.main#3       ; 67:70
+  184  Move r130, r141
+  185  Call r129, @skate.array.$Item[].map  ; 67:16
+  186  Move r46, r129
+  187  MakeRecord r37, { capped: string, escaped: string[], every: string, few: string, fits: string, order: string[], reasons: string, root: string, union: string[] }, r38 ; 55:12
+  188  Return r37
+
+fn index.order (src/index.sk8) params=0 captures=0 frame=1
+    0  LoadConst r0, "{\"id\": \"x\", \"note\": \"fine\", \"lines\": [{\"sku\": \"a\", \"price\": 1}, {\"sku\": \"b\", \"price\": \"2\"}]}" ; 32:18
+    1  Return r0
+
+fn index.main#1 (src/index.sk8) params=1 captures=0 frame=2
+    ; r0=issue
+    0  GetField r1, r0, .path, #0           ; 56:67
+    1  Return r1
+
+fn index.main#2 (src/index.sk8) params=1 captures=0 frame=2
+    ; r0=issue
+    0  GetField r1, r0, .path, #0           ; 62:26
+    1  Return r1
+
+fn index.main#3 (src/index.sk8) params=1 captures=0 frame=6
+    ; r0=issue
+    0  GetField r3, r0, .path, #0           ; 68:15
+    1  LoadConst r4, " "                    ; 68:13
+    2  ConcatStr r2, r3, r4
+    3  GetField r5, r0, .reason, #1         ; 68:28
+    4  ConcatStr r1, r2, r5                 ; 68:13
+    5  Return r1

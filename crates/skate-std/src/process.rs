@@ -83,11 +83,12 @@ fn environment_decode(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
             )
         })
         .collect();
-    Ok(crate::json::decode_environment(
-        vm,
-        &ty,
-        &Value::json(Json::Object(shape)),
-    ))
+    let max = crate::json::max_issues(vm.arg(args, 2))?;
+    let rules = vm.arg(args, 3).clone();
+    match crate::json::decode_environment(vm, &ty, &Value::json(Json::Object(shape)), max) {
+        Err(issues) => Ok(crate::json::issues_failure(vm, "DecodeError", issues)),
+        Ok(value) => crate::json::checked(vm, value, &rules, max, "DecodeError"),
+    }
 }
 
 fn parameters_all(vm: &mut Vm<'_>, _args: Args) -> Result<Value, Trap> {
@@ -105,7 +106,12 @@ fn parameters_decode(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
         return Err(wrong("`ProfileParameters.decode` without a type"));
     };
     let parameters = vm.arg(args, 1).clone();
-    Ok(crate::json::decode_parameters(vm, &ty, &parameters))
+    let max = crate::json::max_issues(vm.arg(args, 2))?;
+    let rules = vm.arg(args, 3).clone();
+    match crate::json::decode_parameters(vm, &ty, &parameters, max) {
+        Err(issues) => Ok(crate::json::issues_failure(vm, "DecodeError", issues)),
+        Ok(value) => crate::json::checked(vm, value, &rules, max, "DecodeError"),
+    }
 }
 
 #[cfg(test)]

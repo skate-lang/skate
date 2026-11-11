@@ -2,55 +2,83 @@
 source: crates/skate-conformance/tests/features.rs
 description: "a JSON object read into a `Map` with `string` keys, and a `Map` written as an object"
 ---
-fn index.invalid(): Result<string, InvalidJson | DecodeError> {
-    let prices%1: Map<string, decimal> = {
-        let result%0: Result<Map<string, decimal>, InvalidJson | DecodeError> = call @skate.json.Json.decode(type Map<string, decimal>, "{\"pear\":\"cheap\"}")
-        if is_failure(result%0) {
-            return propagate(result%0) @s30
+fn index.invalid(): Result<string, DecodeError | InvalidJson> {
+    let prices%5: Map<string, decimal> = {
+        let result%4: Result<Map<string, decimal>, DecodeError | InvalidJson> = {
+            let arg0%0: Map<string, decimal> = type Map<string, decimal>
+            let arg1%1: string = "{\"pear\":\"cheap\"}"
+            let arg2%2: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%0, arg1%1)
+            let arg3%3: Validator<Map<string, decimal>> | null = call @skate.json.Json.decode#default.rules(arg0%0, arg1%1, arg2%2)
+            call @skate.json.Json.decode(arg0%0, arg1%1, arg2%2, arg3%3)
         }
-        unwrap_ok(result%0)
+        if is_failure(result%4) {
+            return propagate(result%4) @s117
+        }
+        unwrap_ok(result%4)
     }
-    return ok(to_text(call @skate.map.Map.length(prices%1)))
+    return ok(to_text(call @skate.map.Map.length(prices%5)))
 }
 
 fn index.main(): { found: decimal, invalid: string, nested: boolean, order: string, prices: string, written: string } {
-    let prices%1: Map<string, decimal> = {
-        let result%0: Result<Map<string, decimal>, InvalidJson | DecodeError> = call @skate.json.Json.decode(type Map<string, decimal>, "{\"pear\":1.50,\"apple\":0.25}")
-        if(is_failure(result%0), panic("prices", cause: result%0), unwrap_ok(result%0))
-    }
-    let order%3: Order = {
-        let result%2: Result<Order, InvalidJson | DecodeError> = call @skate.json.Json.decode(type Order, "{\"id\":1,\"extras\":{\"b\":[\"x\"],\"a\":[]}}")
-        if(is_failure(result%2), panic("order", cause: result%2), unwrap_ok(result%2))
-    }
-    let payload%5: Json = {
-        let result%4: Result<Json, InvalidJson | DecodeError> = call @skate.json.Json.decode(type Json, "{\"flags\":{\"beta\":true}}")
-        if(is_failure(result%4), panic("payload", cause: result%4), unwrap_ok(result%4))
-    }
-    let flags%6: { flags: Map<string, boolean> } | null = call @skate.json.Json.as(payload%5, type { flags: Map<string, boolean> })
-    return record { or_else({
-        let entry%7: Result<decimal, MissingKey> = get(prices%1, "apple")
-        if(is_failure(entry%7), coerce(null to decimal | null), coerce(unwrap_ok(entry%7) to decimal | null))
-    }, 0: decimal), {
-        let result%8: Result<string, InvalidJson | DecodeError> = call index.invalid()
-        if(is_failure(result%8), call_value closure index.main#1 [](unwrap_failure(result%8)), unwrap_ok(result%8))
-    }, or_else({
-        let value%10: Map<string, boolean> | null = {
-            let value%9: { flags: Map<string, boolean> } | null = flags%6
-            if(test(value%9 is null), coerce(null to Map<string, boolean> | null), coerce(downcast(value%9 to { flags: Map<string, boolean> }).flags#0 to Map<string, boolean> | null))
+    let prices%5: Map<string, decimal> = {
+        let result%4: Result<Map<string, decimal>, DecodeError | InvalidJson> = {
+            let arg0%0: Map<string, decimal> = type Map<string, decimal>
+            let arg1%1: string = "{\"pear\":1.50,\"apple\":0.25}"
+            let arg2%2: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%0, arg1%1)
+            let arg3%3: Validator<Map<string, decimal>> | null = call @skate.json.Json.decode#default.rules(arg0%0, arg1%1, arg2%2)
+            call @skate.json.Json.decode(arg0%0, arg1%1, arg2%2, arg3%3)
         }
-        if(test(value%10 is null), coerce(null to boolean | null), {
-            let entry%11: Result<boolean, MissingKey> = get(downcast(value%10 to Map<string, boolean>), "beta")
-            if(is_failure(entry%11), coerce(null to boolean | null), coerce(unwrap_ok(entry%11) to boolean | null))
+        if(is_failure(result%4), panic("prices", cause: result%4), unwrap_ok(result%4))
+    }
+    let order%11: Order = {
+        let result%10: Result<Order, DecodeError | InvalidJson> = {
+            let arg0%6: Order = type Order
+            let arg1%7: string = "{\"id\":1,\"extras\":{\"b\":[\"x\"],\"a\":[]}}"
+            let arg2%8: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%6, arg1%7)
+            let arg3%9: Validator<Order> | null = call @skate.json.Json.decode#default.rules(arg0%6, arg1%7, arg2%8)
+            call @skate.json.Json.decode(arg0%6, arg1%7, arg2%8, arg3%9)
+        }
+        if(is_failure(result%10), panic("order", cause: result%10), unwrap_ok(result%10))
+    }
+    let payload%17: Json = {
+        let result%16: Result<Json, DecodeError | InvalidJson> = {
+            let arg0%12: Json = type Json
+            let arg1%13: string = "{\"flags\":{\"beta\":true}}"
+            let arg2%14: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%12, arg1%13)
+            let arg3%15: Validator<Json> | null = call @skate.json.Json.decode#default.rules(arg0%12, arg1%13, arg2%14)
+            call @skate.json.Json.decode(arg0%12, arg1%13, arg2%14, arg3%15)
+        }
+        if(is_failure(result%16), panic("payload", cause: result%16), unwrap_ok(result%16))
+    }
+    let flags%18: { flags: Map<string, boolean> } | null = call @skate.json.Json.as(payload%17, type { flags: Map<string, boolean> })
+    return record { or_else({
+        let entry%19: Result<decimal, MissingKey> = get(prices%5, "apple")
+        if(is_failure(entry%19), coerce(null to decimal | null), coerce(unwrap_ok(entry%19) to decimal | null))
+    }, 0: decimal), {
+        let result%20: Result<string, DecodeError | InvalidJson> = call index.invalid()
+        if(is_failure(result%20), call_value closure index.main#1 [](unwrap_failure(result%20)), unwrap_ok(result%20))
+    }, or_else({
+        let value%22: Map<string, boolean> | null = {
+            let value%21: { flags: Map<string, boolean> } | null = flags%18
+            if(test(value%21 is null), coerce(null to Map<string, boolean> | null), coerce(downcast(value%21 to { flags: Map<string, boolean> }).flags#0 to Map<string, boolean> | null))
+        }
+        if(test(value%22 is null), coerce(null to boolean | null), {
+            let entry%23: Result<boolean, MissingKey> = get(downcast(value%22 to Map<string, boolean>), "beta")
+            if(is_failure(entry%23), coerce(null to boolean | null), coerce(unwrap_ok(entry%23) to boolean | null))
         })
-    }, false), call @skate.array.string[].join(call @skate.iterator.Iterator.toArray(call @skate.map.Map.keys(order%3.extras#1)), ","), call @skate.json.Json.encode(prices%1, type Map<string, decimal>), call @skate.json.Json.encode(map_from_record(record { [1: integer, 2: integer]: integer[] }), type Map<string, integer[]>) }
+    }, false), call @skate.array.string[].join(call @skate.iterator.Iterator.toArray(call @skate.map.Map.keys(order%11.extras#1)), ","), call @skate.json.Json.encode(prices%5, type Map<string, decimal>), call @skate.json.Json.encode(map_from_record(record { [1: integer, 2: integer]: integer[] }), type Map<string, integer[]>) }
 }
 
-fn index.main#1(error%0: InvalidJson | DecodeError): string {
+fn index.main#1#1(issue%0: Issue): string {
+    return add(add(issue%0.path#0, " "), issue%0.reason#1)
+}
+
+fn index.main#1(error%0: DecodeError | InvalidJson): string {
     return {
-        let matched%1: InvalidJson | DecodeError = error%0
+        let matched%1: DecodeError | InvalidJson = error%0
         if(test(matched%1 is DecodeError), {
             let decode%2: DecodeError = downcast(matched%1 to DecodeError)
-            add(add(add(add(decode%2.path#0, " "), decode%2.expected#1), " "), decode%2.found#2)
+            call @skate.array.string[].join(call @skate.array.$Item[].map(decode%2.issues#0, coerce(closure index.main#1#1 [] to (item: Issue) => string)), "; ")
         }, if(true, "not JSON", unreachable))
     }
 }

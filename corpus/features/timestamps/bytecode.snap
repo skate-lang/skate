@@ -232,77 +232,116 @@ fn index.shownOptional (src/index.sk8) params=0 captures=0 frame=16
    24  ConcatStr r2, r3, r15
    25  Return r2
 
-fn index.decoded (src/index.sk8) params=0 captures=0 frame=19
-    ; r0=result r1=zulu r2=result r3=local r4=value
-    0  LoadConst r5, type Reading           ; 111:33
-    1  LoadConst r6, "{\"at\":\"2026-01-01T12:00:00Z\",\"ended\":null}" ; 111:42
-    2  Call r5, @skate.json.Json.decode     ; 111:21
-    3  Move r0, r5
-    4  IsFailure r7, r0
-    5  JumpIfFalse r7, -> 9
-    6  LoadConst r8, "decode"               ; 112:15
-    7  PanicWithCause r8, r0                ; 112:9
-    8  Jump -> 10                           ; 111:21
-    9  UnwrapOk r1, r0
-   10  LoadConst r5, type Reading           ; 114:9
-   11  LoadConst r6, "{\"at\":\"2026-01-01 12:00:00\",\"ended\":\"2026-01-01T14:30:00+01:00\"}" ; 115:9
-   12  Call r5, @skate.json.Json.decode     ; 113:22
-   13  Move r2, r5
-   14  IsFailure r7, r2
-   15  JumpIfFalse r7, -> 19
-   16  LoadConst r8, "decode"               ; 117:15
-   17  PanicWithCause r8, r2                ; 117:9
-   18  Jump -> 20                           ; 113:22
-   19  UnwrapOk r3, r2
-   20  GetField r10, r1, .at, #0            ; 118:14
-   21  Call r10, @skate.timestamp.@toString
-   22  Move r9, r10
-   23  LoadConst r11, "/"                   ; 118:12
-   24  ConcatStr r8, r9, r11
-   25  GetField r13, r3, .at, #0            ; 118:24
-   26  Call r13, @skate.timestamp.@toString
-   27  Move r12, r13
-   28  ConcatStr r7, r8, r12                ; 118:12
-   29  LoadConst r14, "/"
-   30  ConcatStr r6, r7, r14
-   31  GetField r4, r3, .ended, #1          ; 118:35
-   32  IsNull r16, r4
-   33  JumpIfFalse r16, -> 36
-   34  LoadConst r15, ""
-   35  Jump -> 43
-   36  IsNotNull r17, r4
-   37  JumpIfFalse r17, -> 42
-   38  Move r18, r4
-   39  Call r18, @skate.timestamp.@toString
-   40  Move r15, r18
-   41  Jump -> 43
-   42  LoadConst r15, ""
-   43  ConcatStr r5, r6, r15                ; 118:12
-   44  Return r5
+fn index.decoded (src/index.sk8) params=0 captures=0 frame=27
+    ; r0=arg0 r1=arg1 r2=arg2 r3=arg3 r4=result r5=zulu r6=arg0 r7=arg1 r8=arg2 r9=arg3 r10=result r11=local r12=value
+    0  LoadConst r0, type Reading           ; 111:33
+    1  LoadConst r1, "{\"at\":\"2026-01-01T12:00:00Z\",\"ended\":null}" ; 111:42
+    2  Copy r13, r0                         ; 111:33
+    3  Copy r14, r1                         ; 111:42
+    4  Call r13, @skate.json.Json.decode#default.maxIssues ; 111:21
+    5  Move r2, r13
+    6  Copy r15, r0                         ; 111:33
+    7  Copy r16, r1                         ; 111:42
+    8  Copy r17, r2                         ; 111:21
+    9  Call r15, @skate.json.Json.decode#default.rules
+   10  Move r3, r15
+   11  Move r18, r0                         ; 111:33
+   12  Move r19, r1                         ; 111:42
+   13  Move r20, r2                         ; 111:21
+   14  Move r21, r3
+   15  Call r18, @skate.json.Json.decode
+   16  Move r4, r18
+   17  IsFailure r22, r4
+   18  JumpIfFalse r22, -> 22
+   19  LoadConst r23, "decode"              ; 112:15
+   20  PanicWithCause r23, r4               ; 112:9
+   21  Jump -> 23                           ; 111:21
+   22  UnwrapOk r5, r4
+   23  LoadConst r6, type Reading           ; 114:9
+   24  LoadConst r7, "{\"at\":\"2026-01-01 12:00:00\",\"ended\":\"2026-01-01T14:30:00+01:00\"}" ; 115:9
+   25  Copy r13, r6                         ; 114:9
+   26  Copy r14, r7                         ; 115:9
+   27  Call r13, @skate.json.Json.decode#default.maxIssues ; 113:22
+   28  Move r8, r13
+   29  Copy r15, r6                         ; 114:9
+   30  Copy r16, r7                         ; 115:9
+   31  Copy r17, r8                         ; 113:22
+   32  Call r15, @skate.json.Json.decode#default.rules
+   33  Move r9, r15
+   34  Move r18, r6                         ; 114:9
+   35  Move r19, r7                         ; 115:9
+   36  Move r20, r8                         ; 113:22
+   37  Move r21, r9
+   38  Call r18, @skate.json.Json.decode
+   39  Move r10, r18
+   40  IsFailure r22, r10
+   41  JumpIfFalse r22, -> 45
+   42  LoadConst r23, "decode"              ; 117:15
+   43  PanicWithCause r23, r10              ; 117:9
+   44  Jump -> 46                           ; 113:22
+   45  UnwrapOk r11, r10
+   46  GetField r18, r5, .at, #0            ; 118:14
+   47  Call r18, @skate.timestamp.@toString
+   48  Move r17, r18
+   49  LoadConst r19, "/"                   ; 118:12
+   50  ConcatStr r16, r17, r19
+   51  GetField r21, r11, .at, #0           ; 118:24
+   52  Call r21, @skate.timestamp.@toString
+   53  Move r20, r21
+   54  ConcatStr r15, r16, r20              ; 118:12
+   55  LoadConst r22, "/"
+   56  ConcatStr r14, r15, r22
+   57  GetField r12, r11, .ended, #1        ; 118:35
+   58  IsNull r24, r12
+   59  JumpIfFalse r24, -> 62
+   60  LoadConst r23, ""
+   61  Jump -> 69
+   62  IsNotNull r25, r12
+   63  JumpIfFalse r25, -> 68
+   64  Move r26, r12
+   65  Call r26, @skate.timestamp.@toString
+   66  Move r23, r26
+   67  Jump -> 69
+   68  LoadConst r23, ""
+   69  ConcatStr r13, r14, r23              ; 118:12
+   70  Return r13
 
-fn index.refusedJson (src/index.sk8) params=0 captures=0 frame=10
-    ; r0=matched r1=error
-    0  LoadConst r3, type Reading           ; 124:57
-    1  LoadConst r4, "{\"at\":\"tuesday\"}" ; 124:66
-    2  Call r3, @skate.json.Json.decode     ; 124:45
-    3  Move r0, r3
-    4  IsFailure r6, r0                     ; 124:38
-    5  LoadBool r5, false
-    6  JumpIfFalse r6, -> 9
-    7  UnwrapFailure r7, r0
-    8  IsTag r5, r7, Error
-    9  JumpIfFalse r5, -> 15
-   10  UnwrapFailure r1, r0
-   11  Move r8, r1                          ; 125:21
-   12  CallRequired r8, required message, 1
-   13  Move r2, r8
-   14  Jump -> 20                           ; 124:38
-   15  LoadBool r9, true
-   16  JumpIfFalse r9, -> 19
-   17  LoadConst r2, "read"                 ; 126:13
-   18  Jump -> 20                           ; 124:38
-   19  Unreachable
-   20  Return r2
+fn index.refusedJson (src/index.sk8) params=0 captures=0 frame=21
+    ; r0=arg0 r1=arg1 r2=arg2 r3=arg3 r4=matched r5=error
+    0  LoadConst r0, type Reading           ; 124:57
+    1  LoadConst r1, "{\"at\":\"tuesday\"}" ; 124:66
+    2  Copy r7, r0                          ; 124:57
+    3  Copy r8, r1                          ; 124:66
+    4  Call r7, @skate.json.Json.decode#default.maxIssues ; 124:45
+    5  Move r2, r7
+    6  Copy r9, r0                          ; 124:57
+    7  Copy r10, r1                         ; 124:66
+    8  Copy r11, r2                         ; 124:45
+    9  Call r9, @skate.json.Json.decode#default.rules
+   10  Move r3, r9
+   11  Move r12, r0                         ; 124:57
+   12  Move r13, r1                         ; 124:66
+   13  Move r14, r2                         ; 124:45
+   14  Move r15, r3
+   15  Call r12, @skate.json.Json.decode
+   16  Move r4, r12
+   17  IsFailure r17, r4                    ; 124:38
+   18  LoadBool r16, false
+   19  JumpIfFalse r17, -> 22
+   20  UnwrapFailure r18, r4
+   21  IsTag r16, r18, Error
+   22  JumpIfFalse r16, -> 28
+   23  UnwrapFailure r5, r4
+   24  Move r19, r5                         ; 125:21
+   25  CallRequired r19, required message, 1
+   26  Move r6, r19
+   27  Jump -> 33                           ; 124:38
+   28  LoadBool r20, true
+   29  JumpIfFalse r20, -> 32
+   30  LoadConst r6, "read"                 ; 126:13
+   31  Jump -> 33                           ; 124:38
+   32  Unreachable
+   33  Return r6
 
 fn index.written (src/index.sk8) params=0 captures=0 frame=14
     ; r0=at r1=half

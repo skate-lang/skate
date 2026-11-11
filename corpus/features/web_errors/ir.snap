@@ -1,0 +1,77 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`BadRequest`, `Forbidden`, `NotFound` and `Conflict` carry a `reason`; `answer(failed, 'json')` sends RFC 9457 problem details, with every issue of an `InvalidBody`, and never a 500's message"
+---
+global g7 entryRules: Validator<NewEntry> = index.entryRules
+
+dispatch r0 HttpError.message: UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, InvalidJson => @skate.json.InvalidJson.message, MissingEntry => @skate.http.NotFound.message
+dispatch r1 HttpError.status: UnsupportedMediaType => @skate.http.UnsupportedMediaType.status, InvalidForm => @skate.http.InvalidForm.status, InvalidBody => @skate.http.InvalidBody.status, BadRequest => @skate.http.BadRequest.status, Forbidden => @skate.http.Forbidden.status, NotFound => @skate.http.NotFound.status, Conflict => @skate.http.Conflict.status, InvalidJson => @skate.json.InvalidJson.status, MissingEntry => @skate.http.NotFound.status
+dispatch r2 Error.message: SimpleError => @skate.errors.SimpleError.message, OutOfRange => @skate.errors.OutOfRange.message, MissingKey => @skate.errors.MissingKey.message, IndexOutOfRange => @skate.errors.IndexOutOfRange.message, InvalidUtf8 => @skate.errors.InvalidUtf8.message, InvalidHex => @skate.errors.InvalidHex.message, InvalidBase64 => @skate.errors.InvalidBase64.message, InvalidNumber => @skate.errors.InvalidNumber.message, ConfigurationError => @skate.errors.ConfigurationError.message, ConnectError => @skate.errors.ConnectError.message, DecodeError => @skate.errors.DecodeError.message, InvalidTimestamp => @skate.errors.InvalidTimestamp.message, UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, InvalidJson => @skate.json.InvalidJson.message, QueryError => @skate.sql.QueryError.message, RowCountError => @skate.sql.RowCountError.message, MissingEntry => @skate.http.NotFound.message
+
+fn index.sent(answered%0: Response): string {
+    return add(add(add(add(to_text(answered%0.status#2), " "), or_else(call @skate.http.Headers.get(answered%0.headers#0, "content-type"), "")), " "), {
+        let result%1: Result<string, InvalidUtf8> = text_from_bytes(answered%0.body#1)
+        if(is_failure(result%1), panic("the body is text", cause: result%1), unwrap_ok(result%1))
+    })
+}
+
+fn index.statusOf(failed%0: HttpError): string {
+    return add(add(to_text(call_required r1(failed%0)), " "), call_required r0(failed%0))
+}
+
+fn index.invalid(): string {
+    let request%0: Request = call @skate.test.createRequest(coerce("POST" to Method), "/entries", call @skate.http.Headers.from(map_from_record(record { "application/json" })), bytes_from_text("{\"name\": \" \", \"message\": \"\"}"))
+    let answered%7: Response = {
+        let matched%5: Result<NewEntry, UnsupportedMediaType | InvalidBody | InvalidJson> = {
+            let arg0%1: Message = coerce(request%0 to Message)
+            let arg1%2: NewEntry = type NewEntry
+            let arg2%3: integer | null = call @skate.http.decodeJson#default.maxIssues(arg0%1, arg1%2)
+            let arg3%4: Validator<NewEntry> | null = coerce(g7 to Validator<NewEntry> | null)
+            call @skate.http.Message.decodeJson(arg0%1, arg1%2, arg2%3, arg3%4)
+        }
+        if(test(matched%5 is Error), {
+            let failed%6: Error = downcast(matched%5 to Error)
+            call @skate.http.Response.answer(call @skate.test.createResponse(), failed%6, coerce("json" to 'json' | 'text'))
+        }, if(true, call @skate.test.createResponse(), unreachable))
+    }
+    return call index.sent(answered%7)
+}
+
+fn index.main(): { extended: string, invalid: string, json: string, logged: string[], serverJson: string, serverText: string, statuses: string, text: string } {
+    let missing%0: NotFound = NotFound { "no entry 7" }
+    let full%1: SimpleError = SimpleError { "the disk is full" }
+    let statuses%2: string[] = [call index.statusOf(coerce(BadRequest { "bad" } to HttpError)), call index.statusOf(coerce(Forbidden { "forbidden" } to HttpError)), call index.statusOf(coerce(missing%0 to HttpError)), call index.statusOf(coerce(Conflict { "taken" } to HttpError))]: string[]
+    let serverText%6: string = call index.sent({
+        let arg0%3: Response = call @skate.test.createResponse()
+        let arg1%4: Error = coerce(full%1 to Error)
+        let arg2%5: 'json' | 'text' = call @skate.http.answer#default.format(arg0%3, arg1%4)
+        call @skate.http.Response.answer(arg0%3, arg1%4, arg2%5)
+    })
+    let serverJson%7: string = call index.sent(call @skate.http.Response.answer(call @skate.test.createResponse(), coerce(full%1 to Error), coerce("json" to 'json' | 'text')))
+    return record { call index.statusOf(coerce(MissingEntry { "no entry 7", 7: integer } to HttpError)), call index.invalid(), call index.sent(call @skate.http.Response.answer(call @skate.test.createResponse(), coerce(missing%0 to Error), coerce("json" to 'json' | 'text'))), call @skate.array.$Item[].map(call @skate.test.logged(), coerce(closure index.main#1 [] to (item: LogEntry) => string)), serverJson%7, serverText%6, call @skate.array.string[].join(statuses%2, "/"), call index.sent({
+        let arg0%8: Response = call @skate.test.createResponse()
+        let arg1%9: Error = coerce(missing%0 to Error)
+        let arg2%10: 'json' | 'text' = call @skate.http.answer#default.format(arg0%8, arg1%9)
+        call @skate.http.Response.answer(arg0%8, arg1%9, arg2%10)
+    }) }
+}
+
+fn index.entryRules#1(entry%0: NewEntry): boolean {
+    return greater(call @skate.string.string.length(call @skate.string.string.trim(entry%0.name#0)), 0: integer)
+}
+
+fn index.entryRules#2(entry%0: NewEntry): boolean {
+    return greater(call @skate.string.string.length(call @skate.string.string.trim(entry%0.message#1)), 0: integer)
+}
+
+fn index.entryRules#3(entry%0: NewEntry): boolean {
+    return less_equal(call @skate.string.string.length(entry%0.message#1), 280: integer)
+}
+
+fn index.entryRules(): Validator<NewEntry> {
+    return call @skate.errors.Validator.require(call @skate.errors.Validator.require(call @skate.errors.Validator.require(call @skate.errors.Validator.create(type NewEntry), "/name", coerce(closure index.entryRules#1 [] to (value: NewEntry) => boolean), "can't be empty"), "/message", coerce(closure index.entryRules#2 [] to (value: NewEntry) => boolean), "can't be empty"), "/message", coerce(closure index.entryRules#3 [] to (value: NewEntry) => boolean), "is too long")
+}
+
+fn index.main#1(entry%0: LogEntry): string {
+    return add(add(to_text(entry%0.level#0), ": "), entry%0.message#1)
+}

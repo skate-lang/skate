@@ -98,18 +98,6 @@ language as currently designed; this file lists what comes after it.
   and checking that text holds only allowed characters (phone numbers:
   `^[0-9 +()-]+$`).
 
-- **Errors for web applications** (decided 2026-11-11, not built).
-  Every decoder reports every mismatch, up to `maxIssues` (100 by
-  default, `null` for no limit), in a `DecodeError` with `issues` and
-  `truncated`; a request body's failure is `InvalidBody`, a
-  `DecodeError` and an `HttpError` (422), replacing `BodyMismatch`. An
-  app's own rules are a chained `Validator.create(NewEntry).require(path,
-  rule, reason)`, run by `check(value, InvalidBody)` or by passing
-  `rules =` to a decoder. `BadRequest`, `Forbidden`, `NotFound` and
-  `Conflict` carry a `reason`. `response.answer(failed, 'json')` sends
-  RFC 9457 problem details with an `errors` array of `{ pointer,
-  detail }`. Paths become JSON Pointers (`/lines/0/price`).
-
 ## Possible
 
 - **A lint for keywords used as names.** A warning wherever a keyword

@@ -8,6 +8,7 @@
 // keeps for `logged()` and shows under a test that fails.
 
 import @skate.http [Headers, Response];
+import @skate.json [Json];
 import @skate.log [log];
 import @skate.sql [Database];
 import @skate.test [describe, it, assert, assertEqual, logged, createRequest, createResponse];
@@ -36,6 +37,18 @@ constant post = (db: Database, body: string): Response =>
         ),
         createResponse(),
     );
+
+// What a JSON client is told when it's refused: RFC 9457 problem
+// details, with every issue in `errors`. Decoding it as a type reads
+// it the way a client would.
+type Problem = {
+    status: integer,
+    detail: string,
+    errors: { pointer: string, detail: string }[] | null,
+};
+
+constant readProblem = (sent: Response): Problem =>
+    Json.decode(Problem, readText(sent)) ?? panic('the body is problem details');
 
 // A body is `bytes`, so a test that reads it as text says so with the
 // language's own conversion. These bodies are text the handler wrote,
@@ -83,17 +96,26 @@ describe('signing', () => {
         assertEqual(signed.status, 201);
         assertEqual(signed.body, bytes('{"id":1,"name":"Ada","message":"Hello"}'));
     });
-    it('refuses blank fields', () => {
-        constant refused = post(createDatabase(), '{"name": "Ada", "message": "  "}');
+    // Every broken rule in one answer, not the first: a client fixes
+    // both fields before it sends again.
+    it('refuses blank fields, all of them at once', () => {
+        constant refused = post(createDatabase(), '{"name": " ", "message": "  "}');
         assertEqual(refused.status, 422);
-        assertEqual(readText(refused), '`message` can\'t be empty');
+        assertEqual(refused.headers.get('content-type'), 'application/problem+json');
+        assertEqual(
+            readProblem(refused).errors?.map((issue) => `{issue.pointer} {issue.detail}`),
+            ['/name can\'t be empty', '/message can\'t be empty'],
+        );
     });
     // A body of the wrong shape is the client's mistake too: the
     // client is told which field, and nothing is logged.
     it('refuses JSON of the wrong shape', () => {
         constant refused = post(createDatabase(), '{"name": "Ada"}');
         assertEqual(refused.status, 422);
-        assertEqual(readText(refused), '`$.message` should be `string`, but it\'s missing');
+        assertEqual(
+            readProblem(refused).errors?.map((issue) => `{issue.pointer} {issue.detail}`),
+            ['/message should be `string`, but it\'s missing'],
+        );
         assertEqual(logged().length, 0);
     });
     it('logs nothing for a client\'s mistake', () => {
@@ -103,7 +125,7 @@ describe('signing', () => {
     it('refuses text that isn\'t JSON', () => {
         constant refused = post(createDatabase(), '{"name": "Ada",}');
         assertEqual(refused.status, 400);
-        assert(readText(refused).startsWith('invalid JSON at line 1, column 16'));
+        assert(readProblem(refused).detail.startsWith('invalid JSON at line 1, column 16'));
     });
     it('refuses a body that isn\'t JSON', () => {
         constant refused = respond(
@@ -155,18 +177,21 @@ describe('signing from the page\'s form', () => {
         );
         assertEqual(signed.status, 303);
     });
-    it('refuses a blank field as the JSON route does', () => {
+    // The same rules and the same pointers as the JSON route; a form
+    // comes from a browser, so the answer is text.
+    it('refuses blank fields as the JSON route does', () => {
         constant refused = respond(
             { db: createDatabase(), log },
             createRequest(
                 'POST',
                 '/entries',
                 headers = Headers({ 'content-type': 'application/x-www-form-urlencoded' }),
-                body = bytes('name=Ada&message=++'),
+                body = bytes('name=+&message=++'),
             ),
             createResponse(),
         );
         assertEqual(refused.status, 422);
+        assertEqual(readText(refused), '`/name` can\'t be empty; `/message` can\'t be empty');
     });
     it('shows the form on the page', () => {
         assert(

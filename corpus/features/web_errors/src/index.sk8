@@ -1,0 +1,74 @@
+// feature: `BadRequest`, `Forbidden`, `NotFound` and `Conflict` carry a `reason`; `answer(failed, 'json')` sends RFC 9457 problem details, with every issue of an `InvalidBody`, and never a 500's message
+// describes: "Errors" "Web runtime model"
+// expect: { extended: '404 no entry 7', invalid: '422 application/problem+json {"title":"Unprocessable Content","status":422,"detail":"`/name` can\'t be empty; `/message` can\'t be empty","errors":[{"pointer":"/name","detail":"can\'t be empty"},{"pointer":"/message","detail":"can\'t be empty"}]}', json: '404 application/problem+json {"title":"Not Found","status":404,"detail":"no entry 7"}', logged: ['error: the disk is full', 'error: the disk is full'], serverJson: '500 application/problem+json {"title":"Internal Server Error","status":500}', serverText: '500  ', statuses: '400 bad/403 forbidden/404 no entry 7/409 taken', text: '404 text/plain; charset=utf-8 no entry 7' }
+
+import @skate.errors [SimpleError, Validator];
+import @skate.http [BadRequest, Conflict, Forbidden, Headers, HttpError, NotFound, Response];
+import @skate.test [createRequest, createResponse, logged];
+
+type NewEntry = { name: string, message: string };
+
+constant entryRules = Validator.create(NewEntry)
+    .require('/name', (entry) => entry.name.trim().length > 0, 'can\'t be empty')
+    .require('/message', (entry) => entry.message.trim().length > 0, 'can\'t be empty')
+    .require('/message', (entry) => entry.message.length <= 280, 'is too long');
+
+// An app's own refusal built on a standard one: it keeps the status,
+// and the `reason` is still the message.
+type MissingEntry extends NotFound = { id: integer };
+
+// What a client receives: the status, the content type and the body.
+constant sent = (answered: Response): string =>
+    `{answered.status} {answered.headers.get('content-type') ?? ''} {string(answered.body) ?? panic('the body is text')}`;
+
+constant statusOf = (failed: HttpError): string => `{failed.status} {failed.message}`;
+
+// A body that breaks both blank-field rules, answered as JSON.
+constant invalid = (): string => {
+    constant request = createRequest(
+        'POST',
+        '/entries',
+        headers = Headers({ 'content-type': 'application/json' }),
+        body = bytes('{"name": " ", "message": ""}'),
+    );
+    constant answered = match (request.decodeJson(NewEntry, rules = entryRules)) {
+        failed: Error => createResponse().answer(failed, 'json'),
+        else => createResponse(),
+    };
+    return sent(answered);
+};
+
+export constant main = (): {
+    extended: string,
+    invalid: string,
+    json: string,
+    logged: string[],
+    serverJson: string,
+    serverText: string,
+    statuses: string,
+    text: string,
+} => {
+    constant missing = NotFound({ reason: 'no entry 7' });
+    constant full = SimpleError({ reason: 'the disk is full' });
+    constant statuses = [
+        statusOf(BadRequest({ reason: 'bad' })),
+        statusOf(Forbidden({ reason: 'forbidden' })),
+        statusOf(missing),
+        statusOf(Conflict({ reason: 'taken' })),
+    ];
+    // Anything that isn't an `HttpError` is a bare 500 either way, its
+    // message logged and never sent. Answered before `logged()` reads
+    // the log, which a record's fields wouldn't promise.
+    constant serverText = sent(createResponse().answer(full));
+    constant serverJson = sent(createResponse().answer(full, 'json'));
+    return {
+        statuses: statuses.join('/'),
+        extended: statusOf(MissingEntry({ reason: 'no entry 7', id: 7 })),
+        text: sent(createResponse().answer(missing)),
+        json: sent(createResponse().answer(missing, 'json')),
+        invalid: invalid(),
+        serverText,
+        serverJson,
+        logged: logged().map((entry) => `{entry.level}: {entry.message}`),
+    };
+};

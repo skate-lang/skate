@@ -7,7 +7,7 @@ SOURCE_FILE
   WHITESPACE "\n"
   COMMENT "// describes: \"Special types\" \"Collections and lookup\""
   WHITESPACE "\n"
-  COMMENT "// expect: { found: 0.25, invalid: '$.pear decimal the string \"cheap\"', nested: true, order: 'b,a', prices: '{\"pear\":1.50,\"apple\":0.25}', written: '{\"k\":[1,2]}' }"
+  COMMENT "// expect: { found: 0.25, invalid: '/pear should be `decimal`, but it\\'s the string \"cheap\"', nested: true, order: 'b,a', prices: '{\"pear\":1.50,\"apple\":0.25}', written: '{\"k\":[1,2]}' }"
   WHITESPACE "\n\n"
   IMPORT_DECL
     IMPORT_KW "import"
@@ -683,40 +683,64 @@ SOURCE_FILE
                               WHITESPACE " "
                               FAT_ARROW "=>"
                               WHITESPACE " "
-                              TEMPLATE_LITERAL
-                                TEMPLATE_START "`"
-                                TEMPLATE_HOLE
-                                  HOLE_START "{"
-                                  FIELD_EXPR
-                                    NAME_REF
-                                      IDENT "decode"
-                                    DOT "."
-                                    NAME_REF
-                                      IDENT "path"
-                                  HOLE_END "}"
-                                TEMPLATE_FRAGMENT
-                                  TEMPLATE_TEXT " "
-                                TEMPLATE_HOLE
-                                  HOLE_START "{"
-                                  FIELD_EXPR
-                                    NAME_REF
-                                      IDENT "decode"
-                                    DOT "."
-                                    NAME_REF
-                                      IDENT "expected"
-                                  HOLE_END "}"
-                                TEMPLATE_FRAGMENT
-                                  TEMPLATE_TEXT " "
-                                TEMPLATE_HOLE
-                                  HOLE_START "{"
-                                  FIELD_EXPR
-                                    NAME_REF
-                                      IDENT "decode"
-                                    DOT "."
-                                    NAME_REF
-                                      IDENT "found"
-                                  HOLE_END "}"
-                                TEMPLATE_END "`"
+                              CALL_EXPR
+                                FIELD_EXPR
+                                  CALL_EXPR
+                                    FIELD_EXPR
+                                      FIELD_EXPR
+                                        NAME_REF
+                                          IDENT "decode"
+                                        DOT "."
+                                        NAME_REF
+                                          IDENT "issues"
+                                      DOT "."
+                                      NAME_REF
+                                        IDENT "map"
+                                    ARG_LIST
+                                      L_PAREN "("
+                                      LAMBDA_EXPR
+                                        PARAM_LIST
+                                          L_PAREN "("
+                                          PARAM
+                                            IDENT_PAT
+                                              NAME
+                                                IDENT "issue"
+                                          R_PAREN ")"
+                                        WHITESPACE " "
+                                        FAT_ARROW "=>"
+                                        WHITESPACE "\n                        "
+                                        TEMPLATE_LITERAL
+                                          TEMPLATE_START "`"
+                                          TEMPLATE_HOLE
+                                            HOLE_START "{"
+                                            FIELD_EXPR
+                                              NAME_REF
+                                                IDENT "issue"
+                                              DOT "."
+                                              NAME_REF
+                                                IDENT "path"
+                                            HOLE_END "}"
+                                          TEMPLATE_FRAGMENT
+                                            TEMPLATE_TEXT " "
+                                          TEMPLATE_HOLE
+                                            HOLE_START "{"
+                                            FIELD_EXPR
+                                              NAME_REF
+                                                IDENT "issue"
+                                              DOT "."
+                                              NAME_REF
+                                                IDENT "reason"
+                                            HOLE_END "}"
+                                          TEMPLATE_END "`"
+                                      R_PAREN ")"
+                                  DOT "."
+                                  NAME_REF
+                                    IDENT "join"
+                                ARG_LIST
+                                  L_PAREN "("
+                                  LITERAL
+                                    STRING "'; '"
+                                  R_PAREN ")"
                             COMMA ","
                             WHITESPACE "\n                    "
                             MATCH_ARM

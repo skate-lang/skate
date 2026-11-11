@@ -2,19 +2,32 @@
 source: crates/skate-conformance/tests/features.rs
 description: "a `Json` value looked up with `[ ]`, read with `as(T)`, and its member names from `keys`"
 ---
-fn index.document (src/index.sk8) params=0 captures=0 frame=6
-    ; r0=result
-    0  LoadConst r2, type Json              ; 10:9
-    1  LoadConst r3, "{\"user\":{\"name\":\"Ada\",\"tags\":[\"a\",\"b\"]},\"price\":1.75,\"note\":null,\"count\":7}" ; 11:9
-    2  Call r2, @skate.json.Json.decode     ; 9:5
-    3  Move r0, r2
-    4  IsFailure r4, r0
-    5  JumpIfFalse r4, -> 9
-    6  LoadConst r5, "the document is JSON" ; 13:15
-    7  PanicWithCause r5, r0                ; 13:9
-    8  Jump -> 10                           ; 9:5
-    9  UnwrapOk r1, r0
-   10  Return r1
+fn index.document (src/index.sk8) params=0 captures=0 frame=17
+    ; r0=arg0 r1=arg1 r2=arg2 r3=arg3 r4=result
+    0  LoadConst r0, type Json              ; 10:9
+    1  LoadConst r1, "{\"user\":{\"name\":\"Ada\",\"tags\":[\"a\",\"b\"]},\"price\":1.75,\"note\":null,\"count\":7}" ; 11:9
+    2  Copy r6, r0                          ; 10:9
+    3  Copy r7, r1                          ; 11:9
+    4  Call r6, @skate.json.Json.decode#default.maxIssues ; 9:5
+    5  Move r2, r6
+    6  Copy r8, r0                          ; 10:9
+    7  Copy r9, r1                          ; 11:9
+    8  Copy r10, r2                         ; 9:5
+    9  Call r8, @skate.json.Json.decode#default.rules
+   10  Move r3, r8
+   11  Move r11, r0                         ; 10:9
+   12  Move r12, r1                         ; 11:9
+   13  Move r13, r2                         ; 9:5
+   14  Move r14, r3
+   15  Call r11, @skate.json.Json.decode
+   16  Move r4, r11
+   17  IsFailure r15, r4
+   18  JumpIfFalse r15, -> 22
+   19  LoadConst r16, "the document is JSON" ; 13:15
+   20  PanicWithCause r16, r4               ; 13:9
+   21  Jump -> 23                           ; 9:5
+   22  UnwrapOk r5, r4
+   23  Return r5
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=92
     ; r0=payload r1=value r2=tags r3=field r4=value r5=value r6=value r7=value r8=value r9=value r10=value r11=value r12=value r13=value r14=value r15=value

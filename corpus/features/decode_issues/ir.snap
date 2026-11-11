@@ -1,0 +1,126 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a decoder reports every mismatch, at JSON Pointers, up to `maxIssues`; a union that fits nothing is one issue"
+---
+global g7 order: string = index.order
+
+dispatch r0 HttpError.message: UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, InvalidJson => @skate.json.InvalidJson.message
+dispatch r1 HttpError.status: UnsupportedMediaType => @skate.http.UnsupportedMediaType.status, InvalidForm => @skate.http.InvalidForm.status, InvalidBody => @skate.http.InvalidBody.status, BadRequest => @skate.http.BadRequest.status, Forbidden => @skate.http.Forbidden.status, NotFound => @skate.http.NotFound.status, Conflict => @skate.http.Conflict.status, InvalidJson => @skate.json.InvalidJson.status
+dispatch r2 Error.message: SimpleError => @skate.errors.SimpleError.message, OutOfRange => @skate.errors.OutOfRange.message, MissingKey => @skate.errors.MissingKey.message, IndexOutOfRange => @skate.errors.IndexOutOfRange.message, InvalidUtf8 => @skate.errors.InvalidUtf8.message, InvalidHex => @skate.errors.InvalidHex.message, InvalidBase64 => @skate.errors.InvalidBase64.message, InvalidNumber => @skate.errors.InvalidNumber.message, ConfigurationError => @skate.errors.ConfigurationError.message, ConnectError => @skate.errors.ConnectError.message, DecodeError => @skate.errors.DecodeError.message, InvalidTimestamp => @skate.errors.InvalidTimestamp.message, UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, InvalidJson => @skate.json.InvalidJson.message, QueryError => @skate.sql.QueryError.message, RowCountError => @skate.sql.RowCountError.message
+
+fn index.issuesOf(result%0: Result<$Value, Error>): Issue[] {
+    return {
+        let matched%1: Result<$Value, Error> = result%0
+        if(test(matched%1 is DecodeError), {
+            let failed%2: DecodeError = downcast(matched%1 to DecodeError)
+            failed%2.issues#0
+        }, if(true, []: Issue[], unreachable))
+    }
+}
+
+fn index.messageOf(result%0: Result<$Value, Error>): string {
+    return {
+        let matched%1: Result<$Value, Error> = result%0
+        if(test(matched%1 is Error), {
+            let failed%2: Error = downcast(matched%1 to Error)
+            call_required r2(failed%2)
+        }, if(true, "ok", unreachable))
+    }
+}
+
+fn index.counted(result%0: Result<$Value, Error>): string {
+    return {
+        let matched%1: Result<$Value, Error> = result%0
+        if(test(matched%1 is DecodeError), {
+            let failed%2: DecodeError = downcast(matched%1 to DecodeError)
+            add(add(to_text(call @skate.array.$Item[].length(failed%2.issues#0)), " "), to_text(failed%2.truncated#1))
+        }, if(true, "ok", unreachable))
+    }
+}
+
+fn index.tooMany(): string {
+    let mutable items%0: string[] = []: string[]
+    loop {
+        if less(call @skate.array.$Item[].length(items%0), 101: integer) {
+        } else {
+            break
+        }
+        call_mutating @skate.array.$Item[].push(items%0, "\"x\"") into items%0
+    }
+    return add(add("[", call @skate.array.string[].join(items%0, ",")), "]")
+}
+
+fn index.main(): { capped: string, escaped: string[], every: string, few: string, fits: string, order: string[], reasons: string, root: string, union: string[] } {
+    let few%4: Result<integer[], DecodeError | InvalidJson> = {
+        let arg0%0: integer[] = type integer[]
+        let arg1%1: string = call index.tooMany()
+        let arg2%2: integer | null = coerce(2: integer to integer | null)
+        let arg3%3: Validator<integer[]> | null = call @skate.json.Json.decode#default.rules(arg0%0, arg1%1, arg2%2)
+        call @skate.json.Json.decode(arg0%0, arg1%1, arg2%2, arg3%3)
+    }
+    return record { call index.counted(coerce({
+        let arg0%17: integer[] = type integer[]
+        let arg1%18: string = call index.tooMany()
+        let arg2%19: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%17, arg1%18)
+        let arg3%20: Validator<integer[]> | null = call @skate.json.Json.decode#default.rules(arg0%17, arg1%18, arg2%19)
+        call @skate.json.Json.decode(arg0%17, arg1%18, arg2%19, arg3%20)
+    } to Result<integer[], Error>)), call @skate.array.$Item[].map(call index.issuesOf(coerce({
+        let arg0%13: Scores = type Scores
+        let arg1%14: string = "{\"scores\": {\"a/b\": \"x\", \"c~d\": \"y\"}}"
+        let arg2%15: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%13, arg1%14)
+        let arg3%16: Validator<Scores> | null = call @skate.json.Json.decode#default.rules(arg0%13, arg1%14, arg2%15)
+        call @skate.json.Json.decode(arg0%13, arg1%14, arg2%15, arg3%16)
+    } to Result<Scores, Error>)), coerce(closure index.main#2 [] to (item: Issue) => string)), call index.counted(coerce({
+        let arg0%21: integer[] = type integer[]
+        let arg1%22: string = call index.tooMany()
+        let arg2%23: integer | null = coerce(null to integer | null)
+        let arg3%24: Validator<integer[]> | null = call @skate.json.Json.decode#default.rules(arg0%21, arg1%22, arg2%23)
+        call @skate.json.Json.decode(arg0%21, arg1%22, arg2%23, arg3%24)
+    } to Result<integer[], Error>)), add(add(call index.counted(coerce(few%4 to Result<integer[], Error>)), " "), call index.messageOf(coerce(few%4 to Result<integer[], Error>))), call index.messageOf(coerce({
+        let arg0%33: Order = type Order
+        let arg1%34: string = "{\"id\": 1, \"note\": \"\", \"lines\": []}"
+        let arg2%35: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%33, arg1%34)
+        let arg3%36: Validator<Order> | null = call @skate.json.Json.decode#default.rules(arg0%33, arg1%34, arg2%35)
+        call @skate.json.Json.decode(arg0%33, arg1%34, arg2%35, arg3%36)
+    } to Result<Order, Error>)), call @skate.array.$Item[].map(call index.issuesOf(coerce({
+        let arg0%5: Order = type Order
+        let arg1%6: string = g7
+        let arg2%7: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%5, arg1%6)
+        let arg3%8: Validator<Order> | null = call @skate.json.Json.decode#default.rules(arg0%5, arg1%6, arg2%7)
+        call @skate.json.Json.decode(arg0%5, arg1%6, arg2%7, arg3%8)
+    } to Result<Order, Error>)), coerce(closure index.main#1 [] to (item: Issue) => string)), call index.messageOf(coerce({
+        let arg0%9: Order = type Order
+        let arg1%10: string = g7
+        let arg2%11: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%9, arg1%10)
+        let arg3%12: Validator<Order> | null = call @skate.json.Json.decode#default.rules(arg0%9, arg1%10, arg2%11)
+        call @skate.json.Json.decode(arg0%9, arg1%10, arg2%11, arg3%12)
+    } to Result<Order, Error>)), call index.messageOf(coerce({
+        let arg0%29: Order = type Order
+        let arg1%30: string = "[]"
+        let arg2%31: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%29, arg1%30)
+        let arg3%32: Validator<Order> | null = call @skate.json.Json.decode#default.rules(arg0%29, arg1%30, arg2%31)
+        call @skate.json.Json.decode(arg0%29, arg1%30, arg2%31, arg3%32)
+    } to Result<Order, Error>)), call @skate.array.$Item[].map(call index.issuesOf(coerce({
+        let arg0%25: Payment = type Payment
+        let arg1%26: string = "{\"status\": \"x\"}"
+        let arg2%27: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%25, arg1%26)
+        let arg3%28: Validator<Payment> | null = call @skate.json.Json.decode#default.rules(arg0%25, arg1%26, arg2%27)
+        call @skate.json.Json.decode(arg0%25, arg1%26, arg2%27, arg3%28)
+    } to Result<Payment, Error>)), coerce(closure index.main#3 [] to (item: Issue) => string)) }
+}
+
+fn index.order(): string {
+    return "{\"id\": \"x\", \"note\": \"fine\", \"lines\": [{\"sku\": \"a\", \"price\": 1}, {\"sku\": \"b\", \"price\": \"2\"}]}"
+}
+
+fn index.main#1(issue%0: Issue): string {
+    return issue%0.path#0
+}
+
+fn index.main#2(issue%0: Issue): string {
+    return issue%0.path#0
+}
+
+fn index.main#3(issue%0: Issue): string {
+    return add(add(issue%0.path#0, " "), issue%0.reason#1)
+}

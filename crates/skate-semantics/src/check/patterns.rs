@@ -191,7 +191,7 @@ impl Checker<'_> {
                     return p == m;
                 }
                 let (wp, wm) = (types.widen(p), types.widen(m));
-                types.fits(m, p) || types.fits(p, m) || wp == wm
+                types.fits(m, p) || types.fits(p, m) || wp == wm || types.share_subtype(p, m)
             })
         })
     }
@@ -404,7 +404,10 @@ impl Checker<'_> {
                     || matches!(self.sig.types.kind(*ty), TypeKind::Literal(Lit::Bool(x)) if *x == b))
             }
             (Alt::Type(ty) | Alt::Value(ty), Item::Member(m)) => {
-                !(*ty == m || self.sig.types.fits(m, *ty) || self.sig.types.fits(*ty, m))
+                !(*ty == m
+                    || self.sig.types.fits(m, *ty)
+                    || self.sig.types.fits(*ty, m)
+                    || self.sig.types.share_subtype(*ty, m))
             }
         })
     }

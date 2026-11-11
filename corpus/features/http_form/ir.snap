@@ -2,11 +2,11 @@
 source: crates/skate-conformance/tests/features.rs
 description: "`message.decodeForm(Type)`, a urlencoded body read into a record type"
 ---
-global g4 urlencoded: string = index.urlencoded
+global g7 urlencoded: string = index.urlencoded
 
-dispatch r0 HttpError.message: UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, BodyMismatch => @skate.http.BodyMismatch.message, InvalidJson => @skate.json.InvalidJson.message
-dispatch r1 HttpError.status: UnsupportedMediaType => @skate.http.UnsupportedMediaType.status, InvalidForm => @skate.http.InvalidForm.status, BodyMismatch => @skate.http.BodyMismatch.status, InvalidJson => @skate.json.InvalidJson.status
-dispatch r2 Error.message: SimpleError => @skate.errors.SimpleError.message, OutOfRange => @skate.errors.OutOfRange.message, MissingKey => @skate.errors.MissingKey.message, IndexOutOfRange => @skate.errors.IndexOutOfRange.message, InvalidUtf8 => @skate.errors.InvalidUtf8.message, InvalidHex => @skate.errors.InvalidHex.message, InvalidBase64 => @skate.errors.InvalidBase64.message, InvalidNumber => @skate.errors.InvalidNumber.message, ConfigurationError => @skate.errors.ConfigurationError.message, ConnectError => @skate.errors.ConnectError.message, DecodeError => @skate.errors.DecodeError.message, InvalidTimestamp => @skate.errors.InvalidTimestamp.message, UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, BodyMismatch => @skate.http.BodyMismatch.message, InvalidJson => @skate.json.InvalidJson.message, QueryError => @skate.sql.QueryError.message, RowCountError => @skate.sql.RowCountError.message
+dispatch r0 HttpError.message: UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, InvalidJson => @skate.json.InvalidJson.message
+dispatch r1 HttpError.status: UnsupportedMediaType => @skate.http.UnsupportedMediaType.status, InvalidForm => @skate.http.InvalidForm.status, InvalidBody => @skate.http.InvalidBody.status, BadRequest => @skate.http.BadRequest.status, Forbidden => @skate.http.Forbidden.status, NotFound => @skate.http.NotFound.status, Conflict => @skate.http.Conflict.status, InvalidJson => @skate.json.InvalidJson.status
+dispatch r2 Error.message: SimpleError => @skate.errors.SimpleError.message, OutOfRange => @skate.errors.OutOfRange.message, MissingKey => @skate.errors.MissingKey.message, IndexOutOfRange => @skate.errors.IndexOutOfRange.message, InvalidUtf8 => @skate.errors.InvalidUtf8.message, InvalidHex => @skate.errors.InvalidHex.message, InvalidBase64 => @skate.errors.InvalidBase64.message, InvalidNumber => @skate.errors.InvalidNumber.message, ConfigurationError => @skate.errors.ConfigurationError.message, ConnectError => @skate.errors.ConnectError.message, DecodeError => @skate.errors.DecodeError.message, InvalidTimestamp => @skate.errors.InvalidTimestamp.message, UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, InvalidJson => @skate.json.InvalidJson.message, QueryError => @skate.sql.QueryError.message, RowCountError => @skate.sql.RowCountError.message
 
 fn index.posted(body%0: string, contentType%1: string): Request {
     return Request { call @skate.http.Headers.from(map_from_record(record { contentType%1 })), bytes_from_text(body%0), coerce("POST" to Method), Url { "http", "example.test", 80: integer, "/entries", "/entries", call @skate.http.Query.from(map_from_record(record {  })), "" } }
@@ -14,25 +14,31 @@ fn index.posted(body%0: string, contentType%1: string): Request {
 
 fn index.read(body%0: string, contentType%1: string): string {
     return {
-        let matched%2: Result<Signing, UnsupportedMediaType | InvalidForm | BodyMismatch> = call @skate.http.Message.decodeForm(coerce(call index.posted(body%0, contentType%1) to Message), type Signing)
-        if(test(matched%2 is UnsupportedMediaType), {
-            let e%3: UnsupportedMediaType = downcast(matched%2 to UnsupportedMediaType)
-            call @skate.http.UnsupportedMediaType.message(e%3)
-        }, if(test(matched%2 is InvalidForm), {
-            let e%4: InvalidForm = downcast(matched%2 to InvalidForm)
-            call @skate.http.InvalidForm.message(e%4)
-        }, if(test(matched%2 is BodyMismatch), {
-            let e%5: BodyMismatch = downcast(matched%2 to BodyMismatch)
-            call @skate.http.BodyMismatch.message(e%5)
-        }, if(test(matched%2 is Signing), {
-            let signed%6: Signing = downcast(matched%2 to Signing)
-            add(add(add(add(add(add(signed%6.name#0, "/"), signed%6.message#1), "/"), to_text(signed%6.votes#2)), "/"), call @skate.array.string[].join(signed%6.tags#3, ","))
+        let matched%6: Result<Signing, UnsupportedMediaType | InvalidForm | InvalidBody> = {
+            let arg0%2: Message = coerce(call index.posted(body%0, contentType%1) to Message)
+            let arg1%3: Signing = type Signing
+            let arg2%4: integer | null = call @skate.http.decodeForm#default.maxIssues(arg0%2, arg1%3)
+            let arg3%5: Validator<Signing> | null = call @skate.http.decodeForm#default.rules(arg0%2, arg1%3, arg2%4)
+            call @skate.http.Message.decodeForm(arg0%2, arg1%3, arg2%4, arg3%5)
+        }
+        if(test(matched%6 is UnsupportedMediaType), {
+            let e%7: UnsupportedMediaType = downcast(matched%6 to UnsupportedMediaType)
+            call @skate.http.UnsupportedMediaType.message(e%7)
+        }, if(test(matched%6 is InvalidForm), {
+            let e%8: InvalidForm = downcast(matched%6 to InvalidForm)
+            call @skate.http.InvalidForm.message(e%8)
+        }, if(test(matched%6 is InvalidBody), {
+            let e%9: InvalidBody = downcast(matched%6 to InvalidBody)
+            call @skate.errors.DecodeError.message(coerce(e%9 to DecodeError))
+        }, if(test(matched%6 is Signing), {
+            let signed%10: Signing = downcast(matched%6 to Signing)
+            add(add(add(add(add(add(signed%10.name#0, "/"), signed%10.message#1), "/"), to_text(signed%10.votes#2)), "/"), call @skate.array.string[].join(signed%10.tags#3, ","))
         }, unreachable))))
     }
 }
 
 fn index.main(): { escaped: string, missing: string, multipart: string, notANumber: string, repeated: string, torn: string } {
-    return record { call index.read("name=Ada&message=caf%C3%A9&votes=3&tags=solo", g4), call index.read("name=Ada&votes=1&tags=a", g4), call index.read("name=Ada&message=x&votes=1&tags=a", "multipart/form-data"), call index.read("name=Ada&message=x&votes=lots&tags=a", g4), call index.read("name=Ada&message=Hello+there&votes=3&tags[]=a&tags[]=b", g4), call index.read("name=Ada&message=%zz&votes=1&tags=a", g4) }
+    return record { call index.read("name=Ada&message=caf%C3%A9&votes=3&tags=solo", g7), call index.read("name=Ada&votes=1&tags=a", g7), call index.read("name=Ada&message=x&votes=1&tags=a", "multipart/form-data"), call index.read("name=Ada&message=x&votes=lots&tags=a", g7), call index.read("name=Ada&message=Hello+there&votes=3&tags[]=a&tags[]=b", g7), call index.read("name=Ada&message=%zz&votes=1&tags=a", g7) }
 }
 
 fn index.urlencoded(): string {

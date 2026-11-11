@@ -204,9 +204,11 @@ describe('mismatches', () => {
         constant db = memory();
         setUp(db) ?? panic('set up');
         assertEqual(said(decoding(db)), '`name` should be `integer`, but it\'s the text "Tea"');
+        // Every column that doesn't fit, not the first: `note` is missing
+        // too.
         assertEqual(
             said(missingColumn(db)),
-            '`price` should be `decimal`, but it\'s no such column',
+            '`price` should be `decimal`, but it\'s no such column; `note` should be `null | string`, but it\'s no such column',
         );
         assertEqual(said(tooMany(db)), 'expected at most one row; the query returned 2 rows');
         assertEqual(said(none(db)), 'expected exactly one row; the query returned 0 rows');

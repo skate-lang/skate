@@ -7,7 +7,7 @@ SOURCE_FILE
   WHITESPACE "\n"
   COMMENT "// describes: \"Web runtime model\""
   WHITESPACE "\n"
-  COMMENT "// expect: { escaped: 'Ada/café/3/solo', missing: '`$.message` should be `string`, but it\\'s missing', multipart: 'the request\\'s body should be `application/x-www-form-urlencoded`, but its content type is `multipart/form-data`', notANumber: '`$.votes` should be `integer`, but it\\'s the string \"lots\"', repeated: 'Ada/Hello there/3/a,b', torn: 'the body isn\\'t a urlencoded form: a `%` escape needs two hexadecimal digits after it, at 17' }"
+  COMMENT "// expect: { escaped: 'Ada/café/3/solo', missing: '`/message` should be `string`, but it\\'s missing', multipart: 'the request\\'s body should be `application/x-www-form-urlencoded`, but its content type is `multipart/form-data`', notANumber: '`/votes` should be `integer`, but it\\'s the string \"lots\"', repeated: 'Ada/Hello there/3/a,b', torn: 'the body isn\\'t a urlencoded form: a `%` escape needs two hexadecimal digits after it, at 17' }"
   WHITESPACE "\n\n"
   IMPORT_DECL
     IMPORT_KW "import"
@@ -23,12 +23,12 @@ SOURCE_FILE
       L_BRACK "["
       IMPORT_ITEM
         NAME_REF
-          IDENT "BodyMismatch"
+          IDENT "Headers"
       COMMA ","
       WHITESPACE " "
       IMPORT_ITEM
         NAME_REF
-          IDENT "Headers"
+          IDENT "InvalidBody"
       COMMA ","
       WHITESPACE " "
       IMPORT_ITEM
@@ -442,7 +442,7 @@ SOURCE_FILE
             WHITESPACE " "
             PATH_TYPE
               NAME_REF
-                IDENT "BodyMismatch"
+                IDENT "InvalidBody"
           WHITESPACE " "
           FAT_ARROW "=>"
           WHITESPACE " "
@@ -689,7 +689,7 @@ SOURCE_FILE
                 WHITESPACE "\n        "
                 COMMENT "// `'3'` fits `integer` above, and text that isn't a number"
                 WHITESPACE "\n        "
-                COMMENT "// fails with a `BodyMismatch` naming the field."
+                COMMENT "// fails with an `InvalidBody` naming the field."
                 WHITESPACE "\n        "
                 NAME_REF
                   IDENT "notANumber"

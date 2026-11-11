@@ -35,7 +35,7 @@ fn index.find (src/index.sk8) params=1 captures=0 frame=10
    15  LoadNull r3
    16  Call r8, @skate.test.createResponse  ; 18:15
    17  Move r6, r8
-   18  LoadGlobal r7, g5 Status.created     ; 18:42
+   18  LoadGlobal r7, g7 Status.created     ; 18:42
    19  Call r6, @skate.http.Response.setStatus ; 18:15
    20  Move r3, r6
    21  Move r9, r0                          ; 18:68
@@ -114,14 +114,21 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=12
    17  MakeRecord r2, { client: string, kept: string, logged: string[], server: string }, r3 ; 31:12
    18  Return r2
 
-fn index.handle#1 (src/index.sk8) params=1 captures=0 frame=5
-    ; r0=error
-    0  Call r4, @skate.test.createResponse  ; 26:39
-    1  Move r2, r4
-    2  Move r3, r0                          ; 26:63
-    3  Call r2, @skate.http.Response.answer ; 26:39
-    4  Move r1, r2
-    5  Return r1
+fn index.handle#1 (src/index.sk8) params=1 captures=0 frame=11
+    ; r0=error r1=arg0 r2=arg1 r3=arg2
+    0  Call r5, @skate.test.createResponse  ; 26:39
+    1  Move r1, r5
+    2  Move r2, r0                          ; 26:63
+    3  Copy r6, r1                          ; 26:39
+    4  Copy r7, r2                          ; 26:63
+    5  Call r6, @skate.http.answer#default.format ; 26:39
+    6  Move r3, r6
+    7  Move r8, r1
+    8  Move r9, r2                          ; 26:63
+    9  Move r10, r3                         ; 26:39
+   10  Call r8, @skate.http.Response.answer
+   11  Move r4, r8
+   12  Return r4
 
 fn index.main#1 (src/index.sk8) params=1 captures=0 frame=7
     ; r0=entry

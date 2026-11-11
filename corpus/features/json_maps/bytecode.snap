@@ -2,148 +2,208 @@
 source: crates/skate-conformance/tests/features.rs
 description: "a JSON object read into a `Map` with `string` keys, and a `Map` written as an object"
 ---
-fn index.invalid (src/index.sk8) params=0 captures=0 frame=7
-    ; r0=result r1=prices
-    0  LoadConst r2, type Map<string, decimal> ; 18:39
-    1  LoadConst r3, "{\"pear\":\"cheap\"}" ; 18:47
-    2  Call r2, @skate.json.Json.decode     ; 18:27
-    3  Move r0, r2
-    4  IsFailure r4, r0                     ; 18:23
-    5  JumpIfFalse r4, -> 10
-    6  Move r6, r0
-    7  AppendTrace r6, site 18:23
-    8  Return r6
-    9  Return r5
-   10  UnwrapOk r1, r0
-   11  Move r5, r1                          ; 19:17
-   12  Call r5, @skate.map.Map.length
-   13  Move r4, r5
-   14  ToText r3, r4, s64                   ; 19:15
-   15  MakeOk r2, r3                        ; 19:12
-   16  Return r2
+fn index.invalid (src/index.sk8) params=0 captures=0 frame=18
+    ; r0=arg0 r1=arg1 r2=arg2 r3=arg3 r4=result r5=prices
+    0  LoadConst r0, type Map<string, decimal> ; 18:39
+    1  LoadConst r1, "{\"pear\":\"cheap\"}" ; 18:47
+    2  Copy r6, r0                          ; 18:39
+    3  Copy r7, r1                          ; 18:47
+    4  Call r6, @skate.json.Json.decode#default.maxIssues ; 18:27
+    5  Move r2, r6
+    6  Copy r8, r0                          ; 18:39
+    7  Copy r9, r1                          ; 18:47
+    8  Copy r10, r2                         ; 18:27
+    9  Call r8, @skate.json.Json.decode#default.rules
+   10  Move r3, r8
+   11  Move r11, r0                         ; 18:39
+   12  Move r12, r1                         ; 18:47
+   13  Move r13, r2                         ; 18:27
+   14  Move r14, r3
+   15  Call r11, @skate.json.Json.decode
+   16  Move r4, r11
+   17  IsFailure r15, r4                    ; 18:23
+   18  JumpIfFalse r15, -> 23
+   19  Move r17, r4
+   20  AppendTrace r17, site 18:23
+   21  Return r17
+   22  Return r16
+   23  UnwrapOk r5, r4
+   24  Move r9, r5                          ; 19:17
+   25  Call r9, @skate.map.Map.length
+   26  Move r8, r9
+   27  ToText r7, r8, s64                   ; 19:15
+   28  MakeOk r6, r7                        ; 19:12
+   29  Return r6
 
-fn index.main (src/index.sk8) params=0 captures=0 frame=46
-    ; r0=result r1=prices r2=result r3=order r4=result r5=payload r6=flags r7=entry r8=result r9=value r10=value r11=entry
-    0  LoadConst r12, type Map<string, decimal> ; 32:35
-    1  LoadConst r13, "{\"pear\":1.50,\"apple\":0.25}" ; 32:43
-    2  Call r12, @skate.json.Json.decode    ; 32:23
-    3  Move r0, r12
-    4  IsFailure r14, r0
-    5  JumpIfFalse r14, -> 9
-    6  LoadConst r15, "prices"              ; 32:82
-    7  PanicWithCause r15, r0               ; 32:76
-    8  Jump -> 10                           ; 32:23
-    9  UnwrapOk r1, r0
-   10  LoadConst r12, type Order            ; 33:34
-   11  LoadConst r13, "{\"id\":1,\"extras\":{\"b\":[\"x\"],\"a\":[]}}" ; 33:41
-   12  Call r12, @skate.json.Json.decode    ; 33:22
-   13  Move r2, r12
-   14  IsFailure r14, r2
-   15  JumpIfFalse r14, -> 19
-   16  LoadConst r15, "order"               ; 33:90
-   17  PanicWithCause r15, r2               ; 33:84
-   18  Jump -> 20                           ; 33:22
-   19  UnwrapOk r3, r2
-   20  LoadConst r12, type Json             ; 35:36
-   21  LoadConst r13, "{\"flags\":{\"beta\":true}}" ; 35:42
-   22  Call r12, @skate.json.Json.decode    ; 35:24
-   23  Move r4, r12
-   24  IsFailure r14, r4
-   25  JumpIfFalse r14, -> 29
-   26  LoadConst r15, "payload"             ; 35:78
-   27  PanicWithCause r15, r4               ; 35:72
-   28  Jump -> 30                           ; 35:24
-   29  UnwrapOk r5, r4
-   30  Move r12, r5                         ; 36:22
-   31  LoadConst r13, type { flags: Map<string, boolean> } ; 36:33
-   32  Call r12, @skate.json.Json.as        ; 36:22
-   33  Move r6, r12
-   34  LoadConst r19, "apple"               ; 39:23
-   35  IndexGet r7, r1, r19                 ; 39:16
-   36  IsFailure r20, r7
-   37  JumpIfFalse r20, -> 40
-   38  LoadNull r13
-   39  Jump -> 41
-   40  UnwrapOk r13, r7
-   41  IsNull r21, r13
-   42  JumpIfFalse r21, -> 44
-   43  LoadConst r13, 0d                    ; 39:35
-   44  Call r22, index.invalid              ; 42:18
-   45  Move r8, r22
-   46  IsFailure r23, r8
-   47  JumpIfFalse r23, -> 54
-   48  MakeClosure r25, index.main#1        ; 42:34
-   49  Move r24, r25
-   50  UnwrapFailure r26, r8                ; 42:18
-   51  CallClosure r24, r26, 1
-   52  Move r14, r26
-   53  Jump -> 55
-   54  UnwrapOk r14, r8
-   55  Move r9, r6                          ; 49:17
-   56  IsNull r27, r9
-   57  JumpIfFalse r27, -> 60
-   58  LoadNull r10
-   59  Jump -> 62
-   60  Move r28, r9
-   61  GetField r10, r28, .flags, #0
-   62  IsNull r29, r10
-   63  JumpIfFalse r29, -> 66
-   64  LoadNull r15
-   65  Jump -> 74
-   66  Move r30, r10
-   67  LoadConst r31, "beta"                ; 49:32
-   68  IndexGet r11, r30, r31               ; 49:17
-   69  IsFailure r32, r11
-   70  JumpIfFalse r32, -> 73
-   71  LoadNull r15
-   72  Jump -> 74
-   73  UnwrapOk r15, r11
-   74  IsNull r33, r15
-   75  JumpIfFalse r33, -> 77
-   76  LoadBool r15, false                  ; 49:43
-   77  GetField r37, r3, .extras, #1        ; 40:16
-   78  Call r37, @skate.map.Map.keys
-   79  Move r36, r37
-   80  Call r36, @skate.iterator.Iterator.toArray
-   81  Move r34, r36
-   82  LoadConst r35, ","                   ; 40:51
-   83  Call r34, @skate.array.string[].join ; 40:16
-   84  Move r16, r34
-   85  Move r38, r1                         ; 38:29
-   86  LoadConst r39, type Map<string, decimal> ; 38:17
-   87  Call r38, @skate.json.Json.encode
-   88  Move r17, r38
-   89  LoadInt r44, 1                       ; 41:40
-   90  LoadInt r45, 2                       ; 41:43
-   91  MakeArray r43, r44, 2                ; 41:39
-   92  MakeRecord r42, { k: integer[] }, r43 ; 41:34
-   93  CallNative r42, native map_from_record, 1 ; 41:30
-   94  Move r40, r42
-   95  LoadConst r41, type Map<string, integer[]> ; 41:18
-   96  Call r40, @skate.json.Json.encode
-   97  Move r18, r40
-   98  MakeRecord r12, { found: decimal, invalid: string, nested: boolean, order: string, prices: string, written: string }, r13 ; 37:12
-   99  Return r12
+fn index.main (src/index.sk8) params=0 captures=0 frame=58
+    ; r0=arg0 r1=arg1 r2=arg2 r3=arg3 r4=result r5=prices r6=arg0 r7=arg1 r8=arg2 r9=arg3 r10=result r11=order r12=arg0 r13=arg1 r14=arg2 r15=arg3 r16=result r17=payload r18=flags r19=entry r20=result r21=value r22=value r23=entry
+    0  LoadConst r0, type Map<string, decimal> ; 32:35
+    1  LoadConst r1, "{\"pear\":1.50,\"apple\":0.25}" ; 32:43
+    2  Copy r24, r0                         ; 32:35
+    3  Copy r25, r1                         ; 32:43
+    4  Call r24, @skate.json.Json.decode#default.maxIssues ; 32:23
+    5  Move r2, r24
+    6  Copy r26, r0                         ; 32:35
+    7  Copy r27, r1                         ; 32:43
+    8  Copy r28, r2                         ; 32:23
+    9  Call r26, @skate.json.Json.decode#default.rules
+   10  Move r3, r26
+   11  Move r29, r0                         ; 32:35
+   12  Move r30, r1                         ; 32:43
+   13  Move r31, r2                         ; 32:23
+   14  Move r32, r3
+   15  Call r29, @skate.json.Json.decode
+   16  Move r4, r29
+   17  IsFailure r33, r4
+   18  JumpIfFalse r33, -> 22
+   19  LoadConst r34, "prices"              ; 32:82
+   20  PanicWithCause r34, r4               ; 32:76
+   21  Jump -> 23                           ; 32:23
+   22  UnwrapOk r5, r4
+   23  LoadConst r6, type Order             ; 33:34
+   24  LoadConst r7, "{\"id\":1,\"extras\":{\"b\":[\"x\"],\"a\":[]}}" ; 33:41
+   25  Copy r24, r6                         ; 33:34
+   26  Copy r25, r7                         ; 33:41
+   27  Call r24, @skate.json.Json.decode#default.maxIssues ; 33:22
+   28  Move r8, r24
+   29  Copy r26, r6                         ; 33:34
+   30  Copy r27, r7                         ; 33:41
+   31  Copy r28, r8                         ; 33:22
+   32  Call r26, @skate.json.Json.decode#default.rules
+   33  Move r9, r26
+   34  Move r29, r6                         ; 33:34
+   35  Move r30, r7                         ; 33:41
+   36  Move r31, r8                         ; 33:22
+   37  Move r32, r9
+   38  Call r29, @skate.json.Json.decode
+   39  Move r10, r29
+   40  IsFailure r33, r10
+   41  JumpIfFalse r33, -> 45
+   42  LoadConst r34, "order"               ; 33:90
+   43  PanicWithCause r34, r10              ; 33:84
+   44  Jump -> 46                           ; 33:22
+   45  UnwrapOk r11, r10
+   46  LoadConst r12, type Json             ; 35:36
+   47  LoadConst r13, "{\"flags\":{\"beta\":true}}" ; 35:42
+   48  Copy r24, r12                        ; 35:36
+   49  Copy r25, r13                        ; 35:42
+   50  Call r24, @skate.json.Json.decode#default.maxIssues ; 35:24
+   51  Move r14, r24
+   52  Copy r26, r12                        ; 35:36
+   53  Copy r27, r13                        ; 35:42
+   54  Copy r28, r14                        ; 35:24
+   55  Call r26, @skate.json.Json.decode#default.rules
+   56  Move r15, r26
+   57  Move r29, r12                        ; 35:36
+   58  Move r30, r13                        ; 35:42
+   59  Move r31, r14                        ; 35:24
+   60  Move r32, r15
+   61  Call r29, @skate.json.Json.decode
+   62  Move r16, r29
+   63  IsFailure r33, r16
+   64  JumpIfFalse r33, -> 68
+   65  LoadConst r34, "payload"             ; 35:78
+   66  PanicWithCause r34, r16              ; 35:72
+   67  Jump -> 69                           ; 35:24
+   68  UnwrapOk r17, r16
+   69  Move r24, r17                        ; 36:22
+   70  LoadConst r25, type { flags: Map<string, boolean> } ; 36:33
+   71  Call r24, @skate.json.Json.as        ; 36:22
+   72  Move r18, r24
+   73  LoadConst r31, "apple"               ; 39:23
+   74  IndexGet r19, r5, r31                ; 39:16
+   75  IsFailure r32, r19
+   76  JumpIfFalse r32, -> 79
+   77  LoadNull r25
+   78  Jump -> 80
+   79  UnwrapOk r25, r19
+   80  IsNull r33, r25
+   81  JumpIfFalse r33, -> 83
+   82  LoadConst r25, 0d                    ; 39:35
+   83  Call r34, index.invalid              ; 42:18
+   84  Move r20, r34
+   85  IsFailure r35, r20
+   86  JumpIfFalse r35, -> 93
+   87  MakeClosure r37, index.main#1        ; 42:34
+   88  Move r36, r37
+   89  UnwrapFailure r38, r20               ; 42:18
+   90  CallClosure r36, r38, 1
+   91  Move r26, r38
+   92  Jump -> 94
+   93  UnwrapOk r26, r20
+   94  Move r21, r18                        ; 50:17
+   95  IsNull r39, r21
+   96  JumpIfFalse r39, -> 99
+   97  LoadNull r22
+   98  Jump -> 101
+   99  Move r40, r21
+  100  GetField r22, r40, .flags, #0
+  101  IsNull r41, r22
+  102  JumpIfFalse r41, -> 105
+  103  LoadNull r27
+  104  Jump -> 113
+  105  Move r42, r22
+  106  LoadConst r43, "beta"                ; 50:32
+  107  IndexGet r23, r42, r43               ; 50:17
+  108  IsFailure r44, r23
+  109  JumpIfFalse r44, -> 112
+  110  LoadNull r27
+  111  Jump -> 113
+  112  UnwrapOk r27, r23
+  113  IsNull r45, r27
+  114  JumpIfFalse r45, -> 116
+  115  LoadBool r27, false                  ; 50:43
+  116  GetField r49, r11, .extras, #1       ; 40:16
+  117  Call r49, @skate.map.Map.keys
+  118  Move r48, r49
+  119  Call r48, @skate.iterator.Iterator.toArray
+  120  Move r46, r48
+  121  LoadConst r47, ","                   ; 40:51
+  122  Call r46, @skate.array.string[].join ; 40:16
+  123  Move r28, r46
+  124  Move r50, r5                         ; 38:29
+  125  LoadConst r51, type Map<string, decimal> ; 38:17
+  126  Call r50, @skate.json.Json.encode
+  127  Move r29, r50
+  128  LoadInt r56, 1                       ; 41:40
+  129  LoadInt r57, 2                       ; 41:43
+  130  MakeArray r55, r56, 2                ; 41:39
+  131  MakeRecord r54, { k: integer[] }, r55 ; 41:34
+  132  CallNative r54, native map_from_record, 1 ; 41:30
+  133  Move r52, r54
+  134  LoadConst r53, type Map<string, integer[]> ; 41:18
+  135  Call r52, @skate.json.Json.encode
+  136  Move r30, r52
+  137  MakeRecord r24, { found: decimal, invalid: string, nested: boolean, order: string, prices: string, written: string }, r25 ; 37:12
+  138  Return r24
 
-fn index.main#1 (src/index.sk8) params=1 captures=0 frame=14
+fn index.main#1#1 (src/index.sk8) params=1 captures=0 frame=6
+    ; r0=issue
+    0  GetField r3, r0, .path, #0           ; 46:27
+    1  LoadConst r4, " "                    ; 46:25
+    2  ConcatStr r2, r3, r4
+    3  GetField r5, r0, .reason, #1         ; 46:40
+    4  ConcatStr r1, r2, r5                 ; 46:25
+    5  Return r1
+
+fn index.main#1 (src/index.sk8) params=1 captures=0 frame=11
     ; r0=error r1=matched r2=decode
     0  Move r1, r0                          ; 44:24
     1  IsTag r4, r1, DecodeError            ; 44:17
-    2  JumpIfFalse r4, -> 14
+    2  JumpIfFalse r4, -> 13
     3  Move r2, r1
-    4  GetField r8, r2, .path, #0           ; 45:46
-    5  LoadConst r9, " "                    ; 45:44
-    6  ConcatStr r7, r8, r9
-    7  GetField r10, r2, .expected, #1      ; 45:60
-    8  ConcatStr r6, r7, r10                ; 45:44
-    9  LoadConst r11, " "
-   10  ConcatStr r5, r6, r11
-   11  GetField r12, r2, .found, #2         ; 45:78
-   12  ConcatStr r3, r5, r12                ; 45:44
-   13  Jump -> 19                           ; 44:17
-   14  LoadBool r13, true
-   15  JumpIfFalse r13, -> 18
-   16  LoadConst r3, "not JSON"             ; 46:29
-   17  Jump -> 19                           ; 44:17
-   18  Unreachable
-   19  Return r3
+    4  GetField r7, r2, .issues, #0         ; 45:44
+    5  MakeClosure r9, index.main#1#1       ; 45:62
+    6  Move r8, r9
+    7  Call r7, @skate.array.$Item[].map    ; 45:44
+    8  Move r5, r7
+    9  LoadConst r6, "; "                   ; 46:61
+   10  Call r5, @skate.array.string[].join  ; 45:44
+   11  Move r3, r5
+   12  Jump -> 18                           ; 44:17
+   13  LoadBool r10, true
+   14  JumpIfFalse r10, -> 17
+   15  LoadConst r3, "not JSON"             ; 47:29
+   16  Jump -> 18                           ; 44:17
+   17  Unreachable
+   18  Return r3

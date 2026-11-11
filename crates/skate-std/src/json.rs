@@ -372,37 +372,253 @@ fn invalid_json(vm: &Vm<'_>, text: &str, invalid: Invalid) -> Value {
     Value::failure(error, Vec::new())
 }
 
-/// `text` read as a value of `ty`: the value, or a failed `Result` (an
-/// `InvalidJson` or a `DecodeError`).
-pub fn decode_text(vm: &Vm<'_>, ty: &TypeDesc, text: &str) -> Value {
-    match parse(text) {
-        Ok(json) => decode(vm, ty, &json, "$", Source::Json).unwrap_or_else(|failure| failure),
-        Err(invalid) => invalid_json(vm, text, invalid),
+/// What a decode found wrong: every issue, as `(path, reason)`, up to
+/// `max`; `truncated` once one more was found than `max` allows, after
+/// which the decode stops looking.
+pub struct Issues {
+    pub list: Vec<(String, String)>,
+    max: Option<usize>,
+    pub truncated: bool,
+}
+
+impl Issues {
+    pub fn new(max: Option<usize>) -> Self {
+        Issues {
+            list: Vec::new(),
+            max,
+            truncated: false,
+        }
     }
+
+    pub fn push(&mut self, path: impl Into<String>, reason: impl Into<String>) {
+        if self.max.is_some_and(|max| self.list.len() >= max) {
+            self.truncated = true;
+            return;
+        }
+        self.list.push((path.into(), reason.into()));
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.list.is_empty() && !self.truncated
+    }
+}
+
+/// A decoder's `maxIssues` argument: `null` for no limit. Fewer than one
+/// would report nothing while still failing, so it's refused.
+pub fn max_issues(value: &Value) -> Result<Option<usize>, Trap> {
+    match value {
+        Value::Null => Ok(None),
+        Value::Int(n) if *n >= 1 => Ok(Some(usize::try_from(*n).unwrap_or(usize::MAX))),
+        Value::Int(n) => Err(panic(format!(
+            "`maxIssues` is {n}: a decoder reports at least one issue, or `null` for every one"
+        ))),
+        _ => Err(wrong("`maxIssues` that isn't an integer")),
+    }
+}
+
+/// A failed `Result` of the standard error type `type_name`
+/// (`DecodeError`, or `InvalidBody` for a request's body) holding the
+/// issues.
+pub fn issues_failure(vm: &Vm<'_>, type_name: &str, issues: Issues) -> Value {
+    Value::failure(issues_record(vm, None, type_name, issues), Vec::new())
+}
+
+/// The error record itself: of the record type `ty` when one is given
+/// (a `Validator`'s `check` names it), else of the standard type named.
+fn issues_record(vm: &Vm<'_>, ty: Option<&TypeDesc>, type_name: &str, issues: Issues) -> Value {
+    let list = issues
+        .list
+        .into_iter()
+        .map(|(path, reason)| {
+            vm.std_record(
+                "Issue",
+                &[("path", Value::str(path)), ("reason", Value::str(reason))],
+            )
+        })
+        .collect();
+    let values = [
+        ("issues", Value::array(list)),
+        ("truncated", Value::Bool(issues.truncated)),
+    ];
+    match ty {
+        Some(TypeDesc::Record { tag, .. }) => {
+            let code = vm.code();
+            let layout = &code.layouts[usize::from(tag.0)];
+            let fields = layout
+                .fields
+                .iter()
+                .map(|f| {
+                    let name = &code.fields[usize::from(f.0)];
+                    values
+                        .iter()
+                        .find(|(n, _)| n == name)
+                        .map(|(_, v)| v.clone())
+                        .unwrap_or_default()
+                })
+                .collect();
+            Value::record(tag.0, fields)
+        }
+        _ => vm.std_record(type_name, &values),
+    }
+}
+
+/// `text` read as a value of `ty`: the value, or a failed `Result` (an
+/// `InvalidJson`, or a `DecodeError` holding every issue).
+pub fn decode_text(
+    vm: &Vm<'_>,
+    ty: &TypeDesc,
+    text: &str,
+    max: Option<usize>,
+) -> Result<Value, Failed> {
+    match parse(text) {
+        Ok(json) => read(vm, ty, &json, Source::Json, Paths::Pointer, max).map_err(Failed::Issues),
+        Err(invalid) => Err(Failed::Invalid(invalid_json(vm, text, invalid))),
+    }
+}
+
+/// Why a decode of text failed: the text wasn't JSON (the failed
+/// `Result` is ready), or its value didn't fit (the issues, for the
+/// caller to put in the error it fails with).
+pub enum Failed {
+    Invalid(Value),
+    Issues(Issues),
 }
 
 /// A `Json` tree already in hand, read as a value of `ty`: what
 /// `decode_text` does once it has parsed. A urlencoded form uses it,
 /// having built its tree from the form's pairs.
-pub fn decode_form(vm: &Vm<'_>, ty: &TypeDesc, value: &Value) -> Value {
-    decode(vm, ty, value, "$", Source::Form).unwrap_or_else(|failure| failure)
+pub fn decode_form(
+    vm: &Vm<'_>,
+    ty: &TypeDesc,
+    value: &Value,
+    max: Option<usize>,
+) -> Result<Value, Issues> {
+    read(vm, ty, value, Source::Form, Paths::Pointer, max)
 }
 
 /// The same for a tree built from environment variables, which are text
 /// as a form's values are -- and differ from a form in one way that
 /// matters: a name cannot repeat, so nothing fills an array.
-pub fn decode_environment(vm: &Vm<'_>, ty: &TypeDesc, value: &Value) -> Value {
-    // The root path is empty, not `$`: a variable is named `PORT`, and
-    // there is no document for it to be a path into.
-    decode(vm, ty, value, "", Source::Environment).unwrap_or_else(|failure| failure)
+pub fn decode_environment(
+    vm: &Vm<'_>,
+    ty: &TypeDesc,
+    value: &Value,
+    max: Option<usize>,
+) -> Result<Value, Issues> {
+    // A variable is named `PORT`: there is no document for a pointer to
+    // point into.
+    read(vm, ty, value, Source::Environment, Paths::Names, max)
 }
 
 /// The same for a profile's parameters, which arrive typed, as JSON's
-/// values do. The root path is empty, as for the environment: a
-/// parameter is named `payments`, the key in `skate.toml`. The value may
-/// be shown, since the file it came from is committed.
-pub fn decode_parameters(vm: &Vm<'_>, ty: &TypeDesc, value: &Value) -> Value {
-    decode(vm, ty, value, "", Source::Json).unwrap_or_else(|failure| failure)
+/// values do. A parameter is named as its key in `skate.toml`
+/// (`payments`), as for the environment. The value may be shown, since
+/// the file it came from is committed.
+pub fn decode_parameters(
+    vm: &Vm<'_>,
+    ty: &TypeDesc,
+    value: &Value,
+    max: Option<usize>,
+) -> Result<Value, Issues> {
+    read(vm, ty, value, Source::Json, Paths::Names, max)
+}
+
+/// How a place in the value is named: a JSON Pointer (RFC 6901) into a
+/// document, or, where there's no document, the bare name at the top
+/// (`PORT`) and a pointer below it.
+#[derive(Clone, Copy, PartialEq)]
+enum Paths {
+    Pointer,
+    Names,
+}
+
+fn read(
+    vm: &Vm<'_>,
+    ty: &TypeDesc,
+    value: &Value,
+    from: Source,
+    paths: Paths,
+    max: Option<usize>,
+) -> Result<Value, Issues> {
+    let mut decoding = Decoding {
+        vm,
+        from,
+        paths,
+        issues: Issues::new(max),
+    };
+    match decoding.decode(ty, value, "") {
+        Some(value) if decoding.issues.is_empty() => Ok(value),
+        _ => Err(decoding.issues),
+    }
+}
+
+/// Runs a `Validator`'s rules on a decoded value, adding an issue for
+/// each that doesn't hold; `null` (no validator) adds none. A rule is a
+/// program's function, so it may trap.
+pub fn run_rules(
+    vm: &mut Vm<'_>,
+    validator: &Value,
+    value: &Value,
+    issues: &mut Issues,
+) -> Result<(), Trap> {
+    if matches!(validator, Value::Null) {
+        return Ok(());
+    }
+    let Value::Array(rules) = vm.field(validator, "rules") else {
+        return Err(wrong("a validator without rules"));
+    };
+    for rule in rules.iter() {
+        let holds = vm.field(rule, "holds");
+        match vm.call_value(&holds, vec![value.clone()])? {
+            Value::Bool(true) => {}
+            Value::Bool(false) => issues.push(
+                vm.field(rule, "path").as_str().to_string(),
+                vm.field(rule, "reason").as_str().to_string(),
+            ),
+            _ => return Err(wrong("a rule that didn't return a boolean")),
+        }
+        if issues.truncated {
+            break;
+        }
+    }
+    Ok(())
+}
+
+/// `validator.check(value, Failure)`: success, or a failed `Failure`
+/// holding every broken rule.
+pub(crate) fn validator_check(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let validator = vm.arg(args, 0).clone();
+    let value = vm.arg(args, 1).clone();
+    let Value::Type(ty) = vm.arg(args, 2).clone() else {
+        return Err(wrong("`check` without a failure type"));
+    };
+    // The failure is built from `issues` and `truncated` alone, so a
+    // type with fields of its own can't be one: there'd be nothing to
+    // put in them.
+    if let TypeDesc::Record { tag, .. } = &*ty {
+        let code = vm.code();
+        let layout = &code.layouts[usize::from(tag.0)];
+        let extra = layout
+            .fields
+            .iter()
+            .map(|f| code.fields[usize::from(f.0)].as_str())
+            .find(|name| !matches!(*name, "issues" | "truncated"));
+        if let Some(extra) = extra {
+            return Err(panic(format!(
+                "`check` can't fail with `{}`: it has a field `{extra}` of its own, and a check has only its issues to give it",
+                skate_bytecode::type_text(code, &ty)
+            )));
+        }
+    }
+    let mut issues = Issues::new(None);
+    run_rules(vm, &validator, &value, &mut issues)?;
+    if issues.is_empty() {
+        return Ok(Value::Null);
+    }
+    Ok(Value::failure(
+        issues_record(vm, Some(&ty), "DecodeError", issues),
+        Vec::new(),
+    ))
 }
 
 /// Where the tree came from. JSON says what each value is -- `1` is a
@@ -487,94 +703,168 @@ fn node(value: &Value) -> &Json {
     }
 }
 
-/// A `Json` tree read as a value of `ty`. A mismatch is a failed
-/// `DecodeError` naming where it is (`$.tags[2]`); nothing is
-/// half-filled.
-fn decode(
-    vm: &Vm<'_>,
-    ty: &TypeDesc,
-    value: &Value,
-    path: &str,
+struct Decoding<'v, 'a> {
+    vm: &'v Vm<'a>,
     from: Source,
-) -> Result<Value, Value> {
-    let json = node(value);
-    let mismatch = || decode_error(vm, path, ty, &found(json, from));
-    if from.is_text()
-        && let Some(retyped) = as_form_value(ty, json, from)
-    {
-        return decode(vm, ty, &Value::json(retyped), path, from);
+    paths: Paths,
+    issues: Issues,
+}
+
+impl Decoding<'_, '_> {
+    /// `path` and then the member `name`: `/lines` and `price` make
+    /// `/lines/price`; `~` and `/` in a name are written `~0` and `~1`.
+    fn member(&self, path: &str, name: &str) -> String {
+        if self.paths == Paths::Names && path.is_empty() {
+            return name.to_string();
+        }
+        format!("{path}/{}", name.replace('~', "~0").replace('/', "~1"))
     }
-    match (ty, json) {
-        (TypeDesc::Json, _) => Ok(value.clone()),
-        (TypeDesc::Union(members), _) => members
-            .iter()
-            .find_map(|member| decode(vm, member, value, path, from).ok())
-            .ok_or_else(mismatch),
-        (TypeDesc::Null, Json::Null) => Ok(Value::Null),
-        (TypeDesc::Bool, Json::Bool(b)) => Ok(Value::Bool(*b)),
-        (TypeDesc::BoolLiteral(literal), Json::Bool(b)) if literal == b => Ok(Value::Bool(*b)),
-        (TypeDesc::String, Json::String(text)) => Ok(Value::str(text.as_str())),
-        // An instant arrives as text, in any of the forms the accept
-        // list names: strict about what it means, liberal about how it
-        // is spelled.
-        (TypeDesc::Timestamp, Json::String(text)) => crate::timestamp::from_wire(text)
-            .map(Value::Int)
-            .ok_or_else(mismatch),
-        (TypeDesc::StrLiteral(literal), Json::String(text)) if literal == text => {
-            Ok(Value::str(text.as_str()))
+
+    fn mismatch(&mut self, path: &str, ty: &TypeDesc, json: &Json) -> Option<Value> {
+        let found = found(json, self.from);
+        self.wanted(path, ty, &found);
+        None
+    }
+
+    fn wanted(&mut self, path: &str, ty: &TypeDesc, found: &str) {
+        let expected = skate_bytecode::type_text(self.vm.code(), ty);
+        self.issues
+            .push(path, format!("should be `{expected}`, but it's {found}"));
+    }
+
+    /// A `Json` tree read as a value of `ty`: the value, or `None` with
+    /// what was wrong added to the issues. Every member and item is
+    /// read, so one decode reports everything; nothing is half-filled.
+    fn decode(&mut self, ty: &TypeDesc, value: &Value, path: &str) -> Option<Value> {
+        if self.issues.truncated {
+            return None;
         }
-        (TypeDesc::Int(width), Json::Number(text)) => integer(*width, text).ok_or_else(mismatch),
-        (TypeDesc::IntLiteral(literal), Json::Number(text)) => {
-            match whole(text).filter(|n| n == literal) {
-                Some(n) if i64::try_from(n).is_ok() => Ok(Value::Int(n as i64)),
-                // The widest whole number is 64 bits, so a literal type
-                // outside that range has no value to decode into.
-                _ => Err(mismatch()),
+        let json = node(value);
+        if self.from.is_text()
+            && let Some(retyped) = as_form_value(ty, json, self.from)
+        {
+            return self.decode(ty, &Value::json(retyped), path);
+        }
+        match (ty, json) {
+            (TypeDesc::Json, _) => Some(value.clone()),
+            // The first member that fits. A value that fits none is one
+            // issue, at the union: why each member failed would be a
+            // guess at which one was meant.
+            (TypeDesc::Union(members), _) => {
+                for member in members {
+                    let mut trial = Decoding {
+                        vm: self.vm,
+                        from: self.from,
+                        paths: self.paths,
+                        issues: Issues::new(Some(1)),
+                    };
+                    if let Some(found) = trial.decode(member, value, path)
+                        && trial.issues.is_empty()
+                    {
+                        return Some(found);
+                    }
+                }
+                self.mismatch(path, ty, json)
             }
-        }
-        (TypeDesc::Float(_), Json::Number(text)) => text
-            .parse::<f64>()
-            .ok()
-            .filter(|f| f.is_finite())
-            .map(Value::Float)
-            .ok_or_else(mismatch),
-        (TypeDesc::Decimal, Json::Number(text)) => {
-            exact_decimal(text).map(Value::decimal).ok_or_else(mismatch)
-        }
-        (TypeDesc::Array(item), Json::Array(items)) => {
-            let mut out = Vec::with_capacity(items.len());
-            for (i, element) in items.iter().enumerate() {
-                out.push(decode(vm, item, element, &format!("{path}[{i}]"), from)?);
+            (TypeDesc::Null, Json::Null) => Some(Value::Null),
+            (TypeDesc::Bool, Json::Bool(b)) => Some(Value::Bool(*b)),
+            (TypeDesc::BoolLiteral(literal), Json::Bool(b)) if literal == b => {
+                Some(Value::Bool(*b))
             }
-            Ok(Value::array(out))
-        }
-        // A JSON object read as a `Map`, its members in the order they
-        // were written. The checker lets through only `string` keys.
-        (TypeDesc::Map(_, value_ty), Json::Object(members)) => {
-            let mut map = IndexMap::with_capacity(members.len());
-            for (name, member) in members {
-                let item = decode(vm, value_ty, member, &member_path(path, name), from)?;
-                map.insert(Key(Value::str(name.as_str())), item);
+            (TypeDesc::String, Json::String(text)) => Some(Value::str(text.as_str())),
+            // An instant arrives as text, in any of the forms the accept
+            // list names: strict about what it means, liberal about how it
+            // is spelled.
+            (TypeDesc::Timestamp, Json::String(text)) => match crate::timestamp::from_wire(text) {
+                Some(instant) => Some(Value::Int(instant)),
+                None => self.mismatch(path, ty, json),
+            },
+            (TypeDesc::StrLiteral(literal), Json::String(text)) if literal == text => {
+                Some(Value::str(text.as_str()))
             }
-            Ok(Value::map(map))
-        }
-        (TypeDesc::Record { tag, args }, Json::Object(members)) => {
-            let code = vm.code();
-            let layout = &code.layouts[usize::from(tag.0)];
-            let mut fields = Vec::with_capacity(layout.fields.len());
-            for (field, field_ty) in layout.fields.iter().zip(&layout.field_types) {
-                let name = &code.fields[usize::from(field.0)];
-                let field_ty = substitute(field_ty, args);
-                let field_path = member_path(path, name);
-                match members.get(name.as_str()) {
-                    Some(member) => fields.push(decode(vm, &field_ty, member, &field_path, from)?),
-                    None if allows_null(&field_ty) => fields.push(Value::Null),
-                    None => return Err(decode_error(vm, &field_path, &field_ty, "missing")),
+            (TypeDesc::Int(width), Json::Number(text)) => match integer(*width, text) {
+                Some(n) => Some(n),
+                None => self.mismatch(path, ty, json),
+            },
+            (TypeDesc::IntLiteral(literal), Json::Number(text)) => {
+                match whole(text).filter(|n| n == literal) {
+                    Some(n) if i64::try_from(n).is_ok() => Some(Value::Int(n as i64)),
+                    // The widest whole number is 64 bits, so a literal type
+                    // outside that range has no value to decode into.
+                    _ => self.mismatch(path, ty, json),
                 }
             }
-            Ok(Value::record(tag.0, fields))
+            (TypeDesc::Float(_), Json::Number(text)) => {
+                match text.parse::<f64>().ok().filter(|f| f.is_finite()) {
+                    Some(f) => Some(Value::Float(f)),
+                    None => self.mismatch(path, ty, json),
+                }
+            }
+            (TypeDesc::Decimal, Json::Number(text)) => match exact_decimal(text) {
+                Some(d) => Some(Value::decimal(d)),
+                None => self.mismatch(path, ty, json),
+            },
+            (TypeDesc::Array(item), Json::Array(items)) => {
+                let mut out = Some(Vec::with_capacity(items.len()));
+                for (i, element) in items.iter().enumerate() {
+                    let read = self.decode(item, element, &format!("{path}/{i}"));
+                    match (read, &mut out) {
+                        (Some(v), Some(out)) => out.push(v),
+                        _ => out = None,
+                    }
+                    if self.issues.truncated {
+                        return None;
+                    }
+                }
+                out.map(Value::array)
+            }
+            // A JSON object read as a `Map`, its members in the order they
+            // were written. The checker lets through only `string` keys.
+            (TypeDesc::Map(_, value_ty), Json::Object(members)) => {
+                let mut map = Some(IndexMap::with_capacity(members.len()));
+                for (name, member) in members {
+                    let member_path = self.member(path, name);
+                    let read = self.decode(value_ty, member, &member_path);
+                    match (read, &mut map) {
+                        (Some(item), Some(map)) => {
+                            map.insert(Key(Value::str(name.as_str())), item);
+                        }
+                        _ => map = None,
+                    }
+                    if self.issues.truncated {
+                        return None;
+                    }
+                }
+                map.map(Value::map)
+            }
+            (TypeDesc::Record { tag, args }, Json::Object(members)) => {
+                let code = self.vm.code();
+                let layout = &code.layouts[usize::from(tag.0)];
+                let mut fields = Some(Vec::with_capacity(layout.fields.len()));
+                for (field, field_ty) in layout.fields.iter().zip(&layout.field_types) {
+                    let name = &code.fields[usize::from(field.0)];
+                    let field_ty = substitute(field_ty, args);
+                    let field_path = self.member(path, name);
+                    let read = match members.get(name.as_str()) {
+                        Some(member) => self.decode(&field_ty, member, &field_path),
+                        None if allows_null(&field_ty) => Some(Value::Null),
+                        None => {
+                            self.wanted(&field_path, &field_ty, "missing");
+                            None
+                        }
+                    };
+                    match (read, &mut fields) {
+                        (Some(v), Some(fields)) => fields.push(v),
+                        _ => fields = None,
+                    }
+                    if self.issues.truncated {
+                        return None;
+                    }
+                }
+                fields.map(|fields| Value::record(tag.0, fields))
+            }
+            _ => self.mismatch(path, ty, json),
         }
-        _ => Err(mismatch()),
     }
 }
 
@@ -583,24 +873,6 @@ fn allows_null(ty: &TypeDesc) -> bool {
         TypeDesc::Null => true,
         TypeDesc::Union(members) => members.iter().any(allows_null),
         _ => false,
-    }
-}
-
-/// `$.name`, or `$["content-type"]` for a name that isn't an identifier.
-fn member_path(path: &str, name: &str) -> String {
-    let identifier = name
-        .chars()
-        .next()
-        .is_some_and(|c| c.is_ascii_alphabetic() || c == '_')
-        && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
-    if identifier {
-        if path.is_empty() {
-            name.to_string()
-        } else {
-            format!("{path}.{name}")
-        }
-    } else {
-        format!("{path}[{}]", quoted(name))
     }
 }
 
@@ -641,21 +913,6 @@ fn quoted(text: &str) -> String {
     let mut out = String::new();
     write_string(text, &mut out);
     out
-}
-
-fn decode_error(vm: &Vm<'_>, path: &str, expected: &TypeDesc, found: &str) -> Value {
-    let error = vm.std_record(
-        "DecodeError",
-        &[
-            ("path", Value::str(path)),
-            (
-                "expected",
-                Value::str(skate_bytecode::type_text(vm.code(), expected)),
-            ),
-            ("found", Value::str(found)),
-        ],
-    );
-    Value::failure(error, Vec::new())
 }
 
 /// A field's type with the record type's arguments put in.
@@ -910,7 +1167,32 @@ fn json_decode(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
         return Err(wrong("`Json.decode` without a type"));
     };
     let text = vm.arg(args, 1).as_str().to_string();
-    Ok(decode_text(vm, &ty, &text))
+    let max = max_issues(vm.arg(args, 2))?;
+    let rules = vm.arg(args, 3).clone();
+    match decode_text(vm, &ty, &text, max) {
+        Err(Failed::Invalid(failure)) => Ok(failure),
+        Err(Failed::Issues(issues)) => Ok(issues_failure(vm, "DecodeError", issues)),
+        Ok(value) => checked(vm, value, &rules, max, "DecodeError"),
+    }
+}
+
+/// A decoded value with a validator's rules run on it: the value, or a
+/// failed `Result` of the standard type `type_name` with every broken
+/// rule. The rules see a value only once it has the type's shape.
+pub(crate) fn checked(
+    vm: &mut Vm<'_>,
+    value: Value,
+    rules: &Value,
+    max: Option<usize>,
+    type_name: &str,
+) -> Result<Value, Trap> {
+    let mut issues = Issues::new(max);
+    run_rules(vm, rules, &value, &mut issues)?;
+    if issues.is_empty() {
+        Ok(value)
+    } else {
+        Ok(issues_failure(vm, type_name, issues))
+    }
 }
 
 fn json_encode(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
@@ -949,7 +1231,15 @@ fn as_type(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let Value::Type(ty) = vm.arg(args, 1).clone() else {
         return Err(wrong("`as` without a type"));
     };
-    Ok(decode(vm, &ty, vm.arg(args, 0), "$", Source::Json).unwrap_or(Value::Null))
+    Ok(read(
+        vm,
+        &ty,
+        vm.arg(args, 0),
+        Source::Json,
+        Paths::Pointer,
+        Some(1),
+    )
+    .unwrap_or(Value::Null))
 }
 
 fn keys(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {

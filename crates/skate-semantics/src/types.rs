@@ -732,6 +732,18 @@ impl Types {
     /// Whether a value of type `sub` can be used where `sup` is expected.
     /// Value semantics make arrays, `Map` values, record fields and
     /// returns covariant; parameters are contravariant.
+    /// Whether some declared type extends both named types, so that a
+    /// value of one can also be the other: an `HttpError` can be a
+    /// `DecodeError`, since `InvalidBody` extends both.
+    pub fn share_subtype(&self, a: TypeId, b: TypeId) -> bool {
+        let (TypeKind::Named(a, _), TypeKind::Named(b, _)) = (self.kind(a), self.kind(b)) else {
+            return false;
+        };
+        self.decls
+            .iter()
+            .any(|decl| decl.ancestors.contains(a) && decl.ancestors.contains(b))
+    }
+
     pub fn fits(&mut self, sub: TypeId, sup: TypeId) -> bool {
         if sub == sup {
             return true;

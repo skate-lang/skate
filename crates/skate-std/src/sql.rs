@@ -22,7 +22,7 @@ use rusqlite::{Connection, OpenFlags};
 use skate_bytecode::TypeDesc;
 use skate_vm::{Args, Query, Resource, SqlPiece, Trap, TrapKind, Value, Vm};
 
-use crate::json::substitute;
+use crate::json::{Issues, issues_failure, substitute};
 use crate::{Natives, wrong};
 
 pub(crate) const NATIVES: Natives = &[
@@ -559,9 +559,16 @@ fn row_type(vm: &Vm<'_>, args: Args) -> Result<Rc<TypeDesc>, Trap> {
 
 /// A row as a value of `ty`: a record's fields from the columns of the
 /// same names (others are ignored), or the only column for a plain type.
-/// A mismatch is a failed `DecodeError`; nothing is half-filled.
+/// A mismatch is a failed `DecodeError` naming every column that
+/// doesn't fit (a row has only so many, so there's no cap); nothing is
+/// half-filled.
 fn decode_row(vm: &Vm<'_>, ty: &TypeDesc, names: &[String], row: &Row) -> Result<Value, Value> {
     let code = vm.code();
+    let mut issues = Issues::new(None);
+    let mut wanted = |path: &str, expected: &TypeDesc, found: &str| {
+        let expected = skate_bytecode::type_text(code, expected);
+        issues.push(path, format!("should be `{expected}`, but it's {found}"));
+    };
     if let TypeDesc::Record { tag, args } = ty {
         let layout = &code.layouts[usize::from(tag.0)];
         let mut fields = Vec::with_capacity(layout.fields.len());
@@ -569,39 +576,35 @@ fn decode_row(vm: &Vm<'_>, ty: &TypeDesc, names: &[String], row: &Row) -> Result
             let name = &code.fields[usize::from(field.0)];
             let field_ty = substitute(field_ty, args);
             let Some(index) = names.iter().position(|n| n == name) else {
-                return Err(decode_error(vm, name, &field_ty, "no such column"));
+                wanted(name, &field_ty, "no such column");
+                continue;
             };
-            let value = decode(&field_ty, &row[index])
-                .ok_or_else(|| decode_error(vm, name, &field_ty, &shown(&field_ty, &row[index])))?;
-            fields.push(value);
+            match decode(&field_ty, &row[index]) {
+                Some(value) => fields.push(value),
+                None => wanted(name, &field_ty, &shown(&field_ty, &row[index])),
+            }
+        }
+        if !issues.is_empty() {
+            return Err(issues_failure(vm, "DecodeError", issues));
         }
         return Ok(Value::record(tag.0, fields));
     }
     let [column] = row.as_slice() else {
         let path = names.first().map_or("the row", String::as_str);
-        return Err(decode_error(
-            vm,
+        wanted(
             path,
             ty,
             &format!("{} columns, for a type that takes one", row.len()),
-        ));
+        );
+        return Err(issues_failure(vm, "DecodeError", issues));
     };
-    decode(ty, column).ok_or_else(|| decode_error(vm, &names[0], ty, &shown(ty, column)))
-}
-
-fn decode_error(vm: &Vm<'_>, path: &str, expected: &TypeDesc, found: &str) -> Value {
-    let error = vm.std_record(
-        "DecodeError",
-        &[
-            ("path", Value::str(path)),
-            (
-                "expected",
-                Value::str(skate_bytecode::type_text(vm.code(), expected)),
-            ),
-            ("found", Value::str(found)),
-        ],
-    );
-    Value::failure(error, Vec::new())
+    match decode(ty, column) {
+        Some(value) => Ok(value),
+        None => {
+            wanted(&names[0], ty, &shown(ty, column));
+            Err(issues_failure(vm, "DecodeError", issues))
+        }
+    }
 }
 
 /// Whether an instant was wanted, so a number can be refused with the

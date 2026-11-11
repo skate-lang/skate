@@ -2,56 +2,69 @@
 source: crates/skate-conformance/tests/features.rs
 description: "`Environment.decode(Type, variables)`, environment variables read into a record type"
 ---
-fn index.settings (src/index.sk8) params=1 captures=0 frame=31
-    ; r0=variables r1=read r2=matched r3=failed r4=found
-    0  LoadConst r5, type Settings          ; 32:71
-    1  Move r6, r0                          ; 32:81
-    2  Call r5, @skate.process.Environment.decode ; 32:52
-    3  Move r1, r5
-    4  Move r2, r1                          ; 33:19
-    5  IsFailure r7, r2                     ; 33:12
-    6  LoadBool r6, false
-    7  JumpIfFalse r7, -> 10
-    8  UnwrapFailure r8, r2
-    9  IsTag r6, r8, DecodeError
-   10  JumpIfFalse r6, -> 16
-   11  UnwrapFailure r3, r2
-   12  Move r9, r3                          ; 34:32
-   13  Call r9, @skate.errors.DecodeError.message
-   14  Move r5, r9
-   15  Jump -> 47                           ; 33:12
-   16  IsFailure r11, r2
-   17  LoadBool r10, false
-   18  JumpIfTrue r11, -> 21
-   19  UnwrapOk r12, r2
-   20  IsTag r10, r12, Settings
-   21  JumpIfFalse r10, -> 46
-   22  UnwrapOk r4, r2
-   23  GetField r18, r4, .DATABASE_URL, #0  ; 38:30
-   24  LoadConst r19, "|"                   ; 38:28
-   25  ConcatStr r17, r18, r19
-   26  GetField r21, r4, .MODE, #1          ; 38:51
-   27  ToText r20, r21, s64
-   28  ConcatStr r16, r17, r20              ; 38:28
-   29  LoadConst r22, "|"
-   30  ConcatStr r15, r16, r22
-   31  GetField r24, r4, .PORT, #2          ; 38:64
-   32  ToText r23, r24, s64
-   33  ConcatStr r14, r15, r23              ; 38:28
-   34  LoadConst r25, "|"
-   35  ConcatStr r13, r14, r25
-   36  GetField r28, r4, .DEBUG, #3         ; 39:14
-   37  LoadNull r29                         ; 39:29
-   38  Eq r27, r28, r29                     ; 39:14
-   39  JumpIfFalse r27, -> 42               ; 39:13
-   40  LoadConst r26, "unset"               ; 39:37
-   41  Jump -> 44                           ; 39:13
-   42  GetField r30, r4, .DEBUG, #3         ; 39:49
-   43  ToText r26, r30, s64                 ; 39:47
-   44  ConcatStr r5, r13, r26               ; 38:28
-   45  Jump -> 47                           ; 33:12
-   46  Unreachable
-   47  Return r5
+fn index.settings (src/index.sk8) params=1 captures=0 frame=35
+    ; r0=variables r1=arg0 r2=arg1 r3=arg2 r4=arg3 r5=read r6=matched r7=failed r8=found
+    0  LoadConst r1, type Settings          ; 32:71
+    1  Move r2, r0                          ; 32:81
+    2  Copy r9, r1                          ; 32:71
+    3  Copy r10, r2                         ; 32:81
+    4  Call r9, @skate.process.Environment.decode#default.maxIssues ; 32:52
+    5  Move r3, r9
+    6  Copy r11, r1                         ; 32:71
+    7  Copy r12, r2                         ; 32:81
+    8  Copy r13, r3                         ; 32:52
+    9  Call r11, @skate.process.Environment.decode#default.rules
+   10  Move r4, r11
+   11  Move r14, r1                         ; 32:71
+   12  Move r15, r2                         ; 32:81
+   13  Move r16, r3                         ; 32:52
+   14  Move r17, r4
+   15  Call r14, @skate.process.Environment.decode
+   16  Move r5, r14
+   17  Move r6, r5                          ; 33:19
+   18  IsFailure r11, r6                    ; 33:12
+   19  LoadBool r10, false
+   20  JumpIfFalse r11, -> 23
+   21  UnwrapFailure r12, r6
+   22  IsTag r10, r12, DecodeError
+   23  JumpIfFalse r10, -> 29
+   24  UnwrapFailure r7, r6
+   25  Move r13, r7                         ; 34:32
+   26  Call r13, @skate.errors.DecodeError.message
+   27  Move r9, r13
+   28  Jump -> 60                           ; 33:12
+   29  IsFailure r15, r6
+   30  LoadBool r14, false
+   31  JumpIfTrue r15, -> 34
+   32  UnwrapOk r16, r6
+   33  IsTag r14, r16, Settings
+   34  JumpIfFalse r14, -> 59
+   35  UnwrapOk r8, r6
+   36  GetField r22, r8, .DATABASE_URL, #0  ; 38:30
+   37  LoadConst r23, "|"                   ; 38:28
+   38  ConcatStr r21, r22, r23
+   39  GetField r25, r8, .MODE, #1          ; 38:51
+   40  ToText r24, r25, s64
+   41  ConcatStr r20, r21, r24              ; 38:28
+   42  LoadConst r26, "|"
+   43  ConcatStr r19, r20, r26
+   44  GetField r28, r8, .PORT, #2          ; 38:64
+   45  ToText r27, r28, s64
+   46  ConcatStr r18, r19, r27              ; 38:28
+   47  LoadConst r29, "|"
+   48  ConcatStr r17, r18, r29
+   49  GetField r32, r8, .DEBUG, #3         ; 39:14
+   50  LoadNull r33                         ; 39:29
+   51  Eq r31, r32, r33                     ; 39:14
+   52  JumpIfFalse r31, -> 55               ; 39:13
+   53  LoadConst r30, "unset"               ; 39:37
+   54  Jump -> 57                           ; 39:13
+   55  GetField r34, r8, .DEBUG, #3         ; 39:49
+   56  ToText r30, r34, s64                 ; 39:47
+   57  ConcatStr r9, r17, r30               ; 38:28
+   58  Jump -> 60                           ; 33:12
+   59  Unreachable
+   60  Return r9
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=47
     ; r0=listed r1=matched r2=failed
@@ -130,10 +143,23 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=47
    72  MakeRecord r3, { arrayField: string, emptyIsSet: string, notANumber: string, notInTheUnion: string, read: string, realEnvironment: boolean, unset: string }, r4 ; 54:12
    73  Return r3
 
-fn index.decoded<Listed> (src/index.sk8) params=2 captures=0 frame=5
-    ; r0=$Read r1=variables
-    0  LoadConst r3, type Listed            ; 27:53
-    1  Move r4, r1                          ; 27:60
-    2  Call r3, @skate.process.Environment.decode ; 27:34
-    3  Move r2, r3
-    4  Return r2
+fn index.decoded<Listed> (src/index.sk8) params=2 captures=0 frame=16
+    ; r0=$Read r1=variables r2=arg0 r3=arg1 r4=arg2 r5=arg3
+    0  LoadConst r2, type Listed            ; 27:53
+    1  Move r3, r1                          ; 27:60
+    2  Copy r7, r2                          ; 27:53
+    3  Copy r8, r3                          ; 27:60
+    4  Call r7, @skate.process.Environment.decode#default.maxIssues ; 27:34
+    5  Move r4, r7
+    6  Copy r9, r2                          ; 27:53
+    7  Copy r10, r3                         ; 27:60
+    8  Copy r11, r4                         ; 27:34
+    9  Call r9, @skate.process.Environment.decode#default.rules
+   10  Move r5, r9
+   11  Move r12, r2                         ; 27:53
+   12  Move r13, r3                         ; 27:60
+   13  Move r14, r4                         ; 27:34
+   14  Move r15, r5
+   15  Call r12, @skate.process.Environment.decode
+   16  Move r6, r12
+   17  Return r6

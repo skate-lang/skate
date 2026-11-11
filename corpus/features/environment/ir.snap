@@ -3,19 +3,31 @@ source: crates/skate-conformance/tests/features.rs
 description: "`Environment.decode(Type, variables)`, environment variables read into a record type"
 ---
 fn index.decoded($Read%0: type, variables%1: Map<string, string>): Result<$Read, DecodeError> {
-    return call @skate.process.Environment.decode(type $Read, variables%1)
+    return {
+        let arg0%2: $Read = type $Read
+        let arg1%3: Map<string, string> = variables%1
+        let arg2%4: integer | null = call @skate.process.Environment.decode#default.maxIssues(arg0%2, arg1%3)
+        let arg3%5: Validator<$Read> | null = call @skate.process.Environment.decode#default.rules(arg0%2, arg1%3, arg2%4)
+        call @skate.process.Environment.decode(arg0%2, arg1%3, arg2%4, arg3%5)
+    }
 }
 
 fn index.settings(variables%0: Map<string, string>): string {
-    let read%1: Result<Settings, DecodeError> = call @skate.process.Environment.decode(type Settings, variables%0)
+    let read%5: Result<Settings, DecodeError> = {
+        let arg0%1: Settings = type Settings
+        let arg1%2: Map<string, string> = variables%0
+        let arg2%3: integer | null = call @skate.process.Environment.decode#default.maxIssues(arg0%1, arg1%2)
+        let arg3%4: Validator<Settings> | null = call @skate.process.Environment.decode#default.rules(arg0%1, arg1%2, arg2%3)
+        call @skate.process.Environment.decode(arg0%1, arg1%2, arg2%3, arg3%4)
+    }
     return {
-        let matched%2: Result<Settings, DecodeError> = read%1
-        if(test(matched%2 is DecodeError), {
-            let failed%3: DecodeError = downcast(matched%2 to DecodeError)
-            call @skate.errors.DecodeError.message(failed%3)
-        }, if(test(matched%2 is Settings), {
-            let found%4: Settings = downcast(matched%2 to Settings)
-            add(add(add(add(add(add(found%4.DATABASE_URL#0, "|"), to_text(found%4.MODE#1)), "|"), to_text(found%4.PORT#2)), "|"), if(equal(found%4.DEBUG#3, null), "unset", to_text(found%4.DEBUG#3)))
+        let matched%6: Result<Settings, DecodeError> = read%5
+        if(test(matched%6 is DecodeError), {
+            let failed%7: DecodeError = downcast(matched%6 to DecodeError)
+            call @skate.errors.DecodeError.message(failed%7)
+        }, if(test(matched%6 is Settings), {
+            let found%8: Settings = downcast(matched%6 to Settings)
+            add(add(add(add(add(add(found%8.DATABASE_URL#0, "|"), to_text(found%8.MODE#1)), "|"), to_text(found%8.PORT#2)), "|"), if(equal(found%8.DEBUG#3, null), "unset", to_text(found%8.DEBUG#3)))
         }, unreachable))
     }
 }

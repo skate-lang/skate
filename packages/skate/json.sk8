@@ -1,7 +1,7 @@
 // JSON text to values and back: `Json.decode(User, text)` reads a
 // `User`, `Json.encode(user)` writes one.
 
-import @skate.errors [DecodeError];
+import @skate.errors [DecodeError, Validator];
 import @skate.http [HttpError, Status];
 
 // Any JSON value, for JSON whose shape isn't known in advance:
@@ -24,9 +24,15 @@ export type InvalidJson extends HttpError = {
 // members of the same names (other members are ignored; a missing one
 // is an error unless the field allows `null`), arrays from arrays, and
 // a `decimal` exactly as the number is written.
+//
+// A value that doesn't fit is a `DecodeError` with every issue, up to
+// `maxIssues` (`null` for every one). Given `rules`, a value that fits
+// is then checked against them, and every broken rule is an issue.
 export constant Json.decode = (
     $Value: type extends Data,
     text: string,
+    maxIssues: integer | null = 100,
+    rules: Validator<$Value> | null = null,
 ): Result<$Value, InvalidJson | DecodeError> => native;
 
 // `value` as JSON text: records as objects (fields in declared order),

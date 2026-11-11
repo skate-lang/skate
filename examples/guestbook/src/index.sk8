@@ -12,7 +12,8 @@
 // Everything from the standard library is imported by name, so every
 // name in a file is either declared in it, imported or built in
 // (`Error`, `Result` and `ok` are built in).
-import @skate.http [HttpError, Request, Response, Status];
+import @skate.errors [Validator];
+import @skate.http [Request, Response, Status];
 import @skate.html [html, Html];
 import @skate.log [log, Log];
 import @skate.sql [sql, Database, DatabaseError];
@@ -40,15 +41,14 @@ type NewEntry = { name: string, message: string };
 // a private in-memory database, or a `Log` that writes nothing.
 type Context = { db: Database, log: Log };
 
-// Our own error, for a field left blank. `extends HttpError` makes it an
-// error with an HTTP status: it must provide a `status`, and, since every
-// `HttpError` is an `Error`, a `message`. Both are getters: computed from
-// the value when they're read (`failed.message`), never stored.
-type EmptyField extends HttpError = {
-    field: string,
-    getter message: string = (self) => `\`{self.field}\` can't be empty`,
-    getter status: integer = (self) => Status.unprocessableContent,
-};
+// What a new entry must be beyond its type: a `Validator` states rules
+// against the type, so they live in one place and any handler can use
+// them. Each rule is a path into the value (a JSON Pointer, `/name`),
+// what must hold, and why. Each `require` gives back a new validator,
+// so the calls chain and the result can be a top-level constant.
+constant entryRules = Validator.create(NewEntry)
+    .require('/name', (entry) => entry.name.trim().length > 0, 'can\'t be empty')
+    .require('/message', (entry) => entry.message.trim().length > 0, 'can\'t be empty');
 
 // The server calls `main` once per request, handing it the request and
 // a seed response that carries the project's defaults, and sends back
@@ -83,10 +83,13 @@ export constant respond = (context: Context, request: Request, response: Respons
     };
     // `.catch` turns a failure into a value, so `respond` itself can't
     // fail. `response.answer` gives a client's mistake (an `HttpError`,
-    // such as `EmptyField` or a body of the wrong shape) its status and
-    // its message, and anything else, such as a database that can't be
+    // such as a body that breaks `entryRules`) its status and its
+    // message, and anything else, such as a database that can't be
     // reached, a bare 500, logging why under the request's reference.
-    return handled.catch((error) => ok(response.answer(error)));
+    // An API client that sent JSON gets the answer as JSON too (RFC 9457
+    // problem details, every issue listed); a browser gets text.
+    constant format: 'json' | 'text' = (request.bodyFormat == 'json') ? 'json' : 'text';
+    return handled.catch((error) => ok(response.answer(error, format)));
 };
 
 // Creates the table the first time. `sql` templates never put values
@@ -140,14 +143,12 @@ constant handleSigning = (
     // type. `request.decodeForm(NewEntry)` reads a urlencoded body and
     // `request.decodeJson(NewEntry)` a JSON one. Both fail with
     // `UnsupportedMediaType` unless the request says which it is, and
-    // with `BodyMismatch` (422) for a body of the wrong shape.
+    // with an `InvalidBody` (422) holding every problem at once: each
+    // field of the wrong shape, or, once the shape fits, each rule of
+    // `entryRules` it breaks.
     constant entry = (fromForm)
-        ? try request.decodeForm(NewEntry)
-        : try request.decodeJson(NewEntry);
-    // `fail` returns a failure; a trailing `if (…)` makes any one
-    // control-flow statement conditional.
-    fail EmptyField({ field: 'name' }) if (entry.name.trim().length == 0);
-    fail EmptyField({ field: 'message' }) if (entry.message.trim().length == 0);
+        ? try request.decodeForm(NewEntry, rules = entryRules)
+        : try request.decodeJson(NewEntry, rules = entryRules);
     try setUp(context.db);
     // `RETURNING` gives back the row as stored, with its new `id`; `one`
     // fails unless the query returns exactly one row.

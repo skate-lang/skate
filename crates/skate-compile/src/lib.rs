@@ -209,8 +209,16 @@ impl<'a> Compiler<'a> {
             )
             .collect();
         let shown: Vec<String> = key.1.iter().map(|t| self.describe(t)).collect();
-        let name = format!("{}<{}>", function.name, shown.join(", "));
-        let symbol = format!("{}<{}>", module.symbol(fid), shown.join(", "));
+        // A default argument of a generic function is compiled as an
+        // instance with no types of its own: it's named as the function
+        // is, without an empty `<>`.
+        let shown = if shown.is_empty() {
+            String::new()
+        } else {
+            format!("<{}>", shown.join(", "))
+        };
+        let name = format!("{}{shown}", function.name);
+        let symbol = format!("{}{shown}", module.symbol(fid));
         let substitution: Substitution = params.into_iter().zip(key.1.iter().cloned()).collect();
         let id = self.placeholder(name, symbol, function.file);
         self.instances.insert(key, id);

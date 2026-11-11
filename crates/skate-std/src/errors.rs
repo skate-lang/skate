@@ -16,8 +16,10 @@ pub(crate) const NATIVES: Natives = &[
     ),
     ("@skate.errors.ConnectError.message", connect_error),
     ("@skate.errors.DecodeError.message", decode_error),
-    // A request body's mismatch says what a `DecodeError` would.
-    ("@skate.http.BodyMismatch.message", decode_error),
+    (
+        "@skate.errors.Validator.check",
+        crate::json::validator_check,
+    ),
     ("@skate.errors.InvalidUtf8.message", invalid_utf8),
     ("@skate.errors.InvalidHex.message", invalid_hex),
     ("@skate.errors.InvalidBase64.message", invalid_base64),
@@ -35,13 +37,30 @@ fn connect_error(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     )))
 }
 
+/// Every issue, each as "`path` reason", joined with "; ": one line, as
+/// a message is everywhere. The whole value's path is empty, and reads
+/// "the value". `truncated` adds that there was more.
 fn decode_error(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
-    let path = text_field(vm, args, "path");
-    let expected = text_field(vm, args, "expected");
-    let found = text_field(vm, args, "found");
-    Ok(Value::str(format!(
-        "`{path}` should be `{expected}`, but it's {found}"
-    )))
+    let error = vm.arg(args, 0).clone();
+    let Value::Array(issues) = vm.field(&error, "issues") else {
+        return Ok(Value::str(""));
+    };
+    let mut parts: Vec<String> = issues
+        .iter()
+        .map(|issue| {
+            let path = vm.field(issue, "path").as_str().to_string();
+            let reason = vm.field(issue, "reason").as_str().to_string();
+            if path.is_empty() {
+                format!("the value {reason}")
+            } else {
+                format!("`{path}` {reason}")
+            }
+        })
+        .collect();
+    if matches!(vm.field(&error, "truncated"), Value::Bool(true)) {
+        parts.push("and more".to_string());
+    }
+    Ok(Value::str(parts.join("; ")))
 }
 
 fn text_field(vm: &Vm<'_>, args: Args, name: &str) -> String {

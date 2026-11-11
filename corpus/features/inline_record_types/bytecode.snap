@@ -2,110 +2,175 @@
 source: crates/skate-conformance/tests/features.rs
 description: "a record type written inline as an argument, marked by `type`"
 ---
-fn index.person (src/index.sk8) params=1 captures=0 frame=9
-    ; r0=text r1=result
-    0  LoadConst r4, type { name: string, tags: string[] } ; 17:24
-    1  Move r5, r0                          ; 17:63
-    2  Call r4, @skate.json.Json.decode     ; 17:12
-    3  Move r1, r4
-    4  IsFailure r6, r1                     ; 17:8
-    5  JumpIfFalse r6, -> 10
-    6  Move r8, r1
-    7  AppendTrace r8, site 17:8
-    8  Return r8
-    9  Return r7
-   10  UnwrapOk r3, r1
-   11  MakeOk r2, r3                        ; 17:5
-   12  Return r2
+fn index.person (src/index.sk8) params=1 captures=0 frame=20
+    ; r0=text r1=arg0 r2=arg1 r3=arg2 r4=arg3 r5=result
+    0  LoadConst r1, type { name: string, tags: string[] } ; 17:24
+    1  Move r2, r0                          ; 17:63
+    2  Copy r8, r1                          ; 17:24
+    3  Copy r9, r2                          ; 17:63
+    4  Call r8, @skate.json.Json.decode#default.maxIssues ; 17:12
+    5  Move r3, r8
+    6  Copy r10, r1                         ; 17:24
+    7  Copy r11, r2                         ; 17:63
+    8  Copy r12, r3                         ; 17:12
+    9  Call r10, @skate.json.Json.decode#default.rules
+   10  Move r4, r10
+   11  Move r13, r1                         ; 17:24
+   12  Move r14, r2                         ; 17:63
+   13  Move r15, r3                         ; 17:12
+   14  Move r16, r4
+   15  Call r13, @skate.json.Json.decode
+   16  Move r5, r13
+   17  IsFailure r17, r5                    ; 17:8
+   18  JumpIfFalse r17, -> 23
+   19  Move r19, r5
+   20  AppendTrace r19, site 17:8
+   21  Return r19
+   22  Return r18
+   23  UnwrapOk r7, r5
+   24  MakeOk r6, r7                        ; 17:5
+   25  Return r6
 
-fn index.ids (src/index.sk8) params=1 captures=0 frame=11
-    ; r0=text r1=total r2=result r3=items r4=index r5=row
+fn index.ids (src/index.sk8) params=1 captures=0 frame=22
+    ; r0=text r1=total r2=arg0 r3=arg1 r4=arg2 r5=arg3 r6=result r7=items r8=index r9=row
     0  LoadInt r1, 0                        ; 21:21
-    1  LoadConst r6, type { id: integer }[] ; 22:42
-    2  Move r7, r0                          ; 22:66
-    3  Call r6, @skate.json.Json.decode     ; 22:30
-    4  Move r2, r6
-    5  IsFailure r8, r2                     ; 22:26
-    6  JumpIfFalse r8, -> 11
-    7  Move r10, r2
-    8  AppendTrace r10, site 22:26
-    9  Return r10
-   10  Return r9
-   11  UnwrapOk r3, r2
-   12  LoadInt r4, 0                        ; 22:5
-   13  ArrayLen r7, r3
-   14  CmpS64 r6, r4, r7, >=
-   15  JumpIfTrue r6, -> 22
-   16  ArrayElement r5, r3, r4
-   17  LoadInt r6, 1
-   18  AddS64 r4, r4, r6
-   19  GetField r6, r5, .id, #0             ; 23:18
-   20  AddS64 r1, r1, r6                    ; 23:9
-   21  Jump -> 13
-   22  MakeOk r6, r1                        ; 25:12
-   23  Return r6
+    1  LoadConst r2, type { id: integer }[] ; 22:42
+    2  Move r3, r0                          ; 22:66
+    3  Copy r10, r2                         ; 22:42
+    4  Copy r11, r3                         ; 22:66
+    5  Call r10, @skate.json.Json.decode#default.maxIssues ; 22:30
+    6  Move r4, r10
+    7  Copy r12, r2                         ; 22:42
+    8  Copy r13, r3                         ; 22:66
+    9  Copy r14, r4                         ; 22:30
+   10  Call r12, @skate.json.Json.decode#default.rules
+   11  Move r5, r12
+   12  Move r15, r2                         ; 22:42
+   13  Move r16, r3                         ; 22:66
+   14  Move r17, r4                         ; 22:30
+   15  Move r18, r5
+   16  Call r15, @skate.json.Json.decode
+   17  Move r6, r15
+   18  IsFailure r19, r6                    ; 22:26
+   19  JumpIfFalse r19, -> 24
+   20  Move r21, r6
+   21  AppendTrace r21, site 22:26
+   22  Return r21
+   23  Return r20
+   24  UnwrapOk r7, r6
+   25  LoadInt r8, 0                        ; 22:5
+   26  ArrayLen r11, r7
+   27  CmpS64 r10, r8, r11, >=
+   28  JumpIfTrue r10, -> 35
+   29  ArrayElement r9, r7, r8
+   30  LoadInt r10, 1
+   31  AddS64 r8, r8, r10
+   32  GetField r10, r9, .id, #0            ; 23:18
+   33  AddS64 r1, r1, r10                   ; 23:9
+   34  Jump -> 26
+   35  MakeOk r10, r1                       ; 25:12
+   36  Return r10
 
-fn index.absent (src/index.sk8) params=1 captures=0 frame=10
-    ; r0=text r1=result r2=row r3=tested r4=found
-    0  LoadConst r5, type null | { id: integer } ; 29:36
-    1  Move r6, r0                          ; 29:65
-    2  Call r5, @skate.json.Json.decode     ; 29:24
-    3  Move r1, r5
-    4  IsFailure r7, r1                     ; 29:20
-    5  JumpIfFalse r7, -> 10
-    6  Move r9, r1
-    7  AppendTrace r9, site 29:20
-    8  Return r9
-    9  Return r8
-   10  UnwrapOk r2, r1
-   11  Move r3, r2                          ; 31:9
-   12  IsKind r5, r3, function
-   13  JumpIfFalse r5, -> 16
-   14  Move r4, r3
-   15  LoadBool r5, true
-   16  JumpIfFalse r5, -> 21
-   17  GetField r8, r4, .id, #0             ; 32:21
-   18  ToText r7, r8, s64                   ; 32:19
-   19  MakeOk r6, r7                        ; 32:16
-   20  Return r6
-   21  LoadConst r6, "none"                 ; 34:15
-   22  MakeOk r5, r6                        ; 34:12
-   23  Return r5
+fn index.absent (src/index.sk8) params=1 captures=0 frame=21
+    ; r0=text r1=arg0 r2=arg1 r3=arg2 r4=arg3 r5=result r6=row r7=tested r8=found
+    0  LoadConst r1, type null | { id: integer } ; 29:36
+    1  Move r2, r0                          ; 29:65
+    2  Copy r9, r1                          ; 29:36
+    3  Copy r10, r2                         ; 29:65
+    4  Call r9, @skate.json.Json.decode#default.maxIssues ; 29:24
+    5  Move r3, r9
+    6  Copy r11, r1                         ; 29:36
+    7  Copy r12, r2                         ; 29:65
+    8  Copy r13, r3                         ; 29:24
+    9  Call r11, @skate.json.Json.decode#default.rules
+   10  Move r4, r11
+   11  Move r14, r1                         ; 29:36
+   12  Move r15, r2                         ; 29:65
+   13  Move r16, r3                         ; 29:24
+   14  Move r17, r4
+   15  Call r14, @skate.json.Json.decode
+   16  Move r5, r14
+   17  IsFailure r18, r5                    ; 29:20
+   18  JumpIfFalse r18, -> 23
+   19  Move r20, r5
+   20  AppendTrace r20, site 29:20
+   21  Return r20
+   22  Return r19
+   23  UnwrapOk r6, r5
+   24  Move r7, r6                          ; 31:9
+   25  IsKind r9, r7, function
+   26  JumpIfFalse r9, -> 29
+   27  Move r8, r7
+   28  LoadBool r9, true
+   29  JumpIfFalse r9, -> 34
+   30  GetField r12, r8, .id, #0            ; 32:21
+   31  ToText r11, r12, s64                 ; 32:19
+   32  MakeOk r10, r11                      ; 32:16
+   33  Return r10
+   34  LoadConst r10, "none"                ; 34:15
+   35  MakeOk r9, r10                       ; 34:12
+   36  Return r9
 
-fn index.label (src/index.sk8) params=1 captures=0 frame=10
-    ; r0=text r1=result
-    0  LoadConst r5, type { id: string }    ; 42:25
-    1  Move r6, r0                          ; 42:46
-    2  Call r5, @skate.json.Json.decode     ; 42:13
-    3  Move r1, r5
-    4  IsFailure r7, r1                     ; 42:9
-    5  JumpIfFalse r7, -> 10
-    6  Move r9, r1
-    7  AppendTrace r9, site 42:9
-    8  Return r9
-    9  Return r8
-   10  UnwrapOk r4, r1
-   11  GetField r3, r4, .id, #0             ; 42:8
-   12  MakeOk r2, r3                        ; 42:5
-   13  Return r2
+fn index.label (src/index.sk8) params=1 captures=0 frame=21
+    ; r0=text r1=arg0 r2=arg1 r3=arg2 r4=arg3 r5=result
+    0  LoadConst r1, type { id: string }    ; 42:25
+    1  Move r2, r0                          ; 42:46
+    2  Copy r9, r1                          ; 42:25
+    3  Copy r10, r2                         ; 42:46
+    4  Call r9, @skate.json.Json.decode#default.maxIssues ; 42:13
+    5  Move r3, r9
+    6  Copy r11, r1                         ; 42:25
+    7  Copy r12, r2                         ; 42:46
+    8  Copy r13, r3                         ; 42:13
+    9  Call r11, @skate.json.Json.decode#default.rules
+   10  Move r4, r11
+   11  Move r14, r1                         ; 42:25
+   12  Move r15, r2                         ; 42:46
+   13  Move r16, r3                         ; 42:13
+   14  Move r17, r4
+   15  Call r14, @skate.json.Json.decode
+   16  Move r5, r14
+   17  IsFailure r18, r5                    ; 42:9
+   18  JumpIfFalse r18, -> 23
+   19  Move r20, r5
+   20  AppendTrace r20, site 42:9
+   21  Return r20
+   22  Return r19
+   23  UnwrapOk r8, r5
+   24  GetField r7, r8, .id, #0             ; 42:8
+   25  MakeOk r6, r7                        ; 42:5
+   26  Return r6
 
-fn index.nested (src/index.sk8) params=1 captures=0 frame=8
-    ; r0=text r1=result r2=post
-    0  LoadConst r3, type { user: { name: string } } ; 47:37
-    1  Move r4, r0                          ; 47:70
-    2  Call r3, @skate.json.Json.decode     ; 47:25
-    3  Move r1, r3
-    4  IsFailure r5, r1                     ; 47:21
-    5  JumpIfFalse r5, -> 10
-    6  Move r7, r1
-    7  AppendTrace r7, site 47:21
-    8  Return r7
-    9  Return r6
-   10  UnwrapOk r2, r1
-   11  GetField r5, r2, .user, #0           ; 48:15
-   12  GetField r4, r5, .name, #0
-   13  MakeOk r3, r4                        ; 48:12
-   14  Return r3
+fn index.nested (src/index.sk8) params=1 captures=0 frame=19
+    ; r0=text r1=arg0 r2=arg1 r3=arg2 r4=arg3 r5=result r6=post
+    0  LoadConst r1, type { user: { name: string } } ; 47:37
+    1  Move r2, r0                          ; 47:70
+    2  Copy r7, r1                          ; 47:37
+    3  Copy r8, r2                          ; 47:70
+    4  Call r7, @skate.json.Json.decode#default.maxIssues ; 47:25
+    5  Move r3, r7
+    6  Copy r9, r1                          ; 47:37
+    7  Copy r10, r2                         ; 47:70
+    8  Copy r11, r3                         ; 47:25
+    9  Call r9, @skate.json.Json.decode#default.rules
+   10  Move r4, r9
+   11  Move r12, r1                         ; 47:37
+   12  Move r13, r2                         ; 47:70
+   13  Move r14, r3                         ; 47:25
+   14  Move r15, r4
+   15  Call r12, @skate.json.Json.decode
+   16  Move r5, r12
+   17  IsFailure r16, r5                    ; 47:21
+   18  JumpIfFalse r16, -> 23
+   19  Move r18, r5
+   20  AppendTrace r18, site 47:21
+   21  Return r18
+   22  Return r17
+   23  UnwrapOk r6, r5
+   24  GetField r9, r6, .user, #0           ; 48:15
+   25  GetField r8, r9, .name, #0
+   26  MakeOk r7, r8                        ; 48:12
+   27  Return r7
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=40
     ; r0=result r1=ada r2=result r3=result r4=result r5=result
