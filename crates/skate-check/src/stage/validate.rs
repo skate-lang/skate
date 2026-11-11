@@ -68,6 +68,13 @@ fn in_project(sources: &Sources, project: &skate_semantics::Project) -> Result<V
             file,
             skate_std::is_wire_timestamp,
         ));
+        // What the project's code and its packages can do, against what
+        // it declares and what it allows.
+        if valid {
+            diagnostics.extend(skate_semantics::capabilities::check(
+                &program, &analysis, &settings,
+            ));
+        }
     }
     Ok(Validated {
         files,

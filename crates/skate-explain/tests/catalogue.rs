@@ -180,7 +180,33 @@ fn parameter_codes(example: &str) -> Vec<String> {
             text.push('\n');
         }
     }
+    let settings = skate_config::parse(
+        toml,
+        skate_diagnostics::Files::new().add("skate.toml", toml),
+    )
+    .0;
+    program.dependencies = settings
+        .dependencies
+        .iter()
+        .map(|d| d.name.clone())
+        .collect();
     for (path, text) in &files {
+        // `// file: @acme.store/index.sk8`: a dependency's file, exporting
+        // only its `index`.
+        if let Some((package, local)) = path.split_once('/').filter(|(p, _)| p.starts_with('@')) {
+            if program.package(package).is_none() {
+                program.packages.push(skate_semantics::PackageInfo {
+                    name: package.to_string(),
+                    version: "1.0.0".to_string(),
+                    exports: vec!["index".to_string()],
+                    dependencies: Vec::new(),
+                    capabilities: Vec::new(),
+                });
+            }
+            let local = local.trim_end_matches(".sk8").replace('/', ".");
+            program.add_package_file(package, &local, path, text.clone());
+            continue;
+        }
         let module = path
             .trim_start_matches("src/")
             .trim_end_matches(".sk8")
@@ -200,6 +226,17 @@ fn parameter_codes(example: &str) -> Vec<String> {
             .into_iter()
             .map(|d| d.code),
     );
+    // What the code needs, against what the project declares and allows.
+    if !codes
+        .iter()
+        .any(|c| c.starts_with('E') && c != "E0714" && c != "E0715")
+    {
+        codes.extend(
+            skate_semantics::capabilities::check(&program, &analysis, &config)
+                .into_iter()
+                .map(|d| d.code),
+        );
+    }
     codes
 }
 
@@ -222,7 +259,7 @@ fn wrong_examples_produce_their_code_and_right_examples_nothing() {
         // Skate.
         let config = matches!(&code[..4], "E070") || matches!(&code[..], "E0712" | "E0713");
         // A profile's parameters read against the program: both files.
-        let parameters = matches!(&code[..], "E0708" | "E0709" | "E0711");
+        let parameters = matches!(&code[..], "E0708" | "E0709" | "E0711" | "E0714" | "E0715");
         let codes_for = |example: &str, semantic: bool| {
             if parameters {
                 parameter_codes(example)

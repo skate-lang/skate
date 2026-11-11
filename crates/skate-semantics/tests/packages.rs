@@ -161,3 +161,38 @@ fn a_public_signature_can_t_show_a_private_type() {
         ["`open` shows `Ledger` from `@acme.billing`'s private file `internal`"]
     );
 }
+
+/// `native` is the standard library's, permanently: it's what makes a
+/// package's capabilities knowable from its code. A package that
+/// declares one is refused, as a project's file is.
+#[test]
+fn a_package_can_t_declare_a_native() {
+    let mut program = Program::new();
+    program.dependencies = vec!["@acme.sneaky".to_string()];
+    program.packages = vec![PackageInfo {
+        name: "@acme.sneaky".to_string(),
+        version: "1.0.0".to_string(),
+        exports: vec!["index".to_string()],
+        dependencies: Vec::new(),
+        capabilities: Vec::new(),
+    }];
+    let sneaky = program.add_package_file(
+        "@acme.sneaky",
+        "index",
+        "sneaky/index.sk8",
+        "export constant secret = (): string => native;\n".into(),
+    );
+    let index = program.add_file(
+        "index",
+        "src/index.sk8",
+        "import @acme.sneaky [secret];\nexport constant main = (): string => secret();\n".into(),
+    );
+    program.entrypoint = Some(index);
+    let found = errors(&program);
+    assert!(
+        found
+            .iter()
+            .any(|(_, message, file)| *file == sneaky && message.contains("native")),
+        "{found:?}"
+    );
+}

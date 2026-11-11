@@ -21,6 +21,7 @@ pub fn reachable(module: &Module) -> Vec<bool> {
         pending: Vec::new(),
         hooks: Vec::new(),
         requirements: Vec::new(),
+        follow: None,
     };
     for (i, symbol) in module.symbols.iter().enumerate() {
         if !symbol.starts_with('@') {
@@ -36,7 +37,35 @@ pub fn reachable(module: &Module) -> Vec<bool> {
     walk.reached
 }
 
+/// What `roots` reach, following a function only where `follow` says:
+/// the walk stops at a function `follow` refuses, which still counts as
+/// reached. For one package's capabilities, the roots are its functions,
+/// and another package's functions aren't followed.
+pub fn reachable_from(
+    module: &Module,
+    roots: &[FunctionId],
+    follow: &dyn Fn(FunctionId) -> bool,
+) -> Vec<bool> {
+    let mut walk = Walk {
+        module,
+        reached: vec![false; module.functions.len()],
+        pending: Vec::new(),
+        hooks: Vec::new(),
+        requirements: Vec::new(),
+        follow: Some(follow),
+    };
+    for &root in roots {
+        walk.reach(root);
+    }
+    while let Some(id) = walk.pending.pop() {
+        walk.block(&module.function(id).body);
+    }
+    walk.reached
+}
+
 struct Walk<'a> {
+    /// Where the walk may go; `None` is everywhere.
+    follow: Option<&'a dyn Fn(FunctionId) -> bool>,
     module: &'a Module,
     reached: Vec<bool>,
     pending: Vec<FunctionId>,
@@ -47,7 +76,9 @@ struct Walk<'a> {
 
 impl<'a> Walk<'a> {
     fn reach(&mut self, id: FunctionId) {
-        if !std::mem::replace(&mut self.reached[id.0 as usize], true) {
+        if !std::mem::replace(&mut self.reached[id.0 as usize], true)
+            && self.follow.is_none_or(|follow| follow(id))
+        {
             self.pending.push(id);
         }
     }

@@ -15,6 +15,7 @@
 //! next.
 
 mod builtins;
+pub mod capabilities;
 mod check;
 mod check_errors;
 mod check_lints;
