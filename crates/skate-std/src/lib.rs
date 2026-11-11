@@ -10,6 +10,8 @@ mod bytes;
 mod collections;
 mod crypto;
 pub use crypto::{new_encryption_key, new_signing_key};
+mod client;
+pub use client::set_destinations;
 mod errors;
 pub mod http;
 pub mod image;
@@ -40,6 +42,7 @@ pub fn natives() -> NativeTable {
     for (name, native) in array::NATIVES
         .iter()
         .chain(bytes::NATIVES)
+        .chain(client::NATIVES)
         .chain(collections::NATIVES)
         .chain(crypto::NATIVES)
         .chain(errors::NATIVES)

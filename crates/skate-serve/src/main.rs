@@ -153,6 +153,7 @@ fn main() -> ExitCode {
         return ExitCode::from(exit::FAILURE);
     };
     let log = Arc::new(Log::stderr(profile.log.minimum_level));
+    skate_std::set_destinations(profile.destinations.clone(), false);
     let project = match Project::from_config(&path) {
         Ok(project) => project,
         Err(message) => {

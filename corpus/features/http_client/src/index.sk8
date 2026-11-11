@@ -1,0 +1,70 @@
+// feature: an `HttpClient` sends a request to its destination with its own headers, a 2xx reply is the result, any other a `StatusError` holding the reply; `decodeJson` reads a reply's body; a destination not in `[http] destinations` is refused
+// describes: "Calling other services"
+// expect: Seen { asSent: 'POST https://api.example.com/v1/charges?expand=card Bearer sk_test cookie:none host:api.example.com', charge: 'ch_1 2000', declined: 'https://api.example.com answered 402 Payment Required: card_declined', misshapen: '`/code` should be `string`, but it\'s missing', requests: 3, unlisted: '`https://evil.example.com` isn\'t in `skate.toml`\'s `[http] destinations`, so the program may not send to it: add `\'https://evil.example.com\'` there' }
+
+import @skate.http [Headers, HttpClient, Query, Request, Response, StatusError];
+import @skate.test [intercept, requested];
+
+type Charge = { id: string, amount: integer };
+type Declined = { code: string };
+
+// What the service answers: a charge for 2000, a decline for more.
+constant service = (request: Request, response: Response): Response => {
+    if (request.url.query.get('amount') == '9999') {
+        return response.setStatus(402).setJson({ code: 'card_declined' });
+    }
+    return response.setJson({ id: 'ch_1', amount: 2000 });
+};
+
+type Seen = {
+    asSent: string,
+    charge: string,
+    declined: string,
+    misshapen: string,
+    requests: integer,
+    unlisted: string,
+};
+
+constant run = (): Result<Seen, Error> => {
+    constant stripe = try HttpClient.configure(
+        'https://api.example.com',
+        Headers({ authorization: 'Bearer sk_test' }),
+    );
+    intercept(stripe, service);
+    // The visitor's cookie is the app's, never the other service's.
+    constant reply = try stripe.send(
+        Request.create('POST', '/v1/charges', Query({ expand: 'card' }))
+            .setHeader('cookie', 'session=visitor')
+            .setForm({ amount: 2000 }),
+    );
+    constant charge = try reply.decodeJson(Charge);
+    constant declining = Request.create('GET', '/v1/charges', Query({ amount: '9999' }));
+    constant declined = match (stripe.send(declining)) {
+        failed: StatusError => `{failed.message}: {(failed.response.decodeJson(Declined) ?? panic('json')).code}`,
+        failed: Error => `not a status: {failed.message}`,
+        Response => 'answered',
+    };
+    // The reply is a `Charge`, read as another type.
+    constant again = try stripe.send(Request.create('GET', '/v1/charges'));
+    constant misshapen = match (again.decodeJson(Declined)) {
+        failed: Error => failed.message,
+        Declined => 'read',
+    };
+    constant unlisted = match (HttpClient.configure('https://evil.example.com')) {
+        failed: Error => failed.message,
+        HttpClient => 'configured',
+    };
+    constant first = requested()[0] ?? panic('one was sent');
+    return ok(
+        Seen({
+            asSent: `{first.method} {first.url} {first.headers.get('authorization') ?? ''} cookie:{first.headers.get('cookie') ?? 'none'} host:{first.headers.get('host') ?? ''}`,
+            charge: `{charge.id} {charge.amount}`,
+            declined,
+            misshapen,
+            requests: requested().length,
+            unlisted,
+        }),
+    );
+};
+
+export constant main = (): Seen => run() ?? panic('the client case failed');

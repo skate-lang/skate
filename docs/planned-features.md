@@ -51,8 +51,9 @@ language as currently designed; this file lists what comes after it.
   depends on which files are imported. An implementation written outside
   the type's file has only its public API to work from, which is why
   `Timestamp` exports the microsecond pair.
-- **URLs** (`@skate.http.url` or similar): parsing, validating and
-  building URLs, including query strings for redirects.
+- **Building URLs**: a `Url` from its parts with its query string
+  encoded, for redirects and links. Reading one is built (`Url.parse`,
+  `docs/language.md` §12).
 - **Subset types.** `type Percent = integer where (value >= 0 && value <= 100);`
 - **Streamed responses.** `response.stream((body: Writer) => …)`: the response
   holds a function, and the server calls it after `main` returns, so a large

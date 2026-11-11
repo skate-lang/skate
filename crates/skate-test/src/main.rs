@@ -82,6 +82,7 @@ fn main() -> ExitCode {
         );
         return ExitCode::from(exit::FAILURE);
     };
+    skate_std::set_destinations(profile.destinations.clone(), false);
     let project = match Project::from_config(&config) {
         Ok(project) => project,
         Err(message) => {

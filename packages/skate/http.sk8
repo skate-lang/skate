@@ -1,6 +1,6 @@
 // Requests and responses for web mode.
 
-import @skate.errors [DecodeError, Validator];
+import @skate.errors [ConfigurationError, ConnectError, DecodeError, Validator];
 import @skate.html [Html];
 import @skate.json [InvalidJson];
 import @skate.log [log];
@@ -700,3 +700,74 @@ export constant dispatch = (
     request: Request,
     response: Response,
 ): Result<Response, Error> => native;
+
+// Sending requests to other services.
+//
+// A client is for one destination -- a scheme, a host and a port,
+// `https://api.stripe.com` -- with what belongs to that service: its
+// headers (the API key), how long to wait, how many times to try. It
+// sends only there, so its key can't go anywhere else, whatever a path
+// says. `skate.toml` lists every destination the program may reach, in
+// `[http] destinations`; a client for one that isn't listed is refused
+// when it's configured. Configuring does no I/O: the first `send`
+// connects, and connections are kept for the next request.
+export type HttpClient = native;
+
+// A client for `destination` (`scheme://host[:port]`, no path), or a
+// `ConfigurationError` saying why not. `timeout` bounds each exchange,
+// and is cut short by the request's own deadline: an outbound call never
+// outlives the request it serves. `retries` tries again after a failed
+// connection, and after a timeout or a 429, 502, 503 or 504 when the
+// method can safely be repeated (`GET`, `HEAD`, `PUT`, `DELETE`,
+// `OPTIONS`) or the request carries an `idempotency-key` header.
+// `redirects` follows that many within the destination; one to elsewhere
+// is a `StatusError`. A reply over `maxResponseBytes` (counted after
+// decompression) is a `TransferError`.
+export constant HttpClient.configure = (
+    destination: string,
+    headers: Headers = Headers({}),
+    timeout: Duration = Duration.fromSeconds(10),
+    retries: integer = 0,
+    redirects: integer = 0,
+    maxResponseBytes: integer = 8_388_608,
+): Result<HttpClient, ConfigurationError> => native;
+
+// Sends `request` to the client's destination: the request's path and
+// query, its method, headers and body, and the client's headers. The
+// request's `host`, `cookie` and connection headers are never sent. A
+// reply with a status from 200 to 299 is the result; any other is a
+// `StatusError`, holding the reply.
+export constant send = (self: HttpClient, request: Request): Result<Response, SendError> => native;
+
+// What can go wrong with a `send`. None carries an HTTP status:
+// `response.answer` gives each a bare 500, since the service that failed
+// isn't the client's.
+export type SendError = ConnectError | TransferError | StatusError;
+
+// The exchange broke after connecting: it timed out, the connection
+// dropped, or the reply was too large or not HTTP.
+export type TransferError extends Error = {
+    destination: string,
+    reason: string,
+    getter message: string = (self) => `{self.destination}: {self.reason}`,
+};
+
+// The service answered with a status outside 200 to 299. `response` is
+// the reply, so its body can still be read:
+// `failed.response.decodeJson(StripeError)`.
+export type StatusError extends Error = {
+    destination: string,
+    response: Response,
+    getter message: string = (self) =>
+        `{self.destination} answered {self.response.status} {reasonPhrase(self.response.status)}`,
+};
+
+// The reply's body read as JSON into a `$Body`, as `Json.decode` does,
+// whatever content type it was sent with. A body that doesn't fit is a
+// plain `DecodeError` and text that isn't JSON a plain `InvalidJson`:
+// the other service's mistakes, not this request's client's.
+export constant decodeJson = (
+    self: Response,
+    $Body: type extends Data,
+    maxIssues: integer | null = 100,
+): Result<$Body, InvalidJson | DecodeError> => native;

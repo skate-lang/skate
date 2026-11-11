@@ -115,6 +115,8 @@ pub enum Tests {
 /// `development` profile's parameters (as `skate test` does by default).
 pub fn load(project: &Project) -> Result<Loaded, LoadError> {
     let parameters = development_parameters(project).map_err(LoadError::Io)?;
+    let destinations = development_destinations(project).map_err(LoadError::Io)?;
+    skate_std::set_destinations(destinations, true);
     load_with(
         project,
         skate_std::natives(),
@@ -131,6 +133,18 @@ pub fn development_parameters(project: &Project) -> Result<Parameters, String> {
     Ok(config
         .profile("development")
         .map(|profile| profile.parameters.clone())
+        .unwrap_or_default())
+}
+
+/// The `development` profile's `[http] destinations`: where such a run
+/// may send.
+pub fn development_destinations(
+    project: &Project,
+) -> Result<Vec<skate_config::Destination>, String> {
+    let config = skate_config::read(&project.root.join(skate_config::FILE_NAME))?.config;
+    Ok(config
+        .profile("development")
+        .map(|profile| profile.destinations.clone())
         .unwrap_or_default())
 }
 

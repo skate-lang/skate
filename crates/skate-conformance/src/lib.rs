@@ -319,6 +319,7 @@ pub fn run_project(config: &Path) -> Result<String, String> {
             let project = Project::from_config(&config).map_err(|error| error.to_string())?;
             // Under `development`'s parameters, as `skate test` runs.
             let parameters = skate_program::development_parameters(&project)?;
+            skate_std::set_destinations(skate_program::development_destinations(&project)?, true);
             let loaded = skate_program::load_with(
                 &project,
                 skate_std::natives(),

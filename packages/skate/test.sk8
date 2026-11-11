@@ -1,6 +1,6 @@
 // Writing tests in `*.test.sk8` files.
 
-import @skate.http [Response];
+import @skate.http [HttpClient, Request, Response];
 import @skate.log [Level];
 
 export constant describe = (name: string, body: () => void): void => native;
@@ -24,3 +24,18 @@ export type LogEntry = { level: Level, message: string };
 // rather than through a logger of its own, since a logger that kept
 // entries would need state Skate programs don't have.
 export constant logged = (): LogEntry[] => native;
+
+// Answers `client`'s requests with `handler` for the rest of this test,
+// instead of the network: the handler gets each request as it would have
+// been sent (the client's headers added, the URL the client's
+// destination) and a fresh response, and returns the reply, as a route
+// does. Under `skate test` a client that isn't intercepted refuses to
+// send, so a test never reaches a real service by accident.
+export constant intercept = (
+    client: HttpClient,
+    handler: (request: Request, response: Response) => Response,
+): void => native;
+
+// Every request this test sent through an intercepted client, oldest
+// first, as it was sent: what a test checks a call was made with.
+export constant requested = (): Request[] => native;

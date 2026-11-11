@@ -75,11 +75,14 @@ fn it(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     // Each test's entries are its own: `logged()` in it, and its report,
     // see what it logged and nothing from before it.
     vm.take_logged();
+    let outer = crate::client::enter_test();
     let mut failure = vm.call_value_as_run(&body, Vec::new()).err();
+    crate::client::leave_test(outer);
     let log = vm.take_logged();
     // Each test starts with no connections: an in-memory database is
-    // empty again.
+    // empty again. Nor does it see another test's intercepts.
     crate::sql::release();
+    crate::client::release();
     // The trace from the test's body inwards: the runner's own calls
     // (the file's top level, `describe`) say nothing about the failure.
     if let Some(trap) = &mut failure {

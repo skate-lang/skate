@@ -489,6 +489,38 @@ constant signIn = (request: Request, response: Response, name: string): Result<R
 - **(later):** checking that a form post comes from the site's own origin (the cross-origin check, `Sec-Fetch-Site` and `Origin`); until then, `SameSite=Lax` keeps the session cookie off a cross-site `POST`. Encryption at rest, a cookie store, and ending every session of a user are not provided: the last is the app's, with a `userId` column in a store of its own.
 - **A JWT** (HS256) is `hmac` over two `Json.from(…)` parts in base64url, checked with `equalInConstantTime`: a few dozen lines of Skate, in the conformance corpus as `jwt`.
 
+### Calling other services
+
+<!-- fragment: lines from different places in an app -->
+```sk8
+import @skate.http [Headers, HttpClient, Request, StatusError];
+
+constant stripe = HttpClient.configure(
+    'https://api.stripe.com',
+    Headers({ authorization: `Bearer {secrets.stripeKey}` }),
+) ?? panic('the Stripe client');
+
+constant reply = try stripe.send(Request.create('POST', '/v1/charges').setForm(charge));
+constant made = try reply.decodeJson(Charge);
+```
+
+```toml
+[http]
+destinations = ["https://api.stripe.com"]
+```
+
+- **A client is for one destination**: a scheme, a host and a port, with no path. `HttpClient.configure(destination, headers, timeout, retries, redirects, maxResponseBytes)` holds what belongs to that service, its key included, so the key can only go there whatever a request's path says. Configuring does no I/O; connections are made by the first `send` and kept for the next.
+- **`skate.toml` lists every destination** the program may reach, in `[http] destinations`, and a profile may add its own under `[profiles.<name>.http]`. An entry is `scheme://host[:port]`; `*.example.com` allows its subdomains (not `example.com` itself), and `https://*` any public HTTPS host, never a loopback or private address, for webhooks to addresses users give. **With no list, the program sends nothing.** A client for a destination that isn't listed is a `ConfigurationError` that names the line to add. Checking a literal destination when the program is checked is **(later)**.
+- **A request to send is a `Request`**, built as a test builds one: `Request.create(method, path, query, headers, body)`, with `setJson`, `setText` and `setForm` (a record as a urlencoded form, nested records as `name[field]`) for its body. Its `host` and `cookie` headers are never sent, so a handler's own request passed to `send` can't leak the visitor's cookies.
+- **`client.send(request)` gives a `Result<Response, SendError>`.** A reply from 200 to 299 is the result. Any other is a **`StatusError`**, holding the reply, so its body can still be read (`failed.response.decodeJson(StripeError)`). Couldn't connect, including a certificate that isn't trusted, is a `ConnectError`, and an exchange that broke after connecting (a timeout, a dropped connection, a reply too large) a **`TransferError`**. None of them carries an HTTP status: `answer` gives each a bare 500, since the service that failed isn't the visitor's.
+- **`response.decodeJson(Type)`** reads a reply's body as JSON whatever content type it came with, failing with a plain `DecodeError` or `InvalidJson`: the other service's mistakes, not the visitor's 400.
+- **Timeouts are a `Duration`, 10 seconds by default**, for the whole exchange, and never past the request's own deadline: an outbound call can't outlive the request it serves.
+- **Retries and redirects are off by default.** `retries` tries again after a failed connection, and after a timeout or a 429, 502, 503 or 504 when the method can be repeated safely (`GET`, `HEAD`, `PUT`, `DELETE`, `OPTIONS`) or the request has an `idempotency-key` header. `redirects` follows that many within the destination; one that leads elsewhere is a `StatusError`.
+- **A reply over `maxResponseBytes`** (8MB, 8,388,608 bytes, by default, counted after decompression, as `limits.body` counts) is a `TransferError`.
+- **TLS is always verified**, against the operating system's trust store, with no way to turn it off. Proxies aren't used, whatever the environment says.
+- **Every exchange is logged** with its method, destination, status and duration (`POST https://api.stripe.com 200 312ms`): at `debug` for a 2xx, at `warning` otherwise.
+- **Tests never reach the network.** `intercept(client, handler)` from `@skate.test` answers a client's requests with a handler of the test's own, `(request, response) => response`, for the rest of that test, and `requested()` lists what was sent, as it was sent: the client's headers added, the URL its destination. Under `skate test` a client that isn't intercepted refuses to send.
+
 ### Cryptography
 
 <!-- fragment: lines from different places in an app, shown together -->
