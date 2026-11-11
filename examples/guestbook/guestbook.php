@@ -1,16 +1,20 @@
 <?php
 // The guestbook in PHP, as a small app without a framework would usually
 // be written: one front controller, PDO for SQLite, htmlspecialchars for
-// escaping. For comparison with src/index.sk8; not run or tested.
+// escaping. For comparison with src/index.sk8.
 //
 //   php -S 127.0.0.1:8080 guestbook.php
 
 declare(strict_types=1);
 
+// A client's mistake: a status, and the issues as [pointer, detail].
 final class HttpError extends RuntimeException
 {
-    public function __construct(public readonly int $status, string $message)
-    {
+    public function __construct(
+        public readonly int $status,
+        string $message,
+        public readonly array $issues = [],
+    ) {
         parent::__construct($message);
     }
 }
@@ -26,8 +30,8 @@ function db(): PDO
         $pdo->exec(
             'CREATE TABLE IF NOT EXISTS entries (
                 id INTEGER PRIMARY KEY,
-                name TEXT NOT NULL,
-                message TEXT NOT NULL
+                title TEXT NOT NULL,
+                body TEXT NOT NULL
             )'
         );
     }
@@ -39,80 +43,156 @@ function e(string $text): string
     return htmlspecialchars($text, ENT_QUOTES | ENT_HTML5, 'UTF-8');
 }
 
-function home(): void
+function layout(string $title, string $content): void
 {
-    $entries = db()->query('SELECT id, name, message FROM entries ORDER BY id DESC')->fetchAll();
     header('Content-Type: text/html; charset=utf-8');
     ?>
 <!DOCTYPE html>
 <html lang="en">
-<head><meta charset="utf-8"><title>Guestbook</title></head>
+<head><meta charset="utf-8"><title><?= e($title) ?></title></head>
 <body>
-    <h1>Guestbook</h1>
-    <?php if ($entries === []): ?>
-    <p>Nobody has signed yet.</p>
-    <?php else: ?>
-    <ul><?php foreach ($entries as $entry): ?><li><strong><?= e($entry['name']) ?></strong>: <?= e($entry['message']) ?></li><?php endforeach ?></ul>
-    <?php endif ?>
+    <h1><?= e($title) ?></h1>
+    <?= $content ?>
 </body>
 </html>
     <?php
 }
 
-function sign(): void
+function home(): void
 {
-    $type = $_SERVER['CONTENT_TYPE'] ?? '';
-    $essence = strtolower(trim(explode(';', $type)[0]));
-    if ($essence !== 'application/json' && !str_ends_with($essence, '+json')) {
-        throw new HttpError(415, $type === ''
-            ? "the request's body should be `application/json`, but it has no content type"
-            : "the request's body should be `application/json`, but its content type is `$type`");
-    }
-    try {
-        $body = json_decode(file_get_contents('php://input'), true, flags: JSON_THROW_ON_ERROR);
-    } catch (JsonException $error) {
-        throw new HttpError(400, 'invalid JSON: ' . $error->getMessage());
-    }
+    $entries = db()->query('SELECT id, title, body FROM entries ORDER BY id DESC')->fetchAll();
+    ob_start();
+    ?>
+<form method="post" action="/entries">
+        <label>Title <input name="title" required></label>
+        <label>Message <textarea name="body" required></textarea></label>
+        <button type="submit">Sign</button>
+    </form>
+    <?php if ($entries === []): ?>
+    <p>Nobody has signed yet.</p>
+    <?php else: ?>
+    <ul><?php foreach ($entries as $entry): ?><li><a href="/entries/<?= $entry['id'] ?>"><?= e($entry['title']) ?></a></li><?php endforeach ?></ul>
+    <?php endif ?>
+    <?php
+    layout('Guestbook', ob_get_clean());
+}
 
-    // A missing field or a value that isn't text: a 500, as in the Skate
-    // version.
-    $name = $body['name'] ?? null;
-    $message = $body['message'] ?? null;
-    if (!is_string($name) || !is_string($message)) {
-        throw new UnexpectedValueException('the body should have a `name` and a `message`');
+function entry(int $id): void
+{
+    $find = db()->prepare('SELECT id, title, body FROM entries WHERE id = ?');
+    $find->execute([$id]);
+    $entry = $find->fetch() ?: throw new HttpError(404, "no entry $id");
+    layout($entry['title'], '<p>' . e($entry['body']) . '</p>
+    <p><a href="/">Back to the guestbook</a></p>');
+}
+
+// The body, read as a form or as JSON, with every issue at once.
+function readEntry(bool $fromForm): array
+{
+    if ($fromForm) {
+        $body = $_POST;
+    } elseif (isJson()) {
+        try {
+            $body = json_decode(file_get_contents('php://input'), true, flags: JSON_THROW_ON_ERROR);
+        } catch (JsonException $error) {
+            throw new HttpError(400, 'invalid JSON: ' . $error->getMessage());
+        }
+    } else {
+        $type = $_SERVER['CONTENT_TYPE'] ?? '';
+        throw new HttpError(415, "the request's body should be a form or JSON, but its content type is `$type`");
     }
-    foreach (['name' => $name, 'message' => $message] as $field => $value) {
-        if (trim($value) === '') {
-            throw new HttpError(422, "`$field` can't be empty");
+    $issues = [];
+    foreach (['title', 'body'] as $field) {
+        if (!is_string($body[$field] ?? null)) {
+            $issues[] = ["/$field", "should be `string`, but it's missing"];
         }
     }
+    if ($issues === []) {
+        foreach (['title', 'body'] as $field) {
+            if (trim($body[$field]) === '') {
+                $issues[] = ["/$field", "can't be empty"];
+            }
+        }
+    }
+    if ($issues !== []) {
+        $detail = implode('; ', array_map(fn ($issue) => "`$issue[0]` $issue[1]", $issues));
+        throw new HttpError(422, $detail, $issues);
+    }
+    return $body;
+}
 
-    $insert = db()->prepare(
-        'INSERT INTO entries (name, message) VALUES (?, ?) RETURNING id, name, message'
-    );
-    $insert->execute([trim($name), $message]);
+function sign(): void
+{
+    $fromForm = mediaType() === 'application/x-www-form-urlencoded';
+    $entry = readEntry($fromForm);
+    $insert = db()->prepare('INSERT INTO entries (title, body) VALUES (?, ?) RETURNING id, title, body');
+    $insert->execute([trim($entry['title']), $entry['body']]);
     $signed = $insert->fetch();
     $signed['id'] = (int) $signed['id'];
 
+    if ($fromForm) {
+        http_response_code(303);
+        header('Location: /');
+        return;
+    }
     http_response_code(201);
     header('Content-Type: application/json');
     echo json_encode($signed, JSON_THROW_ON_ERROR);
+}
+
+// A page that exists, asked for with another method: a 405, with the
+// methods it does answer in `Allow`.
+function notAllowed(string $allow): never
+{
+    header("Allow: $allow");
+    throw new HttpError(405, "this page answers $allow");
+}
+
+function mediaType(): string
+{
+    return strtolower(trim(explode(';', $_SERVER['CONTENT_TYPE'] ?? '')[0]));
+}
+
+function isJson(): bool
+{
+    return mediaType() === 'application/json' || str_ends_with(mediaType(), '+json');
+}
+
+// A client's mistake gets its status: RFC 9457 problem details for a
+// JSON client, plain text for anyone else.
+function refuse(HttpError $error): void
+{
+    http_response_code($error->status);
+    if (!isJson()) {
+        header('Content-Type: text/plain; charset=utf-8');
+        echo $error->getMessage();
+        return;
+    }
+    $problem = [
+        'title' => [400 => 'Bad Request', 404 => 'Not Found', 405 => 'Method Not Allowed', 415 => 'Unsupported Media Type', 422 => 'Unprocessable Content'][$error->status],
+        'status' => $error->status,
+        'detail' => $error->getMessage(),
+    ];
+    if ($error->issues !== []) {
+        $problem['errors'] = array_map(fn ($issue) => ['pointer' => $issue[0], 'detail' => $issue[1]], $error->issues);
+    }
+    header('Content-Type: application/problem+json');
+    echo json_encode($problem, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
 }
 
 $path = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
 $method = $_SERVER['REQUEST_METHOD'];
 
 try {
-    match ($path) {
-        '/' => home(),
-        '/entries' => $method === 'POST' ? sign() : http_response_code(405),
-        default => http_response_code(404),
+    match (true) {
+        $path === '/' && $method === 'GET' => home(),
+        (bool) preg_match('#^/entries/(0|[1-9][0-9]*)$#', $path, $id) && $method === 'GET' => entry((int) $id[1]),
+        $path === '/entries' && $method === 'POST' => sign(),
+        $path === '/entries' => notAllowed('POST'),
+        default => throw new HttpError(404, "no page at $path"),
     };
 } catch (HttpError $error) {
-    // A client's mistake: its status and the message.
-    http_response_code($error->status);
-    header('Content-Type: text/plain; charset=utf-8');
-    echo $error->getMessage();
+    refuse($error);
 } catch (Throwable $error) {
     // Anything else is the server's: a bare 500, so no details leak.
     error_log((string) $error);

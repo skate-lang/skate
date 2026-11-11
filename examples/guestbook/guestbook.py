@@ -1,6 +1,6 @@
 """The guestbook in Python, as a Flask app would usually be written: Flask
 for routing and Jinja2 templates, the standard library's sqlite3 for the
-database. For comparison with src/index.sk8; not run or tested.
+database. For comparison with src/index.sk8.
 
     pip install flask
     flask --app guestbook run --port 8080
@@ -9,23 +9,34 @@ database. For comparison with src/index.sk8; not run or tested.
 import sqlite3
 from pathlib import Path
 
-from flask import Flask, abort, g, jsonify, render_template_string, request
-from werkzeug.exceptions import BadRequest, HTTPException
+from flask import Flask, abort, g, jsonify, redirect, render_template_string, request, url_for
+from werkzeug.exceptions import HTTPException, MethodNotAllowed
+from werkzeug.http import HTTP_STATUS_CODES
 
 DATABASE = Path(__file__).parent / "guestbook.sqlite"
 
-PAGE = """<!DOCTYPE html>
+LAYOUT = """<!DOCTYPE html>
 <html lang="en">
-<head><meta charset="utf-8"><title>Guestbook</title></head>
+<head><meta charset="utf-8"><title>{{ title }}</title></head>
 <body>
-    <h1>Guestbook</h1>
-    {% if entries %}
-    <ul>{% for entry in entries %}<li><strong>{{ entry.name }}</strong>: {{ entry.message }}</li>{% endfor %}</ul>
-    {% else %}
-    <p>Nobody has signed yet.</p>
-    {% endif %}
+    <h1>{{ title }}</h1>
+    {{ content | safe }}
 </body>
 </html>"""
+
+HOME = """<form method="post" action="/entries">
+        <label>Title <input name="title" required></label>
+        <label>Message <textarea name="body" required></textarea></label>
+        <button type="submit">Sign</button>
+    </form>
+    {% if entries %}
+    <ul>{% for entry in entries %}<li><a href="{{ url_for('entry', entry_id=entry.id) }}">{{ entry.title }}</a></li>{% endfor %}</ul>
+    {% else %}
+    <p>Nobody has signed yet.</p>
+    {% endif %}"""
+
+ENTRY = """<p>{{ entry.body }}</p>
+    <p><a href="/">Back to the guestbook</a></p>"""
 
 app = Flask(__name__)
 
@@ -37,8 +48,8 @@ def get_db():
         g.db.execute(
             """CREATE TABLE IF NOT EXISTS entries (
                 id INTEGER PRIMARY KEY,
-                name TEXT NOT NULL,
-                message TEXT NOT NULL
+                title TEXT NOT NULL,
+                body TEXT NOT NULL
             )"""
         )
     return g.db
@@ -51,58 +62,85 @@ def close_db(_exception):
         db.close()
 
 
-def plain(message, status):
-    return message, status, {"Content-Type": "text/plain; charset=utf-8"}
+def render(title, content, **values):
+    return render_template_string(LAYOUT, title=title, content=render_template_string(content, **values))
+
+
+class Refused(Exception):
+    """A client's mistake: a status, and the issues as (pointer, detail)."""
+
+    def __init__(self, status, detail, issues=()):
+        super().__init__(detail)
+        self.status, self.detail, self.issues = status, detail, list(issues)
+
+
+def read_entry():
+    """The body, read as a form or as JSON, with every issue at once."""
+    if request.mimetype == "application/x-www-form-urlencoded":
+        data = request.form
+    elif request.is_json:
+        data = request.get_json(silent=True)
+        if not isinstance(data, dict):
+            raise Refused(400, "invalid JSON: the body should be an object")
+    else:
+        raise Refused(415, f"the request's body should be a form or JSON, but its content type is `{request.mimetype}`")
+    issues = [(f"/{field}", "should be `string`, but it's missing")
+              for field in ("title", "body") if not isinstance(data.get(field), str)]
+    if not issues:
+        issues = [(f"/{field}", "can't be empty") for field in ("title", "body") if not data[field].strip()]
+    if issues:
+        raise Refused(422, "; ".join(f"`{pointer}` {detail}" for pointer, detail in issues), issues)
+    return data["title"], data["body"]
 
 
 @app.get("/")
 def home():
-    entries = get_db().execute(
-        "SELECT id, name, message FROM entries ORDER BY id DESC"
-    ).fetchall()
-    return render_template_string(PAGE, entries=entries)
+    entries = get_db().execute("SELECT id, title, body FROM entries ORDER BY id DESC").fetchall()
+    app.logger.debug("entries read: %d", len(entries))
+    return render("Guestbook", HOME, entries=entries)
+
+
+@app.get("/entries/<int:entry_id>")
+def entry(entry_id):
+    found = get_db().execute("SELECT id, title, body FROM entries WHERE id = ?", (entry_id,)).fetchone()
+    if found is None:
+        abort(404, f"no entry {entry_id}")
+    return render(found["title"], ENTRY, entry=found)
 
 
 @app.post("/entries")
 def sign():
-    if not request.is_json:
-        found = request.content_type
-        if found:
-            return plain(
-                f"the request's body should be `application/json`, but its content type is `{found}`",
-                415,
-            )
-        return plain(
-            "the request's body should be `application/json`, but it has no content type",
-            415,
-        )
-    try:
-        body = request.get_json()
-    except BadRequest as error:
-        return plain(f"invalid JSON: {error.description}", 400)
-
-    # A missing field raises KeyError: a 500, as in the Skate version.
-    name, message = body["name"], body["message"]
-    if not isinstance(name, str) or not isinstance(message, str):
-        abort(500)
-    for field, value in (("name", name), ("message", message)):
-        if not value.strip():
-            return plain(f"`{field}` can't be empty", 422)
-
+    title, body = read_entry()
     db = get_db()
     signed = db.execute(
-        "INSERT INTO entries (name, message) VALUES (?, ?) RETURNING id, name, message",
-        (name.strip(), message),
+        "INSERT INTO entries (title, body) VALUES (?, ?) RETURNING id, title, body",
+        (title.strip(), body),
     ).fetchone()
     db.commit()
+    if request.mimetype == "application/x-www-form-urlencoded":
+        return redirect(url_for("home"), 303)
     return jsonify(dict(signed)), 201
 
 
-# Flask answers GET /entries with 405 and unknown paths with 404 itself;
-# these make their bodies empty, as in the Skate version.
+# Answers a refusal: a JSON client gets RFC 9457 problem details with
+# every issue, anyone else plain text. Flask answers unknown paths (404)
+# and wrong methods (405, with `Allow`) itself, through the same handler.
+@app.errorhandler(Refused)
 @app.errorhandler(HTTPException)
-def http_error(error):
-    return "", error.code
+def refused(error):
+    status = getattr(error, "status", None) or error.code
+    detail = getattr(error, "detail", None) or error.description
+    if request.is_json:
+        problem = {"title": HTTP_STATUS_CODES[status], "status": status, "detail": detail}
+        if getattr(error, "issues", None):
+            problem["errors"] = [{"pointer": pointer, "detail": d} for pointer, d in error.issues]
+        response = jsonify(problem)
+        response.status_code, response.content_type = status, "application/problem+json"
+    else:
+        response = app.response_class(detail, status, content_type="text/plain; charset=utf-8")
+    if isinstance(error, MethodNotAllowed):
+        response.headers["Allow"] = ", ".join(error.valid_methods)
+    return response
 
 
 @app.errorhandler(Exception)
