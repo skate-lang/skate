@@ -5,7 +5,8 @@
 // cases live in `corpus/features`, where the compiler's own four stages
 // read them, and this adds two demands:
 //
-//   1. every case parses with no ERROR and no MISSING node;
+//   1. every case parses with no ERROR and no MISSING node, except a
+//      reject whose expected error is the parser's own (`E01…`);
 //   2. every leaf of every case is highlighted by the queries;
 //   3. every query file still matches the grammar, Zed's variants
 //      included, and every template label in the corpus is injected.
@@ -177,7 +178,17 @@ for (const query of queries) {
   }
 }
 
+/// A reject case whose expected error is the parser's own (`E01…`) is a
+/// syntax error on purpose, such as `\d{4}` in a `regex` template, which
+/// the compiler refuses with a fix: no grammar can parse it cleanly, and
+/// what an editor shows inside an ERROR node isn't a highlighting gap.
+/// Every other case, rejects included, still has to parse.
+function syntaxReject(file) {
+  return /^\/\/ expect: error E01\d\d\b/m.test(readFileSync(file, 'utf8'));
+}
+
 for (const file of files) {
+  if (syntaxReject(file)) continue;
   const short = relative(root, file);
   const all = nodes(file);
   for (const node of all) {
