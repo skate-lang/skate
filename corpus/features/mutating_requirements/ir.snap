@@ -1,0 +1,50 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a `mutable self` requirement called through its abstract type writes the provider's final `self` back to the place the receiver came from"
+---
+fn index.Small.bump(mutable self%0: Small, by%1: integer): void {
+    self%0.count#0 = add(self%0.count#0, by%1)
+}
+
+fn index.Small.total(self%0: Small): integer {
+    return self%0.count#0
+}
+
+fn index.Big.bump(mutable self%0: Big, by%1: integer): void {
+    self%0.count#0 = add(self%0.count#0, multiply(by%1, 200: integer))
+}
+
+fn index.Big.total(self%0: Big): integer {
+    return self%0.count#0
+}
+
+fn index.viaLocal(start%0: Counter): integer {
+    let mutable counter%1: Counter = start%0
+    call_required r3(counter%1, 5: integer) into counter%1
+    return call_required r4(counter%1)
+}
+
+fn index.viaBound(start%0: $C): integer {
+    let mutable counter%1: $C = start%0
+    call_required r3(counter%1, 5: integer) into counter%1
+    return call_required r4(counter%1)
+}
+
+fn index.viaField(start%0: Counter): integer {
+    let mutable holder%1: Holder = Holder { start%0 }
+    call_required r3(holder%1.counter#0, 5: integer) into holder%1.counter#0
+    return call_required r4(holder%1.counter#0)
+}
+
+fn index.twiceOver(start%0: Counter): integer {
+    let mutable counter%1: Counter = start%0
+    call_required r3(counter%1, 5: integer) into counter%1
+    call_required r3(counter%1, 5: integer) into counter%1
+    return call_required r4(counter%1)
+}
+
+fn index.main(): { bound: integer[], field: integer[], local: integer[], twice: integer[] } {
+    let small%0: Small = Small { 101: integer }
+    let big%1: Big = Big { 101: integer }
+    return record { [call index.viaBound(small%0), call index.viaBound(big%1)]: integer[], [call index.viaField(coerce(small%0 to Counter)), call index.viaField(coerce(big%1 to Counter))]: integer[], [call index.viaLocal(coerce(small%0 to Counter)), call index.viaLocal(coerce(big%1 to Counter))]: integer[], [call index.twiceOver(coerce(small%0 to Counter)), call index.twiceOver(coerce(big%1 to Counter))]: integer[] }
+}

@@ -144,7 +144,9 @@ impl<'a> Walk<'a> {
                 self.place(place);
                 self.exprs(args);
             }
-            ExprKind::CallRequired { requirement, args } => {
+            ExprKind::CallRequired {
+                requirement, args, ..
+            } => {
                 self.requirement(requirement.0);
                 self.exprs(args);
             }

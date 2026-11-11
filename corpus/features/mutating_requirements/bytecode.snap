@@ -1,0 +1,124 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a `mutable self` requirement called through its abstract type writes the provider's final `self` back to the place the receiver came from"
+---
+fn index.Small.bump (src/index.sk8) params=2 captures=0 frame=4 mutable_self
+    ; r0=self r1=by
+    0  GetField r3, r0, .count, #0          ; 11:18
+    1  AddS64 r2, r3, r1
+    2  SetField r0, .count, #0, r2
+    3  ReturnNull
+
+fn index.Small.total (src/index.sk8) params=1 captures=0 frame=2
+    ; r0=self
+    0  GetField r1, r0, .count, #0          ; 13:44
+    1  Return r1
+
+fn index.Big.bump (src/index.sk8) params=2 captures=0 frame=6 mutable_self
+    ; r0=self r1=by
+    0  GetField r3, r0, .count, #0          ; 17:18
+    1  LoadInt r5, 200                      ; 17:36
+    2  MulS64 r4, r1, r5                    ; 17:31
+    3  AddS64 r2, r3, r4                    ; 17:18
+    4  SetField r0, .count, #0, r2
+    5  ReturnNull
+
+fn index.Big.total (src/index.sk8) params=1 captures=0 frame=2
+    ; r0=self
+    0  GetField r1, r0, .count, #0          ; 19:42
+    1  Return r1
+
+fn index.viaLocal (src/index.sk8) params=1 captures=0 frame=5
+    ; r0=start r1=counter
+    0  Move r1, r0                          ; 23:23
+    1  Copy r3, r1                          ; 24:5
+    2  LoadInt r4, 5                        ; 24:18
+    3  CallRequired r3, required bump, 2    ; 24:5
+    4  Move r1, r4
+    5  Move r2, r3
+    6  Move r3, r1                          ; 25:12
+    7  CallRequired r3, required total, 1
+    8  Move r2, r3
+    9  Return r2
+
+fn index.viaBound (src/index.sk8) params=1 captures=0 frame=5
+    ; r0=start r1=counter
+    0  Move r1, r0                          ; 30:23
+    1  Copy r3, r1                          ; 31:5
+    2  LoadInt r4, 5                        ; 31:18
+    3  CallRequired r3, required bump, 2    ; 31:5
+    4  Move r1, r4
+    5  Move r2, r3
+    6  Move r3, r1                          ; 32:12
+    7  CallRequired r3, required total, 1
+    8  Move r2, r3
+    9  Return r2
+
+fn index.viaField (src/index.sk8) params=1 captures=0 frame=5
+    ; r0=start r1=holder
+    0  Move r2, r0                          ; 38:40
+    1  MakeRecord r1, Holder, r2            ; 38:29
+    2  GetField r3, r1, .counter, #0        ; 39:5
+    3  LoadInt r4, 5                        ; 39:25
+    4  CallRequired r3, required bump, 2    ; 39:5
+    5  SetField r1, .counter, #0, r4
+    6  Move r2, r3
+    7  GetField r3, r1, .counter, #0        ; 40:12
+    8  CallRequired r3, required total, 1
+    9  Move r2, r3
+   10  Return r2
+
+fn index.twiceOver (src/index.sk8) params=1 captures=0 frame=5
+    ; r0=start r1=counter
+    0  Move r1, r0                          ; 45:23
+    1  Copy r3, r1                          ; 46:5
+    2  LoadInt r4, 5                        ; 46:18
+    3  CallRequired r3, required bump, 2    ; 46:5
+    4  Move r1, r4
+    5  Move r2, r3
+    6  Copy r3, r1                          ; 47:5
+    7  LoadInt r4, 5                        ; 47:18
+    8  CallRequired r3, required bump, 2    ; 47:5
+    9  Move r1, r4
+   10  Move r2, r3
+   11  Move r3, r1                          ; 48:12
+   12  CallRequired r3, required total, 1
+   13  Move r2, r3
+   14  Return r2
+
+fn index.main (src/index.sk8) params=0 captures=0 frame=23
+    ; r0=small r1=big
+    0  LoadInt r2, 101                      ; 57:37
+    1  MakeRecord r0, Small, r2             ; 57:28
+    2  LoadInt r2, 101                      ; 58:33
+    3  MakeRecord r1, Big, r2               ; 58:24
+    4  Copy r9, r0                          ; 61:26
+    5  Call r9, index.viaBound              ; 61:17
+    6  Move r7, r9
+    7  Copy r10, r1                         ; 61:43
+    8  Call r10, index.viaBound             ; 61:34
+    9  Move r8, r10
+   10  MakeArray r3, r7, 2                  ; 61:16
+   11  Copy r13, r0                         ; 62:26
+   12  Call r13, index.viaField             ; 62:17
+   13  Move r11, r13
+   14  Copy r14, r1                         ; 62:43
+   15  Call r14, index.viaField             ; 62:34
+   16  Move r12, r14
+   17  MakeArray r4, r11, 2                 ; 62:16
+   18  Copy r17, r0                         ; 60:26
+   19  Call r17, index.viaLocal             ; 60:17
+   20  Move r15, r17
+   21  Copy r18, r1                         ; 60:43
+   22  Call r18, index.viaLocal             ; 60:34
+   23  Move r16, r18
+   24  MakeArray r5, r15, 2                 ; 60:16
+   25  Move r21, r0                         ; 63:27
+   26  Call r21, index.twiceOver            ; 63:17
+   27  Move r19, r21
+   28  Move r22, r1                         ; 63:45
+   29  Call r22, index.twiceOver            ; 63:35
+   30  Move r20, r22
+   31  MakeArray r6, r19, 2                 ; 63:16
+   32  MakeRecord r2, { bound: integer[], field: integer[], local: integer[], twice: integer[] }, r3 ; 59:12
+   33  Return r2

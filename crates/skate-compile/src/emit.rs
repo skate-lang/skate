@@ -607,13 +607,23 @@ impl Emitter<'_, '_> {
                 self.store(place, &keys, Reg(base.0 + 1));
                 self.result(base, d);
             }
-            ExprKind::CallRequired { requirement, args } => {
-                let base = self.window(args, 1);
+            ExprKind::CallRequired {
+                requirement,
+                args,
+                place,
+            } => {
+                // A `mutable self` provider leaves its final `self` beside
+                // the result, as `CallMutating`'s callee does.
+                let base = self.window(args, if place.is_some() { 2 } else { 1 });
                 self.push(Op::CallRequired {
                     base,
                     req: RequirementId(requirement.0 as u16),
                     count: Count(args.len() as u16),
                 });
+                if let Some(place) = place {
+                    let keys = self.keys(place);
+                    self.store(place, &keys, Reg(base.0 + 1));
+                }
                 self.result(base, d);
             }
             ExprKind::CallHook { hook, args } => {

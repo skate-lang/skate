@@ -310,10 +310,13 @@ pub enum ExprKind {
     },
     /// A call to a required `self` function on a value of an abstract
     /// type: dispatched on the value's runtime tag through
-    /// `Module::dispatch`.
+    /// `Module::dispatch`. For a `mutable self` requirement, `place` is
+    /// where the provider's final `self` is written back, as for
+    /// `CallMutating`.
     CallRequired {
         requirement: RequirementId,
         args: Vec<Expr>,
+        place: Option<Place>,
     },
     /// A hook called on values of a type variable (`a + b` where
     /// `a: $Number extends { @add }`): the hook for the values' runtime
@@ -766,10 +769,18 @@ impl Printer<'_> {
                 self.out.push_str(") into ");
                 self.place(place, depth);
             }
-            ExprKind::CallRequired { requirement, args } => {
+            ExprKind::CallRequired {
+                requirement,
+                args,
+                place,
+            } => {
                 let _ = write!(self.out, "call_required r{}(", requirement.0);
                 self.list(args, depth);
                 self.out.push(')');
+                if let Some(place) = place {
+                    self.out.push_str(" into ");
+                    self.place(place, depth);
+                }
             }
             ExprKind::TypeArg(ty) => {
                 let _ = write!(self.out, "type {}", self.types.display(*ty));

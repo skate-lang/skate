@@ -3,37 +3,19 @@ source: crates/skate-semantics/tests/semantic.rs
 expression: "render_human(&analysis.diagnostics, &program.files, false)"
 input_file: corpus/semantic/err/mutating_requirements/skate.toml
 ---
-error[E0349]: `bump` changes its `self`, so it can't be called through `Counter`
-   ╭▸ src/index.sk8:20:13
-   │
-20 │     counter.bump(5);
-   │             ━━━━ required as `mutable self` by `Counter`
-   │
-   ├ note: A `mutable self` function is given back its `self` and writes it where it came from. Through `Counter` the call goes to whichever type the value is, and there is nowhere to write that type's value back to.
-   ╰ help: test which type it is with `is` or `match`, and call `bump` on the binding that gives you
-
-error[E0349]: `bump` changes its `self`, so it can't be called through `$C`
-   ╭▸ src/index.sk8:27:13
-   │
-27 │     counter.bump(5);
-   │             ━━━━ required as `mutable self` by `Counter`
-   │
-   ├ note: A `mutable self` function is given back its `self` and writes it where it came from. Through `$C` the call goes to whichever type the value is, and there is nowhere to write that type's value back to.
-   ╰ help: test which type it is with `is` or `match`, and call `bump` on the binding that gives you
-
 error[E0324]: `rename` doesn't have the type `Named` requires
-   ╭▸ src/index.sk8:42:17
+   ╭▸ src/index.sk8:27:17
    │
-42 │ export constant rename = (self: mutable Person, to: string): void => {
+27 │ export constant rename = (self: mutable Person, to: string): void => {
    │                 ━━━━━━ this changes its `self`
    │
    ├ note: Whether `rename` changes its `self` is part of its type: code calling it through any `Named` has to know whether the value it holds changes.
    ╰ help: remove `mutable` from its `self`, as `Named` has it
 
 error[E0324]: `bump` doesn't have the type `Counter` requires
-   ╭▸ src/index.sk8:47:17
+   ╭▸ src/index.sk8:32:17
    │
-47 │ export constant bump = (self: Big, by: integer): void => {};
+32 │ export constant bump = (self: Big, by: integer): void => {};
    │                 ━━━━ this doesn't change its `self`
    │
    ├ note: Whether `bump` changes its `self` is part of its type: code calling it through any `Counter` has to know whether the value it holds changes.

@@ -1,8 +1,7 @@
-// A `mutable self` requirement can't be called through the type that
-// requires it: the call goes to whichever type the value is, and there
-// is nowhere to write that value back, so the change would be lost (it
-// was, silently, before E0349 covered abstract types as well as unions).
-// And a provider's `self` is `mutable` exactly when the requirement's is.
+// A provider's `self` is `mutable` exactly when the requirement's is:
+// a call through the abstract type writes back what a `mutable self`
+// provider leaves, so the two must agree (E0324). Calling one through
+// the abstract type works: `corpus/features/mutating_requirements`.
 export type Counter = {
     bump: (self: mutable Self, by: integer) => void,
     total: (self: Self) => integer,
@@ -14,21 +13,7 @@ export constant bump = (self: mutable Small, by: integer): void => {
 };
 export constant total = (self: Small): integer => self.count;
 
-// Through the abstract type: E0349.
-export constant bumped = (start: Counter): integer => {
-    mutable counter = start;
-    counter.bump(5);
-    return counter.total();
-};
-
-// Through a variable bounded by it: E0349 as well.
-export constant bumpedAny = (start: $C extends Counter): integer => {
-    mutable counter = start;
-    counter.bump(5);
-    return counter.total();
-};
-
-// The concrete type has a place to write to, so this is fine.
+// Through the concrete type, as through the abstract one, this is fine.
 export constant bumpedSmall = (start: Small): integer => {
     mutable counter = start;
     counter.bump(5);

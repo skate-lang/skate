@@ -1,0 +1,65 @@
+// feature: a `mutable self` requirement called through its abstract type writes the provider's final `self` back to the place the receiver came from
+// describes: "Requirements and abstract types"
+// expect: { bound: [106, 1101], field: [106, 1101], local: [106, 1101], twice: [111, 2101] }
+
+// Two subtypes whose `bump` differ, so the value read back says which
+// provider ran, and that its change wasn't lost on a copy.
+type Counter = { bump: (self: mutable Self, by: integer) => void, total: (self: Self) => integer };
+
+type Small extends Counter = { count: integer };
+constant bump = (self: mutable Small, by: integer): void => {
+    self.count = self.count + by;
+};
+constant total = (self: Small): integer => self.count;
+
+type Big extends Counter = { count: integer };
+constant bump = (self: mutable Big, by: integer): void => {
+    self.count = self.count + by * 200;
+};
+constant total = (self: Big): integer => self.count;
+
+// Through the abstract type, from a local.
+constant viaLocal = (start: Counter): integer => {
+    mutable counter = start;
+    counter.bump(5);
+    return counter.total();
+};
+
+// Through a variable bounded by it.
+constant viaBound = (start: $C extends Counter): integer => {
+    mutable counter = start;
+    counter.bump(5);
+    return counter.total();
+};
+
+// Into a field of a record held in a local.
+type Holder = { counter: Counter };
+constant viaField = (start: Counter): integer => {
+    mutable holder = Holder({ counter: start });
+    holder.counter.bump(5);
+    return holder.counter.total();
+};
+
+// Two calls: the second sees the first's change.
+constant twiceOver = (start: Counter): integer => {
+    mutable counter = start;
+    counter.bump(5);
+    counter.bump(5);
+    return counter.total();
+};
+
+export constant main = (): {
+    bound: integer[],
+    field: integer[],
+    local: integer[],
+    twice: integer[],
+} => {
+    constant small = Small({ count: 101 });
+    constant big = Big({ count: 101 });
+    return {
+        local: [viaLocal(small), viaLocal(big)],
+        bound: [viaBound(small), viaBound(big)],
+        field: [viaField(small), viaField(big)],
+        twice: [twiceOver(small), twiceOver(big)],
+    };
+};

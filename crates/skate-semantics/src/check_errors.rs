@@ -2806,26 +2806,6 @@ pub(crate) fn mutating_through_union(
     ))
 }
 
-/// E0349 again: a `mutable self` requirement called through the
-/// abstract type that requires it.
-pub(crate) fn mutating_through_abstract(
-    file: FileId,
-    at: Range<usize>,
-    name: &str,
-    abstract_ty: &str,
-    requiring: &str,
-) -> Diagnostic {
-    Diagnostic::error(
-        "E0349",
-        format!("`{name}` changes its `self`, so it can't be called through `{abstract_ty}`"),
-    )
-    .primary(span(file, at), format!("required as `mutable self` by `{requiring}`"))
-    .note(format!("A `mutable self` function is given back its `self` and writes it where it came from. Through `{abstract_ty}` the call goes to whichever type the value is, and there is nowhere to write that type's value back to."))
-    .help(format!(
-        "test which type it is with `is` or `match`, and call `{name}` on the binding that gives you"
-    ))
-}
-
 /// E0339: a member read through a union whose alternatives give types
 /// that can't be one union.
 pub(crate) fn member_types_differ(

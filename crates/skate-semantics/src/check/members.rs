@@ -589,6 +589,7 @@ impl Checker<'_> {
                     ExprKind::CallRequired {
                         requirement: requirement_id,
                         args: vec![present],
+                        place: None,
                     },
                     ret,
                 )
@@ -1547,25 +1548,33 @@ impl Checker<'_> {
                 self.check_args_loosely(args);
                 return self.error_expr(node);
             }
-            if requirement.mutable_self {
-                // Dispatch passes the receiver as a value, so a write to
-                // it would be lost; as through a union, there's no place
-                // to put it back.
-                let shown = self.sig.types.display(receiver_ty);
-                let requiring = self.sig.types.decl(decl).name.clone();
-                self.analysis
-                    .diagnostics
-                    .push(errors::mutating_through_abstract(
-                        file,
-                        name_range(&name_node),
-                        &name,
-                        &shown,
-                        &requiring,
-                    ));
-                self.check_args_loosely(args);
-                return self.error_expr(node);
-            }
-            return self.required_call(node, decl, requirement, receiver, args, expected);
+            // A `mutable self` requirement writes the provider's final
+            // `self` back where the receiver came from, so it needs a
+            // place, as an ordinary `mutable self` call does.
+            let place = if requirement.mutable_self {
+                let saved = self.changed_by.replace(name.clone());
+                let place = self.place(&base);
+                self.changed_by = saved;
+                match place {
+                    Some((place, _)) => Some(place),
+                    None => {
+                        if !matches!(base.kind(), NAME_REF | FIELD_EXPR | PAREN_EXPR) {
+                            let text = base.text().to_string();
+                            self.analysis.diagnostics.push(not_on_a_place(
+                                file,
+                                trimmed_range(&base),
+                                &name,
+                                text.trim(),
+                            ));
+                        }
+                        self.check_args_loosely(args);
+                        return self.error_expr(node);
+                    }
+                }
+            } else {
+                None
+            };
+            return self.required_call(node, decl, requirement, receiver, args, place);
         }
         // A `self` function every alternative of a union provides,
         // dispatched on the value's type as a property is.
@@ -1920,7 +1929,7 @@ impl Checker<'_> {
         requirement: crate::types::Requirement,
         receiver: Expr,
         args: &[SyntaxNode],
-        _expected: Option<TypeId>,
+        place: Option<Place>,
     ) -> Expr {
         let file = self.file();
         let receiver_ty = receiver.ty;
@@ -1957,6 +1966,7 @@ impl Checker<'_> {
             ExprKind::CallRequired {
                 requirement: requirement_id,
                 args: values,
+                place,
             },
             function.ret,
         )

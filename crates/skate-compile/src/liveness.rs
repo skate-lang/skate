@@ -184,7 +184,12 @@ impl Pass {
                 let live = self.expr(cause, Live::new());
                 self.expr(message, live)
             }
-            ExprKind::CallMutating { place, args, .. } => {
+            ExprKind::CallMutating { place, args, .. }
+            | ExprKind::CallRequired {
+                place: Some(place),
+                args,
+                ..
+            } => {
                 // The final `self` is written back to the place.
                 let mut live = after;
                 live.insert(root(place));
