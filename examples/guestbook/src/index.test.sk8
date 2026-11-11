@@ -10,7 +10,7 @@
 import @skate.http [Headers, Response];
 import @skate.log [log];
 import @skate.sql [Database];
-import @skate.test [describe, it, assert, assertEqual, logged, request, response];
+import @skate.test [describe, it, assert, assertEqual, logged, createRequest, createResponse];
 import index [main, respond];
 
 // A private, empty database. Connections are released after each `it`,
@@ -19,22 +19,22 @@ import index [main, respond];
 constant createDatabase = (): Database =>
     Database.configure('sqlite::memory:') ?? panic('settings');
 
-// `request(method, url)` builds the request the server would, taking the
-// URL apart into a path and a query, and `response()` the seed response
-// the server hands `main`.
+// `createRequest(method, url)` builds the request the server would,
+// taking the URL apart into a path and a query, and `createResponse()`
+// the seed response the server hands `main`.
 constant get = (db: Database, path: string): Response =>
-    respond({ db, log }, request('GET', path), response());
+    respond({ db, log }, createRequest('GET', path), createResponse());
 
 constant post = (db: Database, body: string): Response =>
     respond(
         { db, log },
-        request(
+        createRequest(
             'POST',
             '/entries',
             headers = Headers({ 'content-type': 'application/json' }),
             body = bytes(body),
         ),
-        response(),
+        createResponse(),
     );
 
 // A body is `bytes`, so a test that reads it as text says so with the
@@ -112,13 +112,13 @@ describe('signing', () => {
     it('refuses a body that isn\'t JSON', () => {
         constant refused = respond(
             { db: createDatabase(), log },
-            request(
+            createRequest(
                 'POST',
                 '/entries',
                 headers = Headers({ 'content-type': 'text/plain' }),
                 body = bytes('hi'),
             ),
-            response(),
+            createResponse(),
         );
         assertEqual(refused.status, 415);
     });
@@ -133,13 +133,13 @@ describe('signing from the page\'s form', () => {
         constant db = createDatabase();
         constant signed = respond(
             { db, log },
-            request(
+            createRequest(
                 'POST',
                 '/entries',
                 headers = Headers({ 'content-type': 'application/x-www-form-urlencoded' }),
                 body = bytes('name=Ada&message=Hello+there'),
             ),
-            response(),
+            createResponse(),
         );
         // 303 after a form, so reloading the page doesn't sign again.
         assertEqual(signed.status, 303);
@@ -149,26 +149,26 @@ describe('signing from the page\'s form', () => {
     it('reads a form whatever case its content type is in', () => {
         constant signed = respond(
             { db: createDatabase(), log },
-            request(
+            createRequest(
                 'POST',
                 '/entries',
                 headers = Headers({ 'content-type': 'Application/X-WWW-Form-Urlencoded' }),
                 body = bytes('name=Ada&message=Hello+there'),
             ),
-            response(),
+            createResponse(),
         );
         assertEqual(signed.status, 303);
     });
     it('refuses a blank field as the JSON route does', () => {
         constant refused = respond(
             { db: createDatabase(), log },
-            request(
+            createRequest(
                 'POST',
                 '/entries',
                 headers = Headers({ 'content-type': 'application/x-www-form-urlencoded' }),
                 body = bytes('name=Ada&message=++'),
             ),
-            response(),
+            createResponse(),
         );
         assertEqual(refused.status, 422);
     });
@@ -183,6 +183,6 @@ describe('signing from the page\'s form', () => {
 // rather than asking a mock what was sent.
 describe('main', () => {
     it('sends 404 for an unknown page', () => {
-        assertEqual(main(request('GET', '/missing'), response()).status, 404);
+        assertEqual(main(createRequest('GET', '/missing'), createResponse()).status, 404);
     });
 });

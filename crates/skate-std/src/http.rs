@@ -44,8 +44,8 @@ pub(crate) const NATIVES: Natives = &[
         "@skate.http.UnsupportedMediaType.message",
         unsupported_media_type_message,
     ),
-    ("@skate.test.request", test_request),
-    ("@skate.test.response", test_response),
+    ("@skate.test.createRequest", test_request),
+    ("@skate.test.createResponse", test_response),
 ];
 
 /// `Headers` and `Query` are multi-maps: a name may repeat, and the
@@ -387,7 +387,7 @@ fn remove_header(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     })
 }
 
-/// `@skate.test`'s `request(method, url, headers, body)`: the request a
+/// `@skate.test`'s `createRequest(method, url, headers, body)`: the request a
 /// test calls `main` with, taken apart as the server takes one apart.
 fn test_request(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let method = vm.arg(args, 0).as_str().to_string();
@@ -514,7 +514,7 @@ fn response_redirect(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     Ok(vm.with_field(&response, "status", Value::Int(status)))
 }
 
-/// `@skate.test`'s `response()`: the seed, as the server builds it.
+/// `@skate.test`'s `createResponse()`: the seed, as the server builds it.
 fn test_response(vm: &mut Vm<'_>, _: Args) -> Result<Value, Trap> {
     Ok(seed(vm))
 }

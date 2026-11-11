@@ -9,10 +9,10 @@ export constant assert = (condition: boolean): void => native;
 export constant assertEqual = (actual: $Value, expected: $Value): void => native;
 
 // A request for calling `main` in a test. The URL is taken apart as the
-// server takes one apart, so `request('GET', '/users?page=2')` has a
+// server takes one apart, so `createRequest('GET', '/users?page=2')` has a
 // `path` and a `query`; `host` comes from a `host` header when one is
 // given.
-export constant request = (
+export constant createRequest = (
     method: Method,
     url: string,
     headers: Headers = Headers({}),
@@ -21,7 +21,7 @@ export constant request = (
 
 // The seed response the server would hand `main`, carrying the same
 // defaults, so a test and the server reach one by the same route.
-export constant response = (): Response => native;
+export constant createResponse = (): Response => native;
 
 // One entry the program logged: its level, and the message as it was
 // written, before the log escaped it.

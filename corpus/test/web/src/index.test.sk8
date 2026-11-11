@@ -1,10 +1,10 @@
 import @skate.http [Response];
-import @skate.test [describe, it, assertEqual, request, response];
+import @skate.test [describe, it, assertEqual, createRequest, createResponse];
 import index [main];
 
 // The harness builds the request and the seed response, so a test
 // reaches them the way the server does.
-constant get = (url: string): Response => main(request('GET', url), response());
+constant get = (url: string): Response => main(createRequest('GET', url), createResponse());
 
 describe('main', () => {
     it('greets with an escaped name', () => {
