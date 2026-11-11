@@ -1,0 +1,57 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`Duration`, a span of time: made from counts, read back rounded toward zero, added to and between instants, and read from text in exactly two forms, `14d`/`1h30m` and ISO 8601's `PT1H30M`, from JSON and `skate.toml` too"
+---
+fn index.iso(text%0: string): string {
+    return {
+        let matched%1: Result<Duration, InvalidDuration> = call @skate.timestamp.Duration.parse(text%0)
+        if(test(matched%1 is Error), "refused", if(test(matched%1 is not null), {
+            let parsed%2: Duration = downcast(matched%1 to Duration)
+            call @skate.timestamp.Duration.toIso(parsed%2)
+        }, unreachable))
+    }
+}
+
+fn index.span(text%0: string): Duration {
+    return {
+        let result%1: Result<Duration, InvalidDuration> = call @skate.timestamp.Duration.parse(text%0)
+        if(is_failure(result%1), panic("a duration", cause: result%1), unwrap_ok(result%1))
+    }
+}
+
+fn index.read(text%0: string): string {
+    return {
+        let matched%1: Result<Duration, InvalidDuration> = call @skate.timestamp.Duration.parse(text%0)
+        if(test(matched%1 is Error), "n", if(test(matched%1 is not null), "y", unreachable))
+    }
+}
+
+fn index.main(): { arithmetic: string, backward: integer[], counts: integer[], equal: string, exact: string, json: string, lifetime: string, parsed: string[], refused: string, rounded: integer[], shown: string } {
+    let start%0: Timestamp = call @skate.timestamp.Timestamp.fromSeconds(1700000000: integer)
+    let later%1: Timestamp = call @skate.timestamp.Timestamp.fromMicroseconds(add(call @skate.timestamp.Timestamp.toMicroseconds(start%0), 1: integer))
+    let microsecond%3: Duration = {
+        let result%2: Result<Duration, InvalidDuration> = call @skate.timestamp.Duration.parse("PT0.000001S")
+        if(is_failure(result%2), panic("a microsecond", cause: result%2), unwrap_ok(result%2))
+    }
+    let settings%9: Settings = {
+        let result%8: Result<Settings, DecodeError> = {
+            let arg0%4: Settings = type Settings
+            let arg1%5: Json = call @skate.process.ProfileParameters.all()
+            let arg2%6: integer | null = call @skate.process.ProfileParameters.decode#default.maxIssues(arg0%4, arg1%5)
+            let arg3%7: Validator<Settings> | null = call @skate.process.ProfileParameters.decode#default.rules(arg0%4, arg1%5, arg2%6)
+            call @skate.process.ProfileParameters.decode(arg0%4, arg1%5, arg2%6, arg3%7)
+        }
+        if(is_failure(result%8), panic("the parameters fit", cause: result%8), unwrap_ok(result%8))
+    }
+    let wait%15: Wait = {
+        let result%14: Result<Wait, DecodeError | InvalidJson> = {
+            let arg0%10: Wait = type Wait
+            let arg1%11: string = "{\"wait\": \"PT0.25S\"}"
+            let arg2%12: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%10, arg1%11)
+            let arg3%13: Validator<Wait> | null = call @skate.json.Json.decode#default.rules(arg0%10, arg1%11, arg2%12)
+            call @skate.json.Json.decode(arg0%10, arg1%11, arg2%12, arg3%13)
+        }
+        if(is_failure(result%14), panic("valid JSON", cause: result%14), unwrap_ok(result%14))
+    }
+    return record { add(add(add(add(add(add(add(add(add(add(call @skate.timestamp.@toString~2(call @skate.timestamp.@add~2(call @skate.timestamp.Duration.fromHours(1: integer), call @skate.timestamp.Duration.fromMinutes(30: integer))), " "), call @skate.timestamp.@toString~2(call @skate.timestamp.@subtract~2(call @skate.timestamp.@add(start%0, microsecond%3), start%0))), " "), call @skate.timestamp.@toString~2(call @skate.timestamp.@negate(call @skate.timestamp.Duration.fromMinutes(5: integer)))), " "), call @skate.timestamp.@toString~2(call @skate.timestamp.@multiply(call @skate.timestamp.Duration.fromDays(1: integer), 2: integer))), " "), to_text(equal(call @skate.timestamp.@compare~2(call @skate.timestamp.Duration.fromDays(1: integer), call @skate.timestamp.Duration.fromHours(23: integer)), "greater"))), " "), to_text(equal(call @skate.timestamp.@compare~2(call @skate.timestamp.Duration.fromDays(1: integer), call @skate.timestamp.Duration.fromHours(24: integer)), "less"))), [call @skate.timestamp.Duration.toSeconds(call @skate.timestamp.Duration.fromSeconds(-1: integer)), call @skate.timestamp.Duration.toDays(call @skate.timestamp.@multiply(call @skate.timestamp.Duration.fromDays(1: integer), -2: integer))]: integer[], [call @skate.timestamp.Duration.toMilliseconds(call @skate.timestamp.Duration.fromMilliseconds(1: integer)), call @skate.timestamp.Duration.toSeconds(call @skate.timestamp.Duration.fromSeconds(2: integer)), call @skate.timestamp.Duration.toMinutes(call @skate.timestamp.Duration.fromMinutes(3: integer)), call @skate.timestamp.Duration.toHours(call @skate.timestamp.Duration.fromHours(4: integer)), call @skate.timestamp.Duration.toDays(call @skate.timestamp.Duration.fromDays(5: integer))]: integer[], add(add(add(add(to_text(equal(call index.span("1h30m"), call index.span("PT1H30M"))), " "), to_text(equal(call index.span("14d"), call @skate.timestamp.Duration.fromDays(14: integer)))), " "), to_text(equal(call index.span("PT0.25S"), call @skate.timestamp.Duration.fromMilliseconds(250: integer)))), call @skate.timestamp.Duration.toIso(call @skate.timestamp.@subtract~2(later%1, start%0)), add(add(call @skate.json.Json.encode(Wait { call @skate.timestamp.Duration.fromDays(14: integer) }, type Wait), " "), call @skate.timestamp.@toString~2(wait%15.wait#0)), call @skate.timestamp.Duration.toIso(settings%9.sessionLifetime#0), [call index.iso("14d"), call index.iso("36h"), call index.iso("1h30m"), call index.iso("250ms"), call index.iso("1h1m1s1ms"), call index.iso("-5m"), call index.iso("0s"), call index.iso("P14D"), call index.iso("P1DT1H"), call index.iso("PT0.25S")]: string[], call @skate.array.string[].join(call @skate.array.$Item[].map(["1.5h", "01h", "1m30h", "P1M", "P1W", "P1Y", "3 weeks", "", "30sec", "14", "PT", "PT1,5S", "+5m", "999999999999d"]: string[], coerce(index.read to (item: string) => string)), ""), [call @skate.timestamp.Duration.toHours(call @skate.timestamp.Duration.fromMinutes(90: integer)), call @skate.timestamp.Duration.toDays(call @skate.timestamp.Duration.fromHours(47: integer)), call @skate.timestamp.Duration.toHours(call @skate.timestamp.@negate(call @skate.timestamp.Duration.fromMinutes(90: integer)))]: integer[], add("wait ", call @skate.timestamp.@toString~2(call @skate.timestamp.Duration.fromMinutes(2: integer))) }
+}

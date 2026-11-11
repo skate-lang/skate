@@ -321,6 +321,36 @@ fn every_profiles_parameters_are_checked_against_the_type() {
     assert!(text.contains("3 errors"), "{text}");
 }
 
+/// A `Duration` parameter is read by the same two forms as
+/// `Duration.parse`: `14d` and ISO 8601's `P14D` fit, and `1.5h` (a
+/// fraction) is refused when the program is checked. The witness is
+/// that only the one profile with `1.5h` is reported.
+#[test]
+fn a_duration_parameter_is_read_in_the_two_forms() {
+    let source = "import @skate.process [ProfileParameters];
+import @skate.timestamp [Duration];
+
+type Settings = { lifetime: Duration };
+
+export constant settings = try ProfileParameters.decode(Settings, ProfileParameters.all());
+";
+    let config = "[profiles.development.parameters]\nlifetime = '1.5h'\n\n[profiles.production.parameters]\nlifetime = 'P14D'\n";
+    let dir = project(config, source);
+    let output = check(&["--no-lint".as_ref(), dir.path().as_os_str()]);
+    let text = stderr(&output);
+    assert_eq!(output.status.code(), Some(1), "{text}");
+    assert!(
+        text.contains("error[E0709]: `profiles.development.parameters.lifetime` should be `Duration`, but it's the string '1.5h'"),
+        "{text}"
+    );
+    assert!(text.contains("1 error"), "{text}");
+    // And the short form passes as the ISO one did.
+    let fixed = config.replace("'1.5h'", "'14d'");
+    let dir = project(&fixed, source);
+    let output = check(&["--no-lint".as_ref(), dir.path().as_os_str()]);
+    assert!(output.status.success(), "{}", stderr(&output));
+}
+
 /// The same project with every profile right passes, and a profile with
 /// no table at all is told once, with a table to paste.
 #[test]

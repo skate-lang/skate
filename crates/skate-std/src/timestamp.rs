@@ -34,6 +34,8 @@ pub(crate) const NATIVES: Natives = &[
     ("@skate.timestamp.@compare", crate::compare_values),
     ("@skate.timestamp.@toString", to_iso),
     ("@skate.errors.InvalidTimestamp.message", invalid_message),
+    ("@skate.timestamp.Duration.parse", parse_duration),
+    ("@skate.timestamp.Duration.toIso", duration_iso),
 ];
 
 /// The microseconds a `Timestamp` holds, from the value the VM has.
@@ -281,6 +283,26 @@ fn has_offset(text: &str) -> bool {
         || after_date.ends_with('z')
         || after_date.contains('+')
         || after_date.rsplit(':').count() > 1 && after_date.contains('-')
+}
+
+/// `Duration.parse`: the two forms `skate-duration` reads, nothing else.
+fn parse_duration(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let text = vm.arg(args, 0).as_str().to_string();
+    match skate_duration::parse(&text) {
+        Ok(micros) => Ok(Value::ok(Value::Int(micros))),
+        Err(reason) => {
+            let error = vm.std_record(
+                "InvalidDuration",
+                &[("text", Value::str(text)), ("reason", Value::str(reason))],
+            );
+            Ok(Value::failure(error, Vec::new()))
+        }
+    }
+}
+
+/// A `Duration` in ISO 8601, days as hours.
+fn duration_iso(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    Ok(Value::str(skate_duration::to_iso(micros(vm, args))))
 }
 
 fn invalid_message(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {

@@ -218,6 +218,11 @@ impl Checker {
             {
                 (self.is_instant)(text)
             }
+            (TypeKind::Named(decl, _), ParameterKind::String(text))
+                if Some(*decl) == self.types.duration_decl =>
+            {
+                skate_duration::parse(text).is_ok()
+            }
             (TypeKind::Bool, ParameterKind::Boolean(_)) => true,
             (TypeKind::Literal(Lit::Bool(want)), ParameterKind::Boolean(got)) => want == got,
             (TypeKind::Text(_), ParameterKind::String(_)) => ty == self.types.string,
@@ -265,7 +270,9 @@ impl Checker {
     fn is_special(&self, ty: TypeId) -> bool {
         match self.types.kind(ty) {
             TypeKind::Named(decl, _) => {
-                Some(*decl) == self.types.json_decl || Some(*decl) == self.types.timestamp_decl
+                Some(*decl) == self.types.json_decl
+                    || Some(*decl) == self.types.timestamp_decl
+                    || Some(*decl) == self.types.duration_decl
             }
             _ => false,
         }
@@ -506,6 +513,9 @@ impl Checker {
             }
             TypeKind::Named(decl, _) if Some(*decl) == self.types.timestamp_decl => {
                 "'2026-01-01T00:00:00Z'".to_string()
+            }
+            TypeKind::Named(decl, _) if Some(*decl) == self.types.duration_decl => {
+                "'14d'".to_string()
             }
             TypeKind::Named(decl, _) if Some(*decl) == self.types.json_decl => "'…'".to_string(),
             _ => return None,

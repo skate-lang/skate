@@ -7,7 +7,7 @@ global g8 settings: User = index.settings
 
 dispatch r0 HttpError.message: UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, InvalidJsonBody => @skate.json.InvalidJson.message
 dispatch r1 HttpError.status: UnsupportedMediaType => @skate.http.UnsupportedMediaType.status, InvalidForm => @skate.http.InvalidForm.status, InvalidBody => @skate.http.InvalidBody.status, InvalidQuery => @skate.http.InvalidQuery.status, BadRequest => @skate.http.BadRequest.status, Forbidden => @skate.http.Forbidden.status, NotFound => @skate.http.NotFound.status, Conflict => @skate.http.Conflict.status, MethodNotAllowed => @skate.http.MethodNotAllowed.status, InvalidJsonBody => @skate.http.InvalidJsonBody.status
-dispatch r2 Error.message: InvalidPasswordHash => @skate.crypto.InvalidPasswordHash.message, InvalidKey => @skate.crypto.InvalidKey.message, InvalidCiphertext => @skate.crypto.InvalidCiphertext.message, InvalidSignature => @skate.crypto.InvalidSignature.message, SimpleError => @skate.errors.SimpleError.message, OutOfRange => @skate.errors.OutOfRange.message, MissingKey => @skate.errors.MissingKey.message, IndexOutOfRange => @skate.errors.IndexOutOfRange.message, InvalidUtf8 => @skate.errors.InvalidUtf8.message, InvalidHex => @skate.errors.InvalidHex.message, InvalidBase64 => @skate.errors.InvalidBase64.message, InvalidBase32 => @skate.errors.InvalidBase32.message, InvalidNumber => @skate.errors.InvalidNumber.message, ConfigurationError => @skate.errors.ConfigurationError.message, ConnectError => @skate.errors.ConnectError.message, DecodeError => @skate.errors.DecodeError.message, InvalidTimestamp => @skate.errors.InvalidTimestamp.message, UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, InvalidJsonBody => @skate.json.InvalidJson.message, InvalidJson => @skate.json.InvalidJson.message, InvalidImage => @skate.image.InvalidImage.message, QueryError => @skate.sql.QueryError.message, RowCountError => @skate.sql.RowCountError.message, NotFound => index.NotFound.message, Invalid => index.Invalid.message
+dispatch r2 Error.message: InvalidPasswordHash => @skate.crypto.InvalidPasswordHash.message, InvalidKey => @skate.crypto.InvalidKey.message, InvalidCiphertext => @skate.crypto.InvalidCiphertext.message, InvalidSignature => @skate.crypto.InvalidSignature.message, SimpleError => @skate.errors.SimpleError.message, OutOfRange => @skate.errors.OutOfRange.message, MissingKey => @skate.errors.MissingKey.message, IndexOutOfRange => @skate.errors.IndexOutOfRange.message, InvalidUtf8 => @skate.errors.InvalidUtf8.message, InvalidHex => @skate.errors.InvalidHex.message, InvalidBase64 => @skate.errors.InvalidBase64.message, InvalidBase32 => @skate.errors.InvalidBase32.message, InvalidNumber => @skate.errors.InvalidNumber.message, ConfigurationError => @skate.errors.ConfigurationError.message, ConnectError => @skate.errors.ConnectError.message, DecodeError => @skate.errors.DecodeError.message, InvalidDuration => @skate.errors.InvalidDuration.message, InvalidTimestamp => @skate.errors.InvalidTimestamp.message, UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, InvalidJsonBody => @skate.json.InvalidJson.message, InvalidJson => @skate.json.InvalidJson.message, InvalidImage => @skate.image.InvalidImage.message, QueryError => @skate.sql.QueryError.message, RowCountError => @skate.sql.RowCountError.message, NotFound => index.NotFound.message, Invalid => index.Invalid.message
 
 fn index.NotFound.message(self%0: NotFound): string {
     return "not found"
@@ -20,7 +20,7 @@ fn index.Invalid.message(self%0: Invalid): string {
 fn index.find(id%0: integer): Result<User, NotFound> {
     if less(id%0, 0: integer) {
         {
-            return failure(NotFound { id%0 }) @s193
+            return failure(NotFound { id%0 }) @s271
             null
         }
     }
@@ -30,7 +30,7 @@ fn index.find(id%0: integer): Result<User, NotFound> {
 fn index.check(user%0: User): Result<User, Invalid> {
     if equal(user%0.name#1, "") {
         {
-            return failure(Invalid { "name" }) @s206
+            return failure(Invalid { "name" }) @s284
             null
         }
     }
@@ -41,14 +41,14 @@ fn index.load(id%0: integer): Result<User, NotFound | Invalid> {
     let user%2: User = {
         let result%1: Result<User, NotFound> = call index.find(id%0)
         if is_failure(result%1) {
-            return propagate(result%1) @s213
+            return propagate(result%1) @s291
         }
         unwrap_ok(result%1)
     }
     let checked%4: User = {
         let result%3: Result<User, Invalid> = call index.check(user%2)
         if is_failure(result%3) {
-            return propagate(result%3) @s217
+            return propagate(result%3) @s295
         }
         unwrap_ok(result%3)
     }
@@ -120,7 +120,7 @@ fn index.panicking(id%0: integer): User {
 }
 
 fn index.simple(): Result<integer, SimpleError> {
-    return failure(SimpleError { "nope" }) @s274
+    return failure(SimpleError { "nope" }) @s352
 }
 
 fn index.fallback#1(error%0: NotFound): User {
@@ -128,14 +128,14 @@ fn index.fallback#1(error%0: NotFound): User {
 }
 
 fn index.translated#1(error%0: NotFound): Result<never, Invalid> {
-    return failure(Invalid { "id" }) @s240
+    return failure(Invalid { "id" }) @s318
 }
 
 fn index.settings(): User {
     return {
         let result%0: Result<User, NotFound> = call index.find(1: integer)
         if is_failure(result%0) {
-            return propagate(result%0) @s280
+            return propagate(result%0) @s358
         }
         unwrap_ok(result%0)
     }

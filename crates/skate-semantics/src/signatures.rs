@@ -1341,6 +1341,11 @@ pub(crate) fn collect(
                 .into_iter()
                 .map(|k| ("Timestamp", k)),
         )
+        .chain(
+            keys(analysis, "Duration", "@skate.timestamp")
+                .into_iter()
+                .map(|k| ("Duration", k)),
+        )
         .collect();
     for (name, key) in languages {
         if let Some(TypeEntry::Decl(decl)) = signatures.entry(analysis, key)
@@ -1352,6 +1357,7 @@ pub(crate) fn collect(
                 "Html" => signatures.html_decl = Some(decl),
                 "Json" => signatures.types.json_decl = Some(decl),
                 "Timestamp" => signatures.types.timestamp_decl = Some(decl),
+                "Duration" => signatures.types.duration_decl = Some(decl),
                 _ => signatures.sql_decl = Some(decl),
             }
         }

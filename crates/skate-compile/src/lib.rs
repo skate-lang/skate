@@ -470,6 +470,9 @@ impl<'a> Compiler<'a> {
                 TypeDesc::Timestamp
             }
             TypeKind::Bytes => TypeDesc::Bytes,
+            TypeKind::Named(decl, _) if Some(decl) == self.types.duration_decl => {
+                TypeDesc::Duration
+            }
             // `type Database = native;`: the runtime makes its values and
             // it has no fields, so describing it as a record would make it
             // indistinguishable from one that declares none -- which is

@@ -209,6 +209,7 @@ pub fn type_text(code: &Code, ty: &TypeDesc) -> String {
         TypeDesc::Bool => "boolean".to_string(),
         TypeDesc::Timestamp => "Timestamp".to_string(),
         TypeDesc::Bytes => "bytes".to_string(),
+        TypeDesc::Duration => "Duration".to_string(),
         // `integer` and `float` by the names Skate writes.
         TypeDesc::Int(crate::op::Width::S64) => "integer".to_string(),
         TypeDesc::Float(crate::op::Width::F64) => "float".to_string(),

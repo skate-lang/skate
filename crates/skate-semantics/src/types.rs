@@ -273,6 +273,10 @@ pub struct Types {
     /// standard-library privilege until `vX - Codec protocols` lets any
     /// type declare the same thing.
     pub timestamp_decl: Option<TypeDeclId>,
+    /// `@skate.timestamp`'s `Duration`, `opaque(s64)` microseconds: the
+    /// same privilege for JSON (ISO 8601) and `skate.toml` (both text
+    /// forms), and none yet for SQL, which has no portable column type.
+    pub duration_decl: Option<TypeDeclId>,
     /// The type parameters a caller passes a *type* to (`$Row: type
     /// extends Data`), as against those inferred from a value
     /// (`$Value extends Data`). The difference is the direction: the
@@ -311,6 +315,7 @@ impl Types {
             empty_record: TypeId(0),
             json_decl: None,
             timestamp_decl: None,
+            duration_decl: None,
             type_args: std::collections::HashSet::new(),
         };
         types.error = types.raw(TypeKind::Error);

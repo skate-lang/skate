@@ -1,0 +1,11 @@
+// A span too long for a `Duration`, about 292,000 years, stops the run,
+// as any integer overflow does: making one and adding two both.
+
+import @skate.timestamp [Duration];
+
+constant long = (days: integer): Duration => Duration.fromDays(days);
+
+export constant main = (): string => {
+    constant most = long(106_751_991);
+    return (most + most).toIso();
+};

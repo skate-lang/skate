@@ -1,0 +1,1574 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`Duration`, a span of time: made from counts, read back rounded toward zero, added to and between instants, and read from text in exactly two forms, `14d`/`1h30m` and ISO 8601's `PT1H30M`, from JSON and `skate.toml` too"
+---
+SOURCE_FILE
+  COMMENT "// feature: `Duration`, a span of time: made from counts, read back rounded toward zero, added to and between instants, and read from text in exactly two forms, `14d`/`1h30m` and ISO 8601's `PT1H30M`, from JSON and `skate.toml` too"
+  WHITESPACE "\n"
+  COMMENT "// describes: \"Special types\""
+  WHITESPACE "\n"
+  COMMENT "// expect: { arithmetic: 'PT1H30M PT0.000001S -PT5M PT48H true false', backward: [-1, -2], counts: [1, 2, 3, 4, 5], equal: 'true true true', exact: 'PT0.000001S', json: '{\"wait\":\"PT336H\"} PT0.25S', lifetime: 'PT336H', parsed: ['PT336H', 'PT36H', 'PT1H30M', 'PT0.25S', 'PT1H1M1.001S', '-PT5M', 'PT0S', 'PT336H', 'PT25H', 'PT0.25S'], refused: 'nnnnnnnnnnnnnn', rounded: [1, 1, -1], shown: 'wait PT2M' }"
+  WHITESPACE "\n\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "json"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "Json"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "process"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "ProfileParameters"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "timestamp"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "Duration"
+      COMMA ","
+      WHITESPACE " "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "Timestamp"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  TYPE_DECL
+    TYPE_KW "type"
+    WHITESPACE " "
+    NAME
+      IDENT "Settings"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    RECORD_TYPE
+      L_CURLY "{"
+      WHITESPACE " "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "sessionLifetime"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          PATH_TYPE
+            NAME_REF
+              IDENT "Duration"
+      WHITESPACE " "
+      R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  TYPE_DECL
+    TYPE_KW "type"
+    WHITESPACE " "
+    NAME
+      IDENT "Wait"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    RECORD_TYPE
+      L_CURLY "{"
+      WHITESPACE " "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "wait"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          PATH_TYPE
+            NAME_REF
+              IDENT "Duration"
+      WHITESPACE " "
+      R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "iso"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "text"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "string"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      MATCH_EXPR
+        MATCH_KW "match"
+        WHITESPACE " "
+        L_PAREN "("
+        CALL_EXPR
+          FIELD_EXPR
+            NAME_REF
+              IDENT "Duration"
+            DOT "."
+            NAME_REF
+              IDENT "parse"
+          ARG_LIST
+            L_PAREN "("
+            NAME_REF
+              IDENT "text"
+            R_PAREN ")"
+        R_PAREN ")"
+        WHITESPACE " "
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        MATCH_ARM
+          TYPE_PAT
+            PATH_TYPE
+              NAME_REF
+                IDENT "Error"
+          WHITESPACE " "
+          FAT_ARROW "=>"
+          WHITESPACE " "
+          LITERAL
+            STRING "'refused'"
+        COMMA ","
+        WHITESPACE "\n    "
+        MATCH_ARM
+          BINDING_PAT
+            NAME
+              IDENT "parsed"
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Duration"
+          WHITESPACE " "
+          FAT_ARROW "=>"
+          WHITESPACE " "
+          CALL_EXPR
+            FIELD_EXPR
+              NAME_REF
+                IDENT "parsed"
+              DOT "."
+              NAME_REF
+                IDENT "toIso"
+            ARG_LIST
+              L_PAREN "("
+              R_PAREN ")"
+        COMMA ","
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "span"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "text"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "string"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "Duration"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BIN_EXPR
+        CALL_EXPR
+          FIELD_EXPR
+            NAME_REF
+              IDENT "Duration"
+            DOT "."
+            NAME_REF
+              IDENT "parse"
+          ARG_LIST
+            L_PAREN "("
+            NAME_REF
+              IDENT "text"
+            R_PAREN ")"
+        WHITESPACE " "
+        QUESTION2 "??"
+        WHITESPACE " "
+        CALL_EXPR
+          NAME_REF
+            IDENT "panic"
+          ARG_LIST
+            L_PAREN "("
+            LITERAL
+              STRING "'a duration'"
+            R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "read"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "text"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "string"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      MATCH_EXPR
+        MATCH_KW "match"
+        WHITESPACE " "
+        L_PAREN "("
+        CALL_EXPR
+          FIELD_EXPR
+            NAME_REF
+              IDENT "Duration"
+            DOT "."
+            NAME_REF
+              IDENT "parse"
+          ARG_LIST
+            L_PAREN "("
+            NAME_REF
+              IDENT "text"
+            R_PAREN ")"
+        R_PAREN ")"
+        WHITESPACE " "
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        MATCH_ARM
+          TYPE_PAT
+            PATH_TYPE
+              NAME_REF
+                IDENT "Error"
+          WHITESPACE " "
+          FAT_ARROW "=>"
+          WHITESPACE " "
+          LITERAL
+            STRING "'n'"
+        COMMA ","
+        WHITESPACE "\n    "
+        MATCH_ARM
+          TYPE_PAT
+            PATH_TYPE
+              NAME_REF
+                IDENT "Duration"
+          WHITESPACE " "
+          FAT_ARROW "=>"
+          WHITESPACE " "
+          LITERAL
+            STRING "'y'"
+        COMMA ","
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "main"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        RECORD_TYPE
+          L_CURLY "{"
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "arithmetic"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "backward"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              ARRAY_TYPE
+                PATH_TYPE
+                  NAME_REF
+                    IDENT "integer"
+                L_BRACK "["
+                R_BRACK "]"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "counts"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              ARRAY_TYPE
+                PATH_TYPE
+                  NAME_REF
+                    IDENT "integer"
+                L_BRACK "["
+                R_BRACK "]"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "equal"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "exact"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "json"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "lifetime"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "parsed"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              ARRAY_TYPE
+                PATH_TYPE
+                  NAME_REF
+                    IDENT "string"
+                L_BRACK "["
+                R_BRACK "]"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "refused"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "rounded"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              ARRAY_TYPE
+                PATH_TYPE
+                  NAME_REF
+                    IDENT "integer"
+                L_BRACK "["
+                R_BRACK "]"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "shown"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n"
+          R_CURLY "}"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "start"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            FIELD_EXPR
+              NAME_REF
+                IDENT "Timestamp"
+              DOT "."
+              NAME_REF
+                IDENT "fromSeconds"
+            ARG_LIST
+              L_PAREN "("
+              LITERAL
+                INT_NUMBER "1_700_000_000"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          COMMENT "// One microsecond later: the smallest step there is."
+          WHITESPACE "\n    "
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "later"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            FIELD_EXPR
+              NAME_REF
+                IDENT "Timestamp"
+              DOT "."
+              NAME_REF
+                IDENT "fromMicroseconds"
+            ARG_LIST
+              L_PAREN "("
+              BIN_EXPR
+                CALL_EXPR
+                  FIELD_EXPR
+                    NAME_REF
+                      IDENT "start"
+                    DOT "."
+                    NAME_REF
+                      IDENT "toMicroseconds"
+                  ARG_LIST
+                    L_PAREN "("
+                    R_PAREN ")"
+                WHITESPACE " "
+                PLUS "+"
+                WHITESPACE " "
+                LITERAL
+                  INT_NUMBER "1"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "microsecond"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          BIN_EXPR
+            CALL_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "Duration"
+                DOT "."
+                NAME_REF
+                  IDENT "parse"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'PT0.000001S'"
+                R_PAREN ")"
+            WHITESPACE " "
+            QUESTION2 "??"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "panic"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'a microsecond'"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "settings"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          BIN_EXPR
+            CALL_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "ProfileParameters"
+                DOT "."
+                NAME_REF
+                  IDENT "decode"
+              ARG_LIST
+                L_PAREN "("
+                NAME_REF
+                  IDENT "Settings"
+                COMMA ","
+                WHITESPACE " "
+                CALL_EXPR
+                  FIELD_EXPR
+                    NAME_REF
+                      IDENT "ProfileParameters"
+                    DOT "."
+                    NAME_REF
+                      IDENT "all"
+                  ARG_LIST
+                    L_PAREN "("
+                    R_PAREN ")"
+                R_PAREN ")"
+            WHITESPACE " "
+            QUESTION2 "??"
+            WHITESPACE "\n        "
+            CALL_EXPR
+              NAME_REF
+                IDENT "panic"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'the parameters fit'"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "wait"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          BIN_EXPR
+            CALL_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "Json"
+                DOT "."
+                NAME_REF
+                  IDENT "decode"
+              ARG_LIST
+                L_PAREN "("
+                NAME_REF
+                  IDENT "Wait"
+                COMMA ","
+                WHITESPACE " "
+                LITERAL
+                  STRING "'{\"wait\": \"PT0.25S\"}'"
+                R_PAREN ")"
+            WHITESPACE " "
+            QUESTION2 "??"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "panic"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'valid JSON'"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            OBJECT_EXPR
+              L_CURLY "{"
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                COMMENT "// One of each count, read back in the same unit."
+                WHITESPACE "\n        "
+                NAME_REF
+                  IDENT "counts"
+                COLON ":"
+                WHITESPACE " "
+                ARRAY_EXPR
+                  L_BRACK "["
+                  WHITESPACE "\n            "
+                  CALL_EXPR
+                    FIELD_EXPR
+                      CALL_EXPR
+                        FIELD_EXPR
+                          NAME_REF
+                            IDENT "Duration"
+                          DOT "."
+                          NAME_REF
+                            IDENT "fromMilliseconds"
+                        ARG_LIST
+                          L_PAREN "("
+                          LITERAL
+                            INT_NUMBER "1"
+                          R_PAREN ")"
+                      DOT "."
+                      NAME_REF
+                        IDENT "toMilliseconds"
+                    ARG_LIST
+                      L_PAREN "("
+                      R_PAREN ")"
+                  COMMA ","
+                  WHITESPACE "\n            "
+                  CALL_EXPR
+                    FIELD_EXPR
+                      CALL_EXPR
+                        FIELD_EXPR
+                          NAME_REF
+                            IDENT "Duration"
+                          DOT "."
+                          NAME_REF
+                            IDENT "fromSeconds"
+                        ARG_LIST
+                          L_PAREN "("
+                          LITERAL
+                            INT_NUMBER "2"
+                          R_PAREN ")"
+                      DOT "."
+                      NAME_REF
+                        IDENT "toSeconds"
+                    ARG_LIST
+                      L_PAREN "("
+                      R_PAREN ")"
+                  COMMA ","
+                  WHITESPACE "\n            "
+                  CALL_EXPR
+                    FIELD_EXPR
+                      CALL_EXPR
+                        FIELD_EXPR
+                          NAME_REF
+                            IDENT "Duration"
+                          DOT "."
+                          NAME_REF
+                            IDENT "fromMinutes"
+                        ARG_LIST
+                          L_PAREN "("
+                          LITERAL
+                            INT_NUMBER "3"
+                          R_PAREN ")"
+                      DOT "."
+                      NAME_REF
+                        IDENT "toMinutes"
+                    ARG_LIST
+                      L_PAREN "("
+                      R_PAREN ")"
+                  COMMA ","
+                  WHITESPACE "\n            "
+                  CALL_EXPR
+                    FIELD_EXPR
+                      CALL_EXPR
+                        FIELD_EXPR
+                          NAME_REF
+                            IDENT "Duration"
+                          DOT "."
+                          NAME_REF
+                            IDENT "fromHours"
+                        ARG_LIST
+                          L_PAREN "("
+                          LITERAL
+                            INT_NUMBER "4"
+                          R_PAREN ")"
+                      DOT "."
+                      NAME_REF
+                        IDENT "toHours"
+                    ARG_LIST
+                      L_PAREN "("
+                      R_PAREN ")"
+                  COMMA ","
+                  WHITESPACE "\n            "
+                  CALL_EXPR
+                    FIELD_EXPR
+                      CALL_EXPR
+                        FIELD_EXPR
+                          NAME_REF
+                            IDENT "Duration"
+                          DOT "."
+                          NAME_REF
+                            IDENT "fromDays"
+                        ARG_LIST
+                          L_PAREN "("
+                          LITERAL
+                            INT_NUMBER "5"
+                          R_PAREN ")"
+                      DOT "."
+                      NAME_REF
+                        IDENT "toDays"
+                    ARG_LIST
+                      L_PAREN "("
+                      R_PAREN ")"
+                  COMMA ","
+                  WHITESPACE "\n        "
+                  R_BRACK "]"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                COMMENT "// Toward zero: 90 minutes is 1 hour, and -90 minutes is -1."
+                WHITESPACE "\n        "
+                NAME_REF
+                  IDENT "rounded"
+                COLON ":"
+                WHITESPACE " "
+                ARRAY_EXPR
+                  L_BRACK "["
+                  WHITESPACE "\n            "
+                  CALL_EXPR
+                    FIELD_EXPR
+                      CALL_EXPR
+                        FIELD_EXPR
+                          NAME_REF
+                            IDENT "Duration"
+                          DOT "."
+                          NAME_REF
+                            IDENT "fromMinutes"
+                        ARG_LIST
+                          L_PAREN "("
+                          LITERAL
+                            INT_NUMBER "90"
+                          R_PAREN ")"
+                      DOT "."
+                      NAME_REF
+                        IDENT "toHours"
+                    ARG_LIST
+                      L_PAREN "("
+                      R_PAREN ")"
+                  COMMA ","
+                  WHITESPACE "\n            "
+                  CALL_EXPR
+                    FIELD_EXPR
+                      CALL_EXPR
+                        FIELD_EXPR
+                          NAME_REF
+                            IDENT "Duration"
+                          DOT "."
+                          NAME_REF
+                            IDENT "fromHours"
+                        ARG_LIST
+                          L_PAREN "("
+                          LITERAL
+                            INT_NUMBER "47"
+                          R_PAREN ")"
+                      DOT "."
+                      NAME_REF
+                        IDENT "toDays"
+                    ARG_LIST
+                      L_PAREN "("
+                      R_PAREN ")"
+                  COMMA ","
+                  WHITESPACE "\n            "
+                  CALL_EXPR
+                    FIELD_EXPR
+                      PAREN_EXPR
+                        L_PAREN "("
+                        PREFIX_EXPR
+                          MINUS "-"
+                          CALL_EXPR
+                            FIELD_EXPR
+                              NAME_REF
+                                IDENT "Duration"
+                              DOT "."
+                              NAME_REF
+                                IDENT "fromMinutes"
+                            ARG_LIST
+                              L_PAREN "("
+                              LITERAL
+                                INT_NUMBER "90"
+                              R_PAREN ")"
+                        R_PAREN ")"
+                      DOT "."
+                      NAME_REF
+                        IDENT "toHours"
+                    ARG_LIST
+                      L_PAREN "("
+                      R_PAREN ")"
+                  COMMA ","
+                  WHITESPACE "\n        "
+                  R_BRACK "]"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "backward"
+                COLON ":"
+                WHITESPACE " "
+                ARRAY_EXPR
+                  L_BRACK "["
+                  CALL_EXPR
+                    FIELD_EXPR
+                      CALL_EXPR
+                        FIELD_EXPR
+                          NAME_REF
+                            IDENT "Duration"
+                          DOT "."
+                          NAME_REF
+                            IDENT "fromSeconds"
+                        ARG_LIST
+                          L_PAREN "("
+                          PREFIX_EXPR
+                            MINUS "-"
+                            LITERAL
+                              INT_NUMBER "1"
+                          R_PAREN ")"
+                      DOT "."
+                      NAME_REF
+                        IDENT "toSeconds"
+                    ARG_LIST
+                      L_PAREN "("
+                      R_PAREN ")"
+                  COMMA ","
+                  WHITESPACE " "
+                  CALL_EXPR
+                    FIELD_EXPR
+                      PAREN_EXPR
+                        L_PAREN "("
+                        BIN_EXPR
+                          CALL_EXPR
+                            FIELD_EXPR
+                              NAME_REF
+                                IDENT "Duration"
+                              DOT "."
+                              NAME_REF
+                                IDENT "fromDays"
+                            ARG_LIST
+                              L_PAREN "("
+                              LITERAL
+                                INT_NUMBER "1"
+                              R_PAREN ")"
+                          WHITESPACE " "
+                          STAR "*"
+                          WHITESPACE " "
+                          PREFIX_EXPR
+                            MINUS "-"
+                            LITERAL
+                              INT_NUMBER "2"
+                        R_PAREN ")"
+                      DOT "."
+                      NAME_REF
+                        IDENT "toDays"
+                    ARG_LIST
+                      L_PAREN "("
+                      R_PAREN ")"
+                  R_BRACK "]"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                COMMENT "// The two forms of one span are one value."
+                WHITESPACE "\n        "
+                NAME_REF
+                  IDENT "equal"
+                COLON ":"
+                WHITESPACE " "
+                TEMPLATE_LITERAL
+                  TEMPLATE_START "`"
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    BIN_EXPR
+                      CALL_EXPR
+                        NAME_REF
+                          IDENT "span"
+                        ARG_LIST
+                          L_PAREN "("
+                          LITERAL
+                            STRING "'1h30m'"
+                          R_PAREN ")"
+                      WHITESPACE " "
+                      EQ2 "=="
+                      WHITESPACE " "
+                      CALL_EXPR
+                        NAME_REF
+                          IDENT "span"
+                        ARG_LIST
+                          L_PAREN "("
+                          LITERAL
+                            STRING "'PT1H30M'"
+                          R_PAREN ")"
+                    HOLE_END "}"
+                  TEMPLATE_FRAGMENT
+                    TEMPLATE_TEXT " "
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    BIN_EXPR
+                      CALL_EXPR
+                        NAME_REF
+                          IDENT "span"
+                        ARG_LIST
+                          L_PAREN "("
+                          LITERAL
+                            STRING "'14d'"
+                          R_PAREN ")"
+                      WHITESPACE " "
+                      EQ2 "=="
+                      WHITESPACE " "
+                      CALL_EXPR
+                        FIELD_EXPR
+                          NAME_REF
+                            IDENT "Duration"
+                          DOT "."
+                          NAME_REF
+                            IDENT "fromDays"
+                        ARG_LIST
+                          L_PAREN "("
+                          LITERAL
+                            INT_NUMBER "14"
+                          R_PAREN ")"
+                    HOLE_END "}"
+                  TEMPLATE_FRAGMENT
+                    TEMPLATE_TEXT " "
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    BIN_EXPR
+                      CALL_EXPR
+                        NAME_REF
+                          IDENT "span"
+                        ARG_LIST
+                          L_PAREN "("
+                          LITERAL
+                            STRING "'PT0.25S'"
+                          R_PAREN ")"
+                      WHITESPACE " "
+                      EQ2 "=="
+                      WHITESPACE " "
+                      CALL_EXPR
+                        FIELD_EXPR
+                          NAME_REF
+                            IDENT "Duration"
+                          DOT "."
+                          NAME_REF
+                            IDENT "fromMilliseconds"
+                        ARG_LIST
+                          L_PAREN "("
+                          LITERAL
+                            INT_NUMBER "250"
+                          R_PAREN ")"
+                    HOLE_END "}"
+                  TEMPLATE_END "`"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "parsed"
+                COLON ":"
+                WHITESPACE " "
+                ARRAY_EXPR
+                  L_BRACK "["
+                  WHITESPACE "\n            "
+                  CALL_EXPR
+                    NAME_REF
+                      IDENT "iso"
+                    ARG_LIST
+                      L_PAREN "("
+                      LITERAL
+                        STRING "'14d'"
+                      R_PAREN ")"
+                  COMMA ","
+                  WHITESPACE "\n            "
+                  CALL_EXPR
+                    NAME_REF
+                      IDENT "iso"
+                    ARG_LIST
+                      L_PAREN "("
+                      LITERAL
+                        STRING "'36h'"
+                      R_PAREN ")"
+                  COMMA ","
+                  WHITESPACE "\n            "
+                  CALL_EXPR
+                    NAME_REF
+                      IDENT "iso"
+                    ARG_LIST
+                      L_PAREN "("
+                      LITERAL
+                        STRING "'1h30m'"
+                      R_PAREN ")"
+                  COMMA ","
+                  WHITESPACE "\n            "
+                  CALL_EXPR
+                    NAME_REF
+                      IDENT "iso"
+                    ARG_LIST
+                      L_PAREN "("
+                      LITERAL
+                        STRING "'250ms'"
+                      R_PAREN ")"
+                  COMMA ","
+                  WHITESPACE "\n            "
+                  CALL_EXPR
+                    NAME_REF
+                      IDENT "iso"
+                    ARG_LIST
+                      L_PAREN "("
+                      LITERAL
+                        STRING "'1h1m1s1ms'"
+                      R_PAREN ")"
+                  COMMA ","
+                  WHITESPACE "\n            "
+                  CALL_EXPR
+                    NAME_REF
+                      IDENT "iso"
+                    ARG_LIST
+                      L_PAREN "("
+                      LITERAL
+                        STRING "'-5m'"
+                      R_PAREN ")"
+                  COMMA ","
+                  WHITESPACE "\n            "
+                  CALL_EXPR
+                    NAME_REF
+                      IDENT "iso"
+                    ARG_LIST
+                      L_PAREN "("
+                      LITERAL
+                        STRING "'0s'"
+                      R_PAREN ")"
+                  COMMA ","
+                  WHITESPACE "\n            "
+                  CALL_EXPR
+                    NAME_REF
+                      IDENT "iso"
+                    ARG_LIST
+                      L_PAREN "("
+                      LITERAL
+                        STRING "'P14D'"
+                      R_PAREN ")"
+                  COMMA ","
+                  WHITESPACE "\n            "
+                  CALL_EXPR
+                    NAME_REF
+                      IDENT "iso"
+                    ARG_LIST
+                      L_PAREN "("
+                      LITERAL
+                        STRING "'P1DT1H'"
+                      R_PAREN ")"
+                  COMMA ","
+                  WHITESPACE "\n            "
+                  CALL_EXPR
+                    NAME_REF
+                      IDENT "iso"
+                    ARG_LIST
+                      L_PAREN "("
+                      LITERAL
+                        STRING "'PT0.25S'"
+                      R_PAREN ")"
+                  COMMA ","
+                  WHITESPACE "\n        "
+                  R_BRACK "]"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                COMMENT "// Every one of these is refused."
+                WHITESPACE "\n        "
+                NAME_REF
+                  IDENT "refused"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  FIELD_EXPR
+                    CALL_EXPR
+                      FIELD_EXPR
+                        ARRAY_EXPR
+                          L_BRACK "["
+                          WHITESPACE "\n            "
+                          LITERAL
+                            STRING "'1.5h'"
+                          COMMA ","
+                          WHITESPACE "\n            "
+                          LITERAL
+                            STRING "'01h'"
+                          COMMA ","
+                          WHITESPACE "\n            "
+                          LITERAL
+                            STRING "'1m30h'"
+                          COMMA ","
+                          WHITESPACE "\n            "
+                          LITERAL
+                            STRING "'P1M'"
+                          COMMA ","
+                          WHITESPACE "\n            "
+                          LITERAL
+                            STRING "'P1W'"
+                          COMMA ","
+                          WHITESPACE "\n            "
+                          LITERAL
+                            STRING "'P1Y'"
+                          COMMA ","
+                          WHITESPACE "\n            "
+                          LITERAL
+                            STRING "'3 weeks'"
+                          COMMA ","
+                          WHITESPACE "\n            "
+                          LITERAL
+                            STRING "''"
+                          COMMA ","
+                          WHITESPACE "\n            "
+                          LITERAL
+                            STRING "'30sec'"
+                          COMMA ","
+                          WHITESPACE "\n            "
+                          LITERAL
+                            STRING "'14'"
+                          COMMA ","
+                          WHITESPACE "\n            "
+                          LITERAL
+                            STRING "'PT'"
+                          COMMA ","
+                          WHITESPACE "\n            "
+                          LITERAL
+                            STRING "'PT1,5S'"
+                          COMMA ","
+                          WHITESPACE "\n            "
+                          LITERAL
+                            STRING "'+5m'"
+                          COMMA ","
+                          WHITESPACE "\n            "
+                          LITERAL
+                            STRING "'999999999999d'"
+                          COMMA ","
+                          WHITESPACE "\n        "
+                          R_BRACK "]"
+                        DOT "."
+                        NAME_REF
+                          IDENT "map"
+                      ARG_LIST
+                        L_PAREN "("
+                        NAME_REF
+                          IDENT "read"
+                        R_PAREN ")"
+                    DOT "."
+                    NAME_REF
+                      IDENT "join"
+                  ARG_LIST
+                    L_PAREN "("
+                    LITERAL
+                      STRING "''"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                COMMENT "// Between instants, exact to the microsecond."
+                WHITESPACE "\n        "
+                NAME_REF
+                  IDENT "exact"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  FIELD_EXPR
+                    PAREN_EXPR
+                      L_PAREN "("
+                      BIN_EXPR
+                        NAME_REF
+                          IDENT "later"
+                        WHITESPACE " "
+                        MINUS "-"
+                        WHITESPACE " "
+                        NAME_REF
+                          IDENT "start"
+                      R_PAREN ")"
+                    DOT "."
+                    NAME_REF
+                      IDENT "toIso"
+                  ARG_LIST
+                    L_PAREN "("
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "arithmetic"
+                COLON ":"
+                WHITESPACE " "
+                TEMPLATE_LITERAL
+                  TEMPLATE_START "`"
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    BIN_EXPR
+                      CALL_EXPR
+                        FIELD_EXPR
+                          NAME_REF
+                            IDENT "Duration"
+                          DOT "."
+                          NAME_REF
+                            IDENT "fromHours"
+                        ARG_LIST
+                          L_PAREN "("
+                          LITERAL
+                            INT_NUMBER "1"
+                          R_PAREN ")"
+                      WHITESPACE " "
+                      PLUS "+"
+                      WHITESPACE " "
+                      CALL_EXPR
+                        FIELD_EXPR
+                          NAME_REF
+                            IDENT "Duration"
+                          DOT "."
+                          NAME_REF
+                            IDENT "fromMinutes"
+                        ARG_LIST
+                          L_PAREN "("
+                          LITERAL
+                            INT_NUMBER "30"
+                          R_PAREN ")"
+                    HOLE_END "}"
+                  TEMPLATE_FRAGMENT
+                    TEMPLATE_TEXT " "
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    BIN_EXPR
+                      BIN_EXPR
+                        NAME_REF
+                          IDENT "start"
+                        WHITESPACE " "
+                        PLUS "+"
+                        WHITESPACE " "
+                        NAME_REF
+                          IDENT "microsecond"
+                      WHITESPACE " "
+                      MINUS "-"
+                      WHITESPACE " "
+                      NAME_REF
+                        IDENT "start"
+                    HOLE_END "}"
+                  TEMPLATE_FRAGMENT
+                    TEMPLATE_TEXT " "
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    PREFIX_EXPR
+                      MINUS "-"
+                      CALL_EXPR
+                        FIELD_EXPR
+                          NAME_REF
+                            IDENT "Duration"
+                          DOT "."
+                          NAME_REF
+                            IDENT "fromMinutes"
+                        ARG_LIST
+                          L_PAREN "("
+                          LITERAL
+                            INT_NUMBER "5"
+                          R_PAREN ")"
+                    HOLE_END "}"
+                  TEMPLATE_FRAGMENT
+                    TEMPLATE_TEXT " "
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    BIN_EXPR
+                      CALL_EXPR
+                        FIELD_EXPR
+                          NAME_REF
+                            IDENT "Duration"
+                          DOT "."
+                          NAME_REF
+                            IDENT "fromDays"
+                        ARG_LIST
+                          L_PAREN "("
+                          LITERAL
+                            INT_NUMBER "1"
+                          R_PAREN ")"
+                      WHITESPACE " "
+                      STAR "*"
+                      WHITESPACE " "
+                      LITERAL
+                        INT_NUMBER "2"
+                    HOLE_END "}"
+                  TEMPLATE_FRAGMENT
+                    TEMPLATE_TEXT " "
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    BIN_EXPR
+                      CALL_EXPR
+                        FIELD_EXPR
+                          NAME_REF
+                            IDENT "Duration"
+                          DOT "."
+                          NAME_REF
+                            IDENT "fromDays"
+                        ARG_LIST
+                          L_PAREN "("
+                          LITERAL
+                            INT_NUMBER "1"
+                          R_PAREN ")"
+                      WHITESPACE " "
+                      GT ">"
+                      WHITESPACE " "
+                      CALL_EXPR
+                        FIELD_EXPR
+                          NAME_REF
+                            IDENT "Duration"
+                          DOT "."
+                          NAME_REF
+                            IDENT "fromHours"
+                        ARG_LIST
+                          L_PAREN "("
+                          LITERAL
+                            INT_NUMBER "23"
+                          R_PAREN ")"
+                    HOLE_END "}"
+                  TEMPLATE_FRAGMENT
+                    TEMPLATE_TEXT " "
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    BIN_EXPR
+                      CALL_EXPR
+                        FIELD_EXPR
+                          NAME_REF
+                            IDENT "Duration"
+                          DOT "."
+                          NAME_REF
+                            IDENT "fromDays"
+                        ARG_LIST
+                          L_PAREN "("
+                          LITERAL
+                            INT_NUMBER "1"
+                          R_PAREN ")"
+                      WHITESPACE " "
+                      LT "<"
+                      WHITESPACE " "
+                      CALL_EXPR
+                        FIELD_EXPR
+                          NAME_REF
+                            IDENT "Duration"
+                          DOT "."
+                          NAME_REF
+                            IDENT "fromHours"
+                        ARG_LIST
+                          L_PAREN "("
+                          LITERAL
+                            INT_NUMBER "24"
+                          R_PAREN ")"
+                    HOLE_END "}"
+                  TEMPLATE_END "`"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "json"
+                COLON ":"
+                WHITESPACE " "
+                TEMPLATE_LITERAL
+                  TEMPLATE_START "`"
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    CALL_EXPR
+                      FIELD_EXPR
+                        NAME_REF
+                          IDENT "Json"
+                        DOT "."
+                        NAME_REF
+                          IDENT "encode"
+                      ARG_LIST
+                        L_PAREN "("
+                        CALL_EXPR
+                          NAME_REF
+                            IDENT "Wait"
+                          ARG_LIST
+                            L_PAREN "("
+                            OBJECT_EXPR
+                              L_CURLY "{"
+                              WHITESPACE " "
+                              OBJECT_FIELD
+                                NAME_REF
+                                  IDENT "wait"
+                                COLON ":"
+                                WHITESPACE " "
+                                CALL_EXPR
+                                  FIELD_EXPR
+                                    NAME_REF
+                                      IDENT "Duration"
+                                    DOT "."
+                                    NAME_REF
+                                      IDENT "fromDays"
+                                  ARG_LIST
+                                    L_PAREN "("
+                                    LITERAL
+                                      INT_NUMBER "14"
+                                    R_PAREN ")"
+                              WHITESPACE " "
+                              R_CURLY "}"
+                            R_PAREN ")"
+                        R_PAREN ")"
+                    HOLE_END "}"
+                  TEMPLATE_FRAGMENT
+                    TEMPLATE_TEXT " "
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    FIELD_EXPR
+                      NAME_REF
+                        IDENT "wait"
+                      DOT "."
+                      NAME_REF
+                        IDENT "wait"
+                    HOLE_END "}"
+                  TEMPLATE_END "`"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "lifetime"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  FIELD_EXPR
+                    FIELD_EXPR
+                      NAME_REF
+                        IDENT "settings"
+                      DOT "."
+                      NAME_REF
+                        IDENT "sessionLifetime"
+                    DOT "."
+                    NAME_REF
+                      IDENT "toIso"
+                  ARG_LIST
+                    L_PAREN "("
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "shown"
+                COLON ":"
+                WHITESPACE " "
+                TEMPLATE_LITERAL
+                  TEMPLATE_START "`"
+                  TEMPLATE_FRAGMENT
+                    TEMPLATE_TEXT "wait "
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    CALL_EXPR
+                      FIELD_EXPR
+                        NAME_REF
+                          IDENT "Duration"
+                        DOT "."
+                        NAME_REF
+                          IDENT "fromMinutes"
+                      ARG_LIST
+                        L_PAREN "("
+                        LITERAL
+                          INT_NUMBER "2"
+                        R_PAREN ")"
+                    HOLE_END "}"
+                  TEMPLATE_END "`"
+              COMMA ","
+              WHITESPACE "\n    "
+              R_CURLY "}"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n"

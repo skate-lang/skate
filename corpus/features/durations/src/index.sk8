@@ -1,0 +1,98 @@
+// feature: `Duration`, a span of time: made from counts, read back rounded toward zero, added to and between instants, and read from text in exactly two forms, `14d`/`1h30m` and ISO 8601's `PT1H30M`, from JSON and `skate.toml` too
+// describes: "Special types"
+// expect: { arithmetic: 'PT1H30M PT0.000001S -PT5M PT48H true false', backward: [-1, -2], counts: [1, 2, 3, 4, 5], equal: 'true true true', exact: 'PT0.000001S', json: '{"wait":"PT336H"} PT0.25S', lifetime: 'PT336H', parsed: ['PT336H', 'PT36H', 'PT1H30M', 'PT0.25S', 'PT1H1M1.001S', '-PT5M', 'PT0S', 'PT336H', 'PT25H', 'PT0.25S'], refused: 'nnnnnnnnnnnnnn', rounded: [1, 1, -1], shown: 'wait PT2M' }
+
+import @skate.json [Json];
+import @skate.process [ProfileParameters];
+import @skate.timestamp [Duration, Timestamp];
+
+type Settings = { sessionLifetime: Duration };
+type Wait = { wait: Duration };
+
+constant iso = (text: string): string => match (Duration.parse(text)) {
+    Error => 'refused',
+    parsed: Duration => parsed.toIso(),
+};
+
+constant span = (text: string): Duration => Duration.parse(text) ?? panic('a duration');
+
+constant read = (text: string): string => match (Duration.parse(text)) {
+    Error => 'n',
+    Duration => 'y',
+};
+
+export constant main = (): {
+    arithmetic: string,
+    backward: integer[],
+    counts: integer[],
+    equal: string,
+    exact: string,
+    json: string,
+    lifetime: string,
+    parsed: string[],
+    refused: string,
+    rounded: integer[],
+    shown: string,
+} => {
+    constant start = Timestamp.fromSeconds(1_700_000_000);
+    // One microsecond later: the smallest step there is.
+    constant later = Timestamp.fromMicroseconds(start.toMicroseconds() + 1);
+    constant microsecond = Duration.parse('PT0.000001S') ?? panic('a microsecond');
+    constant settings = ProfileParameters.decode(Settings, ProfileParameters.all()) ??
+        panic('the parameters fit');
+    constant wait = Json.decode(Wait, '{"wait": "PT0.25S"}') ?? panic('valid JSON');
+    return {
+        // One of each count, read back in the same unit.
+        counts: [
+            Duration.fromMilliseconds(1).toMilliseconds(),
+            Duration.fromSeconds(2).toSeconds(),
+            Duration.fromMinutes(3).toMinutes(),
+            Duration.fromHours(4).toHours(),
+            Duration.fromDays(5).toDays(),
+        ],
+        // Toward zero: 90 minutes is 1 hour, and -90 minutes is -1.
+        rounded: [
+            Duration.fromMinutes(90).toHours(),
+            Duration.fromHours(47).toDays(),
+            (-Duration.fromMinutes(90)).toHours(),
+        ],
+        backward: [Duration.fromSeconds(-1).toSeconds(), (Duration.fromDays(1) * -2).toDays()],
+        // The two forms of one span are one value.
+        equal: `{span('1h30m') == span('PT1H30M')} {span('14d') == Duration.fromDays(14)} {span('PT0.25S') == Duration.fromMilliseconds(250)}`,
+        parsed: [
+            iso('14d'),
+            iso('36h'),
+            iso('1h30m'),
+            iso('250ms'),
+            iso('1h1m1s1ms'),
+            iso('-5m'),
+            iso('0s'),
+            iso('P14D'),
+            iso('P1DT1H'),
+            iso('PT0.25S'),
+        ],
+        // Every one of these is refused.
+        refused: [
+            '1.5h',
+            '01h',
+            '1m30h',
+            'P1M',
+            'P1W',
+            'P1Y',
+            '3 weeks',
+            '',
+            '30sec',
+            '14',
+            'PT',
+            'PT1,5S',
+            '+5m',
+            '999999999999d',
+        ].map(read).join(''),
+        // Between instants, exact to the microsecond.
+        exact: (later - start).toIso(),
+        arithmetic: `{Duration.fromHours(1) + Duration.fromMinutes(30)} {start + microsecond - start} {-Duration.fromMinutes(5)} {Duration.fromDays(1) * 2} {Duration.fromDays(1) > Duration.fromHours(23)} {Duration.fromDays(1) < Duration.fromHours(24)}`,
+        json: `{Json.encode(Wait({ wait: Duration.fromDays(14) }))} {wait.wait}`,
+        lifetime: settings.sessionLifetime.toIso(),
+        shown: `wait {Duration.fromMinutes(2)}`,
+    };
+};

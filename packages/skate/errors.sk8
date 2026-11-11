@@ -139,6 +139,14 @@ export constant check = (
 // Text wasn't an instant: `reason` says why, `text` is what was read.
 // A missing offset is the usual cause -- text without one doesn't say
 // where it was local to.
+// Text that isn't a duration in either accepted form (`14d`, `1h30m`, or
+// ISO 8601's `PT1H30M`): `reason` says why and lists both forms.
+export type InvalidDuration extends Error = {
+    text: string,
+    reason: string,
+    getter message: string = (self) => self.reason,
+};
+
 export type InvalidTimestamp extends Error = {
     text: string,
     reason: string,

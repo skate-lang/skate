@@ -439,6 +439,13 @@ impl Checker<'_> {
     /// boundary, which is what lets a value of it be *read* without its
     /// own constructor: the codec builds it, so opacity is kept.
     fn has_codec(&self, decl: crate::types::TypeDeclId, boundary: Boundary) -> bool {
+        // A span: ISO 8601 out, both text forms in, in JSON (and so in
+        // `skate.toml`'s parameters, read as JSON). SQL has no portable
+        // column type for one yet; a form or an environment variable
+        // would be text, but no codec reaches them yet.
+        if Some(decl) == self.sig.types.duration_decl {
+            return boundary == Boundary::Json;
+        }
         if Some(decl) != self.sig.types.timestamp_decl {
             return false;
         }
@@ -554,6 +561,16 @@ impl Checker<'_> {
                 // doesn't exist.
                 if self.has_codec(decl, boundary) {
                     return None;
+                }
+                if Some(decl) == self.sig.types.duration_decl {
+                    let shown = self.sig.types.decl(decl).name.clone();
+                    let why = match boundary {
+                        Boundary::Sql => {
+                            "a database column yet: SQL has no portable type for a span (SQLite has none), so store a count, such as `duration.toSeconds()`, and read it back with `Duration.fromSeconds`"
+                        }
+                        _ => "here yet, only from JSON and `skate.toml`: read the field as a `string` and pass it to `Duration.parse`",
+                    };
+                    return Some(at(format!("a `{shown}`, which can't be read from {why}")));
                 }
                 if Some(decl) == self.sig.types.timestamp_decl {
                     let shown = self.sig.types.decl(decl).name.clone();

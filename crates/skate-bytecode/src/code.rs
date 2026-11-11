@@ -267,6 +267,10 @@ pub enum TypeDesc {
     /// `bytes`: binary data. Only the SQL codec reads and writes it (a
     /// BLOB); JSON has no byte type, so the checker never sends it there.
     Bytes,
+    /// `@skate.timestamp`'s `Duration`: a span, held as microseconds; a
+    /// plain integer at runtime, so a codec knows it from here (ISO 8601
+    /// in JSON).
+    Duration,
     /// Anything else (functions, handles): written as the checker
     /// writes it; natives that decode reject it.
     Other(String),

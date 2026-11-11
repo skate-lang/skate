@@ -1,0 +1,15 @@
+// feature: a `Duration` isn't read from a database column yet: SQL has no portable type for a span, so a count is stored instead
+// describes: "Special types"
+// expect: error E0416
+
+import @skate.sql [Database, sql];
+import @skate.timestamp [Duration];
+
+type Token = { name: string, lifetime: Duration };
+
+// `lifetime` would have to be built from whatever the column holds,
+// and no database agrees on what that is.
+constant tokens = (db: Database): Result<Token[], Error> =>
+    db.all(Token, sql`SELECT name, lifetime FROM tokens`);
+
+export constant main = (): string => 'unreachable';

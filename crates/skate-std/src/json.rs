@@ -817,6 +817,11 @@ impl Decoding<'_, '_> {
                 Some(instant) => Some(Value::Int(instant)),
                 None => self.mismatch(path, ty, json),
             },
+            // A span arrives as text in either form `Duration.parse` reads.
+            (TypeDesc::Duration, Json::String(text)) => match skate_duration::parse(text) {
+                Ok(micros) => Some(Value::Int(micros)),
+                Err(_) => self.mismatch(path, ty, json),
+            },
             (TypeDesc::StrLiteral(literal), Json::String(text)) if literal == text => {
                 Some(Value::str(text.as_str()))
             }
@@ -1035,6 +1040,10 @@ pub fn encode(
         write_string(&crate::timestamp::iso(*micros)?, out);
         return Ok(());
     }
+    if let (Some(TypeDesc::Duration), Value::Int(micros)) = (ty, value) {
+        write_string(&skate_duration::to_iso(*micros), out);
+        return Ok(());
+    }
     match value {
         Value::Null => out.push_str("null"),
         Value::Bool(b) => out.push_str(if *b { "true" } else { "false" }),
@@ -1168,7 +1177,10 @@ fn shaped_like(ty: &TypeDesc, value: &Value) -> bool {
     match (ty, value) {
         (TypeDesc::Null, Value::Null) => true,
         (TypeDesc::Bool | TypeDesc::BoolLiteral(_), Value::Bool(_)) => true,
-        (TypeDesc::Int(_) | TypeDesc::IntLiteral(_) | TypeDesc::Timestamp, Value::Int(_)) => true,
+        (
+            TypeDesc::Int(_) | TypeDesc::IntLiteral(_) | TypeDesc::Timestamp | TypeDesc::Duration,
+            Value::Int(_),
+        ) => true,
         (TypeDesc::Float(_), Value::Float(_)) => true,
         (TypeDesc::Decimal, Value::Decimal(_)) => true,
         (TypeDesc::String | TypeDesc::StrLiteral(_), Value::Str(_)) => true,
