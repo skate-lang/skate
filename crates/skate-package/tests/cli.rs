@@ -92,7 +92,20 @@ impl World {
 }
 
 fn git(dir: &Path, args: &[&str], date: &str) {
-    let status = Command::new("git")
+    let mut command = Command::new("git");
+    // Under a git hook these point at the repository being pushed.
+    for name in [
+        "GIT_DIR",
+        "GIT_WORK_TREE",
+        "GIT_INDEX_FILE",
+        "GIT_OBJECT_DIRECTORY",
+        "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+        "GIT_COMMON_DIR",
+        "GIT_PREFIX",
+    ] {
+        command.env_remove(name);
+    }
+    let status = command
         .args([
             "-c",
             "user.name=t",

@@ -34,6 +34,19 @@ fn git(dir: Option<&Path>) -> Command {
             "advice.detachedHead=false",
         ])
         .env("GIT_TERMINAL_PROMPT", "0");
+    // Run from a git hook, these would aim every command at that
+    // repository instead of the mirror.
+    for name in [
+        "GIT_DIR",
+        "GIT_WORK_TREE",
+        "GIT_INDEX_FILE",
+        "GIT_OBJECT_DIRECTORY",
+        "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+        "GIT_COMMON_DIR",
+        "GIT_PREFIX",
+    ] {
+        command.env_remove(name);
+    }
     if let Some(dir) = dir {
         command.arg("--git-dir").arg(dir);
     }
