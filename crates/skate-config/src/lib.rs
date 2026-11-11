@@ -17,7 +17,14 @@
 //! annotated file listing every setting, as `skate explain config`
 //! prints it.
 
+#[cfg(test)]
+mod package_tests;
+mod packages;
 mod schema;
+
+pub use packages::{
+    CAPABILITIES, Dependency, PackagePolicy, PackageSettings, Revision, Version, is_package_name,
+};
 
 use std::collections::{HashMap, HashSet};
 use std::ops::Range;
@@ -39,6 +46,12 @@ pub const FILE_NAME: &str = "skate.toml";
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Config {
     pub project: ProjectSettings,
+    /// `[package]`: present when the project is a library.
+    pub package: Option<PackageSettings>,
+    /// `[dependencies]`, in the file's order.
+    pub dependencies: Vec<Dependency>,
+    /// `[packages]`.
+    pub package_policy: PackagePolicy,
     /// `development` and `production` first, then the profiles the file
     /// declares, in its order.
     pub profiles: Vec<Profile>,
@@ -289,6 +302,9 @@ struct Reader {
     declared: Vec<(String, Range<usize>)>,
     /// Each profile's `parameters` table, by profile name.
     parameters: HashMap<String, Parameters>,
+    package: Option<PackageSettings>,
+    dependencies: Vec<Dependency>,
+    package_policy: PackagePolicy,
     diagnostics: Vec<Diagnostic>,
 }
 
@@ -300,6 +316,9 @@ impl Reader {
             written: HashSet::new(),
             declared: Vec::new(),
             parameters: HashMap::new(),
+            package: None,
+            dependencies: Vec::new(),
+            package_policy: PackagePolicy::default(),
             diagnostics: Vec::new(),
         }
     }
@@ -327,13 +346,32 @@ impl Reader {
                 }
                 continue;
             }
+            if let Some(section) = ["package", "dependencies", "packages"]
+                .into_iter()
+                .find(|s| *s == name)
+            {
+                match value.get_ref() {
+                    DeValue::Table(inner) => match section {
+                        "package" => self.package(inner, key.span()),
+                        "dependencies" => self.dependencies(inner),
+                        _ => self.package_policy(inner),
+                    },
+                    other => self.wrong_type(
+                        value.span(),
+                        name,
+                        &format!("a section, `[{name}]`, with its entries below it"),
+                        other,
+                    ),
+                }
+                continue;
+            }
             if PROFILE_SECTIONS.iter().any(|s| s.name == name) {
                 self.outside_profile(key.span(), name);
                 continue;
             }
             let Some(section) = SECTIONS.iter().find(|s| s.name == name) else {
                 let mut names: Vec<&str> = SECTIONS.iter().map(|s| s.name).collect();
-                names.push("profiles");
+                names.extend(["package", "dependencies", "packages", "profiles"]);
                 self.unknown(key.span(), name, None, &names);
                 continue;
             };
@@ -878,7 +916,13 @@ impl Reader {
             }
         }
         let profiles = names.into_iter().map(|name| self.profile(name)).collect();
-        Config { project, profiles }
+        Config {
+            project,
+            package: self.package.clone(),
+            dependencies: self.dependencies.clone(),
+            package_policy: self.package_policy.clone(),
+            profiles,
+        }
     }
 
     fn profile(&self, name: String) -> Profile {

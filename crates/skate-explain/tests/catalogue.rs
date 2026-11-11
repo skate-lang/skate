@@ -103,6 +103,23 @@ fn codes_for(example: &str, semantic: bool, lints: bool) -> Vec<String> {
                 .iter()
                 .map(|error| error.code.to_string()),
         );
+        // `// file: @acme.billing/index.sk8`: a dependency's file. The
+        // package exports only its `index`, and the project lists it.
+        if let Some((package, local)) = path.split_once('/').filter(|(p, _)| p.starts_with('@')) {
+            let local = local.trim_end_matches(".sk8").replace('/', ".");
+            if program.package(package).is_none() {
+                program.packages.push(skate_semantics::PackageInfo {
+                    name: package.to_string(),
+                    version: "1.0.0".to_string(),
+                    exports: vec!["index".to_string()],
+                    dependencies: Vec::new(),
+                    capabilities: Vec::new(),
+                });
+                program.dependencies.push(package.to_string());
+            }
+            program.add_package_file(package, &local, path, text.clone());
+            continue;
+        }
         let module = path
             .trim_start_matches("src/")
             .trim_end_matches(".sk8")
@@ -203,7 +220,7 @@ fn wrong_examples_produce_their_code_and_right_examples_nothing() {
         // rest of E07xx is the project's own, such as the shape of its
         // `main` and the parameters it reads, and those examples are
         // Skate.
-        let config = matches!(&code[..4], "E070");
+        let config = matches!(&code[..4], "E070") || matches!(&code[..], "E0712" | "E0713");
         // A profile's parameters read against the program: both files.
         let parameters = matches!(&code[..], "E0708" | "E0709" | "E0711");
         let codes_for = |example: &str, semantic: bool| {

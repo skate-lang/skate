@@ -39,8 +39,8 @@ use crate::types::TypeId;
 use std::ops::Range;
 
 pub use builtins::TYPES as BUILTIN_TYPES;
-pub use program::{FileInfo, Program, Project, STD_FILES};
-use skate_diagnostics::{Diagnostic, FileId, Level};
+pub use program::{FileInfo, PackageInfo, Program, Project, STD_FILES};
+use skate_diagnostics::{Diagnostic, FileId, Level, Span};
 
 /// Identifies a definition within one analysis.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -268,6 +268,7 @@ pub fn analyze(program: &Program) -> Analysis {
     let mut signatures = signatures::collect(program, &parsed, &mut analysis);
     let hooks = hooks::collect(program, &parsed, &mut analysis, &mut signatures);
     let checked = check::check(program, &parsed, &mut analysis, &mut signatures, &hooks);
+    check_package_api(program, &signatures, &mut analysis);
     analysis.types = signatures.types;
     analysis.module = checked.module;
     analysis.expr_types = checked.expr_types;
@@ -283,6 +284,91 @@ pub fn analyze(program: &Program) -> Analysis {
     analysis.diagnostics.sort_by_key(at);
     analysis.lints.sort_by_key(at);
     analysis
+}
+
+/// E0221: a package's exported file can't show its dependents a type
+/// from one of its private files. They couldn't name it, import it or
+/// build one, so the package's API would hold something its users can
+/// only receive.
+fn check_package_api(
+    program: &Program,
+    signatures: &signatures::Signatures,
+    analysis: &mut Analysis,
+) {
+    let private = |file: FileId| -> Option<(String, String)> {
+        let info = program.info(file);
+        let package = info.package.as_ref()?;
+        let local = &info.module[package.len() + 1..];
+        let exported = program
+            .package(package)
+            .is_some_and(|p| p.exports.iter().any(|e| e == local));
+        (!exported).then(|| (package.clone(), local.to_string()))
+    };
+    let types = &signatures.types;
+    let mut found = Vec::new();
+    for (index, def) in analysis.defs.iter().enumerate() {
+        if !def.exported {
+            continue;
+        }
+        let info = program.info(def.file);
+        let Some(package) = &info.package else {
+            continue;
+        };
+        if private(def.file).is_some() {
+            continue;
+        }
+        let mut mentioned = Vec::new();
+        match &def.kind {
+            DefKind::Type => {
+                for (id, decl) in types.decls() {
+                    if decl.file == def.file && decl.name == def.name && !decl.local {
+                        for field in &decl.fields {
+                            types.named_in(field.ty, &mut mentioned);
+                        }
+                        for &parent in &decl.parents {
+                            types.named_in(parent, &mut mentioned);
+                        }
+                        mentioned.retain(|&d| d != id);
+                    }
+                }
+            }
+            _ => {
+                if let Some(signature) = signatures.functions.get(&DefId(index as u32)) {
+                    types.named_in(signature.ty, &mut mentioned);
+                }
+            }
+        }
+        for decl in mentioned {
+            let decl = types.decl(decl);
+            if let Some((owner, local)) = private(decl.file)
+                && &owner == package
+            {
+                found.push(
+                    Diagnostic::error(
+                        "E0221",
+                        format!(
+                            "`{}` shows `{}` from `{owner}`'s private file `{local}`",
+                            def.name, decl.name
+                        ),
+                    )
+                    .primary(
+                        Span {
+                            file: def.file,
+                            start: def.name_range.start,
+                            end: def.name_range.end,
+                        },
+                        "exported from an exported file",
+                    )
+                    .note("A package's dependents can import only the files in its `exports`, so a type from any other file is one they can't name or build.")
+                    .help(format!(
+                        "add `'{local}'` to `exports` in the package's `skate.toml`, or move `{}` into an exported file",
+                        decl.name
+                    )),
+                );
+            }
+        }
+    }
+    analysis.diagnostics.extend(found);
 }
 
 /// A poisoned function is one the VM will refuse, so a function with no

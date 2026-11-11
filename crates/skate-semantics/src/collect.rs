@@ -792,6 +792,114 @@ pub(crate) fn pattern_names(pattern: &SyntaxNode) -> Vec<SyntaxNode> {
     names
 }
 
+/// What an import names, as a module: `@skate.http` and a project file's
+/// path as written; `@acme.billing.invoice` checked against the
+/// importer's dependencies and the package's `exports`; and a bare path
+/// in a package's file qualified by its package. A refusal is a
+/// diagnostic waiting for its span.
+type Refusal = Box<dyn FnOnce(Span) -> Diagnostic>;
+
+fn package_module(program: &Program, file: FileId, path: &[String]) -> Result<String, Refusal> {
+    let importer = program.info(file).package.clone();
+    let written = path.join(".");
+    let Some(first) = path.first() else {
+        return Ok(written);
+    };
+    if !first.starts_with('@') {
+        return Ok(match importer {
+            Some(package) => format!("{package}.{written}"),
+            None => written,
+        });
+    }
+    if first == "@skate" || path.len() < 2 {
+        return Ok(written);
+    }
+    let package = format!("{}.{}", path[0], path[1]);
+    let local = if path.len() == 2 {
+        "index".to_string()
+    } else {
+        path[2..].join(".")
+    };
+    let visible = match &importer {
+        None => &program.dependencies,
+        Some(name) => match program.package(name) {
+            Some(info) => &info.dependencies,
+            None => return Ok(written),
+        },
+    };
+    if !visible.contains(&package) {
+        let who = match &importer {
+            None => "this project".to_string(),
+            Some(name) => format!("`{name}`"),
+        };
+        let listed = importer.is_none();
+        return Err(Box::new(move |at| {
+            let diagnostic = Diagnostic::error(
+                "E0200",
+                format!("`{package}` isn't a dependency of {who}"),
+            )
+            .primary(at, "not in `[dependencies]`")
+            .note("A package's files can import only the packages its own `skate.toml` lists, so every package a project uses is one it chose.");
+            if listed {
+                diagnostic.help(format!(
+                    "add it with `skate package add {package} <git url> <version>`"
+                ))
+            } else {
+                diagnostic.help(format!(
+                    "the package itself must list `{package}` among its dependencies"
+                ))
+            }
+        }));
+    }
+    let Some(info) = program.package(&package) else {
+        return Ok(format!("{package}.{local}"));
+    };
+    if path.len() == 3 && path[2] == "index" {
+        let short = package.clone();
+        return Err(Box::new(move |at| {
+            Diagnostic::error("E0200", format!("`{short}.index` is written `{short}`"))
+                .primary(at, "the package's `index`")
+                .note("A package's `index` file is imported by the package's name alone, so each file has one name.")
+                .suggest(
+                    format!("import `{short}`"),
+                    [Edit::replace(at, short.clone())],
+                    Applicability::Mechanical,
+                )
+        }));
+    }
+    if !info.exports.contains(&local) {
+        let exports = info.exports.clone();
+        let wanted = if local == "index" {
+            package.clone()
+        } else {
+            format!("{package}.{local}")
+        };
+        return Err(Box::new(move |at| {
+            let listed = exports
+                .iter()
+                .map(|e| {
+                    if e == "index" {
+                        format!("`{package}`")
+                    } else {
+                        format!("`{package}.{e}`")
+                    }
+                })
+                .collect::<Vec<_>>()
+                .join(", ");
+            Diagnostic::error(
+                "E0200",
+                format!("`{package}` doesn't export `{wanted}`"),
+            )
+            .primary(at, "not exported")
+            .note(format!(
+                "A package's `exports` list the files dependents may import; the rest are its own. `{package}` exports {listed}."
+            ))
+            .help("import one of its exported files")
+        }));
+    }
+    Ok(format!("{package}.{local}"))
+}
+
 fn resolve_import(
     program: &Program,
     analysis: &mut Analysis,
@@ -815,8 +923,17 @@ fn resolve_import(
         poison_import(tables, file, item);
         return;
     }
-    let module = path.join(".");
     let path_range = trimmed_range(&path_node);
+    let module = match package_module(program, file, &path) {
+        Ok(module) => module,
+        Err(diagnostic) => {
+            analysis
+                .diagnostics
+                .push(diagnostic(span(file, path_range.clone())));
+            poison_import(tables, file, item);
+            return;
+        }
+    };
     let Some(&target) = tables.module_files.get(&module) else {
         let mut similar: Vec<&String> = tables
             .module_files
@@ -891,7 +1008,7 @@ fn resolve_import(
                     .join(", ")
             )
         } else if module.starts_with('@') {
-            "Only the standard library's `@skate` packages can be imported for now; other packages will be listed in `skate.toml`.".to_string()
+            "A dependency's files are read from the package cache, and this one isn't there: run `skate package fetch`.".to_string()
         } else {
             format!(
                 "Import paths start at the source root: `{module}` would be `{}.sk8` there. Packages start with `@`, as in `@skate.http`.",

@@ -543,6 +543,47 @@ impl Types {
         }
     }
 
+    /// Every named type a type mentions, its own arguments included.
+    pub fn named_in(&self, ty: TypeId, found: &mut Vec<TypeDeclId>) {
+        match self.kind(ty) {
+            TypeKind::Text(inner)
+            | TypeKind::Html(inner)
+            | TypeKind::Sql(inner)
+            | TypeKind::Array(inner)
+            | TypeKind::Set(inner)
+            | TypeKind::Iterator(inner) => self.named_in(*inner, found),
+            TypeKind::Map(key, value) | TypeKind::Result(key, value) => {
+                self.named_in(*key, found);
+                self.named_in(*value, found);
+            }
+            TypeKind::Union(items) => {
+                for &item in items {
+                    self.named_in(item, found);
+                }
+            }
+            TypeKind::Named(decl, items) => {
+                if !found.contains(decl) {
+                    found.push(*decl);
+                }
+                for &item in items {
+                    self.named_in(item, found);
+                }
+            }
+            TypeKind::Record(fields) => {
+                for field in fields {
+                    self.named_in(field.ty, found);
+                }
+            }
+            TypeKind::Function(function) => {
+                self.named_in(function.ret, found);
+                for param in &function.params {
+                    self.named_in(param.ty, found);
+                }
+            }
+            _ => {}
+        }
+    }
+
     pub fn involves_error(&self, ty: TypeId) -> bool {
         match self.kind(ty) {
             TypeKind::Error => true,

@@ -16,6 +16,25 @@ pub struct FileInfo {
     pub is_std: bool,
     /// A `*.test.sk8` file: may contain top-level calls; can't be imported.
     pub is_test: bool,
+    /// The dependency it belongs to (`@acme.billing`), or `None` for the
+    /// project's own files and the standard library's. A package file's
+    /// `module` is qualified by it: `@acme.billing.lib.money`.
+    pub package: Option<String>,
+}
+
+/// A dependency in the program: a library's identity and what it may
+/// import and export.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PackageInfo {
+    /// `@acme.billing`.
+    pub name: String,
+    pub version: String,
+    /// The files dependents may import, local dotted paths (`index`).
+    pub exports: Vec<String>,
+    /// The packages its own files may import.
+    pub dependencies: Vec<String>,
+    /// What its manifest declares it needs.
+    pub capabilities: Vec<String>,
 }
 
 /// The files analysed together.
@@ -25,6 +44,12 @@ pub struct Program {
     pub infos: Vec<FileInfo>,
     /// The entrypoint's file, when the project has one.
     pub entrypoint: Option<FileId>,
+    /// The packages the program includes, from the project's dependencies
+    /// down.
+    pub packages: Vec<PackageInfo>,
+    /// The packages the project's own files may import: its direct
+    /// dependencies.
+    pub dependencies: Vec<String>,
 }
 
 impl Default for Program {
@@ -40,6 +65,8 @@ impl Program {
             files: Files::new(),
             infos: Vec::new(),
             entrypoint: None,
+            packages: Vec::new(),
+            dependencies: Vec::new(),
         };
         for (module, text) in STD_FILES {
             let display = format!("<{module}>");
@@ -49,6 +76,7 @@ impl Program {
                 module: module.to_string(),
                 is_std: true,
                 is_test: false,
+                package: None,
             });
         }
         program
@@ -63,8 +91,35 @@ impl Program {
             module: module.to_string(),
             is_std: false,
             is_test: display.ends_with(".test.sk8"),
+            package: None,
         });
         id
+    }
+
+    /// Adds a file of a dependency: `local` is its dotted path inside the
+    /// package (`lib.money`). Its module is qualified by the package's
+    /// name. A package's test files aren't part of a dependent's program.
+    pub fn add_package_file(
+        &mut self,
+        package: &str,
+        local: &str,
+        display: &str,
+        text: String,
+    ) -> FileId {
+        let id = self.files.add(display, text);
+        self.infos.push(FileInfo {
+            id,
+            module: format!("{package}.{local}"),
+            is_std: false,
+            is_test: false,
+            package: Some(package.to_string()),
+        });
+        id
+    }
+
+    /// The package `name`, if the program includes it.
+    pub fn package(&self, name: &str) -> Option<&PackageInfo> {
+        self.packages.iter().find(|p| p.name == name)
     }
 
     pub fn info(&self, id: FileId) -> &FileInfo {
@@ -79,12 +134,20 @@ impl Program {
     /// else depends on one.
     pub fn without_tests(&self) -> Program {
         let mut program = Program::new();
+        program.packages = self.packages.clone();
+        program.dependencies = self.dependencies.clone();
         for info in &self.infos {
             if info.is_std || info.is_test {
                 continue;
             }
             let file = self.files.get(info.id);
-            let id = program.add_file(&info.module, &file.name, file.text.clone());
+            let id = match &info.package {
+                Some(package) => {
+                    let local = info.module[package.len() + 1..].to_string();
+                    program.add_package_file(package, &local, &file.name, file.text.clone())
+                }
+                None => program.add_file(&info.module, &file.name, file.text.clone()),
+            };
             if self.entrypoint == Some(info.id) {
                 program.entrypoint = Some(id);
             }

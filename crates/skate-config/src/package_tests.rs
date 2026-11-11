@@ -1,0 +1,117 @@
+use std::time::Duration;
+
+use skate_diagnostics::{Files, render_human};
+
+use crate::{Config, FILE_NAME, Version, parse};
+
+fn check(text: &str) -> (Config, String) {
+    let mut files = Files::new();
+    let file = files.add(FILE_NAME, text);
+    let (config, diagnostics) = parse(text, file);
+    (config, render_human(&diagnostics, &files, false))
+}
+
+/// `[package]` makes a library; `[dependencies]` names a git source and
+/// one exact version or commit, with the capabilities granted;
+/// `[packages]` sets the minimum release age, 7 days by default.
+#[test]
+fn packages_and_dependencies_are_read() {
+    let (config, problems) = check(concat!(
+        "[package]\nname = '@acme.billing'\nversion = '0.4.2'\n",
+        "exports = ['index', 'lib.money']\ncapabilities = ['network']\n\n",
+        "[dependencies]\n",
+        "'@acme.tax' = { git = 'https://example.com/acme/tax.git', version = '1.4.0', allow = ['network', 'files'] }\n",
+        "'@acme.log' = { git = 'git@example.com:acme/log.git', commit = '0123456789abcdef0123456789abcdef01234567' }\n\n",
+        "[packages]\nminimumReleaseAge = '3d'\n",
+    ));
+    assert_eq!(problems, "");
+    let package = config.package.expect("a package");
+    assert_eq!(package.name, "@acme.billing");
+    assert_eq!(package.version.to_string(), "0.4.2");
+    assert_eq!(package.exports, ["index", "lib.money"]);
+    assert_eq!(package.capabilities, ["network"]);
+    let found: Vec<(String, String, Vec<String>)> = config
+        .dependencies
+        .iter()
+        .map(|d| (d.name.clone(), d.at.to_string(), d.allow.clone()))
+        .collect();
+    assert_eq!(
+        found,
+        [
+            (
+                "@acme.tax".to_string(),
+                "1.4.0".to_string(),
+                vec!["network".to_string(), "files".to_string()]
+            ),
+            (
+                "@acme.log".to_string(),
+                "commit 0123456789abcdef0123456789abcdef01234567".to_string(),
+                vec![]
+            ),
+        ]
+    );
+    assert_eq!(
+        config.package_policy.minimum_release_age,
+        Duration::from_secs(3 * 86_400)
+    );
+    let (defaults, _) = check("");
+    assert!(defaults.package.is_none());
+    assert_eq!(
+        defaults.package_policy.minimum_release_age,
+        Duration::from_secs(7 * 86_400)
+    );
+}
+
+/// Each mistake gets its own message: a range instead of a version, the
+/// standard library as a dependency, no source, a branch for a commit, an
+/// unknown capability, a package without exports, and `@skate` as a
+/// package's scope.
+#[test]
+fn package_mistakes_are_refused() {
+    for (text, message) in [
+        (
+            "[dependencies]\n'@acme.tax' = { git = 'https://x.test/t.git', version = '^1.4' }\n",
+            "a dependency's `version` is one exact version",
+        ),
+        (
+            "[dependencies]\n'@skate.http' = { git = 'https://x.test/t.git', version = '1.0.0' }\n",
+            "`@skate.http` is part of the standard library",
+        ),
+        (
+            "[dependencies]\n'@acme.tax' = { version = '1.0.0' }\n",
+            "`@acme.tax` has no `git` source",
+        ),
+        (
+            "[dependencies]\n'@acme.tax' = { git = 'https://x.test/t.git', commit = 'main' }\n",
+            "`commit` is a full commit, 40 hexadecimal digits",
+        ),
+        (
+            "[dependencies]\n'@acme.tax' = { git = 'https://x.test/t.git', version = '1.0.0', allow = ['clock'] }\n",
+            "`allow` lists capabilities",
+        ),
+        (
+            "[package]\nname = '@acme.billing'\nversion = '1.0.0'\nexports = []\n",
+            "a package exports at least one file",
+        ),
+        (
+            "[package]\nname = '@skate.money'\nversion = '1.0.0'\nexports = ['index']\n",
+            "`@skate` is the standard library's",
+        ),
+    ] {
+        let (_, problems) = check(text);
+        assert!(problems.contains(message), "{text}\n{problems}");
+    }
+}
+
+/// Versions are exact and canonical, and compatible by Cargo's rule:
+/// the same major, or below 1.0 the same minor.
+#[test]
+fn versions_follow_cargo_s_compatibility_rule() {
+    let v = |text: &str| Version::parse(text).expect(text);
+    assert!(Version::parse("1.04.0").is_none());
+    assert!(Version::parse("1.4").is_none());
+    assert!(v("1.4.0").compatible(v("1.9.3")));
+    assert!(!v("1.4.0").compatible(v("2.0.0")));
+    assert!(v("0.4.1").compatible(v("0.4.9")));
+    assert!(!v("0.4.1").compatible(v("0.5.0")));
+}
