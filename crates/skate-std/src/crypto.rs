@@ -12,9 +12,11 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use aws_lc_rs::aead::{AES_256_GCM, Aad, Nonce, RandomizedNonceKey};
 use aws_lc_rs::constant_time::verify_slices_are_equal;
 use aws_lc_rs::digest;
+use aws_lc_rs::encoding::AsDer;
 use aws_lc_rs::hmac;
 use aws_lc_rs::kdf::{KbkdfCtrHmacAlgorithmId, get_kbkdf_ctr_hmac_algorithm, kbkdf_ctr_hmac};
 use aws_lc_rs::pbkdf2;
+use aws_lc_rs::signature::{KeyPair, ML_DSA_87, ML_DSA_87_SIGNING, ParsedPublicKey, PqdsaKeyPair};
 use skate_vm::{Args, Resource, Trap, Value, Vm};
 
 use crate::{Natives, panic};
@@ -34,6 +36,12 @@ pub(crate) const NATIVES: Natives = &[
     ("@skate.crypto.Totp.setupLink", totp_setup_link),
     ("@skate.crypto.Totp.code", totp_code),
     ("@skate.crypto.Totp.verify", totp_verify),
+    ("@skate.crypto.SigningKey.parse", signing_key),
+    ("@skate.crypto.VerifyingKey.parse", verifying_key),
+    ("@skate.crypto.SigningKey.verifyingKey", verifying_key_of),
+    ("@skate.crypto.VerifyingKey.toPem", to_pem),
+    ("@skate.crypto.SigningKey.sign", sign),
+    ("@skate.crypto.VerifyingKey.verify", verify),
 ];
 
 /// `length` bytes from the library's generator (an SP 800-90A DRBG).
@@ -520,4 +528,168 @@ fn totp_verify(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
         Some(step) if well_formed && after.is_none_or(|after| step > after) => Value::Int(step),
         _ => Value::Null,
     })
+}
+
+// -- Signatures -------------------------------------------------------
+
+/// The `-----BEGIN …-----` label of each kind of key.
+const PRIVATE_LABEL: &str = "PRIVATE KEY";
+const PUBLIC_LABEL: &str = "PUBLIC KEY";
+
+/// DER as PEM, 64 characters a line.
+fn pem(label: &str, der: &[u8]) -> String {
+    let body = phc_base64(der);
+    let padded = format!("{body}{}", "=".repeat((4 - body.len() % 4) % 4));
+    let mut out = format!("-----BEGIN {label}-----\n");
+    for line in padded.as_bytes().chunks(64) {
+        out.push_str(std::str::from_utf8(line).expect("base64 is ASCII"));
+        out.push('\n');
+    }
+    out.push_str(&format!("-----END {label}-----\n"));
+    out
+}
+
+/// The DER inside PEM text with this label, or why there isn't any.
+fn from_pem(text: &str, label: &str) -> Result<Vec<u8>, String> {
+    let begin = format!("-----BEGIN {label}-----");
+    let end = format!("-----END {label}-----");
+    let (Some(start), Some(stop)) = (text.find(&begin), text.find(&end)) else {
+        return Err(format!(
+            "it should be PEM text between `{begin}` and `{end}`"
+        ));
+    };
+    if stop < start {
+        return Err(format!(
+            "it should be PEM text between `{begin}` and `{end}`"
+        ));
+    }
+    let body: String = text[start + begin.len()..stop]
+        .chars()
+        .filter(|c| !c.is_ascii_whitespace())
+        .collect();
+    standard_base64(&body).ok_or_else(|| String::from("the text between its lines isn't base64"))
+}
+
+fn key_problem(vm: &Vm<'_>, what: &str, reason: &str) -> Value {
+    failure(
+        vm,
+        "InvalidKey",
+        &[("reason", Value::str(format!("this isn't {what}: {reason}")))],
+    )
+}
+
+/// `SigningKey.parse(pem)`: a PKCS #8 private key for ML-DSA-87.
+fn signing_key(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let text = text_arg(vm, args, 0);
+    const WHAT: &str = "a signing key";
+    let der = match from_pem(&text, PRIVATE_LABEL) {
+        Ok(der) => der,
+        Err(reason) => return Ok(key_problem(vm, WHAT, &reason)),
+    };
+    if PqdsaKeyPair::from_pkcs8(&ML_DSA_87_SIGNING, &der).is_err() {
+        return Ok(key_problem(
+            vm,
+            WHAT,
+            "it isn't an ML-DSA-87 private key (make one with `skate keys signing`)",
+        ));
+    }
+    Ok(Value::ok(key_resource("SigningKey", &der)))
+}
+
+/// `VerifyingKey.parse(pem)`: an ML-DSA-87 public key (SPKI).
+fn verifying_key(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let text = text_arg(vm, args, 0);
+    const WHAT: &str = "a verifying key";
+    let der = match from_pem(&text, PUBLIC_LABEL) {
+        Ok(der) => der,
+        Err(reason) => return Ok(key_problem(vm, WHAT, &reason)),
+    };
+    match ParsedPublicKey::new(&ML_DSA_87, &der) {
+        Ok(parsed) => Ok(Value::ok(key_resource("VerifyingKey", parsed.as_ref()))),
+        Err(_) => Ok(key_problem(vm, WHAT, "it isn't an ML-DSA-87 public key")),
+    }
+}
+
+fn key_pair(vm: &Vm<'_>, args: Args) -> Result<PqdsaKeyPair, Trap> {
+    let der = key_material(vm, args, "SigningKey")?;
+    PqdsaKeyPair::from_pkcs8(&ML_DSA_87_SIGNING, &der)
+        .map_err(|_| panic("a signing key that was parsed no longer reads"))
+}
+
+fn public_der(pair: &PqdsaKeyPair) -> Result<Vec<u8>, Trap> {
+    let der = pair
+        .public_key()
+        .as_der()
+        .map_err(|_| panic("the public key couldn't be written"))?;
+    Ok(der.as_ref().to_vec())
+}
+
+/// `signingKey.verifyingKey`.
+fn verifying_key_of(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let pair = key_pair(vm, args)?;
+    Ok(key_resource("VerifyingKey", &public_der(&pair)?))
+}
+
+/// `verifyingKey.toPem()`.
+fn to_pem(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let der = key_material(vm, args, "VerifyingKey")?;
+    Ok(Value::str(pem(PUBLIC_LABEL, &der)))
+}
+
+/// `signingKey.sign(data)`: ML-DSA-87, pure, hedged. Two signatures of
+/// the same data differ.
+fn sign(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let pair = key_pair(vm, args)?;
+    let data = bytes_arg(vm, args, 1)?;
+    let mut signature = vec![0; ML_DSA_87_SIGNING.signature_len()];
+    let length = pair
+        .sign(&data, &mut signature)
+        .map_err(|_| panic("signing failed"))?;
+    signature.truncate(length);
+    Ok(Value::bytes(signature))
+}
+
+/// `verifyingKey.verify(data, signature)`.
+fn verify(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let der = key_material(vm, args, "VerifyingKey")?;
+    let data = bytes_arg(vm, args, 1)?;
+    let signature = bytes_arg(vm, args, 2)?;
+    let key = ParsedPublicKey::new(&ML_DSA_87, &der)
+        .map_err(|_| panic("a verifying key that was parsed no longer reads"))?;
+    match key.verify_sig(&data, &signature) {
+        Ok(()) => Ok(Value::ok(Value::Null)),
+        Err(_) => Ok(failure(
+            vm,
+            "InvalidSignature",
+            &[(
+                "reason",
+                Value::str("it isn't this key's signature of these bytes"),
+            )],
+        )),
+    }
+}
+
+/// A new ML-DSA-87 key pair, as PEM: the private key, then the public.
+/// For `skate keys signing`.
+pub fn new_signing_key() -> Result<(String, String), String> {
+    let pair = PqdsaKeyPair::generate(&ML_DSA_87_SIGNING)
+        .map_err(|_| String::from("the key couldn't be generated"))?;
+    let private = pair
+        .private_key()
+        .as_der()
+        .map_err(|_| String::from("the private key couldn't be written"))?;
+    let public =
+        public_der(&pair).map_err(|_| String::from("the public key couldn't be written"))?;
+    Ok((
+        pem(PRIVATE_LABEL, private.as_ref()),
+        pem(PUBLIC_LABEL, &public),
+    ))
+}
+
+/// A new encryption key, as `EncryptionKey.parse` reads it: 32 random
+/// bytes in base64. For `skate keys encryption`.
+pub fn new_encryption_key() -> Result<String, String> {
+    let key = random(KEY_LENGTH).map_err(|_| String::from("the generator failed"))?;
+    let body = phc_base64(&key);
+    Ok(format!("{body}{}", "=".repeat((4 - body.len() % 4) % 4)))
 }

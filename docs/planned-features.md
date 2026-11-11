@@ -89,11 +89,6 @@ language as currently designed; this file lists what comes after it.
   advertised as an importable package. Spawning other processes is
   deliberately not here, and is not planned.
 
-- **Signatures, in `@skate.crypto`**: `SigningKey` and `VerifyingKey`
-  with ML-DSA-87, `sign` and `verify`, and a `skate` command to make a
-  key pair. The rest of the package is built (`docs/language.md`,
-  *Cryptography*).
-
 - **Routing** (decided 2026-11-11, not built). A router in
   `@skate.http`: `Routes.create(Context).add('GET', '/entries/:id',
   handleEntry)`, patterns in URL Pattern syntax, the parameters' type

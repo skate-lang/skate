@@ -1,0 +1,806 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "ML-DSA-87 signatures in `@skate.crypto`: `SigningKey` and `VerifyingKey` from PEM, `sign`, `verify`, a signing key's `verifyingKey`, and `toPem`"
+---
+SOURCE_FILE
+  COMMENT "// feature: ML-DSA-87 signatures in `@skate.crypto`: `SigningKey` and `VerifyingKey` from PEM, `sign`, `verify`, a signing key's `verifyingKey`, and `toPem`"
+  WHITESPACE "\n"
+  COMMENT "// describes: \"Cryptography\""
+  WHITESPACE "\n"
+  COMMENT "// expect: { badKey: 'this isn\\'t a signing key: it should be PEM text between `-----BEGIN PRIVATE KEY-----` and `-----END PRIVATE KEY-----`', checks: 'ok refused refused refused', length: 4627, pemLines: 58, roundTrip: 'ok', signedTwice: 'different' }"
+  WHITESPACE "\n\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "crypto"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "InvalidKey"
+      COMMA ","
+      WHITESPACE " "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "SigningKey"
+      COMMA ","
+      WHITESPACE " "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "VerifyingKey"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// Two test keys made with `skate keys signing`: PKCS #8 holding the"
+    WHITESPACE "\n"
+    COMMENT "// 32-byte seed."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "firstPem"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LITERAL
+      STRING "'-----BEGIN PRIVATE KEY-----\\nMDQCAQAwCwYJYIZIAWUDBAMTBCKAIDZd4mQf1Ut22G1auCRTcafN0Lv8she7sbPN\\neAiPg1jH\\n-----END PRIVATE KEY-----\\n'"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "secondPem"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LITERAL
+      STRING "'-----BEGIN PRIVATE KEY-----\\nMDQCAQAwCwYJYIZIAWUDBAMTBCKAIHZ30CFkEhmYsnJEMhFvcnz2u5F8745qemt4\\nn14im4dd\\n-----END PRIVATE KEY-----\\n'"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "first"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    BIN_EXPR
+      CALL_EXPR
+        FIELD_EXPR
+          NAME_REF
+            IDENT "SigningKey"
+          DOT "."
+          NAME_REF
+            IDENT "parse"
+        ARG_LIST
+          L_PAREN "("
+          NAME_REF
+            IDENT "firstPem"
+          R_PAREN ")"
+      WHITESPACE " "
+      QUESTION2 "??"
+      WHITESPACE " "
+      CALL_EXPR
+        NAME_REF
+          IDENT "panic"
+        ARG_LIST
+          L_PAREN "("
+          LITERAL
+            STRING "'a key'"
+          R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "second"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    BIN_EXPR
+      CALL_EXPR
+        FIELD_EXPR
+          NAME_REF
+            IDENT "SigningKey"
+          DOT "."
+          NAME_REF
+            IDENT "parse"
+        ARG_LIST
+          L_PAREN "("
+          NAME_REF
+            IDENT "secondPem"
+          R_PAREN ")"
+      WHITESPACE " "
+      QUESTION2 "??"
+      WHITESPACE " "
+      CALL_EXPR
+        NAME_REF
+          IDENT "panic"
+        ARG_LIST
+          L_PAREN "("
+          LITERAL
+            STRING "'a key'"
+          R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "checked"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "key"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "VerifyingKey"
+        COMMA ","
+        WHITESPACE " "
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "data"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "bytes"
+        COMMA ","
+        WHITESPACE " "
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "signature"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "bytes"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          BIN_EXPR
+            CALL_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "key"
+                DOT "."
+                NAME_REF
+                  IDENT "verify"
+              ARG_LIST
+                L_PAREN "("
+                NAME_REF
+                  IDENT "data"
+                COMMA ","
+                WHITESPACE " "
+                NAME_REF
+                  IDENT "signature"
+                R_PAREN ")"
+            WHITESPACE " "
+            QUESTION2 "??"
+            WHITESPACE " "
+            RETURN_EXPR
+              RETURN_KW "return"
+              WHITESPACE " "
+              LITERAL
+                STRING "'refused'"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            LITERAL
+              STRING "'ok'"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "keyProblem"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "text"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "string"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      MATCH_EXPR
+        MATCH_KW "match"
+        WHITESPACE " "
+        L_PAREN "("
+        CALL_EXPR
+          FIELD_EXPR
+            NAME_REF
+              IDENT "SigningKey"
+            DOT "."
+            NAME_REF
+              IDENT "parse"
+          ARG_LIST
+            L_PAREN "("
+            NAME_REF
+              IDENT "text"
+            R_PAREN ")"
+        R_PAREN ")"
+        WHITESPACE " "
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        MATCH_ARM
+          BINDING_PAT
+            NAME
+              IDENT "error"
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "InvalidKey"
+          WHITESPACE " "
+          FAT_ARROW "=>"
+          WHITESPACE " "
+          FIELD_EXPR
+            NAME_REF
+              IDENT "error"
+            DOT "."
+            NAME_REF
+              IDENT "message"
+        COMMA ","
+        WHITESPACE "\n    "
+        MATCH_ARM
+          TYPE_PAT
+            PATH_TYPE
+              NAME_REF
+                IDENT "SigningKey"
+          WHITESPACE " "
+          FAT_ARROW "=>"
+          WHITESPACE " "
+          LITERAL
+            STRING "'a key'"
+        COMMA ","
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "main"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        RECORD_TYPE
+          L_CURLY "{"
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "badKey"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "checks"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "length"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "integer"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "pemLines"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "integer"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "roundTrip"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "signedTwice"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n"
+          R_CURLY "}"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "data"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "bytes"
+            ARG_LIST
+              L_PAREN "("
+              LITERAL
+                STRING "'a licence for ann@example.com'"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "signature"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            FIELD_EXPR
+              NAME_REF
+                IDENT "first"
+              DOT "."
+              NAME_REF
+                IDENT "sign"
+            ARG_LIST
+              L_PAREN "("
+              NAME_REF
+                IDENT "data"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          COMMENT "// Its own signature; the data with one character changed; another"
+          WHITESPACE "\n    "
+          COMMENT "// key's public half; the signature one byte short."
+          WHITESPACE "\n    "
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "checks"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            FIELD_EXPR
+              ARRAY_EXPR
+                L_BRACK "["
+                WHITESPACE "\n        "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "checked"
+                  ARG_LIST
+                    L_PAREN "("
+                    FIELD_EXPR
+                      NAME_REF
+                        IDENT "first"
+                      DOT "."
+                      NAME_REF
+                        IDENT "verifyingKey"
+                    COMMA ","
+                    WHITESPACE " "
+                    NAME_REF
+                      IDENT "data"
+                    COMMA ","
+                    WHITESPACE " "
+                    NAME_REF
+                      IDENT "signature"
+                    R_PAREN ")"
+                COMMA ","
+                WHITESPACE "\n        "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "checked"
+                  ARG_LIST
+                    L_PAREN "("
+                    FIELD_EXPR
+                      NAME_REF
+                        IDENT "first"
+                      DOT "."
+                      NAME_REF
+                        IDENT "verifyingKey"
+                    COMMA ","
+                    WHITESPACE " "
+                    CALL_EXPR
+                      NAME_REF
+                        IDENT "bytes"
+                      ARG_LIST
+                        L_PAREN "("
+                        LITERAL
+                          STRING "'a licence for ann@example.org'"
+                        R_PAREN ")"
+                    COMMA ","
+                    WHITESPACE " "
+                    NAME_REF
+                      IDENT "signature"
+                    R_PAREN ")"
+                COMMA ","
+                WHITESPACE "\n        "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "checked"
+                  ARG_LIST
+                    L_PAREN "("
+                    FIELD_EXPR
+                      NAME_REF
+                        IDENT "second"
+                      DOT "."
+                      NAME_REF
+                        IDENT "verifyingKey"
+                    COMMA ","
+                    WHITESPACE " "
+                    NAME_REF
+                      IDENT "data"
+                    COMMA ","
+                    WHITESPACE " "
+                    NAME_REF
+                      IDENT "signature"
+                    R_PAREN ")"
+                COMMA ","
+                WHITESPACE "\n        "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "checked"
+                  ARG_LIST
+                    L_PAREN "("
+                    FIELD_EXPR
+                      NAME_REF
+                        IDENT "first"
+                      DOT "."
+                      NAME_REF
+                        IDENT "verifyingKey"
+                    COMMA ","
+                    WHITESPACE " "
+                    NAME_REF
+                      IDENT "data"
+                    COMMA ","
+                    WHITESPACE " "
+                    CALL_EXPR
+                      FIELD_EXPR
+                        NAME_REF
+                          IDENT "signature"
+                        DOT "."
+                        NAME_REF
+                          IDENT "slice"
+                      ARG_LIST
+                        L_PAREN "("
+                        LITERAL
+                          INT_NUMBER "0"
+                        COMMA ","
+                        WHITESPACE " "
+                        BIN_EXPR
+                          FIELD_EXPR
+                            NAME_REF
+                              IDENT "signature"
+                            DOT "."
+                            NAME_REF
+                              IDENT "length"
+                          WHITESPACE " "
+                          MINUS "-"
+                          WHITESPACE " "
+                          LITERAL
+                            INT_NUMBER "1"
+                        R_PAREN ")"
+                    R_PAREN ")"
+                COMMA ","
+                WHITESPACE "\n    "
+                R_BRACK "]"
+              DOT "."
+              NAME_REF
+                IDENT "join"
+            ARG_LIST
+              L_PAREN "("
+              LITERAL
+                STRING "' '"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          COMMENT "// The public key as PEM, read back, checks the same signature."
+          WHITESPACE "\n    "
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "published"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            FIELD_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "first"
+                DOT "."
+                NAME_REF
+                  IDENT "verifyingKey"
+              DOT "."
+              NAME_REF
+                IDENT "toPem"
+            ARG_LIST
+              L_PAREN "("
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "readBack"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          BIN_EXPR
+            CALL_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "VerifyingKey"
+                DOT "."
+                NAME_REF
+                  IDENT "parse"
+              ARG_LIST
+                L_PAREN "("
+                NAME_REF
+                  IDENT "published"
+                R_PAREN ")"
+            WHITESPACE " "
+            QUESTION2 "??"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "panic"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'a public key'"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            OBJECT_EXPR
+              L_CURLY "{"
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "checks"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "length"
+                COLON ":"
+                WHITESPACE " "
+                FIELD_EXPR
+                  NAME_REF
+                    IDENT "signature"
+                  DOT "."
+                  NAME_REF
+                    IDENT "length"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                COMMENT "// ML-DSA-87 signing is hedged: the same data signed twice gives"
+                WHITESPACE "\n        "
+                COMMENT "// two different signatures, both valid."
+                WHITESPACE "\n        "
+                NAME_REF
+                  IDENT "signedTwice"
+                COLON ":"
+                WHITESPACE " "
+                TERNARY_EXPR
+                  PAREN_EXPR
+                    L_PAREN "("
+                    BIN_EXPR
+                      CALL_EXPR
+                        FIELD_EXPR
+                          NAME_REF
+                            IDENT "first"
+                          DOT "."
+                          NAME_REF
+                            IDENT "sign"
+                        ARG_LIST
+                          L_PAREN "("
+                          NAME_REF
+                            IDENT "data"
+                          R_PAREN ")"
+                      WHITESPACE " "
+                      EQ2 "=="
+                      WHITESPACE " "
+                      NAME_REF
+                        IDENT "signature"
+                    R_PAREN ")"
+                  WHITESPACE " "
+                  QUESTION "?"
+                  WHITESPACE " "
+                  LITERAL
+                    STRING "'the same'"
+                  WHITESPACE " "
+                  COLON ":"
+                  WHITESPACE " "
+                  LITERAL
+                    STRING "'different'"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "roundTrip"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "checked"
+                  ARG_LIST
+                    L_PAREN "("
+                    NAME_REF
+                      IDENT "readBack"
+                    COMMA ","
+                    WHITESPACE " "
+                    NAME_REF
+                      IDENT "data"
+                    COMMA ","
+                    WHITESPACE " "
+                    NAME_REF
+                      IDENT "signature"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "pemLines"
+                COLON ":"
+                WHITESPACE " "
+                FIELD_EXPR
+                  CALL_EXPR
+                    FIELD_EXPR
+                      NAME_REF
+                        IDENT "published"
+                      DOT "."
+                      NAME_REF
+                        IDENT "split"
+                    ARG_LIST
+                      L_PAREN "("
+                      LITERAL
+                        STRING "'\\n'"
+                      R_PAREN ")"
+                  DOT "."
+                  NAME_REF
+                    IDENT "length"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                COMMENT "// An encryption key's text isn't PEM; the message never shows it."
+                WHITESPACE "\n        "
+                NAME_REF
+                  IDENT "badKey"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "keyProblem"
+                  ARG_LIST
+                    L_PAREN "("
+                    LITERAL
+                      STRING "'AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8='"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n    "
+              R_CURLY "}"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n"

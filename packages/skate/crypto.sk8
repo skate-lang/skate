@@ -9,9 +9,10 @@
 // ciphertext) carries its own, so a later release can move on without
 // breaking what's stored.
 //
-// What it can't do yet: check RSA, ECDSA or Ed25519 signatures (bearer
+// What it can't do: check RSA, ECDSA or Ed25519 signatures (bearer
 // tokens from an identity provider, passkeys, webhooks signed that way),
-// hash with MD5, or read bcrypt and Argon2 password hashes.
+// hash with MD5, or read bcrypt and Argon2 password hashes. Its own
+// signatures are ML-DSA-87, which no outside service checks yet.
 
 import @skate.timestamp [Timestamp];
 import @skate.typing [opaque];
@@ -142,3 +143,38 @@ export constant verify = (
     drift: integer = 1,
     at: Timestamp = Timestamp.now(),
 ): integer | null => native;
+
+// A private key that signs, ML-DSA-87 (FIPS 204, the post-quantum
+// signature CNSA 2.0 asks for). Like `EncryptionKey`, it can't leave.
+// Make a pair with `skate keys signing`.
+export type SigningKey = native;
+
+// A public key that checks signatures. Safe to publish.
+export type VerifyingKey = native;
+
+// A signature that doesn't fit the data and the key.
+export type InvalidSignature extends Error = {
+    reason: string,
+    getter message: string = (self) => `the signature doesn't check: {self.reason}`,
+};
+
+// Keys from PEM text: a PKCS #8 private key, an SPKI public key.
+export constant SigningKey.parse = (pem: string): Result<SigningKey, InvalidKey> => native;
+export constant VerifyingKey.parse = (pem: string): Result<VerifyingKey, InvalidKey> => native;
+
+// The public half of a signing key.
+export property verifyingKey = (self: SigningKey): VerifyingKey => native;
+
+// The public key as PEM, to hand to whoever checks the signatures.
+export constant toPem = (self: VerifyingKey): string => native;
+
+// A signature over `data`: 4,627 bytes. Two signatures of the same data
+// differ.
+export constant sign = (self: SigningKey, data: bytes): bytes => native;
+
+// Succeeds when `signature` is this key's signature over `data`.
+export constant verify = (
+    self: VerifyingKey,
+    data: bytes,
+    signature: bytes,
+): Result<void, InvalidSignature> => native;

@@ -9,6 +9,7 @@ mod array;
 mod bytes;
 mod collections;
 mod crypto;
+pub use crypto::{new_encryption_key, new_signing_key};
 mod errors;
 pub mod http;
 pub mod json;
