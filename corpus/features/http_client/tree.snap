@@ -975,6 +975,23 @@ SOURCE_FILE
           SEMICOLON ";"
         WHITESPACE "\n    "
         BINDING_DECL
+          COMMENT "// Worked out as the program runs, so only the run can refuse it: a"
+          WHITESPACE "\n    "
+          COMMENT "// literal is refused by `skate check` (E0712)."
+          WHITESPACE "\n    "
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "host"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          LITERAL
+            STRING "'evil.example.com'"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
           CONSTANT_KW "constant"
           WHITESPACE " "
           IDENT_PAT
@@ -996,8 +1013,16 @@ SOURCE_FILE
                   IDENT "configure"
               ARG_LIST
                 L_PAREN "("
-                LITERAL
-                  STRING "'https://evil.example.com'"
+                TEMPLATE_LITERAL
+                  TEMPLATE_START "`"
+                  TEMPLATE_FRAGMENT
+                    TEMPLATE_TEXT "https://"
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    NAME_REF
+                      IDENT "host"
+                    HOLE_END "}"
+                  TEMPLATE_END "`"
                 R_PAREN ")"
             R_PAREN ")"
             WHITESPACE " "

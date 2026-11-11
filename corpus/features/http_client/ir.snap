@@ -119,26 +119,27 @@ fn index.run(): Result<Seen, Error> {
             call_required r2(failed%54)
         }, if(test(matched%53 is HttpClient), "configured", unreachable))
     }
-    let unlisted%64: string = {
-        let matched%62: Result<HttpClient, ConfigurationError> = {
-            let arg0%56: string = "https://evil.example.com"
-            let arg1%57: Headers = call @skate.http.HttpClient.configure#default.headers(arg0%56)
-            let arg2%58: Duration = call @skate.http.HttpClient.configure#default.timeout(arg0%56, arg1%57)
-            let arg3%59: integer = call @skate.http.HttpClient.configure#default.retries(arg0%56, arg1%57, arg2%58)
-            let arg4%60: integer = call @skate.http.HttpClient.configure#default.redirects(arg0%56, arg1%57, arg2%58, arg3%59)
-            let arg5%61: integer = call @skate.http.HttpClient.configure#default.maxResponseBytes(arg0%56, arg1%57, arg2%58, arg3%59, arg4%60)
-            call @skate.http.HttpClient.configure(arg0%56, arg1%57, arg2%58, arg3%59, arg4%60, arg5%61)
+    let host%56: string = "evil.example.com"
+    let unlisted%65: string = {
+        let matched%63: Result<HttpClient, ConfigurationError> = {
+            let arg0%57: string = add("https://", host%56)
+            let arg1%58: Headers = call @skate.http.HttpClient.configure#default.headers(arg0%57)
+            let arg2%59: Duration = call @skate.http.HttpClient.configure#default.timeout(arg0%57, arg1%58)
+            let arg3%60: integer = call @skate.http.HttpClient.configure#default.retries(arg0%57, arg1%58, arg2%59)
+            let arg4%61: integer = call @skate.http.HttpClient.configure#default.redirects(arg0%57, arg1%58, arg2%59, arg3%60)
+            let arg5%62: integer = call @skate.http.HttpClient.configure#default.maxResponseBytes(arg0%57, arg1%58, arg2%59, arg3%60, arg4%61)
+            call @skate.http.HttpClient.configure(arg0%57, arg1%58, arg2%59, arg3%60, arg4%61, arg5%62)
         }
-        if(test(matched%62 is Error), {
-            let failed%63: Error = downcast(matched%62 to Error)
-            call_required r2(failed%63)
-        }, if(test(matched%62 is HttpClient), "configured", unreachable))
+        if(test(matched%63 is Error), {
+            let failed%64: Error = downcast(matched%63 to Error)
+            call_required r2(failed%64)
+        }, if(test(matched%63 is HttpClient), "configured", unreachable))
     }
-    let first%66: Request = or_else({
-        let entry%65: Result<Request, IndexOutOfRange> = get(call @skate.test.requested(), 0: integer)
-        if(is_failure(entry%65), coerce(null to Request | null), coerce(unwrap_ok(entry%65) to Request | null))
+    let first%67: Request = or_else({
+        let entry%66: Result<Request, IndexOutOfRange> = get(call @skate.test.requested(), 0: integer)
+        if(is_failure(entry%66), coerce(null to Request | null), coerce(unwrap_ok(entry%66) to Request | null))
     }, panic("one was sent"))
-    return ok(Seen { add(add(add(add(add(add(add(add(to_text(first%66.method#2), " "), call @skate.http.@toString(first%66.url#3)), " "), or_else(call @skate.http.Headers.get(first%66.headers#0, "authorization"), "")), " cookie:"), or_else(call @skate.http.Headers.get(first%66.headers#0, "cookie"), "none")), " host:"), or_else(call @skate.http.Headers.get(first%66.headers#0, "host"), "")), add(add(charge%19.id#0, " "), to_text(charge%19.amount#1)), declined%33, misshapen%46, listed%55, call @skate.array.$Item[].length(call @skate.test.requested()), unlisted%64 })
+    return ok(Seen { add(add(add(add(add(add(add(add(to_text(first%67.method#2), " "), call @skate.http.@toString(first%67.url#3)), " "), or_else(call @skate.http.Headers.get(first%67.headers#0, "authorization"), "")), " cookie:"), or_else(call @skate.http.Headers.get(first%67.headers#0, "cookie"), "none")), " host:"), or_else(call @skate.http.Headers.get(first%67.headers#0, "host"), "")), add(add(charge%19.id#0, " "), to_text(charge%19.amount#1)), declined%33, misshapen%46, listed%55, call @skate.array.$Item[].length(call @skate.test.requested()), unlisted%65 })
 }
 
 fn index.main(): Seen {

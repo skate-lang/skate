@@ -21,6 +21,7 @@ mod check_errors;
 mod check_lints;
 mod collect;
 mod cycles;
+pub mod destinations;
 mod forms;
 mod hooks;
 pub mod ir;
@@ -116,10 +117,23 @@ pub struct Analysis {
     /// whose `T` is a type rather than a type variable: what `skate check`
     /// reads every profile's parameters against.
     pub profile_decodes: Vec<ProfileDecode>,
+    /// Each `HttpClient.configure` in the program's own code whose
+    /// destination is a literal: what `skate check` reads `[http]
+    /// destinations` against.
+    pub client_destinations: Vec<ClientDestination>,
     /// Where each local value is declared, by file and name range: not
     /// parameters, local types or top-level names, which are definitions.
     /// What the lint for names nothing reads looks through.
     pub locals: Vec<(FileId, Range<usize>)>,
+}
+
+/// A client's destination as the program writes it, and where.
+#[derive(Debug, Clone)]
+pub struct ClientDestination {
+    pub text: String,
+    pub file: FileId,
+    /// The literal, quotes included.
+    pub range: Range<usize>,
 }
 
 /// A type the program reads a profile's parameters into, and where.

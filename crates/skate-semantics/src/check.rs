@@ -92,6 +92,10 @@ struct Frame {
     /// The type being checked against and where it comes from, while a
     /// value is checked against it.
     expecting: Option<(TypeId, Origin)>,
+    /// For a handler (a function taking a `Request` and a `Response`):
+    /// where its `Request` parameter's name is declared, so passing it
+    /// on to `send` can be warned about.
+    handler_request: Option<usize>,
 }
 
 /// Where an expected type comes from, for a mismatch.
@@ -418,6 +422,7 @@ impl Checker<'_> {
             name: def.name.clone(),
             locals: Vec::new(),
             by_decl: HashMap::new(),
+            handler_request: None,
             captures: Vec::new(),
             ret,
             returned: Vec::new(),
@@ -515,7 +520,56 @@ impl Checker<'_> {
                 }
             }
         }
+        self.frame().handler_request = self.handler_request(&list, types);
         params
+    }
+
+    /// The name of a handler's own `Request` when `node` is it, or a
+    /// chain of calls on it (`request.setHeader(…)`): the request this
+    /// function, or one it's written inside, was handed.
+    fn handlers_request(&self, node: &SyntaxNode) -> Option<String> {
+        let mut node = node.clone();
+        while node.kind() == CALL_EXPR {
+            let callee = node.children().next()?;
+            if callee.kind() != FIELD_EXPR {
+                return None;
+            }
+            node = callee.children().next()?;
+        }
+        if node.kind() != NAME_REF {
+            return None;
+        }
+        let at = name_range(&node);
+        let Some(Resolution::Local { range, .. }) = self.analysis.resolution(self.file(), at.start)
+        else {
+            return None;
+        };
+        self.frames
+            .iter()
+            .any(|f| f.handler_request == Some(range.start))
+            .then(|| node.text().to_string())
+    }
+
+    /// Where the `Request` parameter's name is declared, when the
+    /// parameters are a handler's: `@skate.http`'s `Request` and
+    /// `Response` both among them.
+    fn handler_request(&self, list: &SyntaxNode, types: Option<&[FnParam]>) -> Option<usize> {
+        let types = types?;
+        let http = |ty: TypeId, name: &str| match self.sig.types.kind(ty) {
+            TypeKind::Named(decl, _) => {
+                let decl = self.sig.types.decl(*decl);
+                decl.name == name && self.program.info(decl.file).is_std
+            }
+            _ => false,
+        };
+        if !types.iter().any(|p| http(p.ty, "Response")) {
+            return None;
+        }
+        let at = types.iter().position(|p| http(p.ty, "Request"))?;
+        let param = list.children().filter(|c| c.kind() == PARAM).nth(at)?;
+        let pattern = param.children().find(|c| c.kind() == IDENT_PAT)?;
+        let name = pattern.children().find(|c| c.kind() == NAME)?;
+        Some(name_range(&name).start)
     }
 
     fn function_body(&mut self, body: &SyntaxNode) -> Block {
@@ -589,6 +643,7 @@ impl Checker<'_> {
             name: "top level".to_string(),
             locals: Vec::new(),
             by_decl: HashMap::new(),
+            handler_request: None,
             captures: Vec::new(),
             ret: Some(void),
             returned: Vec::new(),
@@ -643,6 +698,7 @@ impl Checker<'_> {
             name: def.name.clone(),
             locals: Vec::new(),
             by_decl: HashMap::new(),
+            handler_request: None,
             captures: Vec::new(),
             ret: None,
             returned: Vec::new(),
@@ -3588,6 +3644,7 @@ impl Checker<'_> {
             name: name.clone(),
             locals: Vec::new(),
             by_decl: HashMap::new(),
+            handler_request: None,
             captures: Vec::new(),
             ret,
             returned: Vec::new(),
@@ -4500,6 +4557,40 @@ impl Checker<'_> {
                 }
             }
         }
+        if name == "HttpClient.configure"
+            && self.program.info(callee_def.file).is_std
+            && !self.program.info(file).is_std
+            && let Some(literal) = args.first()
+            && literal.kind() == LITERAL
+            && !literal.text().to_string().contains('\\')
+            && let Some(text) = string_value(literal.text().to_string().trim())
+        {
+            self.analysis
+                .client_destinations
+                .push(crate::ClientDestination {
+                    text,
+                    file,
+                    range: trimmed_range(literal),
+                });
+        }
+        if name == "send"
+            && matches!(&callee_def.kind, DefKind::SelfFunction { type_name, .. } if type_name == "HttpClient")
+            && self.program.info(callee_def.file).is_std
+            && let [request] = args
+            && let Some(root) = self.handlers_request(request)
+        {
+            let client = receiver
+                .as_ref()
+                .map_or("client".to_string(), |(_, node, _)| node.text().to_string());
+            self.analysis
+                .lints
+                .push(crate::check_lints::forwarded_request(
+                    file,
+                    trimmed_range(request),
+                    &client,
+                    &root,
+                ));
+        }
         let offset = usize::from(receiver.is_some());
         let signature = errors::Signature {
             named: true,
@@ -4911,6 +5002,7 @@ impl Checker<'_> {
             name: format!("{}#default.{}", callee.name, function.params[index].name),
             locals: Vec::new(),
             by_decl: HashMap::new(),
+            handler_request: None,
             captures: Vec::new(),
             ret: Some(function.params[index].ty),
             returned: Vec::new(),

@@ -137,3 +137,22 @@ fn spaced(text: &str) -> String {
     }
     out.trim().to_string()
 }
+
+/// L0011: a handler passes the request it was handed to `client.send`.
+/// `at` spans the argument; `client` and `request` are as written.
+pub(crate) fn forwarded_request(
+    file: FileId,
+    at: Range<usize>,
+    client: &str,
+    request: &str,
+) -> Diagnostic {
+    Diagnostic::warning(
+        "L0011",
+        format!("`{client}.send` is given the request this handler received"),
+    )
+    .primary(span(file, at), "the visitor's request")
+    .note("Its headers and body came from the visitor: an `authorization` header, or anything else they sent, would go on to the other service.")
+    .help(format!(
+        "build the request for the other service with `Request.create`, giving it only what that service needs: `{client}.send(Request.create({request}.method, {request}.url.path))`"
+    ))
+}

@@ -237,6 +237,11 @@ fn parameter_codes(example: &str) -> Vec<String> {
                 .map(|d| d.code),
         );
     }
+    codes.extend(
+        skate_semantics::destinations::check(&analysis, &config, file, toml)
+            .into_iter()
+            .map(|d| d.code),
+    );
     codes
 }
 
@@ -259,7 +264,7 @@ fn wrong_examples_produce_their_code_and_right_examples_nothing() {
         // Skate.
         let config = matches!(&code[..4], "E070") || matches!(&code[..], "E0712" | "E0713");
         // A profile's parameters read against the program: both files.
-        let parameters = matches!(&code[..], "E0708" | "E0709" | "E0711" | "E0714" | "E0715");
+        let parameters = matches!(&code[..], "E0708" | "E0709" | "E0711" | "E0714" | "E0715" | "E0716");
         let codes_for = |example: &str, semantic: bool| {
             if parameters {
                 parameter_codes(example)

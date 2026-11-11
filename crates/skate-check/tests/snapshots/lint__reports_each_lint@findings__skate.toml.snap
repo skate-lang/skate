@@ -29,169 +29,186 @@ warning[L0001]: `DecodeError` and `OutOfRange` are imported but never used
 help: remove them (`skate check --write` can apply this)
   ╭╴
 4 - import @skate.errors [DecodeError, OutOfRange];
-5 - 
   ╰╴
 
 warning[L0002]: the function `helper` is never used
-   ╭▸ src/index.sk8:11:10
+   ╭▸ src/index.sk8:12:10
    │
-11 │ constant helper = (): integer => 1;
+12 │ constant helper = (): integer => 1;
    │          ━━━━━━ declared here, never used
    │
    ├ note: It isn't exported, so only this file could use it, and nothing in it does.
    ╰ help: remove `helper`, or `export` it if another file should use it
 
 warning[L0005]: the arm `card: Card =>` can never match
-   ╭▸ src/index.sk8:17:5
+   ╭▸ src/index.sk8:18:5
    │
-17 │     card: Card => `card {card.last4}`,
+18 │     card: Card => `card {card.last4}`,
    │     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ never reached
    │
    ╰ note: Arms are tried in order, and `else` before it already matches everything. An arm that never runs is usually a mistake in the order or in the pattern.
 help: remove the arm, or move it before the arm that covers it
    ╭╴
-17 -     card: Card => `card {card.last4}`,
+18 -     card: Card => `card {card.last4}`,
    ╰╴
 
 warning[L0004]: this can fail with `DecodeError`, `ConnectError`, `QueryError` or `RowCountError`, and `?? continue` handles them all the same way
-   ╭▸ src/index.sk8:24:83
+   ╭▸ src/index.sk8:25:83
    │
-24 │         constant user = db.one(User, sql`SELECT name FROM users WHERE id = {id}`) ?? continue;
+25 │         constant user = db.one(User, sql`SELECT name FROM users WHERE id = {id}`) ?? continue;
    │                                                                                   ━━━━━━━━━━━ every failure goes to `continue`
    │
    ├ note: When a call can fail in several ways, they usually deserve different handling: a missing row isn't a broken database. `?? …` can't tell them apart.
    ╰ help: tell them apart with `.catch((error) => match (error) { … })`, so a failure you didn't expect isn't skipped silently
 
 warning[L0006]: the changes to `name` are lost
-   ╭▸ src/index.sk8:36:18
+   ╭▸ src/index.sk8:37:18
    │
-36 │     for (mutable name in names) {
+37 │     for (mutable name in names) {
    │                  ━━━━ changed in the loop, never read
-37 │         name = name.trim();
+38 │         name = name.trim();
    │         ──── changed here
    │
    ├ note: Values are copied: `name` is a copy of each item, so changing it doesn't change `names`, and nothing reads the copy afterwards.
    ╰ help: make the changed items with `names.map((name) => …)` and keep the array it gives
 
 warning[L0003]: the `string` from `trim` is thrown away
-   ╭▸ src/index.sk8:40:5
+   ╭▸ src/index.sk8:41:5
    │
-40 │     who.trim();
+41 │     who.trim();
    │     ━━━━━━━━━━ its value isn't used
    │
    ├ note: `trim` has no other effect: it doesn't change anything it's given or do any I/O, so a call that drops its value does nothing.
    ╰ help: use the value, such as `constant result = …;`, or remove the call
 
 warning[L0002]: `unused` is never used
-   ╭▸ src/index.sk8:42:14
+   ╭▸ src/index.sk8:43:14
    │
-42 │     constant unused = who.length;
+43 │     constant unused = who.length;
    │              ━━━━━━ declared here, never read
    │
    ├ note: A value nobody reads is either left over from earlier code, or a sign that something meant to use it doesn't.
    ╰ help: remove `unused`, or use it where it was meant to be used
 
 notice[N0001]: `${length}` shows a `$` before the value
-   ╭▸ src/index.sk8:45:23
+   ╭▸ src/index.sk8:46:23
    │
-45 │     constant price = `${length}`;
+46 │     constant price = `${length}`;
    │                       ━━━━━━━━━ a `$`, then the hole
    │
    ╰ note: In Skate a hole is just `{…}`; the `$` is text. That's what you want for a price (`${price}` shows `$19.99`), but `${…}` from JavaScript templates would show a stray `$`.
 help: if the `$` isn't meant to show, remove it
    ╭╴
-45 -     constant price = `${length}`;
-45 +     constant price = `{length}`;
+46 -     constant price = `${length}`;
+46 +     constant price = `{length}`;
    ╰╴
 
 warning[L0007]: `[ ]` gives `null` both for a missing entry and for an entry that is `null`
-   ╭▸ src/index.sk8:47:12
+   ╭▸ src/index.sk8:48:12
    │
-47 │     return nicknames[who] ?? price;
+48 │     return nicknames[who] ?? price;
    │            ━━━━━━━━━━━━━━ the entries are `string | null`
    │
    ├ note: `x[k]` is the lenient read: `null` when there's nothing at `k`. When the entries can be `null` themselves, the two cases look the same.
    ╰ help: use `nicknames.lookup(who)`, which fails with an error when there's no entry and gives the entry, `null` or not, when there is
 
 warning[L0009]: `bytes.fromHex('89:50:4e:47')` always fails: `:` isn't a hex digit
-   ╭▸ src/index.sk8:51:59
+   ╭▸ src/index.sk8:52:59
    │
-51 │ export constant signature = (): bytes => bytes.fromHex('89:50:4e:47') ?? panic('a literal');
+52 │ export constant signature = (): bytes => bytes.fromHex('89:50:4e:47') ?? panic('a literal');
    │                                                           ━ not a hex digit
    │
    ├ note: `fromHex` reads pairs of hex digits, with ASCII whitespace allowed between bytes and nothing else. Every digit of an address is also a hex digit, so a reader that took any separator would turn `10.0.0.1` into three bytes without complaining.
    ╰ help: if this is an address rather than bytes, read it with an address parser: dotted or colon-separated groups aren't hex
 
 warning[L0008]: `// allow L0002` needs a reason after a `:`, so the next reader knows why
-   ╭▸ src/index.sk8:58:5
+   ╭▸ src/index.sk8:59:5
    │
-58 │     // allow L0002
+59 │     // allow L0002
    │     ━━━━━━━━━━━━━━ this `allow`
    │
    ╰ note: A lint is allowed with a comment naming its code and saying why: `// allow L0002: kept for the next release`, on the line before the warning or at the end of its line.
 
 warning[L0002]: `third` is never used
-   ╭▸ src/index.sk8:59:14
+   ╭▸ src/index.sk8:60:14
    │
-59 │     constant third = who.length;
+60 │     constant third = who.length;
    │              ━━━━━ declared here, never read
    │
    ├ note: A value nobody reads is either left over from earlier code, or a sign that something meant to use it doesn't.
    ╰ help: remove `third`, or use it where it was meant to be used
 
 warning[L0008]: `// allow L0003` allows nothing here
-   ╭▸ src/index.sk8:61:5
+   ╭▸ src/index.sk8:62:5
    │
-61 │     // allow L0003: left over
+62 │     // allow L0003: left over
    │     ━━━━━━━━━━━━━━━━━━━━━━━━━ nothing to allow
    │
    ├ note: The warning it was written for is gone, or is on another line: an `allow` covers the line after it, or its own line when it follows code.
    ╰ help: remove the comment, or move it next to the warning
 
 warning[L0002]: `label` is never used
-   ╭▸ src/index.sk8:68:14
+   ╭▸ src/index.sk8:69:14
    │
-68 │     constant label = (self: Money): string => `{self.cents}c`;
+69 │     constant label = (self: Money): string => `{self.cents}c`;
    │              ━━━━━ declared here, never read
    │
    ├ note: A value nobody reads is either left over from earlier code, or a sign that something meant to use it doesn't.
    ╰ help: remove `label`, or use it where it was meant to be used
 
 warning[L0002]: `name` is never used
-   ╭▸ src/index.sk8:84:20
+   ╭▸ src/index.sk8:85:20
    │
-84 │     constant { id, name } = person;
+85 │     constant { id, name } = person;
    │                    ━━━━ declared here, never read
    ╰╴
 help: leave `name` out of the pattern (`skate check --write` can apply this)
    ╭╴
-84 -     constant { id, name } = person;
-84 +     constant { id } = person;
+85 -     constant { id, name } = person;
+85 +     constant { id } = person;
    ╰╴
 
 warning[L0002]: `card` is never used
-   ╭▸ src/index.sk8:91:9
+   ╭▸ src/index.sk8:92:9
    │
-91 │         card: Card => 1,
+92 │         card: Card => 1,
    │         ━━━━ declared here, never read
    ╰╴
 help: test the type without naming the value: `Card` (`skate check --write` can apply this)
    ╭╴
-91 -         card: Card => 1,
-91 +         Card => 1,
+92 -         card: Card => 1,
+92 +         Card => 1,
    ╰╴
 
 warning[L0002]: `transfer` is never used
-   ╭▸ src/index.sk8:98:20
+   ╭▸ src/index.sk8:99:20
    │
-98 │     if (payment is transfer: Transfer) {
+99 │     if (payment is transfer: Transfer) {
    │                    ━━━━━━━━ declared here, never read
    ╰╴
 help: test the type without naming the value: `Transfer` (`skate check --write` can apply this)
    ╭╴
-98 -     if (payment is transfer: Transfer) {
-98 +     if (payment is Transfer) {
+99 -     if (payment is transfer: Transfer) {
+99 +     if (payment is Transfer) {
    ╰╴
 
-For more detail on why, run `skate explain L0001`, or the same for L0002, L0003, L0004, L0005, L0006, L0007, L0008, L0009, N0001.
-checked 1 file: 17 warnings, 1 notice
+warning[L0011]: `client.send` is given the request this handler received
+    ╭▸ src/index.sk8:111:47
+    │
+111 │ ): Result<Response, SendError> => client.send(request);
+    │                                               ━━━━━━━ the visitor's request
+    │
+    ├ note: Its headers and body came from the visitor: an `authorization` header, or anything else they sent, would go on to the other service.
+    ╰ help: build the request for the other service with `Request.create`, giving it only what that service needs: `client.send(Request.create(request.method, request.url.path))`
+
+warning[L0011]: `client.send` is given the request this handler received
+    ╭▸ src/index.sk8:116:47
+    │
+116 │ ): Result<Response, SendError> => client.send(request.setHeader('x-from', 'skate'));
+    │                                               ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ the visitor's request
+    │
+    ├ note: Its headers and body came from the visitor: an `authorization` header, or anything else they sent, would go on to the other service.
+    ╰ help: build the request for the other service with `Request.create`, giving it only what that service needs: `client.send(Request.create(request.method, request.url.path))`
+
+For more detail on why, run `skate explain L0001`, or the same for L0002, L0003, L0004, L0005, L0006, L0007, L0008, L0009, L0011, N0001.
+checked 1 file: 19 warnings, 1 notice

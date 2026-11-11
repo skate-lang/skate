@@ -56,7 +56,10 @@ constant run = (): Result<Seen, Error> => {
         failed: Error => failed.message,
         HttpClient => 'configured',
     };
-    constant unlisted = match (HttpClient.configure('https://evil.example.com')) {
+    // Worked out as the program runs, so only the run can refuse it: a
+    // literal is refused by `skate check` (E0716).
+    constant host = 'evil.example.com';
+    constant unlisted = match (HttpClient.configure(`https://{host}`)) {
         failed: Error => failed.message,
         HttpClient => 'configured',
     };

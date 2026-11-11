@@ -2,6 +2,7 @@
 
 import @skate.sql [sql, Database, RowCountError];
 import @skate.errors [DecodeError, OutOfRange];
+import @skate.http [HttpClient, Request, Response, SendError];
 
 type Card = { last4: string };
 type Transfer = { iban: string };
@@ -100,3 +101,26 @@ export constant shapes = (
     }
     return 0;
 };
+
+// L0011: a handler passes on the request it was handed, as it is and
+// with a header changed.
+export constant proxy = (
+    client: HttpClient,
+    request: Request,
+    response: Response,
+): Result<Response, SendError> => client.send(request);
+export constant relabel = (
+    client: HttpClient,
+    request: Request,
+    response: Response,
+): Result<Response, SendError> => client.send(request.setHeader('x-from', 'skate'));
+
+// Not L0011: a request of its own, made from the visitor's path, and a
+// helper (not a handler) sending the request it's given.
+export constant lookup = (
+    client: HttpClient,
+    request: Request,
+    response: Response,
+): Result<Response, SendError> => client.send(Request.create('GET', request.url.path));
+export constant deliver = (client: HttpClient, request: Request): Result<Response, SendError> =>
+    client.send(request);

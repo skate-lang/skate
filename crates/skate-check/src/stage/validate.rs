@@ -75,6 +75,10 @@ fn in_project(sources: &Sources, project: &skate_semantics::Project) -> Result<V
                 &program, &analysis, &settings,
             ));
         }
+        // Every client written with its destination, against the list.
+        diagnostics.extend(skate_semantics::destinations::check(
+            &analysis, &settings, file, &text,
+        ));
     }
     Ok(Validated {
         files,
