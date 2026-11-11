@@ -1,0 +1,21 @@
+// feature: `response.setBody(data, contentType)` sends binary content with the type given, keeping the status
+// describes: "Web runtime model"
+// expect: { body: '89504e470d0a1a0a00ff', length: 10, status: 201, type: 'image/png' }
+
+import @skate.http [Response, Status];
+import @skate.test [createResponse];
+
+// A PNG's signature, then a NUL and 0xFF: bytes no text helper could
+// carry.
+constant png = (): bytes => bytes.fromHex('89504e470d0a1a0a00ff') ?? panic('valid hex');
+
+export constant main = (): { body: string, length: integer, status: integer, type: string } => {
+    constant created = createResponse().setStatus(Status.created);
+    constant sent: Response = created.setBody(png(), 'image/png');
+    return {
+        body: sent.body.toHex(),
+        length: sent.body.length,
+        status: sent.status,
+        type: sent.headers.get('content-type') ?? 'none',
+    };
+};

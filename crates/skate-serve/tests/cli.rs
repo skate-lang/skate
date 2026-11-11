@@ -471,6 +471,10 @@ export constant main = (request: Request, response: Response): Response => {
         '/empty' => {
             return response.setStatus(204);
         },
+        '/png' => {
+            constant data = bytes.fromHex('89504e470d0a1a0a00ff') ?? panic('valid hex');
+            return response.setBody(data, 'image/png');
+        },
         '/read' => {
             constant user = request.decodeJson(Named) ?? return response.setStatus(415);
             return response.setText(user.name);
@@ -531,6 +535,21 @@ fn production_errors_show_only_a_reference() {
     // what `main` returned, so there is no "after" to fail in. What
     // used to be the `/late` route can't be written any more.
     assert_eq!(server.get("/empty").0, 204);
+
+    // A binary body arrives byte for byte, with the type it was given:
+    // a NUL and 0xFF, which no text body could carry.
+    let reply = server.raw_bytes(b"GET /png HTTP/1.1\r\nHost: test\r\nConnection: close\r\n\r\n");
+    let split = reply
+        .windows(4)
+        .position(|w| w == b"\r\n\r\n")
+        .expect("a header block");
+    let head = String::from_utf8_lossy(&reply[..split]).to_lowercase();
+    assert!(head.starts_with("http/1.1 200"), "{head}");
+    assert!(head.contains("content-type: image/png"), "{head}");
+    assert_eq!(
+        &reply[split + 4..],
+        &[0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0xff]
+    );
     assert!(
         !server.log().contains("after its response was sent"),
         "{}",
@@ -559,7 +578,7 @@ fn production_errors_show_only_a_reference() {
         .unwrap_or_else(|| panic!("no warning:\n{log}"));
     assert_eq!(
         warning.message,
-        "blocked a URL in `href` at src/index.sk8:29:52 (in `main`): \"javascript:alert(1)\""
+        "blocked a URL in `href` at src/index.sk8:33:52 (in `main`): \"javascript:alert(1)\""
     );
     assert_ne!(warning.reference, "-", "{log}");
     server.stop();
@@ -835,6 +854,16 @@ export constant main = (request: Request, response: Response): Response => respo
 impl Server {
     /// Sends `bytes` as they are, then reads whatever comes back until the
     /// server closes: for requests the server refuses before `main`.
+    /// `raw`, keeping the reply as bytes: for a binary body.
+    fn raw_bytes(&self, bytes: &[u8]) -> Vec<u8> {
+        let address = self.address.strip_prefix("http://").expect("a TCP server");
+        let mut stream = std::net::TcpStream::connect(address).unwrap();
+        stream.write_all(bytes).unwrap();
+        let mut response = Vec::new();
+        let _ = stream.read_to_end(&mut response);
+        response
+    }
+
     fn raw(&self, bytes: &[u8]) -> String {
         let address = self.address.strip_prefix("http://").expect("a TCP server");
         let mut stream = std::net::TcpStream::connect(address).unwrap();

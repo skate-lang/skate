@@ -1,0 +1,46 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`response.setBody(data, contentType)` sends binary content with the type given, keeping the status"
+---
+fn index.png (src/index.sk8) params=0 captures=0 frame=5
+    ; r0=result
+    0  LoadConst r2, "89504e470d0a1a0a00ff" ; 10:43
+    1  Call r2, @skate.bytes.bytes.fromHex  ; 10:29
+    2  Move r0, r2
+    3  IsFailure r3, r0
+    4  JumpIfFalse r3, -> 8
+    5  LoadConst r4, "valid hex"            ; 10:76
+    6  PanicWithCause r4, r0                ; 10:70
+    7  Jump -> 9                            ; 10:29
+    8  UnwrapOk r1, r0
+    9  Return r1
+
+fn index.main (src/index.sk8) params=0 captures=0 frame=12
+    ; r0=created r1=sent
+    0  Call r4, @skate.test.createResponse  ; 13:24
+    1  Move r2, r4
+    2  LoadGlobal r3, g8 Status.created     ; 13:51
+    3  Call r2, @skate.http.Response.setStatus ; 13:24
+    4  Move r0, r2
+    5  Move r2, r0                          ; 14:31
+    6  Call r5, index.png                   ; 14:47
+    7  Move r3, r5
+    8  LoadConst r4, "image/png"            ; 14:54
+    9  Call r2, @skate.http.Response.setBody ; 14:31
+   10  Move r1, r2
+   11  GetField r7, r1, .body, #1           ; 16:15
+   12  Call r7, @skate.bytes.bytes.toHex
+   13  Move r3, r7
+   14  GetField r8, r1, .body, #1           ; 17:17
+   15  Call r8, @skate.bytes.bytes.length
+   16  Move r4, r8
+   17  GetField r5, r1, .status, #2         ; 18:17
+   18  GetField r9, r1, .headers, #0        ; 19:15
+   19  LoadConst r10, "content-type"        ; 19:32
+   20  Call r9, @skate.http.Headers.get     ; 19:15
+   21  Move r6, r9
+   22  IsNull r11, r6
+   23  JumpIfFalse r11, -> 25
+   24  LoadConst r6, "none"                 ; 19:51
+   25  MakeRecord r2, { body: string, length: integer, status: integer, type: string }, r3 ; 15:12
+   26  Return r2

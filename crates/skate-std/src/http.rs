@@ -35,6 +35,7 @@ pub(crate) const NATIVES: Natives = &[
     ("@skate.http.Response.setHtml", response_html),
     ("@skate.http.Response.setJson", response_json),
     ("@skate.http.Response.setText", response_text),
+    ("@skate.http.Response.setBody", response_body),
     ("@skate.http.Response.setStatus", response_set_status),
     ("@skate.http.Response.redirect", response_redirect),
     ("@skate.http.Message.bodyFormat", message_body_format),
@@ -519,6 +520,17 @@ fn response_text(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
         Some("text/plain; charset=utf-8"),
         body.into_bytes(),
     )
+}
+
+/// `response.setBody(data, contentType)`: binary content with the type
+/// given, status kept, as the other body helpers do.
+fn response_body(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let Value::Bytes(body) = vm.arg(args, 1).clone() else {
+        return Err(wrong("`setBody` without bytes"));
+    };
+    let content_type = vm.arg(args, 2).as_str().to_string();
+    let status = vm.field(vm.arg(args, 0), "status").as_int();
+    derived(vm, args, status, Some(&content_type), body.to_vec())
 }
 
 /// `response.setStatus(code)`: the status alone, body and headers kept.
