@@ -81,9 +81,33 @@ export constant Regex.email = regex`[a-zA-Z0-9.!#$%&'*+/=?^_\`\{|}~-]+@{Regex.ho
 
 // An IPv4 address in dotted decimal: four numbers from 0 to 255, without
 // leading zeros (`01.2.3.4` is octal to some parsers) or the short forms
-// (`127.1`). Says nothing about whether it's private or loopback. IPv6
-// needs a parser: its text has many spellings for one address.
+// (`127.1`). Says nothing about whether it's private or loopback.
 export constant Regex.ipv4 = regex`(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.)\{3}(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)`;
+
+// One group of an IPv6 address: one to four hexadecimal digits.
+constant hextet = regex`[0-9a-fA-F]\{1,4}`;
+
+// The last 32 bits of an IPv6 address: two groups, or an IPv4 address.
+constant lowBits = regex`(?:{hextet}:{hextet}|{Regex.ipv4})`;
+
+// An IPv6 address in any of its text forms (RFC 4291 §2.2, as RFC 3986's
+// `IPv6address` spells it): eight groups, `::` standing for one run of
+// zero groups (`2001:db8::1`, `::`), and an IPv4 address in the last 32
+// bits (`::ffff:192.0.2.1`), in either case. Not a zone (`fe80::1%eth0`),
+// which only some contexts allow. One address has many spellings, so
+// comparing two needs a parser, not this.
+export constant Regex.ipv6 = regex`(?:(?:{hextet}:)\{6}{lowBits}|::(?:{hextet}:)\{5}{lowBits}|(?:{hextet})?::(?:{hextet}:)\{4}{lowBits}|(?:(?:{hextet}:)?{hextet})?::(?:{hextet}:)\{3}{lowBits}|(?:(?:{hextet}:)\{0,2}{hextet})?::(?:{hextet}:)\{2}{lowBits}|(?:(?:{hextet}:)\{0,3}{hextet})?::{hextet}:{lowBits}|(?:(?:{hextet}:)\{0,4}{hextet})?::{lowBits}|(?:(?:{hextet}:)\{0,5}{hextet})?::{hextet}|(?:(?:{hextet}:)\{0,6}{hextet})?::)`;
+
+// An IPv4 network in CIDR form: an address and a prefix length from 0 to
+// 32, without leading zeros (`10.0.0.0/8`). The shape only: the bits
+// after the prefix aren't checked, so `10.0.0.1/8` matches although its
+// network is `10.0.0.0/8`.
+export constant Regex.ipv4Cidr = regex`{Regex.ipv4}/(?:3[0-2]|[12]?\d)`;
+
+// An IPv6 network in CIDR form: an address and a prefix length from 0 to
+// 128, without leading zeros (`2001:db8::/32`). The shape only, as for
+// `ipv4Cidr`: the bits after the prefix aren't checked.
+export constant Regex.ipv6Cidr = regex`{Regex.ipv6}/(?:12[0-8]|1[01]\d|[1-9]?\d)`;
 
 // A UUID's shape (RFC 9562): 32 hexadecimal digits as 8-4-4-4-12, either
 // case, any version, and the nil and max UUIDs. Refuses braces,

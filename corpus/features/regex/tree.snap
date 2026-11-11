@@ -7,7 +7,7 @@ SOURCE_FILE
   WHITESPACE "\n"
   COMMENT "// describes: \"Templates and embedded languages\""
   WHITESPACE "\n"
-  COMMENT "// expect: { all: ['1', '22'], digits: 'false true true true', e164: 'yynnnn', email: 'yyyynnnn', escaped: 'true false', first: '2026-11-11 at 2 year 2026', hexColor: 'yyynnn', hostname: 'yyyynnnn', ipv4: 'yynnnn', optional: 'null 42 -', rearranged: 'on 11.11 and 2027-01-02', replaced: 'a$1\\\\b$1\\\\c', semanticVersion: 'yynnn', slug: 'yynnnn', split: ['a', 'b', 'c'], splitLimit: ['a', 'b,c'], uuid: 'yyynnn', version: '1.0.0 beta exp.sha.5114f85', whole: 'none' }"
+  COMMENT "// expect: { all: ['1', '22'], digits: 'false true true true', e164: 'yynnnn', email: 'yyyynnnn', escaped: 'true false', first: '2026-11-11 at 2 year 2026', hexColor: 'yyynnn', hostname: 'yyyynnnn', ipv4: 'yynnnn', ipv4Cidr: 'yyyynnn', ipv6: 'yyyyyyynnnnnnnn', ipv6Cidr: 'yyynnn', optional: 'null 42 -', rearranged: 'on 11.11 and 2027-01-02', replaced: 'a$1\\\\b$1\\\\c', semanticVersion: 'yynnn', slug: 'yynnnn', split: ['a', 'b', 'c'], splitLimit: ['a', 'b,c'], uuid: 'yyynnn', version: '1.0.0 beta exp.sha.5114f85', whole: 'none' }"
   WHITESPACE "\n\n"
   IMPORT_DECL
     IMPORT_KW "import"
@@ -300,6 +300,39 @@ SOURCE_FILE
           RECORD_TYPE_FIELD
             NAME
               IDENT "ipv4"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "ipv4Cidr"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "ipv6"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "ipv6Cidr"
             TYPE_ANNOTATION
               COLON ":"
               WHITESPACE " "
@@ -1423,6 +1456,205 @@ SOURCE_FILE
                       WHITESPACE " "
                       LITERAL
                         STRING "'1.2.3.4/24'"
+                      R_BRACK "]"
+                    COMMA ","
+                    WHITESPACE "\n        "
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                COMMENT "// The bits after the prefix aren't checked: `10.0.0.1/8` matches."
+                WHITESPACE "\n        "
+                NAME_REF
+                  IDENT "ipv4Cidr"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "checks"
+                  ARG_LIST
+                    L_PAREN "("
+                    WHITESPACE "\n            "
+                    FIELD_EXPR
+                      NAME_REF
+                        IDENT "Regex"
+                      DOT "."
+                      NAME_REF
+                        IDENT "ipv4Cidr"
+                    COMMA ","
+                    WHITESPACE "\n            "
+                    ARRAY_EXPR
+                      L_BRACK "["
+                      WHITESPACE "\n                "
+                      LITERAL
+                        STRING "'10.0.0.0/8'"
+                      COMMA ","
+                      WHITESPACE "\n                "
+                      LITERAL
+                        STRING "'0.0.0.0/0'"
+                      COMMA ","
+                      WHITESPACE "\n                "
+                      LITERAL
+                        STRING "'1.2.3.4/32'"
+                      COMMA ","
+                      WHITESPACE "\n                "
+                      LITERAL
+                        STRING "'10.0.0.1/8'"
+                      COMMA ","
+                      WHITESPACE "\n                "
+                      LITERAL
+                        STRING "'1.2.3.4/33'"
+                      COMMA ","
+                      WHITESPACE "\n                "
+                      LITERAL
+                        STRING "'1.2.3.4/08'"
+                      COMMA ","
+                      WHITESPACE "\n                "
+                      LITERAL
+                        STRING "'1.2.3.4'"
+                      COMMA ","
+                      WHITESPACE "\n            "
+                      R_BRACK "]"
+                    COMMA ","
+                    WHITESPACE "\n        "
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                COMMENT "// `::` stands for one run of zero groups, and the last 32 bits may be"
+                WHITESPACE "\n        "
+                COMMENT "// an IPv4 address."
+                WHITESPACE "\n        "
+                NAME_REF
+                  IDENT "ipv6"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "checks"
+                  ARG_LIST
+                    L_PAREN "("
+                    WHITESPACE "\n            "
+                    FIELD_EXPR
+                      NAME_REF
+                        IDENT "Regex"
+                      DOT "."
+                      NAME_REF
+                        IDENT "ipv6"
+                    COMMA ","
+                    WHITESPACE "\n            "
+                    ARRAY_EXPR
+                      L_BRACK "["
+                      WHITESPACE "\n                "
+                      LITERAL
+                        STRING "'::'"
+                      COMMA ","
+                      WHITESPACE "\n                "
+                      LITERAL
+                        STRING "'2001:db8::1'"
+                      COMMA ","
+                      WHITESPACE "\n                "
+                      LITERAL
+                        STRING "'2001:0db8:0000:0000:0000:ff00:0042:8329'"
+                      COMMA ","
+                      WHITESPACE "\n                "
+                      LITERAL
+                        STRING "'::ffff:192.0.2.1'"
+                      COMMA ","
+                      WHITESPACE "\n                "
+                      LITERAL
+                        STRING "'FE80::1'"
+                      COMMA ","
+                      WHITESPACE "\n                "
+                      LITERAL
+                        STRING "'1:2:3:4:5:6:7::'"
+                      COMMA ","
+                      WHITESPACE "\n                "
+                      LITERAL
+                        STRING "'::2:3:4:5:6:7:8'"
+                      COMMA ","
+                      WHITESPACE "\n                "
+                      LITERAL
+                        STRING "'1:2:3:4:5:6:7:8:9'"
+                      COMMA ","
+                      WHITESPACE "\n                "
+                      LITERAL
+                        STRING "'1::2::3'"
+                      COMMA ","
+                      WHITESPACE "\n                "
+                      LITERAL
+                        STRING "'12345::'"
+                      COMMA ","
+                      WHITESPACE "\n                "
+                      LITERAL
+                        STRING "':1'"
+                      COMMA ","
+                      WHITESPACE "\n                "
+                      LITERAL
+                        STRING "'fe80::1%eth0'"
+                      COMMA ","
+                      WHITESPACE "\n                "
+                      LITERAL
+                        STRING "'::ffff:256.1.1.1'"
+                      COMMA ","
+                      WHITESPACE "\n                "
+                      LITERAL
+                        STRING "'1:2:3:4:5:6:7'"
+                      COMMA ","
+                      WHITESPACE "\n                "
+                      LITERAL
+                        STRING "'::1.2.3'"
+                      COMMA ","
+                      WHITESPACE "\n            "
+                      R_BRACK "]"
+                    COMMA ","
+                    WHITESPACE "\n        "
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "ipv6Cidr"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "checks"
+                  ARG_LIST
+                    L_PAREN "("
+                    WHITESPACE "\n            "
+                    FIELD_EXPR
+                      NAME_REF
+                        IDENT "Regex"
+                      DOT "."
+                      NAME_REF
+                        IDENT "ipv6Cidr"
+                    COMMA ","
+                    WHITESPACE "\n            "
+                    ARRAY_EXPR
+                      L_BRACK "["
+                      LITERAL
+                        STRING "'2001:db8::/32'"
+                      COMMA ","
+                      WHITESPACE " "
+                      LITERAL
+                        STRING "'::/0'"
+                      COMMA ","
+                      WHITESPACE " "
+                      LITERAL
+                        STRING "'::1/128'"
+                      COMMA ","
+                      WHITESPACE " "
+                      LITERAL
+                        STRING "'::/129'"
+                      COMMA ","
+                      WHITESPACE " "
+                      LITERAL
+                        STRING "'::/032'"
+                      COMMA ","
+                      WHITESPACE " "
+                      LITERAL
+                        STRING "'::'"
                       R_BRACK "]"
                     COMMA ","
                     WHITESPACE "\n        "

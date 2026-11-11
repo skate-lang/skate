@@ -1,6 +1,6 @@
 // feature: `` regex`…` `` patterns: whole-text and searching matches, typed groups (absent ones `null`), escaped `string` holes, spliced `Regex` holes, template replacement, `\d` as `[0-9]`, and the standard constants
 // describes: "Templates and embedded languages"
-// expect: { all: ['1', '22'], digits: 'false true true true', e164: 'yynnnn', email: 'yyyynnnn', escaped: 'true false', first: '2026-11-11 at 2 year 2026', hexColor: 'yyynnn', hostname: 'yyyynnnn', ipv4: 'yynnnn', optional: 'null 42 -', rearranged: 'on 11.11 and 2027-01-02', replaced: 'a$1\\b$1\\c', semanticVersion: 'yynnn', slug: 'yynnnn', split: ['a', 'b', 'c'], splitLimit: ['a', 'b,c'], uuid: 'yyynnn', version: '1.0.0 beta exp.sha.5114f85', whole: 'none' }
+// expect: { all: ['1', '22'], digits: 'false true true true', e164: 'yynnnn', email: 'yyyynnnn', escaped: 'true false', first: '2026-11-11 at 2 year 2026', hexColor: 'yyynnn', hostname: 'yyyynnnn', ipv4: 'yynnnn', ipv4Cidr: 'yyyynnn', ipv6: 'yyyyyyynnnnnnnn', ipv6Cidr: 'yyynnn', optional: 'null 42 -', rearranged: 'on 11.11 and 2027-01-02', replaced: 'a$1\\b$1\\c', semanticVersion: 'yynnn', slug: 'yynnnn', split: ['a', 'b', 'c'], splitLimit: ['a', 'b,c'], uuid: 'yyynnn', version: '1.0.0 beta exp.sha.5114f85', whole: 'none' }
 
 import @skate.regex [regex, Regex];
 
@@ -24,6 +24,9 @@ export constant main = (): {
     hexColor: string,
     hostname: string,
     ipv4: string,
+    ipv4Cidr: string,
+    ipv6: string,
+    ipv6Cidr: string,
     optional: string,
     rearranged: string,
     replaced: string,
@@ -90,6 +93,45 @@ export constant main = (): {
         ipv4: checks(
             Regex.ipv4,
             ['0.0.0.0', '255.255.255.255', '256.1.1.1', '01.2.3.4', '127.1', '1.2.3.4/24'],
+        ),
+        // The bits after the prefix aren't checked: `10.0.0.1/8` matches.
+        ipv4Cidr: checks(
+            Regex.ipv4Cidr,
+            [
+                '10.0.0.0/8',
+                '0.0.0.0/0',
+                '1.2.3.4/32',
+                '10.0.0.1/8',
+                '1.2.3.4/33',
+                '1.2.3.4/08',
+                '1.2.3.4',
+            ],
+        ),
+        // `::` stands for one run of zero groups, and the last 32 bits may be
+        // an IPv4 address.
+        ipv6: checks(
+            Regex.ipv6,
+            [
+                '::',
+                '2001:db8::1',
+                '2001:0db8:0000:0000:0000:ff00:0042:8329',
+                '::ffff:192.0.2.1',
+                'FE80::1',
+                '1:2:3:4:5:6:7::',
+                '::2:3:4:5:6:7:8',
+                '1:2:3:4:5:6:7:8:9',
+                '1::2::3',
+                '12345::',
+                ':1',
+                'fe80::1%eth0',
+                '::ffff:256.1.1.1',
+                '1:2:3:4:5:6:7',
+                '::1.2.3',
+            ],
+        ),
+        ipv6Cidr: checks(
+            Regex.ipv6Cidr,
+            ['2001:db8::/32', '::/0', '::1/128', '::/129', '::/032', '::'],
         ),
         uuid: checks(
             Regex.uuid,
