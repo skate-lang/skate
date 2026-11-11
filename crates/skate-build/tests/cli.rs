@@ -278,7 +278,7 @@ export constant main = (request: Request, response: Response): Response => {
             "index.main",
             "@skate.string.string.trim",
             "@skate.string.string.startsWith",
-            "@skate.http.Response.setText",
+            "@skate.http.$M extends Message.setText",
         ] {
             assert!(has(reached), "{emit} lacks {reached}:\n{text}");
         }

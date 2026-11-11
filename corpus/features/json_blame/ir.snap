@@ -15,7 +15,7 @@ fn index.answered(result%0: Result<Order, Error>): string {
             }
         }, if(test(matched%1 is Order), {
             let order%6: Order = downcast(matched%1 to Order)
-            call @skate.http.Response.setText(call @skate.test.createResponse(), to_text(order%6.id#0))
+            call @skate.http.$M extends Message.setText(call @skate.test.createResponse(), to_text(order%6.id#0))
         }, unreachable))
     }
     return add(add(to_text(response%7.status#2), " "), or_else(call @skate.http.Headers.get(response%7.headers#0, "content-type"), ""))

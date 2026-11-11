@@ -17,43 +17,43 @@ dispatch r6 SessionStore.remove: DatabaseStore => @skate.session.DatabaseStore.r
 dispatch r7 SessionStore.save: DatabaseStore => @skate.session.DatabaseStore.save
 
 fn index.handleHome(context%0: Context, request%1: Request, response%2: Response): Result<Response, Error> {
-    return ok(call @skate.http.Response.setText(response%2, "home"))
+    return ok(call @skate.http.$M extends Message.setText(response%2, "home"))
 }
 
 fn index.handleForm(context%0: Context, request%1: Request, response%2: Response): Result<Response, Error> {
-    return ok(call @skate.http.Response.setText(response%2, "new form"))
+    return ok(call @skate.http.$M extends Message.setText(response%2, "new form"))
 }
 
 fn index.handleSigning(context%0: Context, request%1: Request<{ id: integer }>, response%2: Response): Result<Response, Error> {
-    return ok(call @skate.http.Response.setText(response%2, add("signed ", to_text(request%1.params#4.id#0))))
+    return ok(call @skate.http.$M extends Message.setText(response%2, add("signed ", to_text(request%1.params#4.id#0))))
 }
 
 fn index.handleEntry(context%0: Context, request%1: Request<{ id: integer }>, response%2: Response): Result<Response, Error> {
-    return ok(call @skate.http.Response.setText(response%2, add("entry ", to_text(add(request%1.params#4.id#0, 1: integer)))))
+    return ok(call @skate.http.$M extends Message.setText(response%2, add("entry ", to_text(add(request%1.params#4.id#0, 1: integer)))))
 }
 
 fn index.handleName(context%0: Context, request%1: Request<{ name: string }>, response%2: Response): Result<Response, Error> {
-    return ok(call @skate.http.Response.setText(response%2, add("entry ", request%1.params#4.name#0)))
+    return ok(call @skate.http.$M extends Message.setText(response%2, add("entry ", request%1.params#4.name#0)))
 }
 
 fn index.handleComments(context%0: Context, request%1: Request<{ id: string }>, response%2: Response): Result<Response, Error> {
-    return ok(call @skate.http.Response.setText(response%2, add("comments on ", request%1.params#4.id#0)))
+    return ok(call @skate.http.$M extends Message.setText(response%2, add("comments on ", request%1.params#4.id#0)))
 }
 
 fn index.handleTags(context%0: Context, request%1: Request<{ tag: string[] }>, response%2: Response): Result<Response, Error> {
-    return ok(call @skate.http.Response.setText(response%2, add("tags ", call @skate.array.string[].join(request%1.params#4.tag#0, "+"))))
+    return ok(call @skate.http.$M extends Message.setText(response%2, add("tags ", call @skate.array.string[].join(request%1.params#4.tag#0, "+"))))
 }
 
 fn index.handleYear(context%0: Context, request%1: Request<{ year: integer }>, response%2: Response): Result<Response, Error> {
-    return ok(call @skate.http.Response.setText(response%2, add("year ", to_text(request%1.params#4.year#0))))
+    return ok(call @skate.http.$M extends Message.setText(response%2, add("year ", to_text(request%1.params#4.year#0))))
 }
 
 fn index.handleFileId(context%0: Context, request%1: Request<{ id: integer }>, response%2: Response): Result<Response, Error> {
-    return ok(call @skate.http.Response.setText(response%2, add("file number ", to_text(request%1.params#4.id#0))))
+    return ok(call @skate.http.$M extends Message.setText(response%2, add("file number ", to_text(request%1.params#4.id#0))))
 }
 
 fn index.handleFile(context%0: Context, request%1: Request, response%2: Response): Result<Response, Error> {
-    return ok(call @skate.http.Response.setText(response%2, add("file ", {
+    return ok(call @skate.http.$M extends Message.setText(response%2, add("file ", {
         let arg0%3: string = request%1.url#3.path#3
         let arg1%4: string = "/files/"
         let arg2%5: string = ""

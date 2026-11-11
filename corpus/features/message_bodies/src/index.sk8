@@ -1,0 +1,40 @@
+// feature: `setJson`, `setText` and `setForm` give a request or a response its body and content type; a response keeps its status, and a form flattens nested records as `name[field]`
+// describes: "Web runtime model"
+// expect: { form: 'application/x-www-form-urlencoded amount=2000&currency=usd&card%5Bnumber%5D=4242+4242&card%5Bcvc%5D=123&tags=a%26b&tags=c', json: 'application/json {"id":7,"note":null}', kept: '201 text/plain; charset=utf-8 made', method: 'POST' }
+
+import @skate.http [Request, Response, Status];
+import @skate.test [createResponse];
+
+type Card = { number: string, cvc: string };
+type Charge = {
+    amount: integer,
+    currency: string,
+    card: Card,
+    tags: string[],
+    memo: string | null,
+};
+
+constant shown = (message: Request): string =>
+    `{message.headers.get('content-type') ?? ''} {string(message.body) ?? panic('text')}`;
+
+export constant main = (): { form: string, json: string, kept: string, method: string } => {
+    constant charge = Charge({
+        amount: 2000,
+        currency: 'usd',
+        card: Card({ number: '4242 4242', cvc: '123' }),
+        tags: ['a&b', 'c'],
+        memo: null,
+    });
+    constant formed = Request.create('POST', '/v1/charges').setForm(charge);
+    constant json = Request.create('POST', '/v1/notes').setJson({ id: 7, note: null });
+    // The response keeps the status it had.
+    constant made: Response = createResponse().setStatus(Status.created).setText('made');
+    return {
+        // A `null` field is left out; an array repeats its name; every
+        // name and value is escaped.
+        form: shown(formed),
+        json: shown(json),
+        kept: `{made.status} {made.headers.get('content-type') ?? ''} {string(made.body) ?? panic('text')}`,
+        method: formed.method,
+    };
+};

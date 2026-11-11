@@ -37,8 +37,9 @@ pub(crate) const NATIVES: Natives = &[
     ("@skate.http.$M extends Message.addHeader", add_header),
     ("@skate.http.$M extends Message.removeHeader", remove_header),
     ("@skate.http.Response.setHtml", response_html),
-    ("@skate.http.Response.setJson", response_json),
-    ("@skate.http.Response.setText", response_text),
+    ("@skate.http.$M extends Message.setJson", message_set_json),
+    ("@skate.http.$M extends Message.setText", message_set_text),
+    ("@skate.http.$M extends Message.setForm", message_set_form),
     ("@skate.http.Response.setBody", response_body),
     ("@skate.http.Response.setStatus", response_set_status),
     ("@skate.http.Response.redirect", response_redirect),
@@ -717,34 +718,93 @@ fn response_html(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     )
 }
 
-fn response_json(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+/// A message (a request or a response) with a new body and the content
+/// type that goes with it; its other headers, and a response's status,
+/// are kept.
+fn with_body(vm: &mut Vm<'_>, args: Args, content_type: &str, body: Vec<u8>) -> Value {
+    let message = vm.arg(args, 0).clone();
+    let mut pairs = headers_of(vm, &message);
+    pairs.retain(|(name, _)| name != "content-type");
+    pairs.push((String::from("content-type"), content_type.to_string()));
+    let headers = fields(pairs, Fields::Headers);
+    let message = vm.with_field(&message, "headers", headers);
+    vm.with_field(&message, "body", Value::bytes(body))
+}
+
+/// `message.setJson(value)`.
+fn message_set_json(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     // After `value`, the compiler passes the value's type: see
     // `wire_types`.
     let Value::Type(ty) = vm.arg(args, 2).clone() else {
-        return Err(wrong("`Response.setJson` without a type"));
+        return Err(wrong("`setJson` without a type"));
     };
     let mut body = String::new();
     crate::json::encode(vm, Some(&ty), vm.arg(args, 1), &mut body)?;
-    let status = vm.field(vm.arg(args, 0), "status").as_int();
-    derived(
-        vm,
-        args,
-        status,
-        Some("application/json"),
-        body.into_bytes(),
-    )
+    Ok(with_body(vm, args, "application/json", body.into_bytes()))
 }
 
-fn response_text(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+/// `message.setText(content)`.
+fn message_set_text(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let body = vm.arg(args, 1).as_str().to_string();
-    let status = vm.field(vm.arg(args, 0), "status").as_int();
-    derived(
+    Ok(with_body(
         vm,
         args,
-        status,
-        Some("text/plain; charset=utf-8"),
+        "text/plain; charset=utf-8",
         body.into_bytes(),
-    )
+    ))
+}
+
+/// `message.setForm(value)`: the record written as JSON would write it,
+/// then flattened into name/value pairs, `card[number]` for a nested
+/// record's field and the name repeated for an array's items.
+fn message_set_form(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let Value::Type(ty) = vm.arg(args, 2).clone() else {
+        return Err(wrong("`setForm` without a type"));
+    };
+    let mut text = String::new();
+    crate::json::encode(vm, Some(&ty), vm.arg(args, 1), &mut text)?;
+    let tree = crate::json::parse(&text)
+        .map_err(|_| wrong("`setForm`'s value didn't read back as JSON"))?;
+    if !matches!(crate::json::node(&tree), Json::Object(_)) {
+        return Err(panic(
+            "a form is a record's fields: `setForm` takes a record",
+        ));
+    }
+    let mut pairs = Vec::new();
+    flatten_form(&tree, "", &mut pairs);
+    let body: Vec<String> = pairs
+        .iter()
+        .map(|(name, value)| format!("{}={}", query_encode(name), query_encode(value)))
+        .collect();
+    Ok(with_body(
+        vm,
+        args,
+        "application/x-www-form-urlencoded",
+        body.join("&").into_bytes(),
+    ))
+}
+
+fn flatten_form(value: &Value, name: &str, out: &mut Vec<(String, String)>) {
+    match crate::json::node(value) {
+        Json::Null => {}
+        Json::Bool(b) => out.push((name.to_string(), b.to_string())),
+        Json::Number(text) | Json::String(text) => out.push((name.to_string(), text.clone())),
+        Json::Array(items) => {
+            for item in items {
+                flatten_form(item, name, out);
+            }
+        }
+        Json::Object(members) => {
+            for (member, value) in members {
+                let nested = if name.is_empty() {
+                    member.clone()
+                } else {
+                    format!("{name}[{member}]")
+                };
+                flatten_form(value, &nested, out);
+            }
+        }
+    }
 }
 
 /// `response.setBody(data, contentType)`: binary content with the type

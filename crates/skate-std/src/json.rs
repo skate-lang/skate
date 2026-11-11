@@ -29,13 +29,13 @@ const DEPTH: usize = 128;
 
 /// Why text isn't JSON, and where: the byte offset.
 #[derive(Debug, PartialEq)]
-struct Invalid {
+pub(crate) struct Invalid {
     at: usize,
     reason: String,
 }
 
 /// JSON text as a `Json` value.
-fn parse(text: &str) -> Result<Value, Invalid> {
+pub(crate) fn parse(text: &str) -> Result<Value, Invalid> {
     let mut parser = Parser {
         text,
         bytes: text.as_bytes(),
@@ -735,7 +735,7 @@ fn looks_numeric(text: &str) -> bool {
     rest.chars().all(|c| c.is_ascii_digit())
 }
 
-fn node(value: &Value) -> &Json {
+pub(crate) fn node(value: &Value) -> &Json {
     match value {
         Value::Json(json) => json,
         _ => &Json::Null,
