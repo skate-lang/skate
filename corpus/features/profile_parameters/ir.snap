@@ -9,7 +9,7 @@ global g10 noPageSize: Json = index.noPageSize
 
 dispatch r0 HttpError.message: UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, InvalidJson => @skate.json.InvalidJson.message
 dispatch r1 HttpError.status: UnsupportedMediaType => @skate.http.UnsupportedMediaType.status, InvalidForm => @skate.http.InvalidForm.status, InvalidBody => @skate.http.InvalidBody.status, BadRequest => @skate.http.BadRequest.status, Forbidden => @skate.http.Forbidden.status, NotFound => @skate.http.NotFound.status, Conflict => @skate.http.Conflict.status, InvalidJson => @skate.json.InvalidJson.status
-dispatch r2 Error.message: SimpleError => @skate.errors.SimpleError.message, OutOfRange => @skate.errors.OutOfRange.message, MissingKey => @skate.errors.MissingKey.message, IndexOutOfRange => @skate.errors.IndexOutOfRange.message, InvalidUtf8 => @skate.errors.InvalidUtf8.message, InvalidHex => @skate.errors.InvalidHex.message, InvalidBase64 => @skate.errors.InvalidBase64.message, InvalidNumber => @skate.errors.InvalidNumber.message, ConfigurationError => @skate.errors.ConfigurationError.message, ConnectError => @skate.errors.ConnectError.message, DecodeError => @skate.errors.DecodeError.message, InvalidTimestamp => @skate.errors.InvalidTimestamp.message, UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, InvalidJson => @skate.json.InvalidJson.message, QueryError => @skate.sql.QueryError.message, RowCountError => @skate.sql.RowCountError.message
+dispatch r2 Error.message: InvalidPasswordHash => @skate.crypto.InvalidPasswordHash.message, InvalidKey => @skate.crypto.InvalidKey.message, InvalidCiphertext => @skate.crypto.InvalidCiphertext.message, SimpleError => @skate.errors.SimpleError.message, OutOfRange => @skate.errors.OutOfRange.message, MissingKey => @skate.errors.MissingKey.message, IndexOutOfRange => @skate.errors.IndexOutOfRange.message, InvalidUtf8 => @skate.errors.InvalidUtf8.message, InvalidHex => @skate.errors.InvalidHex.message, InvalidBase64 => @skate.errors.InvalidBase64.message, InvalidBase32 => @skate.errors.InvalidBase32.message, InvalidNumber => @skate.errors.InvalidNumber.message, ConfigurationError => @skate.errors.ConfigurationError.message, ConnectError => @skate.errors.ConnectError.message, DecodeError => @skate.errors.DecodeError.message, InvalidTimestamp => @skate.errors.InvalidTimestamp.message, UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, InvalidJson => @skate.json.InvalidJson.message, QueryError => @skate.sql.QueryError.message, RowCountError => @skate.sql.RowCountError.message
 
 fn index.described(source%0: Json): string {
     let read%5: Result<Parameters, DecodeError> = {
@@ -45,7 +45,7 @@ fn index.parameters(): Parameters {
             call @skate.process.ProfileParameters.decode(arg0%0, arg1%1, arg2%2, arg3%3)
         }
         if is_failure(result%4) {
-            return propagate(result%4) @s117
+            return propagate(result%4) @s136
         }
         unwrap_ok(result%4)
     }
@@ -61,7 +61,7 @@ fn index.productionLike(): Json {
             call @skate.json.Json.decode(arg0%0, arg1%1, arg2%2, arg3%3)
         }
         if is_failure(result%4) {
-            return propagate(result%4) @s153
+            return propagate(result%4) @s172
         }
         unwrap_ok(result%4)
     }
@@ -77,7 +77,7 @@ fn index.notAPayment(): Json {
             call @skate.json.Json.decode(arg0%0, arg1%1, arg2%2, arg3%3)
         }
         if is_failure(result%4) {
-            return propagate(result%4) @s160
+            return propagate(result%4) @s179
         }
         unwrap_ok(result%4)
     }
@@ -93,7 +93,7 @@ fn index.noPageSize(): Json {
             call @skate.json.Json.decode(arg0%0, arg1%1, arg2%2, arg3%3)
         }
         if is_failure(result%4) {
-            return propagate(result%4) @s167
+            return propagate(result%4) @s186
         }
         unwrap_ok(result%4)
     }

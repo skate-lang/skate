@@ -1,0 +1,144 @@
+// Cryptography: hashes, HMACs, passwords, encryption and one-time
+// codes. `import @skate.crypto [hash, hmac, EncryptionKey];`
+//
+// Every algorithm is NIST-approved, and Skate's own choices follow
+// CNSA 2.0 (AES-256, SHA-512). This is not a FIPS 140-3 validated
+// build: the algorithms are approved, the module running them isn't
+// certified. What another system reads (a digest, an HMAC) names its
+// algorithm at the call; what Skate reads back (a password hash, a
+// ciphertext) carries its own, so a later release can move on without
+// breaking what's stored.
+//
+// What it can't do yet: check RSA, ECDSA or Ed25519 signatures (bearer
+// tokens from an identity provider, passkeys, webhooks signed that way),
+// hash with MD5, or read bcrypt and Argon2 password hashes.
+
+import @skate.timestamp [Timestamp];
+import @skate.typing [opaque];
+
+// The digests `hash` takes. `'sha512'` is the one to choose; `'sha256'`
+// is there because other systems ask for it (Subresource Integrity,
+// PKCE, content addresses).
+export type Digest = 'sha256' | 'sha512';
+
+// The digests `hmac` takes: `hash`'s, and `'sha1'`, which only HMAC may
+// use. HMAC-SHA-1 is still sound and still approved, and it's what
+// authenticator apps compute (see `Totp`); SHA-1 alone is not.
+export type HmacDigest = 'sha1' | 'sha256' | 'sha512';
+
+// The digest of `data`: 32 bytes for `'sha256'`, 64 for `'sha512'`. For
+// fingerprints and checksums, never for passwords: use `hashPassword`.
+export constant hash = (data: bytes, algorithm: Digest): bytes => native;
+
+// The HMAC of `data` under `key`: proof that whoever made it holds the
+// key, as a webhook's signature is. Check one with
+// `equalInConstantTime`, never `==`.
+export constant hmac = (key: bytes, data: bytes, algorithm: HmacDigest): bytes => native;
+
+// Whether two byte sequences are equal, in time that depends only on
+// their lengths, so a wrong guess doesn't reveal how close it was.
+export constant equalInConstantTime = (left: bytes, right: bytes): boolean => native;
+
+// What `verifyPassword` found. `'outdated'` is a correct password whose
+// stored hash was made with other settings than this release's: store
+// a new one with `hashPassword` while the password is at hand.
+export type PasswordCheck = 'correct' | 'outdated' | 'incorrect';
+
+// A stored password hash that isn't one this release reads.
+export type InvalidPasswordHash extends Error = {
+    reason: string,
+    getter message: string = (self) => `this isn't a password hash Skate reads: {self.reason}`,
+};
+
+// A password hash to store, its salt and settings inside it:
+// `'$pbkdf2-sha512$i=220000,l=32$…$…'` (PBKDF2 with HMAC-SHA-512, as
+// OWASP advises). Deliberately slow, about 50 ms. Any length of
+// password is taken; a deployment that must run in FIPS approved mode
+// requires 14 characters or more in its own form rules.
+export constant hashPassword = (password: string): string => native;
+
+// Checks a password against a stored hash. `stored` may be `null` for
+// "no such user": the work is done anyway, so the time taken doesn't
+// say whether the account exists.
+export constant verifyPassword = (
+    password: string,
+    stored: string | null,
+): Result<PasswordCheck, InvalidPasswordHash> => native;
+
+// Text that isn't a key or a secret of the kind asked for. It never
+// holds the text.
+export type InvalidKey extends Error = {
+    reason: string,
+    getter message: string = (self) => self.reason,
+};
+
+// A key for `encrypt` and `decrypt`. It can't be printed, logged,
+// encoded or compared, and there is no way to read it back out.
+export type EncryptionKey = native;
+
+// A key from its text form: 32 random bytes in base64, as
+// `openssl rand -base64 32` writes. Keep it in the environment, not in
+// the code.
+export constant EncryptionKey.parse = (text: string): Result<EncryptionKey, InvalidKey> => native;
+
+// Sealed bytes that didn't open: a wrong key, a wrong context, or bytes
+// that were changed or cut short. They can't be told apart.
+export type InvalidCiphertext extends Error = {
+    getter message: string = (self) =>
+        'these bytes didn\'t open: the key or the context is wrong, or the bytes were changed',
+};
+
+// `data`, encrypted and sealed against change (AES-256-GCM). `context`
+// says what the data is and where it belongs (`` `users/{id}/totp` ``):
+// it isn't secret and isn't stored, `decrypt` must be given the same
+// one, and sealed bytes moved anywhere else won't open. Each context
+// gets a key of its own, derived from this one, and each key is good
+// for about four billion messages: one that never changes, such as
+// `'session'`, reaches that in about 50 days at a thousand a second, so
+// put an id in it. Each call gives different bytes.
+export constant encrypt = (self: EncryptionKey, data: bytes, context: string): bytes => native;
+
+// The data `encrypt` sealed, if nothing about it was changed.
+export constant decrypt = (
+    self: EncryptionKey,
+    sealed: bytes,
+    context: string,
+): Result<bytes, InvalidCiphertext> => native;
+
+// A secret for time-based one-time passwords (TOTP, RFC 6238): what a
+// user's authenticator app and the server share. Six digits, a new code
+// every 30 seconds, HMAC-SHA-1: the form every authenticator app reads.
+// It can't reach a template, a log line or JSON by accident;
+// `toBase32()` is the way out, to store it (encrypted) and to show it.
+export type Totp = opaque(bytes);
+
+// A new secret: 20 random bytes.
+export constant Totp.generate = (): Totp => native;
+
+// A secret from its stored text, base32 as `toBase32` writes it.
+export constant Totp.parse = (text: string): Result<Totp, InvalidKey> => native;
+
+// The secret as base32, to store and to show for typing in by hand.
+export constant toBase32 = (self: Totp): string => native;
+
+// The link an authenticator app reads, usually from a QR code the page
+// draws: `otpauth://totp/Guestbook:ann%40example.com?secret=…&issuer=Guestbook`.
+export constant setupLink = (self: Totp, issuer: string, account: string): string => native;
+
+// The code at an instant: for tests, and for showing what to expect.
+// Checking one is `verify`.
+export constant code = (self: Totp, at: Timestamp = Timestamp.now()): string => native;
+
+// The time step `code` belongs to, or `null` if it's wrong. `after` is
+// the step this user's last accepted code matched, or `null` for none:
+// that step and earlier ones are refused, so a code works once. Store
+// the step returned and pass it next time. `drift` is how many steps
+// either side of now are tried (from 0 to 10). Limiting how often an
+// account may try is the app's job.
+export constant verify = (
+    self: Totp,
+    code: string,
+    after: integer | null,
+    drift: integer = 1,
+    at: Timestamp = Timestamp.now(),
+): integer | null => native;

@@ -1,0 +1,164 @@
+// feature: `@skate.crypto`: digests and HMACs with the algorithm named, constant-time comparison, password hashing, encryption bound to a context, and one-time codes for authenticator apps
+// describes: "Cryptography"
+// expect: { badKey: 'this isn\'t an encryption key: it should be 32 bytes in base64, and it\'s 24. Make one with `openssl rand -base64 32`.', badSecret: 'this isn\'t a TOTP secret: it should be 20 bytes, and it\'s 19', badStored: 'this isn\'t a password hash Skate reads: its algorithm isn\'t one this release knows (it reads `pbkdf2-sha512`)', compare: 'true false false', drift: '1 null', encrypted: 'secret, 35 bytes, different', hmacSha1: 'effcdf6ae5eb2fa2d27416d5f184df9c259a7c79', hmacSha256: '5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843', hmacSha512: '164b7a7bfcf819e2e395fbe73b56e0a387bd64222e831fd610270cd7ea2505549758bf75c05a994a6d034f65f8f0e6fdcaeab1a34d4a6b4b636e070a38bce737', passwords: 'correct incorrect incorrect outdated correct', refused: 'refused refused refused refused', setup: 'otpauth://totp/Guest%20book:ann%40example.com?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&issuer=Guest%20book', sha256: 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad', sha512: 'ddaf35a193617abacc417349ae20413112e6fa4e89a97ea20a9eeee64b55d39a2192992a274fc1a836ba3c23a3feebbd454d4423643ce80e2a9ac94fa54ca49f', totpCodes: '287082 081804 050471 005924 279037 353130', totpReplay: '1 null null null', totpSecret: 32 }
+
+import @skate.crypto [
+    hash,
+    hmac,
+    equalInConstantTime,
+    hashPassword,
+    verifyPassword,
+    EncryptionKey,
+    InvalidCiphertext,
+    InvalidKey,
+    InvalidPasswordHash,
+    Totp,
+];
+import @skate.timestamp [Timestamp];
+
+// RFC 4231's (and RFC 2202's) second test: key `Jefe`.
+constant jefe = (algorithm: 'sha1' | 'sha256' | 'sha512'): string =>
+    hmac(bytes('Jefe'), bytes('what do ya want for nothing?'), algorithm).toHex();
+
+// A password check as text, failures included.
+constant checked = (
+    password: string,
+    stored: string | null,
+): string => match (verifyPassword(password, stored)) {
+    error: InvalidPasswordHash => error.message,
+    result: 'correct' | 'outdated' | 'incorrect' => result,
+};
+
+// Made with Python's `hashlib.pbkdf2_hmac('sha512', b'Correct Horse',
+// bytes(range(16)), i, 32)`, so a match also shows the two agree.
+constant current = '$pbkdf2-sha512$i=220000,l=32$AAECAwQFBgcICQoLDA0ODw$JISBKB+J8irBT7jZM8GPAtfOhRgaeOUxBRGlw+FbKlk';
+constant fewer = '$pbkdf2-sha512$i=1000,l=32$AAECAwQFBgcICQoLDA0ODw$mOhMEwdJcyu7ncDalB8xm+BmHGx/V8ugy/XBu5I+cJ8';
+
+// Bytes 0 to 31, in base64.
+constant key = EncryptionKey.parse('AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=') ??
+    panic('a key');
+constant otherKey = EncryptionKey.parse('AQECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=') ??
+    panic('a key');
+
+constant opened = (
+    with: EncryptionKey,
+    sealed: bytes,
+    context: string,
+): string => match (with.decrypt(sealed, context)) {
+    InvalidCiphertext => 'refused',
+    data: bytes => string(data) ?? panic('the data is text'),
+};
+
+// The same bytes with the last one changed.
+constant changed = (data: bytes): bytes => {
+    constant last = (data.slice(data.length - 1).toHex() == '00') ? '01' : '00';
+    return bytes.fromHex(`{data.slice(0, data.length - 1).toHex()}{last}`) ?? panic('hex');
+};
+
+constant keyProblem = (text: string): string => match (EncryptionKey.parse(text)) {
+    error: InvalidKey => error.message,
+    EncryptionKey => 'a key',
+};
+
+constant secretProblem = (text: string): string => match (Totp.parse(text)) {
+    error: InvalidKey => error.message,
+    Totp => 'a secret',
+};
+
+constant shown = (step: integer | null): string => (step == null) ? 'null' : `{step}`;
+
+export constant main = (): {
+    badKey: string,
+    badSecret: string,
+    badStored: string,
+    compare: string,
+    drift: string,
+    encrypted: string,
+    hmacSha1: string,
+    hmacSha256: string,
+    hmacSha512: string,
+    passwords: string,
+    refused: string,
+    setup: string,
+    sha256: string,
+    sha512: string,
+    totpCodes: string,
+    totpReplay: string,
+    totpSecret: integer,
+} => {
+    // Digests and HMACs, against the standards' own test vectors.
+    constant sha256 = hash(bytes('abc'), 'sha256').toHex();
+    constant sha512 = hash(bytes('abc'), 'sha512').toHex();
+    // Equal; differing only in the last byte; a prefix.
+    constant compare = [
+        equalInConstantTime(bytes('abcd'), bytes('abcd')),
+        equalInConstantTime(bytes('abcd'), bytes('abce')),
+        equalInConstantTime(bytes('abc'), bytes('abcd')),
+    ].map((same) => `{same}`).join(' ');
+    // Right; wrong only in case; no such account; right, but stored with
+    // fewer iterations than this release uses; and a fresh hash.
+    constant passwords = [
+        checked('Correct Horse', current),
+        checked('correct horse', current),
+        checked('Correct Horse', null),
+        checked('Correct Horse', fewer),
+        checked('Correct Horse', hashPassword('Correct Horse')),
+    ].join(' ');
+    // Sealed twice, the bytes differ; each is 1 + 12 + 6 + 16 = 35 long.
+    constant sealed = key.encrypt(bytes('secret'), 'users/1');
+    constant again = key.encrypt(bytes('secret'), 'users/1');
+    constant different = (sealed == again) ? 'the same' : 'different';
+    // Another context, another key, one byte changed, one byte short.
+    constant refused = [
+        opened(key, sealed, 'users/2'),
+        opened(otherKey, sealed, 'users/1'),
+        opened(key, changed(sealed), 'users/1'),
+        opened(key, sealed.slice(0, sealed.length - 1), 'users/1'),
+    ].join(' ');
+    // RFC 6238's SHA-1 vectors (seed `12345678901234567890`), six digits.
+    constant secret = Totp.parse(bytes('12345678901234567890').toBase32()) ?? panic('a secret');
+    constant totpCodes = [
+        59,
+        1111111109,
+        1111111111,
+        1234567890,
+        2000000000,
+        20000000000,
+    ].map((seconds) => secret.code(Timestamp.fromSeconds(seconds))).join(' ');
+    constant at59 = Timestamp.fromSeconds(59);
+    // Accepted once (step 1); refused again with `after = 1`; a wrong
+    // code; and a code that isn't six digits.
+    constant totpReplay = [
+        secret.verify('287082', null, at = at59),
+        secret.verify('287082', 1, at = at59),
+        secret.verify('287083', null, at = at59),
+        secret.verify('28708', null, at = at59),
+    ].map(shown).join(' ');
+    // Step 1's code checked 30 seconds later: in the window with
+    // `drift = 1`, not with `drift = 0`.
+    constant at89 = Timestamp.fromSeconds(89);
+    constant drift = [
+        secret.verify('287082', null, drift = 1, at = at89),
+        secret.verify('287082', null, drift = 0, at = at89),
+    ].map(shown).join(' ');
+    return {
+        sha256,
+        sha512,
+        hmacSha1: jefe('sha1'),
+        hmacSha256: jefe('sha256'),
+        hmacSha512: jefe('sha512'),
+        compare,
+        passwords,
+        badStored: checked('Correct Horse', '$bcrypt$x$y$z'),
+        encrypted: `{opened(key, sealed, 'users/1')}, {sealed.length} bytes, {different}`,
+        refused,
+        // 24 bytes in base64: the message gives the length, never the text.
+        badKey: keyProblem('AAECAwQFBgcICQoLDA0ODxAREhMUFRYX'),
+        totpCodes,
+        totpReplay,
+        drift,
+        setup: secret.setupLink('Guest book', 'ann@example.com'),
+        totpSecret: Totp.generate().toBase32().length,
+        badSecret: secretProblem(bytes('1234567890123456789').toBase32()),
+    };
+};

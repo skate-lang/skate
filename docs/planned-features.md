@@ -89,16 +89,10 @@ language as currently designed; this file lists what comes after it.
   advertised as an importable package. Spawning other processes is
   deliberately not here, and is not planned.
 
-- **Cryptography, `@skate.crypto`** (decided 2026-11-11, not built).
-  CNSA 2.0 parameters wherever Skate chooses, one build, NIST-approved
-  algorithms, not FIPS 140-3 validated. `bytes.random(length)`;
-  `hash(data, 'sha256' | 'sha512')` and `hmac(key, data, 'sha1' |
-  'sha256' | 'sha512')`, the algorithm always named; constant-time
-  comparison; `hashPassword` and `verifyPassword` (PBKDF2-HMAC-SHA-512,
-  PHC format, `'correct' | 'outdated' | 'incorrect'`); `EncryptionKey`
-  with `encrypt(data, context)` and `decrypt` (AES-256-GCM under a key
-  derived per context); `Totp` for authenticator apps; base32 on
-  `bytes`. Signatures (`SigningKey`, `VerifyingKey`, ML-DSA-87) last.
+- **Signatures, in `@skate.crypto`**: `SigningKey` and `VerifyingKey`
+  with ML-DSA-87, `sign` and `verify`, and a `skate` command to make a
+  key pair. The rest of the package is built (`docs/language.md`,
+  *Cryptography*).
 
 - **Routing** (decided 2026-11-11, not built). A router in
   `@skate.http`: `Routes.create(Context).add('GET', '/entries/:id',

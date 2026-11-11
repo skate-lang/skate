@@ -1,0 +1,158 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`@skate.crypto`: digests and HMACs with the algorithm named, constant-time comparison, password hashing, encryption bound to a context, and one-time codes for authenticator apps"
+---
+global g7 current: string = index.current
+global g8 fewer: string = index.fewer
+global g9 key: EncryptionKey = index.key
+global g10 otherKey: EncryptionKey = index.otherKey
+
+dispatch r0 HttpError.message: UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, InvalidJson => @skate.json.InvalidJson.message
+dispatch r1 HttpError.status: UnsupportedMediaType => @skate.http.UnsupportedMediaType.status, InvalidForm => @skate.http.InvalidForm.status, InvalidBody => @skate.http.InvalidBody.status, BadRequest => @skate.http.BadRequest.status, Forbidden => @skate.http.Forbidden.status, NotFound => @skate.http.NotFound.status, Conflict => @skate.http.Conflict.status, InvalidJson => @skate.json.InvalidJson.status
+dispatch r2 Error.message: InvalidPasswordHash => @skate.crypto.InvalidPasswordHash.message, InvalidKey => @skate.crypto.InvalidKey.message, InvalidCiphertext => @skate.crypto.InvalidCiphertext.message, SimpleError => @skate.errors.SimpleError.message, OutOfRange => @skate.errors.OutOfRange.message, MissingKey => @skate.errors.MissingKey.message, IndexOutOfRange => @skate.errors.IndexOutOfRange.message, InvalidUtf8 => @skate.errors.InvalidUtf8.message, InvalidHex => @skate.errors.InvalidHex.message, InvalidBase64 => @skate.errors.InvalidBase64.message, InvalidBase32 => @skate.errors.InvalidBase32.message, InvalidNumber => @skate.errors.InvalidNumber.message, ConfigurationError => @skate.errors.ConfigurationError.message, ConnectError => @skate.errors.ConnectError.message, DecodeError => @skate.errors.DecodeError.message, InvalidTimestamp => @skate.errors.InvalidTimestamp.message, UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, InvalidJson => @skate.json.InvalidJson.message, QueryError => @skate.sql.QueryError.message, RowCountError => @skate.sql.RowCountError.message
+
+fn index.jefe(algorithm%0: HmacDigest): string {
+    return call @skate.bytes.bytes.toHex(call @skate.crypto.hmac(bytes_from_text("Jefe"), bytes_from_text("what do ya want for nothing?"), algorithm%0))
+}
+
+fn index.checked(password%0: string, stored%1: string | null): string {
+    return {
+        let matched%2: Result<PasswordCheck, InvalidPasswordHash> = call @skate.crypto.verifyPassword(password%0, stored%1)
+        if(test(matched%2 is InvalidPasswordHash), {
+            let error%3: InvalidPasswordHash = downcast(matched%2 to InvalidPasswordHash)
+            call @skate.crypto.InvalidPasswordHash.message(error%3)
+        }, if(or(equal(matched%2, "correct"), or(equal(matched%2, "outdated"), equal(matched%2, "incorrect"))), {
+            let result%4: PasswordCheck = downcast(matched%2 to PasswordCheck)
+            coerce(result%4 to string)
+        }, unreachable))
+    }
+}
+
+fn index.opened(with%0: EncryptionKey, sealed%1: bytes, context%2: string): string {
+    return {
+        let matched%3: Result<bytes, InvalidCiphertext> = call @skate.crypto.EncryptionKey.decrypt(with%0, sealed%1, context%2)
+        if(test(matched%3 is InvalidCiphertext), "refused", if(test(matched%3 is bytes), {
+            let data%4: bytes = downcast(matched%3 to bytes)
+            {
+                let result%5: Result<string, InvalidUtf8> = text_from_bytes(data%4)
+                if(is_failure(result%5), panic("the data is text", cause: result%5), unwrap_ok(result%5))
+            }
+        }, unreachable))
+    }
+}
+
+fn index.changed(data%0: bytes): bytes {
+    let last%4: string = if(equal(call @skate.bytes.bytes.toHex({
+        let arg0%1: bytes = data%0
+        let arg1%2: integer = subtract(call @skate.bytes.bytes.length(data%0), 1: integer)
+        let arg2%3: integer = call @skate.bytes.slice#default.end(arg0%1, arg1%2)
+        call @skate.bytes.bytes.slice(arg0%1, arg1%2, arg2%3)
+    }), "00"), "01", "00")
+    return {
+        let result%5: Result<bytes, InvalidHex> = call @skate.bytes.bytes.fromHex(add(call @skate.bytes.bytes.toHex(call @skate.bytes.bytes.slice(data%0, 0: integer, subtract(call @skate.bytes.bytes.length(data%0), 1: integer))), last%4))
+        if(is_failure(result%5), panic("hex", cause: result%5), unwrap_ok(result%5))
+    }
+}
+
+fn index.keyProblem(text%0: string): string {
+    return {
+        let matched%1: Result<EncryptionKey, InvalidKey> = call @skate.crypto.EncryptionKey.parse(text%0)
+        if(test(matched%1 is InvalidKey), {
+            let error%2: InvalidKey = downcast(matched%1 to InvalidKey)
+            call @skate.crypto.InvalidKey.message(error%2)
+        }, if(test(matched%1 is EncryptionKey), "a key", unreachable))
+    }
+}
+
+fn index.secretProblem(text%0: string): string {
+    return {
+        let matched%1: Result<Totp, InvalidKey> = call @skate.crypto.Totp.parse(text%0)
+        if(test(matched%1 is InvalidKey), {
+            let error%2: InvalidKey = downcast(matched%1 to InvalidKey)
+            call @skate.crypto.InvalidKey.message(error%2)
+        }, if(test(matched%1 is not null), "a secret", unreachable))
+    }
+}
+
+fn index.shown(step%0: integer | null): string {
+    return if(equal(step%0, null), "null", to_text(downcast(step%0 to integer)))
+}
+
+fn index.main(): { badKey: string, badSecret: string, badStored: string, compare: string, drift: string, encrypted: string, hmacSha1: string, hmacSha256: string, hmacSha512: string, passwords: string, refused: string, setup: string, sha256: string, sha512: string, totpCodes: string, totpReplay: string, totpSecret: integer } {
+    let sha256%0: string = call @skate.bytes.bytes.toHex(call @skate.crypto.hash(bytes_from_text("abc"), coerce("sha256" to Digest)))
+    let sha512%1: string = call @skate.bytes.bytes.toHex(call @skate.crypto.hash(bytes_from_text("abc"), coerce("sha512" to Digest)))
+    let compare%2: string = call @skate.array.string[].join(call @skate.array.$Item[].map([call @skate.crypto.equalInConstantTime(bytes_from_text("abcd"), bytes_from_text("abcd")), call @skate.crypto.equalInConstantTime(bytes_from_text("abcd"), bytes_from_text("abce")), call @skate.crypto.equalInConstantTime(bytes_from_text("abc"), bytes_from_text("abcd"))]: boolean[], coerce(closure index.main#1 [] to (item: boolean) => string)), " ")
+    let passwords%3: string = call @skate.array.string[].join([call index.checked("Correct Horse", coerce(g7 to string | null)), call index.checked("correct horse", coerce(g7 to string | null)), call index.checked("Correct Horse", coerce(null to string | null)), call index.checked("Correct Horse", coerce(g8 to string | null)), call index.checked("Correct Horse", coerce(call @skate.crypto.hashPassword("Correct Horse") to string | null))]: string[], " ")
+    let sealed%4: bytes = call @skate.crypto.EncryptionKey.encrypt(g9, bytes_from_text("secret"), "users/1")
+    let again%5: bytes = call @skate.crypto.EncryptionKey.encrypt(g9, bytes_from_text("secret"), "users/1")
+    let different%6: string = if(equal(sealed%4, again%5), "the same", "different")
+    let refused%7: string = call @skate.array.string[].join([call index.opened(g9, sealed%4, "users/2"), call index.opened(g10, sealed%4, "users/1"), call index.opened(g9, call index.changed(sealed%4), "users/1"), call index.opened(g9, call @skate.bytes.bytes.slice(sealed%4, 0: integer, subtract(call @skate.bytes.bytes.length(sealed%4), 1: integer)), "users/1")]: string[], " ")
+    let secret%9: Totp = {
+        let result%8: Result<Totp, InvalidKey> = call @skate.crypto.Totp.parse(call @skate.bytes.bytes.toBase32(bytes_from_text("12345678901234567890")))
+        if(is_failure(result%8), panic("a secret", cause: result%8), unwrap_ok(result%8))
+    }
+    let totpCodes%10: string = call @skate.array.string[].join(call @skate.array.$Item[].map([59: integer, 1111111109: integer, 1111111111: integer, 1234567890: integer, 2000000000: integer, 20000000000: integer]: integer[], coerce(closure index.main#2 [secret%9] to (item: integer) => string)), " ")
+    let at59%11: Timestamp = call @skate.timestamp.Timestamp.fromSeconds(59: integer)
+    let totpReplay%32: string = call @skate.array.string[].join(call @skate.array.$Item[].map([{
+        let arg0%12: Totp = secret%9
+        let arg1%13: string = "287082"
+        let arg2%14: integer | null = coerce(null to integer | null)
+        let arg3%15: integer = call @skate.crypto.verify#default.drift(arg0%12, arg1%13, arg2%14)
+        let arg4%16: Timestamp = at59%11
+        call @skate.crypto.Totp.verify(arg0%12, arg1%13, arg2%14, arg3%15, arg4%16)
+    }, {
+        let arg0%17: Totp = secret%9
+        let arg1%18: string = "287082"
+        let arg2%19: integer | null = coerce(1: integer to integer | null)
+        let arg3%20: integer = call @skate.crypto.verify#default.drift(arg0%17, arg1%18, arg2%19)
+        let arg4%21: Timestamp = at59%11
+        call @skate.crypto.Totp.verify(arg0%17, arg1%18, arg2%19, arg3%20, arg4%21)
+    }, {
+        let arg0%22: Totp = secret%9
+        let arg1%23: string = "287083"
+        let arg2%24: integer | null = coerce(null to integer | null)
+        let arg3%25: integer = call @skate.crypto.verify#default.drift(arg0%22, arg1%23, arg2%24)
+        let arg4%26: Timestamp = at59%11
+        call @skate.crypto.Totp.verify(arg0%22, arg1%23, arg2%24, arg3%25, arg4%26)
+    }, {
+        let arg0%27: Totp = secret%9
+        let arg1%28: string = "28708"
+        let arg2%29: integer | null = coerce(null to integer | null)
+        let arg3%30: integer = call @skate.crypto.verify#default.drift(arg0%27, arg1%28, arg2%29)
+        let arg4%31: Timestamp = at59%11
+        call @skate.crypto.Totp.verify(arg0%27, arg1%28, arg2%29, arg3%30, arg4%31)
+    }]: (integer | null)[], coerce(index.shown to (item: integer | null) => string)), " ")
+    let at89%33: Timestamp = call @skate.timestamp.Timestamp.fromSeconds(89: integer)
+    let drift%34: string = call @skate.array.string[].join(call @skate.array.$Item[].map([call @skate.crypto.Totp.verify(secret%9, "287082", coerce(null to integer | null), 1: integer, at89%33), call @skate.crypto.Totp.verify(secret%9, "287082", coerce(null to integer | null), 0: integer, at89%33)]: (integer | null)[], coerce(index.shown to (item: integer | null) => string)), " ")
+    return record { call index.keyProblem("AAECAwQFBgcICQoLDA0ODxAREhMUFRYX"), call index.secretProblem(call @skate.bytes.bytes.toBase32(bytes_from_text("1234567890123456789"))), call index.checked("Correct Horse", coerce("$bcrypt$x$y$z" to string | null)), compare%2, drift%34, add(add(add(add(call index.opened(g9, sealed%4, "users/1"), ", "), to_text(call @skate.bytes.bytes.length(sealed%4))), " bytes, "), different%6), call index.jefe(coerce("sha1" to HmacDigest)), call index.jefe(coerce("sha256" to HmacDigest)), call index.jefe(coerce("sha512" to HmacDigest)), passwords%3, refused%7, call @skate.crypto.Totp.setupLink(secret%9, "Guest book", "ann@example.com"), sha256%0, sha512%1, totpCodes%10, totpReplay%32, call @skate.string.string.length(call @skate.crypto.Totp.toBase32(call @skate.crypto.Totp.generate())) }
+}
+
+fn index.current(): string {
+    return "$pbkdf2-sha512$i=220000,l=32$AAECAwQFBgcICQoLDA0ODw$JISBKB+J8irBT7jZM8GPAtfOhRgaeOUxBRGlw+FbKlk"
+}
+
+fn index.fewer(): string {
+    return "$pbkdf2-sha512$i=1000,l=32$AAECAwQFBgcICQoLDA0ODw$mOhMEwdJcyu7ncDalB8xm+BmHGx/V8ugy/XBu5I+cJ8"
+}
+
+fn index.key(): EncryptionKey {
+    return {
+        let result%0: Result<EncryptionKey, InvalidKey> = call @skate.crypto.EncryptionKey.parse("AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=")
+        if(is_failure(result%0), panic("a key", cause: result%0), unwrap_ok(result%0))
+    }
+}
+
+fn index.otherKey(): EncryptionKey {
+    return {
+        let result%0: Result<EncryptionKey, InvalidKey> = call @skate.crypto.EncryptionKey.parse("AQECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=")
+        if(is_failure(result%0), panic("a key", cause: result%0), unwrap_ok(result%0))
+    }
+}
+
+fn index.main#1(same%0: boolean): string {
+    return to_text(same%0)
+}
+
+fn index.main#2(seconds%0: integer): string captures [secret%1: Totp] {
+    return call @skate.crypto.Totp.code(secret%1, call @skate.timestamp.Timestamp.fromSeconds(seconds%0))
+}

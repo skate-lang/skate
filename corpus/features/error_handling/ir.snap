@@ -13,7 +13,7 @@ fn index.Unavailable.message(self%0: Unavailable): string {
 fn index.find(id%0: integer): Result<string, NotFound> {
     if greater(id%0, 1: integer) {
         {
-            return failure(NotFound { id%0 }) @s123
+            return failure(NotFound { id%0 }) @s142
             null
         }
     }
@@ -24,7 +24,7 @@ fn index.load(id%0: integer): Result<string, NotFound> {
     let name%2: string = {
         let result%1: Result<string, NotFound> = call index.find(id%0)
         if is_failure(result%1) {
-            return propagate(result%1) @s130
+            return propagate(result%1) @s149
         }
         unwrap_ok(result%1)
     }
@@ -35,7 +35,7 @@ fn index.fetch(id%0: integer): Result<string, NotFound | Unavailable> {
     let name%2: string = {
         let result%1: Result<string, NotFound> = call index.load(id%0)
         if(is_failure(result%1), {
-            return continue_trace(failure(coerce(Unavailable { "user" } to NotFound | Unavailable)) @s140, from: result%1)
+            return continue_trace(failure(coerce(Unavailable { "user" } to NotFound | Unavailable)) @s159, from: result%1)
             null
         }, unwrap_ok(result%1))
     }
@@ -67,7 +67,7 @@ fn index.halves(texts%0: string[]): Result<string, InvalidNumber> {
     let numbers%2: integer[] = {
         let result%1: Result<integer[], InvalidNumber> = call @skate.array.$Item[].tryMap(texts%0, coerce(closure index.halves#1 [] to (item: string) => Result<integer, InvalidNumber>))
         if is_failure(result%1) {
-            return propagate(result%1) @s169
+            return propagate(result%1) @s188
         }
         unwrap_ok(result%1)
     }

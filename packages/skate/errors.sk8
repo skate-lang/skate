@@ -36,19 +36,29 @@ export type InvalidUtf8 extends Error = {
 };
 
 // Text that `bytes.fromHex` couldn't read as hexadecimal: `at` is the
-// character that stopped it, counting from 0.
+// character that stopped it, counting from 0, and `reason` says why.
+// The text isn't kept, since what's decoded is often a secret.
 export type InvalidHex extends Error = {
-    text: string,
     at: integer,
-    getter message: string = (self) => native,
+    reason: string,
+    getter message: string = (self) => `this isn't hexadecimal: {self.reason}`,
 };
 
 // Text that `bytes.fromBase64` couldn't read as base64: `at` is the
 // character that stopped it, or the length when the padding is wrong.
+// The text isn't kept, as for `InvalidHex`.
 export type InvalidBase64 extends Error = {
-    text: string,
     at: integer,
-    getter message: string = (self) => native,
+    reason: string,
+    getter message: string = (self) => `this isn't base64: {self.reason}`,
+};
+
+// Text that `bytes.fromBase32` couldn't read as base32, as for
+// `InvalidBase64`.
+export type InvalidBase32 extends Error = {
+    at: integer,
+    reason: string,
+    getter message: string = (self) => `this isn't base32: {self.reason}`,
 };
 
 // Text that isn't the number it was read as: `integer.parse('12a')`.

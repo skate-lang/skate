@@ -8,6 +8,7 @@
 mod array;
 mod bytes;
 mod collections;
+mod crypto;
 mod errors;
 pub mod http;
 pub mod json;
@@ -35,6 +36,7 @@ pub fn natives() -> NativeTable {
         .iter()
         .chain(bytes::NATIVES)
         .chain(collections::NATIVES)
+        .chain(crypto::NATIVES)
         .chain(errors::NATIVES)
         .chain(http::NATIVES)
         .chain(json::NATIVES)

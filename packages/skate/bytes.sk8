@@ -2,7 +2,7 @@
 // `u8` beside `string`. Built in: never imported. `bytes(text)` and
 // `string(data)` are conversions, built into the language.
 
-import @skate.errors [InvalidBase64, InvalidHex];
+import @skate.errors [InvalidBase32, InvalidBase64, InvalidHex];
 
 // How many bytes there are. `bytes(text).length` is `text.byteLength`.
 export property length = (self: bytes): integer => native;
@@ -27,3 +27,14 @@ export constant bytes.fromBase64 = (text: string): Result<bytes, InvalidBase64> 
 
 // The bytes as base64: the standard alphabet, padded with `=`.
 export constant toBase64 = (self: bytes): string => native;
+
+// Bytes written as base32 (RFC 4648): `A`-`Z` and `2`-`7`, padded with
+// `=`, and nothing else allowed. Lowercase is refused.
+export constant bytes.fromBase32 = (text: string): Result<bytes, InvalidBase32> => native;
+
+// The bytes as base32: uppercase, padded with `=`.
+export constant toBase32 = (self: bytes): string => native;
+
+// `length` unpredictable bytes from the secure generator, the only one
+// there is: for tokens, keys and salts. A negative length panics.
+export constant bytes.random = (length: integer): bytes => native;

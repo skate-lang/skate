@@ -1,8 +1,8 @@
-// feature: hexadecimal and base64 both ways: `bytes.fromHex`, `toHex`, `bytes.fromBase64`, `toBase64`
+// feature: hexadecimal, base64 and base32 both ways (`bytes.fromHex`, `toHex`, `bytes.fromBase64`, `toBase64`, `bytes.fromBase32`, `toBase32`), and `bytes.random`; a refusal never repeats the text
 // describes: "Primitives and numbers"
-// expect: { bad: '\'de-ad\' isn\'t hexadecimal: `-` at 2 is neither a hex digit nor a space, and only whitespace may separate bytes', decoded: 'hello', notUtf8: 'the bytes aren\'t valid UTF-8: the first byte that isn\'t part of a character is at 0', padded: 'aGk=', roundTrip: '89504e47', truncated: '\'aGk\' isn\'t base64: it is 3 characters, and base64 comes in groups of four, padded with `=`' }
+// expect: { bad: 'this isn\'t hexadecimal: the character at 2 is neither a hex digit nor a space, and only whitespace may separate bytes', base32: 'MZXW6===', base32Back: 'foo', base32Lowercase: 'this isn\'t base32: the character at 0 isn\'t in the alphabet', base32StrayBits: 'this isn\'t base32: the character at 1 carries bits the padding leaves no room for, so it means nothing', decoded: 'hello', notUtf8: 'the bytes aren\'t valid UTF-8: the first byte that isn\'t part of a character is at 0', padded: 'aGk=', random: '32 32 different', roundTrip: '89504e47', truncated: 'this isn\'t base64: it is 3 characters, and it comes in groups of four, padded with `=`' }
 
-import @skate.errors [InvalidBase64, InvalidHex, InvalidUtf8];
+import @skate.errors [InvalidBase32, InvalidBase64, InvalidHex, InvalidUtf8];
 
 // Hex is how a byte that isn't text is written in source: a `string`
 // is UTF-8, so `'\u{ff}'` is two characters' worth of bytes, never the
@@ -20,6 +20,11 @@ constant base64Problem = (text: string): string => match (bytes.fromBase64(text)
     data: bytes => data.toBase64(),
 };
 
+constant base32Problem = (text: string): string => match (bytes.fromBase32(text)) {
+    error: InvalidBase32 => error.message,
+    data: bytes => readable(data),
+};
+
 // `string(data)` can fail, and hex is what makes the failure reachable:
 // bytes made from a `string` are UTF-8 already.
 constant readable = (data: bytes): string => match (string(data)) {
@@ -29,9 +34,14 @@ constant readable = (data: bytes): string => match (string(data)) {
 
 export constant main = (): {
     bad: string,
+    base32: string,
+    base32Back: string,
+    base32Lowercase: string,
+    base32StrayBits: string,
     decoded: string,
     notUtf8: string,
     padded: string,
+    random: string,
     roundTrip: string,
     truncated: string,
 } => {
@@ -46,5 +56,14 @@ export constant main = (): {
         padded: bytes('hi').toBase64(),
         decoded: readable(bytes.fromBase64('aGVsbG8=') ?? panic('padded base64')),
         truncated: base64Problem('aGk'),
+        // Base32 (RFC 4648) is uppercase `A`-`Z` and `2`-`7`, padded to
+        // groups of eight; lowercase is refused, as are bits the padding
+        // has no room for (`MY======` is `f`, `MZ======` isn't).
+        base32: bytes('foo').toBase32(),
+        base32Back: base32Problem('MZXW6==='),
+        base32Lowercase: base32Problem('mzxw6==='),
+        base32StrayBits: base32Problem('MZ======'),
+        // Two draws of 32 bytes are each 32 long, and differ.
+        random: `{bytes.random(32).length} {bytes.random(32).length} {(bytes.random(32) == bytes.random(32)) ? 'equal' : 'different'}`,
     };
 };

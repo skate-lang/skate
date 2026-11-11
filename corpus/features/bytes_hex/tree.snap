@@ -1,13 +1,13 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "hexadecimal and base64 both ways: `bytes.fromHex`, `toHex`, `bytes.fromBase64`, `toBase64`"
+description: "hexadecimal, base64 and base32 both ways (`bytes.fromHex`, `toHex`, `bytes.fromBase64`, `toBase64`, `bytes.fromBase32`, `toBase32`), and `bytes.random`; a refusal never repeats the text"
 ---
 SOURCE_FILE
-  COMMENT "// feature: hexadecimal and base64 both ways: `bytes.fromHex`, `toHex`, `bytes.fromBase64`, `toBase64`"
+  COMMENT "// feature: hexadecimal, base64 and base32 both ways (`bytes.fromHex`, `toHex`, `bytes.fromBase64`, `toBase64`, `bytes.fromBase32`, `toBase32`), and `bytes.random`; a refusal never repeats the text"
   WHITESPACE "\n"
   COMMENT "// describes: \"Primitives and numbers\""
   WHITESPACE "\n"
-  COMMENT "// expect: { bad: '\\'de-ad\\' isn\\'t hexadecimal: `-` at 2 is neither a hex digit nor a space, and only whitespace may separate bytes', decoded: 'hello', notUtf8: 'the bytes aren\\'t valid UTF-8: the first byte that isn\\'t part of a character is at 0', padded: 'aGk=', roundTrip: '89504e47', truncated: '\\'aGk\\' isn\\'t base64: it is 3 characters, and base64 comes in groups of four, padded with `=`' }"
+  COMMENT "// expect: { bad: 'this isn\\'t hexadecimal: the character at 2 is neither a hex digit nor a space, and only whitespace may separate bytes', base32: 'MZXW6===', base32Back: 'foo', base32Lowercase: 'this isn\\'t base32: the character at 0 isn\\'t in the alphabet', base32StrayBits: 'this isn\\'t base32: the character at 1 carries bits the padding leaves no room for, so it means nothing', decoded: 'hello', notUtf8: 'the bytes aren\\'t valid UTF-8: the first byte that isn\\'t part of a character is at 0', padded: 'aGk=', random: '32 32 different', roundTrip: '89504e47', truncated: 'this isn\\'t base64: it is 3 characters, and it comes in groups of four, padded with `=`' }"
   WHITESPACE "\n\n"
   IMPORT_DECL
     IMPORT_KW "import"
@@ -21,6 +21,11 @@ SOURCE_FILE
     WHITESPACE " "
     IMPORT_LIST
       L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "InvalidBase32"
+      COMMA ","
+      WHITESPACE " "
       IMPORT_ITEM
         NAME_REF
           IDENT "InvalidBase64"
@@ -310,6 +315,103 @@ SOURCE_FILE
     SEMICOLON ";"
   WHITESPACE "\n\n"
   BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "base32Problem"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "text"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "string"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      MATCH_EXPR
+        MATCH_KW "match"
+        WHITESPACE " "
+        L_PAREN "("
+        CALL_EXPR
+          FIELD_EXPR
+            NAME_REF
+              IDENT "bytes"
+            DOT "."
+            NAME_REF
+              IDENT "fromBase32"
+          ARG_LIST
+            L_PAREN "("
+            NAME_REF
+              IDENT "text"
+            R_PAREN ")"
+        R_PAREN ")"
+        WHITESPACE " "
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        MATCH_ARM
+          BINDING_PAT
+            NAME
+              IDENT "error"
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "InvalidBase32"
+          WHITESPACE " "
+          FAT_ARROW "=>"
+          WHITESPACE " "
+          FIELD_EXPR
+            NAME_REF
+              IDENT "error"
+            DOT "."
+            NAME_REF
+              IDENT "message"
+        COMMA ","
+        WHITESPACE "\n    "
+        MATCH_ARM
+          BINDING_PAT
+            NAME
+              IDENT "data"
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "bytes"
+          WHITESPACE " "
+          FAT_ARROW "=>"
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "readable"
+            ARG_LIST
+              L_PAREN "("
+              NAME_REF
+                IDENT "data"
+              R_PAREN ")"
+        COMMA ","
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
     COMMENT "// `string(data)` can fail, and hex is what makes the failure reachable:"
     WHITESPACE "\n"
     COMMENT "// bytes made from a `string` are UTF-8 already."
@@ -434,6 +536,50 @@ SOURCE_FILE
           WHITESPACE "\n    "
           RECORD_TYPE_FIELD
             NAME
+              IDENT "base32"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "base32Back"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "base32Lowercase"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "base32StrayBits"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
               IDENT "decoded"
             TYPE_ANNOTATION
               COLON ":"
@@ -457,6 +603,17 @@ SOURCE_FILE
           RECORD_TYPE_FIELD
             NAME
               IDENT "padded"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "random"
             TYPE_ANNOTATION
               COLON ":"
               WHITESPACE " "
@@ -676,6 +833,179 @@ SOURCE_FILE
                     LITERAL
                       STRING "'aGk'"
                     R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                COMMENT "// Base32 (RFC 4648) is uppercase `A`-`Z` and `2`-`7`, padded to"
+                WHITESPACE "\n        "
+                COMMENT "// groups of eight; lowercase is refused, as are bits the padding"
+                WHITESPACE "\n        "
+                COMMENT "// has no room for (`MY======` is `f`, `MZ======` isn't)."
+                WHITESPACE "\n        "
+                NAME_REF
+                  IDENT "base32"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  FIELD_EXPR
+                    CALL_EXPR
+                      NAME_REF
+                        IDENT "bytes"
+                      ARG_LIST
+                        L_PAREN "("
+                        LITERAL
+                          STRING "'foo'"
+                        R_PAREN ")"
+                    DOT "."
+                    NAME_REF
+                      IDENT "toBase32"
+                  ARG_LIST
+                    L_PAREN "("
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "base32Back"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "base32Problem"
+                  ARG_LIST
+                    L_PAREN "("
+                    LITERAL
+                      STRING "'MZXW6==='"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "base32Lowercase"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "base32Problem"
+                  ARG_LIST
+                    L_PAREN "("
+                    LITERAL
+                      STRING "'mzxw6==='"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "base32StrayBits"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "base32Problem"
+                  ARG_LIST
+                    L_PAREN "("
+                    LITERAL
+                      STRING "'MZ======'"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                COMMENT "// Two draws of 32 bytes are each 32 long, and differ."
+                WHITESPACE "\n        "
+                NAME_REF
+                  IDENT "random"
+                COLON ":"
+                WHITESPACE " "
+                TEMPLATE_LITERAL
+                  TEMPLATE_START "`"
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    FIELD_EXPR
+                      CALL_EXPR
+                        FIELD_EXPR
+                          NAME_REF
+                            IDENT "bytes"
+                          DOT "."
+                          NAME_REF
+                            IDENT "random"
+                        ARG_LIST
+                          L_PAREN "("
+                          LITERAL
+                            INT_NUMBER "32"
+                          R_PAREN ")"
+                      DOT "."
+                      NAME_REF
+                        IDENT "length"
+                    HOLE_END "}"
+                  TEMPLATE_FRAGMENT
+                    TEMPLATE_TEXT " "
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    FIELD_EXPR
+                      CALL_EXPR
+                        FIELD_EXPR
+                          NAME_REF
+                            IDENT "bytes"
+                          DOT "."
+                          NAME_REF
+                            IDENT "random"
+                        ARG_LIST
+                          L_PAREN "("
+                          LITERAL
+                            INT_NUMBER "32"
+                          R_PAREN ")"
+                      DOT "."
+                      NAME_REF
+                        IDENT "length"
+                    HOLE_END "}"
+                  TEMPLATE_FRAGMENT
+                    TEMPLATE_TEXT " "
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    TERNARY_EXPR
+                      PAREN_EXPR
+                        L_PAREN "("
+                        BIN_EXPR
+                          CALL_EXPR
+                            FIELD_EXPR
+                              NAME_REF
+                                IDENT "bytes"
+                              DOT "."
+                              NAME_REF
+                                IDENT "random"
+                            ARG_LIST
+                              L_PAREN "("
+                              LITERAL
+                                INT_NUMBER "32"
+                              R_PAREN ")"
+                          WHITESPACE " "
+                          EQ2 "=="
+                          WHITESPACE " "
+                          CALL_EXPR
+                            FIELD_EXPR
+                              NAME_REF
+                                IDENT "bytes"
+                              DOT "."
+                              NAME_REF
+                                IDENT "random"
+                            ARG_LIST
+                              L_PAREN "("
+                              LITERAL
+                                INT_NUMBER "32"
+                              R_PAREN ")"
+                        R_PAREN ")"
+                      WHITESPACE " "
+                      QUESTION "?"
+                      WHITESPACE " "
+                      LITERAL
+                        STRING "'equal'"
+                      WHITESPACE " "
+                      COLON ":"
+                      WHITESPACE " "
+                      LITERAL
+                        STRING "'different'"
+                    HOLE_END "}"
+                  TEMPLATE_END "`"
               COMMA ","
               WHITESPACE "\n    "
               R_CURLY "}"

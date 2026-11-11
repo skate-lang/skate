@@ -1,12 +1,12 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "hexadecimal and base64 both ways: `bytes.fromHex`, `toHex`, `bytes.fromBase64`, `toBase64`"
+description: "hexadecimal, base64 and base32 both ways (`bytes.fromHex`, `toHex`, `bytes.fromBase64`, `toBase64`, `bytes.fromBase32`, `toBase32`), and `bytes.random`; a refusal never repeats the text"
 ---
 fn index.parsed(hex%0: string): Result<bytes, InvalidHex> {
     return ok({
         let result%1: Result<bytes, InvalidHex> = call @skate.bytes.bytes.fromHex(hex%0)
         if is_failure(result%1) {
-            return propagate(result%1) @s112
+            return propagate(result%1) @s131
         }
         unwrap_ok(result%1)
     })
@@ -38,6 +38,19 @@ fn index.base64Problem(text%0: string): string {
     }
 }
 
+fn index.base32Problem(text%0: string): string {
+    return {
+        let matched%1: Result<bytes, InvalidBase32> = call @skate.bytes.bytes.fromBase32(text%0)
+        if(test(matched%1 is InvalidBase32), {
+            let error%2: InvalidBase32 = downcast(matched%1 to InvalidBase32)
+            call @skate.errors.InvalidBase32.message(error%2)
+        }, if(test(matched%1 is bytes), {
+            let data%3: bytes = downcast(matched%1 to bytes)
+            call index.readable(data%3)
+        }, unreachable))
+    }
+}
+
 fn index.readable(data%0: bytes): string {
     return {
         let matched%1: Result<string, InvalidUtf8> = text_from_bytes(data%0)
@@ -51,16 +64,16 @@ fn index.readable(data%0: bytes): string {
     }
 }
 
-fn index.main(): { bad: string, decoded: string, notUtf8: string, padded: string, roundTrip: string, truncated: string } {
+fn index.main(): { bad: string, base32: string, base32Back: string, base32Lowercase: string, base32StrayBits: string, decoded: string, notUtf8: string, padded: string, random: string, roundTrip: string, truncated: string } {
     let signature%1: bytes = {
         let result%0: Result<bytes, InvalidHex> = call index.parsed("89 50 4E 47")
         if(is_failure(result%0), panic("four hex pairs", cause: result%0), unwrap_ok(result%0))
     }
-    return record { call index.hexProblem("de-ad"), call index.readable({
+    return record { call index.hexProblem("de-ad"), call @skate.bytes.bytes.toBase32(bytes_from_text("foo")), call index.base32Problem("MZXW6==="), call index.base32Problem("mzxw6==="), call index.base32Problem("MZ======"), call index.readable({
         let result%3: Result<bytes, InvalidBase64> = call @skate.bytes.bytes.fromBase64("aGVsbG8=")
         if(is_failure(result%3), panic("padded base64", cause: result%3), unwrap_ok(result%3))
     }), call index.readable({
         let result%2: Result<bytes, InvalidHex> = call index.parsed("ff")
         if(is_failure(result%2), panic("one hex pair", cause: result%2), unwrap_ok(result%2))
-    }), call @skate.bytes.bytes.toBase64(bytes_from_text("hi")), call @skate.bytes.bytes.toHex(signature%1), call index.base64Problem("aGk") }
+    }), call @skate.bytes.bytes.toBase64(bytes_from_text("hi")), add(add(add(add(to_text(call @skate.bytes.bytes.length(call @skate.bytes.bytes.random(32: integer))), " "), to_text(call @skate.bytes.bytes.length(call @skate.bytes.bytes.random(32: integer)))), " "), if(equal(call @skate.bytes.bytes.random(32: integer), call @skate.bytes.bytes.random(32: integer)), "equal", "different")), call @skate.bytes.bytes.toHex(signature%1), call index.base64Problem("aGk") }
 }

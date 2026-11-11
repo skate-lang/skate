@@ -382,6 +382,32 @@ export constant main = (request: Request, response: Response): Response => {
   **What the server answers itself is always logged**, whatever `log.requests` says, because the app never sees those requests: a body over `limits.body` (413), one slower than `limits.time` to arrive (408) or one that can't be read (400) is a `warning`, and a full queue or a request that waited longer than `server.queue.wait` (503) is an `error`, each naming the setting behind it: `POST /upload 413 12ms: the body is over limits.body (8MB)`. A request the server couldn't read at all (a malformed request line or headers, answered 400, 414 or 431) and headers that didn't arrive within 10 seconds (the connection is closed) get a `warning` too. A client closing its connection isn't logged.
 - **Routes** follow the URL Pattern API (`:id`, `*`, `{/:slug}?`). Route tables are static.
 
+### Cryptography
+
+<!-- fragment: lines from different places in an app, shown together -->
+```sk8
+import @skate.crypto [hash, hmac, equalInConstantTime, hashPassword, verifyPassword, EncryptionKey, Totp];
+
+constant stored = hashPassword(form.password);                      // at sign-up
+constant check = try verifyPassword(form.password, user?.passwordHash);   // at sign-in: 'correct' | 'outdated' | 'incorrect'
+
+constant expected = hmac(webhookSecret, request.body, 'sha256');   // a webhook's signature
+constant genuine = equalInConstantTime(expected, signature);
+
+constant sealed = fieldKey.encrypt(bytes(secret), `users/{user.id}/totp`);
+constant step = totp.verify(form.code, after = user.lastTotpStep) ?? fail Forbidden({ reason: 'wrong or used code' });
+```
+
+`@skate.crypto` has one function or type for each job a web app has, every algorithm NIST-approved and Skate's own choices following CNSA 2.0 (AES-256, SHA-512). It is **not a FIPS 140-3 validated build**: the algorithms are approved; the module running them (`aws-lc-rs`) isn't certified here, and nothing in the design keeps one from being.
+
+- **Random bytes:** `bytes.random(length)`, from the secure generator, the only one there is: `bytes.random(32).toBase64()` is a token.
+- **Digests and HMACs name their algorithm at every call**, with no default: `hash(data, 'sha256' | 'sha512')`, `hmac(key, data, 'sha1' | 'sha256' | 'sha512')`, `bytes` in and out. `'sha512'` is the one to choose; `'sha256'` is there because other systems ask for it, and `'sha1'` only for `hmac`, which authenticator apps use. `md5` or `sha1(…)` gets a pointer to these. A MAC is checked with `equalInConstantTime`, never `==`.
+- **Passwords:** `hashPassword(password)` gives a string to store (PBKDF2-HMAC-SHA-512, 220,000 iterations, in the PHC format, salt and settings inside); `verifyPassword(password, stored)` answers `'correct'`, `'incorrect'`, or `'outdated'` (correct, but made with older settings: store a new hash). `stored` may be `null` for an account that doesn't exist, and the time taken is the same.
+- **Encryption:** `EncryptionKey.parse(text)` reads 32 bytes of base64 (`openssl rand -base64 32`), usually from the environment; a key can't be printed, logged or encoded. `key.encrypt(data, context)` seals with AES-256-GCM under a key derived for `context`, which isn't secret, isn't stored and must be given again to `decrypt`: sealed bytes moved to another row don't open. A context that never changes allows about four billion messages per key, so put an id in it.
+- **One-time codes (TOTP)** for authenticator apps: `Totp.generate()`, `toBase32()` to store (encrypted) and `Totp.parse` to read back, `setupLink(issuer, account)` for the QR code the page draws, and `verify(code, after)`, which returns the time step matched, or `null`. Passing the last step accepted as `after` makes each code work once; limiting attempts is the app's job.
+- **Errors never repeat what was read**: a bad key, a bad TOTP secret, and `InvalidHex`, `InvalidBase64` and `InvalidBase32` say where and why, not what, since what's decoded is often a secret.
+- **Not provided:** checking RSA, ECDSA or Ed25519 signatures (tokens from identity providers, passkeys), MD5, and reading bcrypt or Argon2 hashes. Signatures of Skate's own, with ML-DSA-87, are **(later)**.
+
 ## 13. Concurrency (later)
 
 **No async functions.** I/O goes through handles, and the runtime behind a handle decides whether waiting blocks a thread or yields to a scheduler, so the same libraries serve both modes. Concurrency comes from standard functions that return ordinary values, `parallel([…])` and `race([…])`, whose group owns timeouts and cancellation. **None of this exists**, and the names are provisional: a request runs on one VM, so nothing here can run Skate code simultaneously — what such functions could deliver is overlapped *waiting*, which is `Promise.all`'s semantics rather than parallelism. What may be passed in (handle operations the runtime can issue, or arbitrary functions, which would need a VM each) is undecided, and it decides whether `parallel` can be an honest name.

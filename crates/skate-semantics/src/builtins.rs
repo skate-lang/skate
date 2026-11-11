@@ -109,6 +109,23 @@ pub fn foreign(name: &str) -> Option<Foreign> {
             None,
         ),
         "require" | "include" => ("Import names with `import lib.users [User];`.", None),
+        // Digests: one `hash` with the algorithm named, in `@skate.crypto`.
+        "md5" | "MD5" | "md5sum" => (
+            "Skate has no MD5: it's broken for anything an attacker can touch. For a checksum or fingerprint, `hash(data, 'sha512')` from `@skate.crypto`.",
+            None,
+        ),
+        "sha1" | "SHA1" => (
+            "SHA-1 alone isn't provided: collisions have been found. `hash(data, 'sha512')` from `@skate.crypto` is the digest; HMAC-SHA-1, which is still sound, is `hmac(key, data, 'sha1')`, for authenticator codes (`Totp`).",
+            None,
+        ),
+        "sha256" | "sha512" | "sha384" | "SHA256" | "SHA512" | "createHash" | "hashlib" => (
+            "Digests are one function with the algorithm named: `hash(data, 'sha512')`, or `hmac(key, data, 'sha256')`, from `@skate.crypto`.",
+            None,
+        ),
+        "bcrypt" | "argon2" | "scrypt" | "password_hash" => (
+            "Passwords are hashed with `hashPassword(password)` and checked with `verifyPassword(password, stored)`, from `@skate.crypto`.",
+            None,
+        ),
         _ => return None,
     };
     Some(Foreign { note, replacement })
