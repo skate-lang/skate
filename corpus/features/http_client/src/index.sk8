@@ -1,6 +1,6 @@
 // feature: an `HttpClient` sends a request to its destination with its own headers, a 2xx reply is the result, any other a `StatusError` holding the reply; `decodeJson` reads a reply's body; a destination not in `[http] destinations` is refused
 // describes: "Calling other services"
-// expect: Seen { asSent: 'POST https://api.example.com/v1/charges?expand=card Bearer sk_test cookie:none host:api.example.com', charge: 'ch_1 2000', declined: 'https://api.example.com answered 402 Payment Required: card_declined', misshapen: '`/code` should be `string`, but it\'s missing', requests: 3, unlisted: '`https://evil.example.com` isn\'t in `skate.toml`\'s `[http] destinations`, so the program may not send to it: add `\'https://evil.example.com\'` there' }
+// expect: Seen { asSent: 'POST https://api.example.com/v1/charges?expand=card Bearer sk_test cookie:none host:api.example.com', charge: 'ch_1 2000', declined: 'https://api.example.com answered 402 Payment Required: card_declined', misshapen: '`/code` should be `string`, but it\'s missing', listed: 'configured', requests: 3, unlisted: '`https://evil.example.com` isn\'t in `skate.toml`\'s `[http] destinations`, so the program may not send to it: add `\'https://evil.example.com\'` there' }
 
 import @skate.http [Headers, HttpClient, Query, Request, Response, StatusError];
 import @skate.test [intercept, requested];
@@ -21,6 +21,7 @@ type Seen = {
     charge: string,
     declined: string,
     misshapen: string,
+    listed: string,
     requests: integer,
     unlisted: string,
 };
@@ -50,6 +51,11 @@ constant run = (): Result<Seen, Error> => {
         failed: Error => failed.message,
         Declined => 'read',
     };
+    // A client is matched by its type, as a record is.
+    constant listed = match (HttpClient.configure('https://api.example.com')) {
+        failed: Error => failed.message,
+        HttpClient => 'configured',
+    };
     constant unlisted = match (HttpClient.configure('https://evil.example.com')) {
         failed: Error => failed.message,
         HttpClient => 'configured',
@@ -61,6 +67,7 @@ constant run = (): Result<Seen, Error> => {
             charge: `{charge.id} {charge.amount}`,
             declined,
             misshapen,
+            listed,
             requests: requested().length,
             unlisted,
         }),

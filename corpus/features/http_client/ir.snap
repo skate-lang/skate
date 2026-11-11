@@ -104,9 +104,9 @@ fn index.run(): Result<Seen, Error> {
             call_required r2(failed%45)
         }, if(test(matched%44 is Declined), "read", unreachable))
     }
-    let unlisted%55: string = {
+    let listed%55: string = {
         let matched%53: Result<HttpClient, ConfigurationError> = {
-            let arg0%47: string = "https://evil.example.com"
+            let arg0%47: string = "https://api.example.com"
             let arg1%48: Headers = call @skate.http.HttpClient.configure#default.headers(arg0%47)
             let arg2%49: Duration = call @skate.http.HttpClient.configure#default.timeout(arg0%47, arg1%48)
             let arg3%50: integer = call @skate.http.HttpClient.configure#default.retries(arg0%47, arg1%48, arg2%49)
@@ -119,11 +119,26 @@ fn index.run(): Result<Seen, Error> {
             call_required r2(failed%54)
         }, if(test(matched%53 is HttpClient), "configured", unreachable))
     }
-    let first%57: Request = or_else({
-        let entry%56: Result<Request, IndexOutOfRange> = get(call @skate.test.requested(), 0: integer)
-        if(is_failure(entry%56), coerce(null to Request | null), coerce(unwrap_ok(entry%56) to Request | null))
+    let unlisted%64: string = {
+        let matched%62: Result<HttpClient, ConfigurationError> = {
+            let arg0%56: string = "https://evil.example.com"
+            let arg1%57: Headers = call @skate.http.HttpClient.configure#default.headers(arg0%56)
+            let arg2%58: Duration = call @skate.http.HttpClient.configure#default.timeout(arg0%56, arg1%57)
+            let arg3%59: integer = call @skate.http.HttpClient.configure#default.retries(arg0%56, arg1%57, arg2%58)
+            let arg4%60: integer = call @skate.http.HttpClient.configure#default.redirects(arg0%56, arg1%57, arg2%58, arg3%59)
+            let arg5%61: integer = call @skate.http.HttpClient.configure#default.maxResponseBytes(arg0%56, arg1%57, arg2%58, arg3%59, arg4%60)
+            call @skate.http.HttpClient.configure(arg0%56, arg1%57, arg2%58, arg3%59, arg4%60, arg5%61)
+        }
+        if(test(matched%62 is Error), {
+            let failed%63: Error = downcast(matched%62 to Error)
+            call_required r2(failed%63)
+        }, if(test(matched%62 is HttpClient), "configured", unreachable))
+    }
+    let first%66: Request = or_else({
+        let entry%65: Result<Request, IndexOutOfRange> = get(call @skate.test.requested(), 0: integer)
+        if(is_failure(entry%65), coerce(null to Request | null), coerce(unwrap_ok(entry%65) to Request | null))
     }, panic("one was sent"))
-    return ok(Seen { add(add(add(add(add(add(add(add(to_text(first%57.method#2), " "), call @skate.http.@toString(first%57.url#3)), " "), or_else(call @skate.http.Headers.get(first%57.headers#0, "authorization"), "")), " cookie:"), or_else(call @skate.http.Headers.get(first%57.headers#0, "cookie"), "none")), " host:"), or_else(call @skate.http.Headers.get(first%57.headers#0, "host"), "")), add(add(charge%19.id#0, " "), to_text(charge%19.amount#1)), declined%33, misshapen%46, call @skate.array.$Item[].length(call @skate.test.requested()), unlisted%55 })
+    return ok(Seen { add(add(add(add(add(add(add(add(to_text(first%66.method#2), " "), call @skate.http.@toString(first%66.url#3)), " "), or_else(call @skate.http.Headers.get(first%66.headers#0, "authorization"), "")), " cookie:"), or_else(call @skate.http.Headers.get(first%66.headers#0, "cookie"), "none")), " host:"), or_else(call @skate.http.Headers.get(first%66.headers#0, "host"), "")), add(add(charge%19.id#0, " "), to_text(charge%19.amount#1)), declined%33, misshapen%46, listed%55, call @skate.array.$Item[].length(call @skate.test.requested()), unlisted%64 })
 }
 
 fn index.main(): Seen {

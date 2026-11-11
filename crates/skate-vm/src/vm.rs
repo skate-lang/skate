@@ -1115,6 +1115,12 @@ impl<'c> Vm<'c> {
                         Value::Record(record) => {
                             code.layouts[usize::from(record.tag)].ancestors.contains(&t)
                         }
+                        // A configured service (`Database`, `HttpClient`)
+                        // has no tag, only its type's name.
+                        Value::Resource(resource) => code
+                            .layouts
+                            .get(usize::from(t.0))
+                            .is_some_and(|layout| layout.name == resource.kind),
                         _ => false,
                     };
                     reg!(d) = Value::Bool(is);
