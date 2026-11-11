@@ -29,6 +29,8 @@ pub(crate) const NATIVES: Natives = &[
     ("@skate.http.@toString", url_to_string),
     ("@skate.http.Url.encodeComponent", url_encode_component),
     ("@skate.http.Url.decodeComponent", url_decode_component),
+    ("@skate.http.Url.parse", url_parse),
+    ("@skate.http.Url.destination", url_destination),
     // Declared once for every message type, so the symbol carries the
     // generic `self` as the compiler writes it, as `@skate.array`'s do.
     ("@skate.http.$M extends Message.setHeader", set_header),
@@ -306,6 +308,147 @@ fn url(vm: &Vm<'_>, target: &str, host_header: &str) -> Value {
             ("rawQuery", Value::str(raw_query)),
         ],
     )
+}
+
+/// `Url.parse(text)`: an absolute `http` or `https` URL taken apart, or
+/// an `InvalidUrl` saying why not.
+fn url_parse(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let text = vm.arg(args, 0).as_str().to_string();
+    match parse_absolute(&text) {
+        Ok(parts) => Ok(url_value(vm, &parts)),
+        Err((reason, at)) => {
+            let error = vm.std_record(
+                "InvalidUrl",
+                &[
+                    ("reason", Value::str(reason)),
+                    ("at", Value::Int(i64::try_from(at).unwrap_or(i64::MAX))),
+                ],
+            );
+            Ok(Value::failure(error, Vec::new()))
+        }
+    }
+}
+
+/// An absolute URL's parts, as `Url.parse` reads them.
+pub(crate) struct UrlParts {
+    pub scheme: String,
+    pub host: String,
+    pub port: i64,
+    pub raw_path: String,
+    pub raw_query: String,
+}
+
+/// Reads `scheme://host[:port][/path][?query]`; `Err((reason, at))`.
+pub(crate) fn parse_absolute(text: &str) -> Result<UrlParts, (String, usize)> {
+    let Some((scheme, rest)) = text.split_once("://") else {
+        return Err(("it has no `scheme://`".to_string(), 0));
+    };
+    let scheme = scheme.to_ascii_lowercase();
+    let default_port = match scheme.as_str() {
+        "http" => 80,
+        "https" => 443,
+        _ => return Err((format!("`{scheme}` isn't `http` or `https`"), 0)),
+    };
+    let start = scheme.len() + 3;
+    if let Some(at) = text.find('#') {
+        return Err(("a fragment (`#…`) isn't sent to a server".to_string(), at));
+    }
+    if let Some(at) = text.find(char::is_whitespace) {
+        return Err(("it has a space in it".to_string(), at));
+    }
+    let end = rest.find(['/', '?']).unwrap_or(rest.len());
+    let authority = &rest[..end];
+    if let Some(at) = authority.find('@') {
+        return Err((
+            "a user name or password belongs in a header, not the URL".to_string(),
+            start + at,
+        ));
+    }
+    let (host, port) = if let Some(inner) = authority.strip_prefix('[') {
+        let Some(close) = inner.find(']') else {
+            return Err(("an IPv6 host has no closing `]`".to_string(), start));
+        };
+        let after = &inner[close + 1..];
+        let port = match after.strip_prefix(':') {
+            Some(port) => Some((port, start + close + 3)),
+            None if after.is_empty() => None,
+            None => return Err(("text after the IPv6 host".to_string(), start + close + 2)),
+        };
+        (format!("[{}]", &inner[..close]), port)
+    } else {
+        match authority.rsplit_once(':') {
+            Some((host, port)) => (host.to_string(), Some((port, start + host.len() + 1))),
+            None => (authority.to_string(), None),
+        }
+    };
+    if host.is_empty() || host == "[]" {
+        return Err(("it has no host".to_string(), start));
+    }
+    if let Some((at, c)) = host
+        .char_indices()
+        .find(|&(_, c)| !(c.is_ascii_alphanumeric() || "-.[]:".contains(c)))
+    {
+        return Err((format!("`{c}` can't be in a host"), start + at));
+    }
+    let port = match port {
+        None => default_port,
+        Some((digits, at)) => match digits.parse::<u16>() {
+            Ok(port) if port > 0 && !digits.starts_with('0') => i64::from(port),
+            _ => return Err(("the port isn't a number from 1 to 65535".to_string(), at)),
+        },
+    };
+    let tail = &rest[end..];
+    let (raw_path, raw_query) = tail.split_once('?').unwrap_or((tail, ""));
+    let raw_path = if raw_path.is_empty() { "/" } else { raw_path };
+    Ok(UrlParts {
+        scheme,
+        host: host.to_ascii_lowercase(),
+        port,
+        raw_path: raw_path.to_string(),
+        raw_query: raw_query.to_string(),
+    })
+}
+
+/// A `Url` value from an absolute URL's parts.
+pub(crate) fn url_value(vm: &Vm<'_>, parts: &UrlParts) -> Value {
+    let parameters = parts
+        .raw_query
+        .split('&')
+        .filter(|pair| !pair.is_empty())
+        .map(|pair| {
+            let (name, value) = pair.split_once('=').unwrap_or((pair, ""));
+            (query_decode(name), query_decode(value))
+        });
+    vm.std_record(
+        "Url",
+        &[
+            ("scheme", Value::str(parts.scheme.as_str())),
+            ("host", Value::str(parts.host.as_str())),
+            ("port", Value::Int(parts.port)),
+            ("path", Value::str(path_decode(&parts.raw_path))),
+            ("rawPath", Value::str(parts.raw_path.as_str())),
+            ("query", fields(parameters, Fields::Query)),
+            ("rawQuery", Value::str(parts.raw_query.as_str())),
+        ],
+    )
+}
+
+/// `scheme://host[:port]`, the port left out when it's the scheme's own.
+pub(crate) fn destination_text(scheme: &str, host: &str, port: i64) -> String {
+    if matches!((scheme, port), ("http", 80) | ("https", 443)) {
+        format!("{scheme}://{host}")
+    } else {
+        format!("{scheme}://{host}:{port}")
+    }
+}
+
+/// `url.destination`.
+fn url_destination(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let url = vm.arg(args, 0).clone();
+    let scheme = vm.field(&url, "scheme").as_str().to_string();
+    let host = vm.field(&url, "host").as_str().to_string();
+    let port = vm.field(&url, "port").as_int();
+    Ok(Value::str(destination_text(&scheme, &host, port)))
 }
 
 /// `scheme://host[:port]path[?query]`, as it would be written.

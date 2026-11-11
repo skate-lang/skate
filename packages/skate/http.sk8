@@ -79,6 +79,27 @@ export type Url = {
     rawPath: string,
     query: Query,
     rawQuery: string,
+    // Where the URL leads, without the path: `scheme://host[:port]`, the
+    // port left out when it's the scheme's own. What
+    // `HttpClient.configure` takes, and what `[http] destinations` in
+    // `skate.toml` lists.
+    getter destination: string = (self) => native,
+};
+
+// `text` read as an absolute `http` or `https` URL, such as a webhook
+// address a customer gave: `try Url.parse(subscription.webhookUrl)`.
+// The host is lowercased and the path is `/` when none is given. A user
+// name or password in it (`https://user:secret@…`) and a fragment
+// (`#…`) are refused, and so is any other scheme.
+export constant Url.parse = (text: string): Result<Url, InvalidUrl> => native;
+
+// Text that isn't an absolute `http` or `https` URL: `reason` says why,
+// `at` is the character that stopped the reader (from 0). It doesn't
+// hold the text, which may carry a token.
+export type InvalidUrl extends Error = {
+    reason: string,
+    at: integer,
+    getter message: string = (self) => `not a URL: {self.reason} (at {self.at})`,
 };
 
 // `scheme://host[:port]path[?query]`, as it would be written.
