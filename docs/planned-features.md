@@ -28,8 +28,11 @@ language as currently designed; this file lists what comes after it.
   commands (PHP's command-line role).
 - **The request pipeline.** Typed middleware (for example,
   authentication producing a context with a `user`), prefix groups of
-  routes, and sessions (the current direction: read-only unless a route
-  declares that it writes them). Routing is built (`docs/language.md` §12).
+  routes. Routing and sessions are built (`docs/language.md` §12).
+- **The cross-origin check.** Refusing a form post that a browser says
+  came from another site (`Sec-Fetch-Site`, falling back to `Origin`),
+  so a session cookie can't be ridden by another page. Its design is
+  still to settle; until then, sessions rely on `SameSite=Lax`.
 - **Codec protocols**, one requirement bundle per boundary, declared by
   the format rather than by the language: `JsonCodec`, `SqlCodec` and so
   on, which is how a type that hides what it holds crosses a wire. Today
@@ -48,12 +51,6 @@ language as currently designed; this file lists what comes after it.
   depends on which files are imported. An implementation written outside
   the type's file has only its public API to work from, which is why
   `Timestamp` exports the microsecond pair.
-- **Cookies**, designed with sessions, in `@skate.http`: `request.cookies`
-  (a `Map`, parsed like `query`), `response.setCookie(name, value, …)` and
-  `response.removeCookie(name)` (`remove`, as for `removeHeader`), with secure defaults (`HttpOnly`, `Secure`,
-  `SameSite=Lax`, `Path=/`) that are switched off explicitly. Several
-  cookies are several `Set-Cookie` headers, which `addHeader` already
-  sends.
 - **URLs** (`@skate.http.url` or similar): parsing, validating and
   building URLs, including query strings for redirects.
 - **Subset types.** `type Percent = integer where (value >= 0 && value <= 100);`
@@ -171,11 +168,6 @@ language as currently designed; this file lists what comes after it.
   — file signatures, protocol frames, crypto fixtures. Precedent: Python
   `b'…'`, Rust `b"…"`. Trigger: `?? panic` on hex literals accumulating
   in tests.
-- **Base64url.** The URL-safe alphabet (`-` and `_`), usually unpadded,
-  which JWTs and URL parameters use. Most likely
-  `data.toBase64(urlSafe = true)` and the same argument on
-  `bytes.fromBase64`, rather than a second pair of names — decided when
-  a use case lands. Trigger: a JWT or a URL parameter carrying bytes.
 - **Typing an array by its length.** `string[3]`: homogeneous, fixed
   length. Asked about while removing tuples, and *not* a substitute for
   them — length typing and per-position typing are separable, and a tuple
