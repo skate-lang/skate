@@ -6,66 +6,75 @@ global g11 entryRules = index.entryRules
 
 fn index.issuesOf (src/index.sk8) params=1 captures=0 frame=9
     ; r0=result r1=matched r2=failed
-    0  Move r1, r0                          ; 18:72
-    1  IsFailure r5, r1                     ; 18:65
+    0  Move r1, r0                          ; 17:72
+    1  IsFailure r5, r1                     ; 17:65
     2  LoadBool r4, false
     3  JumpIfFalse r5, -> 6
     4  UnwrapFailure r6, r1
     5  IsTag r4, r6, DecodeError
     6  JumpIfFalse r4, -> 10
     7  UnwrapFailure r2, r1
-    8  GetField r3, r2, .issues, #0         ; 19:28
-    9  Jump -> 15                           ; 18:65
+    8  GetField r3, r2, .issues, #0         ; 18:28
+    9  Jump -> 15                           ; 17:65
    10  LoadBool r7, true
    11  JumpIfFalse r7, -> 14
-   12  MakeArray r3, r8, 0                  ; 20:13
-   13  Jump -> 15                           ; 18:65
+   12  MakeArray r3, r8, 0                  ; 19:13
+   13  Jump -> 15                           ; 17:65
    14  Unreachable
    15  Return r3
 
-fn index.posted (src/index.sk8) params=2 captures=0 frame=11
-    ; r0=contentType r1=body
-    0  LoadConst r3, "POST"                 ; 25:9
-    1  LoadConst r4, "/entries"             ; 26:9
-    2  Move r9, r0                          ; 27:45
-    3  MakeRecord r8, { content-type: string }, r9 ; 27:27
-    4  CallNative r8, native map_from_record, 1 ; 27:19
-    5  Move r7, r8
-    6  Call r7, @skate.http.Headers.from
-    7  Move r5, r7
-    8  Move r10, r1                         ; 28:22
-    9  CallNative r10, native bytes_from_text, 1 ; 28:16
-   10  Move r6, r10
-   11  Call r3, @skate.test.createRequest   ; 24:5
-   12  Move r2, r3
-   13  Return r2
+fn index.posted (src/index.sk8) params=2 captures=0 frame=19
+    ; r0=contentType r1=body r2=arg0 r3=arg1 r4=arg2 r5=arg3 r6=arg4
+    0  LoadConst r2, "POST"                 ; 24:9
+    1  LoadConst r3, "/entries"             ; 25:9
+    2  Copy r8, r2                          ; 24:9
+    3  Copy r9, r3                          ; 25:9
+    4  Call r8, @skate.http.Request.create#default.query ; 23:5
+    5  Move r4, r8
+    6  Move r12, r0                         ; 26:45
+    7  MakeRecord r11, { content-type: string }, r12 ; 26:27
+    8  CallNative r11, native map_from_record, 1 ; 26:19
+    9  Move r10, r11
+   10  Call r10, @skate.http.Headers.from
+   11  Move r5, r10
+   12  Move r13, r1                         ; 27:22
+   13  CallNative r13, native bytes_from_text, 1 ; 27:16
+   14  Move r6, r13
+   15  Move r14, r2                         ; 24:9
+   16  Move r15, r3                         ; 25:9
+   17  Move r16, r4                         ; 23:5
+   18  Move r17, r5                         ; 26:19
+   19  Move r18, r6                         ; 27:16
+   20  Call r14, @skate.http.Request.create ; 23:5
+   21  Move r7, r14
+   22  Return r7
 
 fn index.refused (src/index.sk8) params=1 captures=0 frame=26
     ; r0=result r1=matched r2=failed r3=failed
-    0  Move r1, r0                          ; 32:72
-    1  IsFailure r6, r1                     ; 32:65
+    0  Move r1, r0                          ; 31:72
+    1  IsFailure r6, r1                     ; 31:65
     2  LoadBool r5, false
     3  JumpIfFalse r6, -> 6
     4  UnwrapFailure r7, r1
     5  IsTag r5, r7, InvalidBody
     6  JumpIfFalse r5, -> 24
     7  UnwrapFailure r2, r1
-    8  Copy r11, r2                         ; 33:30
+    8  Copy r11, r2                         ; 32:30
     9  Call r11, @skate.http.InvalidBody.status
    10  Move r10, r11
    11  ToText r9, r10, s64
-   12  LoadConst r12, " "                   ; 33:28
+   12  LoadConst r12, " "                   ; 32:28
    13  ConcatStr r8, r9, r12
-   14  GetField r16, r2, .issues, #0        ; 33:46
-   15  MakeClosure r18, index.refused#1     ; 33:64
+   14  GetField r16, r2, .issues, #0        ; 32:46
+   15  MakeClosure r18, index.refused#1     ; 32:64
    16  Move r17, r18
-   17  Call r16, @skate.array.$Item[].map   ; 33:46
+   17  Call r16, @skate.array.$Item[].map   ; 32:46
    18  Move r14, r16
-   19  LoadConst r15, " "                   ; 33:92
-   20  Call r14, @skate.array.string[].join ; 33:46
+   19  LoadConst r15, " "                   ; 32:92
+   20  Call r14, @skate.array.string[].join ; 32:46
    21  Move r13, r14
-   22  ConcatStr r4, r8, r13                ; 33:28
-   23  Jump -> 42                           ; 32:65
+   22  ConcatStr r4, r8, r13                ; 32:28
+   23  Jump -> 42                           ; 31:65
    24  IsFailure r20, r1
    25  LoadBool r19, false
    26  JumpIfFalse r20, -> 29
@@ -73,257 +82,257 @@ fn index.refused (src/index.sk8) params=1 captures=0 frame=26
    28  IsTag r19, r21, Error
    29  JumpIfFalse r19, -> 37
    30  UnwrapFailure r3, r1
-   31  LoadConst r22, "not an InvalidBody: " ; 34:22
-   32  Move r24, r3                         ; 34:44
+   31  LoadConst r22, "not an InvalidBody: " ; 33:22
+   32  Move r24, r3                         ; 33:44
    33  CallRequired r24, required message, 1
    34  Move r23, r24
-   35  ConcatStr r4, r22, r23               ; 34:22
-   36  Jump -> 42                           ; 32:65
+   35  ConcatStr r4, r22, r23               ; 33:22
+   36  Jump -> 42                           ; 31:65
    37  LoadBool r25, true
    38  JumpIfFalse r25, -> 41
-   39  LoadConst r4, "decoded"              ; 35:13
-   40  Jump -> 42                           ; 32:65
+   39  LoadConst r4, "decoded"              ; 34:13
+   40  Jump -> 42                           ; 31:65
    41  Unreachable
    42  Return r4
 
 fn index.typed (src/index.sk8) params=0 captures=0 frame=19
     ; r0=blank r1=matched r2=failed r3=asBody r4=matched r5=failed r6=plain
-    0  LoadConst r7, ""                     ; 41:39
-    1  LoadConst r8, "hi"                   ; 41:52
-    2  MakeRecord r0, NewEntry, r7          ; 41:31
-    3  LoadGlobal r7, g11 entryRules        ; 42:30
-    4  Copy r8, r0                          ; 42:47
-    5  LoadConst r9, type InvalidBody       ; 42:54
-    6  Call r7, @skate.errors.Validator.check ; 42:30
+    0  LoadConst r7, ""                     ; 40:39
+    1  LoadConst r8, "hi"                   ; 40:52
+    2  MakeRecord r0, NewEntry, r7          ; 40:31
+    3  LoadGlobal r7, g11 entryRules        ; 41:30
+    4  Copy r8, r0                          ; 41:47
+    5  LoadConst r9, type InvalidBody       ; 41:54
+    6  Call r7, @skate.errors.Validator.check ; 41:30
     7  Move r1, r7
-    8  IsFailure r11, r1                    ; 42:23
+    8  IsFailure r11, r1                    ; 41:23
     9  LoadBool r10, false
    10  JumpIfFalse r11, -> 13
    11  UnwrapFailure r12, r1
    12  IsTag r10, r12, HttpError
    13  JumpIfFalse r10, -> 20
    14  UnwrapFailure r2, r1
-   15  Move r14, r2                         ; 43:32
+   15  Move r14, r2                         ; 42:32
    16  CallRequired r14, required status, 1
    17  Move r13, r14
-   18  ToText r3, r13, s64                  ; 43:30
-   19  Jump -> 25                           ; 42:23
+   18  ToText r3, r13, s64                  ; 42:30
+   19  Jump -> 25                           ; 41:23
    20  LoadBool r15, true
    21  JumpIfFalse r15, -> 24
-   22  LoadConst r3, "passed"               ; 44:17
-   23  Jump -> 25                           ; 42:23
+   22  LoadConst r3, "passed"               ; 43:17
+   23  Jump -> 25                           ; 41:23
    24  Unreachable
-   25  LoadGlobal r7, g11 entryRules        ; 46:29
-   26  Move r8, r0                          ; 46:46
-   27  LoadConst r9, type DecodeError       ; 46:53
-   28  Call r7, @skate.errors.Validator.check ; 46:29
+   25  LoadGlobal r7, g11 entryRules        ; 45:29
+   26  Move r8, r0                          ; 45:46
+   27  LoadConst r9, type DecodeError       ; 45:53
+   28  Call r7, @skate.errors.Validator.check ; 45:29
    29  Move r4, r7
-   30  IsFailure r11, r4                    ; 46:22
+   30  IsFailure r11, r4                    ; 45:22
    31  LoadBool r10, false
    32  JumpIfTrue r11, -> 35
    33  UnwrapOk r12, r4
    34  IsTag r10, r12, HttpError
    35  JumpIfFalse r10, -> 42
    36  UnwrapOk r5, r4
-   37  Move r14, r5                         ; 47:32
+   37  Move r14, r5                         ; 46:32
    38  CallRequired r14, required status, 1
    39  Move r13, r14
-   40  ToText r6, r13, s64                  ; 47:30
-   41  Jump -> 55                           ; 46:22
+   40  ToText r6, r13, s64                  ; 46:30
+   41  Jump -> 55                           ; 45:22
    42  IsFailure r16, r4
    43  LoadBool r15, false
    44  JumpIfFalse r16, -> 47
    45  UnwrapFailure r17, r4
    46  IsTag r15, r17, Error
    47  JumpIfFalse r15, -> 50
-   48  LoadConst r6, "not an HttpError"     ; 48:18
-   49  Jump -> 55                           ; 46:22
+   48  LoadConst r6, "not an HttpError"     ; 47:18
+   49  Jump -> 55                           ; 45:22
    50  LoadBool r18, true
    51  JumpIfFalse r18, -> 54
-   52  LoadConst r6, "passed"               ; 49:17
-   53  Jump -> 55                           ; 46:22
+   52  LoadConst r6, "passed"               ; 48:17
+   53  Jump -> 55                           ; 45:22
    54  Unreachable
-   55  LoadConst r9, " "                    ; 51:12
+   55  LoadConst r9, " "                    ; 50:12
    56  ConcatStr r8, r3, r9
    57  ConcatStr r7, r8, r6
    58  Return r7
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=70
     ; r0=blank r1=matched r2=failed r3=arg0 r4=arg1 r5=arg2 r6=arg3 r7=arg0 r8=arg1 r9=arg2 r10=arg3 r11=arg0 r12=arg1 r13=arg2 r14=arg3
-    0  LoadConst r15, " "                   ; 62:39
-    1  LoadConst r16, ""                    ; 62:53
-    2  MakeRecord r0, NewEntry, r15         ; 62:31
-    3  LoadGlobal r25, g11 entryRules       ; 65:27
-    4  Move r26, r0                         ; 65:44
-    5  LoadConst r27, type DecodeError      ; 65:51
-    6  Call r25, @skate.errors.Validator.check ; 65:27
+    0  LoadConst r15, " "                   ; 61:39
+    1  LoadConst r16, ""                    ; 61:53
+    2  MakeRecord r0, NewEntry, r15         ; 61:31
+    3  LoadGlobal r25, g11 entryRules       ; 64:27
+    4  Move r26, r0                         ; 64:44
+    5  LoadConst r27, type DecodeError      ; 64:51
+    6  Call r25, @skate.errors.Validator.check ; 64:27
     7  Move r24, r25
-    8  Call r24, index.issuesOf             ; 65:18
+    8  Call r24, index.issuesOf             ; 64:18
     9  Move r22, r24
-   10  MakeClosure r28, index.main#1        ; 65:69
+   10  MakeClosure r28, index.main#1        ; 64:69
    11  Move r23, r28
-   12  Call r22, @skate.array.$Item[].map   ; 65:18
+   12  Call r22, @skate.array.$Item[].map   ; 64:18
    13  Move r16, r22
-   14  LoadConst r30, "application/x-www-form-urlencoded" ; 81:17
-   15  LoadConst r31, "name=+&message="     ; 82:17
-   16  Call r30, index.posted               ; 80:13
+   14  LoadConst r30, "application/x-www-form-urlencoded" ; 80:17
+   15  LoadConst r31, "name=+&message="     ; 81:17
+   16  Call r30, index.posted               ; 79:13
    17  Move r7, r30
-   18  LoadConst r8, type NewEntry          ; 83:26
-   19  Copy r32, r7                         ; 80:13
-   20  Copy r33, r8                         ; 83:26
-   21  Call r32, @skate.http.decodeForm#default.maxIssues ; 80:13
+   18  LoadConst r8, type NewEntry          ; 82:26
+   19  Copy r32, r7                         ; 79:13
+   20  Copy r33, r8                         ; 82:26
+   21  Call r32, @skate.http.decodeForm#default.maxIssues ; 79:13
    22  Move r9, r32
-   23  LoadGlobal r10, g11 entryRules       ; 83:44
-   24  Move r34, r7                         ; 80:13
-   25  Move r35, r8                         ; 83:26
-   26  Move r36, r9                         ; 80:13
-   27  Move r37, r10                        ; 83:44
-   28  Call r34, @skate.http.Request.decodeForm ; 80:13
+   23  LoadGlobal r10, g11 entryRules       ; 82:44
+   24  Move r34, r7                         ; 79:13
+   25  Move r35, r8                         ; 82:26
+   26  Move r36, r9                         ; 79:13
+   27  Move r37, r10                        ; 82:44
+   28  Call r34, @skate.http.Request.decodeForm ; 79:13
    29  Move r29, r34
-   30  Call r29, index.refused              ; 79:15
+   30  Call r29, index.refused              ; 78:15
    31  Move r17, r29
-   32  LoadConst r39, "application/json"    ; 75:17
-   33  LoadConst r40, "{\"name\": \" \", \"message\": \"\"}" ; 76:17
-   34  Call r39, index.posted               ; 74:13
+   32  LoadConst r39, "application/json"    ; 74:17
+   33  LoadConst r40, "{\"name\": \" \", \"message\": \"\"}" ; 75:17
+   34  Call r39, index.posted               ; 73:13
    35  Move r3, r39
-   36  LoadConst r4, type NewEntry          ; 77:26
-   37  Copy r41, r3                         ; 74:13
-   38  Copy r42, r4                         ; 77:26
-   39  Call r41, @skate.http.decodeJson#default.maxIssues ; 74:13
+   36  LoadConst r4, type NewEntry          ; 76:26
+   37  Copy r41, r3                         ; 73:13
+   38  Copy r42, r4                         ; 76:26
+   39  Call r41, @skate.http.decodeJson#default.maxIssues ; 73:13
    40  Move r5, r41
-   41  LoadGlobal r6, g11 entryRules        ; 77:44
-   42  Move r43, r3                         ; 74:13
-   43  Move r44, r4                         ; 77:26
-   44  Move r45, r5                         ; 74:13
-   45  Move r46, r6                         ; 77:44
-   46  Call r43, @skate.http.Request.decodeJson ; 74:13
+   41  LoadGlobal r6, g11 entryRules        ; 76:44
+   42  Move r43, r3                         ; 73:13
+   43  Move r44, r4                         ; 76:26
+   44  Move r45, r5                         ; 73:13
+   45  Move r46, r6                         ; 76:44
+   46  Call r43, @skate.http.Request.decodeJson ; 73:13
    47  Move r38, r43
-   48  Call r38, index.refused              ; 73:15
+   48  Call r38, index.refused              ; 72:15
    49  Move r18, r38
-   50  LoadGlobal r47, g11 entryRules       ; 67:24
-   51  LoadConst r50, "Ada"                 ; 67:58
-   52  LoadConst r51, "Hi"                  ; 67:74
-   53  MakeRecord r48, NewEntry, r50        ; 67:50
-   54  LoadConst r49, type DecodeError      ; 67:83
-   55  Call r47, @skate.errors.Validator.check ; 67:24
+   50  LoadGlobal r47, g11 entryRules       ; 66:24
+   51  LoadConst r50, "Ada"                 ; 66:58
+   52  LoadConst r51, "Hi"                  ; 66:74
+   53  MakeRecord r48, NewEntry, r50        ; 66:50
+   54  LoadConst r49, type DecodeError      ; 66:83
+   55  Call r47, @skate.errors.Validator.check ; 66:24
    56  Move r1, r47
-   57  IsFailure r53, r1                    ; 67:17
+   57  IsFailure r53, r1                    ; 66:17
    58  LoadBool r52, false
    59  JumpIfFalse r53, -> 62
    60  UnwrapFailure r54, r1
    61  IsTag r52, r54, Error
    62  JumpIfFalse r52, -> 68
    63  UnwrapFailure r2, r1
-   64  Move r55, r2                         ; 68:30
+   64  Move r55, r2                         ; 67:30
    65  CallRequired r55, required message, 1
    66  Move r19, r55
-   67  Jump -> 73                           ; 67:17
+   67  Jump -> 73                           ; 66:17
    68  LoadBool r56, true
    69  JumpIfFalse r56, -> 72
-   70  LoadConst r19, "ok"                  ; 69:21
-   71  Jump -> 73                           ; 67:17
+   70  LoadConst r19, "ok"                  ; 68:21
+   71  Jump -> 73                           ; 66:17
    72  Unreachable
-   73  LoadConst r60, "application/json"    ; 88:20
-   74  LoadConst r61, "{\"name\": \"\"}"    ; 88:40
-   75  Call r60, index.posted               ; 88:13
+   73  LoadConst r60, "application/json"    ; 87:20
+   74  LoadConst r61, "{\"name\": \"\"}"    ; 87:40
+   75  Call r60, index.posted               ; 87:13
    76  Move r11, r60
-   77  LoadConst r12, type NewEntry         ; 88:67
-   78  Copy r62, r11                        ; 88:13
-   79  Copy r63, r12                        ; 88:67
-   80  Call r62, @skate.http.decodeJson#default.maxIssues ; 88:13
+   77  LoadConst r12, type NewEntry         ; 87:67
+   78  Copy r62, r11                        ; 87:13
+   79  Copy r63, r12                        ; 87:67
+   80  Call r62, @skate.http.decodeJson#default.maxIssues ; 87:13
    81  Move r13, r62
-   82  LoadGlobal r14, g11 entryRules       ; 88:85
-   83  Move r64, r11                        ; 88:13
-   84  Move r65, r12                        ; 88:67
-   85  Move r66, r13                        ; 88:13
-   86  Move r67, r14                        ; 88:85
-   87  Call r64, @skate.http.Request.decodeJson ; 88:13
+   82  LoadGlobal r14, g11 entryRules       ; 87:85
+   83  Move r64, r11                        ; 87:13
+   84  Move r65, r12                        ; 87:67
+   85  Move r66, r13                        ; 87:13
+   86  Move r67, r14                        ; 87:85
+   87  Call r64, @skate.http.Request.decodeJson ; 87:13
    88  Move r59, r64
-   89  Call r59, index.issuesOf             ; 87:21
+   89  Call r59, index.issuesOf             ; 86:21
    90  Move r57, r59
-   91  MakeClosure r68, index.main#2        ; 89:15
+   91  MakeClosure r68, index.main#2        ; 88:15
    92  Move r58, r68
-   93  Call r57, @skate.array.$Item[].map   ; 87:21
+   93  Call r57, @skate.array.$Item[].map   ; 86:21
    94  Move r20, r57
-   95  Call r69, index.typed                ; 90:16
+   95  Call r69, index.typed                ; 89:16
    96  Move r21, r69
-   97  MakeRecord r15, { checked: string[], form: string, json: string, passes: string, shapeFirst: string[], typed: string }, r16 ; 63:12
+   97  MakeRecord r15, { checked: string[], form: string, json: string, passes: string, shapeFirst: string[], typed: string }, r16 ; 62:12
    98  Return r15
 
 fn index.entryRules#1 (src/index.sk8) params=1 captures=0 frame=6
     ; r0=entry
-    0  GetField r4, r0, .name, #0           ; 14:34
+    0  GetField r4, r0, .name, #0           ; 13:34
     1  Call r4, @skate.string.string.trim
     2  Move r3, r4
     3  Call r3, @skate.string.string.length
     4  Move r2, r3
-    5  LoadInt r5, 0                        ; 14:61
-    6  CmpS64 r1, r2, r5, >                 ; 14:34
+    5  LoadInt r5, 0                        ; 13:61
+    6  CmpS64 r1, r2, r5, >                 ; 13:34
     7  Return r1
 
 fn index.entryRules#2 (src/index.sk8) params=1 captures=0 frame=6
     ; r0=entry
-    0  GetField r4, r0, .message, #1        ; 15:37
+    0  GetField r4, r0, .message, #1        ; 14:37
     1  Call r4, @skate.string.string.trim
     2  Move r3, r4
     3  Call r3, @skate.string.string.length
     4  Move r2, r3
-    5  LoadInt r5, 0                        ; 15:67
-    6  CmpS64 r1, r2, r5, >                 ; 15:37
+    5  LoadInt r5, 0                        ; 14:67
+    6  CmpS64 r1, r2, r5, >                 ; 14:37
     7  Return r1
 
 fn index.entryRules#3 (src/index.sk8) params=1 captures=0 frame=5
     ; r0=entry
-    0  GetField r3, r0, .message, #1        ; 16:37
+    0  GetField r3, r0, .message, #1        ; 15:37
     1  Call r3, @skate.string.string.length
     2  Move r2, r3
-    3  LoadInt r4, 280                      ; 16:61
-    4  CmpS64 r1, r2, r4, <=                ; 16:37
+    3  LoadInt r4, 280                      ; 15:61
+    4  CmpS64 r1, r2, r4, <=                ; 15:37
     5  Return r1
 
 fn index.entryRules (src/index.sk8) params=0 captures=0 frame=17
-    0  LoadConst r13, type NewEntry         ; 13:40
-    1  Call r13, @skate.errors.Validator.create<NewEntry> ; 13:23
+    0  LoadConst r13, type NewEntry         ; 12:40
+    1  Call r13, @skate.errors.Validator.create<NewEntry> ; 12:23
     2  Move r9, r13
-    3  LoadConst r10, "/name"               ; 14:14
-    4  MakeClosure r14, index.entryRules#1  ; 14:23
+    3  LoadConst r10, "/name"               ; 13:14
+    4  MakeClosure r14, index.entryRules#1  ; 13:23
     5  Move r11, r14
-    6  LoadConst r12, "can't be empty"      ; 14:64
-    7  Call r9, @skate.errors.Validator.require ; 13:23
+    6  LoadConst r12, "can't be empty"      ; 13:64
+    7  Call r9, @skate.errors.Validator.require ; 12:23
     8  Move r5, r9
-    9  LoadConst r6, "/message"             ; 15:14
-   10  MakeClosure r15, index.entryRules#2  ; 15:26
+    9  LoadConst r6, "/message"             ; 14:14
+   10  MakeClosure r15, index.entryRules#2  ; 14:26
    11  Move r7, r15
-   12  LoadConst r8, "can't be empty"       ; 15:70
-   13  Call r5, @skate.errors.Validator.require ; 13:23
+   12  LoadConst r8, "can't be empty"       ; 14:70
+   13  Call r5, @skate.errors.Validator.require ; 12:23
    14  Move r1, r5
-   15  LoadConst r2, "/message"             ; 16:14
-   16  MakeClosure r16, index.entryRules#3  ; 16:26
+   15  LoadConst r2, "/message"             ; 15:14
+   16  MakeClosure r16, index.entryRules#3  ; 15:26
    17  Move r3, r16
-   18  LoadConst r4, "is too long"          ; 16:66
-   19  Call r1, @skate.errors.Validator.require ; 13:23
+   18  LoadConst r4, "is too long"          ; 15:66
+   19  Call r1, @skate.errors.Validator.require ; 12:23
    20  Move r0, r1
    21  Return r0
 
 fn index.refused#1 (src/index.sk8) params=1 captures=0 frame=2
     ; r0=issue
-    0  GetField r1, r0, .path, #0           ; 33:75
+    0  GetField r1, r0, .path, #0           ; 32:75
     1  Return r1
 
 fn index.main#1 (src/index.sk8) params=1 captures=0 frame=6
     ; r0=issue
-    0  GetField r3, r0, .path, #0           ; 66:15
-    1  LoadConst r4, " "                    ; 66:13
+    0  GetField r3, r0, .path, #0           ; 65:15
+    1  LoadConst r4, " "                    ; 65:13
     2  ConcatStr r2, r3, r4
-    3  GetField r5, r0, .reason, #1         ; 66:28
-    4  ConcatStr r1, r2, r5                 ; 66:13
+    3  GetField r5, r0, .reason, #1         ; 65:28
+    4  ConcatStr r1, r2, r5                 ; 65:13
     5  Return r1
 
 fn index.main#2 (src/index.sk8) params=1 captures=0 frame=6
     ; r0=issue
-    0  GetField r3, r0, .path, #0           ; 89:28
-    1  LoadConst r4, " "                    ; 89:26
+    0  GetField r3, r0, .path, #0           ; 88:28
+    1  LoadConst r4, " "                    ; 88:26
     2  ConcatStr r2, r3, r4
-    3  GetField r5, r0, .reason, #1         ; 89:41
-    4  ConcatStr r1, r2, r5                 ; 89:26
+    3  GetField r5, r0, .reason, #1         ; 88:41
+    4  ConcatStr r1, r2, r5                 ; 88:26
     5  Return r1

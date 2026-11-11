@@ -6,7 +6,7 @@ global g11 example: string = index.example
 
 dispatch r0 HttpError.message: UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, InvalidJsonBody => @skate.json.InvalidJson.message, SessionBusy => @skate.session.SessionBusy.message
 dispatch r1 HttpError.status: UnsupportedMediaType => @skate.http.UnsupportedMediaType.status, InvalidForm => @skate.http.InvalidForm.status, InvalidBody => @skate.http.InvalidBody.status, InvalidQuery => @skate.http.InvalidQuery.status, BadRequest => @skate.http.BadRequest.status, Forbidden => @skate.http.Forbidden.status, NotFound => @skate.http.NotFound.status, Conflict => @skate.http.Conflict.status, MethodNotAllowed => @skate.http.MethodNotAllowed.status, InvalidJsonBody => @skate.http.InvalidJsonBody.status, SessionBusy => @skate.session.SessionBusy.status
-dispatch r2 Error.message: InvalidPasswordHash => @skate.crypto.InvalidPasswordHash.message, InvalidKey => @skate.crypto.InvalidKey.message, InvalidCiphertext => @skate.crypto.InvalidCiphertext.message, InvalidSignature => @skate.crypto.InvalidSignature.message, SimpleError => @skate.errors.SimpleError.message, OutOfRange => @skate.errors.OutOfRange.message, MissingKey => @skate.errors.MissingKey.message, IndexOutOfRange => @skate.errors.IndexOutOfRange.message, InvalidUtf8 => @skate.errors.InvalidUtf8.message, InvalidHex => @skate.errors.InvalidHex.message, InvalidBase64 => @skate.errors.InvalidBase64.message, InvalidBase32 => @skate.errors.InvalidBase32.message, InvalidNumber => @skate.errors.InvalidNumber.message, ConfigurationError => @skate.errors.ConfigurationError.message, ConnectError => @skate.errors.ConnectError.message, DecodeError => @skate.errors.DecodeError.message, InvalidDuration => @skate.errors.InvalidDuration.message, InvalidTimestamp => @skate.errors.InvalidTimestamp.message, UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, InvalidJsonBody => @skate.json.InvalidJson.message, InvalidJson => @skate.json.InvalidJson.message, InvalidImage => @skate.image.InvalidImage.message, LockBusy => @skate.lock.LockBusy.message, SessionBusy => @skate.session.SessionBusy.message, SessionTooLarge => @skate.session.SessionTooLarge.message, QueryError => @skate.sql.QueryError.message, RowCountError => @skate.sql.RowCountError.message
+dispatch r2 Error.message: InvalidPasswordHash => @skate.crypto.InvalidPasswordHash.message, InvalidKey => @skate.crypto.InvalidKey.message, InvalidCiphertext => @skate.crypto.InvalidCiphertext.message, InvalidSignature => @skate.crypto.InvalidSignature.message, SimpleError => @skate.errors.SimpleError.message, OutOfRange => @skate.errors.OutOfRange.message, MissingKey => @skate.errors.MissingKey.message, IndexOutOfRange => @skate.errors.IndexOutOfRange.message, InvalidUtf8 => @skate.errors.InvalidUtf8.message, InvalidHex => @skate.errors.InvalidHex.message, InvalidBase64 => @skate.errors.InvalidBase64.message, InvalidBase32 => @skate.errors.InvalidBase32.message, InvalidNumber => @skate.errors.InvalidNumber.message, ConfigurationError => @skate.errors.ConfigurationError.message, ConnectError => @skate.errors.ConnectError.message, DecodeError => @skate.errors.DecodeError.message, InvalidDuration => @skate.errors.InvalidDuration.message, InvalidTimestamp => @skate.errors.InvalidTimestamp.message, InvalidUrl => @skate.http.InvalidUrl.message, UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, InvalidJsonBody => @skate.json.InvalidJson.message, InvalidJson => @skate.json.InvalidJson.message, TransferError => @skate.http.TransferError.message, StatusError => @skate.http.StatusError.message, InvalidImage => @skate.image.InvalidImage.message, LockBusy => @skate.lock.LockBusy.message, SessionBusy => @skate.session.SessionBusy.message, SessionTooLarge => @skate.session.SessionTooLarge.message, QueryError => @skate.sql.QueryError.message, RowCountError => @skate.sql.RowCountError.message
 dispatch r3 SessionStore.load: DatabaseStore => @skate.session.DatabaseStore.load
 dispatch r4 SessionStore.extend: DatabaseStore => @skate.session.DatabaseStore.extend
 dispatch r5 SessionStore.removeExpired: DatabaseStore => @skate.session.DatabaseStore.removeExpired
@@ -39,7 +39,7 @@ fn index.verify(key%0: bytes, token%1: string): Result<Claims, Forbidden> {
     }
     if not_equal(call @skate.array.$Item[].length(parts%6), 3: integer) {
         {
-            return failure(refused%2) @s1075
+            return failure(refused%2) @s1098
             null
         }
     }
@@ -56,13 +56,13 @@ fn index.verify(key%0: bytes, token%1: string): Result<Claims, Forbidden> {
             if(is_failure(entry%10), coerce(null to string | null), coerce(unwrap_ok(entry%10) to string | null))
         }, ""))
         if is_failure(result%11) {
-            return propagate(result%11) @s1099
+            return propagate(result%11) @s1122
         }
         unwrap_ok(result%11)
     }
     if equal(call @skate.crypto.equalInConstantTime(call @skate.crypto.hmac(key%0, bytes_from_text(signed%9), coerce("sha256" to HmacDigest)), signature%12), false) {
         {
-            return failure(refused%2) @s1111
+            return failure(refused%2) @s1134
             null
         }
     }
@@ -73,12 +73,12 @@ fn index.verify(key%0: bytes, token%1: string): Result<Claims, Forbidden> {
                 if(is_failure(entry%13), coerce(null to string | null), coerce(unwrap_ok(entry%13) to string | null))
             }, ""))
             if is_failure(result%14) {
-                return propagate(result%14) @s1121
+                return propagate(result%14) @s1144
             }
             unwrap_ok(result%14)
         })
         if(is_failure(result%15), {
-            return continue_trace(failure(refused%2) @s1125, from: result%15)
+            return continue_trace(failure(refused%2) @s1148, from: result%15)
             null
         }, unwrap_ok(result%15))
     }
@@ -94,13 +94,13 @@ fn index.verify(key%0: bytes, token%1: string): Result<Claims, Forbidden> {
             if(is_failure(result%21), coerce(continue_trace(call_value closure index.verify#1 [refused%2](unwrap_failure(result%21)), from: result%21) to Result<Header, Forbidden>), coerce(result%21 to Result<Header, Forbidden>))
         }
         if is_failure(result%22) {
-            return propagate(result%22) @s1142
+            return propagate(result%22) @s1165
         }
         unwrap_ok(result%22)
     }
     if not_equal(header%23.alg#0, "HS256") {
         {
-            return failure(refused%2) @s1149
+            return failure(refused%2) @s1172
             null
         }
     }
@@ -111,12 +111,12 @@ fn index.verify(key%0: bytes, token%1: string): Result<Claims, Forbidden> {
                 if(is_failure(entry%24), coerce(null to string | null), coerce(unwrap_ok(entry%24) to string | null))
             }, ""))
             if is_failure(result%25) {
-                return propagate(result%25) @s1159
+                return propagate(result%25) @s1182
             }
             unwrap_ok(result%25)
         })
         if(is_failure(result%26), {
-            return continue_trace(failure(refused%2) @s1163, from: result%26)
+            return continue_trace(failure(refused%2) @s1186, from: result%26)
             null
         }, unwrap_ok(result%26))
     }
@@ -164,15 +164,15 @@ fn index.main(): { changed: string, otherAlgorithm: string, otherKey: string, re
 }
 
 fn index.decoded#1(error%0: InvalidBase64): Result<never, Forbidden> {
-    return failure(Forbidden { "not a valid token" }) @s1038
+    return failure(Forbidden { "not a valid token" }) @s1061
 }
 
 fn index.verify#1(error%0: DecodeError | InvalidJson): Result<never, Forbidden> captures [refused%1: Forbidden] {
-    return failure(refused%1) @s1135
+    return failure(refused%1) @s1158
 }
 
 fn index.verify#2(error%0: DecodeError | InvalidJson): Result<never, Forbidden> captures [refused%1: Forbidden] {
-    return failure(refused%1) @s1173
+    return failure(refused%1) @s1196
 }
 
 fn index.example(): string {

@@ -102,8 +102,8 @@ export constant main = (): string => match (HttpClient.configure(
             )
             .unwrap_or_else(|error| panic!("the program loads: {error}"));
             let main = loaded.entry_function("main").expect("a `main`");
-            let mut session = loaded.session(limits);
-            match session.call(main, Vec::new()) {
+            let mut run = loaded.run(limits);
+            match run.call(main, Vec::new()) {
                 Ok(value) => value.as_str().to_string(),
                 Err(trap) => format!("trap: {trap}"),
             }
