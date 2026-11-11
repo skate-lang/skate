@@ -5648,9 +5648,11 @@ pub(crate) fn object_key(field: &SyntaxNode) -> Option<(String, Range<usize>)> {
     Some((string_value(text.trim())?, range))
 }
 
-/// The value of a plain string literal, `'it\'s'` → `it's`.
+/// The value of a plain string literal, `'it\'s'` or `"it's"` → `it's`:
+/// the two quotes mean the same.
 pub(crate) fn string_value(text: &str) -> Option<String> {
-    let inner = text.strip_prefix('\'')?.strip_suffix('\'')?;
+    let quote = text.chars().next().filter(|&c| c == '\'' || c == '"')?;
+    let inner = text.strip_prefix(quote)?.strip_suffix(quote)?;
     let mut value = String::with_capacity(inner.len());
     let mut chars = inner.chars();
     while let Some(c) = chars.next() {
@@ -5755,6 +5757,13 @@ mod tests {
         assert_eq!(string_value(r"'it\'s'").as_deref(), Some("it's"));
         assert_eq!(string_value(r"'a\nb'").as_deref(), Some("a\nb"));
         assert_eq!(string_value(r"'\u{1F600}'").as_deref(), Some("😀"));
+        // Double quotes mean the same, an apostrophe inside included: this
+        // read as the empty string before.
+        assert_eq!(string_value(r#""can't""#).as_deref(), Some("can't"));
+        assert_eq!(
+            string_value(r##""say \"hi\"""##).as_deref(),
+            Some(r#"say "hi""#)
+        );
         assert_eq!(
             int_value("0xFF"),
             Some(Lit::Int {

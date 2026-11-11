@@ -1103,7 +1103,7 @@ pub(crate) fn literal_type(types: &mut Types, node: &SyntaxNode) -> TypeId {
         "null" => types.null,
         "true" => types.intern(TypeKind::Literal(Lit::Bool(true))),
         "false" => types.intern(TypeKind::Literal(Lit::Bool(false))),
-        _ if text.starts_with('\'') => match crate::check::string_value(text) {
+        _ if text.starts_with(['\'', '"']) => match crate::check::string_value(text) {
             Some(value) => types.intern(TypeKind::Literal(Lit::String(value))),
             None => types.error,
         },

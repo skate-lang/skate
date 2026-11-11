@@ -665,6 +665,22 @@ mod tests {
         assert_eq!(error_codes(&analysis), [("E0206".to_string(), index)]);
     }
 
+    /// `"…"` means what `'…'` does. The formatter rewrites it, so the
+    /// corpus never holds one, and a double-quoted literal read as the
+    /// empty string: `"it's"` wasn't `'it\'s'`.
+    #[test]
+    fn double_quotes_mean_what_single_quotes_do() {
+        let mut program = Program::new();
+        let index = program.add_file(
+            "index",
+            "src/index.sk8",
+            "export constant main = (): 'it\\'s' => \"it's\";\n".into(),
+        );
+        program.entrypoint = Some(index);
+        let analysis = analyze(&program);
+        assert_eq!(error_codes(&analysis), []);
+    }
+
     /// The nearest wrong answer: silencing too much. A type whose parent
     /// is unknown may be any named type, but it's still not a `string`;
     /// and a mistake in a file that doesn't import the broken one is
