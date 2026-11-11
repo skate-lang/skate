@@ -1,0 +1,30 @@
+// Getters and the requirements they answer: a required getter is read
+// without `()` and provided by a getter, a required `self` function is
+// called and provided by a `self` function, and a type that provides
+// neither is abstract.
+
+type Named = { getter label: string };
+type Shape = { area: (self: Self) => float };
+
+// A `self` function where a getter is required.
+type Tag extends Named = { text: string };
+constant label = (self: Tag): string => self.text;
+
+// A getter where a `self` function is required.
+type Square extends Shape = {
+    side: float,
+    getter area: float = (self) => self.side * self.side,
+};
+
+// Provides nothing, so it's abstract and can't be built.
+type Blank extends Named = { text: string };
+
+constant called = (thing: Named): string => thing.label();
+constant read = (shape: Shape): float => shape.area;
+constant built = (): Blank => Blank({ text: 'x' });
+
+// A getter belongs to a named record type.
+constant inline = (item: { title: string, getter label: string = (self) => self.title }): string =>
+    item.title;
+
+export constant main = (): string => 'unused';

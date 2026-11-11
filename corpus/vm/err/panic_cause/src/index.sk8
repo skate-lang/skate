@@ -2,11 +2,15 @@
 // travelled: made by `fail`, passed on by `try`, replaced by `?? fail`,
 // and passed on by a `.catch` that returns `failure(…)`.
 
-type NotFound extends Error = { id: integer };
-constant message = (self: NotFound): string => 'no user ' + 'with this id';
+type NotFound extends Error = {
+    id: integer,
+    getter message: string = (self) => 'no user ' + 'with this id',
+};
 
-type Unavailable extends Error = { service: string };
-constant message = (self: Unavailable): string => 'the user service is unavailable';
+type Unavailable extends Error = {
+    service: string,
+    getter message: string = (self) => 'the user service is unavailable',
+};
 
 constant find = (id: integer): Result<string, NotFound> => {
     fail NotFound({ id }) if (id < 0);
@@ -23,9 +27,8 @@ constant fetch = (id: integer): Result<string, Unavailable> => {
     return ok(user);
 };
 
-constant retry = (
-    id: integer,
-): Result<string, Unavailable> => fetch(id).catch((error) => failure(error));
+constant retry = (id: integer): Result<string, Unavailable> =>
+    fetch(id).catch((error) => failure(error));
 
 constant page = (id: integer): Result<string, Unavailable> => {
     constant user = try retry(id);

@@ -78,11 +78,11 @@ fn index.shownOptional(): string {
 
 fn index.decoded(): string {
     let zulu%1: Reading = {
-        let result%0: Result<Reading, DecodeError | InvalidJson> = call @skate.json.Json.decode(type Reading, "{\"at\":\"2026-01-01T12:00:00Z\",\"ended\":null}")
+        let result%0: Result<Reading, InvalidJson | DecodeError> = call @skate.json.Json.decode(type Reading, "{\"at\":\"2026-01-01T12:00:00Z\",\"ended\":null}")
         if(is_failure(result%0), panic("decode", cause: result%0), unwrap_ok(result%0))
     }
     let local%3: Reading = {
-        let result%2: Result<Reading, DecodeError | InvalidJson> = call @skate.json.Json.decode(type Reading, "{\"at\":\"2026-01-01 12:00:00\",\"ended\":\"2026-01-01T14:30:00+01:00\"}")
+        let result%2: Result<Reading, InvalidJson | DecodeError> = call @skate.json.Json.decode(type Reading, "{\"at\":\"2026-01-01 12:00:00\",\"ended\":\"2026-01-01T14:30:00+01:00\"}")
         if(is_failure(result%2), panic("decode", cause: result%2), unwrap_ok(result%2))
     }
     return add(add(add(add(call @skate.timestamp.@toString(zulu%1.at#0), "/"), call @skate.timestamp.@toString(local%3.at#0)), "/"), {
@@ -93,7 +93,7 @@ fn index.decoded(): string {
 
 fn index.refusedJson(): string {
     return {
-        let matched%0: Result<Reading, DecodeError | InvalidJson> = call @skate.json.Json.decode(type Reading, "{\"at\":\"tuesday\"}")
+        let matched%0: Result<Reading, InvalidJson | DecodeError> = call @skate.json.Json.decode(type Reading, "{\"at\":\"tuesday\"}")
         if(test(matched%0 is Error), {
             let error%1: Error = downcast(matched%0 to Error)
             call_required r2(error%1)

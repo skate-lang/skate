@@ -90,8 +90,10 @@ constant useNothing = (): void => {
 
 constant unannotated = (a) => a;
 
-type NotFound extends Error = { id: integer };
-constant message = (self: NotFound): string => 'not found';
+type NotFound extends Error = {
+    id: integer,
+    getter message: string = (self) => 'not found',
+};
 constant find = (id: integer): Result<integer, NotFound> => ok(id);
 constant maybe = (ready: boolean): string => (ready) ? 'a' : null;
 constant nickname = (user: User): string => user.nickname;

@@ -9,9 +9,11 @@ import @skate.errors [SimpleError];
 // An app's own error with a status. `extends HttpError` is all it takes:
 // an `HttpError` is an `Error`, so it needs a `message` as well as a
 // `status`.
-type NoEntry extends HttpError = { id: integer };
-constant message = (self: NoEntry): string => `no entry {self.id}`;
-constant status = (self: NoEntry): integer => Status.notFound;
+type NoEntry extends HttpError = {
+    id: integer,
+    getter message: string = (self) => `no entry {self.id}`,
+    getter status: integer = (self) => Status.notFound,
+};
 
 // A function whose every failure becomes a status says `Error`: the
 // caller doesn't handle the cases one by one, so there's no union to list.
@@ -32,7 +34,7 @@ constant answer = (handled: Result<string, Error>): string =>
     handled.catch((error) =>
         ok(
             match (error) {
-                e: HttpError => `{e.status()} {e.message()}`,
+                e: HttpError => `{e.status} {e.message}`,
                 else => '500',
             },
         ));

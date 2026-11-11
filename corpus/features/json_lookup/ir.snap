@@ -4,7 +4,7 @@ description: "a `Json` value looked up with `[ ]`, read with `as(T)`, and its me
 ---
 fn index.document(): Json {
     return {
-        let result%0: Result<Json, DecodeError | InvalidJson> = call @skate.json.Json.decode(type Json, "{\"user\":{\"name\":\"Ada\",\"tags\":[\"a\",\"b\"]},\"price\":1.75,\"note\":null,\"count\":7}")
+        let result%0: Result<Json, InvalidJson | DecodeError> = call @skate.json.Json.decode(type Json, "{\"user\":{\"name\":\"Ada\",\"tags\":[\"a\",\"b\"]},\"price\":1.75,\"note\":null,\"count\":7}")
         if(is_failure(result%0), panic("the document is JSON", cause: result%0), unwrap_ok(result%0))
     }
 }

@@ -2,9 +2,9 @@
 source: crates/skate-conformance/tests/features.rs
 description: "a JSON object read into a `Map` with `string` keys, and a `Map` written as an object"
 ---
-fn index.invalid(): Result<string, DecodeError | InvalidJson> {
+fn index.invalid(): Result<string, InvalidJson | DecodeError> {
     let prices%1: Map<string, decimal> = {
-        let result%0: Result<Map<string, decimal>, DecodeError | InvalidJson> = call @skate.json.Json.decode(type Map<string, decimal>, "{\"pear\":\"cheap\"}")
+        let result%0: Result<Map<string, decimal>, InvalidJson | DecodeError> = call @skate.json.Json.decode(type Map<string, decimal>, "{\"pear\":\"cheap\"}")
         if is_failure(result%0) {
             return propagate(result%0) @s30
         }
@@ -15,15 +15,15 @@ fn index.invalid(): Result<string, DecodeError | InvalidJson> {
 
 fn index.main(): { found: decimal, invalid: string, nested: boolean, order: string, prices: string, written: string } {
     let prices%1: Map<string, decimal> = {
-        let result%0: Result<Map<string, decimal>, DecodeError | InvalidJson> = call @skate.json.Json.decode(type Map<string, decimal>, "{\"pear\":1.50,\"apple\":0.25}")
+        let result%0: Result<Map<string, decimal>, InvalidJson | DecodeError> = call @skate.json.Json.decode(type Map<string, decimal>, "{\"pear\":1.50,\"apple\":0.25}")
         if(is_failure(result%0), panic("prices", cause: result%0), unwrap_ok(result%0))
     }
     let order%3: Order = {
-        let result%2: Result<Order, DecodeError | InvalidJson> = call @skate.json.Json.decode(type Order, "{\"id\":1,\"extras\":{\"b\":[\"x\"],\"a\":[]}}")
+        let result%2: Result<Order, InvalidJson | DecodeError> = call @skate.json.Json.decode(type Order, "{\"id\":1,\"extras\":{\"b\":[\"x\"],\"a\":[]}}")
         if(is_failure(result%2), panic("order", cause: result%2), unwrap_ok(result%2))
     }
     let payload%5: Json = {
-        let result%4: Result<Json, DecodeError | InvalidJson> = call @skate.json.Json.decode(type Json, "{\"flags\":{\"beta\":true}}")
+        let result%4: Result<Json, InvalidJson | DecodeError> = call @skate.json.Json.decode(type Json, "{\"flags\":{\"beta\":true}}")
         if(is_failure(result%4), panic("payload", cause: result%4), unwrap_ok(result%4))
     }
     let flags%6: { flags: Map<string, boolean> } | null = call @skate.json.Json.as(payload%5, type { flags: Map<string, boolean> })
@@ -31,7 +31,7 @@ fn index.main(): { found: decimal, invalid: string, nested: boolean, order: stri
         let entry%7: Result<decimal, MissingKey> = get(prices%1, "apple")
         if(is_failure(entry%7), coerce(null to decimal | null), coerce(unwrap_ok(entry%7) to decimal | null))
     }, 0: decimal), {
-        let result%8: Result<string, DecodeError | InvalidJson> = call index.invalid()
+        let result%8: Result<string, InvalidJson | DecodeError> = call index.invalid()
         if(is_failure(result%8), call_value closure index.main#1 [](unwrap_failure(result%8)), unwrap_ok(result%8))
     }, or_else({
         let value%10: Map<string, boolean> | null = {
@@ -45,9 +45,9 @@ fn index.main(): { found: decimal, invalid: string, nested: boolean, order: stri
     }, false), call @skate.array.string[].join(call @skate.iterator.Iterator.toArray(call @skate.map.Map.keys(order%3.extras#1)), ","), call @skate.json.Json.encode(prices%1, type Map<string, decimal>), call @skate.json.Json.encode(map_from_record(record { [1: integer, 2: integer]: integer[] }), type Map<string, integer[]>) }
 }
 
-fn index.main#1(error%0: DecodeError | InvalidJson): string {
+fn index.main#1(error%0: InvalidJson | DecodeError): string {
     return {
-        let matched%1: DecodeError | InvalidJson = error%0
+        let matched%1: InvalidJson | DecodeError = error%0
         if(test(matched%1 is DecodeError), {
             let decode%2: DecodeError = downcast(matched%1 to DecodeError)
             add(add(add(add(decode%2.path#0, " "), decode%2.expected#1), " "), decode%2.found#2)

@@ -3,8 +3,10 @@
 
 import @skate.errors [MissingKey];
 
-type NotFound extends Error = { id: integer };
-constant message = (self: NotFound): string => 'not found';
+type NotFound extends Error = {
+    id: integer,
+    getter message: string = (self) => 'not found',
+};
 
 constant find = (id: integer): Result<string, NotFound> => {
     fail NotFound({ id }) if (id < 0);

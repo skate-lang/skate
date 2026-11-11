@@ -72,7 +72,18 @@ export constant @toString = (self: Url): string => native;
 // body. Reading the body (`bodyFormat`, `decodeJson`, `decodeForm`) and
 // changing a header are declared on it once, so both have them, and so
 // does a function that needs no more than this.
-export type Message = { headers: Headers, body: bytes };
+export type Message = {
+    headers: Headers,
+    body: bytes,
+    // The format of the body, from the `content-type` the message
+    // carries, or `null` when it named none or named one neither reader
+    // handles. Media types are matched without case and ignoring
+    // parameters, so `Application/JSON` and
+    // `application/x-www-form-urlencoded; charset=utf-8` are both
+    // recognised -- which is why this is here rather than written out of
+    // `headers.get('content-type')` per app.
+    getter bodyFormat: BodyFormat | null = (self) => native,
+};
 
 export type Request extends Message = { method: Method, url: Url };
 
@@ -82,7 +93,7 @@ export type Response extends Message = { status: integer };
 // `type NotFound extends HttpError = { … };`. It's an `Error` too, so it
 // has a `message` as well as a `status`, and `response.answer(failed)`
 // answers any `HttpError` with both, whatever its type.
-export type HttpError extends Error = { status: (self: Self) => integer };
+export type HttpError extends Error = { getter status: integer };
 
 // Status codes by name: `response.setStatus(Status.notImplemented)`. They're
 // plain `integer`s, so any other code works too. The standard codes
@@ -143,37 +154,36 @@ export constant Status.httpVersionNotSupported = 505;
 export type UnsupportedMediaType extends HttpError = {
     expected: string,
     contentType: string | null,
+    getter message: string = (self) => native,
+    getter status: integer = (self) => Status.unsupportedMediaType,
 };
-export constant message = (self: UnsupportedMediaType): string => native;
-export constant status = (self: UnsupportedMediaType): integer => Status.unsupportedMediaType;
 
 // A urlencoded body that isn't: a `%` escape that isn't two hex digits,
 // or bytes that aren't UTF-8 once the escapes are undone. `reason` says
 // which, and `at` is the character the reader stopped at.
-export type InvalidForm extends HttpError = { reason: string, at: integer };
-export constant message = (self: InvalidForm): string => native;
-export constant status = (self: InvalidForm): integer => Status.badRequest;
+export type InvalidForm extends HttpError = {
+    reason: string,
+    at: integer,
+    getter message: string = (self) => native,
+    getter status: integer = (self) => Status.badRequest,
+};
 
 // A body that was read but doesn't fit the type asked for: `path` says
 // where (`$.message`), `expected` the type, `found` what was there. It's
 // the client's mistake, so it answers 422. The same mismatch in a
 // database row is a `DecodeError`, which is the server's.
-export type BodyMismatch extends HttpError = { path: string, expected: string, found: string };
-export constant message = (self: BodyMismatch): string => native;
-export constant status = (self: BodyMismatch): integer => Status.unprocessableContent;
+export type BodyMismatch extends HttpError = {
+    path: string,
+    expected: string,
+    found: string,
+    getter message: string = (self) => native,
+    getter status: integer = (self) => Status.unprocessableContent,
+};
 
 // Which reader a body is for. `multipart/form-data` is a `'form'`, so
 // a file input reaches `decodeForm` and is refused by name there,
 // rather than the JSON reader telling a form to send JSON.
 export type BodyFormat = 'json' | 'form';
-
-// The format of the body, from the `content-type` the message carries,
-// or `null` when it named none or named one neither reader handles.
-// Media types are matched without case and ignoring parameters, so
-// `Application/JSON` and `application/x-www-form-urlencoded;
-// charset=utf-8` are both recognised -- which is why this is here
-// rather than written out of `headers.get('content-type')` per app.
-export property bodyFormat = (self: Message): BodyFormat | null => native;
 
 // The body read as an HTML form into a `$Form`. The request must say
 // its body is a form (`content-type: application/x-www-form-urlencoded`);
@@ -243,7 +253,7 @@ export constant redirect = (
 // the log instead, under the request's reference. An app that wants
 // another answer, JSON errors or a page, writes its own.
 export constant answer = (self: Response, failed: Error): Response => {
-    return self.setText(failed.message()).setStatus(failed.status()) if (failed is HttpError);
-    log('error', failed.message());
+    return self.setText(failed.message).setStatus(failed.status) if (failed is HttpError);
+    log('error', failed.message);
     return self.setStatus(Status.internalServerError);
 };

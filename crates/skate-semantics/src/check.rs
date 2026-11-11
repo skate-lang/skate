@@ -180,6 +180,22 @@ pub(crate) fn check(
                 .decls
                 .insert((*file, trimmed_range(&decl).start), decl);
         }
+        // A getter is declared by its entry in a record type's body.
+        for getter in parse
+            .syntax_node()
+            .children()
+            .filter(|c| c.kind() == TYPE_DECL)
+            .filter_map(|decl| decl.children().find(|c| c.kind() == RECORD_TYPE))
+            .flat_map(|body| {
+                body.children()
+                    .filter(|c| c.kind() == RECORD_TYPE_GETTER)
+                    .collect::<Vec<_>>()
+            })
+        {
+            checker
+                .decls
+                .insert((*file, trimmed_range(&getter).start), getter);
+        }
     }
     // Every top-level function gets its id first, so calls can refer to
     // functions checked later.
@@ -350,9 +366,13 @@ impl Checker<'_> {
         self.check_return_only(def, &lambda, &signature);
         self.expr_types
             .push((def.file, def.name_range.clone(), signature.ty));
-        // Top-level functions are fully annotated.
+        // Top-level functions are fully annotated. A getter's types are
+        // its entry's: `self` is the record, and its type is written after
+        // its name.
         let file = def.file;
-        if let Some(list) = lambda.children().find(|c| c.kind() == PARAM_LIST) {
+        if decl.kind() == RECORD_TYPE_GETTER {
+            self.check_getter_lambda(def, &decl, &lambda);
+        } else if let Some(list) = lambda.children().find(|c| c.kind() == PARAM_LIST) {
             for param in list.children().filter(|c| c.kind() == PARAM) {
                 if !param.children().any(|c| c.kind() == TYPE_ANNOTATION) {
                     let at = trimmed_range(&param);
@@ -3300,6 +3320,28 @@ impl Checker<'_> {
                     self.check_visible(&name_node, def);
                     return self.property_read(node, &base, value, def, nullable, base_ty);
                 }
+                None if let Some((decl, requirement)) = self.required_member(base_ty, &name) => {
+                    if requirement.getter {
+                        return self.required_read(
+                            node,
+                            value,
+                            decl,
+                            requirement,
+                            nullable,
+                            base_ty,
+                        );
+                    }
+                    // `shape.area` for a required `self` function: it's
+                    // called, not read.
+                    let file = self.file();
+                    self.analysis
+                        .diagnostics
+                        .push(errors::function_without_call(
+                            file,
+                            name_range(&name_node),
+                            &name,
+                        ));
+                }
                 None if self.sig.types.members(base_ty).len() > 1 => {
                     return self.union_read(node, &base, &name_node, value, nullable, base_ty);
                 }
@@ -3712,6 +3754,19 @@ impl Checker<'_> {
         // Unknown fields.
         for (name, _, range) in &given {
             if !fields.iter().any(|f| f.name == *name) {
+                // A getter is computed from the stored fields, never given.
+                if self
+                    .find_self_function(target, name)
+                    .is_some_and(|def| self.is_property(def))
+                {
+                    self.analysis.diagnostics.push(errors::getter_given(
+                        file,
+                        range.clone(),
+                        &type_name,
+                        name,
+                    ));
+                    continue;
+                }
                 let known: Vec<String> = fields.iter().map(|f| f.name.clone()).collect();
                 let similar = known.iter().find(|k| close_enough(k, name)).cloned();
                 self.analysis.diagnostics.push(errors::unknown_field(

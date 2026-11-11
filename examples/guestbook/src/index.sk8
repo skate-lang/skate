@@ -42,11 +42,13 @@ type Context = { db: Database, log: Log };
 
 // Our own error, for a field left blank. `extends HttpError` makes it an
 // error with an HTTP status: it must provide a `status`, and, since every
-// `HttpError` is an `Error`, a `message`. They're provided by the two
-// `self` functions below, which are called with a dot: `failed.message()`.
-type EmptyField extends HttpError = { field: string };
-constant message = (self: EmptyField): string => `\`{self.field}\` can't be empty`;
-constant status = (self: EmptyField): integer => Status.unprocessableContent;
+// `HttpError` is an `Error`, a `message`. Both are getters: computed from
+// the value when they're read (`failed.message`), never stored.
+type EmptyField extends HttpError = {
+    field: string,
+    getter message: string = (self) => `\`{self.field}\` can't be empty`,
+    getter status: integer = (self) => Status.unprocessableContent,
+};
 
 // The server calls `main` once per request, handing it the request and
 // a seed response that carries the project's defaults, and sends back

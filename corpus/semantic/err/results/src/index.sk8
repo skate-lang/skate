@@ -1,7 +1,11 @@
-type NotFound extends Error = { id: integer };
-constant message = (self: NotFound): string => 'not found';
-type Invalid extends Error = { field: string };
-constant message = (self: Invalid): string => 'invalid';
+type NotFound extends Error = {
+    id: integer,
+    getter message: string = (self) => 'not found',
+};
+type Invalid extends Error = {
+    field: string,
+    getter message: string = (self) => 'invalid',
+};
 type Plain = { id: integer };
 
 constant bad: Result<integer, Plain> = ok(1);

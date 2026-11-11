@@ -28,7 +28,7 @@ fn index.find(id%0: integer): Result<string, Error> {
 
 fn index.parse(text%0: string): Result<string, Error> {
     return ok(call @skate.json.Json.encode({
-        let result%1: Result<Json, DecodeError | InvalidJson> = call @skate.json.Json.decode(type Json, text%0)
+        let result%1: Result<Json, InvalidJson | DecodeError> = call @skate.json.Json.decode(type Json, text%0)
         if is_failure(result%1) {
             return propagate(result%1) @s56
         }

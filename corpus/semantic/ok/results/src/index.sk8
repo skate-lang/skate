@@ -1,9 +1,13 @@
 import @skate.errors [SimpleError];
 
-type NotFound extends Error = { id: integer };
-constant message = (self: NotFound): string => 'not found';
-type Invalid extends Error = { field: string };
-constant message = (self: Invalid): string => 'invalid';
+type NotFound extends Error = {
+    id: integer,
+    getter message: string = (self) => 'not found',
+};
+type Invalid extends Error = {
+    field: string,
+    getter message: string = (self) => 'invalid',
+};
 type User = { id: integer, name: string };
 
 constant find = (id: integer): Result<User, NotFound> => {
@@ -37,7 +41,7 @@ constant translated = (id: integer): Result<User, Invalid> =>
 
 constant describe = (id: integer): string => match (find(id)) {
     user: User => user.name,
-    missing: NotFound => missing.message(),
+    missing: NotFound => missing.message,
 };
 
 constant loop = (ids: integer[]): integer => {

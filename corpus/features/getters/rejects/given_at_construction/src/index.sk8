@@ -1,0 +1,10 @@
+// feature: a getter is computed, so it can't be given when the value is built
+// describes: "Getters, setters and private fields"
+// expect: error E0306
+
+type Product = {
+    title: string,
+    getter label: string = (self) => `{self.title}!`,
+};
+
+export constant main = (): string => Product({ title: 'Lamp', label: 'Lamp?' }).label;

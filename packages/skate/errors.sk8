@@ -3,56 +3,89 @@
 
 // A one-off error, when no specific type is worth declaring: `reason`
 // is its message.
-export type SimpleError extends Error = { reason: string };
-export constant message = (self: SimpleError): string => native;
+export type SimpleError extends Error = {
+    reason: string,
+    getter message: string = (self) => native,
+};
 
 // A number didn't fit the type it was converted to: `try u8(count)`.
-export type OutOfRange extends Error = { value: string, target: string };
-export constant message = (self: OutOfRange): string => native;
+export type OutOfRange extends Error = {
+    value: string,
+    target: string,
+    getter message: string = (self) => native,
+};
 
 // `map.lookup(key)` found no entry for the key.
-export type MissingKey extends Error = { key: string };
-export constant message = (self: MissingKey): string => native;
+export type MissingKey extends Error = {
+    key: string,
+    getter message: string = (self) => native,
+};
 
 // `items.lookup(index)` was outside the array.
-export type IndexOutOfRange extends Error = { index: integer, length: integer };
-export constant message = (self: IndexOutOfRange): string => native;
+export type IndexOutOfRange extends Error = {
+    index: integer,
+    length: integer,
+    getter message: string = (self) => native,
+};
 
 // Bytes that aren't valid UTF-8, so they can't be read as a `string`:
 // `byte` is where the first bad one is.
-export type InvalidUtf8 extends Error = { byte: integer };
-export constant message = (self: InvalidUtf8): string => native;
+export type InvalidUtf8 extends Error = {
+    byte: integer,
+    getter message: string = (self) => native,
+};
 
 // Text that `bytes.fromHex` couldn't read as hexadecimal: `at` is the
 // character that stopped it, counting from 0.
-export type InvalidHex extends Error = { text: string, at: integer };
-export constant message = (self: InvalidHex): string => native;
+export type InvalidHex extends Error = {
+    text: string,
+    at: integer,
+    getter message: string = (self) => native,
+};
 
 // Text that `bytes.fromBase64` couldn't read as base64: `at` is the
 // character that stopped it, or the length when the padding is wrong.
-export type InvalidBase64 extends Error = { text: string, at: integer };
-export constant message = (self: InvalidBase64): string => native;
+export type InvalidBase64 extends Error = {
+    text: string,
+    at: integer,
+    getter message: string = (self) => native,
+};
 
 // Text that isn't the number it was read as: `integer.parse('12a')`.
-export type InvalidNumber extends Error = { text: string, target: string };
-export constant message = (self: InvalidNumber): string => native;
+export type InvalidNumber extends Error = {
+    text: string,
+    target: string,
+    getter message: string = (self) => native,
+};
 
 // A service's settings can't work, found by `Type.configure(…)`:
 // `Database.configure('postgress://…')`.
-export type ConfigurationError extends Error = { reason: string };
-export constant message = (self: ConfigurationError): string => native;
+export type ConfigurationError extends Error = {
+    reason: string,
+    getter message: string = (self) => native,
+};
 
 // Connecting to a service failed: by `.connect()`, or on first use.
-export type ConnectError extends Error = { target: string, reason: string };
-export constant message = (self: ConnectError): string => native;
+export type ConnectError extends Error = {
+    target: string,
+    reason: string,
+    getter message: string = (self) => native,
+};
 
 // Data didn't fit the type it was read as: `path` says where (a
 // column), `expected` the type, `found` what was there.
-export type DecodeError extends Error = { path: string, expected: string, found: string };
-export constant message = (self: DecodeError): string => native;
+export type DecodeError extends Error = {
+    path: string,
+    expected: string,
+    found: string,
+    getter message: string = (self) => native,
+};
 
 // Text wasn't an instant: `reason` says why, `text` is what was read.
 // A missing offset is the usual cause -- text without one doesn't say
 // where it was local to.
-export type InvalidTimestamp extends Error = { text: string, reason: string };
-export constant message = (self: InvalidTimestamp): string => native;
+export type InvalidTimestamp extends Error = {
+    text: string,
+    reason: string,
+    getter message: string = (self) => native,
+};

@@ -4,78 +4,78 @@ description: "`fail`, `try`, `??` and `.catch` on a `Result`, and an error union
 ---
 fn index.NotFound.message (src/index.sk8) params=1 captures=0 frame=5
     ; r0=self
-    0  LoadConst r2, "no user "             ; 9:55
-    1  GetField r4, r0, .id, #0             ; 9:65
+    0  LoadConst r2, "no user "             ; 9:40
+    1  GetField r4, r0, .id, #0             ; 9:50
     2  ToText r3, r4, s64
-    3  ConcatStr r1, r2, r3                 ; 9:55
+    3  ConcatStr r1, r2, r3                 ; 9:40
     4  Return r1
 
 fn index.Unavailable.message (src/index.sk8) params=1 captures=0 frame=6
     ; r0=self
-    0  LoadConst r3, "the "                 ; 13:58
-    1  GetField r4, r0, .service, #0        ; 13:64
-    2  ConcatStr r2, r3, r4                 ; 13:58
+    0  LoadConst r3, "the "                 ; 14:40
+    1  GetField r4, r0, .service, #0        ; 14:46
+    2  ConcatStr r2, r3, r4                 ; 14:40
     3  LoadConst r5, " service is away"
     4  ConcatStr r1, r2, r5
     5  Return r1
 
 fn index.find (src/index.sk8) params=1 captures=0 frame=7
     ; r0=id
-    0  LoadInt r2, 1                        ; 18:40
-    1  CmpS64 r1, r0, r2, >                 ; 18:35
+    0  LoadInt r2, 1                        ; 20:40
+    1  CmpS64 r1, r0, r2, >                 ; 20:35
     2  JumpIfFalse r1, -> 8
-    3  Move r6, r0                          ; 18:25
-    4  MakeRecord r5, NotFound, r6          ; 18:19
-    5  MakeFailure r4, r5, site 18:5        ; 18:5
+    3  Move r6, r0                          ; 20:25
+    4  MakeRecord r5, NotFound, r6          ; 20:19
+    5  MakeFailure r4, r5, site 20:5        ; 20:5
     6  Return r4
     7  LoadNull r3
-    8  LoadConst r2, "Ada"                  ; 19:15
-    9  MakeOk r1, r2                        ; 19:12
+    8  LoadConst r2, "Ada"                  ; 21:15
+    9  MakeOk r1, r2                        ; 21:12
    10  Return r1
 
 fn index.load (src/index.sk8) params=1 captures=0 frame=7
     ; r0=id r1=result r2=name
-    0  Move r3, r0                          ; 25:30
-    1  Call r3, index.find                  ; 25:25
+    0  Move r3, r0                          ; 27:30
+    1  Call r3, index.find                  ; 27:25
     2  Move r1, r3
-    3  IsFailure r4, r1                     ; 25:21
+    3  IsFailure r4, r1                     ; 27:21
     4  JumpIfFalse r4, -> 9
     5  Move r6, r1
-    6  AppendTrace r6, site 25:21
+    6  AppendTrace r6, site 27:21
     7  Return r6
     8  Return r5
     9  UnwrapOk r2, r1
-   10  MakeOk r3, r2                        ; 26:12
+   10  MakeOk r3, r2                        ; 28:12
    11  Return r3
 
 fn index.fetch (src/index.sk8) params=1 captures=0 frame=8
     ; r0=id r1=result r2=name
-    0  Move r3, r0                          ; 32:26
-    1  Call r3, index.load                  ; 32:21
+    0  Move r3, r0                          ; 34:26
+    1  Call r3, index.load                  ; 34:21
     2  Move r1, r3
     3  IsFailure r4, r1
     4  JumpIfFalse r4, -> 12
-    5  LoadConst r7, "user"                 ; 32:61
-    6  MakeRecord r6, Unavailable, r7       ; 32:50
-    7  MakeFailure r5, r6, site 32:33       ; 32:33
+    5  LoadConst r7, "user"                 ; 34:61
+    6  MakeRecord r6, Unavailable, r7       ; 34:50
+    7  MakeFailure r5, r6, site 34:33       ; 34:33
     8  ContinueTrace r5, r1
     9  Return r5
    10  LoadNull r2
-   11  Jump -> 13                           ; 32:21
+   11  Jump -> 13                           ; 34:21
    12  UnwrapOk r2, r1
-   13  MakeOk r3, r2                        ; 33:12
+   13  MakeOk r3, r2                        ; 35:12
    14  Return r3
 
 fn index.recovered (src/index.sk8) params=1 captures=0 frame=8
     ; r0=id r1=result
-    0  Move r3, r0                          ; 39:10
-    1  Call r3, index.load                  ; 39:5
+    0  Move r3, r0                          ; 41:10
+    1  Call r3, index.load                  ; 41:5
     2  Move r1, r3
     3  IsFailure r4, r1
     4  JumpIfFalse r4, -> 11
-    5  MakeClosure r6, index.recovered#1    ; 39:20
+    5  MakeClosure r6, index.recovered#1    ; 41:20
     6  Move r5, r6
-    7  UnwrapFailure r7, r1                 ; 39:5
+    7  UnwrapFailure r7, r1                 ; 41:5
     8  CallClosure r5, r7, 1
     9  Move r2, r7
    10  Jump -> 12
@@ -84,63 +84,63 @@ fn index.recovered (src/index.sk8) params=1 captures=0 frame=8
 
 fn index.describe (src/index.sk8) params=1 captures=0 frame=9
     ; r0=result r1=matched r2=error
-    0  Move r1, r0                          ; 44:74
-    1  IsFailure r5, r1                     ; 44:67
+    0  Move r1, r0                          ; 46:74
+    1  IsFailure r5, r1                     ; 46:67
     2  LoadBool r4, false
     3  JumpIfFalse r5, -> 6
     4  UnwrapFailure r6, r1
     5  IsTag r4, r6, Error
     6  JumpIfFalse r4, -> 12
     7  UnwrapFailure r2, r1
-    8  Move r7, r2                          ; 45:21
+    8  Move r7, r2                          ; 47:21
     9  CallRequired r7, required message, 1
    10  Move r3, r7
-   11  Jump -> 17                           ; 44:67
+   11  Jump -> 17                           ; 46:67
    12  LoadBool r8, true
    13  JumpIfFalse r8, -> 16
-   14  LoadConst r3, "found"                ; 46:13
-   15  Jump -> 17                           ; 44:67
+   14  LoadConst r3, "found"                ; 48:13
+   15  Jump -> 17                           ; 46:67
    16  Unreachable
    17  Return r3
 
 fn index.nameOr (src/index.sk8) params=1 captures=0 frame=3
     ; r0=name
-    0  Move r1, r0                          ; 52:52
+    0  Move r1, r0                          ; 54:52
     1  IsNull r2, r1
     2  JumpIfFalse r2, -> 4
-    3  LoadConst r1, "anonymous"            ; 52:60
+    3  LoadConst r1, "anonymous"            ; 54:60
     4  Return r1
 
 fn index.halves (src/index.sk8) params=1 captures=0 frame=10
     ; r0=texts r1=result r2=numbers
-    0  Move r3, r0                          ; 56:28
-    1  MakeClosure r5, index.halves#1       ; 56:41
+    0  Move r3, r0                          ; 58:28
+    1  MakeClosure r5, index.halves#1       ; 58:41
     2  Move r4, r5
-    3  Call r3, @skate.array.$Item[].tryMap ; 56:28
+    3  Call r3, @skate.array.$Item[].tryMap ; 58:28
     4  Move r1, r3
-    5  IsFailure r6, r1                     ; 56:24
+    5  IsFailure r6, r1                     ; 58:24
     6  JumpIfFalse r6, -> 11
     7  Move r8, r1
-    8  AppendTrace r8, site 56:24
+    8  AppendTrace r8, site 58:24
     9  Return r8
    10  Return r7
    11  UnwrapOk r2, r1
-   12  Move r7, r2                          ; 57:15
-   13  MakeClosure r9, index.halves#2       ; 57:27
+   12  Move r7, r2                          ; 59:15
+   13  MakeClosure r9, index.halves#2       ; 59:27
    14  Move r8, r9
-   15  Call r7, @skate.array.$Item[].map    ; 57:15
+   15  Call r7, @skate.array.$Item[].map    ; 59:15
    16  Move r5, r7
-   17  LoadConst r6, "/"                    ; 57:56
-   18  Call r5, @skate.array.string[].join  ; 57:15
+   17  LoadConst r6, "/"                    ; 59:56
+   18  Call r5, @skate.array.string[].join  ; 59:15
    19  Move r4, r5
-   20  MakeOk r3, r4                        ; 57:12
+   20  MakeOk r3, r4                        ; 59:12
    21  Return r3
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=30
     ; r0=passedOn r1=tested r2=error r3=handled r4=tested r5=stopped r6=tested r7=result
-    0  LoadConst r0, "none"                 ; 69:24
-    1  LoadInt r9, 9                        ; 70:14
-    2  Call r9, index.load                  ; 70:9
+    0  LoadConst r0, "none"                 ; 71:24
+    1  LoadInt r9, 9                        ; 72:14
+    2  Call r9, index.load                  ; 72:9
     3  Move r1, r9
     4  IsFailure r10, r1
     5  LoadBool r8, false
@@ -151,12 +151,12 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=30
    10  UnwrapFailure r2, r1
    11  LoadBool r8, true
    12  JumpIfFalse r8, -> 16
-   13  Move r12, r2                         ; 71:20
+   13  Move r12, r2                         ; 73:20
    14  Call r12, index.NotFound.message
    15  Move r0, r12
-   16  LoadConst r3, "none"                 ; 73:23
-   17  LoadInt r9, 9                        ; 74:15
-   18  Call r9, index.fetch                 ; 74:9
+   16  LoadConst r3, "none"                 ; 75:23
+   17  LoadInt r9, 9                        ; 76:15
+   18  Call r9, index.fetch                 ; 76:9
    19  Move r4, r9
    20  IsFailure r10, r4
    21  LoadBool r8, false
@@ -164,12 +164,12 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=30
    23  UnwrapFailure r11, r4
    24  IsTag r8, r11, Unavailable
    25  JumpIfFalse r8, -> 27
-   26  LoadConst r3, "unavailable"          ; 75:19
-   27  LoadConst r5, "none"                 ; 77:23
-   28  LoadConst r10, "2"                   ; 78:17
-   29  LoadConst r11, "x"                   ; 78:22
-   30  MakeArray r9, r10, 2                 ; 78:16
-   31  Call r9, index.halves                ; 78:9
+   26  LoadConst r3, "unavailable"          ; 77:19
+   27  LoadConst r5, "none"                 ; 79:23
+   28  LoadConst r10, "2"                   ; 80:17
+   29  LoadConst r11, "x"                   ; 80:22
+   30  MakeArray r9, r10, 2                 ; 80:16
+   31  Call r9, index.halves                ; 80:9
    32  Move r6, r9
    33  IsFailure r12, r6
    34  LoadBool r8, false
@@ -177,58 +177,58 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=30
    36  UnwrapFailure r13, r6
    37  IsTag r8, r13, InvalidNumber
    38  JumpIfFalse r8, -> 40
-   39  LoadConst r5, "not a number: x"      ; 79:19
-   40  LoadInt r16, 9                       ; 85:27
-   41  Call r16, index.recovered            ; 85:17
+   39  LoadConst r5, "not a number: x"      ; 81:19
+   40  LoadInt r16, 9                       ; 87:27
+   41  Call r16, index.recovered            ; 87:17
    42  Move r9, r16
-   43  LoadInt r18, 9                       ; 82:34
-   44  Call r18, index.load                 ; 82:29
+   43  LoadInt r18, 9                       ; 84:34
+   44  Call r18, index.load                 ; 84:29
    45  Move r17, r18
-   46  Call r17, index.describe             ; 82:20
+   46  Call r17, index.describe             ; 84:20
    47  Move r10, r17
-   48  LoadNull r21                         ; 86:28
-   49  Call r21, index.nameOr               ; 86:21
+   48  LoadNull r21                         ; 88:28
+   49  Call r21, index.nameOr               ; 88:21
    50  Move r20, r21
-   51  LoadConst r22, "/"                   ; 86:19
+   51  LoadConst r22, "/"                   ; 88:19
    52  ConcatStr r19, r20, r22
-   53  LoadConst r24, "Ada"                 ; 86:43
-   54  Call r24, index.nameOr               ; 86:36
+   53  LoadConst r24, "Ada"                 ; 88:43
+   54  Call r24, index.nameOr               ; 88:36
    55  Move r23, r24
-   56  ConcatStr r11, r19, r23              ; 86:19
-   57  Move r12, r3                         ; 84:18
-   58  Move r13, r0                         ; 83:19
-   59  Move r14, r5                         ; 88:18
-   60  LoadConst r26, "2"                   ; 87:24
-   61  LoadConst r27, "4"                   ; 87:29
-   62  MakeArray r25, r26, 2                ; 87:23
-   63  Call r25, index.halves               ; 87:16
+   56  ConcatStr r11, r19, r23              ; 88:19
+   57  Move r12, r3                         ; 86:18
+   58  Move r13, r0                         ; 85:19
+   59  Move r14, r5                         ; 90:18
+   60  LoadConst r26, "2"                   ; 89:24
+   61  LoadConst r27, "4"                   ; 89:29
+   62  MakeArray r25, r26, 2                ; 89:23
+   63  Call r25, index.halves               ; 89:16
    64  Move r7, r25
    65  IsFailure r28, r7
    66  JumpIfFalse r28, -> 70
-   67  LoadConst r29, "both parse"          ; 87:44
-   68  PanicWithCause r29, r7               ; 87:38
-   69  Jump -> 71                           ; 87:16
+   67  LoadConst r29, "both parse"          ; 89:44
+   68  PanicWithCause r29, r7               ; 89:38
+   69  Jump -> 71                           ; 89:16
    70  UnwrapOk r15, r7
-   71  MakeRecord r8, { caught: string, described: string, fallback: string, handled: string, passedOn: string, stopped: string, tried: string }, r9 ; 81:12
+   71  MakeRecord r8, { caught: string, described: string, fallback: string, handled: string, passedOn: string, stopped: string, tried: string }, r9 ; 83:12
    72  Return r8
 
 fn index.recovered#1 (src/index.sk8) params=1 captures=0 frame=5
     ; r0=error
-    0  LoadConst r2, "recovered: "          ; 39:34
-    1  Move r4, r0                          ; 39:47
+    0  LoadConst r2, "recovered: "          ; 41:34
+    1  Move r4, r0                          ; 41:47
     2  Call r4, index.NotFound.message
     3  Move r3, r4
-    4  ConcatStr r1, r2, r3                 ; 39:34
+    4  ConcatStr r1, r2, r3                 ; 41:34
     5  Return r1
 
 fn index.halves#1 (src/index.sk8) params=1 captures=0 frame=3
     ; r0=text
-    0  Move r2, r0                          ; 56:65
-    1  Call r2, @skate.number.integer.parse ; 56:51
+    0  Move r2, r0                          ; 58:65
+    1  Call r2, @skate.number.integer.parse ; 58:51
     2  Move r1, r2
     3  Return r1
 
 fn index.halves#2 (src/index.sk8) params=1 captures=0 frame=2
     ; r0=number
-    0  ToText r1, r0, s64                   ; 57:39
+    0  ToText r1, r0, s64                   ; 59:39
     1  Return r1

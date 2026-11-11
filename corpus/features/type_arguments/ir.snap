@@ -14,9 +14,9 @@ fn index.listOf($Item%0: type, count%1: integer): $Item[] {
     return []: $Item[]
 }
 
-fn index.decode(text%0: string): Result<User[], DecodeError | InvalidJson> {
+fn index.decode(text%0: string): Result<User[], InvalidJson | DecodeError> {
     return ok({
-        let result%1: Result<User[], DecodeError | InvalidJson> = call @skate.json.Json.decode(type User[], text%0)
+        let result%1: Result<User[], InvalidJson | DecodeError> = call @skate.json.Json.decode(type User[], text%0)
         if is_failure(result%1) {
             return propagate(result%1) @s33
         }
@@ -29,11 +29,11 @@ fn index.main(): { constrained: integer, decoded: string, nothing: string, paged
     call_mutating @skate.array.$Item[].push(names%0, "a") into names%0
     let rows%1: User[][] = call index.emptyList(type User[])
     let users%3: User[] = {
-        let result%2: Result<User[], DecodeError | InvalidJson> = call index.decode("[{\"name\":\"Ada\",\"id\":1}]")
+        let result%2: Result<User[], InvalidJson | DecodeError> = call index.decode("[{\"name\":\"Ada\",\"id\":1}]")
         if(is_failure(result%2), coerce(call_value closure index.main#1 [](unwrap_failure(result%2)) to User[]), unwrap_ok(result%2))
     }
     let page%5: Page<integer> = {
-        let result%4: Result<Page<integer>, DecodeError | InvalidJson> = call @skate.json.Json.decode(type Page<integer>, "{\"items\":[4,5,6],\"total\":9}")
+        let result%4: Result<Page<integer>, InvalidJson | DecodeError> = call @skate.json.Json.decode(type Page<integer>, "{\"items\":[4,5,6],\"total\":9}")
         if(is_failure(result%4), call_value closure index.main#2 [](unwrap_failure(result%4)), unwrap_ok(result%4))
     }
     return record { call @skate.array.$Item[].length(call index.listOf(type integer, 2: integer)), or_else({
@@ -45,10 +45,10 @@ fn index.main(): { constrained: integer, decoded: string, nothing: string, paged
     }, "none"), or_else(call index.noneOf(type string | null), "none"), add(add(to_text(call @skate.array.$Item[].length(page%5.items#0)), "/"), to_text(page%5.total#1)), call @skate.array.$Item[].length(names%0), call @skate.array.$Item[].length(rows%1) }
 }
 
-fn index.main#1(error%0: DecodeError | InvalidJson): never[] {
+fn index.main#1(error%0: InvalidJson | DecodeError): never[] {
     return []: never[]
 }
 
-fn index.main#2(error%0: DecodeError | InvalidJson): Page<integer> {
+fn index.main#2(error%0: InvalidJson | DecodeError): Page<integer> {
     return Page { [0: integer]: integer[], 0: integer }
 }

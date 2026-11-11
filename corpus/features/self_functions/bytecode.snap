@@ -1,22 +1,31 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "`self` functions and properties, called with `.` on a value of their type"
+description: "`self` functions and getters, called or read with `.` on a value of their type"
 ---
+fn index.User.fullName (src/index.sk8) params=1 captures=0 frame=6
+    ; r0=self
+    0  GetField r3, r0, .first, #0          ; 10:43
+    1  LoadConst r4, " "                    ; 10:41
+    2  ConcatStr r2, r3, r4
+    3  GetField r5, r0, .last, #1           ; 10:56
+    4  ConcatStr r1, r2, r5                 ; 10:41
+    5  Return r1
+
 fn index.User.initials (src/index.sk8) params=1 captures=0 frame=30
     ; r0=self r1=arg0 r2=arg1 r3=arg2 r4=entry r5=arg0 r6=arg1 r7=arg2 r8=entry
-    0  GetField r1, r0, .first, #0          ; 12:7
-    1  LoadConst r2, ""                     ; 12:24
-    2  Copy r12, r1                         ; 12:7
-    3  Copy r13, r2                         ; 12:24
-    4  Call r12, @skate.string.split#default.limit ; 12:7
+    0  GetField r1, r0, .first, #0          ; 18:7
+    1  LoadConst r2, ""                     ; 18:24
+    2  Copy r12, r1                         ; 18:7
+    3  Copy r13, r2                         ; 18:24
+    4  Call r12, @skate.string.split#default.limit ; 18:7
     5  Move r3, r12
     6  Move r14, r1
-    7  Move r15, r2                         ; 12:24
-    8  Move r16, r3                         ; 12:7
+    7  Move r15, r2                         ; 18:24
+    8  Move r16, r3                         ; 18:7
     9  Call r14, @skate.string.string.split
    10  Move r11, r14
-   11  LoadInt r17, 0                       ; 12:28
-   12  IndexGet r4, r11, r17                ; 12:7
+   11  LoadInt r17, 0                       ; 18:28
+   12  IndexGet r4, r11, r17                ; 18:7
    13  IsFailure r18, r4
    14  JumpIfFalse r18, -> 17
    15  LoadNull r10
@@ -24,20 +33,20 @@ fn index.User.initials (src/index.sk8) params=1 captures=0 frame=30
    17  UnwrapOk r10, r4
    18  IsNull r19, r10
    19  JumpIfFalse r19, -> 21
-   20  LoadConst r10, ""                    ; 12:34
-   21  GetField r5, r0, .last, #1           ; 12:38
-   22  LoadConst r6, ""                     ; 12:54
-   23  Copy r22, r5                         ; 12:38
-   24  Copy r23, r6                         ; 12:54
-   25  Call r22, @skate.string.split#default.limit ; 12:38
+   20  LoadConst r10, ""                    ; 18:34
+   21  GetField r5, r0, .last, #1           ; 18:38
+   22  LoadConst r6, ""                     ; 18:54
+   23  Copy r22, r5                         ; 18:38
+   24  Copy r23, r6                         ; 18:54
+   25  Call r22, @skate.string.split#default.limit ; 18:38
    26  Move r7, r22
    27  Move r24, r5
-   28  Move r25, r6                         ; 12:54
-   29  Move r26, r7                         ; 12:38
+   28  Move r25, r6                         ; 18:54
+   29  Move r26, r7                         ; 18:38
    30  Call r24, @skate.string.string.split
    31  Move r21, r24
-   32  LoadInt r27, 0                       ; 12:58
-   33  IndexGet r8, r21, r27                ; 12:38
+   32  LoadInt r27, 0                       ; 18:58
+   33  IndexGet r8, r21, r27                ; 18:38
    34  IsFailure r28, r8
    35  JumpIfFalse r28, -> 38
    36  LoadNull r20
@@ -45,31 +54,22 @@ fn index.User.initials (src/index.sk8) params=1 captures=0 frame=30
    38  UnwrapOk r20, r8
    39  IsNull r29, r20
    40  JumpIfFalse r29, -> 42
-   41  LoadConst r20, ""                    ; 12:64
-   42  ConcatStr r9, r10, r20               ; 12:5
+   41  LoadConst r20, ""                    ; 18:64
+   42  ConcatStr r9, r10, r20               ; 18:5
    43  Return r9
-
-fn index.User.fullName (src/index.sk8) params=1 captures=0 frame=6
-    ; r0=self
-    0  GetField r3, r0, .first, #0          ; 16:54
-    1  LoadConst r4, " "                    ; 16:52
-    2  ConcatStr r2, r3, r4
-    3  GetField r5, r0, .last, #1           ; 16:67
-    4  ConcatStr r1, r2, r5                 ; 16:52
-    5  Return r1
 
 fn index.Admin.describe (src/index.sk8) params=1 captures=0 frame=5
     ; r0=self
-    0  Move r3, r0                          ; 20:55
+    0  Move r3, r0                          ; 22:55
     1  Call r3, index.User.fullName
     2  Move r2, r3
-    3  LoadConst r4, " is an admin"         ; 20:53
+    3  LoadConst r4, " is an admin"         ; 22:53
     4  ConcatStr r1, r2, r4
     5  Return r1
 
 fn index.shout (src/index.sk8) params=1 captures=0 frame=5
     ; r0=user
-    0  Move r4, r0                          ; 23:42
+    0  Move r4, r0                          ; 25:42
     1  Call r4, index.User.fullName
     2  Move r3, r4
     3  Call r3, @skate.string.string.trim
@@ -80,27 +80,27 @@ fn index.shout (src/index.sk8) params=1 captures=0 frame=5
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=14
     ; r0=ada r1=user
-    0  LoadConst r2, "Ada"                  ; 32:35
-    1  LoadConst r3, "L"                    ; 32:48
-    2  LoadInt r4, 3                        ; 32:60
-    3  MakeRecord r0, Admin, r2             ; 32:26
-    4  Copy r1, r0                          ; 34:27
-    5  Copy r8, r1                          ; 39:24
-    6  Call r8, index.shout                 ; 39:18
+    0  LoadConst r2, "Ada"                  ; 34:35
+    1  LoadConst r3, "L"                    ; 34:48
+    2  LoadInt r4, 3                        ; 34:60
+    3  MakeRecord r0, Admin, r2             ; 34:26
+    4  Copy r1, r0                          ; 36:27
+    5  Copy r8, r1                          ; 41:24
+    6  Call r8, index.shout                 ; 41:18
     7  Move r3, r8
-    8  Copy r10, r1                         ; 42:17
+    8  Copy r10, r1                         ; 44:17
     9  Call r10, index.User.fullName
    10  Move r9, r10
    11  Call r9, @skate.string.string.length
    12  Move r4, r9
-   13  Copy r11, r1                         ; 37:19
+   13  Copy r11, r1                         ; 39:19
    14  Call r11, index.User.fullName
    15  Move r5, r11
-   16  Move r12, r1                         ; 36:15
+   16  Move r12, r1                         ; 38:15
    17  Call r12, index.User.initials
    18  Move r6, r12
-   19  Move r13, r0                         ; 38:18
+   19  Move r13, r0                         ; 40:18
    20  Call r13, index.Admin.describe
    21  Move r7, r13
-   22  MakeRecord r2, { chained: string, length: integer, property: string, self: string, subtype: string }, r3 ; 35:12
+   22  MakeRecord r2, { chained: string, length: integer, property: string, self: string, subtype: string }, r3 ; 37:12
    23  Return r2

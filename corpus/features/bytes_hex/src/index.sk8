@@ -11,19 +11,19 @@ constant parsed = (hex: string): Result<bytes, InvalidHex> => ok(try bytes.fromH
 
 // Why each conversion fails, as the error itself says it.
 constant hexProblem = (hex: string): string => match (bytes.fromHex(hex)) {
-    error: InvalidHex => error.message(),
+    error: InvalidHex => error.message,
     data: bytes => data.toHex(),
 };
 
 constant base64Problem = (text: string): string => match (bytes.fromBase64(text)) {
-    error: InvalidBase64 => error.message(),
+    error: InvalidBase64 => error.message,
     data: bytes => data.toBase64(),
 };
 
 // `string(data)` can fail, and hex is what makes the failure reachable:
 // bytes made from a `string` are UTF-8 already.
 constant readable = (data: bytes): string => match (string(data)) {
-    error: InvalidUtf8 => error.message(),
+    error: InvalidUtf8 => error.message,
     text: string => text,
 };
 

@@ -12,9 +12,13 @@ export type Json = native;
 
 // The text isn't JSON: `line` and `column` (from 1, in characters) say
 // where it went wrong, `reason` how.
-export type InvalidJson extends HttpError = { line: integer, column: integer, reason: string };
-export constant message = (self: InvalidJson): string => native;
-export constant status = (self: InvalidJson): integer => Status.badRequest;
+export type InvalidJson extends HttpError = {
+    line: integer,
+    column: integer,
+    reason: string,
+    getter message: string = (self) => native,
+    getter status: integer = (self) => Status.badRequest,
+};
 
 // The JSON in `text` read as a `$Value`: a record type's fields from the
 // members of the same names (other members are ignored; a missing one

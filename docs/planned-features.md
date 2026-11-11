@@ -100,6 +100,15 @@ language as currently designed; this file lists what comes after it.
 
 ## Possible
 
+- **A lint for keywords used as names.** A warning wherever a keyword
+  names something, suppressed with the usual `// allow L…: reason` when
+  the name is wanted, starting with the positional keywords (`property`,
+  `getter`, `setter`), which are ordinary names outside their one
+  position. It would have to leave alone the names *Keywords as names*
+  allows on purpose, those only reached through `.` (fields, object
+  keys, `self` functions such as `routes.match`), or it would undo that
+  rule.
+
 - **Building from the intermediate form.** `skate build app.sk8intermediate
   --emit bytecode`, for experimenting with the compiler and finding
   obscure bugs by editing what the checker produced. It needs the
@@ -217,13 +226,15 @@ language as currently designed; this file lists what comes after it.
   value takes, as the memory limit counts them, for finding what fills a
   run's memory. Approximate and specific to the interpreter, so not a
   general "size" of a value; a text's encoded size is `byteLength`.
-- **Private fields and property setters** (`public` and `private` are
-  reserved): fields read and written only inside the type's own file,
-  exposed through properties, with setters
-  (`property email = (self: mutable User, value: Email): void => …`) so
-  `user.email = …` always goes through the type's code; and types that
-  can only be built through a validating function (`Email.parse`).
-  Possibly setters that can fail, assigned with `try`.
+- **Setters and private fields** (decided, next after getters; row
+  *Members in a record body*): `setter name = …` entries in a record
+  type's body, a gate under a stored field (`sku: string,` then
+  `setter sku = (sku) => sku.trim(),`) or a computed write under a
+  getter; `private name` and `private(set) name` fields, scoped to the
+  type's file. A setter can't fail: a write that can refuse is a `set…`
+  function returning a `Result`. Also a stored field providing a
+  required getter, and required setters (which need write-back for a
+  call through an abstract type, refused by E0349 today).
 - **Type operators** such as `typeof`, `Pick` and `Omit` (`typeof` is
   reserved), if public and private variants of a type become tedious.
 - **Components in HTML templates** (`<UserCard user={user} />`). PascalCase

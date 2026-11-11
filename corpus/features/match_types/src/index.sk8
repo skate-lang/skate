@@ -32,9 +32,10 @@ constant colour = (status: Status): string => match (status) {
     else => 'grey',
 };
 
-type NotFound extends Error = { id: integer };
-
-export constant message = (self: NotFound): string => `no user {self.id}`;
+type NotFound extends Error = {
+    id: integer,
+    getter message: string = (self) => `no user {self.id}`,
+};
 
 constant find = (id: integer): Result<string, NotFound> => {
     fail NotFound({ id: id }) if (id < 1);

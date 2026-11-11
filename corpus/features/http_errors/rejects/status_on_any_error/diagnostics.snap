@@ -5,8 +5,8 @@ description: "only an `HttpError` has a `status`, so reading it from any `Error`
 error[E0325]: `Error` has no field, property or function `status`
   ╭▸ src/index.sk8:8:61
   │
-8 │ export constant status = (failed: Error): integer => failed.status();
+8 │ export constant status = (failed: Error): integer => failed.status;
   │                                                             ━━━━━━ only some `Error`s have it
   │
   ├ note: `status` is on `HttpError`, which extends `Error`, and this value may not be one. What every `Error` has: `message`.
-  ╰ help: test it first, and `failed` has the type `HttpError` where the test passed: `if (failed is HttpError) { … failed.status() … }`
+  ╰ help: test it first, and `failed` has the type `HttpError` where the test passed: `if (failed is HttpError) { … failed.status … }`

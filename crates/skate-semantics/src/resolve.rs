@@ -882,6 +882,29 @@ impl Resolver<'_> {
                     self.walk(&child);
                 }
             }
+            // A getter's function is code, run as the type's property: it
+            // reads names as any function does, and `Self` is the type
+            // body's word, not its code's.
+            RECORD_TYPE_GETTER => {
+                let saved_current = std::mem::replace(
+                    &mut self.current,
+                    self.tables
+                        .declared
+                        .get(&declaration_key(self.file, node))
+                        .cloned()
+                        .unwrap_or_default(),
+                );
+                let saved_depth = std::mem::replace(&mut self.depth, 0);
+                for child in node.children().filter(|c| c.kind() != NAME) {
+                    let in_code = child.kind() != TYPE_ANNOTATION;
+                    let in_type = !in_code && self.in_type_decl;
+                    let saved = std::mem::replace(&mut self.in_type_decl, in_type);
+                    self.walk(&child);
+                    self.in_type_decl = saved;
+                }
+                self.depth = saved_depth;
+                self.current = saved_current;
+            }
             RECORD_TYPE_FIELD | GENERIC_PARAM_LIST => {
                 for child in node.children().filter(|c| c.kind() != NAME) {
                     self.walk(&child);

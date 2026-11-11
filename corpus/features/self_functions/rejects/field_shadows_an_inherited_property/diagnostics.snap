@@ -3,12 +3,12 @@ source: crates/skate-conformance/tests/features.rs
 description: "a field can't take the name of a `property` its type inherits, where no spelling tells the two apart"
 ---
 error[E0215]: `Square` already has `area` from `Shape`
-   ╭▸ src/index.sk8:14:31
+   ╭▸ src/index.sk8:16:31
    │
-12 │ property area = (self: Shape): integer => self.sides * self.length;
-   │          ──── `Shape`'s `area`, which `Square` inherits
-13 │
-14 │ type Square extends Shape = { area: integer };
+13 │     getter area: integer = (self) => self.sides * self.length,
+   │            ──── `Shape`'s `area`, which `Square` inherits
+   ‡
+16 │ type Square extends Shape = { area: integer };
    │                               ━━━━ a field with the same name
    │
    ├ note: Each name on a type means one thing: a field, a `self` function or an associated declaration.

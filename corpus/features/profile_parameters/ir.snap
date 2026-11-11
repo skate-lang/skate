@@ -41,7 +41,7 @@ fn index.parameters(): Parameters {
 
 fn index.productionLike(): Json {
     return {
-        let result%0: Result<Json, DecodeError | InvalidJson> = call @skate.json.Json.decode(type Json, "{ \"payments\": \"live\", \"page_size\": 50, \"ratio\": 1.5, \"admins\": [], \"banner\": \"Live\", \"mail\": { \"from\": \"x\", \"retries\": 3 } }")
+        let result%0: Result<Json, InvalidJson | DecodeError> = call @skate.json.Json.decode(type Json, "{ \"payments\": \"live\", \"page_size\": 50, \"ratio\": 1.5, \"admins\": [], \"banner\": \"Live\", \"mail\": { \"from\": \"x\", \"retries\": 3 } }")
         if is_failure(result%0) {
             return propagate(result%0) @s60
         }
@@ -51,7 +51,7 @@ fn index.productionLike(): Json {
 
 fn index.notAPayment(): Json {
     return {
-        let result%0: Result<Json, DecodeError | InvalidJson> = call @skate.json.Json.decode(type Json, "{ \"payments\": \"test\", \"page_size\": 1, \"ratio\": 1, \"admins\": [], \"mail\": { \"from\": \"x\" } }")
+        let result%0: Result<Json, InvalidJson | DecodeError> = call @skate.json.Json.decode(type Json, "{ \"payments\": \"test\", \"page_size\": 1, \"ratio\": 1, \"admins\": [], \"mail\": { \"from\": \"x\" } }")
         if is_failure(result%0) {
             return propagate(result%0) @s65
         }
@@ -61,7 +61,7 @@ fn index.notAPayment(): Json {
 
 fn index.noPageSize(): Json {
     return {
-        let result%0: Result<Json, DecodeError | InvalidJson> = call @skate.json.Json.decode(type Json, "{ \"payments\": \"live\", \"ratio\": 1, \"admins\": [], \"mail\": { \"from\": \"x\" } }")
+        let result%0: Result<Json, InvalidJson | DecodeError> = call @skate.json.Json.decode(type Json, "{ \"payments\": \"live\", \"ratio\": 1, \"admins\": [], \"mail\": { \"from\": \"x\" } }")
         if is_failure(result%0) {
             return propagate(result%0) @s70
         }

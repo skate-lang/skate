@@ -2,8 +2,10 @@
 
 export type User = { name: string, age: integer };
 
-export type NotFound extends Error = { name: string };
-export constant message = (self: NotFound): string => 'no user named ' + self.name;
+export type NotFound extends Error = {
+    name: string,
+    getter message: string = (self) => 'no user named ' + self.name,
+};
 
 export constant birthday = (user: User): User => User({ name: user.name, age: user.age + 1 });
 

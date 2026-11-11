@@ -455,6 +455,24 @@ pub(crate) fn unknown_field(
     }
 }
 
+/// E0306 for a getter given at construction: it's computed, not stored.
+pub(crate) fn getter_given(
+    file: FileId,
+    at: Range<usize>,
+    type_name: &str,
+    name: &str,
+) -> Diagnostic {
+    Diagnostic::error(
+        "E0306",
+        format!("`{name}` is computed by `{type_name}`'s getter, so it isn't given"),
+    )
+    .primary(span(file, at), "a getter, not a field")
+    .note(format!(
+        "A getter is never stored: reading `value.{name}` computes it from the fields given here."
+    ))
+    .help("remove it, and give the fields it's computed from")
+}
+
 /// E0342: a spread of a subtype into a record that has fewer fields.
 pub(crate) fn spread_drops_fields(
     file: FileId,
@@ -1503,6 +1521,33 @@ pub(crate) fn requirement_mismatch(
     .help(format!("make `{name}` `{wanted}`"))
 }
 
+/// E0324 again: a `self` function where a getter is required, or a
+/// getter where a `self` function is.
+pub(crate) fn requirement_kind(
+    file: FileId,
+    at: Range<usize>,
+    name: &str,
+    requiring: &str,
+    type_name: &str,
+    wants_getter: bool,
+) -> Diagnostic {
+    let diagnostic = Diagnostic::error(
+        "E0324",
+        format!("`{name}` doesn't have the type `{requiring}` requires"),
+    );
+    if wants_getter {
+        diagnostic
+            .primary(span(file, at), "a `self` function")
+            .note(format!("`{requiring}` requires a getter, read without `()` (`value.{name}`), so code reading it through any `{requiring}` gets what it expects."))
+            .help(format!("declare it in `{type_name}`'s body: `getter {name}: … = (self) => …`"))
+    } else {
+        diagnostic
+            .primary(span(file, at), "a getter")
+            .note(format!("`{requiring}` requires a `self` function, called with `()` (`value.{name}()`), so code calling it through any `{requiring}` gets what it expects."))
+            .help(format!("declare it as a `self` function: `constant {name} = (self: {type_name}, …) => …;`"))
+    }
+}
+
 /// E0324 again: a provider whose `self` is `mutable` where the
 /// requirement's isn't, or the other way round.
 pub(crate) fn requirement_mutability(
@@ -1708,7 +1753,7 @@ pub(crate) fn unknown_member(
 }
 
 /// E0325 for a member that a type extending the value's has:
-/// `failed.status()` where `failed` is an `Error` and `status` is
+/// `failed.status` where `failed` is an `Error` and `status` is
 /// `HttpError`'s. The value may not be one, so it has to be checked first.
 pub(crate) fn member_of_subtype(
     file: FileId,
@@ -1786,7 +1831,7 @@ pub(crate) fn not_an_error_type(
         .note("A `Result`'s failure holds a value of an error type: one that extends the built-in `Error`, so it has a `message`.");
     if named {
         diagnostic.help(format!(
-            "make `{shown}` an error type: `type {shown} extends Error = {{ … }};` with a `message` `self` function, or use `SimpleError` from `@skate.errors`"
+            "make `{shown}` an error type: `type {shown} extends Error = {{ …, getter message: string = (self) => … }};`, or use `SimpleError` from `@skate.errors`"
         ))
     } else {
         diagnostic.help(format!(
@@ -3317,4 +3362,80 @@ pub(crate) fn block_arm_stays(file: FileId, at: Range<usize>) -> Diagnostic {
     .primary(span(file, start), "this block doesn't always end with `return`, `fail`, `break` or `continue`")
     .note("A `match` expression's arm gives its value directly: `'paid' => 'Paid',`. A block gives no value, so it's allowed only when it leaves, as when an arm logs on the way out: `else => { log('warning', 'unknown'); return response; },`.")
     .help("give the value directly, or end the block by leaving; for several steps that make a value, move them into a function and call it in the arm")
+}
+
+/// E0218: a getter's function that doesn't take `self` first.
+pub(crate) fn getter_without_self(file: FileId, at: Range<usize>, name: &str) -> Diagnostic {
+    Diagnostic::error("E0218", format!("the getter `{name}` doesn't take `self`"))
+        .primary(span(file, at), "`self` should come first")
+        .note("A getter computes a member from the value it's read on, which its function is given as `self`.")
+        .help(format!("write it as a function of `self`: `getter {name}: … = (self) => …`"))
+}
+
+/// E0218: a getter's `self` annotated with another type.
+pub(crate) fn getter_self_type(
+    file: FileId,
+    at: Range<usize>,
+    name: &str,
+    type_name: &str,
+    written: &str,
+) -> Diagnostic {
+    Diagnostic::error(
+        "E0218",
+        format!("the getter `{name}` is on `{type_name}`, so its `self` is a `{type_name}`"),
+    )
+    .primary(span(file, at.clone()), format!("this says `{written}`"))
+    .note("A getter belongs to the record type whose body it's in. Its `self` needs no type: it's always that type.")
+    .suggest(
+        "leave `self`'s type off",
+        [Edit::replace(span(file, at), "")],
+        Applicability::Mechanical,
+    )
+}
+
+/// E0218: a getter's lambda repeating a return type.
+pub(crate) fn getter_return_type(file: FileId, at: Range<usize>, name: &str) -> Diagnostic {
+    Diagnostic::error(
+        "E0218",
+        format!("the getter `{name}`'s type is written once, after its name"),
+    )
+    .primary(span(file, at.clone()), "a second type")
+    .note("`getter label: string = (self) => …` says the type before `=`, so the function after it doesn't repeat it.")
+    .suggest(
+        "remove it",
+        [Edit::replace(span(file, at), "")],
+        Applicability::Mechanical,
+    )
+}
+
+/// E0220: a top-level `property` on a record type with a body.
+pub(crate) fn property_on_record(
+    file: FileId,
+    at: Range<usize>,
+    name: &str,
+    type_name: &str,
+    edits: Option<Vec<(Range<usize>, String)>>,
+    same_visibility: bool,
+) -> Diagnostic {
+    let diagnostic = Diagnostic::error(
+        "E0220",
+        format!("`{name}` is computed from a `{type_name}`, so it's a getter in `{type_name}`'s body"),
+    )
+    .primary(span(file, at), "a top-level `property`")
+    .note(format!("A record type's body lists every member, stored or computed, so a reader sees all of `{type_name}` in one place. A top-level `property` is for a type without a record body, such as `string`."))
+    .help(format!("move it into the body: `getter {name}: … = (self) => …`"));
+    match edits {
+        Some(edits) => diagnostic.suggest(
+            "move it into the type's body",
+            edits
+                .into_iter()
+                .map(|(range, text)| Edit::replace(span(file, range), text)),
+            if same_visibility {
+                Applicability::Mechanical
+            } else {
+                Applicability::NeedsReview
+            },
+        ),
+        None => diagnostic,
+    }
 }

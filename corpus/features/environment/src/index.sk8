@@ -31,7 +31,7 @@ constant decoded = (
 constant settings = (variables: Map<string, string>): string => {
     constant read: Result<Settings, DecodeError> = Environment.decode(Settings, variables);
     return match (read) {
-        failed: DecodeError => failed.message(),
+        failed: DecodeError => failed.message,
         // Pipes so an empty value is visible as one, and `unset` for an
         // absent nullable field, so it tells itself from `false` -- a
         // bare `{found.DEBUG}` would show `null` as nothing at all.
@@ -81,7 +81,7 @@ export constant main = (): {
         // Not `['a,b']`: one value is never the first of several here,
         // so wrapping it would invent a list of one wrong tag.
         arrayField: match (listed) {
-            failed: DecodeError => failed.message(),
+            failed: DecodeError => failed.message,
             else => 'it read a list',
         },
         // The process's own variables. `PATH` is set for every process a

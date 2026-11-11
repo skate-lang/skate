@@ -405,8 +405,49 @@ impl Signatures {
                         ty,
                         self_param,
                         mutable_self: changes_self(&ty_node),
+                        getter: false,
                     });
                 }
+            }
+            // `getter message: string` with no function: subtypes provide
+            // it with a getter of their own. With a function, the getter is
+            // this type's, a property declared in `collect`.
+            for getter in body.children().filter(|c| c.kind() == RECORD_TYPE_GETTER) {
+                if getter.children().any(|c| c.kind() == LAMBDA_EXPR) {
+                    continue;
+                }
+                let (Some(name), Some(ty_node)) = (
+                    getter
+                        .children()
+                        .find(|c| c.kind() == NAME)
+                        .map(|n| name_text(&n)),
+                    getter
+                        .children()
+                        .find(|c| c.kind() == TYPE_ANNOTATION)
+                        .and_then(|a| a.children().find(|c| c.kind().is_type())),
+                ) else {
+                    continue;
+                };
+                let saved = self.current_self.replace(self_param);
+                let ret = self.lower(analysis, file, &ty_node, &mut vars);
+                self.current_self = saved;
+                let receiver = self.types.intern(TypeKind::Param(self_param));
+                let ty = self.types.intern(TypeKind::Function(FnType {
+                    params: vec![FnParam {
+                        name: "self".to_string(),
+                        ty: receiver,
+                        has_default: false,
+                    }],
+                    ret,
+                }));
+                requirements.retain(|r| r.name != name);
+                requirements.push(Requirement {
+                    name,
+                    ty,
+                    self_param,
+                    mutable_self: false,
+                    getter: true,
+                });
             }
         }
         // Inherited fields first, so a subtype's layout starts with its
@@ -530,6 +571,15 @@ impl Signatures {
             }
             LITERAL_TYPE => literal_type(&mut self.types, node),
             RECORD_TYPE => {
+                if let Some(getter) = node.children().find(|c| c.kind() == RECORD_TYPE_GETTER) {
+                    analysis.diagnostics.push(
+                        Diagnostic::error("E0219", "a getter belongs to a named record type")
+                            .primary(span(file, trimmed_range(&getter)), "in a record type with no name")
+                            .note("A getter is a member of the type it's declared in, so the type needs a name for its values to have it.")
+                            .help("declare the record as a type of its own, `type Product = { … };`, and use its name here"),
+                    );
+                    return self.types.error;
+                }
                 let mut fields = Vec::new();
                 for field in node.children().filter(|c| c.kind() == RECORD_TYPE_FIELD) {
                     // A shape with hooks (`{ @add }`) is a generic
@@ -1258,7 +1308,90 @@ pub(crate) fn collect(
         }
         signatures.functions.insert(def, signature);
     }
+    // A getter's signature comes from its entry, not its lambda: `self`
+    // is the record it's in, and it gives the type written after `:`.
+    let mut getters: HashMap<(FileId, usize), (SyntaxNode, SyntaxNode)> = HashMap::new();
+    for (file, parse) in parsed {
+        for decl in parse
+            .syntax_node()
+            .children()
+            .filter(|c| c.kind() == TYPE_DECL)
+        {
+            let Some(body) = decl.children().find(|c| c.kind() == RECORD_TYPE) else {
+                continue;
+            };
+            for getter in body.children().filter(|c| c.kind() == RECORD_TYPE_GETTER) {
+                getters.insert(
+                    (*file, trimmed_range(&getter).start),
+                    (decl.clone(), getter),
+                );
+            }
+        }
+    }
+    let getter_defs: Vec<(DefId, FileId, usize)> = analysis
+        .defs
+        .iter()
+        .enumerate()
+        .filter(|(_, def)| matches!(def.kind, DefKind::SelfFunction { property: true, .. }))
+        .map(|(id, def)| (DefId(id as u32), def.file, def.range.start))
+        .filter(|(_, file, start)| getters.contains_key(&(*file, *start)))
+        .collect();
+    for (def, file, start) in getter_defs {
+        let (decl, getter) = getters[&(file, start)].clone();
+        if let Some(signature) = signatures.getter_signature(analysis, file, &decl, &getter) {
+            signatures.functions.insert(def, signature);
+        }
+    }
     signatures
+}
+
+/// The record type a getter entry is in, and its `self` type.
+impl Signatures {
+    fn getter_signature(
+        &mut self,
+        analysis: &mut Analysis,
+        file: FileId,
+        decl: &SyntaxNode,
+        getter: &SyntaxNode,
+    ) -> Option<Signature> {
+        let name = decl.children().find(|c| c.kind() == NAME)?;
+        let Some(TypeEntry::Decl(id)) = self.entry(analysis, (file, name_range(&name).start))
+        else {
+            return None;
+        };
+        let params = self.types.decl(id).params.clone();
+        let args: Vec<TypeId> = params
+            .iter()
+            .map(|&p| self.types.intern(TypeKind::Param(p)))
+            .collect();
+        let mut vars = TypeVars {
+            names: HashMap::new(),
+            open: false,
+            owner: None,
+        };
+        for (&param, &ty) in params.iter().zip(&args) {
+            vars.names.insert(self.types.display(ty), param);
+        }
+        let receiver = self.types.intern(TypeKind::Named(id, args));
+        let ret = getter
+            .children()
+            .find(|c| c.kind() == TYPE_ANNOTATION)
+            .and_then(|a| a.children().find(|c| c.kind().is_type()))
+            .map(|t| self.lower(analysis, file, &t, &mut vars))
+            .unwrap_or(self.types.error);
+        Some(Signature {
+            vars: params,
+            mutable_self: false,
+            ty: self.types.intern(TypeKind::Function(FnType {
+                params: vec![FnParam {
+                    name: "self".to_string(),
+                    ty: receiver,
+                    has_default: false,
+                }],
+                ret,
+            })),
+        })
+    }
 }
 
 impl Signatures {

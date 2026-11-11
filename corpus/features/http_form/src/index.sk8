@@ -29,9 +29,9 @@ constant read = (
     body: string,
     contentType: string,
 ): string => match (posted(body, contentType).decodeForm(Signing)) {
-    e: UnsupportedMediaType => e.message(),
-    e: InvalidForm => e.message(),
-    e: BodyMismatch => e.message(),
+    e: UnsupportedMediaType => e.message,
+    e: InvalidForm => e.message,
+    e: BodyMismatch => e.message,
     signed: Signing => `{signed.name}/{signed.message}/{signed.votes}/{signed.tags.join(',')}`,
 };
 

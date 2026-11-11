@@ -1,6 +1,6 @@
 //! Narrowing: a passing test narrows a name that can't change.
 //!
-//! `if (failed is HttpError) { failed.status() }` reads `failed` as an
+//! `if (failed is HttpError) { failed.status }` reads `failed` as an
 //! `HttpError` inside the block, and `return … if (user == null);` reads
 //! `user` as a `User` after it. A test records what it proves about its
 //! subject when it's lowered ([`Checker::record_test`]); a condition's

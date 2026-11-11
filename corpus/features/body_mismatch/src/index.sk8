@@ -19,8 +19,8 @@ constant posted = (contentType: string, body: string): Request =>
 // Tested as any `HttpError`, not by name: what matters is that the
 // request decoders fail with an error that carries a status.
 constant described = (result: Result<Signing, Error>): string => match (result) {
-    failed: HttpError => `{failed.status()} {failed.message()}`,
-    failed: Error => `not an HttpError: {failed.message()}`,
+    failed: HttpError => `{failed.status} {failed.message}`,
+    failed: Error => `not an HttpError: {failed.message}`,
     signed: Signing => signed.name,
 };
 

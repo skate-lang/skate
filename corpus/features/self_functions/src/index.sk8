@@ -1,8 +1,14 @@
-// feature: `self` functions and properties, called with `.` on a value of their type
+// feature: `self` functions and getters, called or read with `.` on a value of their type
 // describes: "Functions"
 // expect: { chained: 'ADA L', length: 5, property: 'Ada L', self: 'AL', subtype: 'Ada L is an admin' }
 
-type User = { first: string, last: string };
+// A getter is a fact about a value, read without `()`: a computed
+// member in the type's body, never stored.
+type User = {
+    first: string,
+    last: string,
+    getter fullName: string = (self) => `{self.first} {self.last}`,
+};
 type Admin extends User = { level: integer };
 
 // A `self` function has `self` as its first parameter and is called
@@ -10,10 +16,6 @@ type Admin extends User = { level: integer };
 // not it is exported.
 constant initials = (self: User): string =>
     `{self.first.split('')[0] ?? ''}{self.last.split('')[0] ?? ''}`;
-
-// A property is a fact about a value, read without `()`. It is a `self`
-// function with no other parameter, declared with `property`.
-export property fullName = (self: User): string => `{self.first} {self.last}`;
 
 // A subtype's values carry the parent's `self` functions, and a
 // function declared for the subtype is found first.

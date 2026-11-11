@@ -4,100 +4,148 @@ expression: "render_human(&analysis.diagnostics, &program.files, false)"
 input_file: corpus/semantic/err/properties/skate.toml
 ---
 error[E0336]: the property `initials` takes a parameter besides `self`
-  ╭▸ src/index.sk8:9:34
-  │
-9 │ property initials = (self: User, separator: string): string => self.first + separator;
-  │                                  ━━━━━━━━━━━━━━━━━ a property can't take these
-  │
-  ├ note: A property is read without `()`, as `value.name`, so there's nowhere to pass an argument. Something that needs one is a function.
-  ╰ help: declare `initials` with `constant`, as a `self` function called with `()`
+   ╭▸ src/index.sk8:14:38
+   │
+14 │     getter initials: string = (self, separator) => self.first + separator,
+   │                                      ━━━━━━━━━ a property can't take these
+   │
+   ├ note: A property is read without `()`, as `value.name`, so there's nowhere to pass an argument. Something that needs one is a function.
+   ╰ help: declare `initials` with `constant`, as a `self` function called with `()`
 
 error[E0336]: the property `rename` changes its value
-   ╭▸ src/index.sk8:10:20
+   ╭▸ src/index.sk8:15:30
    │
-10 │ property rename = (self: mutable User): string => self.first;
-   │                    ━━━━━━━━━━━━━━━━━━ `mutable self`
+15 │     getter rename: string = (self: mutable User) => self.first,
+   │                              ━━━━━━━━━━━━━━━━━━ `mutable self`
    │
    ├ note: Reading a property never changes the value it's read from. A function that changes its value is a `self` function with `mutable self`, called with `()`.
    ╰ help: declare `rename` with `constant`, and give it a verb for a name
 
 error[E0337]: the property `avatar` can fail
-   ╭▸ src/index.sk8:11:31
+   ╭▸ src/index.sk8:16:12
    │
-11 │ property avatar = (self: User): Result<string, Missing> => failure(Missing({ name: self.first }));
-   │                               ━━━━━━━━━━━━━━━━━━━━━━━━━ returns a `Result`
+16 │     getter avatar: Result<string, Missing> = (self) => failure(Missing({ name: self.first })),
+   │            ━━━━━━ returns a `Result`
    │
    ├ note: A property is a fact about a value, read like a field: reading one can't fail. Something that can fail is a function, so its callers see `try` or `??` where it's used.
    ╰ help: declare it with `constant` as a function with a verb for a name, such as `loadAvatar()`
 
-error[E0216]: `total` is declared with `property`, but it isn't a `self` function
-   ╭▸ src/index.sk8:12:10
+error[E0218]: the getter `shown` is on `User`, so its `self` is a `User`
+   ╭▸ src/index.sk8:17:33
    │
-12 │ property total = 3;
+17 │     getter shown: string = (self: Missing) => self.name,
+   │                                 ━━━━━━━━━ this says `Missing`
+   │
+   ╰ note: A getter belongs to the record type whose body it's in. Its `self` needs no type: it's always that type.
+help: leave `self`'s type off (`skate check --write` can apply this)
+   ╭╴
+17 -     getter shown: string = (self: Missing) => self.name,
+17 +     getter shown: string = (self) => self.name,
+   ╰╴
+
+error[E0325]: `User` has no field, property or function `name`
+   ╭▸ src/index.sk8:17:52
+   │
+17 │     getter shown: string = (self: Missing) => self.name,
+   │                                                    ━━━━ not a member of `User`
+   │
+   ├ note: What `User` has: `first`, `last`, `avatar`, `fullName`, `initials`, `label`, `nickname`, `rename`, `shown`, `typed`.
+   ╰ help: declare `name` in `User`'s file, or use a member that exists
+
+error[E0218]: the getter `typed`'s type is written once, after its name
+   ╭▸ src/index.sk8:18:34
+   │
+18 │     getter typed: string = (self): string => self.first,
+   │                                  ━━━━━━━━ a second type
+   │
+   ╰ note: `getter label: string = (self) => …` says the type before `=`, so the function after it doesn't repeat it.
+help: remove it (`skate check --write` can apply this)
+   ╭╴
+18 -     getter typed: string = (self): string => self.first,
+18 +     getter typed: string = (self) => self.first,
+   ╰╴
+
+error[E0220]: `nickname` is computed from a `User`, so it's a getter in `User`'s body
+   ╭▸ src/index.sk8:23:10
+   │
+23 │ property nickname = (self: User): string => self.first;
+   │          ━━━━━━━━ a top-level `property`
+   │
+   ├ note: A record type's body lists every member, stored or computed, so a reader sees all of `User` in one place. A top-level `property` is for a type without a record body, such as `string`.
+   ╰ help: move it into the body: `getter nickname: … = (self) => …`
+help: move it into the type's body (`skate check --write` can apply this)
+   ╭╴
+20 ±  getter nickname: string = (self) => self.first, };
+   ╰╴
+
+error[E0216]: `total` is declared with `property`, but it isn't a `self` function
+   ╭▸ src/index.sk8:24:10
+   │
+24 │ property total = 3;
    │          ━━━━━ declared as a property
    │
    ├ note: A property is read as `value.name`: it's a function whose only parameter is `self`, such as `property fullName = (self: User): string => …;`.
    ╰ help: declare a value with `constant`, or make it a function of `self`
 
 error[E0216]: `double` is declared with `property`, but it isn't a `self` function
-   ╭▸ src/index.sk8:13:10
+   ╭▸ src/index.sk8:25:10
    │
-13 │ property double = (count: integer): integer => count * 2;
+25 │ property double = (count: integer): integer => count * 2;
    │          ━━━━━━ declared as a property
    │
    ├ note: A property is read as `value.name`: it's a function whose only parameter is `self`, such as `property fullName = (self: User): string => …;`.
    ╰ help: make `self` its first parameter, typed with the type it describes: `(self: User)`
 
 error[E0710]: `main` isn't a shape the server can call
-   ╭▸ src/index.sk8:15:17
+   ╭▸ src/index.sk8:27:17
    │
-15 │ export constant main = (user: User): string => {
+27 │ export constant main = (user: User): string => {
    │                 ━━━━ this is `(user: User): string`
    │
    ├ note: The server hands `main` the request and a seed response carrying the project's defaults, and sends back the response it returns. Returning it, rather than sending it, is what makes exactly one response per request a matter of the type rather than of the code's paths.
    ╰ help: write `export constant main = (request: Request, response: Response): Response => …;`
 
 error[E0315]: `user` is a constant, so it can't be changed
-   ╭▸ src/index.sk8:16:5
+   ╭▸ src/index.sk8:28:5
    │
-15 │ export constant main = (user: User): string => {
+27 │ export constant main = (user: User): string => {
    │                         ──── declared as a constant
-16 │     user.first = 'Ada';
+28 │     user.first = 'Ada';
    │     ━━━━ assigned here
    │
    ├ note: Only a `mutable` binding, and the fields of a value it holds, can be assigned to.
    ╰ help: copy it into a `mutable` binding and change that: `mutable changed = user;`
 
 error[E0424]: `fullName` is a property, so it can only be read
-   ╭▸ src/index.sk8:18:10
+   ╭▸ src/index.sk8:30:10
    │
-18 │     copy.fullName = 'Ada Lovelace';
+30 │     copy.fullName = 'Ada Lovelace';
    │          ━━━━━━━━ assigned to here
    │
    ├ note: A property is computed from the value's fields each time it's read; there's nothing stored under its name to change.
    ╰ help: assign the fields it's computed from instead
 
 error[E0422]: `fullName` is a property, so it's read without `()`
-   ╭▸ src/index.sk8:19:17
+   ╭▸ src/index.sk8:31:17
    │
-19 │     return user.fullName();
+31 │     return user.fullName();
    │                 ━━━━━━━━━━ called like a function
    │
    ╰ note: A property is a fact about a value, read like a field: `items.length`, `user.fullName`.
 help: remove the `()` (`skate check --write` can apply this)
    ╭╴
-19 -     return user.fullName();
-19 +     return user.fullName;
+31 -     return user.fullName();
+31 +     return user.fullName;
    ╰╴
 
 error[E0325]: `User` has no field, property or function `fullNam`
-   ╭▸ src/index.sk8:22:52
+   ╭▸ src/index.sk8:34:52
    │
-22 │ constant misspelled = (user: User): string => user.fullNam;
+34 │ constant misspelled = (user: User): string => user.fullNam;
    │                                                    ━━━━━━━ not a member of `User`
    │
-   ╰ note: What `User` has: `first`, `last`, `avatar`, `fullName`, `initials`, `rename`.
+   ╰ note: What `User` has: `first`, `last`, `avatar`, `fullName`, `initials`, `label`, `nickname`, `rename`, `shown`, `typed`.
 help: did you mean `fullName`?
    ╭╴
-22 │ constant misspelled = (user: User): string => user.fullName;
+34 │ constant misspelled = (user: User): string => user.fullName;
    ╰╴                                                          +

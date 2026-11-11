@@ -264,6 +264,7 @@ impl Formatter {
             ARRAY_PAT | ARRAY_EXPR => self.list(node, L_BRACK, R_BRACK, false),
             BINDING_PAT => self.binding_pat(node),
             RECORD_TYPE_FIELD | OBJECT_FIELD | NAMED_ARG => self.field(node),
+            RECORD_TYPE_GETTER => self.spaced(node),
             UNION_TYPE => self.union_type(node),
             FUNCTION_TYPE | MATCH_ARM | DEFAULT => self.spaced(node),
             TYPE_VAR_TYPE | META_TYPE | IS_EXPR | TYPE_ARG_EXPR => self.spaced(node),
@@ -347,6 +348,9 @@ impl Formatter {
         let mut close_doc = concat(vec![]);
         let mut items: Vec<(Doc, bool)> = Vec::new();
         let mut separators = Vec::new();
+        // In a record type, a getter with a block body stands apart: a
+        // blank line before and after it.
+        let mut after_block_getter = false;
         for element in children(node) {
             match element {
                 rowan::NodeOrToken::Token(ref token) if token.kind() == open => {
@@ -359,7 +363,12 @@ impl Formatter {
                     separators.push(self.skip(token));
                 }
                 other => {
-                    let blank = first_token(&other).is_some_and(|t| self.blank_before(&t));
+                    let block_getter =
+                        node.kind() == RECORD_TYPE && other.as_node().is_some_and(is_block_getter);
+                    let blank = first_token(&other).is_some_and(|t| self.blank_before(&t))
+                        || block_getter
+                        || after_block_getter;
+                    after_block_getter = block_getter;
                     let doc = self.element(&other);
                     items.push((doc, blank && !items.is_empty()));
                 }
@@ -368,7 +377,19 @@ impl Formatter {
         if items.is_empty() {
             return concat(vec![open_doc, concat(separators), close_doc]);
         }
-        let edge = if spaces { Doc::Line } else { Doc::SoftLine };
+        // A record type with a getter's function holds code, so it's
+        // always one entry per line.
+        let has_getter = node.kind() == RECORD_TYPE
+            && node.children().any(|c| {
+                c.kind() == RECORD_TYPE_GETTER && c.children().any(|f| f.kind() == LAMBDA_EXPR)
+            });
+        let edge = if has_getter {
+            Doc::HardLine
+        } else if spaces {
+            Doc::Line
+        } else {
+            Doc::SoftLine
+        };
         let mut inner = vec![edge.clone()];
         let count = items.len();
         let mut separators = separators.into_iter();
@@ -931,4 +952,15 @@ pub(crate) fn single_quoted(raw: &str) -> String {
     }
     out.push('\'');
     out
+}
+
+/// `getter size: integer = (self) => { … }`: a getter whose body is a
+/// block, which always spans several lines.
+fn is_block_getter(node: &SyntaxNode) -> bool {
+    node.kind() == RECORD_TYPE_GETTER
+        && node
+            .children()
+            .find(|c| c.kind() == LAMBDA_EXPR)
+            .and_then(|lambda| lambda.children().last())
+            .is_some_and(|body| body.kind() == BLOCK_EXPR)
 }

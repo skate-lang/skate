@@ -67,7 +67,7 @@ SOURCE_FILE
     WHITESPACE " "
     RECORD_TYPE
       L_CURLY "{"
-      WHITESPACE " "
+      WHITESPACE "\n    "
       RECORD_TYPE_FIELD
         NAME
           IDENT "id"
@@ -77,100 +77,83 @@ SOURCE_FILE
           PATH_TYPE
             NAME_REF
               IDENT "integer"
-      WHITESPACE " "
-      R_CURLY "}"
-    SEMICOLON ";"
-  WHITESPACE "\n"
-  BINDING_DECL
-    EXPORT_KW "export"
-    WHITESPACE " "
-    CONSTANT_KW "constant"
-    WHITESPACE " "
-    IDENT_PAT
-      NAME
-        IDENT "message"
-    WHITESPACE " "
-    EQ "="
-    WHITESPACE " "
-    LAMBDA_EXPR
-      PARAM_LIST
-        L_PAREN "("
-        PARAM
-          IDENT_PAT
-            NAME
-              IDENT "self"
-          TYPE_ANNOTATION
-            COLON ":"
-            WHITESPACE " "
-            PATH_TYPE
-              NAME_REF
-                IDENT "NoEntry"
-        R_PAREN ")"
-      RET_TYPE
-        COLON ":"
+      COMMA ","
+      WHITESPACE "\n    "
+      RECORD_TYPE_GETTER
+        IDENT "getter"
         WHITESPACE " "
-        PATH_TYPE
-          NAME_REF
-            IDENT "string"
-      WHITESPACE " "
-      FAT_ARROW "=>"
-      WHITESPACE " "
-      TEMPLATE_LITERAL
-        TEMPLATE_START "`"
-        TEMPLATE_FRAGMENT
-          TEMPLATE_TEXT "no entry "
-        TEMPLATE_HOLE
-          HOLE_START "{"
+        NAME
+          IDENT "message"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          PATH_TYPE
+            NAME_REF
+              IDENT "string"
+        WHITESPACE " "
+        EQ "="
+        WHITESPACE " "
+        LAMBDA_EXPR
+          PARAM_LIST
+            L_PAREN "("
+            PARAM
+              IDENT_PAT
+                NAME
+                  IDENT "self"
+            R_PAREN ")"
+          WHITESPACE " "
+          FAT_ARROW "=>"
+          WHITESPACE " "
+          TEMPLATE_LITERAL
+            TEMPLATE_START "`"
+            TEMPLATE_FRAGMENT
+              TEMPLATE_TEXT "no entry "
+            TEMPLATE_HOLE
+              HOLE_START "{"
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "self"
+                DOT "."
+                NAME_REF
+                  IDENT "id"
+              HOLE_END "}"
+            TEMPLATE_END "`"
+      COMMA ","
+      WHITESPACE "\n    "
+      RECORD_TYPE_GETTER
+        IDENT "getter"
+        WHITESPACE " "
+        NAME
+          IDENT "status"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          PATH_TYPE
+            NAME_REF
+              IDENT "integer"
+        WHITESPACE " "
+        EQ "="
+        WHITESPACE " "
+        LAMBDA_EXPR
+          PARAM_LIST
+            L_PAREN "("
+            PARAM
+              IDENT_PAT
+                NAME
+                  IDENT "self"
+            R_PAREN ")"
+          WHITESPACE " "
+          FAT_ARROW "=>"
+          WHITESPACE " "
           FIELD_EXPR
             NAME_REF
-              IDENT "self"
+              IDENT "Status"
             DOT "."
             NAME_REF
-              IDENT "id"
-          HOLE_END "}"
-        TEMPLATE_END "`"
-    SEMICOLON ";"
-  WHITESPACE "\n"
-  BINDING_DECL
-    EXPORT_KW "export"
-    WHITESPACE " "
-    CONSTANT_KW "constant"
-    WHITESPACE " "
-    IDENT_PAT
-      NAME
-        IDENT "status"
-    WHITESPACE " "
-    EQ "="
-    WHITESPACE " "
-    LAMBDA_EXPR
-      PARAM_LIST
-        L_PAREN "("
-        PARAM
-          IDENT_PAT
-            NAME
-              IDENT "self"
-          TYPE_ANNOTATION
-            COLON ":"
-            WHITESPACE " "
-            PATH_TYPE
-              NAME_REF
-                IDENT "NoEntry"
-        R_PAREN ")"
-      RET_TYPE
-        COLON ":"
-        WHITESPACE " "
-        PATH_TYPE
-          NAME_REF
-            IDENT "integer"
-      WHITESPACE " "
-      FAT_ARROW "=>"
-      WHITESPACE " "
-      FIELD_EXPR
-        NAME_REF
-          IDENT "Status"
-        DOT "."
-        NAME_REF
-          IDENT "notFound"
+              IDENT "notFound"
+      COMMA ","
+      WHITESPACE "\n"
+      R_CURLY "}"
     SEMICOLON ";"
   WHITESPACE "\n\n"
   TYPE_DECL
@@ -380,16 +363,12 @@ SOURCE_FILE
           RETURN_EXPR
             RETURN_KW "return"
             WHITESPACE " "
-            CALL_EXPR
-              FIELD_EXPR
-                NAME_REF
-                  IDENT "failed"
-                DOT "."
-                NAME_REF
-                  IDENT "status"
-              ARG_LIST
-                L_PAREN "("
-                R_PAREN ")"
+            FIELD_EXPR
+              NAME_REF
+                IDENT "failed"
+              DOT "."
+              NAME_REF
+                IDENT "status"
           WHITESPACE " "
           POSTFIX_IF
             IF_KW "if"
@@ -1576,16 +1555,12 @@ SOURCE_FILE
         WHITESPACE " "
         COLON ":"
         WHITESPACE " "
-        CALL_EXPR
-          FIELD_EXPR
-            NAME_REF
-              IDENT "failed"
-            DOT "."
-            NAME_REF
-              IDENT "status"
-          ARG_LIST
-            L_PAREN "("
-            R_PAREN ")"
+        FIELD_EXPR
+          NAME_REF
+            IDENT "failed"
+          DOT "."
+          NAME_REF
+            IDENT "status"
     SEMICOLON ";"
   WHITESPACE "\n\n"
   BINDING_DECL
@@ -2064,7 +2039,7 @@ SOURCE_FILE
     WHITESPACE " "
     RECORD_TYPE
       L_CURLY "{"
-      WHITESPACE " "
+      WHITESPACE "\n    "
       RECORD_TYPE_FIELD
         NAME
           IDENT "why"
@@ -2074,50 +2049,42 @@ SOURCE_FILE
           PATH_TYPE
             NAME_REF
               IDENT "string"
-      WHITESPACE " "
-      R_CURLY "}"
-    SEMICOLON ";"
-  WHITESPACE "\n"
-  BINDING_DECL
-    EXPORT_KW "export"
-    WHITESPACE " "
-    CONSTANT_KW "constant"
-    WHITESPACE " "
-    IDENT_PAT
-      NAME
-        IDENT "message"
-    WHITESPACE " "
-    EQ "="
-    WHITESPACE " "
-    LAMBDA_EXPR
-      PARAM_LIST
-        L_PAREN "("
-        PARAM
-          IDENT_PAT
-            NAME
-              IDENT "self"
-          TYPE_ANNOTATION
-            COLON ":"
-            WHITESPACE " "
-            PATH_TYPE
-              NAME_REF
-                IDENT "Broken"
-        R_PAREN ")"
-      RET_TYPE
-        COLON ":"
+      COMMA ","
+      WHITESPACE "\n    "
+      RECORD_TYPE_GETTER
+        IDENT "getter"
         WHITESPACE " "
-        PATH_TYPE
-          NAME_REF
-            IDENT "string"
-      WHITESPACE " "
-      FAT_ARROW "=>"
-      WHITESPACE " "
-      FIELD_EXPR
-        NAME_REF
-          IDENT "self"
-        DOT "."
-        NAME_REF
-          IDENT "why"
+        NAME
+          IDENT "message"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          PATH_TYPE
+            NAME_REF
+              IDENT "string"
+        WHITESPACE " "
+        EQ "="
+        WHITESPACE " "
+        LAMBDA_EXPR
+          PARAM_LIST
+            L_PAREN "("
+            PARAM
+              IDENT_PAT
+                NAME
+                  IDENT "self"
+            R_PAREN ")"
+          WHITESPACE " "
+          FAT_ARROW "=>"
+          WHITESPACE " "
+          FIELD_EXPR
+            NAME_REF
+              IDENT "self"
+            DOT "."
+            NAME_REF
+              IDENT "why"
+      COMMA ","
+      WHITESPACE "\n"
+      R_CURLY "}"
     SEMICOLON ";"
   WHITESPACE "\n"
   BINDING_DECL
@@ -2352,16 +2319,12 @@ SOURCE_FILE
                 TEMPLATE_TEXT "http "
               TEMPLATE_HOLE
                 HOLE_START "{"
-                CALL_EXPR
-                  FIELD_EXPR
-                    NAME_REF
-                      IDENT "result"
-                    DOT "."
-                    NAME_REF
-                      IDENT "status"
-                  ARG_LIST
-                    L_PAREN "("
-                    R_PAREN ")"
+                FIELD_EXPR
+                  NAME_REF
+                    IDENT "result"
+                  DOT "."
+                  NAME_REF
+                    IDENT "status"
                 HOLE_END "}"
               TEMPLATE_END "`"
           WHITESPACE " "

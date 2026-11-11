@@ -6,9 +6,11 @@ import @skate.http [HttpError, Response, Status];
 import @skate.errors [SimpleError];
 import @skate.test [logged, createResponse];
 
-type NoEntry extends HttpError = { id: integer };
-constant message = (self: NoEntry): string => `no entry {self.id}`;
-constant status = (self: NoEntry): integer => Status.notFound;
+type NoEntry extends HttpError = {
+    id: integer,
+    getter message: string = (self) => `no entry {self.id}`,
+    getter status: integer = (self) => Status.notFound,
+};
 
 constant find = (id: integer): Result<Response, Error> => {
     fail NoEntry({ id }) if (id == 7);

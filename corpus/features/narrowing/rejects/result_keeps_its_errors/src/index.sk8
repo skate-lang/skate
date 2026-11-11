@@ -4,8 +4,10 @@
 
 import @skate.errors [SimpleError];
 
-type NotFound extends Error = { id: integer };
-export constant message = (self: NotFound): string => `no {self.id}`;
+type NotFound extends Error = {
+    id: integer,
+    getter message: string = (self) => `no {self.id}`,
+};
 
 constant load = (id: integer): Result<string, NotFound | SimpleError> => ok('post');
 

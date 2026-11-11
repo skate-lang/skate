@@ -13,16 +13,23 @@ export constant sql = native;
 export type Database = native;
 
 // The database refused a query, or it failed while running.
-export type QueryError extends Error = { reason: string, query: string };
-export constant message = (self: QueryError): string => native;
+export type QueryError extends Error = {
+    reason: string,
+    query: string,
+    getter message: string = (self) => native,
+};
 
 // What running a query can fail with.
 export type DatabaseError = ConnectError | QueryError;
 
 // `one` or `oneOrNull` got a number of rows it doesn't accept:
 // `expected` is "exactly one" or "at most one".
-export type RowCountError extends Error = { expected: string, actual: integer, query: string };
-export constant message = (self: RowCountError): string => native;
+export type RowCountError extends Error = {
+    expected: string,
+    actual: integer,
+    query: string,
+    getter message: string = (self) => native,
+};
 
 // What `execute` changed. For generated values (an id, defaults), add
 // `RETURNING` and run the query with `one` or `all` instead:

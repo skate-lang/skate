@@ -1,0 +1,143 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "getters, computed members in a record type's body, read without `()` on the type, through a required getter, a union, `?.` and a bounded variable; never stored, so `==` and encoding don't see them"
+---
+fn index.Product.label (src/index.sk8) params=1 captures=0 frame=8
+    ; r0=self
+    0  GetField r4, r0, .title, #0          ; 10:40
+    1  LoadConst r5, " ("                   ; 10:38
+    2  ConcatStr r3, r4, r5
+    3  GetField r6, r0, .sku, #1            ; 10:54
+    4  ConcatStr r2, r3, r6                 ; 10:38
+    5  LoadConst r7, ")"
+    6  ConcatStr r1, r2, r7
+    7  Return r1
+
+fn index.Product.summary (src/index.sk8) params=1 captures=0 frame=9
+    ; r0=self r1=letters
+    0  GetField r3, r0, .title, #0          ; 14:28
+    1  Call r3, @skate.string.string.length
+    2  Move r2, r3
+    3  GetField r5, r0, .sku, #1            ; 14:48
+    4  Call r5, @skate.string.string.length
+    5  Move r4, r5
+    6  AddS64 r1, r2, r4                    ; 14:28
+    7  GetField r5, r0, .title, #0          ; 15:18
+    8  LoadConst r6, ": "                   ; 15:16
+    9  ConcatStr r4, r5, r6
+   10  ToText r7, r1, s64                   ; 15:32
+   11  ConcatStr r3, r4, r7                 ; 15:16
+   12  LoadConst r8, " letters"
+   13  ConcatStr r2, r3, r8
+   14  Return r2
+
+fn index.NotFound.message (src/index.sk8) params=1 captures=0 frame=5
+    ; r0=self
+    0  LoadConst r2, "no user "             ; 23:40
+    1  GetField r4, r0, .id, #0             ; 23:50
+    2  ToText r3, r4, s64
+    3  ConcatStr r1, r2, r3                 ; 23:40
+    4  Return r1
+
+fn index.Unavailable.message (src/index.sk8) params=1 captures=0 frame=6
+    ; r0=self
+    0  LoadConst r3, "the "                 ; 27:40
+    1  GetField r4, r0, .service, #0        ; 27:46
+    2  ConcatStr r2, r3, r4                 ; 27:40
+    3  LoadConst r5, " service is away"
+    4  ConcatStr r1, r2, r5
+    5  Return r1
+
+fn index.through (src/index.sk8) params=1 captures=0 frame=3
+    ; r0=failed
+    0  Move r2, r0                          ; 30:47
+    1  CallRequired r2, required message, 1
+    2  Move r1, r2
+    3  Return r1
+
+fn index.bounded (src/index.sk8) params=1 captures=0 frame=3
+    ; r0=failed
+    0  Move r2, r0                          ; 31:58
+    1  CallRequired r2, required message, 1
+    2  Move r1, r2
+    3  Return r1
+
+fn index.either (src/index.sk8) params=1 captures=0 frame=6
+    ; r0=failed r1=value
+    0  Move r1, r0                          ; 32:63
+    1  IsTag r3, r1, NotFound
+    2  JumpIfFalse r3, -> 7
+    3  Move r4, r1
+    4  Call r4, index.NotFound.message
+    5  Move r2, r4
+    6  Jump -> 10
+    7  Move r5, r1
+    8  Call r5, index.Unavailable.message
+    9  Move r2, r5
+   10  Return r2
+
+fn index.maybe (src/index.sk8) params=1 captures=0 frame=6
+    ; r0=failed r1=value
+    0  Move r1, r0                          ; 33:52
+    1  IsNull r3, r1
+    2  JumpIfFalse r3, -> 5
+    3  LoadNull r2
+    4  Jump -> 8
+    5  Move r4, r1
+    6  CallRequired r4, required message, 1
+    7  Move r2, r4
+    8  IsNull r5, r2
+    9  JumpIfFalse r5, -> 11
+   10  LoadConst r2, "none"                 ; 33:71
+   11  Return r2
+
+fn index.main (src/index.sk8) params=0 captures=0 frame=35
+    ; r0=lamp r1=away
+    0  LoadConst r2, "Lamp"                 ; 45:38
+    1  LoadConst r3, "L-1"                  ; 45:51
+    2  MakeRecord r0, Product, r2           ; 45:29
+    3  LoadConst r2, "users"                ; 46:44
+    4  MakeRecord r1, Unavailable, r2       ; 46:33
+    5  Copy r11, r0                         ; 49:16
+    6  Call r11, index.Product.summary
+    7  Move r3, r11
+    8  LoadInt r13, 7                       ; 51:39
+    9  MakeRecord r12, NotFound, r13        ; 51:33
+   10  Call r12, index.bounded              ; 51:16
+   11  Move r4, r12
+   12  LoadConst r15, "Lamp"                ; 56:44
+   13  LoadConst r16, "L-1"                 ; 56:57
+   14  MakeRecord r14, Product, r15         ; 56:35
+   15  Eq r5, r0, r14                       ; 56:19
+   16  Copy r17, r0                         ; 48:17
+   17  Call r17, index.Product.label
+   18  Move r6, r17
+   19  Move r18, r0                         ; 57:30
+   20  LoadConst r19, type Product          ; 57:18
+   21  Call r18, @skate.json.Json.encode
+   22  Move r7, r18
+   23  LoadNull r22                         ; 53:24
+   24  Call r22, index.maybe                ; 53:18
+   25  Move r21, r22
+   26  LoadConst r23, "/"                   ; 53:16
+   27  ConcatStr r20, r21, r23
+   28  Copy r25, r1                         ; 53:38
+   29  Call r25, index.maybe                ; 53:32
+   30  Move r24, r25
+   31  ConcatStr r8, r20, r24               ; 53:16
+   32  LoadInt r29, 7                       ; 50:43
+   33  MakeRecord r28, NotFound, r29        ; 50:37
+   34  Call r28, index.through              ; 50:20
+   35  Move r27, r28
+   36  LoadConst r30, "/"                   ; 50:18
+   37  ConcatStr r26, r27, r30
+   38  Move r32, r1                         ; 50:59
+   39  Call r32, index.through              ; 50:51
+   40  Move r31, r32
+   41  ConcatStr r9, r26, r31               ; 50:18
+   42  LoadInt r34, 3                       ; 52:38
+   43  MakeRecord r33, NotFound, r34        ; 52:32
+   44  Call r33, index.either               ; 52:16
+   45  Move r10, r33
+   46  MakeRecord r2, { block: string, bound: string, compared: boolean, direct: string, encoded: string, maybe: string, through: string, union: string }, r3 ; 47:12
+   47  Return r2

@@ -1,0 +1,48 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "getters, computed members in a record type's body, read without `()` on the type, through a required getter, a union, `?.` and a bounded variable; never stored, so `==` and encoding don't see them"
+---
+fn index.Product.label(self%0: Product): string {
+    return add(add(add(self%0.title#0, " ("), self%0.sku#1), ")")
+}
+
+fn index.Product.summary(self%0: Product): string {
+    let letters%1: integer = add(call @skate.string.string.length(self%0.title#0), call @skate.string.string.length(self%0.sku#1))
+    return add(add(add(self%0.title#0, ": "), to_text(letters%1)), " letters")
+}
+
+fn index.NotFound.message(self%0: NotFound): string {
+    return add("no user ", to_text(self%0.id#0))
+}
+
+fn index.Unavailable.message(self%0: Unavailable): string {
+    return add(add("the ", self%0.service#0), " service is away")
+}
+
+fn index.through(failed%0: Error): string {
+    return call_required r2(failed%0)
+}
+
+fn index.bounded(failed%0: $F): string {
+    return call_required r2(failed%0)
+}
+
+fn index.either(failed%0: NotFound | Unavailable): string {
+    return {
+        let value%1: NotFound | Unavailable = failed%0
+        if(test(value%1 is NotFound), call index.NotFound.message(downcast(value%1 to NotFound)), call index.Unavailable.message(downcast(value%1 to Unavailable)))
+    }
+}
+
+fn index.maybe(failed%0: Error | null): string {
+    return or_else({
+        let value%1: Error | null = failed%0
+        if(test(value%1 is null), coerce(null to string | null), coerce(call_required r2(downcast(value%1 to Error)) to string | null))
+    }, "none")
+}
+
+fn index.main(): { block: string, bound: string, compared: boolean, direct: string, encoded: string, maybe: string, through: string, union: string } {
+    let lamp%0: Product = Product { "Lamp", "L-1" }
+    let away%1: Unavailable = Unavailable { "users" }
+    return record { call index.Product.summary(lamp%0), call index.bounded(NotFound { 7: integer }), equal(lamp%0, Product { "Lamp", "L-1" }), call index.Product.label(lamp%0), call @skate.json.Json.encode(lamp%0, type Product), add(add(call index.maybe(coerce(null to Error | null)), "/"), call index.maybe(coerce(away%1 to Error | null))), add(add(call index.through(coerce(NotFound { 7: integer } to Error)), "/"), call index.through(coerce(away%1 to Error))), call index.either(coerce(NotFound { 3: integer } to NotFound | Unavailable)) }
+}

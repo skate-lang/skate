@@ -5,9 +5,11 @@
 import @skate.http [HttpError, Status];
 import @skate.errors [SimpleError];
 
-type NoEntry extends HttpError = { id: integer };
-export constant message = (self: NoEntry): string => `no entry {self.id}`;
-export constant status = (self: NoEntry): integer => Status.notFound;
+type NoEntry extends HttpError = {
+    id: integer,
+    getter message: string = (self) => `no entry {self.id}`,
+    getter status: integer = (self) => Status.notFound,
+};
 
 type Admin = { level: integer };
 type Guest = { visits: integer };
@@ -21,7 +23,7 @@ constant shout = (name: string): string => name.toUpperCase();
 // The statement of a postfix `if` runs only when the test passed, so
 // there `failed` is an `HttpError` and has a `status`.
 constant postfix = (failed: Error): integer => {
-    return failed.status() if (failed is HttpError);
+    return failed.status if (failed is HttpError);
     return 500;
 };
 
@@ -99,7 +101,7 @@ constant chain = (x: Admin | Guest | null): string => {
 
 // `(test) == false` is the test failing.
 constant negated = (failed: Error): integer =>
-    ((failed is HttpError) == false) ? 500 : failed.status();
+    ((failed is HttpError) == false) ? 500 : failed.status;
 
 // A `while` body runs while its condition holds.
 constant countdown = (start: integer | null): integer => {
@@ -132,8 +134,10 @@ constant pairs = (items: string[] | null): integer => match (items) {
 // A `Result` narrows on its tested side: an error's family, or the
 // success.
 type Post = { title: string };
-type Broken extends Error = { why: string };
-export constant message = (self: Broken): string => self.why;
+type Broken extends Error = {
+    why: string,
+    getter message: string = (self) => self.why,
+};
 constant load = (id: integer): Result<Post, NoEntry | Broken> => {
     fail NoEntry({ id }) if (id == 0);
     fail Broken({ why: 'disk' }) if (id == 1);
@@ -141,7 +145,7 @@ constant load = (id: integer): Result<Post, NoEntry | Broken> => {
 };
 constant loaded = (id: integer): string => {
     constant result = load(id);
-    return `http {result.status()}` if (result is HttpError);
+    return `http {result.status}` if (result is HttpError);
     return `title {result.title}` if (result is Post);
     return 'broken';
 };

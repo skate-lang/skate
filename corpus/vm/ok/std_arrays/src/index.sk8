@@ -1,8 +1,10 @@
 // Arrays' `self` functions, without imports: the ones taking functions,
 // and `push` / `insert` changing a `mutable` binding in place.
 
-type NotEven extends Error = { value: integer };
-constant message = (self: NotEven): string => 'not even';
+type NotEven extends Error = {
+    value: integer,
+    getter message: string = (self) => 'not even',
+};
 
 constant half = (n: integer): Result<integer, NotEven> => {
     fail NotEven({ value: n }) if (n % 2 != 0);

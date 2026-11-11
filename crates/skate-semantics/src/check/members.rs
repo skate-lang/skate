@@ -4,9 +4,10 @@
 use super::*;
 use crate::builtins::{Collection, foreign_member};
 use crate::check_errors::{
-    Lookup, abstract_construction, generic_self_twice, not_exported, not_on_a_place,
-    property_called, property_changes_self, property_fails, property_parameters,
-    redefined_self_function, requirement_mismatch, requirement_mutability, unknown_member,
+    Lookup, abstract_construction, generic_self_twice, getter_return_type, getter_self_type,
+    getter_without_self, not_exported, not_on_a_place, property_called, property_changes_self,
+    property_fails, property_on_record, property_parameters, redefined_self_function,
+    requirement_kind, requirement_mismatch, requirement_mutability, unknown_member,
     variable_member,
 };
 use crate::ir::{Dispatch, RequirementId};
@@ -337,7 +338,7 @@ impl Checker<'_> {
             }
         }
         let type_name = self.sig.types.display(receiver);
-        // `failed.status()` on an `Error`: the member is on a type that
+        // `failed.status` on an `Error`: the member is on a type that
         // extends it, which the value has to be checked for first.
         if !fields_only
             && !known.iter().any(|k| k == name)
@@ -404,12 +405,13 @@ impl Checker<'_> {
             .filter_map(|(_, d)| {
                 let depth = d.ancestors.len();
                 if d.fields.iter().any(|f| f.name == name) {
-                    Some((depth, d.name.clone(), false))
-                } else if d.requirements.iter().any(|r| r.name == name) {
-                    Some((depth, d.name.clone(), true))
-                } else {
-                    None
+                    return Some((depth, d.name.clone(), false));
                 }
+                // A required getter is read like a field.
+                d.requirements
+                    .iter()
+                    .find(|r| r.name == name)
+                    .map(|requirement| (depth, d.name.clone(), !requirement.getter))
             })
             .collect();
         found.sort();
@@ -528,6 +530,68 @@ impl Checker<'_> {
             present_ty,
             move |checker, present| {
                 checker.call_with(node, def, Some((present, base, None)), &[], None)
+            },
+        )
+    }
+
+    /// The requirement `name` a value of `ty` has through an abstract
+    /// type, or a variable bounded by one.
+    pub(super) fn required_member(
+        &self,
+        ty: TypeId,
+        name: &str,
+    ) -> Option<(TypeDeclId, crate::types::Requirement)> {
+        let declared = match *self.sig.types.kind(ty) {
+            TypeKind::Param(param) => self.sig.types.bounds.get(&param).copied()?,
+            _ => ty,
+        };
+        let TypeKind::Named(decl, _) = *self.sig.types.kind(declared) else {
+            return None;
+        };
+        let requirement = self
+            .sig
+            .types
+            .decl(decl)
+            .requirements
+            .iter()
+            .find(|r| r.name == name)
+            .cloned()?;
+        Some((decl, requirement))
+    }
+
+    /// `failed.message` through `Error`: the getter of whichever type
+    /// the value is.
+    pub(super) fn required_read(
+        &mut self,
+        node: &SyntaxNode,
+        value: Expr,
+        decl: TypeDeclId,
+        requirement: crate::types::Requirement,
+        nullable: bool,
+        present_ty: TypeId,
+    ) -> Expr {
+        let mut map = HashMap::new();
+        map.insert(requirement.self_param, present_ty);
+        let ty = self.sig.types.substitute(requirement.ty, &map);
+        let ret = match self.sig.types.kind(ty) {
+            TypeKind::Function(function) => function.ret,
+            _ => self.sig.types.error,
+        };
+        let requirement_id = self.requirement_id(decl, &requirement.name);
+        self.null_safe(
+            node,
+            value,
+            nullable,
+            present_ty,
+            move |checker, present| {
+                checker.make(
+                    node,
+                    ExprKind::CallRequired {
+                        requirement: requirement_id,
+                        args: vec![present],
+                    },
+                    ret,
+                )
             },
         )
     }
@@ -1471,6 +1535,18 @@ impl Checker<'_> {
                 .find(|r| r.name == name)
                 .cloned()
         {
+            if requirement.getter {
+                // `failed.message()`: a getter is read like a field.
+                let call = trimmed_range(node);
+                self.analysis.diagnostics.push(property_called(
+                    file,
+                    name_range(&name_node).start..call.end,
+                    &name,
+                    name_range(&name_node).end..call.end,
+                ));
+                self.check_args_loosely(args);
+                return self.error_expr(node);
+            }
             if requirement.mutable_self {
                 // Dispatch passes the receiver as a value, so a write to
                 // it would be lost; as through a union, there's no place
@@ -1903,6 +1979,81 @@ impl Checker<'_> {
 
     /// A property's shape: only `self`, which it doesn't change, and a
     /// value that can't be a failure.
+    /// A getter's lambda may name `self`'s type, which must be the
+    /// record it's in, and doesn't repeat the getter's own type.
+    pub(super) fn check_getter_lambda(
+        &mut self,
+        def: &crate::Def,
+        getter: &SyntaxNode,
+        lambda: &SyntaxNode,
+    ) {
+        let file = def.file;
+        let type_name = getter
+            .ancestors()
+            .find(|a| a.kind() == TYPE_DECL)
+            .and_then(|decl| decl.children().find(|c| c.kind() == NAME))
+            .map(|name| crate::collect::name_text(&name))
+            .unwrap_or_default();
+        let first = lambda
+            .children()
+            .find(|c| c.kind() == PARAM_LIST)
+            .and_then(|list| list.children().find(|c| c.kind() == PARAM));
+        let Some(first) = first else {
+            self.analysis.diagnostics.push(getter_without_self(
+                file,
+                trimmed_range(lambda),
+                &def.name,
+            ));
+            return;
+        };
+        let is_self = first
+            .children()
+            .find(|c| c.kind() == IDENT_PAT)
+            .and_then(|pattern| pattern.children().find(|c| c.kind() == NAME))
+            .is_some_and(|name| crate::collect::name_text(&name) == "self");
+        if !is_self {
+            self.analysis.diagnostics.push(getter_without_self(
+                file,
+                trimmed_range(&first),
+                &def.name,
+            ));
+        }
+        if let Some(annotation) = first.children().find(|c| c.kind() == TYPE_ANNOTATION)
+            && annotation
+                .children_with_tokens()
+                .any(|e| e.kind() == MUTABLE_KW)
+        {
+            self.analysis.diagnostics.push(property_changes_self(
+                file,
+                trimmed_range(&first),
+                &def.name,
+            ));
+        } else if let Some(annotation) = first.children().find(|c| c.kind() == TYPE_ANNOTATION) {
+            let written = annotation
+                .children()
+                .find(|c| c.kind().is_type())
+                .map(|t| t.text().to_string().trim().to_string())
+                .unwrap_or_default();
+            let bare = written.split('<').next().unwrap_or_default().trim();
+            if bare != type_name {
+                self.analysis.diagnostics.push(getter_self_type(
+                    file,
+                    trimmed_range(&annotation),
+                    &def.name,
+                    &type_name,
+                    &written,
+                ));
+            }
+        }
+        if let Some(ret) = lambda.children().find(|c| c.kind() == RET_TYPE) {
+            self.analysis.diagnostics.push(getter_return_type(
+                file,
+                trimmed_range(&ret),
+                &def.name,
+            ));
+        }
+    }
+
     pub(super) fn check_properties(&mut self) {
         let defs: Vec<DefId> = (0..self.analysis.defs.len() as u32)
             .map(DefId)
@@ -1916,6 +2067,31 @@ impl Checker<'_> {
             let Some(lambda) = decl.children().find(|c| c.kind() == LAMBDA_EXPR) else {
                 continue;
             };
+            // A record type with a body declares its computed members as
+            // getters there; `property` is for types without one.
+            if decl.kind() == BINDING_DECL
+                && let Some(owner) = self.self_decl(def)
+                && let owner_info = self.sig.types.decl(owner)
+                && !owner_info.native
+                && owner_info.opaque.is_none()
+                && !owner_info.local
+            {
+                let type_name = owner_info.name.clone();
+                let type_exported = self
+                    .analysis
+                    .defs_named(&type_name)
+                    .find(|(_, d)| d.kind == DefKind::Type && d.file == info.file)
+                    .is_some_and(|(_, d)| d.exported);
+                self.analysis.diagnostics.push(property_on_record(
+                    info.file,
+                    info.name_range.clone(),
+                    &info.name,
+                    &type_name,
+                    move_into_body(&decl, &lambda, &info.name, &type_name),
+                    info.exported == type_exported,
+                ));
+                continue;
+            }
             let params: Vec<SyntaxNode> = lambda
                 .children()
                 .find(|c| c.kind() == PARAM_LIST)
@@ -2011,6 +2187,27 @@ impl Checker<'_> {
             else {
                 continue;
             };
+            // A getter provides a required getter, and a `self` function a
+            // required `self` function: the two are read differently.
+            let is_getter = self.is_property(def);
+            if is_getter != requirement.getter {
+                let parent = decl_info
+                    .ancestors
+                    .iter()
+                    .rev()
+                    .map(|&a| self.sig.types.decl(a))
+                    .find(|a| a.requirements.iter().any(|r| r.name == info.name))
+                    .map_or_else(|| decl_info.name.clone(), |a| a.name.clone());
+                self.analysis.diagnostics.push(requirement_kind(
+                    info.file,
+                    info.name_range.clone(),
+                    &info.name,
+                    &parent,
+                    &decl_info.name,
+                    requirement.getter,
+                ));
+                continue;
+            }
             let args: Vec<TypeId> = decl_info
                 .params
                 .iter()
@@ -2059,4 +2256,73 @@ enum MemberRead {
     /// Its field: the position in the member's record, and its type.
     Field(u32, TypeId),
     Property(DefId),
+}
+
+/// The edits that move `property name = (self: T): R => body;` into
+/// `T`'s body as `getter name: R = (self) => body`, when the declaration
+/// is plain enough to move: `self` only, and a written type.
+fn move_into_body(
+    decl: &SyntaxNode,
+    lambda: &SyntaxNode,
+    name: &str,
+    type_name: &str,
+) -> Option<Vec<(Range<usize>, String)>> {
+    let params: Vec<SyntaxNode> = lambda
+        .children()
+        .find(|c| c.kind() == PARAM_LIST)?
+        .children()
+        .filter(|c| c.kind() == PARAM)
+        .collect();
+    if params.len() != 1 {
+        return None;
+    }
+    let ret = lambda
+        .children()
+        .find(|c| c.kind() == RET_TYPE)?
+        .children()
+        .find(|c| c.kind().is_type())?;
+    let body = lambda.children().filter(|c| is_expr(c.kind())).last()?;
+    let root = decl.ancestors().last()?;
+    let body_node = root
+        .children()
+        .filter(|c| c.kind() == TYPE_DECL)
+        .find(|t| {
+            t.children()
+                .find(|c| c.kind() == NAME)
+                .is_some_and(|n| crate::collect::name_text(&n) == type_name)
+        })?
+        .children()
+        .find(|c| c.kind() == RECORD_TYPE)?;
+    let close = body_node
+        .children_with_tokens()
+        .filter_map(|e| e.into_token())
+        .filter(|t| t.kind() == R_CURLY)
+        .last()?;
+    let close_at = usize::from(close.text_range().start());
+    let before = body_node
+        .children_with_tokens()
+        .filter(|e| !e.kind().is_trivia() && e.kind() != R_CURLY)
+        .last();
+    let comma = match before {
+        Some(element) if element.kind() == COMMA || element.kind() == L_CURLY => "",
+        _ => ",",
+    };
+    let entry = format!(
+        "{comma} getter {name}: {} = (self) => {}, ",
+        ret.text().to_string().trim(),
+        body.text().to_string().trim()
+    );
+    // The declaration and the line break after it; a comment above it
+    // stays where it is.
+    let range = trimmed_range(decl);
+    let start = range.start;
+    let mut end = range.end;
+    let text = root.text().to_string();
+    if text[end..].starts_with('\n') {
+        end += 1;
+    }
+    Some(vec![
+        (close_at..close_at, entry),
+        (start..end, String::new()),
+    ])
 }

@@ -18,7 +18,7 @@ constant readable = (data: bytes): Result<string, InvalidUtf8> => ok(try string(
 // with the array's error past the end, and `data[index]` is the lenient
 // form, `u8 | null`.
 constant byteAt = (data: bytes, index: integer): string => match (data.lookup(index)) {
-    error: IndexOutOfRange => error.message(),
+    error: IndexOutOfRange => error.message,
     byte: u8 => `{byte}`,
 };
 

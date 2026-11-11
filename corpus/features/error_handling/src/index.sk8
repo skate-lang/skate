@@ -4,13 +4,15 @@
 
 import @skate.errors [InvalidNumber];
 
-type NotFound extends Error = { id: integer };
+type NotFound extends Error = {
+    id: integer,
+    getter message: string = (self) => `no user {self.id}`,
+};
 
-export constant message = (self: NotFound): string => `no user {self.id}`;
-
-type Unavailable extends Error = { service: string };
-
-export constant message = (self: Unavailable): string => `the {self.service} service is away`;
+type Unavailable extends Error = {
+    service: string,
+    getter message: string = (self) => `the {self.service} service is away`,
+};
 
 // `fail e` is short for `return failure(e)`, and `skate fmt` writes the
 // short form.
@@ -36,13 +38,13 @@ constant fetch = (id: integer): Result<string, NotFound | Unavailable> => {
 // `.catch` returns `ok(…)` to recover, and the result has no failure
 // left: `Result<T, never>` is just `T`.
 constant recovered = (id: integer): string =>
-    load(id).catch((error) => ok(`recovered: {error.message()}`));
+    load(id).catch((error) => ok(`recovered: {error.message}`));
 
 // An arm may also widen the failure to `Error`, the requirement every
 // error type implements, rather than name the concrete type: what it
 // binds is still the failure, not the value.
 constant describe = (result: Result<string, NotFound>): string => match (result) {
-    error: Error => error.message(),
+    error: Error => error.message,
     else => 'found',
 };
 
@@ -68,7 +70,7 @@ export constant main = (): {
 } => {
     mutable passedOn = 'none';
     if (load(9) is error: NotFound) {
-        passedOn = error.message();
+        passedOn = error.message;
     }
     mutable handled = 'none';
     if (fetch(9) is Unavailable) {

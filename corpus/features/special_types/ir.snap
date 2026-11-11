@@ -8,7 +8,7 @@ fn index.encoded(order%0: Order): string {
 
 fn index.decoded(text%0: string): string {
     return {
-        let matched%1: Result<Order, DecodeError | InvalidJson> = call @skate.json.Json.decode(type Order, text%0)
+        let matched%1: Result<Order, InvalidJson | DecodeError> = call @skate.json.Json.decode(type Order, text%0)
         if(test(matched%1 is Order), {
             let order%2: Order = downcast(matched%1 to Order)
             add(add(add(add(to_text(order%2.id#0), "/"), to_text(call @skate.array.$Item[].length(order%2.lines#2))), "/"), or_else(order%2.note#1, "none"))
@@ -18,7 +18,7 @@ fn index.decoded(text%0: string): string {
 
 fn index.walked(text%0: string): string {
     let event%2: Json = {
-        let result%1: Result<Json, DecodeError | InvalidJson> = call @skate.json.Json.decode(type Json, text%0)
+        let result%1: Result<Json, InvalidJson | DecodeError> = call @skate.json.Json.decode(type Json, text%0)
         if(is_failure(result%1), panic("the text is valid JSON", cause: result%1), unwrap_ok(result%1))
     }
     let name%5: string = or_else({

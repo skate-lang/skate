@@ -1,0 +1,59 @@
+// feature: getters, computed members in a record type's body, read without `()` on the type, through a required getter, a union, `?.` and a bounded variable; never stored, so `==` and encoding don't see them
+// describes: "Getters, setters and private fields" "Requirements and abstract types"
+// expect: { block: 'Lamp: 7 letters', bound: 'no user 7', compared: true, direct: 'Lamp (L-1)', encoded: '{"title":"Lamp","sku":"L-1"}', maybe: 'none/the users service is away', through: 'no user 7/the users service is away', union: 'no user 3' }
+
+import @skate.json [Json];
+
+type Product = {
+    title: string,
+    sku: string,
+    getter label: string = (self) => `{self.title} ({self.sku})`,
+
+    // A block body, for a getter that needs a few steps.
+    getter summary: string = (self) => {
+        constant letters = self.title.length + self.sku.length;
+        return `{self.title}: {letters} letters`;
+    },
+};
+
+// Two error types, each answering `Error`'s required `message` getter
+// its own way: reading it through `Error` reaches the right one.
+type NotFound extends Error = {
+    id: integer,
+    getter message: string = (self) => `no user {self.id}`,
+};
+type Unavailable extends Error = {
+    service: string,
+    getter message: string = (self) => `the {self.service} service is away`,
+};
+
+constant through = (failed: Error): string => failed.message;
+constant bounded = (failed: $F extends Error): string => failed.message;
+constant either = (failed: NotFound | Unavailable): string => failed.message;
+constant maybe = (failed: Error | null): string => failed?.message ?? 'none';
+
+export constant main = (): {
+    block: string,
+    bound: string,
+    compared: boolean,
+    direct: string,
+    encoded: string,
+    maybe: string,
+    through: string,
+    union: string,
+} => {
+    constant lamp = Product({ title: 'Lamp', sku: 'L-1' });
+    constant away = Unavailable({ service: 'users' });
+    return {
+        direct: lamp.label,
+        block: lamp.summary,
+        through: `{through(NotFound({ id: 7 }))}/{through(away)}`,
+        bound: bounded(NotFound({ id: 7 })),
+        union: either(NotFound({ id: 3 })),
+        maybe: `{maybe(null)}/{maybe(away)}`,
+        // A getter isn't stored: equal stored fields are equal values,
+        // and encoding writes only what's stored.
+        compared: lamp == Product({ title: 'Lamp', sku: 'L-1' }),
+        encoded: Json.encode(lamp),
+    };
+};

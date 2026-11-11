@@ -1,14 +1,26 @@
 // A property is a fact about a value: only `self`, unchanged, and it
-// can't fail. `property` belongs on `self` functions only.
+// can't fail. On a record type it's a getter in the type's body; a
+// top-level `property` is for types without one, and belongs on `self`
+// functions only.
 
-type User = { first: string, last: string };
-type Missing extends Error = { name: string };
-constant message = (self: Missing): string => 'missing';
+type Missing extends Error = {
+    name: string,
+    getter message: string = (self) => 'missing',
+};
+type User = {
+    first: string,
+    last: string,
+    getter fullName: string = (self) => self.first + ' ' + self.last,
+    getter initials: string = (self, separator) => self.first + separator,
+    getter rename: string = (self: mutable User) => self.first,
+    getter avatar: Result<string, Missing> = (self) => failure(Missing({ name: self.first })),
+    getter shown: string = (self: Missing) => self.name,
+    getter typed: string = (self): string => self.first,
+    getter label = (self) => self.first,
+};
 
-export property fullName = (self: User): string => self.first + ' ' + self.last;
-property initials = (self: User, separator: string): string => self.first + separator;
-property rename = (self: mutable User): string => self.first;
-property avatar = (self: User): Result<string, Missing> => failure(Missing({ name: self.first }));
+// A record type's computed members go in its body.
+property nickname = (self: User): string => self.first;
 property total = 3;
 property double = (count: integer): integer => count * 2;
 

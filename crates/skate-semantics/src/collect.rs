@@ -134,6 +134,7 @@ pub(crate) fn collect(
                         exported,
                     });
                     declare(analysis, &mut scope, *file, id, info.is_std);
+                    collect_getters(analysis, &mut tables, &mut scope, *file, &item);
                 }
                 BINDING_DECL => {
                     reject_mutable(analysis, *file, info.is_test, &item);
@@ -224,6 +225,56 @@ pub(crate) fn collect(
         }
     }
     tables
+}
+
+/// The getters in a record type's body with a function, `getter label:
+/// string = (self) => …`: each is a property of the type, declared by its
+/// entry. A getter without a function is a requirement, lowered with the
+/// type.
+fn collect_getters(
+    analysis: &mut Analysis,
+    tables: &mut Tables,
+    scope: &mut FileScope,
+    file: FileId,
+    type_decl: &SyntaxNode,
+) {
+    let Some(type_name) = type_decl
+        .children()
+        .find(|c| c.kind() == NAME)
+        .map(|n| name_text(&n))
+    else {
+        return;
+    };
+    let exported = has_token(type_decl, EXPORT_KW);
+    let Some(body) = type_decl.children().find(|c| c.kind() == RECORD_TYPE) else {
+        return;
+    };
+    for getter in body.children().filter(|c| c.kind() == RECORD_TYPE_GETTER) {
+        let Some(name_node) = getter.children().find(|c| c.kind() == NAME) else {
+            continue;
+        };
+        if !getter.children().any(|c| c.kind() == LAMBDA_EXPR) {
+            continue;
+        }
+        let name = name_text(&name_node);
+        let id = analysis.add_def(Def {
+            name: name.clone(),
+            kind: DefKind::SelfFunction {
+                type_name: type_name.clone(),
+                property: true,
+            },
+            file,
+            name_range: name_range(&name_node),
+            range: trimmed_range(&getter),
+            exported,
+        });
+        tables
+            .declared
+            .entry(declaration_key(file, &getter))
+            .or_default()
+            .push(id);
+        scope.self_functions.insert(name, id);
+    }
 }
 
 /// A top-level binding must be `constant`: the top level is computed once

@@ -223,6 +223,9 @@ pub struct Requirement {
     pub self_param: TypeParamId,
     /// `(self: mutable Self, …)`: the provider changes its receiver.
     pub mutable_self: bool,
+    /// `getter message: string`: provided by a getter and read without
+    /// `()`, rather than a `self` function called with them.
+    pub getter: bool,
 }
 
 /// The interner and the named types' declarations of one analysis.

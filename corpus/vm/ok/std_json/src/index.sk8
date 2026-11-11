@@ -8,7 +8,7 @@ type Order = { id: integer, note: string | null, lines: Line[], status: 'open' |
 type Event = { kind: string, payload: Json };
 
 constant describe = (result: Result<Order, Error>): string => match (result) {
-    error: Error => error.message(),
+    error: Error => error.message,
     order: Order => `order {order.id}: {order.lines.length} lines, first {order.lines[0]?.price ?? 0}`,
 };
 
@@ -65,7 +65,7 @@ export constant main = (): string[] => {
         shown(event['n']),
         Json.encode(defaults),
         // A std function written in Skate, not native.
-        `status {InvalidJson({ line: 1, column: 1, reason: 'x' }).status()}`,
+        `status {InvalidJson({ line: 1, column: 1, reason: 'x' }).status}`,
         `{event['n']?.as(decimal) ?? 0}`,
         `{event.keys?.length ?? 0} members`,
         Json.encode(event),

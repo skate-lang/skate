@@ -1,7 +1,11 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "`self` functions and properties, called with `.` on a value of their type"
+description: "`self` functions and getters, called or read with `.` on a value of their type"
 ---
+fn index.User.fullName(self%0: User): string {
+    return add(add(self%0.first#0, " "), self%0.last#1)
+}
+
 fn index.User.initials(self%0: User): string {
     return add(or_else({
         let entry%4: Result<string, IndexOutOfRange> = get({
@@ -20,10 +24,6 @@ fn index.User.initials(self%0: User): string {
         }, 0: integer)
         if(is_failure(entry%8), coerce(null to string | null), coerce(unwrap_ok(entry%8) to string | null))
     }, ""))
-}
-
-fn index.User.fullName(self%0: User): string {
-    return add(add(self%0.first#0, " "), self%0.last#1)
 }
 
 fn index.Admin.describe(self%0: Admin): string {

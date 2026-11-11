@@ -2,6 +2,14 @@
 source: crates/skate-conformance/tests/features.rs
 description: "unions of named types and of literals, with `null` joining one, and fields, properties and `self` functions read or called through the union"
 ---
+fn index.Card.initial(self%0: Card): string {
+    return call @skate.string.string.toUpperCase(self%0.holder#0)
+}
+
+fn index.Transfer.initial(self%0: Transfer): string {
+    return call @skate.string.string.toUpperCase(self%0.bank#1)
+}
+
 fn index.holder(payment%0: Payment): string {
     return payment%0.holder#0
 }
@@ -12,14 +20,6 @@ fn index.Card.describe(self%0: Card, prefix%1: string): string {
 
 fn index.Transfer.describe(self%0: Transfer, prefix%1: string): string {
     return add(add(prefix%1, " "), self%0.bank#1)
-}
-
-fn index.Card.initial(self%0: Card): string {
-    return call @skate.string.string.toUpperCase(self%0.holder#0)
-}
-
-fn index.Transfer.initial(self%0: Transfer): string {
-    return call @skate.string.string.toUpperCase(self%0.bank#1)
 }
 
 fn index.described(payment%0: Payment): string {
