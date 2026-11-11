@@ -20,8 +20,8 @@ use skate_diagnostics::{Applicability, Diagnostic, Edit};
 /// is written.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum Binding {
-    /// The value as it is: text, a number, a `decimal`, a `boolean` or
-    /// `null`.
+    /// The value as it is: text, a number, a `decimal`, a `boolean`,
+    /// `bytes` (a BLOB) or `null`.
     AsItIs,
     /// An instant, written in the form the database stores.
     Instant,
@@ -188,6 +188,7 @@ impl Checker<'_> {
             Some(float),
             Some(types.decimal),
             Some(types.boolean),
+            Some(types.bytes),
             Some(types.null),
             instant,
         ];
@@ -219,6 +220,7 @@ impl Checker<'_> {
                 | TypeKind::Float(_)
                 | TypeKind::Decimal
                 | TypeKind::Bool
+                | TypeKind::Bytes
                 | TypeKind::Null => {}
                 // An instant: what it holds is hidden, and a count of
                 // microseconds is not what a database stores, so the

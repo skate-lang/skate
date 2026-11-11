@@ -362,6 +362,8 @@ fn bind(dialect: Dialect, value: &Value, ty: &TypeDesc) -> Result<SqlValue, Trap
         Value::Float(f) => SqlValue::Real(*f),
         Value::Decimal(d) => SqlValue::Text(d.decimal().to_string()),
         Value::Str(text) => SqlValue::Text(text.to_string()),
+        // `bytes`: a BLOB, byte for byte.
+        Value::Bytes(data) => SqlValue::Blob(data.to_vec()),
         // Nothing else is bindable (`bindable` in the checker decides,
         // E0662), so a value here means a type was admitted without
         // anyone deciding what a database should do with it. Writing it
@@ -647,6 +649,9 @@ fn decode(ty: &TypeDesc, column: &SqlValue) -> Option<Value> {
     match (ty, column) {
         (TypeDesc::Union(members), _) => members.iter().find_map(|m| decode(m, column)),
         (TypeDesc::Null, SqlValue::Null) => Some(Value::Null),
+        // A BLOB only: text in a `bytes` field would need an encoding
+        // chosen for it, which is the app's to write out.
+        (TypeDesc::Bytes, SqlValue::Blob(data)) => Some(Value::bytes(data.clone())),
         // Text only: an INTEGER or a REAL is refused with the reason,
         // because neither says which unit or epoch it counts.
         (TypeDesc::Timestamp, SqlValue::Text(text)) => {

@@ -264,6 +264,9 @@ pub enum TypeDesc {
     /// each codec writes its own form (RFC 3339 for JSON, the
     /// database's own for SQL).
     Timestamp,
+    /// `bytes`: binary data. Only the SQL codec reads and writes it (a
+    /// BLOB); JSON has no byte type, so the checker never sends it there.
+    Bytes,
     /// Anything else (functions, handles): written as the checker
     /// writes it; natives that decode reject it.
     Other(String),

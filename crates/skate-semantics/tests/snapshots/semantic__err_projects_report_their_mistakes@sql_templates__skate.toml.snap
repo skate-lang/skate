@@ -98,7 +98,7 @@ error[E0662]: `User` can't be bound in a SQL query
 23 │ constant record = sql`SELECT * FROM users WHERE id = {user}`;
    │                                                       ━━━━ this is `User`
    │
-   ├ note: A SQL hole binds a value as a parameter: text, a number, a `decimal`, a `boolean`, `null` or a `Timestamp`. A query (`Sql`) is spliced in instead.
+   ├ note: A SQL hole binds a value as a parameter: text, a number, a `decimal`, a `boolean`, `bytes`, `null` or a `Timestamp`. A query (`Sql`) is spliced in instead.
    ╰ help: bind one of the record's fields, such as `{user.id}`
 
 error[E0662]: `u64` can't be bound in a SQL query
@@ -107,7 +107,7 @@ error[E0662]: `u64` can't be bound in a SQL query
 24 │ constant wide = sql`SELECT * FROM users WHERE id = {big}`;
    │                                                     ━━━ this is `u64`
    │
-   ├ note: A SQL hole binds a value as a parameter: text, a number, a `decimal`, a `boolean`, `null` or a `Timestamp`. A query (`Sql`) is spliced in instead.
+   ├ note: A SQL hole binds a value as a parameter: text, a number, a `decimal`, a `boolean`, `bytes`, `null` or a `Timestamp`. A query (`Sql`) is spliced in instead.
    ╰ help: a database integer has 64 bits with a sign: convert it, `try integer(value)`, or bind it as text
 
 error[E0662]: `Html` can't be bound in a SQL query
@@ -116,7 +116,7 @@ error[E0662]: `Html` can't be bound in a SQL query
 25 │ constant markup = sql`SELECT * FROM pages WHERE body = {html`<p>x</p>`}`;
    │                                                         ━━━━━━━━━━━━━━ this is `Html`
    │
-   ├ note: A SQL hole binds a value as a parameter: text, a number, a `decimal`, a `boolean`, `null` or a `Timestamp`. A query (`Sql`) is spliced in instead.
+   ├ note: A SQL hole binds a value as a parameter: text, a number, a `decimal`, a `boolean`, `bytes`, `null` or a `Timestamp`. A query (`Sql`) is spliced in instead.
    ╰ help: a template with open placeholders or `Html` isn't a value: fill it first, or bind the text you mean
 
 error[E0662]: `integer[]` can't be bound in a SQL query
@@ -125,7 +125,7 @@ error[E0662]: `integer[]` can't be bound in a SQL query
 26 │ constant list = sql`SELECT * FROM users WHERE id IN ({[1, 2]})`;
    │                                                       ━━━━━━ this is `integer[]`
    │
-   ├ note: A SQL hole binds a value as a parameter: text, a number, a `decimal`, a `boolean`, `null` or a `Timestamp`. A query (`Sql`) is spliced in instead.
+   ├ note: A SQL hole binds a value as a parameter: text, a number, a `decimal`, a `boolean`, `bytes`, `null` or a `Timestamp`. A query (`Sql`) is spliced in instead.
    ╰ help: bind each value in its own hole; `IN {list}` isn't supported yet
 
 error[E0666]: a hole after an `ORDER BY` item is a sort direction

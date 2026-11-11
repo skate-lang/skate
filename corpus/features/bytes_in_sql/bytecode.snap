@@ -1,0 +1,134 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`bytes` binds as a BLOB in a `sql` hole and reads back from a BLOB column into a `bytes` field, byte for byte"
+---
+fn index.sample (src/index.sk8) params=0 captures=0 frame=5
+    ; r0=result
+    0  LoadConst r2, "00ff7f800a00"         ; 11:46
+    1  Call r2, @skate.bytes.bytes.fromHex  ; 11:32
+    2  Move r0, r2
+    3  IsFailure r3, r0
+    4  JumpIfFalse r3, -> 8
+    5  LoadConst r4, "valid hex"            ; 11:71
+    6  PanicWithCause r4, r0                ; 11:65
+    7  Jump -> 9                            ; 11:32
+    8  UnwrapOk r1, r0
+    9  Return r1
+
+fn index.run (src/index.sk8) params=0 captures=0 frame=22
+    ; r0=result r1=db r2=result r3=result r4=result r5=kind r6=result r7=stored r8=fromText r9=matched r10=failed r11=textColumn
+    0  LoadConst r12, "sqlite::memory:"     ; 17:42
+    1  Call r12, @skate.sql.Database.configure ; 17:23
+    2  Move r0, r12
+    3  IsFailure r13, r0                    ; 17:19
+    4  JumpIfFalse r13, -> 9
+    5  Move r15, r0
+    6  AppendTrace r15, site 17:19
+    7  Return r15
+    8  Return r14
+    9  UnwrapOk r1, r0
+   10  Copy r13, r1                         ; 18:9
+   11  SqlNew r14                           ; 18:20
+   12  SqlText r14, "CREATE TABLE files (id INTEGER PRIMARY KEY, data BLOB, note TEXT)"
+   13  Call r13, @skate.sql.Database.execute ; 18:9
+   14  Move r2, r13
+   15  IsFailure r15, r2                    ; 18:5
+   16  JumpIfFalse r15, -> 21
+   17  Move r17, r2
+   18  AppendTrace r17, site 18:5
+   19  Return r17
+   20  Return r16
+   21  UnwrapOk r12, r2
+   22  Copy r13, r1                         ; 19:9
+   23  SqlNew r14                           ; 19:20
+   24  SqlText r14, "INSERT INTO files (id, data, note) VALUES (1, "
+   25  Call r16, index.sample               ; 19:71
+   26  Move r15, r16
+   27  SqlBind r14, r15, type bytes         ; 19:20
+   28  SqlText r14, ", '00ff')"
+   29  Call r13, @skate.sql.Database.execute ; 19:9
+   30  Move r3, r13
+   31  IsFailure r17, r3                    ; 19:5
+   32  JumpIfFalse r17, -> 37
+   33  Move r19, r3
+   34  AppendTrace r19, site 19:5
+   35  Return r19
+   36  Return r18
+   37  UnwrapOk r12, r3
+   38  Copy r12, r1                         ; 21:25
+   39  LoadConst r13, type string           ; 22:9
+   40  SqlNew r14                           ; 23:9
+   41  SqlText r14, "SELECT typeof(data) || ' ' || length(data) FROM files WHERE id = 1"
+   42  Call r12, @skate.sql.Database.one    ; 21:25
+   43  Move r4, r12
+   44  IsFailure r15, r4                    ; 21:21
+   45  JumpIfFalse r15, -> 50
+   46  Move r17, r4
+   47  AppendTrace r17, site 21:21
+   48  Return r17
+   49  Return r16
+   50  UnwrapOk r5, r4
+   51  Copy r12, r1                         ; 25:27
+   52  LoadConst r13, type Stored           ; 25:34
+   53  SqlNew r14                           ; 25:42
+   54  SqlText r14, "SELECT id, data FROM files WHERE id = 1"
+   55  Call r12, @skate.sql.Database.one    ; 25:27
+   56  Move r6, r12
+   57  IsFailure r15, r6                    ; 25:23
+   58  JumpIfFalse r15, -> 63
+   59  Move r17, r6
+   60  AppendTrace r17, site 25:23
+   61  Return r17
+   62  Return r16
+   63  UnwrapOk r7, r6
+   64  Move r12, r1                         ; 28:25
+   65  LoadConst r13, type Stored           ; 28:32
+   66  SqlNew r14                           ; 28:40
+   67  SqlText r14, "SELECT id, note AS data FROM files WHERE id = 1"
+   68  Call r12, @skate.sql.Database.one    ; 28:25
+   69  Move r8, r12
+   70  Move r9, r8                          ; 29:34
+   71  IsFailure r13, r9                    ; 29:27
+   72  LoadBool r12, false
+   73  JumpIfFalse r13, -> 76
+   74  UnwrapFailure r14, r9
+   75  IsTag r12, r14, Error
+   76  JumpIfFalse r12, -> 82
+   77  UnwrapFailure r10, r9
+   78  Move r15, r10                        ; 30:26
+   79  CallRequired r15, required message, 1
+   80  Move r11, r15
+   81  Jump -> 91                           ; 29:27
+   82  IsFailure r17, r9
+   83  LoadBool r16, false
+   84  JumpIfTrue r17, -> 87
+   85  UnwrapOk r18, r9
+   86  IsTag r16, r18, Stored
+   87  JumpIfFalse r16, -> 90
+   88  LoadConst r11, "read"                ; 31:19
+   89  Jump -> 91                           ; 29:27
+   90  Unreachable
+   91  Move r14, r5                         ; 33:17
+   92  GetField r18, r7, .data, #1          ; 33:34
+   93  Call r18, @skate.bytes.bytes.toHex
+   94  Move r15, r18
+   95  GetField r19, r7, .data, #1          ; 33:61
+   96  Call r21, index.sample               ; 33:76
+   97  Move r20, r21
+   98  Eq r16, r19, r20                     ; 33:61
+   99  Move r17, r11                        ; 33:86
+  100  MakeRecord r13, { kind: string, roundTrip: string, same: boolean, textColumn: string }, r14 ; 33:15
+  101  MakeOk r12, r13                      ; 33:12
+  102  Return r12
+
+fn index.main (src/index.sk8) params=0 captures=0 frame=5
+    ; r0=result
+    0  Call r2, index.run                   ; 37:5
+    1  Move r0, r2
+    2  IsFailure r3, r0
+    3  JumpIfFalse r3, -> 7
+    4  LoadConst r4, "the database case failed" ; 37:20
+    5  PanicWithCause r4, r0                ; 37:14
+    6  Jump -> 8                            ; 37:5
+    7  UnwrapOk r1, r0
+    8  Return r1

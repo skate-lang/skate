@@ -3245,7 +3245,7 @@ pub(crate) fn search_incomparable(
 pub(crate) fn not_bindable(file: FileId, at: Range<usize>, ty: &str, hint: &str) -> Diagnostic {
     Diagnostic::error("E0662", format!("`{ty}` can't be bound in a SQL query"))
         .primary(span(file, at), format!("this is `{ty}`"))
-        .note("A SQL hole binds a value as a parameter: text, a number, a `decimal`, a `boolean`, `null` or a `Timestamp`. A query (`Sql`) is spliced in instead.")
+        .note("A SQL hole binds a value as a parameter: text, a number, a `decimal`, a `boolean`, `bytes`, `null` or a `Timestamp`. A query (`Sql`) is spliced in instead.")
         .help(hint.to_string())
 }
 

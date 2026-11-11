@@ -1,0 +1,9 @@
+// feature: a `bytes` field is readable from a database but still not JSON: JSON has no byte type
+// describes: "Special types"
+// expect: error E0416
+
+import @skate.json [Json];
+
+type Stored = { id: integer, data: bytes };
+
+export constant main = (): string => Json.encode(Stored({ id: 1, data: bytes('hi') }));

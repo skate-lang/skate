@@ -1,0 +1,37 @@
+// feature: `bytes` binds as a BLOB in a `sql` hole and reads back from a BLOB column into a `bytes` field, byte for byte
+// describes: "Special types"
+// expect: { kind: 'blob 6', roundTrip: '00ff7f800a00', same: true, textColumn: '`data` should be `bytes`, but it\'s the text "00ff"' }
+
+import @skate.sql [Database, sql];
+
+type Stored = { id: integer, data: bytes };
+
+// Every byte a text encoding would trip on: a NUL first and last, 0xFF,
+// both sides of 0x80, and a newline.
+constant sample = (): bytes => bytes.fromHex('00ff7f800a00') ?? panic('valid hex');
+
+constant run = (): Result<
+    { kind: string, roundTrip: string, same: boolean, textColumn: string },
+    Error,
+> => {
+    constant db = try Database.configure('sqlite::memory:');
+    try db.execute(sql`CREATE TABLE files (id INTEGER PRIMARY KEY, data BLOB, note TEXT)`);
+    try db.execute(sql`INSERT INTO files (id, data, note) VALUES (1, {sample()}, '00ff')`);
+    // SQLite's own view: a BLOB of six bytes, not text cut at the NUL.
+    constant kind = try db.one(
+        string,
+        sql`SELECT typeof(data) || ' ' || length(data) FROM files WHERE id = 1`,
+    );
+    constant stored = try db.one(Stored, sql`SELECT id, data FROM files WHERE id = 1`);
+    // A text column isn't read into `bytes`: which encoding it holds is
+    // the app's to say.
+    constant fromText = db.one(Stored, sql`SELECT id, note AS data FROM files WHERE id = 1`);
+    constant textColumn = match (fromText) {
+        failed: Error => failed.message,
+        Stored => 'read',
+    };
+    return ok({ kind, roundTrip: stored.data.toHex(), same: stored.data == sample(), textColumn });
+};
+
+export constant main = (): { kind: string, roundTrip: string, same: boolean, textColumn: string } =>
+    run() ?? panic('the database case failed');

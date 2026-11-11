@@ -636,8 +636,12 @@ impl Checker<'_> {
                     )),
                 }
             }
-            // `bytes` is deliberately not plain data: JSON has no byte
-            // type, so allowing it would silently choose an encoding.
+            // A database has a binary column (a BLOB), so a row's
+            // `bytes` field reads one byte for byte.
+            TypeKind::Bytes if boundary == Boundary::Sql => None,
+            // `bytes` is deliberately not plain data elsewhere: JSON has
+            // no byte type, so allowing it would silently choose an
+            // encoding.
             TypeKind::Bytes => Some(at(
                 "`bytes`, which isn't plain data: JSON has no byte type, so the encoding is written out (`data.toBase64()`)"
                     .to_string(),

@@ -1,0 +1,64 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`bytes` binds as a BLOB in a `sql` hole and reads back from a BLOB column into a `bytes` field, byte for byte"
+---
+fn index.sample(): bytes {
+    return {
+        let result%0: Result<bytes, InvalidHex> = call @skate.bytes.bytes.fromHex("00ff7f800a00")
+        if(is_failure(result%0), panic("valid hex", cause: result%0), unwrap_ok(result%0))
+    }
+}
+
+fn index.run(): Result<{ kind: string, roundTrip: string, same: boolean, textColumn: string }, Error> {
+    let db%1: Database = {
+        let result%0: Result<Database, ConfigurationError> = call @skate.sql.Database.configure("sqlite::memory:")
+        if is_failure(result%0) {
+            return propagate(result%0) @s192
+        }
+        unwrap_ok(result%0)
+    }
+    {
+        let result%2: Result<Executed, DatabaseError> = call @skate.sql.Database.execute(db%1, sql("CREATE TABLE files (id INTEGER PRIMARY KEY, data BLOB, note TEXT)"))
+        if is_failure(result%2) {
+            return propagate(result%2) @s197
+        }
+        unwrap_ok(result%2)
+    }
+    {
+        let result%3: Result<Executed, DatabaseError> = call @skate.sql.Database.execute(db%1, sql("INSERT INTO files (id, data, note) VALUES (1, ", bind call index.sample(), ", '00ff')"))
+        if is_failure(result%3) {
+            return propagate(result%3) @s203
+        }
+        unwrap_ok(result%3)
+    }
+    let kind%5: string = {
+        let result%4: Result<string, DecodeError | ConnectError | QueryError | RowCountError> = call @skate.sql.Database.one(db%1, type string, sql("SELECT typeof(data) || ' ' || length(data) FROM files WHERE id = 1"))
+        if is_failure(result%4) {
+            return propagate(result%4) @s209
+        }
+        unwrap_ok(result%4)
+    }
+    let stored%7: Stored = {
+        let result%6: Result<Stored, DecodeError | ConnectError | QueryError | RowCountError> = call @skate.sql.Database.one(db%1, type Stored, sql("SELECT id, data FROM files WHERE id = 1"))
+        if is_failure(result%6) {
+            return propagate(result%6) @s215
+        }
+        unwrap_ok(result%6)
+    }
+    let fromText%8: Result<Stored, DecodeError | ConnectError | QueryError | RowCountError> = call @skate.sql.Database.one(db%1, type Stored, sql("SELECT id, note AS data FROM files WHERE id = 1"))
+    let textColumn%11: string = {
+        let matched%9: Result<Stored, DecodeError | ConnectError | QueryError | RowCountError> = fromText%8
+        if(test(matched%9 is Error), {
+            let failed%10: Error = downcast(matched%9 to Error)
+            call_required r2(failed%10)
+        }, if(test(matched%9 is Stored), "read", unreachable))
+    }
+    return ok(record { kind%5, call @skate.bytes.bytes.toHex(stored%7.data#1), equal(stored%7.data#1, call index.sample()), textColumn%11 })
+}
+
+fn index.main(): { kind: string, roundTrip: string, same: boolean, textColumn: string } {
+    return {
+        let result%0: Result<{ kind: string, roundTrip: string, same: boolean, textColumn: string }, Error> = call index.run()
+        if(is_failure(result%0), panic("the database case failed", cause: result%0), unwrap_ok(result%0))
+    }
+}

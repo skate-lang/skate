@@ -1176,6 +1176,7 @@ fn shaped_like(ty: &TypeDesc, value: &Value) -> bool {
         (TypeDesc::Map(..), Value::Map(_)) => true,
         (TypeDesc::Record { tag, .. }, Value::Record(record)) => tag.0 == record.tag,
         (TypeDesc::Json, Value::Json(_)) => true,
+        (TypeDesc::Bytes, Value::Bytes(_)) => true,
         (TypeDesc::Union(members), _) => members.iter().any(|m| shaped_like(m, value)),
         _ => false,
     }
