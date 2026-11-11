@@ -1,0 +1,25 @@
+// feature: a type variable may have a default, used where the type is written without that argument
+// describes: "Generics"
+// expect: { both: 'ab', counted: 2, explicit: 3, meta: 'none' }
+
+// `Page<integer>` is `Page<integer, {}>`; a default may name an earlier
+// variable, so `Pair<string>` is `Pair<string, string>`.
+type Page<$Item, $Meta = {}> = { items: $Item[], meta: $Meta };
+type Pair<$Key, $Value = $Key> = { key: $Key, value: $Value };
+
+constant count = (page: Page<integer>): integer => page.items.length;
+constant both = (pair: Pair<string>): string => `{pair.key}{pair.value}`;
+// Written out in full, the same type: a `Page<integer, {}>` is accepted
+// where `Page<integer>` is asked for.
+constant full = (page: Page<integer, {}>): integer => count(page);
+constant tagged = (page: Page<integer, { tag: string }>): string => page.meta.tag;
+
+export constant main = (): { both: string, counted: integer, explicit: integer, meta: string } => {
+    constant page: Page<integer> = Page({ items: [1, 2], meta: {} });
+    return {
+        counted: count(page),
+        both: both(Pair({ key: 'a', value: 'b' })),
+        explicit: full(Page({ items: [4, 5, 6], meta: {} })),
+        meta: tagged(Page({ items: [], meta: { tag: 'none' } })),
+    };
+};

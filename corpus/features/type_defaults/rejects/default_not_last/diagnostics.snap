@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a type variable without a default can't follow one with a default, since arguments are given by position"
+---
+error[E0353]: in `Page`, a type variable without a default follows one with a default
+  ╭▸ src/index.sk8:5:19
+  │
+5 │ type Page<$Meta = {}, $Item> = { items: $Item[], meta: $Meta };
+  │                   ━━ a default before a variable without one
+  │
+  ├ note: Type arguments are given by position, so a default can only stand in for arguments left off the end.
+  ╰ help: move the variables with defaults to the end, or give the later ones defaults too

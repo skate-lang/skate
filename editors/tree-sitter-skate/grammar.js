@@ -131,7 +131,10 @@ module.exports = grammar({
         ';',
       ),
 
-    type_parameters: ($) => seq('<', commaSep1($.type_variable), '>'),
+    type_parameters: ($) => seq('<', commaSep1($.type_parameter), '>'),
+
+    // `$Item`, or `$Meta = {}` with a default.
+    type_parameter: ($) => seq($.type_variable, optional(seq('=', field('default', $._type)))),
 
     extends_clause: ($) => seq('extends', $._type, repeat(seq(',', $._type))),
 

@@ -208,19 +208,23 @@ impl Signatures {
         };
         let mut params = Vec::new();
         let generic_list = node.children().find(|c| c.kind() == GENERIC_PARAM_LIST);
+        // Each variable's default, lowered once the variables exist.
+        let mut default_nodes: Vec<Option<SyntaxNode>> = Vec::new();
         if let Some(list) = &generic_list {
-            for param in list
-                .descendants_with_tokens()
-                .filter(|e| e.kind() == TYPE_VAR)
-            {
-                let text = param
-                    .as_token()
-                    .map(|t| crate::collect::sigil_name(t.text()))
-                    .unwrap_or_default();
+            for param in list.children().filter(|c| c.kind() == GENERIC_PARAM) {
+                let Some(token) = param
+                    .children_with_tokens()
+                    .filter_map(|e| e.into_token())
+                    .find(|t| t.kind() == TYPE_VAR)
+                else {
+                    continue;
+                };
+                let text = crate::collect::sigil_name(token.text());
                 let id = self.types.add_param(&text);
                 self.types.set_param_owner(id, &name);
                 vars.names.insert(text, id);
                 params.push(id);
+                default_nodes.push(param.children().find(|c| c.kind().is_type()));
             }
         }
         // The body uses only the variables the list declares (and an
@@ -250,6 +254,15 @@ impl Signatures {
             .as_ref()
             .is_some_and(|b| self.is_opaque(analysis, file, b));
         if !is_record && !native && !opaque {
+            // An alias has no arguments to default.
+            if let Some(default) = default_nodes.iter().flatten().next() {
+                analysis.diagnostics.push(
+                    Diagnostic::error("E0353", format!("`{name}` is an alias, so its type variables can't have defaults"))
+                        .primary(span(file, trimmed_range(default)), "a default")
+                        .note("A default stands in for a type argument left out where the type is named. An alias is another name for its type, and takes no arguments of its own.")
+                        .help("remove the default, or declare a record type"),
+                );
+            }
             let ty = match &body {
                 Some(body) => self.lower(analysis, file, body, &mut vars),
                 None => self.types.error,
@@ -275,9 +288,12 @@ impl Signatures {
             // representation is lowered in the type's own scope.
             opaque: None,
             unknown_parent: false,
+            defaults: Vec::new(),
         });
         self.types.decl_mut(id).ancestors.push(id);
         self.entries.insert(key, TypeEntry::Decl(id));
+        let defaults = self.lower_defaults(analysis, file, &name, &default_nodes, &mut vars);
+        self.types.decl_mut(id).defaults = defaults;
         if opaque {
             let body = body.expect("an opaque type has a body");
             let representation = self.opaque_representation(analysis, file, &body, &mut vars);
@@ -780,6 +796,70 @@ impl Signatures {
         }
     }
 
+    /// Each type variable's default (`$Params = {}`), lowered with the
+    /// declaration's variables in scope. A variable without one can't
+    /// follow one with one: arguments are given by position, so a
+    /// default is only ever for the ones left off the end.
+    fn lower_defaults(
+        &mut self,
+        analysis: &mut Analysis,
+        file: FileId,
+        name: &str,
+        nodes: &[Option<SyntaxNode>],
+        vars: &mut TypeVars,
+    ) -> Vec<Option<TypeId>> {
+        let mut defaults = Vec::new();
+        let mut first_default: Option<Range<usize>> = None;
+        for node in nodes {
+            match node {
+                Some(node) => {
+                    first_default.get_or_insert_with(|| trimmed_range(node));
+                    defaults.push(Some(self.lower(analysis, file, node, vars)));
+                }
+                None => {
+                    if let Some(at) = &first_default {
+                        analysis.diagnostics.push(
+                            Diagnostic::error(
+                                "E0353",
+                                format!("in `{name}`, a type variable without a default follows one with a default"),
+                            )
+                            .primary(span(file, at.clone()), "a default before a variable without one")
+                            .note("Type arguments are given by position, so a default can only stand in for arguments left off the end.")
+                            .help("move the variables with defaults to the end, or give the later ones defaults too"),
+                        );
+                        first_default = None;
+                    }
+                    defaults.push(None);
+                }
+            }
+        }
+        if defaults.iter().all(Option::is_none) {
+            return Vec::new();
+        }
+        defaults
+    }
+
+    /// `args` with the declaration's defaults put in for the arguments
+    /// left off the end, each default seeing the arguments before it
+    /// (`<$Key, $Value = $Key>`). Unchanged when a missing one has none.
+    pub(crate) fn with_defaults(&mut self, decl: TypeDeclId, args: Vec<TypeId>) -> Vec<TypeId> {
+        let declared = self.types.decl(decl);
+        let (params, defaults) = (declared.params.clone(), declared.defaults.clone());
+        if args.len() >= params.len() || defaults.is_empty() {
+            return args;
+        }
+        let mut filled = args.clone();
+        for i in args.len()..params.len() {
+            let Some(Some(default)) = defaults.get(i).copied() else {
+                return args;
+            };
+            let map: HashMap<TypeParamId, TypeId> =
+                params.iter().copied().zip(filled.iter().copied()).collect();
+            filled.push(self.types.substitute(default, &map));
+        }
+        filled
+    }
+
     fn named(
         &mut self,
         analysis: &mut Analysis,
@@ -801,6 +881,7 @@ impl Signatures {
             }
             Some(TypeEntry::Decl(decl)) => {
                 let params = self.types.decl(decl).params.clone();
+                let args = self.with_defaults(decl, args);
                 if args.len() != params.len() {
                     let params: Vec<String> = params
                         .into_iter()

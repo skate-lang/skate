@@ -303,6 +303,8 @@ impl Formatter {
             BLOCK_EXPR => self.block(node),
             RETURN_EXPR => self.return_expr(node),
             FAIL_EXPR => self.spaced(node),
+            // `$Params = {}`: a default, spaced like an assignment.
+            GENERIC_PARAM => self.spaced(node),
             TEMPLATE_LITERAL => self.template(node),
             CALL_EXPR if chain_links(node).len() >= CHAIN => self.chain(node),
             // Names, paths, calls, fields, indexing, spreads, simple

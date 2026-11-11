@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a default stands for the type it names: `Pair<string>` is `Pair<string, string>`, so an integer value doesn't fit"
+---
+error[E0304]: expected `string`, found `integer`
+  ╭▸ src/index.sk8:8:59
+  │
+8 │     constant pair: Pair<string> = Pair({ key: 'a', value: 1 });
+  │                                                           ━ this is `integer`
+  │
+  ├ note: Skate never converts values implicitly: a value is used where its type fits.
+  ╰ help: write it as text: `'1'`

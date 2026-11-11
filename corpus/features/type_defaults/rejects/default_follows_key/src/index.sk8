@@ -1,0 +1,10 @@
+// feature: a default stands for the type it names: `Pair<string>` is `Pair<string, string>`, so an integer value doesn't fit
+// describes: "Generics"
+// expect: error E0304
+
+type Pair<$Key, $Value = $Key> = { key: $Key, value: $Value };
+
+export constant main = (): string => {
+    constant pair: Pair<string> = Pair({ key: 'a', value: 1 });
+    return pair.key;
+};

@@ -748,6 +748,12 @@ impl GenericParam {
     pub fn type_var_token(&self) -> Option<SyntaxToken> {
         support::token(&self.syntax, TYPE_VAR)
     }
+    pub fn eq_token(&self) -> Option<SyntaxToken> {
+        support::token(&self.syntax, EQ)
+    }
+    pub fn default(&self) -> Option<Type> {
+        support::child(&self.syntax)
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]

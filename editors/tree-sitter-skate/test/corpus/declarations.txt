@@ -39,7 +39,8 @@ type Page<$Item> extends Base = { items: $Item[], total: integer };
   (type_declaration
     (type_identifier)
     (type_parameters
-      (type_variable))
+      (type_parameter
+        (type_variable)))
     (extends_clause
       (type_identifier))
     (record_type
@@ -53,6 +54,36 @@ type Page<$Item> extends Base = { items: $Item[], total: integer };
         (property_identifier)
         (type_annotation
           (type_identifier))))))
+
+================================================================================
+type variable with a default
+================================================================================
+
+type Pair<$Key, $Value = $Key> = { key: $Key, value: $Value };
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (type_declaration
+    (type_identifier)
+    (type_parameters
+      (type_parameter
+        (type_variable))
+      (type_parameter
+        (type_variable)
+        (type_variable_type
+          (type_variable))))
+    (record_type
+      (field_declaration
+        (property_identifier)
+        (type_annotation
+          (type_variable_type
+            (type_variable))))
+      (field_declaration
+        (property_identifier)
+        (type_annotation
+          (type_variable_type
+            (type_variable)))))))
 
 ================================================================================
 getters, and a field named getter

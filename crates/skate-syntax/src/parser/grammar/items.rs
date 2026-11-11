@@ -705,6 +705,14 @@ fn type_decl(p: &mut Parser<'_>, export: Option<crate::parser::Marker>) {
             }
             let param = p.start();
             p.bump(TYPE_VAR);
+            // `$Params = {}`: the type used when the type is written
+            // without arguments.
+            if p.at(EQ) {
+                p.bump(EQ);
+                if !ty(p) {
+                    p.error_expected("a default type after `=`");
+                }
+            }
             param.complete(p, GENERIC_PARAM);
             true
         });
