@@ -267,6 +267,9 @@ pub struct PackageSource {
     pub info: PackageInfo,
     /// Its `source` directory in the package cache.
     pub source_root: PathBuf,
+    /// Its tree hash and inferred capabilities, from `skate.lock`.
+    pub hash: String,
+    pub locked_capabilities: Vec<String>,
 }
 
 impl Project {
@@ -321,6 +324,8 @@ impl Project {
                         capabilities: manifest.map(|p| p.capabilities.clone()).unwrap_or_default(),
                     },
                     source_root: installed.root.join(&installed.config.project.source),
+                    hash: installed.locked.hash.clone(),
+                    locked_capabilities: installed.locked.capabilities.clone(),
                 }
             })
             .collect();

@@ -9,7 +9,7 @@ pub mod compiled;
 pub mod json;
 pub mod testing;
 
-pub use compiled::{Compiled, ReadError};
+pub use compiled::{Compiled, CompiledPackage, ReadError};
 
 use std::path::PathBuf;
 
@@ -227,6 +227,16 @@ fn compile_with(
         entrypoint: program.entrypoint.map(|id| program.info(id).module.clone()),
         code,
         web_main,
+        packages: project
+            .packages
+            .iter()
+            .map(|package| CompiledPackage {
+                name: package.info.name.clone(),
+                version: package.info.version.clone(),
+                hash: package.hash.clone(),
+                capabilities: package.locked_capabilities.clone(),
+            })
+            .collect(),
     };
     Ok((compiled, program))
 }
@@ -298,6 +308,7 @@ pub fn load_compiled(
         files,
         entrypoint,
         web_main,
+        packages: _,
     } = compiled;
     validate(&code, &natives)?;
     let parameters = parameters_json(parameters);

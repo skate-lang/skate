@@ -29,6 +29,20 @@ pub struct Compiled {
     pub entrypoint: Option<String>,
     /// The entrypoint's `main` as a server calls it, or why it can't be.
     pub web_main: Result<u32, String>,
+    /// The packages compiled in, as the lock recorded them: a built
+    /// program says exactly which code it holds and what that code may
+    /// do, with no cache or lock beside it.
+    pub packages: Vec<CompiledPackage>,
+}
+
+/// A package in a compiled program.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CompiledPackage {
+    pub name: String,
+    pub version: String,
+    /// Its tree hash (`docs/packages.md`).
+    pub hash: String,
+    pub capabilities: Vec<String>,
 }
 
 /// Why a file couldn't be read as a compiled program.
@@ -89,8 +103,13 @@ impl Compiled {
             Ok(_) => "serves `main`",
             Err(_) => "no web `main`",
         };
+        let packages = if self.packages.is_empty() {
+            String::new()
+        } else {
+            format!(", {}", count(self.packages.len(), "package"))
+        };
         format!(
-            "bytecode from Skate {VERSION}, {serves}, {}, {}",
+            "bytecode from Skate {VERSION}, {serves}, {}, {}{packages}",
             count(own.len(), "file"),
             count(functions, "function")
         )
