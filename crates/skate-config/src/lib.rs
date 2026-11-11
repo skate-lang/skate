@@ -1101,16 +1101,17 @@ pub fn show_size(bytes: u64) -> String {
     format!("{bytes}B")
 }
 
+/// A setting's duration, in the same two forms `Duration.parse` reads
+/// (`'30s'`, `'14d'`, `'1h30m'`, `'PT30S'`). A setting is a length of
+/// time to wait or keep, so it must be more than zero.
 fn duration(text: &str) -> Result<Duration, String> {
-    let (number, unit) = amount(text, "duration")?;
-    let per = match unit {
-        "ms" => 1,
-        "s" => 1_000,
-        "m" => 60_000,
-        "h" => 3_600_000,
-        _ => return Err(format!("`{unit}` isn't a unit of time")),
-    };
-    Ok(Duration::from_millis(number.saturating_mul(per)))
+    let micros = skate_duration::parse(text)?;
+    if micros <= 0 {
+        return Err(format!(
+            "a duration of `{text}` leaves nothing: it must be more than zero"
+        ));
+    }
+    Ok(Duration::from_micros(micros.unsigned_abs()))
 }
 
 fn size(text: &str) -> Result<u64, String> {
