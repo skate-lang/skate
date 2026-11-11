@@ -18,15 +18,10 @@ language as currently designed; this file lists what comes after it.
 - **Running a file as a script.** `skate run file.sk8` runs a file once on
   the web-mode interpreter, for migrations, scheduled jobs and admin
   commands (PHP's command-line role).
-- **The request pipeline.** Routing with static route tables and
-  `:name` patterns checked against the handler's parameters, typed
-  middleware (for example, authentication producing a context with a
-  `user`), and sessions (the current direction: read-only unless a route
-  declares that it writes them).
-- **Route patterns** for the request pipeline, after the URL Pattern API
-  (`:id`, `:id(\\d+)`, `*`, `{/:slug}?`): literals the compiler checks
-  against the handler's parameters. Where they live (`@skate.http`, or a
-  routing file in it) is decided with the pipeline.
+- **The request pipeline.** Typed middleware (for example,
+  authentication producing a context with a `user`), prefix groups of
+  routes, and sessions (the current direction: read-only unless a route
+  declares that it writes them). Routing itself is below.
 - **Codec protocols**, one requirement bundle per boundary, declared by
   the format rather than by the language: `JsonCodec`, `SqlCodec` and so
   on, which is how a type that hides what it holds crosses a wire. Today
@@ -62,7 +57,7 @@ language as currently designed; this file lists what comes after it.
   from a database-backed queue.
 - **Worked examples** of what isn't the language's job: a test database
   (tests build their own `Database.configure('sqlite::memory:')` and
-  context), and answering 404 and 405 from an app's own routing.
+  context).
 - **Project initialisation.** How a new project is created: directory
   layout, a starter entry point, configuration.
 - **Reloading a running server.** In production, SIGHUP reloads the
@@ -108,6 +103,19 @@ language as currently designed; this file lists what comes after it.
   with `encrypt(data, context)` and `decrypt` (AES-256-GCM under a key
   derived per context); `Totp` for authenticator apps; base32 on
   `bytes`. Signatures (`SigningKey`, `VerifyingKey`, ML-DSA-87) last.
+
+- **Routing** (decided 2026-11-11, not built). A router in
+  `@skate.http`: `Routes.create(Context).add('GET', '/entries/:id',
+  handleEntry)`, patterns in URL Pattern syntax, the parameters' type
+  taken from the handler's `Request<{ id: integer }>`, the most specific
+  route winning whatever the order, conflicts refused by `skate check`.
+  `pages.dispatch(context, request, response)` fails with `NotFound` or
+  `MethodNotAllowed` (405 with `Allow`) for `answer` to send. `GET`
+  routes answer `HEAD`. Below it, `Route.create(pattern, type)` with
+  `match(request)` and `fill(values)` for apps with their own dispatch
+  and for links. Queries decode into types (`InvalidQuery`, 400).
+  Needs default type arguments (`Request<$Params = {}>`) and generic
+  records as subtypes of what they extend.
 
 ## Possible
 
