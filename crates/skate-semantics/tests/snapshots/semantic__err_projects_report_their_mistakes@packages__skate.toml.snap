@@ -24,10 +24,11 @@ error[E0200]: there's no package `@skate.mail` to import
   │
   ╰ note: The standard library's packages are `@skate.crypto`, `@skate.errors`, `@skate.html`, `@skate.http`, `@skate.image`, `@skate.json`, `@skate.log`, `@skate.process`, `@skate.regex`, `@skate.sql`, `@skate.test`, `@skate.timestamp`, `@skate.typing`.
 
-error[E0200]: there's no package `@acme.billing` to import
+error[E0200]: `@acme.billing` isn't a dependency of this project
   ╭▸ src/index.sk8:4:8
   │
 4 │ import @acme.billing [Invoice];
-  │        ━━━━━━━━━━━━━ no such package
+  │        ━━━━━━━━━━━━━ not in `[dependencies]`
   │
-  ╰ note: Only the standard library's `@skate` packages can be imported for now; other packages will be listed in `skate.toml`.
+  ├ note: A package's files can import only the packages its own `skate.toml` lists, so every package a project uses is one it chose.
+  ╰ help: add it with `skate package add @acme.billing <git url> <version>`
