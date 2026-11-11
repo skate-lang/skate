@@ -1,0 +1,1516 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a stateless signed token (a JWT, HS256) built in plain Skate from the standard library's primitives (`hmac`, `equalInConstantTime`, base64url, `Json`): it reads jwt.io's example token, writes the same one, and refuses another key, a changed payload and another algorithm"
+---
+SOURCE_FILE
+  COMMENT "// feature: a stateless signed token (a JWT, HS256) built in plain Skate from the standard library's primitives (`hmac`, `equalInConstantTime`, base64url, `Json`): it reads jwt.io's example token, writes the same one, and refuses another key, a changed payload and another algorithm"
+  WHITESPACE "\n"
+  COMMENT "// describes: \"Web runtime model\""
+  WHITESPACE "\n"
+  COMMENT "// expect: { changed: 'refused', otherAlgorithm: 'refused', otherKey: 'refused', read: 'John Doe 1516239022', written: 'same' }"
+  WHITESPACE "\n\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "crypto"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "equalInConstantTime"
+      COMMA ","
+      WHITESPACE " "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "hmac"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "http"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "Forbidden"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "json"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "Json"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  TYPE_DECL
+    TYPE_KW "type"
+    WHITESPACE " "
+    NAME
+      IDENT "Header"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    RECORD_TYPE
+      L_CURLY "{"
+      WHITESPACE " "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "alg"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          PATH_TYPE
+            NAME_REF
+              IDENT "string"
+      WHITESPACE " "
+      R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  TYPE_DECL
+    TYPE_KW "type"
+    WHITESPACE " "
+    NAME
+      IDENT "Claims"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    RECORD_TYPE
+      L_CURLY "{"
+      WHITESPACE " "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "sub"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          PATH_TYPE
+            NAME_REF
+              IDENT "string"
+      COMMA ","
+      WHITESPACE " "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "name"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          PATH_TYPE
+            NAME_REF
+              IDENT "string"
+      COMMA ","
+      WHITESPACE " "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "iat"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          PATH_TYPE
+            NAME_REF
+              IDENT "integer"
+      WHITESPACE " "
+      R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "encoded"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "data"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "bytes"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      CALL_EXPR
+        FIELD_EXPR
+          NAME_REF
+            IDENT "data"
+          DOT "."
+          NAME_REF
+            IDENT "toBase64"
+        ARG_LIST
+          L_PAREN "("
+          NAMED_ARG
+            NAME_REF
+              IDENT "urlSafe"
+            WHITESPACE " "
+            EQ "="
+            WHITESPACE " "
+            LITERAL
+              TRUE_KW "true"
+          R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "decoded"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "text"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "string"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "Result"
+          GENERIC_ARG_LIST
+            LT "<"
+            PATH_TYPE
+              NAME_REF
+                IDENT "bytes"
+            COMMA ","
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Forbidden"
+            GT ">"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE "\n    "
+      CALL_EXPR
+        FIELD_EXPR
+          CALL_EXPR
+            FIELD_EXPR
+              NAME_REF
+                IDENT "bytes"
+              DOT "."
+              NAME_REF
+                IDENT "fromBase64"
+            ARG_LIST
+              L_PAREN "("
+              NAME_REF
+                IDENT "text"
+              COMMA ","
+              WHITESPACE " "
+              NAMED_ARG
+                NAME_REF
+                  IDENT "urlSafe"
+                WHITESPACE " "
+                EQ "="
+                WHITESPACE " "
+                LITERAL
+                  TRUE_KW "true"
+              R_PAREN ")"
+          DOT "."
+          NAME_REF
+            IDENT "catch"
+        ARG_LIST
+          L_PAREN "("
+          LAMBDA_EXPR
+            PARAM_LIST
+              L_PAREN "("
+              PARAM
+                IDENT_PAT
+                  NAME
+                    IDENT "error"
+              R_PAREN ")"
+            WHITESPACE " "
+            FAT_ARROW "=>"
+            WHITESPACE "\n        "
+            CALL_EXPR
+              NAME_REF
+                IDENT "failure"
+              ARG_LIST
+                L_PAREN "("
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "Forbidden"
+                  ARG_LIST
+                    L_PAREN "("
+                    OBJECT_EXPR
+                      L_CURLY "{"
+                      WHITESPACE " "
+                      OBJECT_FIELD
+                        NAME_REF
+                          IDENT "reason"
+                        COLON ":"
+                        WHITESPACE " "
+                        LITERAL
+                          STRING "'not a valid token'"
+                      WHITESPACE " "
+                      R_CURLY "}"
+                    R_PAREN ")"
+                R_PAREN ")"
+          R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// `claims` signed with `key`."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "sign"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "key"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "bytes"
+        COMMA ","
+        WHITESPACE " "
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "claims"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Claims"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "signed"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          TEMPLATE_LITERAL
+            TEMPLATE_START "`"
+            TEMPLATE_HOLE
+              HOLE_START "{"
+              CALL_EXPR
+                NAME_REF
+                  IDENT "encoded"
+                ARG_LIST
+                  L_PAREN "("
+                  CALL_EXPR
+                    NAME_REF
+                      IDENT "bytes"
+                    ARG_LIST
+                      L_PAREN "("
+                      LITERAL
+                        STRING "'{\"alg\":\"HS256\",\"typ\":\"JWT\"}'"
+                      R_PAREN ")"
+                  R_PAREN ")"
+              HOLE_END "}"
+            TEMPLATE_FRAGMENT
+              TEMPLATE_TEXT "."
+            TEMPLATE_HOLE
+              HOLE_START "{"
+              CALL_EXPR
+                NAME_REF
+                  IDENT "encoded"
+                ARG_LIST
+                  L_PAREN "("
+                  CALL_EXPR
+                    NAME_REF
+                      IDENT "bytes"
+                    ARG_LIST
+                      L_PAREN "("
+                      CALL_EXPR
+                        FIELD_EXPR
+                          NAME_REF
+                            IDENT "Json"
+                          DOT "."
+                          NAME_REF
+                            IDENT "encode"
+                        ARG_LIST
+                          L_PAREN "("
+                          NAME_REF
+                            IDENT "claims"
+                          R_PAREN ")"
+                      R_PAREN ")"
+                  R_PAREN ")"
+              HOLE_END "}"
+            TEMPLATE_END "`"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            TEMPLATE_LITERAL
+              TEMPLATE_START "`"
+              TEMPLATE_HOLE
+                HOLE_START "{"
+                NAME_REF
+                  IDENT "signed"
+                HOLE_END "}"
+              TEMPLATE_FRAGMENT
+                TEMPLATE_TEXT "."
+              TEMPLATE_HOLE
+                HOLE_START "{"
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "encoded"
+                  ARG_LIST
+                    L_PAREN "("
+                    CALL_EXPR
+                      NAME_REF
+                        IDENT "hmac"
+                      ARG_LIST
+                        L_PAREN "("
+                        NAME_REF
+                          IDENT "key"
+                        COMMA ","
+                        WHITESPACE " "
+                        CALL_EXPR
+                          NAME_REF
+                            IDENT "bytes"
+                          ARG_LIST
+                            L_PAREN "("
+                            NAME_REF
+                              IDENT "signed"
+                            R_PAREN ")"
+                        COMMA ","
+                        WHITESPACE " "
+                        LITERAL
+                          STRING "'sha256'"
+                        R_PAREN ")"
+                    R_PAREN ")"
+                HOLE_END "}"
+              TEMPLATE_END "`"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// The claims of a token `key` signed."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "verify"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "key"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "bytes"
+        COMMA ","
+        WHITESPACE " "
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "token"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "string"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "Result"
+          GENERIC_ARG_LIST
+            LT "<"
+            PATH_TYPE
+              NAME_REF
+                IDENT "Claims"
+            COMMA ","
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Forbidden"
+            GT ">"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "refused"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "Forbidden"
+            ARG_LIST
+              L_PAREN "("
+              OBJECT_EXPR
+                L_CURLY "{"
+                WHITESPACE " "
+                OBJECT_FIELD
+                  NAME_REF
+                    IDENT "reason"
+                  COLON ":"
+                  WHITESPACE " "
+                  LITERAL
+                    STRING "'not a valid token'"
+                WHITESPACE " "
+                R_CURLY "}"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "parts"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            FIELD_EXPR
+              NAME_REF
+                IDENT "token"
+              DOT "."
+              NAME_REF
+                IDENT "split"
+            ARG_LIST
+              L_PAREN "("
+              LITERAL
+                STRING "'.'"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          FAIL_EXPR
+            FAIL_KW "fail"
+            WHITESPACE " "
+            NAME_REF
+              IDENT "refused"
+          WHITESPACE " "
+          POSTFIX_IF
+            IF_KW "if"
+            WHITESPACE " "
+            CONDITION
+              L_PAREN "("
+              BIN_EXPR
+                FIELD_EXPR
+                  NAME_REF
+                    IDENT "parts"
+                  DOT "."
+                  NAME_REF
+                    IDENT "length"
+                WHITESPACE " "
+                NEQ "!="
+                WHITESPACE " "
+                LITERAL
+                  INT_NUMBER "3"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "signed"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          TEMPLATE_LITERAL
+            TEMPLATE_START "`"
+            TEMPLATE_HOLE
+              HOLE_START "{"
+              BIN_EXPR
+                INDEX_EXPR
+                  NAME_REF
+                    IDENT "parts"
+                  L_BRACK "["
+                  LITERAL
+                    INT_NUMBER "0"
+                  R_BRACK "]"
+                WHITESPACE " "
+                QUESTION2 "??"
+                WHITESPACE " "
+                LITERAL
+                  STRING "''"
+              HOLE_END "}"
+            TEMPLATE_FRAGMENT
+              TEMPLATE_TEXT "."
+            TEMPLATE_HOLE
+              HOLE_START "{"
+              BIN_EXPR
+                INDEX_EXPR
+                  NAME_REF
+                    IDENT "parts"
+                  L_BRACK "["
+                  LITERAL
+                    INT_NUMBER "1"
+                  R_BRACK "]"
+                WHITESPACE " "
+                QUESTION2 "??"
+                WHITESPACE " "
+                LITERAL
+                  STRING "''"
+              HOLE_END "}"
+            TEMPLATE_END "`"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "signature"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          PREFIX_EXPR
+            TRY_KW "try"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "decoded"
+              ARG_LIST
+                L_PAREN "("
+                BIN_EXPR
+                  INDEX_EXPR
+                    NAME_REF
+                      IDENT "parts"
+                    L_BRACK "["
+                    LITERAL
+                      INT_NUMBER "2"
+                    R_BRACK "]"
+                  WHITESPACE " "
+                  QUESTION2 "??"
+                  WHITESPACE " "
+                  LITERAL
+                    STRING "''"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          COMMENT "// Checked, in constant time, before anything in the token is read."
+          WHITESPACE "\n    "
+          FAIL_EXPR
+            FAIL_KW "fail"
+            WHITESPACE " "
+            NAME_REF
+              IDENT "refused"
+          WHITESPACE " "
+          POSTFIX_IF
+            IF_KW "if"
+            WHITESPACE " "
+            CONDITION
+              L_PAREN "("
+              BIN_EXPR
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "equalInConstantTime"
+                  ARG_LIST
+                    L_PAREN "("
+                    CALL_EXPR
+                      NAME_REF
+                        IDENT "hmac"
+                      ARG_LIST
+                        L_PAREN "("
+                        NAME_REF
+                          IDENT "key"
+                        COMMA ","
+                        WHITESPACE " "
+                        CALL_EXPR
+                          NAME_REF
+                            IDENT "bytes"
+                          ARG_LIST
+                            L_PAREN "("
+                            NAME_REF
+                              IDENT "signed"
+                            R_PAREN ")"
+                        COMMA ","
+                        WHITESPACE " "
+                        LITERAL
+                          STRING "'sha256'"
+                        R_PAREN ")"
+                    COMMA ","
+                    WHITESPACE " "
+                    NAME_REF
+                      IDENT "signature"
+                    R_PAREN ")"
+                WHITESPACE " "
+                EQ2 "=="
+                WHITESPACE " "
+                LITERAL
+                  FALSE_KW "false"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          COMMENT "// The algorithm is the one this code uses, never one the token picks."
+          WHITESPACE "\n    "
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "headerText"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          BIN_EXPR
+            CALL_EXPR
+              NAME_REF
+                IDENT "string"
+              ARG_LIST
+                L_PAREN "("
+                PREFIX_EXPR
+                  TRY_KW "try"
+                  WHITESPACE " "
+                  CALL_EXPR
+                    NAME_REF
+                      IDENT "decoded"
+                    ARG_LIST
+                      L_PAREN "("
+                      BIN_EXPR
+                        INDEX_EXPR
+                          NAME_REF
+                            IDENT "parts"
+                          L_BRACK "["
+                          LITERAL
+                            INT_NUMBER "0"
+                          R_BRACK "]"
+                        WHITESPACE " "
+                        QUESTION2 "??"
+                        WHITESPACE " "
+                        LITERAL
+                          STRING "''"
+                      R_PAREN ")"
+                R_PAREN ")"
+            WHITESPACE " "
+            QUESTION2 "??"
+            WHITESPACE " "
+            FAIL_EXPR
+              FAIL_KW "fail"
+              WHITESPACE " "
+              NAME_REF
+                IDENT "refused"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "header"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          PREFIX_EXPR
+            TRY_KW "try"
+            WHITESPACE " "
+            CALL_EXPR
+              FIELD_EXPR
+                CALL_EXPR
+                  FIELD_EXPR
+                    NAME_REF
+                      IDENT "Json"
+                    DOT "."
+                    NAME_REF
+                      IDENT "decode"
+                  ARG_LIST
+                    L_PAREN "("
+                    NAME_REF
+                      IDENT "Header"
+                    COMMA ","
+                    WHITESPACE " "
+                    NAME_REF
+                      IDENT "headerText"
+                    R_PAREN ")"
+                DOT "."
+                NAME_REF
+                  IDENT "catch"
+              ARG_LIST
+                L_PAREN "("
+                LAMBDA_EXPR
+                  PARAM_LIST
+                    L_PAREN "("
+                    PARAM
+                      IDENT_PAT
+                        NAME
+                          IDENT "error"
+                    R_PAREN ")"
+                  WHITESPACE " "
+                  FAT_ARROW "=>"
+                  WHITESPACE " "
+                  CALL_EXPR
+                    NAME_REF
+                      IDENT "failure"
+                    ARG_LIST
+                      L_PAREN "("
+                      NAME_REF
+                        IDENT "refused"
+                      R_PAREN ")"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          FAIL_EXPR
+            FAIL_KW "fail"
+            WHITESPACE " "
+            NAME_REF
+              IDENT "refused"
+          WHITESPACE " "
+          POSTFIX_IF
+            IF_KW "if"
+            WHITESPACE " "
+            CONDITION
+              L_PAREN "("
+              BIN_EXPR
+                FIELD_EXPR
+                  NAME_REF
+                    IDENT "header"
+                  DOT "."
+                  NAME_REF
+                    IDENT "alg"
+                WHITESPACE " "
+                NEQ "!="
+                WHITESPACE " "
+                LITERAL
+                  STRING "'HS256'"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "claimsText"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          BIN_EXPR
+            CALL_EXPR
+              NAME_REF
+                IDENT "string"
+              ARG_LIST
+                L_PAREN "("
+                PREFIX_EXPR
+                  TRY_KW "try"
+                  WHITESPACE " "
+                  CALL_EXPR
+                    NAME_REF
+                      IDENT "decoded"
+                    ARG_LIST
+                      L_PAREN "("
+                      BIN_EXPR
+                        INDEX_EXPR
+                          NAME_REF
+                            IDENT "parts"
+                          L_BRACK "["
+                          LITERAL
+                            INT_NUMBER "1"
+                          R_BRACK "]"
+                        WHITESPACE " "
+                        QUESTION2 "??"
+                        WHITESPACE " "
+                        LITERAL
+                          STRING "''"
+                      R_PAREN ")"
+                R_PAREN ")"
+            WHITESPACE " "
+            QUESTION2 "??"
+            WHITESPACE " "
+            FAIL_EXPR
+              FAIL_KW "fail"
+              WHITESPACE " "
+              NAME_REF
+                IDENT "refused"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            CALL_EXPR
+              FIELD_EXPR
+                CALL_EXPR
+                  FIELD_EXPR
+                    NAME_REF
+                      IDENT "Json"
+                    DOT "."
+                    NAME_REF
+                      IDENT "decode"
+                  ARG_LIST
+                    L_PAREN "("
+                    NAME_REF
+                      IDENT "Claims"
+                    COMMA ","
+                    WHITESPACE " "
+                    NAME_REF
+                      IDENT "claimsText"
+                    R_PAREN ")"
+                DOT "."
+                NAME_REF
+                  IDENT "catch"
+              ARG_LIST
+                L_PAREN "("
+                LAMBDA_EXPR
+                  PARAM_LIST
+                    L_PAREN "("
+                    PARAM
+                      IDENT_PAT
+                        NAME
+                          IDENT "error"
+                    R_PAREN ")"
+                  WHITESPACE " "
+                  FAT_ARROW "=>"
+                  WHITESPACE " "
+                  CALL_EXPR
+                    NAME_REF
+                      IDENT "failure"
+                    ARG_LIST
+                      L_PAREN "("
+                      NAME_REF
+                        IDENT "refused"
+                      R_PAREN ")"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "outcome"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "result"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Result"
+              GENERIC_ARG_LIST
+                LT "<"
+                PATH_TYPE
+                  NAME_REF
+                    IDENT "Claims"
+                COMMA ","
+                WHITESPACE " "
+                PATH_TYPE
+                  NAME_REF
+                    IDENT "Forbidden"
+                GT ">"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      MATCH_EXPR
+        MATCH_KW "match"
+        WHITESPACE " "
+        L_PAREN "("
+        NAME_REF
+          IDENT "result"
+        R_PAREN ")"
+        WHITESPACE " "
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        MATCH_ARM
+          TYPE_PAT
+            PATH_TYPE
+              NAME_REF
+                IDENT "Forbidden"
+          WHITESPACE " "
+          FAT_ARROW "=>"
+          WHITESPACE " "
+          LITERAL
+            STRING "'refused'"
+        COMMA ","
+        WHITESPACE "\n    "
+        MATCH_ARM
+          BINDING_PAT
+            NAME
+              IDENT "claims"
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Claims"
+          WHITESPACE " "
+          FAT_ARROW "=>"
+          WHITESPACE " "
+          TEMPLATE_LITERAL
+            TEMPLATE_START "`"
+            TEMPLATE_HOLE
+              HOLE_START "{"
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "claims"
+                DOT "."
+                NAME_REF
+                  IDENT "name"
+              HOLE_END "}"
+            TEMPLATE_FRAGMENT
+              TEMPLATE_TEXT " "
+            TEMPLATE_HOLE
+              HOLE_START "{"
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "claims"
+                DOT "."
+                NAME_REF
+                  IDENT "iat"
+              HOLE_END "}"
+            TEMPLATE_END "`"
+        COMMA ","
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// jwt.io's example token, made elsewhere with this secret."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "example"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LITERAL
+      STRING "'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIiwiaWF0IjoxNTE2MjM5MDIyfQ.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c'"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "main"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        RECORD_TYPE
+          L_CURLY "{"
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "otherAlgorithm"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "otherKey"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "changed"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "read"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "written"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n"
+          R_CURLY "}"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "key"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "bytes"
+            ARG_LIST
+              L_PAREN "("
+              LITERAL
+                STRING "'your-256-bit-secret'"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          COMMENT "// The same claims under an `alg` other than HS256, signed correctly:"
+          WHITESPACE "\n    "
+          COMMENT "// refused all the same."
+          WHITESPACE "\n    "
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "other"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          TEMPLATE_LITERAL
+            TEMPLATE_START "`"
+            TEMPLATE_HOLE
+              HOLE_START "{"
+              CALL_EXPR
+                NAME_REF
+                  IDENT "encoded"
+                ARG_LIST
+                  L_PAREN "("
+                  CALL_EXPR
+                    NAME_REF
+                      IDENT "bytes"
+                    ARG_LIST
+                      L_PAREN "("
+                      LITERAL
+                        STRING "'{\"alg\":\"HS512\",\"typ\":\"JWT\"}'"
+                      R_PAREN ")"
+                  R_PAREN ")"
+              HOLE_END "}"
+            TEMPLATE_FRAGMENT
+              TEMPLATE_TEXT "."
+            TEMPLATE_HOLE
+              HOLE_START "{"
+              BIN_EXPR
+                INDEX_EXPR
+                  PAREN_EXPR
+                    L_PAREN "("
+                    CALL_EXPR
+                      FIELD_EXPR
+                        NAME_REF
+                          IDENT "example"
+                        DOT "."
+                        NAME_REF
+                          IDENT "split"
+                      ARG_LIST
+                        L_PAREN "("
+                        LITERAL
+                          STRING "'.'"
+                        R_PAREN ")"
+                    R_PAREN ")"
+                  L_BRACK "["
+                  LITERAL
+                    INT_NUMBER "1"
+                  R_BRACK "]"
+                WHITESPACE " "
+                QUESTION2 "??"
+                WHITESPACE " "
+                LITERAL
+                  STRING "''"
+              HOLE_END "}"
+            TEMPLATE_END "`"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "otherSigned"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          TEMPLATE_LITERAL
+            TEMPLATE_START "`"
+            TEMPLATE_HOLE
+              HOLE_START "{"
+              NAME_REF
+                IDENT "other"
+              HOLE_END "}"
+            TEMPLATE_FRAGMENT
+              TEMPLATE_TEXT "."
+            TEMPLATE_HOLE
+              HOLE_START "{"
+              CALL_EXPR
+                NAME_REF
+                  IDENT "encoded"
+                ARG_LIST
+                  L_PAREN "("
+                  CALL_EXPR
+                    NAME_REF
+                      IDENT "hmac"
+                    ARG_LIST
+                      L_PAREN "("
+                      NAME_REF
+                        IDENT "key"
+                      COMMA ","
+                      WHITESPACE " "
+                      CALL_EXPR
+                        NAME_REF
+                          IDENT "bytes"
+                        ARG_LIST
+                          L_PAREN "("
+                          NAME_REF
+                            IDENT "other"
+                          R_PAREN ")"
+                      COMMA ","
+                      WHITESPACE " "
+                      LITERAL
+                        STRING "'sha256'"
+                      R_PAREN ")"
+                  R_PAREN ")"
+              HOLE_END "}"
+            TEMPLATE_END "`"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            OBJECT_EXPR
+              L_CURLY "{"
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "read"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "outcome"
+                  ARG_LIST
+                    L_PAREN "("
+                    CALL_EXPR
+                      NAME_REF
+                        IDENT "verify"
+                      ARG_LIST
+                        L_PAREN "("
+                        NAME_REF
+                          IDENT "key"
+                        COMMA ","
+                        WHITESPACE " "
+                        NAME_REF
+                          IDENT "example"
+                        R_PAREN ")"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "written"
+                COLON ":"
+                WHITESPACE " "
+                TERNARY_EXPR
+                  PAREN_EXPR
+                    L_PAREN "("
+                    BIN_EXPR
+                      CALL_EXPR
+                        NAME_REF
+                          IDENT "sign"
+                        ARG_LIST
+                          L_PAREN "("
+                          NAME_REF
+                            IDENT "key"
+                          COMMA ","
+                          WHITESPACE " "
+                          CALL_EXPR
+                            NAME_REF
+                              IDENT "Claims"
+                            ARG_LIST
+                              L_PAREN "("
+                              OBJECT_EXPR
+                                L_CURLY "{"
+                                WHITESPACE " "
+                                OBJECT_FIELD
+                                  NAME_REF
+                                    IDENT "sub"
+                                  COLON ":"
+                                  WHITESPACE " "
+                                  LITERAL
+                                    STRING "'1234567890'"
+                                COMMA ","
+                                WHITESPACE " "
+                                OBJECT_FIELD
+                                  NAME_REF
+                                    IDENT "name"
+                                  COLON ":"
+                                  WHITESPACE " "
+                                  LITERAL
+                                    STRING "'John Doe'"
+                                COMMA ","
+                                WHITESPACE " "
+                                OBJECT_FIELD
+                                  NAME_REF
+                                    IDENT "iat"
+                                  COLON ":"
+                                  WHITESPACE " "
+                                  LITERAL
+                                    INT_NUMBER "1516239022"
+                                WHITESPACE " "
+                                R_CURLY "}"
+                              R_PAREN ")"
+                          R_PAREN ")"
+                      WHITESPACE " "
+                      EQ2 "=="
+                      WHITESPACE "\n            "
+                      NAME_REF
+                        IDENT "example"
+                    R_PAREN ")"
+                  WHITESPACE "\n            "
+                  QUESTION "?"
+                  WHITESPACE " "
+                  LITERAL
+                    STRING "'same'"
+                  WHITESPACE "\n            "
+                  COLON ":"
+                  WHITESPACE " "
+                  LITERAL
+                    STRING "'different'"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "otherKey"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "outcome"
+                  ARG_LIST
+                    L_PAREN "("
+                    CALL_EXPR
+                      NAME_REF
+                        IDENT "verify"
+                      ARG_LIST
+                        L_PAREN "("
+                        CALL_EXPR
+                          NAME_REF
+                            IDENT "bytes"
+                          ARG_LIST
+                            L_PAREN "("
+                            LITERAL
+                              STRING "'another-256-bit-secret'"
+                            R_PAREN ")"
+                        COMMA ","
+                        WHITESPACE " "
+                        NAME_REF
+                          IDENT "example"
+                        R_PAREN ")"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "changed"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "outcome"
+                  ARG_LIST
+                    L_PAREN "("
+                    CALL_EXPR
+                      NAME_REF
+                        IDENT "verify"
+                      ARG_LIST
+                        L_PAREN "("
+                        NAME_REF
+                          IDENT "key"
+                        COMMA ","
+                        WHITESPACE " "
+                        CALL_EXPR
+                          FIELD_EXPR
+                            NAME_REF
+                              IDENT "example"
+                            DOT "."
+                            NAME_REF
+                              IDENT "replace"
+                          ARG_LIST
+                            L_PAREN "("
+                            LITERAL
+                              STRING "'eyJzdWIi'"
+                            COMMA ","
+                            WHITESPACE " "
+                            LITERAL
+                              STRING "'eyJzdWJp'"
+                            R_PAREN ")"
+                        R_PAREN ")"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "otherAlgorithm"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "outcome"
+                  ARG_LIST
+                    L_PAREN "("
+                    CALL_EXPR
+                      NAME_REF
+                        IDENT "verify"
+                      ARG_LIST
+                        L_PAREN "("
+                        NAME_REF
+                          IDENT "key"
+                        COMMA ","
+                        WHITESPACE " "
+                        NAME_REF
+                          IDENT "otherSigned"
+                        R_PAREN ")"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n    "
+              R_CURLY "}"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n"

@@ -1,0 +1,177 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "base64url (`urlSafe`) writes and reads `-`/`_` without padding, refusing the standard alphabet and `=`; `Json.from` turns a `Data` value into the `Json` that `Json.encode` writes, read back with `as`"
+---
+fn index.shown (src/index.sk8) params=1 captures=0 frame=11
+    ; r0=result r1=matched r2=data
+    0  Move r1, r0                          ; 10:67
+    1  IsFailure r5, r1                     ; 10:60
+    2  LoadBool r4, false
+    3  JumpIfFalse r5, -> 6
+    4  UnwrapFailure r6, r1
+    5  IsTag r4, r6, Error
+    6  JumpIfFalse r4, -> 9
+    7  LoadConst r3, "refused"              ; 11:14
+    8  Jump -> 21                           ; 10:60
+    9  IsFailure r8, r1
+   10  LoadBool r7, false
+   11  JumpIfTrue r8, -> 14
+   12  UnwrapOk r9, r1
+   13  IsKind r7, r9, bytes
+   14  JumpIfFalse r7, -> 20
+   15  UnwrapOk r2, r1
+   16  Move r10, r2                         ; 12:20
+   17  Call r10, @skate.bytes.bytes.toHex
+   18  Move r3, r10
+   19  Jump -> 21                           ; 10:60
+   20  Unreachable
+   21  Return r3
+
+fn index.main (src/index.sk8) params=0 captures=0 frame=84
+    ; r0=result r1=data r2=result r3=three r4=result r5=visitor r6=json r7=back r8=arg0 r9=arg1 r10=value r11=value r12=value
+    0  LoadConst r13, "fbff"                ; 17:35
+    1  Call r13, @skate.bytes.bytes.fromHex ; 17:21
+    2  Move r0, r13
+    3  IsFailure r14, r0
+    4  JumpIfFalse r14, -> 8
+    5  LoadConst r15, "hex"                 ; 17:52
+    6  PanicWithCause r15, r0               ; 17:46
+    7  Jump -> 9                            ; 17:21
+    8  UnwrapOk r1, r0
+    9  LoadConst r13, "fbff00"              ; 18:36
+   10  Call r13, @skate.bytes.bytes.fromHex ; 18:22
+   11  Move r2, r13
+   12  IsFailure r14, r2
+   13  JumpIfFalse r14, -> 17
+   14  LoadConst r15, "hex"                 ; 18:55
+   15  PanicWithCause r15, r2               ; 18:49
+   16  Jump -> 18                           ; 18:22
+   17  UnwrapOk r3, r2
+   18  LoadConst r13, "Ada"                 ; 20:15
+   19  LoadConst r16, "2026-01-02T03:04:05Z" ; 21:32
+   20  Call r16, @skate.timestamp.Timestamp.parse ; 21:16
+   21  Move r4, r16
+   22  IsFailure r17, r4
+   23  JumpIfFalse r17, -> 27
+   24  LoadConst r18, "instant"             ; 21:65
+   25  PanicWithCause r18, r4               ; 21:59
+   26  Jump -> 28                           ; 21:16
+   27  UnwrapOk r14, r4
+   28  LoadInt r15, 2                       ; 22:17
+   29  MakeRecord r5, Visitor, r13          ; 19:32
+   30  Move r13, r5                         ; 24:31
+   31  LoadConst r14, type Visitor          ; 24:21
+   32  Call r13, @skate.json.Json.from
+   33  Move r6, r13
+   34  Copy r13, r6                         ; 25:21
+   35  LoadConst r14, type Visitor          ; 25:29
+   36  Call r13, @skate.json.Json.as        ; 25:21
+   37  Move r7, r13
+   38  Copy r10, r7                         ; 32:21
+   39  IsNull r21, r10
+   40  JumpIfFalse r21, -> 43
+   41  LoadNull r20
+   42  Jump -> 45
+   43  Move r22, r10
+   44  GetField r20, r22, .name, #0
+   45  IsNull r23, r20
+   46  JumpIfFalse r23, -> 48
+   47  LoadConst r20, "-"                   ; 32:35
+   48  LoadConst r24, " "                   ; 32:19
+   49  ConcatStr r19, r20, r24
+   50  Move r26, r6                         ; 32:41
+   51  LoadConst r27, "since"               ; 32:46
+   52  Call r26, @skate.json.Json.get       ; 32:41
+   53  Move r11, r26
+   54  IsNull r28, r11
+   55  JumpIfFalse r28, -> 58
+   56  LoadNull r25
+   57  Jump -> 62
+   58  Move r29, r11
+   59  LoadConst r30, type string           ; 32:59
+   60  Call r29, @skate.json.Json.as        ; 32:41
+   61  Move r25, r29
+   62  IsNull r31, r25
+   63  JumpIfFalse r31, -> 65
+   64  LoadConst r25, "-"                   ; 32:70
+   65  ConcatStr r18, r19, r25              ; 32:19
+   66  LoadConst r32, " "
+   67  ConcatStr r17, r18, r32
+   68  Move r12, r7                         ; 32:76
+   69  IsNull r35, r12
+   70  JumpIfFalse r35, -> 73
+   71  LoadNull r34
+   72  Jump -> 75
+   73  Move r36, r12
+   74  GetField r34, r36, .visits, #2
+   75  IsNull r37, r34
+   76  JumpIfFalse r37, -> 78
+   77  LoadInt r34, 0                       ; 32:92
+   78  ToText r33, r34, s64                 ; 32:76
+   79  ConcatStr r14, r17, r33              ; 32:19
+   80  LoadConst r47, "-_8"                 ; 30:40
+   81  LoadBool r48, true                   ; 30:57
+   82  Call r47, @skate.bytes.bytes.fromBase64 ; 30:23
+   83  Move r46, r47
+   84  Call r46, index.shown                ; 30:17
+   85  Move r45, r46
+   86  LoadConst r49, " "                   ; 30:15
+   87  ConcatStr r44, r45, r49
+   88  LoadConst r52, "-_8A"                ; 30:89
+   89  LoadBool r53, true                   ; 30:107
+   90  Call r52, @skate.bytes.bytes.fromBase64 ; 30:72
+   91  Move r51, r52
+   92  Call r51, index.shown                ; 30:66
+   93  Move r50, r51
+   94  ConcatStr r43, r44, r50              ; 30:15
+   95  LoadConst r54, " "
+   96  ConcatStr r42, r43, r54
+   97  LoadConst r57, "-_8="                ; 30:139
+   98  LoadBool r58, true                   ; 30:157
+   99  Call r57, @skate.bytes.bytes.fromBase64 ; 30:122
+  100  Move r56, r57
+  101  Call r56, index.shown                ; 30:116
+  102  Move r55, r56
+  103  ConcatStr r41, r42, r55              ; 30:15
+  104  LoadConst r59, " "
+  105  ConcatStr r40, r41, r59
+  106  LoadConst r62, "+/8"                 ; 30:189
+  107  LoadBool r63, true                   ; 30:206
+  108  Call r62, @skate.bytes.bytes.fromBase64 ; 30:172
+  109  Move r61, r62
+  110  Call r61, index.shown                ; 30:166
+  111  Move r60, r61
+  112  ConcatStr r39, r40, r60              ; 30:15
+  113  LoadConst r64, " "
+  114  ConcatStr r38, r39, r64
+  115  LoadConst r67, "-_8AB"               ; 30:238
+  116  LoadBool r68, true                   ; 30:257
+  117  Call r67, @skate.bytes.bytes.fromBase64 ; 30:221
+  118  Move r66, r67
+  119  Call r66, index.shown                ; 30:215
+  120  Move r65, r66
+  121  ConcatStr r15, r38, r65              ; 30:15
+  122  Copy r8, r1                          ; 27:20
+  123  Copy r73, r8
+  124  Call r73, @skate.bytes.toBase64#default.urlSafe
+  125  Move r9, r73
+  126  Move r74, r8
+  127  Move r75, r9
+  128  Call r74, @skate.bytes.bytes.toBase64
+  129  Move r72, r74
+  130  LoadConst r76, " "                   ; 27:18
+  131  ConcatStr r71, r72, r76
+  132  Move r78, r1                         ; 27:38
+  133  LoadBool r79, true                   ; 27:62
+  134  Call r78, @skate.bytes.bytes.toBase64 ; 27:38
+  135  Move r77, r78
+  136  ConcatStr r70, r71, r77              ; 27:18
+  137  LoadConst r80, " "
+  138  ConcatStr r69, r70, r80
+  139  Move r82, r3                         ; 27:70
+  140  LoadBool r83, true                   ; 27:95
+  141  Call r82, @skate.bytes.bytes.toBase64 ; 27:70
+  142  Move r81, r82
+  143  ConcatStr r16, r69, r81              ; 27:18
+  144  MakeRecord r13, { fromJson: string, read: string, written: string }, r14 ; 26:12
+  145  Return r13

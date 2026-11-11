@@ -1,0 +1,764 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "base64url (`urlSafe`) writes and reads `-`/`_` without padding, refusing the standard alphabet and `=`; `Json.from` turns a `Data` value into the `Json` that `Json.encode` writes, read back with `as`"
+---
+SOURCE_FILE
+  COMMENT "// feature: base64url (`urlSafe`) writes and reads `-`/`_` without padding, refusing the standard alphabet and `=`; `Json.from` turns a `Data` value into the `Json` that `Json.encode` writes, read back with `as`"
+  WHITESPACE "\n"
+  COMMENT "// describes: \"Collections and lookup\" \"Special types\""
+  WHITESPACE "\n"
+  COMMENT "// expect: { fromJson: 'Ada 2026-01-02T03:04:05Z 2', read: 'fbff fbff00 refused refused refused', written: '+/8= -_8 -_8A' }"
+  WHITESPACE "\n\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "json"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "Json"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "timestamp"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "Timestamp"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  TYPE_DECL
+    TYPE_KW "type"
+    WHITESPACE " "
+    NAME
+      IDENT "Visitor"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    RECORD_TYPE
+      L_CURLY "{"
+      WHITESPACE " "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "name"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          PATH_TYPE
+            NAME_REF
+              IDENT "string"
+      COMMA ","
+      WHITESPACE " "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "since"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          PATH_TYPE
+            NAME_REF
+              IDENT "Timestamp"
+      COMMA ","
+      WHITESPACE " "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "visits"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          PATH_TYPE
+            NAME_REF
+              IDENT "integer"
+      WHITESPACE " "
+      R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "shown"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "result"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Result"
+              GENERIC_ARG_LIST
+                LT "<"
+                PATH_TYPE
+                  NAME_REF
+                    IDENT "bytes"
+                COMMA ","
+                WHITESPACE " "
+                PATH_TYPE
+                  NAME_REF
+                    IDENT "Error"
+                GT ">"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      MATCH_EXPR
+        MATCH_KW "match"
+        WHITESPACE " "
+        L_PAREN "("
+        NAME_REF
+          IDENT "result"
+        R_PAREN ")"
+        WHITESPACE " "
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        MATCH_ARM
+          TYPE_PAT
+            PATH_TYPE
+              NAME_REF
+                IDENT "Error"
+          WHITESPACE " "
+          FAT_ARROW "=>"
+          WHITESPACE " "
+          LITERAL
+            STRING "'refused'"
+        COMMA ","
+        WHITESPACE "\n    "
+        MATCH_ARM
+          BINDING_PAT
+            NAME
+              IDENT "data"
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "bytes"
+          WHITESPACE " "
+          FAT_ARROW "=>"
+          WHITESPACE " "
+          CALL_EXPR
+            FIELD_EXPR
+              NAME_REF
+                IDENT "data"
+              DOT "."
+              NAME_REF
+                IDENT "toHex"
+            ARG_LIST
+              L_PAREN "("
+              R_PAREN ")"
+        COMMA ","
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "main"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        RECORD_TYPE
+          L_CURLY "{"
+          WHITESPACE " "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "fromJson"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE " "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "read"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE " "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "written"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          WHITESPACE " "
+          R_CURLY "}"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          COMMENT "// `fb ff` uses the two characters the alphabets differ in."
+          WHITESPACE "\n    "
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "data"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          BIN_EXPR
+            CALL_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "bytes"
+                DOT "."
+                NAME_REF
+                  IDENT "fromHex"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'fbff'"
+                R_PAREN ")"
+            WHITESPACE " "
+            QUESTION2 "??"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "panic"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'hex'"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "three"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          BIN_EXPR
+            CALL_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "bytes"
+                DOT "."
+                NAME_REF
+                  IDENT "fromHex"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'fbff00'"
+                R_PAREN ")"
+            WHITESPACE " "
+            QUESTION2 "??"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "panic"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'hex'"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "visitor"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "Visitor"
+            ARG_LIST
+              L_PAREN "("
+              OBJECT_EXPR
+                L_CURLY "{"
+                WHITESPACE "\n        "
+                OBJECT_FIELD
+                  NAME_REF
+                    IDENT "name"
+                  COLON ":"
+                  WHITESPACE " "
+                  LITERAL
+                    STRING "'Ada'"
+                COMMA ","
+                WHITESPACE "\n        "
+                OBJECT_FIELD
+                  NAME_REF
+                    IDENT "since"
+                  COLON ":"
+                  WHITESPACE " "
+                  BIN_EXPR
+                    CALL_EXPR
+                      FIELD_EXPR
+                        NAME_REF
+                          IDENT "Timestamp"
+                        DOT "."
+                        NAME_REF
+                          IDENT "parse"
+                      ARG_LIST
+                        L_PAREN "("
+                        LITERAL
+                          STRING "'2026-01-02T03:04:05Z'"
+                        R_PAREN ")"
+                    WHITESPACE " "
+                    QUESTION2 "??"
+                    WHITESPACE " "
+                    CALL_EXPR
+                      NAME_REF
+                        IDENT "panic"
+                      ARG_LIST
+                        L_PAREN "("
+                        LITERAL
+                          STRING "'instant'"
+                        R_PAREN ")"
+                COMMA ","
+                WHITESPACE "\n        "
+                OBJECT_FIELD
+                  NAME_REF
+                    IDENT "visits"
+                  COLON ":"
+                  WHITESPACE " "
+                  LITERAL
+                    INT_NUMBER "2"
+                COMMA ","
+                WHITESPACE "\n    "
+                R_CURLY "}"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "json"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            FIELD_EXPR
+              NAME_REF
+                IDENT "Json"
+              DOT "."
+              NAME_REF
+                IDENT "from"
+            ARG_LIST
+              L_PAREN "("
+              NAME_REF
+                IDENT "visitor"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "back"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            FIELD_EXPR
+              NAME_REF
+                IDENT "json"
+              DOT "."
+              NAME_REF
+                AS_KW "as"
+            ARG_LIST
+              L_PAREN "("
+              NAME_REF
+                IDENT "Visitor"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            OBJECT_EXPR
+              L_CURLY "{"
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "written"
+                COLON ":"
+                WHITESPACE " "
+                TEMPLATE_LITERAL
+                  TEMPLATE_START "`"
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    CALL_EXPR
+                      FIELD_EXPR
+                        NAME_REF
+                          IDENT "data"
+                        DOT "."
+                        NAME_REF
+                          IDENT "toBase64"
+                      ARG_LIST
+                        L_PAREN "("
+                        R_PAREN ")"
+                    HOLE_END "}"
+                  TEMPLATE_FRAGMENT
+                    TEMPLATE_TEXT " "
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    CALL_EXPR
+                      FIELD_EXPR
+                        NAME_REF
+                          IDENT "data"
+                        DOT "."
+                        NAME_REF
+                          IDENT "toBase64"
+                      ARG_LIST
+                        L_PAREN "("
+                        NAMED_ARG
+                          NAME_REF
+                            IDENT "urlSafe"
+                          WHITESPACE " "
+                          EQ "="
+                          WHITESPACE " "
+                          LITERAL
+                            TRUE_KW "true"
+                        R_PAREN ")"
+                    HOLE_END "}"
+                  TEMPLATE_FRAGMENT
+                    TEMPLATE_TEXT " "
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    CALL_EXPR
+                      FIELD_EXPR
+                        NAME_REF
+                          IDENT "three"
+                        DOT "."
+                        NAME_REF
+                          IDENT "toBase64"
+                      ARG_LIST
+                        L_PAREN "("
+                        NAMED_ARG
+                          NAME_REF
+                            IDENT "urlSafe"
+                          WHITESPACE " "
+                          EQ "="
+                          WHITESPACE " "
+                          LITERAL
+                            TRUE_KW "true"
+                        R_PAREN ")"
+                    HOLE_END "}"
+                  TEMPLATE_END "`"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                COMMENT "// Padding, the standard alphabet's `+`, and a length that leaves"
+                WHITESPACE "\n        "
+                COMMENT "// part of a byte are all refused in the url-safe form."
+                WHITESPACE "\n        "
+                NAME_REF
+                  IDENT "read"
+                COLON ":"
+                WHITESPACE " "
+                TEMPLATE_LITERAL
+                  TEMPLATE_START "`"
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    CALL_EXPR
+                      NAME_REF
+                        IDENT "shown"
+                      ARG_LIST
+                        L_PAREN "("
+                        CALL_EXPR
+                          FIELD_EXPR
+                            NAME_REF
+                              IDENT "bytes"
+                            DOT "."
+                            NAME_REF
+                              IDENT "fromBase64"
+                          ARG_LIST
+                            L_PAREN "("
+                            LITERAL
+                              STRING "'-_8'"
+                            COMMA ","
+                            WHITESPACE " "
+                            NAMED_ARG
+                              NAME_REF
+                                IDENT "urlSafe"
+                              WHITESPACE " "
+                              EQ "="
+                              WHITESPACE " "
+                              LITERAL
+                                TRUE_KW "true"
+                            R_PAREN ")"
+                        R_PAREN ")"
+                    HOLE_END "}"
+                  TEMPLATE_FRAGMENT
+                    TEMPLATE_TEXT " "
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    CALL_EXPR
+                      NAME_REF
+                        IDENT "shown"
+                      ARG_LIST
+                        L_PAREN "("
+                        CALL_EXPR
+                          FIELD_EXPR
+                            NAME_REF
+                              IDENT "bytes"
+                            DOT "."
+                            NAME_REF
+                              IDENT "fromBase64"
+                          ARG_LIST
+                            L_PAREN "("
+                            LITERAL
+                              STRING "'-_8A'"
+                            COMMA ","
+                            WHITESPACE " "
+                            NAMED_ARG
+                              NAME_REF
+                                IDENT "urlSafe"
+                              WHITESPACE " "
+                              EQ "="
+                              WHITESPACE " "
+                              LITERAL
+                                TRUE_KW "true"
+                            R_PAREN ")"
+                        R_PAREN ")"
+                    HOLE_END "}"
+                  TEMPLATE_FRAGMENT
+                    TEMPLATE_TEXT " "
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    CALL_EXPR
+                      NAME_REF
+                        IDENT "shown"
+                      ARG_LIST
+                        L_PAREN "("
+                        CALL_EXPR
+                          FIELD_EXPR
+                            NAME_REF
+                              IDENT "bytes"
+                            DOT "."
+                            NAME_REF
+                              IDENT "fromBase64"
+                          ARG_LIST
+                            L_PAREN "("
+                            LITERAL
+                              STRING "'-_8='"
+                            COMMA ","
+                            WHITESPACE " "
+                            NAMED_ARG
+                              NAME_REF
+                                IDENT "urlSafe"
+                              WHITESPACE " "
+                              EQ "="
+                              WHITESPACE " "
+                              LITERAL
+                                TRUE_KW "true"
+                            R_PAREN ")"
+                        R_PAREN ")"
+                    HOLE_END "}"
+                  TEMPLATE_FRAGMENT
+                    TEMPLATE_TEXT " "
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    CALL_EXPR
+                      NAME_REF
+                        IDENT "shown"
+                      ARG_LIST
+                        L_PAREN "("
+                        CALL_EXPR
+                          FIELD_EXPR
+                            NAME_REF
+                              IDENT "bytes"
+                            DOT "."
+                            NAME_REF
+                              IDENT "fromBase64"
+                          ARG_LIST
+                            L_PAREN "("
+                            LITERAL
+                              STRING "'+/8'"
+                            COMMA ","
+                            WHITESPACE " "
+                            NAMED_ARG
+                              NAME_REF
+                                IDENT "urlSafe"
+                              WHITESPACE " "
+                              EQ "="
+                              WHITESPACE " "
+                              LITERAL
+                                TRUE_KW "true"
+                            R_PAREN ")"
+                        R_PAREN ")"
+                    HOLE_END "}"
+                  TEMPLATE_FRAGMENT
+                    TEMPLATE_TEXT " "
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    CALL_EXPR
+                      NAME_REF
+                        IDENT "shown"
+                      ARG_LIST
+                        L_PAREN "("
+                        CALL_EXPR
+                          FIELD_EXPR
+                            NAME_REF
+                              IDENT "bytes"
+                            DOT "."
+                            NAME_REF
+                              IDENT "fromBase64"
+                          ARG_LIST
+                            L_PAREN "("
+                            LITERAL
+                              STRING "'-_8AB'"
+                            COMMA ","
+                            WHITESPACE " "
+                            NAMED_ARG
+                              NAME_REF
+                                IDENT "urlSafe"
+                              WHITESPACE " "
+                              EQ "="
+                              WHITESPACE " "
+                              LITERAL
+                                TRUE_KW "true"
+                            R_PAREN ")"
+                        R_PAREN ")"
+                    HOLE_END "}"
+                  TEMPLATE_END "`"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                COMMENT "// A `Timestamp` is written as RFC 3339 text, as `Json.encode` does."
+                WHITESPACE "\n        "
+                NAME_REF
+                  IDENT "fromJson"
+                COLON ":"
+                WHITESPACE " "
+                TEMPLATE_LITERAL
+                  TEMPLATE_START "`"
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    BIN_EXPR
+                      FIELD_EXPR
+                        NAME_REF
+                          IDENT "back"
+                        QUESTION_DOT "?."
+                        NAME_REF
+                          IDENT "name"
+                      WHITESPACE " "
+                      QUESTION2 "??"
+                      WHITESPACE " "
+                      LITERAL
+                        STRING "'-'"
+                    HOLE_END "}"
+                  TEMPLATE_FRAGMENT
+                    TEMPLATE_TEXT " "
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    BIN_EXPR
+                      CALL_EXPR
+                        FIELD_EXPR
+                          INDEX_EXPR
+                            NAME_REF
+                              IDENT "json"
+                            L_BRACK "["
+                            LITERAL
+                              STRING "'since'"
+                            R_BRACK "]"
+                          QUESTION_DOT "?."
+                          NAME_REF
+                            AS_KW "as"
+                        ARG_LIST
+                          L_PAREN "("
+                          NAME_REF
+                            IDENT "string"
+                          R_PAREN ")"
+                      WHITESPACE " "
+                      QUESTION2 "??"
+                      WHITESPACE " "
+                      LITERAL
+                        STRING "'-'"
+                    HOLE_END "}"
+                  TEMPLATE_FRAGMENT
+                    TEMPLATE_TEXT " "
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    BIN_EXPR
+                      FIELD_EXPR
+                        NAME_REF
+                          IDENT "back"
+                        QUESTION_DOT "?."
+                        NAME_REF
+                          IDENT "visits"
+                      WHITESPACE " "
+                      QUESTION2 "??"
+                      WHITESPACE " "
+                      LITERAL
+                        INT_NUMBER "0"
+                    HOLE_END "}"
+                  TEMPLATE_END "`"
+              COMMA ","
+              WHITESPACE "\n    "
+              R_CURLY "}"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n"

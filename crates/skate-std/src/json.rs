@@ -15,6 +15,7 @@ use crate::{Natives, panic, wrong};
 pub(crate) const NATIVES: Natives = &[
     ("@skate.json.Json.decode", json_decode),
     ("@skate.json.Json.encode", json_encode),
+    ("@skate.json.Json.from", json_from),
     ("@skate.json.Json.get", get),
     ("@skate.json.Json.at", at),
     ("@skate.json.Json.as", as_type),
@@ -1254,6 +1255,18 @@ fn json_encode(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let mut out = String::new();
     encode(vm, Some(&ty), vm.arg(args, 0), &mut out)?;
     Ok(Value::str(out))
+}
+
+/// `Json.from(value)`: the tree `Json.encode` writes, read back as a
+/// `Json`. Going through the text keeps one set of rules for how a value
+/// becomes JSON (an opaque type's wire form, a `decimal`'s places).
+fn json_from(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let Value::Type(ty) = vm.arg(args, 1).clone() else {
+        return Err(wrong("`Json.from` without a type"));
+    };
+    let mut out = String::new();
+    encode(vm, Some(&ty), vm.arg(args, 0), &mut out)?;
+    parse(&out).map_err(|_| wrong("`Json.encode` wrote text that isn't JSON"))
 }
 
 fn get(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {

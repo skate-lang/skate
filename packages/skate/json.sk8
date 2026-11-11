@@ -39,6 +39,11 @@ export constant Json.decode = (
 // arrays as arrays, a `decimal` with its places (`1.50`).
 export constant Json.encode = (value: $Value extends Data): string => native;
 
+// `value` as a `Json`, the tree `Json.encode` would write, for keeping
+// typed data where any JSON fits (a session's data, a payload) and
+// reading it back with `as`.
+export constant Json.from = (value: $Value extends Data): Json => native;
+
 // `json['key']` and `json[0]` are read with these: the member named
 // `key`, or `null` if there's none or this isn't an object; the item at
 // `index` (from 0), or `null` if there's none or this isn't an array.

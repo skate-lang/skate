@@ -1,0 +1,44 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "base64url (`urlSafe`) writes and reads `-`/`_` without padding, refusing the standard alphabet and `=`; `Json.from` turns a `Data` value into the `Json` that `Json.encode` writes, read back with `as`"
+---
+fn index.shown(result%0: Result<bytes, Error>): string {
+    return {
+        let matched%1: Result<bytes, Error> = result%0
+        if(test(matched%1 is Error), "refused", if(test(matched%1 is bytes), {
+            let data%2: bytes = downcast(matched%1 to bytes)
+            call @skate.bytes.bytes.toHex(data%2)
+        }, unreachable))
+    }
+}
+
+fn index.main(): { fromJson: string, read: string, written: string } {
+    let data%1: bytes = {
+        let result%0: Result<bytes, InvalidHex> = call @skate.bytes.bytes.fromHex("fbff")
+        if(is_failure(result%0), panic("hex", cause: result%0), unwrap_ok(result%0))
+    }
+    let three%3: bytes = {
+        let result%2: Result<bytes, InvalidHex> = call @skate.bytes.bytes.fromHex("fbff00")
+        if(is_failure(result%2), panic("hex", cause: result%2), unwrap_ok(result%2))
+    }
+    let visitor%5: Visitor = Visitor { "Ada", {
+        let result%4: Result<Timestamp, InvalidTimestamp> = call @skate.timestamp.Timestamp.parse("2026-01-02T03:04:05Z")
+        if(is_failure(result%4), panic("instant", cause: result%4), unwrap_ok(result%4))
+    }, 2: integer }
+    let json%6: Json = call @skate.json.Json.from(visitor%5, type Visitor)
+    let back%7: Visitor | null = call @skate.json.Json.as(json%6, type Visitor)
+    return record { add(add(add(add(or_else({
+        let value%10: Visitor | null = back%7
+        if(test(value%10 is null), coerce(null to string | null), coerce(downcast(value%10 to Visitor).name#0 to string | null))
+    }, "-"), " "), or_else({
+        let value%11: Json | null = call @skate.json.Json.get(json%6, "since")
+        if(test(value%11 is null), coerce(null to string | null), call @skate.json.Json.as(downcast(value%11 to Json), type string))
+    }, "-")), " "), to_text(or_else({
+        let value%12: Visitor | null = back%7
+        if(test(value%12 is null), coerce(null to integer | null), coerce(downcast(value%12 to Visitor).visits#2 to integer | null))
+    }, 0: integer))), add(add(add(add(add(add(add(add(call index.shown(coerce(call @skate.bytes.bytes.fromBase64("-_8", true) to Result<bytes, Error>)), " "), call index.shown(coerce(call @skate.bytes.bytes.fromBase64("-_8A", true) to Result<bytes, Error>))), " "), call index.shown(coerce(call @skate.bytes.bytes.fromBase64("-_8=", true) to Result<bytes, Error>))), " "), call index.shown(coerce(call @skate.bytes.bytes.fromBase64("+/8", true) to Result<bytes, Error>))), " "), call index.shown(coerce(call @skate.bytes.bytes.fromBase64("-_8AB", true) to Result<bytes, Error>))), add(add(add(add({
+        let arg0%8: bytes = data%1
+        let arg1%9: boolean = call @skate.bytes.toBase64#default.urlSafe(arg0%8)
+        call @skate.bytes.bytes.toBase64(arg0%8, arg1%9)
+    }, " "), call @skate.bytes.bytes.toBase64(data%1, true)), " "), call @skate.bytes.bytes.toBase64(three%3, true)) }
+}

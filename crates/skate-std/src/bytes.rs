@@ -178,18 +178,31 @@ fn to_hex(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
 }
 
 const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+/// RFC 4648 §5: `-` and `_` in place of `+` and `/`, safe in a URL and a
+/// cookie. Written without padding, as JWTs and most URL uses want.
+const URL_ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
 
-/// Where a base64 character sits in the standard alphabet.
-fn sextet(character: char) -> Option<u32> {
+/// Where a base64 character sits in an alphabet.
+fn sextet(alphabet: &[u8; 64], character: char) -> Option<u32> {
     let byte = u8::try_from(u32::from(character)).ok()?;
-    ALPHABET.iter().position(|&c| c == byte).map(|i| i as u32)
+    alphabet.iter().position(|&c| c == byte).map(|i| i as u32)
+}
+
+/// Whether the call passed `urlSafe = true` (the argument after the text
+/// or the bytes).
+fn url_safe(vm: &Vm<'_>, args: Args) -> bool {
+    matches!(vm.arg(args, 1), Value::Bool(true))
 }
 
 /// `bytes.fromBase64(text)`: the standard alphabet, padded with `=` to a
 /// multiple of four characters, and nothing else — not even a line
-/// break, so the strictness is visible rather than guessed at.
+/// break, so the strictness is visible rather than guessed at. With
+/// `urlSafe`, the URL alphabet and no padding at all.
 fn from_base64(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let text = given(vm, args)?;
+    if url_safe(vm, args) {
+        return Ok(from_base64_url(vm, &text));
+    }
     let characters: Vec<char> = text.chars().collect();
     if characters.len() % 4 != 0 {
         // The length is the problem, not a character in it.
@@ -210,7 +223,7 @@ fn from_base64(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let mut group = 0u32;
     let mut held = 0;
     for (at, &character) in characters[..characters.len() - padding].iter().enumerate() {
-        let Some(sextet) = sextet(character) else {
+        let Some(sextet) = sextet(ALPHABET, character) else {
             return Ok(base64_refused(vm, &text, at));
         };
         group = (group << 6) | sextet;
@@ -241,9 +254,62 @@ fn base64_refused(vm: &mut Vm<'_>, text: &str, at: usize) -> Value {
     refused(vm, "InvalidBase64", at, reason)
 }
 
-/// `data.toBase64()`: the standard alphabet, padded with `=`.
+/// Base64url with no padding: the URL alphabet, and a length that leaves
+/// a whole number of bytes (never one character over a group of four).
+/// The bits past the last byte must be zero, as for padded base64: one
+/// text, one meaning.
+fn from_base64_url(vm: &mut Vm<'_>, text: &str) -> Value {
+    let characters: Vec<char> = text.chars().collect();
+    let refuse =
+        |vm: &mut Vm<'_>, at: usize, reason: String| refused(vm, "InvalidBase64", at, reason);
+    if let Some(at) = characters
+        .iter()
+        .position(|&c| sextet(URL_ALPHABET, c).is_none())
+    {
+        let reason = if characters[at] == '=' {
+            "url-safe base64 is written without `=` padding".to_string()
+        } else {
+            format!(
+                "`{}` isn't url-safe base64: it uses `A`-`Z`, `a`-`z`, `0`-`9`, `-` and `_`",
+                characters[at]
+            )
+        };
+        return refuse(vm, at, reason);
+    }
+    if characters.len() % 4 == 1 {
+        let reason = "the text is one character too long for a whole number of bytes".to_string();
+        return refuse(vm, characters.len() - 1, reason);
+    }
+    let mut out = Vec::with_capacity(characters.len() * 3 / 4);
+    let mut group = 0u32;
+    let mut held = 0;
+    for &character in &characters {
+        group = (group << 6) | sextet(URL_ALPHABET, character).unwrap_or(0);
+        held += 1;
+        if held == 4 {
+            out.extend_from_slice(&[(group >> 16) as u8, (group >> 8) as u8, group as u8]);
+            (group, held) = (0, 0);
+        }
+    }
+    let last = characters.len().saturating_sub(1);
+    match held {
+        0 => {}
+        3 if group & 0b11 == 0 => out.extend_from_slice(&[(group >> 10) as u8, (group >> 2) as u8]),
+        2 if group & 0b1111 == 0 => out.push((group >> 4) as u8),
+        _ => {
+            let reason = "the last character has bits set past the last byte".to_string();
+            return refuse(vm, last, reason);
+        }
+    }
+    Value::ok(Value::bytes(out))
+}
+
+/// `data.toBase64()`: the standard alphabet, padded with `=`. With
+/// `urlSafe`, the URL alphabet and no padding.
 fn to_base64(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let url = url_safe(vm, args);
     let data = data(vm, args)?;
+    let alphabet = if url { URL_ALPHABET } else { ALPHABET };
     let mut out = String::with_capacity(data.len().div_ceil(3) * 4);
     for group in data.chunks(3) {
         let held = group.len();
@@ -253,10 +319,12 @@ fn to_base64(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
         }
         for i in 0..=held {
             let sextet = (bits >> (18 - 6 * i)) & 0x3f;
-            out.push(char::from(ALPHABET[sextet as usize]));
+            out.push(char::from(alphabet[sextet as usize]));
         }
-        for _ in held..3 {
-            out.push('=');
+        if !url {
+            for _ in held..3 {
+                out.push('=');
+            }
         }
     }
     Ok(Value::str(out))
