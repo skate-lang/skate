@@ -88,10 +88,6 @@ language as currently designed; this file lists what comes after it.
   globbed as the standard library, so an empty file there would be
   advertised as an importable package. Spawning other processes is
   deliberately not here, and is not planned.
-- **Regular expressions** (a `@skate.regex` package), and on top of them
-  `isEmail` (HTML's `<input type="email">` rule, the practical standard)
-  and checking that text holds only allowed characters (phone numbers:
-  `^[0-9 +()-]+$`).
 
 - **Cryptography, `@skate.crypto`** (decided 2026-11-11, not built).
   CNSA 2.0 parameters wherever Skate chooses, one build, NIST-approved
@@ -116,6 +112,15 @@ language as currently designed; this file lists what comes after it.
   and for links. Queries decode into types (`InvalidQuery`, 400).
   Needs default type arguments (`Request<$Params = {}>`) and generic
   records as subtypes of what they extend.
+
+- **Regular expressions, `@skate.regex`** (decided 2026-11-11, not
+  built). A checked literal, `` regex`(?<year>\d\{4})-…` ``, run by a
+  linear-time engine; `wholeMatch`, `firstMatch`, `allMatches`,
+  `matches` (whole text), `replace` with a template of the groups, and
+  `split`; named groups typed; a `string` hole escaped. `\d` is
+  `[0-9]`. Constants: `Regex.email`, `hostname`, `ipv4`, `uuid`,
+  `e164`, `slug`, `hexColor`, `semanticVersion`. Also planned beside it:
+  `Url.parse` and `IpAddress.parse`.
 
 ## Possible
 
