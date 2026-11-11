@@ -243,10 +243,10 @@ constant emails = users.filter((user) => user.active).map((user) => user.email);
 
 ## 7. Files and imports
 
-- A `.sk8` **file** is the unit of code. There are no packages, module objects or re-exports; directories are path segments.
+- A `.sk8` **file** is the unit of code. There are no module objects or re-exports; directories are path segments.
 - `export` marks a top-level declaration as importable. `import lib.users [User, loadUser as load];` names the file by its dotted path from the source root, then lists the names it uses in brackets. There are no relative imports, wildcards, or default exports.
 - **Packages** are imported by namespace and name, both after a single `@`, then an optional path to a file inside the package: `import @acme.billing [Invoice];`, `import @acme.billing.stripe [StripeClient];`. A namespace is an identity, such as an organisation or a user. Your own files never start with `@`, so a package can't collide with them.
-- **The standard library is the `@skate` packages**, which ship with Skate and are always available: `import @skate.http [Request, Response];`, `@skate.sql`, `@skate.html`, `@skate.json`, `@skate.test`. Official packages that don't ship with Skate (a Postgres driver, say) will live under `@skate` too. Other packages will be listed in `skate.toml`; where they're stored never affects imports.
+- **The standard library is the `@skate` packages**, which ship with Skate and are always available: `import @skate.http [Request, Response];`, `@skate.sql`, `@skate.html`, `@skate.json`, `@skate.test`. Official packages that don't ship with Skate (a Postgres driver, say) will live under `@skate` too. Other packages are listed in `skate.toml` (below); where they're stored never affects imports.
 - `import` and `export` appear only at the top level of a file.
 - **Built-in names** need no import: `Result`, `Error`, `ok`, `failure`, `Map`, `Set`, `Iterator`, `Text`, `Data`, `never`, `panic` and the built-in types. Every other bare name is declared in the file or imported.
 - A name is declared once per file (`self` functions once per type). Circular imports are allowed. Unused imports are a lint warning.
@@ -257,6 +257,47 @@ constant emails = users.filter((user) => user.active).map((user) => user.email);
 - **A record type says what a deployment must set**, and **`Environment.decode(Settings, environment)`** reads one out of any `Map<string, string>` -- the process's, or one a test or a `.env` reader built. Values arrive as text, so each is read into its field's type as a form's values are: `PORT: integer` from `'8080'`, `MODE: 'dev' | 'prod'` validated against the type, `DEBUG: boolean | null` optional and absent when unset. `FOO=` is *set and empty*, which POSIX distinguishes from unset, so it satisfies a `string` field. A variable holds one piece of text, so **an array or nested record field can't be filled**, and passing such a type is refused when the program is checked (E0429): declare `TAGS: string` and write `settings.TAGS.split(',')`, so the separator is in your code. Read it at the top level with `try`, and a missing or malformed variable stops the program from loading, saying which one.
 - **A failure never shows the value.** `` `PORT` should be `integer`, but it's not one `` names the variable and the type it wanted, because a `DATABASE_URL` or an `API_TOKEN` in a boot log is a leaked credential and the decoder cannot know which variable holds a secret. Where the type lists its values, the message lists them: `` `MODE` should be `'dev' | 'prod'`, but it's not one ``.
 - **Profile parameters** are the reviewed half of a deployment's settings: each profile in `skate.toml` lists its own under `[profiles.production.parameters]` (`payments = 'live'`, `signups = false`), and the app reads the selected profile's into a record type the same way, `import @skate.process [ProfileParameters];` then `constant parameters = try ProfileParameters.decode(Parameters, ProfileParameters.all());`. **The two sources are never merged:** the environment holds secrets and whatever differs between two machines, the profile holds behaviour you want reviewed, and anything you wouldn't want in `git log` belongs in the environment. Code reads a parameter named for what it controls (`parameters.payments == 'live'`), not which profile it's under: the profile's name isn't readable. **Each profile lists its own**, with no shared block; a key a profile may leave out is `| null` in the type. **`ProfileParameters` is `Json`**, since TOML's values are typed and nest: they take TOML's own types (text, numbers, booleans, literal unions, arrays, tables as records or `Map<string, …>`, a missing key as `null`), and a test decodes one it wrote, `try Json.decode(Json, '{ "payments": "live" }')`. TOML's dates and times are refused for now (E0706): write an instant as RFC 3339 text with `Z` and read it into a `Timestamp`. **`skate check` checks every profile's table against the type** named at `ProfileParameters.decode`: a key the type needs and a profile leaves out (E0708, with a table to paste when the profile has none), a value of the wrong type (E0709), and a key nothing reads (E0711), so a profile that forgot `payments_url` fails on your machine, not at deploy time. A type that reaches `decode` through a program's own generic function isn't visible to the check, and the decoder still refuses at load. **Errors about a parameter show its value**, since the file is committed: `` `payments` should be `'sandbox' | 'live'`, but it's the string "test" ``. And `skate check` refuses a URL with a password in it (E0707).
+
+### Packages
+
+A project uses other people's code as **packages**: libraries listed in its `skate.toml` and fetched from git (a registry is **(later)**). A library is a project with a `[package]` table:
+
+```toml
+[package]
+name = '@acme.billing'
+version = '1.4.0'
+exports = ['index', 'money']
+capabilities = ['network']
+```
+
+- **Its name** is `@scope.name`; `@skate` is the standard library's. **Its version** is exact, `MAJOR.MINOR.PATCH`, and `0.x` is allowed: below `1.0` a minor change may break, above it only a major one may.
+- **`exports`** lists the files dependents may import: `import @acme.billing [total];` reaches its `index.sk8`, `import @acme.billing.money [Money];` its `money.sk8`, and nothing else. An exported declaration can't show a type from a file that isn't exported (E0221). A package's own files import each other by their paths inside it.
+- **`capabilities`** says what its code needs by itself, and `skate check` and `skate package` confirm it from the code: `environment` (reading environment variables or a profile's parameters), `network` and `files` (opening a database with `Database.configure`, whose URL decides which), `log`, `crypto`, `process`. Using a value the app hands it, such as a `Database` the app configured, needs nothing. A package that needs none is **pure**. This is sound because only the standard library may declare a `native`: a package has no other way to reach the machine.
+
+A project lists what it uses in `[dependencies]`, each with one exact version (the tag `v1.4.0`) or one full commit, and the capabilities granted:
+
+```toml
+[dependencies]
+'@acme.billing' = { git = 'https://example.com/acme/billing.git', version = '1.4.0', allow = ['network'] }
+
+[packages]
+minimumReleaseAge = '7d'
+```
+
+- **A project imports only what it lists**, and a package only what its own `skate.toml` lists.
+- **One version of each package** is chosen by minimal version selection: every requirement is a minimum, and each package gets the newest version anything requires. Two versions that aren't compatible are an error, never two copies.
+- **A grant covers the dependency and everything it pulls in**: a package reached through it must need no more than it was allowed (through several dependencies, no more than each allows).
+- **`skate.lock`** records exactly which code that is: each package's version, commit, tree hash and capabilities (`docs/packages.md`). It's committed, and written only by `skate package`. `skate check`, `test`, `serve` and `build` read packages from the per-user cache (`~/.skate/packages`, or `$SKATE_HOME/packages`), checking each against its hash, and never fetch.
+- **No install scripts**: fetching a package only writes its files. Nothing it contains runs until the program does.
+
+The commands:
+
+- **`skate package add @acme.billing <git url> [1.4.0]`** adds a package or changes its version (the newest accepted version when none is given). It shows what the package needs, with the call that needs each capability, and asks to allow it; without a terminal, `--allow network,files` grants them.
+- **`skate package remove @acme.billing`**.
+- **`skate package fetch`** puts every locked package in the cache, writing the lock if it's missing.
+- **`skate package upgrade`** reports newer versions and changes nothing; `--write` moves each dependency to its newest compatible version. A version that needs a capability it didn't is shown in a block that can't be missed, and isn't accepted until it's granted again.
+- **`minimumReleaseAge`** refuses a version younger than it (7 days by default; `'0s'` turns it off), against releases hijacked and pulled within days. A git tag's date is set by its author, so every command says the age can't be trusted the way a registry's will. `skate package add … --skip-release-age` accepts one version early, for testing; the lock records it for that version only.
+- **Checking a new version's exported API against its version number** (a breaking change needs a new major) is **(later)**.
 
 ## 8. Control flow
 

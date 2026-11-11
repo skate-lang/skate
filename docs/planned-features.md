@@ -12,6 +12,14 @@ language as currently designed; this file lists what comes after it.
 
 ## Planned
 
+- **A package registry.** Packages come from git today
+  (`docs/language.md` §7); a registry gives each release a publish time
+  it vouches for, which `minimumReleaseAge` can trust as it can't trust a
+  git tag's date.
+- **Semantic versions checked from the exported API.** `skate package`
+  compares a new version's exports with the last one's and refuses a
+  breaking change that isn't a new major (`skate.lock` reserves the
+  `api` field for it).
 - **Compiled mode.** Native binaries for general-purpose and systems
   programming, built by `skate build` from a `main` entry point, most
   likely through Cranelift. Still to design: the memory model.
