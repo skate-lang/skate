@@ -1,0 +1,110 @@
+// feature: `@skate.session` keeps a typed session under a random identifier in a secure cookie; `read` doesn't lock, `lock` then `save` writes; an identifier it didn't issue is refused, `renew` replaces the old one, a session ends at its lifetime or when idle, data no longer fitting its type reads as none, and the size is limited
+// describes: "Web runtime model"
+// expect: { cookie: '__Host-session Path=/ Max-Age=1209600 Secure HttpOnly SameSite=Lax no-store', expiry: 'absolute: none, idle: none, neither: Ada', insecure: 'session', large: 'refused', read: 'Ada Ada', removed: 'none Max-Age=0', renewed: 'old: none, new: Grace', retyped: 'none', unissued: 'none new' }
+
+import @skate.http [Headers, Request, Response];
+import @skate.session [DatabaseStore, Sessions, SessionTooLarge];
+import @skate.sql [Database];
+import @skate.test [createRequest, createResponse];
+import @skate.timestamp [Duration];
+
+type Visitor = { name: string };
+type Older = { age: integer };
+
+// A request carrying the cookie a response set.
+constant carrying = (response: Response): Request => {
+    constant line = response.headers.get('set-cookie') ?? '';
+    return createRequest('GET', '/', headers = Headers({ cookie: (line.split(';'))[0] ?? '' }));
+};
+
+constant nameOf = (visitor: Visitor | null): string => visitor?.name ?? 'none';
+
+export constant main = (): {
+    cookie: string,
+    expiry: string,
+    insecure: string,
+    large: string,
+    read: string,
+    removed: string,
+    renewed: string,
+    retyped: string,
+    unissued: string,
+} => {
+    constant db = Database.configure('sqlite::memory:') ?? panic('settings');
+    constant store = DatabaseStore.open(db) ?? panic('store');
+    constant sessions = Sessions.create(Visitor, store);
+
+    // A first visit: no cookie, so no session, until one is saved.
+    constant first = sessions.lock(createRequest('GET', '/')) ?? panic('lock');
+    constant saved = first.save(createResponse(), Visitor({ name: 'Ada' })) ?? panic('save');
+    constant again = carrying(saved);
+    // `read` doesn't lock; `waitForWriter` waits for a write in flight and
+    // gives its lock back, so the `lock` after it doesn't wait for itself.
+    constant plain = sessions.read(again) ?? panic('read');
+    constant waited = sessions.read(again, waitForWriter = true) ?? panic('read');
+    constant line = saved.headers.get('set-cookie') ?? '';
+    constant parts = line.split('; ');
+
+    // An identifier this store never issued reads as no session, and
+    // saving gives a new one rather than adopting it.
+    constant forged = createRequest(
+        'GET',
+        '/',
+        headers = Headers({ cookie: '__Host-session=made-up' }),
+    );
+    constant unknown = sessions.lock(forged) ?? panic('lock');
+    constant fresh = unknown.save(createResponse(), Visitor({ name: 'Eve' })) ?? panic('save');
+    constant freshLine = fresh.headers.get('set-cookie') ?? '';
+
+    // Renewing (at sign-in) moves the session to a new identifier and
+    // removes the old one.
+    constant held = sessions.lock(again) ?? panic('lock');
+    constant renewed = held.save(createResponse(), Visitor({ name: 'Grace' }), renew = true) ??
+        panic('save');
+    constant oldAfterRenew = nameOf(sessions.read(again) ?? panic('read'));
+    constant newAfterRenew = nameOf(sessions.read(carrying(renewed)) ?? panic('read'));
+
+    // Removing ends it, and tells the browser to forget the cookie.
+    constant ending = sessions.lock(carrying(renewed)) ?? panic('lock');
+    constant gone = ending.remove(createResponse()) ?? panic('remove');
+
+    // Expiry: a lifetime of zero ends a session however recently used; an
+    // idle limit of zero ends it however young; with neither, it lasts.
+    constant absolute = Sessions.create(
+        Visitor,
+        store,
+        lifetime = Duration.fromSeconds(0),
+        idle = null,
+    );
+    constant idle = Sessions.create(Visitor, store, idle = Duration.fromSeconds(0));
+    constant lasting = Sessions.create(Visitor, store, idle = null);
+    constant kept = (lasting.lock(createRequest('GET', '/')) ??
+        panic('lock')).save(createResponse(), Visitor({ name: 'Ada' })) ??
+        panic('save');
+
+    // The same store read as another type: the data doesn't fit, so it's
+    // no session (and a warning is logged).
+    constant older = Sessions.create(Older, store);
+
+    // Over 64 KB of data is refused.
+    constant big = (sessions.lock(createRequest('GET', '/')) ??
+        panic('lock')).save(createResponse(), Visitor({ name: 'x'.padEnd(70_000, 'x') }));
+
+    // Without `secure` (plain HTTP in development), no prefix.
+    constant plainHttp = Sessions.create(Visitor, store, secure = false);
+    constant insecure = (plainHttp.lock(createRequest('GET', '/')) ??
+        panic('lock')).save(createResponse(), Visitor({ name: 'Ada' })) ??
+        panic('save');
+
+    return {
+        read: `{nameOf(plain)} {nameOf(waited)}`,
+        cookie: `{((parts[0] ?? '').split('='))[0] ?? ''} {parts[1] ?? ''} {parts[2] ?? ''} {parts[3] ?? ''} {parts[4] ?? ''} {parts[5] ?? ''} {saved.headers.get('cache-control') ?? ''}`,
+        unissued: `{nameOf(unknown.data)} {(freshLine.contains('made-up')) ? 'adopted' : 'new'}`,
+        renewed: `old: {oldAfterRenew}, new: {newAfterRenew}`,
+        removed: `{nameOf(sessions.read(carrying(renewed)) ?? panic('read'))} {((gone.headers.get('set-cookie') ?? '').split('; '))[2] ?? ''}`,
+        expiry: `absolute: {nameOf(absolute.read(carrying(kept)) ?? panic('read'))}, idle: {nameOf(idle.read(carrying(kept)) ?? panic('read'))}, neither: {nameOf(lasting.read(carrying(kept)) ?? panic('read'))}`,
+        retyped: ((older.read(carrying(kept)) ?? panic('read')) == null) ? 'none' : 'read',
+        large: (big is SessionTooLarge) ? 'refused' : 'stored',
+        insecure: (((insecure.headers.get('set-cookie') ?? '').split('='))[0] ?? ''),
+    };
+};

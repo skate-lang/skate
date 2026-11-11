@@ -47,35 +47,45 @@ fn index.hexProblem (src/index.sk8) params=1 captures=0 frame=14
    25  Unreachable
    26  Return r4
 
-fn index.base64Problem (src/index.sk8) params=1 captures=0 frame=14
-    ; r0=text r1=matched r2=error r3=data
-    0  Move r5, r0                          ; 18:76
-    1  Call r5, @skate.bytes.bytes.fromBase64 ; 18:59
-    2  Move r1, r5
-    3  IsFailure r7, r1                     ; 18:52
-    4  LoadBool r6, false
-    5  JumpIfFalse r7, -> 8
-    6  UnwrapFailure r8, r1
-    7  IsTag r6, r8, InvalidBase64
-    8  JumpIfFalse r6, -> 14
-    9  UnwrapFailure r2, r1
-   10  Move r9, r2                          ; 19:29
-   11  Call r9, @skate.errors.InvalidBase64.message
-   12  Move r4, r9
-   13  Jump -> 26                           ; 18:52
-   14  IsFailure r11, r1
-   15  LoadBool r10, false
-   16  JumpIfTrue r11, -> 19
-   17  UnwrapOk r12, r1
-   18  IsKind r10, r12, bytes
-   19  JumpIfFalse r10, -> 25
-   20  UnwrapOk r3, r1
-   21  Move r13, r3                         ; 20:20
-   22  Call r13, @skate.bytes.bytes.toBase64
-   23  Move r4, r13
-   24  Jump -> 26                           ; 18:52
-   25  Unreachable
-   26  Return r4
+fn index.base64Problem (src/index.sk8) params=1 captures=0 frame=22
+    ; r0=text r1=arg0 r2=arg1 r3=matched r4=error r5=data r6=arg0 r7=arg1
+    0  Move r1, r0                          ; 18:76
+    1  Copy r9, r1
+    2  Call r9, @skate.bytes.bytes.fromBase64#default.urlSafe ; 18:59
+    3  Move r2, r9
+    4  Move r10, r1                         ; 18:76
+    5  Move r11, r2                         ; 18:59
+    6  Call r10, @skate.bytes.bytes.fromBase64
+    7  Move r3, r10
+    8  IsFailure r13, r3                    ; 18:52
+    9  LoadBool r12, false
+   10  JumpIfFalse r13, -> 13
+   11  UnwrapFailure r14, r3
+   12  IsTag r12, r14, InvalidBase64
+   13  JumpIfFalse r12, -> 19
+   14  UnwrapFailure r4, r3
+   15  Move r15, r4                         ; 19:29
+   16  Call r15, @skate.errors.InvalidBase64.message
+   17  Move r8, r15
+   18  Jump -> 36                           ; 18:52
+   19  IsFailure r17, r3
+   20  LoadBool r16, false
+   21  JumpIfTrue r17, -> 24
+   22  UnwrapOk r18, r3
+   23  IsKind r16, r18, bytes
+   24  JumpIfFalse r16, -> 35
+   25  UnwrapOk r5, r3
+   26  Move r6, r5                          ; 20:20
+   27  Copy r19, r6
+   28  Call r19, @skate.bytes.toBase64#default.urlSafe
+   29  Move r7, r19
+   30  Move r20, r6
+   31  Move r21, r7
+   32  Call r20, @skate.bytes.bytes.toBase64
+   33  Move r8, r20
+   34  Jump -> 36                           ; 18:52
+   35  Unreachable
+   36  Return r8
 
 fn index.base32Problem (src/index.sk8) params=1 captures=0 frame=14
     ; r0=text r1=matched r2=error r3=data
@@ -135,95 +145,105 @@ fn index.readable (src/index.sk8) params=1 captures=0 frame=13
    23  Unreachable
    24  Return r4
 
-fn index.main (src/index.sk8) params=0 captures=0 frame=53
-    ; r0=result r1=signature r2=result r3=result
-    0  LoadConst r4, "89 50 4E 47"          ; 50:33
-    1  Call r4, index.parsed                ; 50:26
-    2  Move r0, r4
-    3  IsFailure r5, r0
-    4  JumpIfFalse r5, -> 8
-    5  LoadConst r6, "four hex pairs"       ; 50:57
-    6  PanicWithCause r6, r0                ; 50:51
+fn index.main (src/index.sk8) params=0 captures=0 frame=61
+    ; r0=result r1=signature r2=result r3=arg0 r4=arg1 r5=arg0 r6=arg1 r7=result
+    0  LoadConst r8, "89 50 4E 47"          ; 50:33
+    1  Call r8, index.parsed                ; 50:26
+    2  Move r0, r8
+    3  IsFailure r9, r0
+    4  JumpIfFalse r9, -> 8
+    5  LoadConst r10, "four hex pairs"      ; 50:57
+    6  PanicWithCause r10, r0               ; 50:51
     7  Jump -> 9                            ; 50:26
     8  UnwrapOk r1, r0
-    9  LoadConst r16, "de-ad"               ; 53:25
-   10  Call r16, index.hexProblem           ; 53:14
-   11  Move r5, r16
-   12  LoadConst r18, "foo"                 ; 62:23
-   13  CallNative r18, native bytes_from_text, 1 ; 62:17
-   14  Move r17, r18
-   15  Call r17, @skate.bytes.bytes.toBase32
-   16  Move r6, r17
-   17  LoadConst r19, "MZXW6==="            ; 63:35
-   18  Call r19, index.base32Problem        ; 63:21
-   19  Move r7, r19
-   20  LoadConst r20, "mzxw6==="            ; 64:40
-   21  Call r20, index.base32Problem        ; 64:26
-   22  Move r8, r20
-   23  LoadConst r21, "MZ======"            ; 65:40
-   24  Call r21, index.base32Problem        ; 65:26
-   25  Move r9, r21
-   26  LoadConst r23, "aGVsbG8="            ; 57:44
-   27  Call r23, @skate.bytes.bytes.fromBase64 ; 57:27
-   28  Move r3, r23
-   29  IsFailure r24, r3
-   30  JumpIfFalse r24, -> 34
-   31  LoadConst r25, "padded base64"       ; 57:65
-   32  PanicWithCause r25, r3               ; 57:59
-   33  Jump -> 35                           ; 57:27
-   34  UnwrapOk r22, r3
-   35  Call r22, index.readable             ; 57:18
-   36  Move r10, r22
-   37  LoadConst r27, "ff"                  ; 54:34
-   38  Call r27, index.parsed               ; 54:27
-   39  Move r2, r27
-   40  IsFailure r28, r2
-   41  JumpIfFalse r28, -> 45
-   42  LoadConst r29, "one hex pair"        ; 54:49
-   43  PanicWithCause r29, r2               ; 54:43
-   44  Jump -> 46                           ; 54:27
-   45  UnwrapOk r26, r2
-   46  Call r26, index.readable             ; 54:18
-   47  Move r11, r26
-   48  LoadConst r31, "hi"                  ; 56:23
-   49  CallNative r31, native bytes_from_text, 1 ; 56:17
-   50  Move r30, r31
-   51  Call r30, @skate.bytes.bytes.toBase64
-   52  Move r12, r30
-   53  LoadInt r38, 32                      ; 67:32
-   54  Call r38, @skate.bytes.bytes.random  ; 67:19
-   55  Move r37, r38
-   56  Call r37, @skate.bytes.bytes.length
-   57  Move r36, r37
-   58  ToText r35, r36, s64
-   59  LoadConst r39, " "                   ; 67:17
-   60  ConcatStr r34, r35, r39
-   61  LoadInt r43, 32                      ; 67:58
-   62  Call r43, @skate.bytes.bytes.random  ; 67:45
-   63  Move r42, r43
-   64  Call r42, @skate.bytes.bytes.length
-   65  Move r41, r42
-   66  ToText r40, r41, s64
-   67  ConcatStr r33, r34, r40              ; 67:17
-   68  LoadConst r44, " "
-   69  ConcatStr r32, r33, r44
-   70  LoadInt r48, 32                      ; 67:85
-   71  Call r48, @skate.bytes.bytes.random  ; 67:72
-   72  Move r47, r48
-   73  LoadInt r50, 32                      ; 67:105
-   74  Call r50, @skate.bytes.bytes.random  ; 67:92
+    9  LoadConst r20, "de-ad"               ; 53:25
+   10  Call r20, index.hexProblem           ; 53:14
+   11  Move r9, r20
+   12  LoadConst r22, "foo"                 ; 62:23
+   13  CallNative r22, native bytes_from_text, 1 ; 62:17
+   14  Move r21, r22
+   15  Call r21, @skate.bytes.bytes.toBase32
+   16  Move r10, r21
+   17  LoadConst r23, "MZXW6==="            ; 63:35
+   18  Call r23, index.base32Problem        ; 63:21
+   19  Move r11, r23
+   20  LoadConst r24, "mzxw6==="            ; 64:40
+   21  Call r24, index.base32Problem        ; 64:26
+   22  Move r12, r24
+   23  LoadConst r25, "MZ======"            ; 65:40
+   24  Call r25, index.base32Problem        ; 65:26
+   25  Move r13, r25
+   26  LoadConst r5, "aGVsbG8="             ; 57:44
+   27  Copy r27, r5
+   28  Call r27, @skate.bytes.bytes.fromBase64#default.urlSafe ; 57:27
+   29  Move r6, r27
+   30  Move r28, r5                         ; 57:44
+   31  Move r29, r6                         ; 57:27
+   32  Call r28, @skate.bytes.bytes.fromBase64
+   33  Move r7, r28
+   34  IsFailure r30, r7
+   35  JumpIfFalse r30, -> 39
+   36  LoadConst r31, "padded base64"       ; 57:65
+   37  PanicWithCause r31, r7               ; 57:59
+   38  Jump -> 40                           ; 57:27
+   39  UnwrapOk r26, r7
+   40  Call r26, index.readable             ; 57:18
+   41  Move r14, r26
+   42  LoadConst r33, "ff"                  ; 54:34
+   43  Call r33, index.parsed               ; 54:27
+   44  Move r2, r33
+   45  IsFailure r34, r2
+   46  JumpIfFalse r34, -> 50
+   47  LoadConst r35, "one hex pair"        ; 54:49
+   48  PanicWithCause r35, r2               ; 54:43
+   49  Jump -> 51                           ; 54:27
+   50  UnwrapOk r32, r2
+   51  Call r32, index.readable             ; 54:18
+   52  Move r15, r32
+   53  LoadConst r36, "hi"                  ; 56:23
+   54  CallNative r36, native bytes_from_text, 1 ; 56:17
+   55  Move r3, r36
+   56  Copy r37, r3
+   57  Call r37, @skate.bytes.toBase64#default.urlSafe
+   58  Move r4, r37
+   59  Move r38, r3
+   60  Move r39, r4
+   61  Call r38, @skate.bytes.bytes.toBase64
+   62  Move r16, r38
+   63  LoadInt r46, 32                      ; 67:32
+   64  Call r46, @skate.bytes.bytes.random  ; 67:19
+   65  Move r45, r46
+   66  Call r45, @skate.bytes.bytes.length
+   67  Move r44, r45
+   68  ToText r43, r44, s64
+   69  LoadConst r47, " "                   ; 67:17
+   70  ConcatStr r42, r43, r47
+   71  LoadInt r51, 32                      ; 67:58
+   72  Call r51, @skate.bytes.bytes.random  ; 67:45
+   73  Move r50, r51
+   74  Call r50, @skate.bytes.bytes.length
    75  Move r49, r50
-   76  Eq r46, r47, r49                     ; 67:72
-   77  JumpIfFalse r46, -> 80               ; 67:71
-   78  LoadConst r45, "equal"               ; 67:112
-   79  Jump -> 81                           ; 67:71
-   80  LoadConst r45, "different"           ; 67:122
-   81  ConcatStr r13, r32, r45              ; 67:17
-   82  Move r51, r1                         ; 52:20
-   83  Call r51, @skate.bytes.bytes.toHex
-   84  Move r14, r51
-   85  LoadConst r52, "aGk"                 ; 58:34
-   86  Call r52, index.base64Problem        ; 58:20
-   87  Move r15, r52
-   88  MakeRecord r4, { bad: string, base32: string, base32Back: string, base32Lowercase: string, base32StrayBits: string, decoded: string, notUtf8: string, padded: string, random: string, roundTrip: string, truncated: string }, r5 ; 51:12
-   89  Return r4
+   76  ToText r48, r49, s64
+   77  ConcatStr r41, r42, r48              ; 67:17
+   78  LoadConst r52, " "
+   79  ConcatStr r40, r41, r52
+   80  LoadInt r56, 32                      ; 67:85
+   81  Call r56, @skate.bytes.bytes.random  ; 67:72
+   82  Move r55, r56
+   83  LoadInt r58, 32                      ; 67:105
+   84  Call r58, @skate.bytes.bytes.random  ; 67:92
+   85  Move r57, r58
+   86  Eq r54, r55, r57                     ; 67:72
+   87  JumpIfFalse r54, -> 90               ; 67:71
+   88  LoadConst r53, "equal"               ; 67:112
+   89  Jump -> 91                           ; 67:71
+   90  LoadConst r53, "different"           ; 67:122
+   91  ConcatStr r17, r40, r53              ; 67:17
+   92  Move r59, r1                         ; 52:20
+   93  Call r59, @skate.bytes.bytes.toHex
+   94  Move r18, r59
+   95  LoadConst r60, "aGk"                 ; 58:34
+   96  Call r60, index.base64Problem        ; 58:20
+   97  Move r19, r60
+   98  MakeRecord r8, { bad: string, base32: string, base32Back: string, base32Lowercase: string, base32StrayBits: string, decoded: string, notUtf8: string, padded: string, random: string, roundTrip: string, truncated: string }, r9 ; 51:12
+   99  Return r8

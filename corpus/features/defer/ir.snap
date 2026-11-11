@@ -44,7 +44,7 @@ fn index.failing(): Result<integer, SimpleError> {
         call index.note("inner cleaned up")
     }
     {
-        return failure(SimpleError { "no" }) @s300
+        return failure(SimpleError { "no" }) @s1068
         null
     }
 }
@@ -56,7 +56,7 @@ fn index.propagated(): Result<integer, SimpleError> {
     let value%1: integer = {
         let result%0: Result<integer, SimpleError> = call index.failing()
         if is_failure(result%0) {
-            return propagate(result%0) @s306
+            return propagate(result%0) @s1074
         }
         unwrap_ok(result%0)
     }

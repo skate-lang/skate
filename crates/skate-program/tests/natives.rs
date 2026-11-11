@@ -18,6 +18,31 @@ fn std_files_check_and_are_formatted() {
     }
 }
 
+/// `@skate.session` is plain Skate over primitives any program can call
+/// (cookies, `Lock`, `Json`, the database), so a session scheme of a
+/// program's own needs nothing the standard library keeps to itself.
+/// A `native` in it would break that promise.
+#[test]
+fn the_session_library_declares_no_natives() {
+    let program = skate_semantics::Program::new();
+    let info = program
+        .infos
+        .iter()
+        .find(|info| info.module == "@skate.session")
+        .expect("the session library is a std file");
+    let text = &program.files.get(info.id).text;
+    let parse = skate_syntax::parse(text);
+    let natives = parse
+        .syntax_node()
+        .descendants_with_tokens()
+        .filter_map(|element| element.into_token())
+        .filter(|token| {
+            token.text() == "native" && token.kind() != skate_syntax::SyntaxKind::COMMENT
+        })
+        .count();
+    assert_eq!(natives, 0, "`@skate.session` must stay plain Skate");
+}
+
 #[test]
 fn every_std_native_is_implemented() {
     let program = skate_semantics::Program::new();

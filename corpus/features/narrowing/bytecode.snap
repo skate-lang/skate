@@ -2,8 +2,8 @@
 source: crates/skate-conformance/tests/features.rs
 description: "a passing `is`, `== null` or `!= null` test narrows a constant or parameter, and a failed one leaves what's left"
 ---
-global g8 configured = index.configured
-global g9 unset = index.unset
+global g11 configured = index.configured
+global g12 unset = index.unset
 
 fn index.NoEntry.message (src/index.sk8) params=1 captures=0 frame=5
     ; r0=self
@@ -147,25 +147,25 @@ fn index.withinLambda (src/index.sk8) params=1 captures=0 frame=8
    13  Return r1
 
 fn index.topLevel (src/index.sk8) params=0 captures=0 frame=4
-    0  LoadGlobal r1, g8 configured         ; 77:23
+    0  LoadGlobal r1, g11 configured        ; 77:23
     1  LoadNull r2                          ; 77:37
     2  Eq r0, r1, r2                        ; 77:23
     3  JumpIfFalse r0, -> 6
     4  LoadConst r3, "none"                 ; 77:12
     5  Return r3
-    6  LoadGlobal r1, g8 configured         ; 78:18
+    6  LoadGlobal r1, g11 configured        ; 78:18
     7  Call r1, index.shout                 ; 78:12
     8  Move r0, r1
     9  Return r0
 
 fn index.topLevelUnset (src/index.sk8) params=0 captures=0 frame=4
-    0  LoadGlobal r1, g9 unset              ; 81:23
+    0  LoadGlobal r1, g12 unset             ; 81:23
     1  LoadNull r2                          ; 81:32
     2  Eq r0, r1, r2                        ; 81:23
     3  JumpIfFalse r0, -> 6
     4  LoadConst r3, "none"                 ; 81:12
     5  Return r3
-    6  LoadGlobal r1, g9 unset              ; 82:18
+    6  LoadGlobal r1, g12 unset             ; 82:18
     7  Call r1, index.shout                 ; 82:12
     8  Move r0, r1
     9  Return r0
