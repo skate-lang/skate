@@ -1,0 +1,38 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`Lock.acquire` takes a lock by key for the rest of the run; `held` says whether it's still held, and `release` gives it back so it can be taken again"
+---
+fn index.main(): { first: string, other: string } {
+    let wait%0: Duration = call @skate.timestamp.Duration.fromSeconds(1: integer)
+    let lock%5: Lock = {
+        let result%4: Result<Lock, LockBusy> = {
+            let arg0%1: string = "counter/visits"
+            let arg1%2: Duration = wait%0
+            let arg2%3: integer = call @skate.lock.Lock.acquire#default.queue(arg0%1, arg1%2)
+            call @skate.lock.Lock.acquire(arg0%1, arg1%2, arg2%3)
+        }
+        if(is_failure(result%4), panic("free", cause: result%4), unwrap_ok(result%4))
+    }
+    let heldBefore%6: boolean = call @skate.lock.Lock.held(lock%5)
+    call @skate.lock.Lock.release(lock%5)
+    let heldAfter%7: boolean = call @skate.lock.Lock.held(lock%5)
+    let again%12: Lock = {
+        let result%11: Result<Lock, LockBusy> = {
+            let arg0%8: string = "counter/visits"
+            let arg1%9: Duration = wait%0
+            let arg2%10: integer = call @skate.lock.Lock.acquire#default.queue(arg0%8, arg1%9)
+            call @skate.lock.Lock.acquire(arg0%8, arg1%9, arg2%10)
+        }
+        if(is_failure(result%11), panic("free again", cause: result%11), unwrap_ok(result%11))
+    }
+    let other%17: Lock = {
+        let result%16: Result<Lock, LockBusy> = {
+            let arg0%13: string = "counter/other"
+            let arg1%14: Duration = call @skate.timestamp.Duration.fromSeconds(0: integer)
+            let arg2%15: integer = call @skate.lock.Lock.acquire#default.queue(arg0%13, arg1%14)
+            call @skate.lock.Lock.acquire(arg0%13, arg1%14, arg2%15)
+        }
+        if(is_failure(result%16), panic("free", cause: result%16), unwrap_ok(result%16))
+    }
+    return record { add(add(add(add(to_text(heldBefore%6), " "), to_text(heldAfter%7)), " "), to_text(call @skate.lock.Lock.held(again%12))), to_text(call @skate.lock.Lock.held(other%17)) }
+}

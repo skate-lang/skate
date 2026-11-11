@@ -1,0 +1,19 @@
+// feature: `Lock.acquire` takes a lock by key for the rest of the run; `held` says whether it's still held, and `release` gives it back so it can be taken again
+// describes: "Web runtime model"
+// expect: { first: 'true false true', other: 'true' }
+
+import @skate.lock [Lock];
+import @skate.timestamp [Duration];
+
+export constant main = (): { first: string, other: string } => {
+    constant wait = Duration.fromSeconds(1);
+    constant lock = Lock.acquire('counter/visits', wait) ?? panic('free');
+    constant heldBefore = lock.held;
+    lock.release();
+    constant heldAfter = lock.held;
+    // Released, so it's free again, and taken at once.
+    constant again = Lock.acquire('counter/visits', wait) ?? panic('free again');
+    // Another key is another lock.
+    constant other = Lock.acquire('counter/other', Duration.fromSeconds(0)) ?? panic('free');
+    return { first: `{heldBefore} {heldAfter} {again.held}`, other: `{other.held}` };
+};

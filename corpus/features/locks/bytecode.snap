@@ -1,0 +1,89 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`Lock.acquire` takes a lock by key for the rest of the run; `held` says whether it's still held, and `release` gives it back so it can be taken again"
+---
+fn index.main (src/index.sk8) params=0 captures=0 frame=33
+    ; r0=wait r1=arg0 r2=arg1 r3=arg2 r4=result r5=lock r6=heldBefore r7=heldAfter r8=arg0 r9=arg1 r10=arg2 r11=result r12=again r13=arg0 r14=arg1 r15=arg2 r16=result r17=other
+    0  LoadInt r18, 1                       ; 9:42
+    1  Call r18, @skate.timestamp.Duration.fromSeconds ; 9:21
+    2  Move r0, r18
+    3  LoadConst r1, "counter/visits"       ; 10:34
+    4  Copy r2, r0                          ; 10:52
+    5  Copy r18, r1                         ; 10:34
+    6  Copy r19, r2                         ; 10:52
+    7  Call r18, @skate.lock.Lock.acquire#default.queue ; 10:21
+    8  Move r3, r18
+    9  Move r20, r1                         ; 10:34
+   10  Move r21, r2                         ; 10:52
+   11  Move r22, r3                         ; 10:21
+   12  Call r20, @skate.lock.Lock.acquire
+   13  Move r4, r20
+   14  IsFailure r23, r4
+   15  JumpIfFalse r23, -> 19
+   16  LoadConst r24, "free"                ; 10:67
+   17  PanicWithCause r24, r4               ; 10:61
+   18  Jump -> 20                           ; 10:21
+   19  UnwrapOk r5, r4
+   20  Copy r18, r5                         ; 11:27
+   21  Call r18, @skate.lock.Lock.held
+   22  Move r6, r18
+   23  Copy r19, r5                         ; 12:5
+   24  Call r19, @skate.lock.Lock.release
+   25  Move r18, r19
+   26  Move r18, r5                         ; 13:26
+   27  Call r18, @skate.lock.Lock.held
+   28  Move r7, r18
+   29  LoadConst r8, "counter/visits"       ; 15:35
+   30  Move r9, r0                          ; 15:53
+   31  Copy r18, r8                         ; 15:35
+   32  Copy r19, r9                         ; 15:53
+   33  Call r18, @skate.lock.Lock.acquire#default.queue ; 15:22
+   34  Move r10, r18
+   35  Move r20, r8                         ; 15:35
+   36  Move r21, r9                         ; 15:53
+   37  Move r22, r10                        ; 15:22
+   38  Call r20, @skate.lock.Lock.acquire
+   39  Move r11, r20
+   40  IsFailure r23, r11
+   41  JumpIfFalse r23, -> 45
+   42  LoadConst r24, "free again"          ; 15:68
+   43  PanicWithCause r24, r11              ; 15:62
+   44  Jump -> 46                           ; 15:22
+   45  UnwrapOk r12, r11
+   46  LoadConst r13, "counter/other"       ; 17:35
+   47  LoadInt r18, 0                       ; 17:73
+   48  Call r18, @skate.timestamp.Duration.fromSeconds ; 17:52
+   49  Move r14, r18
+   50  Copy r19, r13                        ; 17:35
+   51  Copy r20, r14                        ; 17:52
+   52  Call r19, @skate.lock.Lock.acquire#default.queue ; 17:22
+   53  Move r15, r19
+   54  Move r21, r13                        ; 17:35
+   55  Move r22, r14                        ; 17:52
+   56  Move r23, r15                        ; 17:22
+   57  Call r21, @skate.lock.Lock.acquire
+   58  Move r16, r21
+   59  IsFailure r24, r16
+   60  JumpIfFalse r24, -> 64
+   61  LoadConst r25, "free"                ; 17:86
+   62  PanicWithCause r25, r16              ; 17:80
+   63  Jump -> 65                           ; 17:22
+   64  UnwrapOk r17, r16
+   65  ToText r24, r6, s64                  ; 18:23
+   66  LoadConst r25, " "                   ; 18:21
+   67  ConcatStr r23, r24, r25
+   68  ToText r26, r7, s64                  ; 18:36
+   69  ConcatStr r22, r23, r26              ; 18:21
+   70  LoadConst r27, " "
+   71  ConcatStr r21, r22, r27
+   72  Move r30, r12                        ; 18:48
+   73  Call r30, @skate.lock.Lock.held
+   74  Move r29, r30
+   75  ToText r28, r29, s64
+   76  ConcatStr r19, r21, r28              ; 18:21
+   77  Move r32, r17                        ; 18:71
+   78  Call r32, @skate.lock.Lock.held
+   79  Move r31, r32
+   80  ToText r20, r31, s64                 ; 18:69
+   81  MakeRecord r18, { first: string, other: string }, r19 ; 18:12
+   82  Return r18

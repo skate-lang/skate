@@ -1,0 +1,11 @@
+// Taking a lock this run already holds would wait for itself, so it
+// stops the run naming the key.
+
+import @skate.lock [Lock];
+import @skate.timestamp [Duration];
+
+export constant main = (): boolean => {
+    constant first = Lock.acquire('orders/7', Duration.fromSeconds(1)) ?? panic('free');
+    constant second = Lock.acquire('orders/7', Duration.fromSeconds(1)) ?? panic('busy');
+    return first.held && second.held;
+};

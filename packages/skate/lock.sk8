@@ -1,0 +1,43 @@
+// A lock across the requests of one process, by key: for a change that
+// must not run twice at once, such as a session being saved, a payment
+// being taken or a counter being raised. `import @skate.lock [Lock];`
+//
+// Start a key with what it's for, since keys share one namespace:
+// `` `session/{key}` ``, `` `idempotency/{requestKey}` ``, `'reindex'`.
+//
+// It works within one `skate serve` process, which is every deployment
+// it supports today. Several processes or machines share nothing here:
+// exclusion between them has to come from what they share, such as the
+// database.
+
+import @skate.timestamp [Duration];
+
+// A lock this run holds on a key. It's given back by `release`, or when
+// the run (the request, the test) ends, however it ends.
+export type Lock = native;
+
+// Takes the lock on `key`, waiting up to `wait` while another run holds
+// it, and never past this run's own deadline. Waiters are served in the
+// order they came, and at most `queue` wait for one key: one more fails
+// at once. `Duration.fromSeconds(0)` takes it only if it's free. Taking
+// a key this run already holds panics, since it would wait for itself.
+export constant Lock.acquire = (
+    key: string,
+    wait: Duration,
+    queue: integer = 4,
+): Result<Lock, LockBusy> => native;
+
+// Gives the lock back. Does nothing if it was already given back.
+export constant release = (self: Lock): void => native;
+
+// Whether this run still holds it: not given back, and not passed on to
+// a waiter after this run outlived its deadline.
+export property held = (self: Lock): boolean => native;
+
+// The lock wasn't free within the wait, or too many runs were already
+// waiting for it. `waited` is how long this one waited.
+export type LockBusy extends Error = {
+    waited: Duration,
+    getter message: string = (self) =>
+        `another request held the lock for the {self.waited.toMilliseconds()}ms this one waited`,
+};

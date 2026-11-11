@@ -14,6 +14,7 @@ mod errors;
 pub mod http;
 pub mod image;
 pub mod json;
+pub mod lock;
 mod log;
 mod number;
 mod process;
@@ -45,6 +46,7 @@ pub fn natives() -> NativeTable {
         .chain(http::NATIVES)
         .chain(image::NATIVES)
         .chain(json::NATIVES)
+        .chain(lock::NATIVES)
         .chain(log::NATIVES)
         .chain(number::NATIVES)
         .chain(process::NATIVES)

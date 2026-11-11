@@ -450,6 +450,7 @@ pub struct Session<'l> {
 impl Drop for Session<'_> {
     fn drop(&mut self) {
         skate_std::sql::release();
+        skate_std::lock::release_all();
     }
 }
 
