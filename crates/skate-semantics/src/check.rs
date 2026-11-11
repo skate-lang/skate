@@ -4660,6 +4660,23 @@ impl Checker<'_> {
                 // Bound only to itself, by an unannotated lambda.
                 Some(&ty) => self.mentions_param(ty, var),
             };
+            // An argument that couldn't be checked (an unknown name,
+            // already reported) is why nothing fixed the variable.
+            let file_now = self.file();
+            let argument_failed = values
+                .iter()
+                .flatten()
+                .any(|value| self.sig.types.involves_error(value.ty))
+                || slots.iter().flatten().any(|slot| {
+                    slot.kind() == NAME_REF
+                        && self
+                            .analysis
+                            .resolution(file_now, name_range(slot).start)
+                            .is_none()
+                });
+            if used && unknown && argument_failed {
+                return self.error_expr(node);
+            }
             if used && unknown {
                 let var_name = self.sig.types.display(param_ty);
                 self.analysis.diagnostics.push(errors::cannot_infer(

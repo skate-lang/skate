@@ -644,6 +644,27 @@ mod tests {
         assert_eq!(error_codes(&analysis), [("E0200".to_string(), index)]);
     }
 
+    /// A function renamed and still passed by its old name: the unknown
+    /// name is the report. Nothing then fixed `map`'s `$Result`, which
+    /// used to be a second error (E0405) about the same mistake.
+    #[test]
+    fn an_unknown_callback_is_one_error() {
+        let mut program = Program::new();
+        let index = program.add_file(
+            "index",
+            "src/index.sk8",
+            concat!(
+                "constant renderEntri = (n: integer): string => `{n}`;\n",
+                // Nothing else fixes `$Result`: no expected type here.
+                "export constant main = (): integer => [1, 2].map(renderEntry).length;\n",
+            )
+            .into(),
+        );
+        program.entrypoint = Some(index);
+        let analysis = analyze(&program);
+        assert_eq!(error_codes(&analysis), [("E0206".to_string(), index)]);
+    }
+
     /// The nearest wrong answer: silencing too much. A type whose parent
     /// is unknown may be any named type, but it's still not a `string`;
     /// and a mistake in a file that doesn't import the broken one is
