@@ -2,14 +2,20 @@
 for routing and Jinja2 templates, the standard library's sqlite3 for the
 database. For comparison with src/index.sk8.
 
+A signer's name is kept in Flask's own `session`, as a Flask app usually
+keeps one: unlike Skate's, it lives in the cookie itself, signed with
+`SECRET_KEY` but readable by the visitor, and it can't be ended from the
+server.
+
     pip install flask
-    flask --app guestbook run --port 8080
+    SECRET_KEY=... flask --app guestbook run --port 8080
 """
 
+import os
 import sqlite3
 from pathlib import Path
 
-from flask import Flask, abort, g, jsonify, redirect, render_template_string, request, url_for
+from flask import Flask, abort, g, jsonify, redirect, render_template_string, request, session, url_for
 from werkzeug.exceptions import HTTPException, MethodNotAllowed
 from werkzeug.http import HTTP_STATUS_CODES
 
@@ -24,7 +30,9 @@ LAYOUT = """<!DOCTYPE html>
 </body>
 </html>"""
 
-HOME = """<form method="post" action="/entries">
+HOME = """{% if visitor %}<p>Welcome back, {{ visitor }}!</p>{% endif %}
+    <form method="post" action="/entries">
+        <label>Your name <input name="name" value="{{ visitor or '' }}"></label>
         <label>Title <input name="title" required></label>
         <label>Message <textarea name="body" required></textarea></label>
         <button type="submit">Sign</button>
@@ -39,6 +47,9 @@ ENTRY = """<p>{{ entry.body }}</p>
     <p><a href="/">Back to the guestbook</a></p>"""
 
 app = Flask(__name__)
+# Signs the session cookie. Flask's cookie is sent over plain HTTP too
+# unless SESSION_COOKIE_SECURE is set, as it should be behind HTTPS.
+app.secret_key = os.environ["SECRET_KEY"]
 
 
 def get_db():
@@ -90,14 +101,15 @@ def read_entry():
         issues = [(f"/{field}", "can't be empty") for field in ("title", "body") if not data[field].strip()]
     if issues:
         raise Refused(422, "; ".join(f"`{pointer}` {detail}" for pointer, detail in issues), issues)
-    return data["title"], data["body"]
+    name = data.get("name")
+    return data["title"], data["body"], name if isinstance(name, str) else None
 
 
 @app.get("/")
 def home():
     entries = get_db().execute("SELECT id, title, body FROM entries ORDER BY id DESC").fetchall()
     app.logger.debug("entries read: %d", len(entries))
-    return render("Guestbook", HOME, entries=entries)
+    return render("Guestbook", HOME, entries=entries, visitor=session.get("name"))
 
 
 @app.get("/entries/<int:entry_id>")
@@ -110,13 +122,15 @@ def entry(entry_id):
 
 @app.post("/entries")
 def sign():
-    title, body = read_entry()
+    title, body, name = read_entry()
     db = get_db()
     signed = db.execute(
         "INSERT INTO entries (title, body) VALUES (?, ?) RETURNING id, title, body",
         (title.strip(), body),
     ).fetchone()
     db.commit()
+    if name and name.strip():
+        session["name"] = name.strip()
     if request.mimetype == "application/x-www-form-urlencoded":
         return redirect(url_for("home"), 303)
     return jsonify(dict(signed)), 201

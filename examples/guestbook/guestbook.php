@@ -1,7 +1,12 @@
 <?php
 // The guestbook in PHP, as a small app without a framework would usually
 // be written: one front controller, PDO for SQLite, htmlspecialchars for
-// escaping. For comparison with src/index.sk8.
+// escaping, PHP's own sessions for the signer's name. For comparison with
+// src/index.sk8.
+//
+// PHP keeps sessions in files on the server, under the identifier in the
+// PHPSESSID cookie; session_start() locks the file until the request
+// ends, so every page that reads one waits for any other using it.
 //
 //   php -S 127.0.0.1:8080 guestbook.php
 
@@ -58,12 +63,33 @@ function layout(string $title, string $content): void
     <?php
 }
 
+// Starts the visitor's session only if their browser sent its cookie,
+// so a page that only reads starts none. The cookie settings are given
+// here, as php.ini's defaults are neither HttpOnly nor SameSite;
+// `secure` stays off for plain HTTP, and belongs on behind HTTPS.
+function startSession(bool $create): bool
+{
+    if (!$create && !isset($_COOKIE[session_name()])) {
+        return false;
+    }
+    return session_start([
+        'cookie_httponly' => true,
+        'cookie_samesite' => 'Lax',
+        'cookie_secure' => false,
+        'use_strict_mode' => true,
+    ]);
+}
+
 function home(): void
 {
     $entries = db()->query('SELECT id, title, body FROM entries ORDER BY id DESC')->fetchAll();
+    $visitor = startSession(false) ? ($_SESSION['name'] ?? null) : null;
+    session_write_close();
     ob_start();
     ?>
-<form method="post" action="/entries">
+<?php if ($visitor !== null): ?><p>Welcome back, <?= e($visitor) ?>!</p><?php endif ?>
+    <form method="post" action="/entries">
+        <label>Your name <input name="name" value="<?= e($visitor ?? '') ?>"></label>
         <label>Title <input name="title" required></label>
         <label>Message <textarea name="body" required></textarea></label>
         <button type="submit">Sign</button>
@@ -129,6 +155,12 @@ function sign(): void
     $insert->execute([trim($entry['title']), $entry['body']]);
     $signed = $insert->fetch();
     $signed['id'] = (int) $signed['id'];
+
+    $name = is_string($entry['name'] ?? null) ? trim($entry['name']) : '';
+    if ($name !== '' && startSession(true)) {
+        $_SESSION['name'] = $name;
+        session_write_close();
+    }
 
     if ($fromForm) {
         http_response_code(303);

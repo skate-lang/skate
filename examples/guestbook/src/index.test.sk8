@@ -10,9 +10,10 @@
 import @skate.http [Headers, Response];
 import @skate.json [Json];
 import @skate.log [log];
+import @skate.session [DatabaseStore, Sessions];
 import @skate.sql [Database];
 import @skate.test [describe, it, assert, assertEqual, logged, createRequest, createResponse];
-import index [main, respond];
+import index [main, respond, Context, Visitor];
 
 // A private, empty database. Connections are released after each `it`,
 // so every test starts with an empty in-memory database. `?? panic(…)`
@@ -20,15 +21,27 @@ import index [main, respond];
 constant createDatabase = (): Database =>
     Database.configure('sqlite::memory:') ?? panic('settings');
 
+// The handlers' context: sessions are kept in the same private
+// database as the entries.
+constant contextOf = (db: Database): Context => {
+    constant store = DatabaseStore.open(db) ?? panic('the session table');
+    return { db, log, sessions: Sessions.create(Visitor, store, secure = false) };
+};
+
 // `createRequest(method, url)` builds the request the server would,
 // taking the URL apart into a path and a query, and `createResponse()`
-// the seed response the server hands `main`.
-constant get = (db: Database, path: string): Response =>
-    respond({ db, log }, createRequest('GET', path), createResponse());
+// the seed response the server hands `main`. `cookie` is what a browser
+// sends back: see `cookieOf`.
+constant get = (db: Database, path: string, cookie: string = ''): Response =>
+    respond(
+        contextOf(db),
+        createRequest('GET', path, headers = Headers({ cookie })),
+        createResponse(),
+    );
 
 constant post = (db: Database, body: string): Response =>
     respond(
-        { db, log },
+        contextOf(db),
         createRequest(
             'POST',
             '/entries',
@@ -43,17 +56,23 @@ constant postForm = (
     db: Database,
     body: string,
     contentType: string = 'application/x-www-form-urlencoded',
+    cookie: string = '',
 ): Response =>
     respond(
-        { db, log },
+        contextOf(db),
         createRequest(
             'POST',
             '/entries',
-            headers = Headers({ 'content-type': contentType }),
+            headers = Headers({ 'content-type': contentType, cookie }),
             body = bytes(body),
         ),
         createResponse(),
     );
+
+// The cookie a browser keeps from a response, as it sends it back:
+// `name=value`, without the attributes after the first `;`.
+constant cookieOf = (sent: Response): string =>
+    (sent.headers.get('set-cookie') ?? '').split(';')[0] ?? '';
 
 // What a JSON client is told when it's refused: RFC 9457 problem
 // details, with every issue in `errors`. Decoding it as a type reads
@@ -203,6 +222,56 @@ describe('signing from the page\'s form', () => {
         constant refused = postForm(createDatabase(), 'title=+&body=++');
         assertEqual(refused.status, 422);
         assertEqual(readText(refused), '`/title` can\'t be empty; `/body` can\'t be empty');
+    });
+});
+
+// A name given when signing is kept in the visitor's session, so the
+// page greets them by it and fills it in next time.
+describe('remembering a signer', () => {
+    it('greets a visitor by the name they signed with', () => {
+        constant db = createDatabase();
+        constant signed = postForm(db, 'title=Hi&body=Hello&name=Ada+%3CL%3E');
+        constant cookie = cookieOf(signed);
+        assert(cookie.startsWith('session='));
+        // `secure = false`, for plain HTTP: no `Secure`, and no
+        // `__Host-` name, which needs it.
+        assertEqual((signed.headers.get('set-cookie') ?? '').contains('Secure'), false);
+        constant page = readText(get(db, '/', cookie = cookie));
+        assert(page.contains('<p>Welcome back, Ada &lt;L&gt;!</p>'));
+        assert(page.contains('<input name="name" value="Ada &lt;L&gt;">'));
+    });
+    it('keeps the latest name, under the cookie it has', () => {
+        constant db = createDatabase();
+        constant cookie = cookieOf(postForm(db, 'title=Hi&body=Hello&name=Ada'));
+        constant again = postForm(db, 'title=Hi&body=Again&name=Grace', cookie = cookie);
+        // The session is the same one, so its cookie isn't set again.
+        assertEqual(again.headers.get('set-cookie'), null);
+        assert(readText(get(db, '/', cookie = cookie)).contains('Welcome back, Grace!'));
+    });
+    it('greets nobody without a session', () => {
+        constant db = createDatabase();
+        postForm(db, 'title=Hi&body=Hello&name=Ada');
+        constant page = readText(get(db, '/'));
+        assertEqual(page.contains('Welcome back'), false);
+        assert(page.contains('<input name="name" value="">'));
+    });
+    it('starts no session for a signer who gives no name', () => {
+        constant db = createDatabase();
+        assertEqual(postForm(db, 'title=Hi&body=Hello').headers.get('set-cookie'), null);
+        assertEqual(postForm(db, 'title=Hi&body=Hello&name=+').headers.get('set-cookie'), null);
+        assertEqual(post(db, '{"title": "Hi", "body": "Hello"}').headers.get('set-cookie'), null);
+    });
+    it('remembers a name sent as JSON', () => {
+        constant db = createDatabase();
+        constant signed = post(db, '{"title": "Hi", "body": "Hello", "name": "Ada"}');
+        assertEqual(signed.status, 201);
+        assert(readText(get(db, '/', cookie = cookieOf(signed))).contains('Welcome back, Ada!'));
+    });
+    it('ignores a cookie it never issued', () => {
+        constant db = createDatabase();
+        postForm(db, 'title=Hi&body=Hello&name=Ada');
+        constant page = readText(get(db, '/', cookie = 'session=made-up'));
+        assertEqual(page.contains('Welcome back'), false);
     });
 });
 

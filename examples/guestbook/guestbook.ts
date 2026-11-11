@@ -1,15 +1,20 @@
 // The guestbook in TypeScript, as an Express app would usually be written:
 // Express for routing, Node's own node:sqlite for the database, zod to
-// check the body. For comparison with src/index.sk8.
+// check the body, express-session for the signer's name. For comparison
+// with src/index.sk8.
 //
-//   npm install express zod
-//   npm install -D typescript tsx @types/express
-//   npx tsx guestbook.ts
+// express-session keeps sessions in memory unless it's given a store
+// from another package; its own warns that it isn't for production.
+//
+//   npm install express express-session zod
+//   npm install -D typescript tsx @types/express @types/express-session
+//   SECRET=... npx tsx guestbook.ts
 
 import { STATUS_CODES } from "node:http";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import express, { type NextFunction, type Request, type Response } from "express";
+import session from "express-session";
 import { z } from "zod";
 
 const db = new DatabaseSync(path.join(import.meta.dirname, "guestbook.sqlite"));
@@ -37,7 +42,15 @@ const insertEntry = db.prepare(
 const NewEntry = z.object({
   title: z.string().refine((title) => title.trim() !== "", "can't be empty"),
   body: z.string().refine((body) => body.trim() !== "", "can't be empty"),
+  name: z.string().optional(),
 });
+
+// What a session holds, declared by merging into the library's type.
+declare module "express-session" {
+  interface SessionData {
+    name: string;
+  }
+}
 
 // A client's mistake: a status, and the issues as [pointer, detail].
 class HttpError extends Error {
@@ -70,7 +83,7 @@ function layout(title: string, content: string): string {
 </html>`;
 }
 
-function homePage(entries: Entry[]): string {
+function homePage(entries: Entry[], visitor: string | undefined): string {
   const list =
     entries.length === 0
       ? "<p>Nobody has signed yet.</p>"
@@ -79,7 +92,9 @@ function homePage(entries: Entry[]): string {
           .join("")}</ul>`;
   return layout(
     "Guestbook",
-    `<form method="post" action="/entries">
+    `${visitor === undefined ? "" : `<p>Welcome back, ${escapeHtml(visitor)}!</p>`}
+    <form method="post" action="/entries">
+        <label>Your name <input name="name" value="${escapeHtml(visitor ?? "")}"></label>
         <label>Title <input name="title" required></label>
         <label>Message <textarea name="body" required></textarea></label>
         <button type="submit">Sign</button>
@@ -99,8 +114,19 @@ const app = express();
 // SyntaxError with status 400.
 app.use(express.json(), express.urlencoded({ extended: false }));
 
-app.get("/", (_req: Request, res: Response) => {
-  res.type("html").send(homePage(listEntries.all() as unknown as Entry[]));
+// `secure: false` for plain HTTP on localhost; behind HTTPS, set it.
+// `saveUninitialized: false` starts a session only once one is written.
+app.use(
+  session({
+    secret: process.env.SECRET!,
+    resave: false,
+    saveUninitialized: false,
+    cookie: { httpOnly: true, sameSite: "lax", secure: false, maxAge: 14 * 24 * 60 * 60 * 1000 },
+  }),
+);
+
+app.get("/", (req: Request, res: Response) => {
+  res.type("html").send(homePage(listEntries.all() as unknown as Entry[], req.session.name));
 });
 
 // Express 5's patterns have no constraints, so the id is checked here.
@@ -125,6 +151,8 @@ app.post("/entries", (req: Request, res: Response) => {
     throw new HttpError(422, issues.map(([pointer, detail]) => `\`${pointer}\` ${detail}`).join("; "), issues);
   }
   const signed = insertEntry.get(parsed.data.title.trim(), parsed.data.body);
+  const name = parsed.data.name?.trim();
+  if (name) req.session.name = name;
   if (fromForm) return res.redirect(303, "/");
   res.status(201).json(signed);
 });

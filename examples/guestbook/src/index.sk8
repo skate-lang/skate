@@ -6,6 +6,10 @@
 //   JSON body:
 //   `curl -d '{"title": "Hello", "body": "Lovely site!"}' -H 'content-type: application/json' localhost:8080/entries`
 //
+// A visitor who signs with their name is greeted by it when they come
+// back: the name is kept in a session, on the server, under a random
+// identifier in a cookie.
+//
 // Run it with `skate serve --profile development examples/guestbook/skate.toml`
 // (detailed error pages, and a log entry for every request), and its tests
 // (`index.test.sk8`) with `skate test examples/guestbook/skate.toml`.
@@ -17,6 +21,7 @@ import @skate.errors [Validator];
 import @skate.http [NotFound, Request, Response, Route, Routes, Status];
 import @skate.html [html, Html];
 import @skate.log [log, Log];
+import @skate.session [DatabaseStore, Sessions];
 import @skate.sql [sql, Database, DatabaseError];
 
 // A top-level constant is computed once, when the server loads the
@@ -30,17 +35,35 @@ import @skate.sql [sql, Database, DatabaseError];
 constant db = try Database.configure('sqlite:guestbook.sqlite');
 
 // Record types. Their fields are the columns a query reads and the
-// members a JSON body has: the type is the schema. None is exported, so
-// no other file can use them; `main` and `respond` are, for the server
-// and the tests.
+// members a JSON body has: the type is the schema. Only what
+// another file needs is exported: `main` and `respond` for the server
+// and the tests, and `Context` and `Visitor` for the tests to build their own.
 type Entry = { id: integer, title: string, body: string };
-type NewEntry = { title: string, body: string };
+// `name` may be left out (`null`): a visitor needn't say who they are.
+type NewEntry = { title: string, body: string, name: string | null };
 
-// What every handler is given: the database and the log. Passing them
+// What the guestbook remembers about a visitor between requests.
+export type Visitor = { name: string };
+
+// Sessions are opted into in code. They're kept in a database of their
+// own, which `DatabaseStore.open` gives its table; `try` stops the
+// program loading if it can't be reached.
+//
+// `secure = false` lets the cookie travel over plain HTTP, as
+// `skate serve` speaks on localhost. Behind HTTPS, leave it out: the
+// default keeps the cookie off unencrypted connections and gives it the
+// `__Host-` name, which no other site under the domain can set.
+constant sessions = Sessions.create(
+    Visitor,
+    try DatabaseStore.open(try Database.configure('sqlite:sessions.sqlite')),
+    secure = false,
+);
+
+// What every handler is given: the database, the log and the sessions. Passing them
 // in, rather than having handlers reach for top-level constants, puts
 // what a handler uses in its signature, and lets a test pass its own:
 // a private in-memory database, or a `Log` that writes nothing.
-type Context = { db: Database, log: Log };
+export type Context = { db: Database, log: Log, sessions: Sessions<Visitor> };
 
 // What a new entry must be beyond its type: a `Validator` states rules
 // against the type, so they live in one place and any handler can use
@@ -75,7 +98,7 @@ constant entryRoute = Route.create('/entries/:id', type { id: integer });
 // the line that wrote it, and the profile in `skate.toml` says which
 // levels are kept (production drops `'debug'`).
 export constant main = (request: Request, response: Response): Response =>
-    respond({ db, log }, request, response);
+    respond({ db, log, sessions }, request, response);
 
 // The response to `request`.
 //
@@ -136,9 +159,12 @@ constant handleHome = (
     // A `'debug'` entry is for development: the production profile
     // drops it, so it costs nothing to leave in.
     context.log('debug', `entries read: {entries.length}`);
+    // `read` gives the visitor's session, or `null` for none. It doesn't
+    // wait for other requests, as a page that only reads needn't.
+    constant visitor = try context.sessions.read(request);
     // The helpers derive from the response held, rather than building
     // one, so the seed's defaults can't be stepped around.
-    return ok(response.setHtml(renderHome(entries)));
+    return ok(response.setHtml(renderHome(entries, visitor)));
 };
 
 // `GET /entries/:id`: one entry. The request's type says what the route
@@ -187,11 +213,29 @@ constant handleSigning = (
         Entry,
         sql`INSERT INTO entries (title, body) VALUES ({entry.title.trim()}, {entry.body}) RETURNING id, title, body`,
     );
+    // A name is remembered for the visitor's next visit.
+    constant answered = try remember(context, request, response, entry.name);
     // 303 See Other after a form, so the browser follows with a `GET`
     // and reloading the page doesn't sign again. An API client gets
     // 201 Created and the entry.
-    return ok(response.redirect('/')) if (fromForm);
-    return ok(response.setStatus(Status.created).setJson(signed));
+    return ok(answered.redirect('/')) if (fromForm);
+    return ok(answered.setStatus(Status.created).setJson(signed));
+};
+
+// Keeps a signer's name in their session; with no name, the response
+// is left as it is. `lock` waits until no other request is changing
+// the visitor's session, and `save` stores the name and sets the cookie
+// on the response.
+constant remember = (
+    context: Context,
+    request: Request,
+    response: Response,
+    name: string | null,
+): Result<Response, Error> => {
+    constant given = name?.trim() ?? '';
+    return ok(response) if (given.length == 0);
+    constant session = try context.sessions.lock(request);
+    return session.save(response, Visitor({ name: given }));
 };
 
 // The pages. `html` templates are parsed when the program is checked, so
@@ -199,10 +243,12 @@ constant handleSigning = (
 // for where it is: a title like `<b>Hi</b>` shows as text, not markup.
 // There are no special loop or `if` tags: holes hold ordinary
 // expressions, and an `Html` value in a hole is inserted as markup.
-constant renderHome = (entries: Entry[]): Html =>
+constant renderHome = (entries: Entry[], visitor: Visitor | null): Html =>
     renderLayout(
         'Guestbook',
-        html`<form method="post" action="/entries">
+        html`{(visitor == null) ? html`` : html`<p>Welcome back, {visitor.name}!</p>`}
+    <form method="post" action="/entries">
+        <label>Your name <input name="name" value="{visitor?.name ?? ''}"></label>
         <label>Title <input name="title" required></label>
         <label>Message <textarea name="body" required></textarea></label>
         <button type="submit">Sign</button>
