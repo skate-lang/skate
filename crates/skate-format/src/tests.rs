@@ -214,3 +214,36 @@ fn a_long_record_body_keeps_the_type_header_on_one_line() {
         "type Table<\n    $FirstVeryLongParameterName,\n    $SecondVeryLongParameterName,\n    $ThirdVeryLongParameterName,\n> = { a: integer };\n"
     );
 }
+
+/// A record or array last, after simple arguments, hugs: the call's line
+/// ends at its `{` or `[` and the literal breaks inside. The witnesses:
+/// after an argument with a call in it, each argument keeps its own line;
+/// and when even `send(…, {` doesn't fit, it falls back to one argument
+/// per line.
+#[test]
+fn a_record_or_array_last_hugs_after_simple_arguments() {
+    assert_eq!(
+        fmt(
+            "constant reply = send('https://api.example.com/v1/payments', { method: 'POST', retries: 3, label: 'payment' });\n"
+        ),
+        "constant reply = send('https://api.example.com/v1/payments', {\n    method: 'POST',\n    retries: 3,\n    label: 'payment',\n});\n"
+    );
+    assert_eq!(
+        fmt(
+            "constant ok = check(Regex.hostname, ['localhost', 'xn--bcher-kva.example', 'example.com.', '-a.com', 'under_score']);\n"
+        ),
+        "constant ok = check(Regex.hostname, [\n    'localhost',\n    'xn--bcher-kva.example',\n    'example.com.',\n    '-a.com',\n    'under_score',\n]);\n"
+    );
+    assert_eq!(
+        fmt(
+            "constant same = assertEqual(logged().map((entry) => entry.message), ['debug: entries read: 1', 'debug: more']);\n"
+        ),
+        "constant same = assertEqual(\n    logged().map((entry) => entry.message),\n    ['debug: entries read: 1', 'debug: more'],\n);\n"
+    );
+    assert_eq!(
+        fmt(
+            "constant reply = send('https://api.example.com/v1/payments/with/a/very/long/path/that/goes/on/and/on', { a: 1 });\n"
+        ),
+        "constant reply = send(\n    'https://api.example.com/v1/payments/with/a/very/long/path/that/goes/on/and/on',\n    { a: 1 },\n);\n"
+    );
+}

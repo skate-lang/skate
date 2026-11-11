@@ -724,6 +724,9 @@ impl Formatter {
     /// lambda last after simple arguments, hugs the parentheses:
     /// `items.map((item) => { … })`, `describe('x', () => { … })`.
     fn arg_list(&mut self, node: &SyntaxNode) -> Doc {
+        if let Some(opener) = hugs_last_literal(node) {
+            return self.hug_last(node, opener);
+        }
         if !hugs_arguments(node) {
             return self.list(node, L_PAREN, R_PAREN, false);
         }
@@ -745,6 +748,44 @@ impl Formatter {
             }
         }
         concat(docs)
+    }
+
+    /// `send(url, { … })`: the arguments before the last on the call's
+    /// line and the record or array breaking inside, when that much
+    /// fits; one argument per line when it doesn't.
+    fn hug_last(&mut self, node: &SyntaxNode, opener: &'static str) -> Doc {
+        let last = child_nodes(node).last().cloned().expect("a last argument");
+        let mut before = Vec::new();
+        let mut after = Vec::new();
+        let mut seen_last = false;
+        for element in children(node) {
+            let into = if seen_last { &mut after } else { &mut before };
+            match element.kind() {
+                COMMA => {
+                    let token = element.as_token().expect("comma token").clone();
+                    let comments = self.skip(&token);
+                    if !is_last_comma(node, &token) {
+                        into.push(text(","));
+                        into.push(comments);
+                        into.push(text(" "));
+                    } else {
+                        into.push(comments);
+                    }
+                }
+                _ if element.as_node() == Some(&last) => {
+                    seen_last = true;
+                    after.push(self.element(&element));
+                }
+                _ => into.push(self.element(&element)),
+            }
+        }
+        let fallback = self.list(node, L_PAREN, R_PAREN, false);
+        Doc::HugLast {
+            before,
+            opener,
+            last: Box::new(concat(after)),
+            fallback: Box::new(fallback),
+        }
     }
 
     fn param(&mut self, node: &SyntaxNode) -> Doc {
@@ -930,6 +971,31 @@ fn arrow_body(value: &SyntaxNode, body: Doc) -> Doc {
                 hugs_arguments(&list) && child_nodes(&list).last().is_some_and(breaks_inside)
             });
     arrow_body_doc(body, hugging_call)
+}
+
+/// A record or array literal last, after simple arguments: its opener,
+/// for `HugLast`. Simple means names, literals and field reads, with no
+/// call, lambda, record or array inside: `send(url, {` reads as one
+/// thing, while `assertEqual(logged().map(…), [` hides the data at the
+/// end of a long line, so it keeps one argument per line. (Alone, a
+/// literal is `hugs_arguments`'s.)
+fn hugs_last_literal(list: &SyntaxNode) -> Option<&'static str> {
+    let args = child_nodes(list);
+    let simple = |arg: &SyntaxNode| {
+        !std::iter::once(arg.clone())
+            .chain(arg.descendants())
+            .any(|d| matches!(d.kind(), CALL_EXPR | LAMBDA_EXPR | OBJECT_EXPR | ARRAY_EXPR))
+    };
+    match args.as_slice() {
+        [before @ .., last] if !before.is_empty() && before.iter().all(simple) => {
+            match last.kind() {
+                OBJECT_EXPR => Some("{"),
+                ARRAY_EXPR => Some("["),
+                _ => None,
+            }
+        }
+        _ => None,
+    }
 }
 
 /// Whether an argument list hugs its last argument: one object, array or

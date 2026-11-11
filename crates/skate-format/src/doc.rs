@@ -48,6 +48,16 @@ pub enum Doc {
     /// can break on its own. `type Routes<$Context> = {` keeps its short
     /// parameter list on one line however long the record after it is.
     MayEndLine,
+    /// A call whose last argument is a record or array: `before` (the
+    /// callee's `(` and the other arguments) printed flat and `last`
+    /// breaking inside, `send(url, {`, when `before` and `opener` fit on
+    /// the line; otherwise `fallback`, one argument per line.
+    HugLast {
+        before: Vec<Doc>,
+        opener: &'static str,
+        last: Box<Doc>,
+        fallback: Box<Doc>,
+    },
     Concat(Vec<Doc>),
 }
 
@@ -120,6 +130,28 @@ pub fn print(doc: &Doc) -> String {
             }
             Doc::LineSuffix(text) => suffixes.push(text.clone()),
             Doc::MayEndLine => {}
+            Doc::HugLast {
+                before,
+                opener,
+                last,
+                fallback,
+            } => {
+                let mut head = before.clone();
+                head.push(text(*opener));
+                if mode == Mode::Flat {
+                    stack.push((indent_level, Mode::Flat, last));
+                    for doc in before.iter().rev() {
+                        stack.push((indent_level, Mode::Flat, doc));
+                    }
+                } else if fits(&head, WIDTH.saturating_sub(column), &[]) {
+                    stack.push((indent_level, Mode::Break, last));
+                    for doc in before.iter().rev() {
+                        stack.push((indent_level, Mode::Flat, doc));
+                    }
+                } else {
+                    stack.push((indent_level, Mode::Break, fallback));
+                }
+            }
             Doc::Concat(docs) => {
                 for doc in docs.iter().rev() {
                     stack.push((indent_level, mode, doc));
@@ -167,6 +199,22 @@ pub fn print(doc: &Doc) -> String {
     }
     trim_trailing_spaces(&mut out);
     out
+}
+
+/// How wide a doc prints flat (a newline counts as the rest of a line).
+fn flat_width(doc: &Doc) -> usize {
+    match doc {
+        Doc::Text(text) => text.chars().count(),
+        Doc::Line => 1,
+        Doc::SoftLine | Doc::HardLine | Doc::IfBreak(_) | Doc::LineSuffix(_) | Doc::MayEndLine => 0,
+        Doc::Group(docs) | Doc::Concat(docs) | Doc::Indent(docs) => {
+            docs.iter().map(flat_width).sum()
+        }
+        Doc::ArrowBody { parts, .. } => parts.iter().map(flat_width).sum(),
+        Doc::HugLast { before, last, .. } => {
+            before.iter().map(flat_width).sum::<usize>() + flat_width(last)
+        }
+    }
 }
 
 fn trim_trailing_spaces(out: &mut String) {
@@ -218,6 +266,18 @@ fn fits(docs: &[Doc], width: usize, rest: &[(usize, Mode, &Doc)]) -> bool {
                 }
             }
             Doc::MayEndLine if in_rest => return remaining >= 0,
+            // After the group being measured, the line ends at the last
+            // argument's opener; measured itself, it's all flat.
+            Doc::HugLast { before, opener, .. } if in_rest => {
+                let width: usize = before.iter().map(flat_width).sum::<usize>() + opener.len();
+                return remaining >= width as isize;
+            }
+            Doc::HugLast { before, last, .. } => {
+                stack.push((Mode::Flat, last, in_rest));
+                for doc in before.iter().rev() {
+                    stack.push((Mode::Flat, doc, in_rest));
+                }
+            }
             Doc::MayEndLine => {}
             Doc::Concat(docs) | Doc::Indent(docs) => {
                 for doc in docs.iter().rev() {
