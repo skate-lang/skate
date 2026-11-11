@@ -1,0 +1,28 @@
+// feature: `check` can fail only with a `DecodeError` it can build: a subtype adding fields is refused at check time, not when the check fails
+// describes: "Errors"
+// expect: error E0416
+
+// `check` makes the failure it returns, filling in only what every
+// `DecodeError` has (`issues`, `truncated`): a subtype with a field of
+// its own is refused here, rather than panicking when the check fails.
+// `DecodeError` itself, and `InvalidBody`, which adds no fields, are
+// fine: only the first call below is an error.
+import @skate.errors [DecodeError, Validator];
+import @skate.http [InvalidBody];
+
+type Entry = { name: string };
+type Extra extends DecodeError = { form: string };
+
+constant rules = Validator.create(Entry).require(
+    '/name',
+    (entry) => entry.name.length > 0,
+    'empty',
+);
+
+export constant withExtra = (entry: Entry): Result<void, Extra> => rules.check(entry, Extra);
+
+export constant withBody = (entry: Entry): Result<void, InvalidBody> =>
+    rules.check(entry, InvalidBody);
+
+export constant withDecode = (entry: Entry): Result<void, DecodeError> =>
+    rules.check(entry, DecodeError);

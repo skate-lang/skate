@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`check` can fail only with a `DecodeError` it can build: a subtype adding fields is refused at check time, not when the check fails"
+---
+error[E0416]: `check` can't build an `Extra`: it has fields of its own
+   ╭▸ src/index.sk8:22:68
+   │
+22 │ export constant withExtra = (entry: Entry): Result<void, Extra> => rules.check(entry, Extra);
+   │                                                                    ━━━━━━━━━━━━━━━━━━━━━━━━━ `Extra` has `form`
+   │
+   ├ note: `check` makes the `Extra` it fails with, and can fill in only what every `DecodeError` has. A field `Extra` adds would have no value.
+   ╰ help: pass `DecodeError` or a subtype that adds no fields, or catch the failure and build your own error from its `issues`

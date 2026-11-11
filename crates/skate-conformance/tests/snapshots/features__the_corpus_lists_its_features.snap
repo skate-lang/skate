@@ -138,6 +138,7 @@ unions/rejects/member_of_a_nullable: a field of a value that might be `null` is 
 unions/rejects/misspelt_member_of_a_nullable: a member no alternative has, on a value that might be `null`, is a misspelling reported of the type without `null`, with a "did you mean" -> error E0325
 unions/rejects/mutating_through_a_union: a `mutable self` function can't be called through a union -> error E0349
 validators: a `Validator` states rules for a type; `check` and a decoder's `rules` report every broken rule as an issue of one error -> { checked: ['/name can\'t be empty', '/message can\'t be empty'], form: '422 /name /message', json: '422 /name /message', passes: 'ok', shapeFirst: ['/message should be `string`, but it\'s missing'], typed: '422 not an HttpError' }
+validators/rejects/check_builds: `check` can fail only with a `DecodeError` it can build: a subtype adding fields is refused at check time, not when the check fails -> error E0416
 void_results: `ok()` returns success from a `Result<void, …>` function -> { clean: 'yes', first: 'a name is needed', quiet: 'ok', quietFailed: 'a name is needed', refused: 2, stopped: 'a name is needed' }
 void_results/rejects/bound_at_the_top_level: a call that returns nothing can't be bound at the top level either, and the help says where it can go, since the top level holds no statements -> error E0312
 void_results/rejects/ok_with_a_value: `ok` takes no argument when the function returns `Result<void, …>` -> error E0401

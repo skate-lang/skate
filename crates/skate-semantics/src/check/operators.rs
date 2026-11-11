@@ -383,7 +383,57 @@ impl Checker<'_> {
             }
             _ => self.sig.types.fits(actual, bound),
         };
-        (!fields_ok).then(|| format!("doesn't fit `{}`", self.sig.types.display(bound)))
+        if !fields_ok {
+            return Some(format!("doesn't fit `{}`", self.sig.types.display(bound)));
+        }
+        self.built_from_bound(param, actual, bound, def)
+    }
+
+    /// A native given a *type* builds a value of it from what the bound
+    /// has (`check(value, InvalidBody)` fills `issues` and `truncated`),
+    /// since Skate code can't build a `$Failure(…)`. A type with fields
+    /// of its own can't be built that way: refused here, where the
+    /// alternative is the native panicking when the program runs.
+    fn built_from_bound(
+        &mut self,
+        param: TypeParamId,
+        actual: TypeId,
+        bound: TypeId,
+        def: DefId,
+    ) -> Option<String> {
+        if !self.sig.types.type_args.contains(&param) {
+            return None;
+        }
+        let native = self
+            .functions
+            .get(&def)
+            .is_some_and(|fid| self.module.functions[fid.0 as usize].native);
+        if !native {
+            return None;
+        }
+        let (TypeKind::Named(..), TypeKind::Named(..)) = (
+            self.sig.types.kind(bound).clone(),
+            self.sig.types.kind(actual).clone(),
+        ) else {
+            return None;
+        };
+        let have = self.sig.types.fields(bound).unwrap_or_default();
+        let extra: Vec<String> = self
+            .sig
+            .types
+            .fields(actual)
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|f| !f.is_hook() && !have.iter().any(|h| h.name == f.name))
+            .map(|f| format!("`{}`", f.name))
+            .collect();
+        (!extra.is_empty()).then(|| {
+            format!(
+                "has fields of its own ({}), and only what `{}` has can be filled in",
+                extra.join(", "),
+                self.sig.types.display(bound)
+            )
+        })
     }
 
     /// `a + b` on values of a constrained type variable: the hook of the

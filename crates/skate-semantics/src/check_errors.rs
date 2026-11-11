@@ -2276,6 +2276,21 @@ pub(crate) fn unsatisfied(
         ))
         .help(not_data_fix(actual, problem));
     }
+    // A native builds a value of the type from the bound's fields alone.
+    if let Some(extra) = problem.strip_prefix("has fields of its own (") {
+        let fields = extra.split(')').next().unwrap_or("");
+        return Diagnostic::error(
+            "E0416",
+            format!("`{function}` can't build an `{actual}`: it has fields of its own"),
+        )
+        .primary(span(file, at), format!("`{actual}` has {fields}"))
+        .note(format!(
+            "`{function}` makes the `{actual}` it fails with, and can fill in only what every `{constraint}` has. A field `{actual}` adds would have no value."
+        ))
+        .help(format!(
+            "pass `{constraint}` or a subtype that adds no fields, or catch the failure and build your own error from its `issues`"
+        ));
+    }
     let lacks_hook = problem.starts_with("has no");
     let limit = if constraint.starts_with('{') || lacks_hook {
         format!("types that have what `{constraint}` lists")
