@@ -80,8 +80,11 @@ impl Mirror {
         } else {
             std::fs::create_dir_all(&base)
                 .map_err(|error| format!("couldn't create {}: {error}", base.display()))?;
+            // Run from the cache, never from wherever we were started, so
+            // no enclosing repository is in reach.
             let mut command = git(None);
             command
+                .current_dir(&base)
                 .args(["clone", "--quiet", "--bare", "--no-tags", url])
                 .arg(&dir);
             run(command, &format!("clone {url}"))?;

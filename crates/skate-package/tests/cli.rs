@@ -92,7 +92,14 @@ impl World {
 }
 
 fn git(dir: &Path, args: &[&str], date: &str) {
+    git_inheriting(dir, args, date, &[]);
+}
+
+/// `git` as if started with `inherited` in the environment, as a git
+/// hook starts it with `GIT_DIR`.
+fn git_inheriting(dir: &Path, args: &[&str], date: &str, inherited: &[(&str, &Path)]) {
     let mut command = Command::new("git");
+    command.envs(inherited.iter().copied());
     // Under a git hook these point at the repository being pushed.
     for name in [
         "GIT_DIR",
@@ -106,6 +113,8 @@ fn git(dir: &Path, args: &[&str], date: &str) {
         command.env_remove(name);
     }
     let status = command
+        .arg("-C")
+        .arg(dir)
         .args([
             "-c",
             "user.name=t",
@@ -404,4 +413,83 @@ fn a_removed_package_leaves_the_lock() {
     assert!(output.status.success(), "{}", stderr(&output));
     assert!(!world.manifest().contains("@acme.math"));
     assert!(!world.lock().contains("@acme.math"));
+}
+
+/// A main repository with one worktree, as the hooks run in: returns
+/// the main checkout and the worktree's git directory, which a pre-push
+/// hook in the worktree sets as `GIT_DIR`.
+fn decoy(world: &World) -> (PathBuf, PathBuf) {
+    let main = world.repos.join("decoy");
+    std::fs::create_dir_all(&main).unwrap();
+    git(&main, &["init", "--quiet", "-b", "main"], OLD);
+    git(
+        &main,
+        &["commit", "--quiet", "--allow-empty", "-m", "x"],
+        OLD,
+    );
+    git(&main, &["worktree", "add", "--quiet", "../decoy-wt"], OLD);
+    (main.clone(), main.join(".git/worktrees/decoy-wt"))
+}
+
+fn bare(main: &Path) -> String {
+    let output = Command::new("git")
+        .args(["config", "--get", "core.bare"])
+        .current_dir(main)
+        .env_remove("GIT_DIR")
+        .output()
+        .unwrap();
+    String::from_utf8_lossy(&output.stdout).trim().to_string()
+}
+
+/// Under a hook, `GIT_DIR` names a worktree's git directory, whose
+/// config is the main repository's: a fixture's `git init` with it
+/// inherited re-initialised that repository and set `core.bare = true`.
+#[test]
+fn fixtures_leave_an_inherited_git_dir_alone() {
+    let world = World::new();
+    let (main, git_dir) = decoy(&world);
+    let fixture = world.repos.join("fixture");
+    std::fs::create_dir_all(&fixture).unwrap();
+    git_inheriting(
+        &fixture,
+        &["init", "--quiet", "-b", "main"],
+        OLD,
+        &[("GIT_DIR", &git_dir)],
+    );
+    assert_eq!(bare(&main), "false");
+    assert!(
+        fixture.join(".git").is_dir(),
+        "the fixture got its own repository"
+    );
+}
+
+/// `skate package` itself, started with that `GIT_DIR`, leaves the
+/// repository alone too.
+#[test]
+fn skate_package_leaves_an_inherited_git_dir_alone() {
+    let world = World::new();
+    let url = world.publish("@acme.math", "1.0.0", OLD, &[("index.sk8", PURE)], "");
+    let (main, git_dir) = decoy(&world);
+    let config = std::fs::read_to_string(main.join(".git/config")).unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_skate-package"))
+        .args(["add", "@acme.math", &url, "1.0.0"])
+        .current_dir(&world.project)
+        .env("SKATE_HOME", &world.home)
+        .env("GIT_DIR", &git_dir)
+        .stdin(std::process::Stdio::null())
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{}", stderr(&output));
+    assert_eq!(
+        std::fs::read_to_string(main.join(".git/config")).unwrap(),
+        config
+    );
+}
+
+/// After every other test here has run its git commands, the repository
+/// this crate sits in is still what it was: not bare.
+#[test]
+fn the_enclosing_repository_stays_non_bare() {
+    let value = bare(Path::new(env!("CARGO_MANIFEST_DIR")));
+    assert!(value.is_empty() || value == "false", "core.bare = {value}");
 }
