@@ -63,8 +63,17 @@ enum State {
     /// In `"…"`, opened at this unit.
     Quoted(usize),
     LineComment,
-    /// In `/* … */`, opened at this unit.
-    BlockComment(usize),
+    /// In `/* … */`, opened at this unit, this many levels deep: Postgres
+    /// nests block comments, so `/* a /* b */ c */` is one comment. Read
+    /// as SQLite does (unnested), the `c */` would be live SQL that the
+    /// server never runs, and a hole there would look live.
+    BlockComment(usize, u32),
+    /// In `E'…'` (Postgres's escaped text), opened at this unit: a `\`
+    /// takes the next character with it, so `\'` doesn't end the text.
+    EscapedText(usize),
+    /// In a dollar-quoted text, `$$…$$` or `$tag$…$tag$` (Postgres),
+    /// opened at this unit; the tag is `dollar_tag`.
+    DollarText(usize),
 }
 
 /// The last thing read in plain SQL, for telling an `ORDER BY` item.
@@ -121,6 +130,7 @@ pub(crate) fn tokenize(segments: &[Segment<'_>]) -> (Vec<Item>, Vec<SqlError>) {
         text: String::new(),
         errors: Vec::new(),
         state: State::Plain,
+        dollar_tag: String::new(),
         order_by: None,
         depth: 0,
         last: Last::Nothing,
@@ -138,6 +148,8 @@ struct Tokenizer {
     text: String,
     errors: Vec<SqlError>,
     state: State,
+    /// The tag of the dollar-quoted text being read (`tag` for `$tag$`).
+    dollar_tag: String,
     /// Inside an `ORDER BY` list, opened at this parenthesis depth.
     order_by: Option<u32>,
     depth: u32,
@@ -182,7 +194,19 @@ impl Tokenizer {
                     None,
                 );
             }
-            State::BlockComment(at) => {
+            State::EscapedText(at) | State::DollarText(at) => {
+                let loc = self.loc(at);
+                self.error(
+                    "E0667",
+                    "a SQL text is never closed".into(),
+                    loc,
+                    "opened here",
+                    "An `E'…'` text ends at the next `'` not escaped by `\\`; a `$$…$$` text at the same `$tag$` it opened with.",
+                    Some("close it, or pass the text as a value: `{text}`".into()),
+                    None,
+                );
+            }
+            State::BlockComment(at, _) => {
                 let loc = self.loc(at);
                 self.error(
                     "E0667",
@@ -279,16 +303,83 @@ impl Tokenizer {
                 }
                 self.take(c);
             }
-            State::BlockComment(_) => {
+            State::BlockComment(at, depth) => {
+                if c == '/' && self.peek(1) == Some('*') {
+                    self.take('/');
+                    self.take('*');
+                    self.state = State::BlockComment(at, depth + 1);
+                    return;
+                }
                 if c == '*' && self.peek(1) == Some('/') {
                     self.take('*');
                     self.take('/');
+                    self.state = if depth > 1 {
+                        State::BlockComment(at, depth - 1)
+                    } else {
+                        State::Plain
+                    };
+                    return;
+                }
+                self.take(c);
+            }
+            State::EscapedText(_) => {
+                if c == '\\' && self.peek(1).is_some() {
+                    self.take(c);
+                    let next = self.peek(0).expect("checked");
+                    self.take(next);
+                    return;
+                }
+                if c == '\'' {
+                    if self.peek(1) == Some('\'') {
+                        self.take(c);
+                    } else {
+                        self.state = State::Plain;
+                        self.last = Last::Item;
+                    }
+                }
+                self.take(c);
+            }
+            State::DollarText(_) => {
+                if c == '$' && self.closes_dollar() {
+                    let length = self.dollar_tag.chars().count() + 2;
+                    for _ in 0..length {
+                        let next = self.peek(0).expect("matched");
+                        self.take(next);
+                    }
                     self.state = State::Plain;
+                    self.last = Last::Item;
                     return;
                 }
                 self.take(c);
             }
         }
+    }
+
+    /// Whether the `$` here, and what follows, is the `$tag$` that closes
+    /// the dollar-quoted text being read.
+    fn closes_dollar(&self) -> bool {
+        let tag: Vec<char> = self.dollar_tag.chars().collect();
+        tag.iter()
+            .enumerate()
+            .all(|(i, c)| self.peek(1 + i) == Some(*c))
+            && self.peek(1 + tag.len()) == Some('$')
+    }
+
+    /// After a `$` in plain SQL: the name or digits that follow it, and
+    /// whether another `$` closes them (`$tag$` opens a dollar-quoted
+    /// text; `$1` or `$name` is a parameter marker).
+    fn dollar_word(&self) -> (String, bool) {
+        let mut word = String::new();
+        let mut ahead = 1;
+        while let Some(c) = self.peek(ahead) {
+            if c.is_alphanumeric() || c == '_' {
+                word.push(c);
+                ahead += 1;
+            } else {
+                break;
+            }
+        }
+        (word, self.peek(ahead) == Some('$'))
     }
 
     fn plain(&mut self, c: char) {
@@ -297,9 +388,41 @@ impl Tokenizer {
             self.take(c);
             return;
         }
+        // `E'…'`: the `E` read as a word just before the quote.
+        let escaped = c == '\'' && self.word.eq_ignore_ascii_case("e");
         self.end_word();
         match c {
+            '\'' if escaped => self.state = State::EscapedText(self.pos),
             '\'' => self.state = State::Text(self.pos),
+            // A `$` before a hole is E0661's, in `hole`.
+            '$' if matches!(self.units.get(self.pos + 1), Some(Unit::Char { .. })) => {
+                let (word, closed) = self.dollar_word();
+                let starts_with_digit = word.chars().next().is_some_and(|c| c.is_ascii_digit());
+                if closed && !starts_with_digit {
+                    // `$$` or `$tag$`: a dollar-quoted text.
+                    let at = self.pos;
+                    self.take('$');
+                    for c in word.chars() {
+                        self.take(c);
+                    }
+                    self.take('$');
+                    self.dollar_tag = word;
+                    self.state = State::DollarText(at);
+                    return;
+                }
+                if !word.is_empty() {
+                    let loc = self.loc(self.pos);
+                    self.error(
+                        "E0668",
+                        format!("`${word}` in a SQL template"),
+                        loc,
+                        "a parameter marker",
+                        "Values go in holes, and each is bound as a parameter for you; the template's own text can't name parameters.",
+                        Some("put the value in a hole: `WHERE id = {id}`".into()),
+                        None,
+                    );
+                }
+            }
             '"' => {
                 // `"{x}"`: the hole is the whole identifier and writes
                 // the quotes itself.
@@ -314,7 +437,15 @@ impl Tokenizer {
                 self.state = State::Quoted(self.pos);
             }
             '-' if self.peek(1) == Some('-') => self.state = State::LineComment,
-            '/' if self.peek(1) == Some('*') => self.state = State::BlockComment(self.pos),
+            '/' if self.peek(1) == Some('*') => {
+                // Both characters, so `/*/` isn't read as opening and
+                // closing at once.
+                let at = self.pos;
+                self.take('/');
+                self.take('*');
+                self.state = State::BlockComment(at, 1);
+                return;
+            }
             '(' => {
                 self.depth += 1;
                 self.last = Last::Other;
@@ -467,7 +598,18 @@ impl Tokenizer {
                     None,
                 );
             }
-            State::LineComment | State::BlockComment(_) => {
+            State::EscapedText(_) | State::DollarText(_) => {
+                self.error(
+                    "E0660",
+                    format!("a {what} can't be inside a SQL text"),
+                    hole_loc(segment),
+                    "inside a text",
+                    "Values are bound as parameters, never written into the SQL text, so a value can't break out of the quotes. A bound value is already text to SQL: it needs no quotes.",
+                    Some("put the whole value in the hole, built in Skate".into()),
+                    None,
+                );
+            }
+            State::LineComment | State::BlockComment(..) => {
                 self.error(
                     "E0664",
                     format!("a {what} can't be inside a SQL comment"),
@@ -610,5 +752,47 @@ mod tests {
         assert_eq!(run("SELECT \"{$}\""), "[SELECT \"\"] E0665");
         assert_eq!(run("WHERE a = 'open"), "[WHERE a = 'open] E0667");
         assert_eq!(run("WHERE id = ?"), "[WHERE id = ?] E0668");
+        assert_eq!(run("WHERE id = $1"), "[WHERE id = $1] E0668");
+        assert_eq!(run("WHERE id = $name"), "[WHERE id = $name] E0668");
+    }
+
+    /// Postgres reads these differently from SQLite; each was a way for
+    /// a hole to look live while the server treats it as text or a
+    /// comment, or for a value's text to end what it's in.
+    #[test]
+    fn postgres_texts_and_comments() {
+        // Nested comments: the second `*/` closes the outer one, so the
+        // hole is inside the comment, not after it.
+        assert_eq!(
+            run("SELECT 1 /* a /* b */ \"{}\" */"),
+            "[SELECT 1 /* a /* b */ \"\" */] E0664"
+        );
+        assert_eq!(
+            run("SELECT 1 /* a /* b */ c */ WHERE x = {}"),
+            "[SELECT 1 /* a /* b */ c */ WHERE x = ]<Value>"
+        );
+        // `E'…'`: `\'` doesn't close it, so the hole is inside.
+        assert_eq!(run("SELECT E'it\\'s {}'"), "[SELECT E'it\\'s '] E0660");
+        assert_eq!(
+            run("SELECT E'a\\nb' WHERE x = {}"),
+            "[SELECT E'a\\nb' WHERE x = ]<Value>"
+        );
+        // An ordinary `'…'` keeps SQL's rule: `\` is just a character.
+        assert_eq!(
+            run("SELECT 'a\\' WHERE x = {}"),
+            "[SELECT 'a\\' WHERE x = ]<Value>"
+        );
+        // Dollar-quoted texts, with and without a tag.
+        assert_eq!(run("SELECT $$ {} $$"), "[SELECT $$  $$] E0660");
+        assert_eq!(
+            run("SELECT $fn$ a $$ b $fn$ WHERE x = {}"),
+            "[SELECT $fn$ a $$ b $fn$ WHERE x = ]<Value>"
+        );
+        assert_eq!(run("SELECT $$open"), "[SELECT $$open] E0667");
+        // `${}` is still E0661's.
+        assert_eq!(
+            run("WHERE price = ${}"),
+            "[WHERE price = ]<Value> E0661(fix 1)"
+        );
     }
 }

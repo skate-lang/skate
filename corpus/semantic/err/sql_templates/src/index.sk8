@@ -19,6 +19,12 @@ constant placeholderName = sql`SELECT "{$column}" FROM users`;
 constant placeholderDirection = sql`SELECT * FROM users ORDER BY name {$direction}`;
 constant unclosed = sql`SELECT * FROM users WHERE name = 'Ada`;
 constant question = sql`SELECT * FROM users WHERE id = ?`;
+// Postgres's own texts and comments, each read as Postgres reads them,
+// so a hole can't sit where it looks live and isn't, or the reverse.
+constant numbered = sql`SELECT * FROM users WHERE id = $1`;
+constant nested = sql`SELECT 1 /* outer /* inner */ "{name}" */`;
+constant escaped = sql`SELECT * FROM users WHERE name = E'it\\'s {name}'`;
+constant dollarQuoted = sql`SELECT $$ {name} $$`;
 
 constant record = sql`SELECT * FROM users WHERE id = {user}`;
 constant wide = sql`SELECT * FROM users WHERE id = {big}`;

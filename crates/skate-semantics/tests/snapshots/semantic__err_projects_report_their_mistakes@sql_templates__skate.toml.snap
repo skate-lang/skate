@@ -92,86 +92,122 @@ error[E0668]: `?` in a SQL template
    ├ note: Values go in holes, and each is bound as a parameter for you; the template's own text can't name parameters.
    ╰ help: put the value in a hole: `WHERE id = {id}`
 
-error[E0662]: `User` can't be bound in a SQL query
-   ╭▸ src/index.sk8:23:55
+error[E0668]: `$1` in a SQL template
+   ╭▸ src/index.sk8:24:56
    │
-23 │ constant record = sql`SELECT * FROM users WHERE id = {user}`;
+24 │ constant numbered = sql`SELECT * FROM users WHERE id = $1`;
+   │                                                        ━ a parameter marker
+   │
+   ├ note: Values go in holes, and each is bound as a parameter for you; the template's own text can't name parameters.
+   ╰ help: put the value in a hole: `WHERE id = {id}`
+
+error[E0664]: a hole can't be inside a SQL comment
+   ╭▸ src/index.sk8:25:54
+   │
+25 │ constant nested = sql`SELECT 1 /* outer /* inner */ "{name}" */`;
+   │                                                      ━━━━━━ inside a comment
+   │
+   ├ note: A comment is never run, so a value there does nothing; it would only look as if it did.
+   ╰ help: move the hole out of the comment, or remove it
+
+error[E0660]: a hole can't be inside a SQL text
+   ╭▸ src/index.sk8:26:66
+   │
+26 │ constant escaped = sql`SELECT * FROM users WHERE name = E'it\\'s {name}'`;
+   │                                                                  ━━━━━━ inside a text
+   │
+   ├ note: Values are bound as parameters, never written into the SQL text, so a value can't break out of the quotes. A bound value is already text to SQL: it needs no quotes.
+   ╰ help: put the whole value in the hole, built in Skate
+
+error[E0660]: a hole can't be inside a SQL text
+   ╭▸ src/index.sk8:27:39
+   │
+27 │ constant dollarQuoted = sql`SELECT $$ {name} $$`;
+   │                                       ━━━━━━ inside a text
+   │
+   ├ note: Values are bound as parameters, never written into the SQL text, so a value can't break out of the quotes. A bound value is already text to SQL: it needs no quotes.
+   ╰ help: put the whole value in the hole, built in Skate
+
+error[E0662]: `User` can't be bound in a SQL query
+   ╭▸ src/index.sk8:29:55
+   │
+29 │ constant record = sql`SELECT * FROM users WHERE id = {user}`;
    │                                                       ━━━━ this is `User`
    │
    ├ note: A SQL hole binds a value as a parameter: text, a number, a `decimal`, a `boolean`, `bytes`, `null` or a `Timestamp`. A query (`Sql`) is spliced in instead.
    ╰ help: bind one of the record's fields, such as `{user.id}`
 
 error[E0662]: `u64` can't be bound in a SQL query
-   ╭▸ src/index.sk8:24:53
+   ╭▸ src/index.sk8:30:53
    │
-24 │ constant wide = sql`SELECT * FROM users WHERE id = {big}`;
+30 │ constant wide = sql`SELECT * FROM users WHERE id = {big}`;
    │                                                     ━━━ this is `u64`
    │
    ├ note: A SQL hole binds a value as a parameter: text, a number, a `decimal`, a `boolean`, `bytes`, `null` or a `Timestamp`. A query (`Sql`) is spliced in instead.
    ╰ help: a database integer has 64 bits with a sign: convert it, `try integer(value)`, or bind it as text
 
 error[E0662]: `Html` can't be bound in a SQL query
-   ╭▸ src/index.sk8:25:57
+   ╭▸ src/index.sk8:31:57
    │
-25 │ constant markup = sql`SELECT * FROM pages WHERE body = {html`<p>x</p>`}`;
+31 │ constant markup = sql`SELECT * FROM pages WHERE body = {html`<p>x</p>`}`;
    │                                                         ━━━━━━━━━━━━━━ this is `Html`
    │
    ├ note: A SQL hole binds a value as a parameter: text, a number, a `decimal`, a `boolean`, `bytes`, `null` or a `Timestamp`. A query (`Sql`) is spliced in instead.
    ╰ help: a template with open placeholders or `Html` isn't a value: fill it first, or bind the text you mean
 
 error[E0662]: `integer[]` can't be bound in a SQL query
-   ╭▸ src/index.sk8:26:55
+   ╭▸ src/index.sk8:32:55
    │
-26 │ constant list = sql`SELECT * FROM users WHERE id IN ({[1, 2]})`;
+32 │ constant list = sql`SELECT * FROM users WHERE id IN ({[1, 2]})`;
    │                                                       ━━━━━━ this is `integer[]`
    │
    ├ note: A SQL hole binds a value as a parameter: text, a number, a `decimal`, a `boolean`, `bytes`, `null` or a `Timestamp`. A query (`Sql`) is spliced in instead.
    ╰ help: bind each value in its own hole; `IN {list}` isn't supported yet
 
 error[E0666]: a hole after an `ORDER BY` item is a sort direction
-   ╭▸ src/index.sk8:27:61
+   ╭▸ src/index.sk8:33:61
    │
-27 │ constant direction = sql`SELECT * FROM users ORDER BY name {'up'}`;
+33 │ constant direction = sql`SELECT * FROM users ORDER BY name {'up'}`;
    │                                                             ━━━━ `'up'` isn't `ASC` or `DESC`
    │
    ├ note: Only `ASC` or `DESC` can follow an `ORDER BY` item. A `string` is checked when the query is built (anything else makes the query fail when it runs); a type of `'ASC' | 'DESC'` is checked now.
    ╰ help: give the hole `'ASC' | 'DESC'`, such as `constant direction: 'ASC' | 'DESC' = (newestFirst) ? 'DESC' : 'ASC';`, or end the `ORDER BY` item first with a `,`
 
 error[E0666]: a hole after an `ORDER BY` item is a sort direction
-   ╭▸ src/index.sk8:28:67
+   ╭▸ src/index.sk8:34:67
    │
-28 │ constant numberDirection = sql`SELECT * FROM users ORDER BY name {1}`;
+34 │ constant numberDirection = sql`SELECT * FROM users ORDER BY name {1}`;
    │                                                                   ━ this is `integer`
    │
    ├ note: Only `ASC` or `DESC` can follow an `ORDER BY` item. A `string` is checked when the query is built (anything else makes the query fail when it runs); a type of `'ASC' | 'DESC'` is checked now.
    ╰ help: give the hole `'ASC' | 'DESC'`, such as `constant direction: 'ASC' | 'DESC' = (newestFirst) ? 'DESC' : 'ASC';`, or end the `ORDER BY` item first with a `,`
 
 error[E0669]: a `"{…}"` identifier is text, not `integer`
-   ╭▸ src/index.sk8:29:36
+   ╭▸ src/index.sk8:35:36
    │
-29 │ constant identifier = sql`SELECT "{user.id}" FROM users`;
+35 │ constant identifier = sql`SELECT "{user.id}" FROM users`;
    │                                    ━━━━━━━ this is `integer`
    │
    ├ note: `"{name}"` writes a name (a table or a column) quoted, with any `"` in it doubled.
    ╰ help: put a `string` in the hole, such as `"{column.name}"`
 
 error[E0670]: queries are joined with a query
-   ╭▸ src/index.sk8:30:56
+   ╭▸ src/index.sk8:36:56
    │
-30 │ constant separator = (parts: Sql[]): Sql => parts.join(' AND ');
+36 │ constant separator = (parts: Sql[]): Sql => parts.join(' AND ');
    │                                                        ━━━━━━━ this is `string`
    │
    ╰ note: The separator goes into the SQL as it is, so it must be SQL written in the code, never text that could hold data.
 help: write it as a `sql` template
    ╭╴
-30 - constant separator = (parts: Sql[]): Sql => parts.join(' AND ');
-30 + constant separator = (parts: Sql[]): Sql => parts.join(sql` AND `);
+36 - constant separator = (parts: Sql[]): Sql => parts.join(' AND ');
+36 + constant separator = (parts: Sql[]): Sql => parts.join(sql` AND `);
    ╰╴
 
 error[E0304]: expected `string`, found `Sql`
-   ╭▸ src/index.sk8:31:34
+   ╭▸ src/index.sk8:37:34
    │
-31 │ constant notText = (): string => sql`SELECT 1`;
+37 │ constant notText = (): string => sql`SELECT 1`;
    │                        ┬─────    ━━━━━━━━━━━━━ this is `Sql`
    │                        │
    │                        the return type is `string`
