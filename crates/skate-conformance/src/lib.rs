@@ -330,16 +330,15 @@ pub fn run_project(config: &Path) -> Result<String, String> {
             let main = loaded
                 .entry_function("main")
                 .ok_or("no `main` in src/index.sk8")?;
-            let mut session = loaded.session(limits);
+            let mut run = loaded.run(limits);
             // Kept rather than written, so a case reads its own entries
             // with `logged()` and its expectation says what they were.
-            session
-                .vm_mut()
+            run.vm_mut()
                 .set_logging(skate_vm::Logging::Capture(Vec::new()));
-            let value = session
+            let value = run
                 .call(main, Vec::new())
                 .map_err(|trap| trap.to_string())?;
-            Ok(session.render(&value))
+            Ok(run.render(&value))
         })
         .expect("a thread")
         .join()

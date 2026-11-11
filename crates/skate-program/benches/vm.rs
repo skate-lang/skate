@@ -43,8 +43,8 @@ fn run(bencher: divan::Bencher, name: &str, moves: bool) {
     let loaded = load(name, moves);
     let main = loaded.entry_function("main").expect("a main");
     bencher.bench_local(|| {
-        let mut session = loaded.session(LIMITS);
-        session.call(main, Vec::new()).expect("runs")
+        let mut run = loaded.run(LIMITS);
+        run.call(main, Vec::new()).expect("runs")
     });
 }
 

@@ -1,5 +1,5 @@
 //! Running a project's tests: each `*.test.sk8` file's top level, top to
-//! bottom, in a session of its own. Its `it` calls each run as a run of
+//! bottom, in a run of its own. Its `it` calls each run as a run of
 //! their own (with their own limits) and are recorded; a test that traps
 //! fails, and the file goes on.
 
@@ -54,15 +54,14 @@ pub fn run_tests(loaded: &Loaded, limits: Limits) -> Vec<FileReport> {
 }
 
 fn run_file(loaded: &Loaded, file: String, function: u32, limits: Limits) -> FileReport {
-    let mut session = loaded.session(limits);
-    session.set_host(Box::new(Recorder::default()));
+    let mut run = loaded.run(limits);
+    run.set_host(Box::new(Recorder::default()));
     // Kept, every level, whatever `skate.toml` says: a test's entries
     // are read with `logged()` and shown when it fails.
-    session
-        .vm_mut()
+    run.vm_mut()
         .set_logging(skate_vm::Logging::Capture(Vec::new()));
-    let stopped = session.call(function, Vec::new()).err();
-    let tests = session
+    let stopped = run.call(function, Vec::new()).err();
+    let tests = run
         .take_host()
         .and_then(|host| host.downcast::<Recorder>().ok())
         .map(|recorder| recorder.tests)

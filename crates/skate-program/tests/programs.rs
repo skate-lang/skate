@@ -38,11 +38,11 @@ fn run_on_this_thread(config: &std::path::Path, limits: Limits) -> Result<String
     let main = loaded
         .entry_function("main")
         .expect("a `main` in src/index.sk8");
-    let mut session = loaded.session(limits);
-    let value = session
+    let mut run = loaded.run(limits);
+    let value = run
         .call(main, Vec::new())
         .map_err(|trap| trap.to_string())?;
-    Ok(session.render(&value))
+    Ok(run.render(&value))
 }
 
 #[test]
@@ -81,7 +81,7 @@ fn limits_stop_loads_and_runs() {
 }
 
 #[test]
-fn a_bug_in_a_native_stops_only_its_session() {
+fn a_bug_in_a_native_stops_only_its_run() {
     fn broken(
         _: &mut skate_vm::Vm<'_>,
         _: skate_vm::Args,
@@ -102,15 +102,15 @@ fn a_bug_in_a_native_stops_only_its_session() {
     )
     .unwrap();
     let main = loaded.entry_function("main").unwrap();
-    let mut session = loaded.session(Limits::default());
-    let trap = session.call(main, Vec::new()).unwrap_err();
+    let mut run = loaded.run(Limits::default());
+    let trap = run.call(main, Vec::new()).unwrap_err();
     assert_eq!(trap.kind, skate_vm::TrapKind::Internal);
     assert_eq!(
         trap.message,
         "a bug in Skate stopped the run: broken native"
     );
-    // The session's state can't be trusted any more: it stays stopped.
-    assert_eq!(session.call(main, Vec::new()).unwrap_err(), trap);
+    // The run's state can't be trusted any more: it stays stopped.
+    assert_eq!(run.call(main, Vec::new()).unwrap_err(), trap);
 }
 
 /// Runs `main` from a program loaded from the bytes of a `.sk8r`: compiled,
@@ -138,11 +138,11 @@ fn run_from_file(config: &std::path::Path) -> Result<String, String> {
             )
             .map_err(|error| error.to_string())?;
             let main = loaded.entry_function("main").expect("a `main`");
-            let mut session = loaded.session(limits);
-            let value = session
+            let mut run = loaded.run(limits);
+            let value = run
                 .call(main, Vec::new())
                 .map_err(|trap| trap.to_string())?;
-            Ok(session.render(&value))
+            Ok(run.render(&value))
         })
         .expect("a thread")
         .join()

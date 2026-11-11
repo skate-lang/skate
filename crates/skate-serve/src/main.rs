@@ -328,13 +328,13 @@ impl Handler for Program {
             self.answered(&request, 501);
             return;
         }
-        let mut session = self.loaded.session(self.limits);
-        session.vm_mut().set_logging(skate_vm::Logging::To {
+        let mut run = self.loaded.run(self.limits);
+        run.vm_mut().set_logging(skate_vm::Logging::To {
             log: Arc::clone(&self.log),
             reference: Some(request.reference.clone()),
         });
         let value = skate_std::http::request(
-            session.vm(),
+            run.vm(),
             &request.method,
             &request.target,
             &request.headers,
@@ -343,9 +343,9 @@ impl Handler for Program {
         // `main` is handed a seed response carrying the server's
         // defaults and returns the one to send, so there is no way to
         // answer twice and no way to answer not at all.
-        let seed = skate_std::http::seed(session.vm());
-        let result = session.call(self.main, vec![value, seed]);
-        for blocked in session.take_blocked_urls() {
+        let seed = skate_std::http::seed(run.vm());
+        let result = run.call(self.main, vec![value, seed]);
+        for blocked in run.take_blocked_urls() {
             let at = &blocked.at;
             let message = format!(
                 "blocked a URL in `{}` at {}:{}:{} (in `{}`): {:?}",
@@ -360,7 +360,7 @@ impl Handler for Program {
         // `fetch` doesn't work. A `debug` entry, so development shows it
         // and production, where any stranger could ask for the line,
         // drops it.
-        for refused in session.take_refused_bodies() {
+        for refused in run.take_refused_bodies() {
             let at = &refused.at;
             let found = match &refused.found {
                 Some(found) => format!("it said `{found}`"),
@@ -376,7 +376,7 @@ impl Handler for Program {
         let problem = match result {
             Err(trap) => Problem::Stopped(trap),
             Ok(value) => {
-                let answer = skate_std::http::sent(session.vm(), &value);
+                let answer = skate_std::http::sent(run.vm(), &value);
                 let status = answer.status;
                 reply.send(Response {
                     status,

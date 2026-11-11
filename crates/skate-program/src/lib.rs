@@ -2,7 +2,7 @@
 //!
 //! [`load`] checks a project, compiles it, verifies the bytecode and
 //! computes the top-level constants once, under a profile's parameters;
-//! [`Loaded::session`] runs functions over the result. `skate serve`, `skate test` and the VM's
+//! [`Loaded::run`] runs functions over the result. `skate serve`, `skate test` and the VM's
 //! tests all go through here.
 
 pub mod compiled;
@@ -38,7 +38,7 @@ pub struct Loaded {
     /// The entrypoint's `main` as a server calls it, or why it can't be.
     pub web_main: Result<u32, String>,
     /// The profile's parameters, a frozen `Json`: what
-    /// `ProfileParameters.all()` returns in every session.
+    /// `ProfileParameters.all()` returns in every run.
     pub parameters: FrozenValue,
 }
 
@@ -426,11 +426,11 @@ impl Loaded {
     }
 
     /// A VM over the loaded program, for one request, test file or run.
-    pub fn session(&self, limits: Limits) -> Session<'_> {
+    pub fn run(&self, limits: Limits) -> Run<'_> {
         let mut vm = Vm::session(&self.code, &self.natives, &self.globals, limits);
         vm.set_directory(self.directory.clone());
         vm.set_parameters(&self.parameters);
-        Session {
+        Run {
             vm,
             code: &self.code,
             broken: None,
@@ -438,7 +438,7 @@ impl Loaded {
     }
 }
 
-pub struct Session<'l> {
+pub struct Run<'l> {
     vm: Vm<'l>,
     code: &'l Code,
     /// A bug stopped a call: the VM's state can't be trusted after it.
@@ -446,15 +446,15 @@ pub struct Session<'l> {
 }
 
 /// The request's (or test file's) database connections are released
-/// when its session ends.
-impl Drop for Session<'_> {
+/// when its run ends.
+impl Drop for Run<'_> {
     fn drop(&mut self) {
         skate_std::sql::release();
         skate_std::lock::release_all();
     }
 }
 
-impl<'l> Session<'l> {
+impl<'l> Run<'l> {
     /// Runs a function. A Rust panic inside (a bug in a native or in the
     /// VM) comes back as an `Internal` trap rather than unwinding into
     /// the caller, and every later call returns it too.
@@ -496,7 +496,7 @@ impl<'l> Session<'l> {
         &self.vm
     }
 
-    /// The session's VM, for a host that reads a returned value back:
+    /// The run's VM, for a host that reads a returned value back:
     /// a failure's report needs to call the error's `message`.
     pub fn vm_mut(&mut self) -> &mut Vm<'l> {
         &mut self.vm

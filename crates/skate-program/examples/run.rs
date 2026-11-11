@@ -15,9 +15,9 @@ fn main() {
     let main = loaded
         .entry_function("main")
         .expect("a `main` in the entrypoint");
-    let mut session = loaded.session(skate_vm::Limits::default());
-    match session.call(main, Vec::new()) {
-        Ok(value) => println!("{}", session.render(&value)),
+    let mut run = loaded.run(skate_vm::Limits::default());
+    match run.call(main, Vec::new()) {
+        Ok(value) => println!("{}", run.render(&value)),
         Err(trap) => {
             eprintln!("{trap}");
             std::process::exit(1);
