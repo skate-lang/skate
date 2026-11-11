@@ -228,6 +228,8 @@ pub fn request(
             ("url", url(vm, target, host)),
             ("headers", fields(headers.iter().cloned(), Fields::Headers)),
             ("body", Value::bytes(body.to_vec())),
+            // No route has matched it yet.
+            ("params", vm.empty_record()),
         ],
     )
 }

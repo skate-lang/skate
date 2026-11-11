@@ -2,7 +2,7 @@
 source: crates/skate-conformance/tests/features.rs
 description: "a type variable may have a default, used where the type is written without that argument"
 ---
-fn index.count(page%0: Page<integer, {}>): integer {
+fn index.count(page%0: Page<integer>): integer {
     return call @skate.array.$Item[].length(page%0.items#0)
 }
 
@@ -10,7 +10,7 @@ fn index.both(pair%0: Pair<string, string>): string {
     return add(pair%0.key#0, pair%0.value#1)
 }
 
-fn index.full(page%0: Page<integer, {}>): integer {
+fn index.full(page%0: Page<integer>): integer {
     return call index.count(page%0)
 }
 
@@ -19,6 +19,6 @@ fn index.tagged(page%0: Page<integer, { tag: string }>): string {
 }
 
 fn index.main(): { both: string, counted: integer, explicit: integer, meta: string } {
-    let page%0: Page<integer, {}> = Page { [1: integer, 2: integer]: integer[], record {  } }
+    let page%0: Page<integer> = Page { [1: integer, 2: integer]: integer[], record {  } }
     return record { call index.both(Pair { "a", "b" }), call index.count(page%0), call index.full(Page { [4: integer, 5: integer, 6: integer]: integer[], record {  } }), call index.tagged(Page { []: integer[], record { "none" } }) }
 }

@@ -53,8 +53,9 @@ export constant keys = (self: Query): string[] => native;
 constant Query.from = (entries: Map<string, string>): Query => native;
 
 // A request's address, taken apart. `path` is decoded, so a request for
-// `/caf%C3%A9` has a `path` of `/café` and a `rawPath` of `/caf%C3%A9`;
-// match routes against `path`. The server speaks HTTP without TLS, so
+// `/caf%C3%A9` has a `path` of `/café` and a `rawPath` of `/caf%C3%A9`.
+// `path` is for showing: match with a `Route`, which splits `rawPath`
+// into segments before decoding each, so `%2F` stays inside its segment. The server speaks HTTP without TLS, so
 // `scheme` is `'http'` until a trusted-proxy setting can say otherwise.
 export type Url = {
     scheme: string,
@@ -86,7 +87,11 @@ export type Message = {
     getter bodyFormat: BodyFormat | null = (self) => native,
 };
 
-export type Request extends Message = { method: Method, url: Url };
+// A request, with the values its route matched in `params`: a route
+// `/entries/:id` gives a `Request<{ id: integer }>`, whose
+// `request.params.id` is an `integer`. A request no route has matched is
+// plain `Request`, a `Request<{}>`.
+export type Request<$Params = {}> extends Message = { method: Method, url: Url, params: $Params };
 
 export type Response extends Message = { status: integer };
 

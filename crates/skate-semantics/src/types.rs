@@ -982,7 +982,16 @@ impl Types {
             }
             TypeKind::Named(decl, args) => {
                 out.push_str(&self.decl(*decl).name);
-                self.write_args(out, args);
+                // Trailing arguments that are their defaults are left
+                // off, as people write them: `Request`, not `Request<{}>`.
+                let defaults = &self.decl(*decl).defaults;
+                let mut shown = args.len();
+                while shown > 0
+                    && defaults.get(shown - 1).copied().flatten() == Some(args[shown - 1])
+                {
+                    shown -= 1;
+                }
+                self.write_args(out, &args[..shown]);
             }
             TypeKind::Union(members) => {
                 if in_union {

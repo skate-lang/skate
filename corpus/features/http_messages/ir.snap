@@ -18,7 +18,7 @@ fn index.described(message%0: Message): string {
 }
 
 fn index.main(): { added: string, body: string, chained: string, folded: string, keys: string, missing: string, notText: string, removed: string, replaced: string, shown: string, stripped: string, url: string } {
-    let request%0: Request = Request { call index.headers(), bytes_from_text("hi"), coerce("GET" to Method), call index.address() }
+    let request%0: Request = Request { call index.headers(), bytes_from_text("hi"), coerce("GET" to Method), call index.address(), record {  } }
     let twice%1: Request = call @skate.http.$M extends Message.addHeader(call @skate.http.$M extends Message.addHeader(request%0, "set-cookie", "a"), "set-cookie", "b")
     let plain%2: Request = call @skate.http.$M extends Message.setHeader(request%0, "content-type", "text/plain")
     let chained%3: Response = call @skate.http.$M extends Message.removeHeader(call @skate.http.$M extends Message.addHeader(call @skate.http.$M extends Message.setHeader(Response { call @skate.http.Headers.from(map_from_record(record {  })), bytes_from_text(""), 201: integer }, "content-type", "text/plain"), "set-cookie", "a"), "content-type")

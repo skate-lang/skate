@@ -551,6 +551,18 @@ impl<'c> Vm<'c> {
 
     /// A value of a standard-library record type, its fields by name
     /// (missing ones `null`); `null` if the program doesn't have the type.
+    /// The empty record, `{}`: a request's `params` before a route has
+    /// matched it.
+    pub fn empty_record(&self) -> Value {
+        let tag = self
+            .code
+            .layouts
+            .iter()
+            .position(|layout| !layout.named && layout.fields.is_empty())
+            .expect("the compiler always lays out the empty record");
+        Value::record(tag as u16, Vec::new())
+    }
+
     pub fn std_record(&self, type_name: &str, values: &[(&str, Value)]) -> Value {
         let tag = self
             .code

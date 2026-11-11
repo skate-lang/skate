@@ -349,6 +349,10 @@ impl<'a> Compiler<'a> {
                 .collect();
             self.code.layouts[id.0 as usize].field_types = field_types;
         }
+        // The empty record always has a layout: the runtime fills a
+        // request's `params` with one when no route has matched it.
+        let empty = self.types.empty_record;
+        self.shape(empty);
     }
 
     fn std_tag(&self, name: &str) -> Option<Tag> {
