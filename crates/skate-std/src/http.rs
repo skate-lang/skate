@@ -38,8 +38,8 @@ pub(crate) const NATIVES: Natives = &[
     ("@skate.http.Response.setStatus", response_set_status),
     ("@skate.http.Response.redirect", response_redirect),
     ("@skate.http.Message.bodyFormat", message_body_format),
-    ("@skate.http.Message.decodeJson", message_json),
-    ("@skate.http.Message.decodeForm", message_form),
+    ("@skate.http.Request.decodeJson", message_json),
+    ("@skate.http.Request.decodeForm", message_form),
     ("@skate.http.InvalidForm.message", invalid_form_message),
     ("@skate.http.reasonPhrase", reason_phrase),
     (
@@ -645,7 +645,7 @@ fn message_json(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     // reader says where it stops, which is what `InvalidJson` carries.
     let Ok(body) = std::str::from_utf8(&body) else {
         let error = vm.std_record(
-            "InvalidJson",
+            "InvalidJsonBody",
             &[
                 ("line", Value::Int(1)),
                 ("column", Value::Int(1)),
@@ -658,12 +658,29 @@ fn message_json(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let max = crate::json::max_issues(vm.arg(args, 2))?;
     let rules = vm.arg(args, 3).clone();
     match crate::json::decode_text(vm, &ty, &body, max) {
-        Err(crate::json::Failed::Invalid(failure)) => Ok(failure),
+        // Text that isn't JSON, from a request: the client's mistake.
+        Err(crate::json::Failed::Invalid(failure)) => Ok(as_json_body(vm, failure)),
         Err(crate::json::Failed::Issues(issues)) => {
             Ok(crate::json::issues_failure(vm, "InvalidBody", issues))
         }
         Ok(value) => crate::json::checked(vm, value, &rules, max, "InvalidBody"),
     }
+}
+
+/// `Json.decode`'s `InvalidJson`, read from a request's body: the same
+/// fields as an `InvalidJsonBody`, which answers 400.
+fn as_json_body(vm: &Vm<'_>, failure: Value) -> Value {
+    let Value::Failure(failed) = &failure else {
+        return failure;
+    };
+    if !vm.is_std_record(&failed.error, "InvalidJson") {
+        return failure;
+    }
+    let fields = ["line", "column", "reason"].map(|name| (name, vm.field(&failed.error, name)));
+    Value::failure(
+        vm.std_record("InvalidJsonBody", &fields),
+        failed.trace.clone(),
+    )
 }
 
 /// The first value of a message's header, or `None`.

@@ -1,6 +1,6 @@
 // feature: an `HttpError` is an `Error`, so one `match` arm answers any of them with its status and message
 // describes: "Web runtime model" "Errors"
-// expect: { missing: '404 no entry 7', notJson: '400 invalid JSON at line 1, column 1: expected a value, found the end of the text', other: '500', succeeded: 'found 3' }
+// expect: { missing: '404 no entry 7', notJson: '500', other: '500', succeeded: 'found 3' }
 
 import @skate.http [HttpError, Status];
 import @skate.json [Json];
@@ -47,6 +47,9 @@ export constant main = (): {
 } => ({
     succeeded: answer(find(3)),
     missing: answer(find(7)),
+    // The app's own text that isn't JSON isn't the client's mistake: a
+    // plain `InvalidJson`, so a bare 500. A request's body that isn't JSON
+    // is an `InvalidJsonBody`, a 400 (`corpus/features/json_blame`).
     notJson: answer(parse('')),
     other: answer(find(0)),
 });

@@ -1,7 +1,7 @@
 // Reading and writing JSON, typed and untyped.
 
-import @skate.http [Headers, Query, Request, Url];
-import @skate.json [Json, InvalidJson];
+import @skate.http [Headers, InvalidJsonBody, Query, Request, Url];
+import @skate.json [Json];
 
 type Line = { sku: string, quantity: u8, price: decimal };
 type Order = { id: integer, note: string | null, lines: Line[], status: 'open' | 'paid' };
@@ -65,8 +65,9 @@ export constant main = (): string[] => {
         shown(user?.['tags']?.[2]),
         shown(event['n']),
         Json.encode(defaults),
-        // A std function written in Skate, not native.
-        `status {InvalidJson({ line: 1, column: 1, reason: 'x' }).status}`,
+        // A std getter written in Skate, not native: a request's body
+        // that isn't JSON answers 400.
+        `status {InvalidJsonBody({ line: 1, column: 1, reason: 'x' }).status}`,
         `{event['n']?.as(decimal) ?? 0}`,
         `{event.keys?.length ?? 0} members`,
         Json.encode(event),

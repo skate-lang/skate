@@ -1,0 +1,40 @@
+// feature: text that isn't JSON is the client's mistake (400) only when it's a request's body; `Json.decode` of the app's own text fails with a plain `InvalidJson`, which `answer` sends as a bare 500
+// describes: "Errors" "Web runtime model"
+// expect: { body: '400 text/plain; charset=utf-8', own: '500 ', ownIsHttp: 'no' }
+
+import @skate.http [Headers, HttpError, Response];
+import @skate.json [Json];
+import @skate.test [createRequest, createResponse];
+
+type Order = { id: integer };
+
+constant answered = (result: Result<Order, Error>): string => {
+    constant response: Response = match (result) {
+        failed: Error => createResponse().answer(failed),
+        order: Order => createResponse().setText(`{order.id}`),
+    };
+    return `{response.status} {response.headers.get('content-type') ?? ''}`;
+};
+
+export constant main = (): { body: string, own: string, ownIsHttp: string } => {
+    constant broken = '{"id": 7,}';
+    constant request = createRequest(
+        'POST',
+        '/orders',
+        headers = Headers({ 'content-type': 'application/json' }),
+        body = bytes(broken),
+    );
+    constant own = Json.decode(Order, broken);
+    return {
+        // The client sent it: 400, with the reason.
+        body: answered(request.decodeJson(Order)),
+        // The app read it (a file, a column, another service): not the
+        // client's, so a bare 500 with nothing sent.
+        own: answered(own),
+        ownIsHttp: match (own) {
+            HttpError => 'yes',
+            Error => 'no',
+            Order => 'decoded',
+        },
+    };
+};

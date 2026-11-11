@@ -2,7 +2,6 @@
 // `User`, `Json.encode(user)` writes one.
 
 import @skate.errors [DecodeError, Validator];
-import @skate.http [HttpError, Status];
 
 // Any JSON value, for JSON whose shape isn't known in advance:
 // `Json.decode(Json, text)`, or a field such as `payload: Json`. Look
@@ -11,13 +10,14 @@ import @skate.http [HttpError, Status];
 export type Json = native;
 
 // The text isn't JSON: `line` and `column` (from 1, in characters) say
-// where it went wrong, `reason` how.
-export type InvalidJson extends HttpError = {
+// where it went wrong, `reason` how. It carries no HTTP status: text
+// read from a file, a column or another service isn't the client's.
+// A request's body that isn't JSON is an `InvalidJsonBody` (400).
+export type InvalidJson extends Error = {
     line: integer,
     column: integer,
     reason: string,
     getter message: string = (self) => native,
-    getter status: integer = (self) => Status.badRequest,
 };
 
 // The JSON in `text` read as a `$Value`: a record type's fields from the

@@ -236,6 +236,13 @@ export type MethodNotAllowed extends HttpError = {
     getter status: integer = (self) => Status.methodNotAllowed,
 };
 
+// A request's body that isn't JSON at all: an `InvalidJson` that's the
+// client's mistake, so it answers 400. (`Json.decode` of other text
+// fails with a plain `InvalidJson`, which carries no status.)
+export type InvalidJsonBody extends InvalidJson, HttpError = {
+    getter status: integer = (self) => Status.badRequest,
+};
+
 // Which reader a body is for. `multipart/form-data` is a `'form'`, so
 // a file input reaches `decodeForm` and is refused by name there,
 // rather than the JSON reader telling a form to send JSON.
@@ -255,7 +262,7 @@ export type BodyFormat = 'json' | 'form';
 // As for `decodeJson`, every issue is reported, up to `maxIssues`, and
 // `rules` are checked once the form fits its type.
 export constant decodeForm = (
-    self: Message,
+    self: Request<$Params>,
     $Form: type extends Data,
     maxIssues: integer | null = 100,
     rules: Validator<$Form> | null = null,
@@ -264,7 +271,9 @@ export constant decodeForm = (
 // The body read as JSON into a `$Body`, as `Json.decode($Body, body)`
 // does. The request must say its body is JSON: a `content-type` of
 // `application/json` or any `…+json` type, otherwise it's an
-// `UnsupportedMediaType`.
+// `UnsupportedMediaType`; text that isn't JSON is an `InvalidJsonBody`.
+// Only a request your app received has these readers: their failures
+// are the client's mistakes, which `answer` sends back to it.
 //
 // A body that doesn't fit is an `InvalidBody` with every issue, up to
 // `maxIssues` (`null` for every one). Given `rules` (a `Validator`), a
@@ -272,11 +281,11 @@ export constant decodeForm = (
 // an issue of the same `InvalidBody`:
 // `request.decodeJson(NewEntry, rules = entryRules)`.
 export constant decodeJson = (
-    self: Message,
+    self: Request<$Params>,
     $Body: type extends Data,
     maxIssues: integer | null = 100,
     rules: Validator<$Body> | null = null,
-): Result<$Body, UnsupportedMediaType | InvalidJson | InvalidBody> => native;
+): Result<$Body, UnsupportedMediaType | InvalidJsonBody | InvalidBody> => native;
 
 // A copy with `name` set to `value`, in place of any values it had; a
 // copy with `value` added after the ones it had; a copy without `name`.

@@ -4,9 +4,9 @@ description: "a `Validator` states rules for a type; `check` and a decoder's `ru
 ---
 global g8 entryRules: Validator<NewEntry> = index.entryRules
 
-dispatch r0 HttpError.message: UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, InvalidJson => @skate.json.InvalidJson.message
-dispatch r1 HttpError.status: UnsupportedMediaType => @skate.http.UnsupportedMediaType.status, InvalidForm => @skate.http.InvalidForm.status, InvalidBody => @skate.http.InvalidBody.status, InvalidQuery => @skate.http.InvalidQuery.status, BadRequest => @skate.http.BadRequest.status, Forbidden => @skate.http.Forbidden.status, NotFound => @skate.http.NotFound.status, Conflict => @skate.http.Conflict.status, MethodNotAllowed => @skate.http.MethodNotAllowed.status, InvalidJson => @skate.json.InvalidJson.status
-dispatch r2 Error.message: InvalidPasswordHash => @skate.crypto.InvalidPasswordHash.message, InvalidKey => @skate.crypto.InvalidKey.message, InvalidCiphertext => @skate.crypto.InvalidCiphertext.message, InvalidSignature => @skate.crypto.InvalidSignature.message, SimpleError => @skate.errors.SimpleError.message, OutOfRange => @skate.errors.OutOfRange.message, MissingKey => @skate.errors.MissingKey.message, IndexOutOfRange => @skate.errors.IndexOutOfRange.message, InvalidUtf8 => @skate.errors.InvalidUtf8.message, InvalidHex => @skate.errors.InvalidHex.message, InvalidBase64 => @skate.errors.InvalidBase64.message, InvalidBase32 => @skate.errors.InvalidBase32.message, InvalidNumber => @skate.errors.InvalidNumber.message, ConfigurationError => @skate.errors.ConfigurationError.message, ConnectError => @skate.errors.ConnectError.message, DecodeError => @skate.errors.DecodeError.message, InvalidTimestamp => @skate.errors.InvalidTimestamp.message, UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, InvalidJson => @skate.json.InvalidJson.message, QueryError => @skate.sql.QueryError.message, RowCountError => @skate.sql.RowCountError.message
+dispatch r0 HttpError.message: UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, InvalidJsonBody => @skate.json.InvalidJson.message
+dispatch r1 HttpError.status: UnsupportedMediaType => @skate.http.UnsupportedMediaType.status, InvalidForm => @skate.http.InvalidForm.status, InvalidBody => @skate.http.InvalidBody.status, InvalidQuery => @skate.http.InvalidQuery.status, BadRequest => @skate.http.BadRequest.status, Forbidden => @skate.http.Forbidden.status, NotFound => @skate.http.NotFound.status, Conflict => @skate.http.Conflict.status, MethodNotAllowed => @skate.http.MethodNotAllowed.status, InvalidJsonBody => @skate.http.InvalidJsonBody.status
+dispatch r2 Error.message: InvalidPasswordHash => @skate.crypto.InvalidPasswordHash.message, InvalidKey => @skate.crypto.InvalidKey.message, InvalidCiphertext => @skate.crypto.InvalidCiphertext.message, InvalidSignature => @skate.crypto.InvalidSignature.message, SimpleError => @skate.errors.SimpleError.message, OutOfRange => @skate.errors.OutOfRange.message, MissingKey => @skate.errors.MissingKey.message, IndexOutOfRange => @skate.errors.IndexOutOfRange.message, InvalidUtf8 => @skate.errors.InvalidUtf8.message, InvalidHex => @skate.errors.InvalidHex.message, InvalidBase64 => @skate.errors.InvalidBase64.message, InvalidBase32 => @skate.errors.InvalidBase32.message, InvalidNumber => @skate.errors.InvalidNumber.message, ConfigurationError => @skate.errors.ConfigurationError.message, ConnectError => @skate.errors.ConnectError.message, DecodeError => @skate.errors.DecodeError.message, InvalidTimestamp => @skate.errors.InvalidTimestamp.message, UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, InvalidJsonBody => @skate.json.InvalidJson.message, InvalidJson => @skate.json.InvalidJson.message, QueryError => @skate.sql.QueryError.message, RowCountError => @skate.sql.RowCountError.message
 
 fn index.issuesOf(result%0: Result<$Value, Error>): Issue[] {
     return {
@@ -57,17 +57,17 @@ fn index.typed(): string {
 fn index.main(): { checked: string[], form: string, json: string, passes: string, shapeFirst: string[], typed: string } {
     let blank%0: NewEntry = NewEntry { " ", "" }
     return record { call @skate.array.$Item[].map(call index.issuesOf(coerce(call @skate.errors.Validator.check(g8, blank%0, type DecodeError) to Result<void, Error>)), coerce(closure index.main#1 [] to (item: Issue) => string)), call index.refused(coerce({
-        let arg0%7: Message = coerce(call index.posted("application/x-www-form-urlencoded", "name=+&message=") to Message)
+        let arg0%7: Request = call index.posted("application/x-www-form-urlencoded", "name=+&message=")
         let arg1%8: NewEntry = type NewEntry
         let arg2%9: integer | null = call @skate.http.decodeForm#default.maxIssues(arg0%7, arg1%8)
         let arg3%10: Validator<NewEntry> | null = coerce(g8 to Validator<NewEntry> | null)
-        call @skate.http.Message.decodeForm(arg0%7, arg1%8, arg2%9, arg3%10)
+        call @skate.http.Request.decodeForm(arg0%7, arg1%8, arg2%9, arg3%10)
     } to Result<NewEntry, Error>)), call index.refused(coerce({
-        let arg0%3: Message = coerce(call index.posted("application/json", "{\"name\": \" \", \"message\": \"\"}") to Message)
+        let arg0%3: Request = call index.posted("application/json", "{\"name\": \" \", \"message\": \"\"}")
         let arg1%4: NewEntry = type NewEntry
         let arg2%5: integer | null = call @skate.http.decodeJson#default.maxIssues(arg0%3, arg1%4)
         let arg3%6: Validator<NewEntry> | null = coerce(g8 to Validator<NewEntry> | null)
-        call @skate.http.Message.decodeJson(arg0%3, arg1%4, arg2%5, arg3%6)
+        call @skate.http.Request.decodeJson(arg0%3, arg1%4, arg2%5, arg3%6)
     } to Result<NewEntry, Error>)), {
         let matched%1: Result<void, DecodeError> = call @skate.errors.Validator.check(g8, NewEntry { "Ada", "Hi" }, type DecodeError)
         if(test(matched%1 is Error), {
@@ -75,11 +75,11 @@ fn index.main(): { checked: string[], form: string, json: string, passes: string
             call_required r2(failed%2)
         }, if(true, "ok", unreachable))
     }, call @skate.array.$Item[].map(call index.issuesOf(coerce({
-        let arg0%11: Message = coerce(call index.posted("application/json", "{\"name\": \"\"}") to Message)
+        let arg0%11: Request = call index.posted("application/json", "{\"name\": \"\"}")
         let arg1%12: NewEntry = type NewEntry
         let arg2%13: integer | null = call @skate.http.decodeJson#default.maxIssues(arg0%11, arg1%12)
         let arg3%14: Validator<NewEntry> | null = coerce(g8 to Validator<NewEntry> | null)
-        call @skate.http.Message.decodeJson(arg0%11, arg1%12, arg2%13, arg3%14)
+        call @skate.http.Request.decodeJson(arg0%11, arg1%12, arg2%13, arg3%14)
     } to Result<NewEntry, Error>)), coerce(closure index.main#2 [] to (item: Issue) => string)), call index.typed() }
 }
 

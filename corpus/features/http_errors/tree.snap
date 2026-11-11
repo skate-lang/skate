@@ -7,7 +7,7 @@ SOURCE_FILE
   WHITESPACE "\n"
   COMMENT "// describes: \"Web runtime model\" \"Errors\""
   WHITESPACE "\n"
-  COMMENT "// expect: { missing: '404 no entry 7', notJson: '400 invalid JSON at line 1, column 1: expected a value, found the end of the text', other: '500', succeeded: 'found 3' }"
+  COMMENT "// expect: { missing: '404 no entry 7', notJson: '500', other: '500', succeeded: 'found 3' }"
   WHITESPACE "\n\n"
   IMPORT_DECL
     IMPORT_KW "import"
@@ -667,6 +667,12 @@ SOURCE_FILE
           COMMA ","
           WHITESPACE "\n    "
           OBJECT_FIELD
+            COMMENT "// The app's own text that isn't JSON isn't the client's mistake: a"
+            WHITESPACE "\n    "
+            COMMENT "// plain `InvalidJson`, so a bare 500. A request's body that isn't JSON"
+            WHITESPACE "\n    "
+            COMMENT "// is an `InvalidJsonBody`, a 400 (`corpus/features/json_blame`)."
+            WHITESPACE "\n    "
             NAME_REF
               IDENT "notJson"
             COLON ":"

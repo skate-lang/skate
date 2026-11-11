@@ -472,7 +472,7 @@ export constant main = (request: Request, response: Response): Response => {
             return response.setStatus(204);
         },
         '/read' => {
-            constant user = response.decodeJson(Named) ?? return response.setStatus(415);
+            constant user = request.decodeJson(Named) ?? return response.setStatus(415);
             return response.setText(user.name);
         },
         '/link' => {
