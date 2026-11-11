@@ -130,6 +130,9 @@ routes/rejects/conflict: two routes for one method that a path could take with n
 routes/rejects/names: a route's names must be its parameters' fields, and a repeated one must fill an array: here `:tag+` with a `string` field -> error E0691
 routes/rejects/pattern: a route's pattern written as a literal is checked when the program is: a `:` must name its parameter -> error E0690
 routes/rejects/swapped_handler: a handler states its route's parameters, so a request matched by a route of other types can't be given to it: `:id` as `string` isn't `:id` as `integer` -> error E0304
+runtime_type_variables: a type variable known only from an argument's type, or captured by a closure, reaches the code that needs it as a type when it runs -> { boxed: 'Ada 7', handed: 'Grace', read: ['7', '8'], wrong: 'not an Order' }
+runtime_type_variables/rejects/as_value: a function that needs a type when it runs can't be used as a value, where nothing would pass the type -> error E0355
+runtime_type_variables/rejects/not_passed: a function that needs a type its callers can't pass is refused when checked, not when it runs -> error E0354
 self_functions: `self` functions and getters, called or read with `.` on a value of their type -> { chained: 'ADA L', length: 5, property: 'Ada L', self: 'AL', subtype: 'Ada L is an admin' }
 self_functions/rejects/field_shadows_an_inherited_function: a field can't take the name of a `self` function its type inherits -> error E0215
 self_functions/rejects/field_shadows_an_inherited_property: a field can't take the name of a `property` its type inherits, where no spelling tells the two apart -> error E0215

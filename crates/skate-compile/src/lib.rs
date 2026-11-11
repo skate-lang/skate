@@ -56,6 +56,7 @@ pub fn compile(program: &Program, analysis: &Analysis, options: &Options) -> Cod
         hook_ids: HashMap::new(),
         ids: HashMap::new(),
         instances: HashMap::new(),
+        lambda_instances: HashMap::new(),
         worklist: Vec::new(),
     };
     compiler.run();
@@ -82,6 +83,10 @@ pub(crate) struct Compiler<'a> {
     ids: HashMap<ir::FunctionId, FunctionId>,
     /// Instances of functions with type parameters, by the types.
     instances: HashMap<(ir::FunctionId, Vec<TypeDesc>), FunctionId>,
+    /// A lambda made inside an instance, compiled with that instance's
+    /// types: a closure in `reader<Order>` that calls `Json.decode($Data,
+    /// …)` decodes an `Order`. Keyed by the lambda and the types.
+    lambda_instances: HashMap<(ir::FunctionId, Vec<(u32, TypeDesc)>), FunctionId>,
     worklist: Vec<(ir::FunctionId, Substitution, FunctionId)>,
 }
 
@@ -223,6 +228,39 @@ impl<'a> Compiler<'a> {
         let id = self.placeholder(name, symbol, function.file);
         self.instances.insert(key, id);
         self.worklist.push((fid, substitution, id));
+        id
+    }
+
+    /// The compiled lambda a closure made inside an instance reaches: the
+    /// lambda itself outside one, else an instance of it with the
+    /// enclosing instance's types (found or queued), so a type variable
+    /// it uses as a type is the one the instance was made for.
+    pub(crate) fn lambda(
+        &mut self,
+        fid: ir::FunctionId,
+        substitution: &Substitution,
+    ) -> FunctionId {
+        if substitution.is_empty() {
+            return self.callee(fid, Vec::new());
+        }
+        let mut types: Vec<(u32, TypeDesc)> = substitution
+            .iter()
+            .map(|(var, ty)| (var.0, ty.clone()))
+            .collect();
+        types.sort_by_key(|(var, _)| *var);
+        let key = (fid, types);
+        if let Some(&id) = self.lambda_instances.get(&key) {
+            return id;
+        }
+        let module = self.module;
+        let function = &module.functions[fid.0 as usize];
+        let shown: Vec<String> = key.1.iter().map(|(_, t)| self.describe(t)).collect();
+        let shown = format!("<{}>", shown.join(", "));
+        let name = format!("{}{shown}", function.name);
+        let symbol = format!("{}{shown}", module.symbol(fid));
+        let id = self.placeholder(name, symbol, function.file);
+        self.lambda_instances.insert(key, id);
+        self.worklist.push((fid, substitution.clone(), id));
         id
     }
 

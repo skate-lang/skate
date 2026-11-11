@@ -2278,6 +2278,21 @@ impl Checker<'_> {
                     &parent,
                     requirement.mutable_self,
                 ));
+            } else if !self.sig.functions[&def].hidden.is_empty() {
+                // Dispatch passes the written arguments only: a provider
+                // that needs a type when it runs would never get it.
+                let var = self.sig.functions[&def].hidden[0];
+                let shown = self.sig.types.intern(TypeKind::Param(var));
+                let var = self.sig.types.display(shown);
+                self.analysis
+                    .diagnostics
+                    .push(crate::check_errors::hidden_type_value(
+                        info.file,
+                        info.name_range.clone(),
+                        &info.name,
+                        &var,
+                        true,
+                    ));
             }
         }
     }

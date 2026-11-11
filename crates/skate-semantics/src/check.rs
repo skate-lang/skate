@@ -438,9 +438,25 @@ impl Checker<'_> {
         };
         let frame = self.frames.pop().expect("pushed above");
         self.narrowed = outer_narrowing;
+        // The hidden type parameters, after the written ones: the types
+        // the body needs when it runs that no `$X: type` parameter
+        // carries (see `Signature::hidden`). Every call passes them.
+        let mut params = params;
+        let mut locals = frame.locals;
+        for &var in &signature.hidden {
+            let shown = self.sig.types.intern(TypeKind::Param(var));
+            let name = self.sig.types.display(shown);
+            let ty = self.sig.types.intern(TypeKind::TypeArg(var));
+            params.push(LocalId(locals.len() as u32));
+            locals.push(Local {
+                name,
+                ty,
+                mutable: false,
+            });
+        }
         let function = &mut self.module.functions[fid.0 as usize];
         function.params = params;
-        function.locals = frame.locals;
+        function.locals = locals;
         function.body = body;
         function.poisoned = frame.poisoned;
     }
@@ -2538,6 +2554,20 @@ impl Checker<'_> {
                                 file,
                                 trimmed_range(node),
                                 &shown,
+                            ));
+                            return self.error_expr(node);
+                        }
+                        if let Some(&var) = self.sig.functions[&def].hidden.first() {
+                            let file = self.file();
+                            let shown = self.analysis.def(def).name.clone();
+                            let var = self.sig.types.intern(TypeKind::Param(var));
+                            let var = self.sig.types.display(var);
+                            self.analysis.diagnostics.push(errors::hidden_type_value(
+                                file,
+                                trimmed_range(node),
+                                &shown,
+                                &var,
+                                false,
                             ));
                             return self.error_expr(node);
                         }
@@ -4815,6 +4845,15 @@ impl Checker<'_> {
                 let arg = self.make(node, ExprKind::TypeArg(ty), ty);
                 final_args.push(arg);
             }
+        } else {
+            // A Skate function that needs a type when it runs gets it as
+            // a hidden argument, from what the call bound it to.
+            for var in self.sig.functions[&def].hidden.clone() {
+                let ty = bound.get(&var).copied().unwrap_or(self.sig.types.error);
+                self.check_type_available(node, ty);
+                let arg = self.make(node, ExprKind::TypeArg(ty), ty);
+                final_args.push(arg);
+            }
         }
         let fid = self.functions[&def];
         let kind = match mutating {
@@ -4934,6 +4973,56 @@ impl Checker<'_> {
             TypeKind::Param(p) => self.mentions_param(ty, *p),
             _ => false,
         }
+    }
+
+    /// Refuses a type argument naming a type variable the function being
+    /// checked won't have when it runs: one that's neither a `$X: type`
+    /// parameter nor written as a type argument in its body (which makes
+    /// it a hidden one, see `Signature::hidden`). Without this the check
+    /// passed and the program failed when the type was needed (E0354).
+    pub(super) fn check_type_available(&mut self, node: &SyntaxNode, ty: TypeId) {
+        if self.sig.types.involves_error(ty) {
+            return;
+        }
+        let in_scope: Vec<TypeParamId> = self
+            .frames
+            .iter()
+            .flat_map(|f| f.vars.names.values().copied())
+            .collect();
+        let def = self.frames.iter().rev().find_map(|f| f.def);
+        let available: Vec<TypeParamId> = def
+            .and_then(|def| self.sig.functions.get(&def))
+            .map(|sig| {
+                sig.vars
+                    .iter()
+                    .copied()
+                    .filter(|v| self.sig.types.type_args.contains(v) || sig.hidden.contains(v))
+                    .collect()
+            })
+            .unwrap_or_default();
+        let Some(missing) = in_scope
+            .into_iter()
+            .find(|&v| !available.contains(&v) && self.mentions_param(ty, v))
+        else {
+            return;
+        };
+        let shown = self.sig.types.intern(TypeKind::Param(missing));
+        let var = self.sig.types.display(shown);
+        let function = self
+            .frames
+            .iter()
+            .rev()
+            .find(|f| f.def.is_some())
+            .map(|f| f.name.clone())
+            .unwrap_or_default();
+        let file = self.file();
+        self.analysis.diagnostics.push(errors::type_not_available(
+            file,
+            trimmed_range(node),
+            &var,
+            &function,
+        ));
+        self.poison();
     }
 
     fn mentions_param(&self, ty: TypeId, param: TypeParamId) -> bool {

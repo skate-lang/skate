@@ -2806,6 +2806,58 @@ pub(crate) fn mutating_through_union(
     ))
 }
 
+/// E0354: a type variable needed as a type when the function runs, which
+/// the function itself can't be given.
+pub(crate) fn type_not_available(
+    file: FileId,
+    at: Range<usize>,
+    var: &str,
+    function: &str,
+) -> Diagnostic {
+    Diagnostic::error(
+        "E0354",
+        format!("`{function}` needs the type `{var}` when it runs, and nothing passes it"),
+    )
+    .primary(span(file, at), format!("`{var}` is needed here as a type"))
+    .note(format!("A type is passed to a function as a `$Name: type` parameter, or worked out at each call from the arguments when the function itself writes `{var}` as a type argument. Here `{var}` is only known from an argument's type in `{function}`'s callers, and `{function}` doesn't write it as a type argument, so it can't hand it on."))
+    .help(format!("add a `{var}: type` parameter to `{function}` and pass the type at each call, or write `{var}` as a type argument in `{function}`'s own body"))
+}
+
+/// E0355: a function that needs a type when it runs, where nothing can
+/// pass it: used as a value, or providing a requirement (dispatch passes
+/// only the written arguments).
+pub(crate) fn hidden_type_value(
+    file: FileId,
+    at: Range<usize>,
+    function: &str,
+    var: &str,
+    provider: bool,
+) -> Diagnostic {
+    let (headline, label) = if provider {
+        (
+            format!(
+                "`{function}` needs the type `{var}` when it runs, so it can't provide a requirement"
+            ),
+            "provides a requirement",
+        )
+    } else {
+        (
+            format!(
+                "`{function}` needs the type `{var}` when it runs, so it can only be called directly"
+            ),
+            "used as a value",
+        )
+    };
+    Diagnostic::error("E0355", headline)
+        .primary(span(file, at), label)
+        .note(format!("`{function}` writes `{var}` as a type argument, so each call passes the type it's bound to there. Called through a value or a requirement, nothing would say which type that is."))
+        .help(if provider {
+            format!("move the code that needs `{var}` into a function called directly, with a `{var}: type` parameter")
+        } else {
+            format!("wrap the call in a lambda: `(value) => {function}(value)`, where the types are known")
+        })
+}
+
 /// E0339: a member read through a union whose alternatives give types
 /// that can't be one union.
 pub(crate) fn member_types_differ(

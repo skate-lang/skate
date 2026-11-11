@@ -648,7 +648,7 @@ impl Emitter<'_, '_> {
                 self.result(base, d);
             }
             ExprKind::MakeClosure { function, captures } => {
-                let f = self.c.callee(*function, Vec::new());
+                let f = self.c.lambda(*function, self.substitution);
                 let base = self.temps(1 + captures.len() as u16);
                 for (i, capture) in captures.iter().enumerate() {
                     self.expr_into(capture, Reg(base.0 + 1 + i as u16));

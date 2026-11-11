@@ -1,0 +1,55 @@
+// feature: a type variable known only from an argument's type, or captured by a closure, reaches the code that needs it as a type when it runs
+// describes: "Generics"
+// expect: { boxed: 'Ada 7', handed: 'Grace', read: ['7', '8'], wrong: 'not an Order' }
+
+import @skate.errors [DecodeError];
+import @skate.json [InvalidJson, Json];
+
+type Visitor = { name: string };
+type Order = { id: integer };
+
+// The box remembers its type only in its own: nothing in it holds one.
+type Box<$Data> = { label: string };
+constant Box.create = ($Data: type extends Data, label: string): Box<$Data> => Box({ label });
+
+// `$Data` is bound by `self`'s type, and needed here as a type: each
+// call passes the type its box was made for.
+constant open = (
+    self: Box<$Data extends Data>,
+    text: string,
+): Result<$Data, DecodeError | InvalidJson> => Json.decode($Data, text);
+
+// A closure made for one type keeps it: two readers, two types.
+constant reader = (
+    $Data: type extends Data,
+): (text: string) => Result<$Data, DecodeError | InvalidJson> => (text) => Json.decode($Data, text);
+
+// A type passed explicitly, handed on to `open` through the box.
+constant viaBox = (
+    $Data: type extends Data,
+    text: string,
+): Result<$Data, DecodeError | InvalidJson> => Box.create($Data, 'handed').open(text);
+
+export constant main = (): { boxed: string, handed: string, read: string[], wrong: string } => {
+    // The same `open`, two types: a visitor and an order.
+    constant visitor = Box.create(Visitor, 'a').open('{"name":"Ada"}') ?? panic('a visitor');
+    constant order = Box.create(Order, 'b').open('{"id":7}') ?? panic('an order');
+    constant readOrder = reader(Order);
+    constant readVisitor = reader(Visitor);
+    constant first = readOrder('{"id":7}') ?? panic('order 7');
+    constant second = readOrder('{"id":8}') ?? panic('order 8');
+    constant handed = viaBox(Visitor, '{"name":"Grace"}') ?? panic('handed');
+    // The order reader refuses a visitor: it really decodes `Order`.
+    constant wrong = match (readOrder('{"name":"Ada"}')) {
+        DecodeError => 'not an Order',
+        InvalidJson => 'not JSON',
+        Order => 'an Order',
+    };
+    constant check = readVisitor('{"name":"Lin"}') ?? panic('a visitor');
+    return {
+        boxed: `{visitor.name} {order.id}`,
+        handed: handed.name,
+        read: [`{first.id}`, `{second.id}`],
+        wrong: (check.name == 'Lin') ? wrong : 'reader mixed up',
+    };
+};

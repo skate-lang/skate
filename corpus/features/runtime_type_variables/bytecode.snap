@@ -1,0 +1,271 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a type variable known only from an argument's type, or captured by a closure, reaches the code that needs it as a type when it runs"
+---
+fn index.main (src/index.sk8) params=0 captures=0 frame=33
+    ; r0=result r1=visitor r2=result r3=order r4=readOrder r5=readVisitor r6=result r7=first r8=result r9=second r10=result r11=handed r12=matched r13=wrong r14=result r15=check
+    0  LoadConst r19, type Visitor          ; 35:35
+    1  LoadConst r20, "a"                   ; 35:44
+    2  Call r19, index.Box.create<Visitor>  ; 35:24
+    3  Move r16, r19
+    4  LoadConst r17, "{\"name\":\"Ada\"}"  ; 35:54
+    5  LoadConst r18, type Visitor          ; 35:24
+    6  Call r16, index.Box.open<Visitor>
+    7  Move r0, r16
+    8  IsFailure r21, r0
+    9  JumpIfFalse r21, -> 13
+   10  LoadConst r22, "a visitor"           ; 35:81
+   11  PanicWithCause r22, r0               ; 35:75
+   12  Jump -> 14                           ; 35:24
+   13  UnwrapOk r1, r0
+   14  LoadConst r19, type Order            ; 36:33
+   15  LoadConst r20, "b"                   ; 36:40
+   16  Call r19, index.Box.create<Order>    ; 36:22
+   17  Move r16, r19
+   18  LoadConst r17, "{\"id\":7}"          ; 36:50
+   19  LoadConst r18, type Order            ; 36:22
+   20  Call r16, index.Box.open<Order>
+   21  Move r2, r16
+   22  IsFailure r21, r2
+   23  JumpIfFalse r21, -> 27
+   24  LoadConst r22, "an order"            ; 36:71
+   25  PanicWithCause r22, r2               ; 36:65
+   26  Jump -> 28                           ; 36:22
+   27  UnwrapOk r3, r2
+   28  LoadConst r16, type Order            ; 37:33
+   29  Call r16, index.reader<Order>        ; 37:26
+   30  Move r4, r16
+   31  LoadConst r16, type Visitor          ; 38:35
+   32  Call r16, index.reader<Visitor>      ; 38:28
+   33  Move r5, r16
+   34  Copy r16, r4                         ; 39:22
+   35  LoadConst r17, "{\"id\":7}"          ; 39:32
+   36  CallClosure r16, r17, 1              ; 39:22
+   37  Move r6, r17
+   38  IsFailure r18, r6
+   39  JumpIfFalse r18, -> 43
+   40  LoadConst r19, "order 7"             ; 39:53
+   41  PanicWithCause r19, r6               ; 39:47
+   42  Jump -> 44                           ; 39:22
+   43  UnwrapOk r7, r6
+   44  Copy r16, r4                         ; 40:23
+   45  LoadConst r17, "{\"id\":8}"          ; 40:33
+   46  CallClosure r16, r17, 1              ; 40:23
+   47  Move r8, r17
+   48  IsFailure r18, r8
+   49  JumpIfFalse r18, -> 53
+   50  LoadConst r19, "order 8"             ; 40:54
+   51  PanicWithCause r19, r8               ; 40:48
+   52  Jump -> 54                           ; 40:23
+   53  UnwrapOk r9, r8
+   54  LoadConst r16, type Visitor          ; 41:30
+   55  LoadConst r17, "{\"name\":\"Grace\"}" ; 41:39
+   56  Call r16, index.viaBox<Visitor>      ; 41:23
+   57  Move r10, r16
+   58  IsFailure r18, r10
+   59  JumpIfFalse r18, -> 63
+   60  LoadConst r19, "handed"              ; 41:68
+   61  PanicWithCause r19, r10              ; 41:62
+   62  Jump -> 64                           ; 41:23
+   63  UnwrapOk r11, r10
+   64  Move r16, r4                         ; 43:29
+   65  LoadConst r17, "{\"name\":\"Ada\"}"  ; 43:39
+   66  CallClosure r16, r17, 1              ; 43:29
+   67  Move r12, r17
+   68  IsFailure r19, r12                   ; 43:22
+   69  LoadBool r18, false
+   70  JumpIfFalse r19, -> 73
+   71  UnwrapFailure r20, r12
+   72  IsTag r18, r20, DecodeError
+   73  JumpIfFalse r18, -> 76
+   74  LoadConst r13, "not an Order"        ; 44:24
+   75  Jump -> 93                           ; 43:22
+   76  IsFailure r22, r12
+   77  LoadBool r21, false
+   78  JumpIfFalse r22, -> 81
+   79  UnwrapFailure r23, r12
+   80  IsTag r21, r23, InvalidJson
+   81  JumpIfFalse r21, -> 84
+   82  LoadConst r13, "not JSON"            ; 45:24
+   83  Jump -> 93                           ; 43:22
+   84  IsFailure r25, r12
+   85  LoadBool r24, false
+   86  JumpIfTrue r25, -> 89
+   87  UnwrapOk r26, r12
+   88  IsTag r24, r26, Order
+   89  JumpIfFalse r24, -> 92
+   90  LoadConst r13, "an Order"            ; 46:18
+   91  Jump -> 93                           ; 43:22
+   92  Unreachable
+   93  Move r16, r5                         ; 48:22
+   94  LoadConst r17, "{\"name\":\"Lin\"}"  ; 48:34
+   95  CallClosure r16, r17, 1              ; 48:22
+   96  Move r14, r17
+   97  IsFailure r18, r14
+   98  JumpIfFalse r18, -> 102
+   99  LoadConst r19, "a visitor"           ; 48:61
+  100  PanicWithCause r19, r14              ; 48:55
+  101  Jump -> 103                          ; 48:22
+  102  UnwrapOk r15, r14
+  103  GetField r22, r1, .name, #0          ; 50:18
+  104  LoadConst r23, " "                   ; 50:16
+  105  ConcatStr r21, r22, r23
+  106  GetField r25, r3, .id, #0            ; 50:33
+  107  ToText r24, r25, s64
+  108  ConcatStr r17, r21, r24              ; 50:16
+  109  GetField r18, r11, .name, #0         ; 51:17
+  110  GetField r28, r7, .id, #0            ; 52:18
+  111  ToText r26, r28, s64                 ; 52:16
+  112  GetField r29, r9, .id, #0            ; 52:32
+  113  ToText r27, r29, s64                 ; 52:30
+  114  MakeArray r19, r26, 2                ; 52:15
+  115  GetField r31, r15, .name, #0         ; 53:17
+  116  LoadConst r32, "Lin"                 ; 53:31
+  117  Eq r30, r31, r32                     ; 53:17
+  118  JumpIfFalse r30, -> 121              ; 53:16
+  119  Move r20, r13                        ; 53:40
+  120  Jump -> 122                          ; 53:16
+  121  LoadConst r20, "reader mixed up"     ; 53:48
+  122  MakeRecord r16, { boxed: string, handed: string, read: string[], wrong: string }, r17 ; 49:12
+  123  Return r16
+
+fn index.reader#1 (src/index.sk8) params=1 captures=0 frame=15
+    ; r0=text r1=arg0 r2=arg1 r3=arg2 r4=arg3
+    0  LoadConst r1, type $Data             ; 25:88
+    1  Move r2, r0                          ; 25:95
+    2  Copy r6, r1                          ; 25:88
+    3  Copy r7, r2                          ; 25:95
+    4  Call r6, @skate.json.Json.decode#default.maxIssues ; 25:76
+    5  Move r3, r6
+    6  Copy r8, r1                          ; 25:88
+    7  Copy r9, r2                          ; 25:95
+    8  Copy r10, r3                         ; 25:76
+    9  Call r8, @skate.json.Json.decode#default.rules
+   10  Move r4, r8
+   11  Move r11, r1                         ; 25:88
+   12  Move r12, r2                         ; 25:95
+   13  Move r13, r3                         ; 25:76
+   14  Move r14, r4
+   15  Call r11, @skate.json.Json.decode
+   16  Move r5, r11
+   17  Return r5
+
+fn index.Box.open<Visitor> (src/index.sk8) params=3 captures=0 frame=17
+    ; r0=self r1=text r2=$Data r3=arg0 r4=arg1 r5=arg2 r6=arg3
+    0  LoadConst r3, type Visitor           ; 20:60
+    1  Move r4, r1                          ; 20:67
+    2  Copy r8, r3                          ; 20:60
+    3  Copy r9, r4                          ; 20:67
+    4  Call r8, @skate.json.Json.decode#default.maxIssues ; 20:48
+    5  Move r5, r8
+    6  Copy r10, r3                         ; 20:60
+    7  Copy r11, r4                         ; 20:67
+    8  Copy r12, r5                         ; 20:48
+    9  Call r10, @skate.json.Json.decode#default.rules
+   10  Move r6, r10
+   11  Move r13, r3                         ; 20:60
+   12  Move r14, r4                         ; 20:67
+   13  Move r15, r5                         ; 20:48
+   14  Move r16, r6
+   15  Call r13, @skate.json.Json.decode
+   16  Move r7, r13
+   17  Return r7
+
+fn index.Box.create<Visitor> (src/index.sk8) params=2 captures=0 frame=4
+    ; r0=$Data r1=label
+    0  Move r3, r1                          ; 13:86
+    1  MakeRecord r2, Box, r3               ; 13:84
+    2  Return r2
+
+fn index.Box.open<Order> (src/index.sk8) params=3 captures=0 frame=17
+    ; r0=self r1=text r2=$Data r3=arg0 r4=arg1 r5=arg2 r6=arg3
+    0  LoadConst r3, type Order             ; 20:60
+    1  Move r4, r1                          ; 20:67
+    2  Copy r8, r3                          ; 20:60
+    3  Copy r9, r4                          ; 20:67
+    4  Call r8, @skate.json.Json.decode#default.maxIssues ; 20:48
+    5  Move r5, r8
+    6  Copy r10, r3                         ; 20:60
+    7  Copy r11, r4                         ; 20:67
+    8  Copy r12, r5                         ; 20:48
+    9  Call r10, @skate.json.Json.decode#default.rules
+   10  Move r6, r10
+   11  Move r13, r3                         ; 20:60
+   12  Move r14, r4                         ; 20:67
+   13  Move r15, r5                         ; 20:48
+   14  Move r16, r6
+   15  Call r13, @skate.json.Json.decode
+   16  Move r7, r13
+   17  Return r7
+
+fn index.Box.create<Order> (src/index.sk8) params=2 captures=0 frame=4
+    ; r0=$Data r1=label
+    0  Move r3, r1                          ; 13:86
+    1  MakeRecord r2, Box, r3               ; 13:84
+    2  Return r2
+
+fn index.reader<Order> (src/index.sk8) params=1 captures=0 frame=3
+    ; r0=$Data
+    0  MakeClosure r2, index.reader#1<Order> ; 25:66
+    1  Move r1, r2
+    2  Return r1
+
+fn index.reader<Visitor> (src/index.sk8) params=1 captures=0 frame=3
+    ; r0=$Data
+    0  MakeClosure r2, index.reader#1<Visitor> ; 25:66
+    1  Move r1, r2
+    2  Return r1
+
+fn index.viaBox<Visitor> (src/index.sk8) params=2 captures=0 frame=8
+    ; r0=$Data r1=text
+    0  LoadConst r6, type Visitor           ; 31:59
+    1  LoadConst r7, "handed"               ; 31:66
+    2  Call r6, index.Box.create<Visitor>   ; 31:48
+    3  Move r3, r6
+    4  Move r4, r1                          ; 31:81
+    5  LoadConst r5, type Visitor           ; 31:48
+    6  Call r3, index.Box.open<Visitor>
+    7  Move r2, r3
+    8  Return r2
+
+fn index.reader#1<Visitor> (src/index.sk8) params=1 captures=0 frame=15
+    ; r0=text r1=arg0 r2=arg1 r3=arg2 r4=arg3
+    0  LoadConst r1, type Visitor           ; 25:88
+    1  Move r2, r0                          ; 25:95
+    2  Copy r6, r1                          ; 25:88
+    3  Copy r7, r2                          ; 25:95
+    4  Call r6, @skate.json.Json.decode#default.maxIssues ; 25:76
+    5  Move r3, r6
+    6  Copy r8, r1                          ; 25:88
+    7  Copy r9, r2                          ; 25:95
+    8  Copy r10, r3                         ; 25:76
+    9  Call r8, @skate.json.Json.decode#default.rules
+   10  Move r4, r8
+   11  Move r11, r1                         ; 25:88
+   12  Move r12, r2                         ; 25:95
+   13  Move r13, r3                         ; 25:76
+   14  Move r14, r4
+   15  Call r11, @skate.json.Json.decode
+   16  Move r5, r11
+   17  Return r5
+
+fn index.reader#1<Order> (src/index.sk8) params=1 captures=0 frame=15
+    ; r0=text r1=arg0 r2=arg1 r3=arg2 r4=arg3
+    0  LoadConst r1, type Order             ; 25:88
+    1  Move r2, r0                          ; 25:95
+    2  Copy r6, r1                          ; 25:88
+    3  Copy r7, r2                          ; 25:95
+    4  Call r6, @skate.json.Json.decode#default.maxIssues ; 25:76
+    5  Move r3, r6
+    6  Copy r8, r1                          ; 25:88
+    7  Copy r9, r2                          ; 25:95
+    8  Copy r10, r3                         ; 25:76
+    9  Call r8, @skate.json.Json.decode#default.rules
+   10  Move r4, r8
+   11  Move r11, r1                         ; 25:88
+   12  Move r12, r2                         ; 25:95
+   13  Move r13, r3                         ; 25:76
+   14  Move r14, r4
+   15  Call r11, @skate.json.Json.decode
+   16  Move r5, r11
+   17  Return r5

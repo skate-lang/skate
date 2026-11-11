@@ -1,0 +1,22 @@
+// feature: a function that needs a type its callers can't pass is refused when checked, not when it runs
+// describes: "Generics"
+// expect: error E0354
+
+import @skate.errors [DecodeError];
+import @skate.json [InvalidJson, Json];
+
+type Box<$Data> = { label: string };
+
+constant open = (
+    self: Box<$Data extends Data>,
+    text: string,
+): Result<$Data, DecodeError | InvalidJson> => Json.decode($Data, text);
+
+// `$Item` is known only from `box`'s type, and `reopen` never writes it
+// as a type argument itself, so it can't hand `open` the type it needs.
+constant reopen = (
+    box: Box<$Item extends Data>,
+    text: string,
+): Result<$Item, DecodeError | InvalidJson> => box.open(text);
+
+export constant main = (): string => 'unreachable';

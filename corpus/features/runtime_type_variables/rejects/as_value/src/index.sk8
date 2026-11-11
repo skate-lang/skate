@@ -1,0 +1,17 @@
+// feature: a function that needs a type when it runs can't be used as a value, where nothing would pass the type
+// describes: "Generics"
+// expect: error E0355
+
+import @skate.errors [DecodeError];
+import @skate.json [InvalidJson, Json];
+
+// `$Data` is bound by `holder`'s type at each call, and needed as a type.
+constant decodeLike = (
+    holder: ($Data extends Data)[],
+    text: string,
+): Result<$Data, DecodeError | InvalidJson> => Json.decode($Data, text);
+
+export constant main = (): integer => {
+    constant decode = decodeLike;
+    return 0;
+};

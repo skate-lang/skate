@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a function that needs a type when it runs can't be used as a value, where nothing would pass the type"
+---
+error[E0355]: `decodeLike` needs the type `$Data` when it runs, so it can only be called directly
+   ╭▸ src/index.sk8:15:23
+   │
+15 │     constant decode = decodeLike;
+   │                       ━━━━━━━━━━ used as a value
+   │
+   ├ note: `decodeLike` writes `$Data` as a type argument, so each call passes the type it's bound to there. Called through a value or a requirement, nothing would say which type that is.
+   ╰ help: wrap the call in a lambda: `(value) => decodeLike(value)`, where the types are known

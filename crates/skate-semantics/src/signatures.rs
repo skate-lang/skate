@@ -37,6 +37,13 @@ pub(crate) struct Signature {
     pub ty: TypeId,
     /// Declared `(self: mutable T, …)`: changes the value it's called on.
     pub mutable_self: bool,
+    /// Type variables the body needs as *types* when it runs (`$Data`
+    /// passed to `Json.decode($Data, …)`) without a `$Data: type`
+    /// parameter: bound by an argument's type instead (`self:
+    /// Box<$Data>`). Each is passed as a hidden type argument after the
+    /// written ones, as a native's wire types are, so the function is
+    /// compiled once per type it's given.
+    pub hidden: Vec<TypeParamId>,
 }
 
 /// The type variables visible while a type expression is lowered,
@@ -1467,6 +1474,7 @@ impl Signatures {
         Some(Signature {
             vars: params,
             mutable_self: false,
+            hidden: Vec::new(),
             ty: self.types.intern(TypeKind::Function(FnType {
                 params: vec![FnParam {
                     name: "self".to_string(),
@@ -1514,14 +1522,43 @@ impl Signatures {
             .filter(|param| param.text().to_string().trim_start().starts_with("self"))
             .and_then(|param| param.children().find(|c| c.kind() == TYPE_ANNOTATION))
             .is_some_and(|a| a.children_with_tokens().any(|e| e.kind() == MUTABLE_KW));
+        // A variable written as a type argument in the body, `$Data` in
+        // `Json.decode($Data, text)`, is needed when the function runs.
+        let hidden: Vec<TypeParamId> = ids
+            .iter()
+            .copied()
+            .filter(|var| !self.types.type_args.contains(var))
+            .filter(|var| {
+                let name = vars
+                    .names
+                    .iter()
+                    .find(|(_, v)| *v == var)
+                    .map(|(n, _)| n.clone());
+                name.is_some_and(|name| used_as_type_argument(lambda, &name))
+            })
+            .collect();
         Signature {
             vars: ids,
             mutable_self,
+            hidden,
             ty: self
                 .types
                 .intern(TypeKind::Function(FnType { params, ret })),
         }
     }
+}
+
+/// Whether the body of `lambda` (lambdas inside it included) writes the
+/// type variable `name` inside a type argument: `Json.decode($Data, …)`,
+/// `Json.decode(type { items: $Data[] }, …)`.
+fn used_as_type_argument(lambda: &SyntaxNode, name: &str) -> bool {
+    lambda
+        .children()
+        .filter(|c| !matches!(c.kind(), PARAM_LIST | RET_TYPE))
+        .flat_map(|c| c.descendants())
+        .filter(|n| n.kind() == TYPE_ARG_EXPR)
+        .flat_map(|n| n.descendants_with_tokens())
+        .any(|e| e.kind() == TYPE_VAR && e.as_token().is_some_and(|t| t.text() == name))
 }
 
 /// Whether a type variable is in a requirement member: a function type

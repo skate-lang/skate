@@ -78,6 +78,7 @@ impl Checker<'_> {
             return None;
         }
         let _ = var;
+        self.check_type_available(arg, ty);
         Some(self.make(arg, ExprKind::TypeArg(ty), ty))
     }
 

@@ -1,0 +1,69 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a type variable known only from an argument's type, or captured by a closure, reaches the code that needs it as a type when it runs"
+---
+fn index.Box.create($Data%0: type, label%1: string): Box<$Data> {
+    return Box { label%1 }
+}
+
+fn index.Box.open(self%0: Box<$Data>, text%1: string, $Data%6: type): Result<$Data, DecodeError | InvalidJson> {
+    return {
+        let arg0%2: $Data = type $Data
+        let arg1%3: string = text%1
+        let arg2%4: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%2, arg1%3)
+        let arg3%5: Validator<$Data> | null = call @skate.json.Json.decode#default.rules(arg0%2, arg1%3, arg2%4)
+        call @skate.json.Json.decode(arg0%2, arg1%3, arg2%4, arg3%5)
+    }
+}
+
+fn index.reader($Data%0: type): (text: string) => Result<$Data, DecodeError | InvalidJson> {
+    return closure index.reader#1 []
+}
+
+fn index.viaBox($Data%0: type, text%1: string): Result<$Data, DecodeError | InvalidJson> {
+    return call index.Box.open(call index.Box.create(type $Data, "handed"), text%1, type $Data)
+}
+
+fn index.main(): { boxed: string, handed: string, read: string[], wrong: string } {
+    let visitor%1: Visitor = {
+        let result%0: Result<Visitor, DecodeError | InvalidJson> = call index.Box.open(call index.Box.create(type Visitor, "a"), "{\"name\":\"Ada\"}", type Visitor)
+        if(is_failure(result%0), panic("a visitor", cause: result%0), unwrap_ok(result%0))
+    }
+    let order%3: Order = {
+        let result%2: Result<Order, DecodeError | InvalidJson> = call index.Box.open(call index.Box.create(type Order, "b"), "{\"id\":7}", type Order)
+        if(is_failure(result%2), panic("an order", cause: result%2), unwrap_ok(result%2))
+    }
+    let readOrder%4: (text: string) => Result<Order, DecodeError | InvalidJson> = call index.reader(type Order)
+    let readVisitor%5: (text: string) => Result<Visitor, DecodeError | InvalidJson> = call index.reader(type Visitor)
+    let first%7: Order = {
+        let result%6: Result<Order, DecodeError | InvalidJson> = call_value readOrder%4("{\"id\":7}")
+        if(is_failure(result%6), panic("order 7", cause: result%6), unwrap_ok(result%6))
+    }
+    let second%9: Order = {
+        let result%8: Result<Order, DecodeError | InvalidJson> = call_value readOrder%4("{\"id\":8}")
+        if(is_failure(result%8), panic("order 8", cause: result%8), unwrap_ok(result%8))
+    }
+    let handed%11: Visitor = {
+        let result%10: Result<Visitor, DecodeError | InvalidJson> = call index.viaBox(type Visitor, "{\"name\":\"Grace\"}")
+        if(is_failure(result%10), panic("handed", cause: result%10), unwrap_ok(result%10))
+    }
+    let wrong%13: string = {
+        let matched%12: Result<Order, DecodeError | InvalidJson> = call_value readOrder%4("{\"name\":\"Ada\"}")
+        if(test(matched%12 is DecodeError), "not an Order", if(test(matched%12 is InvalidJson), "not JSON", if(test(matched%12 is Order), "an Order", unreachable)))
+    }
+    let check%15: Visitor = {
+        let result%14: Result<Visitor, DecodeError | InvalidJson> = call_value readVisitor%5("{\"name\":\"Lin\"}")
+        if(is_failure(result%14), panic("a visitor", cause: result%14), unwrap_ok(result%14))
+    }
+    return record { add(add(visitor%1.name#0, " "), to_text(order%3.id#0)), handed%11.name#0, [to_text(first%7.id#0), to_text(second%9.id#0)]: string[], if(equal(check%15.name#0, "Lin"), wrong%13, "reader mixed up") }
+}
+
+fn index.reader#1(text%0: string): Result<$Data, DecodeError | InvalidJson> {
+    return {
+        let arg0%1: $Data = type $Data
+        let arg1%2: string = text%0
+        let arg2%3: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%1, arg1%2)
+        let arg3%4: Validator<$Data> | null = call @skate.json.Json.decode#default.rules(arg0%1, arg1%2, arg2%3)
+        call @skate.json.Json.decode(arg0%1, arg1%2, arg2%3, arg3%4)
+    }
+}
