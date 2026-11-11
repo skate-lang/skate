@@ -1,0 +1,9 @@
+// A `__Host-` cookie without `secure` is one a browser drops without a
+// word, so writing it is a bug, and it stops the run naming the rule.
+
+import @skate.test [createResponse];
+
+export constant main = (): string => {
+    constant response = createResponse().setCookie('__Host-session', 'abc', secure = false);
+    return response.headers.get('set-cookie') ?? '';
+};

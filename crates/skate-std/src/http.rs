@@ -27,6 +27,8 @@ pub(crate) const NATIVES: Natives = &[
     // A hook's symbol carries no type name, so one std file holds one
     // `@toString`.
     ("@skate.http.@toString", url_to_string),
+    ("@skate.http.Url.encodeComponent", url_encode_component),
+    ("@skate.http.Url.decodeComponent", url_decode_component),
     // Declared once for every message type, so the symbol carries the
     // generic `self` as the compiler writes it, as `@skate.array`'s do.
     ("@skate.http.$M extends Message.setHeader", set_header),
@@ -327,6 +329,50 @@ fn url_to_string(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
         out.push_str(&query);
     }
     Ok(Value::str(out))
+}
+
+/// `Url.encodeComponent(text)`: RFC 3986's unreserved characters stay,
+/// every other byte of the UTF-8 is `%XX`. Safe in a path segment, a
+/// query value and a cookie value alike.
+fn url_encode_component(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let text = vm.arg(args, 0).as_str().to_string();
+    let mut out = String::with_capacity(text.len());
+    for byte in text.bytes() {
+        if byte.is_ascii_alphanumeric() || b"-._~".contains(&byte) {
+            out.push(char::from(byte));
+        } else {
+            out.push_str(&format!("%{byte:02X}"));
+        }
+    }
+    Ok(Value::str(out))
+}
+
+/// `Url.decodeComponent(text)`: `%XX` is a byte and `+` stays itself;
+/// `null` when an escape is broken or the bytes aren't UTF-8, so text
+/// that wasn't encoded by the rules is never half-read.
+fn url_decode_component(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let text = vm.arg(args, 0).as_str().to_string();
+    let bytes = text.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'%' {
+            let hex = bytes
+                .get(i + 1..i + 3)
+                .and_then(|h| std::str::from_utf8(h).ok());
+            match hex.and_then(|h| u8::from_str_radix(h, 16).ok()) {
+                Some(byte) => {
+                    out.push(byte);
+                    i += 3;
+                    continue;
+                }
+                None => return Ok(Value::Null),
+            }
+        }
+        out.push(bytes[i]);
+        i += 1;
+    }
+    Ok(String::from_utf8(out).map_or(Value::Null, Value::str))
 }
 
 /// A path decoded: `%XX` is a byte, and `+` is *not* a space (that is a

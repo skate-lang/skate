@@ -4,6 +4,8 @@ import @skate.errors [DecodeError, Validator];
 import @skate.html [Html];
 import @skate.json [InvalidJson];
 import @skate.log [log];
+import @skate.regex [regex];
+import @skate.timestamp [Duration];
 
 // The methods a request can have: `QUERY` (a `GET` with a body) is
 // still a draft. The server answers any other method with 501.
@@ -82,6 +84,15 @@ export type Url = {
 // `scheme://host[:port]path[?query]`, as it would be written.
 export constant @toString = (self: Url): string => native;
 
+// `text` made safe for one part of a URL, or a cookie's value: RFC
+// 3986's unreserved characters (letters, digits, `-`, `.`, `_`, `~`)
+// stay, and every other byte of its UTF-8 is written `%XX`.
+export constant Url.encodeComponent = (text: string): string => native;
+
+// What `encodeComponent` wrote, read back: `%XX` is a byte. `null` when
+// an escape is broken or the bytes aren't UTF-8; `+` stays itself.
+export constant Url.decodeComponent = (text: string): string | null => native;
+
 // What a request and a response have in common: the headers and the
 // body. Reading the body (`bodyFormat`, `decodeJson`, `decodeForm`) and
 // changing a header are declared on it once, so both have them, and so
@@ -103,7 +114,41 @@ export type Message = {
 // `/entries/:id` gives a `Request<{ id: integer }>`, whose
 // `request.params.id` is an `integer`. A request no route has matched is
 // plain `Request`, a `Request<{}>`.
-export type Request<$Params = {}> extends Message = { method: Method, url: Url, params: $Params };
+//
+// `cookies` are the cookies the request carries, by name, values
+// percent-decoded: `request.cookies['theme'] ?? 'light'`. A browser
+// sends the most specific first, and of a repeated name the first is
+// kept. A value that isn't valid percent-encoding is left out.
+export type Request<$Params = {}> extends Message = {
+    method: Method,
+    url: Url,
+    params: $Params,
+    getter cookies: Map<string, string> = (self) => readCookies(self.headers),
+};
+
+// Every `cookie` header's `name=value` pairs, the first of each name.
+constant readCookies = (headers: Headers): Map<string, string> => {
+    mutable found: Map<string, string> = Map();
+    for (constant header in headers.all('cookie')) {
+        for (constant pair in header.split(';')) {
+            constant parts = pair.trim().split('=', limit = 2);
+            constant name = parts[0] ?? '';
+            constant raw = parts[1];
+            if (name.length > 0 && raw != null && found.has(name) == false) {
+                constant value = Url.decodeComponent(raw);
+                if (value != null) {
+                    found.set(name, value);
+                }
+            }
+        }
+    }
+    return found;
+};
+
+// The `SameSite` attribute: whether a browser sends a cookie with a
+// request another site started. `Lax`, the default, sends it on a
+// top-level link but not on a form posted from elsewhere.
+export type SameSite = 'Strict' | 'Lax' | 'None';
 
 export type Response extends Message = { status: integer };
 
@@ -318,6 +363,140 @@ export constant setBody = (self: Response, body: bytes, contentType: string): Re
 // The same response with another status. Named as `setHeader` is, since
 // `status` is the field it changes.
 export constant setStatus = (self: Response, code: integer): Response => native;
+
+// A copy that sets a cookie, in place of one this response already sets
+// with the same name, path and domain. The defaults are the secure ones:
+// sent over HTTPS only, hidden from the page's scripts, not sent with a
+// form posted from another site, for every path on this host only. Each
+// is turned off by name. `maxAge` is how long the browser keeps it;
+// `null` keeps it until the browser closes. The value is
+// percent-encoded, so any text is safe, and `request.cookies` decodes
+// it. A combination a browser would silently drop panics, naming the
+// rule: a `__Host-` name needs `secure`, path `/` and no domain; a
+// `__Secure-` name needs `secure`; `sameSite = 'None'` needs `secure`.
+export constant setCookie = (
+    self: Response,
+    name: string,
+    value: string,
+    maxAge: Duration | null = null,
+    path: string = '/',
+    domain: string | null = null,
+    secure: boolean = true,
+    httpOnly: boolean = true,
+    sameSite: SameSite = 'Lax',
+): Response => {
+    checkCookie(name, path, domain, secure, sameSite);
+    mutable line = `{name}={Url.encodeComponent(value)}; Path={path}`;
+    if (domain != null) {
+        line = `{line}; Domain={domain}`;
+    }
+    if (maxAge != null) {
+        constant seconds = maxAge.toSeconds();
+        line = `{line}; Max-Age={(seconds < 0) ? 0 : seconds}`;
+    }
+    if (secure) {
+        line = `{line}; Secure`;
+    }
+    if (httpOnly) {
+        line = `{line}; HttpOnly`;
+    }
+    line = `{line}; SameSite={sameSite}`;
+    return withoutCookie(self, name, path, domain).addHeader('set-cookie', line);
+};
+
+// A copy that tells the browser to forget a cookie: the same cookie with
+// no value and `Max-Age=0`. `path`, `domain` and `secure` must be what it
+// was set with, or the browser keeps it.
+export constant removeCookie = (
+    self: Response,
+    name: string,
+    path: string = '/',
+    domain: string | null = null,
+    secure: boolean = true,
+): Response =>
+    self.setCookie(
+        name,
+        '',
+        maxAge = Duration.fromSeconds(0),
+        path = path,
+        domain = domain,
+        secure = secure,
+    );
+
+// A cookie name is an HTTP token: letters, digits and these symbols.
+constant cookieName = regex`[!#$%&'*+\-.^_\`|~0-9A-Za-z]+`;
+
+// The combinations a browser drops without a word are bugs: they panic.
+constant checkCookie = (
+    name: string,
+    path: string,
+    domain: string | null,
+    secure: boolean,
+    sameSite: SameSite,
+): void => {
+    if (cookieName.matches(name) == false) {
+        panic(`\`{name}\` isn't a cookie name: use letters, digits and \`-\`, \`_\` or \`.\``);
+    }
+    if (path.startsWith('/') == false || path.contains(';')) {
+        panic(`a cookie's path starts with \`/\` and has no \`;\`, and \`{path}\` doesn't`);
+    }
+    if (domain != null && domain.contains(';')) {
+        panic(`a cookie's domain has no \`;\`, and \`{domain}\` does`);
+    }
+    if (name.startsWith('__Host-') && (secure == false || domain != null || path != '/')) {
+        panic(
+            `a \`__Host-\` cookie needs \`secure\`, path \`/\` and no domain, or the browser drops it`,
+        );
+    }
+    if (name.startsWith('__Secure-') && secure == false) {
+        panic('a `__Secure-` cookie needs `secure`, or the browser drops it');
+    }
+    if (sameSite == 'None' && secure == false) {
+        panic('`sameSite = \'None\'` needs `secure`, or the browser drops the cookie');
+    }
+};
+
+// `response` without the cookie it sets under this name, path and domain.
+constant withoutCookie = (
+    response: Response,
+    name: string,
+    path: string,
+    domain: string | null,
+): Response => {
+    constant lines = response.headers.all('set-cookie');
+    mutable kept = response.removeHeader('set-cookie');
+    for (constant line in lines) {
+        if (sameCookie(line, name, path, domain) == false) {
+            kept = kept.addHeader('set-cookie', line);
+        }
+    }
+    return kept;
+};
+
+// Whether a `set-cookie` line sets the cookie under this name, path and
+// domain.
+constant sameCookie = (
+    line: string,
+    name: string,
+    path: string,
+    domain: string | null,
+): boolean => {
+    constant parts = line.split(';');
+    constant first = (parts[0] ?? '').split('=', limit = 2);
+    mutable linePath = '/';
+    mutable lineDomain: string | null = null;
+    for (constant part in parts) {
+        constant pair = part.trim().split('=', limit = 2);
+        constant key = (pair[0] ?? '').toLowerCase();
+        if (key == 'path') {
+            linePath = pair[1] ?? '';
+        }
+        if (key == 'domain') {
+            lineDomain = pair[1];
+        }
+    }
+    return (first[0] ?? '') == name && linePath == path && lineDomain == domain;
+};
 // Sends the browser to `url`: 303 See Other by default, the right answer
 // to a form (the browser follows with a `GET`). `Status.temporaryRedirect`
 // and `Status.permanentRedirect` keep the method; any other status panics.

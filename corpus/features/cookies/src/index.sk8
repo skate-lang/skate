@@ -1,0 +1,37 @@
+// feature: `request.cookies` reads a request's cookies, percent-decoded, the first of a name kept; `setCookie` and `removeCookie` write them with the secure defaults, replacing one with the same name, path and domain
+// describes: "Web runtime model"
+// expect: { aged: 'theme=dark%20blue%3B%20x; Path=/; Max-Age=86400; Secure; HttpOnly; SameSite=Lax', encoded: 'Url.encodeComponent: caf%C3%A9%20%3B%2F~ back: café ;/~ broken: none', read: '1 | dark blue | none | 2 cookies', written: ['theme=light; Path=/; Secure; HttpOnly; SameSite=Lax', 'other=x; Path=/a; SameSite=Strict', 'gone=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Lax'] }
+
+import @skate.http [Headers, Url];
+import @skate.test [createRequest, createResponse];
+import @skate.timestamp [Duration];
+
+export constant main = (): { encoded: string, read: string, written: string[], aged: string } => {
+    // Two cookies named `a` (the browser sends the most specific path
+    // first: that one is kept), an encoded value, and one whose escape is
+    // broken, which is left out rather than half-read.
+    constant request = createRequest(
+        'GET',
+        '/',
+        headers = Headers({ cookie: 'a=1; theme=dark%20blue; a=2; bad=%zz' }),
+    );
+    constant cookies = request.cookies;
+    // A second `setCookie` of `theme` replaces the first; `other` turns
+    // every default off; `removeCookie` expires `gone`.
+    constant response = createResponse()
+        .setCookie('theme', 'dark blue; x', maxAge = Duration.fromDays(1))
+        .setCookie('theme', 'light')
+        .setCookie('other', 'x', secure = false, httpOnly = false, sameSite = 'Strict', path = '/a')
+        .removeCookie('gone');
+    constant aged = createResponse().setCookie(
+        'theme',
+        'dark blue; x',
+        maxAge = Duration.fromDays(1),
+    );
+    return {
+        encoded: `Url.encodeComponent: {Url.encodeComponent('café ;/~')} back: {Url.decodeComponent('caf%C3%A9%20%3B%2F~') ?? '-'} broken: {Url.decodeComponent('%zz') ?? 'none'}`,
+        read: `{cookies['a'] ?? '-'} | {cookies['theme'] ?? '-'} | {cookies['bad'] ?? 'none'} | {cookies.length} cookies`,
+        written: response.headers.all('set-cookie'),
+        aged: aged.headers.get('set-cookie') ?? '',
+    };
+};
