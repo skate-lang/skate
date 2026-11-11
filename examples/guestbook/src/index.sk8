@@ -1,9 +1,10 @@
 // A guestbook, as a tour of Skate's web mode.
 //
-// - `GET /` shows every entry, newest first, as an HTML page.
+// - `GET /` lists every entry's title, newest first, each a link to it.
+// - `GET /entries/:id` shows one entry, its title and its body.
 // - `POST /entries` signs the guestbook, from the page's form or from a
 //   JSON body:
-//   `curl -d '{"name": "Ada", "message": "Hello!"}' -H 'content-type: application/json' localhost:8080/entries`
+//   `curl -d '{"title": "Hello", "body": "Lovely site!"}' -H 'content-type: application/json' localhost:8080/entries`
 //
 // Run it with `skate serve --profile development examples/guestbook/skate.toml`
 // (detailed error pages, and a log entry for every request), and its tests
@@ -13,7 +14,7 @@
 // name in a file is either declared in it, imported or built in
 // (`Error`, `Result` and `ok` are built in).
 import @skate.errors [Validator];
-import @skate.http [Request, Response, Status];
+import @skate.http [NotFound, Request, Response, Route, Routes, Status];
 import @skate.html [html, Html];
 import @skate.log [log, Log];
 import @skate.sql [sql, Database, DatabaseError];
@@ -32,8 +33,8 @@ constant db = try Database.configure('sqlite:guestbook.sqlite');
 // members a JSON body has: the type is the schema. None is exported, so
 // no other file can use them; `main` and `respond` are, for the server
 // and the tests.
-type Entry = { id: integer, name: string, message: string };
-type NewEntry = { name: string, message: string };
+type Entry = { id: integer, title: string, body: string };
+type NewEntry = { title: string, body: string };
 
 // What every handler is given: the database and the log. Passing them
 // in, rather than having handlers reach for top-level constants, puts
@@ -43,12 +44,26 @@ type Context = { db: Database, log: Log };
 
 // What a new entry must be beyond its type: a `Validator` states rules
 // against the type, so they live in one place and any handler can use
-// them. Each rule is a path into the value (a JSON Pointer, `/name`),
+// them. Each rule is a path into the value (a JSON Pointer, `/title`),
 // what must hold, and why. Each `require` gives back a new validator,
 // so the calls chain and the result can be a top-level constant.
 constant entryRules = Validator.create(NewEntry)
-    .require('/name', (entry) => entry.name.trim().length > 0, 'can\'t be empty')
-    .require('/message', (entry) => entry.message.trim().length > 0, 'can\'t be empty');
+    .require('/title', (entry) => entry.title.trim().length > 0, 'can\'t be empty')
+    .require('/body', (entry) => entry.body.trim().length > 0, 'can\'t be empty');
+
+// The app's pages: a method, a pattern and a handler each. Patterns are
+// URL Pattern syntax, checked when the program is: `:id` is a parameter,
+// read into the type the handler's request states, so a misspelt name or
+// two routes that could take the same path are compile errors. The most
+// specific route takes a request, whatever order they're added in.
+constant pages = Routes.create(Context)
+    .add('GET', '/', handleHome)
+    .add('GET', '/entries/:id', handleEntry)
+    .add('POST', '/entries', handleSigning);
+
+// One entry's page, as a route of its own so the home page can build
+// links to it: `entryRoute.fill({ id: 7 })` is `'/entries/7'`.
+constant entryRoute = Route.create('/entries/:id', type { id: integer });
 
 // The server calls `main` once per request, handing it the request and
 // a seed response that carries the project's defaults, and sends back
@@ -71,25 +86,22 @@ export constant main = (request: Request, response: Response): Response =>
 // error at all. A function whose caller handles each failure differently
 // names them instead, as a union: `Result<User, NotFound | Disabled>`.
 export constant respond = (context: Context, request: Request, response: Response): Response => {
-    // `match` is an expression: each arm gives a value, and `else`
-    // catches the paths the other arms don't. `ok(…)` wraps a value as a
-    // successful `Result`, so every arm has the same type.
-    constant handled: Result<Response, Error> = match (request.url.path) {
-        '/' => handleHome(context, request, response),
-        '/entries' => (request.method == 'POST')
-            ? handleSigning(context, request, response)
-            : ok(response.setStatus(Status.methodNotAllowed)),
-        else => ok(response.setStatus(Status.notFound)),
-    };
+    // `dispatch` runs the handler of the route that takes the request,
+    // or fails with a `NotFound` (no page at that path, or `/entries/abc`,
+    // whose `abc` isn't an `integer`) or a `MethodNotAllowed` (a page
+    // that exists, asked with another method).
+    //
     // `.catch` turns a failure into a value, so `respond` itself can't
     // fail. `response.answer` gives a client's mistake (an `HttpError`,
     // such as a body that breaks `entryRules`) its status and its
-    // message, and anything else, such as a database that can't be
-    // reached, a bare 500, logging why under the request's reference.
-    // An API client that sent JSON gets the answer as JSON too (RFC 9457
-    // problem details, every issue listed); a browser gets text.
+    // message, a 405 its `allow` header, and anything else, such as a
+    // database that can't be reached, a bare 500, logging why under the
+    // request's reference. An API client that sent JSON gets the answer
+    // as JSON too (RFC 9457 problem details, every issue listed); a
+    // browser gets text.
     constant format: 'json' | 'text' = (request.bodyFormat == 'json') ? 'json' : 'text';
-    return handled.catch((error) => ok(response.answer(error, format)));
+    return pages.dispatch(context, request, response).catch((error) =>
+        ok(response.answer(error, format)));
 };
 
 // Creates the table the first time. `sql` templates never put values
@@ -98,8 +110,8 @@ constant setUp = (database: Database): Result<void, DatabaseError> => {
     try database.execute(
         sql`CREATE TABLE IF NOT EXISTS entries (
             id INTEGER PRIMARY KEY,
-            name TEXT NOT NULL,
-            message TEXT NOT NULL
+            title TEXT NOT NULL,
+            body TEXT NOT NULL
         )`,
     );
 };
@@ -107,8 +119,8 @@ constant setUp = (database: Database): Result<void, DatabaseError> => {
 // `GET /`: every entry, read into `Entry` records. A column that didn't
 // fit its field would be a `DecodeError`; nothing is half-filled.
 //
-// Every route handler takes the same three arguments and gives the same
-// `Result`, so `respond` calls them all alike, though this one doesn't
+// Every handler takes the same three arguments and gives the same
+// `Result`, so the table calls them all alike, though this one doesn't
 // read the request. An unread parameter is never a warning: a signature
 // is often the caller's to decide.
 constant handleHome = (
@@ -119,14 +131,33 @@ constant handleHome = (
     try setUp(context.db);
     constant entries = try context.db.all(
         Entry,
-        sql`SELECT id, name, message FROM entries ORDER BY id DESC`,
+        sql`SELECT id, title, body FROM entries ORDER BY id DESC`,
     );
     // A `'debug'` entry is for development: the production profile
     // drops it, so it costs nothing to leave in.
     context.log('debug', `entries read: {entries.length}`);
     // The helpers derive from the response held, rather than building
     // one, so the seed's defaults can't be stepped around.
-    return ok(response.setHtml(renderPage(entries)));
+    return ok(response.setHtml(renderHome(entries)));
+};
+
+// `GET /entries/:id`: one entry. The request's type says what the route
+// matched: `request.params.id` is an `integer`, and a path whose `id`
+// isn't one never reaches here. `oneOrNull` gives `null` for no row,
+// and `?? fail` turns that into a 404.
+constant handleEntry = (
+    context: Context,
+    request: Request<{ id: integer }>,
+    response: Response,
+): Result<Response, Error> => {
+    try setUp(context.db);
+    constant id = request.params.id;
+    constant entry = try context.db.oneOrNull(
+        Entry,
+        sql`SELECT id, title, body FROM entries WHERE id = {id}`,
+    ) ??
+        fail NotFound({ reason: `no entry {id}` });
+    return ok(response.setHtml(renderEntryPage(entry)));
 };
 
 // `POST /entries`: sign the guestbook, from the page's form or from
@@ -154,7 +185,7 @@ constant handleSigning = (
     // fails unless the query returns exactly one row.
     constant signed = try context.db.one(
         Entry,
-        sql`INSERT INTO entries (name, message) VALUES ({entry.name.trim()}, {entry.message}) RETURNING id, name, message`,
+        sql`INSERT INTO entries (title, body) VALUES ({entry.title.trim()}, {entry.body}) RETURNING id, title, body`,
     );
     // 303 See Other after a form, so the browser follows with a `GET`
     // and reloading the page doesn't sign again. An API client gets
@@ -163,26 +194,41 @@ constant handleSigning = (
     return ok(response.setStatus(Status.created).setJson(signed));
 };
 
-// The page. `html` templates are parsed when the program is checked, so
+// The pages. `html` templates are parsed when the program is checked, so
 // a missing closing tag is a compile error, and every hole is escaped
-// for where it is: a name like `<b>Ada</b>` shows as text, not markup.
+// for where it is: a title like `<b>Hi</b>` shows as text, not markup.
 // There are no special loop or `if` tags: holes hold ordinary
 // expressions, and an `Html` value in a hole is inserted as markup.
-constant renderPage = (entries: Entry[]): Html => html`<!DOCTYPE html>
-<html lang="en">
-<head><meta charset="utf-8"><title>Guestbook</title></head>
-<body>
-    <h1>Guestbook</h1>
-    <form method="post" action="/entries">
-        <label>Name <input name="name" required></label>
-        <label>Message <input name="message" required></label>
+constant renderHome = (entries: Entry[]): Html =>
+    renderLayout(
+        'Guestbook',
+        html`<form method="post" action="/entries">
+        <label>Title <input name="title" required></label>
+        <label>Message <textarea name="body" required></textarea></label>
         <button type="submit">Sign</button>
     </form>
-    {(entries.length == 0) ? html`<p>Nobody has signed yet.</p>` : html`<ul>{entries.map(renderEntry)}</ul>`}
+    {(entries.length == 0) ? html`<p>Nobody has signed yet.</p>` : html`<ul>{entries.map(renderLink)}</ul>`}`,
+    );
+
+// One entry's title, as a link built from its route: if the pattern
+// changes, every link follows it.
+constant renderLink = (entry: Entry): Html =>
+    html`<li><a href="{entryRoute.fill({ id: entry.id })}">{entry.title}</a></li>`;
+
+constant renderEntryPage = (entry: Entry): Html =>
+    renderLayout(
+        entry.title,
+        html`<p>{entry.body}</p>
+    <p><a href="/">Back to the guestbook</a></p>`,
+    );
+
+// What every page shares. Reusable pieces of a page are plain functions
+// taking and returning `Html`.
+constant renderLayout = (title: string, content: Html): Html => html`<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>{title}</title></head>
+<body>
+    <h1>{title}</h1>
+    {content}
 </body>
 </html>`;
-
-// One entry. Reusable pieces of a page are plain functions returning
-// `Html`; `entries.map(renderEntry)` above calls it for each entry.
-constant renderEntry = (entry: Entry): Html =>
-    html`<li><strong>{entry.name}</strong>: {entry.message}</li>`;

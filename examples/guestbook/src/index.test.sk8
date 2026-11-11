@@ -38,6 +38,23 @@ constant post = (db: Database, body: string): Response =>
         createResponse(),
     );
 
+// The page's own form posts urlencoded, which is what a browser sends.
+constant postForm = (
+    db: Database,
+    body: string,
+    contentType: string = 'application/x-www-form-urlencoded',
+): Response =>
+    respond(
+        { db, log },
+        createRequest(
+            'POST',
+            '/entries',
+            headers = Headers({ 'content-type': contentType }),
+            body = bytes(body),
+        ),
+        createResponse(),
+    );
+
 // What a JSON client is told when it's refused: RFC 9457 problem
 // details, with every issue in `errors`. Decoding it as a type reads
 // it the way a client would.
@@ -69,134 +86,123 @@ describe('the guestbook page', () => {
     // test sees it.
     it('logs how many entries it read', () => {
         constant db = createDatabase();
-        post(db, '{"name": "Ada", "message": "First!"}');
+        post(db, '{"title": "Hello", "body": "First!"}');
         get(db, '/');
         assertEqual(
             logged().map((entry) => `{entry.level}: {entry.message}`),
             ['debug: entries read: 1'],
         );
     });
-    it('lists entries, newest first and escaped', () => {
+    it('lists titles, newest first, escaped and linked', () => {
         constant db = createDatabase();
-        post(db, '{"name": "Ada", "message": "First!"}');
-        post(db, '{"name": "<b>Grace</b>", "message": "Tom & Jerry"}');
+        post(db, '{"title": "Hello", "body": "First!"}');
+        post(db, '{"title": "<b>Tom & Jerry</b>", "body": "Second"}');
         assert(
             readText(
                 get(db, '/'),
             ).contains(
-                '<ul><li><strong>&lt;b&gt;Grace&lt;/b&gt;</strong>: Tom &amp; Jerry</li><li><strong>Ada</strong>: First!</li></ul>',
+                '<ul><li><a href="/entries/2">&lt;b&gt;Tom &amp; Jerry&lt;/b&gt;</a></li><li><a href="/entries/1">Hello</a></li></ul>',
             ),
         );
+    });
+    it('shows the form', () => {
+        assert(
+            readText(get(createDatabase(), '/')).contains('<form method="post" action="/entries">'),
+        );
+    });
+});
+
+// `/entries/:id` reads its `id` as an `integer`, so a path whose `id`
+// isn't one is no page at all: a 404, as an entry that doesn't exist.
+describe('an entry\'s page', () => {
+    it('shows the title and the body', () => {
+        constant db = createDatabase();
+        post(db, '{"title": "Hello", "body": "Lovely site!"}');
+        constant page = get(db, '/entries/1');
+        assertEqual(page.status, 200);
+        assert(readText(page).contains('<h1>Hello</h1>'));
+        assert(readText(page).contains('<p>Lovely site!</p>'));
+    });
+    it('is a 404 for an entry that doesn\'t exist', () => {
+        constant missing = get(createDatabase(), '/entries/7');
+        assertEqual(missing.status, 404);
+        assertEqual(readText(missing), 'no entry 7');
+    });
+    it('is a 404 for an id that isn\'t a number', () => {
+        assertEqual(get(createDatabase(), '/entries/abc').status, 404);
+        // One spelling per entry: `042` isn't `42`.
+        assertEqual(get(createDatabase(), '/entries/042').status, 404);
     });
 });
 
 describe('signing', () => {
     it('answers with the new entry', () => {
-        constant signed = post(createDatabase(), '{"name": " Ada ", "message": "Hello"}');
+        constant signed = post(createDatabase(), '{"title": " Hello ", "body": "Lovely site!"}');
         assertEqual(signed.status, 201);
-        assertEqual(signed.body, bytes('{"id":1,"name":"Ada","message":"Hello"}'));
+        assertEqual(signed.body, bytes('{"id":1,"title":"Hello","body":"Lovely site!"}'));
     });
     // Every broken rule in one answer, not the first: a client fixes
     // both fields before it sends again.
     it('refuses blank fields, all of them at once', () => {
-        constant refused = post(createDatabase(), '{"name": " ", "message": "  "}');
+        constant refused = post(createDatabase(), '{"title": " ", "body": "  "}');
         assertEqual(refused.status, 422);
         assertEqual(refused.headers.get('content-type'), 'application/problem+json');
         assertEqual(
             readProblem(refused).errors?.map((issue) => `{issue.pointer} {issue.detail}`),
-            ['/name can\'t be empty', '/message can\'t be empty'],
+            ['/title can\'t be empty', '/body can\'t be empty'],
         );
     });
     // A body of the wrong shape is the client's mistake too: the
     // client is told which field, and nothing is logged.
     it('refuses JSON of the wrong shape', () => {
-        constant refused = post(createDatabase(), '{"name": "Ada"}');
+        constant refused = post(createDatabase(), '{"title": "Hello"}');
         assertEqual(refused.status, 422);
         assertEqual(
             readProblem(refused).errors?.map((issue) => `{issue.pointer} {issue.detail}`),
-            ['/message should be `string`, but it\'s missing'],
+            ['/body should be `string`, but it\'s missing'],
         );
-        assertEqual(logged().length, 0);
-    });
-    it('logs nothing for a client\'s mistake', () => {
-        post(createDatabase(), '{"name": "Ada", "message": "  "}');
         assertEqual(logged().length, 0);
     });
     it('refuses text that isn\'t JSON', () => {
-        constant refused = post(createDatabase(), '{"name": "Ada",}');
+        constant refused = post(createDatabase(), '{"title": "Hello",}');
         assertEqual(refused.status, 400);
-        assert(readProblem(refused).detail.startsWith('invalid JSON at line 1, column 16'));
+        assert(readProblem(refused).detail.startsWith('invalid JSON at line 1, column 19'));
     });
-    it('refuses a body that isn\'t JSON', () => {
-        constant refused = respond(
-            { db: createDatabase(), log },
-            createRequest(
-                'POST',
-                '/entries',
-                headers = Headers({ 'content-type': 'text/plain' }),
-                body = bytes('hi'),
-            ),
-            createResponse(),
-        );
-        assertEqual(refused.status, 415);
+    it('refuses a body that isn\'t JSON or a form', () => {
+        assertEqual(postForm(createDatabase(), 'hi', contentType = 'text/plain').status, 415);
     });
+    // `/entries` is a page for `POST` only: a `GET` is told which
+    // methods it does answer, as RFC 9110 asks.
     it('takes only POST', () => {
-        assertEqual(get(createDatabase(), '/entries').status, 405);
+        constant refused = get(createDatabase(), '/entries');
+        assertEqual(refused.status, 405);
+        assertEqual(refused.headers.get('allow'), 'POST');
     });
 });
 
-// The page's own form posts urlencoded, which is what a browser sends.
 describe('signing from the page\'s form', () => {
     it('redirects back to the page', () => {
         constant db = createDatabase();
-        constant signed = respond(
-            { db, log },
-            createRequest(
-                'POST',
-                '/entries',
-                headers = Headers({ 'content-type': 'application/x-www-form-urlencoded' }),
-                body = bytes('name=Ada&message=Hello+there'),
-            ),
-            createResponse(),
-        );
+        constant signed = postForm(db, 'title=Hello&body=Hello+there');
         // 303 after a form, so reloading the page doesn't sign again.
         assertEqual(signed.status, 303);
         assertEqual(signed.headers.get('location'), '/');
-        assert(readText(get(db, '/')).contains('<strong>Ada</strong>: Hello there'));
+        assert(readText(get(db, '/entries/1')).contains('<p>Hello there</p>'));
     });
     it('reads a form whatever case its content type is in', () => {
-        constant signed = respond(
-            { db: createDatabase(), log },
-            createRequest(
-                'POST',
-                '/entries',
-                headers = Headers({ 'content-type': 'Application/X-WWW-Form-Urlencoded' }),
-                body = bytes('name=Ada&message=Hello+there'),
-            ),
-            createResponse(),
+        constant signed = postForm(
+            createDatabase(),
+            'title=Hello&body=Hello+there',
+            contentType = 'Application/X-WWW-Form-Urlencoded',
         );
         assertEqual(signed.status, 303);
     });
     // The same rules and the same pointers as the JSON route; a form
     // comes from a browser, so the answer is text.
     it('refuses blank fields as the JSON route does', () => {
-        constant refused = respond(
-            { db: createDatabase(), log },
-            createRequest(
-                'POST',
-                '/entries',
-                headers = Headers({ 'content-type': 'application/x-www-form-urlencoded' }),
-                body = bytes('name=+&message=++'),
-            ),
-            createResponse(),
-        );
+        constant refused = postForm(createDatabase(), 'title=+&body=++');
         assertEqual(refused.status, 422);
-        assertEqual(readText(refused), '`/name` can\'t be empty; `/message` can\'t be empty');
-    });
-    it('shows the form on the page', () => {
-        assert(
-            readText(get(createDatabase(), '/')).contains('<form method="post" action="/entries">'),
-        );
+        assertEqual(readText(refused), '`/title` can\'t be empty; `/body` can\'t be empty');
     });
 });
 
