@@ -404,6 +404,7 @@ impl Signatures {
                         name: req_name,
                         ty,
                         self_param,
+                        mutable_self: changes_self(&ty_node),
                     });
                 }
             }
@@ -1025,6 +1026,19 @@ fn is_requirement(ty: &SyntaxNode) -> bool {
             .find(|c| c.kind() == PARAM_LIST)
             .and_then(|list| list.children().find(|c| c.kind() == PARAM))
             .is_some_and(|param| param.text().to_string().trim_start().starts_with("self"))
+}
+
+/// `(self: mutable Self, …)`: a requirement whose provider changes its
+/// receiver.
+fn changes_self(ty: &SyntaxNode) -> bool {
+    ty.children()
+        .find(|c| c.kind() == PARAM_LIST)
+        .and_then(|list| list.children().find(|c| c.kind() == PARAM))
+        .is_some_and(|param| {
+            param
+                .descendants_with_tokens()
+                .any(|t| t.kind() == MUTABLE_KW)
+        })
 }
 
 /// `'paid'`, `42`, `-1`, `true`, `null` as a type.

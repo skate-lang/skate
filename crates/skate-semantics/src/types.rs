@@ -221,6 +221,8 @@ pub struct Requirement {
     /// A function type whose `Self` is `self_param`.
     pub ty: TypeId,
     pub self_param: TypeParamId,
+    /// `(self: mutable Self, …)`: the provider changes its receiver.
+    pub mutable_self: bool,
 }
 
 /// The interner and the named types' declarations of one analysis.

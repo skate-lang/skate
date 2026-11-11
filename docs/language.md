@@ -140,7 +140,7 @@ type NotFound extends Error, HttpError = { id: integer };
 export constant message = (self: NotFound): string => `not found: {self.id}`;
 ```
 
-A type can list `self` functions and hooks that its subtypes must provide: a member whose function type starts with `self` is such a requirement. Fields have no `constant` or `mutable` of their own: a field can change when the value is held in a `mutable` binding. A type that doesn't provide its own requirements is **abstract**: it has no literals, and a value of the type holds one of its subtypes. That covers what interfaces do elsewhere, with ordinary subtyping.
+A type can list `self` functions and hooks that its subtypes must provide: a member whose function type starts with `self` is such a requirement. Fields have no `constant` or `mutable` of their own: a field can change when the value is held in a `mutable` binding. A requirement may say its `self` is `mutable` (`bump: (self: mutable Self, by: integer) => void`), and a provider's `self` is `mutable` exactly when the requirement's is. Such a requirement is called on a concrete type only: through the abstract type, as through a union, there is nowhere to write the changed `self` back to (E0349). A type that doesn't provide its own requirements is **abstract**: it has no literals, and a value of the type holds one of its subtypes. That covers what interfaces do elsewhere, with ordinary subtyping.
 
 ### Type tests
 

@@ -1503,6 +1503,35 @@ pub(crate) fn requirement_mismatch(
     .help(format!("make `{name}` `{wanted}`"))
 }
 
+/// E0324 again: a provider whose `self` is `mutable` where the
+/// requirement's isn't, or the other way round.
+pub(crate) fn requirement_mutability(
+    file: FileId,
+    at: Range<usize>,
+    name: &str,
+    type_name: &str,
+    required_mutable: bool,
+) -> Diagnostic {
+    let (have, help) = if required_mutable {
+        (
+            "this doesn't change its `self`",
+            format!("declare its `self` as `mutable`, as `{type_name}` does"),
+        )
+    } else {
+        (
+            "this changes its `self`",
+            format!("remove `mutable` from its `self`, as `{type_name}` has it"),
+        )
+    };
+    Diagnostic::error(
+        "E0324",
+        format!("`{name}` doesn't have the type `{type_name}` requires"),
+    )
+    .primary(span(file, at), have)
+    .note(format!("Whether `{name}` changes its `self` is part of its type: code calling it through any `{type_name}` has to know whether the value it holds changes."))
+    .help(help)
+}
+
 /// What E0325 looked for.
 pub(crate) enum Lookup {
     /// A member of a record type declared in the program.
@@ -2689,6 +2718,26 @@ pub(crate) fn mutating_through_union(
     .note("A `mutable self` function is given back its `self` and writes it where it came from. Through a union the value has to be narrowed to one alternative first, and there is nowhere to write the narrowed value back to.")
     .help(format!(
         "test which alternative it is with `is` or `match`, and call `{name}` on the binding that gives you"
+    ))
+}
+
+/// E0349 again: a `mutable self` requirement called through the
+/// abstract type that requires it.
+pub(crate) fn mutating_through_abstract(
+    file: FileId,
+    at: Range<usize>,
+    name: &str,
+    abstract_ty: &str,
+    requiring: &str,
+) -> Diagnostic {
+    Diagnostic::error(
+        "E0349",
+        format!("`{name}` changes its `self`, so it can't be called through `{abstract_ty}`"),
+    )
+    .primary(span(file, at), format!("required as `mutable self` by `{requiring}`"))
+    .note(format!("A `mutable self` function is given back its `self` and writes it where it came from. Through `{abstract_ty}` the call goes to whichever type the value is, and there is nowhere to write that type's value back to."))
+    .help(format!(
+        "test which type it is with `is` or `match`, and call `{name}` on the binding that gives you"
     ))
 }
 

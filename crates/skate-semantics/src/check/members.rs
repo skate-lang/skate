@@ -6,7 +6,8 @@ use crate::builtins::{Collection, foreign_member};
 use crate::check_errors::{
     Lookup, abstract_construction, generic_self_twice, not_exported, not_on_a_place,
     property_called, property_changes_self, property_fails, property_parameters,
-    redefined_self_function, requirement_mismatch, unknown_member, variable_member,
+    redefined_self_function, requirement_mismatch, requirement_mutability, unknown_member,
+    variable_member,
 };
 use crate::ir::{Dispatch, RequirementId};
 use crate::types::TypeDeclId;
@@ -1470,6 +1471,24 @@ impl Checker<'_> {
                 .find(|r| r.name == name)
                 .cloned()
         {
+            if requirement.mutable_self {
+                // Dispatch passes the receiver as a value, so a write to
+                // it would be lost; as through a union, there's no place
+                // to put it back.
+                let shown = self.sig.types.display(receiver_ty);
+                let requiring = self.sig.types.decl(decl).name.clone();
+                self.analysis
+                    .diagnostics
+                    .push(errors::mutating_through_abstract(
+                        file,
+                        name_range(&name_node),
+                        &name,
+                        &shown,
+                        &requiring,
+                    ));
+                self.check_args_loosely(args);
+                return self.error_expr(node);
+            }
             return self.required_call(node, decl, requirement, receiver, args, expected);
         }
         // A `self` function every alternative of a union provides,
@@ -2012,6 +2031,23 @@ impl Checker<'_> {
                     &parent,
                     &wanted,
                     &have,
+                ));
+            } else if self.sig.functions[&def].mutable_self != requirement.mutable_self {
+                // Named after the type that asks for it: the farthest
+                // ancestor with the requirement.
+                let parent = decl_info
+                    .ancestors
+                    .iter()
+                    .rev()
+                    .map(|&a| self.sig.types.decl(a))
+                    .find(|a| a.requirements.iter().any(|r| r.name == info.name))
+                    .map_or_else(|| decl_info.name.clone(), |a| a.name.clone());
+                self.analysis.diagnostics.push(requirement_mutability(
+                    info.file,
+                    info.name_range.clone(),
+                    &info.name,
+                    &parent,
+                    requirement.mutable_self,
                 ));
             }
         }
