@@ -366,3 +366,76 @@ fn durations_and_sizes_are_shown_as_written() {
     );
     assert_eq!(size(&show_size(1536 << 10)), Ok(1536 << 10));
 }
+
+fn destinations(profile: &Profile) -> Vec<String> {
+    profile.destinations.iter().map(Destination::text).collect()
+}
+
+/// `[http] destinations` is every profile's, and a profile's own list
+/// adds to it; with none, nothing may be reached. The witnesses: the
+/// development profile's mock isn't production's, a scheme's own port is
+/// left out of the text, and a declared profile needn't write any.
+#[test]
+fn destinations_are_listed_once_and_added_to_by_a_profile() {
+    let (empty, problems) = check("");
+    assert_eq!(problems, "");
+    assert!(production(&empty).destinations.is_empty());
+    let (config, problems) = check(
+        "[http]\ndestinations = ['https://api.stripe.com', 'HTTPS://*.AmazonAWS.com', 'https://api.example.com:8443']\n\n[profiles.development.http]\ndestinations = ['http://localhost:4010']\n\n[profiles.qa.server]\naddress = '127.0.0.1:9000'\nworkers = 2\nqueue = { capacity = 8, wait = '5s' }\nshutdown_timeout = '5s'\n[profiles.qa.limits]\ntime = '5s'\nmemory = '64MB'\nbody = '1MB'\n[profiles.qa.log]\nminimum_level = 'info'\nrequests = false\n",
+    );
+    assert_eq!(problems, "");
+    assert_eq!(
+        destinations(production(&config)),
+        [
+            "https://api.stripe.com",
+            "https://*.amazonaws.com",
+            "https://api.example.com:8443"
+        ]
+    );
+    assert_eq!(
+        destinations(development(&config)),
+        [
+            "https://api.stripe.com",
+            "https://*.amazonaws.com",
+            "https://api.example.com:8443",
+            "http://localhost:4010"
+        ]
+    );
+    assert_eq!(destinations(config.profile("qa").unwrap()).len(), 3);
+}
+
+/// What an entry allows: its scheme and port exactly, a `*.` only the
+/// subdomains (not the parent itself), `https://*` any host by name.
+#[test]
+fn a_destination_allows_its_scheme_host_and_port() {
+    let (config, problems) = check(
+        "[http]\ndestinations = ['https://api.stripe.com', 'https://*.amazonaws.com', 'http://localhost:4010', 'https://*']\n",
+    );
+    assert_eq!(problems, "");
+    let list = &production(&config).destinations;
+    assert!(list[0].allows("https", "API.Stripe.com", 443));
+    assert!(!list[0].allows("http", "api.stripe.com", 80));
+    assert!(!list[0].allows("https", "api.stripe.com", 8443));
+    assert!(list[1].allows("https", "s3.amazonaws.com", 443));
+    assert!(!list[1].allows("https", "amazonaws.com", 443));
+    assert!(!list[1].allows("https", "evilamazonaws.com", 443));
+    assert!(list[2].allows("http", "localhost", 4010));
+    assert!(!list[2].allows("http", "localhost", 4011));
+    assert!(list[3].is_any() && list[3].allows("https", "anything.example", 443));
+}
+
+/// Each malformed entry is reported, with the form to write.
+#[test]
+fn a_destination_with_a_path_or_a_bare_star_is_refused() {
+    for (entry, says) in [
+        ("https://api.stripe.com/v1", "no path, query or user name"),
+        ("ftp://example.com", "`ftp` isn't `http` or `https`"),
+        ("http://*", "`*` is allowed only as `https://*`"),
+        ("https://api.*.com", "a `*` may only start it"),
+        ("https://example.com:080", "isn't a port"),
+        ("api.stripe.com", "has no `https://`"),
+    ] {
+        let (_, problems) = check(&format!("[http]\ndestinations = ['{entry}']\n"));
+        assert!(problems.contains(says), "{entry}: {problems}");
+    }
+}

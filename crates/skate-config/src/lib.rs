@@ -83,6 +83,104 @@ pub struct Profile {
     /// `[profiles.<name>.parameters]`: the app's own values for this
     /// profile, read with `ProfileParameters.all()`.
     pub parameters: Parameters,
+    /// Where outbound requests may go: `[http] destinations`, then this
+    /// profile's own. Empty means no outbound requests at all.
+    pub destinations: Vec<Destination>,
+}
+
+/// One entry of `[http] destinations`: a scheme, a host and a port, with
+/// a leading `*.` for every subdomain, or `https://*` for any public
+/// HTTPS host.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Destination {
+    /// `http` or `https`.
+    pub scheme: String,
+    /// Lowercase; `*` for any host, `*.example.com` for its subdomains.
+    pub host: String,
+    pub port: u16,
+    /// Where the entry is written, for a message about it.
+    pub at: Range<usize>,
+}
+
+impl Destination {
+    /// Whether a request to `scheme://host:port` may go here. `https://*`
+    /// matches any host by name; whether its address is public is the
+    /// client's to check once it's resolved.
+    pub fn allows(&self, scheme: &str, host: &str, port: u16) -> bool {
+        if self.scheme != scheme || self.port != port {
+            return false;
+        }
+        let host = host.to_ascii_lowercase();
+        match self.host.strip_prefix("*.") {
+            _ if self.host == "*" => true,
+            Some(parent) => host.ends_with(&format!(".{parent}")),
+            None => self.host == host,
+        }
+    }
+
+    /// Whether this is `https://*`, which may reach only public addresses.
+    pub fn is_any(&self) -> bool {
+        self.host == "*"
+    }
+
+    /// As it would be written in `skate.toml`.
+    pub fn text(&self) -> String {
+        let default = if self.scheme == "https" { 443 } else { 80 };
+        if self.port == default {
+            format!("{}://{}", self.scheme, self.host)
+        } else {
+            format!("{}://{}:{}", self.scheme, self.host, self.port)
+        }
+    }
+}
+
+/// One `destinations` entry read: `Err` says why it can't be one.
+pub fn destination(text: &str) -> Result<(String, String, u16), String> {
+    let Some((scheme, rest)) = text.split_once("://") else {
+        return Err(format!("`{text}` has no `https://` or `http://`"));
+    };
+    let scheme = scheme.to_ascii_lowercase();
+    let scheme = scheme.as_str();
+    let default = match scheme {
+        "https" => 443,
+        "http" => 80,
+        other => return Err(format!("`{other}` isn't `http` or `https`")),
+    };
+    if rest.contains(['/', '?', '#', '@']) {
+        return Err(format!(
+            "`{text}` has more than a scheme, a host and a port: a destination has no path, query or user name"
+        ));
+    }
+    let (host, port) = match rest.rsplit_once(':') {
+        Some((host, port)) if !host.ends_with(']') || rest.starts_with('[') => {
+            match port.parse::<u16>() {
+                Ok(number) if number > 0 && !port.starts_with('0') => (host, number),
+                _ => return Err(format!("`{port}` isn't a port from 1 to 65535")),
+            }
+        }
+        _ => (rest, default),
+    };
+    if host.is_empty() {
+        return Err(format!("`{text}` has no host"));
+    }
+    if host == "*" && scheme != "https" {
+        return Err(
+            "`*` is allowed only as `https://*`, which reaches any public HTTPS host".to_string(),
+        );
+    }
+    let named = host.strip_prefix("*.").unwrap_or(host);
+    if host != "*"
+        && (named.is_empty()
+            || named.contains('*')
+            || !named
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || "-.[]:".contains(c)))
+    {
+        return Err(format!(
+            "`{host}` isn't a host: a `*` may only start it, as `*.example.com`"
+        ));
+    }
+    Ok((scheme.to_string(), host.to_ascii_lowercase(), port))
 }
 
 /// A profile's `parameters` table, its keys in the file's order. A
@@ -289,6 +387,7 @@ enum Value {
     Size(u64),
     Level(Level),
     Boolean(bool),
+    Destinations(Vec<Destination>),
 }
 
 struct Reader {
@@ -365,7 +464,10 @@ impl Reader {
                 }
                 continue;
             }
-            if PROFILE_SECTIONS.iter().any(|s| s.name == name) {
+            // `[http]` is both: a top-level section, and a profile's.
+            if !SECTIONS.iter().any(|s| s.name == name)
+                && PROFILE_SECTIONS.iter().any(|s| s.name == name)
+            {
                 self.outside_profile(key.span(), name);
                 continue;
             }
@@ -453,6 +555,9 @@ impl Reader {
             }
             let missing: Vec<(String, &'static Setting)> = leaves(PROFILE_SECTIONS)
                 .into_iter()
+                // A profile's destinations add to the top-level list:
+                // writing none is the usual case.
+                .filter(|(_, setting)| !matches!(setting.kind, Kind::Destinations))
                 .filter(|(path, _)| !self.written.contains(&format!("profiles.{name}.{path}")))
                 .collect();
             if !missing.is_empty() {
@@ -557,6 +662,36 @@ impl Reader {
                 }
             },
             (Kind::Boolean, DeValue::Boolean(on)) => Some(Value::Boolean(*on)),
+            (Kind::Destinations, DeValue::Array(items)) => {
+                let mut list = Vec::new();
+                let mut ok = true;
+                for item in items.iter() {
+                    let at = item.span();
+                    let DeValue::String(text) = item.get_ref() else {
+                        self.wrong_type(
+                            at,
+                            name,
+                            "a destination in quotes, such as `'https://api.stripe.com'`",
+                            item.get_ref(),
+                        );
+                        ok = false;
+                        continue;
+                    };
+                    match destination(text) {
+                        Ok((scheme, host, port)) => list.push(Destination {
+                            scheme,
+                            host,
+                            port,
+                            at,
+                        }),
+                        Err(problem) => {
+                            self.invalid(at, name, &problem, "write a scheme, a host and, if it isn't the scheme's own, a port: `'https://api.stripe.com'`, `'http://localhost:4010'`");
+                            ok = false;
+                        }
+                    }
+                }
+                ok.then_some(Value::Destinations(list))
+            }
             (kind, other) => {
                 let wanted = match kind {
                     Kind::Path => "a path in quotes, such as `'src'`".to_string(),
@@ -570,6 +705,9 @@ impl Reader {
                     Kind::Size => "a size in quotes, such as `'128MB'`".to_string(),
                     Kind::Level => "a level in quotes, such as `'info'`".to_string(),
                     Kind::Boolean => "`true` or `false`".to_string(),
+                    Kind::Destinations => {
+                        "a list of destinations, such as `['https://api.stripe.com']`".to_string()
+                    }
                     Kind::Table(_) => unreachable!("tables are read by `settings`"),
                 };
                 self.wrong_type(at, name, &wanted, other);
@@ -962,6 +1100,19 @@ impl Reader {
                 body: size("limits.body"),
             },
             parameters: self.parameters.get(&name).cloned().unwrap_or_default(),
+            destinations: {
+                let mut all = match self.get("http.destinations", None) {
+                    Value::Destinations(list) => list,
+                    other => unreachable!("{other:?}"),
+                };
+                if let Some(Value::Destinations(own)) = self
+                    .values
+                    .get(&format!("profiles.{name}.http.destinations"))
+                {
+                    all.extend(own.iter().cloned());
+                }
+                all
+            },
             log: LogSettings {
                 minimum_level: match get("log.minimum_level") {
                     Value::Level(level) => level,

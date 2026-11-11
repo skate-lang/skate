@@ -21,6 +21,9 @@ pub(crate) enum Kind {
     Level,
     /// `true` or `false`.
     Boolean,
+    /// A list of where outbound requests may go:
+    /// `['https://api.stripe.com', 'http://localhost:4010']`.
+    Destinations,
     /// A table of its own settings.
     Table(&'static [Setting]),
 }
@@ -68,26 +71,43 @@ const QUEUE: &[Setting] = &[
 
 /// The sections at the top of the file: what the program is, the same in
 /// every deployment. `[profiles]` is read on its own.
-pub(crate) const SECTIONS: &[Section] = &[Section {
-    name: "project",
-    doc: "Where the project's code is. The same in every profile.",
-    settings: &[
-        Setting {
-            name: "source",
-            kind: Kind::Path,
-            default: Some("'src'"),
-            development: None,
-            doc: "The directory of the project's .sk8 files, relative to this file.\nImports are resolved from it.",
-        },
-        Setting {
-            name: "entrypoint",
-            kind: Kind::Path,
-            default: Some("'index.sk8'"),
-            development: None,
-            doc: "The file `skate serve` starts from, relative to `source`. It exports\n`main`.",
-        },
-    ],
-}];
+pub(crate) const SECTIONS: &[Section] = &[
+    Section {
+        name: "project",
+        doc: "Where the project's code is. The same in every profile.",
+        settings: &[
+            Setting {
+                name: "source",
+                kind: Kind::Path,
+                default: Some("'src'"),
+                development: None,
+                doc: "The directory of the project's .sk8 files, relative to this file.\nImports are resolved from it.",
+            },
+            Setting {
+                name: "entrypoint",
+                kind: Kind::Path,
+                default: Some("'index.sk8'"),
+                development: None,
+                doc: "The file `skate serve` starts from, relative to `source`. It exports\n`main`.",
+            },
+        ],
+    },
+    Section {
+        name: "http",
+        doc: "Where the program may send requests, for every profile.",
+        settings: &[DESTINATIONS],
+    },
+];
+
+/// `[http] destinations`: every outbound request goes to one of these,
+/// or isn't sent. A profile's list adds to the top-level one.
+pub(crate) const DESTINATIONS: Setting = Setting {
+    name: "destinations",
+    kind: Kind::Destinations,
+    default: Some("[]"),
+    development: None,
+    doc: "Where outbound requests may go, each a scheme, host and optional port:\n'https://api.stripe.com', 'http://localhost:4010'. A leading `*.`\nallows every subdomain ('https://*.amazonaws.com'), and 'https://*'\nany public HTTPS host (never a private address). With none, the\nprogram sends no requests. A profile's list adds to this one.",
+};
 
 /// The sections of a profile: how one deployment runs.
 pub(crate) const PROFILE_SECTIONS: &[Section] = &[
@@ -171,6 +191,11 @@ pub(crate) const PROFILE_SECTIONS: &[Section] = &[
                 doc: "Whether every request gets an entry when it's answered (`GET /entries\n200 3ms`). One answered with 500 or above always does. Off in\nproduction, where a reverse proxy usually keeps the access log.",
             },
         ],
+    },
+    Section {
+        name: "http",
+        doc: "Where this profile may also send requests, such as a local mock in\ndevelopment. Added to the top-level `[http] destinations`.",
+        settings: &[DESTINATIONS],
     },
 ];
 
