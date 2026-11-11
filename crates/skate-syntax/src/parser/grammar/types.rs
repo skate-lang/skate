@@ -205,8 +205,98 @@ fn is_function_type(p: &Parser<'_>) -> bool {
         .is_some_and(|close| p.nth(close + 1) == FAT_ARROW)
 }
 
+/// `getter label: string = …` (or `getter label = …`, which is missing
+/// its type): `getter` is a keyword only here, so a field can still be
+/// called `getter`.
+fn at_getter(p: &Parser<'_>) -> bool {
+    p.at(IDENT)
+        && p.nth_text(0) == "getter"
+        && (p.nth(1) == IDENT || p.nth(1).is_keyword())
+        && matches!(p.nth(2), COLON | EQ)
+}
+
+/// `getter label: string = (self) => …`, or a required getter with no
+/// function: `getter message: string`.
+fn getter_entry(p: &mut Parser<'_>) {
+    let m = p.start();
+    p.bump(IDENT); // `getter`
+    let name = p.nth_text(0).to_string();
+    name_or_keyword(p, NAME);
+    if p.at(EQ) {
+        p.error(
+            SyntaxError::new(
+                "E0167",
+                format!("the getter `{name}` needs its type"),
+                p.current_range(),
+                "add `: <type>` before `=`",
+            )
+            .note("A getter's type is always written, so the type's body says what every member is without reading its code.")
+            .help(format!("write the type it gives: `getter {name}: string = …`")),
+        );
+    } else {
+        opt_type_annotation(p);
+    }
+    if p.eat(EQ) && !expr(p) {
+        p.error_expected("a function after `=`");
+    }
+    m.complete(p, RECORD_TYPE_GETTER);
+}
+
+/// `setter sku = …` and `private hash: string` are planned: each is
+/// refused as a whole entry, and never rewritten into a field named
+/// `setter` or `private`.
+fn planned_entry(p: &mut Parser<'_>) -> bool {
+    let setter = p.at(IDENT)
+        && p.nth_text(0) == "setter"
+        && (p.nth(1) == IDENT || p.nth(1).is_keyword())
+        && matches!(p.nth(2), COLON | EQ | COMMA | R_CURLY);
+    let private = p.at(PRIVATE_KW) && (p.nth(1) == IDENT || p.nth(1) == L_PAREN);
+    if !setter && !private {
+        return false;
+    }
+    let (headline, note) = if setter {
+        (
+            "setters aren't built yet",
+            "A setter runs when a member is assigned. It's planned: until then, change a value with a `set…` function, `self.setSku(sku)`.",
+        )
+    } else {
+        (
+            "private fields aren't built yet",
+            "`private` and `private(set)` fields are planned. Until then a type's fields are readable and settable wherever the type is.",
+        )
+    };
+    p.error(
+        SyntaxError::new("E0168", headline, p.current_range(), "planned")
+            .note(note)
+            .help("remove this entry for now"),
+    );
+    // The whole entry, up to the `,` or `}` that ends it.
+    let m = p.start();
+    let mut depth = 0usize;
+    while !p.at_eof() {
+        match p.current() {
+            L_PAREN | L_CURLY | L_BRACK => depth += 1,
+            R_PAREN | R_BRACK => depth = depth.saturating_sub(1),
+            R_CURLY if depth == 0 => break,
+            R_CURLY => depth -= 1,
+            COMMA if depth == 0 => break,
+            _ => {}
+        }
+        p.bump_any();
+    }
+    m.complete(p, ERROR);
+    true
+}
+
 fn record_type_body(p: &mut Parser<'_>) {
     delimited(p, L_CURLY, R_CURLY, "record field", |p| {
+        if at_getter(p) {
+            getter_entry(p);
+            return true;
+        }
+        if planned_entry(p) {
+            return true;
+        }
         let field = p.start();
         // `constant id: integer`: a field can change exactly when the value
         // holding it can.

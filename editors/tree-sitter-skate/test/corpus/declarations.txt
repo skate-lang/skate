@@ -55,6 +55,42 @@ type Page<$Item> extends Base = { items: $Item[], total: integer };
           (type_identifier))))))
 
 ================================================================================
+getters, and a field named getter
+================================================================================
+
+type Error = { getter message: string };
+type Product = { getter: string, getter label: string = (self) => self.getter };
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (type_declaration
+    (type_identifier)
+    (record_type
+      (getter_declaration
+        (property_identifier)
+        (type_annotation
+          (type_identifier)))))
+  (type_declaration
+    (type_identifier)
+    (record_type
+      (field_declaration
+        (property_identifier)
+        (type_annotation
+          (type_identifier)))
+      (getter_declaration
+        (property_identifier)
+        (type_annotation
+          (type_identifier))
+        (lambda_expression
+          (parameter_list
+            (parameter
+              (identifier)))
+          (member_expression
+            (identifier)
+            (property_identifier)))))))
+
+================================================================================
 union and function types
 ================================================================================
 

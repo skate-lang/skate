@@ -47,6 +47,7 @@ module.exports = grammar({
     [$.array_pattern, $.array],
     [$.shorthand_property_pattern, $.shorthand_property],
     [$.match_statement, $._expression],
+    [$.getter_declaration, $._property_name],
   ],
 
   rules: {
@@ -256,7 +257,19 @@ module.exports = grammar({
     // The two parsers have to agree on what *parses*.
     applied_type_arguments: ($) => seq('(', commaSep($._type), ')'),
 
-    record_type: ($) => seq('{', commaSep($.field_declaration), '}'),
+    record_type: ($) =>
+      seq('{', commaSep(choice($.field_declaration, $.getter_declaration)), '}'),
+
+    // `getter label: string = (self) => …`, or a required getter with no
+    // function. `getter` is a keyword only at the start of an entry, so a
+    // field may still be called `getter`.
+    getter_declaration: ($) =>
+      seq(
+        'getter',
+        field('name', $._property_name),
+        $.type_annotation,
+        optional(seq('=', field('value', $._expression))),
+      ),
 
     field_declaration: ($) =>
       seq(
@@ -468,7 +481,7 @@ module.exports = grammar({
             'match', 'type', 'is', 'in', 'as', 'if', 'else', 'for', 'while', 'return', 'fail',
             'break', 'continue', 'import', 'export', 'constant', 'mutable', 'extends', 'try',
             'true', 'false', 'null', 'class', 'new', 'public', 'private', 'protected', 'final',
-            'async', 'await', 'typeof', 'where', 'discard', 'elseif', 'elif',
+            'async', 'await', 'typeof', 'where', 'discard', 'elseif', 'elif', 'getter',
           ),
           $.property_identifier,
         ),

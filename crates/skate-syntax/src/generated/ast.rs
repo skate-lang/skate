@@ -1465,7 +1465,7 @@ impl RecordType {
     pub fn l_curly_token(&self) -> Option<SyntaxToken> {
         support::token(&self.syntax, L_CURLY)
     }
-    pub fn record_type_fields(&self) -> AstChildren<RecordTypeField> {
+    pub fn record_type_members(&self) -> AstChildren<RecordTypeMember> {
         support::children(&self.syntax)
     }
     pub fn comma_token(&self) -> Option<SyntaxToken> {
@@ -1744,6 +1744,33 @@ impl TypeArgList {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub enum RecordTypeMember {
+    RecordTypeField(RecordTypeField),
+    RecordTypeGetter(RecordTypeGetter),
+}
+
+impl AstNode for RecordTypeMember {
+    type Language = SkateLanguage;
+    fn can_cast(kind: SyntaxKind) -> bool {
+        matches!(kind, RECORD_TYPE_FIELD | RECORD_TYPE_GETTER)
+    }
+    fn cast(syntax: SyntaxNode) -> Option<Self> {
+        let node = match syntax.kind() {
+            RECORD_TYPE_FIELD => RecordTypeMember::RecordTypeField(RecordTypeField { syntax }),
+            RECORD_TYPE_GETTER => RecordTypeMember::RecordTypeGetter(RecordTypeGetter { syntax }),
+            _ => return None,
+        };
+        Some(node)
+    }
+    fn syntax(&self) -> &SyntaxNode {
+        match self {
+            RecordTypeMember::RecordTypeField(it) => &it.syntax,
+            RecordTypeMember::RecordTypeGetter(it) => &it.syntax,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct RecordTypeField {
     pub(crate) syntax: SyntaxNode,
 }
@@ -1766,6 +1793,42 @@ impl RecordTypeField {
         support::child(&self.syntax)
     }
     pub fn type_annotation(&self) -> Option<TypeAnnotation> {
+        support::child(&self.syntax)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct RecordTypeGetter {
+    pub(crate) syntax: SyntaxNode,
+}
+
+impl AstNode for RecordTypeGetter {
+    type Language = SkateLanguage;
+    fn can_cast(kind: SyntaxKind) -> bool {
+        kind == RECORD_TYPE_GETTER
+    }
+    fn cast(syntax: SyntaxNode) -> Option<Self> {
+        Self::can_cast(syntax.kind()).then_some(Self { syntax })
+    }
+    fn syntax(&self) -> &SyntaxNode {
+        &self.syntax
+    }
+}
+
+impl RecordTypeGetter {
+    pub fn ident_token(&self) -> Option<SyntaxToken> {
+        support::token(&self.syntax, IDENT)
+    }
+    pub fn name(&self) -> Option<Name> {
+        support::child(&self.syntax)
+    }
+    pub fn type_annotation(&self) -> Option<TypeAnnotation> {
+        support::child(&self.syntax)
+    }
+    pub fn eq_token(&self) -> Option<SyntaxToken> {
+        support::token(&self.syntax, EQ)
+    }
+    pub fn expr(&self) -> Option<Expr> {
         support::child(&self.syntax)
     }
 }

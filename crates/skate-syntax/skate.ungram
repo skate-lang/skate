@@ -184,10 +184,20 @@ TypeArgList =
 // Fields and requirements: `name: string`, `area: (self: Self) => float`,
 // `@add` (a hook requirement without a type)
 RecordType =
-  '{' (RecordTypeField (',' RecordTypeField)* ','?)? '}'
+  '{' (RecordTypeMember (',' RecordTypeMember)* ','?)? '}'
+
+RecordTypeMember =
+  RecordTypeField
+| RecordTypeGetter
 
 RecordTypeField =
   Name TypeAnnotation?
+
+// A computed member, `getter label: string = (self) => …`, or a
+// required one, `getter message: string`. `getter` is lexed as a name:
+// it's a keyword only at the start of an entry in a record type's body.
+RecordTypeGetter =
+  'ident' Name TypeAnnotation ('=' Expr)?
 
 ArrayType =
   Type '[' ']'

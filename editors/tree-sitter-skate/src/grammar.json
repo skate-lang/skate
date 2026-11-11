@@ -1401,8 +1401,17 @@
               "type": "SEQ",
               "members": [
                 {
-                  "type": "SYMBOL",
-                  "name": "field_declaration"
+                  "type": "CHOICE",
+                  "members": [
+                    {
+                      "type": "SYMBOL",
+                      "name": "field_declaration"
+                    },
+                    {
+                      "type": "SYMBOL",
+                      "name": "getter_declaration"
+                    }
+                  ]
                 },
                 {
                   "type": "REPEAT",
@@ -1414,8 +1423,17 @@
                         "value": ","
                       },
                       {
-                        "type": "SYMBOL",
-                        "name": "field_declaration"
+                        "type": "CHOICE",
+                        "members": [
+                          {
+                            "type": "SYMBOL",
+                            "name": "field_declaration"
+                          },
+                          {
+                            "type": "SYMBOL",
+                            "name": "getter_declaration"
+                          }
+                        ]
                       }
                     ]
                   }
@@ -1442,6 +1460,52 @@
         {
           "type": "STRING",
           "value": "}"
+        }
+      ]
+    },
+    "getter_declaration": {
+      "type": "SEQ",
+      "members": [
+        {
+          "type": "STRING",
+          "value": "getter"
+        },
+        {
+          "type": "FIELD",
+          "name": "name",
+          "content": {
+            "type": "SYMBOL",
+            "name": "_property_name"
+          }
+        },
+        {
+          "type": "SYMBOL",
+          "name": "type_annotation"
+        },
+        {
+          "type": "CHOICE",
+          "members": [
+            {
+              "type": "SEQ",
+              "members": [
+                {
+                  "type": "STRING",
+                  "value": "="
+                },
+                {
+                  "type": "FIELD",
+                  "name": "value",
+                  "content": {
+                    "type": "SYMBOL",
+                    "name": "_expression"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "BLANK"
+            }
+          ]
         }
       ]
     },
@@ -3205,6 +3269,10 @@
               {
                 "type": "STRING",
                 "value": "elif"
+              },
+              {
+                "type": "STRING",
+                "value": "getter"
               }
             ]
           },
@@ -3396,6 +3464,10 @@
     [
       "match_statement",
       "_expression"
+    ],
+    [
+      "getter_declaration",
+      "_property_name"
     ]
   ],
   "precedences": [],

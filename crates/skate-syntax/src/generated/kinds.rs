@@ -163,6 +163,7 @@ syntax_kinds! {
         GENERIC_ARG_LIST,
         TYPE_ARG_LIST,
         RECORD_TYPE_FIELD,
+        RECORD_TYPE_GETTER,
         PARAM_LIST,
         PAREN_EXPR,
         PREFIX_EXPR,
