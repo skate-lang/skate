@@ -102,14 +102,13 @@ language as currently designed; this file lists what comes after it.
   Needs default type arguments (`Request<$Params = {}>`) and generic
   records as subtypes of what they extend.
 
-- **Regular expressions, `@skate.regex`** (decided 2026-11-11, not
-  built). A checked literal, `` regex`(?<year>\d\{4})-…` ``, run by a
-  linear-time engine; `wholeMatch`, `firstMatch`, `allMatches`,
-  `matches` (whole text), `replace` with a template of the groups, and
-  `split`; named groups typed; a `string` hole escaped. `\d` is
-  `[0-9]`. Constants: `Regex.email`, `hostname`, `ipv4`, `uuid`,
-  `e164`, `slug`, `hexColor`, `semanticVersion`. Also planned beside it:
-  `Url.parse` and `IpAddress.parse`.
+- **Beside regular expressions** (built: `docs/language.md` §11):
+  `Regex.compile(text)` for a pattern whose syntax arrives at run time (a
+  search box, rules kept in a database), with `InvalidRegex`; a computed
+  replacement, under its own name; a `string` hole inside `[…]`;
+  `Url.parse` on the WHATWG URL Standard, since "is this a URL" is what a
+  pattern can't answer; and `IpAddress.parse` for both families, since
+  IPv6 text has many spellings for one address.
 
 ## Possible
 

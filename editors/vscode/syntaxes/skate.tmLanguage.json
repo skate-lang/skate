@@ -90,8 +90,23 @@
     },
 
     "template": {
-      "comment": "Template literals: sql`…` and html`…` embed SQL and HTML, any other label (or none) is a text template. The label may be separated from the backtick by spaces.",
+      "comment": "Template literals: sql`…`, html`…` and regex`…` embed SQL, HTML and a regular expression, any other label (or none) is a text template. The label may be separated from the backtick by spaces.",
       "patterns": [
+        {
+          "begin": "\\b(regex)\\s*(`)",
+          "end": "`",
+          "name": "meta.template.regex.skate",
+          "contentName": "string.regexp.skate",
+          "beginCaptures": {
+            "1": { "name": "entity.name.function.tagged-template.skate" },
+            "2": { "name": "punctuation.definition.string.template.begin.skate" }
+          },
+          "endCaptures": { "0": { "name": "punctuation.definition.string.template.end.skate" } },
+          "patterns": [
+            { "include": "#template-parts" },
+            { "include": "source.js.regexp" }
+          ]
+        },
         {
           "begin": "\\b(sql)\\s*(`)",
           "end": "`",
