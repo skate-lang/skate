@@ -43,6 +43,11 @@ pub enum Doc {
     /// newline: trailing comments. Forces the enclosing group to break, so
     /// the comment really ends its line.
     LineSuffix(String),
+    /// Prints nothing. When it comes after the group being measured, the
+    /// rest of the line isn't counted against that group: what follows
+    /// can break on its own. `type Routes<$Context> = {` keeps its short
+    /// parameter list on one line however long the record after it is.
+    MayEndLine,
     Concat(Vec<Doc>),
 }
 
@@ -114,6 +119,7 @@ pub fn print(doc: &Doc) -> String {
                 }
             }
             Doc::LineSuffix(text) => suffixes.push(text.clone()),
+            Doc::MayEndLine => {}
             Doc::Concat(docs) => {
                 for doc in docs.iter().rev() {
                     stack.push((indent_level, mode, doc));
@@ -211,6 +217,8 @@ fn fits(docs: &[Doc], width: usize, rest: &[(usize, Mode, &Doc)]) -> bool {
                     return false;
                 }
             }
+            Doc::MayEndLine if in_rest => return remaining >= 0,
+            Doc::MayEndLine => {}
             Doc::Concat(docs) | Doc::Indent(docs) => {
                 for doc in docs.iter().rev() {
                     stack.push((mode, doc, in_rest));

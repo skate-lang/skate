@@ -530,6 +530,11 @@ impl Formatter {
             if i > 0 && !attached {
                 docs.push(text(" "));
             }
+            // The body breaks on its own: it mustn't split the header's
+            // `<…>` (or `extends` list) for its own length.
+            if element.kind() == RECORD_TYPE {
+                docs.push(Doc::MayEndLine);
+            }
             docs.push(self.element(element));
         }
         concat(docs)

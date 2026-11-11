@@ -195,3 +195,22 @@ fn a_long_method_chain_puts_each_call_on_its_own_line() {
         "constant names = entries\n    .filter((entry) => entry.name.length > 0)\n    .map((entry) => entry.name.trim())\n    .join(', ');\n"
     );
 }
+
+/// A record body that breaks doesn't split the type's short header: its
+/// `<…>` stays on the `type` line. The witness is a body too long for
+/// one line, which used to break `<$Context>` onto three lines too; a
+/// header too long by itself still breaks.
+#[test]
+fn a_long_record_body_keeps_the_type_header_on_one_line() {
+    assert_eq!(
+        fmt(
+            "type Routes<$Context> = { methods: string[], handlers: ((context: $Context, request: string) => string)[] };\n"
+        ),
+        "type Routes<$Context> = {\n    methods: string[],\n    handlers: ((context: $Context, request: string) => string)[],\n};\n"
+    );
+    let header = "type Table<$FirstVeryLongParameterName, $SecondVeryLongParameterName, $ThirdVeryLongParameterName> = { a: integer };\n";
+    assert_eq!(
+        fmt(header),
+        "type Table<\n    $FirstVeryLongParameterName,\n    $SecondVeryLongParameterName,\n    $ThirdVeryLongParameterName,\n> = { a: integer };\n"
+    );
+}
