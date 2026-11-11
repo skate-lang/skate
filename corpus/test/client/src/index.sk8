@@ -1,0 +1,16 @@
+import @skate.http [Headers, HttpClient, Request, SendError];
+
+// Configured as the program loads, so `skate test` must give it the
+// profile's destinations first.
+export constant payments = HttpClient.configure(
+    'https://api.example.com',
+    Headers({ authorization: 'Bearer sk_test' }),
+) ??
+    panic('the payments client');
+
+type Charged = { id: string };
+
+export constant charge = (amount: integer): Result<string, SendError | Error> => {
+    constant reply = try payments.send(Request.create('POST', '/v1/charges').setForm({ amount }));
+    return ok((try reply.decodeJson(Charged)).id);
+};
