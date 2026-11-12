@@ -75,7 +75,7 @@ function escapeHtml(text: string): string {
 function layout(title: string, content: string): string {
   return `<!DOCTYPE html>
 <html lang="en">
-<head><meta charset="utf-8"><title>${escapeHtml(title)}</title></head>
+<head><meta charset="utf-8"><title>${escapeHtml(title)}</title><link rel="stylesheet" href="/site.css"></head>
 <body>
     <h1>${escapeHtml(title)}</h1>
     ${content}
@@ -127,6 +127,12 @@ app.use(
 
 app.get("/", (req: Request, res: Response) => {
   res.type("html").send(homePage(listEntries.all() as unknown as Entry[], req.session.name));
+});
+
+// The stylesheet. `sendFile` sends it with an ETag and answers 304 to a
+// browser that already has it.
+app.get("/site.css", (req: Request, res: Response) => {
+  res.sendFile(path.join(import.meta.dirname, "assets", "site.css"));
 });
 
 // Express 5's patterns have no constraints, so the id is checked here.

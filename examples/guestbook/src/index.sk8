@@ -17,6 +17,7 @@
 // Everything from the standard library is imported by name, so every
 // name in a file is either declared in it, imported or built in
 // (`Error`, `Result` and `ok` are built in).
+import @skate.embed [embedFile];
 import @skate.errors [Validator];
 import @skate.http [NotFound, Request, Response, Route, Routes, Status];
 import @skate.html [html, Html];
@@ -79,10 +80,16 @@ constant entryRules = Validator.create(NewEntry)
 // read into the type the handler's request states, so a misspelt name or
 // two routes that could take the same path are compile errors. The most
 // specific route takes a request, whatever order they're added in.
+//
+// The stylesheet is embedded: `embedFile` reads it when the program is
+// compiled, from the folder holding `skate.toml`, so a built program
+// carries it, and `addFile` serves it with a type from its extension and
+// an `ETag` from its contents.
 constant pages = Routes.create(Context)
     .add('GET', '/', handleHome)
     .add('GET', '/entries/:id', handleEntry)
-    .add('POST', '/entries', handleSigning);
+    .add('POST', '/entries', handleSigning)
+    .addFile('/site.css', embedFile('assets/site.css'));
 
 // One entry's page, as a route of its own so the home page can build
 // links to it: `entryRoute.fill({ id: 7 })` is `'/entries/7'`.
@@ -272,7 +279,7 @@ constant renderEntryPage = (entry: Entry): Html =>
 // taking and returning `Html`.
 constant renderLayout = (title: string, content: Html): Html => html`<!DOCTYPE html>
 <html lang="en">
-<head><meta charset="utf-8"><title>{title}</title></head>
+<head><meta charset="utf-8"><title>{title}</title><link rel="stylesheet" href="/site.css"></head>
 <body>
     <h1>{title}</h1>
     {content}

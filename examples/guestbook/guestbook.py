@@ -15,7 +15,7 @@ import os
 import sqlite3
 from pathlib import Path
 
-from flask import Flask, abort, g, jsonify, redirect, render_template_string, request, session, url_for
+from flask import Flask, abort, g, jsonify, redirect, render_template_string, request, send_from_directory, session, url_for
 from werkzeug.exceptions import HTTPException, MethodNotAllowed
 from werkzeug.http import HTTP_STATUS_CODES
 
@@ -23,7 +23,7 @@ DATABASE = Path(__file__).parent / "guestbook.sqlite"
 
 LAYOUT = """<!DOCTYPE html>
 <html lang="en">
-<head><meta charset="utf-8"><title>{{ title }}</title></head>
+<head><meta charset="utf-8"><title>{{ title }}</title><link rel="stylesheet" href="/site.css"></head>
 <body>
     <h1>{{ title }}</h1>
     {{ content | safe }}
@@ -110,6 +110,13 @@ def home():
     entries = get_db().execute("SELECT id, title, body FROM entries ORDER BY id DESC").fetchall()
     app.logger.debug("entries read: %d", len(entries))
     return render("Guestbook", HOME, entries=entries, visitor=session.get("name"))
+
+
+# The stylesheet. Flask sends it with an ETag and answers 304 to a
+# browser that already has it.
+@app.get("/site.css")
+def stylesheet():
+    return send_from_directory(Path(__file__).parent / "assets", "site.css", mimetype="text/css")
 
 
 @app.get("/entries/<int:entry_id>")

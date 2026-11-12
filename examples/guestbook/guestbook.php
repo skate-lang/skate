@@ -54,7 +54,7 @@ function layout(string $title, string $content): void
     ?>
 <!DOCTYPE html>
 <html lang="en">
-<head><meta charset="utf-8"><title><?= e($title) ?></title></head>
+<head><meta charset="utf-8"><title><?= e($title) ?></title><link rel="stylesheet" href="/site.css"></head>
 <body>
     <h1><?= e($title) ?></h1>
     <?= $content ?>
@@ -212,6 +212,24 @@ function refuse(HttpError $error): void
     echo json_encode($problem, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
 }
 
+// The stylesheet, with an ETag from its contents: a browser that already
+// has this version is answered 304 with no body.
+function stylesheet(): void
+{
+    $css = file_get_contents(__DIR__ . '/assets/site.css');
+    $tag = '"' . substr(hash('sha256', $css), 0, 32) . '"';
+    header("ETag: $tag");
+    header('Cache-Control: no-cache');
+    header('X-Content-Type-Options: nosniff');
+    $held = array_map(fn ($t) => preg_replace('#^W/#', '', trim($t)), explode(',', $_SERVER['HTTP_IF_NONE_MATCH'] ?? ''));
+    if (in_array($tag, $held, true) || in_array('*', $held, true)) {
+        http_response_code(304);
+        return;
+    }
+    header('Content-Type: text/css; charset=utf-8');
+    echo $css;
+}
+
 $path = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
 $method = $_SERVER['REQUEST_METHOD'];
 
@@ -221,6 +239,8 @@ try {
         (bool) preg_match('#^/entries/(0|[1-9][0-9]*)$#', $path, $id) && $method === 'GET' => entry((int) $id[1]),
         $path === '/entries' && $method === 'POST' => sign(),
         $path === '/entries' => notAllowed('POST'),
+        $path === '/site.css' && ($method === 'GET' || $method === 'HEAD') => stylesheet(),
+        $path === '/site.css' => notAllowed('GET, HEAD'),
         default => throw new HttpError(404, "no page at $path"),
     };
 } catch (HttpError $error) {
