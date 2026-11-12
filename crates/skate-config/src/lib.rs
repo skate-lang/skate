@@ -35,7 +35,9 @@ use skate_diagnostics::{Applicability, Diagnostic, Edit, FileId, Files, Span};
 use toml::Spanned;
 use toml::de::{DeTable, DeValue};
 
-use schema::{DEVELOPMENT, Kind, PRODUCTION, PROFILE_SECTIONS, SECTIONS, Section, Setting};
+use schema::{
+    DEVELOPMENT, Kind, PRODUCTION, PROFILE_SECTIONS, PROFILE_SETTINGS, SECTIONS, Section, Setting,
+};
 
 pub use skate_log::Level;
 
@@ -89,6 +91,9 @@ pub struct Profile {
     /// Other sites trusted to send requests that change something:
     /// `[http] trustedOrigins`, then this profile's own. Never wildcards.
     pub trusted_origins: Vec<Destination>,
+    /// `workingDirectory` as written, if it is: resolve it with
+    /// [`Profile::working_directory`].
+    pub working_directory: Option<String>,
 }
 
 /// One entry of `[http] destinations`: a scheme, a host and a port, with
@@ -232,6 +237,19 @@ impl Profile {
     /// them on, so a declared one can't put them in front of the public.
     pub fn is_development(&self) -> bool {
         self.name == DEVELOPMENT
+    }
+
+    /// The folder relative paths start from while the program runs:
+    /// `workingDirectory` if it's set (relative to `default`, unless it's
+    /// absolute), otherwise `default`, the folder holding `skate.toml` or
+    /// the `.sk8r`. Never the process's current directory: `default` is
+    /// made absolute from it only when it's relative itself.
+    pub fn working_directory(&self, default: &Path) -> PathBuf {
+        let default = std::path::absolute(default).unwrap_or_else(|_| default.to_path_buf());
+        match &self.working_directory {
+            Some(written) => default.join(written),
+            None => default,
+        }
     }
 }
 
@@ -603,6 +621,14 @@ impl Reader {
             };
             for (key, value) in sections {
                 let section_name = key.get_ref().as_ref();
+                if let Some(setting) = PROFILE_SETTINGS.iter().find(|s| s.name == section_name) {
+                    let setting_path = format!("{path}.{section_name}");
+                    self.written.insert(setting_path.clone());
+                    if let Some(value) = self.value(setting, value) {
+                        self.values.insert(setting_path, value);
+                    }
+                    continue;
+                }
                 if section_name == PARAMETERS {
                     let table_path = format!("{path}.{PARAMETERS}");
                     match value.get_ref() {
@@ -622,7 +648,8 @@ impl Reader {
                 let Some(section) = PROFILE_SECTIONS.iter().find(|s| s.name == section_name) else {
                     let mut names: Vec<&str> = PROFILE_SECTIONS.iter().map(|s| s.name).collect();
                     names.push(PARAMETERS);
-                    self.unknown_section(key.span(), section_name, &path, &names);
+                    let table = matches!(value.get_ref(), DeValue::Table(_));
+                    self.unknown_section(key.span(), section_name, &path, &names, table);
                     continue;
                 };
                 let section_path = format!("{path}.{section_name}");
@@ -817,8 +844,36 @@ impl Reader {
                     None
                 }
             },
+            (Kind::Directory, DeValue::String(text)) => {
+                let problem = if text.is_empty() {
+                    Some((
+                        "a folder can't be empty".to_string(),
+                        "write a folder, such as `'/var/lib/app'`, or remove the line to use the folder holding `skate.toml`".to_string(),
+                    ))
+                } else if text.starts_with('~') {
+                    Some((
+                        format!("`{text}` starts with `~`, which isn't expanded to a home folder here"),
+                        "write the whole path, such as `'/home/app/data'`, or a path relative to the folder holding `skate.toml`, such as `'data'`".to_string(),
+                    ))
+                } else if text.contains('\0') {
+                    Some((
+                        "a folder's name can't contain a NUL character".to_string(),
+                        "write the folder's name without it".to_string(),
+                    ))
+                } else {
+                    None
+                };
+                match problem {
+                    Some((problem, help)) => {
+                        self.invalid(at, name, &problem, &help);
+                        None
+                    }
+                    None => Some(Value::Text(text.to_string())),
+                }
+            }
             (kind, other) => {
                 let wanted = match kind {
+                    Kind::Directory => "a folder in quotes, such as `'/var/lib/app'`".to_string(),
                     Kind::SkateVersion => {
                         format!("a version in quotes, such as `'{}'`", toolchain())
                     }
@@ -1020,17 +1075,39 @@ impl Reader {
     }
 
     /// E0701: a section of a profile that doesn't exist.
-    fn unknown_section(&mut self, at: Range<usize>, name: &str, profile: &str, names: &[&str]) {
-        let listed = names
-            .iter()
-            .map(|n| format!("`{n}`"))
-            .collect::<Vec<_>>()
-            .join(", ");
+    /// E0701 for a profile: `table` when what's written is a section
+    /// (`[profiles.qa.servr]`), not a setting (`workDirectory = …`).
+    fn unknown_section(
+        &mut self,
+        at: Range<usize>,
+        name: &str,
+        profile: &str,
+        names: &[&str],
+        table: bool,
+    ) {
+        let quoted = |names: &[&str]| {
+            names
+                .iter()
+                .map(|n| format!("`{n}`"))
+                .collect::<Vec<_>>()
+                .join(", ")
+        };
+        let own: Vec<&str> = PROFILE_SETTINGS.iter().map(|s| s.name).collect();
+        let (what, label) = if table {
+            ("section", "unknown section")
+        } else {
+            ("setting", "unknown setting")
+        };
         let mut diagnostic =
-            Diagnostic::error("E0701", format!("`[{profile}]` has no section `{name}`"))
-                .primary(self.span(at.clone()), "unknown section")
-                .note(format!("A profile's sections are {listed}."));
-        match names.iter().find(|n| close_enough(name, n)) {
+            Diagnostic::error("E0701", format!("`[{profile}]` has no {what} `{name}`"))
+                .primary(self.span(at.clone()), label)
+                .note(format!(
+                    "A profile's sections are {}, and its one setting outside them is {}.",
+                    quoted(names),
+                    quoted(&own)
+                ));
+        let candidates: &[&str] = if table { names } else { &own };
+        match candidates.iter().find(|n| close_enough(name, n)) {
             Some(close) => {
                 diagnostic = diagnostic.suggest(
                     format!("did you mean `{close}`?"),
@@ -1352,6 +1429,13 @@ impl Reader {
                     all.extend(own.iter().cloned());
                 }
                 all
+            },
+            working_directory: match self
+                .values
+                .get(&format!("profiles.{name}.workingDirectory"))
+            {
+                Some(Value::Text(text)) => Some(text.clone()),
+                _ => None,
             },
             log: LogSettings {
                 minimum_level: match get("log.minimum_level") {

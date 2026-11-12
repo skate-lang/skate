@@ -682,3 +682,59 @@ fn a_trusted_origin_with_a_wildcard_or_a_path_is_refused() {
     let (_, problems) = check("[http]\ntrustedOrigins = [5]\n");
     assert!(problems.contains("an origin in quotes"), "{problems}");
 }
+
+/// `workingDirectory` is a profile's own, outside any section, and
+/// optional even in a declared profile: unset, relative paths start
+/// from the folder holding `skate.toml` (or the `.sk8r`); relative, from
+/// that folder; absolute, from itself.
+#[test]
+fn working_directory_is_optional_and_resolved_from_the_default() {
+    let base = Path::new("/srv/guestbook");
+    let (empty, problems) = check("");
+    assert_eq!(problems, "");
+    assert_eq!(production(&empty).working_directory, None);
+    assert_eq!(
+        production(&empty).working_directory(base),
+        PathBuf::from("/srv/guestbook")
+    );
+    let (config, problems) = check(
+        "[profiles.production]\nworkingDirectory = '/var/lib/guestbook'\n\n[profiles.development]\nworkingDirectory = 'data'\n",
+    );
+    assert_eq!(problems, "");
+    assert_eq!(
+        production(&config).working_directory(base),
+        PathBuf::from("/var/lib/guestbook")
+    );
+    assert_eq!(
+        development(&config).working_directory(base),
+        PathBuf::from("/srv/guestbook/data")
+    );
+    // A declared profile isn't told it left it out.
+    let (_, problems) = check(&format!(
+        "[profiles.qa]\nworkingDirectory = 'qa'\n{DECLARED_QA_SECTIONS}"
+    ));
+    assert_eq!(problems, "");
+}
+
+/// Every setting of a declared profile but `workingDirectory`, so a test
+/// of that one isn't also told what it left out.
+const DECLARED_QA_SECTIONS: &str = "\n[profiles.qa.server]\naddress = '127.0.0.1:9000'\nworkers = 2\nqueue = { capacity = 8, wait = '1s' }\nshutdown_timeout = '1s'\n\n[profiles.qa.limits]\ntime = '1s'\nmemory = '8MB'\nbody = '1MB'\n\n[profiles.qa.log]\nminimum_level = 'info'\nrequests = false\n";
+
+/// A `workingDirectory` that can't be one is refused with what to write:
+/// empty, `~` (never expanded) or not text.
+#[test]
+fn a_working_directory_that_cant_be_one_is_refused() {
+    for (value, says) in [
+        ("''", "a folder can't be empty"),
+        ("'~/guestbook'", "isn't expanded to a home folder"),
+        ("5", "a folder in quotes"),
+    ] {
+        let (_, problems) = check(&format!(
+            "[profiles.production]\nworkingDirectory = {value}\n"
+        ));
+        assert!(problems.contains(says), "{value}: {problems}");
+    }
+    // A misspelling is an unknown name with the right one offered.
+    let (_, problems) = check("[profiles.production]\nworkDirectory = 'data'\n");
+    assert!(problems.contains("workingDirectory"), "{problems}");
+}

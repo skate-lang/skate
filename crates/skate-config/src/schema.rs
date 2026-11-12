@@ -29,6 +29,10 @@ pub(crate) enum Kind {
     Origins,
     /// The oldest Skate the project runs on: `'0.1'`, `MAJOR.MINOR`.
     SkateVersion,
+    /// A folder on the machine the program runs on: absolute, or relative
+    /// to the folder holding `skate.toml` (or the `.sk8r`). `~` isn't
+    /// expanded, so it's refused.
+    Directory,
     /// A table of its own settings.
     Table(&'static [Setting]),
 }
@@ -134,6 +138,20 @@ pub(crate) const TRUSTED_ORIGINS: Setting = Setting {
     default: Some("[]"),
     development: None,
     doc: "Other sites whose pages may send this program requests that change\nsomething (a `POST` from a form there), each as the browser names it in\n`Origin`: 'https://admin.example.com', 'http://localhost:5173'. Every\nother cross-origin request but a `GET`, `HEAD` or `OPTIONS` is refused\nwith 403. A profile's list adds to this one.",
+};
+
+/// A profile's settings outside any section: `[profiles.production]
+/// workingDirectory`.
+pub(crate) const PROFILE_SETTINGS: &[Setting] = &[WORKING_DIRECTORY];
+
+/// `[profiles.<name>] workingDirectory`: where relative paths the program
+/// opens while it runs (a SQLite file) start from.
+pub(crate) const WORKING_DIRECTORY: Setting = Setting {
+    name: "workingDirectory",
+    kind: Kind::Directory,
+    default: None,
+    development: None,
+    doc: "The folder that relative paths the program opens while it runs start\nfrom, such as the file in 'sqlite:guestbook.sqlite': absolute, or\nrelative to the default. The default is the folder holding this file,\nor the folder holding the `.sk8r` when running one that `skate build`\nwrote; never the directory the server was started in. `~` isn't\nexpanded. Paths in `embedFile` don't use it: they're read when the\nprogram is compiled, from the folder holding this file.",
 };
 
 /// The sections of a profile: how one deployment runs.
@@ -243,6 +261,9 @@ pub(crate) fn example() -> String {
         &mut out,
         "How the program runs differs by deployment, so the rest is set per\nprofile. `skate serve --profile <name>` picks one, and `production` is\nthe default; `development` adds detailed error pages. You may declare\nmore (`[profiles.qa.server]` and so on), and a profile you declare must\nset every setting itself: only these two have defaults.",
     );
+    out.push('\n');
+    out.push_str(&format!("[profiles.{PRODUCTION}]\n"));
+    settings(&mut out, PROFILE_SETTINGS, false);
     for section in PROFILE_SECTIONS {
         out.push('\n');
         comment(&mut out, section.doc);
@@ -303,6 +324,10 @@ fn settings(out: &mut String, settings: &[Setting], development: bool) {
                 out.push_str(&format!("{} = '{}'\n", setting.name, crate::toolchain()));
             }
             (_, Some(default)) => out.push_str(&format!("# {} = {default}\n", setting.name)),
+            // No default to show: an example instead.
+            (Kind::Directory, None) => {
+                out.push_str(&format!("# {} = '/var/lib/app'\n", setting.name));
+            }
             (_, None) => out.push_str(&format!("# {} = 4\n", setting.name)),
         }
     }
