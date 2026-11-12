@@ -1358,7 +1358,7 @@ pub(crate) fn close_enough(a: &str, b: &str) -> bool {
     a != b && edit_distance(a, b) <= limit
 }
 
-fn edit_distance(a: &str, b: &str) -> usize {
+pub(crate) fn edit_distance(a: &str, b: &str) -> usize {
     let b: Vec<char> = b.chars().collect();
     let mut previous: Vec<usize> = (0..=b.len()).collect();
     for (i, ca) in a.chars().enumerate() {

@@ -82,6 +82,64 @@ fn unused_names_are_reported_where_a_name_can_go() {
     );
 }
 
+/// L0012 (language.md, "Doc comments") names exactly the doc links that
+/// name nothing, each with the
+/// nearest name as its fix where there is one. The nearest wrong
+/// answers: resolving a renamed import by its old name (would drop
+/// `Money`), letting a link see another file's private type (would drop
+/// `lib.money.Ledger`), treating Markdown's own links, code spans and
+/// escaped brackets as links (would add `code`, `0`, `Name`), or not
+/// counting a link as a use of the import it names (would add an L0001
+/// for `Duration`, which only a link uses).
+#[test]
+fn doc_links_that_name_nothing_are_reported() {
+    let project = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../corpus/lint/doc_links");
+    let (report, _) = run(&project, &["--format=json", "--quiet"]);
+    let report: serde_json::Value = serde_json::from_str(&report).expect("JSON");
+    let diagnostics = report["diagnostics"].as_array().expect("diagnostics");
+    let found: Vec<(String, String)> = diagnostics
+        .iter()
+        .map(|d| {
+            let fix = d["help"]
+                .as_array()
+                .and_then(|help| help.first())
+                .and_then(|help| help["edits"].as_array())
+                .and_then(|edits| edits.first())
+                .and_then(|edit| edit["replacement"].as_str())
+                .unwrap_or("")
+                .to_string();
+            (d["message"].as_str().unwrap_or("").to_string(), fix)
+        })
+        .collect();
+    let expected = [
+        (
+            "this doc comment links to `Amont`, which isn't a name this file can see",
+            "Amount",
+        ),
+        (
+            "this doc comment links to `Amount.cent`, which isn't a name this file can see",
+            "Amount.cents",
+        ),
+        (
+            "this doc comment links to `Nothing`, which isn't a name this file can see",
+            "",
+        ),
+        (
+            "this doc comment links to `lib.money.Ledger`, which its file doesn't export",
+            "",
+        ),
+        (
+            "this doc comment links to `Money`, which isn't a name this file can see",
+            "",
+        ),
+    ];
+    let expected: Vec<(String, String)> = expected
+        .iter()
+        .map(|(message, fix)| (message.to_string(), fix.to_string()))
+        .collect();
+    assert_eq!(found, expected);
+}
+
 #[test]
 fn a_project_with_errors_isnt_linted() {
     let project = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../corpus/semantic/err/types");

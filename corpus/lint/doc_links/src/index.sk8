@@ -1,0 +1,17 @@
+//! Doc comment links: the ones here resolve, and the ones in `main`'s
+//! comment don't. A [plain link](https://example.com), `[code]`, `[0]`
+//! and an escaped \[Name\] aren't links at all.
+
+import @skate.timestamp [Duration];
+import lib.money [Money as Amount, add];
+
+/// Links through an import renamed with `as` ([Amount]), a member
+/// ([Amount.cents]), a `self` function of an imported type
+/// ([Duration.toIso]), a full path to another file ([lib.money.add],
+/// [@skate.http.Request]) and a file ([@skate.http]).
+export constant total = (): integer => add(Amount({ cents: 1 }), Amount({ cents: 2 })).cents;
+
+/// A near miss ([Amont]), a member that isn't there ([Amount.cent]), a
+/// name with nothing near it ([Nothing]), a file's private type
+/// ([lib.money.Ledger]) and the name an import renamed ([Money]).
+export constant main = (): integer => total();

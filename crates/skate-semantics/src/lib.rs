@@ -22,6 +22,7 @@ mod check_lints;
 mod collect;
 mod cycles;
 pub mod destinations;
+pub mod docs;
 mod forms;
 mod hooks;
 pub mod ir;
@@ -131,6 +132,8 @@ pub struct Analysis {
     /// parameters, local types or top-level names, which are definitions.
     /// What the lint for names nothing reads looks through.
     pub locals: Vec<(FileId, Range<usize>)>,
+    /// Every documentable item, with its doc comment and resolved links.
+    pub docs: docs::Docs,
 }
 
 /// A client's destination as the program writes it, and where.
@@ -294,6 +297,7 @@ pub fn analyze(program: &Program) -> Analysis {
     analysis.module = checked.module;
     analysis.expr_types = checked.expr_types;
     symbols::assign(program, &mut analysis);
+    docs::collect(program, &parsed, &tables, &mut analysis);
     let at = |diagnostic: &Diagnostic| {
         diagnostic
             .primary_span()

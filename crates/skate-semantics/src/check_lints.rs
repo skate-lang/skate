@@ -156,3 +156,43 @@ pub(crate) fn forwarded_request(
         "build the request for the other service with `Request.create`, giving it only what that service needs: `{client}.send(Request.create({request}.method, {request}.url.path))`"
     ))
 }
+
+/// L0012: a `[Name]` link in a doc comment that names nothing. `at`
+/// spans the name between the brackets; `hidden` says it names another
+/// file's item that file doesn't export; `closest` is a name that's near
+/// it, when one is.
+pub(crate) fn unresolved_doc_link(
+    file: FileId,
+    at: Range<usize>,
+    text: &str,
+    hidden: bool,
+    closest: Option<&str>,
+) -> Diagnostic {
+    if hidden {
+        return Diagnostic::warning(
+            "L0012",
+            format!("this doc comment links to `{text}`, which its file doesn't export"),
+        )
+        .primary(span(file, at), "not exported")
+        .note("A doc comment can link to what this file's code could use: another file's item only when that file exports it.")
+        .help(format!(
+            "export it from its file, or write it as code (`` `{text}` ``) instead of a link"
+        ));
+    }
+    let diagnostic = Diagnostic::warning(
+        "L0012",
+        format!("this doc comment links to `{text}`, which isn't a name this file can see"),
+    )
+    .primary(span(file, at.clone()), "names nothing")
+    .note("`[Name]` in a doc comment links to what `Name` means in this file's code: a name it declares or imports, a member such as `Money.cents`, or a full path such as `@skate.http.Request`.");
+    match closest {
+        Some(closest) => diagnostic.suggest(
+            format!("link to `{closest}`"),
+            [Edit::replace(span(file, at), closest)],
+            Applicability::NeedsReview,
+        ),
+        None => diagnostic.help(format!(
+            "write the name as this file's code would, or `\\[{text}\\]` if the brackets are only text"
+        )),
+    }
+}
