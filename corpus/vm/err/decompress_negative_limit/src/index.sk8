@@ -1,0 +1,11 @@
+// A negative `maxBytes` is a mistake the types can't rule out, so it
+// panics, as a negative length for `bytes.random` does.
+
+import @skate.compression [compress, decompress];
+
+constant limit = (): integer => -1;
+
+export constant main = (): integer => {
+    constant packed = compress(bytes('hello'), 'gzip');
+    return (decompress(packed, 'gzip', maxBytes = limit()) ?? panic('readable')).length;
+};

@@ -8,6 +8,7 @@
 mod array;
 mod bytes;
 mod collections;
+mod compression;
 mod crypto;
 pub use crypto::{new_encryption_key, new_signing_key};
 mod client;
@@ -47,6 +48,7 @@ pub fn natives() -> NativeTable {
         .chain(bytes::NATIVES)
         .chain(client::NATIVES)
         .chain(collections::NATIVES)
+        .chain(compression::NATIVES)
         .chain(crypto::NATIVES)
         .chain(errors::NATIVES)
         .chain(http::NATIVES)

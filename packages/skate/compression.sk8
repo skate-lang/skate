@@ -1,0 +1,46 @@
+// Compression: making bytes smaller, and reading them back.
+// `import @skate.compression [compress, decompress];`
+//
+// What it can't do: read or write archives (zip, tar), work on data too
+// large to hold in memory, or tell which format some bytes are in.
+
+// The formats. `'gzip'` is what everything reads: browsers, `gunzip`,
+// every HTTP client. `'zstd'` is smaller and several times faster, and
+// is the one to choose when Skate reads the bytes back itself.
+export type CompressionFormat = 'gzip' | 'zstd';
+
+// What `compress` trades. `'fastest'` and `'balanced'` suit work done
+// per request. `'smallest'` is for bytes made once and read many times:
+// it can be a hundred times slower than `'fastest'`.
+export type CompressionLevel = 'fastest' | 'balanced' | 'smallest';
+
+// `data` in `format`, complete: a gzip file as `gzip` writes one, or a
+// zstd frame with a checksum. The same call may give different bytes in
+// another release of Skate, so compare what's decompressed, never what's
+// compressed.
+export constant compress = (
+    data: bytes,
+    format: CompressionFormat,
+    level: CompressionLevel = 'balanced',
+): bytes => native;
+
+// Bytes that `decompress` couldn't turn back into data. `problem` says
+// which kind of trouble, for code that answers each differently;
+// `reason` says it for a person. It doesn't hold the bytes, and carries
+// no HTTP status: where they came from decides whose mistake it is.
+export type DecompressError extends Error = {
+    problem: 'damaged' | 'tooLarge',
+    reason: string,
+    getter message: string = (self) => self.reason,
+};
+
+// The data that was compressed into `data`, which must be `format` from
+// its first byte to its last. A few kilobytes can decompress to
+// gigabytes, so it stops at `maxBytes`: past that is a `'tooLarge'`
+// failure, and nothing is cut short. Pass a larger `maxBytes` where
+// larger data is expected; a negative one panics.
+export constant decompress = (
+    data: bytes,
+    format: CompressionFormat,
+    maxBytes: integer = 8_388_608,
+): Result<bytes, DecompressError> => native;

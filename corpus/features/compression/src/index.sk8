@@ -1,0 +1,114 @@
+// feature: `compress` writes gzip and zstd that read back, smaller at `'smallest'` than at `'fastest'`; `decompress` reads what the `gzip` and `zstd` commands wrote, every member, under an exact `maxBytes`, and names damaged input in a `DecompressError`
+// describes: "Compression"
+// expect: { bomb: 'tooLarge', bombFits: 1000000, cutShort: 'damaged: the gzip data is cut short: it ends before its checksum', empty: 'damaged: there are no bytes to decompress: an empty value isn\'t zstd', exact: 'hello, skate', gzipHeader: '1f8b08', levels: true, members: 'one two', oneOver: 'tooLarge', readGzip: 'hello, skate', readZstd: 'hello, skate', roundTrips: true, trailing: 'damaged: 4 bytes follow the end of the gzip data, and they aren\'t gzip', wrongFormat: 'damaged: these bytes are gzip, not zstd (they begin 1f 8b 08 00): pass \'gzip\'', zstdHeader: '28b52ffd' }
+
+import @skate.compression [
+    compress,
+    CompressionFormat,
+    CompressionLevel,
+    decompress,
+    DecompressError,
+];
+
+// Fixtures written by the commands, not by Skate, so a `decompress`
+// that only undid its own `compress` couldn't pass.
+
+// `printf 'hello, skate' | gzip -n`
+constant helloGzip = '1f8b0800000000000003cb48cdc9c9d75128ce4e2c4905004bf6356e0c000000';
+// `printf 'hello, skate' | zstd`
+constant helloZstd = '28b52ffd045861000068656c6c6f2c20736b617465db8bec25';
+// `printf 'one ' | gzip -n` and `printf 'two' | gzip -n`: one file of
+// two members, which `gunzip` reads as `one two`.
+constant twoMembers = '1f8b0800000000000003cbcf4b5500004961ac2304000000' +
+    '1f8b08000000000000032b29cf0700668aca1103000000';
+// `head -c 1000000 /dev/zero | zstd -19`: 52 bytes that are a million.
+constant zeros = '28b52ffd04684c000008000100fcff39100202001000020010000200100002001000020010000200100003120a00ccaeca39';
+
+constant fromHex = (text: string): bytes => bytes.fromHex(text) ?? panic('valid fixture');
+
+constant asText = (data: bytes): string => string(data) ?? panic('UTF-8');
+
+// The text of what `decompress` gives, or its problem and reason.
+constant outcome = (
+    data: bytes,
+    format: CompressionFormat,
+    maxBytes: integer = 8_388_608,
+): string => match (decompress(data, format, maxBytes = maxBytes)) {
+    failed: DecompressError => `{failed.problem}: {failed.reason}`,
+    plain: bytes => asText(plain),
+};
+
+constant problem = (
+    data: bytes,
+    format: CompressionFormat,
+    maxBytes: integer,
+): string => match (decompress(data, format, maxBytes = maxBytes)) {
+    failed: DecompressError => failed.problem,
+    plain: bytes => `{plain.length}`,
+};
+
+// Text long and varied enough that the levels give different sizes.
+constant sample = (): bytes => {
+    mutable lines: string[] = [];
+    mutable i = 0;
+    while (i < 2000) {
+        lines.push(`line {i}: the {['quick', 'slow', 'red'][i % 3]} fox, {i * 7 % 13} times`);
+        i += 1;
+    }
+    return bytes(lines.join('\n'));
+};
+
+constant roundTrips = (data: bytes): boolean => {
+    constant formats: CompressionFormat[] = ['gzip', 'zstd'];
+    constant levels: CompressionLevel[] = ['fastest', 'balanced', 'smallest'];
+    for (constant format in formats) {
+        for (constant level in levels) {
+            constant packed = compress(data, format, level);
+            constant back = decompress(packed, format) ?? panic('reads back');
+            if (back != data || packed.length * 4 >= data.length) {
+                return false;
+            }
+        }
+    }
+    return true;
+};
+
+export constant main = (): {
+    bomb: string,
+    bombFits: integer,
+    cutShort: string,
+    empty: string,
+    exact: string,
+    gzipHeader: string,
+    levels: boolean,
+    members: string,
+    oneOver: string,
+    readGzip: string,
+    readZstd: string,
+    roundTrips: boolean,
+    trailing: string,
+    wrongFormat: string,
+    zstdHeader: string,
+} => {
+    constant data = sample();
+    constant hello = fromHex(helloGzip);
+    return {
+        readGzip: outcome(hello, 'gzip'),
+        readZstd: outcome(fromHex(helloZstd), 'zstd'),
+        members: outcome(fromHex(twoMembers), 'gzip'),
+        // 'hello, skate' is 12 bytes: 12 fits and 11 doesn't.
+        exact: outcome(hello, 'gzip', maxBytes = 12),
+        oneOver: problem(hello, 'gzip', 11),
+        bomb: problem(fromHex(zeros), 'zstd', 1000),
+        bombFits: (decompress(fromHex(zeros), 'zstd') ?? panic('fits 8 MiB')).length,
+        gzipHeader: compress(data, 'gzip').slice(0, 3).toHex(),
+        zstdHeader: compress(data, 'zstd').slice(0, 4).toHex(),
+        roundTrips: roundTrips(data),
+        levels: compress(data, 'zstd', 'smallest').length <
+            compress(data, 'zstd', 'fastest').length,
+        wrongFormat: outcome(hello, 'zstd'),
+        empty: outcome(bytes(''), 'zstd'),
+        cutShort: outcome(hello.slice(0, hello.length - 3), 'gzip'),
+        trailing: outcome(fromHex(helloGzip + '6a756e6b'), 'gzip'),
+    };
+};

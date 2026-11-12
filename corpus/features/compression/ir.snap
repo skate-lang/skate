@@ -1,0 +1,190 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`compress` writes gzip and zstd that read back, smaller at `'smallest'` than at `'fastest'`; `decompress` reads what the `gzip` and `zstd` commands wrote, every member, under an exact `maxBytes`, and names damaged input in a `DecompressError`"
+---
+global g11 helloGzip: string = index.helloGzip
+global g12 helloZstd: string = index.helloZstd
+global g13 twoMembers: string = index.twoMembers
+global g14 zeros: string = index.zeros
+
+dispatch r0 HttpError.message: UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, InvalidJsonBody => @skate.json.InvalidJson.message, SessionBusy => @skate.session.SessionBusy.message
+dispatch r1 HttpError.status: UnsupportedMediaType => @skate.http.UnsupportedMediaType.status, InvalidForm => @skate.http.InvalidForm.status, InvalidBody => @skate.http.InvalidBody.status, InvalidQuery => @skate.http.InvalidQuery.status, BadRequest => @skate.http.BadRequest.status, Forbidden => @skate.http.Forbidden.status, NotFound => @skate.http.NotFound.status, Conflict => @skate.http.Conflict.status, MethodNotAllowed => @skate.http.MethodNotAllowed.status, InvalidJsonBody => @skate.http.InvalidJsonBody.status, SessionBusy => @skate.session.SessionBusy.status
+dispatch r2 Error.message: DecompressError => @skate.compression.DecompressError.message, InvalidPasswordHash => @skate.crypto.InvalidPasswordHash.message, InvalidKey => @skate.crypto.InvalidKey.message, InvalidCiphertext => @skate.crypto.InvalidCiphertext.message, InvalidSignature => @skate.crypto.InvalidSignature.message, SimpleError => @skate.errors.SimpleError.message, OutOfRange => @skate.errors.OutOfRange.message, MissingKey => @skate.errors.MissingKey.message, IndexOutOfRange => @skate.errors.IndexOutOfRange.message, InvalidUtf8 => @skate.errors.InvalidUtf8.message, InvalidHex => @skate.errors.InvalidHex.message, InvalidBase64 => @skate.errors.InvalidBase64.message, InvalidBase32 => @skate.errors.InvalidBase32.message, InvalidNumber => @skate.errors.InvalidNumber.message, ConfigurationError => @skate.errors.ConfigurationError.message, ConnectError => @skate.errors.ConnectError.message, DecodeError => @skate.errors.DecodeError.message, InvalidDuration => @skate.errors.InvalidDuration.message, InvalidTimestamp => @skate.errors.InvalidTimestamp.message, InvalidUrl => @skate.http.InvalidUrl.message, UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, InvalidJsonBody => @skate.json.InvalidJson.message, InvalidJson => @skate.json.InvalidJson.message, TransferError => @skate.http.TransferError.message, StatusError => @skate.http.StatusError.message, InvalidImage => @skate.image.InvalidImage.message, LockBusy => @skate.lock.LockBusy.message, SessionBusy => @skate.session.SessionBusy.message, SessionTooLarge => @skate.session.SessionTooLarge.message, QueryError => @skate.sql.QueryError.message, RowCountError => @skate.sql.RowCountError.message
+dispatch r3 SessionStore.load: DatabaseStore => @skate.session.DatabaseStore.load
+dispatch r4 SessionStore.extend: DatabaseStore => @skate.session.DatabaseStore.extend
+dispatch r5 SessionStore.removeExpired: DatabaseStore => @skate.session.DatabaseStore.removeExpired
+dispatch r6 SessionStore.remove: DatabaseStore => @skate.session.DatabaseStore.remove
+dispatch r7 SessionStore.save: DatabaseStore => @skate.session.DatabaseStore.save
+
+fn index.fromHex(text%0: string): bytes {
+    return {
+        let result%1: Result<bytes, InvalidHex> = call @skate.bytes.bytes.fromHex(text%0)
+        if(is_failure(result%1), panic("valid fixture", cause: result%1), unwrap_ok(result%1))
+    }
+}
+
+fn index.asText(data%0: bytes): string {
+    return {
+        let result%1: Result<string, InvalidUtf8> = text_from_bytes(data%0)
+        if(is_failure(result%1), panic("UTF-8", cause: result%1), unwrap_ok(result%1))
+    }
+}
+
+fn index.outcome(data%0: bytes, format%1: CompressionFormat, maxBytes%2: integer): string {
+    return {
+        let matched%3: Result<bytes, DecompressError> = call @skate.compression.decompress(data%0, format%1, maxBytes%2)
+        if(test(matched%3 is DecompressError), {
+            let failed%4: DecompressError = downcast(matched%3 to DecompressError)
+            add(add(to_text(failed%4.problem#0), ": "), failed%4.reason#1)
+        }, if(test(matched%3 is bytes), {
+            let plain%5: bytes = downcast(matched%3 to bytes)
+            call index.asText(plain%5)
+        }, unreachable))
+    }
+}
+
+fn index.problem(data%0: bytes, format%1: CompressionFormat, maxBytes%2: integer): string {
+    return {
+        let matched%3: Result<bytes, DecompressError> = call @skate.compression.decompress(data%0, format%1, maxBytes%2)
+        if(test(matched%3 is DecompressError), {
+            let failed%4: DecompressError = downcast(matched%3 to DecompressError)
+            coerce(failed%4.problem#0 to string)
+        }, if(test(matched%3 is bytes), {
+            let plain%5: bytes = downcast(matched%3 to bytes)
+            to_text(call @skate.bytes.bytes.length(plain%5))
+        }, unreachable))
+    }
+}
+
+fn index.sample(): bytes {
+    let mutable lines%0: string[] = []: string[]
+    let mutable i%1: integer = 0: integer
+    loop {
+        if less(i%1, 2000: integer) {
+        } else {
+            break
+        }
+        call_mutating @skate.array.$Item[].push(lines%0, add(add(add(add(add(add("line ", to_text(i%1)), ": the "), to_text({
+            let entry%2: Result<string, IndexOutOfRange> = get(["quick", "slow", "red"]: string[], remainder(i%1, 3: integer))
+            if(is_failure(entry%2), coerce(null to string | null), coerce(unwrap_ok(entry%2) to string | null))
+        })), " fox, "), to_text(remainder(multiply(i%1, 7: integer), 13: integer))), " times")) into lines%0
+        i%1 = add(i%1, 1: integer)
+    }
+    return bytes_from_text(call @skate.array.string[].join(lines%0, "\n"))
+}
+
+fn index.roundTrips(data%0: bytes): boolean {
+    let formats%1: CompressionFormat[] = [coerce("gzip" to CompressionFormat), coerce("zstd" to CompressionFormat)]: CompressionFormat[]
+    let levels%2: CompressionLevel[] = [coerce("fastest" to CompressionLevel), coerce("balanced" to CompressionLevel), coerce("smallest" to CompressionLevel)]: CompressionLevel[]
+    let items%3: CompressionFormat[] = formats%1
+    let mutable index%4: integer = 0: integer
+    loop {
+        if greater_equal(index%4, length(items%3)) {
+            break
+        }
+        let format%5: CompressionFormat = element(items%3, index%4)
+        index%4 = add(index%4, 1: integer)
+        let items%6: CompressionLevel[] = levels%2
+        let mutable index%7: integer = 0: integer
+        loop {
+            if greater_equal(index%7, length(items%6)) {
+                break
+            }
+            let level%8: CompressionLevel = element(items%6, index%7)
+            index%7 = add(index%7, 1: integer)
+            let packed%9: bytes = call @skate.compression.compress(data%0, format%5, level%8)
+            let back%14: bytes = {
+                let result%13: Result<bytes, DecompressError> = {
+                    let arg0%10: bytes = packed%9
+                    let arg1%11: CompressionFormat = format%5
+                    let arg2%12: integer = call @skate.compression.decompress#default.maxBytes(arg0%10, arg1%11)
+                    call @skate.compression.decompress(arg0%10, arg1%11, arg2%12)
+                }
+                if(is_failure(result%13), panic("reads back", cause: result%13), unwrap_ok(result%13))
+            }
+            if or(not_equal(back%14, data%0), greater_equal(multiply(call @skate.bytes.bytes.length(packed%9), 4: integer), call @skate.bytes.bytes.length(data%0))) {
+                return false
+            }
+        }
+    }
+    return true
+}
+
+fn index.main(): { bomb: string, bombFits: integer, cutShort: string, empty: string, exact: string, gzipHeader: string, levels: boolean, members: string, oneOver: string, readGzip: string, readZstd: string, roundTrips: boolean, trailing: string, wrongFormat: string, zstdHeader: string } {
+    let data%0: bytes = call index.sample()
+    let hello%1: bytes = call index.fromHex(g11)
+    return record { call index.problem(call index.fromHex(g14), coerce("zstd" to CompressionFormat), 1000: integer), call @skate.bytes.bytes.length({
+        let result%14: Result<bytes, DecompressError> = {
+            let arg0%11: bytes = call index.fromHex(g14)
+            let arg1%12: CompressionFormat = coerce("zstd" to CompressionFormat)
+            let arg2%13: integer = call @skate.compression.decompress#default.maxBytes(arg0%11, arg1%12)
+            call @skate.compression.decompress(arg0%11, arg1%12, arg2%13)
+        }
+        if(is_failure(result%14), panic("fits 8 MiB", cause: result%14), unwrap_ok(result%14))
+    }), {
+        let arg0%27: bytes = call @skate.bytes.bytes.slice(hello%1, 0: integer, subtract(call @skate.bytes.bytes.length(hello%1), 3: integer))
+        let arg1%28: CompressionFormat = coerce("gzip" to CompressionFormat)
+        let arg2%29: integer = call index.outcome#default.maxBytes(arg0%27, arg1%28)
+        call index.outcome(arg0%27, arg1%28, arg2%29)
+    }, {
+        let arg0%24: bytes = bytes_from_text("")
+        let arg1%25: CompressionFormat = coerce("zstd" to CompressionFormat)
+        let arg2%26: integer = call index.outcome#default.maxBytes(arg0%24, arg1%25)
+        call index.outcome(arg0%24, arg1%25, arg2%26)
+    }, call index.outcome(hello%1, coerce("gzip" to CompressionFormat), 12: integer), call @skate.bytes.bytes.toHex(call @skate.bytes.bytes.slice({
+        let arg0%15: bytes = data%0
+        let arg1%16: CompressionFormat = coerce("gzip" to CompressionFormat)
+        let arg2%17: CompressionLevel = call @skate.compression.compress#default.level(arg0%15, arg1%16)
+        call @skate.compression.compress(arg0%15, arg1%16, arg2%17)
+    }, 0: integer, 3: integer)), less(call @skate.bytes.bytes.length(call @skate.compression.compress(data%0, coerce("zstd" to CompressionFormat), coerce("smallest" to CompressionLevel))), call @skate.bytes.bytes.length(call @skate.compression.compress(data%0, coerce("zstd" to CompressionFormat), coerce("fastest" to CompressionLevel)))), {
+        let arg0%8: bytes = call index.fromHex(g13)
+        let arg1%9: CompressionFormat = coerce("gzip" to CompressionFormat)
+        let arg2%10: integer = call index.outcome#default.maxBytes(arg0%8, arg1%9)
+        call index.outcome(arg0%8, arg1%9, arg2%10)
+    }, call index.problem(hello%1, coerce("gzip" to CompressionFormat), 11: integer), {
+        let arg0%2: bytes = hello%1
+        let arg1%3: CompressionFormat = coerce("gzip" to CompressionFormat)
+        let arg2%4: integer = call index.outcome#default.maxBytes(arg0%2, arg1%3)
+        call index.outcome(arg0%2, arg1%3, arg2%4)
+    }, {
+        let arg0%5: bytes = call index.fromHex(g12)
+        let arg1%6: CompressionFormat = coerce("zstd" to CompressionFormat)
+        let arg2%7: integer = call index.outcome#default.maxBytes(arg0%5, arg1%6)
+        call index.outcome(arg0%5, arg1%6, arg2%7)
+    }, call index.roundTrips(data%0), {
+        let arg0%30: bytes = call index.fromHex(add(g11, "6a756e6b"))
+        let arg1%31: CompressionFormat = coerce("gzip" to CompressionFormat)
+        let arg2%32: integer = call index.outcome#default.maxBytes(arg0%30, arg1%31)
+        call index.outcome(arg0%30, arg1%31, arg2%32)
+    }, {
+        let arg0%21: bytes = hello%1
+        let arg1%22: CompressionFormat = coerce("zstd" to CompressionFormat)
+        let arg2%23: integer = call index.outcome#default.maxBytes(arg0%21, arg1%22)
+        call index.outcome(arg0%21, arg1%22, arg2%23)
+    }, call @skate.bytes.bytes.toHex(call @skate.bytes.bytes.slice({
+        let arg0%18: bytes = data%0
+        let arg1%19: CompressionFormat = coerce("zstd" to CompressionFormat)
+        let arg2%20: CompressionLevel = call @skate.compression.compress#default.level(arg0%18, arg1%19)
+        call @skate.compression.compress(arg0%18, arg1%19, arg2%20)
+    }, 0: integer, 4: integer)) }
+}
+
+fn index.helloGzip(): string {
+    return "1f8b0800000000000003cb48cdc9c9d75128ce4e2c4905004bf6356e0c000000"
+}
+
+fn index.helloZstd(): string {
+    return "28b52ffd045861000068656c6c6f2c20736b617465db8bec25"
+}
+
+fn index.twoMembers(): string {
+    return add("1f8b0800000000000003cbcf4b5500004961ac2304000000", "1f8b08000000000000032b29cf0700668aca1103000000")
+}
+
+fn index.zeros(): string {
+    return "28b52ffd04684c000008000100fcff39100202001000020010000200100002001000020010000200100003120a00ccaeca39"
+}
+
+fn index.outcome#default.maxBytes(data%0: bytes, format%1: CompressionFormat): integer {
+    return 8388608: integer
+}

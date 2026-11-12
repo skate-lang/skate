@@ -1,0 +1,1696 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`compress` writes gzip and zstd that read back, smaller at `'smallest'` than at `'fastest'`; `decompress` reads what the `gzip` and `zstd` commands wrote, every member, under an exact `maxBytes`, and names damaged input in a `DecompressError`"
+---
+SOURCE_FILE
+  COMMENT "// feature: `compress` writes gzip and zstd that read back, smaller at `'smallest'` than at `'fastest'`; `decompress` reads what the `gzip` and `zstd` commands wrote, every member, under an exact `maxBytes`, and names damaged input in a `DecompressError`"
+  WHITESPACE "\n"
+  COMMENT "// describes: \"Compression\""
+  WHITESPACE "\n"
+  COMMENT "// expect: { bomb: 'tooLarge', bombFits: 1000000, cutShort: 'damaged: the gzip data is cut short: it ends before its checksum', empty: 'damaged: there are no bytes to decompress: an empty value isn\\'t zstd', exact: 'hello, skate', gzipHeader: '1f8b08', levels: true, members: 'one two', oneOver: 'tooLarge', readGzip: 'hello, skate', readZstd: 'hello, skate', roundTrips: true, trailing: 'damaged: 4 bytes follow the end of the gzip data, and they aren\\'t gzip', wrongFormat: 'damaged: these bytes are gzip, not zstd (they begin 1f 8b 08 00): pass \\'gzip\\'', zstdHeader: '28b52ffd' }"
+  WHITESPACE "\n\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "compression"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      WHITESPACE "\n    "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "compress"
+      COMMA ","
+      WHITESPACE "\n    "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "CompressionFormat"
+      COMMA ","
+      WHITESPACE "\n    "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "CompressionLevel"
+      COMMA ","
+      WHITESPACE "\n    "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "decompress"
+      COMMA ","
+      WHITESPACE "\n    "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "DecompressError"
+      COMMA ","
+      WHITESPACE "\n"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  COMMENT "// Fixtures written by the commands, not by Skate, so a `decompress`"
+  WHITESPACE "\n"
+  COMMENT "// that only undid its own `compress` couldn't pass."
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// `printf 'hello, skate' | gzip -n`"
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "helloGzip"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LITERAL
+      STRING "'1f8b0800000000000003cb48cdc9c9d75128ce4e2c4905004bf6356e0c000000'"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  BINDING_DECL
+    COMMENT "// `printf 'hello, skate' | zstd`"
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "helloZstd"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LITERAL
+      STRING "'28b52ffd045861000068656c6c6f2c20736b617465db8bec25'"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  BINDING_DECL
+    COMMENT "// `printf 'one ' | gzip -n` and `printf 'two' | gzip -n`: one file of"
+    WHITESPACE "\n"
+    COMMENT "// two members, which `gunzip` reads as `one two`."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "twoMembers"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    BIN_EXPR
+      LITERAL
+        STRING "'1f8b0800000000000003cbcf4b5500004961ac2304000000'"
+      WHITESPACE " "
+      PLUS "+"
+      WHITESPACE "\n    "
+      LITERAL
+        STRING "'1f8b08000000000000032b29cf0700668aca1103000000'"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  BINDING_DECL
+    COMMENT "// `head -c 1000000 /dev/zero | zstd -19`: 52 bytes that are a million."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "zeros"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LITERAL
+      STRING "'28b52ffd04684c000008000100fcff39100202001000020010000200100002001000020010000200100003120a00ccaeca39'"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "fromHex"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "text"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "string"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "bytes"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BIN_EXPR
+        CALL_EXPR
+          FIELD_EXPR
+            NAME_REF
+              IDENT "bytes"
+            DOT "."
+            NAME_REF
+              IDENT "fromHex"
+          ARG_LIST
+            L_PAREN "("
+            NAME_REF
+              IDENT "text"
+            R_PAREN ")"
+        WHITESPACE " "
+        QUESTION2 "??"
+        WHITESPACE " "
+        CALL_EXPR
+          NAME_REF
+            IDENT "panic"
+          ARG_LIST
+            L_PAREN "("
+            LITERAL
+              STRING "'valid fixture'"
+            R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "asText"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "data"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "bytes"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BIN_EXPR
+        CALL_EXPR
+          NAME_REF
+            IDENT "string"
+          ARG_LIST
+            L_PAREN "("
+            NAME_REF
+              IDENT "data"
+            R_PAREN ")"
+        WHITESPACE " "
+        QUESTION2 "??"
+        WHITESPACE " "
+        CALL_EXPR
+          NAME_REF
+            IDENT "panic"
+          ARG_LIST
+            L_PAREN "("
+            LITERAL
+              STRING "'UTF-8'"
+            R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// The text of what `decompress` gives, or its problem and reason."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "outcome"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        WHITESPACE "\n    "
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "data"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "bytes"
+        COMMA ","
+        WHITESPACE "\n    "
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "format"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "CompressionFormat"
+        COMMA ","
+        WHITESPACE "\n    "
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "maxBytes"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "integer"
+          WHITESPACE " "
+          DEFAULT
+            EQ "="
+            WHITESPACE " "
+            LITERAL
+              INT_NUMBER "8_388_608"
+        COMMA ","
+        WHITESPACE "\n"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      MATCH_EXPR
+        MATCH_KW "match"
+        WHITESPACE " "
+        L_PAREN "("
+        CALL_EXPR
+          NAME_REF
+            IDENT "decompress"
+          ARG_LIST
+            L_PAREN "("
+            NAME_REF
+              IDENT "data"
+            COMMA ","
+            WHITESPACE " "
+            NAME_REF
+              IDENT "format"
+            COMMA ","
+            WHITESPACE " "
+            NAMED_ARG
+              NAME_REF
+                IDENT "maxBytes"
+              WHITESPACE " "
+              EQ "="
+              WHITESPACE " "
+              NAME_REF
+                IDENT "maxBytes"
+            R_PAREN ")"
+        R_PAREN ")"
+        WHITESPACE " "
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        MATCH_ARM
+          BINDING_PAT
+            NAME
+              IDENT "failed"
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "DecompressError"
+          WHITESPACE " "
+          FAT_ARROW "=>"
+          WHITESPACE " "
+          TEMPLATE_LITERAL
+            TEMPLATE_START "`"
+            TEMPLATE_HOLE
+              HOLE_START "{"
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "failed"
+                DOT "."
+                NAME_REF
+                  IDENT "problem"
+              HOLE_END "}"
+            TEMPLATE_FRAGMENT
+              TEMPLATE_TEXT ": "
+            TEMPLATE_HOLE
+              HOLE_START "{"
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "failed"
+                DOT "."
+                NAME_REF
+                  IDENT "reason"
+              HOLE_END "}"
+            TEMPLATE_END "`"
+        COMMA ","
+        WHITESPACE "\n    "
+        MATCH_ARM
+          BINDING_PAT
+            NAME
+              IDENT "plain"
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "bytes"
+          WHITESPACE " "
+          FAT_ARROW "=>"
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "asText"
+            ARG_LIST
+              L_PAREN "("
+              NAME_REF
+                IDENT "plain"
+              R_PAREN ")"
+        COMMA ","
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "problem"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        WHITESPACE "\n    "
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "data"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "bytes"
+        COMMA ","
+        WHITESPACE "\n    "
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "format"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "CompressionFormat"
+        COMMA ","
+        WHITESPACE "\n    "
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "maxBytes"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "integer"
+        COMMA ","
+        WHITESPACE "\n"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      MATCH_EXPR
+        MATCH_KW "match"
+        WHITESPACE " "
+        L_PAREN "("
+        CALL_EXPR
+          NAME_REF
+            IDENT "decompress"
+          ARG_LIST
+            L_PAREN "("
+            NAME_REF
+              IDENT "data"
+            COMMA ","
+            WHITESPACE " "
+            NAME_REF
+              IDENT "format"
+            COMMA ","
+            WHITESPACE " "
+            NAMED_ARG
+              NAME_REF
+                IDENT "maxBytes"
+              WHITESPACE " "
+              EQ "="
+              WHITESPACE " "
+              NAME_REF
+                IDENT "maxBytes"
+            R_PAREN ")"
+        R_PAREN ")"
+        WHITESPACE " "
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        MATCH_ARM
+          BINDING_PAT
+            NAME
+              IDENT "failed"
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "DecompressError"
+          WHITESPACE " "
+          FAT_ARROW "=>"
+          WHITESPACE " "
+          FIELD_EXPR
+            NAME_REF
+              IDENT "failed"
+            DOT "."
+            NAME_REF
+              IDENT "problem"
+        COMMA ","
+        WHITESPACE "\n    "
+        MATCH_ARM
+          BINDING_PAT
+            NAME
+              IDENT "plain"
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "bytes"
+          WHITESPACE " "
+          FAT_ARROW "=>"
+          WHITESPACE " "
+          TEMPLATE_LITERAL
+            TEMPLATE_START "`"
+            TEMPLATE_HOLE
+              HOLE_START "{"
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "plain"
+                DOT "."
+                NAME_REF
+                  IDENT "length"
+              HOLE_END "}"
+            TEMPLATE_END "`"
+        COMMA ","
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// Text long and varied enough that the levels give different sizes."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "sample"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "bytes"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          MUTABLE_KW "mutable"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "lines"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            ARRAY_TYPE
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+              L_BRACK "["
+              R_BRACK "]"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          ARRAY_EXPR
+            L_BRACK "["
+            R_BRACK "]"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          MUTABLE_KW "mutable"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "i"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          LITERAL
+            INT_NUMBER "0"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        WHILE_STMT
+          WHILE_KW "while"
+          WHITESPACE " "
+          CONDITION
+            L_PAREN "("
+            BIN_EXPR
+              NAME_REF
+                IDENT "i"
+              WHITESPACE " "
+              LT "<"
+              WHITESPACE " "
+              LITERAL
+                INT_NUMBER "2000"
+            R_PAREN ")"
+          WHITESPACE " "
+          BLOCK_EXPR
+            L_CURLY "{"
+            WHITESPACE "\n        "
+            EXPR_STMT
+              CALL_EXPR
+                FIELD_EXPR
+                  NAME_REF
+                    IDENT "lines"
+                  DOT "."
+                  NAME_REF
+                    IDENT "push"
+                ARG_LIST
+                  L_PAREN "("
+                  TEMPLATE_LITERAL
+                    TEMPLATE_START "`"
+                    TEMPLATE_FRAGMENT
+                      TEMPLATE_TEXT "line "
+                    TEMPLATE_HOLE
+                      HOLE_START "{"
+                      NAME_REF
+                        IDENT "i"
+                      HOLE_END "}"
+                    TEMPLATE_FRAGMENT
+                      TEMPLATE_TEXT ": the "
+                    TEMPLATE_HOLE
+                      HOLE_START "{"
+                      INDEX_EXPR
+                        ARRAY_EXPR
+                          L_BRACK "["
+                          LITERAL
+                            STRING "'quick'"
+                          COMMA ","
+                          WHITESPACE " "
+                          LITERAL
+                            STRING "'slow'"
+                          COMMA ","
+                          WHITESPACE " "
+                          LITERAL
+                            STRING "'red'"
+                          R_BRACK "]"
+                        L_BRACK "["
+                        BIN_EXPR
+                          NAME_REF
+                            IDENT "i"
+                          WHITESPACE " "
+                          PERCENT "%"
+                          WHITESPACE " "
+                          LITERAL
+                            INT_NUMBER "3"
+                        R_BRACK "]"
+                      HOLE_END "}"
+                    TEMPLATE_FRAGMENT
+                      TEMPLATE_TEXT " fox, "
+                    TEMPLATE_HOLE
+                      HOLE_START "{"
+                      BIN_EXPR
+                        BIN_EXPR
+                          NAME_REF
+                            IDENT "i"
+                          WHITESPACE " "
+                          STAR "*"
+                          WHITESPACE " "
+                          LITERAL
+                            INT_NUMBER "7"
+                        WHITESPACE " "
+                        PERCENT "%"
+                        WHITESPACE " "
+                        LITERAL
+                          INT_NUMBER "13"
+                      HOLE_END "}"
+                    TEMPLATE_FRAGMENT
+                      TEMPLATE_TEXT " times"
+                    TEMPLATE_END "`"
+                  R_PAREN ")"
+              SEMICOLON ";"
+            WHITESPACE "\n        "
+            ASSIGN_STMT
+              NAME_REF
+                IDENT "i"
+              WHITESPACE " "
+              PLUSEQ "+="
+              WHITESPACE " "
+              LITERAL
+                INT_NUMBER "1"
+              SEMICOLON ";"
+            WHITESPACE "\n    "
+            R_CURLY "}"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "bytes"
+              ARG_LIST
+                L_PAREN "("
+                CALL_EXPR
+                  FIELD_EXPR
+                    NAME_REF
+                      IDENT "lines"
+                    DOT "."
+                    NAME_REF
+                      IDENT "join"
+                  ARG_LIST
+                    L_PAREN "("
+                    LITERAL
+                      STRING "'\\n'"
+                    R_PAREN ")"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "roundTrips"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "data"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "bytes"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "boolean"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "formats"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            ARRAY_TYPE
+              PATH_TYPE
+                NAME_REF
+                  IDENT "CompressionFormat"
+              L_BRACK "["
+              R_BRACK "]"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          ARRAY_EXPR
+            L_BRACK "["
+            LITERAL
+              STRING "'gzip'"
+            COMMA ","
+            WHITESPACE " "
+            LITERAL
+              STRING "'zstd'"
+            R_BRACK "]"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "levels"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            ARRAY_TYPE
+              PATH_TYPE
+                NAME_REF
+                  IDENT "CompressionLevel"
+              L_BRACK "["
+              R_BRACK "]"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          ARRAY_EXPR
+            L_BRACK "["
+            LITERAL
+              STRING "'fastest'"
+            COMMA ","
+            WHITESPACE " "
+            LITERAL
+              STRING "'balanced'"
+            COMMA ","
+            WHITESPACE " "
+            LITERAL
+              STRING "'smallest'"
+            R_BRACK "]"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        FOR_STMT
+          FOR_KW "for"
+          WHITESPACE " "
+          L_PAREN "("
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "format"
+          WHITESPACE " "
+          IN_KW "in"
+          WHITESPACE " "
+          NAME_REF
+            IDENT "formats"
+          R_PAREN ")"
+          WHITESPACE " "
+          BLOCK_EXPR
+            L_CURLY "{"
+            WHITESPACE "\n        "
+            FOR_STMT
+              FOR_KW "for"
+              WHITESPACE " "
+              L_PAREN "("
+              CONSTANT_KW "constant"
+              WHITESPACE " "
+              IDENT_PAT
+                NAME
+                  IDENT "level"
+              WHITESPACE " "
+              IN_KW "in"
+              WHITESPACE " "
+              NAME_REF
+                IDENT "levels"
+              R_PAREN ")"
+              WHITESPACE " "
+              BLOCK_EXPR
+                L_CURLY "{"
+                WHITESPACE "\n            "
+                BINDING_DECL
+                  CONSTANT_KW "constant"
+                  WHITESPACE " "
+                  IDENT_PAT
+                    NAME
+                      IDENT "packed"
+                  WHITESPACE " "
+                  EQ "="
+                  WHITESPACE " "
+                  CALL_EXPR
+                    NAME_REF
+                      IDENT "compress"
+                    ARG_LIST
+                      L_PAREN "("
+                      NAME_REF
+                        IDENT "data"
+                      COMMA ","
+                      WHITESPACE " "
+                      NAME_REF
+                        IDENT "format"
+                      COMMA ","
+                      WHITESPACE " "
+                      NAME_REF
+                        IDENT "level"
+                      R_PAREN ")"
+                  SEMICOLON ";"
+                WHITESPACE "\n            "
+                BINDING_DECL
+                  CONSTANT_KW "constant"
+                  WHITESPACE " "
+                  IDENT_PAT
+                    NAME
+                      IDENT "back"
+                  WHITESPACE " "
+                  EQ "="
+                  WHITESPACE " "
+                  BIN_EXPR
+                    CALL_EXPR
+                      NAME_REF
+                        IDENT "decompress"
+                      ARG_LIST
+                        L_PAREN "("
+                        NAME_REF
+                          IDENT "packed"
+                        COMMA ","
+                        WHITESPACE " "
+                        NAME_REF
+                          IDENT "format"
+                        R_PAREN ")"
+                    WHITESPACE " "
+                    QUESTION2 "??"
+                    WHITESPACE " "
+                    CALL_EXPR
+                      NAME_REF
+                        IDENT "panic"
+                      ARG_LIST
+                        L_PAREN "("
+                        LITERAL
+                          STRING "'reads back'"
+                        R_PAREN ")"
+                  SEMICOLON ";"
+                WHITESPACE "\n            "
+                IF_STMT
+                  IF_KW "if"
+                  WHITESPACE " "
+                  CONDITION
+                    L_PAREN "("
+                    BIN_EXPR
+                      BIN_EXPR
+                        NAME_REF
+                          IDENT "back"
+                        WHITESPACE " "
+                        NEQ "!="
+                        WHITESPACE " "
+                        NAME_REF
+                          IDENT "data"
+                      WHITESPACE " "
+                      PIPE2 "||"
+                      WHITESPACE " "
+                      BIN_EXPR
+                        BIN_EXPR
+                          FIELD_EXPR
+                            NAME_REF
+                              IDENT "packed"
+                            DOT "."
+                            NAME_REF
+                              IDENT "length"
+                          WHITESPACE " "
+                          STAR "*"
+                          WHITESPACE " "
+                          LITERAL
+                            INT_NUMBER "4"
+                        WHITESPACE " "
+                        GTEQ ">="
+                        WHITESPACE " "
+                        FIELD_EXPR
+                          NAME_REF
+                            IDENT "data"
+                          DOT "."
+                          NAME_REF
+                            IDENT "length"
+                    R_PAREN ")"
+                  WHITESPACE " "
+                  BLOCK_EXPR
+                    L_CURLY "{"
+                    WHITESPACE "\n                "
+                    EXPR_STMT
+                      RETURN_EXPR
+                        RETURN_KW "return"
+                        WHITESPACE " "
+                        LITERAL
+                          FALSE_KW "false"
+                      SEMICOLON ";"
+                    WHITESPACE "\n            "
+                    R_CURLY "}"
+                WHITESPACE "\n        "
+                R_CURLY "}"
+            WHITESPACE "\n    "
+            R_CURLY "}"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            LITERAL
+              TRUE_KW "true"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "main"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        RECORD_TYPE
+          L_CURLY "{"
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "bomb"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "bombFits"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "integer"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "cutShort"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "empty"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "exact"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "gzipHeader"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "levels"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "boolean"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "members"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "oneOver"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "readGzip"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "readZstd"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "roundTrips"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "boolean"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "trailing"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "wrongFormat"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "zstdHeader"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n"
+          R_CURLY "}"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "data"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "sample"
+            ARG_LIST
+              L_PAREN "("
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "hello"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "fromHex"
+            ARG_LIST
+              L_PAREN "("
+              NAME_REF
+                IDENT "helloGzip"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            OBJECT_EXPR
+              L_CURLY "{"
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "readGzip"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "outcome"
+                  ARG_LIST
+                    L_PAREN "("
+                    NAME_REF
+                      IDENT "hello"
+                    COMMA ","
+                    WHITESPACE " "
+                    LITERAL
+                      STRING "'gzip'"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "readZstd"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "outcome"
+                  ARG_LIST
+                    L_PAREN "("
+                    CALL_EXPR
+                      NAME_REF
+                        IDENT "fromHex"
+                      ARG_LIST
+                        L_PAREN "("
+                        NAME_REF
+                          IDENT "helloZstd"
+                        R_PAREN ")"
+                    COMMA ","
+                    WHITESPACE " "
+                    LITERAL
+                      STRING "'zstd'"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "members"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "outcome"
+                  ARG_LIST
+                    L_PAREN "("
+                    CALL_EXPR
+                      NAME_REF
+                        IDENT "fromHex"
+                      ARG_LIST
+                        L_PAREN "("
+                        NAME_REF
+                          IDENT "twoMembers"
+                        R_PAREN ")"
+                    COMMA ","
+                    WHITESPACE " "
+                    LITERAL
+                      STRING "'gzip'"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                COMMENT "// 'hello, skate' is 12 bytes: 12 fits and 11 doesn't."
+                WHITESPACE "\n        "
+                NAME_REF
+                  IDENT "exact"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "outcome"
+                  ARG_LIST
+                    L_PAREN "("
+                    NAME_REF
+                      IDENT "hello"
+                    COMMA ","
+                    WHITESPACE " "
+                    LITERAL
+                      STRING "'gzip'"
+                    COMMA ","
+                    WHITESPACE " "
+                    NAMED_ARG
+                      NAME_REF
+                        IDENT "maxBytes"
+                      WHITESPACE " "
+                      EQ "="
+                      WHITESPACE " "
+                      LITERAL
+                        INT_NUMBER "12"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "oneOver"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "problem"
+                  ARG_LIST
+                    L_PAREN "("
+                    NAME_REF
+                      IDENT "hello"
+                    COMMA ","
+                    WHITESPACE " "
+                    LITERAL
+                      STRING "'gzip'"
+                    COMMA ","
+                    WHITESPACE " "
+                    LITERAL
+                      INT_NUMBER "11"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "bomb"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "problem"
+                  ARG_LIST
+                    L_PAREN "("
+                    CALL_EXPR
+                      NAME_REF
+                        IDENT "fromHex"
+                      ARG_LIST
+                        L_PAREN "("
+                        NAME_REF
+                          IDENT "zeros"
+                        R_PAREN ")"
+                    COMMA ","
+                    WHITESPACE " "
+                    LITERAL
+                      STRING "'zstd'"
+                    COMMA ","
+                    WHITESPACE " "
+                    LITERAL
+                      INT_NUMBER "1000"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "bombFits"
+                COLON ":"
+                WHITESPACE " "
+                FIELD_EXPR
+                  PAREN_EXPR
+                    L_PAREN "("
+                    BIN_EXPR
+                      CALL_EXPR
+                        NAME_REF
+                          IDENT "decompress"
+                        ARG_LIST
+                          L_PAREN "("
+                          CALL_EXPR
+                            NAME_REF
+                              IDENT "fromHex"
+                            ARG_LIST
+                              L_PAREN "("
+                              NAME_REF
+                                IDENT "zeros"
+                              R_PAREN ")"
+                          COMMA ","
+                          WHITESPACE " "
+                          LITERAL
+                            STRING "'zstd'"
+                          R_PAREN ")"
+                      WHITESPACE " "
+                      QUESTION2 "??"
+                      WHITESPACE " "
+                      CALL_EXPR
+                        NAME_REF
+                          IDENT "panic"
+                        ARG_LIST
+                          L_PAREN "("
+                          LITERAL
+                            STRING "'fits 8 MiB'"
+                          R_PAREN ")"
+                    R_PAREN ")"
+                  DOT "."
+                  NAME_REF
+                    IDENT "length"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "gzipHeader"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  FIELD_EXPR
+                    CALL_EXPR
+                      FIELD_EXPR
+                        CALL_EXPR
+                          NAME_REF
+                            IDENT "compress"
+                          ARG_LIST
+                            L_PAREN "("
+                            NAME_REF
+                              IDENT "data"
+                            COMMA ","
+                            WHITESPACE " "
+                            LITERAL
+                              STRING "'gzip'"
+                            R_PAREN ")"
+                        DOT "."
+                        NAME_REF
+                          IDENT "slice"
+                      ARG_LIST
+                        L_PAREN "("
+                        LITERAL
+                          INT_NUMBER "0"
+                        COMMA ","
+                        WHITESPACE " "
+                        LITERAL
+                          INT_NUMBER "3"
+                        R_PAREN ")"
+                    DOT "."
+                    NAME_REF
+                      IDENT "toHex"
+                  ARG_LIST
+                    L_PAREN "("
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "zstdHeader"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  FIELD_EXPR
+                    CALL_EXPR
+                      FIELD_EXPR
+                        CALL_EXPR
+                          NAME_REF
+                            IDENT "compress"
+                          ARG_LIST
+                            L_PAREN "("
+                            NAME_REF
+                              IDENT "data"
+                            COMMA ","
+                            WHITESPACE " "
+                            LITERAL
+                              STRING "'zstd'"
+                            R_PAREN ")"
+                        DOT "."
+                        NAME_REF
+                          IDENT "slice"
+                      ARG_LIST
+                        L_PAREN "("
+                        LITERAL
+                          INT_NUMBER "0"
+                        COMMA ","
+                        WHITESPACE " "
+                        LITERAL
+                          INT_NUMBER "4"
+                        R_PAREN ")"
+                    DOT "."
+                    NAME_REF
+                      IDENT "toHex"
+                  ARG_LIST
+                    L_PAREN "("
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "roundTrips"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "roundTrips"
+                  ARG_LIST
+                    L_PAREN "("
+                    NAME_REF
+                      IDENT "data"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "levels"
+                COLON ":"
+                WHITESPACE " "
+                BIN_EXPR
+                  FIELD_EXPR
+                    CALL_EXPR
+                      NAME_REF
+                        IDENT "compress"
+                      ARG_LIST
+                        L_PAREN "("
+                        NAME_REF
+                          IDENT "data"
+                        COMMA ","
+                        WHITESPACE " "
+                        LITERAL
+                          STRING "'zstd'"
+                        COMMA ","
+                        WHITESPACE " "
+                        LITERAL
+                          STRING "'smallest'"
+                        R_PAREN ")"
+                    DOT "."
+                    NAME_REF
+                      IDENT "length"
+                  WHITESPACE " "
+                  LT "<"
+                  WHITESPACE "\n            "
+                  FIELD_EXPR
+                    CALL_EXPR
+                      NAME_REF
+                        IDENT "compress"
+                      ARG_LIST
+                        L_PAREN "("
+                        NAME_REF
+                          IDENT "data"
+                        COMMA ","
+                        WHITESPACE " "
+                        LITERAL
+                          STRING "'zstd'"
+                        COMMA ","
+                        WHITESPACE " "
+                        LITERAL
+                          STRING "'fastest'"
+                        R_PAREN ")"
+                    DOT "."
+                    NAME_REF
+                      IDENT "length"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "wrongFormat"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "outcome"
+                  ARG_LIST
+                    L_PAREN "("
+                    NAME_REF
+                      IDENT "hello"
+                    COMMA ","
+                    WHITESPACE " "
+                    LITERAL
+                      STRING "'zstd'"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "empty"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "outcome"
+                  ARG_LIST
+                    L_PAREN "("
+                    CALL_EXPR
+                      NAME_REF
+                        IDENT "bytes"
+                      ARG_LIST
+                        L_PAREN "("
+                        LITERAL
+                          STRING "''"
+                        R_PAREN ")"
+                    COMMA ","
+                    WHITESPACE " "
+                    LITERAL
+                      STRING "'zstd'"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "cutShort"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "outcome"
+                  ARG_LIST
+                    L_PAREN "("
+                    CALL_EXPR
+                      FIELD_EXPR
+                        NAME_REF
+                          IDENT "hello"
+                        DOT "."
+                        NAME_REF
+                          IDENT "slice"
+                      ARG_LIST
+                        L_PAREN "("
+                        LITERAL
+                          INT_NUMBER "0"
+                        COMMA ","
+                        WHITESPACE " "
+                        BIN_EXPR
+                          FIELD_EXPR
+                            NAME_REF
+                              IDENT "hello"
+                            DOT "."
+                            NAME_REF
+                              IDENT "length"
+                          WHITESPACE " "
+                          MINUS "-"
+                          WHITESPACE " "
+                          LITERAL
+                            INT_NUMBER "3"
+                        R_PAREN ")"
+                    COMMA ","
+                    WHITESPACE " "
+                    LITERAL
+                      STRING "'gzip'"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "trailing"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "outcome"
+                  ARG_LIST
+                    L_PAREN "("
+                    CALL_EXPR
+                      NAME_REF
+                        IDENT "fromHex"
+                      ARG_LIST
+                        L_PAREN "("
+                        BIN_EXPR
+                          NAME_REF
+                            IDENT "helloGzip"
+                          WHITESPACE " "
+                          PLUS "+"
+                          WHITESPACE " "
+                          LITERAL
+                            STRING "'6a756e6b'"
+                        R_PAREN ")"
+                    COMMA ","
+                    WHITESPACE " "
+                    LITERAL
+                      STRING "'gzip'"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n    "
+              R_CURLY "}"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n"
