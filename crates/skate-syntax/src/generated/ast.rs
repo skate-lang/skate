@@ -1753,17 +1753,22 @@ impl TypeArgList {
 pub enum RecordTypeMember {
     RecordTypeField(RecordTypeField),
     RecordTypeGetter(RecordTypeGetter),
+    RecordTypeSetter(RecordTypeSetter),
 }
 
 impl AstNode for RecordTypeMember {
     type Language = SkateLanguage;
     fn can_cast(kind: SyntaxKind) -> bool {
-        matches!(kind, RECORD_TYPE_FIELD | RECORD_TYPE_GETTER)
+        matches!(
+            kind,
+            RECORD_TYPE_FIELD | RECORD_TYPE_GETTER | RECORD_TYPE_SETTER
+        )
     }
     fn cast(syntax: SyntaxNode) -> Option<Self> {
         let node = match syntax.kind() {
             RECORD_TYPE_FIELD => RecordTypeMember::RecordTypeField(RecordTypeField { syntax }),
             RECORD_TYPE_GETTER => RecordTypeMember::RecordTypeGetter(RecordTypeGetter { syntax }),
+            RECORD_TYPE_SETTER => RecordTypeMember::RecordTypeSetter(RecordTypeSetter { syntax }),
             _ => return None,
         };
         Some(node)
@@ -1772,6 +1777,7 @@ impl AstNode for RecordTypeMember {
         match self {
             RecordTypeMember::RecordTypeField(it) => &it.syntax,
             RecordTypeMember::RecordTypeGetter(it) => &it.syntax,
+            RecordTypeMember::RecordTypeSetter(it) => &it.syntax,
         }
     }
 }
@@ -1795,6 +1801,9 @@ impl AstNode for RecordTypeField {
 }
 
 impl RecordTypeField {
+    pub fn privacy(&self) -> Option<Privacy> {
+        support::child(&self.syntax)
+    }
     pub fn name(&self) -> Option<Name> {
         support::child(&self.syntax)
     }
@@ -1822,6 +1831,9 @@ impl AstNode for RecordTypeGetter {
 }
 
 impl RecordTypeGetter {
+    pub fn privacy(&self) -> Option<Privacy> {
+        support::child(&self.syntax)
+    }
     pub fn ident_token(&self) -> Option<SyntaxToken> {
         support::token(&self.syntax, IDENT)
     }
@@ -1836,6 +1848,63 @@ impl RecordTypeGetter {
     }
     pub fn expr(&self) -> Option<Expr> {
         support::child(&self.syntax)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct RecordTypeSetter {
+    pub(crate) syntax: SyntaxNode,
+}
+
+impl AstNode for RecordTypeSetter {
+    type Language = SkateLanguage;
+    fn can_cast(kind: SyntaxKind) -> bool {
+        kind == RECORD_TYPE_SETTER
+    }
+    fn cast(syntax: SyntaxNode) -> Option<Self> {
+        Self::can_cast(syntax.kind()).then_some(Self { syntax })
+    }
+    fn syntax(&self) -> &SyntaxNode {
+        &self.syntax
+    }
+}
+
+impl RecordTypeSetter {
+    pub fn ident_token(&self) -> Option<SyntaxToken> {
+        support::token(&self.syntax, IDENT)
+    }
+    pub fn name(&self) -> Option<Name> {
+        support::child(&self.syntax)
+    }
+    pub fn eq_token(&self) -> Option<SyntaxToken> {
+        support::token(&self.syntax, EQ)
+    }
+    pub fn expr(&self) -> Option<Expr> {
+        support::child(&self.syntax)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct Privacy {
+    pub(crate) syntax: SyntaxNode,
+}
+
+impl AstNode for Privacy {
+    type Language = SkateLanguage;
+    fn can_cast(kind: SyntaxKind) -> bool {
+        kind == PRIVACY
+    }
+    fn cast(syntax: SyntaxNode) -> Option<Self> {
+        Self::can_cast(syntax.kind()).then_some(Self { syntax })
+    }
+    fn syntax(&self) -> &SyntaxNode {
+        &self.syntax
+    }
+}
+
+impl Privacy {
+    pub fn private_token(&self) -> Option<SyntaxToken> {
+        support::token(&self.syntax, PRIVATE_KW)
     }
 }
 

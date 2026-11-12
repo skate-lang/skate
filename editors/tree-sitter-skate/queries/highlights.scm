@@ -50,6 +50,7 @@
 (parameter (identifier) @variable.parameter)
 (field_declaration name: (property_identifier) @property)
 (getter_declaration name: (property_identifier) @property)
+(setter_declaration name: (property_identifier) @property)
 (associated_name (property_identifier) @function)
 (import_path namespace: (hook_name) @module)
 
@@ -62,7 +63,7 @@
 
 ; Keywords
 [
-  "import" "export" "type" "constant" "mutable" "property" "getter" "extends" "as"
+  "import" "export" "type" "constant" "mutable" "property" "getter" "setter" "private" "extends" "as"
   "if" "else" "for" "in" "while" "match" "is" "try" "defer"
   "return" "fail"
 ] @keyword

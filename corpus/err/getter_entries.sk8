@@ -1,12 +1,14 @@
-// A getter's type is always written, and setters and private fields
-// are refused as whole entries until they're built, never read as
-// fields named `setter` or `private`. A field may still be called
-// `getter`.
+// A getter's type is always written; a setter takes its type from its
+// member, has a function, and can't be private; `private(set)` is no
+// modifier. A field may still be called `getter` or `setter`.
 type Product = {
     title: string,
     getter: string,
+    setter: string,
     getter label = (self) => self.title,
-    setter title = (title) => title.trim(),
+    setter title: string = (title) => title.trim(),
+    setter title,
+    private setter title = (title) => title,
     private cost: integer,
     private(set) sku: string,
 };

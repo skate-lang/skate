@@ -164,6 +164,8 @@ syntax_kinds! {
         TYPE_ARG_LIST,
         RECORD_TYPE_FIELD,
         RECORD_TYPE_GETTER,
+        RECORD_TYPE_SETTER,
+        PRIVACY,
         PARAM_LIST,
         PAREN_EXPR,
         PREFIX_EXPR,

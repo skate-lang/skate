@@ -189,15 +189,27 @@ RecordType =
 RecordTypeMember =
   RecordTypeField
 | RecordTypeGetter
+| RecordTypeSetter
 
 RecordTypeField =
-  Name TypeAnnotation?
+  Privacy? Name TypeAnnotation?
 
 // A computed member, `getter label: string = (self) => …`, or a
 // required one, `getter message: string`. `getter` is lexed as a name:
 // it's a keyword only at the start of an entry in a record type's body.
 RecordTypeGetter =
-  'ident' Name TypeAnnotation ('=' Expr)?
+  Privacy? 'ident' Name TypeAnnotation ('=' Expr)?
+
+// What runs when a member is assigned: under a stored field a gate,
+// `setter sku = (sku) => sku.trim()`, under a getter a computed write,
+// `setter price = (self: mutable Product, value) => { … }`. `setter`
+// is lexed as a name, as `getter` is.
+RecordTypeSetter =
+  'ident' Name ('=' Expr)?
+
+// `private`: the member is hidden outside its type's file.
+Privacy =
+  'private'
 
 ArrayType =
   Type '[' ']'

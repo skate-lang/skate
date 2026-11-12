@@ -1,10 +1,10 @@
 //! Types, type annotations and parameter lists.
 
 use super::*;
-use crate::parser::CompletedMarker;
 use crate::parser::grammar::expressions::expr;
 use crate::parser::grammar::items::opt_rename;
 use crate::parser::grammar::patterns::declaration_pattern;
+use crate::parser::{CompletedMarker, Marker};
 
 /// `: Type`, if present.
 pub(super) fn opt_type_annotation(p: &mut Parser<'_>) {
@@ -216,9 +216,9 @@ fn at_getter(p: &Parser<'_>) -> bool {
 }
 
 /// `getter label: string = (self) => …`, or a required getter with no
-/// function: `getter message: string`.
-fn getter_entry(p: &mut Parser<'_>) {
-    let m = p.start();
+/// function: `getter message: string`. `m` was started before any
+/// `private`.
+fn getter_entry(p: &mut Parser<'_>, m: Marker) {
     p.bump(IDENT); // `getter`
     let name = p.nth_text(0).to_string();
     name_or_keyword(p, NAME);
@@ -242,62 +242,96 @@ fn getter_entry(p: &mut Parser<'_>) {
     m.complete(p, RECORD_TYPE_GETTER);
 }
 
-/// `setter sku = …` and `private hash: string` are planned: each is
-/// refused as a whole entry, and never rewritten into a field named
-/// `setter` or `private`.
-fn planned_entry(p: &mut Parser<'_>) -> bool {
-    let setter = p.at(IDENT)
+/// `setter sku = …`: `setter` is a keyword only here, so a field can
+/// still be called `setter`.
+fn at_setter(p: &Parser<'_>) -> bool {
+    p.at(IDENT)
         && p.nth_text(0) == "setter"
         && (p.nth(1) == IDENT || p.nth(1).is_keyword())
-        && matches!(p.nth(2), COLON | EQ | COMMA | R_CURLY);
-    let private = p.at(PRIVATE_KW) && (p.nth(1) == IDENT || p.nth(1) == L_PAREN);
-    if !setter && !private {
-        return false;
+        && matches!(p.nth(2), EQ | COLON | COMMA | R_CURLY)
+}
+
+/// `setter sku = (sku) => sku.trim()`, or `setter price = (self:
+/// mutable Product, value) => { … }`. A setter takes its type from the
+/// member above it, so a `:` after its name is refused; one with no
+/// function would be a required setter, which isn't built yet.
+fn setter_entry(p: &mut Parser<'_>, m: Marker) {
+    p.bump(IDENT); // `setter`
+    let name = p.nth_text(0).to_string();
+    name_or_keyword(p, NAME);
+    if p.at(COLON) {
+        let start = p.current_range().start;
+        let colon = p.start();
+        p.bump(COLON);
+        ty(p);
+        colon.complete(p, ERROR);
+        let end = p.after_previous().end;
+        p.error(
+            SyntaxError::new(
+                "E0170",
+                format!("the setter `{name}` takes its type from `{name}` itself"),
+                start..end,
+                "remove the type",
+            )
+            .note("A setter belongs to the field or getter written just above it, and the type is written there.")
+            .fix("remove the type", start..end, "", true),
+        );
     }
-    let (headline, note) = if setter {
-        (
-            "setters aren't built yet",
-            "A setter runs when a member is assigned. It's planned: until then, change a value with a `set…` function, `self.setSku(sku)`.",
-        )
-    } else {
-        (
-            "private fields aren't built yet",
-            "`private` and `private(set)` fields are planned. Until then a type's fields are readable and settable wherever the type is.",
-        )
-    };
-    p.error(
-        SyntaxError::new("E0168", headline, p.current_range(), "planned")
-            .note(note)
-            .help("remove this entry for now"),
-    );
-    // The whole entry, up to the `,` or `}` that ends it.
-    let m = p.start();
-    let mut depth = 0usize;
-    while !p.at_eof() {
-        match p.current() {
-            L_PAREN | L_CURLY | L_BRACK => depth += 1,
-            R_PAREN | R_BRACK => depth = depth.saturating_sub(1),
-            R_CURLY if depth == 0 => break,
-            R_CURLY => depth -= 1,
-            COMMA if depth == 0 => break,
-            _ => {}
+    if p.eat(EQ) {
+        if !expr(p) {
+            p.error_expected("a function after `=`");
         }
-        p.bump_any();
+    } else {
+        p.error(
+            SyntaxError::new(
+                "E0168",
+                format!("the setter `{name}` has no function"),
+                p.current_range(),
+                "a setter needs `= <function>`",
+            )
+            .note("A setter with no function would ask each subtype to provide one. Requiring a setter is planned; for now a type requires a getter, and changing a value goes through a `set…` function.")
+            .help(format!("give it a function: `setter {name} = ({name}) => {name}`")),
+        );
     }
-    m.complete(p, ERROR);
-    true
+    m.complete(p, RECORD_TYPE_SETTER);
+}
+
+/// `private` before a member's name: hidden outside its type's file.
+fn privacy(p: &mut Parser<'_>) {
+    let m = p.start();
+    p.bump(PRIVATE_KW);
+    m.complete(p, PRIVACY);
 }
 
 fn record_type_body(p: &mut Parser<'_>) {
     delimited(p, L_CURLY, R_CURLY, "record field", |p| {
-        if at_getter(p) {
-            getter_entry(p);
-            return true;
-        }
-        if planned_entry(p) {
-            return true;
-        }
         let field = p.start();
+        let private = p.at(PRIVATE_KW) && (p.nth(1) == IDENT || p.nth(1).is_keyword());
+        let private_at = p.current_range();
+        if private {
+            privacy(p);
+        }
+        if at_getter(p) {
+            getter_entry(p, field);
+            return true;
+        }
+        if at_setter(p) {
+            if private {
+                let name = p.nth_text(1).to_string();
+                p.error(
+                    SyntaxError::new(
+                        "E0170",
+                        format!("`private` goes on `{name}` itself, not on its setter"),
+                        private_at,
+                        "move `private` to the member's own line",
+                    )
+                    .note("Privacy is the member's: it says who may read and set it, whichever function runs when they do.")
+                    .help(format!("write `private` on `{name}`'s own line")),
+                );
+            }
+            setter_entry(p, field);
+            return true;
+        }
         // `constant id: integer`: a field can change exactly when the value
         // holding it can.
         if p.at(CONSTANT_KW) || p.at(MUTABLE_KW) {
@@ -345,6 +379,10 @@ fn record_type_body(p: &mut Parser<'_>) {
         }
         super::check_hook_name(p);
         if !name_or_keyword(p, NAME) {
+            if private {
+                field.complete(p, RECORD_TYPE_FIELD);
+                return true;
+            }
             field.abandon(p);
             return false;
         }

@@ -1444,6 +1444,10 @@
                     {
                       "type": "SYMBOL",
                       "name": "getter_declaration"
+                    },
+                    {
+                      "type": "SYMBOL",
+                      "name": "setter_declaration"
                     }
                   ]
                 },
@@ -1466,6 +1470,10 @@
                           {
                             "type": "SYMBOL",
                             "name": "getter_declaration"
+                          },
+                          {
+                            "type": "SYMBOL",
+                            "name": "setter_declaration"
                           }
                         ]
                       }
@@ -1500,6 +1508,18 @@
     "getter_declaration": {
       "type": "SEQ",
       "members": [
+        {
+          "type": "CHOICE",
+          "members": [
+            {
+              "type": "SYMBOL",
+              "name": "privacy"
+            },
+            {
+              "type": "BLANK"
+            }
+          ]
+        },
         {
           "type": "STRING",
           "value": "getter"
@@ -1543,9 +1563,67 @@
         }
       ]
     },
+    "setter_declaration": {
+      "type": "SEQ",
+      "members": [
+        {
+          "type": "STRING",
+          "value": "setter"
+        },
+        {
+          "type": "FIELD",
+          "name": "name",
+          "content": {
+            "type": "SYMBOL",
+            "name": "_property_name"
+          }
+        },
+        {
+          "type": "CHOICE",
+          "members": [
+            {
+              "type": "SEQ",
+              "members": [
+                {
+                  "type": "STRING",
+                  "value": "="
+                },
+                {
+                  "type": "FIELD",
+                  "name": "value",
+                  "content": {
+                    "type": "SYMBOL",
+                    "name": "_expression"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "BLANK"
+            }
+          ]
+        }
+      ]
+    },
+    "privacy": {
+      "type": "STRING",
+      "value": "private"
+    },
     "field_declaration": {
       "type": "SEQ",
       "members": [
+        {
+          "type": "CHOICE",
+          "members": [
+            {
+              "type": "SYMBOL",
+              "name": "privacy"
+            },
+            {
+              "type": "BLANK"
+            }
+          ]
+        },
         {
           "type": "FIELD",
           "name": "name",
@@ -3307,6 +3385,10 @@
               {
                 "type": "STRING",
                 "value": "getter"
+              },
+              {
+                "type": "STRING",
+                "value": "setter"
               }
             ]
           },
@@ -3501,6 +3583,14 @@
     ],
     [
       "getter_declaration",
+      "_property_name"
+    ],
+    [
+      "setter_declaration",
+      "_property_name"
+    ],
+    [
+      "privacy",
       "_property_name"
     ]
   ],

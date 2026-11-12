@@ -48,6 +48,8 @@ module.exports = grammar({
     [$.shorthand_property_pattern, $.shorthand_property],
     [$.match_statement, $._expression],
     [$.getter_declaration, $._property_name],
+    [$.setter_declaration, $._property_name],
+    [$.privacy, $._property_name],
   ],
 
   rules: {
@@ -261,21 +263,35 @@ module.exports = grammar({
     applied_type_arguments: ($) => seq('(', commaSep($._type), ')'),
 
     record_type: ($) =>
-      seq('{', commaSep(choice($.field_declaration, $.getter_declaration)), '}'),
+      seq(
+        '{',
+        commaSep(choice($.field_declaration, $.getter_declaration, $.setter_declaration)),
+        '}',
+      ),
 
     // `getter label: string = (self) => …`, or a required getter with no
     // function. `getter` is a keyword only at the start of an entry, so a
     // field may still be called `getter`.
     getter_declaration: ($) =>
       seq(
+        optional($.privacy),
         'getter',
         field('name', $._property_name),
         $.type_annotation,
         optional(seq('=', field('value', $._expression))),
       ),
 
+    // `setter sku = (sku) => …`: what runs when the member above it is
+    // assigned. A keyword only at the start of an entry, as `getter` is.
+    setter_declaration: ($) =>
+      seq('setter', field('name', $._property_name), optional(seq('=', field('value', $._expression)))),
+
+    // `private`: the member is hidden outside its type's file.
+    privacy: (_) => 'private',
+
     field_declaration: ($) =>
       seq(
+        optional($.privacy),
         field('name', choice($._property_name, $.hook_name)),
         optional($.type_annotation),
       ),
@@ -484,7 +500,7 @@ module.exports = grammar({
             'match', 'type', 'is', 'in', 'as', 'if', 'else', 'for', 'while', 'return', 'fail',
             'break', 'continue', 'import', 'export', 'constant', 'mutable', 'extends', 'try',
             'true', 'false', 'null', 'class', 'new', 'public', 'private', 'protected', 'final',
-            'async', 'await', 'typeof', 'where', 'discard', 'elseif', 'elif', 'getter',
+            'async', 'await', 'typeof', 'where', 'discard', 'elseif', 'elif', 'getter', 'setter',
           ),
           $.property_identifier,
         ),
