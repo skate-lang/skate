@@ -226,3 +226,19 @@ pub fn check(
     }
     diagnostics
 }
+
+#[cfg(test)]
+mod tests {
+    use super::classify;
+
+    /// Compression takes bytes and gives bytes, reaching nothing outside
+    /// the program, so a package using it stays pure. Pinned so a later
+    /// prefix rule can't sweep it in; the crypto line beside it shows
+    /// the assertion can fail.
+    #[test]
+    fn compression_needs_no_capability() {
+        assert!(classify("@skate.compression.compress").is_empty());
+        assert!(classify("@skate.compression.decompress").is_empty());
+        assert_eq!(classify("@skate.crypto.hash"), ["crypto"]);
+    }
+}

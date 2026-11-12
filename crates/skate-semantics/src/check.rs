@@ -2367,6 +2367,23 @@ impl Checker<'_> {
                     literal: is_number_literal(node),
                 }
             }
+            // A number written where only text values fit: another
+            // library's habit, such as a compression level.
+            _ if is_number_literal(node) && {
+                let members = types.members(expected);
+                !members.is_empty()
+                    && members
+                        .iter()
+                        .all(|&m| matches!(types.kind(m), TypeKind::Literal(Lit::String(_))))
+            } =>
+            {
+                let cases = types
+                    .members(expected)
+                    .into_iter()
+                    .map(|m| types.display(m))
+                    .collect();
+                errors::Shape::NumberForLiterals { text, cases }
+            }
             _ if found == types.string => {
                 let cases: Vec<String> = types
                     .members(expected)

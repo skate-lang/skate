@@ -1,0 +1,15 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a misspelt format is a misspelling, not another library's format: the nearest value is suggested"
+---
+error[E0304]: expected `CompressionFormat`, found `string`
+  ╭▸ src/index.sk8:7:58
+  │
+7 │ constant packed = (body: bytes): bytes => compress(body, 'gz');
+  │                                                          ━━━━ this is `string`
+  │
+  ╰ note: `CompressionFormat` is one of `'gzip'`, `'zstd'`, and nothing else.
+help: did you mean `'gzip'`?
+  ╭╴
+7 │ constant packed = (body: bytes): bytes => compress(body, 'gzip');
+  ╰╴                                                            ++

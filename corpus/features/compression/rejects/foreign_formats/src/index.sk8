@@ -1,0 +1,12 @@
+// feature: a format from another library gets a note on what Skate writes instead: gzip for deflate, zstd for brotli and lz4, and nothing for zlib, which no other format reads
+// describes: "Compression"
+// expect: error E0304
+
+import @skate.compression [compress];
+
+constant deflated = (body: bytes): bytes => compress(body, 'deflate');
+constant brotli = (body: bytes): bytes => compress(body, 'br');
+constant quick = (body: bytes): bytes => compress(body, 'lz4');
+constant zlib = (body: bytes): bytes => compress(body, 'zlib');
+
+export constant main = (): string => 'never called';

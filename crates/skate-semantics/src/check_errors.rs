@@ -111,6 +111,12 @@ pub(crate) enum Shape {
         text: String,
         cases: Vec<String>,
     },
+    /// A number literal where only string literals are expected, as a
+    /// compression level written the way other libraries take it.
+    NumberForLiterals {
+        text: String,
+        cases: Vec<String>,
+    },
     /// A function with another number of parameters.
     Params {
         found: usize,
@@ -215,6 +221,10 @@ pub(crate) fn mismatch(
                 .join(", ");
             let diagnostic =
                 diagnostic.note(format!("`{expected}` is one of {listed}, and nothing else."));
+            // Not a misspelling but another library's value.
+            if let Some(foreign) = crate::builtins::foreign_literal(expected, written) {
+                return foreign_literal(diagnostic, foreign, file, at);
+            }
             let near = cases.iter().find(|case| {
                 let value = case.trim_matches('\'');
                 crate::collect::close_enough(written, value)
@@ -226,6 +236,19 @@ pub(crate) fn mismatch(
                     [Edit::replace(span(file, at.clone()), near.clone())],
                     Applicability::NeedsReview,
                 ),
+                None => diagnostic.help(format!("write one of {listed}")),
+            }
+        }
+        Shape::NumberForLiterals { text, cases } => {
+            let listed = cases
+                .iter()
+                .map(|c| format!("`{c}`"))
+                .collect::<Vec<_>>()
+                .join(", ");
+            let diagnostic =
+                diagnostic.note(format!("`{expected}` is one of {listed}, and nothing else."));
+            match crate::builtins::foreign_literal(expected, &text) {
+                Some(foreign) => foreign_literal(diagnostic, foreign, file, at),
                 None => diagnostic.help(format!("write one of {listed}")),
             }
         }
@@ -385,6 +408,25 @@ pub(crate) fn mismatch(
             ))
             .help(format!("make one with `{name}`'s own functions, such as `{name}.parse(…)` if it has one; in its own file, `{name}(value)` works")),
         Shape::Other => diagnostic.note(implicit).help(default),
+    }
+}
+
+/// E0304's note for another library's literal, and the value that does
+/// the same job in Skate when there's one.
+fn foreign_literal(
+    diagnostic: Diagnostic,
+    foreign: crate::builtins::ForeignLiteral,
+    file: FileId,
+    at: Range<usize>,
+) -> Diagnostic {
+    let diagnostic = diagnostic.note(foreign.note);
+    match foreign.replacement {
+        Some(replacement) => diagnostic.suggest(
+            format!("write `{replacement}`"),
+            [Edit::replace(span(file, at), replacement)],
+            Applicability::NeedsReview,
+        ),
+        None => diagnostic.help(foreign.help),
     }
 }
 

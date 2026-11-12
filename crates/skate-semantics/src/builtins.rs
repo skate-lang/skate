@@ -126,9 +126,72 @@ pub fn foreign(name: &str) -> Option<Foreign> {
             "Passwords are hashed with `hashPassword(password)` and checked with `verifyPassword(password, stored)`, from `@skate.crypto`.",
             None,
         ),
+        // Compression: one pair with the format named, in
+        // `@skate.compression`. PHP's `gzcompress` and `gzdeflate` write
+        // zlib and raw deflate, which `'gzip'` doesn't read, so their
+        // note doesn't promise it does.
+        "gzip" | "gunzip" | "gzencode" | "gzdecode" | "zstd" => (
+            "Compression is one function with the format named: `compress(data, 'gzip')`, and `decompress(data, 'gzip')` to read it back, from `@skate.compression`.",
+            None,
+        ),
+        "gzcompress" | "gzuncompress" | "gzdeflate" | "gzinflate" | "zlib" | "deflate"
+        | "inflate" => (
+            "Skate compresses with `compress(data, 'gzip')` and reads it back with `decompress(data, 'gzip')`, from `@skate.compression`. It doesn't read the zlib format or raw deflate yet, so bytes written by `gzcompress` or `gzdeflate` can't be read back.",
+            None,
+        ),
         _ => return None,
     };
     Some(Foreign { note, replacement })
+}
+
+/// A literal from another library where a standard-library literal
+/// union is expected: a note on it, and the value to write instead when
+/// there's one that does the same job. `written` is the literal's text
+/// without quotes, or a number literal's digits.
+pub struct ForeignLiteral {
+    pub note: &'static str,
+    pub replacement: Option<&'static str>,
+    /// What to do instead, when there's no value to write.
+    pub help: &'static str,
+}
+
+pub fn foreign_literal(expected: &str, written: &str) -> Option<ForeignLiteral> {
+    let mut help = "";
+    let (note, replacement) = match (expected, written) {
+        ("CompressionFormat", "deflate") => (
+            "Skate doesn't write raw deflate. `'gzip'` is deflate with a header and a checksum, and every client that accepts `deflate` accepts it.",
+            Some("'gzip'"),
+        ),
+        ("CompressionFormat", "br" | "brotli") => (
+            "Skate doesn't write brotli yet. Browsers that accept it also accept gzip, and most accept zstd.",
+            Some("'zstd'"),
+        ),
+        ("CompressionFormat", "lz4" | "snappy") => (
+            "Skate has no lz4 or snappy. `'zstd'` with the level `'fastest'` is nearly as fast and much smaller.",
+            Some("'zstd'"),
+        ),
+        ("CompressionFormat", "zlib") => {
+            help = "where you choose how the data is stored, write it with `'gzip'` or `'zstd'` instead";
+            (
+                "Skate doesn't read or write the zlib format yet, and no other format reads the same bytes.",
+                None,
+            )
+        }
+        ("CompressionLevel", number) if number.bytes().all(|b| b.is_ascii_digit()) => (
+            "A number would mean something different in each format: gzip's levels run 1 to 9 and zstd's 1 to 22.",
+            Some(match number.parse::<u32>().unwrap_or(u32::MAX) {
+                0..=2 => "'fastest'",
+                3..=6 => "'balanced'",
+                _ => "'smallest'",
+            }),
+        ),
+        _ => return None,
+    };
+    Some(ForeignLiteral {
+        note,
+        replacement,
+        help,
+    })
 }
 
 /// A built-in collection, for the member habits of other languages.

@@ -1,0 +1,21 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "compression names from PHP and other languages point at the one pair, `compress` and `decompress`, and say which bytes Skate can't read back"
+---
+error[E0206]: unknown name `gzencode`
+  ╭▸ src/index.sk8:5:43
+  │
+5 │ constant packed = (body: bytes): bytes => gzencode(body);
+  │                                           ━━━━━━━━ not declared or imported
+  │
+  ├ note: Compression is one function with the format named: `compress(data, 'gzip')`, and `decompress(data, 'gzip')` to read it back, from `@skate.compression`.
+  ╰ note: Every name in a file is declared in it, imported by name, or built in.
+
+error[E0206]: unknown name `gzcompress`
+  ╭▸ src/index.sk8:6:40
+  │
+6 │ constant old = (body: bytes): bytes => gzcompress(body);
+  │                                        ━━━━━━━━━━ not declared or imported
+  │
+  ├ note: Skate compresses with `compress(data, 'gzip')` and reads it back with `decompress(data, 'gzip')`, from `@skate.compression`. It doesn't read the zlib format or raw deflate yet, so bytes written by `gzcompress` or `gzdeflate` can't be read back.
+  ╰ note: Every name in a file is declared in it, imported by name, or built in.

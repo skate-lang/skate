@@ -1,0 +1,31 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a compression level is a word, not a number, since a number means something different in each format; the help maps the number to the word"
+---
+error[E0304]: expected `CompressionLevel`, found `integer`
+  ╭▸ src/index.sk8:7:64
+  │
+7 │ constant best = (body: bytes): bytes => compress(body, 'gzip', 9);
+  │                                                                ━ this is `integer`
+  │
+  ├ note: `CompressionLevel` is one of `'fastest'`, `'balanced'`, `'smallest'`, and nothing else.
+  ╰ note: A number would mean something different in each format: gzip's levels run 1 to 9 and zstd's 1 to 22.
+help: write `'smallest'`
+  ╭╴
+7 - constant best = (body: bytes): bytes => compress(body, 'gzip', 9);
+7 + constant best = (body: bytes): bytes => compress(body, 'gzip', 'smallest');
+  ╰╴
+
+error[E0304]: expected `CompressionLevel`, found `integer`
+  ╭▸ src/index.sk8:8:65
+  │
+8 │ constant quick = (body: bytes): bytes => compress(body, 'zstd', 1);
+  │                                                                 ━ this is `integer`
+  │
+  ├ note: `CompressionLevel` is one of `'fastest'`, `'balanced'`, `'smallest'`, and nothing else.
+  ╰ note: A number would mean something different in each format: gzip's levels run 1 to 9 and zstd's 1 to 22.
+help: write `'fastest'`
+  ╭╴
+8 - constant quick = (body: bytes): bytes => compress(body, 'zstd', 1);
+8 + constant quick = (body: bytes): bytes => compress(body, 'zstd', 'fastest');
+  ╰╴
