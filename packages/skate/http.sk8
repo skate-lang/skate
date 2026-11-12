@@ -709,9 +709,9 @@ export constant add = (
 // is `text/css; charset=utf-8`); give `contentType` for a file whose
 // extension Skate doesn't know (`skate explain E0693` lists those it
 // does), or to say otherwise. The response carries an `ETag` made from
-// the file's contents, `Cache-Control: no-cache` and
-// `X-Content-Type-Options: nosniff`, and a browser that already holds
-// this version is answered `304 Not Modified` with no body.
+// the file's contents and `Cache-Control: no-cache` (and, as every
+// response does, `X-Content-Type-Options: nosniff`), and a browser that
+// already holds this version is answered `304 Not Modified` with no body.
 export constant addFile = (
     self: Routes<$Context>,
     path: string,
@@ -746,10 +746,7 @@ constant serveFile = (
     request: Request,
     response: Response,
 ): Response => {
-    constant headers = response
-        .setHeader('etag', tag)
-        .setHeader('cache-control', 'no-cache')
-        .setHeader('x-content-type-options', 'nosniff');
+    constant headers = response.setHeader('etag', tag).setHeader('cache-control', 'no-cache');
     if (namesTag(request.headers.get('if-none-match'), tag)) {
         return headers.setStatus(Status.notModified);
     }

@@ -679,14 +679,24 @@ fn query_encode(text: &str) -> String {
     out
 }
 
-/// The seed response the server hands `main`: 200, no headers, no body.
+/// The header every response starts with: a browser takes the
+/// `content-type` it's given rather than guessing one from the body, so
+/// an upload served back as `text/plain` can't be run as a script.
+pub const NO_SNIFF: (&str, &str) = ("x-content-type-options", "nosniff");
+
+/// The seed response the server hands `main`: 200, no body, and
+/// [`NO_SNIFF`], which a handler sees and can remove like any header.
 /// The project's own defaults will join it here.
 pub fn seed(vm: &Vm<'_>) -> Value {
+    let (name, value) = NO_SNIFF;
     vm.std_record(
         "Response",
         &[
             ("status", Value::Int(200)),
-            ("headers", fields(Vec::new(), Fields::Headers)),
+            (
+                "headers",
+                fields([(name.to_string(), value.to_string())], Fields::Headers),
+            ),
             ("body", Value::bytes(Vec::new())),
         ],
     )

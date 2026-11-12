@@ -1320,6 +1320,54 @@ fn answers_head_without_a_body() {
     server.stop();
 }
 
+/// Every response tells the browser not to guess a content type: one
+/// `main` returns (from the seed it was handed), a panic's 500, and one
+/// the server writes before `main` runs (413). A handler that removes the
+/// header sends none: the seed is a plain container, not a rule.
+#[test]
+fn every_response_says_not_to_sniff() {
+    let dir = tempfile::tempdir().unwrap();
+    project(
+        dir.path(),
+        "[profiles.production.server]\naddress = '127.0.0.1:0'\n[profiles.production.limits]\nbody = '16B'\n",
+        "import @skate.http [Request, Response];\n\
+         export constant main = (request: Request, response: Response): Response => {\n    \
+         match (request.url.path) {\n        \
+         '/removed' => {\n            \
+         return response.removeHeader('x-content-type-options').setText('guess');\n        \
+         },\n        \
+         '/broken' => {\n            \
+         panic('the handler broke');\n        \
+         },\n        \
+         else => {\n            \
+         return response.setText('hello');\n        \
+         },\n    \
+         }\n\
+         };\n",
+    );
+    let server = start(dir.path());
+    let nosniff = |response: &str| {
+        let head = response.split_once("\r\n\r\n").unwrap().0.to_lowercase();
+        head.lines()
+            .filter(|line| *line == "x-content-type-options: nosniff")
+            .count()
+    };
+    let answered = server.exchange("GET", "/", "");
+    assert!(answered.starts_with("HTTP/1.1 200"), "{answered}");
+    assert_eq!(nosniff(&answered), 1, "{answered}");
+    let removed = server.exchange("GET", "/removed", "");
+    assert!(removed.starts_with("HTTP/1.1 200"), "{removed}");
+    assert_eq!(nosniff(&removed), 0, "{removed}");
+    let broken = server.exchange("GET", "/broken", "");
+    assert!(broken.starts_with("HTTP/1.1 500"), "{broken}");
+    assert_eq!(nosniff(&broken), 1, "{broken}");
+    let too_big = server.raw(
+        b"POST /upload HTTP/1.1\r\nHost: t\r\nContent-Length: 32\r\nConnection: close\r\n\r\n0123456789abcdef0123456789abcdef",
+    );
+    assert!(too_big.starts_with("HTTP/1.1 413"), "{too_big}");
+    assert_eq!(nosniff(&too_big), 1, "{too_big}");
+}
+
 /// What only a real server shows about an embedded file's route (the
 /// rest is `corpus/features/static_files`): the body arrives whole with
 /// its length, `HEAD` gets the same length and no body, and `304`

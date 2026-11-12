@@ -48,14 +48,11 @@ pub(crate) fn response(
         .iter()
         .any(|(name, value)| name.eq_ignore_ascii_case("accept") && value.contains("text/html"));
     if wants_html {
-        return Response {
-            status: 500,
-            headers: vec![(
-                "content-type".to_string(),
-                "text/html; charset=utf-8".to_string(),
-            )],
-            body: page(request, problem, reference, loaded).into_bytes(),
-        };
+        return Response::own(
+            500,
+            "text/html; charset=utf-8",
+            page(request, problem, reference, loaded).into_bytes(),
+        );
     }
     let Problem::Stopped(trap) = problem;
     let details = skate_program::json::trap(trap);
@@ -65,11 +62,7 @@ pub(crate) fn response(
         "request": format!("{} {}", request.method, request.target),
         "problem": details,
     });
-    Response {
-        status: 500,
-        headers: vec![("content-type".to_string(), "application/json".to_string())],
-        body: format!("{body}\n").into_bytes(),
-    }
+    Response::own(500, "application/json", format!("{body}\n").into_bytes())
 }
 
 /// The development error page.

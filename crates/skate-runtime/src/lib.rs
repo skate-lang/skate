@@ -57,16 +57,27 @@ pub struct Response {
 }
 
 impl Response {
-    /// A plain-text response.
-    pub fn text(status: u16, body: impl Into<String>) -> Response {
+    /// A response the server writes itself, rather than one `main`
+    /// returned: it carries `X-Content-Type-Options: nosniff`, as the
+    /// seed response `main` is given does.
+    pub fn own(status: u16, content_type: &str, body: Vec<u8>) -> Response {
         Response {
             status,
-            headers: vec![(
-                "content-type".to_string(),
-                "text/plain; charset=utf-8".to_string(),
-            )],
-            body: body.into().into_bytes(),
+            headers: vec![
+                ("content-type".to_string(), content_type.to_string()),
+                ("x-content-type-options".to_string(), "nosniff".to_string()),
+            ],
+            body,
         }
+    }
+
+    /// A plain-text response the server writes itself.
+    pub fn text(status: u16, body: impl Into<String>) -> Response {
+        Response::own(
+            status,
+            "text/plain; charset=utf-8",
+            body.into().into_bytes(),
+        )
     }
 }
 
