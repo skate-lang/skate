@@ -1,0 +1,44 @@
+// feature: a route's parameters pass through their fields' setters, as every decoder's do: the handler and `route.match` see the gated value, not the one in the path
+// describes: "Getters, setters and private fields"
+// expect: { byHand: 'L-1', dispatched: 'order L-1', plain: 'order L-2' }
+
+import @skate.http [Request, Response, Route, Routes];
+import @skate.test [createResponse];
+
+type Context = { site: string };
+
+type Order = {
+    // A gate: an order code is tidied however it arrives.
+    code: string,
+    setter code = (code) => code.trim().toUpperCase(),
+};
+
+constant handleOrder = (
+    context: Context,
+    request: Request<Order>,
+    response: Response,
+): Result<Response, Error> => ok(response.setText(`order {request.params.code}`));
+
+constant orders = Routes.create(Context).add('GET', '/orders/:code', handleOrder);
+
+constant dispatched = (path: string): string => {
+    constant sent = orders.dispatch(
+        { site: 'test' },
+        Request.create('GET', path),
+        createResponse(),
+    ) ??
+        panic('the route answers');
+    return string(sent.body) ?? panic('the body is text');
+};
+
+export constant main = (): { byHand: string, dispatched: string, plain: string } => {
+    // `  l-1 ` in the path: the gate trims and capitalises it.
+    constant route = Route.create('/orders/:code', Order);
+    constant matched = route.match(Request.create('GET', '/orders/%20%20l-1%20')) ??
+        panic('the route matches');
+    return {
+        byHand: matched.params.code,
+        dispatched: dispatched('/orders/%20%20l-1%20'),
+        plain: dispatched('/orders/l-2'),
+    };
+};

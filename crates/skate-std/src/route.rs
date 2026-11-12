@@ -156,8 +156,9 @@ fn captures(source: &str, raw_path: &str) -> Result<Option<Value>, Trap> {
 
 /// The request with the route's values in `params`, if the route takes
 /// it: its raw path matches, and every value fits its type
-/// (`/entries/abc` and `/entries/042` don't, for an `integer`).
-fn matched(vm: &Vm<'_>, route: &Value, request: &Value) -> Result<Option<Value>, Trap> {
+/// (`/entries/abc` and `/entries/042` don't, for an `integer`). The
+/// values pass through their fields' setters, as every decoder's do.
+fn matched(vm: &mut Vm<'_>, route: &Value, request: &Value) -> Result<Option<Value>, Trap> {
     let (source, ty) = route_of(route)?;
     let url = vm.field(request, "url");
     let raw_path = vm.field(&url, "rawPath");
@@ -167,6 +168,7 @@ fn matched(vm: &Vm<'_>, route: &Value, request: &Value) -> Result<Option<Value>,
     let Ok(params) = crate::json::decode_path(vm, &ty, &values) else {
         return Ok(None);
     };
+    let params = crate::json::gated(vm, &ty, params)?;
     Ok(Some(vm.std_record(
         "Request",
         &[

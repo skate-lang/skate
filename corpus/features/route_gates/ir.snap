@@ -1,0 +1,63 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a route's parameters pass through their fields' setters, as every decoder's do: the handler and `route.match` see the gated value, not the one in the path"
+---
+global g11 orders: Routes<Context> = index.orders
+
+dispatch r0 HttpError.message: UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, InvalidJsonBody => @skate.json.InvalidJson.message, SessionBusy => @skate.session.SessionBusy.message
+dispatch r1 HttpError.status: UnsupportedMediaType => @skate.http.UnsupportedMediaType.status, InvalidForm => @skate.http.InvalidForm.status, InvalidBody => @skate.http.InvalidBody.status, InvalidQuery => @skate.http.InvalidQuery.status, BadRequest => @skate.http.BadRequest.status, Forbidden => @skate.http.Forbidden.status, NotFound => @skate.http.NotFound.status, Conflict => @skate.http.Conflict.status, MethodNotAllowed => @skate.http.MethodNotAllowed.status, InvalidJsonBody => @skate.http.InvalidJsonBody.status, SessionBusy => @skate.session.SessionBusy.status
+dispatch r2 Error.message: InvalidPasswordHash => @skate.crypto.InvalidPasswordHash.message, InvalidKey => @skate.crypto.InvalidKey.message, InvalidCiphertext => @skate.crypto.InvalidCiphertext.message, InvalidSignature => @skate.crypto.InvalidSignature.message, SimpleError => @skate.errors.SimpleError.message, OutOfRange => @skate.errors.OutOfRange.message, MissingKey => @skate.errors.MissingKey.message, IndexOutOfRange => @skate.errors.IndexOutOfRange.message, InvalidUtf8 => @skate.errors.InvalidUtf8.message, InvalidHex => @skate.errors.InvalidHex.message, InvalidBase64 => @skate.errors.InvalidBase64.message, InvalidBase32 => @skate.errors.InvalidBase32.message, InvalidNumber => @skate.errors.InvalidNumber.message, ConfigurationError => @skate.errors.ConfigurationError.message, ConnectError => @skate.errors.ConnectError.message, DecodeError => @skate.errors.DecodeError.message, InvalidDuration => @skate.errors.InvalidDuration.message, InvalidTimestamp => @skate.errors.InvalidTimestamp.message, InvalidUrl => @skate.http.InvalidUrl.message, UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, InvalidJsonBody => @skate.json.InvalidJson.message, InvalidJson => @skate.json.InvalidJson.message, TransferError => @skate.http.TransferError.message, StatusError => @skate.http.StatusError.message, InvalidImage => @skate.image.InvalidImage.message, LockBusy => @skate.lock.LockBusy.message, SessionBusy => @skate.session.SessionBusy.message, SessionTooLarge => @skate.session.SessionTooLarge.message, QueryError => @skate.sql.QueryError.message, RowCountError => @skate.sql.RowCountError.message
+dispatch r3 SessionStore.load: DatabaseStore => @skate.session.DatabaseStore.load
+dispatch r4 SessionStore.extend: DatabaseStore => @skate.session.DatabaseStore.extend
+dispatch r5 SessionStore.removeExpired: DatabaseStore => @skate.session.DatabaseStore.removeExpired
+dispatch r6 SessionStore.remove: DatabaseStore => @skate.session.DatabaseStore.remove
+dispatch r7 SessionStore.save: DatabaseStore => @skate.session.DatabaseStore.save
+
+fn index.code(code%0: string): string {
+    return call @skate.string.string.toUpperCase(call @skate.string.string.trim(code%0))
+}
+
+fn index.handleOrder(context%0: Context, request%1: Request<Order>, response%2: Response): Result<Response, Error> {
+    return ok(call @skate.http.$M extends Message.setText(response%2, add("order ", request%1.params#4.code#0)))
+}
+
+fn index.dispatched(path%0: string): string {
+    let sent%8: Response = {
+        let result%7: Result<Response, Error> = call @skate.http.Routes.dispatch(g11, Context { "test" }, {
+            let arg0%1: Method = coerce("GET" to Method)
+            let arg1%2: string = path%0
+            let arg2%3: Query = call @skate.http.Request.create#default.query(arg0%1, arg1%2)
+            let arg3%4: Headers = call @skate.http.Request.create#default.headers(arg0%1, arg1%2, arg2%3)
+            let arg4%5: bytes = call @skate.http.Request.create#default.body(arg0%1, arg1%2, arg2%3, arg3%4)
+            let arg5%6: {} = call @skate.http.Request.create#default.params(arg0%1, arg1%2, arg2%3, arg3%4, arg4%5)
+            call @skate.http.Request.create(arg0%1, arg1%2, arg2%3, arg3%4, arg4%5, arg5%6, type {})
+        }, call @skate.test.createResponse())
+        if(is_failure(result%7), panic("the route answers", cause: result%7), unwrap_ok(result%7))
+    }
+    return {
+        let result%9: Result<string, InvalidUtf8> = text_from_bytes(sent%8.body#1)
+        if(is_failure(result%9), panic("the body is text", cause: result%9), unwrap_ok(result%9))
+    }
+}
+
+fn index.main(): { byHand: string, dispatched: string, plain: string } {
+    let route%0: Route<Order> = call @skate.http.Route.create("/orders/:code", type Order)
+    let matched%7: Request<Order> = or_else(call @skate.http.Route.match(route%0, {
+        let arg0%1: Method = coerce("GET" to Method)
+        let arg1%2: string = "/orders/%20%20l-1%20"
+        let arg2%3: Query = call @skate.http.Request.create#default.query(arg0%1, arg1%2)
+        let arg3%4: Headers = call @skate.http.Request.create#default.headers(arg0%1, arg1%2, arg2%3)
+        let arg4%5: bytes = call @skate.http.Request.create#default.body(arg0%1, arg1%2, arg2%3, arg3%4)
+        let arg5%6: {} = call @skate.http.Request.create#default.params(arg0%1, arg1%2, arg2%3, arg3%4, arg4%5)
+        call @skate.http.Request.create(arg0%1, arg1%2, arg2%3, arg3%4, arg4%5, arg5%6, type {})
+    }), panic("the route matches"))
+    return record { matched%7.params#4.code#0, call index.dispatched("/orders/%20%20l-1%20"), call index.dispatched("/orders/l-2") }
+}
+
+fn index.orders(): Routes<Context> {
+    return call @skate.http.Routes.add({
+        let arg0%0: Context = type Context
+        let arg1%1: boolean = call @skate.http.Routes.create#default.checkOrigin(arg0%0)
+        call @skate.http.Routes.create(arg0%0, arg1%1)
+    }, coerce("GET" to Method), "/orders/:code", index.handleOrder, type Order)
+}

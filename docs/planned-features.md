@@ -252,9 +252,6 @@ language as currently designed; this file lists what comes after it.
   body, asking each subtype for one (refused by E0168 today). A call
   through an abstract type needs write-back, which E0349 refuses for
   requirements today.
-- **Gates on a route's parameters.** A record of path parameters is
-  decoded without running its fields' setters; every other decoder
-  runs them.
 - **Type operators** such as `typeof`, `Pick` and `Omit` (`typeof` is
   reserved), if public and private variants of a type become tedious.
 - **Components in HTML templates** (`<UserCard user={user} />`). PascalCase
