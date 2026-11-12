@@ -41,6 +41,21 @@ pub struct Code {
     /// Each test file (by index in `files`) and the function running its
     /// top level.
     pub test_files: Vec<(u32, FunctionId)>,
+    /// The files `embedFile` made part of the program, read when it was
+    /// compiled: what `Constant::Embedded` indexes. Nothing is read from
+    /// disk for them while the program runs.
+    pub embedded: Vec<EmbeddedFile>,
+}
+
+/// A file made part of the program.
+#[derive(serde::Serialize, serde::Deserialize, Debug, Clone, PartialEq, Eq)]
+pub struct EmbeddedFile {
+    /// The path as written in `embedFile`.
+    pub path: String,
+    /// SHA-256 of `contents`, worked out when the file was read: checked
+    /// again by `skate check` on a built program.
+    pub hash: [u8; 32],
+    pub contents: Vec<u8>,
 }
 
 #[derive(serde::Serialize, serde::Deserialize, Debug, Clone)]
@@ -158,6 +173,9 @@ pub enum Constant {
         name: String,
         ty: TypeDesc,
     },
+    /// `Code::embedded[i]`, loaded as an `EmbeddedFile` (the standard
+    /// library's `EmbeddedFileData` record).
+    Embedded(u32),
 }
 
 /// A `decimal` as a 96-bit coefficient and a scale (0 to 28): the

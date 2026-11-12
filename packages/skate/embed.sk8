@@ -1,0 +1,39 @@
+// Files made part of the program: a stylesheet, a script, an icon, a
+// test's sample picture. `import @skate.embed [embedFile];`
+//
+// An embedded file is read when the program is compiled, which serving
+// a project from source does each time it starts and `skate build` does
+// once: its bytes are then in the built `.sk8r`, and nothing is read
+// from disk while the program runs. Whatever is embedded ships with the
+// program, so embed only what you'd publish.
+
+import @skate.typing [opaque];
+
+// What an embedded file holds.
+type EmbeddedFileData = { path: string, contents: bytes, hash: bytes };
+
+// A file that is part of the program. Only `embedFile` makes one.
+export type EmbeddedFile = opaque(EmbeddedFileData);
+
+// The file at `path`, made part of the program when it's compiled.
+// `path` is written out in quotes, from the folder that holds
+// `skate.toml` (a package's own folder, in a package), with `/` between
+// its parts: `embedFile('assets/site.css')`. A file that isn't there is
+// an error from `skate check`. Its name must match the file's exactly,
+// capitals included, and it can't be outside the project, start with
+// `.`, or be a link.
+export constant embedFile = (path: string): EmbeddedFile => native;
+
+// The path as written in `embedFile`: `'assets/site.css'`.
+export property path = (self: EmbeddedFile): string => data(self).path;
+
+// The file's bytes, exactly as they were on disk.
+export property contents = (self: EmbeddedFile): bytes => data(self).contents;
+
+// The SHA-256 of `contents`, 32 bytes, worked out when the program was
+// compiled: `stylesheet.hash.toHex()`.
+export property hash = (self: EmbeddedFile): bytes => data(self).hash;
+
+// What the file holds. On an `EmbeddedFile`, `.path` is the property
+// above, so the representation's fields are read from it as this type.
+constant data = (file: EmbeddedFile): EmbeddedFileData => file;

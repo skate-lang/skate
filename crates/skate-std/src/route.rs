@@ -26,6 +26,7 @@ pub(crate) const NATIVES: Natives = &[
     ("@skate.http.Route.match", match_route),
     ("@skate.http.Route.fill", fill),
     ("@skate.http.Routes.add", add),
+    ("@skate.http.fileContentType", file_content_type),
     ("@skate.http.routeRequest", dispatch),
     ("@skate.http.trustedOrigins", trusted_origins),
 ];
@@ -262,6 +263,38 @@ fn add(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
             ("handlers", Value::array(handlers)),
         ],
     ))
+}
+
+/// `addFile`'s checks when the table is built, for what `skate check`
+/// couldn't see: the route's path must be fixed, and the content type is
+/// the one given, or the file's extension's. A failure is a panic, at
+/// load for a top-level table, so the program doesn't start.
+fn file_content_type(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let path = vm.arg(args, 0).as_str().to_string();
+    let file = vm.arg(args, 1).as_str().to_string();
+    // A pattern that doesn't parse is `add`'s to report.
+    if let Ok(pattern) = skate_route::parse(&path)
+        && let Some(at) = pattern.first_varying()
+    {
+        return Err(panic(format!(
+            "`addFile` serves one file at one path, and `{path}` has `{}`, which matches more than one: write the whole path, or use `add` with a handler",
+            &path[at]
+        )));
+    }
+    match vm.arg(args, 2) {
+        Value::Null => {}
+        given => return Ok(given.clone()),
+    }
+    match skate_route::content_type::content_type(&file) {
+        Some(found) => Ok(Value::str(found)),
+        None => {
+            let shown = skate_route::content_type::extension(&file)
+                .map_or("no extension".to_string(), |e| format!("`.{e}`"));
+            Err(panic(format!(
+                "`addFile` can't tell the content type of `{file}` from {shown}: pass one as the third argument, such as `'application/octet-stream'`"
+            )))
+        }
+    }
 }
 
 /// Whether a route added for `route` answers a request with `asked`: a

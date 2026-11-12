@@ -24,6 +24,7 @@ use crate::check_errors as errors;
 use crate::hooks::Hooks;
 
 mod conversions;
+mod embed;
 mod html;
 mod indexing;
 mod members;
@@ -160,6 +161,9 @@ struct Checker<'a> {
     /// A function reading a stored field that provides a required getter,
     /// by type and field.
     field_readers: HashMap<(crate::types::TypeDeclId, String), FunctionId>,
+    /// The folder each of `module.embedded` was read from, parallel to it:
+    /// the same path in two packages is two files.
+    embedded_roots: Vec<Option<std::path::PathBuf>>,
 }
 
 pub(crate) fn check(
@@ -192,6 +196,7 @@ pub(crate) fn check(
         placed: None,
         placed_setter: None,
         field_readers: HashMap::new(),
+        embedded_roots: Vec::new(),
     };
     for (file, parse) in parsed {
         for decl in parse
@@ -2727,6 +2732,20 @@ impl Checker<'_> {
                     DefKind::Function => {
                         let fid = self.functions[&def];
                         let ty = self.sig.functions[&def].ty;
+                        if self.is_embed_file(def) {
+                            let file = self.file();
+                            let shown = node.text().to_string().trim().to_string();
+                            self.analysis.diagnostics.push(
+                                skate_diagnostics::Diagnostic::error(
+                                    "E0650",
+                                    format!("`{shown}` can only be called, with the file's path written in quotes"),
+                                )
+                                .primary(crate::collect::span(file, trimmed_range(node)), "used as a value")
+                                .note("An embedded file is read when the program is compiled and becomes part of it, so the compiler has to see which file in each call.")
+                                .help(format!("call it where the file is needed: `{shown}('assets/site.css')`")),
+                            );
+                            return self.error_expr(node);
+                        }
                         if self.takes_types(ty) {
                             let file = self.file();
                             let shown = self.analysis.def(def).name.clone();
@@ -4698,6 +4717,12 @@ impl Checker<'_> {
         let callee_def = self.analysis.def(def).clone();
         let declared = Some((callee_def.file, callee_def.name_range.clone()));
         let name = callee_def.name.clone();
+        if receiver.is_none()
+            && self.is_embed_file(def)
+            && let Some(embedded) = self.embed_file(node, args, function.ret)
+        {
+            return embedded;
+        }
         if name == "bytes.fromHex"
             && self.program.info(callee_def.file).is_std
             && let [literal] = args
@@ -5053,8 +5078,10 @@ impl Checker<'_> {
         }
         // A route pattern written as a literal, checked now rather than
         // when the program loads.
-        if matches!(name.as_str(), "Route.create" | "add" | "Request.create")
-            && self.program.info(callee_def.file).module == "@skate.http"
+        if matches!(
+            name.as_str(),
+            "Route.create" | "add" | "addFile" | "Request.create"
+        ) && self.program.info(callee_def.file).module == "@skate.http"
         {
             let params = vars
                 .iter()

@@ -1,0 +1,76 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`embedFile` takes one file, never a folder, so the code names everything the program contains"
+---
+SOURCE_FILE
+  COMMENT "// feature: `embedFile` takes one file, never a folder, so the code names everything the program contains"
+  WHITESPACE "\n"
+  COMMENT "// describes: \"Embedded files\""
+  WHITESPACE "\n"
+  COMMENT "// expect: error E0653"
+  WHITESPACE "\n\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "embed"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "embedFile"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "styles"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    CALL_EXPR
+      NAME_REF
+        IDENT "embedFile"
+      ARG_LIST
+        L_PAREN "("
+        LITERAL
+          STRING "'assets/css'"
+        R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "main"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      LITERAL
+        STRING "'never called'"
+    SEMICOLON ";"
+  WHITESPACE "\n"

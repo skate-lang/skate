@@ -24,6 +24,7 @@ mod cycles;
 pub mod destinations;
 pub mod docs;
 pub mod docs_json;
+pub mod embed;
 pub mod examples;
 mod forms;
 mod hooks;

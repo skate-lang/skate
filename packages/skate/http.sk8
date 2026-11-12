@@ -1,5 +1,6 @@
 // Requests and responses for web mode.
 
+import @skate.embed [EmbeddedFile];
 import @skate.errors [ConfigurationError, ConnectError, DecodeError, Validator];
 import @skate.html [Html];
 import @skate.json [InvalidJson];
@@ -701,6 +702,74 @@ export constant add = (
         response: Response,
     ) => Result<Response, Error>,
 ): Routes<$Context> => native;
+
+// A copy with one more route, answering `GET` and `HEAD` at `path` with
+// `file`, embedded with `embedFile`. `path` is the whole path, with no
+// parameters. The content type comes from the file's extension (`.css`
+// is `text/css; charset=utf-8`); give `contentType` for a file whose
+// extension Skate doesn't know (`skate explain E0693` lists those it
+// does), or to say otherwise. The response carries an `ETag` made from
+// the file's contents, `Cache-Control: no-cache` and
+// `X-Content-Type-Options: nosniff`, and a browser that already holds
+// this version is answered `304 Not Modified` with no body.
+export constant addFile = (
+    self: Routes<$Context>,
+    path: string,
+    file: EmbeddedFile,
+    contentType: string | null = null,
+): Routes<$Context> => {
+    constant mediaType = fileContentType(path, file.path, contentType);
+    // The first 16 bytes of the SHA-256: plenty to tell versions apart.
+    constant tag = `"{file.hash.slice(0, 16).toHex()}"`;
+    return self.add(
+        'GET',
+        path,
+        (context: $Context, request: Request, response: Response): Result<Response, Error> =>
+            ok(serveFile(file, mediaType, tag, request, response)),
+    );
+};
+
+// `addFile`'s content type, and its path checked to be fixed: both at
+// load, for a table `skate check` couldn't read. Panics otherwise.
+constant fileContentType = (
+    path: string,
+    filePath: string,
+    contentType: string | null,
+): string => native;
+
+// The file, or `304 Not Modified` when the request's `If-None-Match`
+// names this version.
+constant serveFile = (
+    file: EmbeddedFile,
+    mediaType: string,
+    tag: string,
+    request: Request,
+    response: Response,
+): Response => {
+    constant headers = response
+        .setHeader('etag', tag)
+        .setHeader('cache-control', 'no-cache')
+        .setHeader('x-content-type-options', 'nosniff');
+    if (namesTag(request.headers.get('if-none-match'), tag)) {
+        return headers.setStatus(Status.notModified);
+    }
+    return headers.setBody(file.contents, mediaType);
+};
+
+// Whether an `If-None-Match` list names `tag`, compared as RFC 9110
+// says for it (weakly: a `W/` in front doesn't matter), or is `*`.
+constant namesTag = (header: string | null, tag: string): boolean => {
+    if (header == null) {
+        return false;
+    }
+    for (constant part in header.split(',')) {
+        constant named = part.trim();
+        if (named == '*' || named == tag || named == `W/{tag}`) {
+            return true;
+        }
+    }
+    return false;
+};
 
 // The handler of the most specific route that takes the request, or a
 // `Forbidden` (`request.checkOrigin()` refused it, unless the table was

@@ -68,7 +68,11 @@ fn verify_function(code: &Code, function: &Function) -> Result<(), VerifyError> 
         for (name, operand) in op.operands() {
             let ok = match operand {
                 Operand::Reg(Reg(r)) => u32::from(r) < frame,
-                Operand::Const(k) => code.constant(function, k.0).is_some(),
+                Operand::Const(k) => match code.constant(function, k.0) {
+                    Some(crate::Constant::Embedded(i)) => (*i as usize) < code.embedded.len(),
+                    Some(_) => true,
+                    None => false,
+                },
                 Operand::Jump(off) => {
                     let target = pc as i64 + 1 + i64::from(off.0);
                     (0..len as i64).contains(&target)

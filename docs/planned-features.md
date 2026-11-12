@@ -116,13 +116,16 @@ language as currently designed; this file lists what comes after it.
   animation, reading a JPEG at a reduced size, and converting a file's
   colour profile to sRGB (colours are kept as the file has them today).
 
-- **Static files served from a route.** A CSS, JavaScript or image file
-  read into the program (into the `.sk8r` when built, from disk in
-  development) and served by its own function on `Routes` (a sibling of
-  `add`, since a function has one signature), with a content type given
-  or derived from the file name, an `ETag` from the file's contents
-  (`304 Not Modified` on a match) and `Cache-Control: no-cache`. How
-  build-time and load-time reading fit together is being designed.
+- **Embedding a whole folder.** `embedDirectory('assets')` and
+  `routes.addDirectory('/assets', folder)`, beside `embedFile` and
+  `addFile` (`docs/language.md` §12, *Embedded files*): a wildcard route
+  picks a file from the request's path, so traversal, names starting
+  with `.`, files added later and unknown extensions need rules of their
+  own. To be designed with the reserved public directory.
+- **Watching embedded files in development.** When `skate serve` watches
+  the project and rebuilds on a change, the files `embedFile` names are
+  watched with the code, from the same list the build embeds. Until
+  then a changed file needs a restart, as changed code does.
 - **More compression.** `@skate.compression` has `compress` and
   `decompress` for gzip and zstd on whole `bytes`. To come: streaming,
   with `@skate.io`; brotli, for pre-compressed static files; compressing

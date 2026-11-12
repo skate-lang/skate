@@ -1,0 +1,151 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`addFile` serves one file at one path: a parameter, a wildcard or a group in the path is refused, so one file can't be at many paths by accident"
+---
+SOURCE_FILE
+  COMMENT "// feature: `addFile` serves one file at one path: a parameter, a wildcard or a group in the path is refused, so one file can't be at many paths by accident"
+  WHITESPACE "\n"
+  COMMENT "// describes: \"Embedded files\""
+  WHITESPACE "\n"
+  COMMENT "// expect: error E0694"
+  WHITESPACE "\n\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "embed"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "embedFile"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "http"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "Routes"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "stylesheet"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    CALL_EXPR
+      NAME_REF
+        IDENT "embedFile"
+      ARG_LIST
+        L_PAREN "("
+        LITERAL
+          STRING "'assets/site.css'"
+        R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "pages"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    CALL_EXPR
+      FIELD_EXPR
+        CALL_EXPR
+          FIELD_EXPR
+            CALL_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "Routes"
+                DOT "."
+                NAME_REF
+                  IDENT "create"
+              ARG_LIST
+                L_PAREN "("
+                TYPE_ARG_EXPR
+                  TYPE_KW "type"
+                  WHITESPACE " "
+                  RECORD_TYPE
+                    L_CURLY "{"
+                    R_CURLY "}"
+                R_PAREN ")"
+            WHITESPACE "\n    "
+            DOT "."
+            NAME_REF
+              IDENT "addFile"
+          ARG_LIST
+            L_PAREN "("
+            LITERAL
+              STRING "'/css/:name'"
+            COMMA ","
+            WHITESPACE " "
+            NAME_REF
+              IDENT "stylesheet"
+            R_PAREN ")"
+        WHITESPACE "\n    "
+        DOT "."
+        NAME_REF
+          IDENT "addFile"
+      ARG_LIST
+        L_PAREN "("
+        LITERAL
+          STRING "'/styles/*'"
+        COMMA ","
+        WHITESPACE " "
+        NAME_REF
+          IDENT "stylesheet"
+        R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "main"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      LITERAL
+        STRING "'never called'"
+    SEMICOLON ";"
+  WHITESPACE "\n"

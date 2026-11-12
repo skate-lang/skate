@@ -40,6 +40,16 @@ pub fn disassemble_where(code: &Code, keep: &dyn Fn(&Function) -> bool) -> Strin
             );
         }
     }
+    // The embedded files: path, size and hash, never the bytes.
+    for (i, file) in code.embedded.iter().enumerate() {
+        let hash: String = file.hash.iter().map(|b| format!("{b:02x}")).collect();
+        let _ = writeln!(
+            out,
+            "embedded #{i} {:?}: {} bytes, sha256 {hash}",
+            file.path,
+            file.contents.len()
+        );
+    }
     let mut first = out.is_empty();
     for function in &code.functions {
         if !keep(function) {
@@ -199,6 +209,10 @@ fn constant_text(code: &Code, constant: &Constant) -> String {
         Constant::Str(text) => format!("{text:?}"),
         Constant::Type(ty) => format!("type {}", type_text(code, ty)),
         Constant::Fill { name, ty } => format!("${name}: {}", type_text(code, ty)),
+        Constant::Embedded(index) => match code.embedded.get(*index as usize) {
+            Some(file) => format!("embedded #{index} {:?}", file.path),
+            None => format!("embedded #{index} (missing)"),
+        },
     }
 }
 

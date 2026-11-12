@@ -1,0 +1,526 @@
+//! `embedFile('assets/site.css')`: a file made part of the program when
+//! it's compiled. This is the one reader: `skate check`, `skate serve`
+//! from source, `skate test` and `skate build` all reach the file
+//! through [`read`], so they refuse the same paths with the same
+//! diagnostics, and a built `.sk8r` holds what was read here and never
+//! opens the file again.
+//!
+//! A path starts from the folder holding `skate.toml` (a package's own,
+//! for a package's files) and is refused by its text before the disk is
+//! touched: absolute, `..`, `.`, `\`, empty parts, a part starting with
+//! `.`. On disk, each part must name its entry exactly, capitals
+//! included, on every platform, and no part may be a symbolic link.
+
+use std::ops::Range;
+use std::path::Path;
+
+use skate_diagnostics::{Applicability, Diagnostic, Edit, FileId};
+
+use crate::collect::{close_enough, span};
+
+/// Above this a file is still embedded, with a warning (L0013).
+pub const LARGE: u64 = 4 << 20;
+/// Above this a file can't be embedded (E0654).
+pub const LIMIT: u64 = 64 << 20;
+
+/// A file read for embedding.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Embedded {
+    /// The path as written: `assets/site.css`.
+    pub path: String,
+    pub contents: Vec<u8>,
+    /// SHA-256 of `contents`.
+    pub hash: [u8; 32],
+}
+
+/// Why a path can't be embedded.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Problem {
+    /// The program has no project folder to start from.
+    NoProject,
+    Absolute,
+    /// Written with `\`: the same path with `/`.
+    Backslash(String),
+    /// Starts with `./`: the path without it.
+    DotSlash(String),
+    Parent,
+    /// A part starting with `.`.
+    Hidden(String),
+    /// Empty, an empty part, a trailing `/`, or a `.` part.
+    NotAPath,
+    /// No such file.
+    Missing {
+        /// The first part of the path that isn't there, with the parts
+        /// before it: `assets` for `assets/site.css` with no `assets/`.
+        first_missing: String,
+        /// The last folder that does exist, as a path (`""` for the
+        /// project's folder), and what it holds.
+        folder: String,
+        holds: Vec<String>,
+        /// The path from the project's folder, when the file is found
+        /// relative to the calling file or the source root instead.
+        elsewhere: Option<String>,
+        /// A name in `folder` close to the missing part: the corrected
+        /// path.
+        near: Option<String>,
+    },
+    /// Found only with other capitals: the path as the disk spells it,
+    /// and the first part that differs, as written and as it is.
+    Case {
+        actual: String,
+        written_part: String,
+        actual_part: String,
+    },
+    /// The file is there and couldn't be read.
+    Unreadable(String),
+    /// A folder: what it holds.
+    Folder(Vec<String>),
+    /// A symbolic link at the file or a folder on the way: where it
+    /// points.
+    Link {
+        at: String,
+        target: String,
+    },
+    /// Something that is neither a file nor a folder.
+    NotRegular,
+    /// Over [`LIMIT`]: its size.
+    TooLarge(u64),
+}
+
+/// The file at `path` under `root`, read and hashed. `nearby` are
+/// folders (relative to `root`) a misplaced path might have meant: the
+/// calling file's, and those above it up to the project's.
+pub fn read(root: Option<&Path>, path: &str, nearby: &[String]) -> Result<Embedded, Problem> {
+    refuse_text(path)?;
+    let Some(root) = root else {
+        return Err(Problem::NoProject);
+    };
+    let parts: Vec<&str> = path.split('/').collect();
+    let mut at = root.to_path_buf();
+    let mut actual: Vec<String> = Vec::new();
+    let mut case: Option<(String, String)> = None;
+    for (i, part) in parts.iter().enumerate() {
+        let names = entries(&at);
+        let name = if names.iter().any(|n| n == part) {
+            part.to_string()
+        } else if let Some(found) = names
+            .iter()
+            .find(|n| n.to_lowercase() == part.to_lowercase())
+        {
+            case.get_or_insert_with(|| (part.to_string(), found.clone()));
+            found.clone()
+        } else {
+            let folder = actual.join("/");
+            let first_missing = parts[..=i].join("/");
+            let near = names
+                .iter()
+                .filter(|n| !n.starts_with('.'))
+                .find(|n| close_enough(n, part))
+                .map(|n| {
+                    let mut fixed: Vec<String> = actual.clone();
+                    fixed.push(n.clone());
+                    fixed.extend(parts[i + 1..].iter().map(|p| p.to_string()));
+                    fixed.join("/")
+                });
+            let elsewhere = nearby
+                .iter()
+                .map(|dir| format!("{dir}/{path}"))
+                .find(|candidate| read(Some(root), candidate, &[]).is_ok());
+            return Err(Problem::Missing {
+                first_missing,
+                folder,
+                holds: listing(&at),
+                elsewhere,
+                near,
+            });
+        };
+        at.push(&name);
+        actual.push(name);
+        let meta =
+            std::fs::symlink_metadata(&at).map_err(|e| Problem::Unreadable(e.to_string()))?;
+        if meta.file_type().is_symlink() {
+            let target = std::fs::read_link(&at)
+                .map(|t| t.display().to_string())
+                .unwrap_or_default();
+            return Err(Problem::Link {
+                at: actual.join("/"),
+                target,
+            });
+        }
+        let last = i + 1 == parts.len();
+        if !last && !meta.is_dir() {
+            // A file where a folder was wanted: nothing further is there.
+            return Err(Problem::Missing {
+                first_missing: parts[..=i + 1].join("/"),
+                folder: actual[..i].join("/"),
+                holds: listing(at.parent().unwrap_or(root)),
+                elsewhere: None,
+                near: None,
+            });
+        }
+        if last {
+            if let Some((written_part, actual_part)) = case {
+                return Err(Problem::Case {
+                    actual: actual.join("/"),
+                    written_part,
+                    actual_part,
+                });
+            }
+            if meta.is_dir() {
+                return Err(Problem::Folder(listing(&at)));
+            }
+            if !meta.is_file() {
+                return Err(Problem::NotRegular);
+            }
+            if meta.len() > LIMIT {
+                return Err(Problem::TooLarge(meta.len()));
+            }
+        }
+    }
+    let contents = std::fs::read(&at).map_err(|e| Problem::Unreadable(e.to_string()))?;
+    if contents.len() as u64 > LIMIT {
+        return Err(Problem::TooLarge(contents.len() as u64));
+    }
+    Ok(Embedded {
+        path: path.to_string(),
+        hash: sha256(&contents),
+        contents,
+    })
+}
+
+/// SHA-256 of `bytes`: an embedded file's `hash`, worked out when it's
+/// read and checked again when a built program is.
+pub fn sha256(bytes: &[u8]) -> [u8; 32] {
+    let digest = aws_lc_rs::digest::digest(&aws_lc_rs::digest::SHA256, bytes);
+    let mut hash = [0; 32];
+    hash.copy_from_slice(digest.as_ref());
+    hash
+}
+
+/// The refusals the path's text decides, before the disk is touched.
+fn refuse_text(path: &str) -> Result<(), Problem> {
+    let drive =
+        path.len() >= 2 && path.as_bytes()[1] == b':' && path.as_bytes()[0].is_ascii_alphabetic();
+    if path.starts_with('/') || path.starts_with('~') || drive {
+        return Err(Problem::Absolute);
+    }
+    if path.contains('\\') {
+        return Err(Problem::Backslash(path.replace('\\', "/")));
+    }
+    if let Some(rest) = path.strip_prefix("./")
+        && refuse_text(rest).is_ok()
+    {
+        return Err(Problem::DotSlash(rest.to_string()));
+    }
+    let parts: Vec<&str> = path.split('/').collect();
+    if parts.contains(&"..") {
+        return Err(Problem::Parent);
+    }
+    if parts.iter().any(|p| p.is_empty() || *p == ".") {
+        return Err(Problem::NotAPath);
+    }
+    if let Some(hidden) = parts.iter().find(|p| p.starts_with('.')) {
+        return Err(Problem::Hidden(hidden.to_string()));
+    }
+    Ok(())
+}
+
+/// The names in a folder, sorted; none when it can't be read.
+fn entries(dir: &Path) -> Vec<String> {
+    let mut names: Vec<String> = std::fs::read_dir(dir)
+        .map(|entries| {
+            entries
+                .flatten()
+                .map(|e| e.file_name().to_string_lossy().into_owned())
+                .collect()
+        })
+        .unwrap_or_default();
+    names.sort();
+    names
+}
+
+/// What a folder holds, for a message: names not starting with `.`.
+fn listing(dir: &Path) -> Vec<String> {
+    entries(dir)
+        .into_iter()
+        .filter(|n| !n.starts_with('.'))
+        .collect()
+}
+
+/// `a`, `a and b`, `a, b and c`; past five, the first five and how many
+/// more.
+fn names(items: &[String]) -> String {
+    let shown: Vec<String> = items.iter().take(5).map(|i| format!("`{i}`")).collect();
+    let more = items.len().saturating_sub(5);
+    match (shown.as_slice(), more) {
+        ([], _) => "nothing".to_string(),
+        ([one], 0) => one.clone(),
+        ([rest @ .., last], 0) => format!("{} and {last}", rest.join(", ")),
+        (all, more) => format!("{} and {more} more", all.join(", ")),
+    }
+}
+
+/// A size for a person: `212 MB`, `9.2 MB`, `640 KB`.
+pub fn size(bytes: u64) -> String {
+    const MB: f64 = (1 << 20) as f64;
+    let mb = bytes as f64 / MB;
+    if mb >= 10.0 {
+        format!("{} MB", mb.round())
+    } else if mb >= 1.0 {
+        format!("{:.1} MB", mb)
+    } else if bytes < 1024 {
+        format!("{bytes} bytes")
+    } else {
+        format!("{} KB", (bytes as f64 / 1024.0).ceil())
+    }
+}
+
+/// The call with another path, for a help line.
+fn call(callee: &str, path: &str) -> String {
+    format!("`{callee}('{path}')`")
+}
+
+/// The diagnostic for `problem`, at the literal `at` (quotes included)
+/// in `file`. `callee` is the name the call uses (`embedFile`, or what
+/// it was imported as).
+pub(crate) fn diagnostic(
+    file: FileId,
+    at: Range<usize>,
+    callee: &str,
+    path: &str,
+    problem: &Problem,
+) -> Diagnostic {
+    let here = span(file, at.clone());
+    // The text inside the quotes, for a fix that replaces it.
+    let inner = span(file, at.start + 1..at.end.saturating_sub(1));
+    let outside = "Only files inside the project can be embedded, so that what a program contains depends on the project's folder alone, and a package can't take files from the computer that builds it.";
+    match problem {
+        Problem::NoProject => Diagnostic::error(
+            "E0651",
+            format!("there's no project folder to find `{path}` in"),
+        )
+        .primary(here, "no `skate.toml` above this file")
+        .note("An embedded file's path starts from the folder that holds `skate.toml`, and this file isn't part of a project.")
+        .help("check the file as part of its project, from the folder holding `skate.toml`"),
+        Problem::Absolute => Diagnostic::error(
+            "E0652",
+            format!("`{path}` is a path from the top of this computer's disk"),
+        )
+        .primary(here, "starts outside the project")
+        .note(outside)
+        .help(format!(
+            "copy the file into the project, then name it from the folder holding `skate.toml`: {}",
+            call(callee, "assets/…")
+        )),
+        Problem::Backslash(fixed) => Diagnostic::error(
+            "E0652",
+            format!("paths in `{callee}` use `/`, and `{path}` uses `\\`"),
+        )
+        .primary(here, "`\\` between parts")
+        .note("A path is written the same way on every computer, with `/` between its parts, so the program builds the same everywhere.")
+        .suggest(
+            format!("use `/`: {}", call(callee, fixed)),
+            [Edit::replace(inner, fixed.clone())],
+            Applicability::Mechanical,
+        ),
+        Problem::DotSlash(fixed) => Diagnostic::error(
+            "E0652",
+            format!("`{path}` starts with `./`, which isn't needed"),
+        )
+        .primary(here, "`./` here")
+        .note("A path already starts from the folder that holds `skate.toml`, and each file is written one way.")
+        .suggest(
+            format!("remove `./`: {}", call(callee, fixed)),
+            [Edit::replace(inner, fixed.clone())],
+            Applicability::Mechanical,
+        ),
+        Problem::Parent => Diagnostic::error("E0652", format!("`{path}` is outside the project"))
+            .primary(here, "`..` leaves the folder that holds `skate.toml`")
+            .note(outside)
+            .help(format!(
+                "copy the file into the project, then name it from there: {}",
+                call(callee, &format!("assets/{}", path.rsplit('/').next().unwrap_or(path)))
+            )),
+        Problem::Hidden(part) => Diagnostic::error(
+            "E0652",
+            format!("`{part}` starts with `.`, and such files can't be embedded"),
+        )
+        .primary(here, format!("`{part}` here"))
+        .note("Files and folders whose names start with `.` usually hold secrets or a tool's own data, and aren't part of a package.")
+        .help("if the file belongs in the program, rename it, or the folder it is in, so that no part of its path starts with `.`"),
+        Problem::NotAPath => Diagnostic::error("E0652", format!("`{path}` isn't the path of a file"))
+            .primary(here, "a file's path, such as `assets/site.css`, goes here")
+            .note("A path names one file, from the folder that holds `skate.toml`, with one `/` between parts.")
+            .help(format!("name the file: {}", call(callee, "assets/site.css"))),
+        Problem::Missing {
+            first_missing,
+            folder,
+            holds,
+            elsewhere,
+            near,
+        } => {
+            let label = if first_missing == path {
+                if folder.is_empty() {
+                    "not beside `skate.toml`".to_string()
+                } else {
+                    format!("no such file in `{folder}/`")
+                }
+            } else if folder.is_empty() {
+                format!("no `{first_missing}` folder beside `skate.toml`")
+            } else {
+                format!("no `{first_missing}` folder")
+            };
+            let diagnostic = Diagnostic::error(
+                "E0651",
+                format!("there's no file `{path}` in this project"),
+            )
+            .primary(here, label)
+            .note("An embedded file's path starts from the folder that holds `skate.toml`, not from `src/` and not from the file the call is in.");
+            if let Some(found) = elsewhere {
+                diagnostic.suggest(
+                    format!("the file is at `{found}`: {}", call(callee, found)),
+                    [Edit::replace(inner, found.clone())],
+                    Applicability::NeedsReview,
+                )
+            } else if let Some(near) = near {
+                diagnostic.suggest(
+                    format!("did you mean `{near}`? {}", call(callee, near)),
+                    [Edit::replace(inner, near.clone())],
+                    Applicability::NeedsReview,
+                )
+            } else {
+                let shown = if folder.is_empty() {
+                    "the project's folder".to_string()
+                } else {
+                    format!("`{folder}/`")
+                };
+                diagnostic.help(format!(
+                    "{shown} holds {}: correct the path, or add the file",
+                    names(holds)
+                ))
+            }
+        }
+        Problem::Case {
+            actual,
+            written_part,
+            actual_part,
+        } => {
+            let differs = written_part
+                .chars()
+                .zip(actual_part.chars())
+                .find(|(a, b)| a != b)
+                .map(|(_, b)| b);
+            let label = match differs {
+                Some(c) if c.is_uppercase() => format!("`{actual_part}` has a capital `{c}`"),
+                _ => format!("the file is `{actual_part}`"),
+            };
+            Diagnostic::error(
+                "E0651",
+                format!("the file is named `{actual}`, not `{path}`"),
+            )
+            .primary(here, label)
+            .note("Some computers find a file whatever its capitals; Linux, where most servers are built, doesn't. Skate asks for the exact name everywhere, so the program can't build here and fail there.")
+            .suggest(
+                format!("use the file's name: {}", call(callee, actual)),
+                [Edit::replace(inner, actual.clone())],
+                Applicability::Mechanical,
+            )
+        }
+        Problem::Unreadable(reason) => Diagnostic::error(
+            "E0651",
+            format!("`{path}` couldn't be read"),
+        )
+        .primary(here, reason.clone())
+        .note("An embedded file is read when the program is compiled, so it has to be readable then.")
+        .help("check that the file can be read by the account compiling the program"),
+        Problem::Folder(holds) => {
+            let diagnostic = Diagnostic::error(
+                "E0653",
+                format!("`{path}` is a folder, and `{callee}` takes one file"),
+            )
+            .primary(here, format!("holds {}", names(holds)))
+            .note("Each embedded file is named in full, so the code shows everything the program contains. Embedding a whole folder isn't available yet.");
+            match holds.first() {
+                Some(first) => diagnostic.help(format!(
+                    "embed each file: {}",
+                    call(callee, &format!("{path}/{first}"))
+                )),
+                None => diagnostic.help("name a file, not a folder"),
+            }
+        }
+        Problem::Link { at, target } => Diagnostic::error(
+            "E0653",
+            format!("`{at}` is a link to another file"),
+        )
+        .primary(here, format!("a link to `{target}`"))
+        .note("A link can point anywhere on this computer, and at something else on the computer that builds the program, so the file itself has to be in the project.")
+        .help("replace the link with a copy of the file it points to"),
+        Problem::NotRegular => Diagnostic::error(
+            "E0653",
+            format!("`{path}` isn't a file"),
+        )
+        .primary(here, "neither a file nor a folder")
+        .note("Only an ordinary file can be embedded: its bytes become part of the program.")
+        .help("name an ordinary file"),
+        Problem::TooLarge(bytes) => Diagnostic::error(
+            "E0654",
+            format!(
+                "`{path}` is {}, and an embedded file can be at most {}",
+                size(*bytes),
+                size(LIMIT)
+            ),
+        )
+        .primary(here, size(*bytes))
+        .note("An embedded file is inside the built program and in the server's memory the whole time it runs.")
+        .help("serve a file this large from a disk or a file host, and link to it from the page"),
+    }
+}
+
+/// L0013: a file large enough to think twice about.
+pub(crate) fn large(file: FileId, at: Range<usize>, path: &str, bytes: u64) -> Diagnostic {
+    Diagnostic::warning(
+        "L0013",
+        format!(
+            "`{path}` is {}, and it will be inside the built program",
+            size(bytes)
+        ),
+    )
+    .primary(span(file, at), size(bytes))
+    .note("An embedded file is in the `.sk8r` and in the server's memory the whole time it runs. Over 4 MB, a file is usually better served from a disk or a file host.")
+    .help("if it belongs in the program, say why on the line above: `// allow L0013: the only video on the site`")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_text_alone_refuses_paths_outside_the_project() {
+        for (path, problem) in [
+            ("/etc/passwd", Problem::Absolute),
+            ("~/key", Problem::Absolute),
+            ("C:/key", Problem::Absolute),
+            ("../x.css", Problem::Parent),
+            ("a/../x.css", Problem::Parent),
+            ("a\\x.css", Problem::Backslash("a/x.css".to_string())),
+            ("./a/x.css", Problem::DotSlash("a/x.css".to_string())),
+            ("", Problem::NotAPath),
+            ("a//x.css", Problem::NotAPath),
+            ("a/", Problem::NotAPath),
+            ("a/./x.css", Problem::NotAPath),
+            (".env", Problem::Hidden(".env".to_string())),
+            ("a/.git/config", Problem::Hidden(".git".to_string())),
+        ] {
+            assert_eq!(refuse_text(path), Err(problem), "{path}");
+        }
+        assert_eq!(refuse_text("assets/site.min.css"), Ok(()));
+    }
+
+    #[test]
+    fn sizes_read_as_a_person_would_say_them() {
+        assert_eq!(size(212 << 20), "212 MB");
+        assert_eq!(size(9 * (1 << 20) + (1 << 19)), "9.5 MB");
+        assert_eq!(size(232_914), "228 KB");
+        assert_eq!(size(15), "15 bytes");
+    }
+}

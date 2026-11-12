@@ -1,0 +1,71 @@
+// feature: `routes.addFile(path, file, contentType = null)` serves an embedded file at a fixed path for `GET` and `HEAD`, typed from its extension, with an `ETag` from its contents, `no-cache`, `nosniff`, and `304` for a request already holding that version
+// describes: "Embedded files" "Web runtime model"
+// expect: { anyTag: '304', contentTypeGiven: '200 text/plain; charset=utf-8', head: '200 text/css; charset=utf-8', listed: '304', matched: '304 "eac0e790573fb6424e6008c9f3a1bdf2" no-cache nosniff, 0 bytes', otherFile: '200 text/css; charset=utf-8', post: '405 GET, HEAD', sent: '200 text/css; charset=utf-8 "eac0e790573fb6424e6008c9f3a1bdf2" no-cache nosniff 626f6479207b206d617267696e3a20303b207d0a', unknownExtension: '200 model/gltf-binary', upperCase: '200 image/png', weak: '304' }
+
+import @skate.embed [embedFile];
+import @skate.http [Request, Response, Routes];
+import @skate.test [createResponse];
+
+type Context = { site: string };
+
+constant site = embedFile('assets/site.css');
+// The same length as `site.css`, one byte different: its tag is the
+// nearest wrong answer to `site.css`'s.
+constant next = embedFile('assets/next.css');
+
+constant pages = Routes.create(Context)
+    .addFile('/css/site.css', site)
+    .addFile('/css/next.css', next)
+    .addFile('/plain.css', site, 'text/plain; charset=utf-8')
+    .addFile('/logo.png', embedFile('assets/LOGO.PNG'))
+    .addFile('/chair.glb', embedFile('assets/chair.glb'), 'model/gltf-binary');
+
+constant siteTag = '"eac0e790573fb6424e6008c9f3a1bdf2"';
+constant nextTag = '"b286bef54a96031c3b9d1036a8851f18"';
+
+constant send = (
+    method: 'GET' | 'HEAD' | 'POST',
+    path: string,
+    holding: string | null = null,
+): Response => {
+    constant asked = Request.create(method, path);
+    constant request = (holding == null) ? asked : asked.setHeader('if-none-match', holding);
+    constant response = createResponse();
+    return pages.dispatch({ site: 'test' }, request, response).catch((error) =>
+        ok(response.answer(error, 'text')));
+};
+
+// The status and what a cache reads.
+constant shown = (sent: Response): string =>
+    `{sent.status} {sent.headers.get('content-type') ?? 'no type'}`;
+
+export constant main = (): {
+    anyTag: string,
+    contentTypeGiven: string,
+    head: string,
+    listed: string,
+    matched: string,
+    otherFile: string,
+    post: string,
+    sent: string,
+    unknownExtension: string,
+    upperCase: string,
+    weak: string,
+} => {
+    constant sent = send('GET', '/css/site.css');
+    constant matched = send('GET', '/css/site.css', siteTag);
+    return {
+        sent: `{shown(sent)} {sent.headers.get('etag') ?? 'no etag'} {sent.headers.get('cache-control') ?? 'no cache-control'} {sent.headers.get('x-content-type-options') ?? 'sniffed'} {sent.body.toHex()}`,
+        // `304` repeats the validators and sends no body.
+        matched: `{matched.status} {matched.headers.get('etag') ?? 'no etag'} {matched.headers.get('cache-control') ?? 'no cache-control'} {matched.headers.get('x-content-type-options') ?? 'sniffed'}, {matched.body.length} bytes`,
+        weak: `{send('GET', '/css/site.css', `W/{siteTag}`).status}`,
+        listed: `{send('GET', '/css/site.css', `"0123", {siteTag}`).status}`,
+        anyTag: `{send('GET', '/css/site.css', '*').status}`,
+        otherFile: shown(send('GET', '/css/site.css', nextTag)),
+        head: shown(send('HEAD', '/css/site.css')),
+        post: `{send('POST', '/css/site.css').status} {send('POST', '/css/site.css').headers.get('allow') ?? 'no allow'}`,
+        contentTypeGiven: shown(send('GET', '/plain.css')),
+        upperCase: shown(send('GET', '/logo.png')),
+        unknownExtension: shown(send('GET', '/chair.glb')),
+    };
+};

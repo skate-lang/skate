@@ -114,6 +114,7 @@ fn expr_breaks(expr: &Expr) -> bool {
         | ExprKind::Global(_)
         | ExprKind::Function(_)
         | ExprKind::TypeArg(_)
+        | ExprKind::EmbeddedFile(_)
         | ExprKind::Unreachable
         | ExprKind::Error => false,
         ExprKind::MakeRecord { fields, .. } => any(fields),

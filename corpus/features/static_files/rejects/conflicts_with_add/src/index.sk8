@@ -1,0 +1,24 @@
+// feature: a file's route is a `GET` route like any other in its table: one at the same path as a `GET` handler conflicts with it, in either order
+// describes: "Embedded files"
+// expect: error E0692
+
+import @skate.embed [embedFile];
+import @skate.http [Request, Response, Routes];
+
+constant handleStyles = (
+    context: {},
+    request: Request,
+    response: Response,
+): Result<Response, Error> => ok(response.setText('generated'));
+
+constant stylesheet = embedFile('assets/site.css');
+
+constant fileFirst = Routes.create(type {})
+    .addFile('/site.css', stylesheet)
+    .add('GET', '/site.css', handleStyles);
+
+constant handlerFirst = Routes.create(type {})
+    .add('GET', '/site.css', handleStyles)
+    .addFile('/site.css', stylesheet);
+
+export constant main = (): string => 'never called';

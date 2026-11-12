@@ -1,0 +1,45 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a missing embedded file is a check error that says where the file is when it's under `src/` instead, the name it was close to, or what the folder holds"
+---
+error[E0651]: there's no file `assets/site.css` in this project
+  ╭▸ src/index.sk8:8:27
+  │
+8 │ constant site = embedFile('assets/site.css');
+  │                           ━━━━━━━━━━━━━━━━━ no such file in `assets/`
+  │
+  ╰ note: An embedded file's path starts from the folder that holds `skate.toml`, not from `src/` and not from the file the call is in.
+help: the file is at `src/assets/site.css`: `embedFile('src/assets/site.css')`
+  ╭╴
+8 │ constant site = embedFile('src/assets/site.css');
+  ╰╴                           ++++
+
+error[E0651]: there's no file `assets/prnt.css` in this project
+   ╭▸ src/index.sk8:10:30
+   │
+10 │ constant printed = embedFile('assets/prnt.css');
+   │                              ━━━━━━━━━━━━━━━━━ no such file in `assets/`
+   │
+   ╰ note: An embedded file's path starts from the folder that holds `skate.toml`, not from `src/` and not from the file the call is in.
+help: did you mean `assets/print.css`? `embedFile('assets/print.css')`
+   ╭╴
+10 │ constant printed = embedFile('assets/print.css');
+   ╰╴                                       +
+
+error[E0651]: there's no file `assets/theme.css` in this project
+   ╭▸ src/index.sk8:12:28
+   │
+12 │ constant theme = embedFile('assets/theme.css');
+   │                            ━━━━━━━━━━━━━━━━━━ no such file in `assets/`
+   │
+   ├ note: An embedded file's path starts from the folder that holds `skate.toml`, not from `src/` and not from the file the call is in.
+   ╰ help: `assets/` holds `fonts.css` and `print.css`: correct the path, or add the file
+
+error[E0651]: there's no file `assets/icons/icon.png` in this project
+   ╭▸ src/index.sk8:14:27
+   │
+14 │ constant icon = embedFile('assets/icons/icon.png');
+   │                           ━━━━━━━━━━━━━━━━━━━━━━━ no `assets/icons` folder
+   │
+   ├ note: An embedded file's path starts from the folder that holds `skate.toml`, not from `src/` and not from the file the call is in.
+   ╰ help: `assets/` holds `fonts.css` and `print.css`: correct the path, or add the file

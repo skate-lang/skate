@@ -1,0 +1,14 @@
+// feature: an embedded path is refused by its text when it could reach outside the project or be spelled two ways: absolute, `..`, `\`, `./`, an empty part, or a name starting with `.`
+// describes: "Embedded files"
+// expect: error E0652
+
+import @skate.embed [embedFile];
+
+constant shared = embedFile('../shared/logo.png');
+constant absolute = embedFile('/var/www/logo.png');
+constant windows = embedFile('assets\\logo.png');
+constant dotted = embedFile('./assets/logo.png');
+constant secrets = embedFile('.env');
+constant folder = embedFile('assets/');
+
+export constant main = (): string => 'never called';

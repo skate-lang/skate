@@ -108,8 +108,19 @@ impl Compiled {
         } else {
             format!(", {}", count(self.packages.len(), "package"))
         };
+        // So a `.sk8r` that jumped from 40 KB to 9 MB explains itself.
+        let embedded = if self.code.embedded.is_empty() {
+            String::new()
+        } else {
+            let bytes: usize = self.code.embedded.iter().map(|f| f.contents.len()).sum();
+            format!(
+                ", {} ({})",
+                count(self.code.embedded.len(), "embedded file"),
+                skate_semantics::embed::size(bytes as u64)
+            )
+        };
         format!(
-            "bytecode from Skate {VERSION}, {serves}, {}, {}{packages}",
+            "bytecode from Skate {VERSION}, {serves}, {}, {}{packages}{embedded}",
             count(own.len(), "file"),
             count(functions, "function")
         )
@@ -153,6 +164,17 @@ impl Compiled {
             .map_err(|error| ReadError::Damaged(error.to_string()))?;
         if !extra.is_empty() {
             return Err(damaged("bytes after the program"));
+        }
+        let compiled: Compiled = compiled;
+        // An embedded file is served as it was read: bytes changed since
+        // would go out under the old `ETag`.
+        for file in &compiled.code.embedded {
+            if skate_semantics::embed::sha256(&file.contents) != file.hash {
+                return Err(ReadError::Damaged(format!(
+                    "the embedded file `{}` doesn't match its hash",
+                    file.path
+                )));
+            }
         }
         Ok(compiled)
     }

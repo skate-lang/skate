@@ -1,0 +1,16 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "an embedded file's name must match the file's capitals exactly, on every computer, so a laptop that ignores case can't pass what a Linux build fails"
+---
+error[E0651]: the file is named `assets/Logo.png`, not `assets/logo.png`
+  ╭▸ src/index.sk8:7:27
+  │
+7 │ constant logo = embedFile('assets/logo.png');
+  │                           ━━━━━━━━━━━━━━━━━ `Logo.png` has a capital `L`
+  │
+  ╰ note: Some computers find a file whatever its capitals; Linux, where most servers are built, doesn't. Skate asks for the exact name everywhere, so the program can't build here and fail there.
+help: use the file's name: `embedFile('assets/Logo.png')` (`skate check --write` can apply this)
+  ╭╴
+7 - constant logo = embedFile('assets/logo.png');
+7 + constant logo = embedFile('assets/Logo.png');
+  ╰╴

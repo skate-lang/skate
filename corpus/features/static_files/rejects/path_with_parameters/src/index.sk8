@@ -1,0 +1,14 @@
+// feature: `addFile` serves one file at one path: a parameter, a wildcard or a group in the path is refused, so one file can't be at many paths by accident
+// describes: "Embedded files"
+// expect: error E0694
+
+import @skate.embed [embedFile];
+import @skate.http [Routes];
+
+constant stylesheet = embedFile('assets/site.css');
+
+constant pages = Routes.create(type {})
+    .addFile('/css/:name', stylesheet)
+    .addFile('/styles/*', stylesheet);
+
+export constant main = (): string => 'never called';

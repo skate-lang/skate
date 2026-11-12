@@ -1,0 +1,43 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`embedFile` needs its path written in the call, in quotes: a name holding it, a concatenation or a parameter leaves the compiler unable to tell which file to read"
+---
+error[E0650]: `embedFile` needs the file's path written here, in quotes
+  ╭▸ src/index.sk8:8:33
+  │
+7 │ constant stylesheetPath = 'assets/site.css';
+  │                           ───────────────── the path is here
+8 │ constant stylesheet = embedFile(stylesheetPath);
+  │                                 ━━━━━━━━━━━━━━ a name, not the path itself
+  │
+  ├ note: An embedded file is read when the program is compiled and becomes part of it, so the compiler has to see which file in the call itself.
+  ╰ help: write the path in the call: `embedFile('assets/site.css')`
+
+error[E0650]: `embedFile` needs the file's path written here, in quotes
+  ╭▸ src/index.sk8:9:29
+  │
+9 │ constant joined = embedFile('assets/' + 'site.css');
+  │                             ━━━━━━━━━━━━━━━━━━━━━━ not a path written in quotes
+  │
+  ├ note: An embedded file is read when the program is compiled and becomes part of it, so the compiler has to see which file in the call itself.
+  ╰ help: write the path as text in quotes, starting from the folder that holds `skate.toml`. To choose between files while the program runs, embed each one and choose between the values
+
+error[E0650]: `embedFile` needs the file's path written here, in quotes
+   ╭▸ src/index.sk8:13:34
+   │
+12 │     constant local = 'assets/print.css';
+   │                      ────────────────── the path is here
+13 │     constant printed = embedFile(local);
+   │                                  ━━━━━ a name, not the path itself
+   │
+   ├ note: An embedded file is read when the program is compiled and becomes part of it, so the compiler has to see which file in the call itself.
+   ╰ help: write the path in the call: `embedFile('assets/print.css')`
+
+error[E0650]: `embedFile` needs the file's path written here, in quotes
+   ╭▸ src/index.sk8:14:22
+   │
+14 │     return embedFile(name);
+   │                      ━━━━ not a path written in quotes
+   │
+   ├ note: An embedded file is read when the program is compiled and becomes part of it, so the compiler has to see which file in the call itself.
+   ╰ help: write the path as text in quotes, starting from the folder that holds `skate.toml`. To choose between files while the program runs, embed each one and choose between the values

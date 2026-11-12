@@ -155,6 +155,7 @@ impl<'a> Walk<'a> {
             | ExprKind::Null
             | ExprKind::Local(_)
             | ExprKind::TypeArg(_)
+            | ExprKind::EmbeddedFile(_)
             | ExprKind::Unreachable
             | ExprKind::Error => {}
             ExprKind::Global(global) => {

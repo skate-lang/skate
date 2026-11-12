@@ -1,0 +1,16 @@
+// feature: a missing embedded file is a check error that says where the file is when it's under `src/` instead, the name it was close to, or what the folder holds
+// describes: "Embedded files"
+// expect: error E0651
+
+import @skate.embed [embedFile];
+
+// Under `src/`: the path starts from the folder holding `skate.toml`.
+constant site = embedFile('assets/site.css');
+// One letter off a file that's there.
+constant printed = embedFile('assets/prnt.css');
+// Nothing close: what the folder holds.
+constant theme = embedFile('assets/theme.css');
+// No such folder.
+constant icon = embedFile('assets/icons/icon.png');
+
+export constant main = (): string => 'never called';

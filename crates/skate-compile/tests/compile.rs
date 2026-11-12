@@ -61,6 +61,7 @@ fn the_corpus_covers_every_ir_node() {
             ExprKind::CallRequired { .. } => "CallRequired",
             ExprKind::CallHook { .. } => "CallHook",
             ExprKind::TypeArg(_) => "TypeArg",
+            ExprKind::EmbeddedFile(_) => "EmbeddedFile",
             ExprKind::CallValue { .. } => "CallValue",
             ExprKind::MakeClosure { .. } => "MakeClosure",
             ExprKind::PrimOp(op, _) => {

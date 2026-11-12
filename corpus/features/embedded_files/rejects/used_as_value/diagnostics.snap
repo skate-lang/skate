@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`embedFile` can only be called with its path written out: as a value, nothing would say which file to make part of the program"
+---
+error[E0650]: `embed` can only be called, with the file's path written in quotes
+  ╭▸ src/index.sk8:7:51
+  │
+7 │ constant reader: (path: string) => EmbeddedFile = embed;
+  │                                                   ━━━━━ used as a value
+  │
+  ├ note: An embedded file is read when the program is compiled and becomes part of it, so the compiler has to see which file in each call.
+  ╰ help: call it where the file is needed: `embed('assets/site.css')`

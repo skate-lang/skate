@@ -62,6 +62,11 @@ impl Checker<'_> {
         let (pattern_at, method_at) = match callee {
             "Route.create" => (0, None),
             "add" => (2, Some(1)),
+            // A fixed path, answering `GET` (and with it `HEAD`).
+            "addFile" => {
+                self.check_file_type(slots);
+                (1, None)
+            }
             // A request's path: a pattern up to any `?`, its query after.
             "Request.create" => (1, None),
             _ => return,
@@ -96,6 +101,43 @@ impl Checker<'_> {
         };
         if let Some(params) = params {
             self.check_route_names(&pattern, params, &range, callee);
+        }
+        if callee == "addFile" {
+            if let Some(varying) = pattern.first_varying() {
+                let part = &source[varying.clone()];
+                let at = inner.map_or(range.clone(), |start| {
+                    start + varying.start..start + varying.end
+                });
+                let file_arg = slots.get(2).and_then(|s| s.as_ref());
+                let named = file_arg
+                    .and_then(|arg| self.embedded_path(arg))
+                    .and_then(|(path, _)| path.rsplit('/').next().map(str::to_string));
+                let whole = match &named {
+                    Some(name) => source.replacen(part, name, 1),
+                    None => source.replacen(part, "site.css", 1),
+                };
+                let file_text = file_arg.map_or("file".to_string(), |a| {
+                    a.text().to_string().trim().to_string()
+                });
+                let help = match named {
+                    Some(_) => format!("write the whole path: `.addFile('{whole}', {file_text})`"),
+                    None => format!(
+                        "write the whole path, with the file's own name in place of `{part}`: `.addFile('{whole}', {file_text})`"
+                    ),
+                };
+                self.analysis.diagnostics.push(
+                    Diagnostic::error(
+                        "E0694",
+                        format!("`addFile` serves one file at one path, and `{source}` has `{part}`, which matches more than one"),
+                    )
+                    .primary(span(file, at), "this part matches more than one path")
+                    .note("A file added with `addFile` is served at exactly the path written. To choose what to send from part of the path, use `add` with a handler.")
+                    .help(help),
+                );
+                return;
+            }
+            self.check_route_conflicts(node, "GET", &pattern, &range);
+            return;
         }
         if let Some(method_at) = method_at {
             let method = slots
@@ -223,12 +265,19 @@ impl Checker<'_> {
             let Some((next, name)) = method_parts(&base) else {
                 break;
             };
-            if name != "add" {
-                break;
-            }
             let args = call_args(&base);
-            let earlier_method = args.first().and_then(literal_string).map(|(m, _, _)| m);
-            let earlier = args.get(1).and_then(literal_string);
+            // `addFile(path, file)` is a `GET` route at a fixed path.
+            let (earlier_method, earlier) = match name.as_str() {
+                "add" => (
+                    args.first().and_then(literal_string).map(|(m, _, _)| m),
+                    args.get(1).and_then(literal_string),
+                ),
+                "addFile" => (
+                    Some("GET".to_string()),
+                    args.first().and_then(literal_string),
+                ),
+                _ => break,
+            };
             if let (Some(earlier_method), Some((source, range, _))) = (earlier_method, earlier)
                 && earlier_method == method
                 && let Ok(other) = skate_route::parse(&source)

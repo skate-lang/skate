@@ -9,8 +9,8 @@ mod reach;
 mod verify;
 
 pub use code::{
-    Code, Constant, DecimalBits, Dispatch, Function, Global, HookTable, KnownErrors, Layout,
-    Location, TypeDesc,
+    Code, Constant, DecimalBits, Dispatch, EmbeddedFile, Function, Global, HookTable, KnownErrors,
+    Layout, Location, TypeDesc,
 };
 pub use disasm::{disassemble, disassemble_files, disassemble_where, type_text};
 pub use op::{

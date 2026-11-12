@@ -1473,6 +1473,18 @@ impl<'c> Vm<'c> {
                 debug_assert!(false, "a fill constant read as a value");
                 Value::Null
             }
+            Constant::Embedded(i) => {
+                // The verifier checked the index.
+                let file = &self.code.embedded[*i as usize];
+                self.std_record(
+                    "EmbeddedFileData",
+                    &[
+                        ("path", Value::str(file.path.clone())),
+                        ("contents", Value::bytes(file.contents.clone())),
+                        ("hash", Value::bytes(file.hash.to_vec())),
+                    ],
+                )
+            }
         };
         self.constants[index] = Some(value.clone());
         value

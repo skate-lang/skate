@@ -50,6 +50,13 @@ pub struct Program {
     /// The packages the project's own files may import: its direct
     /// dependencies.
     pub dependencies: Vec<String>,
+    /// The folder holding the project's `skate.toml`, which `embedFile`
+    /// paths in its own files start from; `None` for files analysed
+    /// without a project (an editor's loose file, a test's program).
+    pub root: Option<PathBuf>,
+    /// Each package's own folder, by name: where its files' `embedFile`
+    /// paths start from.
+    pub package_roots: Vec<(String, PathBuf)>,
 }
 
 impl Default for Program {
@@ -67,6 +74,8 @@ impl Program {
             entrypoint: None,
             packages: Vec::new(),
             dependencies: Vec::new(),
+            root: None,
+            package_roots: Vec::new(),
         };
         for (module, text) in STD_FILES {
             let display = format!("<{module}>");
@@ -122,6 +131,24 @@ impl Program {
         self.packages.iter().find(|p| p.name == name)
     }
 
+    /// The folder `embedFile` paths in `id` start from: its package's own
+    /// folder, or the project's. `None` for the standard library's files
+    /// and for a program analysed without a project.
+    pub fn embed_root(&self, id: FileId) -> Option<&Path> {
+        let info = self.info(id);
+        if info.is_std {
+            return None;
+        }
+        match &info.package {
+            Some(package) => self
+                .package_roots
+                .iter()
+                .find(|(name, _)| name == package)
+                .map(|(_, root)| root.as_path()),
+            None => self.root.as_deref(),
+        }
+    }
+
     pub fn info(&self, id: FileId) -> &FileInfo {
         self.infos
             .iter()
@@ -136,6 +163,8 @@ impl Program {
         let mut program = Program::new();
         program.packages = self.packages.clone();
         program.dependencies = self.dependencies.clone();
+        program.root = self.root.clone();
+        program.package_roots = self.package_roots.clone();
         for info in &self.infos {
             if info.is_std || info.is_test {
                 continue;
@@ -174,8 +203,12 @@ impl Program {
     ) -> Result<Program, String> {
         let mut program = Program::new();
         program.dependencies = project.dependencies.clone();
+        program.root = Some(project.root.clone());
         for package in &project.packages {
             program.packages.push(package.info.clone());
+            program
+                .package_roots
+                .push((package.info.name.clone(), package.root.clone()));
             let mut paths = Vec::new();
             collect(&package.source_root, &mut paths)?;
             paths.sort();
@@ -265,6 +298,9 @@ pub struct Project {
 #[derive(Debug, Clone)]
 pub struct PackageSource {
     pub info: PackageInfo,
+    /// Its own folder, holding its `skate.toml`: what its tree hash
+    /// covers, and where its `embedFile` paths start from.
+    pub root: PathBuf,
     /// Its `source` directory in the package cache.
     pub source_root: PathBuf,
     /// Its tree hash and inferred capabilities, from `skate.lock`.
@@ -343,6 +379,7 @@ impl Project {
                             .collect(),
                         capabilities: manifest.map(|p| p.capabilities.clone()).unwrap_or_default(),
                     },
+                    root: installed.root.clone(),
                     source_root: installed.root.join(&installed.config.project.source),
                     hash: installed.locked.hash.clone(),
                     locked_capabilities: installed.locked.capabilities.clone(),

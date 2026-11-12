@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`embedFile` takes one file, never a folder, so the code names everything the program contains"
+---
+error[E0653]: `assets/css` is a folder, and `embedFile` takes one file
+  ╭▸ src/index.sk8:7:29
+  │
+7 │ constant styles = embedFile('assets/css');
+  │                             ━━━━━━━━━━━━ holds `print.css` and `site.css`
+  │
+  ├ note: Each embedded file is named in full, so the code shows everything the program contains. Embedding a whole folder isn't available yet.
+  ╰ help: embed each file: `embedFile('assets/css/print.css')`

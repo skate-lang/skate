@@ -1,0 +1,27 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`addFile` never guesses a content type: a file whose extension isn't in its table, or that has none, needs the type given, which the checker asks for when it can trace the file to its `embedFile`"
+---
+error[E0693]: Skate doesn't know the content type of a `.glb` file
+   ╭▸ src/index.sk8:11:35
+   │
+ 8 │ constant chair = embedFile('assets/chair.glb');
+   │                  ───────────────────────────── the file
+   ‡
+11 │     .addFile('/models/chair.glb', chair)
+   │                                   ━━━━━ no content type given
+   │
+   ├ note: `addFile` reads the content type from the file's extension, from a short list (`skate explain E0693` shows it), and doesn't guess for the rest: a browser handed the wrong type can treat a file as something it isn't.
+   ╰ help: give the type as a third argument. `.addFile('/models/chair.glb', chair, 'application/octet-stream')` sends it as a download; write the file's own type there if a page uses it
+
+error[E0693]: Skate can't tell the content type of `assets/LICENSE`, which has no extension
+   ╭▸ src/index.sk8:12:26
+   │
+12 │     .addFile('/LICENSE', embedFile('assets/LICENSE'), null);
+   │                          ┯━━━━━━━━━━━━━━━━━━━━━━━━━━
+   │                          │
+   │                          no content type given
+   │                          the file
+   │
+   ├ note: `addFile` reads the content type from the file's extension, from a short list (`skate explain E0693` shows it), and doesn't guess for the rest: a browser handed the wrong type can treat a file as something it isn't.
+   ╰ help: give the type as a third argument. `.addFile('/LICENSE', embedFile('assets/LICENSE'), 'application/octet-stream')` sends it as a download; write the file's own type there if a page uses it

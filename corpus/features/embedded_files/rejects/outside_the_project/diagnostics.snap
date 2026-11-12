@@ -1,0 +1,65 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "an embedded path is refused by its text when it could reach outside the project or be spelled two ways: absolute, `..`, `\\`, `./`, an empty part, or a name starting with `.`"
+---
+error[E0652]: `../shared/logo.png` is outside the project
+  ╭▸ src/index.sk8:7:29
+  │
+7 │ constant shared = embedFile('../shared/logo.png');
+  │                             ━━━━━━━━━━━━━━━━━━━━ `..` leaves the folder that holds `skate.toml`
+  │
+  ├ note: Only files inside the project can be embedded, so that what a program contains depends on the project's folder alone, and a package can't take files from the computer that builds it.
+  ╰ help: copy the file into the project, then name it from there: `embedFile('assets/logo.png')`
+
+error[E0652]: `/var/www/logo.png` is a path from the top of this computer's disk
+  ╭▸ src/index.sk8:8:31
+  │
+8 │ constant absolute = embedFile('/var/www/logo.png');
+  │                               ━━━━━━━━━━━━━━━━━━━ starts outside the project
+  │
+  ├ note: Only files inside the project can be embedded, so that what a program contains depends on the project's folder alone, and a package can't take files from the computer that builds it.
+  ╰ help: copy the file into the project, then name it from the folder holding `skate.toml`: `embedFile('assets/…')`
+
+error[E0652]: paths in `embedFile` use `/`, and `assets\logo.png` uses `\`
+  ╭▸ src/index.sk8:9:30
+  │
+9 │ constant windows = embedFile('assets\\logo.png');
+  │                              ━━━━━━━━━━━━━━━━━━ `\` between parts
+  │
+  ╰ note: A path is written the same way on every computer, with `/` between its parts, so the program builds the same everywhere.
+help: use `/`: `embedFile('assets/logo.png')` (`skate check --write` can apply this)
+  ╭╴
+9 - constant windows = embedFile('assets\\logo.png');
+9 + constant windows = embedFile('assets/logo.png');
+  ╰╴
+
+error[E0652]: `./assets/logo.png` starts with `./`, which isn't needed
+   ╭▸ src/index.sk8:10:29
+   │
+10 │ constant dotted = embedFile('./assets/logo.png');
+   │                             ━━━━━━━━━━━━━━━━━━━ `./` here
+   │
+   ╰ note: A path already starts from the folder that holds `skate.toml`, and each file is written one way.
+help: remove `./`: `embedFile('assets/logo.png')` (`skate check --write` can apply this)
+   ╭╴
+10 - constant dotted = embedFile('./assets/logo.png');
+10 + constant dotted = embedFile('assets/logo.png');
+   ╰╴
+
+error[E0652]: `.env` starts with `.`, and such files can't be embedded
+   ╭▸ src/index.sk8:11:30
+   │
+11 │ constant secrets = embedFile('.env');
+   │                              ━━━━━━ `.env` here
+   │
+   ├ note: Files and folders whose names start with `.` usually hold secrets or a tool's own data, and aren't part of a package.
+   ╰ help: if the file belongs in the program, rename it, or the folder it is in, so that no part of its path starts with `.`
+
+error[E0652]: `assets/` isn't the path of a file
+   ╭▸ src/index.sk8:12:29
+   │
+12 │ constant folder = embedFile('assets/');
+   │                             ━━━━━━━━━ a file's path, such as `assets/site.css`, goes here
+   │
+   ├ note: A path names one file, from the folder that holds `skate.toml`, with one `/` between parts.
+   ╰ help: name the file: `embedFile('assets/site.css')`

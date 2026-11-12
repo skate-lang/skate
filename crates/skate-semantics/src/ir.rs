@@ -54,6 +54,9 @@ pub struct Module {
     /// Stored fields with a setter, by type and field position: the
     /// function every decoded value passes through, as a built one does.
     pub gates: Vec<(TypeDeclId, u32, FunctionId)>,
+    /// The files `embedFile` made part of the program, each once, read
+    /// when it was checked: what `ExprKind::EmbeddedFile` indexes.
+    pub embedded: Vec<crate::embed::Embedded>,
 }
 
 #[derive(Debug)]
@@ -332,6 +335,10 @@ pub enum ExprKind {
     /// callee's `$Row: type` parameter stands for in this call. Bodies
     /// stay polymorphic; natives such as decoders read it.
     TypeArg(TypeId),
+    /// `embedFile('assets/site.css')`: the `EmbeddedFile` for
+    /// `Module::embedded[i]`, whose bytes were read when the program was
+    /// checked.
+    EmbeddedFile(u32),
     /// A call through a function value.
     CallValue {
         callee: Box<Expr>,
@@ -519,6 +526,20 @@ fn write_module(
         );
     }
     if dispatched {
+        out.push('\n');
+    }
+    // Every embedded file, as the code that names it shows it: its path,
+    // size and the start of its hash, never its bytes.
+    for (i, file) in module.embedded.iter().enumerate() {
+        let hash: String = file.hash[..4].iter().map(|b| format!("{b:02x}")).collect();
+        let _ = writeln!(
+            out,
+            "embedded #{i} '{}': {} bytes, sha256 {hash}…",
+            file.path,
+            file.contents.len()
+        );
+    }
+    if !module.embedded.is_empty() {
         out.push('\n');
     }
     let mut first = true;
@@ -787,6 +808,9 @@ impl Printer<'_> {
             }
             ExprKind::TypeArg(ty) => {
                 let _ = write!(self.out, "type {}", self.types.display(*ty));
+            }
+            ExprKind::EmbeddedFile(index) => {
+                let _ = write!(self.out, "embedded #{index}");
             }
             ExprKind::CallHook { hook, args } => {
                 let _ = write!(self.out, "call_hook {hook}(");

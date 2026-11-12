@@ -1,0 +1,25 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a file's route is a `GET` route like any other in its table: one at the same path as a `GET` handler conflicts with it, in either order"
+---
+error[E0692]: the routes `GET /site.css` and `GET /site.css` conflict
+   ╭▸ src/index.sk8:18:17
+   │
+17 │     .addFile('/site.css', stylesheet)
+   │              ─────────── and this one
+18 │     .add('GET', '/site.css', handleStyles);
+   │                 ━━━━━━━━━━━ this route
+   │
+   ├ note: A path both could take would have no clear winner: neither pattern is more specific (a literal segment beats a parameter, a parameter beats a wildcard), and two parameters of different kinds at one position conflict.
+   ╰ help: make one more specific, with a literal segment, or remove one
+
+error[E0692]: the routes `GET /site.css` and `GET /site.css` conflict
+   ╭▸ src/index.sk8:22:14
+   │
+21 │     .add('GET', '/site.css', handleStyles)
+   │                 ─────────── and this one
+22 │     .addFile('/site.css', stylesheet);
+   │              ━━━━━━━━━━━ this route
+   │
+   ├ note: A path both could take would have no clear winner: neither pattern is more specific (a literal segment beats a parameter, a parameter beats a wildcard), and two parameters of different kinds at one position conflict.
+   ╰ help: make one more specific, with a literal segment, or remove one

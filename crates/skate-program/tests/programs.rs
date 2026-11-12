@@ -298,3 +298,86 @@ fn both_forms_reach_the_same_functions() {
     }
     assert!(count > 10, "only {count} programs were tried");
 }
+
+/// An embedded file is read when the program is compiled, and is part of
+/// it from then on: a `.sk8r` built before its files were deleted runs to
+/// the same result as the source did, opening none of them, while the
+/// source checked after the deletion is refused. Together, the two tell
+/// "read when compiled" from both "read when the program loads" and
+/// "read again when a request needs it".
+#[test]
+fn an_embedded_file_is_read_when_the_program_is_compiled() {
+    let case = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../corpus/features/embedded_files");
+    let dir = tempfile::tempdir().unwrap();
+    for part in [
+        "skate.toml",
+        "src/index.sk8",
+        "assets/one.txt",
+        "assets/two.txt",
+        "assets/raw.bin",
+        "assets/empty.txt",
+    ] {
+        let to = dir.path().join(part);
+        std::fs::create_dir_all(to.parent().unwrap()).unwrap();
+        std::fs::copy(case.join(part), to).unwrap();
+    }
+    let config = dir.path().join("skate.toml");
+    let from_source = run(&config).unwrap();
+    // Written by hand from the files: `shasum -a 256`, `xxd`.
+    assert_eq!(
+        from_source,
+        "{ emptyLength: 0, oneHash: 'b640e840b19d378660b32fb51ae18d67dccb4a8596a29e7bd72c1b2ae5928f41', oneHex: '66697273740a', onePath: 'assets/one.txt', rawHash: 'c933d2fe5a3675b959c287c271739ac2db888cc8c0d68c1c5b58ac5b80f5d735', rawHex: 'ff000a', same: true, twoHash: '3baf320cb9f62723f07edb981e6f77803fd3427ac480775f2baa925055fed116', twoHex: '7365636e640a' }"
+    );
+    let project = Project::from_config(&config).unwrap();
+    let bytes = skate_program::compile(&project).unwrap().to_bytes();
+    std::fs::remove_dir_all(dir.path().join("assets")).unwrap();
+
+    let compiled = skate_program::Compiled::from_bytes(&bytes).unwrap();
+    // 6 + 6 + 3 + 0 bytes; `assets/one.txt` is stored once.
+    assert!(
+        compiled
+            .describe()
+            .ends_with(", 4 embedded files (15 bytes)"),
+        "{}",
+        compiled.describe()
+    );
+    // One byte of a file changed after it was built: the file is damaged,
+    // and nothing serves the changed bytes under the old tag.
+    let mut damaged = bytes.clone();
+    let at = damaged
+        .windows(6)
+        .position(|w| w == b"secnd\n")
+        .expect("the file's bytes are in the program");
+    damaged[at] = b'S';
+    assert_eq!(
+        skate_program::Compiled::from_bytes(&damaged)
+            .unwrap_err()
+            .to_string(),
+        "this compiled program is damaged or incomplete (the embedded file `assets/two.txt` doesn't match its hash); build it again"
+    );
+    let parameters = skate_program::development_parameters(&project).unwrap();
+    let loaded = skate_program::load_compiled(
+        compiled,
+        None,
+        skate_std::natives(),
+        Limits::default(),
+        &parameters,
+        project.root.clone(),
+    )
+    .unwrap();
+    let main = loaded.entry_function("main").expect("a `main`");
+    let mut running = loaded.run(Limits::default());
+    let value = running.call(main, Vec::new()).unwrap();
+    assert_eq!(running.render(&value), from_source);
+
+    match skate_program::compile(&project) {
+        Err(skate_program::LoadError::Diagnostics { diagnostics, .. }) => {
+            let codes: Vec<&str> = diagnostics.iter().map(|d| d.code.as_str()).collect();
+            // One for each call: `assets/one.txt` is named twice.
+            assert_eq!(codes, ["E0651"; 5], "{diagnostics:?}");
+        }
+        Err(other) => panic!("refused, but not for the missing files: {other}"),
+        Ok(_) => panic!("the source compiled without its embedded files"),
+    }
+}

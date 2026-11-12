@@ -1,0 +1,17 @@
+// feature: `embedFile` needs its path written in the call, in quotes: a name holding it, a concatenation or a parameter leaves the compiler unable to tell which file to read
+// describes: "Embedded files"
+// expect: error E0650
+
+import @skate.embed [EmbeddedFile, embedFile];
+
+constant stylesheetPath = 'assets/site.css';
+constant stylesheet = embedFile(stylesheetPath);
+constant joined = embedFile('assets/' + 'site.css');
+
+constant chosen = (name: string): EmbeddedFile => {
+    constant local = 'assets/print.css';
+    constant printed = embedFile(local);
+    return embedFile(name);
+};
+
+export constant main = (): string => 'never called';

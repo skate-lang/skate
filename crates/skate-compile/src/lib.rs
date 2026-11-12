@@ -103,6 +103,16 @@ impl<'a> Compiler<'a> {
                 .error_message
                 .map(|r| skate_bytecode::RequirementId(r.0 as u16)),
         };
+        self.code.embedded = self
+            .module
+            .embedded
+            .iter()
+            .map(|file| skate_bytecode::EmbeddedFile {
+                path: file.path.clone(),
+                hash: file.hash,
+                contents: file.contents.clone(),
+            })
+            .collect();
         self.code.std_types = self
             .types
             .decls()

@@ -1,0 +1,11 @@
+// `addFile` given a file `skate check` can't trace to its `embedFile`
+// (it comes through a function), whose extension isn't in the table and
+// with no content type: the table refuses it when it's built, at load.
+import @skate.embed [EmbeddedFile, embedFile];
+import @skate.http [Routes];
+
+constant model = (): EmbeddedFile => embedFile('assets/chair.glb');
+
+constant pages = Routes.create(type {}).addFile('/chair.glb', model());
+
+export constant main = (): integer => 1;

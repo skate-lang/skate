@@ -918,6 +918,10 @@ impl Emitter<'_, '_> {
                 let k = self.constant(constant);
                 self.push(Op::LoadConst { d, k });
             }
+            ExprKind::EmbeddedFile(index) => {
+                let k = self.constant(Constant::Embedded(*index));
+                self.push(Op::LoadConst { d, k });
+            }
             ExprKind::Unreachable | ExprKind::Error => {
                 self.push(Op::Unreachable {});
             }

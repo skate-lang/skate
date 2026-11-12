@@ -96,6 +96,16 @@ fn codes_for(example: &str, semantic: bool, lints: bool) -> Vec<String> {
     }
     let mut codes: Vec<String> = Vec::new();
     let mut program = skate_semantics::Program::new();
+    // A file that isn't Skate (`// file: assets/site.css`) is written to
+    // a project folder of its own, for `embedFile` to find; one named
+    // `(… MB)` is made that size, empty, as a stand-in for a large file.
+    if example.contains("embedFile") {
+        program.root = Some(project_folder(&files));
+    }
+    let files: Vec<(String, String)> = files
+        .into_iter()
+        .filter(|(path, _)| path.ends_with(".sk8"))
+        .collect();
     for (path, text) in &files {
         codes.extend(
             skate_syntax::parse(text)
@@ -147,7 +157,37 @@ fn codes_for(example: &str, semantic: bool, lints: bool) -> Vec<String> {
                 .map(|d| d.code),
         );
     }
+    if let Some(root) = &program.root {
+        let _ = std::fs::remove_dir_all(root);
+    }
     codes
+}
+
+/// A new folder holding the example's files that aren't Skate, for a
+/// project's root.
+fn project_folder(files: &[(String, String)]) -> std::path::PathBuf {
+    static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let root = std::env::temp_dir().join(format!("skate-catalogue-{}-{n}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).unwrap();
+    for (path, text) in files.iter().filter(|(path, _)| !path.ends_with(".sk8")) {
+        let (path, size) = match path.split_once(" (") {
+            Some((path, size)) => {
+                let megabytes: u64 = size.trim_end_matches(" MB)").parse().unwrap();
+                (path, Some(megabytes << 20))
+            }
+            None => (path.as_str(), None),
+        };
+        let at = root.join(path);
+        std::fs::create_dir_all(at.parent().unwrap()).unwrap();
+        let file = std::fs::File::create(&at).unwrap();
+        match size {
+            Some(size) => file.set_len(size).unwrap(),
+            None => std::fs::write(&at, text).unwrap(),
+        }
+    }
+    root
 }
 
 /// The diagnostic codes `skate.toml` with this text produces.
@@ -304,6 +344,32 @@ fn wrong_examples_produce_their_code_and_right_examples_nothing() {
             "{code}'s right example should produce nothing, got {right_codes:?}:\n{right}"
         );
     });
+}
+
+/// E0693 lists the extensions `addFile` knows, for a reader; the table
+/// `addFile` reads is `skate_route::content_type::CONTENT_TYPES`. The two
+/// can't drift apart.
+#[test]
+fn e0693_lists_the_content_types_add_file_knows() {
+    let entry = catalogue::explain("E0693").unwrap();
+    let listed: Vec<(String, String)> = entry
+        .lines()
+        .filter_map(|line| {
+            let cells: Vec<&str> = line.split('|').map(str::trim).collect();
+            match cells.as_slice() {
+                ["", extension, content_type, ""] if extension.starts_with('`') => Some((
+                    extension.trim_matches('`').to_string(),
+                    content_type.trim_matches('`').to_string(),
+                )),
+                _ => None,
+            }
+        })
+        .collect();
+    let known: Vec<(String, String)> = skate_route::content_type::CONTENT_TYPES
+        .iter()
+        .map(|(e, t)| (e.to_string(), t.to_string()))
+        .collect();
+    assert_eq!(listed, known);
 }
 
 fn explain(args: &[&str]) -> std::process::Output {

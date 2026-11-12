@@ -1,0 +1,136 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`routes.addFile(path, file, contentType = null)` serves an embedded file at a fixed path for `GET` and `HEAD`, typed from its extension, with an `ETag` from its contents, `no-cache`, `nosniff`, and `304` for a request already holding that version"
+---
+global g12 site: EmbeddedFile = index.site
+global g13 next: EmbeddedFile = index.next
+global g14 pages: Routes<Context> = index.pages
+global g15 siteTag: string = index.siteTag
+global g16 nextTag: string = index.nextTag
+
+dispatch r0 HttpError.message: UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, InvalidJsonBody => @skate.json.InvalidJson.message, SessionBusy => @skate.session.SessionBusy.message
+dispatch r1 HttpError.status: UnsupportedMediaType => @skate.http.UnsupportedMediaType.status, InvalidForm => @skate.http.InvalidForm.status, InvalidBody => @skate.http.InvalidBody.status, InvalidQuery => @skate.http.InvalidQuery.status, BadRequest => @skate.http.BadRequest.status, Forbidden => @skate.http.Forbidden.status, NotFound => @skate.http.NotFound.status, Conflict => @skate.http.Conflict.status, MethodNotAllowed => @skate.http.MethodNotAllowed.status, InvalidJsonBody => @skate.http.InvalidJsonBody.status, SessionBusy => @skate.session.SessionBusy.status
+dispatch r2 Error.message: InvalidPasswordHash => @skate.crypto.InvalidPasswordHash.message, InvalidKey => @skate.crypto.InvalidKey.message, InvalidCiphertext => @skate.crypto.InvalidCiphertext.message, InvalidSignature => @skate.crypto.InvalidSignature.message, SimpleError => @skate.errors.SimpleError.message, OutOfRange => @skate.errors.OutOfRange.message, MissingKey => @skate.errors.MissingKey.message, IndexOutOfRange => @skate.errors.IndexOutOfRange.message, InvalidUtf8 => @skate.errors.InvalidUtf8.message, InvalidHex => @skate.errors.InvalidHex.message, InvalidBase64 => @skate.errors.InvalidBase64.message, InvalidBase32 => @skate.errors.InvalidBase32.message, InvalidNumber => @skate.errors.InvalidNumber.message, ConfigurationError => @skate.errors.ConfigurationError.message, ConnectError => @skate.errors.ConnectError.message, DecodeError => @skate.errors.DecodeError.message, InvalidDuration => @skate.errors.InvalidDuration.message, InvalidTimestamp => @skate.errors.InvalidTimestamp.message, InvalidUrl => @skate.http.InvalidUrl.message, UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, InvalidJsonBody => @skate.json.InvalidJson.message, InvalidJson => @skate.json.InvalidJson.message, TransferError => @skate.http.TransferError.message, StatusError => @skate.http.StatusError.message, InvalidImage => @skate.image.InvalidImage.message, LockBusy => @skate.lock.LockBusy.message, SessionBusy => @skate.session.SessionBusy.message, SessionTooLarge => @skate.session.SessionTooLarge.message, QueryError => @skate.sql.QueryError.message, RowCountError => @skate.sql.RowCountError.message
+dispatch r3 SessionStore.load: DatabaseStore => @skate.session.DatabaseStore.load
+dispatch r4 SessionStore.extend: DatabaseStore => @skate.session.DatabaseStore.extend
+dispatch r5 SessionStore.removeExpired: DatabaseStore => @skate.session.DatabaseStore.removeExpired
+dispatch r6 SessionStore.remove: DatabaseStore => @skate.session.DatabaseStore.remove
+dispatch r7 SessionStore.save: DatabaseStore => @skate.session.DatabaseStore.save
+
+embedded #0 'assets/site.css': 20 bytes, sha256 eac0e790…
+embedded #1 'assets/next.css': 20 bytes, sha256 b286bef5…
+embedded #2 'assets/LOGO.PNG': 4 bytes, sha256 e1dd52c4…
+embedded #3 'assets/chair.glb': 5 bytes, sha256 88751790…
+
+fn index.send(method%0: 'GET' | 'HEAD' | 'POST', path%1: string, holding%2: string | null): Response {
+    let asked%9: Request = {
+        let arg0%3: Method = coerce(method%0 to Method)
+        let arg1%4: string = path%1
+        let arg2%5: Query = call @skate.http.Request.create#default.query(arg0%3, arg1%4)
+        let arg3%6: Headers = call @skate.http.Request.create#default.headers(arg0%3, arg1%4, arg2%5)
+        let arg4%7: bytes = call @skate.http.Request.create#default.body(arg0%3, arg1%4, arg2%5, arg3%6)
+        let arg5%8: {} = call @skate.http.Request.create#default.params(arg0%3, arg1%4, arg2%5, arg3%6, arg4%7)
+        call @skate.http.Request.create(arg0%3, arg1%4, arg2%5, arg3%6, arg4%7, arg5%8, type {})
+    }
+    let request%10: Request = if(equal(holding%2, null), asked%9, call @skate.http.$M extends Message.setHeader(asked%9, "if-none-match", downcast(holding%2 to string)))
+    let response%11: Response = call @skate.test.createResponse()
+    return {
+        let result%12: Result<Response, Error> = call @skate.http.Routes.dispatch(g14, Context { "test" }, request%10, response%11)
+        if(is_failure(result%12), call_value closure index.send#1 [response%11](unwrap_failure(result%12)), unwrap_ok(result%12))
+    }
+}
+
+fn index.shown(sent%0: Response): string {
+    return add(add(to_text(sent%0.status#2), " "), or_else(call @skate.http.Headers.get(sent%0.headers#0, "content-type"), "no type"))
+}
+
+fn index.main(): { anyTag: string, contentTypeGiven: string, head: string, listed: string, matched: string, otherFile: string, post: string, sent: string, unknownExtension: string, upperCase: string, weak: string } {
+    let sent%3: Response = {
+        let arg0%0: 'GET' | 'HEAD' | 'POST' = coerce("GET" to 'GET' | 'HEAD' | 'POST')
+        let arg1%1: string = "/css/site.css"
+        let arg2%2: string | null = call index.send#default.holding(arg0%0, arg1%1)
+        call index.send(arg0%0, arg1%1, arg2%2)
+    }
+    let matched%4: Response = call index.send(coerce("GET" to 'GET' | 'HEAD' | 'POST'), "/css/site.css", coerce(g15 to string | null))
+    return record { to_text(call index.send(coerce("GET" to 'GET' | 'HEAD' | 'POST'), "/css/site.css", coerce("*" to string | null)).status#2), call index.shown({
+        let arg0%14: 'GET' | 'HEAD' | 'POST' = coerce("GET" to 'GET' | 'HEAD' | 'POST')
+        let arg1%15: string = "/plain.css"
+        let arg2%16: string | null = call index.send#default.holding(arg0%14, arg1%15)
+        call index.send(arg0%14, arg1%15, arg2%16)
+    }), call index.shown({
+        let arg0%5: 'GET' | 'HEAD' | 'POST' = coerce("HEAD" to 'GET' | 'HEAD' | 'POST')
+        let arg1%6: string = "/css/site.css"
+        let arg2%7: string | null = call index.send#default.holding(arg0%5, arg1%6)
+        call index.send(arg0%5, arg1%6, arg2%7)
+    }), to_text(call index.send(coerce("GET" to 'GET' | 'HEAD' | 'POST'), "/css/site.css", coerce(add("\"0123\", ", g15) to string | null)).status#2), add(add(add(add(add(add(add(add(add(to_text(matched%4.status#2), " "), or_else(call @skate.http.Headers.get(matched%4.headers#0, "etag"), "no etag")), " "), or_else(call @skate.http.Headers.get(matched%4.headers#0, "cache-control"), "no cache-control")), " "), or_else(call @skate.http.Headers.get(matched%4.headers#0, "x-content-type-options"), "sniffed")), ", "), to_text(call @skate.bytes.bytes.length(matched%4.body#1))), " bytes"), call index.shown(call index.send(coerce("GET" to 'GET' | 'HEAD' | 'POST'), "/css/site.css", coerce(g16 to string | null))), add(add(to_text({
+        let arg0%8: 'GET' | 'HEAD' | 'POST' = coerce("POST" to 'GET' | 'HEAD' | 'POST')
+        let arg1%9: string = "/css/site.css"
+        let arg2%10: string | null = call index.send#default.holding(arg0%8, arg1%9)
+        call index.send(arg0%8, arg1%9, arg2%10)
+    }.status#2), " "), or_else(call @skate.http.Headers.get({
+        let arg0%11: 'GET' | 'HEAD' | 'POST' = coerce("POST" to 'GET' | 'HEAD' | 'POST')
+        let arg1%12: string = "/css/site.css"
+        let arg2%13: string | null = call index.send#default.holding(arg0%11, arg1%12)
+        call index.send(arg0%11, arg1%12, arg2%13)
+    }.headers#0, "allow"), "no allow")), add(add(add(add(add(add(add(add(call index.shown(sent%3), " "), or_else(call @skate.http.Headers.get(sent%3.headers#0, "etag"), "no etag")), " "), or_else(call @skate.http.Headers.get(sent%3.headers#0, "cache-control"), "no cache-control")), " "), or_else(call @skate.http.Headers.get(sent%3.headers#0, "x-content-type-options"), "sniffed")), " "), call @skate.bytes.bytes.toHex(sent%3.body#1)), call index.shown({
+        let arg0%20: 'GET' | 'HEAD' | 'POST' = coerce("GET" to 'GET' | 'HEAD' | 'POST')
+        let arg1%21: string = "/chair.glb"
+        let arg2%22: string | null = call index.send#default.holding(arg0%20, arg1%21)
+        call index.send(arg0%20, arg1%21, arg2%22)
+    }), call index.shown({
+        let arg0%17: 'GET' | 'HEAD' | 'POST' = coerce("GET" to 'GET' | 'HEAD' | 'POST')
+        let arg1%18: string = "/logo.png"
+        let arg2%19: string | null = call index.send#default.holding(arg0%17, arg1%18)
+        call index.send(arg0%17, arg1%18, arg2%19)
+    }), to_text(call index.send(coerce("GET" to 'GET' | 'HEAD' | 'POST'), "/css/site.css", coerce(add("W/", g15) to string | null)).status#2) }
+}
+
+fn index.site(): EmbeddedFile {
+    return embedded #0
+}
+
+fn index.next(): EmbeddedFile {
+    return embedded #1
+}
+
+fn index.pages(): Routes<Context> {
+    return call @skate.http.Routes.addFile({
+        let arg0%10: Routes<Context> = call @skate.http.Routes.addFile({
+            let arg0%6: Routes<Context> = {
+                let arg0%2: Routes<Context> = {
+                    let arg0%0: Context = type Context
+                    let arg1%1: boolean = call @skate.http.Routes.create#default.checkOrigin(arg0%0)
+                    call @skate.http.Routes.create(arg0%0, arg1%1)
+                }
+                let arg1%3: string = "/css/site.css"
+                let arg2%4: EmbeddedFile = g12
+                let arg3%5: string | null = call @skate.http.addFile#default.contentType(arg0%2, arg1%3, arg2%4)
+                call @skate.http.Routes.addFile(arg0%2, arg1%3, arg2%4, arg3%5)
+            }
+            let arg1%7: string = "/css/next.css"
+            let arg2%8: EmbeddedFile = g13
+            let arg3%9: string | null = call @skate.http.addFile#default.contentType(arg0%6, arg1%7, arg2%8)
+            call @skate.http.Routes.addFile(arg0%6, arg1%7, arg2%8, arg3%9)
+        }, "/plain.css", g12, coerce("text/plain; charset=utf-8" to string | null))
+        let arg1%11: string = "/logo.png"
+        let arg2%12: EmbeddedFile = embedded #2
+        let arg3%13: string | null = call @skate.http.addFile#default.contentType(arg0%10, arg1%11, arg2%12)
+        call @skate.http.Routes.addFile(arg0%10, arg1%11, arg2%12, arg3%13)
+    }, "/chair.glb", embedded #3, coerce("model/gltf-binary" to string | null))
+}
+
+fn index.siteTag(): string {
+    return "\"eac0e790573fb6424e6008c9f3a1bdf2\""
+}
+
+fn index.nextTag(): string {
+    return "\"b286bef54a96031c3b9d1036a8851f18\""
+}
+
+fn index.send#1(error%0: Error): Response captures [response%1: Response] {
+    return call @skate.http.Response.answer(response%1, error%0, coerce("text" to 'json' | 'text'))
+}
+
+fn index.send#default.holding(method%0: 'GET' | 'HEAD' | 'POST', path%1: string): string | null {
+    return coerce(null to string | null)
+}

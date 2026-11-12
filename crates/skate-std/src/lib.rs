@@ -10,6 +10,7 @@ mod bytes;
 mod collections;
 mod compression;
 mod crypto;
+mod embed;
 pub use crypto::{new_encryption_key, new_signing_key};
 mod client;
 pub use client::set_destinations;
@@ -50,6 +51,7 @@ pub fn natives() -> NativeTable {
         .chain(collections::NATIVES)
         .chain(compression::NATIVES)
         .chain(crypto::NATIVES)
+        .chain(embed::NATIVES)
         .chain(errors::NATIVES)
         .chain(http::NATIVES)
         .chain(image::NATIVES)
