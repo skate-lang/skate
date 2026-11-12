@@ -26,7 +26,8 @@ pub(crate) const NATIVES: Natives = &[
     ("@skate.http.Route.match", match_route),
     ("@skate.http.Route.fill", fill),
     ("@skate.http.Routes.add", add),
-    ("@skate.http.Routes.dispatch", dispatch),
+    ("@skate.http.routeRequest", dispatch),
+    ("@skate.http.trustedOrigins", trusted_origins),
 ];
 
 const KIND: &str = "Route";
@@ -253,6 +254,7 @@ fn add(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     Ok(vm.std_record(
         "Routes",
         &[
+            ("checkOrigin", vm.field(&routes, "checkOrigin")),
             ("methods", Value::array(methods)),
             ("routes", Value::array(existing)),
             ("handlers", Value::array(handlers)),
@@ -267,7 +269,8 @@ fn answers(route: &str, asked: &str) -> bool {
     route == asked || (route == "GET" && asked == "HEAD")
 }
 
-/// `routes.dispatch(context, request, response)`: the handler of the most
+/// `routes.dispatch(context, request, response)` once the origin is
+/// checked (`routeRequest`): the handler of the most
 /// specific route that takes the request; one whose values don't fit is
 /// passed over, so a less specific route may take the path. Otherwise a
 /// failed `MethodNotAllowed` when a route has the path for other
@@ -340,4 +343,36 @@ fn dispatch(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
         )
     };
     Ok(Value::failure(error, Vec::new()))
+}
+
+static TRUSTED_ORIGINS: std::sync::RwLock<Vec<String>> = std::sync::RwLock::new(Vec::new());
+
+thread_local! {
+    static THREAD_TRUSTED_ORIGINS: std::cell::RefCell<Option<Vec<String>>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// The profile's `[http] trustedOrigins`, which `request.checkOrigin()`
+/// lets through, set as [`crate::set_destinations`] sets destinations:
+/// once for a server, or for this thread only with `thread`.
+pub fn set_trusted_origins(list: &[skate_config::Destination], thread: bool) {
+    let list: Vec<String> = list.iter().map(skate_config::Destination::text).collect();
+    if thread {
+        THREAD_TRUSTED_ORIGINS.with(|t| *t.borrow_mut() = Some(list));
+    } else {
+        *TRUSTED_ORIGINS.write().unwrap_or_else(|e| e.into_inner()) = list;
+    }
+}
+
+/// `trustedOrigins()`: each as a browser writes it in `Origin`.
+fn trusted_origins(_: &mut Vm<'_>, _: Args) -> Result<Value, Trap> {
+    let list = THREAD_TRUSTED_ORIGINS
+        .with(|t| t.borrow().clone())
+        .unwrap_or_else(|| {
+            TRUSTED_ORIGINS
+                .read()
+                .unwrap_or_else(|e| e.into_inner())
+                .clone()
+        });
+    Ok(Value::array(list.into_iter().map(Value::str).collect()))
 }

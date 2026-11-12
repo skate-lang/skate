@@ -627,107 +627,125 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=185
   227  MakeRecord r51, { backedOut: string, badQuery: string, byHand: string, canonical: string, encoded: string, fallBack: string, filled: string, head: string, literalFirst: string, notFound: string, paramFirst: string, query: string, repeated: string, typed: string, wrongMethod: string, wrongMethodJson: string, year: string }, r52 ; 144:12
   228  Return r51
 
-fn index.literalFirst (src/index.sk8) params=0 captures=0 frame=12
-    0  LoadConst r11, type Context          ; 65:39
-    1  Call r11, @skate.http.Routes.create<Context> ; 65:25
-    2  Move r6, r11
-    3  LoadConst r7, "GET"                  ; 66:10
-    4  LoadConst r8, "/entries/new"         ; 66:17
-    5  MakeClosure r9, index.handleForm     ; 66:33
-    6  LoadConst r10, type {}               ; 65:25
-    7  Call r6, @skate.http.Routes.add
-    8  Move r1, r6
-    9  LoadConst r2, "GET"                  ; 67:10
-   10  LoadConst r3, "/entries/:id"         ; 67:17
-   11  MakeClosure r4, index.handleComments ; 67:33
-   12  LoadConst r5, type { id: string }    ; 65:25
-   13  Call r1, @skate.http.Routes.add
-   14  Move r0, r1
-   15  Return r0
+fn index.literalFirst (src/index.sk8) params=0 captures=0 frame=16
+    ; r0=arg0 r1=arg1
+    0  LoadConst r0, type Context           ; 65:39
+    1  Copy r13, r0
+    2  Call r13, @skate.http.Routes.create#default.checkOrigin ; 65:25
+    3  Move r1, r13
+    4  Move r14, r0                         ; 65:39
+    5  Move r15, r1                         ; 65:25
+    6  Call r14, @skate.http.Routes.create
+    7  Move r8, r14
+    8  LoadConst r9, "GET"                  ; 66:10
+    9  LoadConst r10, "/entries/new"        ; 66:17
+   10  MakeClosure r11, index.handleForm    ; 66:33
+   11  LoadConst r12, type {}               ; 65:25
+   12  Call r8, @skate.http.Routes.add
+   13  Move r3, r8
+   14  LoadConst r4, "GET"                  ; 67:10
+   15  LoadConst r5, "/entries/:id"         ; 67:17
+   16  MakeClosure r6, index.handleComments ; 67:33
+   17  LoadConst r7, type { id: string }    ; 65:25
+   18  Call r3, @skate.http.Routes.add
+   19  Move r2, r3
+   20  Return r2
 
-fn index.paramFirst (src/index.sk8) params=0 captures=0 frame=12
-    0  LoadConst r11, type Context          ; 68:37
-    1  Call r11, @skate.http.Routes.create<Context> ; 68:23
-    2  Move r6, r11
-    3  LoadConst r7, "GET"                  ; 69:10
-    4  LoadConst r8, "/entries/:id"         ; 69:17
-    5  MakeClosure r9, index.handleComments ; 69:33
-    6  LoadConst r10, type { id: string }   ; 68:23
-    7  Call r6, @skate.http.Routes.add
-    8  Move r1, r6
-    9  LoadConst r2, "GET"                  ; 70:10
-   10  LoadConst r3, "/entries/new"         ; 70:17
-   11  MakeClosure r4, index.handleForm     ; 70:33
-   12  LoadConst r5, type {}                ; 68:23
-   13  Call r1, @skate.http.Routes.add
-   14  Move r0, r1
-   15  Return r0
+fn index.paramFirst (src/index.sk8) params=0 captures=0 frame=16
+    ; r0=arg0 r1=arg1
+    0  LoadConst r0, type Context           ; 68:37
+    1  Copy r13, r0
+    2  Call r13, @skate.http.Routes.create#default.checkOrigin ; 68:23
+    3  Move r1, r13
+    4  Move r14, r0                         ; 68:37
+    5  Move r15, r1                         ; 68:23
+    6  Call r14, @skate.http.Routes.create
+    7  Move r8, r14
+    8  LoadConst r9, "GET"                  ; 69:10
+    9  LoadConst r10, "/entries/:id"        ; 69:17
+   10  MakeClosure r11, index.handleComments ; 69:33
+   11  LoadConst r12, type { id: string }   ; 68:23
+   12  Call r8, @skate.http.Routes.add
+   13  Move r3, r8
+   14  LoadConst r4, "GET"                  ; 70:10
+   15  LoadConst r5, "/entries/new"         ; 70:17
+   16  MakeClosure r6, index.handleForm     ; 70:33
+   17  LoadConst r7, type {}                ; 68:23
+   18  Call r3, @skate.http.Routes.add
+   19  Move r2, r3
+   20  Return r2
 
-fn index.pages (src/index.sk8) params=0 captures=0 frame=52
-    0  LoadConst r51, type Context          ; 72:32
-    1  Call r51, @skate.http.Routes.create<Context> ; 72:18
-    2  Move r46, r51
-    3  LoadConst r47, "GET"                 ; 73:10
-    4  LoadConst r48, "/"                   ; 73:17
-    5  MakeClosure r49, index.handleHome    ; 73:22
-    6  LoadConst r50, type {}               ; 72:18
-    7  Call r46, @skate.http.Routes.add
-    8  Move r41, r46
-    9  LoadConst r42, "GET"                 ; 74:10
-   10  LoadConst r43, "/entries/new"        ; 74:17
-   11  MakeClosure r44, index.handleForm    ; 74:33
-   12  LoadConst r45, type {}               ; 72:18
-   13  Call r41, @skate.http.Routes.add
-   14  Move r36, r41
-   15  LoadConst r37, "GET"                 ; 75:10
-   16  LoadConst r38, "/entries/:id"        ; 75:17
-   17  MakeClosure r39, index.handleEntry   ; 75:33
-   18  LoadConst r40, type { id: integer }  ; 72:18
-   19  Call r36, @skate.http.Routes.add
-   20  Move r31, r36
-   21  LoadConst r32, "POST"                ; 76:10
-   22  LoadConst r33, "/entries/:id"        ; 76:18
-   23  MakeClosure r34, index.handleSigning ; 76:34
-   24  LoadConst r35, type { id: integer }  ; 72:18
-   25  Call r31, @skate.http.Routes.add
-   26  Move r26, r31
-   27  LoadConst r27, "GET"                 ; 77:10
-   28  LoadConst r28, "/entries/:id/comments" ; 77:17
-   29  MakeClosure r29, index.handleComments ; 77:42
-   30  LoadConst r30, type { id: string }   ; 72:18
-   31  Call r26, @skate.http.Routes.add
-   32  Move r21, r26
-   33  LoadConst r22, "GET"                 ; 78:10
-   34  LoadConst r23, "/names/:name"        ; 78:17
-   35  MakeClosure r24, index.handleName    ; 78:33
-   36  LoadConst r25, type { name: string } ; 72:18
-   37  Call r21, @skate.http.Routes.add
-   38  Move r16, r21
-   39  LoadConst r17, "GET"                 ; 79:10
-   40  LoadConst r18, "/tags/:tag+"         ; 79:17
-   41  MakeClosure r19, index.handleTags    ; 79:32
-   42  LoadConst r20, type { tag: string[] } ; 72:18
-   43  Call r16, @skate.http.Routes.add
-   44  Move r11, r16
-   45  LoadConst r12, "GET"                 ; 80:10
-   46  LoadConst r13, "/years/:year(\\d+)"  ; 80:17
-   47  MakeClosure r14, index.handleYear    ; 80:39
-   48  LoadConst r15, type { year: integer } ; 72:18
-   49  Call r11, @skate.http.Routes.add
-   50  Move r6, r11
-   51  LoadConst r7, "GET"                  ; 83:10
-   52  LoadConst r8, "/files/:id"           ; 83:17
-   53  MakeClosure r9, index.handleFileId   ; 83:31
-   54  LoadConst r10, type { id: integer }  ; 72:18
-   55  Call r6, @skate.http.Routes.add
-   56  Move r1, r6
-   57  LoadConst r2, "GET"                  ; 84:10
-   58  LoadConst r3, "/files/*"             ; 84:17
-   59  MakeClosure r4, index.handleFile     ; 84:29
-   60  LoadConst r5, type {}                ; 72:18
-   61  Call r1, @skate.http.Routes.add
-   62  Move r0, r1
-   63  Return r0
+fn index.pages (src/index.sk8) params=0 captures=0 frame=56
+    ; r0=arg0 r1=arg1
+    0  LoadConst r0, type Context           ; 72:32
+    1  Copy r53, r0
+    2  Call r53, @skate.http.Routes.create#default.checkOrigin ; 72:18
+    3  Move r1, r53
+    4  Move r54, r0                         ; 72:32
+    5  Move r55, r1                         ; 72:18
+    6  Call r54, @skate.http.Routes.create
+    7  Move r48, r54
+    8  LoadConst r49, "GET"                 ; 73:10
+    9  LoadConst r50, "/"                   ; 73:17
+   10  MakeClosure r51, index.handleHome    ; 73:22
+   11  LoadConst r52, type {}               ; 72:18
+   12  Call r48, @skate.http.Routes.add
+   13  Move r43, r48
+   14  LoadConst r44, "GET"                 ; 74:10
+   15  LoadConst r45, "/entries/new"        ; 74:17
+   16  MakeClosure r46, index.handleForm    ; 74:33
+   17  LoadConst r47, type {}               ; 72:18
+   18  Call r43, @skate.http.Routes.add
+   19  Move r38, r43
+   20  LoadConst r39, "GET"                 ; 75:10
+   21  LoadConst r40, "/entries/:id"        ; 75:17
+   22  MakeClosure r41, index.handleEntry   ; 75:33
+   23  LoadConst r42, type { id: integer }  ; 72:18
+   24  Call r38, @skate.http.Routes.add
+   25  Move r33, r38
+   26  LoadConst r34, "POST"                ; 76:10
+   27  LoadConst r35, "/entries/:id"        ; 76:18
+   28  MakeClosure r36, index.handleSigning ; 76:34
+   29  LoadConst r37, type { id: integer }  ; 72:18
+   30  Call r33, @skate.http.Routes.add
+   31  Move r28, r33
+   32  LoadConst r29, "GET"                 ; 77:10
+   33  LoadConst r30, "/entries/:id/comments" ; 77:17
+   34  MakeClosure r31, index.handleComments ; 77:42
+   35  LoadConst r32, type { id: string }   ; 72:18
+   36  Call r28, @skate.http.Routes.add
+   37  Move r23, r28
+   38  LoadConst r24, "GET"                 ; 78:10
+   39  LoadConst r25, "/names/:name"        ; 78:17
+   40  MakeClosure r26, index.handleName    ; 78:33
+   41  LoadConst r27, type { name: string } ; 72:18
+   42  Call r23, @skate.http.Routes.add
+   43  Move r18, r23
+   44  LoadConst r19, "GET"                 ; 79:10
+   45  LoadConst r20, "/tags/:tag+"         ; 79:17
+   46  MakeClosure r21, index.handleTags    ; 79:32
+   47  LoadConst r22, type { tag: string[] } ; 72:18
+   48  Call r18, @skate.http.Routes.add
+   49  Move r13, r18
+   50  LoadConst r14, "GET"                 ; 80:10
+   51  LoadConst r15, "/years/:year(\\d+)"  ; 80:17
+   52  MakeClosure r16, index.handleYear    ; 80:39
+   53  LoadConst r17, type { year: integer } ; 72:18
+   54  Call r13, @skate.http.Routes.add
+   55  Move r8, r13
+   56  LoadConst r9, "GET"                  ; 83:10
+   57  LoadConst r10, "/files/:id"          ; 83:17
+   58  MakeClosure r11, index.handleFileId  ; 83:31
+   59  LoadConst r12, type { id: integer }  ; 72:18
+   60  Call r8, @skate.http.Routes.add
+   61  Move r3, r8
+   62  LoadConst r4, "GET"                  ; 84:10
+   63  LoadConst r5, "/files/*"             ; 84:17
+   64  MakeClosure r6, index.handleFile     ; 84:29
+   65  LoadConst r7, type {}                ; 72:18
+   66  Call r3, @skate.http.Routes.add
+   67  Move r2, r3
+   68  Return r2
 
 fn index.run#1 (src/index.sk8) params=1 captures=2 frame=7
     ; r0=error r1=response r2=format

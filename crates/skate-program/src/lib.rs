@@ -117,6 +117,10 @@ pub fn load(project: &Project) -> Result<Loaded, LoadError> {
     let parameters = development_parameters(project).map_err(LoadError::Io)?;
     let destinations = development_destinations(project).map_err(LoadError::Io)?;
     skate_std::set_destinations(destinations, true);
+    skate_std::set_trusted_origins(
+        &development_trusted_origins(project).map_err(LoadError::Io)?,
+        true,
+    );
     load_with(
         project,
         skate_std::natives(),
@@ -145,6 +149,18 @@ pub fn development_destinations(
     Ok(config
         .profile("development")
         .map(|profile| profile.destinations.clone())
+        .unwrap_or_default())
+}
+
+/// The `development` profile's `[http] trustedOrigins`: the other sites
+/// such a run lets send requests that change something.
+pub fn development_trusted_origins(
+    project: &Project,
+) -> Result<Vec<skate_config::Destination>, String> {
+    let config = skate_config::read(&project.root.join(skate_config::FILE_NAME))?.config;
+    Ok(config
+        .profile("development")
+        .map(|profile| profile.trusted_origins.clone())
         .unwrap_or_default())
 }
 

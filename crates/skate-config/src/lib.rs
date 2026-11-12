@@ -86,6 +86,9 @@ pub struct Profile {
     /// Where outbound requests may go: `[http] destinations`, then this
     /// profile's own. Empty means no outbound requests at all.
     pub destinations: Vec<Destination>,
+    /// Other sites trusted to send requests that change something:
+    /// `[http] trustedOrigins`, then this profile's own. Never wildcards.
+    pub trusted_origins: Vec<Destination>,
 }
 
 /// One entry of `[http] destinations`: a scheme, a host and a port, with
@@ -557,7 +560,7 @@ impl Reader {
                 .into_iter()
                 // A profile's destinations add to the top-level list:
                 // writing none is the usual case.
-                .filter(|(_, setting)| !matches!(setting.kind, Kind::Destinations))
+                .filter(|(_, setting)| !matches!(setting.kind, Kind::Destinations | Kind::Origins))
                 .filter(|(path, _)| !self.written.contains(&format!("profiles.{name}.{path}")))
                 .collect();
             if !missing.is_empty() {
@@ -662,7 +665,8 @@ impl Reader {
                 }
             },
             (Kind::Boolean, DeValue::Boolean(on)) => Some(Value::Boolean(*on)),
-            (Kind::Destinations, DeValue::Array(items)) => {
+            (kind @ (Kind::Destinations | Kind::Origins), DeValue::Array(items)) => {
+                let origins = matches!(kind, Kind::Origins);
                 let mut list = Vec::new();
                 let mut ok = true;
                 for item in items.iter() {
@@ -671,19 +675,31 @@ impl Reader {
                         self.wrong_type(
                             at,
                             name,
-                            "a destination in quotes, such as `'https://api.stripe.com'`",
+                            if origins {
+                                "an origin in quotes, such as `'https://admin.example.com'`"
+                            } else {
+                                "a destination in quotes, such as `'https://api.stripe.com'`"
+                            },
                             item.get_ref(),
                         );
                         ok = false;
                         continue;
                     };
                     match destination(text) {
+                        Ok((_, host, _)) if origins && host.contains('*') => {
+                            self.invalid(at, name, &format!("`{text}` names more than one site: a trusted origin is one site, as a browser sends it in `Origin`"), "list each site on its own, as a browser sends it in `Origin`: `'https://admin.example.com'`");
+                            ok = false;
+                        }
                         Ok((scheme, host, port)) => list.push(Destination {
                             scheme,
                             host,
                             port,
                             at,
                         }),
+                        Err(problem) if origins => {
+                            self.invalid(at, name, &problem, "write a scheme, a host and, if it isn't the scheme's own, a port: `'https://admin.example.com'`, `'http://localhost:5173'`");
+                            ok = false;
+                        }
                         Err(problem) => {
                             self.invalid(at, name, &problem, "write a scheme, a host and, if it isn't the scheme's own, a port: `'https://api.stripe.com'`, `'http://localhost:4010'`");
                             ok = false;
@@ -707,6 +723,9 @@ impl Reader {
                     Kind::Boolean => "`true` or `false`".to_string(),
                     Kind::Destinations => {
                         "a list of destinations, such as `['https://api.stripe.com']`".to_string()
+                    }
+                    Kind::Origins => {
+                        "a list of origins, such as `['https://admin.example.com']`".to_string()
                     }
                     Kind::Table(_) => unreachable!("tables are read by `settings`"),
                 };
@@ -1108,6 +1127,19 @@ impl Reader {
                 if let Some(Value::Destinations(own)) = self
                     .values
                     .get(&format!("profiles.{name}.http.destinations"))
+                {
+                    all.extend(own.iter().cloned());
+                }
+                all
+            },
+            trusted_origins: {
+                let mut all = match self.get("http.trustedOrigins", None) {
+                    Value::Destinations(list) => list,
+                    other => unreachable!("{other:?}"),
+                };
+                if let Some(Value::Destinations(own)) = self
+                    .values
+                    .get(&format!("profiles.{name}.http.trustedOrigins"))
                 {
                     all.extend(own.iter().cloned());
                 }

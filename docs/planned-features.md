@@ -29,10 +29,6 @@ language as currently designed; this file lists what comes after it.
 - **The request pipeline.** Typed middleware (for example,
   authentication producing a context with a `user`), prefix groups of
   routes. Routing and sessions are built (`docs/language.md` §12).
-- **The cross-origin check.** Refusing a form post that a browser says
-  came from another site (`Sec-Fetch-Site`, falling back to `Origin`),
-  so a session cookie can't be ridden by another page. Its design is
-  still to settle; until then, sessions rely on `SameSite=Lax`.
 - **Codec protocols**, one requirement bundle per boundary, declared by
   the format rather than by the language: `JsonCodec`, `SqlCodec` and so
   on, which is how a type that hides what it holds crosses a wire. Today

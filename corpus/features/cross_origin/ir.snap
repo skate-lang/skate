@@ -1,0 +1,91 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`Routes`'s `dispatch` refuses a cross-origin request that changes something with 403, logging a warning: `GET` passes, `Sec-Fetch-Site` must say `same-origin` or `none`, without it `Origin`'s host must be `host` (port included), a request with neither header passes, `[http] trustedOrigins` (and a profile's additions) pass; `checkOrigin = false` turns it off and `request.checkOrigin()` checks by hand"
+---
+global g11 pages: Routes<Context> = index.pages
+global g12 api: Routes<Context> = index.api
+
+dispatch r0 HttpError.message: UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, InvalidJsonBody => @skate.json.InvalidJson.message, SessionBusy => @skate.session.SessionBusy.message
+dispatch r1 HttpError.status: UnsupportedMediaType => @skate.http.UnsupportedMediaType.status, InvalidForm => @skate.http.InvalidForm.status, InvalidBody => @skate.http.InvalidBody.status, InvalidQuery => @skate.http.InvalidQuery.status, BadRequest => @skate.http.BadRequest.status, Forbidden => @skate.http.Forbidden.status, NotFound => @skate.http.NotFound.status, Conflict => @skate.http.Conflict.status, MethodNotAllowed => @skate.http.MethodNotAllowed.status, InvalidJsonBody => @skate.http.InvalidJsonBody.status, SessionBusy => @skate.session.SessionBusy.status
+dispatch r2 Error.message: InvalidPasswordHash => @skate.crypto.InvalidPasswordHash.message, InvalidKey => @skate.crypto.InvalidKey.message, InvalidCiphertext => @skate.crypto.InvalidCiphertext.message, InvalidSignature => @skate.crypto.InvalidSignature.message, SimpleError => @skate.errors.SimpleError.message, OutOfRange => @skate.errors.OutOfRange.message, MissingKey => @skate.errors.MissingKey.message, IndexOutOfRange => @skate.errors.IndexOutOfRange.message, InvalidUtf8 => @skate.errors.InvalidUtf8.message, InvalidHex => @skate.errors.InvalidHex.message, InvalidBase64 => @skate.errors.InvalidBase64.message, InvalidBase32 => @skate.errors.InvalidBase32.message, InvalidNumber => @skate.errors.InvalidNumber.message, ConfigurationError => @skate.errors.ConfigurationError.message, ConnectError => @skate.errors.ConnectError.message, DecodeError => @skate.errors.DecodeError.message, InvalidDuration => @skate.errors.InvalidDuration.message, InvalidTimestamp => @skate.errors.InvalidTimestamp.message, InvalidUrl => @skate.http.InvalidUrl.message, UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, InvalidJsonBody => @skate.json.InvalidJson.message, InvalidJson => @skate.json.InvalidJson.message, TransferError => @skate.http.TransferError.message, StatusError => @skate.http.StatusError.message, InvalidImage => @skate.image.InvalidImage.message, LockBusy => @skate.lock.LockBusy.message, SessionBusy => @skate.session.SessionBusy.message, SessionTooLarge => @skate.session.SessionTooLarge.message, QueryError => @skate.sql.QueryError.message, RowCountError => @skate.sql.RowCountError.message
+dispatch r3 SessionStore.load: DatabaseStore => @skate.session.DatabaseStore.load
+dispatch r4 SessionStore.extend: DatabaseStore => @skate.session.DatabaseStore.extend
+dispatch r5 SessionStore.removeExpired: DatabaseStore => @skate.session.DatabaseStore.removeExpired
+dispatch r6 SessionStore.remove: DatabaseStore => @skate.session.DatabaseStore.remove
+dispatch r7 SessionStore.save: DatabaseStore => @skate.session.DatabaseStore.save
+
+fn index.handleEntries(context%0: Context, request%1: Request, response%2: Response): Result<Response, Error> {
+    return ok(call @skate.http.$M extends Message.setText(response%2, "done"))
+}
+
+fn index.sent(method%0: Method, headers%1: Map<string, string>): Request {
+    return {
+        let arg0%2: Method = method%0
+        let arg1%3: string = "/entries"
+        let arg2%4: Query = call @skate.http.Request.create#default.query(arg0%2, arg1%3)
+        let arg3%5: Headers = call @skate.http.Headers.from(headers%1)
+        let arg4%6: bytes = call @skate.http.Request.create#default.body(arg0%2, arg1%3, arg2%4, arg3%5)
+        let arg5%7: {} = call @skate.http.Request.create#default.params(arg0%2, arg1%3, arg2%4, arg3%5, arg4%6)
+        call @skate.http.Request.create(arg0%2, arg1%3, arg2%4, arg3%5, arg4%6, arg5%7, type {})
+    }
+}
+
+fn index.status(table%0: Routes<Context>, request%1: Request): string {
+    let response%2: Response = call @skate.test.createResponse()
+    let answered%4: Response = {
+        let result%3: Result<Response, Error> = call @skate.http.Routes.dispatch(table%0, Context {  }, request%1, response%2)
+        if(is_failure(result%3), call_value closure index.status#1 [response%2](unwrap_failure(result%3)), unwrap_ok(result%3))
+    }
+    return to_text(answered%4.status#2)
+}
+
+fn index.main(): { answered: string, byHand: string, crossSite: string, getElsewhere: string, hostMatches: string, logged: string, neither: string, none: string, otherPort: string, profileTrusted: string, sameOrigin: string, sibling: string, trusted: string, unchecked: string } {
+    let evil%0: Map<string, string> = map_from_record(record { "https://evil.example", "cross-site" })
+    let crossSite%1: string = call index.status(g11, call index.sent(coerce("POST" to Method), evil%0))
+    let otherPort%2: string = call index.status(g11, call index.sent(coerce("DELETE" to Method), map_from_record(record { "shop.example.com", "https://shop.example.com:8443" })))
+    let entries%3: LogEntry[] = call @skate.test.logged()
+    let response%4: Response = call @skate.test.createResponse()
+    let refused%6: Response = {
+        let result%5: Result<Response, Error> = call @skate.http.Routes.dispatch(g11, Context {  }, call index.sent(coerce("POST" to Method), evil%0), response%4)
+        if(is_failure(result%5), call_value closure index.main#1 [response%4](unwrap_failure(result%5)), unwrap_ok(result%5))
+    }
+    return record { add(add(to_text(refused%6.status#2), " "), {
+        let result%7: Result<string, InvalidUtf8> = text_from_bytes(refused%6.body#1)
+        if(is_failure(result%7), panic("text", cause: result%7), unwrap_ok(result%7))
+    }), {
+        let matched%8: Result<void, Forbidden> = call @skate.http.Request.checkOrigin(call index.sent(coerce("PUT" to Method), evil%0))
+        if(test(matched%8 is Error), {
+            let failed%9: Error = downcast(matched%8 to Error)
+            add("refused: ", call_required r2(failed%9))
+        }, if(test(matched%8 is void), "passed", unreachable))
+    }, crossSite%1, call index.status(g11, call index.sent(coerce("GET" to Method), evil%0)), call index.status(g11, call index.sent(coerce("POST" to Method), map_from_record(record { "shop.example.com:8443", "https://shop.example.com:8443" }))), call @skate.array.string[].join(call @skate.array.$Item[].map(entries%3, coerce(closure index.main#2 [] to (item: LogEntry) => string)), "|"), call index.status(g11, call index.sent(coerce("POST" to Method), map_from_record(record {  }))), call index.status(g11, call index.sent(coerce("POST" to Method), map_from_record(record { "none" }))), otherPort%2, call index.status(g11, call index.sent(coerce("POST" to Method), map_from_record(record { "http://localhost:5173", "cross-site" }))), call index.status(g11, call index.sent(coerce("POST" to Method), map_from_record(record { "https://shop.example.com", "same-origin" }))), call index.status(g11, call index.sent(coerce("POST" to Method), map_from_record(record { "https://other.example.com", "cross-site" }))), call index.status(g11, call index.sent(coerce("POST" to Method), map_from_record(record { "https://admin.example.com", "cross-site" }))), call index.status(g12, call index.sent(coerce("POST" to Method), evil%0)) }
+}
+
+fn index.pages(): Routes<Context> {
+    return call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add({
+        let arg0%0: Context = type Context
+        let arg1%1: boolean = call @skate.http.Routes.create#default.checkOrigin(arg0%0)
+        call @skate.http.Routes.create(arg0%0, arg1%1)
+    }, coerce("GET" to Method), "/entries", index.handleEntries, type {}), coerce("POST" to Method), "/entries", index.handleEntries, type {}), coerce("DELETE" to Method), "/entries", index.handleEntries, type {})
+}
+
+fn index.api(): Routes<Context> {
+    return call @skate.http.Routes.add(call @skate.http.Routes.create(type Context, false), coerce("POST" to Method), "/entries", index.handleEntries, type {})
+}
+
+fn index.status#1(error%0: Error): Response captures [response%1: Response] {
+    return {
+        let arg0%2: Response = response%1
+        let arg1%3: Error = error%0
+        let arg2%4: 'json' | 'text' = call @skate.http.answer#default.format(arg0%2, arg1%3)
+        call @skate.http.Response.answer(arg0%2, arg1%3, arg2%4)
+    }
+}
+
+fn index.main#1(error%0: Error): Response captures [response%1: Response] {
+    return call @skate.http.Response.answer(response%1, error%0, coerce("json" to 'json' | 'text'))
+}
+
+fn index.main#2(entry%0: LogEntry): string {
+    return add(add(to_text(entry%0.level#0), " "), entry%0.message#1)
+}

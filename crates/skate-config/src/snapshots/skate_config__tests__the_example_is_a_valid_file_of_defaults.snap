@@ -18,7 +18,8 @@ expression: text
 # `main`.
 # entrypoint = 'index.sk8'
 
-# Where the program may send requests, for every profile.
+# Where the program may send requests, and which other sites' pages may
+# send it ones that change something, for every profile.
 [http]
 
 # Where outbound requests may go, each a scheme, host and optional port:
@@ -27,6 +28,13 @@ expression: text
 # any public HTTPS host (never a private address). With none, the
 # program sends no requests. A profile's list adds to this one.
 # destinations = []
+
+# Other sites whose pages may send this program requests that change
+# something (a `POST` from a form there), each as the browser names it in
+# `Origin`: 'https://admin.example.com', 'http://localhost:5173'. Every
+# other cross-origin request but a `GET`, `HEAD` or `OPTIONS` is refused
+# with 403. A profile's list adds to this one.
+# trustedOrigins = []
 
 # How the program runs differs by deployment, so the rest is set per
 # profile. `skate serve --profile <name>` picks one, and `production` is
@@ -85,7 +93,8 @@ expression: text
 # requests = false
 
 # Where this profile may also send requests, such as a local mock in
-# development. Added to the top-level `[http] destinations`.
+# development, and which origins it also trusts. Added to the top-level
+# `[http] destinations` and `[http] trustedOrigins`.
 [profiles.production.http]
 
 # Where outbound requests may go, each a scheme, host and optional port:
@@ -94,6 +103,13 @@ expression: text
 # any public HTTPS host (never a private address). With none, the
 # program sends no requests. A profile's list adds to this one.
 # destinations = []
+
+# Other sites whose pages may send this program requests that change
+# something (a `POST` from a form there), each as the browser names it in
+# `Origin`: 'https://admin.example.com', 'http://localhost:5173'. Every
+# other cross-origin request but a `GET`, `HEAD` or `OPTIONS` is refused
+# with 403. A profile's list adds to this one.
+# trustedOrigins = []
 
 # The app's own values for this profile, which it reads with
 # `ProfileParameters.decode(Parameters, ProfileParameters.all())` from

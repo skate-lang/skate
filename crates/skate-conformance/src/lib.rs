@@ -320,6 +320,10 @@ pub fn run_project(config: &Path) -> Result<String, String> {
             // Under `development`'s parameters, as `skate test` runs.
             let parameters = skate_program::development_parameters(&project)?;
             skate_std::set_destinations(skate_program::development_destinations(&project)?, true);
+            skate_std::set_trusted_origins(
+                &skate_program::development_trusted_origins(&project)?,
+                true,
+            );
             let loaded = skate_program::load_with(
                 &project,
                 skate_std::natives(),

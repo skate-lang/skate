@@ -24,6 +24,9 @@ pub(crate) enum Kind {
     /// A list of where outbound requests may go:
     /// `['https://api.stripe.com', 'http://localhost:4010']`.
     Destinations,
+    /// A list of origins trusted to send requests that change something:
+    /// `['https://admin.example.com']`, no wildcards.
+    Origins,
     /// A table of its own settings.
     Table(&'static [Setting]),
 }
@@ -94,8 +97,8 @@ pub(crate) const SECTIONS: &[Section] = &[
     },
     Section {
         name: "http",
-        doc: "Where the program may send requests, for every profile.",
-        settings: &[DESTINATIONS],
+        doc: "Where the program may send requests, and which other sites' pages may\nsend it ones that change something, for every profile.",
+        settings: &[DESTINATIONS, TRUSTED_ORIGINS],
     },
 ];
 
@@ -107,6 +110,17 @@ pub(crate) const DESTINATIONS: Setting = Setting {
     default: Some("[]"),
     development: None,
     doc: "Where outbound requests may go, each a scheme, host and optional port:\n'https://api.stripe.com', 'http://localhost:4010'. A leading `*.`\nallows every subdomain ('https://*.amazonaws.com'), and 'https://*'\nany public HTTPS host (never a private address). With none, the\nprogram sends no requests. A profile's list adds to this one.",
+};
+
+/// `[http] trustedOrigins`: other sites whose pages may send requests
+/// that change something (`Routes`'s cross-origin check passes them). A
+/// profile's list adds to the top-level one.
+pub(crate) const TRUSTED_ORIGINS: Setting = Setting {
+    name: "trustedOrigins",
+    kind: Kind::Origins,
+    default: Some("[]"),
+    development: None,
+    doc: "Other sites whose pages may send this program requests that change\nsomething (a `POST` from a form there), each as the browser names it in\n`Origin`: 'https://admin.example.com', 'http://localhost:5173'. Every\nother cross-origin request but a `GET`, `HEAD` or `OPTIONS` is refused\nwith 403. A profile's list adds to this one.",
 };
 
 /// The sections of a profile: how one deployment runs.
@@ -194,8 +208,8 @@ pub(crate) const PROFILE_SECTIONS: &[Section] = &[
     },
     Section {
         name: "http",
-        doc: "Where this profile may also send requests, such as a local mock in\ndevelopment. Added to the top-level `[http] destinations`.",
-        settings: &[DESTINATIONS],
+        doc: "Where this profile may also send requests, such as a local mock in\ndevelopment, and which origins it also trusts. Added to the top-level\n`[http] destinations` and `[http] trustedOrigins`.",
+        settings: &[DESTINATIONS, TRUSTED_ORIGINS],
     },
 ];
 

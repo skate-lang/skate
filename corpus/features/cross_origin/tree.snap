@@ -1,0 +1,1631 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`Routes`'s `dispatch` refuses a cross-origin request that changes something with 403, logging a warning: `GET` passes, `Sec-Fetch-Site` must say `same-origin` or `none`, without it `Origin`'s host must be `host` (port included), a request with neither header passes, `[http] trustedOrigins` (and a profile's additions) pass; `checkOrigin = false` turns it off and `request.checkOrigin()` checks by hand"
+---
+SOURCE_FILE
+  COMMENT "// feature: `Routes`'s `dispatch` refuses a cross-origin request that changes something with 403, logging a warning: `GET` passes, `Sec-Fetch-Site` must say `same-origin` or `none`, without it `Origin`'s host must be `host` (port included), a request with neither header passes, `[http] trustedOrigins` (and a profile's additions) pass; `checkOrigin = false` turns it off and `request.checkOrigin()` checks by hand"
+  WHITESPACE "\n"
+  COMMENT "// describes: \"Cross-origin requests\""
+  WHITESPACE "\n"
+  COMMENT "// expect: { answered: '403 {\"title\":\"Forbidden\",\"status\":403,\"detail\":\"this request came from another site\"}', byHand: 'refused: this request came from another site', crossSite: '403', getElsewhere: '200', hostMatches: '200', logged: 'warning refused a cross-origin request: POST /entries (sec-fetch-site: cross-site)|warning refused a cross-origin request: DELETE /entries (origin: https://shop.example.com:8443)', neither: '200', none: '200', otherPort: '403', profileTrusted: '200', sameOrigin: '200', sibling: '403', trusted: '200', unchecked: '200' }"
+  WHITESPACE "\n\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "http"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "Headers"
+      COMMA ","
+      WHITESPACE " "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "Method"
+      COMMA ","
+      WHITESPACE " "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "Request"
+      COMMA ","
+      WHITESPACE " "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "Response"
+      COMMA ","
+      WHITESPACE " "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "Routes"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "test"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "createResponse"
+      COMMA ","
+      WHITESPACE " "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "logged"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  TYPE_DECL
+    TYPE_KW "type"
+    WHITESPACE " "
+    NAME
+      IDENT "Context"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    RECORD_TYPE
+      L_CURLY "{"
+      R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "handleEntries"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        WHITESPACE "\n    "
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "context"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Context"
+        COMMA ","
+        WHITESPACE "\n    "
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "request"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Request"
+        COMMA ","
+        WHITESPACE "\n    "
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "response"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Response"
+        COMMA ","
+        WHITESPACE "\n"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "Result"
+          GENERIC_ARG_LIST
+            LT "<"
+            PATH_TYPE
+              NAME_REF
+                IDENT "Response"
+            COMMA ","
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Error"
+            GT ">"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      CALL_EXPR
+        NAME_REF
+          IDENT "ok"
+        ARG_LIST
+          L_PAREN "("
+          CALL_EXPR
+            FIELD_EXPR
+              NAME_REF
+                IDENT "response"
+              DOT "."
+              NAME_REF
+                IDENT "setText"
+            ARG_LIST
+              L_PAREN "("
+              LITERAL
+                STRING "'done'"
+              R_PAREN ")"
+          R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "pages"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    CALL_EXPR
+      FIELD_EXPR
+        CALL_EXPR
+          FIELD_EXPR
+            CALL_EXPR
+              FIELD_EXPR
+                CALL_EXPR
+                  FIELD_EXPR
+                    NAME_REF
+                      IDENT "Routes"
+                    DOT "."
+                    NAME_REF
+                      IDENT "create"
+                  ARG_LIST
+                    L_PAREN "("
+                    NAME_REF
+                      IDENT "Context"
+                    R_PAREN ")"
+                WHITESPACE "\n    "
+                DOT "."
+                NAME_REF
+                  IDENT "add"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'GET'"
+                COMMA ","
+                WHITESPACE " "
+                LITERAL
+                  STRING "'/entries'"
+                COMMA ","
+                WHITESPACE " "
+                NAME_REF
+                  IDENT "handleEntries"
+                R_PAREN ")"
+            WHITESPACE "\n    "
+            DOT "."
+            NAME_REF
+              IDENT "add"
+          ARG_LIST
+            L_PAREN "("
+            LITERAL
+              STRING "'POST'"
+            COMMA ","
+            WHITESPACE " "
+            LITERAL
+              STRING "'/entries'"
+            COMMA ","
+            WHITESPACE " "
+            NAME_REF
+              IDENT "handleEntries"
+            R_PAREN ")"
+        WHITESPACE "\n    "
+        DOT "."
+        NAME_REF
+          IDENT "add"
+      ARG_LIST
+        L_PAREN "("
+        LITERAL
+          STRING "'DELETE'"
+        COMMA ","
+        WHITESPACE " "
+        LITERAL
+          STRING "'/entries'"
+        COMMA ","
+        WHITESPACE " "
+        NAME_REF
+          IDENT "handleEntries"
+        R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  BINDING_DECL
+    COMMENT "// An API no browser calls with cookies: the check is off for the table."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "api"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    CALL_EXPR
+      FIELD_EXPR
+        CALL_EXPR
+          FIELD_EXPR
+            NAME_REF
+              IDENT "Routes"
+            DOT "."
+            NAME_REF
+              IDENT "create"
+          ARG_LIST
+            L_PAREN "("
+            NAME_REF
+              IDENT "Context"
+            COMMA ","
+            WHITESPACE " "
+            NAMED_ARG
+              NAME_REF
+                IDENT "checkOrigin"
+              WHITESPACE " "
+              EQ "="
+              WHITESPACE " "
+              LITERAL
+                FALSE_KW "false"
+            R_PAREN ")"
+        DOT "."
+        NAME_REF
+          IDENT "add"
+      ARG_LIST
+        L_PAREN "("
+        LITERAL
+          STRING "'POST'"
+        COMMA ","
+        WHITESPACE " "
+        LITERAL
+          STRING "'/entries'"
+        COMMA ","
+        WHITESPACE " "
+        NAME_REF
+          IDENT "handleEntries"
+        R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "sent"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "method"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Method"
+        COMMA ","
+        WHITESPACE " "
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "headers"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Map"
+              GENERIC_ARG_LIST
+                LT "<"
+                PATH_TYPE
+                  NAME_REF
+                    IDENT "string"
+                COMMA ","
+                WHITESPACE " "
+                PATH_TYPE
+                  NAME_REF
+                    IDENT "string"
+                GT ">"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "Request"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE "\n    "
+      CALL_EXPR
+        FIELD_EXPR
+          NAME_REF
+            IDENT "Request"
+          DOT "."
+          NAME_REF
+            IDENT "create"
+        ARG_LIST
+          L_PAREN "("
+          NAME_REF
+            IDENT "method"
+          COMMA ","
+          WHITESPACE " "
+          LITERAL
+            STRING "'/entries'"
+          COMMA ","
+          WHITESPACE " "
+          NAMED_ARG
+            NAME_REF
+              IDENT "headers"
+            WHITESPACE " "
+            EQ "="
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "Headers"
+              ARG_LIST
+                L_PAREN "("
+                NAME_REF
+                  IDENT "headers"
+                R_PAREN ")"
+          R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "status"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "table"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Routes"
+              GENERIC_ARG_LIST
+                LT "<"
+                PATH_TYPE
+                  NAME_REF
+                    IDENT "Context"
+                GT ">"
+        COMMA ","
+        WHITESPACE " "
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "request"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Request"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "response"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "createResponse"
+            ARG_LIST
+              L_PAREN "("
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "answered"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            FIELD_EXPR
+              CALL_EXPR
+                FIELD_EXPR
+                  NAME_REF
+                    IDENT "table"
+                  DOT "."
+                  NAME_REF
+                    IDENT "dispatch"
+                ARG_LIST
+                  L_PAREN "("
+                  OBJECT_EXPR
+                    L_CURLY "{"
+                    R_CURLY "}"
+                  COMMA ","
+                  WHITESPACE " "
+                  NAME_REF
+                    IDENT "request"
+                  COMMA ","
+                  WHITESPACE " "
+                  NAME_REF
+                    IDENT "response"
+                  R_PAREN ")"
+              DOT "."
+              NAME_REF
+                IDENT "catch"
+            ARG_LIST
+              L_PAREN "("
+              LAMBDA_EXPR
+                PARAM_LIST
+                  L_PAREN "("
+                  PARAM
+                    IDENT_PAT
+                      NAME
+                        IDENT "error"
+                  R_PAREN ")"
+                WHITESPACE " "
+                FAT_ARROW "=>"
+                WHITESPACE "\n        "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "ok"
+                  ARG_LIST
+                    L_PAREN "("
+                    CALL_EXPR
+                      FIELD_EXPR
+                        NAME_REF
+                          IDENT "response"
+                        DOT "."
+                        NAME_REF
+                          IDENT "answer"
+                      ARG_LIST
+                        L_PAREN "("
+                        NAME_REF
+                          IDENT "error"
+                        R_PAREN ")"
+                    R_PAREN ")"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            TEMPLATE_LITERAL
+              TEMPLATE_START "`"
+              TEMPLATE_HOLE
+                HOLE_START "{"
+                FIELD_EXPR
+                  NAME_REF
+                    IDENT "answered"
+                  DOT "."
+                  NAME_REF
+                    IDENT "status"
+                HOLE_END "}"
+              TEMPLATE_END "`"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "main"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        RECORD_TYPE
+          L_CURLY "{"
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "answered"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "byHand"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "crossSite"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "getElsewhere"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "hostMatches"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "logged"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "neither"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "none"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "otherPort"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "profileTrusted"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "sameOrigin"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "sibling"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "trusted"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "unchecked"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n"
+          R_CURLY "}"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "evil"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "Map"
+            ARG_LIST
+              L_PAREN "("
+              OBJECT_EXPR
+                L_CURLY "{"
+                WHITESPACE " "
+                OBJECT_FIELD
+                  NAME_REF
+                    IDENT "origin"
+                  COLON ":"
+                  WHITESPACE " "
+                  LITERAL
+                    STRING "'https://evil.example'"
+                COMMA ","
+                WHITESPACE " "
+                OBJECT_FIELD
+                  LITERAL
+                    STRING "'sec-fetch-site'"
+                  COLON ":"
+                  WHITESPACE " "
+                  LITERAL
+                    STRING "'cross-site'"
+                WHITESPACE " "
+                R_CURLY "}"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          COMMENT "// Two refusals, read from the log before anything else runs."
+          WHITESPACE "\n    "
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "crossSite"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "status"
+            ARG_LIST
+              L_PAREN "("
+              NAME_REF
+                IDENT "pages"
+              COMMA ","
+              WHITESPACE " "
+              CALL_EXPR
+                NAME_REF
+                  IDENT "sent"
+                ARG_LIST
+                  L_PAREN "("
+                  LITERAL
+                    STRING "'POST'"
+                  COMMA ","
+                  WHITESPACE " "
+                  NAME_REF
+                    IDENT "evil"
+                  R_PAREN ")"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "otherPort"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "status"
+            ARG_LIST
+              L_PAREN "("
+              WHITESPACE "\n        "
+              NAME_REF
+                IDENT "pages"
+              COMMA ","
+              WHITESPACE "\n        "
+              CALL_EXPR
+                NAME_REF
+                  IDENT "sent"
+                ARG_LIST
+                  L_PAREN "("
+                  LITERAL
+                    STRING "'DELETE'"
+                  COMMA ","
+                  WHITESPACE " "
+                  CALL_EXPR
+                    NAME_REF
+                      IDENT "Map"
+                    ARG_LIST
+                      L_PAREN "("
+                      OBJECT_EXPR
+                        L_CURLY "{"
+                        WHITESPACE " "
+                        OBJECT_FIELD
+                          NAME_REF
+                            IDENT "origin"
+                          COLON ":"
+                          WHITESPACE " "
+                          LITERAL
+                            STRING "'https://shop.example.com:8443'"
+                        COMMA ","
+                        WHITESPACE " "
+                        OBJECT_FIELD
+                          NAME_REF
+                            IDENT "host"
+                          COLON ":"
+                          WHITESPACE " "
+                          LITERAL
+                            STRING "'shop.example.com'"
+                        WHITESPACE " "
+                        R_CURLY "}"
+                      R_PAREN ")"
+                  R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n    "
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "entries"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "logged"
+            ARG_LIST
+              L_PAREN "("
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "response"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "createResponse"
+            ARG_LIST
+              L_PAREN "("
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "refused"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            FIELD_EXPR
+              CALL_EXPR
+                FIELD_EXPR
+                  NAME_REF
+                    IDENT "pages"
+                  DOT "."
+                  NAME_REF
+                    IDENT "dispatch"
+                ARG_LIST
+                  L_PAREN "("
+                  OBJECT_EXPR
+                    L_CURLY "{"
+                    R_CURLY "}"
+                  COMMA ","
+                  WHITESPACE " "
+                  CALL_EXPR
+                    NAME_REF
+                      IDENT "sent"
+                    ARG_LIST
+                      L_PAREN "("
+                      LITERAL
+                        STRING "'POST'"
+                      COMMA ","
+                      WHITESPACE " "
+                      NAME_REF
+                        IDENT "evil"
+                      R_PAREN ")"
+                  COMMA ","
+                  WHITESPACE " "
+                  NAME_REF
+                    IDENT "response"
+                  R_PAREN ")"
+              DOT "."
+              NAME_REF
+                IDENT "catch"
+            ARG_LIST
+              L_PAREN "("
+              LAMBDA_EXPR
+                PARAM_LIST
+                  L_PAREN "("
+                  PARAM
+                    IDENT_PAT
+                      NAME
+                        IDENT "error"
+                  R_PAREN ")"
+                WHITESPACE " "
+                FAT_ARROW "=>"
+                WHITESPACE "\n        "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "ok"
+                  ARG_LIST
+                    L_PAREN "("
+                    CALL_EXPR
+                      FIELD_EXPR
+                        NAME_REF
+                          IDENT "response"
+                        DOT "."
+                        NAME_REF
+                          IDENT "answer"
+                      ARG_LIST
+                        L_PAREN "("
+                        NAME_REF
+                          IDENT "error"
+                        COMMA ","
+                        WHITESPACE " "
+                        LITERAL
+                          STRING "'json'"
+                        R_PAREN ")"
+                    R_PAREN ")"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            OBJECT_EXPR
+              L_CURLY "{"
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "answered"
+                COLON ":"
+                WHITESPACE " "
+                TEMPLATE_LITERAL
+                  TEMPLATE_START "`"
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    FIELD_EXPR
+                      NAME_REF
+                        IDENT "refused"
+                      DOT "."
+                      NAME_REF
+                        IDENT "status"
+                    HOLE_END "}"
+                  TEMPLATE_FRAGMENT
+                    TEMPLATE_TEXT " "
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    BIN_EXPR
+                      CALL_EXPR
+                        NAME_REF
+                          IDENT "string"
+                        ARG_LIST
+                          L_PAREN "("
+                          FIELD_EXPR
+                            NAME_REF
+                              IDENT "refused"
+                            DOT "."
+                            NAME_REF
+                              IDENT "body"
+                          R_PAREN ")"
+                      WHITESPACE " "
+                      QUESTION2 "??"
+                      WHITESPACE " "
+                      CALL_EXPR
+                        NAME_REF
+                          IDENT "panic"
+                        ARG_LIST
+                          L_PAREN "("
+                          LITERAL
+                            STRING "'text'"
+                          R_PAREN ")"
+                    HOLE_END "}"
+                  TEMPLATE_END "`"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "byHand"
+                COLON ":"
+                WHITESPACE " "
+                MATCH_EXPR
+                  MATCH_KW "match"
+                  WHITESPACE " "
+                  L_PAREN "("
+                  CALL_EXPR
+                    FIELD_EXPR
+                      CALL_EXPR
+                        NAME_REF
+                          IDENT "sent"
+                        ARG_LIST
+                          L_PAREN "("
+                          LITERAL
+                            STRING "'PUT'"
+                          COMMA ","
+                          WHITESPACE " "
+                          NAME_REF
+                            IDENT "evil"
+                          R_PAREN ")"
+                      DOT "."
+                      NAME_REF
+                        IDENT "checkOrigin"
+                    ARG_LIST
+                      L_PAREN "("
+                      R_PAREN ")"
+                  R_PAREN ")"
+                  WHITESPACE " "
+                  L_CURLY "{"
+                  WHITESPACE "\n            "
+                  MATCH_ARM
+                    BINDING_PAT
+                      NAME
+                        IDENT "failed"
+                      COLON ":"
+                      WHITESPACE " "
+                      PATH_TYPE
+                        NAME_REF
+                          IDENT "Error"
+                    WHITESPACE " "
+                    FAT_ARROW "=>"
+                    WHITESPACE " "
+                    TEMPLATE_LITERAL
+                      TEMPLATE_START "`"
+                      TEMPLATE_FRAGMENT
+                        TEMPLATE_TEXT "refused: "
+                      TEMPLATE_HOLE
+                        HOLE_START "{"
+                        FIELD_EXPR
+                          NAME_REF
+                            IDENT "failed"
+                          DOT "."
+                          NAME_REF
+                            IDENT "message"
+                        HOLE_END "}"
+                      TEMPLATE_END "`"
+                  COMMA ","
+                  WHITESPACE "\n            "
+                  MATCH_ARM
+                    TYPE_PAT
+                      PATH_TYPE
+                        NAME_REF
+                          IDENT "void"
+                    WHITESPACE " "
+                    FAT_ARROW "=>"
+                    WHITESPACE " "
+                    LITERAL
+                      STRING "'passed'"
+                  COMMA ","
+                  WHITESPACE "\n        "
+                  R_CURLY "}"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "crossSite"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "getElsewhere"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "status"
+                  ARG_LIST
+                    L_PAREN "("
+                    NAME_REF
+                      IDENT "pages"
+                    COMMA ","
+                    WHITESPACE " "
+                    CALL_EXPR
+                      NAME_REF
+                        IDENT "sent"
+                      ARG_LIST
+                        L_PAREN "("
+                        LITERAL
+                          STRING "'GET'"
+                        COMMA ","
+                        WHITESPACE " "
+                        NAME_REF
+                          IDENT "evil"
+                        R_PAREN ")"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "hostMatches"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "status"
+                  ARG_LIST
+                    L_PAREN "("
+                    WHITESPACE "\n            "
+                    NAME_REF
+                      IDENT "pages"
+                    COMMA ","
+                    WHITESPACE "\n            "
+                    CALL_EXPR
+                      NAME_REF
+                        IDENT "sent"
+                      ARG_LIST
+                        L_PAREN "("
+                        WHITESPACE "\n                "
+                        LITERAL
+                          STRING "'POST'"
+                        COMMA ","
+                        WHITESPACE "\n                "
+                        CALL_EXPR
+                          NAME_REF
+                            IDENT "Map"
+                          ARG_LIST
+                            L_PAREN "("
+                            OBJECT_EXPR
+                              L_CURLY "{"
+                              WHITESPACE " "
+                              OBJECT_FIELD
+                                NAME_REF
+                                  IDENT "origin"
+                                COLON ":"
+                                WHITESPACE " "
+                                LITERAL
+                                  STRING "'https://shop.example.com:8443'"
+                              COMMA ","
+                              WHITESPACE " "
+                              OBJECT_FIELD
+                                NAME_REF
+                                  IDENT "host"
+                                COLON ":"
+                                WHITESPACE " "
+                                LITERAL
+                                  STRING "'shop.example.com:8443'"
+                              WHITESPACE " "
+                              R_CURLY "}"
+                            R_PAREN ")"
+                        COMMA ","
+                        WHITESPACE "\n            "
+                        R_PAREN ")"
+                    COMMA ","
+                    WHITESPACE "\n        "
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "logged"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  FIELD_EXPR
+                    CALL_EXPR
+                      FIELD_EXPR
+                        NAME_REF
+                          IDENT "entries"
+                        DOT "."
+                        NAME_REF
+                          IDENT "map"
+                      ARG_LIST
+                        L_PAREN "("
+                        LAMBDA_EXPR
+                          PARAM_LIST
+                            L_PAREN "("
+                            PARAM
+                              IDENT_PAT
+                                NAME
+                                  IDENT "entry"
+                            R_PAREN ")"
+                          WHITESPACE " "
+                          FAT_ARROW "=>"
+                          WHITESPACE " "
+                          TEMPLATE_LITERAL
+                            TEMPLATE_START "`"
+                            TEMPLATE_HOLE
+                              HOLE_START "{"
+                              FIELD_EXPR
+                                NAME_REF
+                                  IDENT "entry"
+                                DOT "."
+                                NAME_REF
+                                  IDENT "level"
+                              HOLE_END "}"
+                            TEMPLATE_FRAGMENT
+                              TEMPLATE_TEXT " "
+                            TEMPLATE_HOLE
+                              HOLE_START "{"
+                              FIELD_EXPR
+                                NAME_REF
+                                  IDENT "entry"
+                                DOT "."
+                                NAME_REF
+                                  IDENT "message"
+                              HOLE_END "}"
+                            TEMPLATE_END "`"
+                        R_PAREN ")"
+                    DOT "."
+                    NAME_REF
+                      IDENT "join"
+                  ARG_LIST
+                    L_PAREN "("
+                    LITERAL
+                      STRING "'|'"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "neither"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "status"
+                  ARG_LIST
+                    L_PAREN "("
+                    NAME_REF
+                      IDENT "pages"
+                    COMMA ","
+                    WHITESPACE " "
+                    CALL_EXPR
+                      NAME_REF
+                        IDENT "sent"
+                      ARG_LIST
+                        L_PAREN "("
+                        LITERAL
+                          STRING "'POST'"
+                        COMMA ","
+                        WHITESPACE " "
+                        CALL_EXPR
+                          NAME_REF
+                            IDENT "Map"
+                          ARG_LIST
+                            L_PAREN "("
+                            R_PAREN ")"
+                        R_PAREN ")"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "none"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "status"
+                  ARG_LIST
+                    L_PAREN "("
+                    NAME_REF
+                      IDENT "pages"
+                    COMMA ","
+                    WHITESPACE " "
+                    CALL_EXPR
+                      NAME_REF
+                        IDENT "sent"
+                      ARG_LIST
+                        L_PAREN "("
+                        LITERAL
+                          STRING "'POST'"
+                        COMMA ","
+                        WHITESPACE " "
+                        CALL_EXPR
+                          NAME_REF
+                            IDENT "Map"
+                          ARG_LIST
+                            L_PAREN "("
+                            OBJECT_EXPR
+                              L_CURLY "{"
+                              WHITESPACE " "
+                              OBJECT_FIELD
+                                LITERAL
+                                  STRING "'sec-fetch-site'"
+                                COLON ":"
+                                WHITESPACE " "
+                                LITERAL
+                                  STRING "'none'"
+                              WHITESPACE " "
+                              R_CURLY "}"
+                            R_PAREN ")"
+                        R_PAREN ")"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "otherPort"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "profileTrusted"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "status"
+                  ARG_LIST
+                    L_PAREN "("
+                    WHITESPACE "\n            "
+                    NAME_REF
+                      IDENT "pages"
+                    COMMA ","
+                    WHITESPACE "\n            "
+                    CALL_EXPR
+                      NAME_REF
+                        IDENT "sent"
+                      ARG_LIST
+                        L_PAREN "("
+                        LITERAL
+                          STRING "'POST'"
+                        COMMA ","
+                        WHITESPACE " "
+                        CALL_EXPR
+                          NAME_REF
+                            IDENT "Map"
+                          ARG_LIST
+                            L_PAREN "("
+                            OBJECT_EXPR
+                              L_CURLY "{"
+                              WHITESPACE " "
+                              OBJECT_FIELD
+                                NAME_REF
+                                  IDENT "origin"
+                                COLON ":"
+                                WHITESPACE " "
+                                LITERAL
+                                  STRING "'http://localhost:5173'"
+                              COMMA ","
+                              WHITESPACE " "
+                              OBJECT_FIELD
+                                LITERAL
+                                  STRING "'sec-fetch-site'"
+                                COLON ":"
+                                WHITESPACE " "
+                                LITERAL
+                                  STRING "'cross-site'"
+                              WHITESPACE " "
+                              R_CURLY "}"
+                            R_PAREN ")"
+                        R_PAREN ")"
+                    COMMA ","
+                    WHITESPACE "\n        "
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "sameOrigin"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "status"
+                  ARG_LIST
+                    L_PAREN "("
+                    WHITESPACE "\n            "
+                    NAME_REF
+                      IDENT "pages"
+                    COMMA ","
+                    WHITESPACE "\n            "
+                    CALL_EXPR
+                      NAME_REF
+                        IDENT "sent"
+                      ARG_LIST
+                        L_PAREN "("
+                        WHITESPACE "\n                "
+                        LITERAL
+                          STRING "'POST'"
+                        COMMA ","
+                        WHITESPACE "\n                "
+                        CALL_EXPR
+                          NAME_REF
+                            IDENT "Map"
+                          ARG_LIST
+                            L_PAREN "("
+                            OBJECT_EXPR
+                              L_CURLY "{"
+                              WHITESPACE " "
+                              OBJECT_FIELD
+                                NAME_REF
+                                  IDENT "origin"
+                                COLON ":"
+                                WHITESPACE " "
+                                LITERAL
+                                  STRING "'https://shop.example.com'"
+                              COMMA ","
+                              WHITESPACE " "
+                              OBJECT_FIELD
+                                LITERAL
+                                  STRING "'sec-fetch-site'"
+                                COLON ":"
+                                WHITESPACE " "
+                                LITERAL
+                                  STRING "'same-origin'"
+                              WHITESPACE " "
+                              R_CURLY "}"
+                            R_PAREN ")"
+                        COMMA ","
+                        WHITESPACE "\n            "
+                        R_PAREN ")"
+                    COMMA ","
+                    WHITESPACE "\n        "
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "sibling"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "status"
+                  ARG_LIST
+                    L_PAREN "("
+                    WHITESPACE "\n            "
+                    NAME_REF
+                      IDENT "pages"
+                    COMMA ","
+                    WHITESPACE "\n            "
+                    CALL_EXPR
+                      NAME_REF
+                        IDENT "sent"
+                      ARG_LIST
+                        L_PAREN "("
+                        WHITESPACE "\n                "
+                        LITERAL
+                          STRING "'POST'"
+                        COMMA ","
+                        WHITESPACE "\n                "
+                        CALL_EXPR
+                          NAME_REF
+                            IDENT "Map"
+                          ARG_LIST
+                            L_PAREN "("
+                            OBJECT_EXPR
+                              L_CURLY "{"
+                              WHITESPACE " "
+                              OBJECT_FIELD
+                                NAME_REF
+                                  IDENT "origin"
+                                COLON ":"
+                                WHITESPACE " "
+                                LITERAL
+                                  STRING "'https://other.example.com'"
+                              COMMA ","
+                              WHITESPACE " "
+                              OBJECT_FIELD
+                                LITERAL
+                                  STRING "'sec-fetch-site'"
+                                COLON ":"
+                                WHITESPACE " "
+                                LITERAL
+                                  STRING "'cross-site'"
+                              WHITESPACE " "
+                              R_CURLY "}"
+                            R_PAREN ")"
+                        COMMA ","
+                        WHITESPACE "\n            "
+                        R_PAREN ")"
+                    COMMA ","
+                    WHITESPACE "\n        "
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "trusted"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "status"
+                  ARG_LIST
+                    L_PAREN "("
+                    WHITESPACE "\n            "
+                    NAME_REF
+                      IDENT "pages"
+                    COMMA ","
+                    WHITESPACE "\n            "
+                    CALL_EXPR
+                      NAME_REF
+                        IDENT "sent"
+                      ARG_LIST
+                        L_PAREN "("
+                        WHITESPACE "\n                "
+                        LITERAL
+                          STRING "'POST'"
+                        COMMA ","
+                        WHITESPACE "\n                "
+                        CALL_EXPR
+                          NAME_REF
+                            IDENT "Map"
+                          ARG_LIST
+                            L_PAREN "("
+                            OBJECT_EXPR
+                              L_CURLY "{"
+                              WHITESPACE " "
+                              OBJECT_FIELD
+                                NAME_REF
+                                  IDENT "origin"
+                                COLON ":"
+                                WHITESPACE " "
+                                LITERAL
+                                  STRING "'https://admin.example.com'"
+                              COMMA ","
+                              WHITESPACE " "
+                              OBJECT_FIELD
+                                LITERAL
+                                  STRING "'sec-fetch-site'"
+                                COLON ":"
+                                WHITESPACE " "
+                                LITERAL
+                                  STRING "'cross-site'"
+                              WHITESPACE " "
+                              R_CURLY "}"
+                            R_PAREN ")"
+                        COMMA ","
+                        WHITESPACE "\n            "
+                        R_PAREN ")"
+                    COMMA ","
+                    WHITESPACE "\n        "
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "unchecked"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "status"
+                  ARG_LIST
+                    L_PAREN "("
+                    NAME_REF
+                      IDENT "api"
+                    COMMA ","
+                    WHITESPACE " "
+                    CALL_EXPR
+                      NAME_REF
+                        IDENT "sent"
+                      ARG_LIST
+                        L_PAREN "("
+                        LITERAL
+                          STRING "'POST'"
+                        COMMA ","
+                        WHITESPACE " "
+                        NAME_REF
+                          IDENT "evil"
+                        R_PAREN ")"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n    "
+              R_CURLY "}"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n"

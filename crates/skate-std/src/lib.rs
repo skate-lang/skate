@@ -23,6 +23,7 @@ mod postgres;
 mod process;
 mod regex;
 mod route;
+pub use route::set_trusted_origins;
 mod secret;
 pub mod sql;
 mod string;

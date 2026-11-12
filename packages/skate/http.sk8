@@ -660,11 +660,14 @@ export constant fill = (self: Route<$Params>, values: $Params): string => native
 // two that could take the same path with neither more specific are
 // refused. A `GET` route answers `HEAD` too.
 //
-// `pages.dispatch(context, request, response)` runs the handler, or fails
-// with `NotFound` or `MethodNotAllowed`, for `response.answer` to send.
+// `pages.dispatch(context, request, response)` checks where the request
+// came from (`checkOrigin`), then runs the handler, or fails with
+// `Forbidden`, `NotFound` or `MethodNotAllowed`, for `response.answer` to
+// send.
 // Build one with `Routes.create` and `add`, which check each route's
 // handler against its pattern; the fields are the table's workings.
 export type Routes<$Context> = {
+    checkOrigin: boolean,
     methods: Method[],
     routes: Route<{}>[],
     handlers: ((
@@ -675,8 +678,11 @@ export type Routes<$Context> = {
 };
 
 // An empty table for handlers given a `Context`: `Routes.create(Context)`.
-export constant Routes.create = ($Context: type): Routes<$Context> =>
-    Routes({ methods: [], routes: [], handlers: [] });
+// Its `dispatch` refuses a request another site's page sent
+// (`request.checkOrigin()`); `checkOrigin = false` turns that off for the
+// whole table, for an API no browser calls with its cookies.
+export constant Routes.create = ($Context: type, checkOrigin: boolean = true): Routes<$Context> =>
+    Routes({ checkOrigin, methods: [], routes: [], handlers: [] });
 
 // A copy with one more route. The parameters' type is the handler's:
 // `handleEntry`'s `request: Request<{ id: integer }>` makes `/entries/:id`'s
@@ -693,15 +699,80 @@ export constant add = (
 ): Routes<$Context> => native;
 
 // The handler of the most specific route that takes the request, or a
-// `NotFound` (no route has the path) or a `MethodNotAllowed` (one does,
-// for other methods). A route whose values don't fit its types doesn't
-// take the request, so a less specific one may.
+// `Forbidden` (`request.checkOrigin()` refused it, unless the table was
+// created with `checkOrigin = false`), a `NotFound` (no route has the
+// path) or a `MethodNotAllowed` (one does, for other methods). A route
+// whose values don't fit its types doesn't take the request, so a less
+// specific one may.
 export constant dispatch = (
     self: Routes<$Context>,
     context: $Context,
     request: Request,
     response: Response,
+): Result<Response, Error> => {
+    if (self.checkOrigin) {
+        try request.checkOrigin();
+    }
+    return routeRequest(self, context, request, response);
+};
+
+// `dispatch` once the request's origin is checked.
+constant routeRequest = (
+    routes: Routes<$Context>,
+    context: $Context,
+    request: Request,
+    response: Response,
 ): Result<Response, Error> => native;
+
+// Refuses a request that changes something (any method but `GET`, `HEAD`
+// and `OPTIONS`) sent by another site's page: the browser would attach
+// this site's cookies, so a form elsewhere could act as the visitor
+// (cross-site request forgery). An `Origin` listed in `skate.toml`'s
+// `[http] trustedOrigins` passes. Otherwise a browser's `Sec-Fetch-Site`
+// must say `same-origin` or `none` (typed in the address bar); without
+// one, `Origin`'s host must be the request's `host`. A request with
+// neither header isn't from a browser (a webhook, `curl`), so it passes.
+// A refusal is logged as a warning. `Routes`'s `dispatch` calls this for
+// every request; call it yourself when dispatching by hand.
+export constant checkOrigin = (self: Request<$Params>): Result<void, Forbidden> => {
+    if (self.method == 'GET' || self.method == 'HEAD' || self.method == 'OPTIONS') {
+        return ok();
+    }
+    constant origin = self.headers.get('origin');
+    if (origin != null && trustedOrigins().has(origin.toLowerCase())) {
+        return ok();
+    }
+    constant site = self.headers.get('sec-fetch-site');
+    if (site != null) {
+        if (site == 'same-origin' || site == 'none') {
+            return ok();
+        }
+        return crossOrigin(self, `sec-fetch-site: {site}`);
+    }
+    if (origin == null) {
+        return ok();
+    }
+    // `https://example.com:8443` against `host: example.com:8443`.
+    constant host = origin.split('://', limit = 2)[1];
+    constant sent = self.headers.get('host');
+    if (host != null && sent != null && host.toLowerCase() == sent.toLowerCase()) {
+        return ok();
+    }
+    return crossOrigin(self, `origin: {origin}`);
+};
+
+// `[http] trustedOrigins` for the profile running, each as a browser
+// sends it in `Origin`: `https://admin.example.com`, the port left out
+// when it's the scheme's own.
+constant trustedOrigins = (): string[] => native;
+
+constant crossOrigin = (request: Request<$Params>, header: string): Result<void, Forbidden> => {
+    log(
+        'warning',
+        `refused a cross-origin request: {request.method} {request.url.path} ({header})`,
+    );
+    fail Forbidden({ reason: 'this request came from another site' });
+};
 
 // Sending requests to other services.
 //

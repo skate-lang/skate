@@ -439,3 +439,59 @@ fn a_destination_with_a_path_or_a_bare_star_is_refused() {
         assert!(problems.contains(says), "{entry}: {problems}");
     }
 }
+
+/// `[http] trustedOrigins` is every profile's, a profile's own adding to
+/// it, each written back as a browser sends `Origin`: the scheme's own
+/// port left out, the host lowercase.
+#[test]
+fn trusted_origins_are_listed_once_and_added_to_by_a_profile() {
+    let (empty, problems) = check("");
+    assert_eq!(problems, "");
+    assert!(production(&empty).trusted_origins.is_empty());
+    let (config, problems) = check(
+        "[http]\ntrustedOrigins = ['HTTPS://Admin.example.com:443', 'https://shop.example.com:8443']\n\n[profiles.development.http]\ntrustedOrigins = ['http://localhost:5173']\n",
+    );
+    assert_eq!(problems, "");
+    let texts = |profile: &Profile| -> Vec<String> {
+        profile
+            .trusted_origins
+            .iter()
+            .map(Destination::text)
+            .collect()
+    };
+    assert_eq!(
+        texts(production(&config)),
+        ["https://admin.example.com", "https://shop.example.com:8443"]
+    );
+    assert_eq!(
+        texts(development(&config)),
+        [
+            "https://admin.example.com",
+            "https://shop.example.com:8443",
+            "http://localhost:5173"
+        ]
+    );
+    // Destinations and trusted origins are separate lists.
+    assert!(development(&config).destinations.is_empty());
+}
+
+/// A trusted origin is one site: a wildcard, a path or a missing scheme
+/// is refused with the form to write.
+#[test]
+fn a_trusted_origin_with_a_wildcard_or_a_path_is_refused() {
+    for (entry, says) in [
+        ("https://*.example.com", "names more than one site"),
+        ("https://*", "names more than one site"),
+        ("https://admin.example.com/", "no path, query or user name"),
+        ("admin.example.com", "has no `https://`"),
+    ] {
+        let (_, problems) = check(&format!("[http]\ntrustedOrigins = ['{entry}']\n"));
+        assert!(problems.contains(says), "{entry}: {problems}");
+        assert!(
+            problems.contains("https://admin.example.com'`"),
+            "{entry}: {problems}"
+        );
+    }
+    let (_, problems) = check("[http]\ntrustedOrigins = [5]\n");
+    assert!(problems.contains("an origin in quotes"), "{problems}");
+}

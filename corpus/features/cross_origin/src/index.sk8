@@ -1,0 +1,106 @@
+// feature: `Routes`'s `dispatch` refuses a cross-origin request that changes something with 403, logging a warning: `GET` passes, `Sec-Fetch-Site` must say `same-origin` or `none`, without it `Origin`'s host must be `host` (port included), a request with neither header passes, `[http] trustedOrigins` (and a profile's additions) pass; `checkOrigin = false` turns it off and `request.checkOrigin()` checks by hand
+// describes: "Cross-origin requests"
+// expect: { answered: '403 {"title":"Forbidden","status":403,"detail":"this request came from another site"}', byHand: 'refused: this request came from another site', crossSite: '403', getElsewhere: '200', hostMatches: '200', logged: 'warning refused a cross-origin request: POST /entries (sec-fetch-site: cross-site)|warning refused a cross-origin request: DELETE /entries (origin: https://shop.example.com:8443)', neither: '200', none: '200', otherPort: '403', profileTrusted: '200', sameOrigin: '200', sibling: '403', trusted: '200', unchecked: '200' }
+
+import @skate.http [Headers, Method, Request, Response, Routes];
+import @skate.test [createResponse, logged];
+
+type Context = {};
+
+constant handleEntries = (
+    context: Context,
+    request: Request,
+    response: Response,
+): Result<Response, Error> => ok(response.setText('done'));
+
+constant pages = Routes.create(Context)
+    .add('GET', '/entries', handleEntries)
+    .add('POST', '/entries', handleEntries)
+    .add('DELETE', '/entries', handleEntries);
+// An API no browser calls with cookies: the check is off for the table.
+constant api = Routes.create(Context, checkOrigin = false).add('POST', '/entries', handleEntries);
+
+constant sent = (method: Method, headers: Map<string, string>): Request =>
+    Request.create(method, '/entries', headers = Headers(headers));
+
+constant status = (table: Routes<Context>, request: Request): string => {
+    constant response = createResponse();
+    constant answered = table.dispatch({}, request, response).catch((error) =>
+        ok(response.answer(error)));
+    return `{answered.status}`;
+};
+
+export constant main = (): {
+    answered: string,
+    byHand: string,
+    crossSite: string,
+    getElsewhere: string,
+    hostMatches: string,
+    logged: string,
+    neither: string,
+    none: string,
+    otherPort: string,
+    profileTrusted: string,
+    sameOrigin: string,
+    sibling: string,
+    trusted: string,
+    unchecked: string,
+} => {
+    constant evil = Map({ origin: 'https://evil.example', 'sec-fetch-site': 'cross-site' });
+    // Two refusals, read from the log before anything else runs.
+    constant crossSite = status(pages, sent('POST', evil));
+    constant otherPort = status(
+        pages,
+        sent('DELETE', Map({ origin: 'https://shop.example.com:8443', host: 'shop.example.com' })),
+    );
+    constant entries = logged();
+    constant response = createResponse();
+    constant refused = pages.dispatch({}, sent('POST', evil), response).catch((error) =>
+        ok(response.answer(error, 'json')));
+    return {
+        answered: `{refused.status} {string(refused.body) ?? panic('text')}`,
+        byHand: match (sent('PUT', evil).checkOrigin()) {
+            failed: Error => `refused: {failed.message}`,
+            void => 'passed',
+        },
+        crossSite,
+        getElsewhere: status(pages, sent('GET', evil)),
+        hostMatches: status(
+            pages,
+            sent(
+                'POST',
+                Map({ origin: 'https://shop.example.com:8443', host: 'shop.example.com:8443' }),
+            ),
+        ),
+        logged: entries.map((entry) => `{entry.level} {entry.message}`).join('|'),
+        neither: status(pages, sent('POST', Map())),
+        none: status(pages, sent('POST', Map({ 'sec-fetch-site': 'none' }))),
+        otherPort,
+        profileTrusted: status(
+            pages,
+            sent('POST', Map({ origin: 'http://localhost:5173', 'sec-fetch-site': 'cross-site' })),
+        ),
+        sameOrigin: status(
+            pages,
+            sent(
+                'POST',
+                Map({ origin: 'https://shop.example.com', 'sec-fetch-site': 'same-origin' }),
+            ),
+        ),
+        sibling: status(
+            pages,
+            sent(
+                'POST',
+                Map({ origin: 'https://other.example.com', 'sec-fetch-site': 'cross-site' }),
+            ),
+        ),
+        trusted: status(
+            pages,
+            sent(
+                'POST',
+                Map({ origin: 'https://admin.example.com', 'sec-fetch-site': 'cross-site' }),
+            ),
+        ),
+        unchecked: status(api, sent('POST', evil)),
+    };
+};

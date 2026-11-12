@@ -1125,3 +1125,63 @@ fn answers_head_without_a_body() {
     );
     server.stop();
 }
+
+/// A served `Routes` table checks where a request came from without
+/// being asked: a form another site posts is refused with 403 and a
+/// warning, one from the site itself (`Origin` matching `Host`) and one
+/// from the profile's `[http] trustedOrigins` are answered. The cases
+/// in `corpus/features/cross_origin` cover each step of the check.
+#[test]
+fn a_served_route_table_refuses_a_cross_origin_post() {
+    let dir = tempfile::tempdir().unwrap();
+    project(
+        dir.path(),
+        "[http]\ntrustedOrigins = ['https://admin.example.com']\n\n\
+         [profiles.production.server]\naddress = '127.0.0.1:0'\n",
+        "import @skate.http [Request, Response, Routes];\n\
+         constant handleSign = (context: {}, request: Request, response: Response): Result<Response, Error> =>\n    \
+         ok(response.setText('signed'));\n\
+         constant pages = Routes.create(type {}).add('POST', '/sign', handleSign);\n\
+         export constant main = (request: Request, response: Response): Response =>\n    \
+         pages.dispatch({}, request, response).catch((error) => ok(response.answer(error)));\n",
+    );
+    let server = start(dir.path());
+    assert_eq!(
+        server.request(
+            "POST",
+            "/sign",
+            "Origin: https://evil.example\r\nSec-Fetch-Site: cross-site\r\nContent-Length: 0\r\n"
+        ),
+        (403, "this request came from another site".to_string())
+    );
+    assert_eq!(
+        server.request(
+            "POST",
+            "/sign",
+            "Origin: http://test\r\nContent-Length: 0\r\n"
+        ),
+        (200, "signed".to_string())
+    );
+    assert_eq!(
+        server.request(
+            "POST",
+            "/sign",
+            "Origin: https://admin.example.com\r\nSec-Fetch-Site: cross-site\r\nContent-Length: 0\r\n"
+        ),
+        (200, "signed".to_string())
+    );
+    let log = server.stop();
+    // The entry names the app's line that called `dispatch`.
+    let warnings: Vec<String> = lines(&log)
+        .into_iter()
+        .filter(|l| l.level == "warning")
+        .map(|l| l.message)
+        .collect();
+    assert_eq!(
+        warnings,
+        [
+            "refused a cross-origin request: POST /sign (sec-fetch-site: cross-site) (src/index.sk8:6)"
+        ],
+        "{log}"
+    );
+}
