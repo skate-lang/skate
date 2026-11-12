@@ -17,6 +17,7 @@ version = 1
 [[package]]
 name = '@acme.billing'
 version = '1.4.0'
+skate = '0.1'
 git = 'https://example.com/acme/billing.git'
 commit = '0123456789abcdef0123456789abcdef01234567'
 hash = 'sha512:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08…'
@@ -28,7 +29,10 @@ dependencies = ['@acme.tax']
 - `version` (top level) is the format's version: `1`.
 - One `[[package]]` per package in the program, the project's direct
   dependencies and everything they pull in, sorted by name.
-- `name` and `version` are the package's own `[package]` values.
+- `name` and `version` are the package's own `[package]` values, and
+  `skate` its `[project] skate`: the oldest Skate it runs on. A package
+  this Skate wouldn't run as a project is refused when the program
+  loads. It's absent from a lock written before packages named one.
 - `git` and `commit` say where its files came from; a version tag `v1.4.0`
   is resolved to its commit when the lock is written.
 - `hash` is the package's tree hash, below. `skate check`, `test`, `serve`

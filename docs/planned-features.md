@@ -71,9 +71,11 @@ language as currently designed; this file lists what comes after it.
   union alternative after it, and `//!` the file; Markdown without raw
   HTML, `[Name]` links resolved by the checker, and ```` ```sk8 ````
   examples checked by `skate check`.
-- **A minimum Skate version** in `skate.toml` (`[project] skate = '1.4'`),
-  refused by an older toolchain; from 1.0, a use of standard-library API
-  newer than it is an error.
+- **The minimum Skate version against the code and the packages.** From
+  1.0, a use of standard-library API newer than `[project] skate` is an
+  error, and a project naming an older minimum than one of its packages
+  is refused, with a fix raising it. Before 1.0 a project and its packages
+  can only name the running minor version, so neither can happen yet.
 - **More guards against a secret in `skate.toml`'s parameters.** A
   warning on credential-like key names (`password`, `token`, `api_key`),
   built once its false positives are measured against real configuration
