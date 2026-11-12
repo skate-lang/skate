@@ -16,6 +16,8 @@
 
 use std::fmt::Write as _;
 
+pub mod content_type;
+
 /// How many times a part may appear.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Modifier {
@@ -403,6 +405,40 @@ fn has_capture(regex: &str) -> bool {
 }
 
 impl Pattern {
+    /// Whether the pattern matches one path only: text alone, with no
+    /// parameter, wildcard or group.
+    pub fn is_fixed(&self) -> bool {
+        self.parts.iter().all(|part| matches!(part, Part::Text(_)))
+    }
+
+    /// For a pattern that isn't fixed, the first part that matches more
+    /// than one text, as a byte range in `source`: `:name` in
+    /// `/css/:name`, up to the next `/`.
+    pub fn first_varying(&self) -> Option<std::ops::Range<usize>> {
+        if self.is_fixed() {
+            return None;
+        }
+        let bytes = self.source.as_bytes();
+        let mut escaped = false;
+        for (i, &b) in bytes.iter().enumerate() {
+            if escaped {
+                escaped = false;
+                continue;
+            }
+            match b {
+                b'\\' => escaped = true,
+                b':' | b'*' | b'(' | b'{' => {
+                    let end = self.source[i + 1..]
+                        .find('/')
+                        .map_or(self.source.len(), |at| i + 1 + at);
+                    return Some(i..end);
+                }
+                _ => {}
+            }
+        }
+        Some(0..self.source.len())
+    }
+
     /// The named parameters, in order.
     pub fn params(&self) -> Vec<Param> {
         let mut out = Vec::new();
