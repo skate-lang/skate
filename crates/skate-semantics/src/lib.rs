@@ -23,6 +23,7 @@ mod collect;
 mod cycles;
 pub mod destinations;
 pub mod docs;
+pub mod examples;
 mod forms;
 mod hooks;
 pub mod ir;

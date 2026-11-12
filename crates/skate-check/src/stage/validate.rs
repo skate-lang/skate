@@ -80,6 +80,14 @@ fn in_project(sources: &Sources, project: &skate_semantics::Project) -> Result<V
     };
     diagnostics.extend(analysis.diagnostics.iter().filter(|d| wanted(d)).cloned());
     let valid = !syntax_errors && !analysis.diagnostics.iter().any(|d| d.level == Level::Error);
+    // The ```sk8 examples in the requested files' doc comments, once the
+    // code they're checked against has no errors of its own.
+    if valid {
+        let requested: Vec<FileId> = ids.values().copied().collect();
+        diagnostics.extend(skate_semantics::examples::check(
+            &program, &analysis, &requested,
+        ));
+    }
     // The project's settings are checked with its code.
     let mut files = program.files.clone();
     let mut config = None;
