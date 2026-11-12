@@ -8,15 +8,15 @@ import @skate.crypto [InvalidKey, SigningKey, VerifyingKey];
 // 32-byte seed.
 constant firstPem = '-----BEGIN PRIVATE KEY-----\nMDQCAQAwCwYJYIZIAWUDBAMTBCKAIDZd4mQf1Ut22G1auCRTcafN0Lv8she7sbPN\neAiPg1jH\n-----END PRIVATE KEY-----\n';
 constant secondPem = '-----BEGIN PRIVATE KEY-----\nMDQCAQAwCwYJYIZIAWUDBAMTBCKAIHZ30CFkEhmYsnJEMhFvcnz2u5F8745qemt4\nn14im4dd\n-----END PRIVATE KEY-----\n';
-constant first = SigningKey.parse(firstPem) ?? panic('a key');
-constant second = SigningKey.parse(secondPem) ?? panic('a key');
+constant first = SigningKey.parse(Secret.of(firstPem)) ?? panic('a key');
+constant second = SigningKey.parse(Secret.of(secondPem)) ?? panic('a key');
 
 constant checked = (key: VerifyingKey, data: bytes, signature: bytes): string => {
     key.verify(data, signature) ?? return 'refused';
     return 'ok';
 };
 
-constant keyProblem = (text: string): string => match (SigningKey.parse(text)) {
+constant keyProblem = (text: string): string => match (SigningKey.parse(Secret.of(text))) {
     error: InvalidKey => error.message,
     SigningKey => 'a key',
 };

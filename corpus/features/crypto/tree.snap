@@ -148,12 +148,22 @@ SOURCE_FILE
             ARG_LIST
               L_PAREN "("
               CALL_EXPR
-                NAME_REF
-                  IDENT "bytes"
+                FIELD_EXPR
+                  NAME_REF
+                    IDENT "Secret"
+                  DOT "."
+                  NAME_REF
+                    IDENT "of"
                 ARG_LIST
                   L_PAREN "("
-                  LITERAL
-                    STRING "'Jefe'"
+                  CALL_EXPR
+                    NAME_REF
+                      IDENT "bytes"
+                    ARG_LIST
+                      L_PAREN "("
+                      LITERAL
+                        STRING "'Jefe'"
+                      R_PAREN ")"
                   R_PAREN ")"
               COMMA ","
               WHITESPACE " "
@@ -243,8 +253,18 @@ SOURCE_FILE
             IDENT "verifyPassword"
           ARG_LIST
             L_PAREN "("
-            NAME_REF
-              IDENT "password"
+            CALL_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "Secret"
+                DOT "."
+                NAME_REF
+                  IDENT "of"
+              ARG_LIST
+                L_PAREN "("
+                NAME_REF
+                  IDENT "password"
+                R_PAREN ")"
             COMMA ","
             WHITESPACE " "
             NAME_REF
@@ -357,8 +377,18 @@ SOURCE_FILE
             IDENT "parse"
         ARG_LIST
           L_PAREN "("
-          LITERAL
-            STRING "'AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8='"
+          CALL_EXPR
+            FIELD_EXPR
+              NAME_REF
+                IDENT "Secret"
+              DOT "."
+              NAME_REF
+                IDENT "of"
+            ARG_LIST
+              L_PAREN "("
+              LITERAL
+                STRING "'AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8='"
+              R_PAREN ")"
           R_PAREN ")"
       WHITESPACE " "
       QUESTION2 "??"
@@ -392,8 +422,21 @@ SOURCE_FILE
             IDENT "parse"
         ARG_LIST
           L_PAREN "("
-          LITERAL
-            STRING "'AQECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8='"
+          WHITESPACE "\n    "
+          CALL_EXPR
+            FIELD_EXPR
+              NAME_REF
+                IDENT "Secret"
+              DOT "."
+              NAME_REF
+                IDENT "of"
+            ARG_LIST
+              L_PAREN "("
+              LITERAL
+                STRING "'AQECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8='"
+              R_PAREN ")"
+          COMMA ","
+          WHITESPACE "\n"
           R_PAREN ")"
       WHITESPACE " "
       QUESTION2 "??"
@@ -759,8 +802,18 @@ SOURCE_FILE
               IDENT "parse"
           ARG_LIST
             L_PAREN "("
-            NAME_REF
-              IDENT "text"
+            CALL_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "Secret"
+                DOT "."
+                NAME_REF
+                  IDENT "of"
+              ARG_LIST
+                L_PAREN "("
+                NAME_REF
+                  IDENT "text"
+                R_PAREN ")"
             R_PAREN ")"
         R_PAREN ")"
         WHITESPACE " "
@@ -846,8 +899,18 @@ SOURCE_FILE
               IDENT "parse"
           ARG_LIST
             L_PAREN "("
-            NAME_REF
-              IDENT "text"
+            CALL_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "Secret"
+                DOT "."
+                NAME_REF
+                  IDENT "of"
+              ARG_LIST
+                L_PAREN "("
+                NAME_REF
+                  IDENT "text"
+                R_PAREN ")"
             R_PAREN ")"
         R_PAREN ")"
         WHITESPACE " "
@@ -1468,8 +1531,18 @@ SOURCE_FILE
                         IDENT "hashPassword"
                       ARG_LIST
                         L_PAREN "("
-                        LITERAL
-                          STRING "'Correct Horse'"
+                        CALL_EXPR
+                          FIELD_EXPR
+                            NAME_REF
+                              IDENT "Secret"
+                            DOT "."
+                            NAME_REF
+                              IDENT "of"
+                          ARG_LIST
+                            L_PAREN "("
+                            LITERAL
+                              STRING "'Correct Horse'"
+                            R_PAREN ")"
                         R_PAREN ")"
                     R_PAREN ")"
                 COMMA ","
@@ -1738,24 +1811,34 @@ SOURCE_FILE
                 L_PAREN "("
                 CALL_EXPR
                   FIELD_EXPR
-                    CALL_EXPR
-                      NAME_REF
-                        IDENT "bytes"
-                      ARG_LIST
-                        L_PAREN "("
-                        LITERAL
-                          STRING "'12345678901234567890'"
-                        R_PAREN ")"
+                    NAME_REF
+                      IDENT "Secret"
                     DOT "."
                     NAME_REF
-                      IDENT "toBase32"
+                      IDENT "of"
                   ARG_LIST
                     L_PAREN "("
+                    CALL_EXPR
+                      FIELD_EXPR
+                        CALL_EXPR
+                          NAME_REF
+                            IDENT "bytes"
+                          ARG_LIST
+                            L_PAREN "("
+                            LITERAL
+                              STRING "'12345678901234567890'"
+                            R_PAREN ")"
+                        DOT "."
+                        NAME_REF
+                          IDENT "toBase32"
+                      ARG_LIST
+                        L_PAREN "("
+                        R_PAREN ")"
                     R_PAREN ")"
                 R_PAREN ")"
             WHITESPACE " "
             QUESTION2 "??"
-            WHITESPACE " "
+            WHITESPACE "\n        "
             CALL_EXPR
               NAME_REF
                 IDENT "panic"

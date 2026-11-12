@@ -51,8 +51,10 @@ pub(crate) fn random(length: usize) -> Result<Vec<u8>, Trap> {
     Ok(out)
 }
 
+/// An argument as `bytes`; a key or password taken as a `Secret` is
+/// read through it.
 fn bytes_arg(vm: &Vm<'_>, args: Args, i: usize) -> Result<Vec<u8>, Trap> {
-    match vm.arg(args, i) {
+    match &crate::secret::revealed(vm.arg(args, i)) {
         Value::Bytes(data) => Ok(data.to_vec()),
         _ => Err(panic(
             "a cryptographic function was given something other than `bytes`",
@@ -61,7 +63,9 @@ fn bytes_arg(vm: &Vm<'_>, args: Args, i: usize) -> Result<Vec<u8>, Trap> {
 }
 
 fn text_arg(vm: &Vm<'_>, args: Args, i: usize) -> String {
-    vm.arg(args, i).as_str().to_string()
+    crate::secret::revealed(vm.arg(args, i))
+        .as_str()
+        .to_string()
 }
 
 fn failure(vm: &Vm<'_>, error: &str, values: &[(&str, Value)]) -> Value {

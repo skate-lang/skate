@@ -73,12 +73,13 @@ language as currently designed; this file lists what comes after it.
   on change. SIGUSR1 and SIGUSR2 are left unused.
 - **Doc comments**, probably `///`.
 - **More guards against a secret in `skate.toml`'s parameters.** A
-  `Secret<…>` field in a type passed to `ProfileParameters.decode` refused
-  when the program is checked, naming the environment (with `Secret`); and
-  a warning on credential-like key names (`password`, `token`, `api_key`),
+  warning on credential-like key names (`password`, `token`, `api_key`),
   built once its false positives are measured against real configuration
   files (`token_lifetime = '1h'` is the kind it would misfire on). A URL
-  with a password in it is already refused.
+  with a password in it is already refused, and so is a `Secret` field in
+  a type passed to `ProfileParameters.decode` (E0358).
+- **Wiping a `Secret`'s memory when it is dropped**, so a password doesn't
+  linger in freed memory until it is reused.
 - **TOML dates and times as parameters.** Refused for now: of TOML's four
   kinds only the offset date-time is an instant, so reading the others into
   a `Timestamp` needs its own decision.

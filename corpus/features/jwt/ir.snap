@@ -24,12 +24,12 @@ fn index.decoded(text%0: string): Result<bytes, Forbidden> {
     }
 }
 
-fn index.sign(key%0: bytes, claims%1: Claims): string {
+fn index.sign(key%0: Secret<bytes>, claims%1: Claims): string {
     let signed%2: string = add(add(call index.encoded(bytes_from_text("{\"alg\":\"HS256\",\"typ\":\"JWT\"}")), "."), call index.encoded(bytes_from_text(call @skate.json.Json.encode(claims%1, type Claims))))
     return add(add(signed%2, "."), call index.encoded(call @skate.crypto.hmac(key%0, bytes_from_text(signed%2), coerce("sha256" to HmacDigest))))
 }
 
-fn index.verify(key%0: bytes, token%1: string): Result<Claims, Forbidden> {
+fn index.verify(key%0: Secret<bytes>, token%1: string): Result<Claims, Forbidden> {
     let refused%2: Forbidden = Forbidden { "not a valid token" }
     let parts%6: string[] = {
         let arg0%3: string = token%1
@@ -143,7 +143,7 @@ fn index.outcome(result%0: Result<Claims, Forbidden>): string {
 }
 
 fn index.main(): { changed: string, otherAlgorithm: string, otherKey: string, read: string, written: string } {
-    let key%0: bytes = bytes_from_text("your-256-bit-secret")
+    let key%0: Secret<bytes> = call @skate.secret.Secret.of(bytes_from_text("your-256-bit-secret"))
     let other%5: string = add(add(call index.encoded(bytes_from_text("{\"alg\":\"HS512\",\"typ\":\"JWT\"}")), "."), or_else({
         let entry%4: Result<string, IndexOutOfRange> = get({
             let arg0%1: string = g11
@@ -160,7 +160,7 @@ fn index.main(): { changed: string, otherAlgorithm: string, otherKey: string, re
         let arg2%9: string = "eyJzdWJp"
         let arg3%10: integer | null = call @skate.string.replace#default.limit(arg0%7, arg1%8, arg2%9)
         call @skate.string.string.replace(arg0%7, arg1%8, arg2%9, arg3%10)
-    })), call index.outcome(call index.verify(key%0, otherSigned%6)), call index.outcome(call index.verify(bytes_from_text("another-256-bit-secret"), g11)), call index.outcome(call index.verify(key%0, g11)), if(equal(call index.sign(key%0, Claims { "1234567890", "John Doe", 1516239022: integer }), g11), "same", "different") }
+    })), call index.outcome(call index.verify(key%0, otherSigned%6)), call index.outcome(call index.verify(call @skate.secret.Secret.of(bytes_from_text("another-256-bit-secret")), g11)), call index.outcome(call index.verify(key%0, g11)), if(equal(call index.sign(key%0, Claims { "1234567890", "John Doe", 1516239022: integer }), g11), "same", "different") }
 }
 
 fn index.decoded#1(error%0: InvalidBase64): Result<never, Forbidden> {

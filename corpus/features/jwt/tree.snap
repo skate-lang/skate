@@ -323,7 +323,13 @@ SOURCE_FILE
             WHITESPACE " "
             PATH_TYPE
               NAME_REF
-                IDENT "bytes"
+                IDENT "Secret"
+              GENERIC_ARG_LIST
+                LT "<"
+                PATH_TYPE
+                  NAME_REF
+                    IDENT "bytes"
+                GT ">"
         COMMA ","
         WHITESPACE " "
         PARAM
@@ -482,7 +488,13 @@ SOURCE_FILE
             WHITESPACE " "
             PATH_TYPE
               NAME_REF
-                IDENT "bytes"
+                IDENT "Secret"
+              GENERIC_ARG_LIST
+                LT "<"
+                PATH_TYPE
+                  NAME_REF
+                    IDENT "bytes"
+                GT ">"
         COMMA ","
         WHITESPACE " "
         PARAM
@@ -1181,12 +1193,22 @@ SOURCE_FILE
           EQ "="
           WHITESPACE " "
           CALL_EXPR
-            NAME_REF
-              IDENT "bytes"
+            FIELD_EXPR
+              NAME_REF
+                IDENT "Secret"
+              DOT "."
+              NAME_REF
+                IDENT "of"
             ARG_LIST
               L_PAREN "("
-              LITERAL
-                STRING "'your-256-bit-secret'"
+              CALL_EXPR
+                NAME_REF
+                  IDENT "bytes"
+                ARG_LIST
+                  L_PAREN "("
+                  LITERAL
+                    STRING "'your-256-bit-secret'"
+                  R_PAREN ")"
               R_PAREN ")"
           SEMICOLON ";"
         WHITESPACE "\n    "
@@ -1429,12 +1451,22 @@ SOURCE_FILE
                       ARG_LIST
                         L_PAREN "("
                         CALL_EXPR
-                          NAME_REF
-                            IDENT "bytes"
+                          FIELD_EXPR
+                            NAME_REF
+                              IDENT "Secret"
+                            DOT "."
+                            NAME_REF
+                              IDENT "of"
                           ARG_LIST
                             L_PAREN "("
-                            LITERAL
-                              STRING "'another-256-bit-secret'"
+                            CALL_EXPR
+                              NAME_REF
+                                IDENT "bytes"
+                              ARG_LIST
+                                L_PAREN "("
+                                LITERAL
+                                  STRING "'another-256-bit-secret'"
+                                R_PAREN ")"
                             R_PAREN ")"
                         COMMA ","
                         WHITESPACE " "

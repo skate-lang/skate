@@ -302,106 +302,110 @@ fn index.outcome (src/index.sk8) params=1 captures=0 frame=15
    23  Unreachable
    24  Return r3
 
-fn index.main (src/index.sk8) params=0 captures=0 frame=45
+fn index.main (src/index.sk8) params=0 captures=0 frame=46
     ; r0=key r1=arg0 r2=arg1 r3=arg2 r4=entry r5=other r6=otherSigned r7=arg0 r8=arg1 r9=arg2 r10=arg3
-    0  LoadConst r11, "your-256-bit-secret" ; 56:26
-    1  CallNative r11, native bytes_from_text, 1 ; 56:20
-    2  Move r0, r11
-    3  LoadConst r14, "{\"alg\":\"HS512\",\"typ\":\"JWT\"}" ; 59:38
-    4  CallNative r14, native bytes_from_text, 1 ; 59:32
-    5  Move r13, r14
-    6  Call r13, index.encoded              ; 59:24
-    7  Move r12, r13
-    8  LoadConst r15, "."                   ; 59:22
-    9  ConcatStr r11, r12, r15
-   10  LoadGlobal r1, g11 example           ; 59:73
-   11  LoadConst r2, "."                    ; 59:87
-   12  Copy r18, r1                         ; 59:73
-   13  Copy r19, r2                         ; 59:87
-   14  Call r18, @skate.string.split#default.limit ; 59:73
-   15  Move r3, r18
-   16  Move r20, r1
-   17  Move r21, r2                         ; 59:87
-   18  Move r22, r3                         ; 59:73
-   19  Call r20, @skate.string.string.split
-   20  Move r17, r20
-   21  LoadInt r23, 1                       ; 59:93
-   22  IndexGet r4, r17, r23                ; 59:72
-   23  IsFailure r24, r4
-   24  JumpIfFalse r24, -> 27
-   25  LoadNull r16
-   26  Jump -> 28
-   27  UnwrapOk r16, r4
-   28  IsNull r25, r16
-   29  JumpIfFalse r25, -> 31
-   30  LoadConst r16, ""                    ; 59:99
-   31  ConcatStr r5, r11, r16               ; 59:22
-   32  LoadConst r12, "."                   ; 60:28
-   33  ConcatStr r11, r5, r12
-   34  Copy r15, r0                         ; 60:51
-   35  Move r18, r5                         ; 60:62
-   36  CallNative r18, native bytes_from_text, 1 ; 60:56
-   37  Move r16, r18
-   38  LoadConst r17, "sha256"              ; 60:70
-   39  Call r15, @skate.crypto.hmac         ; 60:46
-   40  Move r14, r15
-   41  Call r14, index.encoded              ; 60:38
-   42  Move r13, r14
-   43  ConcatStr r6, r11, r13               ; 60:28
-   44  Copy r18, r0                         ; 68:33
-   45  LoadGlobal r7, g11 example           ; 68:38
-   46  LoadConst r8, "eyJzdWIi"             ; 68:54
-   47  LoadConst r9, "eyJzdWJp"             ; 68:66
-   48  Copy r20, r7                         ; 68:38
-   49  Copy r21, r8                         ; 68:54
-   50  Copy r22, r9                         ; 68:66
-   51  Call r20, @skate.string.replace#default.limit ; 68:38
-   52  Move r10, r20
-   53  Move r23, r7
-   54  Move r24, r8                         ; 68:54
-   55  Move r25, r9                         ; 68:66
-   56  Move r26, r10                        ; 68:38
-   57  Call r23, @skate.string.string.replace
-   58  Move r19, r23
-   59  Call r18, index.verify               ; 68:26
-   60  Move r17, r18
-   61  Call r17, index.outcome              ; 68:18
-   62  Move r12, r17
-   63  Copy r28, r0                         ; 69:40
-   64  Move r29, r6                         ; 69:45
-   65  Call r28, index.verify               ; 69:33
-   66  Move r27, r28
-   67  Call r27, index.outcome              ; 69:25
-   68  Move r13, r27
-   69  LoadConst r33, "another-256-bit-secret" ; 67:40
-   70  CallNative r33, native bytes_from_text, 1 ; 67:34
-   71  Move r31, r33
-   72  LoadGlobal r32, g11 example          ; 67:67
-   73  Call r31, index.verify               ; 67:27
-   74  Move r30, r31
-   75  Call r30, index.outcome              ; 67:19
-   76  Move r14, r30
-   77  Copy r35, r0                         ; 62:30
-   78  LoadGlobal r36, g11 example          ; 62:35
-   79  Call r35, index.verify               ; 62:23
-   80  Move r34, r35
-   81  Call r34, index.outcome              ; 62:15
-   82  Move r15, r34
-   83  Move r39, r0                         ; 63:24
-   84  LoadConst r41, "1234567890"          ; 63:43
-   85  LoadConst r42, "John Doe"            ; 63:63
-   86  LoadInt r43, 1516239022              ; 63:80
-   87  MakeRecord r40, Claims, r41          ; 63:36
-   88  Call r39, index.sign                 ; 63:19
-   89  Move r38, r39
-   90  LoadGlobal r44, g11 example          ; 64:13
-   91  Eq r37, r38, r44                     ; 63:19
-   92  JumpIfFalse r37, -> 95               ; 63:18
-   93  LoadConst r16, "same"                ; 65:15
-   94  Jump -> 96                           ; 63:18
-   95  LoadConst r16, "different"           ; 66:15
-   96  MakeRecord r11, { changed: string, otherAlgorithm: string, otherKey: string, read: string, written: string }, r12 ; 61:12
-   97  Return r11
+    0  LoadConst r12, "your-256-bit-secret" ; 56:36
+    1  CallNative r12, native bytes_from_text, 1 ; 56:30
+    2  Move r11, r12
+    3  Call r11, @skate.secret.Secret.of    ; 56:20
+    4  Move r0, r11
+    5  LoadConst r14, "{\"alg\":\"HS512\",\"typ\":\"JWT\"}" ; 59:38
+    6  CallNative r14, native bytes_from_text, 1 ; 59:32
+    7  Move r13, r14
+    8  Call r13, index.encoded              ; 59:24
+    9  Move r12, r13
+   10  LoadConst r15, "."                   ; 59:22
+   11  ConcatStr r11, r12, r15
+   12  LoadGlobal r1, g11 example           ; 59:73
+   13  LoadConst r2, "."                    ; 59:87
+   14  Copy r18, r1                         ; 59:73
+   15  Copy r19, r2                         ; 59:87
+   16  Call r18, @skate.string.split#default.limit ; 59:73
+   17  Move r3, r18
+   18  Move r20, r1
+   19  Move r21, r2                         ; 59:87
+   20  Move r22, r3                         ; 59:73
+   21  Call r20, @skate.string.string.split
+   22  Move r17, r20
+   23  LoadInt r23, 1                       ; 59:93
+   24  IndexGet r4, r17, r23                ; 59:72
+   25  IsFailure r24, r4
+   26  JumpIfFalse r24, -> 29
+   27  LoadNull r16
+   28  Jump -> 30
+   29  UnwrapOk r16, r4
+   30  IsNull r25, r16
+   31  JumpIfFalse r25, -> 33
+   32  LoadConst r16, ""                    ; 59:99
+   33  ConcatStr r5, r11, r16               ; 59:22
+   34  LoadConst r12, "."                   ; 60:28
+   35  ConcatStr r11, r5, r12
+   36  Copy r15, r0                         ; 60:51
+   37  Move r18, r5                         ; 60:62
+   38  CallNative r18, native bytes_from_text, 1 ; 60:56
+   39  Move r16, r18
+   40  LoadConst r17, "sha256"              ; 60:70
+   41  Call r15, @skate.crypto.hmac         ; 60:46
+   42  Move r14, r15
+   43  Call r14, index.encoded              ; 60:38
+   44  Move r13, r14
+   45  ConcatStr r6, r11, r13               ; 60:28
+   46  Copy r18, r0                         ; 68:33
+   47  LoadGlobal r7, g11 example           ; 68:38
+   48  LoadConst r8, "eyJzdWIi"             ; 68:54
+   49  LoadConst r9, "eyJzdWJp"             ; 68:66
+   50  Copy r20, r7                         ; 68:38
+   51  Copy r21, r8                         ; 68:54
+   52  Copy r22, r9                         ; 68:66
+   53  Call r20, @skate.string.replace#default.limit ; 68:38
+   54  Move r10, r20
+   55  Move r23, r7
+   56  Move r24, r8                         ; 68:54
+   57  Move r25, r9                         ; 68:66
+   58  Move r26, r10                        ; 68:38
+   59  Call r23, @skate.string.string.replace
+   60  Move r19, r23
+   61  Call r18, index.verify               ; 68:26
+   62  Move r17, r18
+   63  Call r17, index.outcome              ; 68:18
+   64  Move r12, r17
+   65  Copy r28, r0                         ; 69:40
+   66  Move r29, r6                         ; 69:45
+   67  Call r28, index.verify               ; 69:33
+   68  Move r27, r28
+   69  Call r27, index.outcome              ; 69:25
+   70  Move r13, r27
+   71  LoadConst r34, "another-256-bit-secret" ; 67:50
+   72  CallNative r34, native bytes_from_text, 1 ; 67:44
+   73  Move r33, r34
+   74  Call r33, @skate.secret.Secret.of    ; 67:34
+   75  Move r31, r33
+   76  LoadGlobal r32, g11 example          ; 67:78
+   77  Call r31, index.verify               ; 67:27
+   78  Move r30, r31
+   79  Call r30, index.outcome              ; 67:19
+   80  Move r14, r30
+   81  Copy r36, r0                         ; 62:30
+   82  LoadGlobal r37, g11 example          ; 62:35
+   83  Call r36, index.verify               ; 62:23
+   84  Move r35, r36
+   85  Call r35, index.outcome              ; 62:15
+   86  Move r15, r35
+   87  Move r40, r0                         ; 63:24
+   88  LoadConst r42, "1234567890"          ; 63:43
+   89  LoadConst r43, "John Doe"            ; 63:63
+   90  LoadInt r44, 1516239022              ; 63:80
+   91  MakeRecord r41, Claims, r42          ; 63:36
+   92  Call r40, index.sign                 ; 63:19
+   93  Move r39, r40
+   94  LoadGlobal r45, g11 example          ; 64:13
+   95  Eq r38, r39, r45                     ; 63:19
+   96  JumpIfFalse r38, -> 99               ; 63:18
+   97  LoadConst r16, "same"                ; 65:15
+   98  Jump -> 100                          ; 63:18
+   99  LoadConst r16, "different"           ; 66:15
+  100  MakeRecord r11, { changed: string, otherAlgorithm: string, otherKey: string, read: string, written: string }, r12 ; 61:12
+  101  Return r11
 
 fn index.decoded#1 (src/index.sk8) params=1 captures=0 frame=4
     ; r0=error

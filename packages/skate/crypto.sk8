@@ -34,7 +34,7 @@ export constant hash = (data: bytes, algorithm: Digest): bytes => native;
 // The HMAC of `data` under `key`: proof that whoever made it holds the
 // key, as a webhook's signature is. Check one with
 // `equalInConstantTime`, never `==`.
-export constant hmac = (key: bytes, data: bytes, algorithm: HmacDigest): bytes => native;
+export constant hmac = (key: Secret<bytes>, data: bytes, algorithm: HmacDigest): bytes => native;
 
 // Whether two byte sequences are equal, in time that depends only on
 // their lengths, so a wrong guess doesn't reveal how close it was.
@@ -56,13 +56,13 @@ export type InvalidPasswordHash extends Error = {
 // OWASP advises). Deliberately slow, about 50 ms. Any length of
 // password is taken; a deployment that must run in FIPS approved mode
 // requires 14 characters or more in its own form rules.
-export constant hashPassword = (password: string): string => native;
+export constant hashPassword = (password: Secret<string>): string => native;
 
 // Checks a password against a stored hash. `stored` may be `null` for
 // "no such user": the work is done anyway, so the time taken doesn't
 // say whether the account exists.
 export constant verifyPassword = (
-    password: string,
+    password: Secret<string>,
     stored: string | null,
 ): Result<PasswordCheck, InvalidPasswordHash> => native;
 
@@ -80,7 +80,9 @@ export type EncryptionKey = native;
 // A key from its text form: 32 random bytes in base64, as
 // `openssl rand -base64 32` writes. Keep it in the environment, not in
 // the code.
-export constant EncryptionKey.parse = (text: string): Result<EncryptionKey, InvalidKey> => native;
+export constant EncryptionKey.parse = (
+    text: Secret<string>,
+): Result<EncryptionKey, InvalidKey> => native;
 
 // Sealed bytes that didn't open: a wrong key, a wrong context, or bytes
 // that were changed or cut short. They can't be told apart.
@@ -117,7 +119,7 @@ export type Totp = opaque(bytes);
 export constant Totp.generate = (): Totp => native;
 
 // A secret from its stored text, base32 as `toBase32` writes it.
-export constant Totp.parse = (text: string): Result<Totp, InvalidKey> => native;
+export constant Totp.parse = (text: Secret<string>): Result<Totp, InvalidKey> => native;
 
 // The secret as base32, to store and to show for typing in by hand.
 export constant toBase32 = (self: Totp): string => native;
@@ -159,7 +161,7 @@ export type InvalidSignature extends Error = {
 };
 
 // Keys from PEM text: a PKCS #8 private key, an SPKI public key.
-export constant SigningKey.parse = (pem: string): Result<SigningKey, InvalidKey> => native;
+export constant SigningKey.parse = (pem: Secret<string>): Result<SigningKey, InvalidKey> => native;
 export constant VerifyingKey.parse = (pem: string): Result<VerifyingKey, InvalidKey> => native;
 
 // The public half of a signing key.

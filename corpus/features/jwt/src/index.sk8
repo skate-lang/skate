@@ -16,13 +16,13 @@ constant decoded = (text: string): Result<bytes, Forbidden> =>
         failure(Forbidden({ reason: 'not a valid token' })));
 
 // `claims` signed with `key`.
-constant sign = (key: bytes, claims: Claims): string => {
+constant sign = (key: Secret<bytes>, claims: Claims): string => {
     constant signed = `{encoded(bytes('{"alg":"HS256","typ":"JWT"}'))}.{encoded(bytes(Json.encode(claims)))}`;
     return `{signed}.{encoded(hmac(key, bytes(signed), 'sha256'))}`;
 };
 
 // The claims of a token `key` signed.
-constant verify = (key: bytes, token: string): Result<Claims, Forbidden> => {
+constant verify = (key: Secret<bytes>, token: string): Result<Claims, Forbidden> => {
     constant refused = Forbidden({ reason: 'not a valid token' });
     constant parts = token.split('.');
     fail refused if (parts.length != 3);
@@ -53,7 +53,7 @@ export constant main = (): {
     read: string,
     written: string,
 } => {
-    constant key = bytes('your-256-bit-secret');
+    constant key = Secret.of(bytes('your-256-bit-secret'));
     // The same claims under an `alg` other than HS256, signed correctly:
     // refused all the same.
     constant other = `{encoded(bytes('{"alg":"HS512","typ":"JWT"}'))}.{(example.split('.'))[1] ?? ''}`;
@@ -64,7 +64,7 @@ export constant main = (): {
             example)
             ? 'same'
             : 'different',
-        otherKey: outcome(verify(bytes('another-256-bit-secret'), example)),
+        otherKey: outcome(verify(Secret.of(bytes('another-256-bit-secret')), example)),
         changed: outcome(verify(key, example.replace('eyJzdWIi', 'eyJzdWJp'))),
         otherAlgorithm: outcome(verify(key, otherSigned)),
     };

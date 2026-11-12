@@ -18,13 +18,13 @@ import @skate.timestamp [Timestamp];
 
 // RFC 4231's (and RFC 2202's) second test: key `Jefe`.
 constant jefe = (algorithm: 'sha1' | 'sha256' | 'sha512'): string =>
-    hmac(bytes('Jefe'), bytes('what do ya want for nothing?'), algorithm).toHex();
+    hmac(Secret.of(bytes('Jefe')), bytes('what do ya want for nothing?'), algorithm).toHex();
 
 // A password check as text, failures included.
 constant checked = (
     password: string,
     stored: string | null,
-): string => match (verifyPassword(password, stored)) {
+): string => match (verifyPassword(Secret.of(password), stored)) {
     error: InvalidPasswordHash => error.message,
     result: 'correct' | 'outdated' | 'incorrect' => result,
 };
@@ -35,9 +35,11 @@ constant current = '$pbkdf2-sha512$i=220000,l=32$AAECAwQFBgcICQoLDA0ODw$JISBKB+J
 constant fewer = '$pbkdf2-sha512$i=1000,l=32$AAECAwQFBgcICQoLDA0ODw$mOhMEwdJcyu7ncDalB8xm+BmHGx/V8ugy/XBu5I+cJ8';
 
 // Bytes 0 to 31, in base64.
-constant key = EncryptionKey.parse('AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=') ??
+constant key = EncryptionKey.parse(Secret.of('AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=')) ??
     panic('a key');
-constant otherKey = EncryptionKey.parse('AQECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=') ??
+constant otherKey = EncryptionKey.parse(
+    Secret.of('AQECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8='),
+) ??
     panic('a key');
 
 constant opened = (
@@ -55,12 +57,12 @@ constant changed = (data: bytes): bytes => {
     return bytes.fromHex(`{data.slice(0, data.length - 1).toHex()}{last}`) ?? panic('hex');
 };
 
-constant keyProblem = (text: string): string => match (EncryptionKey.parse(text)) {
+constant keyProblem = (text: string): string => match (EncryptionKey.parse(Secret.of(text))) {
     error: InvalidKey => error.message,
     EncryptionKey => 'a key',
 };
 
-constant secretProblem = (text: string): string => match (Totp.parse(text)) {
+constant secretProblem = (text: string): string => match (Totp.parse(Secret.of(text))) {
     error: InvalidKey => error.message,
     Totp => 'a secret',
 };
@@ -102,7 +104,7 @@ export constant main = (): {
         checked('correct horse', current),
         checked('Correct Horse', null),
         checked('Correct Horse', fewer),
-        checked('Correct Horse', hashPassword('Correct Horse')),
+        checked('Correct Horse', hashPassword(Secret.of('Correct Horse'))),
     ].join(' ');
     // Sealed twice, the bytes differ; each is 1 + 12 + 6 + 16 = 35 long.
     constant sealed = key.encrypt(bytes('secret'), 'users/1');
@@ -116,7 +118,8 @@ export constant main = (): {
         opened(key, sealed.slice(0, sealed.length - 1), 'users/1'),
     ].join(' ');
     // RFC 6238's SHA-1 vectors (seed `12345678901234567890`), six digits.
-    constant secret = Totp.parse(bytes('12345678901234567890').toBase32()) ?? panic('a secret');
+    constant secret = Totp.parse(Secret.of(bytes('12345678901234567890').toBase32())) ??
+        panic('a secret');
     constant totpCodes = [
         59,
         1111111109,

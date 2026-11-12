@@ -17,12 +17,12 @@ dispatch r6 SessionStore.remove: DatabaseStore => @skate.session.DatabaseStore.r
 dispatch r7 SessionStore.save: DatabaseStore => @skate.session.DatabaseStore.save
 
 fn index.jefe(algorithm%0: HmacDigest): string {
-    return call @skate.bytes.bytes.toHex(call @skate.crypto.hmac(bytes_from_text("Jefe"), bytes_from_text("what do ya want for nothing?"), algorithm%0))
+    return call @skate.bytes.bytes.toHex(call @skate.crypto.hmac(call @skate.secret.Secret.of(bytes_from_text("Jefe")), bytes_from_text("what do ya want for nothing?"), algorithm%0))
 }
 
 fn index.checked(password%0: string, stored%1: string | null): string {
     return {
-        let matched%2: Result<PasswordCheck, InvalidPasswordHash> = call @skate.crypto.verifyPassword(password%0, stored%1)
+        let matched%2: Result<PasswordCheck, InvalidPasswordHash> = call @skate.crypto.verifyPassword(call @skate.secret.Secret.of(password%0), stored%1)
         if(test(matched%2 is InvalidPasswordHash), {
             let error%3: InvalidPasswordHash = downcast(matched%2 to InvalidPasswordHash)
             call @skate.crypto.InvalidPasswordHash.message(error%3)
@@ -61,7 +61,7 @@ fn index.changed(data%0: bytes): bytes {
 
 fn index.keyProblem(text%0: string): string {
     return {
-        let matched%1: Result<EncryptionKey, InvalidKey> = call @skate.crypto.EncryptionKey.parse(text%0)
+        let matched%1: Result<EncryptionKey, InvalidKey> = call @skate.crypto.EncryptionKey.parse(call @skate.secret.Secret.of(text%0))
         if(test(matched%1 is InvalidKey), {
             let error%2: InvalidKey = downcast(matched%1 to InvalidKey)
             call @skate.crypto.InvalidKey.message(error%2)
@@ -71,7 +71,7 @@ fn index.keyProblem(text%0: string): string {
 
 fn index.secretProblem(text%0: string): string {
     return {
-        let matched%1: Result<Totp, InvalidKey> = call @skate.crypto.Totp.parse(text%0)
+        let matched%1: Result<Totp, InvalidKey> = call @skate.crypto.Totp.parse(call @skate.secret.Secret.of(text%0))
         if(test(matched%1 is InvalidKey), {
             let error%2: InvalidKey = downcast(matched%1 to InvalidKey)
             call @skate.crypto.InvalidKey.message(error%2)
@@ -87,13 +87,13 @@ fn index.main(): { badKey: string, badSecret: string, badStored: string, compare
     let sha256%0: string = call @skate.bytes.bytes.toHex(call @skate.crypto.hash(bytes_from_text("abc"), coerce("sha256" to Digest)))
     let sha512%1: string = call @skate.bytes.bytes.toHex(call @skate.crypto.hash(bytes_from_text("abc"), coerce("sha512" to Digest)))
     let compare%2: string = call @skate.array.string[].join(call @skate.array.$Item[].map([call @skate.crypto.equalInConstantTime(bytes_from_text("abcd"), bytes_from_text("abcd")), call @skate.crypto.equalInConstantTime(bytes_from_text("abcd"), bytes_from_text("abce")), call @skate.crypto.equalInConstantTime(bytes_from_text("abc"), bytes_from_text("abcd"))]: boolean[], coerce(closure index.main#1 [] to (item: boolean) => string)), " ")
-    let passwords%3: string = call @skate.array.string[].join([call index.checked("Correct Horse", coerce(g11 to string | null)), call index.checked("correct horse", coerce(g11 to string | null)), call index.checked("Correct Horse", coerce(null to string | null)), call index.checked("Correct Horse", coerce(g12 to string | null)), call index.checked("Correct Horse", coerce(call @skate.crypto.hashPassword("Correct Horse") to string | null))]: string[], " ")
+    let passwords%3: string = call @skate.array.string[].join([call index.checked("Correct Horse", coerce(g11 to string | null)), call index.checked("correct horse", coerce(g11 to string | null)), call index.checked("Correct Horse", coerce(null to string | null)), call index.checked("Correct Horse", coerce(g12 to string | null)), call index.checked("Correct Horse", coerce(call @skate.crypto.hashPassword(call @skate.secret.Secret.of("Correct Horse")) to string | null))]: string[], " ")
     let sealed%4: bytes = call @skate.crypto.EncryptionKey.encrypt(g13, bytes_from_text("secret"), "users/1")
     let again%5: bytes = call @skate.crypto.EncryptionKey.encrypt(g13, bytes_from_text("secret"), "users/1")
     let different%6: string = if(equal(sealed%4, again%5), "the same", "different")
     let refused%7: string = call @skate.array.string[].join([call index.opened(g13, sealed%4, "users/2"), call index.opened(g14, sealed%4, "users/1"), call index.opened(g13, call index.changed(sealed%4), "users/1"), call index.opened(g13, call @skate.bytes.bytes.slice(sealed%4, 0: integer, subtract(call @skate.bytes.bytes.length(sealed%4), 1: integer)), "users/1")]: string[], " ")
     let secret%9: Totp = {
-        let result%8: Result<Totp, InvalidKey> = call @skate.crypto.Totp.parse(call @skate.bytes.bytes.toBase32(bytes_from_text("12345678901234567890")))
+        let result%8: Result<Totp, InvalidKey> = call @skate.crypto.Totp.parse(call @skate.secret.Secret.of(call @skate.bytes.bytes.toBase32(bytes_from_text("12345678901234567890"))))
         if(is_failure(result%8), panic("a secret", cause: result%8), unwrap_ok(result%8))
     }
     let totpCodes%10: string = call @skate.array.string[].join(call @skate.array.$Item[].map([59: integer, 1111111109: integer, 1111111111: integer, 1234567890: integer, 2000000000: integer, 20000000000: integer]: integer[], coerce(closure index.main#2 [secret%9] to (item: integer) => string)), " ")
@@ -142,14 +142,14 @@ fn index.fewer(): string {
 
 fn index.key(): EncryptionKey {
     return {
-        let result%0: Result<EncryptionKey, InvalidKey> = call @skate.crypto.EncryptionKey.parse("AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=")
+        let result%0: Result<EncryptionKey, InvalidKey> = call @skate.crypto.EncryptionKey.parse(call @skate.secret.Secret.of("AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="))
         if(is_failure(result%0), panic("a key", cause: result%0), unwrap_ok(result%0))
     }
 }
 
 fn index.otherKey(): EncryptionKey {
     return {
-        let result%0: Result<EncryptionKey, InvalidKey> = call @skate.crypto.EncryptionKey.parse("AQECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=")
+        let result%0: Result<EncryptionKey, InvalidKey> = call @skate.crypto.EncryptionKey.parse(call @skate.secret.Secret.of("AQECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="))
         if(is_failure(result%0), panic("a key", cause: result%0), unwrap_ok(result%0))
     }
 }

@@ -24,32 +24,34 @@ fn index.checked (src/index.sk8) params=3 captures=0 frame=10
    12  LoadConst r4, "ok"                   ; 16:12
    13  Return r4
 
-fn index.keyProblem (src/index.sk8) params=1 captures=0 frame=12
+fn index.keyProblem (src/index.sk8) params=1 captures=0 frame=13
     ; r0=text r1=matched r2=error
-    0  Move r4, r0                          ; 19:73
-    1  Call r4, @skate.crypto.SigningKey.parse ; 19:56
-    2  Move r1, r4
-    3  IsFailure r6, r1                     ; 19:49
-    4  LoadBool r5, false
-    5  JumpIfFalse r6, -> 8
-    6  UnwrapFailure r7, r1
-    7  IsTag r5, r7, InvalidKey
-    8  JumpIfFalse r5, -> 14
-    9  UnwrapFailure r2, r1
-   10  Move r8, r2                          ; 20:26
-   11  Call r8, @skate.crypto.InvalidKey.message
-   12  Move r3, r8
-   13  Jump -> 23                           ; 19:49
-   14  IsFailure r10, r1
-   15  LoadBool r9, false
-   16  JumpIfTrue r10, -> 19
-   17  UnwrapOk r11, r1
-   18  IsTag r9, r11, SigningKey
-   19  JumpIfFalse r9, -> 22
-   20  LoadConst r3, "a key"                ; 21:19
-   21  Jump -> 23                           ; 19:49
-   22  Unreachable
-   23  Return r3
+    0  Move r5, r0                          ; 19:83
+    1  Call r5, @skate.secret.Secret.of     ; 19:73
+    2  Move r4, r5
+    3  Call r4, @skate.crypto.SigningKey.parse ; 19:56
+    4  Move r1, r4
+    5  IsFailure r7, r1                     ; 19:49
+    6  LoadBool r6, false
+    7  JumpIfFalse r7, -> 10
+    8  UnwrapFailure r8, r1
+    9  IsTag r6, r8, InvalidKey
+   10  JumpIfFalse r6, -> 16
+   11  UnwrapFailure r2, r1
+   12  Move r9, r2                          ; 20:26
+   13  Call r9, @skate.crypto.InvalidKey.message
+   14  Move r3, r9
+   15  Jump -> 25                           ; 19:49
+   16  IsFailure r11, r1
+   17  LoadBool r10, false
+   18  JumpIfTrue r11, -> 21
+   19  UnwrapOk r12, r1
+   20  IsTag r10, r12, SigningKey
+   21  JumpIfFalse r10, -> 24
+   22  LoadConst r3, "a key"                ; 21:19
+   23  Jump -> 25                           ; 19:49
+   24  Unreachable
+   25  Return r3
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=38
     ; r0=data r1=signature r2=checks r3=published r4=result r5=readBack r6=arg0 r7=arg1 r8=arg2
@@ -161,28 +163,32 @@ fn index.secondPem (src/index.sk8) params=0 captures=0 frame=1
     0  LoadConst r0, "-----BEGIN PRIVATE KEY-----\nMDQCAQAwCwYJYIZIAWUDBAMTBCKAIHZ30CFkEhmYsnJEMhFvcnz2u5F8745qemt4\nn14im4dd\n-----END PRIVATE KEY-----\n" ; 10:22
     1  Return r0
 
-fn index.first (src/index.sk8) params=0 captures=0 frame=5
+fn index.first (src/index.sk8) params=0 captures=0 frame=6
     ; r0=result
-    0  LoadGlobal r2, g11 firstPem          ; 11:35
-    1  Call r2, @skate.crypto.SigningKey.parse ; 11:18
-    2  Move r0, r2
-    3  IsFailure r3, r0
-    4  JumpIfFalse r3, -> 8
-    5  LoadConst r4, "a key"                ; 11:54
-    6  PanicWithCause r4, r0                ; 11:48
-    7  Jump -> 9                            ; 11:18
-    8  UnwrapOk r1, r0
-    9  Return r1
+    0  LoadGlobal r3, g11 firstPem          ; 11:45
+    1  Call r3, @skate.secret.Secret.of     ; 11:35
+    2  Move r2, r3
+    3  Call r2, @skate.crypto.SigningKey.parse ; 11:18
+    4  Move r0, r2
+    5  IsFailure r4, r0
+    6  JumpIfFalse r4, -> 10
+    7  LoadConst r5, "a key"                ; 11:65
+    8  PanicWithCause r5, r0                ; 11:59
+    9  Jump -> 11                           ; 11:18
+   10  UnwrapOk r1, r0
+   11  Return r1
 
-fn index.second (src/index.sk8) params=0 captures=0 frame=5
+fn index.second (src/index.sk8) params=0 captures=0 frame=6
     ; r0=result
-    0  LoadGlobal r2, g12 secondPem         ; 12:36
-    1  Call r2, @skate.crypto.SigningKey.parse ; 12:19
-    2  Move r0, r2
-    3  IsFailure r3, r0
-    4  JumpIfFalse r3, -> 8
-    5  LoadConst r4, "a key"                ; 12:56
-    6  PanicWithCause r4, r0                ; 12:50
-    7  Jump -> 9                            ; 12:19
-    8  UnwrapOk r1, r0
-    9  Return r1
+    0  LoadGlobal r3, g12 secondPem         ; 12:46
+    1  Call r3, @skate.secret.Secret.of     ; 12:36
+    2  Move r2, r3
+    3  Call r2, @skate.crypto.SigningKey.parse ; 12:19
+    4  Move r0, r2
+    5  IsFailure r4, r0
+    6  JumpIfFalse r4, -> 10
+    7  LoadConst r5, "a key"                ; 12:67
+    8  PanicWithCause r5, r0                ; 12:61
+    9  Jump -> 11                           ; 12:19
+   10  UnwrapOk r1, r0
+   11  Return r1
