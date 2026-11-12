@@ -1,0 +1,1170 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`decodeJson` and `decodeForm` refuse a body sent with a `content-encoding` (415, saying it's compressed), never decompressing it unseen; `identity` is no compression; the app decompresses by name, with its own limit, and then reads it"
+---
+SOURCE_FILE
+  COMMENT "// feature: `decodeJson` and `decodeForm` refuse a body sent with a `content-encoding` (415, saying it's compressed), never decompressing it unseen; `identity` is no compression; the app decompresses by name, with its own limit, and then reads it"
+  WHITESPACE "\n"
+  COMMENT "// describes: \"Web runtime model\" \"Compression\""
+  WHITESPACE "\n"
+  COMMENT "// expect: { explicit: 'Ada', form: 'compressed gzip', identity: 'Ada', json: 'compressed gzip', jsonMessage: 'the request\\'s body is compressed (`content-encoding: gzip`), and it\\'s read as `application/json` as it arrives: send it uncompressed', status: 415, wrongType: 'the request\\'s body should be `application/json`, but its content type is `text/plain`' }"
+  WHITESPACE "\n\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "compression"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "compress"
+      COMMA ","
+      WHITESPACE " "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "decompress"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "http"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "Headers"
+      COMMA ","
+      WHITESPACE " "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "Query"
+      COMMA ","
+      WHITESPACE " "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "Request"
+      COMMA ","
+      WHITESPACE " "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "UnsupportedMediaType"
+      COMMA ","
+      WHITESPACE " "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "Url"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "json"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "Json"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  TYPE_DECL
+    TYPE_KW "type"
+    WHITESPACE " "
+    NAME
+      IDENT "Signing"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    RECORD_TYPE
+      L_CURLY "{"
+      WHITESPACE " "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "name"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          PATH_TYPE
+            NAME_REF
+              IDENT "string"
+      WHITESPACE " "
+      R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "posted"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "body"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "bytes"
+        COMMA ","
+        WHITESPACE " "
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "headers"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Headers"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "Request"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      CALL_EXPR
+        NAME_REF
+          IDENT "Request"
+        ARG_LIST
+          L_PAREN "("
+          OBJECT_EXPR
+            L_CURLY "{"
+            WHITESPACE "\n    "
+            OBJECT_FIELD
+              NAME_REF
+                IDENT "method"
+              COLON ":"
+              WHITESPACE " "
+              LITERAL
+                STRING "'POST'"
+            COMMA ","
+            WHITESPACE "\n    "
+            OBJECT_FIELD
+              NAME_REF
+                IDENT "url"
+              COLON ":"
+              WHITESPACE " "
+              CALL_EXPR
+                NAME_REF
+                  IDENT "Url"
+                ARG_LIST
+                  L_PAREN "("
+                  OBJECT_EXPR
+                    L_CURLY "{"
+                    WHITESPACE "\n        "
+                    OBJECT_FIELD
+                      NAME_REF
+                        IDENT "scheme"
+                      COLON ":"
+                      WHITESPACE " "
+                      LITERAL
+                        STRING "'http'"
+                    COMMA ","
+                    WHITESPACE "\n        "
+                    OBJECT_FIELD
+                      NAME_REF
+                        IDENT "host"
+                      COLON ":"
+                      WHITESPACE " "
+                      LITERAL
+                        STRING "'example.test'"
+                    COMMA ","
+                    WHITESPACE "\n        "
+                    OBJECT_FIELD
+                      NAME_REF
+                        IDENT "port"
+                      COLON ":"
+                      WHITESPACE " "
+                      LITERAL
+                        INT_NUMBER "80"
+                    COMMA ","
+                    WHITESPACE "\n        "
+                    OBJECT_FIELD
+                      NAME_REF
+                        IDENT "path"
+                      COLON ":"
+                      WHITESPACE " "
+                      LITERAL
+                        STRING "'/entries'"
+                    COMMA ","
+                    WHITESPACE "\n        "
+                    OBJECT_FIELD
+                      NAME_REF
+                        IDENT "rawPath"
+                      COLON ":"
+                      WHITESPACE " "
+                      LITERAL
+                        STRING "'/entries'"
+                    COMMA ","
+                    WHITESPACE "\n        "
+                    OBJECT_FIELD
+                      NAME_REF
+                        IDENT "query"
+                      COLON ":"
+                      WHITESPACE " "
+                      CALL_EXPR
+                        NAME_REF
+                          IDENT "Query"
+                        ARG_LIST
+                          L_PAREN "("
+                          OBJECT_EXPR
+                            L_CURLY "{"
+                            R_CURLY "}"
+                          R_PAREN ")"
+                    COMMA ","
+                    WHITESPACE "\n        "
+                    OBJECT_FIELD
+                      NAME_REF
+                        IDENT "rawQuery"
+                      COLON ":"
+                      WHITESPACE " "
+                      LITERAL
+                        STRING "''"
+                    COMMA ","
+                    WHITESPACE "\n    "
+                    R_CURLY "}"
+                  R_PAREN ")"
+            COMMA ","
+            WHITESPACE "\n    "
+            OBJECT_FIELD
+              NAME_REF
+                IDENT "headers"
+              COLON ":"
+              WHITESPACE " "
+              NAME_REF
+                IDENT "headers"
+            COMMA ","
+            WHITESPACE "\n    "
+            OBJECT_FIELD
+              NAME_REF
+                IDENT "body"
+              COLON ":"
+              WHITESPACE " "
+              NAME_REF
+                IDENT "body"
+            COMMA ","
+            WHITESPACE "\n    "
+            OBJECT_FIELD
+              NAME_REF
+                IDENT "params"
+              COLON ":"
+              WHITESPACE " "
+              OBJECT_EXPR
+                L_CURLY "{"
+                R_CURLY "}"
+            COMMA ","
+            WHITESPACE "\n"
+            R_CURLY "}"
+          R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "json"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    CALL_EXPR
+      NAME_REF
+        IDENT "bytes"
+      ARG_LIST
+        L_PAREN "("
+        LITERAL
+          STRING "'{\"name\": \"Ada\"}'"
+        R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "gzipped"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "headers"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Headers"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "Request"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      CALL_EXPR
+        NAME_REF
+          IDENT "posted"
+        ARG_LIST
+          L_PAREN "("
+          CALL_EXPR
+            NAME_REF
+              IDENT "compress"
+            ARG_LIST
+              L_PAREN "("
+              NAME_REF
+                IDENT "json"
+              COMMA ","
+              WHITESPACE " "
+              LITERAL
+                STRING "'gzip'"
+              R_PAREN ")"
+          COMMA ","
+          WHITESPACE " "
+          NAME_REF
+            IDENT "headers"
+          R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// What a reader refused, as `{why} {coding}`, or the name it read."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "refusal"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "failed"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "UnsupportedMediaType"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      MATCH_EXPR
+        MATCH_KW "match"
+        WHITESPACE " "
+        L_PAREN "("
+        FIELD_EXPR
+          NAME_REF
+            IDENT "failed"
+          DOT "."
+          NAME_REF
+            IDENT "contentEncoding"
+        R_PAREN ")"
+        WHITESPACE " "
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        MATCH_ARM
+          BINDING_PAT
+            NAME
+              IDENT "coding"
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "string"
+          WHITESPACE " "
+          FAT_ARROW "=>"
+          WHITESPACE " "
+          TEMPLATE_LITERAL
+            TEMPLATE_START "`"
+            TEMPLATE_FRAGMENT
+              TEMPLATE_TEXT "compressed "
+            TEMPLATE_HOLE
+              HOLE_START "{"
+              NAME_REF
+                IDENT "coding"
+              HOLE_END "}"
+            TEMPLATE_END "`"
+        COMMA ","
+        WHITESPACE "\n    "
+        MATCH_ARM
+          LITERAL_PAT
+            LITERAL
+              NULL_KW "null"
+          WHITESPACE " "
+          FAT_ARROW "=>"
+          WHITESPACE " "
+          LITERAL
+            STRING "'not compressed'"
+        COMMA ","
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "main"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        RECORD_TYPE
+          L_CURLY "{"
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "explicit"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "form"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "identity"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "json"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "jsonMessage"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "status"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "integer"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "wrongType"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n"
+          R_CURLY "}"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "compressed"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "gzipped"
+            ARG_LIST
+              L_PAREN "("
+              WHITESPACE "\n        "
+              CALL_EXPR
+                NAME_REF
+                  IDENT "Headers"
+                ARG_LIST
+                  L_PAREN "("
+                  OBJECT_EXPR
+                    L_CURLY "{"
+                    WHITESPACE " "
+                    OBJECT_FIELD
+                      LITERAL
+                        STRING "'content-type'"
+                      COLON ":"
+                      WHITESPACE " "
+                      LITERAL
+                        STRING "'application/json'"
+                    COMMA ","
+                    WHITESPACE " "
+                    OBJECT_FIELD
+                      LITERAL
+                        STRING "'content-encoding'"
+                      COLON ":"
+                      WHITESPACE " "
+                      LITERAL
+                        STRING "'gzip'"
+                    WHITESPACE " "
+                    R_CURLY "}"
+                  R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n    "
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "refused"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          MATCH_EXPR
+            MATCH_KW "match"
+            WHITESPACE " "
+            L_PAREN "("
+            CALL_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "compressed"
+                DOT "."
+                NAME_REF
+                  IDENT "decodeJson"
+              ARG_LIST
+                L_PAREN "("
+                NAME_REF
+                  IDENT "Signing"
+                R_PAREN ")"
+            R_PAREN ")"
+            WHITESPACE " "
+            L_CURLY "{"
+            WHITESPACE "\n        "
+            MATCH_ARM
+              BINDING_PAT
+                NAME
+                  IDENT "failed"
+                COLON ":"
+                WHITESPACE " "
+                PATH_TYPE
+                  NAME_REF
+                    IDENT "UnsupportedMediaType"
+              WHITESPACE " "
+              FAT_ARROW "=>"
+              WHITESPACE " "
+              NAME_REF
+                IDENT "failed"
+            COMMA ","
+            WHITESPACE "\n        "
+            MATCH_ARM
+              ELSE_PAT
+                ELSE_KW "else"
+              WHITESPACE " "
+              FAT_ARROW "=>"
+              WHITESPACE " "
+              CALL_EXPR
+                NAME_REF
+                  IDENT "panic"
+                ARG_LIST
+                  L_PAREN "("
+                  LITERAL
+                    STRING "'a compressed body is refused'"
+                  R_PAREN ")"
+            COMMA ","
+            WHITESPACE "\n    "
+            R_CURLY "}"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "formRequest"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "posted"
+            ARG_LIST
+              L_PAREN "("
+              WHITESPACE "\n        "
+              CALL_EXPR
+                NAME_REF
+                  IDENT "compress"
+                ARG_LIST
+                  L_PAREN "("
+                  CALL_EXPR
+                    NAME_REF
+                      IDENT "bytes"
+                    ARG_LIST
+                      L_PAREN "("
+                      LITERAL
+                        STRING "'name=Ada'"
+                      R_PAREN ")"
+                  COMMA ","
+                  WHITESPACE " "
+                  LITERAL
+                    STRING "'gzip'"
+                  R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              CALL_EXPR
+                NAME_REF
+                  IDENT "Headers"
+                ARG_LIST
+                  L_PAREN "("
+                  OBJECT_EXPR
+                    L_CURLY "{"
+                    WHITESPACE "\n            "
+                    OBJECT_FIELD
+                      LITERAL
+                        STRING "'content-type'"
+                      COLON ":"
+                      WHITESPACE " "
+                      LITERAL
+                        STRING "'application/x-www-form-urlencoded'"
+                    COMMA ","
+                    WHITESPACE "\n            "
+                    OBJECT_FIELD
+                      LITERAL
+                        STRING "'content-encoding'"
+                      COLON ":"
+                      WHITESPACE " "
+                      LITERAL
+                        STRING "'gzip'"
+                    COMMA ","
+                    WHITESPACE "\n        "
+                    R_CURLY "}"
+                  R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n    "
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          COMMENT "// The app that expects compressed bodies says so, and its limit."
+          WHITESPACE "\n    "
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "body"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          BIN_EXPR
+            CALL_EXPR
+              NAME_REF
+                IDENT "decompress"
+              ARG_LIST
+                L_PAREN "("
+                FIELD_EXPR
+                  NAME_REF
+                    IDENT "compressed"
+                  DOT "."
+                  NAME_REF
+                    IDENT "body"
+                COMMA ","
+                WHITESPACE " "
+                LITERAL
+                  STRING "'gzip'"
+                COMMA ","
+                WHITESPACE " "
+                NAMED_ARG
+                  NAME_REF
+                    IDENT "maxBytes"
+                  WHITESPACE " "
+                  EQ "="
+                  WHITESPACE " "
+                  LITERAL
+                    INT_NUMBER "1000"
+                R_PAREN ")"
+            WHITESPACE " "
+            QUESTION2 "??"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "panic"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'gzip'"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "explicit"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          BIN_EXPR
+            CALL_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "Json"
+                DOT "."
+                NAME_REF
+                  IDENT "decode"
+              ARG_LIST
+                L_PAREN "("
+                NAME_REF
+                  IDENT "Signing"
+                COMMA ","
+                WHITESPACE " "
+                BIN_EXPR
+                  CALL_EXPR
+                    NAME_REF
+                      IDENT "string"
+                    ARG_LIST
+                      L_PAREN "("
+                      NAME_REF
+                        IDENT "body"
+                      R_PAREN ")"
+                  WHITESPACE " "
+                  QUESTION2 "??"
+                  WHITESPACE " "
+                  CALL_EXPR
+                    NAME_REF
+                      IDENT "panic"
+                    ARG_LIST
+                      L_PAREN "("
+                      LITERAL
+                        STRING "'UTF-8'"
+                      R_PAREN ")"
+                R_PAREN ")"
+            WHITESPACE " "
+            QUESTION2 "??"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "panic"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'JSON'"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "plain"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "posted"
+            ARG_LIST
+              L_PAREN "("
+              WHITESPACE "\n        "
+              NAME_REF
+                IDENT "json"
+              COMMA ","
+              WHITESPACE "\n        "
+              CALL_EXPR
+                NAME_REF
+                  IDENT "Headers"
+                ARG_LIST
+                  L_PAREN "("
+                  OBJECT_EXPR
+                    L_CURLY "{"
+                    WHITESPACE " "
+                    OBJECT_FIELD
+                      LITERAL
+                        STRING "'content-type'"
+                      COLON ":"
+                      WHITESPACE " "
+                      LITERAL
+                        STRING "'application/json'"
+                    COMMA ","
+                    WHITESPACE " "
+                    OBJECT_FIELD
+                      LITERAL
+                        STRING "'content-encoding'"
+                      COLON ":"
+                      WHITESPACE " "
+                      LITERAL
+                        STRING "'identity'"
+                    WHITESPACE " "
+                    R_CURLY "}"
+                  R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n    "
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "wrongType"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "gzipped"
+            ARG_LIST
+              L_PAREN "("
+              WHITESPACE "\n        "
+              CALL_EXPR
+                NAME_REF
+                  IDENT "Headers"
+                ARG_LIST
+                  L_PAREN "("
+                  OBJECT_EXPR
+                    L_CURLY "{"
+                    WHITESPACE " "
+                    OBJECT_FIELD
+                      LITERAL
+                        STRING "'content-type'"
+                      COLON ":"
+                      WHITESPACE " "
+                      LITERAL
+                        STRING "'text/plain'"
+                    COMMA ","
+                    WHITESPACE " "
+                    OBJECT_FIELD
+                      LITERAL
+                        STRING "'content-encoding'"
+                      COLON ":"
+                      WHITESPACE " "
+                      LITERAL
+                        STRING "'gzip'"
+                    WHITESPACE " "
+                    R_CURLY "}"
+                  R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n    "
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            OBJECT_EXPR
+              L_CURLY "{"
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "json"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "refusal"
+                  ARG_LIST
+                    L_PAREN "("
+                    NAME_REF
+                      IDENT "refused"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "jsonMessage"
+                COLON ":"
+                WHITESPACE " "
+                FIELD_EXPR
+                  NAME_REF
+                    IDENT "refused"
+                  DOT "."
+                  NAME_REF
+                    IDENT "message"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "status"
+                COLON ":"
+                WHITESPACE " "
+                FIELD_EXPR
+                  NAME_REF
+                    IDENT "refused"
+                  DOT "."
+                  NAME_REF
+                    IDENT "status"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "form"
+                COLON ":"
+                WHITESPACE " "
+                MATCH_EXPR
+                  MATCH_KW "match"
+                  WHITESPACE " "
+                  L_PAREN "("
+                  CALL_EXPR
+                    FIELD_EXPR
+                      NAME_REF
+                        IDENT "formRequest"
+                      DOT "."
+                      NAME_REF
+                        IDENT "decodeForm"
+                    ARG_LIST
+                      L_PAREN "("
+                      NAME_REF
+                        IDENT "Signing"
+                      R_PAREN ")"
+                  R_PAREN ")"
+                  WHITESPACE " "
+                  L_CURLY "{"
+                  WHITESPACE "\n            "
+                  MATCH_ARM
+                    BINDING_PAT
+                      NAME
+                        IDENT "failed"
+                      COLON ":"
+                      WHITESPACE " "
+                      PATH_TYPE
+                        NAME_REF
+                          IDENT "UnsupportedMediaType"
+                    WHITESPACE " "
+                    FAT_ARROW "=>"
+                    WHITESPACE " "
+                    CALL_EXPR
+                      NAME_REF
+                        IDENT "refusal"
+                      ARG_LIST
+                        L_PAREN "("
+                        NAME_REF
+                          IDENT "failed"
+                        R_PAREN ")"
+                  COMMA ","
+                  WHITESPACE "\n            "
+                  MATCH_ARM
+                    ELSE_PAT
+                      ELSE_KW "else"
+                    WHITESPACE " "
+                    FAT_ARROW "=>"
+                    WHITESPACE " "
+                    LITERAL
+                      STRING "'read'"
+                  COMMA ","
+                  WHITESPACE "\n        "
+                  R_CURLY "}"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "explicit"
+                COLON ":"
+                WHITESPACE " "
+                FIELD_EXPR
+                  NAME_REF
+                    IDENT "explicit"
+                  DOT "."
+                  NAME_REF
+                    IDENT "name"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "identity"
+                COLON ":"
+                WHITESPACE " "
+                FIELD_EXPR
+                  PAREN_EXPR
+                    L_PAREN "("
+                    BIN_EXPR
+                      CALL_EXPR
+                        FIELD_EXPR
+                          NAME_REF
+                            IDENT "plain"
+                          DOT "."
+                          NAME_REF
+                            IDENT "decodeJson"
+                        ARG_LIST
+                          L_PAREN "("
+                          NAME_REF
+                            IDENT "Signing"
+                          R_PAREN ")"
+                      WHITESPACE " "
+                      QUESTION2 "??"
+                      WHITESPACE " "
+                      CALL_EXPR
+                        NAME_REF
+                          IDENT "panic"
+                        ARG_LIST
+                          L_PAREN "("
+                          LITERAL
+                            STRING "'identity is read'"
+                          R_PAREN ")"
+                    R_PAREN ")"
+                  DOT "."
+                  NAME_REF
+                    IDENT "name"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                COMMENT "// The wrong type and compressed: the type is what's said."
+                WHITESPACE "\n        "
+                NAME_REF
+                  IDENT "wrongType"
+                COLON ":"
+                WHITESPACE " "
+                MATCH_EXPR
+                  MATCH_KW "match"
+                  WHITESPACE " "
+                  L_PAREN "("
+                  CALL_EXPR
+                    FIELD_EXPR
+                      NAME_REF
+                        IDENT "wrongType"
+                      DOT "."
+                      NAME_REF
+                        IDENT "decodeJson"
+                    ARG_LIST
+                      L_PAREN "("
+                      NAME_REF
+                        IDENT "Signing"
+                      R_PAREN ")"
+                  R_PAREN ")"
+                  WHITESPACE " "
+                  L_CURLY "{"
+                  WHITESPACE "\n            "
+                  MATCH_ARM
+                    BINDING_PAT
+                      NAME
+                        IDENT "failed"
+                      COLON ":"
+                      WHITESPACE " "
+                      PATH_TYPE
+                        NAME_REF
+                          IDENT "UnsupportedMediaType"
+                    WHITESPACE " "
+                    FAT_ARROW "=>"
+                    WHITESPACE " "
+                    FIELD_EXPR
+                      NAME_REF
+                        IDENT "failed"
+                      DOT "."
+                      NAME_REF
+                        IDENT "message"
+                  COMMA ","
+                  WHITESPACE "\n            "
+                  MATCH_ARM
+                    ELSE_PAT
+                      ELSE_KW "else"
+                    WHITESPACE " "
+                    FAT_ARROW "=>"
+                    WHITESPACE " "
+                    LITERAL
+                      STRING "'read'"
+                  COMMA ","
+                  WHITESPACE "\n        "
+                  R_CURLY "}"
+              COMMA ","
+              WHITESPACE "\n    "
+              R_CURLY "}"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n"

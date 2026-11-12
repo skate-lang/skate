@@ -1,0 +1,117 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`decodeJson` and `decodeForm` refuse a body sent with a `content-encoding` (415, saying it's compressed), never decompressing it unseen; `identity` is no compression; the app decompresses by name, with its own limit, and then reads it"
+---
+global g11 json: bytes = index.json
+
+dispatch r0 HttpError.message: UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, InvalidJsonBody => @skate.json.InvalidJson.message, SessionBusy => @skate.session.SessionBusy.message
+dispatch r1 HttpError.status: UnsupportedMediaType => @skate.http.UnsupportedMediaType.status, InvalidForm => @skate.http.InvalidForm.status, InvalidBody => @skate.http.InvalidBody.status, InvalidQuery => @skate.http.InvalidQuery.status, BadRequest => @skate.http.BadRequest.status, Forbidden => @skate.http.Forbidden.status, NotFound => @skate.http.NotFound.status, Conflict => @skate.http.Conflict.status, MethodNotAllowed => @skate.http.MethodNotAllowed.status, InvalidJsonBody => @skate.http.InvalidJsonBody.status, SessionBusy => @skate.session.SessionBusy.status
+dispatch r2 Error.message: DecompressError => @skate.compression.DecompressError.message, InvalidPasswordHash => @skate.crypto.InvalidPasswordHash.message, InvalidKey => @skate.crypto.InvalidKey.message, InvalidCiphertext => @skate.crypto.InvalidCiphertext.message, InvalidSignature => @skate.crypto.InvalidSignature.message, SimpleError => @skate.errors.SimpleError.message, OutOfRange => @skate.errors.OutOfRange.message, MissingKey => @skate.errors.MissingKey.message, IndexOutOfRange => @skate.errors.IndexOutOfRange.message, InvalidUtf8 => @skate.errors.InvalidUtf8.message, InvalidHex => @skate.errors.InvalidHex.message, InvalidBase64 => @skate.errors.InvalidBase64.message, InvalidBase32 => @skate.errors.InvalidBase32.message, InvalidNumber => @skate.errors.InvalidNumber.message, ConfigurationError => @skate.errors.ConfigurationError.message, ConnectError => @skate.errors.ConnectError.message, DecodeError => @skate.errors.DecodeError.message, InvalidDuration => @skate.errors.InvalidDuration.message, InvalidTimestamp => @skate.errors.InvalidTimestamp.message, InvalidUrl => @skate.http.InvalidUrl.message, UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, InvalidJsonBody => @skate.json.InvalidJson.message, InvalidJson => @skate.json.InvalidJson.message, TransferError => @skate.http.TransferError.message, StatusError => @skate.http.StatusError.message, InvalidImage => @skate.image.InvalidImage.message, LockBusy => @skate.lock.LockBusy.message, SessionBusy => @skate.session.SessionBusy.message, SessionTooLarge => @skate.session.SessionTooLarge.message, QueryError => @skate.sql.QueryError.message, RowCountError => @skate.sql.RowCountError.message
+dispatch r3 SessionStore.load: DatabaseStore => @skate.session.DatabaseStore.load
+dispatch r4 SessionStore.extend: DatabaseStore => @skate.session.DatabaseStore.extend
+dispatch r5 SessionStore.removeExpired: DatabaseStore => @skate.session.DatabaseStore.removeExpired
+dispatch r6 SessionStore.remove: DatabaseStore => @skate.session.DatabaseStore.remove
+dispatch r7 SessionStore.save: DatabaseStore => @skate.session.DatabaseStore.save
+
+fn index.posted(body%0: bytes, headers%1: Headers): Request {
+    return Request { headers%1, body%0, coerce("POST" to Method), Url { "http", "example.test", 80: integer, "/entries", "/entries", call @skate.http.Query.from(map_from_record(record {  })), "" }, record {  } }
+}
+
+fn index.gzipped(headers%0: Headers): Request {
+    return call index.posted({
+        let arg0%1: bytes = g11
+        let arg1%2: CompressionFormat = coerce("gzip" to CompressionFormat)
+        let arg2%3: CompressionLevel = call @skate.compression.compress#default.level(arg0%1, arg1%2)
+        call @skate.compression.compress(arg0%1, arg1%2, arg2%3)
+    }, headers%0)
+}
+
+fn index.refusal(failed%0: UnsupportedMediaType): string {
+    return {
+        let matched%1: string | null = failed%0.contentEncoding#2
+        if(test(matched%1 is string), {
+            let coding%2: string = downcast(matched%1 to string)
+            add("compressed ", coding%2)
+        }, if(test(matched%1 is null), "not compressed", unreachable))
+    }
+}
+
+fn index.main(): { explicit: string, form: string, identity: string, json: string, jsonMessage: string, status: integer, wrongType: string } {
+    let compressed%0: Request = call index.gzipped(call @skate.http.Headers.from(map_from_record(record { "gzip", "application/json" })))
+    let refused%7: UnsupportedMediaType = {
+        let matched%5: Result<Signing, UnsupportedMediaType | InvalidBody | InvalidJsonBody> = {
+            let arg0%1: Request = compressed%0
+            let arg1%2: Signing = type Signing
+            let arg2%3: integer | null = call @skate.http.decodeJson#default.maxIssues(arg0%1, arg1%2)
+            let arg3%4: Validator<Signing> | null = call @skate.http.decodeJson#default.rules(arg0%1, arg1%2, arg2%3)
+            call @skate.http.Request.decodeJson(arg0%1, arg1%2, arg2%3, arg3%4)
+        }
+        if(test(matched%5 is UnsupportedMediaType), {
+            let failed%6: UnsupportedMediaType = downcast(matched%5 to UnsupportedMediaType)
+            failed%6
+        }, if(true, panic("a compressed body is refused"), unreachable))
+    }
+    let formRequest%11: Request = call index.posted({
+        let arg0%8: bytes = bytes_from_text("name=Ada")
+        let arg1%9: CompressionFormat = coerce("gzip" to CompressionFormat)
+        let arg2%10: CompressionLevel = call @skate.compression.compress#default.level(arg0%8, arg1%9)
+        call @skate.compression.compress(arg0%8, arg1%9, arg2%10)
+    }, call @skate.http.Headers.from(map_from_record(record { "gzip", "application/x-www-form-urlencoded" })))
+    let body%13: bytes = {
+        let result%12: Result<bytes, DecompressError> = call @skate.compression.decompress(compressed%0.body#1, coerce("gzip" to CompressionFormat), 1000: integer)
+        if(is_failure(result%12), panic("gzip", cause: result%12), unwrap_ok(result%12))
+    }
+    let explicit%20: Signing = {
+        let result%19: Result<Signing, DecodeError | InvalidJson> = {
+            let arg0%15: Signing = type Signing
+            let arg1%16: string = {
+                let result%14: Result<string, InvalidUtf8> = text_from_bytes(body%13)
+                if(is_failure(result%14), panic("UTF-8", cause: result%14), unwrap_ok(result%14))
+            }
+            let arg2%17: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%15, arg1%16)
+            let arg3%18: Validator<Signing> | null = call @skate.json.Json.decode#default.rules(arg0%15, arg1%16, arg2%17)
+            call @skate.json.Json.decode(arg0%15, arg1%16, arg2%17, arg3%18)
+        }
+        if(is_failure(result%19), panic("JSON", cause: result%19), unwrap_ok(result%19))
+    }
+    let plain%21: Request = call index.posted(g11, call @skate.http.Headers.from(map_from_record(record { "identity", "application/json" })))
+    let wrongType%22: Request = call index.gzipped(call @skate.http.Headers.from(map_from_record(record { "gzip", "text/plain" })))
+    return record { explicit%20.name#0, {
+        let matched%27: Result<Signing, UnsupportedMediaType | InvalidForm | InvalidBody> = {
+            let arg0%23: Request = formRequest%11
+            let arg1%24: Signing = type Signing
+            let arg2%25: integer | null = call @skate.http.decodeForm#default.maxIssues(arg0%23, arg1%24)
+            let arg3%26: Validator<Signing> | null = call @skate.http.decodeForm#default.rules(arg0%23, arg1%24, arg2%25)
+            call @skate.http.Request.decodeForm(arg0%23, arg1%24, arg2%25, arg3%26)
+        }
+        if(test(matched%27 is UnsupportedMediaType), {
+            let failed%28: UnsupportedMediaType = downcast(matched%27 to UnsupportedMediaType)
+            call index.refusal(failed%28)
+        }, if(true, "read", unreachable))
+    }, {
+        let result%33: Result<Signing, UnsupportedMediaType | InvalidBody | InvalidJsonBody> = {
+            let arg0%29: Request = plain%21
+            let arg1%30: Signing = type Signing
+            let arg2%31: integer | null = call @skate.http.decodeJson#default.maxIssues(arg0%29, arg1%30)
+            let arg3%32: Validator<Signing> | null = call @skate.http.decodeJson#default.rules(arg0%29, arg1%30, arg2%31)
+            call @skate.http.Request.decodeJson(arg0%29, arg1%30, arg2%31, arg3%32)
+        }
+        if(is_failure(result%33), panic("identity is read", cause: result%33), unwrap_ok(result%33))
+    }.name#0, call index.refusal(refused%7), call @skate.http.UnsupportedMediaType.message(refused%7), call @skate.http.UnsupportedMediaType.status(refused%7), {
+        let matched%38: Result<Signing, UnsupportedMediaType | InvalidBody | InvalidJsonBody> = {
+            let arg0%34: Request = wrongType%22
+            let arg1%35: Signing = type Signing
+            let arg2%36: integer | null = call @skate.http.decodeJson#default.maxIssues(arg0%34, arg1%35)
+            let arg3%37: Validator<Signing> | null = call @skate.http.decodeJson#default.rules(arg0%34, arg1%35, arg2%36)
+            call @skate.http.Request.decodeJson(arg0%34, arg1%35, arg2%36, arg3%37)
+        }
+        if(test(matched%38 is UnsupportedMediaType), {
+            let failed%39: UnsupportedMediaType = downcast(matched%38 to UnsupportedMediaType)
+            call @skate.http.UnsupportedMediaType.message(failed%39)
+        }, if(true, "read", unreachable))
+    } }
+}
+
+fn index.json(): bytes {
+    return bytes_from_text("{\"name\": \"Ada\"}")
+}

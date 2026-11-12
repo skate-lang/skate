@@ -22,6 +22,8 @@ struct Call<'a> {
     max: u64,
     /// A Skate expression for the request.
     request: &'a str,
+    /// A Skate expression for what a reply shows, over `reply`.
+    shown: &'a str,
 }
 
 impl Call<'_> {
@@ -34,6 +36,7 @@ impl Call<'_> {
             redirects: 0,
             max: 8_388_608,
             request: "Request.create('GET', '/')",
+            shown: "`ok {reply.status} {string(reply.body) ?? panic('text')}`",
         }
     }
 }
@@ -54,7 +57,8 @@ fn run(call: &Call<'_>, limits: Limits) -> String {
     .expect("skate.toml");
     std::fs::create_dir(project.path().join("src")).expect("src");
     let source = format!(
-        r#"import @skate.errors [ConnectError];
+        r#"import @skate.compression [decompress];
+import @skate.errors [ConnectError];
 import @skate.http [Headers, HttpClient, Request, Response, SendError, StatusError, TransferError];
 import @skate.timestamp [Duration];
 
@@ -62,7 +66,7 @@ constant outcome = (sent: Result<Response, SendError>): string => match (sent) {
     failed: ConnectError => `ConnectError: {{failed.message}}`,
     failed: TransferError => `TransferError: {{failed.message}}`,
     failed: StatusError => `StatusError: {{failed.message}}`,
-    reply: Response => `ok {{reply.status}} {{string(reply.body) ?? panic('text')}}`,
+    reply: Response => {shown},
 }};
 
 export constant main = (): string => match (HttpClient.configure(
@@ -83,6 +87,7 @@ export constant main = (): string => match (HttpClient.configure(
         redirects = call.redirects,
         max = call.max,
         request = call.request,
+        shown = call.shown,
     );
     std::fs::write(project.path().join("src/index.sk8"), source).expect("index.sk8");
     let config = project.path().join("skate.toml");
@@ -290,6 +295,69 @@ fn the_limit_counts_the_body_after_decompression() {
             "TransferError: {}: the reply is larger than the client's `maxResponseBytes` (1000)",
             local(port)
         )
+    );
+}
+
+fn gzip(data: &[u8]) -> Vec<u8> {
+    use flate2::write::GzEncoder;
+    let mut encoder = GzEncoder::new(Vec::new(), flate2::Compression::default());
+    encoder.write_all(data).unwrap();
+    encoder.finish().unwrap()
+}
+
+/// A gzip reply the client decoded describes the body it holds now: no
+/// `content-encoding`, and no `content-length` of the compressed bytes.
+#[test]
+fn a_decoded_reply_drops_the_headers_of_its_encoding() {
+    let gzipped = gzip(b"hello, skate");
+    let head = format!(
+        "content-encoding: gzip\r\ncontent-length: {}\r\n",
+        gzipped.len()
+    );
+    let (port, _) = serve(move |_, _| reply("200 OK", &head, &gzipped));
+    let outcome = quick(&Call {
+        shown: "`{string(reply.body) ?? panic('text')} encoding={reply.headers.get('content-encoding') ?? 'none'} length={reply.headers.get('content-length') ?? 'none'}`",
+        ..Call::to(local(port))
+    });
+    assert_eq!(outcome, "hello, skate encoding=none length=none");
+}
+
+/// A coding the client doesn't decode arrives as it was sent, header and
+/// all, so the app can decompress it by name.
+#[test]
+fn a_reply_in_a_coding_the_client_doesnt_decode_arrives_as_sent() {
+    // `printf 'hello, skate' | zstd`
+    let packed: Vec<u8> = (0..50)
+        .step_by(2)
+        .map(|i| {
+            u8::from_str_radix(
+                &"28b52ffd045861000068656c6c6f2c20736b617465db8bec25"[i..i + 2],
+                16,
+            )
+            .unwrap()
+        })
+        .collect();
+    let (port, _) = serve(move |_, _| reply("200 OK", "content-encoding: zstd\r\n", &packed));
+    let outcome = quick(&Call {
+        shown: "`{reply.headers.get('content-encoding') ?? 'none'} {string(decompress(reply.body, 'zstd') ?? panic('zstd')) ?? panic('text')}`",
+        ..Call::to(local(port))
+    });
+    assert_eq!(outcome, "zstd hello, skate");
+}
+
+/// A gzip reply that can't be decoded is unreadable, as any broken reply
+/// is: a `TransferError`, never bytes handed on half-read.
+#[test]
+fn a_damaged_gzip_reply_is_a_transfer_error() {
+    let mut gzipped = gzip(b"hello, skate");
+    // The stored checksum, so the deflate data itself still decodes.
+    let at = gzipped.len() - 8;
+    gzipped[at] ^= 0x01;
+    let (port, _) = serve(move |_, _| reply("200 OK", "content-encoding: gzip\r\n", &gzipped));
+    let outcome = quick(&Call::to(local(port)));
+    assert!(
+        outcome.starts_with(&format!("TransferError: {}: ", local(port))),
+        "{outcome}"
     );
 }
 

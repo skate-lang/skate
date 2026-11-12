@@ -123,11 +123,12 @@ language as currently designed; this file lists what comes after it.
   or derived from the file name, an `ETag` from the file's contents
   (`304 Not Modified` on a match) and `Cache-Control: no-cache`. How
   build-time and load-time reading fit together is being designed.
-- **Compression.** `@skate.compression`: `compress` and `decompress`
-  for gzip and zstd, on whole `bytes`, with a size limit on every
-  decompression. Later: streaming with `@skate.io`, brotli for
-  pre-compressed static files, and compressing responses by
-  `Accept-Encoding`.
+- **More compression.** `@skate.compression` has `compress` and
+  `decompress` for gzip and zstd on whole `bytes`. To come: streaming,
+  with `@skate.io`; brotli, for pre-compressed static files; compressing
+  a response for the client that asked, by `Accept-Encoding`; zstd in
+  the HTTP client; and the zlib format and raw deflate, if something
+  needs them.
 
 ## Possible
 

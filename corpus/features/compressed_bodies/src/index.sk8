@@ -1,0 +1,86 @@
+// feature: `decodeJson` and `decodeForm` refuse a body sent with a `content-encoding` (415, saying it's compressed), never decompressing it unseen; `identity` is no compression; the app decompresses by name, with its own limit, and then reads it
+// describes: "Web runtime model" "Compression"
+// expect: { explicit: 'Ada', form: 'compressed gzip', identity: 'Ada', json: 'compressed gzip', jsonMessage: 'the request\'s body is compressed (`content-encoding: gzip`), and it\'s read as `application/json` as it arrives: send it uncompressed', status: 415, wrongType: 'the request\'s body should be `application/json`, but its content type is `text/plain`' }
+
+import @skate.compression [compress, decompress];
+import @skate.http [Headers, Query, Request, UnsupportedMediaType, Url];
+import @skate.json [Json];
+
+type Signing = { name: string };
+
+constant posted = (body: bytes, headers: Headers): Request => Request({
+    method: 'POST',
+    url: Url({
+        scheme: 'http',
+        host: 'example.test',
+        port: 80,
+        path: '/entries',
+        rawPath: '/entries',
+        query: Query({}),
+        rawQuery: '',
+    }),
+    headers: headers,
+    body: body,
+    params: {},
+});
+
+constant json = bytes('{"name": "Ada"}');
+
+constant gzipped = (headers: Headers): Request => posted(compress(json, 'gzip'), headers);
+
+// What a reader refused, as `{why} {coding}`, or the name it read.
+constant refusal = (failed: UnsupportedMediaType): string => match (failed.contentEncoding) {
+    coding: string => `compressed {coding}`,
+    null => 'not compressed',
+};
+
+export constant main = (): {
+    explicit: string,
+    form: string,
+    identity: string,
+    json: string,
+    jsonMessage: string,
+    status: integer,
+    wrongType: string,
+} => {
+    constant compressed = gzipped(
+        Headers({ 'content-type': 'application/json', 'content-encoding': 'gzip' }),
+    );
+    constant refused = match (compressed.decodeJson(Signing)) {
+        failed: UnsupportedMediaType => failed,
+        else => panic('a compressed body is refused'),
+    };
+    constant formRequest = posted(
+        compress(bytes('name=Ada'), 'gzip'),
+        Headers({
+            'content-type': 'application/x-www-form-urlencoded',
+            'content-encoding': 'gzip',
+        }),
+    );
+    // The app that expects compressed bodies says so, and its limit.
+    constant body = decompress(compressed.body, 'gzip', maxBytes = 1000) ?? panic('gzip');
+    constant explicit = Json.decode(Signing, string(body) ?? panic('UTF-8')) ?? panic('JSON');
+    constant plain = posted(
+        json,
+        Headers({ 'content-type': 'application/json', 'content-encoding': 'identity' }),
+    );
+    constant wrongType = gzipped(
+        Headers({ 'content-type': 'text/plain', 'content-encoding': 'gzip' }),
+    );
+    return {
+        json: refusal(refused),
+        jsonMessage: refused.message,
+        status: refused.status,
+        form: match (formRequest.decodeForm(Signing)) {
+            failed: UnsupportedMediaType => refusal(failed),
+            else => 'read',
+        },
+        explicit: explicit.name,
+        identity: (plain.decodeJson(Signing) ?? panic('identity is read')).name,
+        // The wrong type and compressed: the type is what's said.
+        wrongType: match (wrongType.decodeJson(Signing)) {
+            failed: UnsupportedMediaType => failed.message,
+            else => 'read',
+        },
+    };
+};

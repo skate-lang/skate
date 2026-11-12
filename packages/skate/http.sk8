@@ -252,10 +252,14 @@ export constant Status.gatewayTimeout = 504;
 export constant Status.httpVersionNotSupported = 505;
 
 // The request's body isn't the kind of content asked for: `contentType`
-// is what the request said it is (`null` if it didn't say).
+// is what the request said it is (`null` if it didn't say), and
+// `contentEncoding` how it was compressed, when it was: a reader takes
+// the body as it arrived, so a compressed one is decompressed by name
+// first (`decompress` in `@skate.compression`).
 export type UnsupportedMediaType extends HttpError = {
     expected: string,
     contentType: string | null,
+    contentEncoding: string | null,
     getter message: string = (self) => native,
     getter status: integer = (self) => Status.unsupportedMediaType,
 };

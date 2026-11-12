@@ -929,22 +929,49 @@ fn check_status(status: i64) -> Result<u16, Trap> {
     }
 }
 
+/// The 415 a body reader answers when the request's body isn't one it
+/// reads: another content type, none, or a body sent compressed. A
+/// compressed body is never decompressed here, out of the app's sight:
+/// a few kilobytes can decompress to gigabytes, so the app does it by
+/// name, with its own limit. `identity` is no compression at all.
+fn unreadable_body(
+    vm: &mut Vm<'_>,
+    request: &Value,
+    expected: &str,
+    reads: fn(&str) -> bool,
+) -> Option<Value> {
+    let content_type = header(vm, request, "content-type");
+    let encoding = header(vm, request, "content-encoding").filter(|coding| {
+        !coding.trim().is_empty() && !coding.trim().eq_ignore_ascii_case("identity")
+    });
+    let readable = content_type.as_deref().is_some_and(reads);
+    if readable && encoding.is_none() {
+        return None;
+    }
+    match (&encoding, readable) {
+        (Some(coding), true) => {
+            vm.refuse_body(expected, Some(&format!("content-encoding: {coding}")));
+        }
+        _ => vm.refuse_body(expected, content_type.as_deref()),
+    }
+    let error = vm.std_record(
+        "UnsupportedMediaType",
+        &[
+            ("expected", Value::str(expected)),
+            ("contentType", content_type.map_or(Value::Null, Value::str)),
+            ("contentEncoding", encoding.map_or(Value::Null, Value::str)),
+        ],
+    );
+    Some(Value::failure(error, Vec::new()))
+}
+
 fn message_json(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let request = vm.arg(args, 0).clone();
     let Value::Type(ty) = vm.arg(args, 1).clone() else {
         return Err(wrong("`request.json` without a type"));
     };
-    let content_type = header(vm, &request, "content-type");
-    if !content_type.as_deref().is_some_and(is_json) {
-        vm.refuse_body("application/json", content_type.as_deref());
-        let error = vm.std_record(
-            "UnsupportedMediaType",
-            &[
-                ("expected", Value::str("application/json")),
-                ("contentType", content_type.map_or(Value::Null, Value::str)),
-            ],
-        );
-        return Ok(Value::failure(error, Vec::new()));
+    if let Some(refused) = unreadable_body(vm, &request, "application/json", is_json) {
+        return Ok(refused);
     }
     let Value::Bytes(body) = vm.field(&request, "body") else {
         return Err(wrong("read JSON from a body that isn't bytes"));
@@ -1015,19 +1042,10 @@ fn message_form(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
         return Err(wrong("`message.form` without a type"));
     };
     const URLENCODED: &str = "application/x-www-form-urlencoded";
-    let content_type = header(vm, &message, "content-type");
-    if !content_type.as_deref().is_some_and(is_urlencoded) {
-        // `multipart/form-data` lands here too, deliberately: an upload
-        // must stream to disk, which waits for `@skate.io`.
-        vm.refuse_body(URLENCODED, content_type.as_deref());
-        let error = vm.std_record(
-            "UnsupportedMediaType",
-            &[
-                ("expected", Value::str(URLENCODED)),
-                ("contentType", content_type.map_or(Value::Null, Value::str)),
-            ],
-        );
-        return Ok(Value::failure(error, Vec::new()));
+    // `multipart/form-data` is refused here too, deliberately: an upload
+    // must stream to disk, which waits for `@skate.io`.
+    if let Some(refused) = unreadable_body(vm, &message, URLENCODED, is_urlencoded) {
+        return Ok(refused);
     }
     let Value::Bytes(body) = vm.field(&message, "body") else {
         return Err(wrong("read a form from a body that isn't bytes"));
@@ -1205,6 +1223,22 @@ fn is_json(content_type: &str) -> bool {
 fn unsupported_media_type_message(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let error = vm.arg(args, 0);
     let expected = vm.field(error, "expected").as_str().to_string();
+    // A body of the right type, but compressed: what to send instead,
+    // since the client chose to compress it. With the wrong type too,
+    // the type is what's said, as without compression.
+    let reads: fn(&str) -> bool = if expected == "application/json" {
+        is_json
+    } else {
+        is_urlencoded
+    };
+    let right_type =
+        matches!(vm.field(error, "contentType"), Value::Str(found) if reads(found.as_str()));
+    if let (Value::Str(coding), true) = (vm.field(error, "contentEncoding"), right_type) {
+        return Ok(Value::str(format!(
+            "the request's body is compressed (`content-encoding: {}`), and it's read as `{expected}` as it arrives: send it uncompressed",
+            coding.as_str()
+        )));
+    }
     Ok(Value::str(match vm.field(error, "contentType") {
         Value::Str(found) => format!(
             "the request's body should be `{expected}`, but its content type is `{}`",
