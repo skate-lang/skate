@@ -9,7 +9,7 @@ pub mod compiled;
 pub mod json;
 pub mod testing;
 
-pub use compiled::{Compiled, CompiledPackage, ReadError};
+pub use compiled::{Compiled, CompiledConfig, CompiledPackage, ReadError};
 
 use std::path::PathBuf;
 
@@ -166,6 +166,7 @@ pub fn development_trusted_origins(
 
 /// Loads a project with these natives, computing the constants under
 /// these limits with these profile parameters, with or without its tests.
+/// Relative paths it opens start from the project's directory.
 pub fn load_with(
     project: &Project,
     natives: NativeTable,
@@ -173,13 +174,34 @@ pub fn load_with(
     parameters: &Parameters,
     tests: Tests,
 ) -> Result<Loaded, LoadError> {
-    load_with_options(
+    load_in(
         project,
         natives,
         limits,
         parameters,
-        &skate_compile::Options::default(),
         tests,
+        project.root.clone(),
+    )
+}
+
+/// [`load_with`], with relative paths starting from `directory`: a
+/// profile's `workingDirectory`, resolved.
+pub fn load_in(
+    project: &Project,
+    natives: NativeTable,
+    limits: Limits,
+    parameters: &Parameters,
+    tests: Tests,
+    directory: PathBuf,
+) -> Result<Loaded, LoadError> {
+    let (compiled, program) = compile_with(project, &skate_compile::Options::default(), tests)?;
+    load_compiled(
+        compiled,
+        Some(program),
+        natives,
+        limits,
+        parameters,
+        directory,
     )
 }
 
@@ -234,8 +256,15 @@ pub fn load_with_options(
 /// computed where the program runs, under that profile's parameters),
 /// and without its tests, which are checked and left out.
 pub fn compile(project: &Project) -> Result<Compiled, LoadError> {
-    let (compiled, _) = compile_with(project, &skate_compile::Options::default(), Tests::LeaveOut)?;
+    let (mut compiled, _) =
+        compile_with(project, &skate_compile::Options::default(), Tests::LeaveOut)?;
     skate_bytecode::verify(&compiled.code).map_err(LoadError::Compiler)?;
+    // A built program runs under the settings it was built with, not
+    // whatever file ends up beside it.
+    let path = project.root.join(skate_config::FILE_NAME);
+    let text = std::fs::read_to_string(&path)
+        .map_err(|error| LoadError::Io(format!("couldn't read {}: {error}", path.display())))?;
+    compiled.config = Some(CompiledConfig::new(text));
     Ok(compiled)
 }
 
@@ -267,6 +296,7 @@ fn compile_with(
                 capabilities: package.locked_capabilities.clone(),
             })
             .collect(),
+        config: None,
     };
     Ok((compiled, program))
 }
@@ -339,6 +369,7 @@ pub fn load_compiled(
         entrypoint,
         web_main,
         packages: _,
+        config: _,
     } = compiled;
     validate(&code, &natives)?;
     let parameters = parameters_json(parameters);

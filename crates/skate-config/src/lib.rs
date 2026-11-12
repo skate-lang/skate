@@ -251,6 +251,32 @@ impl Profile {
             None => default,
         }
     }
+
+    /// [`working_directory`](Profile::working_directory), if it's a
+    /// folder that exists; otherwise why not, and what to do. A program
+    /// started in a folder that isn't there would fail later, on the
+    /// first file it opened, in a request.
+    pub fn usable_working_directory(&self, default: &Path) -> Result<PathBuf, String> {
+        let directory = self.working_directory(default);
+        let fix = match &self.working_directory {
+            Some(_) => format!(
+                "create it, or change `workingDirectory` under `[profiles.{}]` in {FILE_NAME}",
+                self.name
+            ),
+            None => "create it".to_string(),
+        };
+        match std::fs::metadata(&directory) {
+            Ok(found) if found.is_dir() => Ok(directory),
+            Ok(_) => Err(format!(
+                "the working directory {} is a file, not a folder: {fix}",
+                directory.display()
+            )),
+            Err(_) => Err(format!(
+                "the working directory {} doesn't exist: {fix}",
+                directory.display()
+            )),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -463,15 +489,21 @@ pub struct Read {
 pub fn read(path: &Path) -> Result<Read, String> {
     let text = std::fs::read_to_string(path)
         .map_err(|error| format!("couldn't read {}: {error}", path.display()))?;
+    Ok(read_text(&text))
+}
+
+/// [`read`] for a `skate.toml` already in hand: the one a `.sk8r`
+/// carries.
+pub fn read_text(text: &str) -> Read {
     let mut files = Files::new();
-    let file = files.add(FILE_NAME, text.clone());
-    let (config, diagnostics) = parse(&text, file);
-    Ok(Read {
+    let file = files.add(FILE_NAME, text.to_string());
+    let (config, diagnostics) = parse(text, file);
+    Read {
         config,
         files,
         file,
         diagnostics,
-    })
+    }
 }
 
 /// The annotated `skate.toml`, listing every setting.

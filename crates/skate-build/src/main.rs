@@ -24,7 +24,8 @@ use skate_semantics::Project;
 ///
 /// By default, compiles the project the current directory belongs to into
 /// `<project>.sk8r` beside its `skate.toml`, which `skate serve
-/// <project>.sk8r` runs without the source. `--emit` chooses what to
+/// <project>.sk8r` runs without the source, under the `skate.toml` it
+/// carries. `--emit` chooses what to
 /// write instead: `listing`, the bytecode as text, one instruction per
 /// line; or `intermediate`, the typed form the checker hands the compiler.
 /// Given a `.sk8r`, writes its listing.
@@ -173,6 +174,19 @@ fn from_source(
             "there's no `skate.toml` at {}: run `skate build` in a project's directory, or name it (`skate build path/to/project`)",
             input.display()
         )));
+    }
+    // A built program carries its `skate.toml` and runs under it, so a
+    // broken setting stops the build rather than the server.
+    // (A project for another Skate is refused below, in a line that says
+    // which to install.)
+    let read = skate_config::read(&config).map_err(Stop::Failed)?;
+    if !read.diagnostics.is_empty() && read.refusal().is_none() {
+        skate_cli::report(&read.diagnostics, &read.files, output);
+        if output.format == Format::Human && !output.quiet {
+            let shown = config.strip_prefix(".").unwrap_or(&config);
+            eprintln!("not built: {} has errors", shown.display());
+        }
+        return Err(Stop::Reported);
     }
     let project = Project::from_config(&config).map_err(Stop::Failed)?;
     let default = beside_project(&project.root, emit)?;

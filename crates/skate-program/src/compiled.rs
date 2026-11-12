@@ -33,6 +33,28 @@ pub struct Compiled {
     /// program says exactly which code it holds and what that code may
     /// do, with no cache or lock beside it.
     pub packages: Vec<CompiledPackage>,
+    /// The project's `skate.toml` as it was built, which a server runs a
+    /// `.sk8r` under: a built program is the code and its reviewed
+    /// settings, and a deployment adds only environment variables and
+    /// `--profile`. `None` only for a program compiled to run at once
+    /// from source, which reads the file itself.
+    pub config: Option<CompiledConfig>,
+}
+
+/// A `skate.toml` carried in a compiled program.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CompiledConfig {
+    pub text: String,
+    /// SHA-256 of `text`, checked when the program is read: a changed
+    /// byte would run under settings nobody reviewed.
+    pub hash: [u8; 32],
+}
+
+impl CompiledConfig {
+    pub fn new(text: String) -> CompiledConfig {
+        let hash = skate_semantics::embed::sha256(text.as_bytes());
+        CompiledConfig { text, hash }
+    }
 }
 
 /// A package in a compiled program.
@@ -166,6 +188,11 @@ impl Compiled {
             return Err(damaged("bytes after the program"));
         }
         let compiled: Compiled = compiled;
+        if let Some(config) = &compiled.config
+            && skate_semantics::embed::sha256(config.text.as_bytes()) != config.hash
+        {
+            return Err(damaged("its `skate.toml` doesn't match its hash"));
+        }
         // An embedded file is served as it was read: bytes changed since
         // would go out under the old `ETag`.
         for file in &compiled.code.embedded {

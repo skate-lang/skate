@@ -199,6 +199,20 @@ fn check_compiled(path: &std::path::Path, output: &Output) -> bool {
             skate_program::validate(&compiled.code, &skate_std::natives())
                 .map(|()| compiled)
                 .map_err(|error| format!("{name}: {error}"))
+        })
+        .and_then(|compiled| {
+            // The settings it will run under: read as a server reads them.
+            let Some(config) = &compiled.config else {
+                return Err(format!(
+                    "{name} carries no `skate.toml`: build it again with `skate build`"
+                ));
+            };
+            let read = skate_config::read_text(&config.text);
+            if !read.diagnostics.is_empty() {
+                skate_cli::report(&read.diagnostics, &read.files, output);
+                return Err(format!("{name}: the `skate.toml` built into it has errors"));
+            }
+            Ok(compiled)
         });
     match checked {
         Ok(compiled) => {
@@ -209,6 +223,12 @@ fn check_compiled(path: &std::path::Path, output: &Output) -> bool {
                     "{name}: {}: no problems found (structure only: types aren't checked yet)",
                     compiled.describe()
                 );
+                // What a server will run it under, since no file beside
+                // it is read: printed as it was built, to read or keep.
+                if let Some(config) = &compiled.config {
+                    eprintln!("the `skate.toml` built into {name}, which it runs under:");
+                    print!("{}", config.text);
+                }
             }
             true
         }

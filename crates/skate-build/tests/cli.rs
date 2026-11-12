@@ -2,7 +2,8 @@
 //! (forward, or sideways between bytecode's two forms, never back), and
 //! each refusal's fix. That a `.sk8r` runs the same as its source is
 //! `skate-program`'s `every_program_runs_the_same_from_a_compiled_file`;
-//! serving one is `skate-serve`'s `serves_a_compiled_file_without_the_source`.
+//! serving one is `skate-serve`'s
+//! `serves_a_compiled_file_without_the_source_or_its_settings`.
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
@@ -70,6 +71,29 @@ fn builds_the_current_project_beside_its_settings() {
     let bytes = std::fs::read(app.join("app.sk8r")).unwrap();
     assert!(bytes.starts_with(b"SK8R"));
     assert!(stdout(&output).is_empty());
+}
+
+/// A built program runs under the `skate.toml` it carries, so a setting
+/// with an error stops the build, rather than the server that runs it.
+#[test]
+fn a_settings_file_with_errors_stops_the_build() {
+    let (_dir, app) = project("semantic/ok/app");
+    let config = app.join("skate.toml");
+    let mut text = std::fs::read_to_string(&config).unwrap();
+    text.push_str("\n[profiles.production]\nworkingDirectory = '~/data'\n");
+    std::fs::write(&config, text).unwrap();
+    let output = build(&app, &[]);
+    assert_eq!(output.status.code(), Some(1), "{}", stderr(&output));
+    let said = stderr(&output);
+    assert!(
+        said.contains("`~/data` starts with `~`, which isn't expanded to a home folder here"),
+        "{said}"
+    );
+    assert!(
+        said.ends_with("not built: skate.toml has errors\n"),
+        "{said}"
+    );
+    assert!(!app.join("app.sk8r").exists());
 }
 
 /// Every form is written to a file: the text forms too, under their

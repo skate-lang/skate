@@ -381,3 +381,41 @@ fn an_embedded_file_is_read_when_the_program_is_compiled() {
         Ok(_) => panic!("the source compiled without its embedded files"),
     }
 }
+
+/// A built program carries its `skate.toml` as it was when built, word
+/// for word: a later change to the file doesn't reach it, and one changed
+/// byte inside it is refused, since it would run under settings nobody
+/// reviewed.
+#[test]
+fn a_compiled_program_carries_its_settings() {
+    let dir = tempfile::tempdir().unwrap();
+    let config = dir.path().join("skate.toml");
+    let written =
+        "[project]\nskate = '0.1'\n\n[profiles.production.parameters]\nmarker = 'as built'\n";
+    std::fs::write(&config, written).unwrap();
+    std::fs::create_dir(dir.path().join("src")).unwrap();
+    std::fs::write(
+        dir.path().join("src/index.sk8"),
+        "export constant main = (): integer => 1;\n",
+    )
+    .unwrap();
+    let project = Project::from_config(&config).unwrap();
+    let bytes = skate_program::compile(&project).unwrap().to_bytes();
+    std::fs::write(&config, "[project]\nskate = '0.1'\n").unwrap();
+
+    let compiled = skate_program::Compiled::from_bytes(&bytes).unwrap();
+    assert_eq!(compiled.config.expect("its settings").text, written);
+
+    let mut damaged = bytes.clone();
+    let at = damaged
+        .windows(8)
+        .position(|w| w == b"as built")
+        .expect("the settings are in the program");
+    damaged[at] = b'A';
+    assert_eq!(
+        skate_program::Compiled::from_bytes(&damaged)
+            .unwrap_err()
+            .to_string(),
+        "this compiled program is damaged or incomplete (its `skate.toml` doesn't match its hash); build it again"
+    );
+}

@@ -10,7 +10,14 @@
 
 use std::path::Path;
 
-const SOURCES: &[&str] = &["src/op.rs", "src/code.rs", "../skate-html/src/lib.rs"];
+// `compiled.rs` holds what a `.sk8r` carries beside the bytecode (its
+// files, packages and settings): a change there changes the file too.
+const SOURCES: &[&str] = &[
+    "src/op.rs",
+    "src/code.rs",
+    "../skate-html/src/lib.rs",
+    "../skate-program/src/compiled.rs",
+];
 
 fn main() {
     // FNV-1a: stable across Rust versions, unlike `DefaultHasher`.

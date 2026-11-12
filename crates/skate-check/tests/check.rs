@@ -215,10 +215,16 @@ fn a_compiled_file_is_checked_as_serve_would() {
     assert_eq!(
         stderr(&output),
         format!(
-            "{}: bytecode from Skate {}, serves `main`, 2 files, 14 functions: no problems found (structure only: types aren't checked yet)\n",
+            "{}: bytecode from Skate {}, serves `main`, 2 files, 14 functions: no problems found (structure only: types aren't checked yet)\nthe `skate.toml` built into {}, which it runs under:\n",
             file.display(),
-            env!("CARGO_PKG_VERSION")
+            env!("CARGO_PKG_VERSION"),
+            file.display()
         )
+    );
+    // The settings it carries, word for word, on standard output.
+    assert_eq!(
+        String::from_utf8(output.stdout).unwrap(),
+        std::fs::read_to_string(corpus("semantic/ok/app").join("skate.toml")).unwrap()
     );
 
     bytes[4] ^= 0xff;
