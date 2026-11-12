@@ -23,13 +23,14 @@ use std::str::FromStr;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use crate::sql::Column;
 use bytes::BytesMut;
 use rusqlite::types::Value as SqlValue;
 use skate_bytecode::TypeDesc;
 use skate_vm::{Trap, TrapKind, Value};
 use tokio::runtime::Runtime;
 use tokio_postgres::config::{Host, SslMode};
-use tokio_postgres::types::{FromSql, IsNull, ToSql, Type, to_sql_checked};
+use tokio_postgres::types::{FromSql, IsNull, Kind, ToSql, Type, to_sql_checked};
 use tokio_postgres::{CancelToken, Client, Config, Statement};
 use tokio_postgres_rustls::MakeRustlsConnect;
 
@@ -510,7 +511,7 @@ fn prepare(pg: &mut Pg, deadline: Option<Instant>, text: &str) -> Result<Stateme
 
 /// A query's rows, in the form `sql.rs` decodes: names, then each row's
 /// columns.
-pub(crate) type Rows = (Vec<String>, Vec<Vec<SqlValue>>);
+pub(crate) type Rows = (Vec<String>, Vec<Vec<Column>>);
 
 /// Runs a query that returns rows.
 pub(crate) fn query(
@@ -536,7 +537,11 @@ pub(crate) fn query(
             let mut columns = Vec::with_capacity(names.len());
             for (i, column) in statement.columns().iter().enumerate() {
                 let raw: Raw = row.try_get(i).map_err(|e| failed(&e))?;
-                columns.push(read(column.name(), column.type_(), raw.0.as_deref())?);
+                columns.push(read_column(
+                    column.name(),
+                    column.type_(),
+                    raw.0.as_deref(),
+                )?);
             }
             out.push(columns);
         }
@@ -645,6 +650,87 @@ fn be<const N: usize>(raw: &[u8]) -> Result<[u8; N], Failed> {
 
 /// A column read into the shared form. A type Skate doesn't read is a
 /// failed query naming the cast that reads it.
+/// A column as a message names it. Postgres calls a column with no name
+/// `?column?`, which is neither something to look for in the query nor
+/// SQL to write in a fix, so that one is "the column with no name", and
+/// the fix's expression is `…` with a hint to name it.
+struct Named {
+    subject: String,
+    expression: String,
+}
+
+fn named(name: &str) -> Named {
+    if name == "?column?" {
+        Named {
+            subject: "the column with no name (give it one with `AS`)".to_string(),
+            expression: "…".to_string(),
+        }
+    } else {
+        Named {
+            subject: format!("`{name}`"),
+            expression: name.to_string(),
+        }
+    }
+}
+
+/// A column: an array's items one by one, or the one value.
+fn read_column(name: &str, ty: &Type, raw: Option<&[u8]>) -> Result<Column, Failed> {
+    match (ty.kind(), raw) {
+        (Kind::Array(item), Some(raw)) => read_array(name, item, raw).map(Column::Array),
+        _ => read(name, ty, raw).map(Column::One),
+    }
+}
+
+/// An array in Postgres's binary form: its dimensions, then each item's
+/// length (-1 for NULL) and bytes. One dimension or none (`'{}'`); more
+/// is refused, since a `T[][]` would need every row the same length,
+/// which Postgres requires and Skate's arrays don't say.
+fn read_array(name: &str, item: &Type, raw: &[u8]) -> Result<Vec<SqlValue>, Failed> {
+    let refuse = |reason: String| Failed::Query { reason, code: None };
+    let torn = || {
+        refuse(format!(
+            "the server sent `{name}` as an array that ends too soon"
+        ))
+    };
+    let mut at = 0;
+    let take = |at: &mut usize, length: usize| -> Result<&[u8], Failed> {
+        let bytes = raw.get(*at..*at + length).ok_or_else(torn)?;
+        *at += length;
+        Ok(bytes)
+    };
+    let word =
+        |at: &mut usize| -> Result<i32, Failed> { Ok(i32::from_be_bytes(be(take(at, 4)?)?)) };
+    let dimensions = word(&mut at)?;
+    let _has_nulls = word(&mut at)?;
+    let _item_oid = word(&mut at)?;
+    let count = match dimensions {
+        0 => 0,
+        1 => {
+            let length = word(&mut at)?;
+            let _lower_bound = word(&mut at)?;
+            usize::try_from(length).map_err(|_| torn())?
+        }
+        _ => {
+            return Err(refuse(format!(
+                "{} is an array of {dimensions} dimensions, and a field reads one: select `unnest({})`, or one dimension of it",
+                named(name).subject,
+                named(name).expression
+            )));
+        }
+    };
+    let mut items = Vec::with_capacity(count.min(raw.len()));
+    for _ in 0..count {
+        let length = word(&mut at)?;
+        let value = match usize::try_from(length) {
+            Ok(length) => Some(take(&mut at, length)?),
+            // -1: NULL.
+            Err(_) => None,
+        };
+        items.push(read(name, item, value)?);
+    }
+    Ok(items)
+}
+
 fn read(name: &str, ty: &Type, raw: Option<&[u8]>) -> Result<SqlValue, Failed> {
     let Some(raw) = raw else {
         return Ok(SqlValue::Null);
@@ -685,7 +771,8 @@ fn read(name: &str, ty: &Type, raw: Option<&[u8]>) -> Result<SqlValue, Failed> {
             let micros = i64::from_be_bytes(be(raw)?);
             let since_1970 = micros.checked_add(EPOCH_2000).ok_or_else(|| {
                 refuse(format!(
-                    "`{name}` is a time outside the range a `Timestamp` holds"
+                    "{} is a time outside the range a `Timestamp` holds",
+                    named(name).subject
                 ))
             })?;
             let text = crate::timestamp::sqlite(since_1970).map_err(|trap| refuse(trap.message))?;
@@ -693,14 +780,18 @@ fn read(name: &str, ty: &Type, raw: Option<&[u8]>) -> Result<SqlValue, Failed> {
         }
         Type::TIMESTAMP => {
             return Err(refuse(format!(
-                "`{name}` is a `timestamp` without a time zone, which doesn't say which instant it is; read it as one: `{name} AT TIME ZONE 'UTC'`"
+                "{} is a `timestamp` without a time zone, which doesn't say which instant it is; read it as one: `{} AT TIME ZONE 'UTC'`",
+                named(name).subject,
+                named(name).expression
             )));
         }
         Type::NUMERIC => SqlValue::Text(numeric_text(name, raw)?),
         _ => {
             let shown = ty.name();
             return Err(refuse(format!(
-                "`{name}` is `{shown}`, which Skate doesn't read yet; cast it in the query, such as `{name}::text`"
+                "{} is `{shown}`, which Skate doesn't read yet; cast it in the query, such as `{}::text`",
+                named(name).subject,
+                named(name).expression
             )));
         }
     })
@@ -722,7 +813,8 @@ fn numeric_text(name: &str, raw: &[u8]) -> Result<String, Failed> {
         0x0000 | 0x4000 => {}
         _ => {
             return Err(refuse(format!(
-                "`{name}` isn't a number a `decimal` holds (`NaN` or infinity)"
+                "{} isn't a number a `decimal` holds (`NaN` or infinity)",
+                named(name).subject
             )));
         }
     }
@@ -758,7 +850,9 @@ fn numeric_text(name: &str, raw: &[u8]) -> Result<String, Failed> {
     let digits = whole.trim_start_matches('0').len() + fraction.len();
     if scale > 28 || digits > 29 {
         return Err(refuse(format!(
-            "`{name}` has more digits than a `decimal` holds (28 places, 29 digits); round it in the query, such as `round({name}, 2)`"
+            "{} has more digits than a `decimal` holds (28 places, 29 digits); round it in the query, such as `round({}, 2)`",
+            named(name).subject,
+            named(name).expression
         )));
     }
     let mut text = String::new();
@@ -904,6 +998,22 @@ fn encode(n: usize, value: &Value, ty: &TypeDesc, param: &Type) -> Result<Param,
             Type::NUMERIC => numeric_bytes(d.decimal()),
             _ => return Err(mismatch("decimal", "numeric")),
         },
+        // A `Json` value, as JSON text (see `pg_statement`).
+        (Value::Str(text), TypeDesc::Json) => match *param {
+            Type::JSON | Type::TEXT | Type::UNKNOWN => text.as_bytes().to_vec(),
+            // `jsonb`'s binary form is its text after a version byte.
+            Type::JSONB => [&[1], text.as_bytes()].concat(),
+            _ => return Err(mismatch("Json", "jsonb")),
+        },
+        (Value::Str(_), _) if matches!(*param, Type::JSON | Type::JSONB) => {
+            return Err(Failed::Query {
+                reason: format!(
+                    "`${n}` is a `{}` in this query, and the value is a `string`: bind a `Json`, such as `try Json.decode(Json, text)` for JSON text",
+                    param.name()
+                ),
+                code: None,
+            });
+        }
         (Value::Str(text), _) => match *param {
             Type::TEXT | Type::VARCHAR | Type::BPCHAR | Type::NAME | Type::UNKNOWN => {
                 text.as_bytes().to_vec()

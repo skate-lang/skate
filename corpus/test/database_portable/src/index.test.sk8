@@ -1,6 +1,7 @@
 import @skate.sql [sql, Database, DatabaseError, QueryError, RowCountError];
 import @skate.errors [ConnectError, DecodeError];
 import @skate.test [describe, it, assert, assertEqual];
+import @skate.json [Json];
 import @skate.timestamp [Timestamp];
 import index [openDatabase];
 
@@ -97,6 +98,26 @@ constant blob = (db: Database, data: bytes): Result<string[], Failure> => {
     return ok([row.data.toHex(), `{row.data.length}`]);
 };
 
+// In a TEXT column, which both drivers have: JSON text going in, a
+// `Json` coming out. A number is the case to watch, since SQLite would
+// turn the text `5` into an INTEGER in a column without TEXT affinity.
+constant jsonText = (db: Database, documents: Json[]): Result<string[], Failure> => {
+    try db.execute(sql`DROP TABLE IF EXISTS "documents_portable"`);
+    try db.execute(
+        sql`CREATE TABLE "documents_portable" (id INTEGER PRIMARY KEY, body TEXT NOT NULL)`,
+    );
+    mutable id = 0;
+    for (constant document in documents) {
+        id = id + 1;
+        try db.execute(sql`INSERT INTO "documents_portable" (id, body) VALUES ({id}, {document})`);
+    }
+    constant rows = try db.all(
+        type { body: Json },
+        sql`SELECT body FROM "documents_portable" ORDER BY id`,
+    );
+    return ok(rows.map((row) => Json.encode(row.body)));
+};
+
 constant transactions = (db: Database): Result<string[], Failure> => {
     try fresh(db, 'kept');
     try db.beginTransaction();
@@ -145,6 +166,20 @@ describe('values', () => {
     it('stores bytes byte for byte', () => {
         constant data = bytes.fromHex('00ff7f800a00') ?? panic('hex');
         assertEqual(said(blob(openDatabase(), data)), ['00ff7f800a00', '6']);
+    });
+});
+
+describe('json', () => {
+    it('stores a value as JSON text and reads the same value back', () => {
+        constant read = Json.decode(
+            Json[],
+            '[{"name": "Ada \\"A\\"", "tags": [1.5, null]}, 5, "five", null]',
+        ) ??
+            panic('json');
+        assertEqual(
+            said(jsonText(openDatabase(), read)),
+            ['{"name":"Ada \\"A\\"","tags":[1.5,null]}', '5', '"five"', 'null'],
+        );
     });
 });
 

@@ -1,0 +1,14 @@
+// What only Postgres has: `numeric`, `uuid`, `jsonb`, arrays, SQLSTATE
+// codes and a transaction a failed query aborts. Outside `corpus/test`,
+// since `skate test` runs that on SQLite; `skate-test`'s Postgres test
+// runs this one, with `DATABASE_URL` naming a throwaway database. What
+// both drivers do alike is in `corpus/test/database_portable`.
+import @skate.process [Environment];
+import @skate.sql [Database];
+
+type Settings = { DATABASE_URL: string };
+
+export constant openDatabase = (): Database => {
+    constant settings = Environment.decode(Settings, Environment.all()) ?? panic('DATABASE_URL');
+    return Database.configure(settings.DATABASE_URL) ?? panic('url');
+};

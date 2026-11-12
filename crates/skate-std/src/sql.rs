@@ -458,6 +458,20 @@ fn pg_statement(vm: &Vm<'_>, query: &Value) -> Result<(String, Vec<(Value, TypeD
     if let Some(word) = transaction_control(&text) {
         return Err(control_refused(vm, &word, &text));
     }
+    // A `Json` value goes to the driver as its JSON text, which only the
+    // VM can write.
+    let values = values
+        .into_iter()
+        .map(|(value, ty)| match &value {
+            Value::Json(_) => {
+                let mut out = String::new();
+                crate::json::encode(vm, None, &value, &mut out)?;
+                Ok((Value::str(&out), TypeDesc::Json))
+            }
+            _ => Ok((value, ty)),
+        })
+        .collect::<Result<_, Trap>>()
+        .map_err(|trap| query_error(vm, &trap.message, &text))?;
     Ok((text, values))
 }
 
@@ -490,7 +504,7 @@ fn statement(
     }
     let values = values
         .iter()
-        .map(|(value, ty)| bind(dialect, value, ty))
+        .map(|(value, ty)| bind(vm, dialect, value, ty))
         .collect::<Result<_, Trap>>()
         .map_err(|trap| query_error(vm, &trap.message, &text))?;
     Ok((text, values))
@@ -499,7 +513,7 @@ fn statement(
 /// A value as a parameter of this dialect. The type is here because the
 /// value can't say what it is: a `Timestamp` is an `s64` at runtime, so
 /// without it an instant and a count of seconds are the same parameter.
-fn bind(dialect: Dialect, value: &Value, ty: &TypeDesc) -> Result<SqlValue, Trap> {
+fn bind(vm: &Vm<'_>, dialect: Dialect, value: &Value, ty: &TypeDesc) -> Result<SqlValue, Trap> {
     // `Timestamp | null` is a union, and which member a value is can
     // only be told from the value: the same rule the JSON codec uses.
     let ty = crate::json::member_of(ty, value).unwrap_or(ty);
@@ -525,6 +539,12 @@ fn bind(dialect: Dialect, value: &Value, ty: &TypeDesc) -> Result<SqlValue, Trap
         Value::Str(text) => SqlValue::Text(text.to_string()),
         // `bytes`: a BLOB, byte for byte.
         Value::Bytes(data) => SqlValue::Blob(data.to_vec()),
+        // `Json`: its JSON text, which SQLite's `json` functions read.
+        Value::Json(_) => {
+            let mut out = String::new();
+            crate::json::encode(vm, None, value, &mut out)?;
+            SqlValue::Text(out)
+        }
         // Nothing else is bindable (`bindable` in the checker decides,
         // E0662), so a value here means a type was admitted without
         // anyone deciding what a database should do with it. Writing it
@@ -589,7 +609,7 @@ fn preview(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     for piece in &query.pieces {
         match piece {
             SqlPiece::Text(text) => out.push_str(text),
-            SqlPiece::Bind(value, ty) => match bind(dialect, value, ty) {
+            SqlPiece::Bind(value, ty) => match bind(vm, dialect, value, ty) {
                 Ok(bound) => out.push_str(&literal(&bound)),
                 // A value the driver can't encode is a compiler bug
                 // everywhere else; here it is something to read.
@@ -638,8 +658,15 @@ fn execute(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     }
 }
 
-/// A result row's columns, read out of SQLite.
-type Row = Vec<SqlValue>;
+/// One column of a result row: a value, or the items of a Postgres
+/// array (one dimension: a field reads one as `T[]`).
+pub(crate) enum Column {
+    One(SqlValue),
+    Array(Vec<SqlValue>),
+}
+
+/// A result row's columns.
+type Row = Vec<Column>;
 
 /// A query's column names, its rows, and its text (for errors).
 type Rows = (Vec<String>, Vec<Row>, String);
@@ -681,7 +708,7 @@ fn rows(vm: &Vm<'_>, args: Args) -> Result<Result<Rows, Value>, Trap> {
         while let Some(row) = rows.next()? {
             let mut columns = Vec::with_capacity(count);
             for i in 0..count {
-                columns.push(SqlValue::from(row.get_ref(i)?));
+                columns.push(Column::One(SqlValue::from(row.get_ref(i)?)));
             }
             all.push(columns);
         }
@@ -777,9 +804,9 @@ fn decode_row(vm: &Vm<'_>, ty: &TypeDesc, names: &[String], row: &Row) -> Result
                 wanted(name, &field_ty, "no such column");
                 continue;
             };
-            match decode(&field_ty, &row[index]) {
+            match decode_column(&field_ty, &row[index]) {
                 Some(value) => fields.push(value),
-                None => wanted(name, &field_ty, &shown(&field_ty, &row[index])),
+                None => wanted(name, &field_ty, &shown_column(&field_ty, &row[index])),
             }
         }
         if !issues.is_empty() {
@@ -796,11 +823,58 @@ fn decode_row(vm: &Vm<'_>, ty: &TypeDesc, names: &[String], row: &Row) -> Result
         );
         return Err(issues_failure(vm, "DecodeError", issues));
     };
-    match decode(ty, column) {
+    match decode_column(ty, column) {
         Some(value) => Ok(value),
         None => {
-            wanted(&names[0], ty, &shown(ty, column));
+            wanted(&names[0], ty, &shown_column(ty, column));
             Err(issues_failure(vm, "DecodeError", issues))
+        }
+    }
+}
+
+/// One column as a value of `ty`: an array only into an array type, and
+/// all of it or none.
+fn decode_column(ty: &TypeDesc, column: &Column) -> Option<Value> {
+    match column {
+        Column::One(value) => decode(ty, value),
+        Column::Array(items) => match ty {
+            TypeDesc::Union(members) => members.iter().find_map(|m| decode_column(m, column)),
+            TypeDesc::Array(item) => items
+                .iter()
+                .map(|value| decode(item, value))
+                .collect::<Option<Vec<_>>>()
+                .map(Value::array),
+            _ => None,
+        },
+    }
+}
+
+/// The item type an array of `ty` holds, if `ty` takes one.
+fn array_item(ty: &TypeDesc) -> Option<&TypeDesc> {
+    match ty {
+        TypeDesc::Array(item) => Some(item),
+        TypeDesc::Union(members) => members.iter().find_map(array_item),
+        _ => None,
+    }
+}
+
+/// A column as the error shows it; for an array, the first item that
+/// doesn't fit, since the array itself was what was asked for.
+fn shown_column(expected: &TypeDesc, column: &Column) -> String {
+    match column {
+        Column::One(value) => shown(expected, value),
+        Column::Array(items) => {
+            let misfit = array_item(expected).and_then(|item| {
+                items
+                    .iter()
+                    .enumerate()
+                    .find(|(_, value)| decode(item, value).is_none())
+                    .map(|(at, value)| (at, shown(item, value)))
+            });
+            match misfit {
+                Some((at, value)) => format!("an array whose item {at} is {value}"),
+                None => format!("an array of {} items", items.len()),
+            }
         }
     }
 }
@@ -844,6 +918,9 @@ fn decode(ty: &TypeDesc, column: &SqlValue) -> Option<Value> {
     match (ty, column) {
         (TypeDesc::Union(members), _) => members.iter().find_map(|m| decode(m, column)),
         (TypeDesc::Null, SqlValue::Null) => Some(Value::Null),
+        // JSON text only. SQLite's `json_extract` gives a JSON number as
+        // an INTEGER, which says nothing about whether it was JSON.
+        (TypeDesc::Json, SqlValue::Text(text)) => crate::json::parse(text).ok(),
         // A BLOB only: text in a `bytes` field would need an encoding
         // chosen for it, which is the app's to write out.
         (TypeDesc::Bytes, SqlValue::Blob(data)) => Some(Value::bytes(data.clone())),

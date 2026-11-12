@@ -144,9 +144,13 @@ rm -rf "$2"
     })
 }
 
-fn portable(url: Option<&str>) -> (String, i32) {
+/// `skate test` on a project under `corpus/`, on this database (or
+/// SQLite, for the portable project, with none).
+fn run(project: &str, url: Option<&str>) -> (String, i32) {
     let project = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../corpus/test/database_portable/skate.toml");
+        .join("../../corpus")
+        .join(project)
+        .join("skate.toml");
     let mut command = Command::new(env!("CARGO_BIN_EXE_skate-test"));
     command
         .arg(project)
@@ -162,8 +166,12 @@ fn portable(url: Option<&str>) -> (String, i32) {
     )
 }
 
-// One test, not two: the runs share one database, and each recreates
-// the project's tables.
+fn portable(url: Option<&str>) -> (String, i32) {
+    run("test/database_portable", url)
+}
+
+// One test for the three runs, which recreate the same tables. The
+// projects share the database too, but not a table name.
 #[test]
 fn the_portable_project_reports_the_same_on_postgres() {
     let Some(server) = server() else { return };
@@ -182,4 +190,72 @@ fn the_portable_project_reports_the_same_on_postgres() {
         let unix = portable(Some(socket));
         assert_eq!(unix, sqlite, "over a unix socket ({socket}):\n{}", unix.0);
     }
+}
+
+#[test]
+fn what_only_postgres_has_works_on_postgres() {
+    let Some(server) = server() else { return };
+    let (report, code) = run("postgres/database", Some(&server.tcp));
+    assert_eq!(code, 0, "{report}");
+}
+
+/// A query still running when the run's time is up: the run stops
+/// promptly, and the query is cancelled on the server rather than left
+/// to finish. `skate test` gives each test 30 seconds, so this runs the
+/// tests itself, with a limit short enough to wait for.
+#[test]
+fn a_query_is_cancelled_when_the_run_runs_out_of_time() {
+    let Some(server) = server() else { return };
+    let dir = tempfile::tempdir().expect("a temporary project");
+    std::fs::create_dir(dir.path().join("src")).expect("src/");
+    std::fs::write(dir.path().join("skate.toml"), "[project]\n").expect("skate.toml");
+    // The second test asks the server whether the first one's sleep is
+    // still running, from a connection of its own.
+    let source = format!(
+        r#"import @skate.sql [sql, Database];
+import @skate.test [it, assertEqual];
+
+constant db = Database.configure('{url}') ?? panic('url');
+
+it('sleeps past the limit', () => {{
+    constant slept = db.one(string, sql`SELECT pg_sleep(30)::text`) ?? panic('sleep');
+}});
+
+it('finds the sleep gone', () => {{
+    constant running = db.one(
+        integer,
+        sql`SELECT count(*)::bigint FROM pg_stat_activity WHERE query LIKE 'SELECT pg_sleep%' AND state = 'active'`,
+    ) ?? panic('count');
+    assertEqual(running, 0);
+}});
+"#,
+        url = server.tcp
+    );
+    std::fs::write(dir.path().join("src/index.test.sk8"), source).expect("the test file");
+    let project =
+        skate_semantics::Project::from_config(&dir.path().join("skate.toml")).expect("the project");
+    let limits = skate_vm::Limits {
+        max_frames: 10_000,
+        max_native_depth: 64,
+        time: Some(Duration::from_millis(300)),
+        memory: None,
+    };
+    let loaded = skate_program::load_with(
+        &project,
+        skate_std::natives(),
+        limits,
+        &Default::default(),
+        skate_program::Tests::Include,
+    )
+    .unwrap_or_else(|error| panic!("the project loads: {error}"));
+    let started = Instant::now();
+    let reports = skate_program::testing::run_tests(&loaded, limits);
+    let took = started.elapsed();
+    let tests = &reports[0].tests;
+    let slept = tests[0].failure.as_ref().expect("the sleep is stopped");
+    assert_eq!(slept.kind, skate_vm::TrapKind::Timeout, "{}", slept.message);
+    assert!(tests[1].failure.is_none(), "{:?}", tests[1].failure);
+    // 300 ms for the sleep and its cancel (at most 250 ms more), then
+    // the second test: far from the sleep's 30 seconds.
+    assert!(took < Duration::from_secs(5), "the tests took {took:?}");
 }

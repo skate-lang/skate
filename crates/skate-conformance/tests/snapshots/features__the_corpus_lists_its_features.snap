@@ -84,6 +84,7 @@ inline_record_types/rejects/braces_without_type: braces passed where a type goes
 is_bindings: `is` type tests, with and without a binding -> 'Ada is an admin at level 3; Bo is a guest; nobody signed in'
 is_bindings/rejects/binding_in_a_ternary: an `is` binding outside the condition of `if` or `while` -> error E0114
 json_blame: text that isn't JSON is the client's mistake (400) only when it's a request's body; `Json.decode` of the app's own text fails with a plain `InvalidJson`, which `answer` sends as a bare 500 -> { body: '400 text/plain; charset=utf-8', own: '500 ', ownIsHttp: 'no' }
+json_in_sql: a `Json` value binds as its JSON text in a `sql` hole and reads back from a text column into a `Json` field -> { notJson: '`body` should be `Json`, but it\'s the text "{a: 1}"', number: 'text 5', same: true, stored: 'text {"a":[1,"x\\"y"],"b":null}' }
 json_lookup: a `Json` value looked up with `[ ]`, read with `as(T)`, and its member names from `keys` -> { absent: true, item: 'b', keys: 'user,price,note,count', mismatch: 'none', name: 'Ada', nested: 'Ada', note: true, price: 1.75, total: 7, wrongKind: true }
 json_lookup/rejects/key_of_another_type: a `Json` looked up with a key that's neither a member's name nor an item's position -> error E0431
 json_lookup/rejects/members_with_a_dot: a `Json` member read with a dot, or with the functions it had before brackets -> error E0325

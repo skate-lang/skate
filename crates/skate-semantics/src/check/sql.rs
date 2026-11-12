@@ -25,6 +25,8 @@ pub(crate) enum Binding {
     AsItIs,
     /// An instant, written in the form the database stores.
     Instant,
+    /// A `Json` value, as JSON text.
+    Json,
 }
 
 impl Checker<'_> {
@@ -228,6 +230,12 @@ impl Checker<'_> {
                 // read. See `Timestamp` in `@skate.timestamp`.
                 TypeKind::Named(decl, _) if Some(*decl) == types.timestamp_decl => {
                     how = Binding::Instant;
+                }
+                // Any JSON value, written as its JSON text: what SQLite's
+                // `json` functions read, and what Postgres's `json` and
+                // `jsonb` take.
+                TypeKind::Named(decl, _) if Some(*decl) == types.json_decl => {
+                    how = Binding::Json;
                 }
                 _ => return None,
             }

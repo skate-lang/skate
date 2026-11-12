@@ -1,0 +1,201 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a `Json` value binds as its JSON text in a `sql` hole and reads back from a text column into a `Json` field"
+---
+fn index.run (src/index.sk8) params=0 captures=0 frame=43
+    ; r0=result r1=db r2=result r3=arg0 r4=arg1 r5=arg2 r6=arg3 r7=result r8=document r9=result r10=result r11=stored r12=result r13=read r14=arg0 r15=arg1 r16=arg2 r17=arg3 r18=result r19=result r20=result r21=number r22=result r23=matched r24=failed r25=notJson
+    0  LoadConst r26, "sqlite::memory:"     ; 14:42
+    1  Call r26, @skate.sql.Database.configure ; 14:23
+    2  Move r0, r26
+    3  IsFailure r27, r0                    ; 14:19
+    4  JumpIfFalse r27, -> 9
+    5  Move r29, r0
+    6  AppendTrace r29, site 14:19
+    7  Return r29
+    8  Return r28
+    9  UnwrapOk r1, r0
+   10  Copy r27, r1                         ; 15:9
+   11  SqlNew r28                           ; 15:20
+   12  SqlText r28, "CREATE TABLE documents (id INTEGER PRIMARY KEY, body TEXT)"
+   13  Call r27, @skate.sql.Database.execute ; 15:9
+   14  Move r2, r27
+   15  IsFailure r29, r2                    ; 15:5
+   16  JumpIfFalse r29, -> 21
+   17  Move r31, r2
+   18  AppendTrace r31, site 15:5
+   19  Return r31
+   20  Return r30
+   21  UnwrapOk r26, r2
+   22  LoadConst r3, type Json              ; 17:41
+   23  LoadConst r4, "{\"a\": [1, \"x\\\"y\"], \"b\": null}" ; 17:47
+   24  Copy r26, r3                         ; 17:41
+   25  Copy r27, r4                         ; 17:47
+   26  Call r26, @skate.json.Json.decode#default.maxIssues ; 17:29
+   27  Move r5, r26
+   28  Copy r28, r3                         ; 17:41
+   29  Copy r29, r4                         ; 17:47
+   30  Copy r30, r5                         ; 17:29
+   31  Call r28, @skate.json.Json.decode#default.rules
+   32  Move r6, r28
+   33  Move r31, r3                         ; 17:41
+   34  Move r32, r4                         ; 17:47
+   35  Move r33, r5                         ; 17:29
+   36  Move r34, r6
+   37  Call r31, @skate.json.Json.decode
+   38  Move r7, r31
+   39  IsFailure r35, r7                    ; 17:25
+   40  JumpIfFalse r35, -> 45
+   41  Move r37, r7
+   42  AppendTrace r37, site 17:25
+   43  Return r37
+   44  Return r36
+   45  UnwrapOk r8, r7
+   46  Copy r27, r1                         ; 18:9
+   47  SqlNew r28                           ; 18:20
+   48  SqlText r28, "INSERT INTO documents (id, body) VALUES (1, "
+   49  SqlBind r28, r8, type Json
+   50  SqlText r28, ")"
+   51  Call r27, @skate.sql.Database.execute ; 18:9
+   52  Move r9, r27
+   53  IsFailure r29, r9                    ; 18:5
+   54  JumpIfFalse r29, -> 59
+   55  Move r31, r9
+   56  AppendTrace r31, site 18:5
+   57  Return r31
+   58  Return r30
+   59  UnwrapOk r26, r9
+   60  Copy r26, r1                         ; 19:27
+   61  LoadConst r27, type string           ; 20:9
+   62  SqlNew r28                           ; 21:9
+   63  SqlText r28, "SELECT typeof(body) || ' ' || body FROM documents WHERE id = 1"
+   64  Call r26, @skate.sql.Database.one    ; 19:27
+   65  Move r10, r26
+   66  IsFailure r29, r10                   ; 19:23
+   67  JumpIfFalse r29, -> 72
+   68  Move r31, r10
+   69  AppendTrace r31, site 19:23
+   70  Return r31
+   71  Return r30
+   72  UnwrapOk r11, r10
+   73  Copy r26, r1                         ; 23:25
+   74  LoadConst r27, type Document         ; 23:32
+   75  SqlNew r28                           ; 23:42
+   76  SqlText r28, "SELECT id, body FROM documents WHERE id = 1"
+   77  Call r26, @skate.sql.Database.one    ; 23:25
+   78  Move r12, r26
+   79  IsFailure r29, r12                   ; 23:21
+   80  JumpIfFalse r29, -> 85
+   81  Move r31, r12
+   82  AppendTrace r31, site 23:21
+   83  Return r31
+   84  Return r30
+   85  UnwrapOk r13, r12
+   86  Copy r27, r1                         ; 25:9
+   87  SqlNew r28                           ; 25:20
+   88  SqlText r28, "INSERT INTO documents (id, body) VALUES (2, "
+   89  LoadConst r14, type Json             ; 25:85
+   90  LoadConst r15, "5"                   ; 25:91
+   91  Copy r30, r14                        ; 25:85
+   92  Copy r31, r15                        ; 25:91
+   93  Call r30, @skate.json.Json.decode#default.maxIssues ; 25:73
+   94  Move r16, r30
+   95  Copy r32, r14                        ; 25:85
+   96  Copy r33, r15                        ; 25:91
+   97  Copy r34, r16                        ; 25:73
+   98  Call r32, @skate.json.Json.decode#default.rules
+   99  Move r17, r32
+  100  Move r35, r14                        ; 25:85
+  101  Move r36, r15                        ; 25:91
+  102  Move r37, r16                        ; 25:73
+  103  Move r38, r17
+  104  Call r35, @skate.json.Json.decode
+  105  Move r18, r35
+  106  IsFailure r39, r18                   ; 25:69
+  107  JumpIfFalse r39, -> 112
+  108  Move r41, r18
+  109  AppendTrace r41, site 25:69
+  110  Return r41
+  111  Return r40
+  112  UnwrapOk r29, r18
+  113  SqlBind r28, r29, type Json          ; 25:20
+  114  SqlText r28, ")"
+  115  Call r27, @skate.sql.Database.execute ; 25:9
+  116  Move r19, r27
+  117  IsFailure r40, r19                   ; 25:5
+  118  JumpIfFalse r40, -> 123
+  119  Move r42, r19
+  120  AppendTrace r42, site 25:5
+  121  Return r42
+  122  Return r41
+  123  UnwrapOk r26, r19
+  124  Copy r26, r1                         ; 26:27
+  125  LoadConst r27, type string           ; 27:9
+  126  SqlNew r28                           ; 28:9
+  127  SqlText r28, "SELECT typeof(body) || ' ' || body FROM documents WHERE id = 2"
+  128  Call r26, @skate.sql.Database.one    ; 26:27
+  129  Move r20, r26
+  130  IsFailure r29, r20                   ; 26:23
+  131  JumpIfFalse r29, -> 136
+  132  Move r31, r20
+  133  AppendTrace r31, site 26:23
+  134  Return r31
+  135  Return r30
+  136  UnwrapOk r21, r20
+  137  Copy r27, r1                         ; 31:9
+  138  SqlNew r28                           ; 31:20
+  139  SqlText r28, "INSERT INTO documents (id, body) VALUES (3, '{a: 1}')"
+  140  Call r27, @skate.sql.Database.execute ; 31:9
+  141  Move r22, r27
+  142  IsFailure r29, r22                   ; 31:5
+  143  JumpIfFalse r29, -> 148
+  144  Move r31, r22
+  145  AppendTrace r31, site 31:5
+  146  Return r31
+  147  Return r30
+  148  UnwrapOk r26, r22
+  149  Move r26, r1                         ; 32:31
+  150  LoadConst r27, type Document         ; 32:38
+  151  SqlNew r28                           ; 32:48
+  152  SqlText r28, "SELECT id, body FROM documents WHERE id = 3"
+  153  Call r26, @skate.sql.Database.one    ; 32:31
+  154  Move r23, r26
+  155  IsFailure r30, r23                   ; 32:24
+  156  LoadBool r29, false
+  157  JumpIfFalse r30, -> 160
+  158  UnwrapFailure r31, r23
+  159  IsTag r29, r31, Error
+  160  JumpIfFalse r29, -> 166
+  161  UnwrapFailure r24, r23
+  162  Move r32, r24                        ; 33:26
+  163  CallRequired r32, required message, 1
+  164  Move r25, r32
+  165  Jump -> 175                          ; 32:24
+  166  IsFailure r34, r23
+  167  LoadBool r33, false
+  168  JumpIfTrue r34, -> 171
+  169  UnwrapOk r35, r23
+  170  IsTag r33, r35, Document
+  171  JumpIfFalse r33, -> 174
+  172  LoadConst r25, "read"                ; 34:21
+  173  Jump -> 175                          ; 32:24
+  174  Unreachable
+  175  Move r28, r25                        ; 36:62
+  176  Move r29, r21                        ; 36:54
+  177  GetField r32, r13, .body, #1         ; 36:31
+  178  Eq r30, r32, r8
+  179  Move r31, r11                        ; 36:17
+  180  MakeRecord r27, { notJson: string, number: string, same: boolean, stored: string }, r28 ; 36:15
+  181  MakeOk r26, r27                      ; 36:12
+  182  Return r26
+
+fn index.main (src/index.sk8) params=0 captures=0 frame=5
+    ; r0=result
+    0  Call r2, index.run                   ; 40:5
+    1  Move r0, r2
+    2  IsFailure r3, r0
+    3  JumpIfFalse r3, -> 7
+    4  LoadConst r4, "the database case failed" ; 40:20
+    5  PanicWithCause r4, r0                ; 40:14
+    6  Jump -> 8                            ; 40:5
+    7  UnwrapOk r1, r0
+    8  Return r1

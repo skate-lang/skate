@@ -1,0 +1,40 @@
+// feature: a `Json` value binds as its JSON text in a `sql` hole and reads back from a text column into a `Json` field
+// describes: "Special types"
+// expect: { notJson: '`body` should be `Json`, but it\'s the text "{a: 1}"', number: 'text 5', same: true, stored: 'text {"a":[1,"x\\"y"],"b":null}' }
+
+import @skate.json [Json];
+import @skate.sql [Database, sql];
+
+type Document = { id: integer, body: Json };
+
+constant run = (): Result<
+    { stored: string, same: boolean, number: string, notJson: string },
+    Error,
+> => {
+    constant db = try Database.configure('sqlite::memory:');
+    try db.execute(sql`CREATE TABLE documents (id INTEGER PRIMARY KEY, body TEXT)`);
+    // A quote inside a string, which JSON text has to escape.
+    constant document = try Json.decode(Json, '{"a": [1, "x\\"y"], "b": null}');
+    try db.execute(sql`INSERT INTO documents (id, body) VALUES (1, {document})`);
+    constant stored = try db.one(
+        string,
+        sql`SELECT typeof(body) || ' ' || body FROM documents WHERE id = 1`,
+    );
+    constant read = try db.one(Document, sql`SELECT id, body FROM documents WHERE id = 1`);
+    // A bare number is still text in a TEXT column, so it reads back.
+    try db.execute(sql`INSERT INTO documents (id, body) VALUES (2, {try Json.decode(Json, '5')})`);
+    constant number = try db.one(
+        string,
+        sql`SELECT typeof(body) || ' ' || body FROM documents WHERE id = 2`,
+    );
+    // Text that isn't JSON is refused, not read as a string.
+    try db.execute(sql`INSERT INTO documents (id, body) VALUES (3, '\{a: 1}')`);
+    constant notJson = match (db.one(Document, sql`SELECT id, body FROM documents WHERE id = 3`)) {
+        failed: Error => failed.message,
+        Document => 'read',
+    };
+    return ok({ stored, same: read.body == document, number, notJson });
+};
+
+export constant main = (): { stored: string, same: boolean, number: string, notJson: string } =>
+    run() ?? panic('the database case failed');
