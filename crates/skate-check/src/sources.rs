@@ -4,6 +4,7 @@
 use std::collections::{BTreeMap, HashMap};
 use std::path::PathBuf;
 
+use skate_config::SkateVersion;
 use skate_semantics::Project;
 
 pub struct Sources {
@@ -72,6 +73,15 @@ impl Sources {
         Project::from_settings(&config.path, &settings).map(Found::Project)
     }
 
+    /// The Skate version `skate.toml` named when it was read and the one
+    /// it names now, when a fix moved it from one to the other.
+    pub fn moved_skate(&self) -> Option<(SkateVersion, SkateVersion)> {
+        let config = self.config.as_ref()?;
+        let ((before, refused), (after, still_refused)) =
+            (named_skate(&config.original), named_skate(&config.text));
+        (refused && !still_refused).then_some((before, after))
+    }
+
     /// Writes every file whose text changed; returns how many it wrote.
     pub fn save(&self) -> Result<usize, String> {
         let mut written = 0;
@@ -91,6 +101,17 @@ impl Sources {
         }
         Ok(written)
     }
+}
+
+/// The Skate version a `skate.toml` names, and whether this Skate
+/// refuses it as another version (E0717, which needs a version written
+/// and readable: without one, `parse` answers this Skate's own).
+fn named_skate(text: &str) -> (SkateVersion, bool) {
+    let mut files = skate_diagnostics::Files::new();
+    let file = files.add(skate_config::FILE_NAME, text.to_string());
+    let (settings, problems) = skate_config::parse(text, file);
+    let refused = problems.iter().any(|d| d.code == "E0717");
+    (settings.project.skate, refused)
 }
 
 /// A project's `skate.toml`, held while the run changes it.

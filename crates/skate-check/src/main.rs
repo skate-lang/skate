@@ -10,6 +10,7 @@ use std::process::ExitCode;
 
 use clap::Parser;
 use skate_cli::{CommonArgs, Format, Output, exit};
+use skate_config::SkateVersion;
 use skate_diagnostics::{Diagnostic, Level};
 
 use sources::Sources;
@@ -132,6 +133,7 @@ fn run(args: &Args, output: &Output) -> Result<u8, String> {
     // without `--write`, validate, lint and format check what's there,
     // and that is the report.
     let mut wrote = None;
+    let mut moved = None;
     if args.write {
         let mut fixed = 0;
         if !args.no_fix {
@@ -155,6 +157,7 @@ fn run(args: &Args, output: &Output) -> Result<u8, String> {
         } else {
             stage::format::write(&mut sources)
         };
+        moved = sources.moved_skate();
         wrote = Some((fixed, formatted, sources.save()?));
     }
 
@@ -171,7 +174,14 @@ fn run(args: &Args, output: &Output) -> Result<u8, String> {
         diagnostics.extend(stage::format::check(&sources, &validated));
     }
     diagnostics.sort_by_key(|d| d.primary_span().map(|s| (s.file, s.start)));
-    Ok(status.max(report(&diagnostics, &validated, output, wrote, not_linted)))
+    Ok(status.max(report(
+        &diagnostics,
+        &validated,
+        output,
+        wrote,
+        moved,
+        not_linted,
+    )))
 }
 
 /// Checks a `.sk8r` as `skate serve` would before running it: written
@@ -216,6 +226,7 @@ fn report(
     validated: &Validated,
     output: &Output,
     wrote: Option<(usize, usize, usize)>,
+    moved: Option<(SkateVersion, SkateVersion)>,
     not_linted: Option<&str>,
 ) -> u8 {
     let count = |level: Level| diagnostics.iter().filter(|d| d.level == level).count();
@@ -234,6 +245,14 @@ fn report(
                 plural(fixed, "problem"),
                 plural(formatted, "file"),
                 plural(written, "file")
+            );
+        }
+        // Said on its own line, not only counted: a new version may read
+        // code that still checks differently, and only its notes say how.
+        if let Some((from, to)) = moved {
+            eprintln!(
+                "moved the project from Skate {from} to Skate {to} in {}: read the release notes for Skate {to} before running it, since code that still checks may behave differently",
+                skate_config::FILE_NAME
             );
         }
         let mut line = summary(validated.ids.len(), errors, warnings, notices);

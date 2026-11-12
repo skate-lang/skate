@@ -536,6 +536,11 @@ fn write_moves_a_project_from_an_older_minor_and_checks_its_code() {
         shown.contains("checked 1 file: no problems found"),
         "{shown}"
     );
+    // Said by name, not only counted among the fixes.
+    assert!(
+        shown.contains("moved the project from Skate 0.0 to Skate 0.1 in skate.toml: read the release notes for Skate 0.1"),
+        "{shown}"
+    );
 }
 
 /// A file naming no Skate is refused, and `--write` adds this one's.
@@ -559,9 +564,12 @@ fn write_names_this_skate_in_a_file_without_one() {
         "{shown}"
     );
     let output = check(&[dir.path().as_os_str(), std::ffi::OsStr::new("--write")]);
-    assert!(output.status.success(), "{}", stderr(&output));
+    let shown = stderr(&output);
+    assert!(output.status.success(), "{shown}");
     assert_eq!(
         std::fs::read_to_string(dir.path().join("skate.toml")).unwrap(),
         "[project]\nskate = '0.1'\nsource = 'src'\n"
     );
+    // Naming a version for the first time moves the project nowhere.
+    assert!(!shown.contains("moved the project"), "{shown}");
 }
