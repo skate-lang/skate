@@ -41,6 +41,7 @@ pub enum FrozenValue {
     Sql(Vec<FrozenSqlPiece>),
     Resource(Resource),
     Json(Box<Json<FrozenValue>>),
+    Secret(Box<FrozenValue>),
 }
 
 #[derive(Debug, Clone)]
@@ -84,6 +85,7 @@ impl FrozenValue {
                 trace: failure.trace.clone(),
             },
             Value::Ok(inner) => FrozenValue::Ok(Box::new(FrozenValue::freeze(inner)?)),
+            Value::Secret(inner) => FrozenValue::Secret(Box::new(FrozenValue::freeze(&inner.0)?)),
             Value::Type(ty) => FrozenValue::Type((**ty).clone()),
             Value::Template(template) => FrozenValue::Template((***template).clone()),
             Value::Sql(query) => FrozenValue::Sql(
@@ -145,6 +147,7 @@ impl FrozenValue {
             FrozenValue::Closure { function, captures } => Value::closure(*function, all(captures)),
             FrozenValue::Failure { error, trace } => Value::failure(error.thaw(), trace.clone()),
             FrozenValue::Ok(inner) => Value::ok(inner.thaw()),
+            FrozenValue::Secret(inner) => Value::secret(inner.thaw()),
             FrozenValue::Type(ty) => Value::Type(Rc::new(ty.clone())),
             FrozenValue::Template(template) => Value::template(template.clone()),
             FrozenValue::Resource(resource) => Value::Resource(Rc::new(resource.clone())),

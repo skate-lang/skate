@@ -277,6 +277,8 @@ pub struct Types {
     /// same privilege for JSON (ISO 8601) and `skate.toml` (both text
     /// forms), and none yet for SQL, which has no portable column type.
     pub duration_decl: Option<TypeDeclId>,
+    /// The built-in `Secret<$Value>`, declared opaque in `@skate.secret`.
+    pub secret_decl: Option<TypeDeclId>,
     /// The type parameters a caller passes a *type* to (`$Row: type
     /// extends Data`), as against those inferred from a value
     /// (`$Value extends Data`). The difference is the direction: the
@@ -316,6 +318,7 @@ impl Types {
             json_decl: None,
             timestamp_decl: None,
             duration_decl: None,
+            secret_decl: None,
             type_args: std::collections::HashSet::new(),
         };
         types.error = types.raw(TypeKind::Error);
@@ -660,6 +663,8 @@ impl Types {
     ) -> Option<TypeId> {
         match self.kind(ty).clone() {
             TypeKind::Function(_) | TypeKind::Iterator(_) => Some(ty),
+            // `==` on a secret leaks it through timing: E0357.
+            TypeKind::Named(decl, _) if Some(decl) == self.secret_decl => Some(ty),
             TypeKind::Text(inner)
             | TypeKind::Html(inner)
             | TypeKind::Sql(inner)

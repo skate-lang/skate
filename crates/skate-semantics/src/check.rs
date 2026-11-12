@@ -2891,6 +2891,24 @@ impl Checker<'_> {
                     self.analysis
                         .diagnostics
                         .push(errors::impossible_test(file, at, &pattern, &found));
+                } else if let Some(secret) = incomparable
+                    .filter(|&part| {
+                        related
+                            && lt != types.null
+                            && rt != types.null
+                            && matches!(*types.kind(part), TypeKind::Named(decl, _) if Some(decl) == types.secret_decl)
+                    })
+                {
+                    let text = matches!(types.kind(secret), TypeKind::Named(_, args) if args.first() == Some(&types.string));
+                    let side = |n: &SyntaxNode| n.text().to_string().trim().to_string();
+                    self.analysis.diagnostics.push(errors::secret_compared(
+                        file,
+                        trimmed_range(node),
+                        op.text(),
+                        &side(&left),
+                        &side(&right),
+                        text,
+                    ));
                 } else if let Some(part) = incomparable.filter(|_| related) {
                     let (whole, part) = (types.display(lt), types.display(part));
                     // `callback == null`: the value can't be compared, but

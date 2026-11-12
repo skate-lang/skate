@@ -23,6 +23,7 @@ mod postgres;
 mod process;
 mod regex;
 mod route;
+mod secret;
 pub mod sql;
 mod string;
 pub mod testing;
@@ -60,6 +61,7 @@ pub fn natives() -> NativeTable {
         .chain(testing::NATIVES)
         .chain(string::NATIVES)
         .chain(timestamp::NATIVES)
+        .chain(secret::NATIVES)
     {
         table.register(name, *native);
     }

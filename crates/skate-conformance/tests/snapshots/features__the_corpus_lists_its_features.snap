@@ -151,6 +151,13 @@ routes/rejects/swapped_handler: a handler states its route's parameters, so a re
 runtime_type_variables: a type variable known only from an argument's type, or captured by a closure, reaches the code that needs it as a type when it runs -> { boxed: 'Ada 7', handed: 'Grace', read: ['7', '8'], wrong: 'not an Order' }
 runtime_type_variables/rejects/as_value: a function that needs a type when it runs can't be used as a value, where nothing would pass the type -> error E0355
 runtime_type_variables/rejects/not_passed: a function that needs a type its callers can't pass is refused when checked, not when it runs -> error E0354
+secrets: `Secret<$Value>`: read into from JSON, the environment and a database row, made with `Secret.of`, read only with `reveal()`, bound into a query as its value and shown by `db.preview` as `[redacted]`; a value that fails to decode into one isn't shown either -> { environment: 'sk_env_7Q2', fromColumn: 'pw-\'quoted\'', json: 'sk_live_51H|ada', jsonRefused: '`/apiKey` should be `Secret<string>`, but it\'s something else (not shown, since it\'s a secret)', matched: 1, number: 42, preview: 'SELECT count(*) FROM tokens WHERE token = [redacted] AND owner = \'ada\'', revealed: 'made in code' }
+secrets/rejects/equality: `==` on two `Secret`s is refused, since its time leaks how much matched; the fix is `equalInConstantTime` -> error E0357
+secrets/rejects/html_template: a `Secret` in an HTML template's hole is refused: a page never shows one, not even as `[redacted]` -> error E0606
+secrets/rejects/json_encode: a record with a `Secret` field can't be written as JSON: a secret is never encoded -> error E0416
+secrets/rejects/profile_parameters: a `Secret` field in the type a profile's parameters are read into is refused: `skate.toml` is committed, so secrets come from the environment -> error E0358
+secrets/rejects/sql_identifier: a `Secret` in a SQL identifier hole (`"{x}"`) is refused: an identifier is part of the query's text, which is logged; a secret is only ever bound as a value -> error E0606
+secrets/rejects/text_template: a `Secret` in a text template's hole is refused: a template never shows one, and the fix is `.reveal()` -> error E0606
 self_functions: `self` functions and getters, called or read with `.` on a value of their type -> { chained: 'ADA L', length: 5, property: 'Ada L', self: 'AL', subtype: 'Ada L is an admin' }
 self_functions/rejects/field_shadows_an_inherited_function: a field can't take the name of a `self` function its type inherits -> error E0215
 self_functions/rejects/field_shadows_an_inherited_property: a field can't take the name of a `property` its type inherits, where no spelling tells the two apart -> error E0215

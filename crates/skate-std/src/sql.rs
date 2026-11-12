@@ -514,6 +514,11 @@ fn statement(
 /// value can't say what it is: a `Timestamp` is an `s64` at runtime, so
 /// without it an instant and a count of seconds are the same parameter.
 fn bind(vm: &Vm<'_>, dialect: Dialect, value: &Value, ty: &TypeDesc) -> Result<SqlValue, Trap> {
+    // A secret is bound as what it holds: a parameter goes to the
+    // database, never into the query's text.
+    if let (Value::Secret(inner), TypeDesc::Secret(inner_ty)) = (value, ty) {
+        return bind(vm, dialect, &inner.0, inner_ty);
+    }
     // `Timestamp | null` is a union, and which member a value is can
     // only be told from the value: the same rule the JSON codec uses.
     let ty = crate::json::member_of(ty, value).unwrap_or(ty);
@@ -609,6 +614,9 @@ fn preview(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     for piece in &query.pieces {
         match piece {
             SqlPiece::Text(text) => out.push_str(text),
+            // Bound for real, and shown as nothing: a preview is for
+            // reading, and lands in logs.
+            SqlPiece::Bind(Value::Secret(_), _) => out.push_str("[redacted]"),
             SqlPiece::Bind(value, ty) => match bind(vm, dialect, value, ty) {
                 Ok(bound) => out.push_str(&literal(&bound)),
                 // A value the driver can't encode is a compiler bug
@@ -835,6 +843,9 @@ fn decode_row(vm: &Vm<'_>, ty: &TypeDesc, names: &[String], row: &Row) -> Result
 /// One column as a value of `ty`: an array only into an array type, and
 /// all of it or none.
 fn decode_column(ty: &TypeDesc, column: &Column) -> Option<Value> {
+    if let TypeDesc::Secret(inner) = ty {
+        return decode_column(inner, column).map(Value::secret);
+    }
     match column {
         Column::One(value) => decode(ty, value),
         Column::Array(items) => match ty {
@@ -861,6 +872,10 @@ fn array_item(ty: &TypeDesc) -> Option<&TypeDesc> {
 /// A column as the error shows it; for an array, the first item that
 /// doesn't fit, since the array itself was what was asked for.
 fn shown_column(expected: &TypeDesc, column: &Column) -> String {
+    // What a secret's column held is as secret as the value would be.
+    if let TypeDesc::Secret(_) = expected {
+        return "a value of another type (not shown: the field is a `Secret`)".to_string();
+    }
     match column {
         Column::One(value) => shown(expected, value),
         Column::Array(items) => {

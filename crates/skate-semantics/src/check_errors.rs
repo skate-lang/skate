@@ -3530,3 +3530,61 @@ pub(crate) fn property_on_record(
         None => diagnostic,
     }
 }
+
+/// E0357: a `Secret` compared with `==`, which takes longer the more of
+/// it matches.
+pub(crate) fn secret_compared(
+    file: FileId,
+    at: Range<usize>,
+    op: &str,
+    left: &str,
+    right: &str,
+    text: bool,
+) -> Diagnostic {
+    let side = |value: &str| {
+        if text {
+            format!("bytes({value}.reveal())")
+        } else {
+            format!("{value}.reveal()")
+        }
+    };
+    let call = format!("equalInConstantTime({}, {})", side(left), side(right));
+    let call = if op == "==" {
+        call
+    } else {
+        format!("{call} == false")
+    };
+    Diagnostic::error("E0357", format!("a `Secret` can't be compared with `{op}`"))
+        .primary(span(file, at), "this compares a secret")
+        .note("`==` stops at the first difference, so how long it takes tells an attacker how much of a guess was right.")
+        .help(format!(
+            "compare in constant time, after `import @skate.crypto [equalInConstantTime];`: `{call}`"
+        ))
+}
+
+/// E0606: a `Secret` in a template hole.
+pub(crate) fn secret_shown(file: FileId, at: Range<usize>, value: &str, ty: &str) -> Diagnostic {
+    Diagnostic::error("E0606", format!("`{value}` is a `{ty}`, which a template never shows"))
+        .primary(span(file, at), "this would put a secret in the text")
+        .note("A `Secret` is shown nowhere, so it can't end up in a page, a message or a log by accident.")
+        .help(format!("if the text is meant to hold it, say so: `{value}.reveal()`"))
+}
+
+/// E0358: a `Secret` field in the type a profile's parameters are read
+/// into.
+pub(crate) fn secret_parameter(
+    file: FileId,
+    at: Range<usize>,
+    ty: &str,
+    field: &str,
+) -> Diagnostic {
+    Diagnostic::error(
+        "E0358",
+        format!("`{ty}.{field}` is a `Secret`, and `skate.toml` is no place for one"),
+    )
+    .primary(span(file, at), format!("`{ty}` is read from `skate.toml`"))
+    .note("`skate.toml` is committed with the code, so a secret written in it is in every copy of the repository.")
+    .help(format!(
+        "move `{field}` into a type read with `Environment.decode`, and set it as an environment variable where the program runs"
+    ))
+}

@@ -65,6 +65,20 @@ pub enum Value {
     Handle(Rc<Handle>),
     /// A `Json` value (`@skate.json`): JSON text read without a type.
     Json(Shared<Json>),
+    /// A `Secret<$Value>`: the value it holds, kept apart so that every
+    /// rendering shows `[redacted]` and no codec writes it out.
+    Secret(Shared<Hidden>),
+}
+
+/// What a `Secret` holds. Its `Debug` hides it, so no trap message or
+/// fallback rendering can print it by accident.
+#[derive(Clone, Default)]
+pub struct Hidden(pub Value);
+
+impl std::fmt::Debug for Hidden {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("[redacted]")
+    }
 }
 
 /// What a `Json` value holds. `V` is how its items are held: `Value`s
@@ -568,6 +582,7 @@ fn hash_value<H: Hasher>(value: &Value, state: &mut H) {
         }
         Value::Failure(failure) => hash_value(&failure.error, state),
         Value::Ok(inner) => hash_value(inner, state),
+        Value::Secret(inner) => hash_value(&inner.0, state),
     }
 }
 
@@ -602,6 +617,7 @@ pub fn equal(a: &Value, b: &Value) -> bool {
         (Value::Set(x), Value::Set(y)) => x.len() == y.len() && x.iter().all(|k| y.contains(k)),
         (Value::Failure(x), Value::Failure(y)) => equal(&x.error, &y.error),
         (Value::Ok(x), Value::Ok(y)) => equal(x, y),
+        (Value::Secret(x), Value::Secret(y)) => equal(&x.0, &y.0),
         (Value::Closure(x), Value::Closure(y)) => Rc::ptr_eq(x, y),
         (Value::Iterator(x), Value::Iterator(y)) => Rc::ptr_eq(x, y),
         (Value::Handle(x), Value::Handle(y)) => Rc::ptr_eq(x, y),
@@ -679,6 +695,10 @@ impl Value {
 
     pub fn template(template: Template) -> Value {
         Value::Template(shared(template))
+    }
+
+    pub fn secret(inner: Value) -> Value {
+        Value::Secret(shared(Hidden(inner)))
     }
 
     pub fn failure(error: Value, trace: Vec<u32>) -> Value {

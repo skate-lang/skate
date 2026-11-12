@@ -19,6 +19,7 @@ pub(crate) const NEVER_IMPORTED: &[&str] = &[
     "@skate.map",
     "@skate.number",
     "@skate.result",
+    "@skate.secret",
     "@skate.set",
     "@skate.string",
 ];

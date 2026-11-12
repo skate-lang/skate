@@ -473,6 +473,10 @@ impl<'a> Compiler<'a> {
             TypeKind::Named(decl, _) if Some(decl) == self.types.duration_decl => {
                 TypeDesc::Duration
             }
+            TypeKind::Named(decl, ref args) if Some(decl) == self.types.secret_decl => {
+                let inner = args.first().copied().unwrap_or(self.types.error);
+                TypeDesc::Secret(Box::new(self.type_desc(inner, substitution)))
+            }
             // `type Database = native;`: the runtime makes its values and
             // it has no fields, so describing it as a record would make it
             // indistinguishable from one that declares none -- which is

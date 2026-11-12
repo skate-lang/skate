@@ -48,6 +48,9 @@ fn write(code: &Code, value: &Value, out: &mut String) {
         }
     };
     match value {
+        // Whatever it holds, never shown: logs, error pages and test
+        // failures all render through here.
+        Value::Secret(_) => out.push_str("[redacted]"),
         Value::Null => out.push_str("null"),
         Value::Bool(b) => out.push_str(if *b { "true" } else { "false" }),
         Value::Int(i) => out.push_str(&i.to_string()),
@@ -250,7 +253,22 @@ pub fn redact_url(url: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::redact_url;
+    use super::{redact_url, render, text};
+    use crate::Value;
+
+    #[test]
+    fn a_secret_is_never_shown() {
+        // The renderer behind logs, error pages and test failures, and
+        // the fallback a template's text takes for anything unexpected
+        // (which is `Debug`).
+        let secret = Value::secret(Value::str("sk_live_4f1c"));
+        let held = Value::array(vec![Value::str("ada"), secret.clone()]);
+        let code = skate_bytecode::Code::default();
+        assert_eq!(render(&code, &held), "['ada', [redacted]]");
+        let shown = text(&secret, skate_bytecode::Width::S64);
+        assert!(!shown.contains("sk_live"), "{shown}");
+        assert!(!format!("{held:?}").contains("4f1c"), "{held:?}");
+    }
 
     #[test]
     fn a_password_is_never_shown() {

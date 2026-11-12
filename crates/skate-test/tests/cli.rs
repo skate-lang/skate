@@ -29,7 +29,7 @@ fn reports_passing_failing_and_stopped_files() {
     // caught (the bytes a driver binds), so it is the last project
     // whose failures should arrive under someone else's name.
     let expected = |name: &str| match name {
-        "client" | "logging" | "mixed" | "stopped" => 1,
+        "client" | "logging" | "mixed" | "secret" | "stopped" => 1,
         _ => 0,
     };
     insta::glob!("../../../corpus/test", "*/skate.toml", |config| {
@@ -109,6 +109,25 @@ fn a_failing_test_shows_what_it_logged_and_a_passing_one_doesnt() {
         ])
     );
     assert_eq!(tests[0]["log"].as_array().map(Vec::len), Some(2));
+}
+
+#[test]
+fn a_failed_comparison_redacts_secrets() {
+    let project = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../corpus/test/secret");
+    let (report, code) = run(&project, &[]);
+    assert_eq!(code, 1, "{report}");
+    assert!(
+        report.contains("actual:   Account { name: 'ada', apiKey: [redacted] }"),
+        "{report}"
+    );
+    assert!(
+        report.contains("differ at: apiKey ([redacted] ≠ [redacted])"),
+        "{report}"
+    );
+    // Neither secret, nor any part of one, is in the report.
+    for part in ["sk_live", "4f1c", "9e7a"] {
+        assert!(!report.contains(part), "`{part}` leaked:\n{report}");
+    }
 }
 
 #[test]

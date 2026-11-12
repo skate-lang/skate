@@ -521,6 +521,16 @@ impl Checker<'_> {
         }
         let file = self.file();
         let shown = self.sig.types.display(ty);
+        if matches!(kind, TypeKind::Named(decl, _) if Some(decl) == self.sig.types.secret_decl) {
+            let value = node.text().to_string().trim().to_string();
+            self.analysis.diagnostics.push(errors::secret_shown(
+                file,
+                trimmed_range(node),
+                &value,
+                &shown,
+            ));
+            return None;
+        }
         let label = match kind {
             TypeKind::Named(..) => format!("`{shown}` has no `@toString`"),
             _ => format!("this is `{shown}`"),

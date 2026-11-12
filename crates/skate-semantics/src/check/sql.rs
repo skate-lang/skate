@@ -125,6 +125,20 @@ impl Checker<'_> {
             return Some(SqlPart::Fragment(value));
         }
         let shown = self.sig.types.display(value.ty);
+        // An identifier or a direction becomes part of the query's text,
+        // which is logged and shown: a secret is only ever bound.
+        let secret = matches!(self.sig.types.kind(value.ty),
+            TypeKind::Named(decl, _) if Some(*decl) == self.sig.types.secret_decl);
+        if secret && !matches!(place, Place::Value) {
+            let written = node.text().to_string().trim().to_string();
+            self.analysis.diagnostics.push(errors::secret_shown(
+                file,
+                trimmed_range(&node),
+                &written,
+                &shown,
+            ));
+            return None;
+        }
         match place {
             Place::Value if self.bindable(value.ty).is_some() => Some(SqlPart::Bind(value)),
             Place::Value => {
@@ -236,6 +250,14 @@ impl Checker<'_> {
                 // `jsonb` take.
                 TypeKind::Named(decl, _) if Some(*decl) == types.json_decl => {
                     how = Binding::Json;
+                }
+                // A secret is bound as what it holds: a parameter goes to
+                // the database, never into the query's text.
+                TypeKind::Named(decl, args) if Some(*decl) == types.secret_decl => {
+                    match self.bindable(*args.first()?)? {
+                        Binding::AsItIs => {}
+                        inner => how = inner,
+                    }
                 }
                 _ => return None,
             }

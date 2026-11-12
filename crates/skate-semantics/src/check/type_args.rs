@@ -361,11 +361,62 @@ impl Checker<'_> {
         let Some(argument) = argument else {
             return;
         };
+        if let Some(field) = self.secret_field(ty, &mut Vec::new()) {
+            let shown = self.sig.types.display(ty);
+            self.analysis
+                .diagnostics
+                .push(crate::check_errors::secret_parameter(
+                    file,
+                    trimmed_range(argument),
+                    &shown,
+                    &field,
+                ));
+            return;
+        }
         self.analysis.profile_decodes.push(crate::ProfileDecode {
             ty,
             file,
             range: trimmed_range(argument),
         });
+    }
+
+    /// The path to the first field of `ty` that holds a `Secret`, looking
+    /// through arrays, unions and nested records.
+    fn secret_field(
+        &mut self,
+        ty: TypeId,
+        seen: &mut Vec<crate::types::TypeDeclId>,
+    ) -> Option<String> {
+        let mut found = None;
+        for member in self.sig.types.members(ty) {
+            let kind = self.sig.types.kind(member).clone();
+            match kind {
+                TypeKind::Named(decl, _) if Some(decl) == self.sig.types.secret_decl => {
+                    return Some(String::new());
+                }
+                TypeKind::Array(item) => found = self.secret_field(item, seen),
+                TypeKind::Named(decl, _) if seen.contains(&decl) => {}
+                TypeKind::Record(_) | TypeKind::Named(..) => {
+                    if let TypeKind::Named(decl, _) = kind {
+                        seen.push(decl);
+                    }
+                    for field in self.sig.types.fields(member).unwrap_or_default() {
+                        if let Some(inner) = self.secret_field(field.ty, seen) {
+                            return Some(if inner.is_empty() {
+                                field.name
+                            } else {
+                                format!("{}.{inner}", field.name)
+                            });
+                        }
+                    }
+                }
+                _ => {}
+            }
+            if found.is_some() {
+                return found;
+            }
+        }
+        None
     }
 
     /// What keeps a type from being read out of environment variables,
@@ -531,6 +582,17 @@ impl Checker<'_> {
                 }
             }
             TypeKind::Named(decl, _) if Some(decl) == self.sig.types.json_decl => None,
+            // A secret is read like what it holds, and wrapped; it's
+            // never written out, at any boundary.
+            TypeKind::Named(decl, args) if Some(decl) == self.sig.types.secret_decl => {
+                if constructing {
+                    let inner = args.first().copied()?;
+                    return self.not_data_inner(inner, seen, path, constructing, boundary);
+                }
+                Some(at(
+                    "a `Secret`, which is never written out: write `.reveal()` where the value has to leave it".to_string(),
+                ))
+            }
             // A `Timestamp` is *not* exempted here yet, deliberately.
             // Exempting it makes `Json.encode` accept one and write the
             // microseconds it holds, because `encode` is driven by the

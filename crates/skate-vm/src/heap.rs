@@ -208,6 +208,16 @@ impl Footprint for Query {
     }
 }
 
+impl Footprint for crate::value::Hidden {
+    fn buffers(&self) -> usize {
+        0
+    }
+
+    fn take_children(&mut self, out: &mut Vec<Value>) {
+        defer(std::mem::take(&mut self.0), out);
+    }
+}
+
 impl Footprint for Value {
     fn buffers(&self) -> usize {
         0
@@ -230,6 +240,7 @@ fn defer(value: Value, out: &mut Vec<Value>) {
         Value::Closure(rc) => Rc::strong_count(rc) == 1,
         Value::Failure(rc) => Rc::strong_count(rc) == 1,
         Value::Ok(rc) => Rc::strong_count(rc) == 1,
+        Value::Secret(rc) => Rc::strong_count(rc) == 1,
         Value::Json(rc) => Rc::strong_count(rc) == 1,
         _ => false,
     };
@@ -253,6 +264,7 @@ fn take_children(value: &mut Value, out: &mut Vec<Value>) {
         Value::Closure(rc) => from(rc, out),
         Value::Failure(rc) => from(rc, out),
         Value::Ok(rc) => from(rc, out),
+        Value::Secret(rc) => from(rc, out),
         Value::Json(rc) => from(rc, out),
         _ => {}
     }

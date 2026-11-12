@@ -955,6 +955,7 @@ impl Signatures {
             ("Map", None) => &["$Key", "$Value"],
             ("Result", None) => &["$Value", "$Error"],
             ("Set" | "Iterator", None) => &["$Item"],
+            ("Secret", None) => &["$Value"],
             ("Text", None) => &["$Placeholders"],
             ("Error", None) => {
                 return match self.error_decl {
@@ -990,6 +991,10 @@ impl Signatures {
         }
         match name {
             "Map" => self.types.intern(TypeKind::Map(args[0], args[1])),
+            "Secret" => match self.types.secret_decl {
+                Some(decl) => self.types.intern(TypeKind::Named(decl, args)),
+                None => self.types.error,
+            },
             "Result" => {
                 if let Some(bad) = self.not_an_error(args[1]) {
                     let shown = self.types.display(bad);
@@ -1306,6 +1311,22 @@ pub(crate) fn collect(
         && let Some(TypeEntry::Decl(decl)) = signatures.entry(analysis, key)
     {
         signatures.error_decl = Some(decl);
+    }
+    // `Secret` too: a built-in name, declared opaque in `@skate.secret`,
+    // which field types name.
+    let secret_key = analysis
+        .defs
+        .iter()
+        .find(|d| {
+            d.name == "Secret"
+                && d.kind == DefKind::Type
+                && program.info(d.file).module == "@skate.secret"
+        })
+        .map(|d| (d.file, d.name_range.start));
+    if let Some(key) = secret_key
+        && let Some(TypeEntry::Decl(decl)) = signatures.entry(analysis, key)
+    {
+        signatures.types.secret_decl = Some(decl);
     }
     // `Html` next, for the same reason. Each of these is the type the
     // compiler knows by name, so it is found by the file it comes from,

@@ -778,6 +778,24 @@ impl Decoding<'_, '_> {
         if self.issues.truncated {
             return None;
         }
+        // A secret is read as what it holds, then wrapped, from every
+        // source this decoder reads (JSON, a form, the environment).
+        // What failed to decode isn't shown: it may be the secret.
+        if let TypeDesc::Secret(inner) = ty {
+            let mut trial = Decoding {
+                vm: self.vm,
+                from: self.from,
+                paths: self.paths,
+                issues: Issues::new(Some(1)),
+            };
+            return match trial.decode(inner, value, path) {
+                Some(found) if trial.issues.is_empty() => Some(Value::secret(found)),
+                _ => {
+                    self.wanted(path, ty, "something else (not shown, since it's a secret)");
+                    None
+                }
+            };
+        }
         let json = node(value);
         if self.from.is_text()
             && let Some(retyped) = as_form_value(ty, json, self.from)
@@ -1190,6 +1208,7 @@ fn shaped_like(ty: &TypeDesc, value: &Value) -> bool {
         (TypeDesc::Record { tag, .. }, Value::Record(record)) => tag.0 == record.tag,
         (TypeDesc::Json, Value::Json(_)) => true,
         (TypeDesc::Bytes, Value::Bytes(_)) => true,
+        (TypeDesc::Secret(_), Value::Secret(_)) => true,
         (TypeDesc::Union(members), _) => members.iter().any(|m| shaped_like(m, value)),
         _ => false,
     }

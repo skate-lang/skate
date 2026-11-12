@@ -271,6 +271,9 @@ pub enum TypeDesc {
     /// plain integer at runtime, so a codec knows it from here (ISO 8601
     /// in JSON).
     Duration,
+    /// The built-in `Secret<$Value>`: decoders read the inner type and
+    /// wrap it; nothing encodes one.
+    Secret(Box<TypeDesc>),
     /// Anything else (functions, handles): written as the checker
     /// writes it; natives that decode reject it.
     Other(String),

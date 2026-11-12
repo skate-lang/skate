@@ -951,6 +951,9 @@ fn encode_all(statement: &Statement, values: &[(Value, TypeDesc)]) -> Result<Vec
 /// a float, no text to a number. A mismatch names the cast that makes
 /// the server take it.
 fn encode(n: usize, value: &Value, ty: &TypeDesc, param: &Type) -> Result<Param, Failed> {
+    if let (Value::Secret(inner), TypeDesc::Secret(inner_ty)) = (value, ty) {
+        return encode(n, &inner.0, inner_ty, param);
+    }
     let ty = crate::json::member_of(ty, value).unwrap_or(ty);
     let mismatch = |kind: &str, cast: &str| Failed::Query {
         reason: format!(
