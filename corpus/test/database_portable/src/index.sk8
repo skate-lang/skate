@@ -1,0 +1,18 @@
+// The same queries on either driver: `DATABASE_URL` names a database,
+// and with none set it's an in-memory SQLite. `skate test` runs this
+// on SQLite with the rest of the corpus, and `skate-test`'s Postgres
+// test runs it again on a throwaway Postgres: the two reports must be
+// the same text, so what a query gives can't depend on the driver.
+//
+// Only SQL both accept: explicit ids (Postgres has no implicit
+// `rowid`), `RETURNING`, and column types that SQLite reads by
+// affinity and Postgres by name.
+import @skate.process [Environment];
+import @skate.sql [Database];
+
+type Settings = { DATABASE_URL: string | null };
+
+export constant openDatabase = (): Database => {
+    constant settings = Environment.decode(Settings, Environment.all()) ?? panic('settings');
+    return Database.configure(settings.DATABASE_URL ?? 'sqlite::memory:') ?? panic('url');
+};

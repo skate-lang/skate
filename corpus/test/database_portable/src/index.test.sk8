@@ -1,0 +1,166 @@
+import @skate.sql [sql, Database, DatabaseError, QueryError, RowCountError];
+import @skate.errors [ConnectError, DecodeError];
+import @skate.test [describe, it, assert, assertEqual];
+import @skate.timestamp [Timestamp];
+import index [openDatabase];
+
+type Item = { id: integer, name: string, note: string | null, active: boolean };
+
+type Failure = DatabaseError | DecodeError | RowCountError;
+
+// A table of its own for each test: a Postgres database is shared by
+// every test in the run, where SQLite's in-memory one is new each time.
+constant fresh = (db: Database, table: string): Result<void, DatabaseError> => {
+    try db.execute(sql`DROP TABLE IF EXISTS "{table}"`);
+    try db.execute(
+        sql`CREATE TABLE "{table}" (id INTEGER PRIMARY KEY, name TEXT NOT NULL, note TEXT, active BOOLEAN NOT NULL)`,
+    );
+};
+
+constant add = (db: Database, table: string, item: Item): Result<void, DatabaseError> => {
+    try db.execute(
+        sql`INSERT INTO "{table}" (id, name, note, active) VALUES ({item.id}, {item.name}, {item.note}, {item.active})`,
+    );
+};
+
+constant listed = (db: Database, table: string): Result<string[], Failure> => {
+    constant items = try db.all(
+        Item,
+        sql`SELECT id, name, note, active FROM "{table}" ORDER BY id`,
+    );
+    return ok(items.map((item) => `{item.id} {item.name} {item.note ?? 'null'} {item.active}`));
+};
+
+constant said = (result: Result<string[], Failure>): string[] =>
+    result.catch((error) =>
+        ok(
+            match (error) {
+                e: ConnectError => [`connect: {e.message}`],
+                e: QueryError => [`query: {e.message}`],
+                e: RowCountError => [e.message],
+                e: DecodeError => [e.message],
+            },
+        ));
+
+constant ordered = (db: Database): Result<string[], Failure> => {
+    try fresh(db, 'rows');
+    try add(db, 'rows', Item({ id: 2, name: 'Grace', note: null, active: false }));
+    try add(db, 'rows', Item({ id: 1, name: 'Ada', note: 'first', active: true }));
+    return listed(db, 'rows');
+};
+
+constant returning = (db: Database): Result<string[], Failure> => {
+    try fresh(db, 'returning');
+    constant item = try db.one(
+        Item,
+        sql`INSERT INTO "returning" (id, name, note, active) VALUES (7, 'Lin', NULL, TRUE) RETURNING id, name, note, active`,
+    );
+    return ok([`{item.id} {item.name} {item.active}`]);
+};
+
+constant counted = (db: Database): Result<string[], Failure> => {
+    try fresh(db, 'counted');
+    try add(db, 'counted', Item({ id: 1, name: 'a', note: null, active: false }));
+    try add(db, 'counted', Item({ id: 2, name: 'b', note: null, active: false }));
+    constant done = try db.execute(sql`UPDATE "counted" SET active = TRUE WHERE id > {0}`);
+    return ok([`{done.affectedRows}`]);
+};
+
+constant twoForOne = (db: Database): Result<string[], Failure> => {
+    try fresh(db, 'two');
+    try add(db, 'two', Item({ id: 1, name: 'a', note: null, active: false }));
+    try add(db, 'two', Item({ id: 2, name: 'b', note: null, active: false }));
+    constant item = try db.one(Item, sql`SELECT id, name, note, active FROM "two"`);
+    return ok([item.name]);
+};
+
+constant misfit = (db: Database): Result<string[], Failure> => {
+    try fresh(db, 'wrong');
+    try add(db, 'wrong', Item({ id: 1, name: 'a', note: null, active: false }));
+    constant row = try db.one(type { id: string }, sql`SELECT id FROM "wrong"`);
+    return ok([row.id]);
+};
+
+constant instant = (db: Database, at: Timestamp): Result<string[], Failure> => {
+    try db.execute(sql`DROP TABLE IF EXISTS "instants"`);
+    try db.execute(sql`CREATE TABLE "instants" (id INTEGER PRIMARY KEY, at TIMESTAMPTZ NOT NULL)`);
+    try db.execute(sql`INSERT INTO "instants" (id, at) VALUES (1, {at})`);
+    constant row = try db.one(type { at: Timestamp }, sql`SELECT at FROM "instants"`);
+    return ok([row.at.toIso(), `{row.at == at}`]);
+};
+
+constant blob = (db: Database, data: bytes): Result<string[], Failure> => {
+    try db.execute(sql`DROP TABLE IF EXISTS "blobs"`);
+    try db.execute(sql`CREATE TABLE "blobs" (id INTEGER PRIMARY KEY, data BYTEA NOT NULL)`);
+    try db.execute(sql`INSERT INTO "blobs" (id, data) VALUES (1, {data})`);
+    constant row = try db.one(type { data: bytes }, sql`SELECT data FROM "blobs"`);
+    return ok([row.data.toHex(), `{row.data.length}`]);
+};
+
+constant transactions = (db: Database): Result<string[], Failure> => {
+    try fresh(db, 'kept');
+    try db.beginTransaction();
+    try add(db, 'kept', Item({ id: 1, name: 'kept', note: null, active: true }));
+    try db.commit();
+    try db.beginTransaction();
+    try add(db, 'kept', Item({ id: 2, name: 'dropped', note: null, active: true }));
+    db.rollback();
+    return listed(db, 'kept');
+};
+
+constant handWritten = (db: Database): Result<string[], Failure> => {
+    try db.execute(sql`BEGIN`);
+    return ok(['began']);
+};
+
+describe('rows', () => {
+    it('reads what it wrote, in order, with nulls and booleans', () => {
+        assertEqual(said(ordered(openDatabase())), ['1 Ada first true', '2 Grace null false']);
+    });
+    it('gives back the row RETURNING writes', () => {
+        assertEqual(said(returning(openDatabase())), ['7 Lin true']);
+    });
+    it('counts the rows an update touched', () => {
+        assertEqual(said(counted(openDatabase())), ['2']);
+    });
+    it('refuses more than one row for one', () => {
+        assertEqual(
+            said(twoForOne(openDatabase())),
+            ['expected exactly one row; the query returned 2 rows'],
+        );
+    });
+    it('names a column that doesn\'t fit its field', () => {
+        assertEqual(
+            said(misfit(openDatabase())),
+            ['`id` should be `string`, but it\'s the integer 1'],
+        );
+    });
+});
+
+describe('values', () => {
+    it('stores an instant and reads the same one back', () => {
+        constant at = Timestamp.parse('2026-11-12T09:30:15.123456Z') ?? panic('instant');
+        assertEqual(said(instant(openDatabase(), at)), ['2026-11-12T09:30:15.123456Z', 'true']);
+    });
+    it('stores bytes byte for byte', () => {
+        constant data = bytes.fromHex('00ff7f800a00') ?? panic('hex');
+        assertEqual(said(blob(openDatabase(), data)), ['00ff7f800a00', '6']);
+    });
+});
+
+describe('transactions', () => {
+    it('keeps what a committed transaction wrote and drops a rolled-back one', () => {
+        assertEqual(said(transactions(openDatabase())), ['1 kept null true']);
+    });
+    it('refuses a transaction written in a query', () => {
+        assertEqual(
+            said(handWritten(openDatabase())),
+            [
+                'query: a query can\'t `BEGIN` a transaction itself; use `db.beginTransaction()`, `db.commit()` and `db.rollback()`',
+            ],
+        );
+    });
+    it('reports a query the database refuses', () => {
+        assert(openDatabase().execute(sql`SELECT * FROM "no such table"`) is QueryError);
+    });
+});
