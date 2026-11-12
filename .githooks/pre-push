@@ -14,13 +14,26 @@ git diff --quiet && git diff --cached --quiet || {
     exit 1
 }
 
-output=$(cargo test --quiet --workspace --all-targets 2>&1) || {
-    printf '%s\n' "$output" >&2
-    printf '\npre-push: tests failed (see above).\n' >&2
-    printf '  Fix them and push again.\n' >&2
-    printf '  (To push anyway, use `git push --no-verify`.)\n' >&2
-    exit 1
-}
+# A tree that has already passed isn't tested again: pushing a branch and
+# then fast-forwarding main to it pushes the same tree twice, and the
+# second run, about a quarter of an hour, can outlast the remote's
+# patience with an idle connection. The tree is clean (checked above), so
+# its id names exactly the code the tests ran on.
+# The record is shared by every worktree, so a branch tested in one
+# counts when main is pushed from another.
+tree=$(git rev-parse HEAD^{tree})
+passed="$(git rev-parse --git-common-dir)/pre-push-passed"
+if grep -qx "$tree" "$passed" 2>/dev/null; then
+    printf 'pre-push: this tree already passed the tests; not running them again.\n' >&2
+else
+    output=$(cargo test --quiet --workspace --all-targets 2>&1) || {
+        printf '%s\n' "$output" >&2
+        printf '\npre-push: tests failed (see above).\n' >&2
+        printf '  Fix them and push again.\n' >&2
+        printf '  (To push anyway, use `git push --no-verify`.)\n' >&2
+        exit 1
+    }
+fi
 
 # The tree-sitter grammar, when its tools are installed
 # (`npm install` in editors/tree-sitter-skate): the generated parser must
@@ -59,3 +72,6 @@ if [ -d "$vscode/node_modules" ]; then
         exit 1
     }
 fi
+
+# Every check passed: remember the tree, keeping the last hundred.
+{ tail -n 99 "$passed" 2>/dev/null; printf '%s\n' "$tree"; } > "$passed.new" && mv "$passed.new" "$passed"
