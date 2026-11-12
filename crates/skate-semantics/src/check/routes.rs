@@ -62,14 +62,21 @@ impl Checker<'_> {
         let (pattern_at, method_at) = match callee {
             "Route.create" => (0, None),
             "add" => (2, Some(1)),
+            // A request's path: a pattern up to any `?`, its query after.
+            "Request.create" => (1, None),
             _ => return,
         };
         let Some(Some(literal)) = slots.get(pattern_at) else {
             return;
         };
-        let Some((source, range, inner)) = literal_string(literal) else {
+        let Some((mut source, range, inner)) = literal_string(literal) else {
             return;
         };
+        if callee == "Request.create"
+            && let Some(at) = source.find('?')
+        {
+            source.truncate(at);
+        }
         let file = self.file();
         let pattern = match skate_route::parse(&source) {
             Ok(pattern) => pattern,

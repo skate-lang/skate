@@ -189,7 +189,13 @@ fn match_route(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
 fn fill(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let (source, _) = route_of(vm.arg(args, 0))?;
     let values = vm.arg(args, 1).clone();
-    let pair = compiled(&source)?;
+    Ok(Value::str(fill_pattern(vm, &source, &values)?))
+}
+
+/// A URL Pattern path filled from a record of values, each escaped for
+/// its segment: `route.fill` and `Request.create`'s `params`.
+pub(crate) fn fill_pattern(vm: &Vm<'_>, source: &str, values: &Value) -> Result<String, Trap> {
+    let pair = compiled(source)?;
     let text_of = |value: &Value| -> Vec<String> {
         match value {
             Value::Null => Vec::new(),
@@ -200,11 +206,9 @@ fn fill(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
             other => vec![skate_vm::text(other, Width::S64)],
         }
     };
-    let path = pair
-        .0
-        .fill(&|name| text_of(&vm.field(&values, name)))
-        .map_err(|why| panic(format!("`{source}` can't be filled: {why}")))?;
-    Ok(Value::str(path))
+    pair.0
+        .fill(&|name| text_of(&vm.field(values, name)))
+        .map_err(|why| panic(format!("`{source}` can't be filled: {why}")))
 }
 
 fn items(value: &Value) -> Vec<Value> {

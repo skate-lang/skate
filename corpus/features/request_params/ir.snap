@@ -1,0 +1,49 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`Request.create`'s path is a URL Pattern filled from `params`, each value escaped for its segment, as a route's `fill` is; a query after `?` passes through"
+---
+fn index.main(): { plain: string, query: string, spaced: string, two: string } {
+    let spaced%6: Request = {
+        let arg0%0: Method = coerce("POST" to Method)
+        let arg1%1: string = "/v1/intents/:id/capture"
+        let arg2%2: Query = call @skate.http.Request.create#default.query(arg0%0, arg1%1)
+        let arg3%3: Headers = call @skate.http.Request.create#default.headers(arg0%0, arg1%1, arg2%2)
+        let arg4%4: bytes = call @skate.http.Request.create#default.body(arg0%0, arg1%1, arg2%2, arg3%3)
+        let arg5%5: { id: string } = record { "pi/1 a" }
+        call @skate.http.Request.create(arg0%0, arg1%1, arg2%2, arg3%3, arg4%4, arg5%5, type { id: string })
+    }
+    let two%13: Request = {
+        let arg0%7: Method = coerce("GET" to Method)
+        let arg1%8: string = "/v1/customers/:customer/cards/:card"
+        let arg2%9: Query = call @skate.http.Request.create#default.query(arg0%7, arg1%8)
+        let arg3%10: Headers = call @skate.http.Request.create#default.headers(arg0%7, arg1%8, arg2%9)
+        let arg4%11: bytes = call @skate.http.Request.create#default.body(arg0%7, arg1%8, arg2%9, arg3%10)
+        let arg5%12: { card: string, customer: string } = record { "card_4", "cus_9" }
+        call @skate.http.Request.create(arg0%7, arg1%8, arg2%9, arg3%10, arg4%11, arg5%12, type { card: string, customer: string })
+    }
+    return record { {
+        let arg0%14: Method = coerce("GET" to Method)
+        let arg1%15: string = "/v1/charges"
+        let arg2%16: Query = call @skate.http.Request.create#default.query(arg0%14, arg1%15)
+        let arg3%17: Headers = call @skate.http.Request.create#default.headers(arg0%14, arg1%15, arg2%16)
+        let arg4%18: bytes = call @skate.http.Request.create#default.body(arg0%14, arg1%15, arg2%16, arg3%17)
+        let arg5%19: {} = call @skate.http.Request.create#default.params(arg0%14, arg1%15, arg2%16, arg3%17, arg4%18)
+        call @skate.http.Request.create(arg0%14, arg1%15, arg2%16, arg3%17, arg4%18, arg5%19, type {})
+    }.url#3.rawPath#4, add(add({
+        let arg0%20: Method = coerce("GET" to Method)
+        let arg1%21: string = "/v1/charges?limit=3"
+        let arg2%22: Query = call @skate.http.Request.create#default.query(arg0%20, arg1%21)
+        let arg3%23: Headers = call @skate.http.Request.create#default.headers(arg0%20, arg1%21, arg2%22)
+        let arg4%24: bytes = call @skate.http.Request.create#default.body(arg0%20, arg1%21, arg2%22, arg3%23)
+        let arg5%25: {} = call @skate.http.Request.create#default.params(arg0%20, arg1%21, arg2%22, arg3%23, arg4%24)
+        call @skate.http.Request.create(arg0%20, arg1%21, arg2%22, arg3%23, arg4%24, arg5%25, type {})
+    }.url#3.rawPath#4, "?"), {
+        let arg0%26: Method = coerce("GET" to Method)
+        let arg1%27: string = "/v1/charges?limit=3"
+        let arg2%28: Query = call @skate.http.Request.create#default.query(arg0%26, arg1%27)
+        let arg3%29: Headers = call @skate.http.Request.create#default.headers(arg0%26, arg1%27, arg2%28)
+        let arg4%30: bytes = call @skate.http.Request.create#default.body(arg0%26, arg1%27, arg2%28, arg3%29)
+        let arg5%31: {} = call @skate.http.Request.create#default.params(arg0%26, arg1%27, arg2%28, arg3%29, arg4%30)
+        call @skate.http.Request.create(arg0%26, arg1%27, arg2%28, arg3%29, arg4%30, arg5%31, type {})
+    }.url#3.rawQuery#6), spaced%6.url#3.rawPath#4, two%13.url#3.rawPath#4 }
+}

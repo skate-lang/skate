@@ -30,7 +30,8 @@ fn index.posted(contentType%0: string, body%1: string): Request {
         let arg2%4: Query = call @skate.http.Request.create#default.query(arg0%2, arg1%3)
         let arg3%5: Headers = call @skate.http.Headers.from(map_from_record(record { contentType%0 }))
         let arg4%6: bytes = bytes_from_text(body%1)
-        call @skate.http.Request.create(arg0%2, arg1%3, arg2%4, arg3%5, arg4%6)
+        let arg5%7: {} = call @skate.http.Request.create#default.params(arg0%2, arg1%3, arg2%4, arg3%5, arg4%6)
+        call @skate.http.Request.create(arg0%2, arg1%3, arg2%4, arg3%5, arg4%6, arg5%7, type {})
     }
 }
 

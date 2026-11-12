@@ -1,0 +1,177 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`Request.create`'s path is a URL Pattern filled from `params`, each value escaped for its segment, as a route's `fill` is; a query after `?` passes through"
+---
+fn index.main (src/index.sk8) params=0 captures=0 frame=112
+    ; r0=arg0 r1=arg1 r2=arg2 r3=arg3 r4=arg4 r5=arg5 r6=spaced r7=arg0 r8=arg1 r9=arg2 r10=arg3 r11=arg4 r12=arg5 r13=two r14=arg0 r15=arg1 r16=arg2 r17=arg3 r18=arg4 r19=arg5 r20=arg0 r21=arg1 r22=arg2 r23=arg3 r24=arg4 r25=arg5 r26=arg0 r27=arg1 r28=arg2 r29=arg3 r30=arg4 r31=arg5
+    0  LoadConst r0, "POST"                 ; 9:38
+    1  LoadConst r1, "/v1/intents/:id/capture" ; 9:46
+    2  Copy r32, r0                         ; 9:38
+    3  Copy r33, r1                         ; 9:46
+    4  Call r32, @skate.http.Request.create#default.query ; 9:23
+    5  Move r2, r32
+    6  Copy r34, r0                         ; 9:38
+    7  Copy r35, r1                         ; 9:46
+    8  Copy r36, r2                         ; 9:23
+    9  Call r34, @skate.http.Request.create#default.headers
+   10  Move r3, r34
+   11  Copy r37, r0                         ; 9:38
+   12  Copy r38, r1                         ; 9:46
+   13  Copy r39, r2                         ; 9:23
+   14  Copy r40, r3
+   15  Call r37, @skate.http.Request.create#default.body
+   16  Move r4, r37
+   17  LoadConst r41, "pi/1 a"              ; 9:88
+   18  MakeRecord r5, { id: string }, r41   ; 9:82
+   19  Move r42, r0                         ; 9:38
+   20  Move r43, r1                         ; 9:46
+   21  Move r44, r2                         ; 9:23
+   22  Move r45, r3
+   23  Move r46, r4
+   24  Move r47, r5                         ; 9:82
+   25  LoadConst r48, type { id: string }   ; 9:23
+   26  Call r42, @skate.http.Request.create
+   27  Move r6, r42
+   28  LoadConst r7, "GET"                  ; 11:9
+   29  LoadConst r8, "/v1/customers/:customer/cards/:card" ; 12:9
+   30  Copy r32, r7                         ; 11:9
+   31  Copy r33, r8                         ; 12:9
+   32  Call r32, @skate.http.Request.create#default.query ; 10:20
+   33  Move r9, r32
+   34  Copy r34, r7                         ; 11:9
+   35  Copy r35, r8                         ; 12:9
+   36  Copy r36, r9                         ; 10:20
+   37  Call r34, @skate.http.Request.create#default.headers
+   38  Move r10, r34
+   39  Copy r37, r7                         ; 11:9
+   40  Copy r38, r8                         ; 12:9
+   41  Copy r39, r9                         ; 10:20
+   42  Copy r40, r10
+   43  Call r37, @skate.http.Request.create#default.body
+   44  Move r11, r37
+   45  LoadConst r41, "card_4"              ; 13:45
+   46  LoadConst r42, "cus_9"               ; 13:30
+   47  MakeRecord r12, { card: string, customer: string }, r41 ; 13:18
+   48  Move r43, r7                         ; 11:9
+   49  Move r44, r8                         ; 12:9
+   50  Move r45, r9                         ; 10:20
+   51  Move r46, r10
+   52  Move r47, r11
+   53  Move r48, r12                        ; 13:18
+   54  LoadConst r49, type { card: string, customer: string } ; 10:20
+   55  Call r43, @skate.http.Request.create
+   56  Move r13, r43
+   57  LoadConst r14, "GET"                 ; 19:31
+   58  LoadConst r15, "/v1/charges"         ; 19:38
+   59  Copy r39, r14                        ; 19:31
+   60  Copy r40, r15                        ; 19:38
+   61  Call r39, @skate.http.Request.create#default.query ; 19:16
+   62  Move r16, r39
+   63  Copy r41, r14                        ; 19:31
+   64  Copy r42, r15                        ; 19:38
+   65  Copy r43, r16                        ; 19:16
+   66  Call r41, @skate.http.Request.create#default.headers
+   67  Move r17, r41
+   68  Copy r44, r14                        ; 19:31
+   69  Copy r45, r15                        ; 19:38
+   70  Copy r46, r16                        ; 19:16
+   71  Copy r47, r17
+   72  Call r44, @skate.http.Request.create#default.body
+   73  Move r18, r44
+   74  Copy r48, r14                        ; 19:31
+   75  Copy r49, r15                        ; 19:38
+   76  Copy r50, r16                        ; 19:16
+   77  Copy r51, r17
+   78  Copy r52, r18
+   79  Call r48, @skate.http.Request.create#default.params
+   80  Move r19, r48
+   81  Move r53, r14                        ; 19:31
+   82  Move r54, r15                        ; 19:38
+   83  Move r55, r16                        ; 19:16
+   84  Move r56, r17
+   85  Move r57, r18
+   86  Move r58, r19
+   87  LoadConst r59, type {}
+   88  Call r53, @skate.http.Request.create
+   89  Move r38, r53
+   90  GetField r37, r38, .url, #3
+   91  GetField r33, r37, .rawPath, #4
+   92  LoadConst r20, "GET"                 ; 20:33
+   93  LoadConst r21, "/v1/charges?limit=3" ; 20:40
+   94  Copy r64, r20                        ; 20:33
+   95  Copy r65, r21                        ; 20:40
+   96  Call r64, @skate.http.Request.create#default.query ; 20:18
+   97  Move r22, r64
+   98  Copy r66, r20                        ; 20:33
+   99  Copy r67, r21                        ; 20:40
+  100  Copy r68, r22                        ; 20:18
+  101  Call r66, @skate.http.Request.create#default.headers
+  102  Move r23, r66
+  103  Copy r69, r20                        ; 20:33
+  104  Copy r70, r21                        ; 20:40
+  105  Copy r71, r22                        ; 20:18
+  106  Copy r72, r23
+  107  Call r69, @skate.http.Request.create#default.body
+  108  Move r24, r69
+  109  Copy r73, r20                        ; 20:33
+  110  Copy r74, r21                        ; 20:40
+  111  Copy r75, r22                        ; 20:18
+  112  Copy r76, r23
+  113  Copy r77, r24
+  114  Call r73, @skate.http.Request.create#default.params
+  115  Move r25, r73
+  116  Move r78, r20                        ; 20:33
+  117  Move r79, r21                        ; 20:40
+  118  Move r80, r22                        ; 20:18
+  119  Move r81, r23
+  120  Move r82, r24
+  121  Move r83, r25
+  122  LoadConst r84, type {}
+  123  Call r78, @skate.http.Request.create
+  124  Move r63, r78
+  125  GetField r62, r63, .url, #3
+  126  GetField r61, r62, .rawPath, #4
+  127  LoadConst r85, "?"                   ; 20:16
+  128  ConcatStr r60, r61, r85
+  129  LoadConst r26, "GET"                 ; 20:92
+  130  LoadConst r27, "/v1/charges?limit=3" ; 20:99
+  131  Copy r89, r26                        ; 20:92
+  132  Copy r90, r27                        ; 20:99
+  133  Call r89, @skate.http.Request.create#default.query ; 20:77
+  134  Move r28, r89
+  135  Copy r91, r26                        ; 20:92
+  136  Copy r92, r27                        ; 20:99
+  137  Copy r93, r28                        ; 20:77
+  138  Call r91, @skate.http.Request.create#default.headers
+  139  Move r29, r91
+  140  Copy r94, r26                        ; 20:92
+  141  Copy r95, r27                        ; 20:99
+  142  Copy r96, r28                        ; 20:77
+  143  Copy r97, r29
+  144  Call r94, @skate.http.Request.create#default.body
+  145  Move r30, r94
+  146  Copy r98, r26                        ; 20:92
+  147  Copy r99, r27                        ; 20:99
+  148  Copy r100, r28                       ; 20:77
+  149  Copy r101, r29
+  150  Copy r102, r30
+  151  Call r98, @skate.http.Request.create#default.params
+  152  Move r31, r98
+  153  Move r103, r26                       ; 20:92
+  154  Move r104, r27                       ; 20:99
+  155  Move r105, r28                       ; 20:77
+  156  Move r106, r29
+  157  Move r107, r30
+  158  Move r108, r31
+  159  LoadConst r109, type {}
+  160  Call r103, @skate.http.Request.create
+  161  Move r88, r103
+  162  GetField r87, r88, .url, #3
+  163  GetField r86, r87, .rawQuery, #6
+  164  ConcatStr r34, r60, r86              ; 20:16
+  165  GetField r110, r6, .url, #3          ; 16:17
+  166  GetField r35, r110, .rawPath, #4
+  167  GetField r111, r13, .url, #3         ; 17:14
+  168  GetField r36, r111, .rawPath, #4
+  169  MakeRecord r32, { plain: string, query: string, spaced: string, two: string }, r33 ; 15:12
+  170  Return r32

@@ -618,13 +618,21 @@ fn remove_header(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     })
 }
 
-/// `Request.create(method, path, query, headers, body)`: a request the
-/// program builds, taken apart as the server takes one apart. A path that
-/// doesn't start with `/`, or holds a fragment or a space, is a bug in
-/// the program, not data to report.
+/// `Request.create(method, path, query, headers, body, params)`: a request
+/// the program builds, taken apart as the server takes one apart. The
+/// path before any `?` is a URL Pattern filled from `params`, each value
+/// escaped for its segment, as `route.fill` does. A path that doesn't
+/// start with `/`, or holds a fragment or a space, is a bug in the
+/// program, not data to report.
 fn request_create(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let method = vm.arg(args, 0).as_str().to_string();
-    let mut target = vm.arg(args, 1).as_str().to_string();
+    let written = vm.arg(args, 1).as_str().to_string();
+    let params = vm.arg(args, 5).clone();
+    let (pattern, rest) = match written.split_once('?') {
+        Some((pattern, query)) => (pattern.to_string(), format!("?{query}")),
+        None => (written.clone(), String::new()),
+    };
+    let mut target = crate::route::fill_pattern(vm, &pattern, &params)? + &rest;
     if !target.starts_with('/') {
         return Err(panic(format!(
             "a request's path starts with `/`, and `{target}` doesn't: give the path, and configure the client with the destination"

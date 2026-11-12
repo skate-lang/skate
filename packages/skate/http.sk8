@@ -174,17 +174,19 @@ export type SameSite = 'Strict' | 'Lax' | 'None';
 // A request the program builds: to send with an `HttpClient`, or to call
 // `main` with in a test. `path` is the path as sent, starting with `/`,
 // and may carry a query (`'/users?page=2'`), taken apart as the server
-// takes one apart; `query` adds parameters after it. A path with values
-// in it is filled by its route, which escapes each one for its segment:
-// `Request.create('POST', captureRoute.fill({ id: intent.id }))`. The
-// host is the `host` header's, if given; a client sends to its own
-// destination whatever the request says.
+// takes one apart; `query` adds parameters after it. The path is a URL
+// Pattern, as a route's is, filled from `params` with each value escaped
+// for its segment: `Request.create('POST', '/v1/payment_intents/:id/capture',
+// params = { id: intent.id })`; a literal path's names are checked
+// against `params` by `skate check`. The host is the `host` header's, if
+// given; a client sends to its own destination whatever the request says.
 export constant Request.create = (
     method: Method,
     path: string,
     query: Query = Query({}),
     headers: Headers = Headers({}),
     body: bytes = bytes(''),
+    params: $Params extends Data = {},
 ): Request => native;
 
 export type Response extends Message = { status: integer };

@@ -25,28 +25,29 @@ fn index.statusOf(failed%0: HttpError): string {
 }
 
 fn index.invalid(): string {
-    let request%5: Request = {
+    let request%6: Request = {
         let arg0%0: Method = coerce("POST" to Method)
         let arg1%1: string = "/entries"
         let arg2%2: Query = call @skate.http.Request.create#default.query(arg0%0, arg1%1)
         let arg3%3: Headers = call @skate.http.Headers.from(map_from_record(record { "application/json" }))
         let arg4%4: bytes = bytes_from_text("{\"name\": \" \", \"message\": \"\"}")
-        call @skate.http.Request.create(arg0%0, arg1%1, arg2%2, arg3%3, arg4%4)
+        let arg5%5: {} = call @skate.http.Request.create#default.params(arg0%0, arg1%1, arg2%2, arg3%3, arg4%4)
+        call @skate.http.Request.create(arg0%0, arg1%1, arg2%2, arg3%3, arg4%4, arg5%5, type {})
     }
-    let answered%12: Response = {
-        let matched%10: Result<NewEntry, UnsupportedMediaType | InvalidBody | InvalidJsonBody> = {
-            let arg0%6: Request = request%5
-            let arg1%7: NewEntry = type NewEntry
-            let arg2%8: integer | null = call @skate.http.decodeJson#default.maxIssues(arg0%6, arg1%7)
-            let arg3%9: Validator<NewEntry> | null = coerce(g11 to Validator<NewEntry> | null)
-            call @skate.http.Request.decodeJson(arg0%6, arg1%7, arg2%8, arg3%9)
+    let answered%13: Response = {
+        let matched%11: Result<NewEntry, UnsupportedMediaType | InvalidBody | InvalidJsonBody> = {
+            let arg0%7: Request = request%6
+            let arg1%8: NewEntry = type NewEntry
+            let arg2%9: integer | null = call @skate.http.decodeJson#default.maxIssues(arg0%7, arg1%8)
+            let arg3%10: Validator<NewEntry> | null = coerce(g11 to Validator<NewEntry> | null)
+            call @skate.http.Request.decodeJson(arg0%7, arg1%8, arg2%9, arg3%10)
         }
-        if(test(matched%10 is Error), {
-            let failed%11: Error = downcast(matched%10 to Error)
-            call @skate.http.Response.answer(call @skate.test.createResponse(), failed%11, coerce("json" to 'json' | 'text'))
+        if(test(matched%11 is Error), {
+            let failed%12: Error = downcast(matched%11 to Error)
+            call @skate.http.Response.answer(call @skate.test.createResponse(), failed%12, coerce("json" to 'json' | 'text'))
         }, if(true, call @skate.test.createResponse(), unreachable))
     }
-    return call index.sent(answered%12)
+    return call index.sent(answered%13)
 }
 
 fn index.main(): { extended: string, invalid: string, json: string, logged: string[], serverJson: string, serverText: string, statuses: string, text: string } {

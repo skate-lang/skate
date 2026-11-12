@@ -26,120 +26,123 @@ fn index.run(): Result<Seen, Error> {
         unwrap_ok(result%6)
     }
     call @skate.test.intercept(stripe%7, index.service)
-    let reply%14: Response = {
-        let result%13: Result<Response, SendError> = call @skate.http.HttpClient.send(stripe%7, call @skate.http.$M extends Message.setForm(call @skate.http.$M extends Message.setHeader({
+    let reply%15: Response = {
+        let result%14: Result<Response, SendError> = call @skate.http.HttpClient.send(stripe%7, call @skate.http.$M extends Message.setForm(call @skate.http.$M extends Message.setHeader({
             let arg0%8: Method = coerce("POST" to Method)
             let arg1%9: string = "/v1/charges"
             let arg2%10: Query = call @skate.http.Query.from(map_from_record(record { "card" }))
             let arg3%11: Headers = call @skate.http.Request.create#default.headers(arg0%8, arg1%9, arg2%10)
             let arg4%12: bytes = call @skate.http.Request.create#default.body(arg0%8, arg1%9, arg2%10, arg3%11)
-            call @skate.http.Request.create(arg0%8, arg1%9, arg2%10, arg3%11, arg4%12)
+            let arg5%13: {} = call @skate.http.Request.create#default.params(arg0%8, arg1%9, arg2%10, arg3%11, arg4%12)
+            call @skate.http.Request.create(arg0%8, arg1%9, arg2%10, arg3%11, arg4%12, arg5%13, type {})
         }, "cookie", "session=visitor"), record { 2000: integer }, type { amount: integer }))
-        if is_failure(result%13) {
-            return propagate(result%13) @s1118
+        if is_failure(result%14) {
+            return propagate(result%14) @s1122
         }
-        unwrap_ok(result%13)
+        unwrap_ok(result%14)
     }
-    let charge%19: Charge = {
-        let result%18: Result<Charge, DecodeError | InvalidJson> = {
-            let arg0%15: Response = reply%14
-            let arg1%16: Charge = type Charge
-            let arg2%17: integer | null = call @skate.http.decodeJson#default.maxIssues(arg0%15, arg1%16)
-            call @skate.http.Response.decodeJson(arg0%15, arg1%16, arg2%17)
+    let charge%20: Charge = {
+        let result%19: Result<Charge, DecodeError | InvalidJson> = {
+            let arg0%16: Response = reply%15
+            let arg1%17: Charge = type Charge
+            let arg2%18: integer | null = call @skate.http.decodeJson#default.maxIssues(arg0%16, arg1%17)
+            call @skate.http.Response.decodeJson(arg0%16, arg1%17, arg2%18)
         }
-        if is_failure(result%18) {
-            return propagate(result%18) @s1125
+        if is_failure(result%19) {
+            return propagate(result%19) @s1129
         }
-        unwrap_ok(result%18)
+        unwrap_ok(result%19)
     }
-    let declining%25: Request = {
-        let arg0%20: Method = coerce("GET" to Method)
-        let arg1%21: string = "/v1/charges"
-        let arg2%22: Query = call @skate.http.Query.from(map_from_record(record { "9999" }))
-        let arg3%23: Headers = call @skate.http.Request.create#default.headers(arg0%20, arg1%21, arg2%22)
-        let arg4%24: bytes = call @skate.http.Request.create#default.body(arg0%20, arg1%21, arg2%22, arg3%23)
-        call @skate.http.Request.create(arg0%20, arg1%21, arg2%22, arg3%23, arg4%24)
+    let declining%27: Request = {
+        let arg0%21: Method = coerce("GET" to Method)
+        let arg1%22: string = "/v1/charges"
+        let arg2%23: Query = call @skate.http.Query.from(map_from_record(record { "9999" }))
+        let arg3%24: Headers = call @skate.http.Request.create#default.headers(arg0%21, arg1%22, arg2%23)
+        let arg4%25: bytes = call @skate.http.Request.create#default.body(arg0%21, arg1%22, arg2%23, arg3%24)
+        let arg5%26: {} = call @skate.http.Request.create#default.params(arg0%21, arg1%22, arg2%23, arg3%24, arg4%25)
+        call @skate.http.Request.create(arg0%21, arg1%22, arg2%23, arg3%24, arg4%25, arg5%26, type {})
     }
-    let declined%33: string = {
-        let matched%26: Result<Response, SendError> = call @skate.http.HttpClient.send(stripe%7, declining%25)
-        if(test(matched%26 is StatusError), {
-            let failed%27: StatusError = downcast(matched%26 to StatusError)
-            add(add(call @skate.http.StatusError.message(failed%27), ": "), {
-                let result%31: Result<Declined, DecodeError | InvalidJson> = {
-                    let arg0%28: Response = failed%27.response#1
-                    let arg1%29: Declined = type Declined
-                    let arg2%30: integer | null = call @skate.http.decodeJson#default.maxIssues(arg0%28, arg1%29)
-                    call @skate.http.Response.decodeJson(arg0%28, arg1%29, arg2%30)
+    let declined%35: string = {
+        let matched%28: Result<Response, SendError> = call @skate.http.HttpClient.send(stripe%7, declining%27)
+        if(test(matched%28 is StatusError), {
+            let failed%29: StatusError = downcast(matched%28 to StatusError)
+            add(add(call @skate.http.StatusError.message(failed%29), ": "), {
+                let result%33: Result<Declined, DecodeError | InvalidJson> = {
+                    let arg0%30: Response = failed%29.response#1
+                    let arg1%31: Declined = type Declined
+                    let arg2%32: integer | null = call @skate.http.decodeJson#default.maxIssues(arg0%30, arg1%31)
+                    call @skate.http.Response.decodeJson(arg0%30, arg1%31, arg2%32)
                 }
-                if(is_failure(result%31), panic("json", cause: result%31), unwrap_ok(result%31))
+                if(is_failure(result%33), panic("json", cause: result%33), unwrap_ok(result%33))
             }.code#0)
-        }, if(test(matched%26 is Error), {
-            let failed%32: Error = downcast(matched%26 to Error)
-            add("not a status: ", call_required r2(failed%32))
-        }, if(test(matched%26 is Response), "answered", unreachable)))
+        }, if(test(matched%28 is Error), {
+            let failed%34: Error = downcast(matched%28 to Error)
+            add("not a status: ", call_required r2(failed%34))
+        }, if(test(matched%28 is Response), "answered", unreachable)))
     }
-    let again%40: Response = {
-        let result%39: Result<Response, SendError> = call @skate.http.HttpClient.send(stripe%7, {
-            let arg0%34: Method = coerce("GET" to Method)
-            let arg1%35: string = "/v1/charges"
-            let arg2%36: Query = call @skate.http.Request.create#default.query(arg0%34, arg1%35)
-            let arg3%37: Headers = call @skate.http.Request.create#default.headers(arg0%34, arg1%35, arg2%36)
-            let arg4%38: bytes = call @skate.http.Request.create#default.body(arg0%34, arg1%35, arg2%36, arg3%37)
-            call @skate.http.Request.create(arg0%34, arg1%35, arg2%36, arg3%37, arg4%38)
+    let again%43: Response = {
+        let result%42: Result<Response, SendError> = call @skate.http.HttpClient.send(stripe%7, {
+            let arg0%36: Method = coerce("GET" to Method)
+            let arg1%37: string = "/v1/charges"
+            let arg2%38: Query = call @skate.http.Request.create#default.query(arg0%36, arg1%37)
+            let arg3%39: Headers = call @skate.http.Request.create#default.headers(arg0%36, arg1%37, arg2%38)
+            let arg4%40: bytes = call @skate.http.Request.create#default.body(arg0%36, arg1%37, arg2%38, arg3%39)
+            let arg5%41: {} = call @skate.http.Request.create#default.params(arg0%36, arg1%37, arg2%38, arg3%39, arg4%40)
+            call @skate.http.Request.create(arg0%36, arg1%37, arg2%38, arg3%39, arg4%40, arg5%41, type {})
         })
-        if is_failure(result%39) {
-            return propagate(result%39) @s1170
+        if is_failure(result%42) {
+            return propagate(result%42) @s1180
         }
-        unwrap_ok(result%39)
+        unwrap_ok(result%42)
     }
-    let misshapen%46: string = {
-        let matched%44: Result<Declined, DecodeError | InvalidJson> = {
-            let arg0%41: Response = again%40
-            let arg1%42: Declined = type Declined
-            let arg2%43: integer | null = call @skate.http.decodeJson#default.maxIssues(arg0%41, arg1%42)
-            call @skate.http.Response.decodeJson(arg0%41, arg1%42, arg2%43)
+    let misshapen%49: string = {
+        let matched%47: Result<Declined, DecodeError | InvalidJson> = {
+            let arg0%44: Response = again%43
+            let arg1%45: Declined = type Declined
+            let arg2%46: integer | null = call @skate.http.decodeJson#default.maxIssues(arg0%44, arg1%45)
+            call @skate.http.Response.decodeJson(arg0%44, arg1%45, arg2%46)
         }
-        if(test(matched%44 is Error), {
-            let failed%45: Error = downcast(matched%44 to Error)
-            call_required r2(failed%45)
-        }, if(test(matched%44 is Declined), "read", unreachable))
+        if(test(matched%47 is Error), {
+            let failed%48: Error = downcast(matched%47 to Error)
+            call_required r2(failed%48)
+        }, if(test(matched%47 is Declined), "read", unreachable))
     }
-    let listed%55: string = {
-        let matched%53: Result<HttpClient, ConfigurationError> = {
-            let arg0%47: string = "https://api.example.com"
-            let arg1%48: Headers = call @skate.http.HttpClient.configure#default.headers(arg0%47)
-            let arg2%49: Duration = call @skate.http.HttpClient.configure#default.timeout(arg0%47, arg1%48)
-            let arg3%50: integer = call @skate.http.HttpClient.configure#default.retries(arg0%47, arg1%48, arg2%49)
-            let arg4%51: integer = call @skate.http.HttpClient.configure#default.redirects(arg0%47, arg1%48, arg2%49, arg3%50)
-            let arg5%52: integer = call @skate.http.HttpClient.configure#default.maxResponseBytes(arg0%47, arg1%48, arg2%49, arg3%50, arg4%51)
-            call @skate.http.HttpClient.configure(arg0%47, arg1%48, arg2%49, arg3%50, arg4%51, arg5%52)
+    let listed%58: string = {
+        let matched%56: Result<HttpClient, ConfigurationError> = {
+            let arg0%50: string = "https://api.example.com"
+            let arg1%51: Headers = call @skate.http.HttpClient.configure#default.headers(arg0%50)
+            let arg2%52: Duration = call @skate.http.HttpClient.configure#default.timeout(arg0%50, arg1%51)
+            let arg3%53: integer = call @skate.http.HttpClient.configure#default.retries(arg0%50, arg1%51, arg2%52)
+            let arg4%54: integer = call @skate.http.HttpClient.configure#default.redirects(arg0%50, arg1%51, arg2%52, arg3%53)
+            let arg5%55: integer = call @skate.http.HttpClient.configure#default.maxResponseBytes(arg0%50, arg1%51, arg2%52, arg3%53, arg4%54)
+            call @skate.http.HttpClient.configure(arg0%50, arg1%51, arg2%52, arg3%53, arg4%54, arg5%55)
         }
-        if(test(matched%53 is Error), {
-            let failed%54: Error = downcast(matched%53 to Error)
-            call_required r2(failed%54)
-        }, if(test(matched%53 is HttpClient), "configured", unreachable))
+        if(test(matched%56 is Error), {
+            let failed%57: Error = downcast(matched%56 to Error)
+            call_required r2(failed%57)
+        }, if(test(matched%56 is HttpClient), "configured", unreachable))
     }
-    let host%56: string = "evil.example.com"
-    let unlisted%65: string = {
-        let matched%63: Result<HttpClient, ConfigurationError> = {
-            let arg0%57: string = add("https://", host%56)
-            let arg1%58: Headers = call @skate.http.HttpClient.configure#default.headers(arg0%57)
-            let arg2%59: Duration = call @skate.http.HttpClient.configure#default.timeout(arg0%57, arg1%58)
-            let arg3%60: integer = call @skate.http.HttpClient.configure#default.retries(arg0%57, arg1%58, arg2%59)
-            let arg4%61: integer = call @skate.http.HttpClient.configure#default.redirects(arg0%57, arg1%58, arg2%59, arg3%60)
-            let arg5%62: integer = call @skate.http.HttpClient.configure#default.maxResponseBytes(arg0%57, arg1%58, arg2%59, arg3%60, arg4%61)
-            call @skate.http.HttpClient.configure(arg0%57, arg1%58, arg2%59, arg3%60, arg4%61, arg5%62)
+    let host%59: string = "evil.example.com"
+    let unlisted%68: string = {
+        let matched%66: Result<HttpClient, ConfigurationError> = {
+            let arg0%60: string = add("https://", host%59)
+            let arg1%61: Headers = call @skate.http.HttpClient.configure#default.headers(arg0%60)
+            let arg2%62: Duration = call @skate.http.HttpClient.configure#default.timeout(arg0%60, arg1%61)
+            let arg3%63: integer = call @skate.http.HttpClient.configure#default.retries(arg0%60, arg1%61, arg2%62)
+            let arg4%64: integer = call @skate.http.HttpClient.configure#default.redirects(arg0%60, arg1%61, arg2%62, arg3%63)
+            let arg5%65: integer = call @skate.http.HttpClient.configure#default.maxResponseBytes(arg0%60, arg1%61, arg2%62, arg3%63, arg4%64)
+            call @skate.http.HttpClient.configure(arg0%60, arg1%61, arg2%62, arg3%63, arg4%64, arg5%65)
         }
-        if(test(matched%63 is Error), {
-            let failed%64: Error = downcast(matched%63 to Error)
-            call_required r2(failed%64)
-        }, if(test(matched%63 is HttpClient), "configured", unreachable))
+        if(test(matched%66 is Error), {
+            let failed%67: Error = downcast(matched%66 to Error)
+            call_required r2(failed%67)
+        }, if(test(matched%66 is HttpClient), "configured", unreachable))
     }
-    let first%67: Request = or_else({
-        let entry%66: Result<Request, IndexOutOfRange> = get(call @skate.test.requested(), 0: integer)
-        if(is_failure(entry%66), coerce(null to Request | null), coerce(unwrap_ok(entry%66) to Request | null))
+    let first%70: Request = or_else({
+        let entry%69: Result<Request, IndexOutOfRange> = get(call @skate.test.requested(), 0: integer)
+        if(is_failure(entry%69), coerce(null to Request | null), coerce(unwrap_ok(entry%69) to Request | null))
     }, panic("one was sent"))
-    return ok(Seen { add(add(add(add(add(add(add(add(to_text(first%67.method#2), " "), call @skate.http.@toString(first%67.url#3)), " "), or_else(call @skate.http.Headers.get(first%67.headers#0, "authorization"), "")), " cookie:"), or_else(call @skate.http.Headers.get(first%67.headers#0, "cookie"), "none")), " host:"), or_else(call @skate.http.Headers.get(first%67.headers#0, "host"), "")), add(add(charge%19.id#0, " "), to_text(charge%19.amount#1)), declined%33, misshapen%46, listed%55, call @skate.array.$Item[].length(call @skate.test.requested()), unlisted%65 })
+    return ok(Seen { add(add(add(add(add(add(add(add(to_text(first%70.method#2), " "), call @skate.http.@toString(first%70.url#3)), " "), or_else(call @skate.http.Headers.get(first%70.headers#0, "authorization"), "")), " cookie:"), or_else(call @skate.http.Headers.get(first%70.headers#0, "cookie"), "none")), " host:"), or_else(call @skate.http.Headers.get(first%70.headers#0, "host"), "")), add(add(charge%20.id#0, " "), to_text(charge%20.amount#1)), declined%35, misshapen%49, listed%58, call @skate.array.$Item[].length(call @skate.test.requested()), unlisted%68 })
 }
 
 fn index.main(): Seen {

@@ -4894,7 +4894,7 @@ impl Checker<'_> {
         }
         // A route pattern written as a literal, checked now rather than
         // when the program loads.
-        if matches!(name.as_str(), "Route.create" | "add")
+        if matches!(name.as_str(), "Route.create" | "add" | "Request.create")
             && self.program.info(callee_def.file).module == "@skate.http"
         {
             let params = vars

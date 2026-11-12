@@ -3,76 +3,77 @@ source: crates/skate-conformance/tests/features.rs
 description: "`request.cookies` reads a request's cookies, percent-decoded, the first of a name kept; `setCookie` and `removeCookie` write them with the secure defaults, replacing one with the same name, path and domain"
 ---
 fn index.main(): { aged: string, encoded: string, read: string, written: string[] } {
-    let request%5: Request = {
+    let request%6: Request = {
         let arg0%0: Method = coerce("GET" to Method)
         let arg1%1: string = "/"
         let arg2%2: Query = call @skate.http.Request.create#default.query(arg0%0, arg1%1)
         let arg3%3: Headers = call @skate.http.Headers.from(map_from_record(record { "a=1; theme=dark%20blue; a=2; bad=%zz" }))
         let arg4%4: bytes = call @skate.http.Request.create#default.body(arg0%0, arg1%1, arg2%2, arg3%3)
-        call @skate.http.Request.create(arg0%0, arg1%1, arg2%2, arg3%3, arg4%4)
+        let arg5%5: {} = call @skate.http.Request.create#default.params(arg0%0, arg1%1, arg2%2, arg3%3, arg4%4)
+        call @skate.http.Request.create(arg0%0, arg1%1, arg2%2, arg3%3, arg4%4, arg5%5, type {})
     }
-    let cookies%6: Map<string, string> = call @skate.http.Request.cookies(request%5)
-    let response%39: Response = {
-        let arg0%34: Response = {
-            let arg0%25: Response = {
-                let arg0%16: Response = {
-                    let arg0%7: Response = call @skate.test.createResponse()
-                    let arg1%8: string = "theme"
-                    let arg2%9: string = "dark blue; x"
-                    let arg3%10: Duration | null = coerce(call @skate.timestamp.Duration.fromDays(1: integer) to Duration | null)
-                    let arg4%11: string = call @skate.http.setCookie#default.path(arg0%7, arg1%8, arg2%9, arg3%10)
-                    let arg5%12: string | null = call @skate.http.setCookie#default.domain(arg0%7, arg1%8, arg2%9, arg3%10, arg4%11)
-                    let arg6%13: boolean = call @skate.http.setCookie#default.secure(arg0%7, arg1%8, arg2%9, arg3%10, arg4%11, arg5%12)
-                    let arg7%14: boolean = call @skate.http.setCookie#default.httpOnly(arg0%7, arg1%8, arg2%9, arg3%10, arg4%11, arg5%12, arg6%13)
-                    let arg8%15: SameSite = call @skate.http.setCookie#default.sameSite(arg0%7, arg1%8, arg2%9, arg3%10, arg4%11, arg5%12, arg6%13, arg7%14)
-                    call @skate.http.Response.setCookie(arg0%7, arg1%8, arg2%9, arg3%10, arg4%11, arg5%12, arg6%13, arg7%14, arg8%15)
+    let cookies%7: Map<string, string> = call @skate.http.Request.cookies(request%6)
+    let response%40: Response = {
+        let arg0%35: Response = {
+            let arg0%26: Response = {
+                let arg0%17: Response = {
+                    let arg0%8: Response = call @skate.test.createResponse()
+                    let arg1%9: string = "theme"
+                    let arg2%10: string = "dark blue; x"
+                    let arg3%11: Duration | null = coerce(call @skate.timestamp.Duration.fromDays(1: integer) to Duration | null)
+                    let arg4%12: string = call @skate.http.setCookie#default.path(arg0%8, arg1%9, arg2%10, arg3%11)
+                    let arg5%13: string | null = call @skate.http.setCookie#default.domain(arg0%8, arg1%9, arg2%10, arg3%11, arg4%12)
+                    let arg6%14: boolean = call @skate.http.setCookie#default.secure(arg0%8, arg1%9, arg2%10, arg3%11, arg4%12, arg5%13)
+                    let arg7%15: boolean = call @skate.http.setCookie#default.httpOnly(arg0%8, arg1%9, arg2%10, arg3%11, arg4%12, arg5%13, arg6%14)
+                    let arg8%16: SameSite = call @skate.http.setCookie#default.sameSite(arg0%8, arg1%9, arg2%10, arg3%11, arg4%12, arg5%13, arg6%14, arg7%15)
+                    call @skate.http.Response.setCookie(arg0%8, arg1%9, arg2%10, arg3%11, arg4%12, arg5%13, arg6%14, arg7%15, arg8%16)
                 }
-                let arg1%17: string = "theme"
-                let arg2%18: string = "light"
-                let arg3%19: Duration | null = call @skate.http.setCookie#default.maxAge(arg0%16, arg1%17, arg2%18)
-                let arg4%20: string = call @skate.http.setCookie#default.path(arg0%16, arg1%17, arg2%18, arg3%19)
-                let arg5%21: string | null = call @skate.http.setCookie#default.domain(arg0%16, arg1%17, arg2%18, arg3%19, arg4%20)
-                let arg6%22: boolean = call @skate.http.setCookie#default.secure(arg0%16, arg1%17, arg2%18, arg3%19, arg4%20, arg5%21)
-                let arg7%23: boolean = call @skate.http.setCookie#default.httpOnly(arg0%16, arg1%17, arg2%18, arg3%19, arg4%20, arg5%21, arg6%22)
-                let arg8%24: SameSite = call @skate.http.setCookie#default.sameSite(arg0%16, arg1%17, arg2%18, arg3%19, arg4%20, arg5%21, arg6%22, arg7%23)
-                call @skate.http.Response.setCookie(arg0%16, arg1%17, arg2%18, arg3%19, arg4%20, arg5%21, arg6%22, arg7%23, arg8%24)
+                let arg1%18: string = "theme"
+                let arg2%19: string = "light"
+                let arg3%20: Duration | null = call @skate.http.setCookie#default.maxAge(arg0%17, arg1%18, arg2%19)
+                let arg4%21: string = call @skate.http.setCookie#default.path(arg0%17, arg1%18, arg2%19, arg3%20)
+                let arg5%22: string | null = call @skate.http.setCookie#default.domain(arg0%17, arg1%18, arg2%19, arg3%20, arg4%21)
+                let arg6%23: boolean = call @skate.http.setCookie#default.secure(arg0%17, arg1%18, arg2%19, arg3%20, arg4%21, arg5%22)
+                let arg7%24: boolean = call @skate.http.setCookie#default.httpOnly(arg0%17, arg1%18, arg2%19, arg3%20, arg4%21, arg5%22, arg6%23)
+                let arg8%25: SameSite = call @skate.http.setCookie#default.sameSite(arg0%17, arg1%18, arg2%19, arg3%20, arg4%21, arg5%22, arg6%23, arg7%24)
+                call @skate.http.Response.setCookie(arg0%17, arg1%18, arg2%19, arg3%20, arg4%21, arg5%22, arg6%23, arg7%24, arg8%25)
             }
-            let arg1%26: string = "other"
-            let arg2%27: string = "x"
-            let arg3%28: Duration | null = call @skate.http.setCookie#default.maxAge(arg0%25, arg1%26, arg2%27)
-            let arg4%29: string = "/a"
-            let arg5%30: string | null = call @skate.http.setCookie#default.domain(arg0%25, arg1%26, arg2%27, arg3%28, arg4%29)
-            let arg6%31: boolean = false
-            let arg7%32: boolean = false
-            let arg8%33: SameSite = coerce("Strict" to SameSite)
-            call @skate.http.Response.setCookie(arg0%25, arg1%26, arg2%27, arg3%28, arg4%29, arg5%30, arg6%31, arg7%32, arg8%33)
+            let arg1%27: string = "other"
+            let arg2%28: string = "x"
+            let arg3%29: Duration | null = call @skate.http.setCookie#default.maxAge(arg0%26, arg1%27, arg2%28)
+            let arg4%30: string = "/a"
+            let arg5%31: string | null = call @skate.http.setCookie#default.domain(arg0%26, arg1%27, arg2%28, arg3%29, arg4%30)
+            let arg6%32: boolean = false
+            let arg7%33: boolean = false
+            let arg8%34: SameSite = coerce("Strict" to SameSite)
+            call @skate.http.Response.setCookie(arg0%26, arg1%27, arg2%28, arg3%29, arg4%30, arg5%31, arg6%32, arg7%33, arg8%34)
         }
-        let arg1%35: string = "gone"
-        let arg2%36: string = call @skate.http.removeCookie#default.path(arg0%34, arg1%35)
-        let arg3%37: string | null = call @skate.http.removeCookie#default.domain(arg0%34, arg1%35, arg2%36)
-        let arg4%38: boolean = call @skate.http.removeCookie#default.secure(arg0%34, arg1%35, arg2%36, arg3%37)
-        call @skate.http.Response.removeCookie(arg0%34, arg1%35, arg2%36, arg3%37, arg4%38)
+        let arg1%36: string = "gone"
+        let arg2%37: string = call @skate.http.removeCookie#default.path(arg0%35, arg1%36)
+        let arg3%38: string | null = call @skate.http.removeCookie#default.domain(arg0%35, arg1%36, arg2%37)
+        let arg4%39: boolean = call @skate.http.removeCookie#default.secure(arg0%35, arg1%36, arg2%37, arg3%38)
+        call @skate.http.Response.removeCookie(arg0%35, arg1%36, arg2%37, arg3%38, arg4%39)
     }
-    let aged%49: Response = {
-        let arg0%40: Response = call @skate.test.createResponse()
-        let arg1%41: string = "theme"
-        let arg2%42: string = "dark blue; x"
-        let arg3%43: Duration | null = coerce(call @skate.timestamp.Duration.fromDays(1: integer) to Duration | null)
-        let arg4%44: string = call @skate.http.setCookie#default.path(arg0%40, arg1%41, arg2%42, arg3%43)
-        let arg5%45: string | null = call @skate.http.setCookie#default.domain(arg0%40, arg1%41, arg2%42, arg3%43, arg4%44)
-        let arg6%46: boolean = call @skate.http.setCookie#default.secure(arg0%40, arg1%41, arg2%42, arg3%43, arg4%44, arg5%45)
-        let arg7%47: boolean = call @skate.http.setCookie#default.httpOnly(arg0%40, arg1%41, arg2%42, arg3%43, arg4%44, arg5%45, arg6%46)
-        let arg8%48: SameSite = call @skate.http.setCookie#default.sameSite(arg0%40, arg1%41, arg2%42, arg3%43, arg4%44, arg5%45, arg6%46, arg7%47)
-        call @skate.http.Response.setCookie(arg0%40, arg1%41, arg2%42, arg3%43, arg4%44, arg5%45, arg6%46, arg7%47, arg8%48)
+    let aged%50: Response = {
+        let arg0%41: Response = call @skate.test.createResponse()
+        let arg1%42: string = "theme"
+        let arg2%43: string = "dark blue; x"
+        let arg3%44: Duration | null = coerce(call @skate.timestamp.Duration.fromDays(1: integer) to Duration | null)
+        let arg4%45: string = call @skate.http.setCookie#default.path(arg0%41, arg1%42, arg2%43, arg3%44)
+        let arg5%46: string | null = call @skate.http.setCookie#default.domain(arg0%41, arg1%42, arg2%43, arg3%44, arg4%45)
+        let arg6%47: boolean = call @skate.http.setCookie#default.secure(arg0%41, arg1%42, arg2%43, arg3%44, arg4%45, arg5%46)
+        let arg7%48: boolean = call @skate.http.setCookie#default.httpOnly(arg0%41, arg1%42, arg2%43, arg3%44, arg4%45, arg5%46, arg6%47)
+        let arg8%49: SameSite = call @skate.http.setCookie#default.sameSite(arg0%41, arg1%42, arg2%43, arg3%44, arg4%45, arg5%46, arg6%47, arg7%48)
+        call @skate.http.Response.setCookie(arg0%41, arg1%42, arg2%43, arg3%44, arg4%45, arg5%46, arg6%47, arg7%48, arg8%49)
     }
-    return record { or_else(call @skate.http.Headers.get(aged%49.headers#0, "set-cookie"), ""), add(add(add(add(add("Url.encodeComponent: ", call @skate.http.Url.encodeComponent("café ;/~")), " back: "), or_else(call @skate.http.Url.decodeComponent("caf%C3%A9%20%3B%2F~"), "-")), " broken: "), or_else(call @skate.http.Url.decodeComponent("%zz"), "none")), add(add(add(add(add(add(add(or_else({
-        let entry%50: Result<string, MissingKey> = get(cookies%6, "a")
-        if(is_failure(entry%50), coerce(null to string | null), coerce(unwrap_ok(entry%50) to string | null))
-    }, "-"), " | "), or_else({
-        let entry%51: Result<string, MissingKey> = get(cookies%6, "theme")
+    return record { or_else(call @skate.http.Headers.get(aged%50.headers#0, "set-cookie"), ""), add(add(add(add(add("Url.encodeComponent: ", call @skate.http.Url.encodeComponent("café ;/~")), " back: "), or_else(call @skate.http.Url.decodeComponent("caf%C3%A9%20%3B%2F~"), "-")), " broken: "), or_else(call @skate.http.Url.decodeComponent("%zz"), "none")), add(add(add(add(add(add(add(or_else({
+        let entry%51: Result<string, MissingKey> = get(cookies%7, "a")
         if(is_failure(entry%51), coerce(null to string | null), coerce(unwrap_ok(entry%51) to string | null))
-    }, "-")), " | "), or_else({
-        let entry%52: Result<string, MissingKey> = get(cookies%6, "bad")
+    }, "-"), " | "), or_else({
+        let entry%52: Result<string, MissingKey> = get(cookies%7, "theme")
         if(is_failure(entry%52), coerce(null to string | null), coerce(unwrap_ok(entry%52) to string | null))
-    }, "none")), " | "), to_text(call @skate.map.Map.length(cookies%6))), " cookies"), call @skate.http.Headers.all(response%39.headers#0, "set-cookie") }
+    }, "-")), " | "), or_else({
+        let entry%53: Result<string, MissingKey> = get(cookies%7, "bad")
+        if(is_failure(entry%53), coerce(null to string | null), coerce(unwrap_ok(entry%53) to string | null))
+    }, "none")), " | "), to_text(call @skate.map.Map.length(cookies%7))), " cookies"), call @skate.http.Headers.all(response%40.headers#0, "set-cookie") }
 }

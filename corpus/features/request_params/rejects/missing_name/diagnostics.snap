@@ -1,0 +1,21 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a literal request path naming a parameter `params` doesn't have is refused by `skate check`, as a route's is"
+---
+error[E0691]: `/v1/intents/:id/capture` has `:id`, and `{ intent: string }` has no field `id`
+  ╭▸ src/index.sk8:8:28
+  │
+8 │     Request.create('POST', '/v1/intents/:id/capture', params = { intent: 'pi_1' }).url.rawPath;
+  │                            ━━━━━━━━━━━━━━━━━━━━━━━━━ `:id` names no field
+  │
+  ├ note: Each `:name` in a route's pattern is read into the field of that name, so the two must agree.
+  ╰ help: rename `:id` to one of `intent`, or add the field
+
+error[E0691]: `{ intent: string }` has `intent`, and `/v1/intents/:id/capture` has no `:intent`
+  ╭▸ src/index.sk8:8:28
+  │
+8 │     Request.create('POST', '/v1/intents/:id/capture', params = { intent: 'pi_1' }).url.rawPath;
+  │                            ━━━━━━━━━━━━━━━━━━━━━━━━━ no `:intent` here
+  │
+  ├ note: Each field of a route's parameters is read from the `:name` of the same name, so a field the pattern doesn't name would never have a value.
+  ╰ help: add `:intent` to the pattern, or remove the field

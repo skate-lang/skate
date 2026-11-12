@@ -1,0 +1,22 @@
+// feature: `Request.create`'s path is a URL Pattern filled from `params`, each value escaped for its segment, as a route's `fill` is; a query after `?` passes through
+// describes: "Calling other services"
+// expect: { plain: '/v1/charges', query: '/v1/charges?limit=3', spaced: '/v1/intents/pi%2F1%20a/capture', two: '/v1/customers/cus_9/cards/card_4' }
+
+import @skate.http [Request];
+
+export constant main = (): { plain: string, query: string, spaced: string, two: string } => {
+    // A value with a `/` and a space stays in its segment.
+    constant spaced = Request.create('POST', '/v1/intents/:id/capture', params = { id: 'pi/1 a' });
+    constant two = Request.create(
+        'GET',
+        '/v1/customers/:customer/cards/:card',
+        params = { customer: 'cus_9', card: 'card_4' },
+    );
+    return {
+        spaced: spaced.url.rawPath,
+        two: two.url.rawPath,
+        // No parameters: the path is itself.
+        plain: Request.create('GET', '/v1/charges').url.rawPath,
+        query: `{Request.create('GET', '/v1/charges?limit=3').url.rawPath}?{Request.create('GET', '/v1/charges?limit=3').url.rawQuery}`,
+    };
+};
