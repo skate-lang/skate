@@ -209,7 +209,7 @@ fn index.shown (src/index.sk8) params=1 captures=0 frame=5
     6  ToText r1, r4, s64                   ; 70:78
     7  Return r1
 
-fn index.main (src/index.sk8) params=0 captures=0 frame=80
+fn index.main (src/index.sk8) params=0 captures=0 frame=81
     ; r0=sha256 r1=sha512 r2=compare r3=passwords r4=sealed r5=again r6=different r7=refused r8=result r9=secret r10=totpCodes r11=at59 r12=arg0 r13=arg1 r14=arg2 r15=arg3 r16=arg4 r17=arg0 r18=arg1 r19=arg2 r20=arg3 r21=arg4 r22=arg0 r23=arg1 r24=arg2 r25=arg3 r26=arg4 r27=arg0 r28=arg1 r29=arg2 r30=arg3 r31=arg4 r32=totpReplay r33=at89 r34=drift
     0  LoadConst r38, "abc"                 ; 92:34
     1  CallNative r38, native bytes_from_text, 1 ; 92:28
@@ -519,14 +519,16 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=80
   305  Move r49, r1                         ; 149:9
   306  Move r50, r10                        ; 160:9
   307  Move r51, r32                        ; 161:9
-  308  Call r79, @skate.crypto.Totp.generate ; 164:21
-  309  Move r78, r79
-  310  Call r78, @skate.crypto.Totp.toBase32
-  311  Move r77, r78
-  312  Call r77, @skate.string.string.length
-  313  Move r52, r77
-  314  MakeRecord r35, { badKey: string, badSecret: string, badStored: string, compare: string, drift: string, encrypted: string, hmacSha1: string, hmacSha256: string, hmacSha512: string, passwords: string, refused: string, setup: string, sha256: string, sha512: string, totpCodes: string, totpReplay: string, totpSecret: integer }, r36 ; 147:12
-  315  Return r35
+  308  Call r80, @skate.crypto.Totp.generate ; 164:21
+  309  Move r79, r80
+  310  Call r79, @skate.crypto.Totp.toBase32
+  311  Move r78, r79
+  312  Call r78, @skate.secret.Secret.reveal
+  313  Move r77, r78
+  314  Call r77, @skate.string.string.length
+  315  Move r52, r77
+  316  MakeRecord r35, { badKey: string, badSecret: string, badStored: string, compare: string, drift: string, encrypted: string, hmacSha1: string, hmacSha256: string, hmacSha512: string, passwords: string, refused: string, setup: string, sha256: string, sha512: string, totpCodes: string, totpReplay: string, totpSecret: integer }, r36 ; 147:12
+  317  Return r35
 
 fn index.current (src/index.sk8) params=0 captures=0 frame=1
     0  LoadConst r0, "$pbkdf2-sha512$i=220000,l=32$AAECAwQFBgcICQoLDA0ODw$JISBKB+J8irBT7jZM8GPAtfOhRgaeOUxBRGlw+FbKlk" ; 34:20

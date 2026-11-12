@@ -121,8 +121,10 @@ export constant Totp.generate = (): Totp => native;
 // A secret from its stored text, base32 as `toBase32` writes it.
 export constant Totp.parse = (text: Secret<string>): Result<Totp, InvalidKey> => native;
 
-// The secret as base32, to store and to show for typing in by hand.
-export constant toBase32 = (self: Totp): string => native;
+// The secret as base32, to store and to show for typing in by hand. It's
+// as sensitive as the secret, so it's a `Secret<string>`: `.reveal()` it
+// where it has to be shown, as on the setup page.
+export constant toBase32 = (self: Totp): Secret<string> => native;
 
 // The link an authenticator app reads, usually from a QR code the page
 // draws: `otpauth://totp/Guestbook:ann%40example.com?secret=…&issuer=Guestbook`.

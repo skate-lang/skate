@@ -444,9 +444,11 @@ fn totp_parse(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
 }
 
 fn totp_to_base32(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
-    Ok(Value::str(crate::bytes::encode_base32(&totp_secret(
-        vm, args,
-    )?)))
+    // As sensitive as the secret it spells: a `Secret<string>`, so it
+    // can't reach a page or a log without `.reveal()`.
+    Ok(Value::secret(Value::str(crate::bytes::encode_base32(
+        &totp_secret(vm, args)?,
+    ))))
 }
 
 /// Percent-encoding for a label or parameter: RFC 3986's unreserved

@@ -2909,7 +2909,13 @@ impl Checker<'_> {
                         &side(&right),
                         text,
                     ));
-                } else if let Some(part) = incomparable.filter(|_| related) {
+                } else if let Some(part) = incomparable.filter(|&part| {
+                    // A secret is held apart from `==` for timing, not
+                    // because it can't be compared: testing `key != null`
+                    // tells nothing about it, so it's allowed.
+                    let secret = matches!(*types.kind(part), TypeKind::Named(decl, _) if Some(decl) == types.secret_decl);
+                    related && !(secret && (lt == types.null || rt == types.null))
+                }) {
                     let (whole, part) = (types.display(lt), types.display(part));
                     // `callback == null`: the value can't be compared, but
                     // it can be tested.

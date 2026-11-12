@@ -2358,6 +2358,12 @@ fn not_data_fix(actual: &str, problem: &str) -> String {
         "isn't plain data: a `{actual}`, which is built into Skate"
     )) {
         format!("read the values you want out of the `{actual}` and pass those")
+    } else if problem.contains("which is never written out") {
+        // A `Secret` field: leave it out, or reveal it into a plain field
+        // where it really has to leave.
+        format!(
+            "encode a type without the `Secret` field, or one with a plain field set from `.reveal()` if the value really has to be sent: `{actual}` itself keeps it"
+        )
     } else if problem.contains("JSON names an object's members with strings") {
         String::from("give the `Map` `string` keys, and convert each key where you use it")
     } else if problem.contains("which a database column can't hold") {
