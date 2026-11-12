@@ -237,7 +237,9 @@ fn report(
             );
         }
         let mut line = summary(validated.ids.len(), errors, warnings, notices);
-        if validated.program.is_none() {
+        if validated.refused {
+            line.push_str(" (code not checked: this Skate can't run the project)");
+        } else if validated.program.is_none() {
             line.push_str(" (syntax only: no skate.toml found, so names weren't checked)");
         } else if let Some(why) = not_linted {
             line.push_str(&format!(" (not linted: {why})"));

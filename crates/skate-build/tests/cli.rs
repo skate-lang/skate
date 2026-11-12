@@ -228,7 +228,7 @@ fn a_project_with_errors_is_not_built() {
     let dir = tempfile::tempdir().unwrap();
     let app = dir.path().join("app");
     std::fs::create_dir_all(app.join("src")).unwrap();
-    std::fs::write(app.join("skate.toml"), "").unwrap();
+    std::fs::write(app.join("skate.toml"), "[project]\nskate = '0.1'\n").unwrap();
     std::fs::write(
         app.join("src/index.sk8"),
         "export constant count: integer = 'three';\n",
@@ -254,7 +254,7 @@ fn text_forms_show_what_the_program_can_reach() {
     let dir = tempfile::tempdir().unwrap();
     let app = dir.path().join("app");
     std::fs::create_dir_all(app.join("src")).unwrap();
-    std::fs::write(app.join("skate.toml"), "").unwrap();
+    std::fs::write(app.join("skate.toml"), "[project]\nskate = '0.1'\n").unwrap();
     std::fs::write(
         app.join("src/index.sk8"),
         "import @skate.http [Request, Response];
@@ -317,7 +317,7 @@ fn tests_are_checked_but_not_built() {
     let dir = tempfile::tempdir().unwrap();
     let app = dir.path().join("app");
     std::fs::create_dir_all(app.join("src")).unwrap();
-    std::fs::write(app.join("skate.toml"), "").unwrap();
+    std::fs::write(app.join("skate.toml"), "[project]\nskate = '0.1'\n").unwrap();
     std::fs::write(
         app.join("src/index.sk8"),
         "import @skate.http [Request, Response];
@@ -376,4 +376,28 @@ it('doubles', () => assertEqual(double(2), expected));
         "{}",
         stderr(&output)
     );
+}
+
+/// A project naming a later Skate isn't built, and its code isn't read
+/// (its type error isn't reported): the refusal says which Skate it needs.
+#[test]
+fn a_project_for_a_later_skate_is_not_built() {
+    let dir = tempfile::tempdir().unwrap();
+    let app = dir.path().join("app");
+    std::fs::create_dir_all(app.join("src")).unwrap();
+    std::fs::write(app.join("skate.toml"), "[project]\nskate = '0.9'\n").unwrap();
+    std::fs::write(
+        app.join("src/index.sk8"),
+        "export constant count: integer = 'three';\n",
+    )
+    .unwrap();
+    let output = build(&app, &[]);
+    assert_eq!(output.status.code(), Some(1));
+    let text = stderr(&output);
+    assert!(
+        text.contains("this project needs Skate 0.9 or later, and this is Skate 0.1; install Skate 0.9 or later"),
+        "{text}"
+    );
+    assert!(!text.contains("E0304"), "{text}");
+    assert!(!app.join("app.sk8r").exists());
 }

@@ -23,7 +23,11 @@ impl World {
         let repos = dir.path().join("repos");
         std::fs::create_dir_all(project.join("src")).unwrap();
         std::fs::create_dir_all(&repos).unwrap();
-        std::fs::write(project.join("skate.toml"), "[project]\nsource = 'src'\n").unwrap();
+        std::fs::write(
+            project.join("skate.toml"),
+            "[project]\nskate = '0.1'\nsource = 'src'\n",
+        )
+        .unwrap();
         std::fs::write(
             project.join("src/index.sk8"),
             "export constant main = (): integer => 0;\n",
@@ -61,7 +65,7 @@ impl World {
         std::fs::write(
             repo.join("skate.toml"),
             format!(
-                "[package]\nname = '{name}'\nversion = '{version}'\nexports = ['index']\n{extra}"
+                "[project]\nskate = '0.1'\n\n[package]\nname = '{name}'\nversion = '{version}'\nexports = ['index']\n{extra}"
             ),
         )
         .unwrap();

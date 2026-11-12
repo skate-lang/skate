@@ -775,7 +775,8 @@ fn every_guarded_operation_meets_every_kind_of_type() {
     // ---- the cross product ----
     let directory = std::env::temp_dir().join(format!("skate-sweep-{}", std::process::id()));
     std::fs::create_dir_all(directory.join("src")).expect("a working directory");
-    std::fs::write(directory.join("skate.toml"), "[project]\n").expect("a project file");
+    std::fs::write(directory.join("skate.toml"), "[project]\nskate = '0.1'\n")
+        .expect("a project file");
 
     let mut failures: Vec<String> = Vec::new();
 

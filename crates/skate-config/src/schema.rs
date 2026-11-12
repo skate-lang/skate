@@ -27,6 +27,8 @@ pub(crate) enum Kind {
     /// A list of origins trusted to send requests that change something:
     /// `['https://admin.example.com']`, no wildcards.
     Origins,
+    /// The oldest Skate the project runs on: `'0.1'`, `MAJOR.MINOR`.
+    SkateVersion,
     /// A table of its own settings.
     Table(&'static [Setting]),
 }
@@ -79,6 +81,7 @@ pub(crate) const SECTIONS: &[Section] = &[
         name: "project",
         doc: "Where the project's code is. The same in every profile.",
         settings: &[
+            SKATE,
             Setting {
                 name: "source",
                 kind: Kind::Path,
@@ -101,6 +104,16 @@ pub(crate) const SECTIONS: &[Section] = &[
         settings: &[DESTINATIONS, TRUSTED_ORIGINS],
     },
 ];
+
+/// `[project] skate`: the one setting every file must write, so an older
+/// Skate refuses the project instead of failing on code it can't read.
+pub(crate) const SKATE: Setting = Setting {
+    name: "skate",
+    kind: Kind::SkateVersion,
+    default: None,
+    development: None,
+    doc: "The oldest Skate version that runs the project, `MAJOR.MINOR`. An\nolder Skate refuses it, saying which version it needs. Before 1.0,\neach minor version may change the language, so a project runs only\non the minor version it names. Required: `skate check --write` adds\nthis Skate's version to a file without one.",
+};
 
 /// `[http] destinations`: every outbound request goes to one of these,
 /// or isn't sent. A profile's list adds to the top-level one.
@@ -217,7 +230,7 @@ pub(crate) const PROFILE_SECTIONS: &[Section] = &[
 /// a comment, its default.
 pub(crate) fn example() -> String {
     let mut out = String::from(
-        "# skate.toml: a Skate project's settings.\n#\n# Every setting is optional: an empty file works. The values below,\n# commented out, are the defaults; uncomment a line to change it.\n",
+        "# skate.toml: a Skate project's settings.\n#\n# Every setting but `[project] skate` is optional. The values below,\n# commented out, are the defaults; uncomment a line to change it.\n",
     );
     for section in SECTIONS {
         out.push('\n');
@@ -284,9 +297,13 @@ fn settings(out: &mut String, settings: &[Setting], development: bool) {
                 }
             }
         }
-        match default {
-            Some(default) => out.push_str(&format!("# {} = {default}\n", setting.name)),
-            None => out.push_str(&format!("# {} = 4\n", setting.name)),
+        match (setting.kind, default) {
+            // Required, so written out rather than commented.
+            (Kind::SkateVersion, _) => {
+                out.push_str(&format!("{} = '{}'\n", setting.name, crate::toolchain()));
+            }
+            (_, Some(default)) => out.push_str(&format!("# {} = {default}\n", setting.name)),
+            (_, None) => out.push_str(&format!("# {} = 4\n", setting.name)),
         }
     }
 }

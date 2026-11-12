@@ -276,6 +276,14 @@ impl Project {
     /// Finds the project containing `start` by looking for `skate.toml` in
     /// it and its parents. `Ok(None)` when there's none.
     pub fn discover(start: &Path) -> Result<Option<Project>, String> {
+        match Project::find_config(start)? {
+            Some(config) => Project::from_config(&config).map(Some),
+            None => Ok(None),
+        }
+    }
+
+    /// The `skate.toml` governing `start`: in it or its nearest parent.
+    pub fn find_config(start: &Path) -> Result<Option<PathBuf>, String> {
         let start = start
             .canonicalize()
             .map_err(|error| format!("couldn't read {}: {error}", start.display()))?;
@@ -287,7 +295,7 @@ impl Project {
         while let Some(current) = dir {
             let config = current.join("skate.toml");
             if config.is_file() {
-                return Project::from_config(&config).map(Some);
+                return Ok(Some(config));
             }
             dir = current.parent();
         }
@@ -296,9 +304,21 @@ impl Project {
 
     /// Reads a `skate.toml` for where the code is (`[project] source` and
     /// `entrypoint`). Mistakes in the file are `skate_config::read`'s to
-    /// report; a setting with one keeps its default here.
+    /// report, and a setting with one keeps its default here, except a
+    /// `skate` this Skate can't run (or none): every command that loads a
+    /// project comes through here, so none reads code it may not
+    /// understand.
     pub fn from_config(config: &Path) -> Result<Project, String> {
-        let read = skate_config::read(config)?.config;
+        let read = skate_config::read(config)?;
+        if let Some(refusal) = read.refusal() {
+            return Err(refused(config, refusal));
+        }
+        Project::from_settings(config, &read.config)
+    }
+
+    /// [`from_config`](Project::from_config) for settings already read:
+    /// `skate check --write` reads the file as it stands in memory.
+    pub fn from_settings(config: &Path, read: &skate_config::Config) -> Result<Project, String> {
         let settings = &read.project;
         let root = config
             .parent()
@@ -306,7 +326,7 @@ impl Project {
             .to_path_buf();
         let source_root = root.join(&settings.source);
         let entrypoint = source_root.join(&settings.entrypoint);
-        let packages = skate_lock::installed(&root, &read)?
+        let packages = skate_lock::installed(&root, read)?
             .into_iter()
             .map(|installed| {
                 let manifest = installed.config.package.as_ref();
@@ -337,4 +357,14 @@ impl Project {
             packages,
         })
     }
+}
+
+/// A refusal as one line, for a command that has no file to show it in:
+/// what's wrong, and what to do.
+fn refused(config: &Path, refusal: &skate_diagnostics::Diagnostic) -> String {
+    let mut line = format!("{}: {}", config.display(), refusal.message);
+    if let Some(help) = refusal.help.first() {
+        line.push_str(&format!("; {}", help.message));
+    }
+    line
 }

@@ -208,7 +208,8 @@ fn a_query_is_cancelled_when_the_run_runs_out_of_time() {
     let Some(server) = server() else { return };
     let dir = tempfile::tempdir().expect("a temporary project");
     std::fs::create_dir(dir.path().join("src")).expect("src/");
-    std::fs::write(dir.path().join("skate.toml"), "[project]\n").expect("skate.toml");
+    std::fs::write(dir.path().join("skate.toml"), "[project]\nskate = '0.1'\n")
+        .expect("skate.toml");
     // The second test asks the server whether the first one's sleep is
     // still running, from a connection of its own.
     let source = format!(

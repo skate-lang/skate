@@ -47,6 +47,7 @@ fn a_lock_round_trips() {
                 capabilities: vec!["network".into()],
                 dependencies: vec![],
                 api: String::new(),
+                skate: String::new(),
             },
             Locked {
                 name: "@acme.billing".into(),
@@ -59,6 +60,7 @@ fn a_lock_round_trips() {
                 capabilities: vec![],
                 dependencies: vec!["@acme.tax".into()],
                 api: "sha512:22".into(),
+                skate: "0.1".into(),
             },
         ],
     };

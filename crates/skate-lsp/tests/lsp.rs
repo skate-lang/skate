@@ -118,7 +118,7 @@ fn diagnostics_formatting_definition_and_symbols() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
     std::fs::create_dir_all(root.join("src/lib")).unwrap();
-    std::fs::write(root.join("skate.toml"), "[project]\n").unwrap();
+    std::fs::write(root.join("skate.toml"), "[project]\nskate = '0.1'\n").unwrap();
     std::fs::write(
         root.join("src/lib/helpers.sk8"),
         "export constant helper = (): integer => 1;\n",

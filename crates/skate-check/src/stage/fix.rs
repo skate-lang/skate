@@ -16,7 +16,14 @@ pub fn run(sources: &mut Sources, validated: &Validated, found: &[Diagnostic]) -
         .iter()
         .map(|(path, id)| (*id, sources.texts[path].clone()))
         .collect();
+    // `skate.toml` too: its own fixes, such as naming the Skate version.
+    if let (Some(id), Some(config)) = (validated.config, &sources.config) {
+        texts.insert(id, config.text.clone());
+    }
     let fixed = skate_fix::apply(&mut texts, found);
+    if let (Some(id), Some(config)) = (validated.config, &mut sources.config) {
+        config.text = texts.remove(&id).expect("the config's text");
+    }
     for (path, id) in &validated.ids {
         sources
             .texts

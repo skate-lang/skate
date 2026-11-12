@@ -7,8 +7,9 @@ use std::path::PathBuf;
 use skate_semantics::Project;
 
 pub struct Sources {
-    /// The project the paths belong to, if any.
-    pub project: Option<Project>,
+    /// The `skate.toml` of the project the paths belong to, if any: its
+    /// text, which fixes change in memory like a file's.
+    pub config: Option<ConfigFile>,
     /// Each requested file's current text, by canonical path.
     pub texts: BTreeMap<PathBuf, String>,
     /// What each held when it was read, to know what changed.
@@ -19,7 +20,18 @@ impl Sources {
     /// Reads the `.sk8` files under `paths`, which must all belong to the
     /// same project or to none.
     pub fn read(paths: &[PathBuf]) -> Result<Sources, String> {
-        let project = find_project(paths)?;
+        let config = match find_config(paths)? {
+            Some(path) => {
+                let text = std::fs::read_to_string(&path)
+                    .map_err(|error| format!("couldn't read {}: {error}", path.display()))?;
+                Some(ConfigFile {
+                    path,
+                    original: text.clone(),
+                    text,
+                })
+            }
+            None => None,
+        };
         let mut texts = BTreeMap::new();
         for path in skate_cli::sk8_files(paths)? {
             let text = std::fs::read_to_string(&path)
@@ -27,7 +39,7 @@ impl Sources {
             texts.insert(path.canonicalize().unwrap_or(path), text);
         }
         Ok(Sources {
-            project,
+            config,
             originals: texts.clone(),
             texts,
         })
@@ -42,9 +54,34 @@ impl Sources {
             .collect()
     }
 
+    /// The project, read from `skate.toml` as it stands in memory, or why
+    /// there's none to check.
+    pub fn project(&self) -> Result<Found, String> {
+        let Some(config) = &self.config else {
+            return Ok(Found::None);
+        };
+        let mut files = skate_diagnostics::Files::new();
+        let file = files.add(skate_config::FILE_NAME, config.text.clone());
+        let (settings, problems) = skate_config::parse(&config.text, file);
+        if problems
+            .iter()
+            .any(|d| skate_config::REFUSALS.contains(&d.code.as_str()))
+        {
+            return Ok(Found::Refused);
+        }
+        Project::from_settings(&config.path, &settings).map(Found::Project)
+    }
+
     /// Writes every file whose text changed; returns how many it wrote.
     pub fn save(&self) -> Result<usize, String> {
         let mut written = 0;
+        if let Some(config) = &self.config
+            && config.text != config.original
+        {
+            std::fs::write(&config.path, &config.text)
+                .map_err(|error| format!("couldn't write {}: {error}", config.path.display()))?;
+            written += 1;
+        }
         for (path, text) in &self.texts {
             if self.originals.get(path) != Some(text) {
                 std::fs::write(path, text)
@@ -56,23 +93,34 @@ impl Sources {
     }
 }
 
-/// The project the paths belong to, if any. All paths must belong to the
-/// same project (or none).
-fn find_project(paths: &[PathBuf]) -> Result<Option<Project>, String> {
-    let mut found: Option<Project> = None;
+/// A project's `skate.toml`, held while the run changes it.
+pub struct ConfigFile {
+    pub path: PathBuf,
+    pub text: String,
+    original: String,
+}
+
+/// What a run checks the files as part of.
+pub enum Found {
+    Project(Project),
+    /// A project this Skate can't run (another version, or none named):
+    /// only its settings are checked, so the fix can reach them.
+    Refused,
+    None,
+}
+
+/// The `skate.toml` the paths belong to, if any. All paths must belong to
+/// the same project (or none).
+fn find_config(paths: &[PathBuf]) -> Result<Option<PathBuf>, String> {
+    let mut found: Option<PathBuf> = None;
     for (i, path) in paths.iter().enumerate() {
-        let project = Project::discover(path)?;
-        let same = match (&found, &project) {
-            (Some(a), Some(b)) => a.root == b.root,
-            (None, None) => true,
-            _ => false,
-        };
-        if i > 0 && !same {
+        let config = Project::find_config(path)?;
+        if i > 0 && config != found {
             return Err(
                 "these paths belong to different projects; check each project separately".into(),
             );
         }
-        found = project;
+        found = config;
     }
     Ok(found)
 }

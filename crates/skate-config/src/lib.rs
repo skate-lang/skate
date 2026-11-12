@@ -244,8 +244,83 @@ pub struct LogSettings {
     pub requests: bool,
 }
 
+/// A Skate version as a project names it: `MAJOR.MINOR`. A patch
+/// release adds nothing a project can depend on, so it has no patch.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct SkateVersion {
+    pub major: u32,
+    pub minor: u32,
+}
+
+impl SkateVersion {
+    /// `'0.1'`, `'1.4'`; `Err` says what's wrong with anything else.
+    pub fn parse(text: &str) -> Result<SkateVersion, String> {
+        let number = |part: &str| -> Option<u32> {
+            let canonical = part == "0" || (!part.starts_with('0') && !part.is_empty());
+            (canonical && part.bytes().all(|b| b.is_ascii_digit()))
+                .then(|| part.parse().ok())
+                .flatten()
+        };
+        let parts: Vec<&str> = text.split('.').collect();
+        match parts.as_slice() {
+            [major, minor] => match (number(major), number(minor)) {
+                (Some(major), Some(minor)) => Ok(SkateVersion { major, minor }),
+                _ => Err(format!("`{text}` isn't a Skate version")),
+            },
+            [_, _, _] if parts.iter().all(|p| number(p).is_some()) => Err(format!(
+                "`{text}` names a patch release, and a project names only `MAJOR.MINOR`"
+            )),
+            _ => Err(format!("`{text}` isn't a Skate version")),
+        }
+    }
+
+    /// Whether a project written for `self` runs on `running`: an older
+    /// Skate never runs it; a newer one does within the same major
+    /// version from 1.0, and before 1.0, where each minor version may
+    /// change the language, only on the same minor.
+    pub fn runs_on(self, running: SkateVersion) -> bool {
+        if running < self || running.major != self.major {
+            return false;
+        }
+        self.major > 0 || running.minor == self.minor
+    }
+}
+
+impl std::fmt::Display for SkateVersion {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}.{}", self.major, self.minor)
+    }
+}
+
+/// The Skate this is, as a project names it.
+pub fn toolchain() -> SkateVersion {
+    SkateVersion::parse(&skate_version_text(env!("CARGO_PKG_VERSION")))
+        .expect("the workspace version is MAJOR.MINOR.PATCH")
+}
+
+fn skate_version_text(full: &str) -> String {
+    full.split('.').take(2).collect::<Vec<_>>().join(".")
+}
+
+/// The codes that mean this Skate can't run the project at all: it names
+/// another version (E0717) or none (E0718). Every command stops on them
+/// before reading any code.
+pub const REFUSALS: [&str; 2] = ["E0717", "E0718"];
+
+impl Read {
+    /// The diagnostic refusing the project, if this Skate can't run it.
+    pub fn refusal(&self) -> Option<&Diagnostic> {
+        self.diagnostics
+            .iter()
+            .find(|d| REFUSALS.contains(&d.code.as_str()))
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ProjectSettings {
+    /// The oldest Skate the project runs on; this Skate's own when the
+    /// file doesn't say, or says it wrongly (both reported).
+    pub skate: SkateVersion,
     /// Relative to the file.
     pub source: String,
     /// Relative to `source`.
@@ -321,7 +396,7 @@ pub struct LimitSettings {
 }
 
 impl Default for Config {
-    /// The settings of an empty `skate.toml`.
+    /// The settings of a `skate.toml` that sets nothing but `skate`.
     fn default() -> Self {
         let file = Files::new().add(FILE_NAME, "");
         parse("", file).0
@@ -331,11 +406,18 @@ impl Default for Config {
 /// Reads `text` (the contents of `file`), reporting its mistakes. A
 /// setting with a mistake keeps its default.
 pub fn parse(text: &str, file: FileId) -> (Config, Vec<Diagnostic>) {
+    parse_as(text, file, toolchain())
+}
+
+/// [`parse`] as Skate `running` would read it: whether the project's
+/// `skate` lets that version run it.
+pub fn parse_as(text: &str, file: FileId, running: SkateVersion) -> (Config, Vec<Diagnostic>) {
     let mut reader = Reader::new(file);
     match DeTable::parse(text) {
         Ok(table) => {
             reader.top_level(table.get_ref());
             reader.complete_profiles();
+            reader.check_skate(text, running);
         }
         Err(error) => {
             let at = error.span().unwrap_or(0..0);
@@ -391,10 +473,14 @@ enum Value {
     Level(Level),
     Boolean(bool),
     Destinations(Vec<Destination>),
+    SkateVersion(SkateVersion),
 }
 
 struct Reader {
     file: FileId,
+    /// Where `[project]`'s heading is, and `skate`'s value, if written.
+    project_heading: Option<Range<usize>>,
+    skate_at: Option<Range<usize>>,
     /// By path: `profiles.production.server.queue.wait`.
     values: HashMap<String, Value>,
     /// Every setting written, valid or not, by path: a declared profile
@@ -414,6 +500,8 @@ impl Reader {
     fn new(file: FileId) -> Reader {
         Reader {
             file,
+            project_heading: None,
+            skate_at: None,
             values: HashMap::new(),
             written: HashSet::new(),
             declared: Vec::new(),
@@ -473,6 +561,9 @@ impl Reader {
             {
                 self.outside_profile(key.span(), name);
                 continue;
+            }
+            if name == "project" {
+                self.project_heading = Some(key.span());
             }
             let Some(section) = SECTIONS.iter().find(|s| s.name == name) else {
                 let mut names: Vec<&str> = SECTIONS.iter().map(|s| s.name).collect();
@@ -597,6 +688,9 @@ impl Reader {
                 }
                 continue;
             }
+            if path == "project.skate" {
+                self.skate_at = Some(value.span());
+            }
             if let Some(value) = self.value(setting, value) {
                 self.values.insert(path, value);
             }
@@ -708,8 +802,26 @@ impl Reader {
                 }
                 ok.then_some(Value::Destinations(list))
             }
+            (Kind::SkateVersion, DeValue::String(text)) => match SkateVersion::parse(text) {
+                Ok(version) => Some(Value::SkateVersion(version)),
+                Err(problem) => {
+                    self.invalid(
+                        at,
+                        name,
+                        &problem,
+                        &format!(
+                            "write the major and minor version in quotes, such as `skate = '{}'`",
+                            toolchain()
+                        ),
+                    );
+                    None
+                }
+            },
             (kind, other) => {
                 let wanted = match kind {
+                    Kind::SkateVersion => {
+                        format!("a version in quotes, such as `'{}'`", toolchain())
+                    }
                     Kind::Path => "a path in quotes, such as `'src'`".to_string(),
                     Kind::Address => "an address in quotes, such as `'127.0.0.1:8080'`".to_string(),
                     Kind::Count => "a whole number, such as `256`".to_string(),
@@ -1051,6 +1163,98 @@ impl Reader {
     }
 
     /// E0703: a value of the right type that can't be right.
+    /// E0718 when the file doesn't say which Skate the project is for;
+    /// E0717 when it names one `running` doesn't run. Malformed values
+    /// were reported as they were read.
+    fn check_skate(&mut self, text: &str, running: SkateVersion) {
+        if self.written.contains("project.skate") {
+            if let (Some(Value::SkateVersion(wanted)), Some(at)) =
+                (self.values.get("project.skate"), self.skate_at.clone())
+            {
+                let wanted = *wanted;
+                if !wanted.runs_on(running) {
+                    self.toolchain_refused(at, wanted, running);
+                }
+            }
+            return;
+        }
+        let line = format!("skate = '{running}'");
+        let mut diagnostic = Diagnostic::error(
+            "E0718",
+            format!("{FILE_NAME} doesn't say which Skate the project is written for"),
+        )
+        .note("`[project] skate` names the oldest Skate that runs the project, so an older one refuses it with a clear message instead of failing on code it can't read.");
+        // Under `[project]` when the file has that heading, or a new one at
+        // the top.
+        let heading = self.project_heading.clone().and_then(|at| {
+            let start = text[..at.start].rfind('\n').map_or(0, |i| i + 1);
+            let end = text[at.end..].find('\n').map_or(text.len(), |i| at.end + i);
+            text[start..end]
+                .trim_start()
+                .starts_with('[')
+                .then_some(start..end)
+        });
+        diagnostic = match heading {
+            Some(heading) => {
+                let after = heading.end;
+                let insert = if after == text.len() {
+                    format!("\n{line}\n")
+                } else {
+                    format!("\n{line}")
+                };
+                diagnostic
+                    .primary(self.span(heading), "no `skate` setting here")
+                    .suggest(
+                        format!("say this Skate's version: `{line}`"),
+                        [Edit::insert(self.span(after..after), insert)],
+                        Applicability::Mechanical,
+                    )
+            }
+            None => diagnostic
+                .primary(self.span(0..0), "no `[project] skate` in the file")
+                .suggest(
+                    format!("say this Skate's version: `[project]` and `{line}`"),
+                    [Edit::insert(
+                        self.span(0..0),
+                        format!("[project]\n{line}\n\n"),
+                    )],
+                    Applicability::Mechanical,
+                ),
+        };
+        self.diagnostics.push(diagnostic);
+    }
+
+    /// E0717: the project names a Skate `running` isn't.
+    fn toolchain_refused(&mut self, at: Range<usize>, wanted: SkateVersion, running: SkateVersion) {
+        let diagnostic = if running < wanted {
+            Diagnostic::error(
+                "E0717",
+                format!("this project needs Skate {wanted} or later, and this is Skate {running}"),
+            )
+            .primary(self.span(at), format!("needs Skate {wanted}"))
+            .note("A project names the oldest Skate that runs it, and an older one stops here rather than failing on code it can't read.")
+            .help(format!("install Skate {wanted} or later, and run the project with it"))
+        } else {
+            let why = if wanted.major == 0 {
+                "Before 1.0, each minor version of Skate may change the language, so a project runs only on the minor version it names."
+            } else {
+                "A new major version of Skate may change the language, so a project runs only on the major version it names."
+            };
+            Diagnostic::error(
+                "E0717",
+                format!("this project is written for Skate {wanted}, and this is Skate {running}"),
+            )
+            .primary(self.span(at.clone()), format!("written for Skate {wanted}"))
+            .note(why)
+            .suggest(
+                format!("move the project to Skate {running}: `skate = '{running}'`; `skate check` then reports any code that has to change"),
+                [Edit::replace(self.span(at), format!("'{running}'"))],
+                Applicability::Mechanical,
+            )
+        };
+        self.diagnostics.push(diagnostic);
+    }
+
     fn invalid(&mut self, at: Range<usize>, name: &str, problem: &str, help: &str) {
         self.diagnostics.push(
             Diagnostic::error("E0703", problem.to_string())
@@ -1063,6 +1267,10 @@ impl Reader {
 
     fn config(&self) -> Config {
         let project = ProjectSettings {
+            skate: match self.values.get("project.skate") {
+                Some(Value::SkateVersion(version)) => *version,
+                _ => toolchain(),
+            },
             source: self.text("project.source", None),
             entrypoint: self.text("project.entrypoint", None),
         };

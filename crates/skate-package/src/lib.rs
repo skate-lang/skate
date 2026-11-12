@@ -442,6 +442,7 @@ fn sync(root: &Path, text: &str, options: &Options) -> Result<Outcome, String> {
                 .map(|d| d.name.clone())
                 .collect(),
             api: String::new(),
+            skate: package.config.project.skate.to_string(),
         });
     }
     config = parse(&text)?;

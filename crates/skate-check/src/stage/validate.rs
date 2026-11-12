@@ -9,7 +9,7 @@ use std::path::PathBuf;
 use skate_diagnostics::{Diagnostic, FileId, Files, Level};
 use skate_semantics::{Analysis, Program};
 
-use crate::sources::Sources;
+use crate::sources::{Found, Sources};
 
 pub struct Validated {
     pub files: Files,
@@ -21,12 +21,39 @@ pub struct Validated {
     pub program: Option<(Program, Analysis)>,
     /// Whether the whole program has no errors, which lints need.
     pub valid: bool,
+    /// The project's `skate.toml` in `files`, for fixes to reach it.
+    pub config: Option<FileId>,
+    /// Whether this Skate refused the project, so only its settings were
+    /// checked.
+    pub refused: bool,
 }
 
 pub fn run(sources: &Sources) -> Result<Validated, String> {
-    match &sources.project {
-        Some(project) => in_project(sources, project),
-        None => Ok(syntax_only(sources)),
+    match sources.project()? {
+        Found::Project(project) => in_project(sources, &project),
+        Found::Refused => Ok(refused(sources)),
+        Found::None => Ok(syntax_only(sources)),
+    }
+}
+
+/// A project this Skate can't run: its settings say so, and the code
+/// isn't read, since it may use what this Skate doesn't understand.
+fn refused(sources: &Sources) -> Validated {
+    let mut files = Files::new();
+    let config = sources
+        .config
+        .as_ref()
+        .expect("refused only with a skate.toml");
+    let file = files.add(skate_config::FILE_NAME, config.text.clone());
+    let (_, diagnostics) = skate_config::parse(&config.text, file);
+    Validated {
+        files,
+        ids: BTreeMap::new(),
+        diagnostics,
+        program: None,
+        valid: false,
+        config: Some(file),
+        refused: true,
     }
 }
 
@@ -55,9 +82,10 @@ fn in_project(sources: &Sources, project: &skate_semantics::Project) -> Result<V
     let valid = !syntax_errors && !analysis.diagnostics.iter().any(|d| d.level == Level::Error);
     // The project's settings are checked with its code.
     let mut files = program.files.clone();
-    let config = project.root.join(skate_config::FILE_NAME);
-    if let Ok(text) = std::fs::read_to_string(&config) {
+    let mut config = None;
+    if let Some(text) = sources.config.as_ref().map(|c| c.text.clone()) {
         let file = files.add(skate_config::FILE_NAME, text.clone());
+        config = Some(file);
         let (settings, problems) = skate_config::parse(&text, file);
         diagnostics.extend(problems);
         // Every profile's parameters, against the types the code reads
@@ -86,6 +114,8 @@ fn in_project(sources: &Sources, project: &skate_semantics::Project) -> Result<V
         diagnostics,
         program: Some((program, analysis)),
         valid,
+        config,
+        refused: false,
     })
 }
 
@@ -106,6 +136,8 @@ fn syntax_only(sources: &Sources) -> Validated {
         diagnostics,
         program: None,
         valid: false,
+        config: None,
+        refused: false,
     }
 }
 

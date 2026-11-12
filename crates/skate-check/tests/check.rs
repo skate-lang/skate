@@ -276,8 +276,21 @@ fn short_help_is_the_whole_help() {
 }
 
 /// A project in a temporary directory: `skate.toml` and `src/index.sk8`.
+/// `config` is the file after the `[project] skate` line every project
+/// has, which is added when it doesn't name a version itself.
 fn project(config: &str, index: &str) -> tempfile::TempDir {
     let dir = tempfile::tempdir().unwrap();
+    let config = if config.contains("skate = ") {
+        config.to_string()
+    } else {
+        match config.find("[project]\n") {
+            Some(at) => {
+                let after = at + "[project]\n".len();
+                format!("{}skate = '0.1'\n{}", &config[..after], &config[after..])
+            }
+            None => format!("[project]\nskate = '0.1'\n\n{config}"),
+        }
+    };
     std::fs::write(dir.path().join("skate.toml"), config).unwrap();
     std::fs::create_dir(dir.path().join("src")).unwrap();
     std::fs::write(dir.path().join("src/index.sk8"), index).unwrap();
@@ -463,4 +476,92 @@ fn the_settings_file_named_alone_checks_its_project() {
     let text = stderr(&output);
     assert!(output.status.success(), "{text}");
     assert!(text.contains("checked 1 file: no problems found"), "{text}");
+}
+
+/// A project naming a later Skate stops `skate check` before any code is
+/// read: the settings' error is shown in place, and the code isn't
+/// checked, so its mistake (an unknown name) isn't reported either.
+#[test]
+fn a_project_for_a_later_skate_is_refused_before_its_code() {
+    let dir = project(
+        "[project]\nskate = '0.9'\n",
+        "export constant main = (): integer => missing;\n",
+    );
+    let output = check(&[dir.path().as_os_str()]);
+    let shown = stderr(&output);
+    assert!(!output.status.success());
+    assert!(
+        shown
+            .contains("error[E0717]: this project needs Skate 0.9 or later, and this is Skate 0.1"),
+        "{shown}"
+    );
+    assert!(shown.contains("skate.toml:2:9"), "{shown}");
+    assert!(!shown.contains("missing"), "{shown}");
+    assert!(
+        shown.contains("1 error (code not checked: this Skate can't run the project)"),
+        "{shown}"
+    );
+    // `--write` doesn't lower it: that would claim what isn't so.
+    let mut args = vec![dir.path().as_os_str()];
+    args.push(std::ffi::OsStr::new("--write"));
+    check(&args);
+    let config = std::fs::read_to_string(dir.path().join("skate.toml")).unwrap();
+    assert_eq!(config, "[project]\nskate = '0.9'\n");
+}
+
+/// Before 1.0 a project written for another minor is refused too, and
+/// `--write` moves it to this Skate, after which its code is checked.
+#[test]
+fn write_moves_a_project_from_an_older_minor_and_checks_its_code() {
+    let dir = project(
+        "[project]\nskate = '0.0'\nsource = 'src'\n",
+        "export constant main = (): integer => 1;\n",
+    );
+    let output = check(&[dir.path().as_os_str()]);
+    let shown = stderr(&output);
+    assert!(!output.status.success());
+    assert!(
+        shown
+            .contains("error[E0717]: this project is written for Skate 0.0, and this is Skate 0.1"),
+        "{shown}"
+    );
+    let output = check(&[dir.path().as_os_str(), std::ffi::OsStr::new("--write")]);
+    let shown = stderr(&output);
+    assert!(output.status.success(), "{shown}");
+    assert_eq!(
+        std::fs::read_to_string(dir.path().join("skate.toml")).unwrap(),
+        "[project]\nskate = '0.1'\nsource = 'src'\n"
+    );
+    assert!(
+        shown.contains("checked 1 file: no problems found"),
+        "{shown}"
+    );
+}
+
+/// A file naming no Skate is refused, and `--write` adds this one's.
+#[test]
+fn write_names_this_skate_in_a_file_without_one() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join("skate.toml"), "[project]\nsource = 'src'\n").unwrap();
+    std::fs::create_dir(dir.path().join("src")).unwrap();
+    std::fs::write(
+        dir.path().join("src/index.sk8"),
+        "export constant main = (): integer => 1;\n",
+    )
+    .unwrap();
+    let output = check(&[dir.path().as_os_str()]);
+    let shown = stderr(&output);
+    assert!(!output.status.success());
+    assert!(
+        shown.contains(
+            "error[E0718]: skate.toml doesn't say which Skate the project is written for"
+        ),
+        "{shown}"
+    );
+    let output = check(&[dir.path().as_os_str(), std::ffi::OsStr::new("--write")]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    assert_eq!(
+        std::fs::read_to_string(dir.path().join("skate.toml")).unwrap(),
+        "[project]\nskate = '0.1'\nsource = 'src'\n"
+    );
 }

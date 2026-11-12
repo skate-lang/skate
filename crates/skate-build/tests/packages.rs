@@ -17,7 +17,7 @@ fn a_built_program_records_its_packages() {
     std::fs::create_dir_all(package.join("src")).unwrap();
     std::fs::write(
         package.join("skate.toml"),
-        "[package]\nname = '@acme.billing'\nversion = '1.4.0'\nexports = ['index']\n",
+        "[project]\nskate = '0.1'\n\n[package]\nname = '@acme.billing'\nversion = '1.4.0'\nexports = ['index']\n",
     )
     .unwrap();
     std::fs::write(
@@ -28,7 +28,7 @@ fn a_built_program_records_its_packages() {
     std::fs::create_dir_all(project.join("src")).unwrap();
     std::fs::write(
         project.join("skate.toml"),
-        "[dependencies]\n'@acme.billing' = { git = 'https://example.com/acme/billing.git', version = '1.4.0' }\n",
+        "[project]\nskate = '0.1'\n\n[dependencies]\n'@acme.billing' = { git = 'https://example.com/acme/billing.git', version = '1.4.0' }\n",
     )
     .unwrap();
     std::fs::write(
@@ -49,6 +49,7 @@ fn a_built_program_records_its_packages() {
             capabilities: vec![],
             dependencies: vec![],
             api: String::new(),
+            skate: "0.1".into(),
         }],
     }
     .write(&project)

@@ -37,6 +37,9 @@ pub struct Locked {
     /// The exported API's hash, for the semver check; empty when not
     /// recorded.
     pub api: String,
+    /// The oldest Skate the package runs on, its `[project] skate`; empty
+    /// in a lock written before packages named one.
+    pub skate: String,
 }
 
 impl Lock {
@@ -118,6 +121,11 @@ impl Lock {
                     .and_then(|v| v.as_str())
                     .unwrap_or_default()
                     .to_string(),
+                skate: entry
+                    .get("skate")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or_default()
+                    .to_string(),
             });
         }
         packages.sort_by(|a, b| a.name.cmp(&b.name));
@@ -136,6 +144,9 @@ impl Lock {
             out.push_str("\n[[package]]\n");
             out.push_str(&format!("name = {}\n", quote(&p.name)));
             out.push_str(&format!("version = {}\n", quote(&p.version.to_string())));
+            if !p.skate.is_empty() {
+                out.push_str(&format!("skate = {}\n", quote(&p.skate)));
+            }
             out.push_str(&format!("git = {}\n", quote(&p.git)));
             out.push_str(&format!("commit = {}\n", quote(&p.commit)));
             out.push_str(&format!("hash = {}\n", quote(&p.hash)));
@@ -319,6 +330,24 @@ pub fn installed(root: &Path, config: &skate_config::Config) -> Result<Vec<Insta
             ));
         }
         let manifest = skate_config::read(&dir.join(skate_config::FILE_NAME))?;
+        // A package names the Skate it's written for, as a project does,
+        // and this Skate runs it only when it would run a project naming
+        // the same: otherwise its code may be what this Skate can't read.
+        if let Some(refusal) = manifest.refusal() {
+            let running = skate_config::toolchain();
+            let wrote = if refusal.code == "E0718" {
+                "doesn't say which Skate it's written for".to_string()
+            } else {
+                format!(
+                    "is written for Skate {}, and this is Skate {running}",
+                    manifest.config.project.skate
+                )
+            };
+            return Err(format!(
+                "`{}` {} {wrote}: use a version of the package written for Skate {running}",
+                locked.name, locked.version
+            ));
+        }
         found.push(Installed {
             locked: locked.clone(),
             root: dir,

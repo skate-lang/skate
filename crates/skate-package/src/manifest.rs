@@ -98,7 +98,7 @@ mod tests {
     /// replaces the entry in place; removing leaves the rest.
     #[test]
     fn dependencies_are_edited_in_place() {
-        let text = "# My app.\n[project]\nsource = 'src'\n\n[dependencies]\n'@acme.tax' = { git = 'https://t', version = '1.0.0' }\n\n[packages]\nminimumReleaseAge = '7d'\n";
+        let text = "# My app.\n[project]\nskate = '0.1'\nsource = 'src'\n\n[dependencies]\n'@acme.tax' = { git = 'https://t', version = '1.0.0' }\n\n[packages]\nminimumReleaseAge = '7d'\n";
         let added = set(
             text,
             "@acme.billing",
@@ -106,7 +106,7 @@ mod tests {
         );
         assert_eq!(
             added,
-            "# My app.\n[project]\nsource = 'src'\n\n[dependencies]\n'@acme.tax' = { git = 'https://t', version = '1.0.0' }\n'@acme.billing' = { git = 'https://b', version = '1.4.0' }\n\n[packages]\nminimumReleaseAge = '7d'\n"
+            "# My app.\n[project]\nskate = '0.1'\nsource = 'src'\n\n[dependencies]\n'@acme.tax' = { git = 'https://t', version = '1.0.0' }\n'@acme.billing' = { git = 'https://b', version = '1.4.0' }\n\n[packages]\nminimumReleaseAge = '7d'\n"
         );
         let replaced = set(
             &added,
@@ -122,13 +122,13 @@ mod tests {
         assert!(!removed.contains("@acme.tax"));
         assert!(removed.contains("# My app."));
         let fresh = set(
-            "[project]\nsource = 'src'\n",
+            "[project]\nskate = '0.1'\nsource = 'src'\n",
             "@acme.tax",
             "'@acme.tax' = { git = 'https://t', version = '1.0.0' }",
         );
         assert_eq!(
             fresh,
-            "[project]\nsource = 'src'\n\n[dependencies]\n'@acme.tax' = { git = 'https://t', version = '1.0.0' }\n"
+            "[project]\nskate = '0.1'\nsource = 'src'\n\n[dependencies]\n'@acme.tax' = { git = 'https://t', version = '1.0.0' }\n"
         );
     }
 }

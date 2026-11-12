@@ -4,10 +4,13 @@ use skate_diagnostics::{Files, render_human};
 
 use crate::{Config, FILE_NAME, Version, parse};
 
+/// Reads `text` for a test of the package settings: leaving out
+/// `[project] skate` (E0718) is `tests.rs`'s to test.
 fn check(text: &str) -> (Config, String) {
     let mut files = Files::new();
     let file = files.add(FILE_NAME, text);
-    let (config, diagnostics) = parse(text, file);
+    let (config, mut diagnostics) = parse(text, file);
+    diagnostics.retain(|d| d.code != "E0718");
     (config, render_human(&diagnostics, &files, false))
 }
 

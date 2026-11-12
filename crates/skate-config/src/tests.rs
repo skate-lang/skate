@@ -1,11 +1,198 @@
 use super::*;
 use skate_diagnostics::{Files, render_human};
 
+/// Reads `text` for a test of other settings: a file without `skate`
+/// isn't reported for leaving it out (E0718), which `skate_version` tests.
 fn check(text: &str) -> (Config, String) {
     let mut files = Files::new();
     let file = files.add(FILE_NAME, text);
-    let (config, diagnostics) = parse(text, file);
+    let (config, mut diagnostics) = parse(text, file);
+    diagnostics.retain(|d| d.code != "E0718");
     (config, render_human(&diagnostics, &files, false))
+}
+
+/// `text` read by Skate `running`: its diagnostics' codes and the file
+/// with every mechanical fix applied.
+fn read_as(text: &str, running: &str) -> (Vec<String>, String) {
+    let mut files = Files::new();
+    let file = files.add(FILE_NAME, text);
+    let running = SkateVersion::parse(running).expect("a version");
+    let (_, diagnostics) = parse_as(text, file, running);
+    let codes = diagnostics.iter().map(|d| d.code.clone()).collect();
+    let mut texts = std::collections::BTreeMap::from([(file, text.to_string())]);
+    skate_fix_apply(&mut texts, &diagnostics);
+    (codes, texts.remove(&file).expect("the text"))
+}
+
+/// The mechanical fixes applied, as `skate check --write` applies them
+/// (`skate-fix` depends on this crate, so not through it).
+fn skate_fix_apply(
+    texts: &mut std::collections::BTreeMap<FileId, String>,
+    diagnostics: &[Diagnostic],
+) {
+    for diagnostic in diagnostics {
+        for help in &diagnostic.help {
+            if help.applicability != Applicability::Mechanical {
+                continue;
+            }
+            let mut edits = help.edits.clone();
+            edits.sort_by_key(|e| std::cmp::Reverse(e.span.start));
+            for edit in edits {
+                let text = texts.get_mut(&edit.span.file).expect("a text");
+                text.replace_range(edit.span.start..edit.span.end, &edit.replacement);
+            }
+        }
+    }
+}
+
+#[test]
+fn skate_names_the_oldest_version_that_runs_the_project() {
+    // The same minor: runs. Before 1.0, any other minor is refused, newer
+    // or older; from 1.0, a newer minor runs and a newer major doesn't.
+    let runs = |wanted: &str, running: &str| {
+        SkateVersion::parse(wanted)
+            .unwrap()
+            .runs_on(SkateVersion::parse(running).unwrap())
+    };
+    assert!(runs("0.1", "0.1"));
+    assert!(!runs("0.1", "0.2"));
+    assert!(!runs("0.2", "0.1"));
+    assert!(runs("1.4", "1.4"));
+    assert!(runs("1.4", "1.6"));
+    assert!(!runs("1.6", "1.4"));
+    assert!(!runs("1.4", "2.0"));
+    assert!(!runs("0.9", "1.0"));
+}
+
+#[test]
+fn skate_is_read_as_major_and_minor_only() {
+    assert_eq!(
+        SkateVersion::parse("1.4"),
+        Ok(SkateVersion { major: 1, minor: 4 })
+    );
+    assert_eq!(
+        SkateVersion::parse("0.10"),
+        Ok(SkateVersion {
+            major: 0,
+            minor: 10
+        })
+    );
+    for (text, why) in [
+        ("1", "`1` isn't a Skate version"),
+        (
+            "1.4.2",
+            "`1.4.2` names a patch release, and a project names only `MAJOR.MINOR`",
+        ),
+        ("latest", "`latest` isn't a Skate version"),
+        ("1.04", "`1.04` isn't a Skate version"),
+        ("1.", "`1.` isn't a Skate version"),
+        ("v1.4", "`v1.4` isn't a Skate version"),
+    ] {
+        assert_eq!(SkateVersion::parse(text), Err(why.to_string()), "{text}");
+    }
+}
+
+#[test]
+fn skate_is_required_and_the_fix_adds_this_version() {
+    // Under an existing `[project]`, and as a new heading when there's
+    // none; the fixed file then reads without problems.
+    let (codes, fixed) = read_as("[project]\nsource = 'app'\n", "0.1");
+    assert_eq!(codes, ["E0718"]);
+    assert_eq!(fixed, "[project]\nskate = '0.1'\nsource = 'app'\n");
+    assert_eq!(read_as(&fixed, "0.1").0, Vec::<String>::new());
+
+    let (codes, fixed) = read_as("[http]\ndestinations = []\n", "0.3");
+    assert_eq!(codes, ["E0718"]);
+    assert_eq!(
+        fixed,
+        "[project]\nskate = '0.3'\n\n[http]\ndestinations = []\n"
+    );
+    assert_eq!(read_as(&fixed, "0.3").0, Vec::<String>::new());
+
+    let (codes, fixed) = read_as("", "0.1");
+    assert_eq!(codes, ["E0718"]);
+    assert_eq!(fixed, "[project]\nskate = '0.1'\n\n");
+    assert_eq!(read_as(&fixed, "0.1").0, Vec::<String>::new());
+
+    // `[project]` as the file's last line, with no newline after it.
+    let (_, fixed) = read_as("[project]", "0.1");
+    assert_eq!(fixed, "[project]\nskate = '0.1'\n");
+}
+
+#[test]
+fn a_malformed_skate_is_refused_saying_why() {
+    for (value, problem) in [
+        ("'1'", "`1` isn't a Skate version"),
+        ("'1.4.2'", "`1.4.2` names a patch release"),
+        ("'latest'", "`latest` isn't a Skate version"),
+    ] {
+        let (_, problems) = check(&format!("[project]\nskate = {value}\n"));
+        assert!(problems.contains("E0703"), "{value}: {problems}");
+        assert!(problems.contains(problem), "{value}: {problems}");
+    }
+    for value in ["0.1", "1", "true", "['0.1']"] {
+        let (_, problems) = check(&format!("[project]\nskate = {value}\n"));
+        assert!(problems.contains("E0702"), "{value}: {problems}");
+        assert!(
+            problems.contains("a version in quotes"),
+            "{value}: {problems}"
+        );
+    }
+}
+
+#[test]
+fn an_older_skate_refuses_the_project_naming_the_version_it_needs() {
+    let text = "[project]\nskate = '0.4'\n";
+    let mut files = Files::new();
+    let file = files.add(FILE_NAME, text);
+    let (_, diagnostics) = parse_as(text, file, SkateVersion { major: 0, minor: 2 });
+    let shown = render_human(&diagnostics, &files, false);
+    assert!(
+        shown
+            .contains("error[E0717]: this project needs Skate 0.4 or later, and this is Skate 0.2"),
+        "{shown}"
+    );
+    assert!(shown.contains("install Skate 0.4 or later"), "{shown}");
+    // No fix: lowering the version would claim what isn't so.
+    assert!(diagnostics[0].help.iter().all(|h| h.edits.is_empty()));
+    // From 1.0 too.
+    let (codes, fixed) = read_as("[project]\nskate = '1.6'\n", "1.4");
+    assert_eq!(codes, ["E0717"]);
+    assert_eq!(fixed, "[project]\nskate = '1.6'\n");
+}
+
+#[test]
+fn a_newer_skate_before_one_refuses_another_minor_and_the_fix_moves_it() {
+    let text = "[project]\nskate = '0.1'\nsource = 'src'\n";
+    let mut files = Files::new();
+    let file = files.add(FILE_NAME, text);
+    let (_, diagnostics) = parse_as(text, file, SkateVersion { major: 0, minor: 2 });
+    let shown = render_human(&diagnostics, &files, false);
+    assert!(
+        shown
+            .contains("error[E0717]: this project is written for Skate 0.1, and this is Skate 0.2"),
+        "{shown}"
+    );
+    assert!(shown.contains("Before 1.0, each minor version"), "{shown}");
+    let (codes, fixed) = read_as(text, "0.2");
+    assert_eq!(codes, ["E0717"]);
+    assert_eq!(fixed, "[project]\nskate = '0.2'\nsource = 'src'\n");
+    assert_eq!(read_as(&fixed, "0.2").0, Vec::<String>::new());
+    // From 1.0 a newer minor runs, and a newer major is refused.
+    assert_eq!(
+        read_as("[project]\nskate = '1.4'\n", "1.6").0,
+        Vec::<String>::new()
+    );
+    let (codes, fixed) = read_as("[project]\nskate = '1.4'\n", "2.0");
+    assert_eq!(codes, ["E0717"]);
+    assert_eq!(fixed, "[project]\nskate = '2.0'\n");
+}
+
+#[test]
+fn this_skate_is_the_workspace_version() {
+    let full = env!("CARGO_PKG_VERSION");
+    assert_eq!(toolchain().to_string(), skate_version_text(full));
+    assert_eq!(toolchain(), SkateVersion { major: 0, minor: 1 });
 }
 
 fn production(config: &Config) -> &Profile {

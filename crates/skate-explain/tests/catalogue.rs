@@ -258,11 +258,12 @@ fn wrong_examples_produce_their_code_and_right_examples_nothing() {
         // Syntax codes (E00xx, E01xx) only need the parser; their examples
         // needn't declare every name they use.
         let semantic = !code.starts_with("E00") && !code.starts_with("E01");
-        // `skate.toml`'s codes have TOML examples: E0700 to E0707. The
-        // rest of E07xx is the project's own, such as the shape of its
-        // `main` and the parameters it reads, and those examples are
-        // Skate.
-        let config = matches!(&code[..4], "E070") || matches!(&code[..], "E0712" | "E0713");
+        // `skate.toml`'s codes have TOML examples: E0700 to E0707, E0712,
+        // E0713, E0717 and E0718. The rest of E07xx is the project's own,
+        // such as the shape of its `main` and the parameters it reads, and
+        // those examples are Skate.
+        let config = matches!(&code[..4], "E070")
+            || matches!(&code[..], "E0712" | "E0713" | "E0717" | "E0718");
         // A profile's parameters read against the program: both files.
         let parameters = matches!(
             &code[..],

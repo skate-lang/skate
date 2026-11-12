@@ -8,10 +8,27 @@ use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+/// A project in `dir`. `config` is the rest of `skate.toml`, after the
+/// `[project] skate` line every project has.
 fn project(dir: &Path, config: &str, index: &str) {
     std::fs::create_dir_all(dir.join("src")).unwrap();
-    std::fs::write(dir.join("skate.toml"), config).unwrap();
+    std::fs::write(dir.join("skate.toml"), with_version(config)).unwrap();
     std::fs::write(dir.join("src/index.sk8"), index).unwrap();
+}
+
+/// `config` with this Skate's version under `[project]`, adding the
+/// heading when it has none.
+fn with_version(config: &str) -> String {
+    if config.contains("skate = ") {
+        return config.to_string();
+    }
+    match config.find("[project]\n") {
+        Some(at) => {
+            let after = at + "[project]\n".len();
+            format!("{}skate = '0.1'\n{}", &config[..after], &config[after..])
+        }
+        None => format!("[project]\nskate = '0.1'\n\n{config}"),
+    }
 }
 
 /// Answers with the request's path.
@@ -1184,4 +1201,21 @@ fn a_served_route_table_refuses_a_cross_origin_post() {
         ],
         "{log}"
     );
+}
+
+/// A project naming a later Skate doesn't start: the settings' error is
+/// shown, and the code, which this Skate may not understand, isn't read
+/// (its type error isn't reported).
+#[test]
+fn refuses_to_start_a_project_for_a_later_skate() {
+    let stderr = refused(
+        "[project]\nskate = '0.9'\n\n[profiles.production.server]\naddress = '127.0.0.1:0'\n",
+        "export constant count: integer = 'three';\n",
+    );
+    assert!(
+        stderr
+            .contains("error[E0717]: this project needs Skate 0.9 or later, and this is Skate 0.1"),
+        "{stderr}"
+    );
+    assert!(!stderr.contains("E0304"), "{stderr}");
 }
