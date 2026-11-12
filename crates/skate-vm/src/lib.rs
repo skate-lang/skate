@@ -15,7 +15,7 @@ mod value;
 mod vm;
 
 pub use frozen::FrozenValue;
-pub use render::{render, text};
+pub use render::{redact_url, render, text};
 pub use trap::{FailureReport, Location, Trap, TrapKind};
 pub use value::{
     Closure, Dec, Failure, Handle, Iter, IterSource, Json, Key, Piece, Query, Record, Resource,

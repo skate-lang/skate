@@ -12,10 +12,15 @@ export constant sql = native;
 // connection is released when the request (or test) ends.
 export type Database = native;
 
-// The database refused a query, or it failed while running.
+// The database refused a query, or it failed while running. `code` is
+// Postgres's SQLSTATE (`'23505'` for a duplicate key), for telling one
+// failure from another; `null` from SQLite, and when the failure isn't
+// the server's. The server's detail line, which can hold row data, is
+// kept out of `reason`.
 export type QueryError extends Error = {
     reason: string,
     query: string,
+    code: string | null,
     getter message: string = (self) => native,
 };
 

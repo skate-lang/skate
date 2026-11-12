@@ -43,7 +43,7 @@ pub(crate) const NATIVES: Natives = &[
 ];
 
 /// The drivers there are, for the error that names an unknown one.
-const DRIVERS: &str = "sqlite";
+const DRIVERS: &str = "sqlite, postgres";
 
 /// Idle connections kept per database file.
 const POOLED: usize = 16;
@@ -66,6 +66,7 @@ struct Open {
 /// Ends the thread's current request or test: its connections are
 /// released (pooled, or dropped for in-memory databases).
 pub fn release() {
+    crate::postgres::release();
     let open: Vec<Open> = OPEN.with(|open| open.borrow_mut().drain().map(|(_, o)| o).collect());
     open.into_iter().for_each(give_back);
 }
@@ -88,6 +89,18 @@ fn location(resource: &Resource) -> &str {
 
 fn configure(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let url = vm.arg(args, 0).as_str().to_string();
+    if crate::postgres::is_postgres(&url) {
+        if let Some(description) = crate::postgres::check(&url) {
+            let error = vm.std_record("ConfigurationError", &[("reason", Value::str(description))]);
+            return Ok(Value::failure(error, Vec::new()));
+        }
+        return Ok(Value::Resource(Rc::new(Resource {
+            id: NEXT.fetch_add(1, Ordering::Relaxed),
+            kind: "Database".to_string(),
+            settings: url,
+            ty: None,
+        })));
+    }
     let problem = match url.split_once(':') {
         None => Some(format!(
             "`{url}` isn't a database URL: it starts with the driver, such as `sqlite:./data.db`"
@@ -142,7 +155,10 @@ fn with_connection<T>(
             let error = vm.std_record(
                 "ConnectError",
                 &[
-                    ("target", Value::str(resource.settings.as_str())),
+                    (
+                        "target",
+                        Value::str(skate_vm::redact_url(&resource.settings)),
+                    ),
                     ("reason", Value::str(reason)),
                 ],
             );
@@ -222,6 +238,14 @@ fn limit(connection: &Connection, deadline: Option<Instant>) {
 
 fn connect(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let resource = resource(vm, args)?;
+    if is_postgres(&resource) {
+        return Ok(
+            match crate::postgres::connect(resource.id, &resource.settings, vm.deadline()) {
+                Ok(()) => Value::Null,
+                Err(failed) => pg_failure(vm, &resource, failed, "")?,
+            },
+        );
+    }
     Ok(match with_connection(vm, &resource, |_| ()) {
         Ok(()) => Value::Null,
         Err(failure) => failure,
@@ -230,6 +254,7 @@ fn connect(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
 
 fn disconnect(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let resource = resource(vm, args)?;
+    crate::postgres::disconnect(resource.id);
     if let Some(open) = OPEN.with(|open| open.borrow_mut().remove(&resource.id)) {
         give_back(open);
     }
@@ -241,6 +266,17 @@ fn disconnect(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
 /// transaction SQLite would refuse anyway.
 fn begin_transaction(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let resource = resource(vm, args)?;
+    if is_postgres(&resource) {
+        return match crate::postgres::begin(resource.id, &resource.settings, vm.deadline()) {
+            Ok(true) => Ok(Value::ok(Value::Null)),
+            Ok(false) => Ok(query_error(
+                vm,
+                "a transaction is already open; commit it before beginning another",
+                "BEGIN",
+            )),
+            Err(failed) => pg_failure(vm, &resource, failed, "BEGIN"),
+        };
+    }
     let ran = with_connection(vm, &resource, |connection| {
         if !connection.is_autocommit() {
             return Ok(false);
@@ -263,6 +299,17 @@ fn begin_transaction(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
 /// `QueryError`: a commit that keeps nothing is a mistake to hear about.
 fn commit(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let resource = resource(vm, args)?;
+    if is_postgres(&resource) {
+        return match crate::postgres::commit(resource.id, &resource.settings, vm.deadline()) {
+            Ok(true) => Ok(Value::ok(Value::Null)),
+            Ok(false) => Ok(query_error(
+                vm,
+                "no transaction is open; begin one with `beginTransaction()`",
+                "COMMIT",
+            )),
+            Err(failed) => pg_failure(vm, &resource, failed, "COMMIT"),
+        };
+    }
     let ran = with_connection(vm, &resource, |connection| {
         if connection.is_autocommit() {
             return Ok(false);
@@ -288,6 +335,7 @@ fn commit(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
 /// transaction is rolled back when the request releases it.
 fn rollback(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let resource = resource(vm, args)?;
+    crate::postgres::rollback(resource.id);
     OPEN.with(|open| {
         if let Some(open) = open.borrow().get(&resource.id)
             && !open.connection.is_autocommit()
@@ -300,7 +348,8 @@ fn rollback(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
 
 fn connected(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let resource = resource(vm, args)?;
-    let open = OPEN.with(|open| open.borrow().contains_key(&resource.id));
+    let open = OPEN.with(|open| open.borrow().contains_key(&resource.id))
+        || crate::postgres::connected(resource.id);
     Ok(Value::Bool(open))
 }
 
@@ -311,6 +360,7 @@ fn connected(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Dialect {
     Sqlite,
+    Postgres,
 }
 
 /// A configured database's dialect. `configure` refuses every scheme
@@ -318,8 +368,107 @@ enum Dialect {
 /// *connection* because that is the rule the next driver must not have
 /// to discover -- a query carries values, never a form.
 fn dialect(resource: &Resource) -> Dialect {
-    debug_assert!(resource.settings.starts_with("sqlite:"));
-    Dialect::Sqlite
+    if is_postgres(resource) {
+        Dialect::Postgres
+    } else {
+        Dialect::Sqlite
+    }
+}
+
+fn is_postgres(resource: &Resource) -> bool {
+    crate::postgres::is_postgres(&resource.settings)
+}
+
+/// A Postgres call's failure as a value, or the request's timeout.
+fn pg_failure(
+    vm: &Vm<'_>,
+    resource: &Resource,
+    failed: crate::postgres::Failed,
+    query: &str,
+) -> Result<Value, Trap> {
+    use crate::postgres::Failed;
+    Ok(match failed {
+        Failed::Query { reason, code } => {
+            let error = vm.std_record(
+                "QueryError",
+                &[
+                    ("reason", Value::str(reason)),
+                    ("query", Value::str(query)),
+                    ("code", code.map_or(Value::Null, Value::str)),
+                ],
+            );
+            Value::failure(error, Vec::new())
+        }
+        Failed::Timeout => return Err(crate::postgres::timeout()),
+        Failed::Connect(reason) => {
+            let error = vm.std_record(
+                "ConnectError",
+                &[
+                    (
+                        "target",
+                        Value::str(skate_vm::redact_url(&resource.settings)),
+                    ),
+                    ("reason", Value::str(reason)),
+                ],
+            );
+            Value::failure(error, Vec::new())
+        }
+    })
+}
+
+/// A query that opens or ends a transaction itself. Transactions are
+/// `db.beginTransaction()`, `commit()` and `rollback()`, on both drivers:
+/// a hand-written `BEGIN` on Postgres could hand a connection back to the
+/// pool mid-transaction, and one rule for both is one rule to learn.
+fn transaction_control(text: &str) -> Option<String> {
+    let mut rest = text.trim_start();
+    loop {
+        if let Some(after) = rest.strip_prefix("--") {
+            rest = after.split_once('\n').map_or("", |(_, r)| r).trim_start();
+        } else if let Some(after) = rest.strip_prefix("/*") {
+            rest = after.split_once("*/").map_or("", |(_, r)| r).trim_start();
+        } else {
+            break;
+        }
+    }
+    let mut words = rest
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|w| !w.is_empty())
+        .map(str::to_ascii_uppercase);
+    let first = words.next()?;
+    let second = words.next();
+    let controls = match first.as_str() {
+        "BEGIN" | "COMMIT" | "END" | "ABORT" => true,
+        "START" => second.as_deref() == Some("TRANSACTION"),
+        "ROLLBACK" => second.as_deref() != Some("TO"),
+        _ => false,
+    };
+    controls.then_some(first)
+}
+
+/// A Postgres query's text, `$1` for each value, and the values with
+/// their types: the driver encodes each for the type the server infers.
+fn pg_statement(vm: &Vm<'_>, query: &Value) -> Result<(String, Vec<(Value, TypeDesc)>), Value> {
+    let Value::Sql(query) = query else {
+        return Err(query_error(vm, "not a query", ""));
+    };
+    let (text, values) = query
+        .statement_with(|n| format!("${n}"))
+        .map_err(|reason| query_error(vm, &reason, ""))?;
+    if let Some(word) = transaction_control(&text) {
+        return Err(control_refused(vm, &word, &text));
+    }
+    Ok((text, values))
+}
+
+fn control_refused(vm: &Vm<'_>, word: &str, text: &str) -> Value {
+    query_error(
+        vm,
+        &format!(
+            "a query can't `{word}` a transaction itself; use `db.beginTransaction()`, `db.commit()` and `db.rollback()`"
+        ),
+        text,
+    )
 }
 
 /// The query's text and bound values, or a failed `QueryError`.
@@ -331,7 +480,14 @@ fn statement(
     let Value::Sql(query) = query else {
         return Err(query_error(vm, "not a query", ""));
     };
-    let (text, values) = Query::statement(query).map_err(|reason| query_error(vm, &reason, ""))?;
+    let (text, values) = match dialect {
+        Dialect::Sqlite => Query::statement(query),
+        Dialect::Postgres => query.statement_with(|n| format!("${n}")),
+    }
+    .map_err(|reason| query_error(vm, &reason, ""))?;
+    if let Some(word) = transaction_control(&text) {
+        return Err(control_refused(vm, &word, &text));
+    }
     let values = values
         .iter()
         .map(|(value, ty)| bind(dialect, value, ty))
@@ -353,6 +509,11 @@ fn bind(dialect: Dialect, value: &Value, ty: &TypeDesc) -> Result<SqlValue, Trap
         // of silently wrong results filed against that choice.
         return match dialect {
             Dialect::Sqlite => Ok(SqlValue::Text(crate::timestamp::sqlite(*micros)?)),
+            // For a preview only: Postgres binds an instant in binary.
+            Dialect::Postgres => Ok(SqlValue::Text(format!(
+                "{}+00",
+                crate::timestamp::sqlite(*micros)?
+            ))),
         };
     }
     Ok(match value {
@@ -443,6 +604,24 @@ fn preview(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
 
 fn execute(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let resource = resource(vm, args)?;
+    if is_postgres(&resource) {
+        let (text, values) = match pg_statement(vm, vm.arg(args, 1)) {
+            Ok(statement) => statement,
+            Err(failure) => return Ok(failure),
+        };
+        return match crate::postgres::execute(
+            resource.id,
+            &resource.settings,
+            vm.deadline(),
+            &text,
+            &values,
+        ) {
+            Ok(affected) => {
+                Ok(vm.std_record("Executed", &[("affectedRows", Value::Int(affected as i64))]))
+            }
+            Err(failed) => pg_failure(vm, &resource, failed, &text),
+        };
+    }
     let (text, values) = match statement(vm, vm.arg(args, 1), dialect(&resource)) {
         Ok(statement) => statement,
         Err(failure) => return Ok(failure),
@@ -469,6 +648,22 @@ type Rows = (Vec<String>, Vec<Row>, String);
 /// database fails.
 fn rows(vm: &Vm<'_>, args: Args) -> Result<Result<Rows, Value>, Trap> {
     let resource = resource(vm, args)?;
+    if is_postgres(&resource) {
+        let (text, values) = match pg_statement(vm, vm.arg(args, 2)) {
+            Ok(statement) => statement,
+            Err(failure) => return Ok(Err(failure)),
+        };
+        return match crate::postgres::query(
+            resource.id,
+            &resource.settings,
+            vm.deadline(),
+            &text,
+            &values,
+        ) {
+            Ok((names, all)) => Ok(Ok((names, all, text))),
+            Err(failed) => pg_failure(vm, &resource, failed, &text).map(Err),
+        };
+    }
     let (text, values) = match statement(vm, vm.arg(args, 2), dialect(&resource)) {
         Ok(statement) => statement,
         Err(failure) => return Ok(Err(failure)),

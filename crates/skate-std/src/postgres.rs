@@ -1,0 +1,997 @@
+//! `@skate.sql`'s PostgreSQL driver, through `tokio-postgres`.
+//!
+//! A connection owns a current-thread tokio runtime, and every call into
+//! it is `block_on` with a timeout at the request's deadline: the VM's
+//! workers are plain threads, so nothing here runs inside another
+//! runtime. A call that runs out of time is cancelled on the server
+//! (inline, at most 250 ms) and the connection dropped.
+//!
+//! Rows come back in the same form SQLite's do (`rusqlite`'s values),
+//! so `sql.rs` decodes both with one set of rules and the two drivers
+//! give the same results for the same rows.
+//!
+//! TLS is rustls on `aws-lc-rs`, verified for every host but a loopback
+//! address or a Unix socket. The password exchange (SCRAM) inside
+//! `postgres-protocol` hashes with RustCrypto's crates: the one exception
+//! to one crypto library, which the driver gives no way to swap.
+
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::error::Error;
+use std::net::{IpAddr, ToSocketAddrs};
+use std::str::FromStr;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+use bytes::BytesMut;
+use rusqlite::types::Value as SqlValue;
+use skate_bytecode::TypeDesc;
+use skate_vm::{Trap, TrapKind, Value};
+use tokio::runtime::Runtime;
+use tokio_postgres::config::{Host, SslMode};
+use tokio_postgres::types::{FromSql, IsNull, ToSql, Type, to_sql_checked};
+use tokio_postgres::{CancelToken, Client, Config, Statement};
+use tokio_postgres_rustls::MakeRustlsConnect;
+
+/// Idle connections kept per database.
+const POOLED: usize = 16;
+/// Statements kept per connection.
+const CACHED: usize = 128;
+/// An idle connection older than this is checked before it's reused...
+const PING_AFTER: Duration = Duration::from_secs(60);
+/// ...and one older than this is dropped.
+const DROP_AFTER: Duration = Duration::from_secs(600);
+/// How long a cancel may take before the connection is given up.
+const CANCEL_WITHIN: Duration = Duration::from_millis(250);
+/// Connecting, when neither the URL nor the request says how long.
+const CONNECT_WITHIN: Duration = Duration::from_secs(10);
+/// Microseconds from 1970 to 2000, Postgres's epoch.
+const EPOCH_2000: i64 = 946_684_800_000_000;
+
+/// The URL keys a Postgres database takes; any other is refused by name.
+const KEYS: [&str; 6] = [
+    "sslmode",
+    "sslrootcert",
+    "connect_timeout",
+    "application_name",
+    "host",
+    "port",
+];
+
+/// Whether a URL is for this driver.
+pub(crate) fn is_postgres(url: &str) -> bool {
+    url.starts_with("postgres://") || url.starts_with("postgresql://")
+}
+
+/// What `Database.configure` checks without connecting: a reason to
+/// refuse, or `None`.
+pub(crate) fn check(url: &str) -> Option<String> {
+    parse(url).err()
+}
+
+/// How to reach a database: the driver's own configuration, and how
+/// to wrap the connection.
+struct Target {
+    config: Config,
+    tls: Option<Arc<rustls::ClientConfig>>,
+}
+
+/// A URL read and checked: the keys tokio-postgres doesn't take
+/// (`sslmode`'s verifying values, `sslrootcert`) handled here.
+fn parse(url: &str) -> Result<Target, String> {
+    let (base, query) = url.split_once('?').unwrap_or((url, ""));
+    let mut kept = Vec::new();
+    let mut mode: Option<String> = None;
+    let mut root: Option<String> = None;
+    for pair in query.split('&').filter(|p| !p.is_empty()) {
+        let (key, value) = pair.split_once('=').unwrap_or((pair, ""));
+        if !KEYS.contains(&key) {
+            return Err(format!(
+                "a Postgres URL doesn't take `{key}`; the keys it takes are {}",
+                KEYS.map(|k| format!("`{k}`")).join(", ")
+            ));
+        }
+        match key {
+            "sslmode" => mode = Some(value.to_string()),
+            "sslrootcert" => root = Some(decode_component(value)),
+            _ => kept.push(pair),
+        }
+    }
+    let rebuilt = if kept.is_empty() {
+        base.to_string()
+    } else {
+        format!("{base}?{}", kept.join("&"))
+    };
+    let mut config =
+        Config::from_str(&rebuilt).map_err(|e| format!("this isn't a Postgres URL: {e}"))?;
+    config.ssl_mode(SslMode::Disable);
+    config.options("-c TimeZone=UTC -c standard_conforming_strings=on");
+    let local = config.get_hosts().iter().all(|host| match host {
+        Host::Unix(_) => true,
+        Host::Tcp(name) => is_loopback(name),
+    });
+    let verify = match mode.as_deref() {
+        None => !local,
+        Some("disable") => false,
+        Some("require" | "verify-ca" | "verify-full") => true,
+        Some(other @ ("prefer" | "allow")) => {
+            return Err(format!(
+                "`sslmode={other}` falls back to an unencrypted connection without saying so; write `sslmode=require` (verified) or `sslmode=disable`"
+            ));
+        }
+        Some(other) => {
+            return Err(format!(
+                "`sslmode={other}` isn't a mode; write `require` (verified) or `disable`"
+            ));
+        }
+    };
+    if config.get_hosts().is_empty() {
+        return Err("a Postgres URL needs a host, such as `postgres://user@db.example.com/app`, or a socket directory as `host=/run/postgresql`".to_string());
+    }
+    let tls = if verify {
+        config.ssl_mode(SslMode::Require);
+        Some(Arc::new(tls_config(root.as_deref())?))
+    } else {
+        None
+    };
+    Ok(Target { config, tls })
+}
+
+/// A `%XX`-escaped URL component, as written (a bad escape is left).
+fn decode_component(text: &str) -> String {
+    let bytes = text.as_bytes();
+    let mut out = Vec::new();
+    let mut at = 0;
+    while at < bytes.len() {
+        if bytes[at] == b'%'
+            && at + 3 <= bytes.len()
+            && let Some(hex) = text.get(at + 1..at + 3)
+            && let Ok(byte) = u8::from_str_radix(hex, 16)
+        {
+            out.push(byte);
+            at += 3;
+        } else {
+            out.push(bytes[at]);
+            at += 1;
+        }
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+fn is_loopback(host: &str) -> bool {
+    host == "localhost"
+        || host
+            .trim_matches(['[', ']'])
+            .parse::<IpAddr>()
+            .is_ok_and(|ip| ip.is_loopback())
+}
+
+/// Verified TLS: the system's roots, or only the authority in
+/// `sslrootcert`.
+fn tls_config(root: Option<&str>) -> Result<rustls::ClientConfig, String> {
+    let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
+    let builder = rustls::ClientConfig::builder_with_provider(provider)
+        .with_safe_default_protocol_versions()
+        .map_err(|e| e.to_string())?;
+    let config = match root {
+        Some(path) => {
+            let pem = std::fs::read(path)
+                .map_err(|e| format!("`sslrootcert` `{path}` can't be read: {e}"))?;
+            let mut roots = rustls::RootCertStore::empty();
+            for cert in rustls::pki_types::pem::PemObject::pem_slice_iter(&pem) {
+                let cert: rustls::pki_types::CertificateDer =
+                    cert.map_err(|e| format!("`sslrootcert` `{path}` isn't PEM: {e}"))?;
+                roots
+                    .add(cert)
+                    .map_err(|e| format!("`sslrootcert` `{path}`: {e}"))?;
+            }
+            builder.with_root_certificates(roots).with_no_client_auth()
+        }
+        None => {
+            use rustls_platform_verifier::BuilderVerifierExt;
+            builder
+                .with_platform_verifier()
+                .map_err(|e| e.to_string())?
+                .with_no_client_auth()
+        }
+    };
+    Ok(config)
+}
+
+/// One open connection, with the runtime its I/O runs on.
+pub(crate) struct Pg {
+    runtime: Runtime,
+    client: Client,
+    cancel: CancelToken,
+    tls: Option<Arc<rustls::ClientConfig>>,
+    statements: HashMap<String, Statement>,
+    in_transaction: bool,
+    url: String,
+    idle_since: Instant,
+}
+
+static POOL: Mutex<Vec<Pg>> = Mutex::new(Vec::new());
+
+thread_local! {
+    /// The current request's (or test's) connections, by resource.
+    static OPEN: RefCell<HashMap<u64, Pg>> = RefCell::new(HashMap::new());
+}
+
+/// Ends the thread's request or test: its connections go back to the
+/// pool, any transaction rolled back first.
+pub(crate) fn release() {
+    let open: Vec<Pg> = OPEN.with(|open| open.borrow_mut().drain().map(|(_, pg)| pg).collect());
+    for pg in open {
+        give_back(pg);
+    }
+}
+
+fn give_back(mut pg: Pg) {
+    if pg.client.is_closed() {
+        return;
+    }
+    if pg.in_transaction {
+        let rolled_back = pg.runtime.block_on(async {
+            tokio::time::timeout(CANCEL_WITHIN, pg.client.batch_execute("ROLLBACK")).await
+        });
+        if !matches!(rolled_back, Ok(Ok(()))) {
+            return;
+        }
+        pg.in_transaction = false;
+    }
+    pg.idle_since = Instant::now();
+    let mut pool = POOL.lock().unwrap_or_else(|e| e.into_inner());
+    if pool.iter().filter(|p| p.url == pg.url).count() < POOLED {
+        pool.push(pg);
+    }
+}
+
+pub(crate) fn disconnect(id: u64) {
+    if let Some(pg) = OPEN.with(|open| open.borrow_mut().remove(&id)) {
+        give_back(pg);
+    }
+}
+
+pub(crate) fn connected(id: u64) -> bool {
+    OPEN.with(|open| open.borrow().contains_key(&id))
+}
+
+/// What can go wrong in a call: the reason (and SQLSTATE) of a failed
+/// query, the request running out of time, or not reaching the server.
+pub(crate) enum Failed {
+    Query {
+        reason: String,
+        code: Option<String>,
+    },
+    Timeout,
+    Connect(String),
+}
+
+/// Runs `f` with the request's connection, opening one if need be.
+fn with<T>(
+    id: u64,
+    url: &str,
+    deadline: Option<Instant>,
+    f: impl FnOnce(&mut Pg, Option<Instant>) -> Result<T, Failed>,
+) -> Result<T, Failed> {
+    let opened = OPEN.with(|open| open.borrow().contains_key(&id));
+    if !opened {
+        let pg = checkout(url, deadline).map_err(Failed::Connect)?;
+        OPEN.with(|open| open.borrow_mut().insert(id, pg));
+    }
+    let result = OPEN.with(|open| {
+        let mut open = open.borrow_mut();
+        let pg = open.get_mut(&id).expect("just opened");
+        f(pg, deadline)
+    });
+    // A call that ran out of time was cancelled, and its connection may
+    // still be finishing it: never reused.
+    if matches!(result, Err(Failed::Timeout)) {
+        OPEN.with(|open| open.borrow_mut().remove(&id));
+    }
+    result
+}
+
+fn checkout(url: &str, deadline: Option<Instant>) -> Result<Pg, String> {
+    loop {
+        let found = {
+            let mut pool = POOL.lock().unwrap_or_else(|e| e.into_inner());
+            pool.iter()
+                .position(|p| p.url == url)
+                .map(|at| pool.swap_remove(at))
+        };
+        let Some(pg) = found else { break };
+        let idle = pg.idle_since.elapsed();
+        if idle > DROP_AFTER || pg.client.is_closed() {
+            continue;
+        }
+        if idle > PING_AFTER {
+            let alive = pg.runtime.block_on(async {
+                tokio::time::timeout(Duration::from_secs(2), pg.client.simple_query("SELECT 1"))
+                    .await
+            });
+            if !matches!(alive, Ok(Ok(_))) {
+                continue;
+            }
+        }
+        return Ok(pg);
+    }
+    open(url, deadline)
+}
+
+/// Connects, trying each address the host resolves to in turn, and
+/// saying why the first one that answered refused (tokio-postgres would
+/// report only the last address's error, often "Connection refused").
+fn open(url: &str, deadline: Option<Instant>) -> Result<Pg, String> {
+    let Target { config, tls } = parse(url)?;
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .map_err(|e| e.to_string())?;
+    let within = match deadline {
+        Some(deadline) => deadline.saturating_duration_since(Instant::now()),
+        None => config
+            .get_connect_timeout()
+            .copied()
+            .unwrap_or(CONNECT_WITHIN),
+    };
+    let mut configs = Vec::new();
+    for (i, host) in config.get_hosts().iter().enumerate() {
+        match host {
+            Host::Unix(_) => configs.push(config.clone()),
+            Host::Tcp(name) => {
+                let port = config
+                    .get_ports()
+                    .get(i)
+                    .or(config.get_ports().first())
+                    .copied()
+                    .unwrap_or(5432);
+                let addresses: Vec<_> = (name.trim_matches(['[', ']']), port)
+                    .to_socket_addrs()
+                    .map_err(|e| format!("`{name}` can't be found: {e}"))?
+                    .collect();
+                for address in addresses {
+                    let mut one = config.clone();
+                    one.hostaddr(address.ip());
+                    configs.push(one);
+                }
+            }
+        }
+    }
+    let mut reasons = Vec::new();
+    for one in configs {
+        let attempt = runtime.block_on(async {
+            match &tls {
+                Some(tls) => {
+                    let connector = MakeRustlsConnect::new((**tls).clone());
+                    match tokio::time::timeout(within, one.connect(connector)).await {
+                        Ok(Ok((client, connection))) => {
+                            tokio::spawn(connection);
+                            Ok(client)
+                        }
+                        Ok(Err(e)) => Err(chain(&e)),
+                        Err(_) => {
+                            Err("connecting took longer than the request may run".to_string())
+                        }
+                    }
+                }
+                None => {
+                    match tokio::time::timeout(within, one.connect(tokio_postgres::NoTls)).await {
+                        Ok(Ok((client, connection))) => {
+                            tokio::spawn(connection);
+                            Ok(client)
+                        }
+                        Ok(Err(e)) => Err(chain(&e)),
+                        Err(_) => {
+                            Err("connecting took longer than the request may run".to_string())
+                        }
+                    }
+                }
+            }
+        });
+        match attempt {
+            Ok(client) => {
+                let cancel = client.cancel_token();
+                return Ok(Pg {
+                    runtime,
+                    client,
+                    cancel,
+                    tls,
+                    statements: HashMap::new(),
+                    in_transaction: false,
+                    url: url.to_string(),
+                    idle_since: Instant::now(),
+                });
+            }
+            Err(reason) => reasons.push(reason),
+        }
+    }
+    // The reason that says most: not "refused" when another address
+    // answered and refused for a reason.
+    let best = reasons
+        .iter()
+        .find(|r| !r.contains("Connection refused"))
+        .or(reasons.first())
+        .cloned()
+        .unwrap_or_else(|| "no address to connect to".to_string());
+    Err(best)
+}
+
+/// An error and its causes, one line.
+fn chain(error: &tokio_postgres::Error) -> String {
+    if let Some(db) = error.as_db_error() {
+        return db.message().to_string();
+    }
+    let mut text = error.to_string();
+    let mut source = error.source();
+    while let Some(inner) = source {
+        let more = inner.to_string();
+        if !text.contains(&more) {
+            text.push_str(": ");
+            text.push_str(&more);
+        }
+        source = inner.source();
+    }
+    text
+}
+
+/// A failed query: the server's message (its detail line, which can
+/// hold row data, kept out) and its SQLSTATE.
+fn failed(error: &tokio_postgres::Error) -> Failed {
+    match error.as_db_error() {
+        Some(db) => Failed::Query {
+            reason: db.message().to_string(),
+            code: Some(db.code().code().to_string()),
+        },
+        None => Failed::Query {
+            reason: chain(error),
+            code: None,
+        },
+    }
+}
+
+/// Runs a future on the connection's runtime within the deadline;
+/// cancels on the server when it's passed.
+fn run<T>(
+    pg: &Pg,
+    deadline: Option<Instant>,
+    future: impl std::future::Future<Output = Result<T, tokio_postgres::Error>>,
+) -> Result<T, Failed> {
+    let outcome = pg.runtime.block_on(async {
+        match deadline {
+            Some(deadline) => {
+                let left = deadline.saturating_duration_since(Instant::now());
+                tokio::time::timeout(left, future).await.ok()
+            }
+            None => Some(future.await),
+        }
+    });
+    match outcome {
+        Some(Ok(value)) => Ok(value),
+        Some(Err(error)) => Err(failed(&error)),
+        None => {
+            let cancel = pg.cancel.clone();
+            let tls = pg.tls.clone();
+            pg.runtime.block_on(async move {
+                let _ = match tls {
+                    Some(tls) => {
+                        tokio::time::timeout(
+                            CANCEL_WITHIN,
+                            cancel.cancel_query(MakeRustlsConnect::new((*tls).clone())),
+                        )
+                        .await
+                    }
+                    None => {
+                        tokio::time::timeout(
+                            CANCEL_WITHIN,
+                            cancel.cancel_query(tokio_postgres::NoTls),
+                        )
+                        .await
+                    }
+                };
+            });
+            Err(Failed::Timeout)
+        }
+    }
+}
+
+/// The statement for `text`, prepared once per connection.
+fn prepare(pg: &mut Pg, deadline: Option<Instant>, text: &str) -> Result<Statement, Failed> {
+    if let Some(statement) = pg.statements.get(text) {
+        return Ok(statement.clone());
+    }
+    let statement = run(pg, deadline, pg.client.prepare(text))?;
+    if pg.statements.len() >= CACHED {
+        pg.statements.clear();
+    }
+    pg.statements.insert(text.to_string(), statement.clone());
+    Ok(statement)
+}
+
+/// A query's rows, in the form `sql.rs` decodes: names, then each row's
+/// columns.
+pub(crate) type Rows = (Vec<String>, Vec<Vec<SqlValue>>);
+
+/// Runs a query that returns rows.
+pub(crate) fn query(
+    id: u64,
+    url: &str,
+    deadline: Option<Instant>,
+    text: &str,
+    values: &[(Value, TypeDesc)],
+) -> Result<Rows, Failed> {
+    with(id, url, deadline, |pg, deadline| {
+        let statement = prepare(pg, deadline, text)?;
+        let params = encode_all(&statement, values)?;
+        let refs: Vec<&(dyn ToSql + Sync)> =
+            params.iter().map(|p| p as &(dyn ToSql + Sync)).collect();
+        let rows = run(pg, deadline, pg.client.query(&statement, &refs))?;
+        let names: Vec<String> = statement
+            .columns()
+            .iter()
+            .map(|c| c.name().to_string())
+            .collect();
+        let mut out = Vec::with_capacity(rows.len());
+        for row in &rows {
+            let mut columns = Vec::with_capacity(names.len());
+            for (i, column) in statement.columns().iter().enumerate() {
+                let raw: Raw = row.try_get(i).map_err(|e| failed(&e))?;
+                columns.push(read(column.name(), column.type_(), raw.0.as_deref())?);
+            }
+            out.push(columns);
+        }
+        Ok((names, out))
+    })
+}
+
+/// Runs a query for its effect; the number of rows it touched.
+pub(crate) fn execute(
+    id: u64,
+    url: &str,
+    deadline: Option<Instant>,
+    text: &str,
+    values: &[(Value, TypeDesc)],
+) -> Result<u64, Failed> {
+    with(id, url, deadline, |pg, deadline| {
+        let statement = prepare(pg, deadline, text)?;
+        let params = encode_all(&statement, values)?;
+        let refs: Vec<&(dyn ToSql + Sync)> =
+            params.iter().map(|p| p as &(dyn ToSql + Sync)).collect();
+        run(pg, deadline, pg.client.execute(&statement, &refs))
+    })
+}
+
+/// Opens a connection without querying.
+pub(crate) fn connect(id: u64, url: &str, deadline: Option<Instant>) -> Result<(), Failed> {
+    with(id, url, deadline, |_, _| Ok(()))
+}
+
+/// `BEGIN`; `false` if one is open already.
+pub(crate) fn begin(id: u64, url: &str, deadline: Option<Instant>) -> Result<bool, Failed> {
+    with(id, url, deadline, |pg, deadline| {
+        if pg.in_transaction {
+            return Ok(false);
+        }
+        run(pg, deadline, pg.client.batch_execute("BEGIN"))?;
+        pg.in_transaction = true;
+        Ok(true)
+    })
+}
+
+/// `COMMIT`; `false` if none is open. A transaction a failed query has
+/// aborted can't be committed: Postgres would answer `COMMIT` with a
+/// rollback and report success, so the `SELECT 1` in front of it fails
+/// first, the transaction is rolled back, and that's the failure.
+pub(crate) fn commit(id: u64, url: &str, deadline: Option<Instant>) -> Result<bool, Failed> {
+    with(id, url, deadline, |pg, deadline| {
+        if !pg.in_transaction {
+            return Ok(false);
+        }
+        let committed = run(pg, deadline, pg.client.batch_execute("SELECT 1; COMMIT"));
+        if let Err(Failed::Query { reason, code }) = committed {
+            let _ = run(pg, deadline, pg.client.batch_execute("ROLLBACK"));
+            pg.in_transaction = false;
+            return Err(Failed::Query {
+                reason: format!(
+                    "the transaction was rolled back: a query in it failed earlier ({reason})"
+                ),
+                code,
+            });
+        }
+        committed?;
+        pg.in_transaction = false;
+        Ok(true)
+    })
+}
+
+/// `ROLLBACK`, when a transaction is open; never fails.
+pub(crate) fn rollback(id: u64) {
+    OPEN.with(|open| {
+        if let Some(pg) = open.borrow_mut().get_mut(&id)
+            && pg.in_transaction
+        {
+            let _ = pg.runtime.block_on(async {
+                tokio::time::timeout(Duration::from_secs(5), pg.client.batch_execute("ROLLBACK"))
+                    .await
+            });
+            pg.in_transaction = false;
+        }
+    });
+}
+
+/// A column's bytes as the driver gives them, whatever its type.
+struct Raw(Option<Vec<u8>>);
+
+impl<'a> FromSql<'a> for Raw {
+    fn from_sql(_: &Type, raw: &'a [u8]) -> Result<Self, Box<dyn Error + Sync + Send>> {
+        Ok(Raw(Some(raw.to_vec())))
+    }
+
+    fn from_sql_null(_: &Type) -> Result<Self, Box<dyn Error + Sync + Send>> {
+        Ok(Raw(None))
+    }
+
+    fn accepts(_: &Type) -> bool {
+        true
+    }
+}
+
+fn be<const N: usize>(raw: &[u8]) -> Result<[u8; N], Failed> {
+    raw.try_into().map_err(|_| Failed::Query {
+        reason: "the server sent a value of the wrong size".to_string(),
+        code: None,
+    })
+}
+
+/// A column read into the shared form. A type Skate doesn't read is a
+/// failed query naming the cast that reads it.
+fn read(name: &str, ty: &Type, raw: Option<&[u8]>) -> Result<SqlValue, Failed> {
+    let Some(raw) = raw else {
+        return Ok(SqlValue::Null);
+    };
+    let refuse = |reason: String| Failed::Query { reason, code: None };
+    Ok(match *ty {
+        Type::BOOL => SqlValue::Integer(i64::from(raw.first() == Some(&1))),
+        Type::INT2 => SqlValue::Integer(i64::from(i16::from_be_bytes(be(raw)?))),
+        Type::INT4 => SqlValue::Integer(i64::from(i32::from_be_bytes(be(raw)?))),
+        Type::INT8 => SqlValue::Integer(i64::from_be_bytes(be(raw)?)),
+        Type::OID => SqlValue::Integer(i64::from(u32::from_be_bytes(be(raw)?))),
+        Type::FLOAT4 => SqlValue::Real(f64::from(f32::from_be_bytes(be(raw)?))),
+        Type::FLOAT8 => SqlValue::Real(f64::from_be_bytes(be(raw)?)),
+        Type::TEXT | Type::VARCHAR | Type::BPCHAR | Type::NAME | Type::UNKNOWN | Type::JSON => {
+            SqlValue::Text(String::from_utf8_lossy(raw).into_owned())
+        }
+        Type::JSONB => {
+            SqlValue::Text(String::from_utf8_lossy(raw.get(1..).unwrap_or(&[])).into_owned())
+        }
+        Type::BYTEA => SqlValue::Blob(raw.to_vec()),
+        Type::UUID => {
+            let hex: String = raw.iter().map(|b| format!("{b:02x}")).collect();
+            if hex.len() != 32 {
+                return Err(refuse(
+                    "the server sent a UUID of the wrong size".to_string(),
+                ));
+            }
+            SqlValue::Text(format!(
+                "{}-{}-{}-{}-{}",
+                &hex[0..8],
+                &hex[8..12],
+                &hex[12..16],
+                &hex[16..20],
+                &hex[20..32]
+            ))
+        }
+        Type::TIMESTAMPTZ => {
+            let micros = i64::from_be_bytes(be(raw)?);
+            let since_1970 = micros.checked_add(EPOCH_2000).ok_or_else(|| {
+                refuse(format!(
+                    "`{name}` is a time outside the range a `Timestamp` holds"
+                ))
+            })?;
+            let text = crate::timestamp::sqlite(since_1970).map_err(|trap| refuse(trap.message))?;
+            SqlValue::Text(text)
+        }
+        Type::TIMESTAMP => {
+            return Err(refuse(format!(
+                "`{name}` is a `timestamp` without a time zone, which doesn't say which instant it is; read it as one: `{name} AT TIME ZONE 'UTC'`"
+            )));
+        }
+        Type::NUMERIC => SqlValue::Text(numeric_text(name, raw)?),
+        _ => {
+            let shown = ty.name();
+            return Err(refuse(format!(
+                "`{name}` is `{shown}`, which Skate doesn't read yet; cast it in the query, such as `{name}::text`"
+            )));
+        }
+    })
+}
+
+/// A `numeric` written out exactly, or refused when a `decimal` can't
+/// hold it (more than 28 places, or 29 digits in all): never rounded.
+fn numeric_text(name: &str, raw: &[u8]) -> Result<String, Failed> {
+    let refuse = |reason: String| Failed::Query { reason, code: None };
+    if raw.len() < 8 {
+        return Err(refuse("the server sent a malformed `numeric`".to_string()));
+    }
+    let word = |at: usize| u16::from_be_bytes([raw[at], raw[at + 1]]);
+    let count = usize::from(word(0));
+    let weight = i32::from(word(2) as i16);
+    let sign = word(4);
+    let scale = usize::from(word(6));
+    match sign {
+        0x0000 | 0x4000 => {}
+        _ => {
+            return Err(refuse(format!(
+                "`{name}` isn't a number a `decimal` holds (`NaN` or infinity)"
+            )));
+        }
+    }
+    if raw.len() < 8 + 2 * count {
+        return Err(refuse("the server sent a malformed `numeric`".to_string()));
+    }
+    let digit = |i: i32| -> u16 {
+        if i < 0 || i as usize >= count {
+            0
+        } else {
+            word(8 + 2 * i as usize)
+        }
+    };
+    let mut whole = String::new();
+    if weight < 0 {
+        whole.push('0');
+    } else {
+        for i in 0..=weight {
+            if i == 0 {
+                whole.push_str(&digit(i).to_string());
+            } else {
+                whole.push_str(&format!("{:04}", digit(i)));
+            }
+        }
+    }
+    let mut fraction = String::new();
+    let mut i = weight + 1;
+    while fraction.len() < scale {
+        fraction.push_str(&format!("{:04}", digit(i)));
+        i += 1;
+    }
+    fraction.truncate(scale);
+    let digits = whole.trim_start_matches('0').len() + fraction.len();
+    if scale > 28 || digits > 29 {
+        return Err(refuse(format!(
+            "`{name}` has more digits than a `decimal` holds (28 places, 29 digits); round it in the query, such as `round({name}, 2)`"
+        )));
+    }
+    let mut text = String::new();
+    if sign == 0x4000 {
+        text.push('-');
+    }
+    text.push_str(&whole);
+    if !fraction.is_empty() {
+        text.push('.');
+        text.push_str(&fraction);
+    }
+    Ok(text)
+}
+
+/// A `decimal` as a binary `numeric`.
+fn numeric_bytes(value: rust_decimal::Decimal) -> Vec<u8> {
+    let scale = value.scale() as usize;
+    let mut digits = value.abs().mantissa().to_string();
+    if digits.len() <= scale {
+        digits = format!("{}{digits}", "0".repeat(scale + 1 - digits.len()));
+    }
+    let (whole, fraction) = digits.split_at(digits.len() - scale);
+    let whole = format!("{}{whole}", "0".repeat((4 - whole.len() % 4) % 4));
+    let fraction = format!("{fraction}{}", "0".repeat((4 - fraction.len() % 4) % 4));
+    let mut groups: Vec<u16> = whole
+        .as_bytes()
+        .chunks(4)
+        .chain(fraction.as_bytes().chunks(4))
+        .map(|chunk| {
+            std::str::from_utf8(chunk)
+                .unwrap_or("0")
+                .parse()
+                .unwrap_or(0)
+        })
+        .collect();
+    let mut weight = (whole.len() / 4) as i32 - 1;
+    while groups.first() == Some(&0) {
+        groups.remove(0);
+        weight -= 1;
+    }
+    while groups.last() == Some(&0) {
+        groups.pop();
+    }
+    if groups.is_empty() {
+        weight = 0;
+    }
+    let negative = value.is_sign_negative() && !value.is_zero();
+    let mut out = Vec::with_capacity(8 + 2 * groups.len());
+    out.extend_from_slice(&(groups.len() as u16).to_be_bytes());
+    out.extend_from_slice(&(weight as i16).to_be_bytes());
+    out.extend_from_slice(&(if negative { 0x4000u16 } else { 0 }).to_be_bytes());
+    out.extend_from_slice(&(scale as u16).to_be_bytes());
+    for group in groups {
+        out.extend_from_slice(&group.to_be_bytes());
+    }
+    out
+}
+
+/// A parameter, already in Postgres's binary form for the type the
+/// server inferred.
+#[derive(Debug)]
+enum Param {
+    Null,
+    Bytes(Vec<u8>),
+}
+
+impl ToSql for Param {
+    fn to_sql(&self, _: &Type, out: &mut BytesMut) -> Result<IsNull, Box<dyn Error + Sync + Send>> {
+        match self {
+            Param::Null => Ok(IsNull::Yes),
+            Param::Bytes(bytes) => {
+                out.extend_from_slice(bytes);
+                Ok(IsNull::No)
+            }
+        }
+    }
+
+    fn accepts(_: &Type) -> bool {
+        true
+    }
+
+    to_sql_checked!();
+}
+
+fn encode_all(statement: &Statement, values: &[(Value, TypeDesc)]) -> Result<Vec<Param>, Failed> {
+    statement
+        .params()
+        .iter()
+        .zip(values)
+        .enumerate()
+        .map(|(i, (param, (value, ty)))| encode(i + 1, value, ty, param))
+        .collect()
+}
+
+/// A value as the parameter the server inferred, strictly: no integer to
+/// a float, no text to a number. A mismatch names the cast that makes
+/// the server take it.
+fn encode(n: usize, value: &Value, ty: &TypeDesc, param: &Type) -> Result<Param, Failed> {
+    let ty = crate::json::member_of(ty, value).unwrap_or(ty);
+    let mismatch = |kind: &str, cast: &str| Failed::Query {
+        reason: format!(
+            "`${n}` is a `{}` in this query, and the value is a `{kind}`: cast the hole, `{{…}}::{cast}`",
+            param.name()
+        ),
+        code: None,
+    };
+    let bytes = match (value, ty) {
+        (Value::Null, _) => return Ok(Param::Null),
+        (Value::Int(micros), TypeDesc::Timestamp) => match *param {
+            Type::TIMESTAMPTZ => (micros - EPOCH_2000).to_be_bytes().to_vec(),
+            Type::TIMESTAMP => {
+                return Err(Failed::Query {
+                    reason: format!(
+                        "`${n}` is a `timestamp` without a time zone, which doesn't say which instant it is; write the column as `timestamptz`, or the hole as `{{…}} AT TIME ZONE 'UTC'`"
+                    ),
+                    code: None,
+                });
+            }
+            _ => return Err(mismatch("Timestamp", "timestamptz")),
+        },
+        (Value::Bool(b), _) => match *param {
+            Type::BOOL => vec![u8::from(*b)],
+            _ => return Err(mismatch("boolean", "boolean")),
+        },
+        (Value::Int(i), _) => match *param {
+            Type::INT8 => i.to_be_bytes().to_vec(),
+            Type::INT4 => i32::try_from(*i)
+                .map_err(|_| mismatch("integer", "bigint"))?
+                .to_be_bytes()
+                .to_vec(),
+            Type::INT2 => i16::try_from(*i)
+                .map_err(|_| mismatch("integer", "bigint"))?
+                .to_be_bytes()
+                .to_vec(),
+            _ => return Err(mismatch("integer", "bigint")),
+        },
+        (Value::Float(f), _) => match *param {
+            Type::FLOAT8 => f.to_be_bytes().to_vec(),
+            Type::FLOAT4 => (*f as f32).to_be_bytes().to_vec(),
+            _ => return Err(mismatch("float", "double precision")),
+        },
+        (Value::Decimal(d), _) => match *param {
+            Type::NUMERIC => numeric_bytes(d.decimal()),
+            _ => return Err(mismatch("decimal", "numeric")),
+        },
+        (Value::Str(text), _) => match *param {
+            Type::TEXT | Type::VARCHAR | Type::BPCHAR | Type::NAME | Type::UNKNOWN => {
+                text.as_bytes().to_vec()
+            }
+            Type::UUID => uuid_bytes(text).ok_or_else(|| Failed::Query {
+                reason: format!(
+                    "`${n}` is a `uuid` in this query, and `{}` isn't one",
+                    text.as_str()
+                ),
+                code: None,
+            })?,
+            _ => return Err(mismatch("string", "text")),
+        },
+        (Value::Bytes(data), _) => match *param {
+            Type::BYTEA => data.to_vec(),
+            _ => return Err(mismatch("bytes", "bytea")),
+        },
+        _ => {
+            return Err(Failed::Query {
+                reason: format!("`${n}`: a value bound that no driver encodes"),
+                code: None,
+            });
+        }
+    };
+    Ok(Param::Bytes(bytes))
+}
+
+fn uuid_bytes(text: &str) -> Option<Vec<u8>> {
+    let hex: String = text.chars().filter(|c| *c != '-').collect();
+    if hex.len() != 32 {
+        return None;
+    }
+    (0..16)
+        .map(|i| u8::from_str_radix(&hex[2 * i..2 * i + 2], 16).ok())
+        .collect()
+}
+
+/// A timeout as the VM's trap, as SQLite's driver reports one.
+pub(crate) fn timeout() -> Trap {
+    Trap::new(
+        TrapKind::Timeout,
+        "the request ran out of time during a database query",
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn round_trip(text: &str) -> String {
+        let value = rust_decimal::Decimal::from_str(text).unwrap();
+        numeric_text("n", &numeric_bytes(value)).unwrap_or_else(|_| "refused".to_string())
+    }
+
+    /// Witnesses with digits in every group position, a fraction that
+    /// isn't a whole group, zero with places, and a negative.
+    #[test]
+    fn numeric_round_trips_exactly() {
+        for text in [
+            "0",
+            "0.00",
+            "1",
+            "-1",
+            "10000",
+            "12345.6789",
+            "0.0001",
+            "-0.005",
+            "99999999.123",
+            "1.10",
+        ] {
+            assert_eq!(round_trip(text), text);
+        }
+    }
+
+    #[test]
+    fn urls_are_checked_before_connecting() {
+        assert!(
+            check("postgres://u@db.example.com/app?pool=5")
+                .unwrap()
+                .contains("`pool`")
+        );
+        assert!(
+            check("postgres://u@db.example.com/app?sslmode=prefer")
+                .unwrap()
+                .contains("falls back")
+        );
+        assert!(check("postgres://u@db.example.com/app").is_none());
+        assert!(check("postgres://u@127.0.0.1/app").is_none());
+        assert!(check("postgresql://u@localhost/app?host=%2Ftmp").is_none());
+    }
+}

@@ -19,6 +19,7 @@ pub mod json;
 pub mod lock;
 mod log;
 mod number;
+mod postgres;
 mod process;
 mod regex;
 mod route;

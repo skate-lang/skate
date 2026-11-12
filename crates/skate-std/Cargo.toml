@@ -26,6 +26,16 @@ indexmap = "2.14"
 jiff = { version = "0.2.38", default-features = false, features = ["std"] }
 regex = { version = "1.13", default-features = false, features = ["std", "unicode", "perf"] }
 rusqlite = { version = "0.37", features = ["bundled", "hooks"] }
+# PostgreSQL, called from `src/postgres.rs` only: a current-thread
+# runtime per connection, every call bounded by the request's deadline.
+# TLS is the rustls below, on `aws-lc-rs`; the SCRAM
+# password exchange inside `postgres-protocol` uses RustCrypto hashes,
+# the one exception, which can't be swapped (documented).
+bytes = "1"
+rustls-platform-verifier = "0.7"
+tokio = { version = "1.54", default-features = false, features = ["rt", "net", "time"] }
+tokio-postgres = { version = "0.7", default-features = false, features = ["runtime"] }
+tokio-postgres-rustls = "0.14"
 rust_decimal = { version = "1.43", default-features = false, features = ["std"] }
 skate-bytecode = { path = "../skate-bytecode" }
 skate-duration = { path = "../skate-duration" }

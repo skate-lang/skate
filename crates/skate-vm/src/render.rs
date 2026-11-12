@@ -136,7 +136,11 @@ fn write(code: &Code, value: &Value, out: &mut String) {
         // resource is a key (`EncryptionKey`), whose settings are the
         // key itself and are never shown.
         Value::Resource(resource) if resource.kind == "Database" => {
-            out.push_str(&format!("<{} {}>", resource.kind, resource.settings));
+            out.push_str(&format!(
+                "<{} {}>",
+                resource.kind,
+                redact_url(&resource.settings)
+            ));
         }
         Value::Resource(resource) => out.push_str(&format!("<{}>", resource.kind)),
         Value::Type(_) => out.push_str("<type>"),
@@ -223,5 +227,43 @@ fn json(value: &Value, out: &mut String) {
             }
             out.push('}');
         }
+    }
+}
+
+/// A URL with any password replaced by `…`: `postgres://ann:s3cret@db/app`
+/// is shown as `postgres://ann:…@db/app`. A database URL is shown on
+/// error pages and in `ConnectError`, and a password must never be.
+pub fn redact_url(url: &str) -> String {
+    let Some((scheme, rest)) = url.split_once("://") else {
+        return url.to_string();
+    };
+    let end = rest.find(['/', '?']).unwrap_or(rest.len());
+    let (authority, tail) = rest.split_at(end);
+    let Some((credentials, host)) = authority.rsplit_once('@') else {
+        return url.to_string();
+    };
+    match credentials.split_once(':') {
+        Some((user, _)) => format!("{scheme}://{user}:…@{host}{tail}"),
+        None => url.to_string(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::redact_url;
+
+    #[test]
+    fn a_password_is_never_shown() {
+        assert_eq!(
+            redact_url("postgres://ann:s3cret@db.example.com/app?sslmode=require"),
+            "postgres://ann:…@db.example.com/app?sslmode=require"
+        );
+        // An `@` in a password, as a careless URL writes it.
+        assert_eq!(
+            redact_url("postgres://ann:a@b@db/app"),
+            "postgres://ann:…@db/app"
+        );
+        assert_eq!(redact_url("postgres://ann@db/app"), "postgres://ann@db/app");
+        assert_eq!(redact_url("sqlite:app.db"), "sqlite:app.db");
     }
 }

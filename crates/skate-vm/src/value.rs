@@ -180,14 +180,23 @@ impl Query {
     /// The SQL text, with `?` for each bound value, and the values in
     /// order with what each one is; or why the query can't run.
     pub fn statement(&self) -> Result<(String, Vec<(Value, TypeDesc)>), String> {
+        self.statement_with(|_| "?".to_string())
+    }
+
+    /// As [`Query::statement`], with each parameter written by `marker`
+    /// from its position (from 1): `$1`, `$2` for Postgres.
+    pub fn statement_with(
+        &self,
+        marker: impl Fn(usize) -> String,
+    ) -> Result<(String, Vec<(Value, TypeDesc)>), String> {
         let mut text = String::new();
         let mut values = Vec::new();
         for piece in &self.pieces {
             match piece {
                 SqlPiece::Text(part) => text.push_str(part),
                 SqlPiece::Bind(value, ty) => {
-                    text.push('?');
                     values.push((value.clone(), ty.clone()));
+                    text.push_str(&marker(values.len()));
                 }
                 SqlPiece::Placeholder(name) => {
                     return Err(format!("the placeholder `{{${name}}}` has no value"));
