@@ -36,7 +36,8 @@ static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
 )]
 struct Args {
     /// The project's `skate.toml` (or its directory), or a `.sk8r` that
-    /// `skate build` wrote beside it, to run without the source
+    /// `skate build` wrote, to run without the source under the
+    /// `skate.toml` built into it
     #[arg(default_value = "skate.toml")]
     project: PathBuf,
 
@@ -53,24 +54,82 @@ struct Args {
     common: CommonArgs,
 }
 
-/// Loads a `.sk8r`: no source, so no checking, only verifying.
-fn load_file(
-    file: &std::path::Path,
-    project: &Project,
-    parameters: &skate_config::Parameters,
-) -> Result<Loaded, LoadError> {
-    let bytes = std::fs::read(file)
-        .map_err(|error| LoadError::Io(format!("couldn't read {}: {error}", file.display())))?;
-    let compiled = skate_program::Compiled::from_bytes(&bytes)
-        .map_err(|error| LoadError::Io(format!("{}: {error}", file.display())))?;
-    skate_program::load_compiled(
-        compiled,
-        None,
-        skate_std::natives(),
-        LOADING,
-        parameters,
-        project.root.clone(),
-    )
+/// Where the program and its settings come from.
+enum Source {
+    /// A `.sk8r`, read: it carries the `skate.toml` it was built with.
+    Built(Box<skate_program::Compiled>),
+    /// A project's source, with its `skate.toml` here.
+    Project(PathBuf),
+}
+
+/// The settings a run uses, and where they came from.
+struct Found {
+    read: skate_config::Read,
+    /// Where the settings are, for messages and the startup line.
+    shown: String,
+    /// Where relative paths start from when the profile doesn't say.
+    directory: PathBuf,
+    source: Source,
+    /// Why a `skate.toml` beside a `.sk8r` isn't read, when it says
+    /// something else: written once the profile's log is open.
+    ignored: Option<String>,
+}
+
+/// The settings of the project or `.sk8r` named on the command line. A
+/// `.sk8r` uses only the `skate.toml` built into it; one beside it that
+/// says something else is ignored, with a warning saying so.
+fn find(project: &std::path::Path) -> Result<Found, String> {
+    if project.extension().is_some_and(|e| e == "sk8r") {
+        let bytes = std::fs::read(project)
+            .map_err(|error| format!("couldn't read {}: {error}", project.display()))?;
+        let compiled = skate_program::Compiled::from_bytes(&bytes)
+            .map_err(|error| format!("{}: {error}", project.display()))?;
+        let Some(config) = compiled.config.clone() else {
+            return Err(format!(
+                "{} carries no `skate.toml`: build it again with `skate build`",
+                project.display()
+            ));
+        };
+        let folder = match project.parent() {
+            Some(folder) if !folder.as_os_str().is_empty() => folder.to_path_buf(),
+            _ => PathBuf::from("."),
+        };
+        let beside = folder.join(skate_config::FILE_NAME);
+        let ignored = std::fs::read_to_string(&beside)
+            .is_ok_and(|text| text != config.text)
+            .then(|| {
+                format!(
+                    "ignoring {}: {} runs under the `skate.toml` it was built with, and this one differs. To run with it, build the program again from it",
+                    beside.display(),
+                    project.display()
+                )
+            });
+        Ok(Found {
+            read: skate_config::read_text(&config.text),
+            shown: format!("the `skate.toml` built into {}", project.display()),
+            directory: folder,
+            source: Source::Built(Box::new(compiled)),
+            ignored,
+        })
+    } else {
+        let path = if project.is_dir() {
+            project.join(skate_config::FILE_NAME)
+        } else {
+            project.to_path_buf()
+        };
+        let read = skate_config::read(&path)?;
+        let directory = match path.parent() {
+            Some(folder) if !folder.as_os_str().is_empty() => folder.to_path_buf(),
+            _ => PathBuf::from("."),
+        };
+        Ok(Found {
+            read,
+            shown: path.display().to_string(),
+            directory,
+            source: Source::Project(path),
+            ignored: None,
+        })
+    }
 }
 
 /// What computing the top-level values may take, once at startup.
@@ -94,46 +153,23 @@ fn main() -> ExitCode {
         );
         return ExitCode::from(exit::FAILURE);
     }
-    // A `.sk8r` runs under the profiles of the `skate.toml` beside it,
-    // where `skate build` writes it, and resolves paths from there.
-    let compiled = args.project.extension().is_some_and(|e| e == "sk8r");
-    let path = if args.project.is_dir() {
-        args.project.join(skate_config::FILE_NAME)
-    } else if compiled {
-        args.project
-            .parent()
-            .unwrap_or(std::path::Path::new(""))
-            .join(skate_config::FILE_NAME)
-    } else {
-        args.project.clone()
-    };
-    if compiled && !path.is_file() {
-        log.line(
-            Level::Error,
-            &format!(
-                "not starting: a `.sk8r` runs with the `skate.toml` beside it, for its profiles, and there's none at {}: put {} in the project's directory, where `skate build` writes it",
-                path.display(),
-                args.project.display()
-            ),
-        );
-        return ExitCode::from(exit::FAILURE);
-    }
-    let read = match skate_config::read(&path) {
-        Ok(read) => read,
+    let found = match find(&args.project) {
+        Ok(found) => found,
         Err(message) => {
-            log.line(Level::Error, &message);
+            log.line(Level::Error, &format!("not starting: {message}"));
             return ExitCode::from(exit::FAILURE);
         }
     };
+    let read = &found.read;
     if !read.diagnostics.is_empty() {
         skate_cli::report(&read.diagnostics, &read.files, &output);
         log.line(
             Level::Error,
-            &format!("not starting: {} has errors", path.display()),
+            &format!("not starting: {} has errors", found.shown),
         );
         return ExitCode::from(exit::FAILURE);
     }
-    let config = read.config;
+    let config = &read.config;
     let Some(profile) = config.profile(&args.profile).cloned() else {
         let names = config
             .profile_names()
@@ -145,7 +181,7 @@ fn main() -> ExitCode {
             Level::Error,
             &format!(
                 "not starting: {} has no profile `{}`; its profiles are {names}. Declare one as `[profiles.{}.server]` and the rest, or pick one of those",
-                path.display(),
+                found.shown,
                 args.profile,
                 args.profile
             ),
@@ -153,25 +189,52 @@ fn main() -> ExitCode {
         return ExitCode::from(exit::FAILURE);
     };
     let log = Arc::new(Log::stderr(profile.log.minimum_level));
-    skate_std::set_destinations(profile.destinations.clone(), false);
-    skate_std::set_trusted_origins(&profile.trusted_origins, false);
-    let project = match Project::from_config(&path) {
-        Ok(project) => project,
+    if let Some(ignored) = &found.ignored {
+        log.line(Level::Warning, ignored);
+    }
+    let directory = match profile.usable_working_directory(&found.directory) {
+        Ok(directory) => directory,
         Err(message) => {
-            log.line(Level::Error, &message);
+            log.line(Level::Error, &format!("not starting: {message}"));
             return ExitCode::from(exit::FAILURE);
         }
     };
-    let loaded = if compiled {
-        load_file(&args.project, &project, &profile.parameters)
-    } else {
-        skate_program::load_with(
-            &project,
+    // Which settings and which folder, before anything can go wrong in
+    // the code: a deployment can see what it's running under.
+    log.line(
+        Level::Info,
+        &format!(
+            "settings from {}, profile `{}`; working directory {}",
+            found.shown,
+            profile.name,
+            directory.display()
+        ),
+    );
+    skate_std::set_destinations(profile.destinations.clone(), false);
+    skate_std::set_trusted_origins(&profile.trusted_origins, false);
+    let loaded = match found.source {
+        Source::Built(compiled) => skate_program::load_compiled(
+            *compiled,
+            None,
             skate_std::natives(),
             LOADING,
             &profile.parameters,
-            skate_program::Tests::LeaveOut,
-        )
+            directory,
+        ),
+        Source::Project(path) => match Project::from_config(&path) {
+            Ok(project) => skate_program::load_in(
+                &project,
+                skate_std::natives(),
+                LOADING,
+                &profile.parameters,
+                skate_program::Tests::LeaveOut,
+                directory,
+            ),
+            Err(message) => {
+                log.line(Level::Error, &message);
+                return ExitCode::from(exit::FAILURE);
+            }
+        },
     };
     let loaded = match loaded {
         Ok(loaded) => loaded,

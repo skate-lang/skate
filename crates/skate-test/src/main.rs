@@ -91,12 +91,22 @@ fn main() -> ExitCode {
             return ExitCode::from(exit::FAILURE);
         }
     };
-    let loaded = match skate_program::load_with(
+    // Relative paths start where the profile says, as under `skate
+    // serve`, so a test opens the database the profile names.
+    let directory = match profile.usable_working_directory(&project.root) {
+        Ok(directory) => directory,
+        Err(message) => {
+            eprintln!("error: {message}");
+            return ExitCode::from(exit::FAILURE);
+        }
+    };
+    let loaded = match skate_program::load_in(
         &project,
         skate_std::natives(),
         LIMITS,
         &profile.parameters,
         skate_program::Tests::Include,
+        directory,
     ) {
         Ok(loaded) => loaded,
         Err(LoadError::Diagnostics { diagnostics, files }) => {

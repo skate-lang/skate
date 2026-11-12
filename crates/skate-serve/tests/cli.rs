@@ -53,9 +53,16 @@ fn start(dir: &Path) -> Server {
 }
 
 fn start_with(dir: &Path, flags: &[&str]) -> Server {
+    start_from(dir, flags, &std::env::current_dir().unwrap())
+}
+
+/// [`start_with`], the server started in `cwd`, so a test can show it
+/// doesn't matter where that is.
+fn start_from(dir: &Path, flags: &[&str], cwd: &Path) -> Server {
     let mut child = Command::new(env!("CARGO_BIN_EXE_skate-serve"))
         .args(flags)
         .arg(dir)
+        .current_dir(cwd)
         // Not the harness's own standard output. A server that outlives
         // its test inherits that pipe and holds it open, and then
         // `cargo test` looks hung long after it has finished. The
@@ -1029,38 +1036,202 @@ fn a_connection_whose_headers_never_arrive_is_logged() {
     assert_eq!(line.level, "warning");
 }
 
-/// A `.sk8r` serves under the profiles of the `skate.toml` beside it,
-/// with the source gone: everything a request needs is in the file.
+/// Builds the project in `dir` into `app.sk8r` beside its `skate.toml`,
+/// as `skate build` does.
+fn build(dir: &Path) -> std::path::PathBuf {
+    let config = dir.join("skate.toml");
+    let built = skate_semantics::Project::from_config(&config).unwrap();
+    let file = dir.join("app.sk8r");
+    std::fs::write(&file, skate_program::compile(&built).unwrap().to_bytes()).unwrap();
+    file
+}
+
+/// A `.sk8r` serves under the `skate.toml` built into it, with the
+/// source and the file itself gone: everything a deployment needs but
+/// its environment is in the one file, and the log says which settings
+/// it runs under.
 #[test]
-fn serves_a_compiled_file_without_the_source() {
+fn serves_a_compiled_file_without_the_source_or_its_settings() {
     let dir = tempfile::tempdir().unwrap();
     project(
         dir.path(),
         "[profiles.production.server]\naddress = '127.0.0.1:0'\n",
         INDEX,
     );
-    let config = dir.path().join("skate.toml");
-    let built = skate_semantics::Project::from_config(&config).unwrap();
-    let file = dir.path().join("app.sk8r");
-    std::fs::write(&file, skate_program::compile(&built).unwrap().to_bytes()).unwrap();
+    let file = build(dir.path());
     std::fs::remove_dir_all(dir.path().join("src")).unwrap();
+    // Identical to the one built in: run beside it without a word.
     let server = start(&file);
     assert_eq!(
         server.get("/from/file"),
         (200, "\"/from/file\"".to_string())
     );
+    let log = server.log();
     server.stop();
+    let said = lines(&log);
+    assert!(
+        said.iter().any(|line| line.message
+            == format!(
+                "settings from the `skate.toml` built into {}, profile `production`; working directory {}",
+                file.display(),
+                dir.path().display()
+            )),
+        "{log}"
+    );
+    assert!(!log.contains("ignoring"), "{log}");
 
-    // Without a `skate.toml` beside it there are no profiles to run under.
-    std::fs::remove_file(&config).unwrap();
+    std::fs::remove_file(dir.path().join("skate.toml")).unwrap();
+    let server = start(&file);
+    assert_eq!(server.get("/alone"), (200, "\"/alone\"".to_string()));
+    server.stop();
+}
+
+/// A `skate.toml` beside a `.sk8r` that says something else is ignored,
+/// and the log says so and why: a new build copied over an old folder
+/// must not run under the old folder's settings.
+#[test]
+fn a_compiled_file_ignores_a_different_settings_file_beside_it() {
+    let dir = tempfile::tempdir().unwrap();
+    project(
+        dir.path(),
+        "[profiles.production.server]\naddress = '127.0.0.1:0'\n",
+        INDEX,
+    );
+    let file = build(dir.path());
+    // Read, this would listen on a socket rather than on TCP.
+    let socket = dir.path().join("beside.sock");
+    std::fs::write(
+        dir.path().join("skate.toml"),
+        with_version(&format!(
+            "[profiles.production.server]\naddress = 'unix:{}'\n",
+            socket.display()
+        )),
+    )
+    .unwrap();
+    let server = start(&file);
+    assert!(
+        server.address.starts_with("http://127.0.0.1:"),
+        "{}",
+        server.address
+    );
+    assert!(!socket.exists());
+    let log = server.log();
+    server.stop();
+    let warned = lines(&log)
+        .into_iter()
+        .find(|line| line.message.starts_with("ignoring "))
+        .unwrap_or_else(|| panic!("no warning:\n{log}"));
+    assert_eq!(warned.level, "warning");
+    assert_eq!(
+        warned.message,
+        format!(
+            "ignoring {}: {} runs under the `skate.toml` it was built with, and this one differs. To run with it, build the program again from it",
+            dir.path().join("skate.toml").display(),
+            file.display()
+        )
+    );
+}
+
+/// Opens `data.sqlite`, a relative path, on every request.
+const OPENS_A_FILE: &str = "import @skate.http [Request, Response];
+import @skate.sql [Database, sql];
+
+constant db = Database.configure('sqlite:data.sqlite') ?? panic('a SQLite URL');
+
+export constant main = (request: Request, response: Response): Response => {
+    db.execute(sql`CREATE TABLE IF NOT EXISTS visits (id INTEGER)`) ?? panic('not a database');
+    return response.setJson('opened');
+};
+";
+
+/// A built program's relative paths start from the folder holding the
+/// `.sk8r`, never from where the server was started: a server started
+/// in a folder holding a decoy `data.sqlite` (not a database, so opening
+/// it fails the request) opens the one beside the program.
+#[test]
+fn a_compiled_file_opens_relative_paths_beside_itself() {
+    let dir = tempfile::tempdir().unwrap();
+    project(
+        dir.path(),
+        "[profiles.production.server]\naddress = '127.0.0.1:0'\n",
+        OPENS_A_FILE,
+    );
+    let file = build(dir.path());
+    // Nothing beside it but the program: no source, no settings file.
+    std::fs::remove_dir_all(dir.path().join("src")).unwrap();
+    std::fs::remove_file(dir.path().join("skate.toml")).unwrap();
+    let elsewhere = tempfile::tempdir().unwrap();
+    std::fs::write(elsewhere.path().join("data.sqlite"), "not a database").unwrap();
+    let server = start_from(&file, &[], elsewhere.path());
+    assert_eq!(server.get("/"), (200, "\"opened\"".to_string()));
+    server.stop();
+    assert!(dir.path().join("data.sqlite").is_file());
+    assert_eq!(
+        std::fs::read_to_string(elsewhere.path().join("data.sqlite")).unwrap(),
+        "not a database"
+    );
+}
+
+/// `workingDirectory` moves where relative paths start: relative to the
+/// folder holding `skate.toml`, or absolute.
+#[test]
+fn working_directory_moves_where_relative_paths_start() {
+    for absolute in [false, true] {
+        let dir = tempfile::tempdir().unwrap();
+        let data = tempfile::tempdir().unwrap();
+        let written = if absolute {
+            data.path().display().to_string()
+        } else {
+            std::fs::create_dir(dir.path().join("data")).unwrap();
+            "data".to_string()
+        };
+        project(
+            dir.path(),
+            &format!(
+                "[profiles.production]\nworkingDirectory = '{written}'\n\n[profiles.production.server]\naddress = '127.0.0.1:0'\n"
+            ),
+            OPENS_A_FILE,
+        );
+        let server = start(dir.path());
+        assert_eq!(server.get("/"), (200, "\"opened\"".to_string()));
+        let log = server.log();
+        server.stop();
+        let expected = if absolute {
+            data.path().to_path_buf()
+        } else {
+            dir.path().join("data")
+        };
+        assert!(expected.join("data.sqlite").is_file(), "{log}");
+        assert!(!dir.path().join("data.sqlite").exists(), "{log}");
+        assert!(
+            log.contains(&format!("; working directory {}\n", expected.display())),
+            "{log}"
+        );
+    }
+}
+
+/// A `workingDirectory` that isn't there stops the start, naming the
+/// folder and the setting, rather than failing on the first request
+/// that opens a file.
+#[test]
+fn refuses_to_start_in_a_working_directory_that_isnt_there() {
+    let dir = tempfile::tempdir().unwrap();
+    project(
+        dir.path(),
+        "[profiles.production]\nworkingDirectory = 'missing'\n",
+        INDEX,
+    );
     let output = Command::new(env!("CARGO_BIN_EXE_skate-serve"))
-        .arg(&file)
+        .arg(dir.path())
         .output()
         .unwrap();
     let stderr = String::from_utf8(output.stderr).unwrap();
     assert_eq!(output.status.code(), Some(1), "{stderr}");
     assert!(
-        stderr.contains("a `.sk8r` runs with the `skate.toml` beside it"),
+        stderr.contains(&format!(
+            "not starting: the working directory {} doesn't exist: create it, or change `workingDirectory` under `[profiles.production]` in skate.toml",
+            dir.path().join("missing").display()
+        )),
         "{stderr}"
     );
 }
