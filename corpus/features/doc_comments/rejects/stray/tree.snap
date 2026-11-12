@@ -1,0 +1,41 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a `///` comment that documents nothing is refused, and `skate check --write` turns it into `//`"
+---
+SOURCE_FILE
+  COMMENT "// feature: a `///` comment that documents nothing is refused, and `skate check --write` turns it into `//`"
+  WHITESPACE "\n"
+  COMMENT "// describes: \"Doc comments\""
+  WHITESPACE "\n"
+  COMMENT "// expect: error E0171"
+  WHITESPACE "\n\n"
+  COMMENT "/// The size of a page."
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "main"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "integer"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      LITERAL
+        INT_NUMBER "20"
+    SEMICOLON ";"
+  WHITESPACE "\n"

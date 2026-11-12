@@ -4,6 +4,8 @@ expression: parse.debug_tree_without_ranges()
 input_file: corpus/ok/comments.sk8
 ---
 SOURCE_FILE
+  COMMENT "//! Comments, and doc comments on everything that can have one."
+  WHITESPACE "\n\n"
   BINDING_DECL
     COMMENT "// The answer to everything."
     WHITESPACE "\n"
@@ -24,7 +26,7 @@ SOURCE_FILE
   COMMENT "// Separated from the declaration below by a blank line."
   WHITESPACE "\n\n"
   TYPE_DECL
-    COMMENT "/// Not a doc comment yet, just a comment."
+    COMMENT "/// A user of the site."
     WHITESPACE "\n"
     TYPE_KW "type"
     WHITESPACE " "
@@ -61,7 +63,145 @@ SOURCE_FILE
       COMMA ","
       WHITESPACE " "
       COMMENT "// where we send mail"
+      WHITESPACE "\n    "
+      RECORD_TYPE_GETTER
+        COMMENT "/// Shown beside their posts."
+        WHITESPACE "\n    "
+        IDENT "getter"
+        WHITESPACE " "
+        NAME
+          IDENT "label"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          PATH_TYPE
+            NAME_REF
+              IDENT "string"
+        WHITESPACE " "
+        EQ "="
+        WHITESPACE " "
+        LAMBDA_EXPR
+          PARAM_LIST
+            L_PAREN "("
+            PARAM
+              IDENT_PAT
+                NAME
+                  IDENT "self"
+            R_PAREN ")"
+          WHITESPACE " "
+          FAT_ARROW "=>"
+          WHITESPACE " "
+          FIELD_EXPR
+            NAME_REF
+              IDENT "self"
+            DOT "."
+            NAME_REF
+              IDENT "email"
+      COMMA ","
+      WHITESPACE "\n    "
+      RECORD_TYPE_SETTER
+        COMMENT "/// Trims what's stored."
+        WHITESPACE "\n    "
+        IDENT "setter"
+        WHITESPACE " "
+        NAME
+          IDENT "email"
+        WHITESPACE " "
+        EQ "="
+        WHITESPACE " "
+        LAMBDA_EXPR
+          PARAM_LIST
+            L_PAREN "("
+            PARAM
+              IDENT_PAT
+                NAME
+                  IDENT "email"
+            R_PAREN ")"
+          WHITESPACE " "
+          FAT_ARROW "=>"
+          WHITESPACE " "
+          CALL_EXPR
+            FIELD_EXPR
+              NAME_REF
+                IDENT "email"
+              DOT "."
+              NAME_REF
+                IDENT "trim"
+            ARG_LIST
+              L_PAREN "("
+              R_PAREN ")"
+      COMMA ","
       WHITESPACE "\n"
       R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  TYPE_DECL
+    COMMENT "/// What a shape is."
+    WHITESPACE "\n"
+    TYPE_KW "type"
+    WHITESPACE " "
+    NAME
+      IDENT "Kind"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE "\n    "
+    COMMENT "/// Round."
+    WHITESPACE "\n    "
+    UNION_TYPE
+      LITERAL_TYPE
+        LITERAL
+          STRING "'circle'"
+      WHITESPACE "\n    "
+      COMMENT "// an ordinary comment in between"
+      WHITESPACE "\n    "
+      COMMENT "/// Four equal sides."
+      WHITESPACE "\n    "
+      PIPE "|"
+      WHITESPACE " "
+      LITERAL_TYPE
+        LITERAL
+          STRING "'square'"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "//// A rule of slashes is an ordinary comment."
+    WHITESPACE "\n"
+    COMMENT "/// The area of a unit shape."
+    WHITESPACE "\n"
+    COMMENT "/// Spans two lines."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "area"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "kind"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Kind"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "float"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      LITERAL
+        FRACTION_NUMBER "1.0"
     SEMICOLON ";"
   WHITESPACE "\n"

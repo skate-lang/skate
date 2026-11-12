@@ -1,0 +1,24 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "doc comments on a file, declarations, a record's field, getter and setter, and a union's alternatives, with code that runs as it would without them"
+---
+fn index.Shape.label(self%0: Shape): string {
+    return add(add(to_text(self%0.kind#0), " of "), to_text(self%0.side#1))
+}
+
+fn index.name(name%0: string): string {
+    return call @skate.string.string.toUpperCase(name%0)
+}
+
+fn index.Shape.square(side%0: integer): Shape {
+    return Shape { coerce("square" to Kind), side%0, call index.name("box") }
+}
+
+fn index.Shape.area(self%0: Shape): integer {
+    return multiply(self%0.side#1, self%0.side#1)
+}
+
+fn index.main(): { area: integer, kind: Kind, label: string, name: string } {
+    let square%0: Shape = call index.Shape.square(2: integer)
+    return record { call index.Shape.area(square%0), square%0.kind#0, call index.Shape.label(square%0), square%0.name#2 }
+}

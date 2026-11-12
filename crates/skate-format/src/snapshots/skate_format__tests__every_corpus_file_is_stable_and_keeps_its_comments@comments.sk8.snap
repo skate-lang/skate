@@ -3,14 +3,33 @@ source: crates/skate-format/src/tests.rs
 expression: once
 input_file: corpus/ok/comments.sk8
 ---
+//! Comments, and doc comments on everything that can have one.
+
 // The answer to everything.
 constant answer = 42; // a trailing comment
 
 // Separated from the declaration below by a blank line.
 
-/// Not a doc comment yet, just a comment.
+/// A user of the site.
 type User = {
     // the user's id
     id: integer,
     email: string, // where we send mail
+    /// Shown beside their posts.
+    getter label: string = (self) => self.email,
+    /// Trims what's stored.
+    setter email = (email) => email.trim(),
 };
+
+/// What a shape is.
+type Kind =
+    /// Round.
+    'circle'
+    // an ordinary comment in between
+    /// Four equal sides.
+    | 'square';
+
+//// A rule of slashes is an ordinary comment.
+/// The area of a unit shape.
+/// Spans two lines.
+constant area = (kind: Kind): float => 1.0;

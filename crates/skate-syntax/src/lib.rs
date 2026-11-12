@@ -2,6 +2,7 @@
 
 pub mod ast;
 mod builder;
+pub mod docs;
 mod error;
 mod kind;
 mod lexer;

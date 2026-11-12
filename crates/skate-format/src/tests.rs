@@ -18,6 +18,24 @@ fn a_blank_line_after_comments_is_kept() {
     assert_eq!(fmt(text), text);
 }
 
+/// Doc comments stay directly above what they document, so formatting
+/// never moves one onto something else (or onto nothing, an error). A
+/// union with any documented alternative puts every alternative on its
+/// own line, the first one too.
+#[test]
+fn doc_comments_stay_above_what_they_document() {
+    let text = "//! The file.\n\
+                /// A shape.\n\
+                export type Shape =\n/// round\n'circle'\n  /// square\n        | 'square';\n\
+                type User = {\n/// the id\nid: integer,\n  /// shown\n getter label: string = (self) => 'x',\n};\n";
+    let expected = "//! The file.\n\
+                    /// A shape.\n\
+                    export type Shape =\n    /// round\n    'circle'\n    /// square\n    | 'square';\n\
+                    type User = {\n    /// the id\n    id: integer,\n    /// shown\n    getter label: string = (self) => 'x',\n};\n";
+    assert_eq!(fmt(text), expected);
+    assert_eq!(fmt(expected), expected);
+}
+
 #[test]
 fn files_with_errors_are_refused() {
     assert!(format("constant a = ;").is_err());

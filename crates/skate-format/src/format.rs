@@ -548,7 +548,11 @@ impl Formatter {
     fn type_decl(&mut self, node: &SyntaxNode) -> Doc {
         let mut docs = Vec::new();
         for (i, element) in children(node).iter().enumerate() {
-            let attached = matches!(element.kind(), SEMICOLON | GENERIC_PARAM_LIST);
+            // A union laid out one alternative per line starts its own.
+            let attached = matches!(element.kind(), SEMICOLON | GENERIC_PARAM_LIST)
+                || element
+                    .as_node()
+                    .is_some_and(|node| self.union_has_comments(node));
             if i > 0 && !attached {
                 docs.push(text(" "));
             }
@@ -657,7 +661,43 @@ impl Formatter {
         }
     }
 
+    /// Whether comments sit on their own lines among a union's
+    /// alternatives (doc comments, usually): then each alternative goes
+    /// on its own line, the first one too, below the `=`.
+    fn union_has_comments(&self, node: &SyntaxNode) -> bool {
+        node.kind() == UNION_TYPE
+            && children(node).iter().any(|element| {
+                let token = match element {
+                    skate_syntax::SyntaxElement::Token(token) => Some(token.clone()),
+                    skate_syntax::SyntaxElement::Node(node) => significant_tokens(node).next(),
+                };
+                token.is_some_and(|token| {
+                    self.comments
+                        .get(&start(&token))
+                        .is_some_and(|entry| !entry.leading.is_empty())
+                })
+            })
+    }
+
+    /// A union with comments among its alternatives, one per line.
+    fn union_type_broken(&mut self, node: &SyntaxNode) -> Doc {
+        let mut docs = vec![Doc::HardLine];
+        for element in children(node) {
+            if element.kind() == PIPE {
+                docs.push(Doc::HardLine);
+                docs.push(self.element(&element));
+                docs.push(text(" "));
+            } else {
+                docs.push(self.element(&element));
+            }
+        }
+        indent(docs)
+    }
+
     fn union_type(&mut self, node: &SyntaxNode) -> Doc {
+        if self.union_has_comments(node) {
+            return self.union_type_broken(node);
+        }
         let mut first = Vec::new();
         let mut rest = Vec::new();
         for element in children(node) {

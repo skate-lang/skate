@@ -1,0 +1,40 @@
+// feature: doc comments on a file, declarations, a record's field, getter and setter, and a union's alternatives, with code that runs as it would without them
+// describes: "Doc comments"
+// expect: { area: 4, kind: 'square', label: 'square of 2', name: 'BOX' }
+
+//! Shapes, documented.
+//!
+//! Every kind of item a doc comment can document is here once.
+
+/// What a shape is.
+type Kind =
+    /// Round.
+    'circle'
+    /// Four equal sides.
+    | 'square';
+
+/// A shape with a size.
+type Shape = {
+    /// What it is.
+    kind: Kind,
+    /// How long a side is.
+    side: integer,
+    /// A name, kept in capitals.
+    name: string,
+    /// Puts the name in capitals.
+    setter name = (name) => name.toUpperCase(),
+    /// What it's called on a page.
+    getter label: string = (self) => `{self.kind} of {self.side}`,
+};
+
+/// A square with sides of `side`.
+constant Shape.square = (side: integer): Shape => Shape({ kind: 'square', side, name: 'box' });
+
+/// The area of a square.
+constant area = (self: Shape): integer => self.side * self.side;
+
+/// Builds a square and reads it back.
+export constant main = (): { area: integer, kind: Kind, label: string, name: string } => {
+    constant square = Shape.square(2);
+    return { area: square.area(), kind: square.kind, label: square.label, name: square.name };
+};

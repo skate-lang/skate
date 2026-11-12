@@ -38,6 +38,8 @@ pub fn parse(text: &str) -> Parse {
             errors.push(error);
         }
     }
+    let root = SyntaxNode::new_root(green.clone());
+    errors.extend(crate::docs::stray_errors(&crate::docs::doc_comments(&root)));
     errors.sort_by_key(|error| error.range.start);
 
     let parse = Parse { green, errors };

@@ -32,7 +32,7 @@ A description of Skate as currently designed. Skate is young: this document will
 - **Every statement ends with `;`.** Block statements (`if`, `else if`, `for`, `while`, `match`) end with `}` and take no `;`. A declaration whose value ends in `}` still needs one: `constant f = (x) => { … };`.
 - **Braces are required** on every block, except an expression-lambda body and `else if` (a fixed two-word form, **provisional**). Blocks only follow a keyword or `=>`: there are no free-standing blocks, and a statement that starts with `{` is an object literal.
 - **Conditions are in parentheses:** `if (x > 0) { … }`.
-- **Comments:** `//` only. There are no block comments, so every line can be read on its own. Doc comments come later, probably as `///`.
+- **Comments:** `//` only. There are no block comments, so every line can be read on its own. Doc comments are `///` and `//!` (below).
 - **Strings:** `'…'` and `"…"` mean the same thing (no interpolation); the formatter writes `'`. Backtick literals are templates (§11).
 - **Commas** separate list items, including `match` arms. Trailing commas are allowed everywhere; the formatter adds them to multi-line lists and removes them from single-line ones.
 - **Numbers:** `_` may separate digits (`10_000_000`); base prefixes are `0x`, `0o` and `0b`. A literal's type comes from context (§5).
@@ -55,6 +55,26 @@ A description of Skate as currently designed. Skate is young: this document will
 | Ternary | `(c) ? a : b` (lowest; not nestable) |
 
 `??` can't be mixed with `&&`, `||`, comparisons or `==`/`!=` without parentheses: `(x ?? 0) > 5`. In PHP and JavaScript `??` binds less tightly than comparisons, so either reading would surprise someone. An `is` binding is in scope for the rest of an `&&` chain and the block the condition governs.
+
+### Doc comments
+
+```sk8
+//! Money amounts and the arithmetic on them.
+
+/// An amount in one currency, in its smallest unit.
+export type Money = {
+    /// The amount: `1250` is $12.50.
+    cents: integer,
+    /// The ISO 4217 code, such as `'USD'`.
+    currency: string,
+};
+```
+
+- **`///` documents what's directly below it; `//!` at the top of a file documents the file.** A `///` can document a top-level declaration (a type, a constant, an associated or `self` function), a field, getter or setter of a declared record type, and an alternative of a declared union written as a name or a literal (a `///` above `| 'square'` documents `'square'`). A `////` rule is an ordinary comment, and tools never read a plain `//`.
+- **A doc comment that documents nothing is an error** (E0171): one followed by a blank line, on the same line as code, above a statement, an import, a declaration inside a function or a member of an inline record type, or a `//!` after the file's first code. `skate check --write` turns it into `//`. The formatter keeps every doc comment directly above what it documents, and puts each alternative of a documented union on its own line.
+- **The text is Markdown (CommonMark), with no raw HTML** and no tags such as `@param`: the types are in the signature, and what a parameter means goes in the prose.
+- **`[Name]` links to another item**, written as code would name it from the file **(later)**.
+- **` ```sk8 ` examples are checked** by `skate check` **(later)**; running them as tests is **(later)** too.
 
 ## 4. Values and bindings
 

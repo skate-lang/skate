@@ -1,0 +1,54 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "doc comments on a file, declarations, a record's field, getter and setter, and a union's alternatives, with code that runs as it would without them"
+---
+fn index.Shape.label (src/index.sk8) params=1 captures=0 frame=8
+    ; r0=self
+    0  GetField r4, r0, .kind, #0           ; 27:40
+    1  ToText r3, r4, s64
+    2  LoadConst r5, " of "                 ; 27:38
+    3  ConcatStr r2, r3, r5
+    4  GetField r7, r0, .side, #1           ; 27:55
+    5  ToText r6, r7, s64
+    6  ConcatStr r1, r2, r6                 ; 27:38
+    7  Return r1
+
+fn index.name (src/index.sk8) params=1 captures=0 frame=3
+    ; r0=name
+    0  Move r2, r0                          ; 25:29
+    1  Call r2, @skate.string.string.toUpperCase
+    2  Move r1, r2
+    3  Return r1
+
+fn index.Shape.square (src/index.sk8) params=1 captures=0 frame=6
+    ; r0=side
+    0  LoadConst r2, "square"               ; 31:65
+    1  Move r3, r0                          ; 31:75
+    2  LoadConst r5, "box"                  ; 31:87
+    3  Call r5, index.name
+    4  Move r4, r5
+    5  MakeRecord r1, Shape, r2             ; 31:57
+    6  Return r1
+
+fn index.Shape.area (src/index.sk8) params=1 captures=0 frame=4
+    ; r0=self
+    0  GetField r2, r0, .side, #1           ; 34:43
+    1  GetField r3, r0, .side, #1           ; 34:55
+    2  MulS64 r1, r2, r3                    ; 34:43
+    3  Return r1
+
+fn index.main (src/index.sk8) params=0 captures=0 frame=8
+    ; r0=square
+    0  LoadInt r1, 2                        ; 38:36
+    1  Call r1, index.Shape.square          ; 38:23
+    2  Move r0, r1
+    3  Copy r6, r0                          ; 39:20
+    4  Call r6, index.Shape.area
+    5  Move r2, r6
+    6  GetField r3, r0, .kind, #0           ; 39:41
+    7  Copy r7, r0                          ; 39:61
+    8  Call r7, index.Shape.label
+    9  Move r4, r7
+   10  GetField r5, r0, .name, #2           ; 39:81
+   11  MakeRecord r1, { area: integer, kind: Kind, label: string, name: string }, r2 ; 39:12
+   12  Return r1

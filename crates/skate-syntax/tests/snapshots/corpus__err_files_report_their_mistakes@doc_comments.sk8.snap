@@ -1,0 +1,363 @@
+---
+source: crates/skate-syntax/tests/corpus.rs
+expression: "format!(\"{diagnostics}\\n----- tree -----\\n{}\", parse.debug_tree())"
+input_file: corpus/err/doc_comments.sk8
+---
+error[E0171]: this `//!` comment documents nothing: it comes after the file's first code
+  ╭▸ doc_comments.sk8:2:1
+  │
+2 │ //! Too late to document the file.
+  │ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ after the file's first code
+  │
+  ╰ note: A `//!` comment documents the whole file, so it goes at the very top, before any import or declaration.
+help: make it an ordinary comment, which documents nothing (`skate check --write` can apply this)
+  ╭╴
+2 - //! Too late to document the file.
+2 + // Too late to document the file.
+  ╰╴
+
+error[E0171]: this `///` comment documents nothing: a blank line separates it from the code below
+  ╭▸ doc_comments.sk8:4:1
+  │
+4 │ /// Separated by a blank line.
+  │ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ followed by a blank line
+  │
+  ├ note: A `///` comment documents the declaration directly below it; a blank line in between breaks the link.
+  ╰ help: if it describes the declaration below, remove the blank line between them
+help: make it an ordinary comment, which documents nothing (`skate check --write` can apply this)
+  ╭╴
+4 - /// Separated by a blank line.
+4 + // Separated by a blank line.
+  ╰╴
+
+error[E0171]: this `///` comment documents nothing: it's on the same line as code
+  ╭▸ doc_comments.sk8:8:17
+  │
+8 │ constant b = 2; /// On the same line as code.
+  │                 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ after code on this line
+  │
+  ╰ note: A `///` comment documents the declaration on the line below it, so it goes on its own line.
+help: make it an ordinary comment, which documents nothing (`skate check --write` can apply this)
+  ╭╴
+8 - constant b = 2; /// On the same line as code.
+8 + constant b = 2; // On the same line as code.
+  ╰╴
+
+error[E0171]: this `///` comment documents nothing: what follows it can't have documentation
+   ╭▸ doc_comments.sk8:10:1
+   │
+10 │ /// Above an import.
+   │ ━━━━━━━━━━━━━━━━━━━━ documents nothing
+   │
+   ╰ note: A `///` comment documents a top-level declaration, a member of a declared record type, or an alternative of a declared union. Statements, imports and local declarations can't be documented.
+help: make it an ordinary comment, which documents nothing (`skate check --write` can apply this)
+   ╭╴
+10 - /// Above an import.
+10 + // Above an import.
+   ╰╴
+
+error[E0171]: this `///` comment documents nothing: what follows it can't have documentation
+   ╭▸ doc_comments.sk8:14:5
+   │
+14 │     /// Above a local declaration.
+   │     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ documents nothing
+   │
+   ╰ note: A `///` comment documents a top-level declaration, a member of a declared record type, or an alternative of a declared union. Statements, imports and local declarations can't be documented.
+help: make it an ordinary comment, which documents nothing (`skate check --write` can apply this)
+   ╭╴
+14 -     /// Above a local declaration.
+14 +     // Above a local declaration.
+   ╰╴
+
+error[E0171]: this `///` comment documents nothing: no declaration follows it
+   ╭▸ doc_comments.sk8:17:5
+   │
+17 │     /// At the end of a block.
+   │     ━━━━━━━━━━━━━━━━━━━━━━━━━━ nothing follows
+   │
+   ╰ note: A `///` comment documents the declaration directly below it, so it can't be the last thing in a file or a block.
+help: make it an ordinary comment, which documents nothing (`skate check --write` can apply this)
+   ╭╴
+17 -     /// At the end of a block.
+17 +     // At the end of a block.
+   ╰╴
+
+error[E0171]: this `///` comment documents nothing: no declaration follows it
+   ╭▸ doc_comments.sk8:22:5
+   │
+22 │     /// After the last member.
+   │     ━━━━━━━━━━━━━━━━━━━━━━━━━━ nothing follows
+   │
+   ╰ note: A `///` comment documents the declaration directly below it, so it can't be the last thing in a file or a block.
+help: make it an ordinary comment, which documents nothing (`skate check --write` can apply this)
+   ╭╴
+22 -     /// After the last member.
+22 +     // After the last member.
+   ╰╴
+
+error[E0171]: this `///` comment documents nothing: the alternative below it has no name
+   ╭▸ doc_comments.sk8:27:5
+   │
+27 │     /// Above an alternative with no name.
+   │     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ the alternative isn't a name or a literal
+   │
+   ╰ note: A `///` comment can document a union alternative written as a name (`Circle`) or a literal (`'circle'`), which is what its documentation is found by. Declare the alternative as a type of its own and document that instead.
+help: make it an ordinary comment, which documents nothing (`skate check --write` can apply this)
+   ╭╴
+27 -     /// Above an alternative with no name.
+27 +     // Above an alternative with no name.
+   ╰╴
+
+error[E0171]: this `///` comment documents nothing: what follows it can't have documentation
+   ╭▸ doc_comments.sk8:32:9
+   │
+32 │         /// In an inline record type.
+   │         ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ documents nothing
+   │
+   ╰ note: A `///` comment documents a top-level declaration, a member of a declared record type, or an alternative of a declared union. Statements, imports and local declarations can't be documented.
+help: make it an ordinary comment, which documents nothing (`skate check --write` can apply this)
+   ╭╴
+32 -         /// In an inline record type.
+32 +         // In an inline record type.
+   ╰╴
+
+error[E0171]: this `///` comment documents nothing: no declaration follows it
+   ╭▸ doc_comments.sk8:37:1
+   │
+37 │ /// At the end of the file.
+   │ ━━━━━━━━━━━━━━━━━━━━━━━━━━━ nothing follows
+   │
+   ╰ note: A `///` comment documents the declaration directly below it, so it can't be the last thing in a file or a block.
+help: make it an ordinary comment, which documents nothing (`skate check --write` can apply this)
+   ╭╴
+37 - /// At the end of the file.
+37 + // At the end of the file.
+   ╰╴
+
+
+----- tree -----
+SOURCE_FILE@0..632
+  IMPORT_DECL@0..29
+    IMPORT_KW@0..6 "import"
+    WHITESPACE@6..7 " "
+    IMPORT_PATH@7..18
+      NAME@7..13
+        HOOK_NAME@7..13 "@skate"
+      DOT@13..14 "."
+      NAME@14..18
+        IDENT@14..18 "http"
+    WHITESPACE@18..19 " "
+    IMPORT_LIST@19..28
+      L_BRACK@19..20 "["
+      IMPORT_ITEM@20..27
+        NAME_REF@20..27
+          IDENT@20..27 "Request"
+      R_BRACK@27..28 "]"
+    SEMICOLON@28..29 ";"
+  WHITESPACE@29..30 "\n"
+  COMMENT@30..64 "//! Too late to document the file."
+  WHITESPACE@64..66 "\n\n"
+  COMMENT@66..96 "/// Separated by a blank line."
+  WHITESPACE@96..98 "\n\n"
+  BINDING_DECL@98..113
+    CONSTANT_KW@98..106 "constant"
+    WHITESPACE@106..107 " "
+    IDENT_PAT@107..108
+      NAME@107..108
+        IDENT@107..108 "a"
+    WHITESPACE@108..109 " "
+    EQ@109..110 "="
+    WHITESPACE@110..111 " "
+    LITERAL@111..112
+      INT_NUMBER@111..112 "1"
+    SEMICOLON@112..113 ";"
+  WHITESPACE@113..115 "\n\n"
+  BINDING_DECL@115..160
+    CONSTANT_KW@115..123 "constant"
+    WHITESPACE@123..124 " "
+    IDENT_PAT@124..125
+      NAME@124..125
+        IDENT@124..125 "b"
+    WHITESPACE@125..126 " "
+    EQ@126..127 "="
+    WHITESPACE@127..128 " "
+    LITERAL@128..129
+      INT_NUMBER@128..129 "2"
+    SEMICOLON@129..130 ";"
+    WHITESPACE@130..131 " "
+    COMMENT@131..160 "/// On the same line as code."
+  WHITESPACE@160..162 "\n\n"
+  IMPORT_DECL@162..209
+    COMMENT@162..182 "/// Above an import."
+    WHITESPACE@182..183 "\n"
+    IMPORT_KW@183..189 "import"
+    WHITESPACE@189..190 " "
+    IMPORT_PATH@190..201
+      NAME@190..196
+        HOOK_NAME@190..196 "@skate"
+      DOT@196..197 "."
+      NAME@197..201
+        IDENT@197..201 "json"
+    WHITESPACE@201..202 " "
+    IMPORT_LIST@202..208
+      L_BRACK@202..203 "["
+      IMPORT_ITEM@203..207
+        NAME_REF@203..207
+          IDENT@203..207 "Json"
+      R_BRACK@207..208 "]"
+    SEMICOLON@208..209 ";"
+  WHITESPACE@209..211 "\n\n"
+  BINDING_DECL@211..343
+    CONSTANT_KW@211..219 "constant"
+    WHITESPACE@219..220 " "
+    IDENT_PAT@220..221
+      NAME@220..221
+        IDENT@220..221 "c"
+    WHITESPACE@221..222 " "
+    EQ@222..223 "="
+    WHITESPACE@223..224 " "
+    LAMBDA_EXPR@224..342
+      PARAM_LIST@224..226
+        L_PAREN@224..225 "("
+        R_PAREN@225..226 ")"
+      RET_TYPE@226..235
+        COLON@226..227 ":"
+        WHITESPACE@227..228 " "
+        PATH_TYPE@228..235
+          NAME_REF@228..235
+            IDENT@228..235 "integer"
+      WHITESPACE@235..236 " "
+      FAT_ARROW@236..238 "=>"
+      WHITESPACE@238..239 " "
+      BLOCK_EXPR@239..342
+        L_CURLY@239..240 "{"
+        WHITESPACE@240..245 "\n    "
+        BINDING_DECL@245..295
+          COMMENT@245..275 "/// Above a local declaration."
+          WHITESPACE@275..280 "\n    "
+          CONSTANT_KW@280..288 "constant"
+          WHITESPACE@288..289 " "
+          IDENT_PAT@289..290
+            NAME@289..290
+              IDENT@289..290 "d"
+          WHITESPACE@290..291 " "
+          EQ@291..292 "="
+          WHITESPACE@292..293 " "
+          LITERAL@293..294
+            INT_NUMBER@293..294 "1"
+          SEMICOLON@294..295 ";"
+        WHITESPACE@295..300 "\n    "
+        EXPR_STMT@300..309
+          RETURN_EXPR@300..308
+            RETURN_KW@300..306 "return"
+            WHITESPACE@306..307 " "
+            NAME_REF@307..308
+              IDENT@307..308 "d"
+          SEMICOLON@308..309 ";"
+        WHITESPACE@309..314 "\n    "
+        COMMENT@314..340 "/// At the end of a block."
+        WHITESPACE@340..341 "\n"
+        R_CURLY@341..342 "}"
+    SEMICOLON@342..343 ";"
+  WHITESPACE@343..345 "\n\n"
+  TYPE_DECL@345..407
+    TYPE_KW@345..349 "type"
+    WHITESPACE@349..350 " "
+    NAME@350..355
+      IDENT@350..355 "Point"
+    WHITESPACE@355..356 " "
+    EQ@356..357 "="
+    WHITESPACE@357..358 " "
+    RECORD_TYPE@358..406
+      L_CURLY@358..359 "{"
+      WHITESPACE@359..364 "\n    "
+      RECORD_TYPE_FIELD@364..372
+        NAME@364..365
+          IDENT@364..365 "x"
+        TYPE_ANNOTATION@365..372
+          COLON@365..366 ":"
+          WHITESPACE@366..367 " "
+          PATH_TYPE@367..372
+            NAME_REF@367..372
+              IDENT@367..372 "float"
+      COMMA@372..373 ","
+      WHITESPACE@373..378 "\n    "
+      COMMENT@378..404 "/// After the last member."
+      WHITESPACE@404..405 "\n"
+      R_CURLY@405..406 "}"
+    SEMICOLON@406..407 ";"
+  WHITESPACE@407..409 "\n\n"
+  TYPE_DECL@409..503
+    TYPE_KW@409..413 "type"
+    WHITESPACE@413..414 " "
+    NAME@414..419
+      IDENT@414..419 "Shape"
+    WHITESPACE@419..420 " "
+    EQ@420..421 "="
+    WHITESPACE@421..426 "\n    "
+    UNION_TYPE@426..502
+      LITERAL_TYPE@426..434
+        LITERAL@426..434
+          STRING@426..434 "'circle'"
+      WHITESPACE@434..439 "\n    "
+      COMMENT@439..477 "/// Above an alternative with no name."
+      WHITESPACE@477..482 "\n    "
+      PIPE@482..483 "|"
+      WHITESPACE@483..484 " "
+      RECORD_TYPE@484..502
+        L_CURLY@484..485 "{"
+        WHITESPACE@485..486 " "
+        RECORD_TYPE_FIELD@486..500
+          NAME@486..491
+            IDENT@486..491 "sides"
+          TYPE_ANNOTATION@491..500
+            COLON@491..492 ":"
+            WHITESPACE@492..493 " "
+            PATH_TYPE@493..500
+              NAME_REF@493..500
+                IDENT@493..500 "integer"
+        WHITESPACE@500..501 " "
+        R_CURLY@501..502 "}"
+    SEMICOLON@502..503 ";"
+  WHITESPACE@503..505 "\n\n"
+  TYPE_DECL@505..602
+    TYPE_KW@505..509 "type"
+    WHITESPACE@509..510 " "
+    NAME@510..514
+      IDENT@510..514 "Pair"
+    WHITESPACE@514..515 " "
+    EQ@515..516 "="
+    WHITESPACE@516..517 " "
+    RECORD_TYPE@517..601
+      L_CURLY@517..518 "{"
+      WHITESPACE@518..523 "\n    "
+      RECORD_TYPE_FIELD@523..598
+        NAME@523..528
+          IDENT@523..528 "inner"
+        TYPE_ANNOTATION@528..598
+          COLON@528..529 ":"
+          WHITESPACE@529..530 " "
+          RECORD_TYPE@530..598
+            L_CURLY@530..531 "{"
+            WHITESPACE@531..540 "\n        "
+            RECORD_TYPE_FIELD@540..591
+              COMMENT@540..569 "/// In an inline record type."
+              WHITESPACE@569..578 "\n        "
+              NAME@578..582
+                IDENT@578..582 "left"
+              TYPE_ANNOTATION@582..591
+                COLON@582..583 ":"
+                WHITESPACE@583..584 " "
+                PATH_TYPE@584..591
+                  NAME_REF@584..591
+                    IDENT@584..591 "integer"
+            COMMA@591..592 ","
+            WHITESPACE@592..597 "\n    "
+            R_CURLY@597..598 "}"
+      COMMA@598..599 ","
+      WHITESPACE@599..600 "\n"
+      R_CURLY@600..601 "}"
+    SEMICOLON@601..602 ";"
+  WHITESPACE@602..604 "\n\n"
+  COMMENT@604..631 "/// At the end of the file."
+  WHITESPACE@631..632 "\n"

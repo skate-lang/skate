@@ -1,0 +1,17 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a `///` comment that documents nothing is refused, and `skate check --write` turns it into `//`"
+---
+error[E0171]: this `///` comment documents nothing: a blank line separates it from the code below
+  ╭▸ src/index.sk8:5:1
+  │
+5 │ /// The size of a page.
+  │ ━━━━━━━━━━━━━━━━━━━━━━━ followed by a blank line
+  │
+  ├ note: A `///` comment documents the declaration directly below it; a blank line in between breaks the link.
+  ╰ help: if it describes the declaration below, remove the blank line between them
+help: make it an ordinary comment, which documents nothing (`skate check --write` can apply this)
+  ╭╴
+5 - /// The size of a page.
+5 + // The size of a page.
+  ╰╴
