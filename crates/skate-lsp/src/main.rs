@@ -26,7 +26,7 @@ use lsp_types::{
     OneOf, PublishDiagnosticsParams, ServerCapabilities, SymbolKind, TextDocumentSyncCapability,
     TextDocumentSyncKind, TextEdit, Uri,
 };
-use skate_diagnostics::{Diagnostic, FileId, Files, Level};
+use skate_diagnostics::{Diagnostic, FileId, Level};
 use skate_semantics::{Analysis, DefKind, Program, Project};
 
 use crate::convert::LineIndex;
@@ -108,8 +108,8 @@ struct Server {
 
 /// One analysis of the project (or lone file) a document belongs to.
 struct Snapshot {
-    files: Files,
-    /// Where each file in `files` lives on disk (std files have none).
+    program: Program,
+    /// Where each file in `program` lives on disk (std files have none).
     paths: HashMap<FileId, PathBuf>,
     /// The analysed document's file.
     file: FileId,
@@ -165,7 +165,7 @@ impl Server {
             }
         }
         Some(Snapshot {
-            files: program.files,
+            program,
             paths,
             file,
             analysis,
@@ -232,13 +232,13 @@ impl Server {
 
     fn publish(&self, path: &Path) -> Option<Message> {
         let snapshot = self.snapshot(path)?;
-        let source = snapshot.files.get(snapshot.file);
+        let source = snapshot.program.files.get(snapshot.file);
         let index = LineIndex::new(&source.text);
         let diagnostics = snapshot
             .diagnostics
             .iter()
             .map(|diagnostic| {
-                convert::diagnostic(diagnostic, &index, &snapshot.files, &snapshot.paths)
+                convert::diagnostic(diagnostic, &index, &snapshot.program.files, &snapshot.paths)
             })
             .collect();
         let params = PublishDiagnosticsParams {
@@ -301,7 +301,7 @@ impl Server {
     fn locate(&self, uri: &Uri, position: lsp_types::Position) -> Option<(Snapshot, usize)> {
         let path = convert::path(uri)?;
         let snapshot = self.snapshot(&path)?;
-        let index = LineIndex::new(&snapshot.files.get(snapshot.file).text);
+        let index = LineIndex::new(&snapshot.program.files.get(snapshot.file).text);
         let offset = index.offset(position);
         Some((snapshot, offset))
     }
@@ -312,7 +312,7 @@ impl Server {
         range: std::ops::Range<usize>,
     ) -> Option<Location> {
         let path = snapshot.paths.get(&file)?;
-        let index = LineIndex::new(&snapshot.files.get(file).text);
+        let index = LineIndex::new(&snapshot.program.files.get(file).text);
         Some(Location {
             uri: convert::uri(path)?,
             range: index.range(range),
@@ -347,14 +347,30 @@ impl Server {
         else {
             return serde_json::Value::Null;
         };
-        let Some((range, ty)) = snapshot.analysis.type_at(snapshot.file, offset) else {
-            return serde_json::Value::Null;
+        // A name that is or names a declaration: its signature, then its
+        // doc comment when it has one. Anything else: its type.
+        let item = snapshot
+            .analysis
+            .item_at(&snapshot.program, snapshot.file, offset);
+        let (range, value) = match item {
+            Some((range, item)) => {
+                let mut value = format!("```skate\n{}\n```", item.signature);
+                if let Some(doc) = &item.doc {
+                    value.push_str("\n\n---\n\n");
+                    value.push_str(&doc.markdown);
+                }
+                (range, value)
+            }
+            None => match snapshot.analysis.type_at(snapshot.file, offset) {
+                Some((range, ty)) => (range, format!("```skate\n{ty}\n```")),
+                None => return serde_json::Value::Null,
+            },
         };
-        let index = LineIndex::new(&snapshot.files.get(snapshot.file).text);
+        let index = LineIndex::new(&snapshot.program.files.get(snapshot.file).text);
         let hover = lsp_types::Hover {
             contents: lsp_types::HoverContents::Markup(lsp_types::MarkupContent {
                 kind: lsp_types::MarkupKind::Markdown,
-                value: format!("```skate\n{ty}\n```"),
+                value,
             }),
             range: Some(index.range(range)),
         };
@@ -389,7 +405,7 @@ impl Server {
         let Some(snapshot) = self.snapshot(&path) else {
             return serde_json::Value::Null;
         };
-        let index = LineIndex::new(&snapshot.files.get(snapshot.file).text);
+        let index = LineIndex::new(&snapshot.program.files.get(snapshot.file).text);
         #[allow(deprecated)] // `deprecated` is a required field in lsp-types
         let symbols: Vec<DocumentSymbol> = snapshot
             .analysis

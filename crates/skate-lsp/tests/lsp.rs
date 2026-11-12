@@ -177,16 +177,28 @@ fn diagnostics_formatting_definition_and_symbols() {
         json!({ "line": 0, "character": 16 })
     );
 
-    // Hover shows the type of the expression under the cursor, and of a
-    // declared name.
+    // Hover shows the signature of what a name declares or names, here
+    // a function in another file and a constant declared here.
     let hover = client.request(
         "textDocument/hover",
         json!({ "textDocument": { "uri": uri }, "position": { "line": 2, "character": 23 } }),
     );
-    assert_eq!(hover["contents"]["value"], "```skate\ninteger\n```");
+    assert_eq!(
+        hover["contents"]["value"],
+        "```skate\nconstant helper = (): integer\n```"
+    );
     let hover = client.request(
         "textDocument/hover",
         json!({ "textDocument": { "uri": uri }, "position": { "line": 2, "character": 18 } }),
+    );
+    assert_eq!(
+        hover["contents"]["value"],
+        "```skate\nconstant a: integer\n```"
+    );
+    // On anything else, its type: the `+`'s operand `1`.
+    let hover = client.request(
+        "textDocument/hover",
+        json!({ "textDocument": { "uri": uri }, "position": { "line": 2, "character": 33 } }),
     );
     assert_eq!(hover["contents"]["value"], "```skate\ninteger\n```");
 
@@ -232,4 +244,59 @@ fn diagnostics_formatting_definition_and_symbols() {
     client.notify("exit", Value::Null);
     let status = client.child.wait().unwrap();
     assert!(status.success());
+}
+
+/// Hover shows an item's doc comment under its signature: on its
+/// declaration's name, on a use of it in another file, and on a member read
+/// from a value. The nearest wrong answers: no doc on a use (the
+/// resolution not followed), the field's doc missing on `amount.cents` (the
+/// receiver's type not followed), the type's doc shown for its field.
+#[test]
+fn hover_shows_doc_comments() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    std::fs::create_dir_all(root.join("src/lib")).unwrap();
+    std::fs::write(root.join("skate.toml"), "[project]\nskate = '0.1'\n").unwrap();
+    let money = "/// An amount of money.\nexport type Money = {\n    /// How many cents.\n    cents: integer,\n};\n";
+    std::fs::write(root.join("src/lib/money.sk8"), money).unwrap();
+    let index = root.join("src/index.sk8");
+    let text = "import lib.money [Money];\n\nexport constant main = (): integer => {\n    constant amount = Money({ cents: 1 });\n    return amount.cents;\n};\n";
+    std::fs::write(&index, text).unwrap();
+    let uri = file_uri(&index);
+    let money_uri = file_uri(&root.join("src/lib/money.sk8"));
+
+    let mut client = Client::start();
+    client.request("initialize", json!({ "capabilities": {} }));
+    client.notify("initialized", json!({}));
+    client.notify(
+        "textDocument/didOpen",
+        json!({ "textDocument": { "uri": uri, "languageId": "skate", "version": 1, "text": text } }),
+    );
+    assert!(client.diagnostics_for(&uri).is_empty());
+    let mut hover = |uri: &str, line: u32, character: u32| {
+        client.request(
+            "textDocument/hover",
+            json!({ "textDocument": { "uri": uri }, "position": { "line": line, "character": character } }),
+        )["contents"]["value"]
+            .as_str()
+            .unwrap_or_default()
+            .to_string()
+    };
+    // `Money` where it's used, and where it's declared.
+    assert_eq!(
+        hover(&uri, 3, 23),
+        "```skate\ntype Money = { … }\n```\n\n---\n\nAn amount of money."
+    );
+    assert_eq!(
+        hover(&money_uri, 1, 13),
+        "```skate\ntype Money = { … }\n```\n\n---\n\nAn amount of money."
+    );
+    // `.cents` read from a `Money`: the field, then its doc.
+    assert_eq!(
+        hover(&uri, 4, 19),
+        "```skate\ncents: integer\n```\n\n---\n\nHow many cents."
+    );
+
+    let _ = client.request("shutdown", Value::Null);
+    client.notify("exit", Value::Null);
 }
