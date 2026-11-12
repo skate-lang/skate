@@ -63,6 +63,33 @@ fn a_native_type_cannot_have_parents() {
     insta::assert_snapshot!(render_human(&problems, &program.files, false));
 }
 
+/// The standard library has no errors or warnings of its own. A user's
+/// `skate check` only reports the files it was asked about, and every
+/// test that skips a project with errors would then skip every project,
+/// so a mistake in a standard-library file reached the conformance
+/// harness alone (a function using `type` as a local name).
+#[test]
+fn the_standard_library_checks_clean() {
+    let program = Program::new();
+    let analysis = analyze(&program);
+    let problems: Vec<_> = analysis
+        .diagnostics
+        .iter()
+        .filter(|d| d.level != Level::Notice)
+        .cloned()
+        .collect();
+    assert!(
+        problems.is_empty(),
+        "the standard library has problems of its own:\n{}",
+        render_human(&problems, &program.files, false)
+    );
+    let std_files = program.infos.iter().filter(|info| info.is_std).count();
+    assert!(
+        std_files > 20,
+        "only {std_files} standard-library files were checked"
+    );
+}
+
 /// One name, one member -- E0215 -- holds inside the standard library
 /// too. It did not: the pass skipped every std file, so a `self`
 /// function could be declared beside a field of its own type and the
@@ -139,6 +166,10 @@ fn a_project_without_errors_lowers_every_function() {
         }
     }
     assert!(configs.len() > 20, "found only {} projects", configs.len());
+    // A project with errors is skipped, so count the rest: if every one
+    // were skipped (an error in the standard library would do it), the
+    // test would pass having checked nothing.
+    let mut checked = 0;
     for config in configs {
         let Ok(project) = Project::from_config(&config) else {
             continue;
@@ -150,6 +181,7 @@ fn a_project_without_errors_lowers_every_function() {
         if analysis.diagnostics.iter().any(|d| d.level == Level::Error) {
             continue;
         }
+        checked += 1;
         let poisoned: Vec<&str> = analysis
             .module
             .functions
@@ -163,6 +195,10 @@ fn a_project_without_errors_lowers_every_function() {
             config.display()
         );
     }
+    assert!(
+        checked > 20,
+        "only {checked} projects had no errors to check"
+    );
 }
 
 /// A function that lowered with an error but no diagnostic would only fail

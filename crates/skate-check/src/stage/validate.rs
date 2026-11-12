@@ -79,6 +79,7 @@ fn in_project(sources: &Sources, project: &skate_semantics::Project) -> Result<V
             .is_some_and(|span| ids.values().any(|id| *id == span.file))
     };
     diagnostics.extend(analysis.diagnostics.iter().filter(|d| wanted(d)).cloned());
+    diagnostics.extend(standard_library_errors(&program, &analysis.diagnostics));
     let valid = !syntax_errors && !analysis.diagnostics.iter().any(|d| d.level == Level::Error);
     // The ```sk8 examples in the requested files' doc comments, once the
     // code they're checked against has no errors of its own.
@@ -149,6 +150,30 @@ fn syntax_only(sources: &Sources) -> Validated {
     }
 }
 
+/// Errors in the standard library's own files, which no requested file
+/// holds but which make the program invalid all the same: without them
+/// a run would say "no problems found" and then skip the lints, or the
+/// server would refuse what `skate check` passed.
+fn standard_library_errors(program: &Program, found: &[Diagnostic]) -> Vec<Diagnostic> {
+    found
+        .iter()
+        .filter(|d| d.level == Level::Error)
+        .filter(|d| {
+            d.primary_span().is_some_and(|span| {
+                program
+                    .infos
+                    .iter()
+                    .any(|info| info.id == span.file && info.is_std)
+            })
+        })
+        .map(|d| {
+            d.clone().note(
+                "This is in Skate's standard library, not in your code: it's a bug in Skate. Please report it, with this message.",
+            )
+        })
+        .collect()
+}
+
 /// A path as messages show it: relative to where the command runs, when
 /// it's under there.
 fn shown(path: &std::path::Path) -> String {
@@ -157,4 +182,53 @@ fn shown(path: &std::path::Path) -> String {
         .and_then(|dir| dir.canonicalize().ok())
         .and_then(|dir| path.strip_prefix(dir).ok().map(|p| p.display().to_string()))
         .unwrap_or_else(|| path.display().to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A mistake in a standard-library file is reported as Skate's own,
+    /// and only that one: a user's error is reported where it is already.
+    /// The standard library is built into the binary, so no project on
+    /// disk can carry a broken one; the program is put together here.
+    #[test]
+    fn reports_errors_in_the_standard_library_as_skates() {
+        let mut program = Program::new();
+        let broken = program.add_file(
+            "@skate.broken",
+            "<@skate.broken>",
+            "export constant count = (): integer => 'one';\n".to_string(),
+        );
+        program
+            .infos
+            .iter_mut()
+            .find(|info| info.id == broken)
+            .expect("the file was added")
+            .is_std = true;
+        let user = program.add_file(
+            "index",
+            "src/index.sk8",
+            "constant two: integer = 'two';\n".to_string(),
+        );
+        let analysis = skate_semantics::analyze(&program);
+        assert!(
+            analysis
+                .diagnostics
+                .iter()
+                .any(|d| d.level == Level::Error && d.primary_span().map(|s| s.file) == Some(user)),
+            "the user's own error is there, to be left out"
+        );
+        let reported = standard_library_errors(&program, &analysis.diagnostics);
+        assert_eq!(reported.len(), 1, "{reported:#?}");
+        let only = &reported[0];
+        assert_eq!(only.primary_span().map(|s| s.file), Some(broken));
+        assert!(
+            only.notes
+                .iter()
+                .any(|note| note.contains("a bug in Skate")),
+            "{:?}",
+            only.notes
+        );
+    }
 }
