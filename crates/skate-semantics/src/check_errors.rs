@@ -2858,6 +2858,25 @@ pub(crate) fn hidden_type_value(
         })
 }
 
+/// E0356: a generic parameter left out, whose default doesn't fit the
+/// type the call's other arguments bound.
+pub(crate) fn default_doesnt_fit(
+    file: FileId,
+    at: Range<usize>,
+    function: &str,
+    param: &str,
+    have: &str,
+    want: &str,
+) -> Diagnostic {
+    Diagnostic::error(
+        "E0356",
+        format!("`{param}`'s default is `{have}`, but this call to `{function}` needs `{want}`"),
+    )
+    .primary(span(file, at), format!("`{param}` left out, so its default `{have}` is used"))
+    .note(format!("`{param}`'s type is generic: when it's left out, its default decides it, unless the other arguments already did. Here they made it `{want}`."))
+    .help(format!("give `{param}` here: `{param} = …`, a `{want}`"))
+}
+
 /// E0339: a member read through a union whose alternatives give types
 /// that can't be one union.
 pub(crate) fn member_types_differ(

@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a generic parameter's default that doesn't fit what the other arguments bound is refused, rather than passing an integer where a string is wanted"
+---
+error[E0356]: `second`'s default is `integer`, but this call to `pair` needs `string`
+  ╭▸ src/index.sk8:7:40
+  │
+7 │ export constant main = (): string[] => pair('a');
+  │                                        ━━━━━━━━━ `second` left out, so its default `integer` is used
+  │
+  ├ note: `second`'s type is generic: when it's left out, its default decides it, unless the other arguments already did. Here they made it `string`.
+  ╰ help: give `second` here: `second = …`, a `string`

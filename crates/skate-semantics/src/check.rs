@@ -4784,6 +4784,27 @@ impl Checker<'_> {
             ));
             return self.error_expr(node);
         }
+        // A variable only an omitted parameter's default determines:
+        // `wrap('a')` for `(label: string, item: $Item = {})` takes `$Item`
+        // from `{}`. Arguments given always win.
+        for (i, param) in function.params.iter().enumerate() {
+            if slots.get(i).is_some_and(|slot| slot.is_some()) || !param.has_default {
+                continue;
+            }
+            if !self.mentions_vars(param.ty, &vars) {
+                continue;
+            }
+            let unbound = vars.iter().any(|v| {
+                let ty = self.sig.types.intern(TypeKind::Param(*v));
+                self.mentions(param.ty, ty) && !bound.contains_key(v)
+            });
+            if !unbound {
+                continue;
+            }
+            if let Some(default_ty) = self.default_type(def, i) {
+                self.bind(param.ty, default_ty, &mut bound);
+            }
+        }
         // A variable only the expected type determines.
         let ret_generic = self.sig.types.substitute(function.ret, &bound);
         if let Some(expected) = expected
@@ -4897,6 +4918,26 @@ impl Checker<'_> {
                 None => match self.default_function(def, i) {
                     Some(default) => {
                         let ty = self.sig.types.substitute(function.params[i].ty, &bound);
+                        // A generic parameter's default has its own type,
+                        // which has to fit what this call bound.
+                        let default_ty = self.functions_ret(default);
+                        if !self.sig.types.params_in(function.params[i].ty).is_empty()
+                            && !self.sig.types.fits(default_ty, ty)
+                            && !self.sig.types.involves_error(ty)
+                        {
+                            let (have, want) = (
+                                self.sig.types.display(default_ty),
+                                self.sig.types.display(ty),
+                            );
+                            self.analysis.diagnostics.push(errors::default_doesnt_fit(
+                                file,
+                                trimmed_range(node),
+                                &name,
+                                &function.params[i].name,
+                                &have,
+                                &want,
+                            ));
+                        }
                         let span = self.span(file, trimmed_range(node));
                         Expr {
                             kind: ExprKind::Call {
@@ -4970,6 +5011,76 @@ impl Checker<'_> {
         }
     }
 
+    /// The type of a parameter's default, inferred in the callee's file
+    /// with no expected type, for binding a type variable only the
+    /// default fixes. Defaults holding a lambda aren't inferred here (a
+    /// lambda would be lowered as a stray function); their variables are
+    /// left to the other arguments, as before.
+    fn default_type(&mut self, def: DefId, index: usize) -> Option<TypeId> {
+        let callee = self.analysis.def(def).clone();
+        let decl = self.decl(&callee)?;
+        let lambda = decl.children().find(|c| c.kind() == LAMBDA_EXPR)?;
+        let list = lambda.children().find(|c| c.kind() == PARAM_LIST)?;
+        let params: Vec<SyntaxNode> = list.children().filter(|c| c.kind() == PARAM).collect();
+        let default = params
+            .get(index)?
+            .children()
+            .find(|c| c.kind() == DEFAULT)?
+            .children()
+            .find(|c| is_expr(c.kind()))?;
+        if default.descendants().any(|d| d.kind() == LAMBDA_EXPR) {
+            return None;
+        }
+        let function = self.function_type(def)?;
+        let saved = std::mem::take(&mut self.frames);
+        let outer_narrowing = std::mem::take(&mut self.narrowed);
+        let diagnostics = self.analysis.diagnostics.len();
+        self.frames.push(Frame {
+            file: callee.file,
+            name: format!(
+                "{}#default-type.{}",
+                callee.name, function.params[index].name
+            ),
+            locals: Vec::new(),
+            by_decl: HashMap::new(),
+            handler_request: None,
+            captures: Vec::new(),
+            ret: None,
+            returned: Vec::new(),
+            vars: TypeVars {
+                names: HashMap::new(),
+                open: false,
+                owner: None,
+            },
+            prelude: Vec::new(),
+            errors: Vec::new(),
+            top_level: false,
+            def: None,
+            poisoned: false,
+            lambdas: 0,
+            ret_at: None,
+            expecting: None,
+        });
+        for (i, param) in params.iter().take(index).enumerate() {
+            let name = param
+                .children()
+                .find(|c| c.kind().is_declaration_pattern())
+                .and_then(|p| p.children().find(|c| c.kind() == NAME));
+            let local = self.new_local(&function.params[i].name, function.params[i].ty, false);
+            if let Some(name) = name {
+                self.bind_name(&name, local);
+            }
+        }
+        let ty = self.infer(&default).ty;
+        self.frames.pop();
+        self.narrowed = outer_narrowing;
+        self.frames = saved;
+        // Inferring only: the default is checked, and reports, when it's
+        // lowered.
+        self.analysis.diagnostics.truncate(diagnostics);
+        (!self.sig.types.involves_error(ty)).then_some(ty)
+    }
+
     /// The function computing a parameter's default from the earlier
     /// parameters, lowered in the callee's file the first time it's used.
     fn default_function(&mut self, def: DefId, index: usize) -> Option<FunctionId> {
@@ -5028,7 +5139,25 @@ impl Checker<'_> {
             }
             ids.push(local);
         }
-        let value = self.check(&default, function.params[index].ty);
+        // A default for a parameter whose type is generic is a value of
+        // its own type (`{}` for `item: $Item = {}`): the call binds the
+        // variable from it, or checks it fits what the other arguments
+        // bound.
+        let generic = !self
+            .sig
+            .types
+            .params_in(function.params[index].ty)
+            .is_empty();
+        let value = if generic {
+            self.infer(&default)
+        } else {
+            self.check(&default, function.params[index].ty)
+        };
+        let ret = if generic {
+            value.ty
+        } else {
+            function.params[index].ty
+        };
         let frame = self.frames.pop().expect("pushed above");
         self.narrowed = outer_narrowing;
         self.frames = saved;
@@ -5039,7 +5168,7 @@ impl Checker<'_> {
             params: ids,
             locals: frame.locals,
             captures: Vec::new(),
-            ret: function.params[index].ty,
+            ret,
             body: Block {
                 stmts: vec![Stmt::Return(Some(value))],
             },
@@ -5048,6 +5177,11 @@ impl Checker<'_> {
         });
         self.defaults.insert((def, index), id);
         Some(id)
+    }
+
+    /// What a lowered function returns.
+    fn functions_ret(&self, id: FunctionId) -> TypeId {
+        self.module.functions[id.0 as usize].ret
     }
 
     fn mentions_vars(&self, ty: TypeId, vars: &[TypeParamId]) -> bool {

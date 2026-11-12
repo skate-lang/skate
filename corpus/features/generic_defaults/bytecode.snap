@@ -1,0 +1,59 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a type variable only an omitted parameter's default fixes takes that default's type; an argument given still decides it"
+---
+fn index.wrap (src/index.sk8) params=2 captures=0 frame=4
+    ; r0=label r1=item
+    0  Move r3, r1                          ; 7:72
+    1  MakeRecord r2, Box, r3               ; 7:70
+    2  Return r2
+
+fn index.pair (src/index.sk8) params=2 captures=0 frame=5
+    ; r0=first r1=second
+    0  Move r3, r0                          ; 11:68
+    1  Move r4, r1                          ; 11:75
+    2  MakeArray r2, r3, 2                  ; 11:67
+    3  Return r2
+
+fn index.main (src/index.sk8) params=0 captures=0 frame=21
+    ; r0=arg0 r1=arg1 r2=plain r3=empty r4=given
+    0  LoadConst r0, "a"                    ; 15:27
+    1  Copy r5, r0
+    2  Call r5, index.wrap#default.item     ; 15:22
+    3  Move r1, r5
+    4  Move r6, r0                          ; 15:27
+    5  Move r7, r1                          ; 15:22
+    6  Call r6, index.wrap
+    7  Move r2, r6
+    8  Move r3, r2                          ; 16:31
+    9  LoadConst r5, "b"                    ; 18:27
+   10  LoadInt r7, 7                        ; 18:45
+   11  MakeRecord r6, { id: integer }, r7   ; 18:39
+   12  Call r5, index.wrap                  ; 18:22
+   13  Move r4, r5
+   14  LoadConst r9, "id "                  ; 21:16
+   15  GetField r12, r4, .item, #0          ; 21:21
+   16  GetField r11, r12, .id, #0
+   17  ToText r10, r11, s64
+   18  ConcatStr r6, r9, r10                ; 21:16
+   19  GetField r14, r3, .item, #0          ; 20:19
+   20  MakeRecord r15, {}, r16              ; 20:33
+   21  Eq r13, r14, r15                     ; 20:19
+   22  JumpIfFalse r13, -> 25               ; 20:18
+   23  LoadConst r7, "no fields"            ; 20:39
+   24  Jump -> 26                           ; 20:18
+   25  LoadConst r7, "fields"               ; 20:53
+   26  LoadConst r19, "a"                   ; 22:21
+   27  LoadConst r20, "b"                   ; 22:35
+   28  Call r19, index.pair                 ; 22:16
+   29  Move r17, r19
+   30  LoadConst r18, ""                    ; 22:45
+   31  Call r17, @skate.array.string[].join ; 22:16
+   32  Move r8, r17
+   33  MakeRecord r5, { given: string, omitted: string, twice: string }, r6 ; 19:12
+   34  Return r5
+
+fn index.wrap#default.item (src/index.sk8) params=1 captures=0 frame=3
+    ; r0=label
+    0  MakeRecord r1, {}, r2                ; 7:47
+    1  Return r1

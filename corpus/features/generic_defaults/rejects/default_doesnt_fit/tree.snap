@@ -1,0 +1,109 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a generic parameter's default that doesn't fit what the other arguments bound is refused, rather than passing an integer where a string is wanted"
+---
+SOURCE_FILE
+  COMMENT "// feature: a generic parameter's default that doesn't fit what the other arguments bound is refused, rather than passing an integer where a string is wanted"
+  WHITESPACE "\n"
+  COMMENT "// describes: \"Generics\""
+  WHITESPACE "\n"
+  COMMENT "// expect: error E0356"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "pair"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "first"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            TYPE_VAR_TYPE
+              TYPE_VAR "$Item"
+        COMMA ","
+        WHITESPACE " "
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "second"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            TYPE_VAR_TYPE
+              TYPE_VAR "$Item"
+          WHITESPACE " "
+          DEFAULT
+            EQ "="
+            WHITESPACE " "
+            LITERAL
+              INT_NUMBER "0"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        ARRAY_TYPE
+          TYPE_VAR_TYPE
+            TYPE_VAR "$Item"
+          L_BRACK "["
+          R_BRACK "]"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      ARRAY_EXPR
+        L_BRACK "["
+        NAME_REF
+          IDENT "first"
+        COMMA ","
+        WHITESPACE " "
+        NAME_REF
+          IDENT "second"
+        R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "main"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        ARRAY_TYPE
+          PATH_TYPE
+            NAME_REF
+              IDENT "string"
+          L_BRACK "["
+          R_BRACK "]"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      CALL_EXPR
+        NAME_REF
+          IDENT "pair"
+        ARG_LIST
+          L_PAREN "("
+          LITERAL
+            STRING "'a'"
+          R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n"

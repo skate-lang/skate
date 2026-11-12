@@ -1,0 +1,24 @@
+// feature: a type variable only an omitted parameter's default fixes takes that default's type; an argument given still decides it
+// describes: "Generics"
+// expect: { given: 'id 7', omitted: 'no fields', twice: 'ab' }
+
+type Box<$Item> = { item: $Item };
+
+constant wrap = (label: string, item: $Item = {}): Box<$Item> => Box({ item });
+
+// Two parameters of one variable: the first, given, decides it, and the
+// second's default fits.
+constant pair = (first: $Item, second: $Item = first): $Item[] => [first, second];
+
+export constant main = (): { given: string, omitted: string, twice: string } => {
+    // `$Item` is `{}` here, from the default.
+    constant plain = wrap('a');
+    constant empty: Box<{}> = plain;
+    // `$Item` is `{ id: integer }`, from the argument.
+    constant given = wrap('b', item = { id: 7 });
+    return {
+        omitted: (empty.item == {}) ? 'no fields' : 'fields',
+        given: `id {given.item.id}`,
+        twice: pair('a', second = 'b').join(''),
+    };
+};

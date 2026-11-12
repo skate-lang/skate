@@ -43,6 +43,8 @@ error_handling/rejects/ok_with_no_error_type: `ok(…)` where nothing says the e
 fallback_argument: `??` with an empty array as the fallback, passed as an argument -> { missing: 0, present: 2 }
 function_values: function-typed parameters and fields, lambdas as values, and what a closure captures -> { captured: '1/5', checked: 'ok', handlers: 'HI/hi', listed: 'a/b', made: 7, maybe: 'none', twice: 3 }
 function_values/rejects/compared_with_null: a function can't be compared, even with `null`, and the help tests for `null` with `is` instead -> error E0328
+generic_defaults: a type variable only an omitted parameter's default fixes takes that default's type; an argument given still decides it -> { given: 'id 7', omitted: 'no fields', twice: 'ab' }
+generic_defaults/rejects/default_doesnt_fit: a generic parameter's default that doesn't fit what the other arguments bound is refused, rather than passing an integer where a string is wanted -> error E0356
 generic_extends: a generic record is a subtype of what it extends, with its own type arguments put into the parent -> { counted: 2, greeted: 'hi Ada', named: 'Ada', total: 7 }
 generic_extends/rejects/wrong_arguments: a generic record fits its parent only with its own arguments: a `Page<string>` isn't a `Listing<integer>` -> error E0304
 generic_self: a `self` function for a type and its subtypes, `self: $E extends Entity`, which gives back the caller's own type -> { chained: 'Ada/7', changedInPlace: '9/Ada', fromParent: '2/4', original: '0', ownWay: 'Ada/Rex', parent: '4', passed: '2/4', read: '4', sameEntity: '2', throughGeneric: 'Ada' }
