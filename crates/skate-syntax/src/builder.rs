@@ -35,6 +35,8 @@ fn attaches_comments(kind: SyntaxKind) -> bool {
             | WHILE_STMT
             | MATCH_ARM
             | RECORD_TYPE_FIELD
+            | RECORD_TYPE_GETTER
+            | RECORD_TYPE_SETTER
             | OBJECT_FIELD
             | PARAM
             | IMPORT_ITEM
@@ -133,7 +135,14 @@ impl Builder<'_> {
         }
         let pending = self.pending_trivia();
         let attached = if attaches_comments(outermost) {
-            self.leading_comments(pending)
+            // A comment on the same line as the code before it (after a
+            // comma, say) belongs to that line, not to what's below.
+            let same_line = if self.pos > 0 {
+                self.trailing_comment()
+            } else {
+                0
+            };
+            self.leading_comments(pending, pending - same_line)
         } else {
             0
         };
@@ -148,10 +157,11 @@ impl Builder<'_> {
     }
 
     /// How many of the `pending` trivia tokens are a comment block directly
-    /// above the next token (with the whitespace between them).
-    fn leading_comments(&self, pending: usize) -> usize {
+    /// above the next token (with the whitespace between them), looking
+    /// back no further than the last `within` of them.
+    fn leading_comments(&self, pending: usize, within: usize) -> usize {
         let mut attached = 0;
-        for back in 0..pending {
+        for back in 0..within {
             let index = self.pos + pending - 1 - back;
             match self.lexed.kind(index) {
                 WHITESPACE if self.lexed.text(index).matches('\n').count() >= 2 => break,
