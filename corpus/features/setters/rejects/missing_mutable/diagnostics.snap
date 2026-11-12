@@ -1,0 +1,15 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a computed write changes its record, so its `self` is written `mutable`"
+---
+error[E0223]: the setter `price` changes the `Product`, so its `self` is `mutable`
+  ╭▸ src/index.sk8:9:21
+  │
+9 │     setter price = (self, value) => {
+  │                     ━━━━ write `self: mutable` here
+  │
+  ╰ note: A function that changes the value it's called on says so with `mutable`, setters included, so a reader sees which functions change a value.
+help: write `self: mutable Product` (`skate check --write` can apply this)
+  ╭╴
+9 │     setter price = (self: mutable Product, value) => {
+  ╰╴                        +++++++++++++++++

@@ -146,6 +146,13 @@ impl<'a> Compiler<'a> {
             let file = self.file(file);
             self.code.test_files.push((file, self.ids[&function]));
         }
+        for &(decl, index, function) in &module.gates {
+            if let Some(&id) = self.ids.get(&function) {
+                self.code.layouts[decl.0 as usize]
+                    .gates
+                    .push((index as u16, id));
+            }
+        }
         for dispatch in &module.dispatch {
             let table = dispatch
                 .table
@@ -370,6 +377,7 @@ impl<'a> Compiler<'a> {
                 ancestors: decl.ancestors.iter().map(|&a| tag(a)).collect(),
                 field_types: Vec::new(),
                 named: true,
+                gates: Vec::new(),
             });
         }
         // Field types refer to other layouts, so they come second.
@@ -426,6 +434,7 @@ impl<'a> Compiler<'a> {
             ancestors: vec![tag],
             field_types: Vec::new(),
             named: false,
+            gates: Vec::new(),
         });
         self.shapes.insert(names, tag);
         self.code.layouts[usize::from(tag.0)].field_types = (0..fields.len())

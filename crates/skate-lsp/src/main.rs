@@ -405,6 +405,7 @@ impl Server {
                     DefKind::SelfFunction { .. } => SymbolKind::METHOD,
                     DefKind::Associated { .. } => SymbolKind::FUNCTION,
                     DefKind::Hook => SymbolKind::OPERATOR,
+                    DefKind::Setter { .. } => SymbolKind::PROPERTY,
                 },
                 tags: None,
                 deprecated: None,

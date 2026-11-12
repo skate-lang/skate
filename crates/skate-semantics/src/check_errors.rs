@@ -2358,6 +2358,11 @@ fn not_data_fix(actual: &str, problem: &str) -> String {
         "isn't plain data: a `{actual}`, which is built into Skate"
     )) {
         format!("read the values you want out of the `{actual}` and pass those")
+    } else if problem.contains("is private to its own file") {
+        // The type's file owns it: a function there says what crosses.
+        String::from(
+            "export a function from the type's own file that gives the plain data to send, or builds the value from what arrives",
+        )
     } else if problem.contains("which is never written out") {
         // A `Secret` field: leave it out, or reveal it into a plain field
         // where it really has to leave.
@@ -2663,11 +2668,23 @@ pub(crate) fn function_without_call(file: FileId, at: Range<usize>, name: &str) 
 }
 
 /// E0424: an assignment to a property.
-pub(crate) fn property_assigned(file: FileId, at: Range<usize>, name: &str) -> Diagnostic {
+pub(crate) fn property_assigned(
+    file: FileId,
+    at: Range<usize>,
+    name: &str,
+    getter: bool,
+) -> Diagnostic {
+    let help = if getter {
+        format!(
+            "assign the fields it's computed from instead, or give the getter a setter under it in its type's body, which assigning `{name}` then runs"
+        )
+    } else {
+        String::from("assign the fields it's computed from instead")
+    };
     Diagnostic::error("E0424", format!("`{name}` is a property, so it can only be read"))
         .primary(span(file, at), "assigned to here")
         .note("A property is computed from the value's fields each time it's read; there's nothing stored under its name to change.")
-        .help("assign the fields it's computed from instead")
+        .help(help)
 }
 
 /// E0338: a member read from, or called on, a value that might be

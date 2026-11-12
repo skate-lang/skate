@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: a getter with no setter can only be read
+---
+error[E0424]: `price` is a property, so it can only be read
+   ╭▸ src/index.sk8:12:10
+   │
+12 │     lamp.price = 2;
+   │          ━━━━━ assigned to here
+   │
+   ├ note: A property is computed from the value's fields each time it's read; there's nothing stored under its name to change.
+   ╰ help: assign the fields it's computed from instead, or give the getter a setter under it in its type's body, which assigning `price` then runs

@@ -1,0 +1,11 @@
+// feature: a `private` field can't be set outside its type's file
+// describes: "Getters, setters and private fields"
+// expect: error E0225
+
+import lib.accounts [Account];
+
+export constant main = (): string => {
+    mutable account = Account.create('ada@example.com');
+    account.logins = 9;
+    return account.email;
+};

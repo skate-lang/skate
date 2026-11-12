@@ -1,0 +1,164 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: a getter with no setter can only be read
+---
+SOURCE_FILE
+  COMMENT "// feature: a getter with no setter can only be read"
+  WHITESPACE "\n"
+  COMMENT "// describes: \"Getters, setters and private fields\""
+  WHITESPACE "\n"
+  COMMENT "// expect: error E0424"
+  WHITESPACE "\n\n"
+  TYPE_DECL
+    TYPE_KW "type"
+    WHITESPACE " "
+    NAME
+      IDENT "Product"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    RECORD_TYPE
+      L_CURLY "{"
+      WHITESPACE "\n    "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "cents"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          PATH_TYPE
+            NAME_REF
+              IDENT "integer"
+      COMMA ","
+      WHITESPACE "\n    "
+      RECORD_TYPE_GETTER
+        IDENT "getter"
+        WHITESPACE " "
+        NAME
+          IDENT "price"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          PATH_TYPE
+            NAME_REF
+              IDENT "integer"
+        WHITESPACE " "
+        EQ "="
+        WHITESPACE " "
+        LAMBDA_EXPR
+          PARAM_LIST
+            L_PAREN "("
+            PARAM
+              IDENT_PAT
+                NAME
+                  IDENT "self"
+            R_PAREN ")"
+          WHITESPACE " "
+          FAT_ARROW "=>"
+          WHITESPACE " "
+          CALL_EXPR
+            FIELD_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "self"
+                DOT "."
+                NAME_REF
+                  IDENT "cents"
+              DOT "."
+              NAME_REF
+                IDENT "quotient"
+            ARG_LIST
+              L_PAREN "("
+              LITERAL
+                INT_NUMBER "100"
+              R_PAREN ")"
+      COMMA ","
+      WHITESPACE "\n"
+      R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "main"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "integer"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          MUTABLE_KW "mutable"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "lamp"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "Product"
+            ARG_LIST
+              L_PAREN "("
+              OBJECT_EXPR
+                L_CURLY "{"
+                WHITESPACE " "
+                OBJECT_FIELD
+                  NAME_REF
+                    IDENT "cents"
+                  COLON ":"
+                  WHITESPACE " "
+                  LITERAL
+                    INT_NUMBER "100"
+                WHITESPACE " "
+                R_CURLY "}"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        ASSIGN_STMT
+          FIELD_EXPR
+            NAME_REF
+              IDENT "lamp"
+            DOT "."
+            NAME_REF
+              IDENT "price"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          LITERAL
+            INT_NUMBER "2"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            FIELD_EXPR
+              NAME_REF
+                IDENT "lamp"
+              DOT "."
+              NAME_REF
+                IDENT "cents"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n"

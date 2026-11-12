@@ -1,0 +1,14 @@
+// feature: a field with a setter is assigned whole: changing part of it in place would skip the setter
+// describes: "Getters, setters and private fields"
+// expect: error E0227
+
+type Order = {
+    tags: string[],
+    setter tags = (tags) => [...tags, 'checked'],
+};
+
+export constant main = (): integer => {
+    mutable order = Order({ tags: ['b'] });
+    order.tags.push('a');
+    return order.tags.length;
+};

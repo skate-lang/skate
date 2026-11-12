@@ -930,6 +930,50 @@ impl Decoding<'_, '_> {
     }
 }
 
+/// A decoded value with every stored field that has a setter passed
+/// through it, as building the value in code does. Done after decoding,
+/// which only reads: a setter is the program's code, so it may trap.
+pub fn gated(vm: &mut Vm<'_>, ty: &TypeDesc, value: Value) -> Result<Value, Trap> {
+    if !vm.code().layouts.iter().any(|l| !l.gates.is_empty()) {
+        return Ok(value);
+    }
+    gate_value(vm, ty, value)
+}
+
+fn gate_value(vm: &mut Vm<'_>, ty: &TypeDesc, value: Value) -> Result<Value, Trap> {
+    match (ty, value) {
+        (TypeDesc::Record { tag, args }, Value::Record(record)) if record.tag == tag.0 => {
+            let layout = vm.code().layouts[usize::from(tag.0)].clone();
+            let mut fields: Vec<Value> = record.fields.to_vec();
+            for (at, field_ty) in layout.field_types.iter().enumerate() {
+                let field_ty = substitute(field_ty, args);
+                let value = std::mem::replace(&mut fields[at], Value::Null);
+                let mut value = gate_value(vm, &field_ty, value)?;
+                if let Some(&(_, gate)) = layout.gates.iter().find(|(i, _)| usize::from(*i) == at) {
+                    value = vm.call(gate.0, vec![value])?;
+                }
+                fields[at] = value;
+            }
+            Ok(Value::record(tag.0, fields))
+        }
+        (TypeDesc::Array(item_ty), Value::Array(items)) => {
+            let mut out = Vec::with_capacity(items.len());
+            for item in items.iter() {
+                out.push(gate_value(vm, item_ty, item.clone())?);
+            }
+            Ok(Value::array(out))
+        }
+        (TypeDesc::Union(members), value) => match member_of(ty, &value).cloned() {
+            Some(member) if !matches!(member, TypeDesc::Union(_)) => gate_value(vm, &member, value),
+            _ => {
+                let _ = members;
+                Ok(value)
+            }
+        },
+        (_, value) => Ok(value),
+    }
+}
+
 fn allows_null(ty: &TypeDesc) -> bool {
     match ty {
         TypeDesc::Null => true,
@@ -1243,7 +1287,10 @@ fn json_decode(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     match decode_text(vm, &ty, &text, max) {
         Err(Failed::Invalid(failure)) => Ok(failure),
         Err(Failed::Issues(issues)) => Ok(issues_failure(vm, "DecodeError", issues)),
-        Ok(value) => checked(vm, value, &rules, max, "DecodeError"),
+        Ok(value) => {
+            let value = gated(vm, &ty, value)?;
+            checked(vm, value, &rules, max, "DecodeError")
+        }
     }
 }
 

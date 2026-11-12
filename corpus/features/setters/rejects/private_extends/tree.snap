@@ -1,0 +1,88 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a type with private members can't be extended from another file"
+---
+SOURCE_FILE
+  COMMENT "// feature: a type with private members can't be extended from another file"
+  WHITESPACE "\n"
+  COMMENT "// describes: \"Getters, setters and private fields\""
+  WHITESPACE "\n"
+  COMMENT "// expect: error E0226"
+  WHITESPACE "\n\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        IDENT "lib"
+      DOT "."
+      NAME
+        IDENT "accounts"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "Account"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  TYPE_DECL
+    TYPE_KW "type"
+    WHITESPACE " "
+    NAME
+      IDENT "Admin"
+    WHITESPACE " "
+    EXTENDS_CLAUSE
+      EXTENDS_KW "extends"
+      WHITESPACE " "
+      PATH_TYPE
+        NAME_REF
+          IDENT "Account"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    RECORD_TYPE
+      L_CURLY "{"
+      WHITESPACE " "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "role"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          PATH_TYPE
+            NAME_REF
+              IDENT "string"
+      WHITESPACE " "
+      R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "main"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      LITERAL
+        STRING "'admin'"
+    SEMICOLON ";"
+  WHITESPACE "\n"

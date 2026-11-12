@@ -1,0 +1,110 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`private` goes on the member, not its setter"
+---
+SOURCE_FILE
+  COMMENT "// feature: `private` goes on the member, not its setter"
+  WHITESPACE "\n"
+  COMMENT "// describes: \"Getters, setters and private fields\""
+  WHITESPACE "\n"
+  COMMENT "// expect: error E0170"
+  WHITESPACE "\n\n"
+  TYPE_DECL
+    TYPE_KW "type"
+    WHITESPACE " "
+    NAME
+      IDENT "Product"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    RECORD_TYPE
+      L_CURLY "{"
+      WHITESPACE "\n    "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "sku"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          PATH_TYPE
+            NAME_REF
+              IDENT "string"
+      COMMA ","
+      WHITESPACE "\n    "
+      RECORD_TYPE_SETTER
+        PRIVACY
+          PRIVATE_KW "private"
+        WHITESPACE " "
+        IDENT "setter"
+        WHITESPACE " "
+        NAME
+          IDENT "sku"
+        WHITESPACE " "
+        EQ "="
+        WHITESPACE " "
+        LAMBDA_EXPR
+          PARAM_LIST
+            L_PAREN "("
+            PARAM
+              IDENT_PAT
+                NAME
+                  IDENT "sku"
+            R_PAREN ")"
+          WHITESPACE " "
+          FAT_ARROW "=>"
+          WHITESPACE " "
+          NAME_REF
+            IDENT "sku"
+      COMMA ","
+      WHITESPACE "\n"
+      R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "main"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      FIELD_EXPR
+        CALL_EXPR
+          NAME_REF
+            IDENT "Product"
+          ARG_LIST
+            L_PAREN "("
+            OBJECT_EXPR
+              L_CURLY "{"
+              WHITESPACE " "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "sku"
+                COLON ":"
+                WHITESPACE " "
+                LITERAL
+                  STRING "'a'"
+              WHITESPACE " "
+              R_CURLY "}"
+            R_PAREN ")"
+        DOT "."
+        NAME_REF
+          IDENT "sku"
+    SEMICOLON ";"
+  WHITESPACE "\n"

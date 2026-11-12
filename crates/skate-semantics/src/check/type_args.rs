@@ -663,6 +663,15 @@ impl Checker<'_> {
                             return None;
                         }
                         seen.push(*decl);
+                        // Writing a private member out would publish
+                        // what its file hides; reading one builds the
+                        // value, which only that file does.
+                        let hidden = self.hidden_members(*decl);
+                        if let Some(first) = hidden.first() {
+                            return Some(at(format!(
+                                "a type whose `{first}` is private to its own file, so only that file writes one out or reads one in"
+                            )));
+                        }
                         self.sig.types.decl(*decl).name.clone()
                     }
                     _ => path.to_string(),

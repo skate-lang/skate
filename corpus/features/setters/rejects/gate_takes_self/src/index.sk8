@@ -1,0 +1,10 @@
+// feature: a setter under a stored field is given only the new value
+// describes: "Getters, setters and private fields"
+// expect: error E0222
+
+type Product = {
+    sku: string,
+    setter sku = (self, sku) => sku.trim(),
+};
+
+export constant main = (): string => Product({ sku: 'a' }).sku;

@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a field with a setter is assigned whole: changing part of it in place would skip the setter"
+---
+error[E0227]: `tags` has a setter, so it's assigned whole
+   ╭▸ src/index.sk8:12:5
+   │
+12 │     order.tags.push('a');
+   │     ━━━━━━━━━━ changes part of `tags`
+   │
+   ├ note: Every value put in `tags` passes through its setter. Changing part of it in place would skip the setter.
+   ╰ help: copy `order.tags` into a `mutable` binding, change that, and assign it back to `order.tags`

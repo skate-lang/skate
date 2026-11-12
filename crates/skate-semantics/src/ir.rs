@@ -51,6 +51,9 @@ pub struct Module {
     pub error_message: Option<RequirementId>,
     /// Each test file's top-level calls, in order, as one function.
     pub test_top_levels: Vec<(FileId, FunctionId)>,
+    /// Stored fields with a setter, by type and field position: the
+    /// function every decoded value passes through, as a built one does.
+    pub gates: Vec<(TypeDeclId, u32, FunctionId)>,
 }
 
 #[derive(Debug)]

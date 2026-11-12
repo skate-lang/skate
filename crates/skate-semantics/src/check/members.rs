@@ -85,6 +85,7 @@ impl Checker<'_> {
             .requirements
             .iter()
             .filter(|r| self.provider(decl, &r.name).is_none())
+            .filter(|r| !(r.getter && self.field_index(decl, &r.name).is_some()))
             .map(|r| r.name.clone())
             .collect()
     }
@@ -1490,6 +1491,7 @@ impl Checker<'_> {
             let place = if self.sig.functions[&def].mutable_self {
                 let saved = self.changed_by.replace(name.clone());
                 let place = self.place(&base);
+                let place = self.whole_member(&base, place);
                 self.changed_by = saved;
                 match place {
                     Some((place, _)) => Some(place),
@@ -1554,6 +1556,7 @@ impl Checker<'_> {
             let place = if requirement.mutable_self {
                 let saved = self.changed_by.replace(name.clone());
                 let place = self.place(&base);
+                let place = self.whole_member(&base, place);
                 self.changed_by = saved;
                 match place {
                     Some((place, _)) => Some(place),
@@ -1991,6 +1994,9 @@ impl Checker<'_> {
                 if let Some(provider) = self.provider(decl, &name)
                     && let Some(&fid) = self.functions.get(&provider)
                 {
+                    table.push((decl, fid));
+                } else if let Some(fid) = self.field_reader(decl, &name) {
+                    // A required getter a stored field provides.
                     table.push((decl, fid));
                 }
             }

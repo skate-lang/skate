@@ -540,7 +540,8 @@ impl Checker<'_> {
         let (Some(base), Some(key)) = (parts.next(), parts.next()) else {
             return;
         };
-        let Some((place, base_ty)) = self.place(&base) else {
+        let place = self.place(&base);
+        let Some((place, base_ty)) = self.whole_member(&base, place) else {
             let _ = self.infer(&key);
             let _ = self.infer(value);
             self.poison();

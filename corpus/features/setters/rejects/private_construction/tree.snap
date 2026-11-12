@@ -1,0 +1,86 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: a type with private members is built only in its own file; the help names its associated function
+---
+SOURCE_FILE
+  COMMENT "// feature: a type with private members is built only in its own file; the help names its associated function"
+  WHITESPACE "\n"
+  COMMENT "// describes: \"Getters, setters and private fields\""
+  WHITESPACE "\n"
+  COMMENT "// expect: error E0226"
+  WHITESPACE "\n\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        IDENT "lib"
+      DOT "."
+      NAME
+        IDENT "accounts"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "Account"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "main"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      FIELD_EXPR
+        CALL_EXPR
+          NAME_REF
+            IDENT "Account"
+          ARG_LIST
+            L_PAREN "("
+            OBJECT_EXPR
+              L_CURLY "{"
+              WHITESPACE " "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "email"
+                COLON ":"
+                WHITESPACE " "
+                LITERAL
+                  STRING "'ada@example.com'"
+              COMMA ","
+              WHITESPACE " "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "logins"
+                COLON ":"
+                WHITESPACE " "
+                LITERAL
+                  INT_NUMBER "0"
+              WHITESPACE " "
+              R_CURLY "}"
+            R_PAREN ")"
+        DOT "."
+        NAME_REF
+          IDENT "email"
+    SEMICOLON ";"
+  WHITESPACE "\n"

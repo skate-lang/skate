@@ -276,6 +276,30 @@ fn collect_getters(
             .push(id);
         scope.self_functions.insert(name, id);
     }
+    // Setters: never called by name, so they join no scope.
+    for setter in body.children().filter(|c| c.kind() == RECORD_TYPE_SETTER) {
+        let Some(name_node) = setter.children().find(|c| c.kind() == NAME) else {
+            continue;
+        };
+        if !setter.children().any(|c| c.kind() == LAMBDA_EXPR) {
+            continue;
+        }
+        let id = analysis.add_def(Def {
+            name: name_text(&name_node),
+            kind: DefKind::Setter {
+                type_name: type_name.clone(),
+            },
+            file,
+            name_range: name_range(&name_node),
+            range: trimmed_range(&setter),
+            exported,
+        });
+        tables
+            .declared
+            .entry(declaration_key(file, &setter))
+            .or_default()
+            .push(id);
+    }
 }
 
 /// A top-level binding must be `constant`: the top level is computed once

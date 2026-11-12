@@ -885,7 +885,7 @@ impl Resolver<'_> {
             // A getter's function is code, run as the type's property: it
             // reads names as any function does, and `Self` is the type
             // body's word, not its code's.
-            RECORD_TYPE_GETTER => {
+            RECORD_TYPE_GETTER | RECORD_TYPE_SETTER => {
                 let saved_current = std::mem::replace(
                     &mut self.current,
                     self.tables

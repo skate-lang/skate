@@ -1,0 +1,383 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "setters: under a stored field a gate every value passes through (built, spread, assigned, `+=`, decoded from JSON, a form, a query, the environment and a database row, inherited by a subtype); under a getter a computed write, with `mutable self`; a stored field providing a required getter; a `private` field read in its own file"
+---
+fn index.Product.price (src/index.sk8) params=1 captures=0 frame=4
+    ; r0=self
+    0  GetField r2, r0, .cents, #2          ; 18:39
+    1  LoadInt r3, 100                      ; 18:59
+    2  Call r2, @skate.number.integer.quotient ; 18:39
+    3  Move r1, r2
+    4  Return r1
+
+fn index.sku (src/index.sk8) params=1 captures=0 frame=4
+    ; r0=sku
+    0  Move r3, r0                          ; 14:27
+    1  Call r3, @skate.string.string.trim
+    2  Move r2, r3
+    3  Call r2, @skate.string.string.toUpperCase
+    4  Move r1, r2
+    5  Return r1
+
+fn index.price (src/index.sk8) params=2 captures=0 frame=4 mutable_self
+    ; r0=self r1=value
+    0  LoadInt r3, 100                      ; 20:30
+    1  MulS64 r2, r1, r3                    ; 20:22
+    2  SetField r0, .cents, #2, r2
+    3  ReturnNull
+
+fn index.labelOf (src/index.sk8) params=1 captures=0 frame=3
+    ; r0=named
+    0  Move r2, r0                          ; 30:46
+    1  CallRequired r2, required label, 1
+    2  Move r1, r2
+    3  Return r1
+
+fn index.stored (src/index.sk8) params=0 captures=0 frame=12
+    ; r0=result r1=db r2=result r3=result r4=result r5=mug
+    0  LoadConst r6, "sqlite::memory:"      ; 36:42
+    1  Call r6, @skate.sql.Database.configure ; 36:23
+    2  Move r0, r6
+    3  IsFailure r7, r0                     ; 36:19
+    4  JumpIfFalse r7, -> 9
+    5  Move r9, r0
+    6  AppendTrace r9, site 36:19
+    7  Return r9
+    8  Return r8
+    9  UnwrapOk r1, r0
+   10  Copy r7, r1                          ; 37:9
+   11  SqlNew r8                            ; 37:20
+   12  SqlText r8, "CREATE TABLE products (title TEXT, sku TEXT, cents INTEGER)"
+   13  Call r7, @skate.sql.Database.execute ; 37:9
+   14  Move r2, r7
+   15  IsFailure r9, r2                     ; 37:5
+   16  JumpIfFalse r9, -> 21
+   17  Move r11, r2
+   18  AppendTrace r11, site 37:5
+   19  Return r11
+   20  Return r10
+   21  UnwrapOk r6, r2
+   22  Copy r7, r1                          ; 38:9
+   23  SqlNew r8                            ; 38:20
+   24  SqlText r8, "INSERT INTO products VALUES ('Mug', ' q-9', 500)"
+   25  Call r7, @skate.sql.Database.execute ; 38:9
+   26  Move r3, r7
+   27  IsFailure r9, r3                     ; 38:5
+   28  JumpIfFalse r9, -> 33
+   29  Move r11, r3
+   30  AppendTrace r11, site 38:5
+   31  Return r11
+   32  Return r10
+   33  UnwrapOk r6, r3
+   34  Move r6, r1                          ; 39:24
+   35  LoadConst r7, type Product           ; 39:31
+   36  SqlNew r8                            ; 39:40
+   37  SqlText r8, "SELECT title, sku, cents FROM products"
+   38  Call r6, @skate.sql.Database.one     ; 39:24
+   39  Move r4, r6
+   40  IsFailure r9, r4                     ; 39:20
+   41  JumpIfFalse r9, -> 46
+   42  Move r11, r4
+   43  AppendTrace r11, site 39:20
+   44  Return r11
+   45  Return r10
+   46  UnwrapOk r5, r4
+   47  GetField r7, r5, .sku, #1            ; 40:15
+   48  MakeOk r6, r7                        ; 40:12
+   49  Return r6
+
+fn index.main (src/index.sk8) params=0 captures=0 frame=96
+    ; r0=lamp r1=built r2=assigned r3=arg0 r4=arg1 r5=arg2 r6=arg3 r7=result r8=desk r9=arg0 r10=arg1 r11=arg2 r12=arg3 r13=result r14=listed r15=arg0 r16=arg1 r17=arg2 r18=arg3 r19=arg4 r20=arg5 r21=posted r22=arg0 r23=arg1 r24=arg2 r25=arg3 r26=result r27=fan r28=arg0 r29=arg1 r30=arg2 r31=arg3 r32=arg4 r33=arg5 r34=asked r35=arg0 r36=arg1 r37=arg2 r38=arg3 r39=result r40=cup r41=arg0 r42=arg1 r43=arg2 r44=arg3 r45=result r46=set r47=account r48=entry r49=value r50=result r51=spread r52=sku
+    0  LoadConst r53, "Lamp"                ; 59:37
+    1  LoadConst r56, "  l-1 "              ; 59:50
+    2  Call r56, index.sku
+    3  Move r54, r56
+    4  LoadInt r55, 250                     ; 59:67
+    5  MakeRecord r0, Product, r53          ; 59:28
+    6  GetField r1, r0, .sku, #1            ; 60:22
+    7  LoadConst r54, " x-2"                ; 61:16
+    8  Call r54, index.sku
+    9  Move r53, r54
+   10  SetField r0, .sku, #1, r53
+   11  GetField r2, r0, .sku, #1            ; 62:25
+   12  GetField r55, r0, .sku, #1           ; 63:5
+   13  LoadConst r56, " z"                  ; 63:17
+   14  ConcatStr r54, r55, r56              ; 63:5
+   15  Call r54, index.sku
+   16  Move r53, r54
+   17  SetField r0, .sku, #1, r53
+   18  LoadInt r55, 7                       ; 64:18
+   19  Move r54, r0                         ; 64:5
+   20  Call r54, index.price
+   21  Move r0, r55
+   22  Move r53, r54
+   23  Copy r57, r0                         ; 65:5
+   24  Call r57, index.Product.price
+   25  Move r56, r57
+   26  LoadInt r58, 1                       ; 65:19
+   27  AddS64 r55, r56, r58                 ; 65:5
+   28  Move r54, r0
+   29  Call r54, index.price
+   30  Move r0, r55
+   31  Move r53, r54
+   32  LoadConst r3, type Product           ; 66:33
+   33  LoadConst r4, "{\"title\":\"Desk\",\"sku\":\" d-3 \",\"cents\":1999}" ; 66:42
+   34  Copy r53, r3                         ; 66:33
+   35  Copy r54, r4                         ; 66:42
+   36  Call r53, @skate.json.Json.decode#default.maxIssues ; 66:21
+   37  Move r5, r53
+   38  Copy r55, r3                         ; 66:33
+   39  Copy r56, r4                         ; 66:42
+   40  Copy r57, r5                         ; 66:21
+   41  Call r55, @skate.json.Json.decode#default.rules
+   42  Move r6, r55
+   43  Move r58, r3                         ; 66:33
+   44  Move r59, r4                         ; 66:42
+   45  Move r60, r5                         ; 66:21
+   46  Move r61, r6
+   47  Call r58, @skate.json.Json.decode
+   48  Move r7, r58
+   49  IsFailure r62, r7
+   50  JumpIfFalse r62, -> 54
+   51  LoadConst r63, "a desk"              ; 67:15
+   52  PanicWithCause r63, r7               ; 67:9
+   53  Jump -> 55                           ; 66:21
+   54  UnwrapOk r8, r7
+   55  LoadConst r9, type Product[]         ; 68:35
+   56  LoadConst r10, "[{\"title\":\"Rug\",\"sku\":\"a-1\",\"cents\":1}]" ; 68:46
+   57  Copy r53, r9                         ; 68:35
+   58  Copy r54, r10                        ; 68:46
+   59  Call r53, @skate.json.Json.decode#default.maxIssues ; 68:23
+   60  Move r11, r53
+   61  Copy r55, r9                         ; 68:35
+   62  Copy r56, r10                        ; 68:46
+   63  Copy r57, r11                        ; 68:23
+   64  Call r55, @skate.json.Json.decode#default.rules
+   65  Move r12, r55
+   66  Move r58, r9                         ; 68:35
+   67  Move r59, r10                        ; 68:46
+   68  Move r60, r11                        ; 68:23
+   69  Move r61, r12
+   70  Call r58, @skate.json.Json.decode
+   71  Move r13, r58
+   72  IsFailure r62, r13
+   73  JumpIfFalse r62, -> 77
+   74  LoadConst r63, "a list"              ; 69:15
+   75  PanicWithCause r63, r13              ; 69:9
+   76  Jump -> 78                           ; 68:23
+   77  UnwrapOk r14, r13
+   78  LoadConst r15, "POST"                ; 71:9
+   79  LoadConst r16, "/products"           ; 72:9
+   80  Copy r53, r15                        ; 71:9
+   81  Copy r54, r16                        ; 72:9
+   82  Call r53, @skate.http.Request.create#default.query ; 70:23
+   83  Move r17, r53
+   84  LoadConst r57, "application/x-www-form-urlencoded" ; 73:45
+   85  MakeRecord r56, { content-type: string }, r57 ; 73:27
+   86  CallNative r56, native map_from_record, 1 ; 73:19
+   87  Move r55, r56
+   88  Call r55, @skate.http.Headers.from
+   89  Move r18, r55
+   90  LoadConst r58, "title=Fan&sku=+m-4&cents=5" ; 74:22
+   91  CallNative r58, native bytes_from_text, 1 ; 74:16
+   92  Move r19, r58
+   93  Copy r59, r15                        ; 71:9
+   94  Copy r60, r16                        ; 72:9
+   95  Copy r61, r17                        ; 70:23
+   96  Copy r62, r18                        ; 73:19
+   97  Copy r63, r19                        ; 74:16
+   98  Call r59, @skate.http.Request.create#default.params ; 70:23
+   99  Move r20, r59
+  100  Move r64, r15                        ; 71:9
+  101  Move r65, r16                        ; 72:9
+  102  Move r66, r17                        ; 70:23
+  103  Move r67, r18                        ; 73:19
+  104  Move r68, r19                        ; 74:16
+  105  Move r69, r20                        ; 70:23
+  106  LoadConst r70, type {}
+  107  Call r64, @skate.http.Request.create
+  108  Move r21, r64
+  109  Move r22, r21                        ; 76:20
+  110  LoadConst r23, type Product          ; 76:38
+  111  Copy r53, r22                        ; 76:20
+  112  Copy r54, r23                        ; 76:38
+  113  Call r53, @skate.http.decodeForm#default.maxIssues ; 76:20
+  114  Move r24, r53
+  115  Copy r55, r22
+  116  Copy r56, r23                        ; 76:38
+  117  Copy r57, r24                        ; 76:20
+  118  Call r55, @skate.http.decodeForm#default.rules
+  119  Move r25, r55
+  120  Move r58, r22
+  121  Move r59, r23                        ; 76:38
+  122  Move r60, r24                        ; 76:20
+  123  Move r61, r25
+  124  Call r58, @skate.http.Request.decodeForm
+  125  Move r26, r58
+  126  IsFailure r62, r26
+  127  JumpIfFalse r62, -> 131
+  128  LoadConst r63, "a form"              ; 76:56
+  129  PanicWithCause r63, r26              ; 76:50
+  130  Jump -> 132                          ; 76:20
+  131  UnwrapOk r27, r26
+  132  LoadConst r28, "GET"                 ; 78:9
+  133  LoadConst r29, "/products"           ; 79:9
+  134  LoadConst r55, "9"                   ; 80:59
+  135  LoadConst r56, " q-2"                ; 80:44
+  136  LoadConst r57, "Cup"                 ; 80:32
+  137  MakeRecord r54, { cents: string, sku: string, title: string }, r55 ; 80:23
+  138  CallNative r54, native map_from_record, 1 ; 80:17
+  139  Move r53, r54
+  140  Call r53, @skate.http.Query.from
+  141  Move r30, r53
+  142  Copy r58, r28                        ; 78:9
+  143  Copy r59, r29                        ; 79:9
+  144  Copy r60, r30                        ; 80:17
+  145  Call r58, @skate.http.Request.create#default.headers ; 77:22
+  146  Move r31, r58
+  147  Copy r61, r28                        ; 78:9
+  148  Copy r62, r29                        ; 79:9
+  149  Copy r63, r30                        ; 80:17
+  150  Copy r64, r31                        ; 77:22
+  151  Call r61, @skate.http.Request.create#default.body
+  152  Move r32, r61
+  153  Copy r65, r28                        ; 78:9
+  154  Copy r66, r29                        ; 79:9
+  155  Copy r67, r30                        ; 80:17
+  156  Copy r68, r31                        ; 77:22
+  157  Copy r69, r32
+  158  Call r65, @skate.http.Request.create#default.params
+  159  Move r33, r65
+  160  Move r70, r28                        ; 78:9
+  161  Move r71, r29                        ; 79:9
+  162  Move r72, r30                        ; 80:17
+  163  Move r73, r31                        ; 77:22
+  164  Move r74, r32
+  165  Move r75, r33
+  166  LoadConst r76, type {}
+  167  Call r70, @skate.http.Request.create
+  168  Move r34, r70
+  169  GetField r53, r34, .url, #3          ; 82:20
+  170  GetField r35, r53, .query, #5
+  171  LoadConst r36, type Product          ; 82:43
+  172  Copy r54, r35                        ; 82:20
+  173  Copy r55, r36                        ; 82:43
+  174  Call r54, @skate.http.decode#default.maxIssues ; 82:20
+  175  Move r37, r54
+  176  Copy r56, r35
+  177  Copy r57, r36                        ; 82:43
+  178  Copy r58, r37                        ; 82:20
+  179  Call r56, @skate.http.decode#default.rules
+  180  Move r38, r56
+  181  Move r59, r35
+  182  Move r60, r36                        ; 82:43
+  183  Move r61, r37                        ; 82:20
+  184  Move r62, r38
+  185  Call r59, @skate.http.Query.decode
+  186  Move r39, r59
+  187  IsFailure r63, r39
+  188  JumpIfFalse r63, -> 192
+  189  LoadConst r64, "a query"             ; 82:61
+  190  PanicWithCause r64, r39              ; 82:55
+  191  Jump -> 193                          ; 82:20
+  192  UnwrapOk r40, r39
+  193  LoadConst r41, type Product          ; 83:39
+  194  LoadConst r54, "3"                   ; 83:88
+  195  LoadConst r55, " e-7"                ; 83:73
+  196  LoadConst r56, "Env"                 ; 83:61
+  197  MakeRecord r53, { cents: string, sku: string, title: string }, r54 ; 83:52
+  198  CallNative r53, native map_from_record, 1 ; 83:48
+  199  Move r42, r53
+  200  Copy r57, r41                        ; 83:39
+  201  Copy r58, r42                        ; 83:48
+  202  Call r57, @skate.process.Environment.decode#default.maxIssues ; 83:20
+  203  Move r43, r57
+  204  Copy r59, r41                        ; 83:39
+  205  Copy r60, r42                        ; 83:48
+  206  Copy r61, r43                        ; 83:20
+  207  Call r59, @skate.process.Environment.decode#default.rules
+  208  Move r44, r59
+  209  Move r62, r41                        ; 83:39
+  210  Move r63, r42                        ; 83:48
+  211  Move r64, r43                        ; 83:20
+  212  Move r65, r44
+  213  Call r62, @skate.process.Environment.decode
+  214  Move r45, r62
+  215  IsFailure r66, r45
+  216  JumpIfFalse r66, -> 220
+  217  LoadConst r67, "the environment"     ; 84:15
+  218  PanicWithCause r67, r45              ; 84:9
+  219  Jump -> 221                          ; 83:20
+  220  UnwrapOk r46, r45
+  221  LoadConst r53, "ada@example.com"     ; 85:41
+  222  LoadInt r54, 3                       ; 85:68
+  223  MakeRecord r47, Account, r53         ; 85:32
+  224  LoadInt r68, 0                       ; 87:23
+  225  IndexGet r48, r14, r68               ; 87:16
+  226  IsFailure r69, r48
+  227  JumpIfFalse r69, -> 230
+  228  LoadNull r49
+  229  Jump -> 231
+  230  UnwrapOk r49, r48
+  231  IsNull r70, r49
+  232  JumpIfFalse r70, -> 235
+  233  LoadNull r54
+  234  Jump -> 237
+  235  Move r71, r49
+  236  GetField r54, r71, .sku, #1
+  237  IsNull r72, r54
+  238  JumpIfFalse r72, -> 240
+  239  LoadConst r54, "none"                ; 87:34
+  240  Move r55, r2                         ; 88:9
+  241  Move r56, r1                         ; 89:9
+  242  GetField r57, r0, .sku, #1           ; 90:19
+  243  GetField r75, r0, .cents, #2         ; 91:21
+  244  ToText r74, r75, s64
+  245  LoadConst r76, " "                   ; 91:19
+  246  ConcatStr r73, r74, r76
+  247  Copy r79, r0                         ; 91:34
+  248  Call r79, index.Product.price
+  249  Move r78, r79
+  250  ToText r77, r78, s64
+  251  ConcatStr r58, r73, r77              ; 91:19
+  252  GetField r59, r8, .sku, #1           ; 92:18
+  253  GetField r60, r46, .sku, #1          ; 93:22
+  254  GetField r61, r27, .sku, #1          ; 94:15
+  255  LoadConst r81, "Vase"                ; 95:38
+  256  LoadConst r85, " f-6"                ; 95:51
+  257  Call r85, index.sku
+  258  Move r82, r85
+  259  LoadInt r83, 1                       ; 95:66
+  260  LoadConst r84, "new"                 ; 95:76
+  261  MakeRecord r80, Featured, r81        ; 95:29
+  262  GetField r62, r80, .sku, #1          ; 95:20
+  263  GetField r63, r47, .logins, #1       ; 96:18
+  264  LoadConst r87, "news"                ; 97:40
+  265  MakeRecord r86, Tag, r87             ; 97:31
+  266  Call r86, index.labelOf              ; 97:19
+  267  Move r64, r86
+  268  GetField r65, r40, .sku, #1          ; 98:16
+  269  Call r88, index.stored               ; 99:14
+  270  Move r50, r88
+  271  IsFailure r89, r50
+  272  JumpIfFalse r89, -> 276
+  273  LoadConst r90, "the database case failed" ; 99:32
+  274  PanicWithCause r90, r50              ; 99:26
+  275  Jump -> 277                          ; 99:14
+  276  UnwrapOk r66, r50
+  277  Move r51, r0                         ; 100:30
+  278  LoadConst r52, " s-5"                ; 100:41
+  279  GetField r92, r51, .title, #0        ; 100:25
+  280  Move r95, r52
+  281  Call r95, index.sku
+  282  Move r93, r95
+  283  GetField r94, r51, .cents, #2
+  284  MakeRecord r91, Product, r92
+  285  GetField r67, r91, .sku, #1          ; 100:17
+  286  MakeRecord r53, { array: string, assigned: string, built: string, compound: string, computed: string, decoded: string, environment: string, form: string, inherited: string, private: integer, provided: string, query: string, row: string, spread: string }, r54 ; 86:12
+  287  Return r53
+
+fn index.Tag.label (src/index.sk8) params=1 captures=0 frame=2
+    ; r0=self
+    0  GetField r1, r0, .label, #0          ; 28:6
+    1  Return r1

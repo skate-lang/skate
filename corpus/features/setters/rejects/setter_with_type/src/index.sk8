@@ -1,0 +1,10 @@
+// feature: a setter takes its type from its member, so none is written after its name
+// describes: "Getters, setters and private fields"
+// expect: error E0170
+
+type Product = {
+    sku: string,
+    setter sku: string = (sku) => sku,
+};
+
+export constant main = (): string => Product({ sku: 'a' }).sku;

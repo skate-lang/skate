@@ -33,6 +33,7 @@ mod patterns;
 mod regex;
 mod results;
 mod routes;
+mod setters;
 mod sql;
 mod templates;
 mod type_args;
@@ -147,6 +148,18 @@ struct Checker<'a> {
     /// What an expression proves for the code after it when it ran to
     /// the end: `x ?? return 0` that `x` isn't `null`, by file and range.
     afters: HashMap<(FileId, usize, usize), Vec<narrowing::Narrow>>,
+    /// What each record type's body says about its members: setters and
+    /// privacy.
+    members: HashMap<crate::types::TypeDeclId, setters::Members>,
+    /// The member a place just worked out ends in, when it's a record's
+    /// field: whether assigning it runs a gate.
+    placed: Option<(crate::types::TypeDeclId, String)>,
+    /// The computed write a place just worked out ends in: the place is
+    /// then the record it changes.
+    placed_setter: Option<(DefId, TypeId)>,
+    /// A function reading a stored field that provides a required getter,
+    /// by type and field.
+    field_readers: HashMap<(crate::types::TypeDeclId, String), FunctionId>,
 }
 
 pub(crate) fn check(
@@ -175,6 +188,10 @@ pub(crate) fn check(
         narrowed: Vec::new(),
         tests: HashMap::new(),
         afters: HashMap::new(),
+        members: HashMap::new(),
+        placed: None,
+        placed_setter: None,
+        field_readers: HashMap::new(),
     };
     for (file, parse) in parsed {
         for decl in parse
@@ -194,7 +211,7 @@ pub(crate) fn check(
             .filter_map(|decl| decl.children().find(|c| c.kind() == RECORD_TYPE))
             .flat_map(|body| {
                 body.children()
-                    .filter(|c| c.kind() == RECORD_TYPE_GETTER)
+                    .filter(|c| matches!(c.kind(), RECORD_TYPE_GETTER | RECORD_TYPE_SETTER))
                     .collect::<Vec<_>>()
             })
         {
@@ -232,6 +249,9 @@ pub(crate) fn check(
             checker.global_states.insert(*id, GlobalState::Pending);
         }
     }
+    checker.collect_members(parsed);
+    checker.check_field_providers();
+    checker.check_private_parents();
     checker.check_self_functions();
     checker.check_properties();
     for (id, def) in &defs {
@@ -252,6 +272,7 @@ pub(crate) fn check(
     }
     checker.fill_dispatch();
     checker.fill_operator_hooks();
+    checker.fill_gates();
     // Globals are created once their initialiser is checked, after the
     // values it reads: creation order is evaluation order.
     Checked {
@@ -378,6 +399,8 @@ impl Checker<'_> {
         let file = def.file;
         if decl.kind() == RECORD_TYPE_GETTER {
             self.check_getter_lambda(def, &decl, &lambda);
+        } else if decl.kind() == RECORD_TYPE_SETTER {
+            self.check_setter_lambda(id, def, &decl, &lambda);
         } else if let Some(list) = lambda.children().find(|c| c.kind() == PARAM_LIST) {
             for param in list.children().filter(|c| c.kind() == PARAM) {
                 if !param.children().any(|c| c.kind() == TYPE_ANNOTATION) {
@@ -437,6 +460,12 @@ impl Checker<'_> {
             expecting: None,
         });
         let params = self.declare_params(&lambda, function.as_ref().map(|f| &f.params[..]));
+        if decl.kind() == RECORD_TYPE_SETTER
+            && signature.mutable_self
+            && let Some(&first) = params.first()
+        {
+            self.frame().locals[first.0 as usize].mutable = true;
+        }
         let body = match body {
             Some(body) => self.function_body(&body),
             None => Block::default(),
@@ -1069,6 +1098,7 @@ impl Checker<'_> {
         };
         match pattern.kind() {
             RECORD_PAT => {
+                self.check_private_copy(pattern, ty, Some(pattern));
                 let fields = self.sig.types.fields(ty);
                 let mut taken = Vec::new();
                 for field in pattern.children().filter(|c| c.kind() == RECORD_PAT_FIELD) {
@@ -1421,6 +1451,8 @@ impl Checker<'_> {
             self.poison();
             return;
         };
+        let placed = self.placed.take();
+        let computed = self.placed_setter.take();
         let lowered = match op.as_ref().map(|t| t.kind()) {
             Some(EQ) | None => self.check(&value, ty),
             Some(kind) => {
@@ -1434,6 +1466,38 @@ impl Checker<'_> {
                 let combined = self.arithmetic(stmt, op, current, &value, Some(ty));
                 self.coerce(combined, ty, &value)
             }
+        };
+        // `price = …` on a getter with a setter: the setter changes the
+        // record.
+        if let Some((setter, ty)) = computed {
+            let Some(&callee) = self.functions.get(&setter) else {
+                return;
+            };
+            let lowered = self.as_wider(lowered, ty);
+            // The record changed is the call's first argument, read from
+            // the place it's written back to.
+            let Some(base) = target.children().find(|c| is_expr(c.kind())) else {
+                return;
+            };
+            let receiver = self.infer(&base);
+            let void = self.sig.types.void;
+            let call = self.make(
+                stmt,
+                ExprKind::CallMutating {
+                    callee,
+                    place,
+                    args: vec![receiver, lowered],
+                },
+                void,
+            );
+            out.push(Stmt::Expr(call));
+            return;
+        }
+        // A stored field with a setter: the value goes through it.
+        let gate = placed.and_then(|(decl, name)| self.gate(decl, &name));
+        let lowered = match gate {
+            Some(gate) => self.through_gate(gate, lowered, ty),
+            None => lowered,
         };
         out.push(Stmt::Assign(place, lowered));
     }
@@ -1484,8 +1548,11 @@ impl Checker<'_> {
         ));
     }
 
-    /// Where an assignment writes, and the type it holds.
+    /// Where an assignment writes, and the type it holds. `placed` (or
+    /// `placed_setter`) says afterwards what member it ends in.
     fn place(&mut self, target: &SyntaxNode) -> Option<(Place, TypeId)> {
+        self.placed = None;
+        self.placed_setter = None;
         let file = self.file();
         match target.kind() {
             NAME_REF => {
@@ -1557,30 +1624,63 @@ impl Checker<'_> {
                     .children()
                     .find(|c| c.kind() == NAME_REF && *c != base)?;
                 let (place, base_ty) = self.place(&base)?;
+                // Writing into part of a member with a setter would skip
+                // the setter.
+                if self.placed_setter.take().is_some() {
+                    self.refuse_computed_part(&base);
+                    return None;
+                }
+                if !self.refuse_partial_write(&base) {
+                    return None;
+                }
                 let name = name_text(&field);
+                if !self.check_private_write(&field, base_ty) {
+                    return None;
+                }
                 let fields = self.sig.types.fields(base_ty);
                 let index = fields
                     .as_ref()
                     .and_then(|fields| fields.iter().position(|f| f.name == name));
                 match (index, fields) {
-                    (Some(index), Some(fields)) => Some((
-                        Place::Field(
-                            Box::new(place),
-                            FieldRef {
-                                index: index as u32,
-                                name,
-                            },
-                        ),
-                        fields[index].ty,
-                    )),
+                    (Some(index), Some(fields)) => {
+                        self.placed = self.named_decl(base_ty).map(|decl| (decl, name.clone()));
+                        Some((
+                            Place::Field(
+                                Box::new(place),
+                                FieldRef {
+                                    index: index as u32,
+                                    name,
+                                },
+                            ),
+                            fields[index].ty,
+                        ))
+                    }
                     _ => {
+                        let setter = self
+                            .named_decl(base_ty)
+                            .and_then(|decl| self.computed_setter(decl, &name));
                         match self.find_self_function(base_ty, &name) {
+                            Some(def)
+                                if self.is_property(def)
+                                    && let Some(setter) = setter =>
+                            {
+                                let ty = self.property_type_on(def, base_ty);
+                                self.placed_setter = Some((setter, ty));
+                                return Some((place, ty));
+                            }
                             Some(def) if self.is_property(def) => {
                                 let file = self.file();
+                                // A getter in a record type's body can be
+                                // given a setter; a top-level property can't.
+                                let info = self.analysis.def(def).clone();
+                                let getter = self
+                                    .decl(&info)
+                                    .is_some_and(|d| d.kind() == RECORD_TYPE_GETTER);
                                 self.analysis.diagnostics.push(errors::property_assigned(
                                     file,
                                     name_range(&field),
                                     &name,
+                                    getter,
                                 ));
                             }
                             _ => self.unknown_member_error(&field, base_ty, &name),
@@ -1599,6 +1699,13 @@ impl Checker<'_> {
                 let mut parts = target.children().filter(|c| is_expr(c.kind()));
                 let (base, key) = (parts.next()?, parts.next()?);
                 let (place, base_ty) = self.place(&base)?;
+                if self.placed_setter.take().is_some() {
+                    self.refuse_computed_part(&base);
+                    return None;
+                }
+                if !self.refuse_partial_write(&base) {
+                    return None;
+                }
                 match self.sig.types.kind(base_ty) {
                     TypeKind::Array(item) | TypeKind::Map(_, item) => {
                         let item = *item;
@@ -3451,6 +3558,7 @@ impl Checker<'_> {
             match self.find_self_function(base_ty, &name) {
                 Some(def) if self.is_property(def) => {
                     self.check_visible(&name_node, def);
+                    self.check_private_read(&name_node, base_ty);
                     return self.property_read(node, &base, value, def, nullable, base_ty);
                 }
                 None if let Some((decl, requirement)) = self.required_member(base_ty, &name) => {
@@ -3494,6 +3602,7 @@ impl Checker<'_> {
         };
         let fields = fields.unwrap_or_default();
         let field_ty = fields[index].ty;
+        self.check_private_read(&name_node, base_ty);
         let field = FieldRef {
             index: index as u32,
             name,
@@ -3796,6 +3905,7 @@ impl Checker<'_> {
             if let Some(spread) = spread {
                 if let Some(source) = spread.children().find(|c| is_expr(c.kind())) {
                     let value = self.infer(&source);
+                    self.check_private_copy(&spread, value.ty, None);
                     order.push(Piece::Spread(spreads.len()));
                     spreads.push((value, spread));
                 }
@@ -4107,6 +4217,10 @@ impl Checker<'_> {
                         .unwrap_or_else(|| missing(f.ty))
                 })
                 .collect();
+            if let Some(decl) = tag {
+                self.check_private_construction(node, decl);
+            }
+            let values = self.gated(tag, values);
             return self.make(
                 node,
                 ExprKind::MakeRecord {
@@ -4171,6 +4285,10 @@ impl Checker<'_> {
             let value = value.unwrap_or_else(|| missing(field.ty));
             values.push(self.as_wider(value, field.ty));
         }
+        if let Some(decl) = tag {
+            self.check_private_construction(node, decl);
+        }
+        let values = self.gated(tag, values);
         let record = Expr {
             kind: ExprKind::MakeRecord {
                 tag,
@@ -5671,6 +5789,8 @@ impl Checker<'_> {
                     }
                 })
                 .collect();
+            self.check_private_construction(node, decl);
+            let values = self.gated(Some(decl), values);
             let record = self.make(
                 node,
                 ExprKind::MakeRecord {

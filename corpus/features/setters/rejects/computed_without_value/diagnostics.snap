@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: a setter under a getter is given the record and the new value
+---
+error[E0222]: `price` isn't stored, so its setter is given the `Product` to change and the new value
+  ╭▸ src/index.sk8:8:20
+  │
+8 │     setter price = (value) => value,
+  │                    ━━━━━━━ these parameters
+  │
+  ├ note: A setter under a getter is what assigning `price` does: it changes the fields `price` is computed from.
+  ╰ help: write `setter price = (self: mutable Product, value) => { … }`

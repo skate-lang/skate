@@ -69,6 +69,12 @@ pub enum DefKind {
     },
     /// `@add` and friends: called by the language, never by name.
     Hook,
+    /// `setter sku = …` in a record type's body: run by the language when
+    /// the member is assigned (and, for a stored field, whenever a value
+    /// is put in it), never called by name.
+    Setter {
+        type_name: String,
+    },
 }
 
 #[derive(Debug, Clone)]

@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: a setter needs a field or getter of its name to belong to
+---
+error[E0224]: `Product` has no field or getter `sku` for this setter to belong to
+  ╭▸ src/index.sk8:7:5
+  │
+7 │     setter sku = (sku) => sku,
+  │     ━━━━━━━━━━━━━━━━━━━━━━━━━ a setter for `sku`
+  │
+  ├ note: A setter runs when a member is assigned, so it sits directly under that member: a stored field, or a getter.
+  ╰ help: declare the field just above it, such as `sku: string,`, or remove the setter

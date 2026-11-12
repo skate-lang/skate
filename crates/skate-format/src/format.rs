@@ -9,7 +9,7 @@
 use std::collections::HashMap;
 
 use skate_syntax::SyntaxKind::{self, *};
-use skate_syntax::{SyntaxNode, SyntaxToken};
+use skate_syntax::{SyntaxNode, SyntaxToken, trimmed_range};
 
 use crate::doc::{Doc, arrow_body as arrow_body_doc, concat, group, indent, text};
 
@@ -287,7 +287,7 @@ impl Formatter {
             ARRAY_PAT | ARRAY_EXPR => self.list(node, L_BRACK, R_BRACK, false),
             BINDING_PAT => self.binding_pat(node),
             RECORD_TYPE_FIELD | OBJECT_FIELD | NAMED_ARG => self.field(node),
-            RECORD_TYPE_GETTER => self.spaced(node),
+            RECORD_TYPE_GETTER | RECORD_TYPE_SETTER | PRIVACY => self.spaced(node),
             UNION_TYPE => self.union_type(node),
             FUNCTION_TYPE | MATCH_ARM | DEFAULT => self.spaced(node),
             TYPE_VAR_TYPE | META_TYPE | IS_EXPR | TYPE_ARG_EXPR => self.spaced(node),
@@ -412,9 +412,15 @@ impl Formatter {
         let mut close_doc = concat(vec![]);
         let mut items: Vec<(Doc, bool)> = Vec::new();
         let mut separators = Vec::new();
-        // In a record type, a getter with a block body stands apart: a
-        // blank line before and after it.
-        let mut after_block_getter = false;
+        // In a record type, a member written over several lines (a getter
+        // or setter with a block body) stands apart: a blank line before
+        // and after it, its setter kept directly under it.
+        let groups = if node.kind() == RECORD_TYPE {
+            member_groups(node)
+        } else {
+            HashMap::new()
+        };
+        let mut after_block_member = false;
         for element in children(node) {
             match element {
                 rowan::NodeOrToken::Token(ref token) if token.kind() == open => {
@@ -427,12 +433,27 @@ impl Formatter {
                     separators.push(self.skip(token));
                 }
                 other => {
-                    let block_getter =
-                        node.kind() == RECORD_TYPE && other.as_node().is_some_and(is_block_getter);
-                    let blank = first_token(&other).is_some_and(|t| self.blank_before(&t))
-                        || block_getter
-                        || after_block_getter;
-                    after_block_getter = block_getter;
+                    let group = other
+                        .as_node()
+                        .and_then(|n| groups.get(&trimmed_range(n).start))
+                        .copied();
+                    let blank = match group {
+                        // A setter under its member: never apart from it.
+                        Some(Group::Setter) => false,
+                        Some(Group::Member { multiline }) => {
+                            let blank = first_token(&other).is_some_and(|t| self.blank_before(&t))
+                                || multiline
+                                || after_block_member;
+                            after_block_member = multiline;
+                            blank
+                        }
+                        None => {
+                            let blank = first_token(&other).is_some_and(|t| self.blank_before(&t))
+                                || after_block_member;
+                            after_block_member = false;
+                            blank
+                        }
+                    };
                     let doc = self.element(&other);
                     items.push((doc, blank && !items.is_empty()));
                 }
@@ -445,7 +466,8 @@ impl Formatter {
         // always one entry per line.
         let has_getter = node.kind() == RECORD_TYPE
             && node.children().any(|c| {
-                c.kind() == RECORD_TYPE_GETTER && c.children().any(|f| f.kind() == LAMBDA_EXPR)
+                matches!(c.kind(), RECORD_TYPE_GETTER | RECORD_TYPE_SETTER)
+                    && c.children().any(|f| f.kind() == LAMBDA_EXPR)
             });
         let edge = if has_getter {
             Doc::HardLine
@@ -598,7 +620,7 @@ impl Formatter {
         let mut docs = Vec::new();
         for (i, element) in children(node).into_iter().enumerate() {
             match element.kind() {
-                COLON => {
+                COLON | PRIVACY => {
                     docs.push(self.element(&element));
                     docs.push(text(" "));
                 }
@@ -1089,10 +1111,58 @@ pub(crate) fn single_quoted(raw: &str) -> String {
     out
 }
 
-/// `getter size: integer = (self) => { … }`: a getter whose body is a
-/// block, which always spans several lines.
-fn is_block_getter(node: &SyntaxNode) -> bool {
-    node.kind() == RECORD_TYPE_GETTER
+/// Where an entry of a record type's body stands in its member: the
+/// member's own entry, or a setter under it.
+#[derive(Clone, Copy)]
+enum Group {
+    Member { multiline: bool },
+    Setter,
+}
+
+/// Each entry of a record type's body, by start: a member and the
+/// setter directly under it are one group, written over several lines
+/// when either has a block body.
+fn member_groups(body: &SyntaxNode) -> HashMap<usize, Group> {
+    let entries: Vec<SyntaxNode> = body
+        .children()
+        .filter(|c| {
+            matches!(
+                c.kind(),
+                RECORD_TYPE_FIELD | RECORD_TYPE_GETTER | RECORD_TYPE_SETTER
+            )
+        })
+        .collect();
+    let name = |n: &SyntaxNode| {
+        n.children()
+            .find(|c| c.kind() == NAME)
+            .map(|c| c.text().to_string())
+    };
+    let mut groups = HashMap::new();
+    let mut at = 0;
+    while at < entries.len() {
+        let member = &entries[at];
+        let mut end = at + 1;
+        while end < entries.len()
+            && entries[end].kind() == RECORD_TYPE_SETTER
+            && member.kind() != RECORD_TYPE_SETTER
+            && name(&entries[end]) == name(member)
+        {
+            end += 1;
+        }
+        let multiline = entries[at..end].iter().any(is_block_member);
+        groups.insert(trimmed_range(member).start, Group::Member { multiline });
+        for setter in &entries[at + 1..end] {
+            groups.insert(trimmed_range(setter).start, Group::Setter);
+        }
+        at = end;
+    }
+    groups
+}
+
+/// `getter size: integer = (self) => { … }`: a getter or setter whose
+/// body is a block, which always spans several lines.
+fn is_block_member(node: &SyntaxNode) -> bool {
+    matches!(node.kind(), RECORD_TYPE_GETTER | RECORD_TYPE_SETTER)
         && node
             .children()
             .find(|c| c.kind() == LAMBDA_EXPR)

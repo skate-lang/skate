@@ -1,0 +1,14 @@
+// feature: a getter with no setter can only be read
+// describes: "Getters, setters and private fields"
+// expect: error E0424
+
+type Product = {
+    cents: integer,
+    getter price: integer = (self) => self.cents.quotient(100),
+};
+
+export constant main = (): integer => {
+    mutable lamp = Product({ cents: 100 });
+    lamp.price = 2;
+    return lamp.cents;
+};

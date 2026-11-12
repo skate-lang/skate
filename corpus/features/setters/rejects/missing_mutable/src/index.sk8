@@ -1,0 +1,14 @@
+// feature: a computed write changes its record, so its `self` is written `mutable`
+// describes: "Getters, setters and private fields"
+// expect: error E0223
+
+type Product = {
+    cents: integer,
+
+    getter price: integer = (self) => self.cents.quotient(100),
+    setter price = (self, value) => {
+        self.cents = value * 100;
+    },
+};
+
+export constant main = (): integer => Product({ cents: 100 }).price;

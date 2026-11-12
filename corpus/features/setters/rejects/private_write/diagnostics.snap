@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a `private` field can't be set outside its type's file"
+---
+error[E0225]: `logins` is private to `Account`'s file
+  ╭▸ src/index.sk8:9:13
+  │
+9 │     account.logins = 9;
+  │             ━━━━━━ set here
+  │
+  ├ note: `private` hides a member outside its type's file: only that file reads and sets it, so it decides what the member holds.
+  ╰ help: call a function from `Account`'s file that changes it, or add one there taking `self: mutable Account`

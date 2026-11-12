@@ -164,6 +164,25 @@ self_functions/rejects/field_shadows_an_inherited_function: a field can't take t
 self_functions/rejects/field_shadows_an_inherited_property: a field can't take the name of a `property` its type inherits, where no spelling tells the two apart -> error E0215
 sessions: `@skate.session` keeps a typed session under a random identifier in a secure cookie; `read` doesn't lock, `lock` then `save` writes; an identifier it didn't issue is refused, `renew` replaces the old one, a session ends at its lifetime or when idle, data no longer fitting its type reads as none, and the size is limited -> { cookie: '__Host-session Path=/ Max-Age=1209600 Secure HttpOnly SameSite=Lax no-store', expiry: 'absolute: none, idle: none, neither: Ada', insecure: 'session', large: 'refused', read: 'Ada Ada', removed: 'none Max-Age=0', renewed: 'old: none, new: Grace', retyped: 'none', unissued: 'none new' }
 set_body: `response.setBody(data, contentType)` sends binary content with the type given, keeping the status -> { body: '89504e470d0a1a0a00ff', length: 10, status: 201, type: 'image/png' }
+setters: setters: under a stored field a gate every value passes through (built, spread, assigned, `+=`, decoded from JSON, a form, a query, the environment and a database row, inherited by a subtype); under a getter a computed write, with `mutable self`; a stored field providing a required getter; a `private` field read in its own file -> { array: 'A-1', assigned: 'X-2', built: 'L-1', compound: 'X-2 Z', computed: '800 8', decoded: 'D-3', environment: 'E-7', form: 'M-4', inherited: 'F-6', private: 3, provided: 'news', query: 'Q-2', row: 'Q-9', spread: 'S-5' }
+setters/rejects/apart: a setter sits directly under its member -> error E0224
+setters/rejects/computed_without_value: a setter under a getter is given the record and the new value -> error E0222
+setters/rejects/field_provides_wrong_type: a stored field providing a required getter has the getter's type -> error E0324
+setters/rejects/gate_takes_self: a setter under a stored field is given only the new value -> error E0222
+setters/rejects/getter_without_setter: a getter with no setter can only be read -> error E0424
+setters/rejects/missing_mutable: a computed write changes its record, so its `self` is written `mutable` -> error E0223
+setters/rejects/orphan: a setter needs a field or getter of its name to belong to -> error E0224
+setters/rejects/part_of_gated_field: a field with a setter is assigned whole: changing part of it in place would skip the setter -> error E0227
+setters/rejects/private_construction: a type with private members is built only in its own file; the help names its associated function -> error E0226
+setters/rejects/private_encode: writing a type with a private field out would publish what its file hides -> error E0416
+setters/rejects/private_extends: a type with private members can't be extended from another file -> error E0226
+setters/rejects/private_read: a `private` field can't be read outside its type's file -> error E0225
+setters/rejects/private_setter: `private` goes on the member, not its setter -> error E0170
+setters/rejects/private_spread: a spread would copy a private field out unseen -> error E0225
+setters/rejects/private_write: a `private` field can't be set outside its type's file -> error E0225
+setters/rejects/required_setter: a setter with no function, which would be a required setter, isn't built -> error E0168
+setters/rejects/setter_with_type: a setter takes its type from its member, so none is written after its name -> error E0170
+setters/rejects/two_setters: one name is one member: a field and at most one setter -> error E0224
 special_types: `Data` and `Json`: plain data encoded and decoded, and JSON whose shape isn't known -> { decoded: '7/1/hi', empty: '{}', encoded: '{"id":7,"note":null,"lines":[{"sku":"A-1","quantity":2}]}', escapes: '{"back":"a\\\\b","dq":"a\\"b","nl":"a\\nb","tab":"a\\tb"}', refused: 'missing a field', walked: 'Ana/absent/no/1/true/not an array' }
 sql_templates: `sql` templates, where a value is bound, a query is spliced in, an identifier is quoted, and a query is read as text -> { bound: sql`SELECT * FROM users WHERE name = {'x\' OR 1=1 --'}`, filled: sql`SELECT * FROM users WHERE created > {'2026-01-01'} LIMIT {10}`, identifier: sql`SELECT * FROM users ORDER BY "na""me" DESC`, nothing: '[]', shown: 'running SELECT * FROM users WHERE name = ?', something: '[SELECT * FROM users WHERE name = ?]', spliced: sql`SELECT * FROM users WHERE active = {true} AND role = {'admin'}`, types: sql`SELECT {1}, {2.50}, {true}, {null}`, unusable: 'SELECT * FROM users ORDER BY name {"DESC; DROP TABLE users" isn\'t a sort direction: only `ASC` and `DESC` can follow an `ORDER BY` item}' }
 sql_templates/rejects/unfilled: a query with placeholders still open can't be shown, because they are the query's to fill -> error E0600

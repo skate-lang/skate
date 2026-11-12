@@ -1,0 +1,10 @@
+// feature: a spread would copy a private field out unseen
+// describes: "Getters, setters and private fields"
+// expect: error E0225
+
+import lib.accounts [Account];
+
+export constant main = (): string => {
+    constant copy = { ...Account.create('ada@example.com') };
+    return copy.email;
+};

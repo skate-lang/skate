@@ -1,0 +1,19 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: a setter sits directly under its member
+---
+error[E0224]: the setter `sku` is apart from `sku`
+  ╭▸ src/index.sk8:8:5
+  │
+6 │     sku: string,
+  │     ─────────── `sku` is declared here
+7 │     title: string,
+8 │     setter sku = (sku) => sku.trim(),
+  │     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ this setter
+  │
+  ╰ note: A setter sits directly under its member, so everything about the member reads together.
+help: move it to just under `sku` (`skate check --write` can apply this)
+  ╭╴
+7 ±     setter sku = (sku) => sku.trim(),
+8 ±     title: string,
+  ╰╴

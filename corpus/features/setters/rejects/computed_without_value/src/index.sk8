@@ -1,0 +1,11 @@
+// feature: a setter under a getter is given the record and the new value
+// describes: "Getters, setters and private fields"
+// expect: error E0222
+
+type Product = {
+    cents: integer,
+    getter price: integer = (self) => self.cents.quotient(100),
+    setter price = (value) => value,
+};
+
+export constant main = (): integer => Product({ cents: 100 }).price;

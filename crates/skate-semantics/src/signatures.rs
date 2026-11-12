@@ -1439,7 +1439,10 @@ pub(crate) fn collect(
             let Some(body) = decl.children().find(|c| c.kind() == RECORD_TYPE) else {
                 continue;
             };
-            for getter in body.children().filter(|c| c.kind() == RECORD_TYPE_GETTER) {
+            for getter in body
+                .children()
+                .filter(|c| matches!(c.kind(), RECORD_TYPE_GETTER | RECORD_TYPE_SETTER))
+            {
                 getters.insert(
                     (*file, trimmed_range(&getter).start),
                     (decl.clone(), getter),
@@ -1451,13 +1454,23 @@ pub(crate) fn collect(
         .defs
         .iter()
         .enumerate()
-        .filter(|(_, def)| matches!(def.kind, DefKind::SelfFunction { property: true, .. }))
+        .filter(|(_, def)| {
+            matches!(
+                def.kind,
+                DefKind::SelfFunction { property: true, .. } | DefKind::Setter { .. }
+            )
+        })
         .map(|(id, def)| (DefId(id as u32), def.file, def.range.start))
         .filter(|(_, file, start)| getters.contains_key(&(*file, *start)))
         .collect();
     for (def, file, start) in getter_defs {
-        let (decl, getter) = getters[&(file, start)].clone();
-        if let Some(signature) = signatures.getter_signature(analysis, file, &decl, &getter) {
+        let (decl, entry) = getters[&(file, start)].clone();
+        let signature = if entry.kind() == RECORD_TYPE_SETTER {
+            signatures.setter_signature(analysis, file, &decl, &entry)
+        } else {
+            signatures.getter_signature(analysis, file, &decl, &entry)
+        };
+        if let Some(signature) = signature {
             signatures.functions.insert(def, signature);
         }
     }
@@ -1466,6 +1479,117 @@ pub(crate) fn collect(
 
 /// The record type a getter entry is in, and its `self` type.
 impl Signatures {
+    /// A setter's signature, from the member it sits under. Under a
+    /// stored field it's a gate, given the value and giving the value to
+    /// store: `(sku: string) => string`. Under a getter it's a computed
+    /// write, changing the record: `(self: mutable Product, value:
+    /// decimal) => void`. A setter under neither has no signature; the
+    /// body check reports it.
+    fn setter_signature(
+        &mut self,
+        analysis: &mut Analysis,
+        file: FileId,
+        decl: &SyntaxNode,
+        setter: &SyntaxNode,
+    ) -> Option<Signature> {
+        let member = setter
+            .children()
+            .find(|c| c.kind() == NAME)
+            .map(|n| name_text(&n))?;
+        let body = decl.children().find(|c| c.kind() == RECORD_TYPE)?;
+        let above = body.children().find(|c| {
+            matches!(c.kind(), RECORD_TYPE_FIELD | RECORD_TYPE_GETTER)
+                && c.children()
+                    .find(|n| n.kind() == NAME)
+                    .is_some_and(|n| name_text(&n) == member)
+        })?;
+        let name = decl.children().find(|c| c.kind() == NAME)?;
+        let Some(TypeEntry::Decl(id)) = self.entry(analysis, (file, name_range(&name).start))
+        else {
+            return None;
+        };
+        let params = self.types.decl(id).params.clone();
+        let args: Vec<TypeId> = params
+            .iter()
+            .map(|&p| self.types.intern(TypeKind::Param(p)))
+            .collect();
+        let mut vars = TypeVars {
+            names: HashMap::new(),
+            open: false,
+            owner: None,
+        };
+        for (&param, &ty) in params.iter().zip(&args) {
+            vars.names.insert(self.types.display(ty), param);
+        }
+        let ty = above
+            .children()
+            .find(|c| c.kind() == TYPE_ANNOTATION)
+            .and_then(|a| a.children().find(|c| c.kind().is_type()))
+            .map(|t| self.lower(analysis, file, &t, &mut vars))
+            .unwrap_or(self.types.error);
+        // The lambda's own names for its parameters, for the signature
+        // shown in messages.
+        let names: Vec<String> = setter
+            .children()
+            .find(|c| c.kind() == LAMBDA_EXPR)
+            .and_then(|l| l.children().find(|c| c.kind() == PARAM_LIST))
+            .map(|list| {
+                list.children()
+                    .filter(|c| c.kind() == PARAM)
+                    .map(|p| {
+                        p.children()
+                            .find(|c| c.kind().is_declaration_pattern())
+                            .map(|n| n.text().to_string().trim().to_string())
+                            .unwrap_or_default()
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        let named = |at: usize, fallback: &str| {
+            names
+                .get(at)
+                .filter(|n| !n.is_empty())
+                .cloned()
+                .unwrap_or_else(|| fallback.to_string())
+        };
+        if above.kind() == RECORD_TYPE_FIELD {
+            return Some(Signature {
+                vars: params,
+                mutable_self: false,
+                hidden: Vec::new(),
+                ty: self.types.intern(TypeKind::Function(FnType {
+                    params: vec![FnParam {
+                        name: named(0, &member),
+                        ty,
+                        has_default: false,
+                    }],
+                    ret: ty,
+                })),
+            });
+        }
+        let receiver = self.types.intern(TypeKind::Named(id, args));
+        Some(Signature {
+            vars: params,
+            mutable_self: true,
+            hidden: Vec::new(),
+            ty: self.types.intern(TypeKind::Function(FnType {
+                params: vec![
+                    FnParam {
+                        name: "self".to_string(),
+                        ty: receiver,
+                        has_default: false,
+                    },
+                    FnParam {
+                        name: named(1, "value"),
+                        ty,
+                        has_default: false,
+                    },
+                ],
+                ret: self.types.void,
+            })),
+        })
+    }
+
     fn getter_signature(
         &mut self,
         analysis: &mut Analysis,

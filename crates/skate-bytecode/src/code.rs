@@ -100,6 +100,10 @@ pub struct Layout {
     pub field_types: Vec<TypeDesc>,
     /// A named record type, rather than an anonymous shape.
     pub named: bool,
+    /// The stored fields with a setter, by position in `fields`: what a
+    /// decoder passes each value through before storing it.
+    #[serde(default)]
+    pub gates: Vec<(u16, FunctionId)>,
 }
 
 #[derive(serde::Serialize, serde::Deserialize, Debug, Clone)]

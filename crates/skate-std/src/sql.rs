@@ -738,7 +738,7 @@ fn all(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let mut decoded = Vec::with_capacity(found.len());
     for row in &found {
         match decode_row(vm, &ty, &names, row) {
-            Ok(value) => decoded.push(value),
+            Ok(value) => decoded.push(crate::json::gated(vm, &ty, value)?),
             Err(failure) => return Ok(failure),
         }
     }
@@ -755,7 +755,7 @@ fn one_or_null(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
 
 /// The query's only row; none is `null` if `none_is_null`, otherwise a
 /// failed `RowCountError`, as is more than one.
-fn single(vm: &Vm<'_>, args: Args, none_is_null: bool) -> Result<Value, Trap> {
+fn single(vm: &mut Vm<'_>, args: Args, none_is_null: bool) -> Result<Value, Trap> {
     let (names, found, text) = match rows(vm, args)? {
         Ok(rows) => rows,
         Err(failure) => return Ok(failure),
@@ -763,7 +763,10 @@ fn single(vm: &Vm<'_>, args: Args, none_is_null: bool) -> Result<Value, Trap> {
     let ty = row_type(vm, args)?;
     match found.as_slice() {
         [] if none_is_null => Ok(Value::Null),
-        [row] => Ok(decode_row(vm, &ty, &names, row).unwrap_or_else(|failure| failure)),
+        [row] => match decode_row(vm, &ty, &names, row) {
+            Ok(value) => crate::json::gated(vm, &ty, value),
+            Err(failure) => Ok(failure),
+        },
         rows => {
             let expected = if none_is_null {
                 "at most one"

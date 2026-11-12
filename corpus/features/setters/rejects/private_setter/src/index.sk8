@@ -1,0 +1,10 @@
+// feature: `private` goes on the member, not its setter
+// describes: "Getters, setters and private fields"
+// expect: error E0170
+
+type Product = {
+    sku: string,
+    private setter sku = (sku) => sku,
+};
+
+export constant main = (): string => Product({ sku: 'a' }).sku;

@@ -221,7 +221,10 @@ fn query_into(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let shape = Value::json(Json::Object(object));
     match crate::json::decode_query(vm, &ty, &shape, max) {
         Err(issues) => Ok(crate::json::issues_failure(vm, "InvalidQuery", issues)),
-        Ok(value) => crate::json::checked(vm, value, &rules, max, "InvalidQuery"),
+        Ok(value) => {
+            let value = crate::json::gated(vm, &ty, value)?;
+            crate::json::checked(vm, value, &rules, max, "InvalidQuery")
+        }
     }
 }
 
@@ -968,7 +971,10 @@ fn message_json(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
         Err(crate::json::Failed::Issues(issues)) => {
             Ok(crate::json::issues_failure(vm, "InvalidBody", issues))
         }
-        Ok(value) => crate::json::checked(vm, value, &rules, max, "InvalidBody"),
+        Ok(value) => {
+            let value = crate::json::gated(vm, &ty, value)?;
+            crate::json::checked(vm, value, &rules, max, "InvalidBody")
+        }
     }
 }
 
@@ -1044,7 +1050,10 @@ fn message_form(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let rules = vm.arg(args, 3).clone();
     match crate::json::decode_form(vm, &ty, &shape, max) {
         Err(issues) => Ok(crate::json::issues_failure(vm, "InvalidBody", issues)),
-        Ok(value) => crate::json::checked(vm, value, &rules, max, "InvalidBody"),
+        Ok(value) => {
+            let value = crate::json::gated(vm, &ty, value)?;
+            crate::json::checked(vm, value, &rules, max, "InvalidBody")
+        }
     }
 }
 

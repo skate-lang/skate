@@ -1,0 +1,14 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "one name is one member: a field and at most one setter"
+---
+error[E0224]: `sku` has two setters
+  ╭▸ src/index.sk8:8:5
+  │
+7 │     setter sku = (sku) => sku.trim(),
+  │     ──────────────────────────────── the first
+8 │     setter sku = (sku) => sku.toUpperCase(),
+  │     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ a second setter
+  │
+  ├ note: One name is one member: a field or getter, and at most one setter under it.
+  ╰ help: keep one setter, doing everything assigning it should do

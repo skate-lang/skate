@@ -1,0 +1,16 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a setter takes its type from its member, so none is written after its name"
+---
+error[E0170]: the setter `sku` takes its type from `sku` itself
+  ╭▸ src/index.sk8:7:15
+  │
+7 │     setter sku: string = (sku) => sku,
+  │               ━━━━━━━━ remove the type
+  │
+  ╰ note: A setter belongs to the field or getter written just above it, and the type is written there.
+help: remove the type (`skate check --write` can apply this)
+  ╭╴
+7 -     setter sku: string = (sku) => sku,
+7 +     setter sku = (sku) => sku,
+  ╰╴

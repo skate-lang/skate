@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: a type with private members is built only in its own file; the help names its associated function
+---
+error[E0226]: `Account` has private members, so it's built only in its own file
+  ╭▸ src/index.sk8:7:46
+  │
+7 │ export constant main = (): string => Account({ email: 'ada@example.com', logins: 0 }).email;
+  │                                              ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ an `Account` built here
+  │
+  ├ note: Building a value sets every member, and `logins` can only be set in `Account`'s file.
+  ╰ help: build one with `Account.create(…)`

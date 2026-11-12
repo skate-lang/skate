@@ -1,0 +1,102 @@
+// feature: setters: under a stored field a gate every value passes through (built, spread, assigned, `+=`, decoded from JSON, a form, a query, the environment and a database row, inherited by a subtype); under a getter a computed write, with `mutable self`; a stored field providing a required getter; a `private` field read in its own file
+// describes: "Getters, setters and private fields"
+// expect: { array: 'A-1', assigned: 'X-2', built: 'L-1', compound: 'X-2 Z', computed: '800 8', decoded: 'D-3', environment: 'E-7', form: 'M-4', inherited: 'F-6', private: 3, provided: 'news', query: 'Q-2', row: 'Q-9', spread: 'S-5' }
+
+import @skate.http [Headers, Query, Request];
+import @skate.json [Json];
+import @skate.process [Environment];
+import @skate.sql [Database, sql];
+
+type Product = {
+    title: string,
+    sku: string,
+    // A gate: every `sku` put in a `Product` is tidied on the way in.
+    setter sku = (sku) => sku.trim().toUpperCase(),
+    cents: integer,
+
+    // A computed member both ways: read from `cents`, written to it.
+    getter price: integer = (self) => self.cents.quotient(100),
+    setter price = (self: mutable Product, value) => {
+        self.cents = value * 100;
+    },
+};
+
+type Featured extends Product = { badge: string };
+
+// `label` is required; `Tag` provides it with a stored field.
+type Named = { getter label: string };
+type Tag extends Named = { label: string };
+
+constant labelOf = (named: Named): string => named.label;
+
+// A private field: this file reads it, no other can.
+type Account = { email: string, private logins: integer };
+
+constant stored = (): Result<string, Error> => {
+    constant db = try Database.configure('sqlite::memory:');
+    try db.execute(sql`CREATE TABLE products (title TEXT, sku TEXT, cents INTEGER)`);
+    try db.execute(sql`INSERT INTO products VALUES ('Mug', ' q-9', 500)`);
+    constant mug = try db.one(Product, sql`SELECT title, sku, cents FROM products`);
+    return ok(mug.sku);
+};
+
+export constant main = (): {
+    array: string,
+    assigned: string,
+    built: string,
+    compound: string,
+    computed: string,
+    decoded: string,
+    environment: string,
+    form: string,
+    inherited: string,
+    private: integer,
+    provided: string,
+    query: string,
+    row: string,
+    spread: string,
+} => {
+    mutable lamp = Product({ title: 'Lamp', sku: '  l-1 ', cents: 250 });
+    constant built = lamp.sku;
+    lamp.sku = ' x-2';
+    constant assigned = lamp.sku;
+    lamp.sku += ' z';
+    lamp.price = 7;
+    lamp.price += 1;
+    constant desk = Json.decode(Product, '{"title":"Desk","sku":" d-3 ","cents":1999}') ??
+        panic('a desk');
+    constant listed = Json.decode(Product[], '[{"title":"Rug","sku":"a-1","cents":1}]') ??
+        panic('a list');
+    constant posted = Request.create(
+        'POST',
+        '/products',
+        headers = Headers({ 'content-type': 'application/x-www-form-urlencoded' }),
+        body = bytes('title=Fan&sku=+m-4&cents=5'),
+    );
+    constant fan = posted.decodeForm(Product) ?? panic('a form');
+    constant asked = Request.create(
+        'GET',
+        '/products',
+        query = Query({ title: 'Cup', sku: ' q-2', cents: '9' }),
+    );
+    constant cup = asked.url.query.decode(Product) ?? panic('a query');
+    constant set = Environment.decode(Product, Map({ title: 'Env', sku: ' e-7', cents: '3' })) ??
+        panic('the environment');
+    constant account = Account({ email: 'ada@example.com', logins: 3 });
+    return {
+        array: listed[0]?.sku ?? 'none',
+        assigned,
+        built,
+        compound: lamp.sku,
+        computed: `{lamp.cents} {lamp.price}`,
+        decoded: desk.sku,
+        environment: set.sku,
+        form: fan.sku,
+        inherited: Featured({ title: 'Vase', sku: ' f-6', cents: 1, badge: 'new' }).sku,
+        private: account.logins,
+        provided: labelOf(Tag({ label: 'news' })),
+        query: cup.sku,
+        row: stored() ?? panic('the database case failed'),
+        spread: Product({ ...lamp, sku: ' s-5' }).sku,
+    };
+};

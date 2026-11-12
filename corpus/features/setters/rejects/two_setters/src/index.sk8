@@ -1,0 +1,11 @@
+// feature: one name is one member: a field and at most one setter
+// describes: "Getters, setters and private fields"
+// expect: error E0224
+
+type Product = {
+    sku: string,
+    setter sku = (sku) => sku.trim(),
+    setter sku = (sku) => sku.toUpperCase(),
+};
+
+export constant main = (): string => Product({ sku: 'a' }).sku;

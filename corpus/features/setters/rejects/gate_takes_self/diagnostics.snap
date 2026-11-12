@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: a setter under a stored field is given only the new value
+---
+error[E0222]: `sku` is stored, so its setter is given only the new `string`
+  ╭▸ src/index.sk8:7:18
+  │
+7 │     setter sku = (self, sku) => sku.trim(),
+  │                  ━━━━━━━━━━━ these parameters
+  │
+  ├ note: A setter under a stored field is a gate: every value put in `sku` passes through it, and what it gives back is stored.
+  ╰ help: take the new value and give back the one to store: `setter sku = (sku) => sku`
