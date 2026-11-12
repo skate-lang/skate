@@ -1,0 +1,57 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a program imports only what a standard-library file exports: `routeRequest`, which `Routes.dispatch` calls after the cross-origin check, isn't one, so the check can't be skipped by calling it directly"
+---
+SOURCE_FILE
+  COMMENT "// feature: a program imports only what a standard-library file exports: `routeRequest`, which `Routes.dispatch` calls after the cross-origin check, isn't one, so the check can't be skipped by calling it directly"
+  WHITESPACE "\n"
+  COMMENT "// describes: \"Files and imports\""
+  WHITESPACE "\n"
+  COMMENT "// expect: error E0201"
+  WHITESPACE "\n\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "http"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "routeRequest"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "main"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "integer"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      LITERAL
+        INT_NUMBER "0"
+    SEMICOLON ";"
+  WHITESPACE "\n"

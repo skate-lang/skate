@@ -1103,7 +1103,12 @@ fn resolve_import(
             let mut diagnostic =
                 Diagnostic::error("E0202", format!("`{module}` has no `{name}` to import"))
                     .primary(span(file, at.clone()), "not found");
-            let exports = importable_names(analysis, target_scope, target, is_std);
+            let exports = importable_names(
+                analysis,
+                target_scope,
+                target,
+                is_std && program.info(file).is_std,
+            );
             if target_scope.self_functions.contains_key(&name) {
                 diagnostic = diagnostic.note(format!(
                     "`{name}` is a `self` function: it comes with its type, so any value of the type can call it as `value.{name}()` without importing it."
@@ -1138,21 +1143,33 @@ fn resolve_import(
             continue;
         };
         let def = analysis.def(id).clone();
-        if !def.exported && !program.info(target).is_std {
-            analysis.diagnostics.push(
-                Diagnostic::error(
+        // The standard library's files share helpers with one another
+        // without exporting them; a program sees only what they export.
+        if !def.exported && !(program.info(target).is_std && program.info(file).is_std) {
+            let diagnostic = Diagnostic::error(
                     "E0201",
                     format!("`{name}` isn't exported from `{module}`"),
                 )
                 .primary(span(file, name_range(&name_ref)), "not exported")
                 .secondary(span(def.file, def.name_range.clone()), "declared here without `export`")
-                .note("Only declarations marked `export` can be imported; everything else is private to its file.")
-                .suggest(
+                .note("Only declarations marked `export` can be imported; everything else is private to its file.");
+            // The standard library can't be edited from a program: point at
+            // what it does export rather than offering to change it.
+            let diagnostic = if program.info(target).is_std {
+                diagnostic.help(format!(
+                    "remove `{name}` from the import list: it's part of how `{module}` works inside, not something it offers"
+                ))
+            } else {
+                diagnostic.suggest(
                     format!("export `{name}` from `{module}`"),
-                    [Edit::insert(span(def.file, def.range.start..def.range.start), "export ")],
+                    [Edit::insert(
+                        span(def.file, def.range.start..def.range.start),
+                        "export ",
+                    )],
                     Applicability::NeedsReview,
-                ),
-            );
+                )
+            };
+            analysis.diagnostics.push(diagnostic);
             poison(tables);
             continue;
         }
@@ -1311,18 +1328,19 @@ pub(crate) fn capitalised(name: &str) -> String {
 
 /// What another file can import from `target`, in the order it's
 /// declared: never the names `target` imported itself, since imports
-/// aren't passed on. Everything in a standard-library file can be imported.
+/// aren't passed on. Its exports, or, between the standard library's own
+/// files, everything.
 fn importable_names(
     analysis: &Analysis,
     scope: &FileScope,
     target: FileId,
-    is_std: bool,
+    within_std: bool,
 ) -> Vec<String> {
     let mut defs: Vec<&Def> = scope
         .names
         .values()
         .map(|(id, _)| analysis.def(*id))
-        .filter(|def| def.file == target && (def.exported || is_std))
+        .filter(|def| def.file == target && (def.exported || within_std))
         .collect();
     defs.sort_by_key(|def| def.name_range.start);
     defs.into_iter().map(|def| def.name.clone()).collect()

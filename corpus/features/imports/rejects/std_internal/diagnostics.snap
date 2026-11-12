@@ -1,0 +1,17 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a program imports only what a standard-library file exports: `routeRequest`, which `Routes.dispatch` calls after the cross-origin check, isn't one, so the check can't be skipped by calling it directly"
+---
+error[E0201]: `routeRequest` isn't exported from `@skate.http`
+    ╭▸ src/index.sk8:5:21
+    │
+  5 │ import @skate.http [routeRequest];
+    │                     ━━━━━━━━━━━━ not exported
+    │
+    ⸬  <@skate.http>:720:10
+    │
+720 │ constant routeRequest = (
+    │          ──────────── declared here without `export`
+    │
+    ├ note: Only declarations marked `export` can be imported; everything else is private to its file.
+    ╰ help: remove `routeRequest` from the import list: it's part of how `@skate.http` works inside, not something it offers
