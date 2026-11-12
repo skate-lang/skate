@@ -180,6 +180,14 @@ impl Server {
     }
 
     fn request(&self, method: &str, target: &str, headers: &str) -> (u16, String) {
+        let response = self.exchange(method, target, headers);
+        let status = response[9..12].parse().unwrap();
+        let body = response.split_once("\r\n\r\n").unwrap().1.to_string();
+        (status, body)
+    }
+
+    /// The whole response as it arrived: status line, headers and body.
+    fn exchange(&self, method: &str, target: &str, headers: &str) -> String {
         let request = format!(
             "{method} {target} HTTP/1.1\r\nHost: test\r\n{headers}Connection: close\r\n\r\n"
         );
@@ -194,9 +202,7 @@ impl Server {
             stream.write_all(request.as_bytes()).unwrap();
             stream.read_to_string(&mut response).unwrap();
         }
-        let status = response[9..12].parse().unwrap();
-        let body = response.split_once("\r\n\r\n").unwrap().1.to_string();
-        (status, body)
+        response
     }
 
     /// Sends SIGTERM and waits for a clean exit; returns the log.
@@ -1140,6 +1146,72 @@ fn answers_head_without_a_body() {
         (status, body.as_str()),
         (405, "this page answers GET, HEAD")
     );
+    server.stop();
+}
+
+/// What only a real server shows about an embedded file's route (the
+/// rest is `corpus/features/static_files`): the body arrives whole with
+/// its length, `HEAD` gets the same length and no body, and `304`
+/// carries the tag and no body.
+#[test]
+fn serves_an_embedded_file() {
+    let dir = tempfile::tempdir().unwrap();
+    project(
+        dir.path(),
+        "[profiles.production.server]\naddress = '127.0.0.1:0'\n",
+        "import @skate.embed [embedFile];\n\
+         import @skate.http [Request, Response, Routes];\n\
+         constant pages = Routes.create(type {}).addFile('/site.css', embedFile('assets/site.css'));\n\
+         export constant main = (request: Request, response: Response): Response =>\n    \
+         pages.dispatch({}, request, response).catch((error) => ok(response.answer(error)));\n",
+    );
+    std::fs::create_dir(dir.path().join("assets")).unwrap();
+    std::fs::write(dir.path().join("assets/site.css"), "body { margin: 0; }\n").unwrap();
+    let server = start(dir.path());
+    let headers = |response: &str| -> Vec<String> {
+        let head = response.split_once("\r\n\r\n").unwrap().0;
+        head.lines()
+            .skip(1)
+            .map(str::to_lowercase)
+            .filter(|line| !line.starts_with("date:"))
+            .collect()
+    };
+    // `shasum -a 256`, its first 32 hex digits.
+    let tag = "etag: \"eac0e790573fb6424e6008c9f3a1bdf2\"";
+
+    let sent = server.exchange("GET", "/site.css", "");
+    assert!(sent.starts_with("HTTP/1.1 200"), "{sent}");
+    assert!(sent.ends_with("\r\n\r\nbody { margin: 0; }\n"), "{sent}");
+    let sent_headers = headers(&sent);
+    for expected in [
+        "content-type: text/css; charset=utf-8",
+        "content-length: 20",
+        tag,
+        "cache-control: no-cache",
+        "x-content-type-options: nosniff",
+    ] {
+        assert!(
+            sent_headers.iter().any(|h| h == expected),
+            "{expected}: {sent}"
+        );
+    }
+
+    let head = server.exchange("HEAD", "/site.css", "");
+    assert!(head.starts_with("HTTP/1.1 200"), "{head}");
+    assert!(head.ends_with("\r\n\r\n"), "{head}");
+    assert!(
+        headers(&head).iter().any(|h| h == "content-length: 20"),
+        "{head}"
+    );
+
+    let held = server.exchange(
+        "GET",
+        "/site.css",
+        "If-None-Match: \"eac0e790573fb6424e6008c9f3a1bdf2\"\r\n",
+    );
+    assert!(held.starts_with("HTTP/1.1 304"), "{held}");
+    assert!(held.ends_with("\r\n\r\n"), "{held}");
+    assert!(headers(&held).iter().any(|h| h == tag), "{held}");
     server.stop();
 }
 

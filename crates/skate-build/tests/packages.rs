@@ -8,6 +8,107 @@ use skate_lock::{Lock, Locked};
 
 const COMMIT: &str = "0123456789abcdef0123456789abcdef01234567";
 
+/// A package that embeds a file: its path starts from the package's own
+/// folder, not the project's (both hold an `assets/badge.svg`, with
+/// different bytes), it needs no capability, and the project's test
+/// file's embed stays out of the built program.
+#[test]
+fn a_package_embeds_from_its_own_folder() {
+    let home = tempfile::tempdir().unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let project = dir.path().join("app");
+    let package = home.path().join("packages/acme.ui").join(COMMIT);
+    std::fs::create_dir_all(package.join("src")).unwrap();
+    std::fs::create_dir_all(package.join("assets")).unwrap();
+    std::fs::write(
+        package.join("skate.toml"),
+        "[project]\nskate = '0.1'\n\n[package]\nname = '@acme.ui'\nversion = '2.0.0'\nexports = ['index']\n",
+    )
+    .unwrap();
+    std::fs::write(package.join("assets/badge.svg"), "<svg>package</svg>\n").unwrap();
+    std::fs::write(
+        package.join("src/index.sk8"),
+        "import @skate.embed [EmbeddedFile, embedFile];\n\
+         export constant badge = (): EmbeddedFile => embedFile('assets/badge.svg');\n",
+    )
+    .unwrap();
+    std::fs::create_dir_all(project.join("src")).unwrap();
+    std::fs::create_dir_all(project.join("assets")).unwrap();
+    std::fs::write(project.join("assets/badge.svg"), "<svg>project</svg>\n").unwrap();
+    std::fs::write(project.join("assets/fixture.txt"), "only for tests\n").unwrap();
+    std::fs::write(
+        project.join("skate.toml"),
+        "[project]\nskate = '0.1'\n\n[dependencies]\n'@acme.ui' = { git = 'https://example.com/acme/ui.git', version = '2.0.0' }\n",
+    )
+    .unwrap();
+    std::fs::write(
+        project.join("src/index.sk8"),
+        "import @acme.ui [badge];\nexport constant main = (): integer => badge().contents.length;\n",
+    )
+    .unwrap();
+    std::fs::write(
+        project.join("src/index.test.sk8"),
+        "import @skate.embed [embedFile];\nconstant fixture = embedFile('assets/fixture.txt');\n",
+    )
+    .unwrap();
+    let build = || {
+        Lock {
+            packages: vec![Locked {
+                name: "@acme.ui".into(),
+                version: skate_config::Version::parse("2.0.0").unwrap(),
+                git: "https://example.com/acme/ui.git".into(),
+                commit: COMMIT.into(),
+                hash: skate_lock::tree_hash(&package).unwrap(),
+                published: "2026-10-01T00:00:00Z".into(),
+                skip_release_age: false,
+                // None: the build refuses a package reaching beyond its grant.
+                capabilities: vec![],
+                dependencies: vec![],
+                api: String::new(),
+                skate: "0.1".into(),
+            }],
+        }
+        .write(&project)
+        .unwrap();
+        Command::new(env!("CARGO_BIN_EXE_skate-build"))
+            .current_dir(&project)
+            .env("SKATE_HOME", home.path())
+            .output()
+            .unwrap()
+    };
+    let output = build();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let bytes = std::fs::read(project.join("app.sk8r")).unwrap();
+    let compiled = skate_program::Compiled::from_bytes(&bytes).unwrap();
+    let embedded: Vec<(&str, &[u8])> = compiled
+        .code
+        .embedded
+        .iter()
+        .map(|f| (f.path.as_str(), f.contents.as_slice()))
+        .collect();
+    assert_eq!(
+        embedded,
+        [("assets/badge.svg", &b"<svg>package</svg>\n"[..])]
+    );
+    assert_eq!(compiled.packages[0].capabilities, Vec::<String>::new());
+
+    // `..` would take the project's file, or anything on the computer.
+    std::fs::write(
+        package.join("src/index.sk8"),
+        "import @skate.embed [EmbeddedFile, embedFile];\n\
+         export constant badge = (): EmbeddedFile => embedFile('../../../../app/assets/badge.svg');\n",
+    )
+    .unwrap();
+    let output = build();
+    let shown = String::from_utf8_lossy(&output.stderr);
+    assert!(!output.status.success(), "{shown}");
+    assert!(shown.contains("error[E0652]"), "{shown}");
+}
+
 #[test]
 fn a_built_program_records_its_packages() {
     let home = tempfile::tempdir().unwrap();
