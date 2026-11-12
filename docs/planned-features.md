@@ -67,7 +67,13 @@ language as currently designed; this file lists what comes after it.
   each request is pinned to one, and a failed reload keeps the old one
   serving. Under the development profile, files are watched and rebuilt
   on change. SIGUSR1 and SIGUSR2 are left unused.
-- **Doc comments**, probably `///`.
+- **Doc comments.** `///` documents the declaration, record member or
+  union alternative after it, and `//!` the file; Markdown without raw
+  HTML, `[Name]` links resolved by the checker, and ```` ```sk8 ````
+  examples checked by `skate check`.
+- **A minimum Skate version** in `skate.toml` (`[project] skate = '1.4'`),
+  refused by an older toolchain; from 1.0, a use of standard-library API
+  newer than it is an error.
 - **More guards against a secret in `skate.toml`'s parameters.** A
   warning on credential-like key names (`password`, `token`, `api_key`),
   built once its false positives are measured against real configuration
