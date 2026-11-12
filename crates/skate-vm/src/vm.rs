@@ -1719,6 +1719,12 @@ fn template_fill(
 ) -> Vec<(SlotId, String)> {
     let mut blocked = Vec::new();
     if let Value::Template(template) = target {
+        // A template of the same language: its parts, placeholders and
+        // all, as a hole puts them in.
+        if markup && let Value::Template(other) = value {
+            heap::edit(template).splice(name, other);
+            return blocked;
+        }
         heap::edit(template).fill(name, |slot, out| {
             if markup || slot == SlotId::NONE {
                 out.push_str(value.as_str());

@@ -43,6 +43,31 @@ impl Language {
             Language::Sql => types.intern(TypeKind::Sql(params)),
         }
     }
+
+    /// What a template of this language is called in a message.
+    pub(super) fn noun(self) -> &'static str {
+        match self {
+            Language::Text => "text",
+            Language::Html => "page",
+            Language::Sql => "query",
+        }
+    }
+}
+
+/// A template's open placeholders while they're merged by name, each
+/// with where it came from, for a clash to point at both.
+#[derive(Default)]
+pub(super) struct Placeholders {
+    pub fields: Vec<Field>,
+    from: Vec<SyntaxNode>,
+}
+
+impl Placeholders {
+    /// The placeholders in name order, as a template type holds them.
+    pub(super) fn sorted(mut self) -> Vec<Field> {
+        self.fields.sort_by(|a, b| a.name.cmp(&b.name));
+        self.fields
+    }
 }
 
 impl Checker<'_> {
@@ -51,7 +76,7 @@ impl Checker<'_> {
         let span = self.span(self.file(), trimmed_range(node));
         let string = self.sig.types.string;
         let mut parts: Vec<TemplatePart> = Vec::new();
-        let mut params: Vec<Field> = Vec::new();
+        let mut params = Placeholders::default();
         let mut failed = false;
         for child in node.children() {
             match child.kind() {
@@ -100,11 +125,10 @@ impl Checker<'_> {
         if failed {
             return self.error_expr(node);
         }
-        if params.is_empty() {
+        if params.fields.is_empty() {
             return self.joined_text(node, parts, span);
         }
-        params.sort_by(|a, b| a.name.cmp(&b.name));
-        let record = self.sig.types.intern(TypeKind::Record(params));
+        let record = self.sig.types.intern(TypeKind::Record(params.sorted()));
         let ty = self.sig.types.intern(TypeKind::Text(record));
         let _ = string;
         self.make(node, ExprKind::Template(parts), ty)
@@ -176,49 +200,126 @@ impl Checker<'_> {
         }
     }
 
-    /// Adds a placeholder, merging one of the same name: the same type, or
-    /// one accepting more (`{ @toString }`) giving way to a stricter one.
-    /// Returns whether it merged.
+    /// Adds a placeholder from `node`, merging one of the same name into
+    /// one placeholder. Only a placeholder whose type no annotation gave
+    /// (what its language accepts in general) gives way, to the other's
+    /// type; two that were given different types clash (E0601), however
+    /// the two types relate, since picking either would quietly change
+    /// what the other's author declared. Returns whether it merged.
     pub(super) fn merge_placeholder(
         &mut self,
-        params: &mut Vec<Field>,
+        params: &mut Placeholders,
         name: &str,
         ty: TypeId,
         node: &SyntaxNode,
     ) -> bool {
-        let Some(existing) = params.iter().position(|f| f.name == name) else {
-            params.push(Field {
+        let Some(index) = params.fields.iter().position(|f| f.name == name) else {
+            params.fields.push(Field {
                 name: name.to_string(),
                 ty,
             });
+            params.from.push(node.clone());
             return true;
         };
-        // An HTML placeholder taking markup gives way to one that can't
-        // (it's also in an attribute).
-        if self.takes_markup(ty) && !self.takes_markup(params[existing].ty) {
+        let existing = params.fields[index].ty;
+        if existing == ty {
             return true;
         }
-        let existing = &mut params[existing];
-        if existing.ty == ty || self.sig.types.fits(ty, existing.ty) {
-            existing.ty = ty;
-            return true;
-        }
-        if self.sig.types.fits(existing.ty, ty) {
-            return true;
-        }
-        let (first, second) = (
-            self.sig.types.display(existing.ty),
-            self.sig.types.display(ty),
+        let (old_general, new_general) = (
+            self.general_placeholder(existing),
+            self.general_placeholder(ty),
         );
+        let merged = if old_general && new_general {
+            // Both are what HTML accepts in general, one in text and one in
+            // an attribute: the attribute's, which can't take markup, wins.
+            Some(if self.takes_markup(existing) {
+                ty
+            } else {
+                existing
+            })
+        } else if new_general {
+            self.sig.types.fits(existing, ty).then_some(existing)
+        } else if old_general {
+            self.sig.types.fits(ty, existing).then_some(ty)
+        } else {
+            None
+        };
+        if let Some(merged) = merged {
+            if merged != existing {
+                params.fields[index].ty = merged;
+                params.from[index] = node.clone();
+            }
+            return true;
+        }
+        let (first, second) = (self.sig.types.display(existing), self.sig.types.display(ty));
+        let first_at = trimmed_range(&params.from[index]);
         let file = self.file();
         self.analysis.diagnostics.push(errors::placeholder_clash(
             file,
             trimmed_range(node),
+            first_at,
             name,
             &first,
             &second,
         ));
         false
+    }
+
+    /// Whether a placeholder's type is the one no annotation gave: what
+    /// its language accepts in general.
+    fn general_placeholder(&mut self, ty: TypeId) -> bool {
+        ty == self.displayable() || ty == self.markup_or_text() || ty == self.bindable_values()
+    }
+
+    /// The open placeholders of a template of `language` (for HTML, also
+    /// an array of pages, or either or `null`, as a hole takes them), or
+    /// `None` when `ty` isn't one.
+    fn same_language_open(&mut self, language: Language, ty: TypeId) -> Option<Vec<Field>> {
+        let null = self.sig.types.null;
+        let members: Vec<TypeId> = self
+            .sig
+            .types
+            .members(ty)
+            .into_iter()
+            .filter(|&m| m != null)
+            .collect();
+        let [only] = members.as_slice() else {
+            return None;
+        };
+        let template = match (language, self.sig.types.kind(*only).clone()) {
+            (Language::Html, TypeKind::Array(item)) => item,
+            _ => *only,
+        };
+        match Language::of(&self.sig.types, template) {
+            Some((found, params)) if found == language => {
+                Some(self.sig.types.fields(params).unwrap_or_default())
+            }
+            _ => None,
+        }
+    }
+
+    /// `ty` with each template in it finished: its placeholders taken
+    /// away, to check it against what a placeholder was declared to take.
+    fn finished_form(&mut self, ty: TypeId) -> TypeId {
+        let empty = self.sig.types.empty_record;
+        let members: Vec<TypeId> = self.sig.types.members(ty);
+        let finished: Vec<TypeId> = members
+            .into_iter()
+            .map(|m| match self.sig.types.kind(m).clone() {
+                TypeKind::Array(item) => match Language::of(&self.sig.types, item) {
+                    Some((language, _)) => {
+                        let item = language.ty(&mut self.sig.types, empty);
+                        self.sig.types.intern(TypeKind::Array(item))
+                    }
+                    None => m,
+                },
+                _ => match Language::of(&self.sig.types, m) {
+                    Some((language, _)) => language.ty(&mut self.sig.types, empty),
+                    None => m,
+                },
+            })
+            .collect();
+        self.sig.types.union(finished)
     }
 
     /// A template with open placeholders where one without is wanted:
@@ -254,16 +355,19 @@ impl Checker<'_> {
         right: Expr,
         right_node: &SyntaxNode,
     ) -> Expr {
-        let mut params = Vec::new();
-        for value in [&left, &right] {
+        let mut params = Placeholders::default();
+        let left_node = node
+            .children()
+            .find(|c| super::is_expr(c.kind()))
+            .unwrap_or_else(|| node.clone());
+        for (value, from) in [(&left, &left_node), (&right, right_node)] {
             for field in self.open_placeholders(value.ty).unwrap_or_default() {
-                if !self.merge_placeholder(&mut params, &field.name, field.ty, right_node) {
+                if !self.merge_placeholder(&mut params, &field.name, field.ty, from) {
                     return self.error_expr(node);
                 }
             }
         }
-        params.sort_by(|a, b| a.name.cmp(&b.name));
-        let record = self.sig.types.intern(TypeKind::Record(params));
+        let record = self.sig.types.intern(TypeKind::Record(params.sorted()));
         let language = Language::of(&self.sig.types, left.ty).map_or(Language::Text, |(l, _)| l);
         let ty = language.ty(&mut self.sig.types, record);
         let kind = match language {
@@ -336,6 +440,22 @@ impl Checker<'_> {
         let span = values.span;
         let record_ty = values.ty;
         let temp = self.new_local("values", record_ty, false);
+        // Where the template's own placeholders come from, for a clash.
+        let receiver = node
+            .children()
+            .find(|c| c.kind() == FIELD_EXPR)
+            .and_then(|callee| callee.children().find(|c| super::is_expr(c.kind())))
+            .unwrap_or_else(|| node.clone());
+        // What's left open: what it wasn't given, and then the open
+        // placeholders of any template of its own language it was given,
+        // merged by name as a hole merges them.
+        let mut rest = Placeholders::default();
+        for p in open
+            .iter()
+            .filter(|p| !given.iter().any(|g| g.name == p.name))
+        {
+            self.merge_placeholder(&mut rest, &p.name, p.ty, &receiver);
+        }
         let mut filled = Vec::new();
         let mut failed = false;
         for (index, field) in given.iter().enumerate() {
@@ -357,8 +477,23 @@ impl Checker<'_> {
                 failed = true;
                 continue;
             }
+            // A template of the same language is put in as code, as in a
+            // hole, and brings its open placeholders. What the placeholder
+            // was declared to take is checked against it as if finished:
+            // `Html` takes any page, and its placeholders stay open.
+            // (Finished text and pages are shown as they always were; a
+            // query is never a value to bind, so even a finished one is
+            // spliced.)
+            let merging = self
+                .same_language_open(language, field.ty)
+                .filter(|open| !open.is_empty() || language == Language::Sql);
+            let checked = match merging {
+                Some(_) => self.finished_form(field.ty),
+                None => field.ty,
+            };
             if let Some(wanted) = wanted
-                && !self.sig.types.fits(field.ty, wanted)
+                && !(merging.is_some() && self.general_placeholder(wanted))
+                && !self.sig.types.fits(checked, wanted)
             {
                 let (wanted, found) = (
                     self.sig.types.display(wanted),
@@ -376,6 +511,11 @@ impl Checker<'_> {
                 failed = true;
                 continue;
             }
+            if let Some(brought) = &merging {
+                for p in brought {
+                    failed |= !self.merge_placeholder(&mut rest, &p.name, p.ty, &at);
+                }
+            }
             let read = Expr {
                 kind: ExprKind::GetField(
                     Box::new(Expr {
@@ -391,19 +531,27 @@ impl Checker<'_> {
                 ty: field.ty,
                 span,
             };
-            let filling = match language {
-                Language::Text => self.shown_as_text(read, arg).map(|value| Filling {
+            let filling = match (language, &merging) {
+                (Language::Html, _) => {
+                    self.html_filling(read, arg).map(|(value, markup)| Filling {
+                        name: field.name.clone(),
+                        value,
+                        markup,
+                    })
+                }
+                // Text or a query of its own language, spliced in.
+                (_, Some(_)) => Some(Filling {
+                    name: field.name.clone(),
+                    value: read,
+                    markup: true,
+                }),
+                (Language::Text, None) => self.shown_as_text(read, arg).map(|value| Filling {
                     name: field.name.clone(),
                     value,
                     markup: false,
                 }),
-                Language::Html => self.html_filling(read, arg).map(|(value, markup)| Filling {
-                    name: field.name.clone(),
-                    value,
-                    markup,
-                }),
                 // Bound as it is: the placeholder's type said it can be.
-                Language::Sql => Some(Filling {
+                (Language::Sql, None) => Some(Filling {
                     name: field.name.clone(),
                     value: read,
                     markup: false,
@@ -417,12 +565,7 @@ impl Checker<'_> {
         if failed {
             return self.error_expr(node);
         }
-        // What's left open: what it wasn't given.
-        let rest: Vec<Field> = open
-            .into_iter()
-            .filter(|p| !given.iter().any(|g| g.name == p.name))
-            .collect();
-        let record = self.sig.types.intern(TypeKind::Record(rest));
+        let record = self.sig.types.intern(TypeKind::Record(rest.sorted()));
         let ty = language.ty(&mut self.sig.types, record);
         let filled_template = Expr {
             kind: ExprKind::Render(Box::new(template), filled),

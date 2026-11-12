@@ -1,0 +1,87 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`fill` on a page with no placeholders left is refused, calling it a page rather than text"
+---
+SOURCE_FILE
+  COMMENT "// feature: `fill` on a page with no placeholders left is refused, calling it a page rather than text"
+  WHITESPACE "\n"
+  COMMENT "// describes: \"Templates and embedded languages\""
+  WHITESPACE "\n"
+  COMMENT "// expect: error E0605"
+  WHITESPACE "\n\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "html"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "Html"
+      COMMA ","
+      WHITESPACE " "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "html"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "main"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "Html"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      CALL_EXPR
+        FIELD_EXPR
+          TEMPLATE_LITERAL
+            NAME_REF
+              IDENT "html"
+            TEMPLATE_START "`"
+            TEMPLATE_FRAGMENT
+              TEMPLATE_TEXT "<p>Hello</p>"
+            TEMPLATE_END "`"
+          DOT "."
+          NAME_REF
+            IDENT "fill"
+        ARG_LIST
+          L_PAREN "("
+          OBJECT_EXPR
+            L_CURLY "{"
+            WHITESPACE " "
+            OBJECT_FIELD
+              NAME_REF
+                IDENT "name"
+              COLON ":"
+              WHITESPACE " "
+              LITERAL
+                STRING "'Ada'"
+            WHITESPACE " "
+            R_CURLY "}"
+          R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n"

@@ -1,0 +1,14 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a placeholder merged by `fill` with one of the same name declared as another type is refused, naming both"
+---
+error[E0601]: the placeholder `{$count}` is declared as both `integer` and `string`
+   ╭▸ src/index.sk8:11:60
+   │
+11 │ export constant main = (): string => counted.fill({ label: named }).fill({ count: 3 });
+   │                                      ┬──────               ━━━━━ `{$count}` is `string` here
+   │                                      │
+   │                                      `{$count}` is `integer` here
+   │
+   ├ note: Templates put together (by `fill`, `+` or a hole) share placeholders by name, so these are one `{$count}`, filled once, and it can't be both types.
+   ╰ help: give both the same type, or rename one so they're two placeholders, such as `{$otherCount}`

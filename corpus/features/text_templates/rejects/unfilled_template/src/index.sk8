@@ -1,12 +1,11 @@
-// feature: a placeholder declared as an unfinished template can't be shown either
+// feature: a template given to a placeholder brings its own placeholders, which must be filled before the text is finished
 // describes: "Templates and embedded languages"
-// expect: error E0600
+// expect: error E0604
 
-// A hole merges a text template's placeholders, so the only way to
-// reach a hole holding an unfinished one is to annotate a placeholder
-// with its type. It is refused too: `fill` fills a placeholder with
-// a value to *show*, and a template with placeholders of its own has
-// no text yet. (Before this was refused, it showed the template's
+// `fill` merges a text template given to a placeholder, as a hole
+// does: `{$name}` joins the outer template's placeholders, so the result
+// isn't finished text until it is filled too. (Before merging, this
+// was refused when filled, and earlier still it showed the template's
 // innards instead of its text.)
 constant wrap = (): Text<{ inner: Text<{ name: string }> }> => `[{$inner}]`;
 

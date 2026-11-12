@@ -1,0 +1,11 @@
+// feature: a placeholder merged by `fill` with one of the same name declared as another type is refused, naming both
+// describes: "Templates and embedded languages"
+// expect: error E0601
+
+// `{$count}` is an `integer` in the template and a `string` in the
+// value given to `{$label}`: merged by name they'd be one placeholder,
+// and a value can't be both.
+constant counted: Text<{ count: integer, label: string }> = `{$count} {$label}`;
+constant named: Text<{ count: string }> = `({$count})`;
+
+export constant main = (): string => counted.fill({ label: named }).fill({ count: 3 });

@@ -1,0 +1,11 @@
+// feature: templates joined with `+` whose placeholder of one name was declared as two different types are refused, even when one type fits inside the other
+// describes: "Templates and embedded languages"
+// expect: error E0601
+
+// One side says `{$count}` may be `null`, the other says it may not.
+// Keeping either would quietly change what the other declared, so
+// neither is kept.
+constant maybe: Text<{ count: integer | null }> = `{$count} or none`;
+constant counted: Text<{ count: integer }> = `{$count} items`;
+
+export constant main = (): string => (counted + maybe).fill({ count: 3 });

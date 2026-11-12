@@ -6,7 +6,7 @@
 //! markup; anything else is shown as text and escaped for its place
 //! (`Escape`). The parser's errors are mapped back into the file.
 
-use super::templates::{Language, Source, place, sources};
+use super::templates::{Language, Placeholders, Source, place, sources};
 use super::*;
 use crate::ir::{TemplatePart, Test};
 use skate_diagnostics::{Applicability, Diagnostic, Edit};
@@ -52,7 +52,7 @@ impl Checker<'_> {
         }
         let span = self.span(self.file(), trimmed_range(node));
         let mut parts: Vec<TemplatePart> = Vec::new();
-        let mut params: Vec<Field> = Vec::new();
+        let mut params = Placeholders::default();
         let mut failed = false;
         for item in parsed.items {
             let hole = match item {
@@ -82,8 +82,7 @@ impl Checker<'_> {
         if failed {
             return self.error_expr(node);
         }
-        params.sort_by(|a, b| a.name.cmp(&b.name));
-        let record = self.sig.types.intern(TypeKind::Record(params));
+        let record = self.sig.types.intern(TypeKind::Record(params.sorted()));
         let ty = Language::Html.ty(&mut self.sig.types, record);
         if record == self.sig.types.empty_record {
             return self.joined(node, parts, span, ty);
@@ -96,7 +95,7 @@ impl Checker<'_> {
         &mut self,
         child: &SyntaxNode,
         hole: &skate_html::Hole,
-        params: &mut Vec<Field>,
+        params: &mut Placeholders,
     ) -> Option<TemplatePart> {
         let node = child.children().find(|c| is_expr(c.kind()))?;
         let value = self.infer(&node);
@@ -288,7 +287,7 @@ impl Checker<'_> {
 
     /// What an HTML placeholder in element text accepts: markup, or
     /// anything shown as text.
-    fn markup_or_text(&mut self) -> TypeId {
+    pub(super) fn markup_or_text(&mut self) -> TypeId {
         let html = self
             .sig
             .types

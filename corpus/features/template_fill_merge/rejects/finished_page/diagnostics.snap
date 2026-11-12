@@ -1,0 +1,16 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`fill` on a page with no placeholders left is refused, calling it a page rather than text"
+---
+error[E0605]: this has no placeholders to fill: it's already a finished page
+  ╭▸ src/index.sk8:7:54
+  │
+7 │ export constant main = (): Html => html`<p>Hello</p>`.fill({ name: 'Ada' });
+  │                                                      ━━━━━━━━━━━━━━━━━━━━━━ `fill` has nothing to fill
+  │
+  ╰ note: A template is a finished page as soon as it has no open placeholders (`{$name}`), so there's nothing left for `fill` to do.
+help: remove the `.fill(…)`
+  ╭╴
+7 - export constant main = (): Html => html`<p>Hello</p>`.fill({ name: 'Ada' });
+7 + export constant main = (): Html => html`<p>Hello</p>`;
+  ╰╴

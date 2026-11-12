@@ -1,0 +1,190 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`fill` given a template of its own language merges it, as a hole does: its open placeholders join the template's, by name"
+---
+fn index.text (src/index.sk8) params=0 captures=0 frame=10
+    ; r0=intro r1=values r2=merged r3=values
+    0  TemplateNew r0                       ; 11:22
+    1  TemplateText r0, "my name is "
+    2  TemplateSlot r0, "firstName", text
+    3  TemplateText r0, ", my full name is "
+    4  TemplateSlot r0, "fullName", text
+    5  TemplateNew r4                       ; 12:46
+    6  TemplateSlot r4, "firstName", text
+    7  TemplateText r4, " "
+    8  TemplateSlot r4, "lastName", text
+    9  MakeRecord r1, { fullName: Text<{ firstName: { @toString }, lastName: { @toString } }> }, r4 ; 12:34
+   10  Move r5, r0                          ; 12:23
+   11  GetField r6, r1, .fullName, #0       ; 12:34
+   12  TemplateFillMarkup r5, "fullName", r6
+   13  Move r2, r5
+   14  LoadConst r5, "Ada"                  ; 13:37
+   15  LoadConst r6, "Lovelace"             ; 13:54
+   16  MakeRecord r3, { firstName: string, lastName: string }, r5 ; 13:24
+   17  Move r7, r2                          ; 13:12
+   18  GetField r8, r3, .firstName, #0      ; 13:24
+   19  TemplateFill r7, "firstName", r8
+   20  GetField r9, r3, .lastName, #1
+   21  TemplateFill r7, "lastName", r9
+   22  TemplateFinish r4, r7
+   23  Return r4
+
+fn index.page (src/index.sk8) params=0 captures=0 frame=11
+    ; r0=start r1=values r2=one r3=values r4=two r5=values
+    0  TemplateNew r0                       ; 19:22
+    1  TemplateText r0, "<head>"
+    2  TemplateSlot r0, "head", Text
+    3  TemplateText r0, "</head>"
+    4  TemplateNew r6                       ; 20:39
+    5  TemplateText r6, "<link rel=\"stylesheet\" href=\"/a.css\">"
+    6  TemplateSlot r6, "head", Text
+    7  MakeRecord r1, { head: Html<{ head: Html | { @toString } }> }, r6 ; 20:31
+    8  Move r7, r0                          ; 20:20
+    9  GetField r8, r1, .head, #0           ; 20:31
+   10  TemplateFillMarkup r7, "head", r8
+   11  Move r2, r7
+   12  TemplateNew r6                       ; 21:37
+   13  TemplateText r6, "<link rel=\"stylesheet\" href=\"/b.css\">"
+   14  TemplateSlot r6, "head", Text
+   15  MakeRecord r3, { head: Html<{ head: Html | { @toString } }> }, r6 ; 21:29
+   16  Move r7, r2                          ; 21:20
+   17  GetField r8, r3, .head, #0           ; 21:29
+   18  TemplateFillMarkup r7, "head", r8
+   19  Move r4, r7
+   20  LoadConst r8, ""                     ; 22:31
+   21  MakeRecord r5, { head: Html<{ head: Html | { @toString } }> }, r8 ; 22:23
+   22  Move r9, r4                          ; 22:14
+   23  GetField r10, r5, .head, #0          ; 22:23
+   24  TemplateFillMarkup r9, "head", r10
+   25  TemplateFinish r7, r9
+   26  ToText r6, r7, s64                   ; 22:12
+   27  Return r6
+
+fn index.annotated (src/index.sk8) params=0 captures=0 frame=9
+    ; r0=start r1=values r2=next r3=values
+    0  TemplateNew r0                       ; 30:28
+    1  TemplateText r0, "<head>"
+    2  TemplateSlot r0, "head", Text
+    3  TemplateText r0, "</head>"
+    4  TemplateNew r4                       ; 31:46
+    5  TemplateText r4, "<meta charset=\"utf-8\">"
+    6  TemplateSlot r4, "head", Text
+    7  MakeRecord r1, { head: Html<{ head: Html | { @toString } }> }, r4 ; 31:38
+    8  Move r5, r0                          ; 31:27
+    9  GetField r6, r1, .head, #0           ; 31:38
+   10  TemplateFillMarkup r5, "head", r6
+   11  Move r2, r5
+   12  LoadConst r6, "<title>T</title>"     ; 32:32
+   13  MakeRecord r3, { head: Html<{ head: Html | { @toString } }> }, r6 ; 32:24
+   14  Move r7, r2                          ; 32:14
+   15  GetField r8, r3, .head, #0           ; 32:24
+   16  TemplateFillMarkup r7, "head", r8
+   17  TemplateFinish r5, r7
+   18  ToText r4, r5, s64                   ; 32:12
+   19  Return r4
+
+fn index.query (src/index.sk8) params=0 captures=0 frame=10
+    ; r0=base r1=values r2=narrowed r3=values
+    0  SqlNew r0                            ; 38:21
+    1  SqlText r0, "SELECT name FROM people WHERE "
+    2  SqlSlot r0, "condition"
+    3  SqlText r0, " AND team = "
+    4  SqlSlot r0, "team"
+    5  SqlNew r4                            ; 39:48
+    6  SqlText r4, "age > "
+    7  SqlSlot r4, "age"
+    8  SqlText r4, " AND team != "
+    9  SqlSlot r4, "team"
+   10  MakeRecord r1, { condition: Sql }, r4 ; 39:35
+   11  Move r5, r0                          ; 39:25
+   12  GetField r6, r1, .condition, #0      ; 39:35
+   13  SqlFill r5, $condition: Sql<{ age: boolean | integer | float | decimal | bytes | string | Timestamp | null, team: boolean | integer | float | decimal | bytes | string | Timestamp | null }>, r6
+   14  Move r2, r5
+   15  LoadInt r5, 30                       ; 40:33
+   16  LoadConst r6, "red"                  ; 40:43
+   17  MakeRecord r3, { age: integer, team: string }, r5 ; 40:26
+   18  Move r7, r2                          ; 40:12
+   19  GetField r8, r3, .age, #0            ; 40:26
+   20  SqlFill r7, $age: integer, r8
+   21  GetField r9, r3, .team, #1
+   22  SqlFill r7, $team: string, r9
+   23  Move r4, r7
+   24  Return r4
+
+fn index.finishedQuery (src/index.sk8) params=0 captures=0 frame=6
+    ; r0=values
+    0  SqlNew r2                            ; 45:71
+    1  SqlText r2, "active = "
+    2  LoadBool r3, true                    ; 45:85
+    3  SqlBind r2, r3, type boolean         ; 45:71
+    4  MakeRecord r0, { condition: Sql }, r2 ; 45:58
+    5  SqlNew r4                            ; 45:5
+    6  SqlText r4, "SELECT name FROM people WHERE "
+    7  SqlSlot r4, "condition"
+    8  GetField r5, r0, .condition, #0      ; 45:58
+    9  SqlFill r4, $condition: Sql, r5
+   10  Move r1, r4
+   11  Return r1
+
+fn index.typed (src/index.sk8) params=0 captures=0 frame=11
+    ; r0=counted r1=values r2=values
+    0  TemplateNew r0                       ; 50:64
+    1  TemplateSlot r0, "count", text
+    2  TemplateText r0, " items"
+    3  TemplateSlot r0, "rest", text
+    4  LoadInt r4, 3                        ; 51:70
+    5  MakeRecord r2, { count: integer }, r4 ; 51:61
+    6  TemplateNew r6                       ; 51:33
+    7  TemplateText r6, ", "
+    8  TemplateSlot r6, "count", text
+    9  TemplateText r6, " in all"
+   10  MakeRecord r1, { rest: Text<{ count: { @toString } }> }, r6 ; 51:25
+   11  Move r7, r0                          ; 51:12
+   12  GetField r8, r1, .rest, #0           ; 51:25
+   13  TemplateFillMarkup r7, "rest", r8
+   14  Move r5, r7
+   15  GetField r10, r2, .count, #0         ; 51:61
+   16  ToText r9, r10, s64
+   17  TemplateFill r5, "count", r9
+   18  TemplateFinish r3, r5
+   19  Return r3
+
+fn index.sameName (src/index.sk8) params=0 captures=0 frame=10
+    ; r0=greeting r1=values r2=values
+    0  TemplateNew r0                       ; 57:25
+    1  TemplateText r0, "Hello "
+    2  TemplateSlot r0, "who", text
+    3  TemplateSlot r0, "tail", text
+    4  LoadConst r4, "Ada"                  ; 58:71
+    5  MakeRecord r2, { who: string }, r4   ; 58:64
+    6  TemplateNew r6                       ; 58:34
+    7  TemplateText r6, ", and again "
+    8  TemplateSlot r6, "who", text
+    9  TemplateText r6, "!"
+   10  MakeRecord r1, { tail: Text<{ who: { @toString } }> }, r6 ; 58:26
+   11  Move r7, r0                          ; 58:12
+   12  GetField r8, r1, .tail, #0           ; 58:26
+   13  TemplateFillMarkup r7, "tail", r8
+   14  Move r5, r7
+   15  GetField r9, r2, .who, #0            ; 58:64
+   16  TemplateFill r5, "who", r9
+   17  TemplateFinish r3, r5
+   18  Return r3
+
+fn index.main (src/index.sk8) params=0 captures=0 frame=15
+    0  Call r8, index.annotated             ; 72:16
+    1  Move r1, r8
+    2  Call r9, index.finishedQuery         ; 74:20
+    3  Move r2, r9
+    4  Call r10, index.page                 ; 71:11
+    5  Move r3, r10
+    6  Call r11, index.query                ; 73:12
+    7  Move r4, r11
+    8  Call r12, index.sameName             ; 76:15
+    9  Move r5, r12
+   10  Call r13, index.text                 ; 70:11
+   11  Move r6, r13
+   12  Call r14, index.typed                ; 75:12
+   13  Move r7, r14
+   14  MakeRecord r0, { annotated: string, finishedQuery: Sql, page: string, query: Sql, sameName: string, text: string, typed: string }, r1 ; 69:7
+   15  Return r0

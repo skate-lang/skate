@@ -7,7 +7,7 @@
 //! SQL text except through those last two, which can't change what the
 //! query does.
 
-use super::templates::{Language, Source, place, sources};
+use super::templates::{Language, Placeholders, Source, place, sources};
 use super::*;
 use crate::ir::SqlPart;
 use crate::sql::{Item, Place, Segment, SqlError, tokenize};
@@ -69,7 +69,7 @@ impl Checker<'_> {
         }
         let bindable = self.bindable_values();
         let mut parts = Vec::new();
-        let mut params: Vec<Field> = Vec::new();
+        let mut params = Placeholders::default();
         let mut failed = false;
         for item in items {
             match item {
@@ -94,8 +94,7 @@ impl Checker<'_> {
         if failed {
             return self.error_expr(node);
         }
-        params.sort_by(|a, b| a.name.cmp(&b.name));
-        let record = self.sig.types.intern(TypeKind::Record(params));
+        let record = self.sig.types.intern(TypeKind::Record(params.sorted()));
         let ty = Language::Sql.ty(&mut self.sig.types, record);
         self.make(node, ExprKind::Sql(parts), ty)
     }
@@ -105,7 +104,7 @@ impl Checker<'_> {
         &mut self,
         child: &SyntaxNode,
         place: Place,
-        params: &mut Vec<Field>,
+        params: &mut Placeholders,
     ) -> Option<SqlPart> {
         let node = child.children().find(|c| is_expr(c.kind()))?;
         let value = self.infer(&node);
@@ -191,7 +190,7 @@ impl Checker<'_> {
     /// what a hole *can bind*, and a type added to one and not the other
     /// would be accepted by `render` and then refused -- or worse, bound
     /// by a driver that was never told how.
-    fn bindable_values(&mut self) -> TypeId {
+    pub(super) fn bindable_values(&mut self) -> TypeId {
         let types = &mut self.sig.types;
         let integer = types.intern(TypeKind::Int(IntKind::S64));
         let float = types.intern(TypeKind::Float(crate::types::FloatKind::F64));

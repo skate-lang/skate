@@ -829,4 +829,70 @@ mod tests {
         );
         assert!(codes.iter().any(|(_, file)| *file == other), "{codes:?}");
     }
+
+    /// The error codes `source`, as a whole program, is checked with.
+    fn codes_of(source: &str) -> Vec<String> {
+        let mut program = Program::new();
+        let index = program.add_file("index", "src/index.sk8", source.into());
+        program.entrypoint = Some(index);
+        analyze(&program)
+            .diagnostics
+            .iter()
+            .filter(|d| d.level == Level::Error)
+            .map(|d| d.code.clone())
+            .collect()
+    }
+
+    /// The type `fill` gives when a placeholder is given a template of
+    /// its own language: what's left open, merged by name with the
+    /// value's placeholders, an annotation's type winning over one no
+    /// annotation gave. Each is held against the type it must be and
+    /// the nearest one it mustn't.
+    #[test]
+    fn fill_merges_the_placeholders_of_what_it_is_given() {
+        let none: Vec<String> = Vec::new();
+        let intro = "constant intro = `my name is {$firstName}, my full name is {$fullName}`;\n";
+        let merged = |annotation: &str| {
+            format!(
+                "{intro}constant merged: {annotation} = \
+                 intro.fill({{ fullName: `{{$firstName}} {{$lastName}}` }});\n"
+            )
+        };
+        // One `firstName`, and `lastName` brought by the value.
+        assert_eq!(
+            codes_of(&merged(
+                "Text<{ firstName: { @toString }, lastName: { @toString } }>"
+            )),
+            none
+        );
+        // `lastName` didn't vanish: a type without it doesn't fit.
+        assert_eq!(
+            codes_of(&merged("Text<{ firstName: { @toString } }>")),
+            ["E0304"]
+        );
+
+        // The template declared `count` an `integer`; the value's own
+        // `{$count}` had no annotation, so the merged one is an `integer`.
+        let typed = |annotation: &str| {
+            format!(
+                "constant counted: Text<{{ count: integer, rest: string }}> = \
+                 `{{$count}} items{{$rest}}`;\n\
+                 constant merged: {annotation} = counted.fill({{ rest: `, {{$count}} in all` }});\n"
+            )
+        };
+        assert_eq!(codes_of(&typed("Text<{ count: integer }>")), none);
+        assert_eq!(codes_of(&typed("Text<{ count: string }>")), ["E0304"]);
+
+        // Two declared types for one name clash, however they relate.
+        let clash = |second: &str| {
+            format!(
+                "constant counted: Text<{{ count: integer, rest: string }}> = `{{$count}}{{$rest}}`;\n\
+                 constant other: Text<{{ count: {second} }}> = `{{$count}}`;\n\
+                 constant merged = counted.fill({{ rest: other }});\n"
+            )
+        };
+        assert_eq!(codes_of(&clash("integer")), none);
+        assert_eq!(codes_of(&clash("string")), ["E0601"]);
+        assert_eq!(codes_of(&clash("integer | null")), ["E0601"]);
+    }
 }

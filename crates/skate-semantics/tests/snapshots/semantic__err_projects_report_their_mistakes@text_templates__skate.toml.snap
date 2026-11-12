@@ -61,14 +61,16 @@ error[E0304]: expected `integer`, found `string`
    ├ note: Skate never converts values implicitly: a value is used where its type fits.
    ╰ help: make this an `integer`
 
-error[E0601]: the placeholder `{$count}` has two different types
+error[E0601]: the placeholder `{$count}` is declared as both `integer` and `string`
    ╭▸ src/index.sk8:17:28
    │
 17 │ constant clash = counted + named;
-   │                            ━━━━━ `{$count}` is `string` here
+   │                  ┬──────   ━━━━━ `{$count}` is `string` here
+   │                  │
+   │                  `{$count}` is `integer` here
    │
-   ├ note: Templates joined together share placeholders by name, so `{$count}` is one placeholder: here it's both `integer` and `string`.
-   ╰ help: rename one of them, or give both the same type
+   ├ note: Templates put together (by `fill`, `+` or a hole) share placeholders by name, so these are one `{$count}`, filled once, and it can't be both types.
+   ╰ help: give both the same type, or rename one so they're two placeholders, such as `{$otherCount}`
 
 error[E0604]: this template still has placeholders to fill
    ╭▸ src/index.sk8:18:37
@@ -97,7 +99,7 @@ error[E0605]: this has no placeholders to fill: it's already text
 20 │ constant alreadyText = (): string => `Hello!`.fill({ name: 'Ada' });
    │                                              ━━━━━━━━━━━━━━━━━━━━━━ `fill` has nothing to fill
    │
-   ╰ note: A template becomes text as soon as it has no open placeholders (`{$name}`), so there's nothing left for `fill` to do.
+   ╰ note: A template is text as soon as it has no open placeholders (`{$name}`), so there's nothing left for `fill` to do.
 help: remove the `.fill(…)`
    ╭╴
 20 - constant alreadyText = (): string => `Hello!`.fill({ name: 'Ada' });

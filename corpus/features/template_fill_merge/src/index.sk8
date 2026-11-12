@@ -1,0 +1,77 @@
+// feature: `fill` given a template of its own language merges it, as a hole does: its open placeholders join the template's, by name
+// describes: "Templates and embedded languages"
+// expect: { annotated: '<head><meta charset="utf-8"><title>T</title></head>', finishedQuery: sql`SELECT name FROM people WHERE active = {true}`, page: '<head><link rel="stylesheet" href="/a.css"><link rel="stylesheet" href="/b.css"></head>', query: sql`SELECT name FROM people WHERE age > {30} AND team != {'red'} AND team = {'red'}`, sameName: 'Hello Ada, and again Ada!', text: 'my name is Ada, my full name is Ada Lovelace', typed: '3 items, 3 in all' }
+
+import @skate.html [Html, html];
+import @skate.sql [Sql, sql];
+
+// The value's `{$firstName}` and the template's are one placeholder:
+// filled once, it shows in both places.
+constant text = (): string => {
+    constant intro = `my name is {$firstName}, my full name is {$fullName}`;
+    constant merged = intro.fill({ fullName: `{$firstName} {$lastName}` });
+    return merged.fill({ firstName: 'Ada', lastName: 'Lovelace' });
+};
+
+// The value may reuse the very name it fills, so the placeholder stays
+// open for the next `fill`: a page's head built up a tag at a time.
+constant page = (): string => {
+    constant start = html`<head>{$head}</head>`;
+    constant one = start.fill({ head: html`<link rel="stylesheet" href="/a.css">{$head}` });
+    constant two = one.fill({ head: html`<link rel="stylesheet" href="/b.css">{$head}` });
+    return `{two.fill({ head: html`` })}`;
+};
+
+// A placeholder declared as `Html` takes a page that still has
+// placeholders: they stay open, so the type can say so.
+type Head = Html<{ head: Html }>;
+
+constant annotated = (): string => {
+    constant start: Head = html`<head>{$head}</head>`;
+    constant next: Head = start.fill({ head: html`<meta charset="utf-8">{$head}` });
+    return `{next.fill({ head: html`<title>T</title>` })}`;
+};
+
+// A query given to a placeholder is spliced in with its own values,
+// and its placeholders merge: `{$team}` is bound twice, once filled.
+constant query = (): Sql => {
+    constant base = sql`SELECT name FROM people WHERE {$condition} AND team = {$team}`;
+    constant narrowed = base.fill({ condition: sql`age > {$age} AND team != {$team}` });
+    return narrowed.fill({ age: 30, team: 'red' });
+};
+
+// A finished query is spliced in too: a query is never a value to bind.
+constant finishedQuery = (): Sql =>
+    sql`SELECT name FROM people WHERE {$condition}`.fill({ condition: sql`active = {true}` });
+
+// An annotated placeholder and one with no annotation merge, and the
+// annotation's type is the one that holds.
+constant typed = (): string => {
+    constant counted: Text<{ count: integer, rest: string }> = `{$count} items{$rest}`;
+    return counted.fill({ rest: `, {$count} in all` }).fill({ count: 3 });
+};
+
+// The value's placeholder may share its name with one the template
+// still has open elsewhere.
+constant sameName = (): string => {
+    constant greeting = `Hello {$who}{$tail}`;
+    return greeting.fill({ tail: `, and again {$who}!` }).fill({ who: 'Ada' });
+};
+
+export constant main = (): {
+    text: string,
+    page: string,
+    annotated: string,
+    query: Sql,
+    finishedQuery: Sql,
+    typed: string,
+    sameName: string,
+} => ({
+    text: text(),
+    page: page(),
+    annotated: annotated(),
+    query: query(),
+    finishedQuery: finishedQuery(),
+    typed: typed(),
+    sameName: sameName(),
+});

@@ -1,6 +1,7 @@
 //! `x.f(…)` and `Type.f(…)`: `self` functions, associated functions and
 //! constants, requirements of abstract types and their dispatch.
 
+use super::templates::Language;
 use super::*;
 use crate::builtins::{Collection, foreign_member};
 use crate::check_errors::{
@@ -1370,17 +1371,20 @@ impl Checker<'_> {
             if self.open_placeholders(receiver_ty).is_some() {
                 return self.fill_call(node, receiver, args);
             }
-            let finished = matches!(
-                self.sig.types.kind(receiver_ty),
-                TypeKind::Html(p) | TypeKind::Sql(p) if *p == self.sig.types.empty_record
-            );
-            if receiver_ty == self.sig.types.string || finished {
+            let finished = match Language::of(&self.sig.types, receiver_ty) {
+                Some((language, p)) if p == self.sig.types.empty_record => Some(language),
+                _ => None,
+            };
+            if let Some(language) = finished {
                 self.check_args_loosely(args);
                 let call = trimmed_range(node);
                 let start = name_range(&name_node).start.saturating_sub(1);
-                self.analysis
-                    .diagnostics
-                    .push(errors::already_text(file, start..call.end, &name));
+                self.analysis.diagnostics.push(errors::already_finished(
+                    file,
+                    start..call.end,
+                    &name,
+                    language.noun(),
+                ));
                 return self.error_expr(node);
             }
         }

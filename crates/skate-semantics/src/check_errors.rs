@@ -2988,18 +2988,28 @@ pub(crate) fn not_shown(
         .help(hint.to_string())
 }
 
-/// E0601: one placeholder name with two types that don't combine.
+/// E0601: one placeholder name declared with two different types.
 pub(crate) fn placeholder_clash(
     file: FileId,
     at: Range<usize>,
+    first_at: Range<usize>,
     name: &str,
     first: &str,
     second: &str,
 ) -> Diagnostic {
-    Diagnostic::error("E0601", format!("the placeholder `{{${name}}}` has two different types"))
-        .primary(span(file, at), format!("`{{${name}}}` is `{second}` here"))
-        .note(format!("Templates joined together share placeholders by name, so `{{${name}}}` is one placeholder: here it's both `{first}` and `{second}`."))
-        .help("rename one of them, or give both the same type")
+    let capitalised = name
+        .chars()
+        .next()
+        .map(|c| c.to_uppercase().collect::<String>() + &name[c.len_utf8()..])
+        .unwrap_or_default();
+    Diagnostic::error(
+        "E0601",
+        format!("the placeholder `{{${name}}}` is declared as both `{first}` and `{second}`"),
+    )
+    .primary(span(file, at), format!("`{{${name}}}` is `{second}` here"))
+    .secondary(span(file, first_at), format!("`{{${name}}}` is `{first}` here"))
+    .note(format!("Templates put together (by `fill`, `+` or a hole) share placeholders by name, so these are one `{{${name}}}`, filled once, and it can't be both types."))
+    .help(format!("give both the same type, or rename one so they're two placeholders, such as `{{$other{capitalised}}}`"))
 }
 
 /// E0602: `fill` given a name the template has no placeholder for.
@@ -3434,11 +3444,22 @@ pub(crate) fn status_on_body(
     ))
 }
 
-/// E0605: `fill` on text that has no placeholders.
-pub(crate) fn already_text(file: FileId, at: Range<usize>, function: &str) -> Diagnostic {
-    Diagnostic::error("E0605", "this has no placeholders to fill: it's already text")
+/// E0605: `fill` on a template with no placeholders left: finished
+/// text, a page or a query (`noun` says which).
+pub(crate) fn already_finished(
+    file: FileId,
+    at: Range<usize>,
+    function: &str,
+    noun: &str,
+) -> Diagnostic {
+    // Text is finished as text; a page or a query is a finished one.
+    let what = match noun {
+        "text" => "text".to_string(),
+        other => format!("a finished {other}"),
+    };
+    Diagnostic::error("E0605", format!("this has no placeholders to fill: it's already {what}"))
         .primary(span(file, at.clone()), format!("`{function}` has nothing to fill"))
-        .note("A template becomes text as soon as it has no open placeholders (`{$name}`), so there's nothing left for `fill` to do.")
+        .note(format!("A template is {what} as soon as it has no open placeholders (`{{$name}}`), so there's nothing left for `fill` to do."))
         .suggest(
             format!("remove the `.{function}(…)`"),
             [Edit::replace(span(file, at), "")],

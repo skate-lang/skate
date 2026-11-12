@@ -163,6 +163,19 @@ impl Query {
 
     /// Binds `value`, of type `ty`, to the placeholders named `name`.
     pub fn fill(&mut self, name: &str, value: &Value, ty: &TypeDesc) {
+        // A query given to a placeholder is spliced in, with its own
+        // values and open placeholders, as a hole splices it.
+        if let Value::Sql(other) = value {
+            let pieces = std::mem::take(&mut self.pieces);
+            for piece in pieces {
+                match piece {
+                    SqlPiece::Placeholder(n) if n == name => self.append(other),
+                    SqlPiece::Text(text) => self.push_text(&text),
+                    other => self.pieces.push(other),
+                }
+            }
+            return;
+        }
         for piece in &mut self.pieces {
             if matches!(piece, SqlPiece::Placeholder(n) if n == name) {
                 *piece = SqlPiece::Bind(value.clone(), ty.clone());
@@ -306,6 +319,28 @@ impl Template {
                     text.clear();
                     write(slot, &mut text);
                     self.push_text(&text);
+                }
+                Piece::Text(t) => self.push_text(&t),
+                other => self.pieces.push(other),
+            }
+        }
+    }
+
+    /// Puts `other`'s parts, its open placeholders among them, where
+    /// each placeholder named `name` was: a template of the same language
+    /// given to `fill`, merged as a hole merges it. A placeholder of
+    /// `other`'s with the same name stays open, not filled again.
+    pub fn splice(&mut self, name: &str, other: &Template) {
+        let pieces = std::mem::take(&mut self.pieces);
+        for piece in pieces {
+            match piece {
+                Piece::Placeholder(n, _) if n == name => {
+                    for part in &other.pieces {
+                        match part {
+                            Piece::Text(text) => self.push_text(text),
+                            placeholder => self.pieces.push(placeholder.clone()),
+                        }
+                    }
                 }
                 Piece::Text(t) => self.push_text(&t),
                 other => self.pieces.push(other),
