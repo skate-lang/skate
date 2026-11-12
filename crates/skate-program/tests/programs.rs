@@ -67,12 +67,21 @@ fn errors_stop_loads_and_runs() {
 
 #[test]
 fn limits_stop_loads_and_runs() {
-    let limits = Limits {
-        time: Some(Duration::from_millis(50)),
-        memory: Some(1024 * 1024),
-        ..Limits::default()
-    };
     insta::glob!("../../../corpus/vm/limits", "*/skate.toml", |config| {
+        // Each case is meant to reach one limit. A memory case on a busy
+        // machine can take longer than 50 ms to fill its megabyte, and would
+        // then stop at the time limit instead; it gets a long one, there
+        // only to end the run if the memory limit ever fails to.
+        let memory = config
+            .parent()
+            .and_then(|dir| dir.file_name())
+            .is_some_and(|name| name.to_string_lossy().starts_with("memory_"));
+        let time = if memory { 30_000 } else { 50 };
+        let limits = Limits {
+            time: Some(Duration::from_millis(time)),
+            memory: Some(1024 * 1024),
+            ..Limits::default()
+        };
         match run_with(config, limits) {
             Ok(result) => panic!("expected an error, got {result}"),
             Err(error) => insta::assert_snapshot!(error),
