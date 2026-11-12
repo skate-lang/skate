@@ -3,11 +3,11 @@ source: crates/skate-semantics/tests/semantic.rs
 expression: ir
 input_file: corpus/semantic/ok/app/skate.toml
 ---
-global g11 routes: ((request: Request) => integer)[] = index.routes
-global g12 items: { hidden: boolean }[] = index.items
-global g13 greeting: string = index.greeting
-global g14 title: Html = index.title
-global g15 internal: integer = lib.users.internal
+global g12 routes: ((request: Request) => integer)[] = index.routes
+global g13 items: { hidden: boolean }[] = index.items
+global g14 greeting: string = index.greeting
+global g15 title: Html = index.title
+global g16 internal: integer = lib.users.internal
 
 dispatch r0 HttpError.message: UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, InvalidJsonBody => @skate.json.InvalidJson.message, SessionBusy => @skate.session.SessionBusy.message
 dispatch r1 HttpError.status: UnsupportedMediaType => @skate.http.UnsupportedMediaType.status, InvalidForm => @skate.http.InvalidForm.status, InvalidBody => @skate.http.InvalidBody.status, InvalidQuery => @skate.http.InvalidQuery.status, BadRequest => @skate.http.BadRequest.status, Forbidden => @skate.http.Forbidden.status, NotFound => @skate.http.NotFound.status, Conflict => @skate.http.Conflict.status, MethodNotAllowed => @skate.http.MethodNotAllowed.status, InvalidJsonBody => @skate.http.InvalidJsonBody.status, SessionBusy => @skate.session.SessionBusy.status
@@ -27,7 +27,7 @@ fn index.main(request%0: Request, response%1: Response): Response {
 }
 
 fn index.home(request%0: Request): integer {
-    return call @skate.array.$Item[].length(g11)
+    return call @skate.array.$Item[].length(g12)
 }
 
 fn index.about(request%0: Request): integer {
@@ -54,7 +54,7 @@ fn index.page(user%0: User): integer {
             return guest%4.visits#2
         }
     }
-    let items%5: { hidden: boolean }[] = g12
+    let items%5: { hidden: boolean }[] = g13
     let mutable index%6: integer = 0: integer
     loop {
         if greater_equal(index%6, length(items%5)) {
@@ -112,7 +112,7 @@ fn index.greeting(): string {
 }
 
 fn index.title(): Html {
-    return add(add("<h1>", escape(g13 @text)), "</h1>")
+    return add(add("<h1>", escape(g14 @text)), "</h1>")
 }
 
 fn lib.users.internal(): integer {

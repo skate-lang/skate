@@ -3,13 +3,13 @@ source: crates/skate-semantics/tests/semantic.rs
 expression: ir
 input_file: corpus/semantic/ok/types/skate.toml
 ---
-global g11 limit: u8 = index.limit
-global g12 ratio: decimal = index.ratio
-global g13 pi: float = index.pi
-global g14 names: string[] = index.names
-global g15 empty: string[] = index.empty
-global g16 greeting: string = index.greeting
-global g17 origin: Point = lib.shapes.origin
+global g12 limit: u8 = index.limit
+global g13 ratio: decimal = index.ratio
+global g14 pi: float = index.pi
+global g15 names: string[] = index.names
+global g16 empty: string[] = index.empty
+global g17 greeting: string = index.greeting
+global g18 origin: Point = lib.shapes.origin
 
 dispatch r0 HttpError.message: UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, InvalidJsonBody => @skate.json.InvalidJson.message, SessionBusy => @skate.session.SessionBusy.message
 dispatch r1 HttpError.status: UnsupportedMediaType => @skate.http.UnsupportedMediaType.status, InvalidForm => @skate.http.InvalidForm.status, InvalidBody => @skate.http.InvalidBody.status, InvalidQuery => @skate.http.InvalidQuery.status, BadRequest => @skate.http.BadRequest.status, Forbidden => @skate.http.Forbidden.status, NotFound => @skate.http.NotFound.status, Conflict => @skate.http.Conflict.status, MethodNotAllowed => @skate.http.MethodNotAllowed.status, InvalidJsonBody => @skate.http.InvalidJsonBody.status, SessionBusy => @skate.session.SessionBusy.status
@@ -80,9 +80,9 @@ fn index.summary(admin%0: Admin): string {
     }
     let doubled%10: integer = call index.apply(id%3, closure index.summary#1 [])
     let tripled%11: integer = call index.apply(3: integer, closure index.summary#2 [])
-    let top%12: string | null = call index.first(g14)
+    let top%12: string | null = call index.first(g15)
     let point%13: Point = Point { 1.5: float, 2.0: float }
-    let far%14: float = call lib.shapes.distance(point%13, g17)
+    let far%14: float = call lib.shapes.distance(point%13, g18)
     return fullName%4
 }
 

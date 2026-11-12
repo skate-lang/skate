@@ -3,9 +3,9 @@ source: crates/skate-semantics/tests/semantic.rs
 expression: ir
 input_file: corpus/semantic/ok/conversions/skate.toml
 ---
-global g11 limit: u16 = index.limit
-global g12 prices: Map<string, decimal> = index.prices
-global g13 entries: Set<{ key: string, value: decimal }> = index.entries
+global g12 limit: u16 = index.limit
+global g13 prices: Map<string, decimal> = index.prices
+global g14 entries: Set<{ key: string, value: decimal }> = index.entries
 
 dispatch r0 HttpError.message: UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, InvalidJsonBody => @skate.json.InvalidJson.message, SessionBusy => @skate.session.SessionBusy.message
 dispatch r1 HttpError.status: UnsupportedMediaType => @skate.http.UnsupportedMediaType.status, InvalidForm => @skate.http.InvalidForm.status, InvalidBody => @skate.http.InvalidBody.status, InvalidQuery => @skate.http.InvalidQuery.status, BadRequest => @skate.http.BadRequest.status, Forbidden => @skate.http.Forbidden.status, NotFound => @skate.http.NotFound.status, Conflict => @skate.http.Conflict.status, MethodNotAllowed => @skate.http.MethodNotAllowed.status, InvalidJsonBody => @skate.http.InvalidJsonBody.status, SessionBusy => @skate.session.SessionBusy.status
@@ -24,7 +24,7 @@ fn index.level(score%0: integer): Result<u8, OutOfRange> {
     let small%2: u8 = {
         let result%1: Result<u8, OutOfRange> = convert(score%0)
         if is_failure(result%1) {
-            return propagate(result%1) @s1186
+            return propagate(result%1) @s1277
         }
         unwrap_ok(result%1)
     }
@@ -51,5 +51,5 @@ fn index.prices(): Map<string, decimal> {
 }
 
 fn index.entries(): Set<{ key: string, value: decimal }> {
-    return set_from(map_entries(g12, type { key: string, value: decimal }))
+    return set_from(map_entries(g13, type { key: string, value: decimal }))
 }

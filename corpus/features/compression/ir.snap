@@ -2,10 +2,10 @@
 source: crates/skate-conformance/tests/features.rs
 description: "`compress` writes gzip and zstd that read back, smaller at `'smallest'` than at `'fastest'`; `decompress` reads what the `gzip` and `zstd` commands wrote, every member, under an exact `maxBytes`, and names damaged input in a `DecompressError`"
 ---
-global g11 helloGzip: string = index.helloGzip
-global g12 helloZstd: string = index.helloZstd
-global g13 twoMembers: string = index.twoMembers
-global g14 zeros: string = index.zeros
+global g12 helloGzip: string = index.helloGzip
+global g13 helloZstd: string = index.helloZstd
+global g14 twoMembers: string = index.twoMembers
+global g15 zeros: string = index.zeros
 
 dispatch r0 HttpError.message: UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, InvalidJsonBody => @skate.json.InvalidJson.message, SessionBusy => @skate.session.SessionBusy.message
 dispatch r1 HttpError.status: UnsupportedMediaType => @skate.http.UnsupportedMediaType.status, InvalidForm => @skate.http.InvalidForm.status, InvalidBody => @skate.http.InvalidBody.status, InvalidQuery => @skate.http.InvalidQuery.status, BadRequest => @skate.http.BadRequest.status, Forbidden => @skate.http.Forbidden.status, NotFound => @skate.http.NotFound.status, Conflict => @skate.http.Conflict.status, MethodNotAllowed => @skate.http.MethodNotAllowed.status, InvalidJsonBody => @skate.http.InvalidJsonBody.status, SessionBusy => @skate.session.SessionBusy.status
@@ -112,10 +112,10 @@ fn index.roundTrips(data%0: bytes): boolean {
 
 fn index.main(): { bomb: string, bombFits: integer, cutShort: string, empty: string, exact: string, gzipHeader: string, levels: boolean, members: string, oneOver: string, readGzip: string, readZstd: string, roundTrips: boolean, trailing: string, wrongFormat: string, zstdHeader: string } {
     let data%0: bytes = call index.sample()
-    let hello%1: bytes = call index.fromHex(g11)
-    return record { call index.problem(call index.fromHex(g14), coerce("zstd" to CompressionFormat), 1000: integer), call @skate.bytes.bytes.length({
+    let hello%1: bytes = call index.fromHex(g12)
+    return record { call index.problem(call index.fromHex(g15), coerce("zstd" to CompressionFormat), 1000: integer), call @skate.bytes.bytes.length({
         let result%14: Result<bytes, DecompressError> = {
-            let arg0%11: bytes = call index.fromHex(g14)
+            let arg0%11: bytes = call index.fromHex(g15)
             let arg1%12: CompressionFormat = coerce("zstd" to CompressionFormat)
             let arg2%13: integer = call @skate.compression.decompress#default.maxBytes(arg0%11, arg1%12)
             call @skate.compression.decompress(arg0%11, arg1%12, arg2%13)
@@ -137,7 +137,7 @@ fn index.main(): { bomb: string, bombFits: integer, cutShort: string, empty: str
         let arg2%17: CompressionLevel = call @skate.compression.compress#default.level(arg0%15, arg1%16)
         call @skate.compression.compress(arg0%15, arg1%16, arg2%17)
     }, 0: integer, 3: integer)), less(call @skate.bytes.bytes.length(call @skate.compression.compress(data%0, coerce("zstd" to CompressionFormat), coerce("smallest" to CompressionLevel))), call @skate.bytes.bytes.length(call @skate.compression.compress(data%0, coerce("zstd" to CompressionFormat), coerce("fastest" to CompressionLevel)))), {
-        let arg0%8: bytes = call index.fromHex(g13)
+        let arg0%8: bytes = call index.fromHex(g14)
         let arg1%9: CompressionFormat = coerce("gzip" to CompressionFormat)
         let arg2%10: integer = call index.outcome#default.maxBytes(arg0%8, arg1%9)
         call index.outcome(arg0%8, arg1%9, arg2%10)
@@ -147,12 +147,12 @@ fn index.main(): { bomb: string, bombFits: integer, cutShort: string, empty: str
         let arg2%4: integer = call index.outcome#default.maxBytes(arg0%2, arg1%3)
         call index.outcome(arg0%2, arg1%3, arg2%4)
     }, {
-        let arg0%5: bytes = call index.fromHex(g12)
+        let arg0%5: bytes = call index.fromHex(g13)
         let arg1%6: CompressionFormat = coerce("zstd" to CompressionFormat)
         let arg2%7: integer = call index.outcome#default.maxBytes(arg0%5, arg1%6)
         call index.outcome(arg0%5, arg1%6, arg2%7)
     }, call index.roundTrips(data%0), {
-        let arg0%30: bytes = call index.fromHex(add(g11, "6a756e6b"))
+        let arg0%30: bytes = call index.fromHex(add(g12, "6a756e6b"))
         let arg1%31: CompressionFormat = coerce("gzip" to CompressionFormat)
         let arg2%32: integer = call index.outcome#default.maxBytes(arg0%30, arg1%31)
         call index.outcome(arg0%30, arg1%31, arg2%32)

@@ -2,7 +2,7 @@
 source: crates/skate-conformance/tests/features.rs
 description: "a route's parameters pass through their fields' setters, as every decoder's do: the handler and `route.match` see the gated value, not the one in the path"
 ---
-global g11 orders: Routes<Context> = index.orders
+global g12 orders: Routes<Context> = index.orders
 
 dispatch r0 HttpError.message: UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, InvalidJsonBody => @skate.json.InvalidJson.message, SessionBusy => @skate.session.SessionBusy.message
 dispatch r1 HttpError.status: UnsupportedMediaType => @skate.http.UnsupportedMediaType.status, InvalidForm => @skate.http.InvalidForm.status, InvalidBody => @skate.http.InvalidBody.status, InvalidQuery => @skate.http.InvalidQuery.status, BadRequest => @skate.http.BadRequest.status, Forbidden => @skate.http.Forbidden.status, NotFound => @skate.http.NotFound.status, Conflict => @skate.http.Conflict.status, MethodNotAllowed => @skate.http.MethodNotAllowed.status, InvalidJsonBody => @skate.http.InvalidJsonBody.status, SessionBusy => @skate.session.SessionBusy.status
@@ -23,7 +23,7 @@ fn index.handleOrder(context%0: Context, request%1: Request<Order>, response%2: 
 
 fn index.dispatched(path%0: string): string {
     let sent%8: Response = {
-        let result%7: Result<Response, Error> = call @skate.http.Routes.dispatch(g11, Context { "test" }, {
+        let result%7: Result<Response, Error> = call @skate.http.Routes.dispatch(g12, Context { "test" }, {
             let arg0%1: Method = coerce("GET" to Method)
             let arg1%2: string = path%0
             let arg2%3: Query = call @skate.http.Request.create#default.query(arg0%1, arg1%2)

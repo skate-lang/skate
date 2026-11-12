@@ -2,10 +2,10 @@
 source: crates/skate-conformance/tests/features.rs
 description: "ML-DSA-87 signatures in `@skate.crypto`: `SigningKey` and `VerifyingKey` from PEM, `sign`, `verify`, a signing key's `verifyingKey`, and `toPem`"
 ---
-global g11 firstPem: string = index.firstPem
-global g12 secondPem: string = index.secondPem
-global g13 first: SigningKey = index.first
-global g14 second: SigningKey = index.second
+global g12 firstPem: string = index.firstPem
+global g13 secondPem: string = index.secondPem
+global g14 first: SigningKey = index.first
+global g15 second: SigningKey = index.second
 
 dispatch r0 HttpError.message: UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, InvalidJsonBody => @skate.json.InvalidJson.message, SessionBusy => @skate.session.SessionBusy.message
 dispatch r1 HttpError.status: UnsupportedMediaType => @skate.http.UnsupportedMediaType.status, InvalidForm => @skate.http.InvalidForm.status, InvalidBody => @skate.http.InvalidBody.status, InvalidQuery => @skate.http.InvalidQuery.status, BadRequest => @skate.http.BadRequest.status, Forbidden => @skate.http.Forbidden.status, NotFound => @skate.http.NotFound.status, Conflict => @skate.http.Conflict.status, MethodNotAllowed => @skate.http.MethodNotAllowed.status, InvalidJsonBody => @skate.http.InvalidJsonBody.status, SessionBusy => @skate.session.SessionBusy.status
@@ -39,9 +39,9 @@ fn index.keyProblem(text%0: string): string {
 
 fn index.main(): { badKey: string, checks: string, length: integer, pemLines: integer, roundTrip: string, signedTwice: string } {
     let data%0: bytes = bytes_from_text("a licence for ann@example.com")
-    let signature%1: bytes = call @skate.crypto.SigningKey.sign(g13, data%0)
-    let checks%2: string = call @skate.array.string[].join([call index.checked(call @skate.crypto.SigningKey.verifyingKey(g13), data%0, signature%1), call index.checked(call @skate.crypto.SigningKey.verifyingKey(g13), bytes_from_text("a licence for ann@example.org"), signature%1), call index.checked(call @skate.crypto.SigningKey.verifyingKey(g14), data%0, signature%1), call index.checked(call @skate.crypto.SigningKey.verifyingKey(g13), data%0, call @skate.bytes.bytes.slice(signature%1, 0: integer, subtract(call @skate.bytes.bytes.length(signature%1), 1: integer)))]: string[], " ")
-    let published%3: string = call @skate.crypto.VerifyingKey.toPem(call @skate.crypto.SigningKey.verifyingKey(g13))
+    let signature%1: bytes = call @skate.crypto.SigningKey.sign(g14, data%0)
+    let checks%2: string = call @skate.array.string[].join([call index.checked(call @skate.crypto.SigningKey.verifyingKey(g14), data%0, signature%1), call index.checked(call @skate.crypto.SigningKey.verifyingKey(g14), bytes_from_text("a licence for ann@example.org"), signature%1), call index.checked(call @skate.crypto.SigningKey.verifyingKey(g15), data%0, signature%1), call index.checked(call @skate.crypto.SigningKey.verifyingKey(g14), data%0, call @skate.bytes.bytes.slice(signature%1, 0: integer, subtract(call @skate.bytes.bytes.length(signature%1), 1: integer)))]: string[], " ")
+    let published%3: string = call @skate.crypto.VerifyingKey.toPem(call @skate.crypto.SigningKey.verifyingKey(g14))
     let readBack%5: VerifyingKey = {
         let result%4: Result<VerifyingKey, InvalidKey> = call @skate.crypto.VerifyingKey.parse(published%3)
         if(is_failure(result%4), panic("a public key", cause: result%4), unwrap_ok(result%4))
@@ -51,7 +51,7 @@ fn index.main(): { badKey: string, checks: string, length: integer, pemLines: in
         let arg1%7: string = "\n"
         let arg2%8: integer | null = call @skate.string.split#default.limit(arg0%6, arg1%7)
         call @skate.string.string.split(arg0%6, arg1%7, arg2%8)
-    }), call index.checked(readBack%5, data%0, signature%1), if(equal(call @skate.crypto.SigningKey.sign(g13, data%0), signature%1), "the same", "different") }
+    }), call index.checked(readBack%5, data%0, signature%1), if(equal(call @skate.crypto.SigningKey.sign(g14, data%0), signature%1), "the same", "different") }
 }
 
 fn index.firstPem(): string {
@@ -64,14 +64,14 @@ fn index.secondPem(): string {
 
 fn index.first(): SigningKey {
     return {
-        let result%0: Result<SigningKey, InvalidKey> = call @skate.crypto.SigningKey.parse(call @skate.secret.Secret.of(g11))
+        let result%0: Result<SigningKey, InvalidKey> = call @skate.crypto.SigningKey.parse(call @skate.secret.Secret.of(g12))
         if(is_failure(result%0), panic("a key", cause: result%0), unwrap_ok(result%0))
     }
 }
 
 fn index.second(): SigningKey {
     return {
-        let result%0: Result<SigningKey, InvalidKey> = call @skate.crypto.SigningKey.parse(call @skate.secret.Secret.of(g12))
+        let result%0: Result<SigningKey, InvalidKey> = call @skate.crypto.SigningKey.parse(call @skate.secret.Secret.of(g13))
         if(is_failure(result%0), panic("a key", cause: result%0), unwrap_ok(result%0))
     }
 }

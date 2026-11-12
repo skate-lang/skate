@@ -2,7 +2,7 @@
 source: crates/skate-conformance/tests/features.rs
 description: "a value of a standard-library type the runtime holds natively (a key, a lock) is matched by its type, and a test for another such type doesn't match it"
 ---
-global g11 pem: string = index.pem
+global g12 pem: string = index.pem
 
 dispatch r0 HttpError.message: UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, InvalidJsonBody => @skate.json.InvalidJson.message, SessionBusy => @skate.session.SessionBusy.message
 dispatch r1 HttpError.status: UnsupportedMediaType => @skate.http.UnsupportedMediaType.status, InvalidForm => @skate.http.InvalidForm.status, InvalidBody => @skate.http.InvalidBody.status, InvalidQuery => @skate.http.InvalidQuery.status, BadRequest => @skate.http.BadRequest.status, Forbidden => @skate.http.Forbidden.status, NotFound => @skate.http.NotFound.status, Conflict => @skate.http.Conflict.status, MethodNotAllowed => @skate.http.MethodNotAllowed.status, InvalidJsonBody => @skate.http.InvalidJsonBody.status, SessionBusy => @skate.session.SessionBusy.status
@@ -22,7 +22,7 @@ fn index.named(value%0: Lock | EncryptionKey | SigningKey | VerifyingKey): strin
 
 fn index.main(): { encryption: string, lock: string, signing: string, verifying: string } {
     let signing%1: SigningKey = {
-        let result%0: Result<SigningKey, InvalidKey> = call @skate.crypto.SigningKey.parse(call @skate.secret.Secret.of(g11))
+        let result%0: Result<SigningKey, InvalidKey> = call @skate.crypto.SigningKey.parse(call @skate.secret.Secret.of(g12))
         if(is_failure(result%0), panic("the fixed key parses", cause: result%0), unwrap_ok(result%0))
     }
     let encryption%5: EncryptionKey = {

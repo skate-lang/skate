@@ -2,7 +2,7 @@
 source: crates/skate-conformance/tests/features.rs
 description: "a stateless signed token (a JWT, HS256) built in plain Skate from the standard library's primitives (`hmac`, `equalInConstantTime`, base64url, `Json`): it reads jwt.io's example token, writes the same one, and refuses another key, a changed payload and another algorithm"
 ---
-global g11 example: string = index.example
+global g12 example: string = index.example
 
 dispatch r0 HttpError.message: UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, InvalidJsonBody => @skate.json.InvalidJson.message, SessionBusy => @skate.session.SessionBusy.message
 dispatch r1 HttpError.status: UnsupportedMediaType => @skate.http.UnsupportedMediaType.status, InvalidForm => @skate.http.InvalidForm.status, InvalidBody => @skate.http.InvalidBody.status, InvalidQuery => @skate.http.InvalidQuery.status, BadRequest => @skate.http.BadRequest.status, Forbidden => @skate.http.Forbidden.status, NotFound => @skate.http.NotFound.status, Conflict => @skate.http.Conflict.status, MethodNotAllowed => @skate.http.MethodNotAllowed.status, InvalidJsonBody => @skate.http.InvalidJsonBody.status, SessionBusy => @skate.session.SessionBusy.status
@@ -39,7 +39,7 @@ fn index.verify(key%0: Secret<bytes>, token%1: string): Result<Claims, Forbidden
     }
     if not_equal(call @skate.array.$Item[].length(parts%6), 3: integer) {
         {
-            return failure(refused%2) @s1222
+            return failure(refused%2) @s1313
             null
         }
     }
@@ -56,13 +56,13 @@ fn index.verify(key%0: Secret<bytes>, token%1: string): Result<Claims, Forbidden
             if(is_failure(entry%10), coerce(null to string | null), coerce(unwrap_ok(entry%10) to string | null))
         }, ""))
         if is_failure(result%11) {
-            return propagate(result%11) @s1246
+            return propagate(result%11) @s1337
         }
         unwrap_ok(result%11)
     }
     if equal(call @skate.crypto.equalInConstantTime(call @skate.crypto.hmac(key%0, bytes_from_text(signed%9), coerce("sha256" to HmacDigest)), signature%12), false) {
         {
-            return failure(refused%2) @s1258
+            return failure(refused%2) @s1349
             null
         }
     }
@@ -73,12 +73,12 @@ fn index.verify(key%0: Secret<bytes>, token%1: string): Result<Claims, Forbidden
                 if(is_failure(entry%13), coerce(null to string | null), coerce(unwrap_ok(entry%13) to string | null))
             }, ""))
             if is_failure(result%14) {
-                return propagate(result%14) @s1268
+                return propagate(result%14) @s1359
             }
             unwrap_ok(result%14)
         })
         if(is_failure(result%15), {
-            return continue_trace(failure(refused%2) @s1272, from: result%15)
+            return continue_trace(failure(refused%2) @s1363, from: result%15)
             null
         }, unwrap_ok(result%15))
     }
@@ -94,13 +94,13 @@ fn index.verify(key%0: Secret<bytes>, token%1: string): Result<Claims, Forbidden
             if(is_failure(result%21), coerce(continue_trace(call_value closure index.verify#1 [refused%2](unwrap_failure(result%21)), from: result%21) to Result<Header, Forbidden>), coerce(result%21 to Result<Header, Forbidden>))
         }
         if is_failure(result%22) {
-            return propagate(result%22) @s1289
+            return propagate(result%22) @s1380
         }
         unwrap_ok(result%22)
     }
     if not_equal(header%23.alg#0, "HS256") {
         {
-            return failure(refused%2) @s1296
+            return failure(refused%2) @s1387
             null
         }
     }
@@ -111,12 +111,12 @@ fn index.verify(key%0: Secret<bytes>, token%1: string): Result<Claims, Forbidden
                 if(is_failure(entry%24), coerce(null to string | null), coerce(unwrap_ok(entry%24) to string | null))
             }, ""))
             if is_failure(result%25) {
-                return propagate(result%25) @s1306
+                return propagate(result%25) @s1397
             }
             unwrap_ok(result%25)
         })
         if(is_failure(result%26), {
-            return continue_trace(failure(refused%2) @s1310, from: result%26)
+            return continue_trace(failure(refused%2) @s1401, from: result%26)
             null
         }, unwrap_ok(result%26))
     }
@@ -146,7 +146,7 @@ fn index.main(): { changed: string, otherAlgorithm: string, otherKey: string, re
     let key%0: Secret<bytes> = call @skate.secret.Secret.of(bytes_from_text("your-256-bit-secret"))
     let other%5: string = add(add(call index.encoded(bytes_from_text("{\"alg\":\"HS512\",\"typ\":\"JWT\"}")), "."), or_else({
         let entry%4: Result<string, IndexOutOfRange> = get({
-            let arg0%1: string = g11
+            let arg0%1: string = g12
             let arg1%2: string = "."
             let arg2%3: integer | null = call @skate.string.split#default.limit(arg0%1, arg1%2)
             call @skate.string.string.split(arg0%1, arg1%2, arg2%3)
@@ -155,24 +155,24 @@ fn index.main(): { changed: string, otherAlgorithm: string, otherKey: string, re
     }, ""))
     let otherSigned%6: string = add(add(other%5, "."), call index.encoded(call @skate.crypto.hmac(key%0, bytes_from_text(other%5), coerce("sha256" to HmacDigest))))
     return record { call index.outcome(call index.verify(key%0, {
-        let arg0%7: string = g11
+        let arg0%7: string = g12
         let arg1%8: string = "eyJzdWIi"
         let arg2%9: string = "eyJzdWJp"
         let arg3%10: integer | null = call @skate.string.replace#default.limit(arg0%7, arg1%8, arg2%9)
         call @skate.string.string.replace(arg0%7, arg1%8, arg2%9, arg3%10)
-    })), call index.outcome(call index.verify(key%0, otherSigned%6)), call index.outcome(call index.verify(call @skate.secret.Secret.of(bytes_from_text("another-256-bit-secret")), g11)), call index.outcome(call index.verify(key%0, g11)), if(equal(call index.sign(key%0, Claims { "1234567890", "John Doe", 1516239022: integer }), g11), "same", "different") }
+    })), call index.outcome(call index.verify(key%0, otherSigned%6)), call index.outcome(call index.verify(call @skate.secret.Secret.of(bytes_from_text("another-256-bit-secret")), g12)), call index.outcome(call index.verify(key%0, g12)), if(equal(call index.sign(key%0, Claims { "1234567890", "John Doe", 1516239022: integer }), g12), "same", "different") }
 }
 
 fn index.decoded#1(error%0: InvalidBase64): Result<never, Forbidden> {
-    return failure(Forbidden { "not a valid token" }) @s1185
+    return failure(Forbidden { "not a valid token" }) @s1276
 }
 
 fn index.verify#1(error%0: DecodeError | InvalidJson): Result<never, Forbidden> captures [refused%1: Forbidden] {
-    return failure(refused%1) @s1282
+    return failure(refused%1) @s1373
 }
 
 fn index.verify#2(error%0: DecodeError | InvalidJson): Result<never, Forbidden> captures [refused%1: Forbidden] {
-    return failure(refused%1) @s1320
+    return failure(refused%1) @s1411
 }
 
 fn index.example(): string {

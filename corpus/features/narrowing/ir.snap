@@ -2,8 +2,8 @@
 source: crates/skate-conformance/tests/features.rs
 description: "a passing `is`, `== null` or `!= null` test narrows a constant or parameter, and a failed one leaves what's left"
 ---
-global g11 configured: string | null = index.configured
-global g12 unset: string | null = index.unset
+global g12 configured: string | null = index.configured
+global g13 unset: string | null = index.unset
 
 dispatch r0 HttpError.message: UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, InvalidJsonBody => @skate.json.InvalidJson.message, SessionBusy => @skate.session.SessionBusy.message, NoEntry => index.NoEntry.message
 dispatch r1 HttpError.status: UnsupportedMediaType => @skate.http.UnsupportedMediaType.status, InvalidForm => @skate.http.InvalidForm.status, InvalidBody => @skate.http.InvalidBody.status, InvalidQuery => @skate.http.InvalidQuery.status, BadRequest => @skate.http.BadRequest.status, Forbidden => @skate.http.Forbidden.status, NotFound => @skate.http.NotFound.status, Conflict => @skate.http.Conflict.status, MethodNotAllowed => @skate.http.MethodNotAllowed.status, InvalidJsonBody => @skate.http.InvalidJsonBody.status, SessionBusy => @skate.session.SessionBusy.status, NoEntry => index.NoEntry.status
@@ -81,17 +81,17 @@ fn index.withinLambda(prefix%0: string | null): string[] {
 }
 
 fn index.topLevel(): string {
-    if equal(g11, null) {
-        return "none"
-    }
-    return call index.shout(downcast(g11 to string))
-}
-
-fn index.topLevelUnset(): string {
     if equal(g12, null) {
         return "none"
     }
     return call index.shout(downcast(g12 to string))
+}
+
+fn index.topLevelUnset(): string {
+    if equal(g13, null) {
+        return "none"
+    }
+    return call index.shout(downcast(g13 to string))
 }
 
 fn index.blockGuard(name%0: string | null): string {
@@ -167,13 +167,13 @@ fn index.Broken.message(self%0: Broken): string {
 fn index.load(id%0: integer): Result<Post, NoEntry | Broken> {
     if equal(id%0, 0: integer) {
         {
-            return failure(coerce(NoEntry { id%0 } to NoEntry | Broken)) @s1376
+            return failure(coerce(NoEntry { id%0 } to NoEntry | Broken)) @s1467
             null
         }
     }
     if equal(id%0, 1: integer) {
         {
-            return failure(coerce(Broken { "disk" } to NoEntry | Broken)) @s1384
+            return failure(coerce(Broken { "disk" } to NoEntry | Broken)) @s1475
             null
         }
     }

@@ -2,7 +2,7 @@
 source: crates/skate-conformance/tests/features.rs
 description: "a decoder reports every mismatch, at JSON Pointers, up to `maxIssues`; a union that fits nothing is one issue"
 ---
-global g11 order: string = index.order
+global g12 order: string = index.order
 
 dispatch r0 HttpError.message: UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, InvalidJsonBody => @skate.json.InvalidJson.message, SessionBusy => @skate.session.SessionBusy.message
 dispatch r1 HttpError.status: UnsupportedMediaType => @skate.http.UnsupportedMediaType.status, InvalidForm => @skate.http.InvalidForm.status, InvalidBody => @skate.http.InvalidBody.status, InvalidQuery => @skate.http.InvalidQuery.status, BadRequest => @skate.http.BadRequest.status, Forbidden => @skate.http.Forbidden.status, NotFound => @skate.http.NotFound.status, Conflict => @skate.http.Conflict.status, MethodNotAllowed => @skate.http.MethodNotAllowed.status, InvalidJsonBody => @skate.http.InvalidJsonBody.status, SessionBusy => @skate.session.SessionBusy.status
@@ -89,13 +89,13 @@ fn index.main(): { capped: string, escaped: string[], every: string, few: string
         call @skate.json.Json.decode(arg0%33, arg1%34, arg2%35, arg3%36)
     } to Result<Order, Error>)), call @skate.array.$Item[].map(call index.issuesOf(coerce({
         let arg0%5: Order = type Order
-        let arg1%6: string = g11
+        let arg1%6: string = g12
         let arg2%7: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%5, arg1%6)
         let arg3%8: Validator<Order> | null = call @skate.json.Json.decode#default.rules(arg0%5, arg1%6, arg2%7)
         call @skate.json.Json.decode(arg0%5, arg1%6, arg2%7, arg3%8)
     } to Result<Order, Error>)), coerce(closure index.main#1 [] to (item: Issue) => string)), call index.messageOf(coerce({
         let arg0%9: Order = type Order
-        let arg1%10: string = g11
+        let arg1%10: string = g12
         let arg2%11: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%9, arg1%10)
         let arg3%12: Validator<Order> | null = call @skate.json.Json.decode#default.rules(arg0%9, arg1%10, arg2%11)
         call @skate.json.Json.decode(arg0%9, arg1%10, arg2%11, arg3%12)

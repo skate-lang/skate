@@ -2,10 +2,10 @@
 source: crates/skate-conformance/tests/features.rs
 description: "a query decodes into a type with every issue named by parameter (400); a route table picks the most specific route whatever the order, reads typed values from the raw path, falls back past a value that doesn't fit, and answers 404, 405 with `allow`, and HEAD; a route fills a path and matches by hand"
 ---
-global g11 literalFirst: Routes<Context> = index.literalFirst
-global g12 paramFirst: Routes<Context> = index.paramFirst
-global g13 pages: Routes<Context> = index.pages
-global g14 editRoute: Route<{ id: integer }> = index.editRoute
+global g12 literalFirst: Routes<Context> = index.literalFirst
+global g13 paramFirst: Routes<Context> = index.paramFirst
+global g14 pages: Routes<Context> = index.pages
+global g15 editRoute: Route<{ id: integer }> = index.editRoute
 
 dispatch r0 HttpError.message: UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, InvalidJsonBody => @skate.json.InvalidJson.message, SessionBusy => @skate.session.SessionBusy.message
 dispatch r1 HttpError.status: UnsupportedMediaType => @skate.http.UnsupportedMediaType.status, InvalidForm => @skate.http.InvalidForm.status, InvalidBody => @skate.http.InvalidBody.status, InvalidQuery => @skate.http.InvalidQuery.status, BadRequest => @skate.http.BadRequest.status, Forbidden => @skate.http.Forbidden.status, NotFound => @skate.http.NotFound.status, Conflict => @skate.http.Conflict.status, MethodNotAllowed => @skate.http.MethodNotAllowed.status, InvalidJsonBody => @skate.http.InvalidJsonBody.status, SessionBusy => @skate.session.SessionBusy.status
@@ -124,7 +124,7 @@ fn index.answered(sent%0: Response): string {
 }
 
 fn index.byHand(path%0: string): string {
-    let matched%7: Request<{ id: integer }> = or_else(call @skate.http.Route.match(g14, {
+    let matched%7: Request<{ id: integer }> = or_else(call @skate.http.Route.match(g15, {
         let arg0%1: Method = coerce("GET" to Method)
         let arg1%2: string = path%0
         let arg2%3: Query = call @skate.http.Request.create#default.query(arg0%1, arg1%2)
@@ -144,73 +144,73 @@ fn index.main(): { backedOut: string, badQuery: string, byHand: string, canonica
     let tags%1: Route<{ tag: string[] }> = call @skate.http.Route.create("/tags/:tag+", type { tag: string[] })
     let entries%2: Route<{ id: string }> = call @skate.http.Route.create("/entries/:id", type { id: string })
     return record { {
-        let arg0%15: Routes<Context> = g13
+        let arg0%15: Routes<Context> = g14
         let arg1%16: 'GET' | 'HEAD' | 'POST' | 'DELETE' = coerce("GET" to 'GET' | 'HEAD' | 'POST' | 'DELETE')
         let arg2%17: string = "/entries/new/comments"
         let arg3%18: 'json' | 'text' = call index.run#default.format(arg0%15, arg1%16, arg2%17)
         call index.run(arg0%15, arg1%16, arg2%17, arg3%18)
     }, call index.listing("/entries?page=two&tag=a"), add(add(call index.byHand("/entries/5/edit"), " / "), call index.byHand("/entries/x/edit")), {
-        let arg0%19: Routes<Context> = g13
+        let arg0%19: Routes<Context> = g14
         let arg1%20: 'GET' | 'HEAD' | 'POST' | 'DELETE' = coerce("GET" to 'GET' | 'HEAD' | 'POST' | 'DELETE')
         let arg2%21: string = "/entries/042"
         let arg3%22: 'json' | 'text' = call index.run#default.format(arg0%19, arg1%20, arg2%21)
         call index.run(arg0%19, arg1%20, arg2%21, arg3%22)
     }, {
-        let arg0%35: Routes<Context> = g13
+        let arg0%35: Routes<Context> = g14
         let arg1%36: 'GET' | 'HEAD' | 'POST' | 'DELETE' = coerce("GET" to 'GET' | 'HEAD' | 'POST' | 'DELETE')
         let arg2%37: string = "/names/a%2Fb"
         let arg3%38: 'json' | 'text' = call index.run#default.format(arg0%35, arg1%36, arg2%37)
         call index.run(arg0%35, arg1%36, arg2%37, arg3%38)
     }, {
-        let arg0%47: Routes<Context> = g13
+        let arg0%47: Routes<Context> = g14
         let arg1%48: 'GET' | 'HEAD' | 'POST' | 'DELETE' = coerce("GET" to 'GET' | 'HEAD' | 'POST' | 'DELETE')
         let arg2%49: string = "/files/abc"
         let arg3%50: 'json' | 'text' = call index.run#default.format(arg0%47, arg1%48, arg2%49)
         call index.run(arg0%47, arg1%48, arg2%49, arg3%50)
     }, call @skate.array.string[].join([call @skate.http.Route.fill(entries%2, record { "a/b" }), call @skate.http.Route.fill(posts%0, record { coerce(null to string | null) }), call @skate.http.Route.fill(posts%0, record { coerce("hi" to string | null) }), call @skate.http.Route.fill(tags%1, record { ["a", "b"]: string[] })]: string[], " "), {
-        let arg0%31: Routes<Context> = g13
+        let arg0%31: Routes<Context> = g14
         let arg1%32: 'GET' | 'HEAD' | 'POST' | 'DELETE' = coerce("HEAD" to 'GET' | 'HEAD' | 'POST' | 'DELETE')
         let arg2%33: string = "/"
         let arg3%34: 'json' | 'text' = call index.run#default.format(arg0%31, arg1%32, arg2%33)
         call index.run(arg0%31, arg1%32, arg2%33, arg3%34)
     }, {
-        let arg0%3: Routes<Context> = g11
+        let arg0%3: Routes<Context> = g12
         let arg1%4: 'GET' | 'HEAD' | 'POST' | 'DELETE' = coerce("GET" to 'GET' | 'HEAD' | 'POST' | 'DELETE')
         let arg2%5: string = "/entries/new"
         let arg3%6: 'json' | 'text' = call index.run#default.format(arg0%3, arg1%4, arg2%5)
         call index.run(arg0%3, arg1%4, arg2%5, arg3%6)
     }, {
-        let arg0%23: Routes<Context> = g13
+        let arg0%23: Routes<Context> = g14
         let arg1%24: 'GET' | 'HEAD' | 'POST' | 'DELETE' = coerce("GET" to 'GET' | 'HEAD' | 'POST' | 'DELETE')
         let arg2%25: string = "/entries/41/likes"
         let arg3%26: 'json' | 'text' = call index.run#default.format(arg0%23, arg1%24, arg2%25)
         call index.run(arg0%23, arg1%24, arg2%25, arg3%26)
     }, {
-        let arg0%7: Routes<Context> = g12
+        let arg0%7: Routes<Context> = g13
         let arg1%8: 'GET' | 'HEAD' | 'POST' | 'DELETE' = coerce("GET" to 'GET' | 'HEAD' | 'POST' | 'DELETE')
         let arg2%9: string = "/entries/new"
         let arg3%10: 'json' | 'text' = call index.run#default.format(arg0%7, arg1%8, arg2%9)
         call index.run(arg0%7, arg1%8, arg2%9, arg3%10)
     }, call index.listing("/entries?page=2&tag=a&tag=b"), {
-        let arg0%39: Routes<Context> = g13
+        let arg0%39: Routes<Context> = g14
         let arg1%40: 'GET' | 'HEAD' | 'POST' | 'DELETE' = coerce("GET" to 'GET' | 'HEAD' | 'POST' | 'DELETE')
         let arg2%41: string = "/tags/a/b"
         let arg3%42: 'json' | 'text' = call index.run#default.format(arg0%39, arg1%40, arg2%41)
         call index.run(arg0%39, arg1%40, arg2%41, arg3%42)
     }, {
-        let arg0%11: Routes<Context> = g13
+        let arg0%11: Routes<Context> = g14
         let arg1%12: 'GET' | 'HEAD' | 'POST' | 'DELETE' = coerce("GET" to 'GET' | 'HEAD' | 'POST' | 'DELETE')
         let arg2%13: string = "/entries/41"
         let arg3%14: 'json' | 'text' = call index.run#default.format(arg0%11, arg1%12, arg2%13)
         call index.run(arg0%11, arg1%12, arg2%13, arg3%14)
     }, {
-        let arg0%27: Routes<Context> = g13
+        let arg0%27: Routes<Context> = g14
         let arg1%28: 'GET' | 'HEAD' | 'POST' | 'DELETE' = coerce("DELETE" to 'GET' | 'HEAD' | 'POST' | 'DELETE')
         let arg2%29: string = "/entries/41"
         let arg3%30: 'json' | 'text' = call index.run#default.format(arg0%27, arg1%28, arg2%29)
         call index.run(arg0%27, arg1%28, arg2%29, arg3%30)
-    }, call index.run(g13, coerce("DELETE" to 'GET' | 'HEAD' | 'POST' | 'DELETE'), "/entries/41", coerce("json" to 'json' | 'text')), {
-        let arg0%43: Routes<Context> = g13
+    }, call index.run(g14, coerce("DELETE" to 'GET' | 'HEAD' | 'POST' | 'DELETE'), "/entries/41", coerce("json" to 'json' | 'text')), {
+        let arg0%43: Routes<Context> = g14
         let arg1%44: 'GET' | 'HEAD' | 'POST' | 'DELETE' = coerce("GET" to 'GET' | 'HEAD' | 'POST' | 'DELETE')
         let arg2%45: string = "/years/2026"
         let arg3%46: 'json' | 'text' = call index.run#default.format(arg0%43, arg1%44, arg2%45)

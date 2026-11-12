@@ -2,7 +2,7 @@
 source: crates/skate-conformance/tests/features.rs
 description: "`decodeJson` and `decodeForm` refuse a body sent with a `content-encoding` (415, saying it's compressed), never decompressing it unseen; `identity` is no compression; the app decompresses by name, with its own limit, and then reads it"
 ---
-global g11 json: bytes = index.json
+global g12 json: bytes = index.json
 
 dispatch r0 HttpError.message: UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, InvalidJsonBody => @skate.json.InvalidJson.message, SessionBusy => @skate.session.SessionBusy.message
 dispatch r1 HttpError.status: UnsupportedMediaType => @skate.http.UnsupportedMediaType.status, InvalidForm => @skate.http.InvalidForm.status, InvalidBody => @skate.http.InvalidBody.status, InvalidQuery => @skate.http.InvalidQuery.status, BadRequest => @skate.http.BadRequest.status, Forbidden => @skate.http.Forbidden.status, NotFound => @skate.http.NotFound.status, Conflict => @skate.http.Conflict.status, MethodNotAllowed => @skate.http.MethodNotAllowed.status, InvalidJsonBody => @skate.http.InvalidJsonBody.status, SessionBusy => @skate.session.SessionBusy.status
@@ -19,7 +19,7 @@ fn index.posted(body%0: bytes, headers%1: Headers): Request {
 
 fn index.gzipped(headers%0: Headers): Request {
     return call index.posted({
-        let arg0%1: bytes = g11
+        let arg0%1: bytes = g12
         let arg1%2: CompressionFormat = coerce("gzip" to CompressionFormat)
         let arg2%3: CompressionLevel = call @skate.compression.compress#default.level(arg0%1, arg1%2)
         call @skate.compression.compress(arg0%1, arg1%2, arg2%3)
@@ -74,7 +74,7 @@ fn index.main(): { explicit: string, form: string, identity: string, json: strin
         }
         if(is_failure(result%19), panic("JSON", cause: result%19), unwrap_ok(result%19))
     }
-    let plain%21: Request = call index.posted(g11, call @skate.http.Headers.from(map_from_record(record { "identity", "application/json" })))
+    let plain%21: Request = call index.posted(g12, call @skate.http.Headers.from(map_from_record(record { "identity", "application/json" })))
     let wrongType%22: Request = call index.gzipped(call @skate.http.Headers.from(map_from_record(record { "gzip", "text/plain" })))
     return record { explicit%20.name#0, {
         let matched%27: Result<Signing, UnsupportedMediaType | InvalidForm | InvalidBody> = {

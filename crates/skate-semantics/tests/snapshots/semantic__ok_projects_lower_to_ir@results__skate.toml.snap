@@ -3,7 +3,7 @@ source: crates/skate-semantics/tests/semantic.rs
 expression: ir
 input_file: corpus/semantic/ok/results/skate.toml
 ---
-global g11 settings: User = index.settings
+global g12 settings: User = index.settings
 
 dispatch r0 HttpError.message: UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, InvalidJsonBody => @skate.json.InvalidJson.message, SessionBusy => @skate.session.SessionBusy.message
 dispatch r1 HttpError.status: UnsupportedMediaType => @skate.http.UnsupportedMediaType.status, InvalidForm => @skate.http.InvalidForm.status, InvalidBody => @skate.http.InvalidBody.status, InvalidQuery => @skate.http.InvalidQuery.status, BadRequest => @skate.http.BadRequest.status, Forbidden => @skate.http.Forbidden.status, NotFound => @skate.http.NotFound.status, Conflict => @skate.http.Conflict.status, MethodNotAllowed => @skate.http.MethodNotAllowed.status, InvalidJsonBody => @skate.http.InvalidJsonBody.status, SessionBusy => @skate.session.SessionBusy.status
@@ -25,7 +25,7 @@ fn index.Invalid.message(self%0: Invalid): string {
 fn index.find(id%0: integer): Result<User, NotFound> {
     if less(id%0, 0: integer) {
         {
-            return failure(NotFound { id%0 }) @s1186
+            return failure(NotFound { id%0 }) @s1277
             null
         }
     }
@@ -35,7 +35,7 @@ fn index.find(id%0: integer): Result<User, NotFound> {
 fn index.check(user%0: User): Result<User, Invalid> {
     if equal(user%0.name#1, "") {
         {
-            return failure(Invalid { "name" }) @s1199
+            return failure(Invalid { "name" }) @s1290
             null
         }
     }
@@ -46,14 +46,14 @@ fn index.load(id%0: integer): Result<User, NotFound | Invalid> {
     let user%2: User = {
         let result%1: Result<User, NotFound> = call index.find(id%0)
         if is_failure(result%1) {
-            return propagate(result%1) @s1206
+            return propagate(result%1) @s1297
         }
         unwrap_ok(result%1)
     }
     let checked%4: User = {
         let result%3: Result<User, Invalid> = call index.check(user%2)
         if is_failure(result%3) {
-            return propagate(result%3) @s1210
+            return propagate(result%3) @s1301
         }
         unwrap_ok(result%3)
     }
@@ -125,7 +125,7 @@ fn index.panicking(id%0: integer): User {
 }
 
 fn index.simple(): Result<integer, SimpleError> {
-    return failure(SimpleError { "nope" }) @s1267
+    return failure(SimpleError { "nope" }) @s1358
 }
 
 fn index.fallback#1(error%0: NotFound): User {
@@ -133,14 +133,14 @@ fn index.fallback#1(error%0: NotFound): User {
 }
 
 fn index.translated#1(error%0: NotFound): Result<never, Invalid> {
-    return failure(Invalid { "id" }) @s1233
+    return failure(Invalid { "id" }) @s1324
 }
 
 fn index.settings(): User {
     return {
         let result%0: Result<User, NotFound> = call index.find(1: integer)
         if is_failure(result%0) {
-            return propagate(result%0) @s1273
+            return propagate(result%0) @s1364
         }
         unwrap_ok(result%0)
     }

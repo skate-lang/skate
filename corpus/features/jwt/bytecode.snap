@@ -2,7 +2,7 @@
 source: crates/skate-conformance/tests/features.rs
 description: "a stateless signed token (a JWT, HS256) built in plain Skate from the standard library's primitives (`hmac`, `equalInConstantTime`, base64url, `Json`): it reads jwt.io's example token, writes the same one, and refuses another key, a changed payload and another algorithm"
 ---
-global g11 example = index.example
+global g12 example = index.example
 
 fn index.encoded (src/index.sk8) params=1 captures=0 frame=4
     ; r0=data
@@ -316,7 +316,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=46
     9  Move r12, r13
    10  LoadConst r15, "."                   ; 59:22
    11  ConcatStr r11, r12, r15
-   12  LoadGlobal r1, g11 example           ; 59:73
+   12  LoadGlobal r1, g12 example           ; 59:73
    13  LoadConst r2, "."                    ; 59:87
    14  Copy r18, r1                         ; 59:73
    15  Copy r19, r2                         ; 59:87
@@ -351,7 +351,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=46
    44  Move r13, r14
    45  ConcatStr r6, r11, r13               ; 60:28
    46  Copy r18, r0                         ; 68:33
-   47  LoadGlobal r7, g11 example           ; 68:38
+   47  LoadGlobal r7, g12 example           ; 68:38
    48  LoadConst r8, "eyJzdWIi"             ; 68:54
    49  LoadConst r9, "eyJzdWJp"             ; 68:66
    50  Copy r20, r7                         ; 68:38
@@ -380,13 +380,13 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=46
    73  Move r33, r34
    74  Call r33, @skate.secret.Secret.of    ; 67:34
    75  Move r31, r33
-   76  LoadGlobal r32, g11 example          ; 67:78
+   76  LoadGlobal r32, g12 example          ; 67:78
    77  Call r31, index.verify               ; 67:27
    78  Move r30, r31
    79  Call r30, index.outcome              ; 67:19
    80  Move r14, r30
    81  Copy r36, r0                         ; 62:30
-   82  LoadGlobal r37, g11 example          ; 62:35
+   82  LoadGlobal r37, g12 example          ; 62:35
    83  Call r36, index.verify               ; 62:23
    84  Move r35, r36
    85  Call r35, index.outcome              ; 62:15
@@ -398,7 +398,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=46
    91  MakeRecord r41, Claims, r42          ; 63:36
    92  Call r40, index.sign                 ; 63:19
    93  Move r39, r40
-   94  LoadGlobal r45, g11 example          ; 64:13
+   94  LoadGlobal r45, g12 example          ; 64:13
    95  Eq r38, r39, r45                     ; 63:19
    96  JumpIfFalse r38, -> 99               ; 63:18
    97  LoadConst r16, "same"                ; 65:15

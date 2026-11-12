@@ -3,7 +3,7 @@ source: crates/skate-semantics/tests/semantic.rs
 expression: ir
 input_file: corpus/semantic/ok/members/skate.toml
 ---
-global g11 Circle.zero: float = lib.shapes.Circle.zero
+global g12 Circle.zero: float = lib.shapes.Circle.zero
 
 dispatch r0 HttpError.message: UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, InvalidJsonBody => @skate.json.InvalidJson.message, SessionBusy => @skate.session.SessionBusy.message
 dispatch r1 HttpError.status: UnsupportedMediaType => @skate.http.UnsupportedMediaType.status, InvalidForm => @skate.http.InvalidForm.status, InvalidBody => @skate.http.InvalidBody.status, InvalidQuery => @skate.http.InvalidQuery.status, BadRequest => @skate.http.BadRequest.status, Forbidden => @skate.http.Forbidden.status, NotFound => @skate.http.NotFound.status, Conflict => @skate.http.Conflict.status, MethodNotAllowed => @skate.http.MethodNotAllowed.status, InvalidJsonBody => @skate.http.InvalidJsonBody.status, SessionBusy => @skate.session.SessionBusy.status
@@ -19,7 +19,7 @@ fn index.total(shapes%0: Shape[], first%1: Shape): float {
     let one%2: float = call_required r8(first%1)
     let named%3: string = call lib.shapes.Shape.label(first%1)
     let unit%4: Circle = call lib.shapes.Circle.unit()
-    let zero%5: float = g11
+    let zero%5: float = g12
     let made%6: () => Circle = lib.shapes.Circle.unit
     return add(add(one%2, call lib.shapes.Circle.area(unit%4)), zero%5)
 }

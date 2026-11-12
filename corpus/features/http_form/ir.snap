@@ -2,7 +2,7 @@
 source: crates/skate-conformance/tests/features.rs
 description: "`message.decodeForm(Type)`, a urlencoded body read into a record type"
 ---
-global g11 urlencoded: string = index.urlencoded
+global g12 urlencoded: string = index.urlencoded
 
 dispatch r0 HttpError.message: UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, InvalidJsonBody => @skate.json.InvalidJson.message, SessionBusy => @skate.session.SessionBusy.message
 dispatch r1 HttpError.status: UnsupportedMediaType => @skate.http.UnsupportedMediaType.status, InvalidForm => @skate.http.InvalidForm.status, InvalidBody => @skate.http.InvalidBody.status, InvalidQuery => @skate.http.InvalidQuery.status, BadRequest => @skate.http.BadRequest.status, Forbidden => @skate.http.Forbidden.status, NotFound => @skate.http.NotFound.status, Conflict => @skate.http.Conflict.status, MethodNotAllowed => @skate.http.MethodNotAllowed.status, InvalidJsonBody => @skate.http.InvalidJsonBody.status, SessionBusy => @skate.session.SessionBusy.status
@@ -43,7 +43,7 @@ fn index.read(body%0: string, contentType%1: string): string {
 }
 
 fn index.main(): { escaped: string, missing: string, multipart: string, notANumber: string, repeated: string, torn: string } {
-    return record { call index.read("name=Ada&message=caf%C3%A9&votes=3&tags=solo", g11), call index.read("name=Ada&votes=1&tags=a", g11), call index.read("name=Ada&message=x&votes=1&tags=a", "multipart/form-data"), call index.read("name=Ada&message=x&votes=lots&tags=a", g11), call index.read("name=Ada&message=Hello+there&votes=3&tags[]=a&tags[]=b", g11), call index.read("name=Ada&message=%zz&votes=1&tags=a", g11) }
+    return record { call index.read("name=Ada&message=caf%C3%A9&votes=3&tags=solo", g12), call index.read("name=Ada&votes=1&tags=a", g12), call index.read("name=Ada&message=x&votes=1&tags=a", "multipart/form-data"), call index.read("name=Ada&message=x&votes=lots&tags=a", g12), call index.read("name=Ada&message=Hello+there&votes=3&tags[]=a&tags[]=b", g12), call index.read("name=Ada&message=%zz&votes=1&tags=a", g12) }
 }
 
 fn index.urlencoded(): string {

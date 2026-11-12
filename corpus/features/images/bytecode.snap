@@ -2,12 +2,12 @@
 source: crates/skate-conformance/tests/features.rs
 description: "`Image.parse` reads a picture upright with its metadata gone, `resize` fits it to a box with `'cover'` or `'inside'` without enlarging unless asked, `toJpeg` and `toPng` write it, and bad input is an `InvalidImage`"
 ---
-global g11 rotatedHex = index.rotatedHex
-global g12 alphaHex = index.alphaHex
-global g13 wideHex = index.wideHex
-global g14 bombHex = index.bombHex
-global g15 truncatedHex = index.truncatedHex
-global g16 heicHex = index.heicHex
+global g12 rotatedHex = index.rotatedHex
+global g13 alphaHex = index.alphaHex
+global g14 wideHex = index.wideHex
+global g15 bombHex = index.bombHex
+global g16 truncatedHex = index.truncatedHex
+global g17 heicHex = index.heicHex
 
 fn index.fromHex (src/index.sk8) params=1 captures=0 frame=6
     ; r0=text r1=result
@@ -85,13 +85,13 @@ fn index.problem (src/index.sk8) params=2 captures=0 frame=13
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=161
     ; r0=rotated r1=wide r2=alpha r3=arg0 r4=arg1 r5=rewritten r6=arg0 r7=arg1 r8=matched r9=failed r10=heicReason r11=result r12=fits r13=arg0 r14=arg1 r15=result r16=arg0 r17=arg1 r18=arg2 r19=arg3 r20=arg4 r21=arg0 r22=arg1 r23=arg2 r24=arg3 r25=arg4 r26=arg0 r27=arg1 r28=arg2 r29=arg3 r30=arg4 r31=arg0 r32=arg1 r33=arg2 r34=arg3 r35=arg4 r36=arg0 r37=arg1 r38=arg0 r39=arg1 r40=result r41=arg0 r42=arg1 r43=arg0 r44=arg1 r45=arg0 r46=arg1
-    0  LoadGlobal r47, g11 rotatedHex       ; 103:29
+    0  LoadGlobal r47, g12 rotatedHex       ; 103:29
     1  Call r47, index.read                 ; 103:24
     2  Move r0, r47
-    3  LoadGlobal r47, g13 wideHex          ; 104:26
+    3  LoadGlobal r47, g14 wideHex          ; 104:26
     4  Call r47, index.read                 ; 104:21
     5  Move r1, r47
-    6  LoadGlobal r47, g12 alphaHex         ; 105:27
+    6  LoadGlobal r47, g13 alphaHex         ; 105:27
     7  Call r47, index.read                 ; 105:22
     8  Move r2, r47
     9  Copy r3, r0                          ; 108:26
@@ -102,7 +102,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=161
    14  Move r49, r4
    15  Call r48, @skate.image.Image.toJpeg
    16  Move r5, r48
-   17  LoadGlobal r47, g16 heicHex          ; 109:54
+   17  LoadGlobal r47, g17 heicHex          ; 109:54
    18  Call r47, index.fromHex              ; 109:46
    19  Move r6, r47
    20  Copy r48, r6
@@ -142,7 +142,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=161
    54  LoadConst r10, "read"                ; 111:18
    55  Jump -> 57                           ; 109:27
    56  Unreachable
-   57  LoadGlobal r49, g13 wideHex          ; 113:41
+   57  LoadGlobal r49, g14 wideHex          ; 113:41
    58  Call r49, index.fromHex              ; 113:33
    59  Move r47, r49
    60  LoadInt r48, 800                     ; 113:63
@@ -154,7 +154,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=161
    66  PanicWithCause r51, r11              ; 113:71
    67  Jump -> 69                           ; 113:21
    68  UnwrapOk r12, r11
-   69  LoadGlobal r64, g14 bombHex          ; 128:31
+   69  LoadGlobal r64, g15 bombHex          ; 128:31
    70  Call r64, index.fromHex              ; 128:23
    71  Move r43, r64
    72  Copy r65, r43
@@ -202,7 +202,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=161
   114  Move r78, r83
   115  Call r78, index.size                 ; 122:21
   116  Move r50, r78
-  117  LoadGlobal r88, g15 truncatedHex     ; 130:34
+  117  LoadGlobal r88, g16 truncatedHex     ; 130:34
   118  Call r88, index.fromHex              ; 130:26
   119  Move r45, r88
   120  Copy r89, r45
@@ -279,7 +279,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=161
   191  Move r118, r119
   192  Call r118, @skate.bytes.bytes.toHex
   193  Move r56, r118
-  194  LoadGlobal r129, g13 wideHex         ; 129:34
+  194  LoadGlobal r129, g14 wideHex         ; 129:34
   195  Call r129, index.fromHex             ; 129:26
   196  Move r127, r129
   197  LoadInt r128, 799                    ; 129:56
