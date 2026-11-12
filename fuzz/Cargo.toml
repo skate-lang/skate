@@ -1,0 +1,29 @@
+# Fuzz targets, run with cargo-fuzz (nightly Rust):
+#
+#     cargo install cargo-fuzz
+#     cd fuzz && cargo +nightly fuzz run decompress
+#
+# Kept out of the workspace: it needs nightly and libFuzzer, and the
+# workspace's builds and tests don't.
+
+[package]
+name = "skate-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2024"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+skate-compression = { path = "../crates/skate-compression" }
+
+[[bin]]
+name = "decompress"
+path = "fuzz_targets/decompress.rs"
+test = false
+doc = false
+bench = false
+
+[workspace]
