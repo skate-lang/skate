@@ -142,6 +142,17 @@ language as currently designed; this file lists what comes after it.
   placeholders once per set of values (`Sql<$Params>` with `$Params[]`),
   preparing it once. Its name, and whether the rows run in one
   transaction, are open. Precedent: Python's `executemany`, JDBC batches.
+- **An array in a `sql` hole.** `WHERE id IN {ids}` (SQLite, as one
+  placeholder per item) and `= ANY({ids})` (Postgres, as one array
+  parameter). Reading a Postgres array into `T[]` is already built;
+  binding one waits for this, so both drivers get it at once.
+- **More PostgreSQL types.** `interval` with `Duration` in a column
+  (which SQLite has no type for), and reading a `timestamp` without a
+  time zone as UTC, which is refused for now because the column doesn't
+  say so. Multi-dimensional arrays, if a `T[][]` field ever needs one.
+- **Encrypted but unverified Postgres connections.** Refused for now:
+  every `sslmode` but `disable` checks the certificate, and a private
+  authority is named with `sslrootcert`.
 - **External parameter labels.** A parameter with one name for callers and
   another for the body: `(piece: Piece, from as start: Square, to as end: Square) => …`,
   called as `move(piece, from = a2, to = a4)`. Since named arguments make
