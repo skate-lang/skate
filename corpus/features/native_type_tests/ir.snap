@@ -1,0 +1,50 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a value of a standard-library type the runtime holds natively (a key, a lock) is matched by its type, and a test for another such type doesn't match it"
+---
+global g11 pem: string = index.pem
+
+dispatch r0 HttpError.message: UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, InvalidJsonBody => @skate.json.InvalidJson.message, SessionBusy => @skate.session.SessionBusy.message
+dispatch r1 HttpError.status: UnsupportedMediaType => @skate.http.UnsupportedMediaType.status, InvalidForm => @skate.http.InvalidForm.status, InvalidBody => @skate.http.InvalidBody.status, InvalidQuery => @skate.http.InvalidQuery.status, BadRequest => @skate.http.BadRequest.status, Forbidden => @skate.http.Forbidden.status, NotFound => @skate.http.NotFound.status, Conflict => @skate.http.Conflict.status, MethodNotAllowed => @skate.http.MethodNotAllowed.status, InvalidJsonBody => @skate.http.InvalidJsonBody.status, SessionBusy => @skate.session.SessionBusy.status
+dispatch r2 Error.message: InvalidPasswordHash => @skate.crypto.InvalidPasswordHash.message, InvalidKey => @skate.crypto.InvalidKey.message, InvalidCiphertext => @skate.crypto.InvalidCiphertext.message, InvalidSignature => @skate.crypto.InvalidSignature.message, SimpleError => @skate.errors.SimpleError.message, OutOfRange => @skate.errors.OutOfRange.message, MissingKey => @skate.errors.MissingKey.message, IndexOutOfRange => @skate.errors.IndexOutOfRange.message, InvalidUtf8 => @skate.errors.InvalidUtf8.message, InvalidHex => @skate.errors.InvalidHex.message, InvalidBase64 => @skate.errors.InvalidBase64.message, InvalidBase32 => @skate.errors.InvalidBase32.message, InvalidNumber => @skate.errors.InvalidNumber.message, ConfigurationError => @skate.errors.ConfigurationError.message, ConnectError => @skate.errors.ConnectError.message, DecodeError => @skate.errors.DecodeError.message, InvalidDuration => @skate.errors.InvalidDuration.message, InvalidTimestamp => @skate.errors.InvalidTimestamp.message, InvalidUrl => @skate.http.InvalidUrl.message, UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, InvalidJsonBody => @skate.json.InvalidJson.message, InvalidJson => @skate.json.InvalidJson.message, TransferError => @skate.http.TransferError.message, StatusError => @skate.http.StatusError.message, InvalidImage => @skate.image.InvalidImage.message, LockBusy => @skate.lock.LockBusy.message, SessionBusy => @skate.session.SessionBusy.message, SessionTooLarge => @skate.session.SessionTooLarge.message, QueryError => @skate.sql.QueryError.message, RowCountError => @skate.sql.RowCountError.message
+dispatch r3 SessionStore.load: DatabaseStore => @skate.session.DatabaseStore.load
+dispatch r4 SessionStore.extend: DatabaseStore => @skate.session.DatabaseStore.extend
+dispatch r5 SessionStore.removeExpired: DatabaseStore => @skate.session.DatabaseStore.removeExpired
+dispatch r6 SessionStore.remove: DatabaseStore => @skate.session.DatabaseStore.remove
+dispatch r7 SessionStore.save: DatabaseStore => @skate.session.DatabaseStore.save
+
+fn index.named(value%0: Lock | EncryptionKey | SigningKey | VerifyingKey): string {
+    return {
+        let matched%1: Lock | EncryptionKey | SigningKey | VerifyingKey = value%0
+        if(test(matched%1 is EncryptionKey), "EncryptionKey", if(test(matched%1 is SigningKey), "SigningKey", if(test(matched%1 is VerifyingKey), "VerifyingKey", if(test(matched%1 is Lock), "Lock", unreachable))))
+    }
+}
+
+fn index.main(): { encryption: string, lock: string, signing: string, verifying: string } {
+    let signing%1: SigningKey = {
+        let result%0: Result<SigningKey, InvalidKey> = call @skate.crypto.SigningKey.parse(g11)
+        if(is_failure(result%0), panic("the fixed key parses", cause: result%0), unwrap_ok(result%0))
+    }
+    let encryption%5: EncryptionKey = {
+        let result%4: Result<EncryptionKey, InvalidKey> = call @skate.crypto.EncryptionKey.parse({
+            let arg0%2: bytes = call @skate.bytes.bytes.random(32: integer)
+            let arg1%3: boolean = call @skate.bytes.toBase64#default.urlSafe(arg0%2)
+            call @skate.bytes.bytes.toBase64(arg0%2, arg1%3)
+        })
+        if(is_failure(result%4), panic("32 bytes", cause: result%4), unwrap_ok(result%4))
+    }
+    let held%10: Lock = {
+        let result%9: Result<Lock, LockBusy> = {
+            let arg0%6: string = "native-type-tests"
+            let arg1%7: Duration = call @skate.timestamp.Duration.fromSeconds(1: integer)
+            let arg2%8: integer = call @skate.lock.Lock.acquire#default.queue(arg0%6, arg1%7)
+            call @skate.lock.Lock.acquire(arg0%6, arg1%7, arg2%8)
+        }
+        if(is_failure(result%9), panic("a free lock", cause: result%9), unwrap_ok(result%9))
+    }
+    return record { call index.named(coerce(encryption%5 to Lock | EncryptionKey | SigningKey | VerifyingKey)), call index.named(coerce(held%10 to Lock | EncryptionKey | SigningKey | VerifyingKey)), call index.named(coerce(signing%1 to Lock | EncryptionKey | SigningKey | VerifyingKey)), call index.named(coerce(call @skate.crypto.SigningKey.verifyingKey(signing%1) to Lock | EncryptionKey | SigningKey | VerifyingKey)) }
+}
+
+fn index.pem(): string {
+    return "-----BEGIN PRIVATE KEY-----\nMDQCAQAwCwYJYIZIAWUDBAMTBCKAIEszrnGLM2UvQDC3YJU/nRsZjtX+f4qkhAix\nLlWNqtxH\n-----END PRIVATE KEY-----\n"
+}

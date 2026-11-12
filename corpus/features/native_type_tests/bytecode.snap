@@ -1,0 +1,96 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a value of a standard-library type the runtime holds natively (a key, a lock) is matched by its type, and a test for another such type doesn't match it"
+---
+global g11 pem = index.pem
+
+fn index.named (src/index.sk8) params=1 captures=0 frame=7
+    ; r0=value r1=matched
+    0  Move r1, r0                          ; 16:21
+    1  IsTag r3, r1, EncryptionKey          ; 16:14
+    2  JumpIfFalse r3, -> 5
+    3  LoadConst r2, "EncryptionKey"        ; 17:22
+    4  Jump -> 18                           ; 16:14
+    5  IsTag r4, r1, SigningKey
+    6  JumpIfFalse r4, -> 9
+    7  LoadConst r2, "SigningKey"           ; 18:19
+    8  Jump -> 18                           ; 16:14
+    9  IsTag r5, r1, VerifyingKey
+   10  JumpIfFalse r5, -> 13
+   11  LoadConst r2, "VerifyingKey"         ; 19:21
+   12  Jump -> 18                           ; 16:14
+   13  IsTag r6, r1, Lock
+   14  JumpIfFalse r6, -> 17
+   15  LoadConst r2, "Lock"                 ; 20:13
+   16  Jump -> 18                           ; 16:14
+   17  Unreachable
+   18  Return r2
+
+fn index.main (src/index.sk8) params=0 captures=0 frame=21
+    ; r0=result r1=signing r2=arg0 r3=arg1 r4=result r5=encryption r6=arg0 r7=arg1 r8=arg2 r9=result r10=held
+    0  LoadGlobal r11, g11 pem              ; 29:41
+    1  Call r11, @skate.crypto.SigningKey.parse ; 29:24
+    2  Move r0, r11
+    3  IsFailure r12, r0
+    4  JumpIfFalse r12, -> 8
+    5  LoadConst r13, "the fixed key parses" ; 29:55
+    6  PanicWithCause r13, r0               ; 29:49
+    7  Jump -> 9                            ; 29:24
+    8  UnwrapOk r1, r0
+    9  LoadInt r12, 32                      ; 30:60
+   10  Call r12, @skate.bytes.bytes.random  ; 30:47
+   11  Move r2, r12
+   12  Copy r13, r2
+   13  Call r13, @skate.bytes.toBase64#default.urlSafe
+   14  Move r3, r13
+   15  Move r14, r2
+   16  Move r15, r3
+   17  Call r14, @skate.bytes.bytes.toBase64
+   18  Move r11, r14
+   19  Call r11, @skate.crypto.EncryptionKey.parse ; 30:27
+   20  Move r4, r11
+   21  IsFailure r16, r4
+   22  JumpIfFalse r16, -> 26
+   23  LoadConst r17, "32 bytes"            ; 30:85
+   24  PanicWithCause r17, r4               ; 30:79
+   25  Jump -> 27                           ; 30:27
+   26  UnwrapOk r5, r4
+   27  LoadConst r6, "native-type-tests"    ; 31:34
+   28  LoadInt r11, 1                       ; 31:76
+   29  Call r11, @skate.timestamp.Duration.fromSeconds ; 31:55
+   30  Move r7, r11
+   31  Copy r12, r6                         ; 31:34
+   32  Copy r13, r7                         ; 31:55
+   33  Call r12, @skate.lock.Lock.acquire#default.queue ; 31:21
+   34  Move r8, r12
+   35  Move r14, r6                         ; 31:34
+   36  Move r15, r7                         ; 31:55
+   37  Move r16, r8                         ; 31:21
+   38  Call r14, @skate.lock.Lock.acquire
+   39  Move r9, r14
+   40  IsFailure r17, r9
+   41  JumpIfFalse r17, -> 45
+   42  LoadConst r18, "a free lock"         ; 32:15
+   43  PanicWithCause r18, r9               ; 32:9
+   44  Jump -> 46                           ; 31:21
+   45  UnwrapOk r10, r9
+   46  Move r16, r5                         ; 34:27
+   47  Call r16, index.named                ; 34:21
+   48  Move r12, r16
+   49  Move r17, r10                        ; 37:21
+   50  Call r17, index.named                ; 37:15
+   51  Move r13, r17
+   52  Copy r18, r1                         ; 35:24
+   53  Call r18, index.named                ; 35:18
+   54  Move r14, r18
+   55  Move r20, r1                         ; 36:26
+   56  Call r20, @skate.crypto.SigningKey.verifyingKey
+   57  Move r19, r20
+   58  Call r19, index.named                ; 36:20
+   59  Move r15, r19
+   60  MakeRecord r11, { encryption: string, lock: string, signing: string, verifying: string }, r12 ; 33:12
+   61  Return r11
+
+fn index.pem (src/index.sk8) params=0 captures=0 frame=1
+    0  LoadConst r0, "-----BEGIN PRIVATE KEY-----\nMDQCAQAwCwYJYIZIAWUDBAMTBCKAIEszrnGLM2UvQDC3YJU/nRsZjtX+f4qkhAix\nLlWNqtxH\n-----END PRIVATE KEY-----\n" ; 10:16
+    1  Return r0

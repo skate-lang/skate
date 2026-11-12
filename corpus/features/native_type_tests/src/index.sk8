@@ -1,0 +1,39 @@
+// feature: a value of a standard-library type the runtime holds natively (a key, a lock) is matched by its type, and a test for another such type doesn't match it
+// describes: "Type tests"
+// expect: { encryption: 'EncryptionKey', lock: 'Lock', signing: 'SigningKey', verifying: 'VerifyingKey' }
+
+import @skate.crypto [EncryptionKey, SigningKey, VerifyingKey];
+import @skate.lock [Lock];
+import @skate.timestamp [Duration];
+
+// A fixed signing key (`skate keys signing`), so the case is the same every run.
+constant pem = '-----BEGIN PRIVATE KEY-----\nMDQCAQAwCwYJYIZIAWUDBAMTBCKAIEszrnGLM2UvQDC3YJU/nRsZjtX+f4qkhAix\nLlWNqtxH\n-----END PRIVATE KEY-----\n';
+
+// Each arm tests one native type; the witness is that a value only ever
+// matches its own, the arms before it never claiming it.
+constant named = (
+    value: EncryptionKey | SigningKey | VerifyingKey | Lock,
+): string => match (value) {
+    EncryptionKey => 'EncryptionKey',
+    SigningKey => 'SigningKey',
+    VerifyingKey => 'VerifyingKey',
+    Lock => 'Lock',
+};
+
+export constant main = (): {
+    encryption: string,
+    lock: string,
+    signing: string,
+    verifying: string,
+} => {
+    constant signing = SigningKey.parse(pem) ?? panic('the fixed key parses');
+    constant encryption = EncryptionKey.parse(bytes.random(32).toBase64()) ?? panic('32 bytes');
+    constant held = Lock.acquire('native-type-tests', Duration.fromSeconds(1)) ??
+        panic('a free lock');
+    return {
+        encryption: named(encryption),
+        signing: named(signing),
+        verifying: named(signing.verifyingKey),
+        lock: named(held),
+    };
+};
