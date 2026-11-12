@@ -151,6 +151,13 @@ A type can list getters, `self` functions and hooks that its subtypes must provi
 export type Product = {
     title: string,
     sku: string,
+    setter sku = (sku) => sku.trim().toUpperCase(),
+    private cents: integer,
+
+    getter price: integer = (self) => self.cents.quotient(100),
+    setter price = (self: mutable Product, value) => {
+        self.cents = value * 100;
+    },
 
     getter label: string = (self) => `{self.title} ({self.sku})`,
 };
@@ -160,8 +167,13 @@ A record type's body lists every member, one entry each, and an entry says where
 
 - **`name: type` is stored**, always: it's given at construction, compared by `==`, decoded and encoded.
 - **`getter name: type = function` is computed and never stored.** It's read like a field, `product.label`, and can't be given at construction, assigned, decoded, encoded or compared. The function takes the value (`self`, whose type is the record's own; the parameter's type may be left off) and may be an expression or a block. It follows the property rules: no `Result`, no change to the value, and it should be cheap. The member's type is always written.
-- **`setter name = function` (later)** runs when the member is assigned. Under a stored field it's a gate: every value passes through it on the way in, at construction, assignment and decoding (`sku: string,` then `setter sku = (sku) => sku.trim().toUpperCase(),`). Under a getter it's a computed write, `(self, value) => { … }`, writing other members. **A setter can't fail:** a write that can refuse is an ordinary `set…` function returning a `Result` (`try booking.setEnd(later)`), and assigning to a member with no setter where it isn't writable is a check error pointing at that function. A setter's entry sits directly under its field or getter. Whether `mutable` may be left off an inline setter's `self` is still open.
-- **`private` and `private(set)` (later)** go at the start of an entry: `private name` is hidden outside the type's file; `private(set) name` is readable anywhere and set (and constructed) only in its file.
+- **`setter name = function` runs when the member is assigned.** It takes its type from the member it sits under, so none is written after its name (E0170).
+  - **Under a stored field it's a gate**, given the new value and giving back the one to store: `setter sku = (sku) => sku.trim().toUpperCase()`. Every value put in the field passes through it: at construction (`Product({ … })`, a spread into one, a subtype's construction), on assignment (`=` and `+=`), and when a value is decoded (JSON, a form, a query, the environment, a database row; a route's parameters are (later)). Changing part of a gated field in place, `order.tags.push(tag)`, would skip the gate, so it's refused (E0227): copy the field out, change the copy and assign it back. A gate taking `self` is E0222.
+  - **Under a getter it's a computed write**: `setter price = (self: mutable Product, value) => { self.cents = value * 100; }`. Assigning the member runs it, writing the members the getter reads; `+=` reads through the getter and writes through the setter. It changes the record, so its `self` is written `mutable`, as for any function that changes the value it's called on (E0223, with a fix that adds it). A getter with no setter can't be assigned (E0424).
+  - **A setter can't fail:** a write that can refuse is an ordinary `set…` function returning a `Result` (`try booking.setEnd(later)`).
+  - A setter's entry sits directly under its field or getter (E0224, with a fix that moves it), and a member has at most one. A setter with no function would ask subtypes for one, which isn't built (E0168).
+- **`private` at the start of a field's or getter's entry hides the member outside the type's file** (never on a setter's: E0170). Outside it, the member can't be read or set (E0225), copied out by a spread or a pattern that names it or takes the rest (E0225), or written out or read in by a codec (E0416). A value of the type is built only in its file (E0226), so the file exports a function that builds one, such as `User.create`; and a type in another file can't extend it (E0226). In the type's own file it's an ordinary member, and `==` compares it everywhere.
+- **A stored field can provide a required getter:** `type Tag extends Named = { label: string };` gives `Named`'s `getter label: string`, read through a `Named` like any other. The field has the getter's type (E0324).
 - A field and its setter, or a getter and its setter, are one member under *one name, one member*; any other repeat is E0215.
 - The formatter keeps each member's entries together, getter before setter, with a blank line around a member that spans several lines. A clause that fits stays on one line.
 

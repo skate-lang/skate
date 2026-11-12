@@ -242,15 +242,13 @@ language as currently designed; this file lists what comes after it.
   value takes, as the memory limit counts them, for finding what fills a
   run's memory. Approximate and specific to the interpreter, so not a
   general "size" of a value; a text's encoded size is `byteLength`.
-- **Setters and private fields** (decided, next after getters; row
-  *Members in a record body*): `setter name = …` entries in a record
-  type's body, a gate under a stored field (`sku: string,` then
-  `setter sku = (sku) => sku.trim(),`) or a computed write under a
-  getter; `private name` and `private(set) name` fields, scoped to the
-  type's file. A setter can't fail: a write that can refuse is a `set…`
-  function returning a `Result`. Also a stored field providing a
-  required getter, and required setters (which need write-back for a
-  call through an abstract type, refused by E0349 today).
+- **Required setters**: `setter name,` with no function in a type's
+  body, asking each subtype for one (refused by E0168 today). A call
+  through an abstract type needs write-back, which E0349 refuses for
+  requirements today.
+- **Gates on a route's parameters.** A record of path parameters is
+  decoded without running its fields' setters; every other decoder
+  runs them.
 - **Type operators** such as `typeof`, `Pick` and `Omit` (`typeof` is
   reserved), if public and private variants of a type become tedious.
 - **Components in HTML templates** (`<UserCard user={user} />`). PascalCase
