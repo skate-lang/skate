@@ -116,7 +116,24 @@ language as currently designed; this file lists what comes after it.
   animation, reading a JPEG at a reduced size, and converting a file's
   colour profile to sRGB (colours are kept as the file has them today).
 
+- **Static files served from a route.** A CSS, JavaScript or image file
+  read into the program (into the `.sk8r` when built, from disk in
+  development) and served by its own function on `Routes` (a sibling of
+  `add`, since a function has one signature), with a content type given
+  or derived from the file name, an `ETag` from the file's contents
+  (`304 Not Modified` on a match) and `Cache-Control: no-cache`. How
+  build-time and load-time reading fit together is being designed.
+- **Compression.** A small standard-library package, gzip and zstd
+  first, which pre-compressed static files and compressed responses
+  will build on. Being designed.
+
 ## Possible
+
+- **Fingerprinted static file names.** A content hash in a static file's
+  URL (`bootstrap.min.3f2a9c.css`) lets browsers cache it for a year
+  without asking again. An `ETag` already makes caching correct, at the
+  cost of one small request per file per page view; this would remove
+  that request.
 
 - **A lint for keywords used as names.** A warning wherever a keyword
   names something, suppressed with the usual `// allow L…: reason` when
