@@ -3050,12 +3050,14 @@ pub(crate) fn render_needs_record(
 
 /// E0604: a template with open placeholders used as text. `fill` is
 /// where the missing names go when the value is a `fill` with its record
-/// written out; otherwise the fix adds a `fill`.
+/// written out; otherwise the fix adds a `fill`. A page whose only open
+/// placeholder is its head (`finish`) is closed with `.finish()`.
 pub(crate) fn unrendered(
     file: FileId,
     at: Range<usize>,
     names: &[String],
     fill: Option<(Range<usize>, String)>,
+    finish: bool,
 ) -> Diagnostic {
     let placeholders = names
         .iter()
@@ -3078,8 +3080,15 @@ pub(crate) fn unrendered(
             format!("{placeholders} not filled yet"),
         )
         .note(
-            "A template with open placeholders is unfinished: text that isn't whole, or a query that can't run. `fill` gives each placeholder a value.",
+            "A template with open placeholders is unfinished: text that isn't whole, a page that can't be sent, or a query that can't run. `fill` gives each placeholder a value.",
         );
+    if finish {
+        return diagnostic.suggest(
+            "close the page's head with `finish`",
+            [Edit::insert(span(file, at.end..at.end), ".finish()")],
+            Applicability::NeedsReview,
+        );
+    }
     match fill {
         Some((range, text)) => diagnostic.suggest(
             format!("add {listed} to the `fill`"),
