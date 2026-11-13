@@ -25,6 +25,7 @@ mod log;
 mod number;
 mod postgres;
 mod process;
+pub use process::set_profile;
 mod regex;
 mod route;
 pub use route::set_trusted_origins;

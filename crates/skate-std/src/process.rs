@@ -9,8 +9,10 @@
 //! hands the VM, and [`parameters_decode`] reads a record type out of it
 //! -- out of any `Json`, so a test decodes one it wrote.
 
+use std::cell::RefCell;
 use std::collections::HashSet;
 use std::ffi::OsString;
+use std::sync::RwLock;
 
 use indexmap::IndexMap;
 use skate_vm::{Args, Json, Key, Trap, Value, Vm};
@@ -22,7 +24,34 @@ pub(crate) const NATIVES: Natives = &[
     ("@skate.process.Environment.decode", environment_decode),
     ("@skate.process.ProfileParameters.all", parameters_all),
     ("@skate.process.ProfileParameters.decode", parameters_decode),
+    ("@skate.process.profileName", profile_name),
 ];
+
+static PROFILE: RwLock<Option<String>> = RwLock::new(None);
+
+thread_local! {
+    static THREAD_PROFILE: RefCell<Option<String>> = const { RefCell::new(None) };
+}
+
+/// Names the profile the program runs under, for `profileName()`: for
+/// the process, or (`thread`) for this thread only, as a test harness
+/// running several projects at once does.
+pub fn set_profile(name: &str, thread: bool) {
+    if thread {
+        THREAD_PROFILE.with(|p| *p.borrow_mut() = Some(name.to_string()));
+    } else {
+        *PROFILE.write().unwrap_or_else(|e| e.into_inner()) = Some(name.to_string());
+    }
+}
+
+fn profile_name(_vm: &mut Vm<'_>, _args: Args) -> Result<Value, Trap> {
+    let name = THREAD_PROFILE
+        .with(|p| p.borrow().clone())
+        .or_else(|| PROFILE.read().unwrap_or_else(|e| e.into_inner()).clone())
+        // A host that names none runs as production, the strict default.
+        .unwrap_or_else(|| "production".to_string());
+    Ok(Value::str(name))
+}
 
 fn environment_all(_vm: &mut Vm<'_>, _args: Args) -> Result<Value, Trap> {
     Ok(Value::map(snapshot(std::env::vars_os())))

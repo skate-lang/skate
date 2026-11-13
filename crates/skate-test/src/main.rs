@@ -101,6 +101,7 @@ fn main() -> ExitCode {
         }
     };
     skate_std::set_files(skate_std::Files::new(&profile.files, &directory), false);
+    skate_std::set_profile(&profile.name, false);
     let loaded = match skate_program::load_in(
         &project,
         skate_std::natives(),

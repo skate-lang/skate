@@ -119,6 +119,7 @@ pub fn load(project: &Project) -> Result<Loaded, LoadError> {
     let destinations = development_destinations(project).map_err(LoadError::Io)?;
     skate_std::set_destinations(destinations, true);
     skate_std::set_files(development_files(project).map_err(LoadError::Io)?, true);
+    skate_std::set_profile("development", true);
     skate_std::set_trusted_origins(
         &development_trusted_origins(project).map_err(LoadError::Io)?,
         true,
