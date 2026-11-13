@@ -596,6 +596,21 @@ impl Printer<'_> {
         self.out.push_str("}\n");
     }
 
+    /// Where a failure is made or passed on, for its trace, written as
+    /// the byte offset in the function's own file (`@1407`). Never the
+    /// span's index in the program-wide table: every standard-library
+    /// change renumbers that, so a snapshot would move for code it
+    /// doesn't contain. No case in the corpus has a site outside its
+    /// function's file; one would be marked, since the offset alone
+    /// would then point into the wrong text.
+    fn site(&mut self, site: SpanId) {
+        let (file, range) = &self.module.spans[site.0 as usize];
+        let _ = write!(self.out, " @{}", range.start);
+        if *file != self.function.file {
+            self.out.push_str(" (in another file)");
+        }
+    }
+
     fn local(&self, id: LocalId) -> String {
         let local = &self.function.locals[id.0 as usize];
         format!(
@@ -897,7 +912,8 @@ impl Printer<'_> {
             ExprKind::MakeFailure(value, site) => {
                 self.out.push_str("failure(");
                 self.expr(value, depth);
-                let _ = write!(self.out, ") @s{}", site.0);
+                self.out.push(')');
+                self.site(*site);
             }
             ExprKind::IsFailure(value) => self.wrap("is_failure", value, depth),
             ExprKind::UnwrapOk(value) => self.wrap("unwrap_ok", value, depth),
@@ -905,7 +921,8 @@ impl Printer<'_> {
             ExprKind::Propagate(value, site) => {
                 self.out.push_str("propagate(");
                 self.expr(value, depth);
-                let _ = write!(self.out, ") @s{}", site.0);
+                self.out.push(')');
+                self.site(*site);
             }
             ExprKind::Template(parts) => {
                 self.out.push_str("template(");

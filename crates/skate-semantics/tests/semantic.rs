@@ -287,12 +287,27 @@ fn go_to_definition_and_references() {
 /// in `crates/skate-compile/tests/compile.rs`.
 #[test]
 fn a_standard_library_addition_leaves_the_ir_alone() {
-    // Reads a std function (`length`) and declares two of its own, so
-    // the rendering holds both a std callee's symbol and its own.
-    const SOURCE: &str = "export constant counted = (items: integer[]): integer => items.length;\n\
+    // Reads a std function (`length`) and declares functions of its own,
+    // so the rendering holds both a std callee's symbol and its own; and
+    // makes and passes on a failure, so it holds trace sites too.
+    const SOURCE: &str = "import @skate.errors [SimpleError];\n\
+                          export constant counted = (items: integer[]): integer => items.length;\n\
+                          export constant checked = (n: integer): Result<integer, SimpleError> => {\n    \
+                              fail SimpleError({ reason: 'negative' }) if (n < 0);\n    \
+                              return ok(n);\n\
+                          };\n\
+                          export constant passed = (n: integer): Result<integer, SimpleError> => {\n    \
+                              constant value = try checked(n);\n    \
+                              return ok(value);\n\
+                          };\n\
                           export constant main = (): integer => counted([1, 2]);\n";
-    // Ahead of the project's file, so every function after it moves.
-    const ADDED: &str = "export constant doubled = (self: integer): integer => native;\n";
+    // Ahead of the project's file, so every function after it moves; and
+    // with a failure of its own, so every trace site after it moves too.
+    const ADDED: &str = "import @skate.errors [SimpleError];\n\
+                         export constant doubled = (self: integer): integer => native;\n\
+                         export constant refused = (): Result<integer, SimpleError> => {\n    \
+                             fail SimpleError({ reason: 'no' });\n\
+                         };\n";
 
     let lowered = |extra: Option<&str>| {
         let mut program = Program::new();
@@ -329,15 +344,26 @@ fn a_standard_library_addition_leaves_the_ir_alone() {
             .filter(|(_, f)| f.file == index)
             .map(|(i, _)| i as u32)
             .collect();
-        (ir, ids)
+        // Where the project's own spans start in the program-wide table.
+        let first_span = analysis
+            .module
+            .spans
+            .iter()
+            .position(|(file, _)| *file == index);
+        (ir, ids, first_span)
     };
 
-    let (before, ids_before) = lowered(None);
-    let (after, ids_after) = lowered(Some(ADDED));
+    let (before, ids_before, spans_before) = lowered(None);
+    let (after, ids_after, spans_after) = lowered(Some(ADDED));
     assert_ne!(
         ids_before, ids_after,
         "the added standard-library function has to renumber the project's \
          functions, or this proves nothing: ids {ids_before:?}"
+    );
+    assert_ne!(
+        spans_before, spans_after,
+        "the added standard-library failure has to renumber the project's \
+         spans, or this proves nothing about trace sites"
     );
     assert_eq!(
         before, after,
@@ -352,5 +378,13 @@ fn a_standard_library_addition_leaves_the_ir_alone() {
         before.contains("call @skate.array.$Item[].length("),
         "a standard-library callee is named by the symbol its native is \
          found under:\n{before}"
+    );
+    // A trace site is where its `fail` or `try` is in the file: the byte
+    // offset, which no other file can move.
+    let fail_at = SOURCE.find("fail SimpleError").expect("the source fails");
+    let try_at = SOURCE.find("try checked").expect("the source passes it on");
+    assert!(
+        before.contains(&format!(") @{fail_at}")) && before.contains(&format!(") @{try_at}")),
+        "a trace site is written as its offset in the file ({fail_at}, {try_at}):\n{before}"
     );
 }
