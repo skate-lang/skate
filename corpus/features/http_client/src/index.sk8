@@ -1,6 +1,6 @@
-// feature: an `HttpClient` sends a request to its destination with its own headers, a 2xx reply is the result, any other a `StatusError` holding the reply; `decodeJson` reads a reply's body; a destination not in `[http] destinations` is refused
+// feature: an `HttpClient` sends a request to its destination with its own headers, a 2xx reply is the result, any other a `StatusError` holding the reply; `decodeJson` reads a reply's body; a destination not in `[network] destinations` is refused
 // describes: "Calling other services"
-// expect: Seen { asSent: 'POST https://api.example.com/v1/charges?expand=card Bearer sk_test cookie:none host:api.example.com', charge: 'ch_1 2000', declined: 'https://api.example.com answered 402 Payment Required: card_declined', misshapen: '`/code` should be `string`, but it\'s missing', listed: 'configured', requests: 3, unlisted: '`https://evil.example.com` isn\'t in `skate.toml`\'s `[http] destinations`, so the program may not send to it: add `\'https://evil.example.com\'` there' }
+// expect: Seen { asSent: 'POST https://api.example.com/v1/charges?expand=card Bearer sk_test cookie:none host:api.example.com', charge: 'ch_1 2000', declined: 'https://api.example.com answered 402 Payment Required: card_declined', misshapen: '`/code` should be `string`, but it\'s missing', listed: 'configured', requests: 3, unlisted: '`https://evil.example.com` isn\'t in `skate.toml`\'s `[network] destinations`, so the program may not send to it: add `\'https://evil.example.com\'` there' }
 
 import @skate.http [Headers, HttpClient, Query, Request, Response, StatusError];
 import @skate.test [intercept, requested];

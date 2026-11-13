@@ -49,6 +49,14 @@ pub fn set_destinations(list: Vec<Destination>, thread: bool) {
     }
 }
 
+/// Whether `[network] destinations` names `scheme://host:port` itself:
+/// for a database, which `https://*` never covers.
+pub(crate) fn allowed(scheme: &str, host: &str, port: u16) -> bool {
+    destinations()
+        .iter()
+        .any(|d| !d.is_any() && d.allows(scheme, host, port))
+}
+
 fn destinations() -> Vec<Destination> {
     THREAD_DESTINATIONS
         .with(|d| d.borrow().clone())

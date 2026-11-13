@@ -10,7 +10,6 @@
 
 use std::cell::RefCell;
 use std::collections::HashMap;
-use std::path::Path;
 use std::rc::Rc;
 use std::str::FromStr;
 use std::sync::Mutex;
@@ -22,6 +21,7 @@ use rusqlite::{Connection, OpenFlags};
 use skate_bytecode::TypeDesc;
 use skate_vm::{Args, Query, Resource, SqlPiece, Trap, TrapKind, Value, Vm};
 
+use crate::files::{self, Access};
 use crate::json::{Issues, issues_failure, substitute};
 use crate::{Natives, wrong};
 
@@ -52,15 +52,40 @@ static NEXT: AtomicU64 = AtomicU64::new(1);
 
 static POOL: Mutex<Vec<(String, Connection)>> = Mutex::new(Vec::new());
 
+/// Each file database's path as the program wrote it, by resource: what
+/// the gate checks again against the disk when a connection is opened.
+static WRITTEN: Mutex<Vec<(u64, String)>> = Mutex::new(Vec::new());
+
 thread_local! {
     /// The current request's (or test's) connections, by resource.
     static OPEN: RefCell<HashMap<u64, Open>> = RefCell::new(HashMap::new());
+
+    /// Why the authorizer last refused a statement, for its `QueryError`:
+    /// SQLite itself only says "not authorized".
+    static REFUSED: RefCell<Option<Refusal>> = const { RefCell::new(None) };
+
+    /// What to say when the connection running now refuses a write: it
+    /// was opened for reading only, because of where `[files]` lists it.
+    static READ_ONLY: RefCell<Option<String>> = const { RefCell::new(None) };
+}
+
+/// What the authorizer refused.
+#[derive(Clone, Copy)]
+enum Refusal {
+    /// Attaching a file: `ATTACH` or `VACUUM INTO`, told apart by the
+    /// statement.
+    File,
+    /// A `PRAGMA` that points SQLite at a folder.
+    Folder(&'static str),
 }
 
 struct Open {
     connection: Connection,
     /// The file it's for, to pool it again; `None` in memory.
     path: Option<String>,
+    /// Said when a write is refused: `Some` for a database opened for
+    /// reading only.
+    read_only: Option<String>,
 }
 
 /// Ends the thread's current request or test: its connections are
@@ -73,7 +98,11 @@ pub fn release() {
 
 /// Pools a released connection, or drops it if it's in memory (or the
 /// pool is full).
-fn give_back(Open { connection, path }: Open) {
+fn give_back(
+    Open {
+        connection, path, ..
+    }: Open,
+) {
     let Some(path) = path else { return };
     let _ = connection.execute_batch("ROLLBACK");
     let mut pool = POOL.lock().unwrap_or_else(|e| e.into_inner());
@@ -87,9 +116,50 @@ fn location(resource: &Resource) -> &str {
     resource.settings.strip_prefix("sqlite:").unwrap_or("")
 }
 
+/// Why a Postgres URL may not be used here, from `skate.toml`: a host
+/// that isn't in `[network] destinations`, a socket or a certificate
+/// that isn't in `[files]`. No disk access and no connection.
+fn postgres_refusal(url: &str) -> Option<String> {
+    use crate::postgres::Endpoint;
+    if let Some(root) = crate::postgres::root_certificate(url)
+        && let Err(files::Refused(reason)) = files::check(&root, Access::Read)
+    {
+        return Some(format!("`sslrootcert`'s file {reason}"));
+    }
+    for endpoint in crate::postgres::endpoints(url) {
+        match endpoint {
+            Endpoint::Tcp { host, port } => {
+                if !crate::client::allowed("postgres", &host, port) {
+                    let shown = if port == skate_config::default_port("postgres") {
+                        format!("postgres://{host}")
+                    } else {
+                        format!("postgres://{host}:{port}")
+                    };
+                    return Some(format!(
+                        "`{shown}` isn't in `skate.toml`'s `[network] destinations`, so the program may not connect to it: add `'{shown}'` there"
+                    ));
+                }
+            }
+            Endpoint::Socket(socket) => {
+                let shown = socket.display().to_string();
+                if let Err(files::Refused(_)) = files::check(&shown, Access::Write) {
+                    return Some(format!(
+                        "the socket `{shown}` isn't in `skate.toml`'s `[files] write`, so the program may not connect to it: add `'{shown}'` there"
+                    ));
+                }
+            }
+        }
+    }
+    None
+}
+
 fn configure(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let url = vm.arg(args, 0).as_str().to_string();
     if crate::postgres::is_postgres(&url) {
+        if let Some(reason) = postgres_refusal(&url) {
+            let error = vm.std_record("ConfigurationError", &[("reason", Value::str(reason))]);
+            return Ok(Value::failure(error, Vec::new()));
+        }
         // A relative `sslrootcert` is found in the working directory, as
         // a relative SQLite path is below.
         let url = crate::postgres::resolve(&url, vm.directory());
@@ -121,19 +191,35 @@ fn configure(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
         let error = vm.std_record("ConfigurationError", &[("reason", Value::str(description))]);
         return Ok(Value::failure(error, Vec::new()));
     }
-    // A relative path is relative to the working directory, which is the
-    // VM's own: `skate serve` and `skate test` set it to the project's
-    // directory, so it doesn't depend on where the server was started.
-    let settings = match (url.strip_prefix("sqlite:"), vm.directory()) {
-        (Some(path), Some(directory)) if path != ":memory:" && Path::new(path).is_relative() => {
-            format!("sqlite:{}", directory.join(path).display())
+    let id = NEXT.fetch_add(1, Ordering::Relaxed);
+    let written = url.strip_prefix("sqlite:").unwrap_or_default();
+    if written == ":memory:" {
+        return Ok(Value::Resource(Rc::new(Resource {
+            id,
+            kind: "Database".to_string(),
+            settings: url,
+            ty: None,
+        })));
+    }
+    // The file must be in `skate.toml`'s `[files]`. A relative path is
+    // relative to the working directory, which the gate holds: `skate
+    // serve` and `skate test` set it to the profile's, so it doesn't
+    // depend on where the server was started. No disk access here.
+    let (path, _) = match files::check(written, Access::Write) {
+        Ok(checked) => checked,
+        Err(files::Refused(reason)) => {
+            let error = vm.std_record("ConfigurationError", &[("reason", Value::str(reason))]);
+            return Ok(Value::failure(error, Vec::new()));
         }
-        _ => url,
     };
+    WRITTEN
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .push((id, written.to_string()));
     Ok(Value::Resource(Rc::new(Resource {
-        id: NEXT.fetch_add(1, Ordering::Relaxed),
+        id,
         kind: "Database".to_string(),
-        settings,
+        settings: format!("sqlite:{}", path.display()),
         ty: None,
     })))
 }
@@ -172,45 +258,107 @@ fn with_connection<T>(
     let deadline = vm.deadline();
     Ok(OPEN.with(|open| {
         let open = open.borrow();
-        let connection = &open[&resource.id].connection;
-        limit(connection, deadline);
-        f(connection)
+        let open = &open[&resource.id];
+        READ_ONLY.with(|note| note.borrow_mut().clone_from(&open.read_only));
+        REFUSED.with(|refused| *refused.borrow_mut() = None);
+        limit(&open.connection, deadline);
+        f(&open.connection)
     }))
 }
 
 fn checkout(resource: &Resource) -> Result<Open, String> {
-    let path = location(resource);
-    if path == ":memory:" {
+    if location(resource) == ":memory:" {
         let connection = Connection::open_in_memory().map_err(|e| e.to_string())?;
+        guard(&connection);
         return Ok(Open {
             connection,
             path: None,
+            read_only: None,
         });
     }
+    let written = WRITTEN
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .iter()
+        .find(|(id, _)| *id == resource.id)
+        .map(|(_, written)| written.clone())
+        .ok_or("the database was configured without its path")?;
+    // Checked again against the disk: a symbolic link out of the grant,
+    // or capitals that differ from the file's, are refused here.
+    let (resolved, access) = files::path(&written, Access::Write).map_err(|r| r.0)?;
+    let path = resolved.display().to_string();
+    let read_only = (access == Access::Read).then(|| {
+        format!(
+            "`{written}` is listed under `[files] read` in `skate.toml`, so it was opened for reading only: move it to `[files] write` if the program should change it"
+        )
+    });
+    let pooled = format!("{}{path}", if read_only.is_some() { "r:" } else { "w:" });
     {
         let mut pool = POOL.lock().unwrap_or_else(|e| e.into_inner());
-        if let Some(at) = pool.iter().position(|(p, _)| p == path) {
+        if let Some(at) = pool.iter().position(|(p, _)| *p == pooled) {
             let (_, connection) = pool.swap_remove(at);
             return Ok(Open {
                 connection,
-                path: Some(path.to_string()),
+                path: Some(pooled),
+                read_only,
             });
         }
     }
-    let flags = OpenFlags::SQLITE_OPEN_READ_WRITE
-        | OpenFlags::SQLITE_OPEN_CREATE
-        | OpenFlags::SQLITE_OPEN_NO_MUTEX
-        | OpenFlags::SQLITE_OPEN_URI;
+    // `NOFOLLOW` refuses a symbolic link in any part of the path, so one
+    // swapped in after the check fails the open rather than redirecting
+    // it; the path is already free of links. A file listed only for
+    // reading is opened read-only, and never created.
+    let flags = OpenFlags::SQLITE_OPEN_NO_MUTEX
+        | OpenFlags::SQLITE_OPEN_NOFOLLOW
+        | if read_only.is_some() {
+            OpenFlags::SQLITE_OPEN_READ_ONLY
+        } else {
+            OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_CREATE
+        };
     let connection =
-        Connection::open_with_flags(path, flags).map_err(|e| connect_reason(path, e))?;
+        Connection::open_with_flags(&path, flags).map_err(|e| connect_reason(&path, e))?;
+    guard(&connection);
     // Opening is lazy in SQLite: read the schema so a bad file fails here.
     connection
         .query_row("SELECT count(*) FROM sqlite_master", [], |_| Ok(()))
-        .map_err(|e| connect_reason(path, e))?;
+        .map_err(|e| connect_reason(&path, e))?;
     Ok(Open {
         connection,
-        path: Some(path.to_string()),
+        path: Some(pooled),
+        read_only,
     })
+}
+
+/// Keeps a connection's statements to the database it opened: no
+/// `ATTACH` of a file and no `VACUUM INTO` one (SQLite asks both as an
+/// attach; plain `VACUUM` attaches a scratch database with no name), no
+/// `PRAGMA` pointing SQLite at a folder, and its temporary files in
+/// memory, so a query can reach no file the program didn't open itself.
+fn guard(connection: &Connection) {
+    use rusqlite::hooks::{AuthAction, AuthContext, Authorization};
+    let _ = connection.pragma_update(None, "temp_store", "MEMORY");
+    connection.authorizer(Some(|context: AuthContext<'_>| {
+        let refused = match context.action {
+            AuthAction::Attach { filename } if !filename.is_empty() && filename != ":memory:" => {
+                Some(Refusal::File)
+            }
+            AuthAction::Pragma { pragma_name, .. } => {
+                match pragma_name.to_ascii_lowercase().as_str() {
+                    "temp_store_directory" => Some(Refusal::Folder("temp_store_directory")),
+                    "data_store_directory" => Some(Refusal::Folder("data_store_directory")),
+                    _ => None,
+                }
+            }
+            _ => None,
+        };
+        match refused {
+            Some(refusal) => {
+                REFUSED.with(|r| *r.borrow_mut() = Some(refusal));
+                Authorization::Deny
+            }
+            None => Authorization::Allow,
+        }
+    }));
 }
 
 /// Why connecting failed, without the path SQLite adds (the error
@@ -582,6 +730,27 @@ fn sqlite_failure(vm: &Vm<'_>, error: rusqlite::Error, query: &str) -> Result<Va
             TrapKind::Timeout,
             "the request ran out of time during a database query",
         ));
+    }
+    if let rusqlite::Error::SqliteFailure(code, _) = &error {
+        if code.code == rusqlite::ErrorCode::AuthorizationForStatementDenied
+            && let Some(refusal) = REFUSED.with(|r| r.borrow_mut().take())
+        {
+            let reason = match refusal {
+                Refusal::File if query.to_ascii_uppercase().contains("VACUUM") => {
+                    "`VACUUM INTO` isn't available: a query can't write another database file. A plain `VACUUM` works".to_string()
+                }
+                Refusal::File => "`ATTACH` isn't available: a query can't open another database file. Open it with `Database.configure('sqlite:…')` and list it in `skate.toml`'s `[files]`".to_string(),
+                Refusal::Folder(pragma) => format!(
+                    "`PRAGMA {pragma}` isn't available: a query can't point SQLite at a folder"
+                ),
+            };
+            return Ok(query_error(vm, &reason, query));
+        }
+        if code.code == rusqlite::ErrorCode::ReadOnly
+            && let Some(note) = READ_ONLY.with(|note| note.borrow().clone())
+        {
+            return Ok(query_error(vm, &note, query));
+        }
     }
     Ok(query_error(vm, &error.to_string(), query))
 }

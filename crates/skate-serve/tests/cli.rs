@@ -1153,7 +1153,7 @@ fn a_compiled_file_opens_relative_paths_beside_itself() {
     let dir = tempfile::tempdir().unwrap();
     project(
         dir.path(),
-        "[profiles.production.server]\naddress = '127.0.0.1:0'\n",
+        "[files]\nwrite = ['data.sqlite']\n\n[profiles.production.server]\naddress = '127.0.0.1:0'\n",
         OPENS_A_FILE,
     );
     let file = build(dir.path());
@@ -1188,7 +1188,7 @@ fn working_directory_moves_where_relative_paths_start() {
         project(
             dir.path(),
             &format!(
-                "[profiles.production]\nworkingDirectory = '{written}'\n\n[profiles.production.server]\naddress = '127.0.0.1:0'\n"
+                "[files]\nwrite = ['data.sqlite']\n\n[profiles.production]\nworkingDirectory = '{written}'\n\n[profiles.production.server]\naddress = '127.0.0.1:0'\n"
             ),
             OPENS_A_FILE,
         );

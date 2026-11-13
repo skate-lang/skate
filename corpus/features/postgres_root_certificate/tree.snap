@@ -1,13 +1,13 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "a relative `sslrootcert` in a Postgres URL is read from the project's working directory, not from wherever the process was started"
+description: "a relative `sslrootcert` in a Postgres URL is read from the project's working directory, not from wherever the process was started, and a host or certificate `skate.toml` doesn't list is refused"
 ---
 SOURCE_FILE
-  COMMENT "// feature: a relative `sslrootcert` in a Postgres URL is read from the project's working directory, not from wherever the process was started"
+  COMMENT "// feature: a relative `sslrootcert` in a Postgres URL is read from the project's working directory, not from wherever the process was started, and a host or certificate `skate.toml` doesn't list is refused"
   WHITESPACE "\n"
   COMMENT "// describes: \"Special types\""
   WHITESPACE "\n"
-  COMMENT "// expect: { found: 'configured', missing: true }"
+  COMMENT "// expect: { certificate: '`sslrootcert`\\'s file `ca.pem` isn\\'t in `skate.toml`\\'s `[files] read`, so the program may not read it: add `\\'ca.pem\\'` there', found: 'configured', host: '`postgres://other.example.com` isn\\'t in `skate.toml`\\'s `[network] destinations`, so the program may not connect to it: add `\\'postgres://other.example.com\\'` there', missing: true }"
   WHITESPACE "\n\n"
   IMPORT_DECL
     IMPORT_KW "import"
@@ -154,7 +154,7 @@ SOURCE_FILE
         WHITESPACE " "
         RECORD_TYPE
           L_CURLY "{"
-          WHITESPACE " "
+          WHITESPACE "\n    "
           RECORD_TYPE_FIELD
             NAME
               IDENT "found"
@@ -165,7 +165,7 @@ SOURCE_FILE
                 NAME_REF
                   IDENT "string"
           COMMA ","
-          WHITESPACE " "
+          WHITESPACE "\n    "
           RECORD_TYPE_FIELD
             NAME
               IDENT "missing"
@@ -175,7 +175,30 @@ SOURCE_FILE
               PATH_TYPE
                 NAME_REF
                   IDENT "boolean"
-          WHITESPACE " "
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "host"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "certificate"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n"
           R_CURLY "}"
       WHITESPACE " "
       FAT_ARROW "=>"
@@ -257,6 +280,40 @@ SOURCE_FILE
                     L_PAREN "("
                     LITERAL
                       STRING "'/postgres_root_certificate/certs/missing.pem` can\\'t be read'"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                COMMENT "// A host `[network] destinations` doesn't list, and a certificate"
+                WHITESPACE "\n        "
+                COMMENT "// outside the `certs/` that `[files] read` lists."
+                WHITESPACE "\n        "
+                NAME_REF
+                  IDENT "host"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "outcome"
+                  ARG_LIST
+                    L_PAREN "("
+                    LITERAL
+                      STRING "'postgres://ann@other.example.com/app'"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "certificate"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "outcome"
+                  ARG_LIST
+                    L_PAREN "("
+                    LITERAL
+                      STRING "'postgres://ann@db.example.com/app?sslrootcert=ca.pem'"
                     R_PAREN ")"
               COMMA ","
               WHITESPACE "\n    "

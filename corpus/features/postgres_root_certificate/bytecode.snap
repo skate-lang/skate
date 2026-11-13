@@ -1,6 +1,6 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "a relative `sslrootcert` in a Postgres URL is read from the project's working directory, not from wherever the process was started"
+description: "a relative `sslrootcert` in a Postgres URL is read from the project's working directory, not from wherever the process was started, and a host or certificate `skate.toml` doesn't list is refused"
 ---
 fn index.outcome (src/index.sk8) params=1 captures=0 frame=12
     ; r0=url r1=matched r2=error
@@ -29,18 +29,24 @@ fn index.outcome (src/index.sk8) params=1 captures=0 frame=12
    22  Unreachable
    23  Return r3
 
-fn index.main (src/index.sk8) params=0 captures=0 frame=7
+fn index.main (src/index.sk8) params=0 captures=0 frame=11
     ; r0=found r1=missing
-    0  LoadConst r2, "postgres://ann@db.example.com/app?sslrootcert=certs/ca.pem" ; 17:30
-    1  Call r2, index.outcome               ; 17:22
+    0  LoadConst r2, "postgres://ann@db.example.com/app?sslrootcert=certs/ca.pem" ; 22:30
+    1  Call r2, index.outcome               ; 22:22
     2  Move r0, r2
-    3  LoadConst r2, "postgres://ann@db.example.com/app?sslrootcert=certs/missing.pem" ; 20:32
-    4  Call r2, index.outcome               ; 20:24
+    3  LoadConst r2, "postgres://ann@db.example.com/app?sslrootcert=certs/missing.pem" ; 25:32
+    4  Call r2, index.outcome               ; 25:24
     5  Move r1, r2
-    6  Move r3, r0                          ; 22:9
-    7  Move r5, r1                          ; 23:18
-    8  LoadConst r6, "/postgres_root_certificate/certs/missing.pem` can't be read" ; 23:35
-    9  Call r5, @skate.string.string.contains ; 23:18
-   10  Move r4, r5
-   11  MakeRecord r2, { found: string, missing: boolean }, r3 ; 21:12
-   12  Return r2
+    6  LoadConst r7, "postgres://ann@db.example.com/app?sslrootcert=ca.pem" ; 32:30
+    7  Call r7, index.outcome               ; 32:22
+    8  Move r3, r7
+    9  Move r4, r0                          ; 27:9
+   10  LoadConst r8, "postgres://ann@other.example.com/app" ; 31:23
+   11  Call r8, index.outcome               ; 31:15
+   12  Move r5, r8
+   13  Move r9, r1                          ; 28:18
+   14  LoadConst r10, "/postgres_root_certificate/certs/missing.pem` can't be read" ; 28:35
+   15  Call r9, @skate.string.string.contains ; 28:18
+   16  Move r6, r9
+   17  MakeRecord r2, { certificate: string, found: string, host: string, missing: boolean }, r3 ; 26:12
+   18  Return r2

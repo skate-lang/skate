@@ -111,6 +111,61 @@ pub(crate) fn check(url: &str) -> Option<String> {
     parse(url).err()
 }
 
+/// Where a URL connects: a host and port over TCP, or a Unix socket's
+/// file, for the checks against `skate.toml` before anything connects.
+pub(crate) enum Endpoint {
+    Tcp { host: String, port: u16 },
+    Socket(std::path::PathBuf),
+}
+
+/// The places `url` would connect to, without connecting; empty when it
+/// isn't a URL `check` accepts (which then says why).
+pub(crate) fn endpoints(url: &str) -> Vec<Endpoint> {
+    let (base, query) = url.split_once('?').unwrap_or((url, ""));
+    let kept: Vec<&str> = query
+        .split('&')
+        .filter(|p| !p.is_empty() && !p.starts_with("sslmode=") && !p.starts_with("sslrootcert="))
+        .collect();
+    let rebuilt = if kept.is_empty() {
+        base.to_string()
+    } else {
+        format!("{base}?{}", kept.join("&"))
+    };
+    let Ok(config) = Config::from_str(&rebuilt) else {
+        return Vec::new();
+    };
+    let ports = config.get_ports();
+    config
+        .get_hosts()
+        .iter()
+        .enumerate()
+        .map(|(i, host)| {
+            let port = ports
+                .get(i)
+                .or_else(|| ports.first())
+                .copied()
+                .unwrap_or(5432);
+            match host {
+                Host::Tcp(name) => Endpoint::Tcp {
+                    host: name.to_ascii_lowercase(),
+                    port,
+                },
+                Host::Unix(folder) => Endpoint::Socket(folder.join(format!(".s.PGSQL.{port}"))),
+            }
+        })
+        .collect()
+}
+
+/// `sslrootcert`'s file as the URL writes it, if it names one.
+pub(crate) fn root_certificate(url: &str) -> Option<String> {
+    let (_, query) = url.split_once('?')?;
+    query
+        .split('&')
+        .find_map(|pair| pair.strip_prefix("sslrootcert="))
+        .filter(|value| !value.is_empty())
+        .map(decode_component)
+}
+
 /// How to reach a database: the driver's own configuration, and how
 /// to wrap the connection.
 struct Target {

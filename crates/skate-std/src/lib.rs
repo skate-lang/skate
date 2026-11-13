@@ -15,6 +15,8 @@ pub use crypto::{new_encryption_key, new_signing_key};
 mod client;
 pub use client::set_destinations;
 mod errors;
+pub mod files;
+pub use files::{Files, set_files};
 pub mod http;
 pub mod image;
 pub mod json;

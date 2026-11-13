@@ -1,6 +1,6 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "a relative `sslrootcert` in a Postgres URL is read from the project's working directory, not from wherever the process was started"
+description: "a relative `sslrootcert` in a Postgres URL is read from the project's working directory, not from wherever the process was started, and a host or certificate `skate.toml` doesn't list is refused"
 ---
 fn index.outcome(url%0: string): string {
     return {
@@ -12,8 +12,8 @@ fn index.outcome(url%0: string): string {
     }
 }
 
-fn index.main(): { found: string, missing: boolean } {
+fn index.main(): { certificate: string, found: string, host: string, missing: boolean } {
     let found%0: string = call index.outcome("postgres://ann@db.example.com/app?sslrootcert=certs/ca.pem")
     let missing%1: string = call index.outcome("postgres://ann@db.example.com/app?sslrootcert=certs/missing.pem")
-    return record { found%0, call @skate.string.string.contains(missing%1, "/postgres_root_certificate/certs/missing.pem` can't be read") }
+    return record { call index.outcome("postgres://ann@db.example.com/app?sslrootcert=ca.pem"), found%0, call index.outcome("postgres://ann@other.example.com/app"), call @skate.string.string.contains(missing%1, "/postgres_root_certificate/certs/missing.pem` can't be read") }
 }

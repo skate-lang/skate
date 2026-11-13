@@ -117,6 +117,7 @@ pub fn load(project: &Project) -> Result<Loaded, LoadError> {
     let parameters = development_parameters(project).map_err(LoadError::Io)?;
     let destinations = development_destinations(project).map_err(LoadError::Io)?;
     skate_std::set_destinations(destinations, true);
+    skate_std::set_files(development_files(project).map_err(LoadError::Io)?, true);
     skate_std::set_trusted_origins(
         &development_trusted_origins(project).map_err(LoadError::Io)?,
         true,
@@ -150,6 +151,19 @@ pub fn development_destinations(
         .profile("development")
         .map(|profile| profile.destinations.clone())
         .unwrap_or_default())
+}
+
+/// The `development` profile's `[files]`, its relative entries from the
+/// project's directory: what such a run may open.
+pub fn development_files(project: &Project) -> Result<skate_std::Files, String> {
+    let config = skate_config::read(&project.root.join(skate_config::FILE_NAME))?.config;
+    let profile = config.profile("development");
+    let grants = profile.map(|p| p.files.clone()).unwrap_or_default();
+    let directory = profile.map_or_else(
+        || project.root.clone(),
+        |p| p.working_directory(&project.root),
+    );
+    Ok(skate_std::Files::new(&grants, &directory))
 }
 
 /// The `development` profile's `[http] trustedOrigins`: the other sites

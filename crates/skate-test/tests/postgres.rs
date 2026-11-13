@@ -144,16 +144,55 @@ rm -rf "$2"
     })
 }
 
+/// What `skate.toml` must add for a program to reach the database at
+/// `url`: its host and port in `[network] destinations`, or its socket's
+/// file in `[files] write`. The throwaway server's port is only known
+/// once it's running, so a corpus project can't list it itself.
+fn grants(url: &str) -> String {
+    let rest = url.split_once("://").map_or(url, |(_, rest)| rest);
+    let rest = rest.rsplit_once('@').map_or(rest, |(_, rest)| rest);
+    let place = rest.split(['/', '?']).next().unwrap_or_default();
+    let (host, port) = place.rsplit_once(':').unwrap_or((place, "5432"));
+    if let Some(folder) = host.strip_prefix("%2F") {
+        let folder = folder.replace("%2F", "/");
+        format!("\n[files]\nwrite = ['/{folder}/.s.PGSQL.{port}']\n")
+    } else {
+        format!("\n[network]\ndestinations = ['postgres://{host}:{port}']\n")
+    }
+}
+
+/// A copy of `from` in `to`, folders and all.
+fn copy(from: &Path, to: &Path) {
+    std::fs::create_dir_all(to).expect("a folder");
+    for entry in std::fs::read_dir(from).expect("the project") {
+        let entry = entry.expect("an entry");
+        let target = to.join(entry.file_name());
+        if entry.file_type().expect("its type").is_dir() {
+            copy(&entry.path(), &target);
+        } else {
+            std::fs::copy(entry.path(), target).expect("a copy");
+        }
+    }
+}
+
 /// `skate test` on a project under `corpus/`, on this database (or
-/// SQLite, for the portable project, with none).
+/// SQLite, for the portable project, with none), from a copy whose
+/// `skate.toml` lets it reach the database.
 fn run(project: &str, url: Option<&str>) -> (String, i32) {
-    let project = Path::new(env!("CARGO_MANIFEST_DIR"))
+    let from = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../corpus")
-        .join(project)
-        .join("skate.toml");
+        .join(project);
+    let dir = tempfile::tempdir().expect("a copy of the project");
+    copy(&from, dir.path());
+    let config = dir.path().join("skate.toml");
+    if let Some(url) = url {
+        let mut text = std::fs::read_to_string(&config).expect("skate.toml");
+        text.push_str(&grants(url));
+        std::fs::write(&config, text).expect("skate.toml");
+    }
     let mut command = Command::new(env!("CARGO_BIN_EXE_skate-test"));
     command
-        .arg(project)
+        .arg(&config)
         .env_remove("CI")
         .env_remove("DATABASE_URL");
     if let Some(url) = url {
@@ -208,8 +247,11 @@ fn a_query_is_cancelled_when_the_run_runs_out_of_time() {
     let Some(server) = server() else { return };
     let dir = tempfile::tempdir().expect("a temporary project");
     std::fs::create_dir(dir.path().join("src")).expect("src/");
-    std::fs::write(dir.path().join("skate.toml"), "[project]\nskate = '0.1'\n")
-        .expect("skate.toml");
+    std::fs::write(
+        dir.path().join("skate.toml"),
+        format!("[project]\nskate = '0.1'\n{}", grants(&server.tcp)),
+    )
+    .expect("skate.toml");
     // The second test asks the server whether the first one's sleep is
     // still running, from a connection of its own.
     let source = format!(
@@ -235,6 +277,10 @@ it('finds the sleep gone', () => {{
     std::fs::write(dir.path().join("src/index.test.sk8"), source).expect("the test file");
     let project =
         skate_semantics::Project::from_config(&dir.path().join("skate.toml")).expect("the project");
+    skate_std::set_destinations(
+        skate_program::development_destinations(&project).expect("its destinations"),
+        true,
+    );
     let limits = skate_vm::Limits {
         max_frames: 10_000,
         max_native_depth: 64,

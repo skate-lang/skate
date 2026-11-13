@@ -61,6 +61,31 @@ fn the_examples_pass() {
     }
 }
 
+/// The `[files]` cases pass, and the statements refused there made no
+/// file: a refusal that came only after SQLite had created the file
+/// would pass the messages and fail this. The read-only database keeps
+/// its two rows, so its refused insert didn't happen either.
+#[test]
+fn a_refused_file_is_never_made() {
+    let project = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../corpus/test/files");
+    let (report, code) = run(&project, &[]);
+    assert_eq!(code, 0, "{report}");
+    for folder in [project.clone(), std::env::current_dir().expect("a folder")] {
+        for name in ["leaked.sqlite", "copied.sqlite", "other.sqlite"] {
+            assert!(
+                !folder.join(name).exists(),
+                "{}",
+                folder.join(name).display()
+            );
+        }
+    }
+    let reports = std::fs::read(project.join("shared/reports.sqlite")).expect("the database");
+    assert!(
+        reports.windows(6).any(|w| w == b"second") && !reports.windows(5).any(|w| w == b"third"),
+        "the read-only database changed"
+    );
+}
+
 #[test]
 fn json_lists_every_test_with_its_failure() {
     let project = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../corpus/test/mixed");

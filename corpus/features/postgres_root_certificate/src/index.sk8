@@ -1,6 +1,6 @@
-// feature: a relative `sslrootcert` in a Postgres URL is read from the project's working directory, not from wherever the process was started
+// feature: a relative `sslrootcert` in a Postgres URL is read from the project's working directory, not from wherever the process was started, and a host or certificate `skate.toml` doesn't list is refused
 // describes: "Special types"
-// expect: { found: 'configured', missing: true }
+// expect: { certificate: '`sslrootcert`\'s file `ca.pem` isn\'t in `skate.toml`\'s `[files] read`, so the program may not read it: add `\'ca.pem\'` there', found: 'configured', host: '`postgres://other.example.com` isn\'t in `skate.toml`\'s `[network] destinations`, so the program may not connect to it: add `\'postgres://other.example.com\'` there', missing: true }
 
 import @skate.errors [ConfigurationError];
 import @skate.sql [Database];
@@ -11,7 +11,12 @@ constant outcome = (url: string): string => match (Database.configure(url)) {
     error: ConfigurationError => error.message,
 };
 
-export constant main = (): { found: string, missing: boolean } => {
+export constant main = (): {
+    found: string,
+    missing: boolean,
+    host: string,
+    certificate: string,
+} => {
     // `certs/ca.pem` is in this project and nowhere else: read from the
     // process's directory (the test runner's), it wouldn't be found.
     constant found = outcome('postgres://ann@db.example.com/app?sslrootcert=certs/ca.pem');
@@ -21,5 +26,9 @@ export constant main = (): { found: string, missing: boolean } => {
     return {
         found,
         missing: missing.contains('/postgres_root_certificate/certs/missing.pem` can\'t be read'),
+        // A host `[network] destinations` doesn't list, and a certificate
+        // outside the `certs/` that `[files] read` lists.
+        host: outcome('postgres://ann@other.example.com/app'),
+        certificate: outcome('postgres://ann@db.example.com/app?sslrootcert=ca.pem'),
     };
 };

@@ -1,0 +1,13 @@
+// `[files]` in `skate.toml` says which files the program may open while
+// it runs; the tests beside this file try what's listed and what isn't.
+// `shared/reports.sqlite` is kept in the project, listed only under
+// `read`.
+import @skate.sql [Database];
+
+// The read-only database, whose two rows were written when it was made.
+export constant reports = (): Database =>
+    Database.configure('sqlite:shared/reports.sqlite') ?? panic('settings');
+
+// A database only for this run: a query in it tries to reach other files.
+export constant scratch = (): Database =>
+    Database.configure('sqlite::memory:') ?? panic('settings');
