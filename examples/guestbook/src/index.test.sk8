@@ -120,13 +120,15 @@ describe('the guestbook page', () => {
             readText(
                 get(db, '/'),
             ).contains(
-                '<ul><li><a href="/entries/2">&lt;b&gt;Tom &amp; Jerry&lt;/b&gt;</a></li><li><a href="/entries/1">Hello</a></li></ul>',
+                '<ul class="list-group"><li class="list-group-item"><a href="/entries/2">&lt;b&gt;Tom &amp; Jerry&lt;/b&gt;</a></li><li class="list-group-item"><a href="/entries/1">Hello</a></li></ul>',
             ),
         );
     });
     it('shows the form', () => {
         assert(
-            readText(get(createDatabase(), '/')).contains('<form method="post" action="/entries">'),
+            readText(
+                get(createDatabase(), '/'),
+            ).contains('<form method="post" action="/entries" class="vstack gap-3 mb-4">'),
         );
     });
 });
@@ -139,7 +141,7 @@ describe('an entry\'s page', () => {
         post(db, '{"title": "Hello", "body": "Lovely site!"}');
         constant page = get(db, '/entries/1');
         assertEqual(page.status, 200);
-        assert(readText(page).contains('<h1>Hello</h1>'));
+        assert(readText(page).contains('<h1 class="mb-4">Hello</h1>'));
         assert(readText(page).contains('<p>Lovely site!</p>'));
     });
     it('is a 404 for an entry that doesn\'t exist', () => {
@@ -237,8 +239,8 @@ describe('remembering a signer', () => {
         // `__Host-` name, which needs it.
         assertEqual((signed.headers.get('set-cookie') ?? '').contains('Secure'), false);
         constant page = readText(get(db, '/', cookie = cookie));
-        assert(page.contains('<p>Welcome back, Ada &lt;L&gt;!</p>'));
-        assert(page.contains('<input name="name" value="Ada &lt;L&gt;">'));
+        assert(page.contains('<p class="lead">Welcome back, Ada &lt;L&gt;!</p>'));
+        assert(page.contains('<input class="form-control" name="name" value="Ada &lt;L&gt;">'));
     });
     it('keeps the latest name, under the cookie it has', () => {
         constant db = createDatabase();
@@ -253,7 +255,7 @@ describe('remembering a signer', () => {
         postForm(db, 'title=Hi&body=Hello&name=Ada');
         constant page = readText(get(db, '/'));
         assertEqual(page.contains('Welcome back'), false);
-        assert(page.contains('<input name="name" value="">'));
+        assert(page.contains('<input class="form-control" name="name" value="">'));
     });
     it('starts no session for a signer who gives no name', () => {
         constant db = createDatabase();
@@ -272,6 +274,54 @@ describe('remembering a signer', () => {
         postForm(db, 'title=Hi&body=Hello&name=Ada');
         constant page = readText(get(db, '/', cookie = 'session=made-up'));
         assertEqual(page.contains('Welcome back'), false);
+    });
+});
+
+// The stylesheet and the icon are embedded in the program and served
+// with an `ETag`, so a browser that already has them is answered 304
+// with no body.
+describe('the page\'s files', () => {
+    it('links the stylesheet and the icon from every page', () => {
+        constant page = readText(get(createDatabase(), '/'));
+        assert(page.contains('<link rel="stylesheet" href="/bootstrap.min.css">'));
+        assert(page.contains('<link rel="icon" href="/favicon.svg">'));
+    });
+    it('serves Bootstrap\'s stylesheet', () => {
+        constant sheet = get(createDatabase(), '/bootstrap.min.css');
+        assertEqual(sheet.status, 200);
+        assertEqual(sheet.headers.get('content-type'), 'text/css; charset=utf-8');
+        assert(readText(sheet).contains('Bootstrap  v5.3.3'));
+    });
+    it('serves the icon', () => {
+        constant icon = get(createDatabase(), '/favicon.svg');
+        assertEqual(icon.status, 200);
+        assertEqual(icon.headers.get('content-type'), 'image/svg+xml');
+    });
+    it('answers 304 to a browser that has the stylesheet already', () => {
+        constant tag = get(createDatabase(), '/bootstrap.min.css').headers.get('etag') ??
+            panic('an etag');
+        constant again = respond(
+            contextOf(createDatabase()),
+            Request.create(
+                'GET',
+                '/bootstrap.min.css',
+                headers = Headers({ 'if-none-match': tag }),
+            ),
+            createResponse(),
+        );
+        assertEqual(again.status, 304);
+        assertEqual(again.body.length, 0);
+        // Another version's tag is no match.
+        constant other = respond(
+            contextOf(createDatabase()),
+            Request.create(
+                'GET',
+                '/bootstrap.min.css',
+                headers = Headers({ 'if-none-match': '"0"' }),
+            ),
+            createResponse(),
+        );
+        assertEqual(other.status, 200);
     });
 });
 

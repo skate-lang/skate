@@ -20,7 +20,7 @@
 import @skate.embed [embedFile];
 import @skate.errors [Validator];
 import @skate.http [NotFound, Request, Response, Route, Routes, Status];
-import @skate.html [html, Html];
+import @skate.html [html, Html, page];
 import @skate.log [log, Log];
 import @skate.session [DatabaseStore, Sessions];
 import @skate.sql [sql, Database, DatabaseError];
@@ -81,15 +81,16 @@ constant entryRules = Validator.create(NewEntry)
 // two routes that could take the same path are compile errors. The most
 // specific route takes a request, whatever order they're added in.
 //
-// The stylesheet is embedded: `embedFile` reads it when the program is
-// compiled, from the folder holding `skate.toml`, so a built program
-// carries it, and `addFile` serves it with a type from its extension and
-// an `ETag` from its contents.
+// Bootstrap's stylesheet and the icon are embedded: `embedFile` reads
+// each when the program is compiled, from the folder holding
+// `skate.toml`, so a built program carries them, and `addFile` serves
+// each with a type from its extension and an `ETag` from its contents.
 constant pages = Routes.create(Context)
     .add('GET', '/', handleHome)
     .add('GET', '/entries/:id', handleEntry)
     .add('POST', '/entries', handleSigning)
-    .addFile('/site.css', embedFile('assets/site.css'));
+    .addFile('/bootstrap.min.css', embedFile('assets/bootstrap/bootstrap.min.css'))
+    .addFile('/favicon.svg', embedFile('assets/favicon.svg'));
 
 // One entry's page, as a route of its own so the home page can build
 // links to it: `entryRoute.fill({ id: 7 })` is `'/entries/7'`.
@@ -251,37 +252,41 @@ constant remember = (
 // There are no special loop or `if` tags: holes hold ordinary
 // expressions, and an `Html` value in a hole is inserted as markup.
 constant renderHome = (entries: Entry[], visitor: Visitor | null): Html =>
-    renderLayout(
+    renderPage(
         'Guestbook',
-        html`{(visitor == null) ? html`` : html`<p>Welcome back, {visitor.name}!</p>`}
-    <form method="post" action="/entries">
-        <label>Your name <input name="name" value="{visitor?.name ?? ''}"></label>
-        <label>Title <input name="title" required></label>
-        <label>Message <textarea name="body" required></textarea></label>
-        <button type="submit">Sign</button>
+        html`{(visitor == null) ? html`` : html`<p class="lead">Welcome back, {visitor.name}!</p>`}
+    <form method="post" action="/entries" class="vstack gap-3 mb-4">
+        <label class="form-label">Your name <input class="form-control" name="name" value="{visitor?.name ?? ''}"></label>
+        <label class="form-label">Title <input class="form-control" name="title" required></label>
+        <label class="form-label">Message <textarea class="form-control" name="body" required></textarea></label>
+        <button class="btn btn-primary align-self-start" type="submit">Sign</button>
     </form>
-    {(entries.length == 0) ? html`<p>Nobody has signed yet.</p>` : html`<ul>{entries.map(renderLink)}</ul>`}`,
+    {(entries.length == 0) ? html`<p>Nobody has signed yet.</p>` : html`<ul class="list-group">{entries.map(renderLink)}</ul>`}`,
     );
 
 // One entry's title, as a link built from its route: if the pattern
 // changes, every link follows it.
 constant renderLink = (entry: Entry): Html =>
-    html`<li><a href="{entryRoute.fill({ id: entry.id })}">{entry.title}</a></li>`;
+    html`<li class="list-group-item"><a href="{entryRoute.fill({ id: entry.id })}">{entry.title}</a></li>`;
 
 constant renderEntryPage = (entry: Entry): Html =>
-    renderLayout(
+    renderPage(
         entry.title,
         html`<p>{entry.body}</p>
-    <p><a href="/">Back to the guestbook</a></p>`,
+    <a class="btn btn-outline-secondary" href="/">Back to the guestbook</a>`,
     );
 
-// What every page shares. Reusable pieces of a page are plain functions
-// taking and returning `Html`.
-constant renderLayout = (title: string, content: Html): Html => html`<!DOCTYPE html>
-<html lang="en">
-<head><meta charset="utf-8"><title>{title}</title><link rel="stylesheet" href="/site.css"></head>
-<body>
-    <h1>{title}</h1>
+// What every page shares, made once when the program loads: the whole
+// document around a page (`page` from `@skate.html`), with Bootstrap and
+// the icon. Each page fills in its own title and body; `finish` closes
+// the head, which stays open for more until then.
+constant site = page(favicon = '/favicon.svg').addStylesheet('/bootstrap.min.css');
+
+constant renderPage = (title: string, content: Html): Html =>
+    site.fill({
+        title,
+        body: html`<main class="container py-4">
+    <h1 class="mb-4">{title}</h1>
     {content}
-</body>
-</html>`;
+</main>`,
+    }).finish();
