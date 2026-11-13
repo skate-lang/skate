@@ -101,11 +101,11 @@ fn skate_is_required_and_the_fix_adds_this_version() {
     assert_eq!(fixed, "[project]\nskate = '0.1'\nsource = 'app'\n");
     assert_eq!(read_as(&fixed, "0.1").0, Vec::<String>::new());
 
-    let (codes, fixed) = read_as("[http]\ndestinations = []\n", "0.3");
+    let (codes, fixed) = read_as("[network]\ndestinations = []\n", "0.3");
     assert_eq!(codes, ["E0718"]);
     assert_eq!(
         fixed,
-        "[project]\nskate = '0.3'\n\n[http]\ndestinations = []\n"
+        "[project]\nskate = '0.3'\n\n[network]\ndestinations = []\n"
     );
     assert_eq!(read_as(&fixed, "0.3").0, Vec::<String>::new());
 
@@ -558,7 +558,7 @@ fn destinations(profile: &Profile) -> Vec<String> {
     profile.destinations.iter().map(Destination::text).collect()
 }
 
-/// `[http] destinations` is every profile's, and a profile's own list
+/// `[network] destinations` is every profile's, and a profile's own list
 /// adds to it; with none, nothing may be reached. The witnesses: the
 /// development profile's mock isn't production's, a scheme's own port is
 /// left out of the text, and a declared profile needn't write any.
@@ -568,7 +568,7 @@ fn destinations_are_listed_once_and_added_to_by_a_profile() {
     assert_eq!(problems, "");
     assert!(production(&empty).destinations.is_empty());
     let (config, problems) = check(
-        "[http]\ndestinations = ['https://api.stripe.com', 'HTTPS://*.AmazonAWS.com', 'https://api.example.com:8443']\n\n[profiles.development.http]\ndestinations = ['http://localhost:4010']\n\n[profiles.qa.server]\naddress = '127.0.0.1:9000'\nworkers = 2\nqueue = { capacity = 8, wait = '5s' }\nshutdown_timeout = '5s'\n[profiles.qa.limits]\ntime = '5s'\nmemory = '64MB'\nbody = '1MB'\n[profiles.qa.log]\nminimum_level = 'info'\nrequests = false\n",
+        "[network]\ndestinations = ['https://api.stripe.com', 'HTTPS://*.AmazonAWS.com', 'https://api.example.com:8443']\n\n[profiles.development.network]\ndestinations = ['http://localhost:4010']\n\n[profiles.qa.server]\naddress = '127.0.0.1:9000'\nworkers = 2\nqueue = { capacity = 8, wait = '5s' }\nshutdown_timeout = '5s'\n[profiles.qa.limits]\ntime = '5s'\nmemory = '64MB'\nbody = '1MB'\n[profiles.qa.log]\nminimum_level = 'info'\nrequests = false\n",
     );
     assert_eq!(problems, "");
     assert_eq!(
@@ -596,7 +596,7 @@ fn destinations_are_listed_once_and_added_to_by_a_profile() {
 #[test]
 fn a_destination_allows_its_scheme_host_and_port() {
     let (config, problems) = check(
-        "[http]\ndestinations = ['https://api.stripe.com', 'https://*.amazonaws.com', 'http://localhost:4010', 'https://*']\n",
+        "[network]\ndestinations = ['https://api.stripe.com', 'https://*.amazonaws.com', 'http://localhost:4010', 'https://*', 'postgres://db.internal', 'postgresql://reports.internal:6432']\n",
     );
     assert_eq!(problems, "");
     let list = &production(&config).destinations;
@@ -609,6 +609,14 @@ fn a_destination_allows_its_scheme_host_and_port() {
     assert!(list[2].allows("http", "localhost", 4010));
     assert!(!list[2].allows("http", "localhost", 4011));
     assert!(list[3].is_any() && list[3].allows("https", "anything.example", 443));
+    // A database host: `postgresql` is `postgres`, and its own port is
+    // 5432, so another port isn't it.
+    assert!(list[4].allows("postgres", "db.internal", 5432));
+    assert!(!list[4].allows("postgres", "db.internal", 5433));
+    assert!(!list[4].allows("https", "db.internal", 443));
+    assert_eq!(list[4].text(), "postgres://db.internal");
+    assert!(list[5].allows("postgres", "reports.internal", 6432));
+    assert_eq!(list[5].text(), "postgres://reports.internal:6432");
 }
 
 /// Each malformed entry is reported, with the form to write.
@@ -616,13 +624,16 @@ fn a_destination_allows_its_scheme_host_and_port() {
 fn a_destination_with_a_path_or_a_bare_star_is_refused() {
     for (entry, says) in [
         ("https://api.stripe.com/v1", "no path, query or user name"),
-        ("ftp://example.com", "`ftp` isn't `http` or `https`"),
+        (
+            "ftp://example.com",
+            "`ftp` isn't `https`, `http` or `postgres`",
+        ),
         ("http://*", "`*` is allowed only as `https://*`"),
         ("https://api.*.com", "a `*` may only start it"),
         ("https://example.com:080", "isn't a port"),
-        ("api.stripe.com", "has no `https://`"),
+        ("api.stripe.com", "has no scheme"),
     ] {
-        let (_, problems) = check(&format!("[http]\ndestinations = ['{entry}']\n"));
+        let (_, problems) = check(&format!("[network]\ndestinations = ['{entry}']\n"));
         assert!(problems.contains(says), "{entry}: {problems}");
     }
 }
@@ -670,7 +681,11 @@ fn a_trusted_origin_with_a_wildcard_or_a_path_is_refused() {
         ("https://*.example.com", "names more than one site"),
         ("https://*", "names more than one site"),
         ("https://admin.example.com/", "no path, query or user name"),
-        ("admin.example.com", "has no `https://`"),
+        ("admin.example.com", "has no scheme"),
+        (
+            "postgres://admin.example.com",
+            "a browser's origin is `https://` or `http://`",
+        ),
     ] {
         let (_, problems) = check(&format!("[http]\ntrustedOrigins = ['{entry}']\n"));
         assert!(problems.contains(says), "{entry}: {problems}");
@@ -737,4 +752,107 @@ fn a_working_directory_that_cant_be_one_is_refused() {
     // A misspelling is an unknown name with the right one offered.
     let (_, problems) = check("[profiles.production]\nworkDirectory = 'data'\n");
     assert!(problems.contains("workingDirectory"), "{problems}");
+}
+
+fn entries(list: &[FileEntry]) -> Vec<String> {
+    list.iter().map(FileEntry::text).collect()
+}
+
+/// `[files]` is every profile's, a profile's own adding to it; with no
+/// section, nothing may be opened. The witnesses: development's scratch
+/// folder isn't production's, a folder keeps its `/` and a file doesn't,
+/// and an entry both lists name is kept once.
+#[test]
+fn files_are_listed_once_and_added_to_by_a_profile() {
+    let (empty, problems) = check("");
+    assert_eq!(problems, "");
+    assert_eq!(production(&empty).files, FileGrants::default());
+    let (config, problems) = check(
+        "[files]\nread = ['templates/', '/etc/ssl/internal-ca.pem']\nwrite = ['guestbook.sqlite', 'uploads/']\n\n[profiles.development.files]\nwrite = ['scratch/', 'uploads/']\n",
+    );
+    assert_eq!(problems, "");
+    let production = &production(&config).files;
+    assert_eq!(
+        entries(&production.read),
+        ["templates/", "/etc/ssl/internal-ca.pem"]
+    );
+    assert_eq!(entries(&production.write), ["guestbook.sqlite", "uploads/"]);
+    assert!(production.write[1].folder && !production.write[0].folder);
+    assert_eq!(production.write[1].path, "uploads");
+    let development = &development(&config).files;
+    assert_eq!(
+        entries(&development.write),
+        ["guestbook.sqlite", "uploads/", "scratch/"]
+    );
+    assert_eq!(development.read, production.read);
+}
+
+/// Each entry that can't be one is refused with why and what to write;
+/// the near misses beside them are accepted.
+#[test]
+fn a_files_entry_that_says_too_much_or_nothing_is_refused() {
+    for (entry, says) in [
+        ("", "it's empty"),
+        ("/", "every file on the computer"),
+        ("./", "the whole working directory"),
+        ("~/data/", "`~` isn't expanded"),
+        ("../shared/", "a `..` part"),
+        ("data/../guestbook.sqlite", "a `..` part"),
+        ("uploads/*.png", "not a pattern"),
+        ("report?.csv", "not a pattern"),
+        ("./guestbook.sqlite", "starts with `./`"),
+        ("data\\\\guestbook.sqlite", "has a `\\`"),
+        ("data//guestbook.sqlite", "an empty part"),
+        ("/proc/self/", "devices and processes"),
+        ("/dev/null", "devices and processes"),
+    ] {
+        let (_, problems) = check(&format!("[files]\nwrite = ['{entry}']\n"));
+        assert!(problems.contains("E0703"), "{entry}: {problems}");
+        assert!(problems.contains(says), "{entry}: {problems}");
+    }
+    let (_, problems) = check("[files]\nwrite = ['uploads/', 'uploads/']\n");
+    assert!(problems.contains("is listed twice"), "{problems}");
+    let (_, problems) = check("[files]\nread = [5]\n");
+    assert!(
+        problems.contains("a file or folder in quotes"),
+        "{problems}"
+    );
+    // Close to refused, and fine: a dot inside a name, a hidden-looking
+    // name, a folder named like a system one but elsewhere.
+    let (_, problems) =
+        check("[files]\nwrite = ['data/guestbook.v2.sqlite', '.cache/', '/srv/dev/', 'a..b']\n");
+    assert_eq!(problems, "");
+}
+
+/// `[http] destinations` has moved to `[network]`: the old place is an
+/// error whose fix moves the line, for the top level and a profile, and
+/// the fixed file reads without problems.
+#[test]
+fn destinations_in_http_are_moved_to_network() {
+    let (codes, fixed) = read_as(
+        "[project]\nskate = '0.1'\n\n[http]\ndestinations = ['https://api.stripe.com']\ntrustedOrigins = ['https://admin.example.com']\n",
+        "0.1",
+    );
+    assert_eq!(codes, ["E0701"]);
+    assert_eq!(
+        fixed,
+        "[project]\nskate = '0.1'\n\n[http]\ntrustedOrigins = ['https://admin.example.com']\n\n[network]\ndestinations = ['https://api.stripe.com']\n"
+    );
+    assert_eq!(read_as(&fixed, "0.1").0, Vec::<String>::new());
+
+    let (codes, fixed) = read_as(
+        "[project]\nskate = '0.1'\n\n[profiles.development.http]\ndestinations = ['http://localhost:4010']",
+        "0.1",
+    );
+    assert_eq!(codes, ["E0701"]);
+    assert_eq!(
+        fixed,
+        "[project]\nskate = '0.1'\n\n[profiles.development.http]\n\n\n[profiles.development.network]\ndestinations = ['http://localhost:4010']\n"
+    );
+    assert_eq!(read_as(&fixed, "0.1").0, Vec::<String>::new());
+    let (_, problems) = check("[http]\ndestinations = []\n");
+    assert!(
+        problems.contains("`destinations` has moved from `[http]` to `[network]`"),
+        "{problems}"
+    );
 }

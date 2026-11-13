@@ -381,13 +381,13 @@ fn every_profiles_parameters_are_checked_against_the_type() {
 }
 
 /// A client's literal destination is read against every profile's
-/// `[http] destinations`: one listed for all of them passes, one only
+/// `[network] destinations`: one listed for all of them passes, one only
 /// development lists names the profile that doesn't, and one nothing
 /// lists is refused under any. A destination worked out at run time
 /// isn't the checker's to read.
 #[test]
 fn a_clients_destination_is_checked_against_every_profiles_list() {
-    let config = "[http]\ndestinations = [\"https://api.stripe.com\"]\n\n[profiles.development.http]\ndestinations = [\"https://sandbox.example.com\"]\n";
+    let config = "[network]\ndestinations = ['https://api.stripe.com']\n\n[profiles.development.network]\ndestinations = ['https://sandbox.example.com']\n";
     let source = "import @skate.http [HttpClient];
 
 export constant stripe = HttpClient.configure('https://api.stripe.com') ?? panic('stripe');
@@ -400,15 +400,15 @@ export constant chosen = (hook: string): HttpClient => HttpClient.configure(hook
     let text = stderr(&output);
     assert_eq!(output.status.code(), Some(1), "{text}");
     assert!(
-        text.contains("error[E0716]: `https://sandbox.example.com` isn't in `skate.toml`'s `[http] destinations` for the `production` profile"),
+        text.contains("error[E0716]: `https://sandbox.example.com` isn't in `skate.toml`'s `[network] destinations` for the `production` profile"),
         "{text}"
     );
     assert!(
-        text.contains("error[E0716]: `https://other.example.com:8443` isn't in `skate.toml`'s `[http] destinations` for any profile"),
+        text.contains("error[E0716]: `https://other.example.com:8443` isn't in `skate.toml`'s `[network] destinations` for any profile"),
         "{text}"
     );
     assert!(
-        text.contains("add `\"https://other.example.com:8443\"` to `[http] destinations`"),
+        text.contains("add `'https://other.example.com:8443'` to `[network] destinations`"),
         "{text}"
     );
     assert!(!text.contains("api.stripe.com`"), "{text}");

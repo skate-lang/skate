@@ -82,7 +82,7 @@ export type Url = {
     rawQuery: string,
     // Where the URL leads, without the path: `scheme://host[:port]`, the
     // port left out when it's the scheme's own. What
-    // `HttpClient.configure` takes, and what `[http] destinations` in
+    // `HttpClient.configure` takes, and what `[network] destinations` in
     // `skate.toml` lists.
     getter destination: string = (self) => native,
 };
@@ -851,7 +851,7 @@ constant crossOrigin = (request: Request<$Params>, header: string): Result<void,
 // headers (the API key), how long to wait, how many times to try. It
 // sends only there, so its key can't go anywhere else, whatever a path
 // says. `skate.toml` lists every destination the program may reach, in
-// `[http] destinations`; a client for one that isn't listed is refused
+// `[network] destinations`; a client for one that isn't listed is refused
 // when it's configured. Configuring does no I/O: the first `send`
 // connects, and connections are kept for the next request.
 export type HttpClient = native;

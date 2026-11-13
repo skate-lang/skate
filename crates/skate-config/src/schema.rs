@@ -27,6 +27,10 @@ pub(crate) enum Kind {
     /// A list of origins trusted to send requests that change something:
     /// `['https://admin.example.com']`, no wildcards.
     Origins,
+    /// Files the program may open while it runs: exact files, and
+    /// folders written with a trailing `/`, absolute or relative to the
+    /// profile's `workingDirectory`: `['guestbook.sqlite', 'uploads/']`.
+    Files,
     /// The oldest Skate the project runs on: `'0.1'`, `MAJOR.MINOR`.
     SkateVersion,
     /// A folder on the machine the program runs on: absolute, or relative
@@ -103,9 +107,19 @@ pub(crate) const SECTIONS: &[Section] = &[
         ],
     },
     Section {
+        name: "network",
+        doc: "Where the program may connect, for every profile: HTTP requests and\ndatabases over the network.",
+        settings: &[DESTINATIONS],
+    },
+    Section {
+        name: "files",
+        doc: "The files the program may open while it runs, for every profile. With\nnone, it opens no file at all. An entry ending in `/` is a folder and\neverything in it; any other is one file. Relative entries start at\nthe profile's `workingDirectory`.",
+        settings: &[READ, WRITE],
+    },
+    Section {
         name: "http",
-        doc: "Where the program may send requests, and which other sites' pages may\nsend it ones that change something, for every profile.",
-        settings: &[DESTINATIONS, TRUSTED_ORIGINS],
+        doc: "Which other sites' pages may send the program requests that change\nsomething, for every profile.",
+        settings: &[TRUSTED_ORIGINS],
     },
 ];
 
@@ -119,14 +133,34 @@ pub(crate) const SKATE: Setting = Setting {
     doc: "The oldest Skate version that runs the project, `MAJOR.MINOR`. An\nolder Skate refuses it, saying which version it needs. Before 1.0,\neach minor version may change the language, so a project runs only\non the minor version it names. Required: `skate check --write` adds\nthis Skate's version to a file without one.",
 };
 
-/// `[http] destinations`: every outbound request goes to one of these,
-/// or isn't sent. A profile's list adds to the top-level one.
+/// `[network] destinations`: every outbound connection, an HTTP request
+/// or a database over the network, goes to one of these, or isn't made.
+/// A profile's list adds to the top-level one.
 pub(crate) const DESTINATIONS: Setting = Setting {
     name: "destinations",
     kind: Kind::Destinations,
     default: Some("[]"),
     development: None,
-    doc: "Where outbound requests may go, each a scheme, host and optional port:\n'https://api.stripe.com', 'http://localhost:4010'. A leading `*.`\nallows every subdomain ('https://*.amazonaws.com'), and 'https://*'\nany public HTTPS host (never a private address). With none, the\nprogram sends no requests. A profile's list adds to this one.",
+    doc: "Where the program may connect, each a scheme, host and optional port:\n'https://api.stripe.com', 'http://localhost:4010',\n'postgres://db.internal'. A leading `*.` allows every subdomain\n('https://*.amazonaws.com'), and 'https://*' any public HTTPS host\n(never a private address). With none, the program connects nowhere.\nA profile's list adds to this one.",
+};
+
+/// `[files] read`: files and folders the program may read while it runs.
+pub(crate) const READ: Setting = Setting {
+    name: "read",
+    kind: Kind::Files,
+    default: Some("[]"),
+    development: None,
+    doc: "Files and folders the program may read: 'templates/',\n'/etc/ssl/certs/internal-ca.pem'. A database listed here is opened\nfor reading only, and never created. A profile's list adds to this one.",
+};
+
+/// `[files] write`: files and folders the program may read, create,
+/// change and delete while it runs.
+pub(crate) const WRITE: Setting = Setting {
+    name: "write",
+    kind: Kind::Files,
+    default: Some("[]"),
+    development: None,
+    doc: "Files and folders the program may read, create, change and delete:\n'guestbook.sqlite', 'uploads/'. A database's entry covers SQLite's own\nfiles beside it (`-journal`, `-wal`, `-shm`). A profile's list adds to\nthis one.",
 };
 
 /// `[http] trustedOrigins`: other sites whose pages may send requests
@@ -238,9 +272,19 @@ pub(crate) const PROFILE_SECTIONS: &[Section] = &[
         ],
     },
     Section {
+        name: "network",
+        doc: "Where this profile may also connect, such as a local mock in\ndevelopment. Added to the top-level `[network] destinations`.",
+        settings: &[DESTINATIONS],
+    },
+    Section {
+        name: "files",
+        doc: "Files this profile may also open, such as a development scratch\nfolder. Added to the top-level `[files] read` and `write`.",
+        settings: &[READ, WRITE],
+    },
+    Section {
         name: "http",
-        doc: "Where this profile may also send requests, such as a local mock in\ndevelopment, and which origins it also trusts. Added to the top-level\n`[http] destinations` and `[http] trustedOrigins`.",
-        settings: &[DESTINATIONS, TRUSTED_ORIGINS],
+        doc: "Which origins this profile also trusts. Added to the top-level\n`[http] trustedOrigins`.",
+        settings: &[TRUSTED_ORIGINS],
     },
 ];
 

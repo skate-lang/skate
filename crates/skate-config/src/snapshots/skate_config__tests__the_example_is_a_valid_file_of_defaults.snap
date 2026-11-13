@@ -25,16 +25,38 @@ skate = '0.1'
 # `main`.
 # entrypoint = 'index.sk8'
 
-# Where the program may send requests, and which other sites' pages may
-# send it ones that change something, for every profile.
-[http]
+# Where the program may connect, for every profile: HTTP requests and
+# databases over the network.
+[network]
 
-# Where outbound requests may go, each a scheme, host and optional port:
-# 'https://api.stripe.com', 'http://localhost:4010'. A leading `*.`
-# allows every subdomain ('https://*.amazonaws.com'), and 'https://*'
-# any public HTTPS host (never a private address). With none, the
-# program sends no requests. A profile's list adds to this one.
+# Where the program may connect, each a scheme, host and optional port:
+# 'https://api.stripe.com', 'http://localhost:4010',
+# 'postgres://db.internal'. A leading `*.` allows every subdomain
+# ('https://*.amazonaws.com'), and 'https://*' any public HTTPS host
+# (never a private address). With none, the program connects nowhere.
+# A profile's list adds to this one.
 # destinations = []
+
+# The files the program may open while it runs, for every profile. With
+# none, it opens no file at all. An entry ending in `/` is a folder and
+# everything in it; any other is one file. Relative entries start at
+# the profile's `workingDirectory`.
+[files]
+
+# Files and folders the program may read: 'templates/',
+# '/etc/ssl/certs/internal-ca.pem'. A database listed here is opened
+# for reading only, and never created. A profile's list adds to this one.
+# read = []
+
+# Files and folders the program may read, create, change and delete:
+# 'guestbook.sqlite', 'uploads/'. A database's entry covers SQLite's own
+# files beside it (`-journal`, `-wal`, `-shm`). A profile's list adds to
+# this one.
+# write = []
+
+# Which other sites' pages may send the program requests that change
+# something, for every profile.
+[http]
 
 # Other sites whose pages may send this program requests that change
 # something (a `POST` from a form there), each as the browser names it in
@@ -110,17 +132,36 @@ skate = '0.1'
 # production, where a reverse proxy usually keeps the access log.
 # requests = false
 
-# Where this profile may also send requests, such as a local mock in
-# development, and which origins it also trusts. Added to the top-level
-# `[http] destinations` and `[http] trustedOrigins`.
-[profiles.production.http]
+# Where this profile may also connect, such as a local mock in
+# development. Added to the top-level `[network] destinations`.
+[profiles.production.network]
 
-# Where outbound requests may go, each a scheme, host and optional port:
-# 'https://api.stripe.com', 'http://localhost:4010'. A leading `*.`
-# allows every subdomain ('https://*.amazonaws.com'), and 'https://*'
-# any public HTTPS host (never a private address). With none, the
-# program sends no requests. A profile's list adds to this one.
+# Where the program may connect, each a scheme, host and optional port:
+# 'https://api.stripe.com', 'http://localhost:4010',
+# 'postgres://db.internal'. A leading `*.` allows every subdomain
+# ('https://*.amazonaws.com'), and 'https://*' any public HTTPS host
+# (never a private address). With none, the program connects nowhere.
+# A profile's list adds to this one.
 # destinations = []
+
+# Files this profile may also open, such as a development scratch
+# folder. Added to the top-level `[files] read` and `write`.
+[profiles.production.files]
+
+# Files and folders the program may read: 'templates/',
+# '/etc/ssl/certs/internal-ca.pem'. A database listed here is opened
+# for reading only, and never created. A profile's list adds to this one.
+# read = []
+
+# Files and folders the program may read, create, change and delete:
+# 'guestbook.sqlite', 'uploads/'. A database's entry covers SQLite's own
+# files beside it (`-journal`, `-wal`, `-shm`). A profile's list adds to
+# this one.
+# write = []
+
+# Which origins this profile also trusts. Added to the top-level
+# `[http] trustedOrigins`.
+[profiles.production.http]
 
 # Other sites whose pages may send this program requests that change
 # something (a `POST` from a form there), each as the browser names it in

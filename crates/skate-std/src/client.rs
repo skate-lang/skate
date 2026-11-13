@@ -4,7 +4,7 @@
 //! A client is a `Resource` whose settings live here, by its id: clients
 //! are usually top-level constants, configured once and shared by every
 //! request. Where a program may send is the profile's
-//! `[http] destinations`, which the host gives with [`set_destinations`]
+//! `[network] destinations`, which the host gives with [`set_destinations`]
 //! before running anything; with none given, nothing may be reached.
 //!
 //! Under `skate test`, a test replaces a client with a handler of its own
@@ -38,7 +38,7 @@ pub(crate) const NATIVES: Natives = &[
 static DESTINATIONS: RwLock<Vec<Destination>> = RwLock::new(Vec::new());
 
 /// Where this process's programs may send: the profile's
-/// `[http] destinations`. A server runs under one profile, so this is
+/// `[network] destinations`. A server runs under one profile, so this is
 /// set once, before the program runs. `thread` sets them for this thread
 /// only, for a runner whose threads run projects with lists of their own.
 pub fn set_destinations(list: Vec<Destination>, thread: bool) {
@@ -152,7 +152,7 @@ fn configure(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
         return Ok(configuration_error(
             vm,
             format!(
-                "`{destination}` isn't in `skate.toml`'s `[http] destinations`, so the program may not send to it: add `'{destination}'` there"
+                "`{destination}` isn't in `skate.toml`'s `[network] destinations`, so the program may not send to it: add `'{destination}'` there"
             ),
         ));
     }
@@ -557,7 +557,7 @@ fn once(
             Ok(mut addresses) => {
                 if addresses.any(|a| private(a.ip())) {
                     return Outcome::Connect(format!(
-                        "`{}` resolves to a private address, which `https://*` doesn't allow: list it in `[http] destinations` by name",
+                        "`{}` resolves to a private address, which `https://*` doesn't allow: list it in `[network] destinations` by name",
                         client.host
                     ));
                 }

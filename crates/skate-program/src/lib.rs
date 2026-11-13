@@ -140,7 +140,7 @@ pub fn development_parameters(project: &Project) -> Result<Parameters, String> {
         .unwrap_or_default())
 }
 
-/// The `development` profile's `[http] destinations`: where such a run
+/// The `development` profile's `[network] destinations`: where such a run
 /// may send.
 pub fn development_destinations(
     project: &Project,

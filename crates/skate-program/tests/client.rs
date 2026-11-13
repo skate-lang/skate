@@ -52,7 +52,7 @@ fn run(call: &Call<'_>, limits: Limits) -> String {
     };
     std::fs::write(
         project.path().join("skate.toml"),
-        format!("[project]\nskate = '0.1'\n\n[http]\ndestinations = [{listed}]\n"),
+        format!("[project]\nskate = '0.1'\n\n[network]\ndestinations = [{listed}]\n"),
     )
     .expect("skate.toml");
     std::fs::create_dir(project.path().join("src")).expect("src");
@@ -532,7 +532,7 @@ fn a_destination_not_listed_is_refused_when_the_client_is_configured() {
     assert_eq!(
         outcome,
         format!(
-            "refused: `{0}` isn't in `skate.toml`'s `[http] destinations`, so the program may not send to it: add `'{0}'` there",
+            "refused: `{0}` isn't in `skate.toml`'s `[network] destinations`, so the program may not send to it: add `'{0}'` there",
             local(port)
         )
     );
@@ -547,6 +547,6 @@ fn any_public_https_host_never_reaches_a_private_address() {
     });
     assert_eq!(
         outcome,
-        "ConnectError: couldn't connect to https://localhost: `localhost` resolves to a private address, which `https://*` doesn't allow: list it in `[http] destinations` by name"
+        "ConnectError: couldn't connect to https://localhost: `localhost` resolves to a private address, which `https://*` doesn't allow: list it in `[network] destinations` by name"
     );
 }

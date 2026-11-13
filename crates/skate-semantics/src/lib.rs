@@ -128,7 +128,7 @@ pub struct Analysis {
     /// reads every profile's parameters against.
     pub profile_decodes: Vec<ProfileDecode>,
     /// Each `HttpClient.configure` in the program's own code whose
-    /// destination is a literal: what `skate check` reads `[http]
+    /// destination is a literal: what `skate check` reads `[network]
     /// destinations` against.
     pub client_destinations: Vec<ClientDestination>,
     /// Where each local value is declared, by file and name range: not

@@ -85,9 +85,12 @@ pub struct Profile {
     /// `[profiles.<name>.parameters]`: the app's own values for this
     /// profile, read with `ProfileParameters.all()`.
     pub parameters: Parameters,
-    /// Where outbound requests may go: `[http] destinations`, then this
-    /// profile's own. Empty means no outbound requests at all.
+    /// Where the program may connect: `[network] destinations`, then this
+    /// profile's own. Empty means no outbound connections at all.
     pub destinations: Vec<Destination>,
+    /// What the program may open while it runs: `[files]`, then this
+    /// profile's own. Empty means no file at all.
+    pub files: FileGrants,
     /// Other sites trusted to send requests that change something:
     /// `[http] trustedOrigins`, then this profile's own. Never wildcards.
     pub trusted_origins: Vec<Destination>,
@@ -96,7 +99,118 @@ pub struct Profile {
     pub working_directory: Option<String>,
 }
 
-/// One entry of `[http] destinations`: a scheme, a host and a port, with
+/// `[files] read` and `write`, the top-level lists with a profile's own
+/// added.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct FileGrants {
+    pub read: Vec<FileEntry>,
+    pub write: Vec<FileEntry>,
+}
+
+/// One `[files]` entry: one file, or a folder and everything in it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FileEntry {
+    /// As written, without a folder's trailing `/`: relative to the
+    /// profile's `workingDirectory`, or absolute.
+    pub path: String,
+    /// Written with a trailing `/`: a folder, covering what's in it.
+    pub folder: bool,
+    /// Where the entry is written, for a message about it.
+    pub at: Range<usize>,
+}
+
+impl FileEntry {
+    /// As it's written in `skate.toml`.
+    pub fn text(&self) -> String {
+        if self.folder {
+            format!("{}/", self.path)
+        } else {
+            self.path.clone()
+        }
+    }
+}
+
+/// Why `text` can't be a `[files]` entry, with the help to give, or
+/// `None` when it can be.
+pub fn file_entry_problem(text: &str) -> Option<(String, String)> {
+    let refuse = |what: &str, help: &str| {
+        Some((
+            format!("`'{text}'` can't be a `[files]` entry: {what}"),
+            help.to_string(),
+        ))
+    };
+    if text.is_empty() {
+        return refuse(
+            "it's empty",
+            "write a file, such as `'guestbook.sqlite'`, or a folder ending in `/`, such as `'uploads/'`",
+        );
+    }
+    if text == "/" {
+        return refuse(
+            "it is every file on the computer",
+            "list the folders the program opens, each ending in `/`, such as `'/var/lib/guestbook/'`",
+        );
+    }
+    if text == "./" || text == "." {
+        return refuse(
+            "it is the whole working directory, the project's own files included",
+            "list the files and folders the program opens in it, such as `'guestbook.sqlite'` or `'uploads/'`",
+        );
+    }
+    if text.starts_with('~') {
+        return refuse(
+            "`~` isn't expanded to a home folder here",
+            "write the whole path, such as `'/home/app/data/'`, or one relative to the working directory",
+        );
+    }
+    if text.contains('\0') {
+        return refuse("it has a NUL character", "write the path without it");
+    }
+    if text.contains('\\') {
+        return refuse(
+            "it has a `\\`",
+            "separate folders with `/`, on every computer",
+        );
+    }
+    if text.contains(['*', '?']) {
+        return refuse(
+            "entries are a file or a folder, not a pattern",
+            "allow the folder, ending in `/`, and check the file's name in the code that builds it",
+        );
+    }
+    if let Some(rest) = text.strip_prefix("./") {
+        return refuse(
+            "it starts with `./`",
+            &format!("write it without: `'{rest}'`"),
+        );
+    }
+    if text.split('/').any(|part| part == "..") {
+        return refuse(
+            "it has a `..` part",
+            "write the folder's full path, such as `'/var/lib/shared/'`, or set `workingDirectory` to a folder that holds it",
+        );
+    }
+    if text.split('/').any(|part| part == ".") {
+        return refuse("it has a `.` part", "write the path without it");
+    }
+    if text.trim_end_matches('/').contains("//") {
+        return refuse("it has an empty part (`//`)", "write each `/` once");
+    }
+    let trimmed = text.trim_end_matches('/');
+    for system in ["/proc", "/sys", "/dev"] {
+        if trimmed == system || trimmed.starts_with(&format!("{system}/")) {
+            return refuse(
+                &format!(
+                    "`{system}` holds the system's devices and processes, not files a program keeps"
+                ),
+                "list the files the program keeps instead",
+            );
+        }
+    }
+    None
+}
+
+/// One entry of `[network] destinations`: a scheme, a host and a port, with
 /// a leading `*.` for every subdomain, or `https://*` for any public
 /// HTTPS host.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -133,7 +247,7 @@ impl Destination {
 
     /// As it would be written in `skate.toml`.
     pub fn text(&self) -> String {
-        let default = if self.scheme == "https" { 443 } else { 80 };
+        let default = default_port(&self.scheme);
         if self.port == default {
             format!("{}://{}", self.scheme, self.host)
         } else {
@@ -142,17 +256,30 @@ impl Destination {
     }
 }
 
+/// A scheme's own port: what a destination means when it names none.
+pub fn default_port(scheme: &str) -> u16 {
+    match scheme {
+        "https" => 443,
+        "postgres" | "postgresql" => 5432,
+        _ => 80,
+    }
+}
+
 /// One `destinations` entry read: `Err` says why it can't be one.
 pub fn destination(text: &str) -> Result<(String, String, u16), String> {
     let Some((scheme, rest)) = text.split_once("://") else {
-        return Err(format!("`{text}` has no `https://` or `http://`"));
+        return Err(format!(
+            "`{text}` has no scheme, such as `https://` or `postgres://`"
+        ));
     };
     let scheme = scheme.to_ascii_lowercase();
-    let scheme = scheme.as_str();
+    let scheme = match scheme.as_str() {
+        "postgresql" => "postgres",
+        other => other,
+    };
     let default = match scheme {
-        "https" => 443,
-        "http" => 80,
-        other => return Err(format!("`{other}` isn't `http` or `https`")),
+        "https" | "http" | "postgres" => default_port(scheme),
+        other => return Err(format!("`{other}` isn't `https`, `http` or `postgres`")),
     };
     if rest.contains(['/', '?', '#', '@']) {
         return Err(format!(
@@ -457,6 +584,7 @@ pub fn parse(text: &str, file: FileId) -> (Config, Vec<Diagnostic>) {
 /// `skate` lets that version run it.
 pub fn parse_as(text: &str, file: FileId, running: SkateVersion) -> (Config, Vec<Diagnostic>) {
     let mut reader = Reader::new(file);
+    reader.source = text.to_string();
     match DeTable::parse(text) {
         Ok(table) => {
             reader.top_level(table.get_ref());
@@ -523,11 +651,14 @@ enum Value {
     Level(Level),
     Boolean(bool),
     Destinations(Vec<Destination>),
+    Files(Vec<FileEntry>),
     SkateVersion(SkateVersion),
 }
 
 struct Reader {
     file: FileId,
+    /// The file's text, for a fix that moves a line.
+    source: String,
     /// Where `[project]`'s heading is, and `skate`'s value, if written.
     project_heading: Option<Range<usize>>,
     skate_at: Option<Range<usize>>,
@@ -550,6 +681,7 @@ impl Reader {
     fn new(file: FileId) -> Reader {
         Reader {
             file,
+            source: String::new(),
             project_heading: None,
             skate_at: None,
             values: HashMap::new(),
@@ -605,7 +737,8 @@ impl Reader {
                 }
                 continue;
             }
-            // `[http]` is both: a top-level section, and a profile's.
+            // `[network]`, `[files]` and `[http]` are both: top-level
+            // sections, and a profile's.
             if !SECTIONS.iter().any(|s| s.name == name)
                 && PROFILE_SECTIONS.iter().any(|s| s.name == name)
             {
@@ -708,9 +841,14 @@ impl Reader {
             }
             let missing: Vec<(String, &'static Setting)> = leaves(PROFILE_SECTIONS)
                 .into_iter()
-                // A profile's destinations add to the top-level list:
-                // writing none is the usual case.
-                .filter(|(_, setting)| !matches!(setting.kind, Kind::Destinations | Kind::Origins))
+                // A profile's destinations and files add to the top-level
+                // lists: writing none is the usual case.
+                .filter(|(_, setting)| {
+                    !matches!(
+                        setting.kind,
+                        Kind::Destinations | Kind::Origins | Kind::Files
+                    )
+                })
                 .filter(|(path, _)| !self.written.contains(&format!("profiles.{name}.{path}")))
                 .collect();
             if !missing.is_empty() {
@@ -724,6 +862,10 @@ impl Reader {
         for (key, value) in table {
             let name = key.get_ref().as_ref();
             let Some(setting) = settings.iter().find(|s| s.name == name) else {
+                if name == "destinations" && (path == "http" || path.ends_with(".http")) {
+                    self.moved_destinations(key.span(), value.span(), path);
+                    continue;
+                }
                 let names: Vec<&str> = settings.iter().map(|s| s.name).collect();
                 self.unknown(key.span(), name, Some(path), &names);
                 continue;
@@ -839,6 +981,10 @@ impl Reader {
                         continue;
                     };
                     match destination(text) {
+                        Ok((scheme, _, _)) if origins && scheme == "postgres" => {
+                            self.invalid(at, name, &format!("`{text}` isn't a site a browser can be on: a browser's origin is `https://` or `http://`"), "list the site as a browser sends it in `Origin`: `'https://admin.example.com'`");
+                            ok = false;
+                        }
                         Ok((_, host, _)) if origins && host.contains('*') => {
                             self.invalid(at, name, &format!("`{text}` names more than one site: a trusted origin is one site, as a browser sends it in `Origin`"), "list each site on its own, as a browser sends it in `Origin`: `'https://admin.example.com'`");
                             ok = false;
@@ -860,6 +1006,42 @@ impl Reader {
                     }
                 }
                 ok.then_some(Value::Destinations(list))
+            }
+            (Kind::Files, DeValue::Array(items)) => {
+                let mut list: Vec<FileEntry> = Vec::new();
+                let mut ok = true;
+                for item in items.iter() {
+                    let at = item.span();
+                    let DeValue::String(text) = item.get_ref() else {
+                        self.wrong_type(
+                            at,
+                            name,
+                            "a file or folder in quotes, such as `'guestbook.sqlite'` or `'uploads/'`",
+                            item.get_ref(),
+                        );
+                        ok = false;
+                        continue;
+                    };
+                    if let Some((problem, help)) = file_entry_problem(text) {
+                        self.invalid(at, name, &problem, &help);
+                        ok = false;
+                        continue;
+                    }
+                    let folder = text.ends_with('/');
+                    let path = text.trim_end_matches('/').to_string();
+                    if list.iter().any(|e| e.path == path && e.folder == folder) {
+                        self.invalid(
+                            at,
+                            name,
+                            &format!("`'{text}'` is listed twice"),
+                            "remove one of them",
+                        );
+                        ok = false;
+                        continue;
+                    }
+                    list.push(FileEntry { path, folder, at });
+                }
+                ok.then_some(Value::Files(list))
             }
             (Kind::SkateVersion, DeValue::String(text)) => match SkateVersion::parse(text) {
                 Ok(version) => Some(Value::SkateVersion(version)),
@@ -922,6 +1104,10 @@ impl Reader {
                     Kind::Boolean => "`true` or `false`".to_string(),
                     Kind::Destinations => {
                         "a list of destinations, such as `['https://api.stripe.com']`".to_string()
+                    }
+                    Kind::Files => {
+                        "a list of files and folders, such as `['guestbook.sqlite', 'uploads/']`"
+                            .to_string()
                     }
                     Kind::Origins => {
                         "a list of origins, such as `['https://admin.example.com']`".to_string()
@@ -1151,6 +1337,46 @@ impl Reader {
                 diagnostic =
                     diagnostic.help("remove it; `skate explain config` lists every setting");
             }
+        }
+        self.diagnostics.push(diagnostic);
+    }
+
+    /// E0701 for `[http] destinations`, which moved to `[network]`: the
+    /// fix moves the line, granting nothing new.
+    fn moved_destinations(&mut self, key: Range<usize>, value: Range<usize>, path: &str) {
+        let to = match path.strip_suffix("http") {
+            Some(prefix) => format!("{prefix}network"),
+            None => "network".to_string(),
+        };
+        let mut diagnostic = Diagnostic::error(
+            "E0701",
+            format!("`destinations` has moved from `[{path}]` to `[{to}]`"),
+        )
+        .primary(self.span(key.clone()), "written in its old place")
+        .note("`[network] destinations` lists everywhere the program may connect, HTTP and databases alike, so it has a section of its own; `[http]` keeps `trustedOrigins`.");
+        let text = self.source.clone();
+        let line_start = text[..key.start].rfind('\n').map_or(0, |at| at + 1);
+        let line_end = text[value.end..]
+            .find('\n')
+            .map_or(text.len(), |at| value.end + at + 1);
+        let own_line = text[line_start..key.start].trim().is_empty()
+            && text[value.end..line_end].trim().is_empty();
+        if own_line {
+            let value_text = &text[value.clone()];
+            let lead = if text.ends_with('\n') { "\n" } else { "\n\n" };
+            let section = format!("{lead}[{to}]\ndestinations = {value_text}\n");
+            diagnostic = diagnostic.suggest(
+                format!("move it to `[{to}]`"),
+                [
+                    Edit::delete(self.span(line_start..line_end)),
+                    Edit::insert(self.span(text.len()..text.len()), section),
+                ],
+                Applicability::Mechanical,
+            );
+        } else {
+            diagnostic = diagnostic.help(format!(
+                "write it under `[{to}]` instead: `[{to}]`, then `destinations = […]`"
+            ));
         }
         self.diagnostics.push(diagnostic);
     }
@@ -1437,17 +1663,42 @@ impl Reader {
             },
             parameters: self.parameters.get(&name).cloned().unwrap_or_default(),
             destinations: {
-                let mut all = match self.get("http.destinations", None) {
+                let mut all = match self.get("network.destinations", None) {
                     Value::Destinations(list) => list,
                     other => unreachable!("{other:?}"),
                 };
                 if let Some(Value::Destinations(own)) = self
                     .values
-                    .get(&format!("profiles.{name}.http.destinations"))
+                    .get(&format!("profiles.{name}.network.destinations"))
                 {
                     all.extend(own.iter().cloned());
                 }
                 all
+            },
+            files: {
+                let list = |access: &str| {
+                    let mut all = match self.get(&format!("files.{access}"), None) {
+                        Value::Files(list) => list,
+                        other => unreachable!("{other:?}"),
+                    };
+                    if let Some(Value::Files(own)) =
+                        self.values.get(&format!("profiles.{name}.files.{access}"))
+                    {
+                        for entry in own {
+                            if !all
+                                .iter()
+                                .any(|e| e.path == entry.path && e.folder == entry.folder)
+                            {
+                                all.push(entry.clone());
+                            }
+                        }
+                    }
+                    all
+                };
+                FileGrants {
+                    read: list("read"),
+                    write: list("write"),
+                }
             },
             trusted_origins: {
                 let mut all = match self.get("http.trustedOrigins", None) {

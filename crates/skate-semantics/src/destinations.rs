@@ -1,5 +1,5 @@
 //! Every `HttpClient.configure('…')` whose destination is written as a
-//! literal, read against `skate.toml`'s `[http] destinations`: a client
+//! literal, read against `skate.toml`'s `[network] destinations`: a client
 //! the list doesn't allow is refused when the program loads, so it's
 //! found on the laptop rather than when production boots.
 //!
@@ -55,13 +55,13 @@ pub fn check(analysis: &Analysis, config: &Config, file: FileId, text: &str) -> 
         };
         let diagnostic = Diagnostic::error(
             "E0716",
-            format!("`{shown}` isn't in `skate.toml`'s `[http] destinations` for {profiles}"),
+            format!("`{shown}` isn't in `skate.toml`'s `[network] destinations` for {profiles}"),
         )
         .primary(at, "the program may not send here")
         .note("`skate.toml` lists every service the program may reach, so a request can't go anywhere its code doesn't name. A client for a destination that isn't listed is refused when the program loads.");
         found.push(match addition(text, &shown) {
             Some((range, written)) => diagnostic.suggest(
-                format!("add `\"{shown}\"` to `[http] destinations`"),
+                format!("add `'{shown}'` to `[network] destinations`"),
                 [Edit::replace(
                     Span {
                         file,
@@ -73,7 +73,7 @@ pub fn check(analysis: &Analysis, config: &Config, file: FileId, text: &str) -> 
                 Applicability::NeedsReview,
             ),
             None => diagnostic.help(format!(
-                "add `\"{shown}\"` to `[http] destinations` in `skate.toml`, or to `[profiles.<name>.http] destinations` for one profile"
+                "add `'{shown}'` to `[network] destinations` in `skate.toml`, or to `[profiles.<name>.network] destinations` for one profile"
             )),
         });
     }
@@ -90,8 +90,8 @@ fn destination_text(scheme: &str, host: &str, port: u16) -> String {
 }
 
 /// Where the top-level list gains `destination`, and what's written
-/// there: after its last entry, or a new `[http]` section at the end.
-/// `None` when the file has an `[http]` section written in a way this
+/// there: after its last entry, or a new `[network]` section at the end.
+/// `None` when the file has a `[network]` section written in a way this
 /// doesn't follow (a list over several lines, say), for the help to say
 /// in words.
 fn addition(text: &str, destination: &str) -> Option<(std::ops::Range<usize>, String)> {
@@ -101,7 +101,7 @@ fn addition(text: &str, destination: &str) -> Option<(std::ops::Range<usize>, St
     for line in text.split_inclusive('\n') {
         let trimmed = line.trim();
         if trimmed.starts_with('[') {
-            in_http = trimmed == "[http]";
+            in_http = trimmed == "[network]";
             has_http |= in_http;
         } else if in_http
             && let Some(value) = trimmed
@@ -115,9 +115,9 @@ fn addition(text: &str, destination: &str) -> Option<(std::ops::Range<usize>, St
             let close = offset + line.rfind(']')?;
             let empty = value[1..value.len() - 1].trim().is_empty();
             let written = if empty {
-                format!("\"{destination}\"")
+                format!("'{destination}'")
             } else {
-                format!(", \"{destination}\"")
+                format!(", '{destination}'")
             };
             return Some((close..close, written));
         }
@@ -133,6 +133,6 @@ fn addition(text: &str, destination: &str) -> Option<(std::ops::Range<usize>, St
     };
     Some((
         text.len()..text.len(),
-        format!("{lead}[http]\ndestinations = [\"{destination}\"]\n"),
+        format!("{lead}[network]\ndestinations = ['{destination}']\n"),
     ))
 }
