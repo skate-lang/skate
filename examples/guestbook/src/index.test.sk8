@@ -10,7 +10,7 @@
 import @skate.http [Headers, Request, Response];
 import @skate.json [Json];
 import @skate.log [log];
-import @skate.session [DatabaseStore, Sessions];
+import @skate.session [SessionStore];
 import @skate.sql [Database];
 import @skate.test [describe, it, assert, assertEqual, logged, createResponse];
 import index [main, respond, Context, Visitor];
@@ -23,10 +23,9 @@ constant createDatabase = (): Database =>
 
 // The handlers' context: sessions are kept in the same private
 // database as the entries.
-constant contextOf = (db: Database): Context => {
-    constant store = DatabaseStore.open(db) ?? panic('the session table');
-    return { db, log, sessions: Sessions.create(Visitor, store, secure = false) };
-};
+constant contextOf = (
+    db: Database,
+): Context => ({ db, log, sessions: SessionStore.open(Visitor, db) ?? panic('the session table') });
 
 // `Request.create(method, url)` builds the request the server would,
 // taking the URL apart into a path and a query, and `createResponse()`
@@ -235,8 +234,8 @@ describe('remembering a signer', () => {
         constant signed = postForm(db, 'title=Hi&body=Hello&name=Ada+%3CL%3E');
         constant cookie = cookieOf(signed);
         assert(cookie.startsWith('session='));
-        // `secure = false`, for plain HTTP: no `Secure`, and no
-        // `__Host-` name, which needs it.
+        // Tests run under `development`, so the cookie is plain HTTP's:
+        // no `Secure`, and no `__Host-` name, which needs it.
         assertEqual((signed.headers.get('set-cookie') ?? '').contains('Secure'), false);
         constant page = readText(get(db, '/', cookie = cookie));
         assert(page.contains('<p class="lead">Welcome back, Ada &lt;L&gt;!</p>'));

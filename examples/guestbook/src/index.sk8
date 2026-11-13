@@ -22,7 +22,7 @@ import @skate.errors [Validator];
 import @skate.http [NotFound, Request, Response, Route, Routes, Status];
 import @skate.html [html, Html, page];
 import @skate.log [log, Log];
-import @skate.session [DatabaseStore, Sessions];
+import @skate.session [SessionStore];
 import @skate.sql [sql, Database, DatabaseError];
 
 // A top-level constant is computed once, when the server loads the
@@ -46,25 +46,18 @@ type NewEntry = { title: string, body: string, name: string | null };
 // What the guestbook remembers about a visitor between requests.
 export type Visitor = { name: string };
 
-// Sessions are opted into in code. They're kept in a database of their
-// own, which `DatabaseStore.open` gives its table; `try` stops the
-// program loading if it can't be reached.
-//
-// `secure = false` lets the cookie travel over plain HTTP, as
-// `skate serve` speaks on localhost. Behind HTTPS, leave it out: the
-// default keeps the cookie off unencrypted connections and gives it the
-// `__Host-` name, which no other site under the domain can set.
-constant sessions = Sessions.create(
-    Visitor,
-    try DatabaseStore.open(try Database.configure('sqlite:sessions.sqlite')),
-    secure = false,
-);
+// Sessions are opted into in code, kept in `sessions.sqlite` (listed in
+// `skate.toml`'s `[files]`); `try` stops the program loading if it can't
+// be opened. The cookie is secure in production and plain in
+// development, which `skate serve --profile development` speaks on
+// localhost.
+constant sessions = try SessionStore.open(Visitor);
 
 // What every handler is given: the database, the log and the sessions. Passing them
 // in, rather than having handlers reach for top-level constants, puts
 // what a handler uses in its signature, and lets a test pass its own:
 // a private in-memory database, or a `Log` that writes nothing.
-export type Context = { db: Database, log: Log, sessions: Sessions<Visitor> };
+export type Context = { db: Database, log: Log, sessions: SessionStore<Visitor> };
 
 // What a new entry must be beyond its type: a `Validator` states rules
 // against the type, so they live in one place and any handler can use
@@ -231,9 +224,9 @@ constant handleSigning = (
 };
 
 // Keeps a signer's name in their session; with no name, the response
-// is left as it is. `lock` waits until no other request is changing
-// the visitor's session, and `save` stores the name and sets the cookie
-// on the response.
+// is left as it is. `update` waits until no other request is changing
+// the visitor's session, stores the name and sets the cookie on the
+// response.
 constant remember = (
     context: Context,
     request: Request,
@@ -242,8 +235,7 @@ constant remember = (
 ): Result<Response, Error> => {
     constant given = name?.trim() ?? '';
     return ok(response) if (given.length == 0);
-    constant session = try context.sessions.lock(request);
-    return session.save(response, Visitor({ name: given }));
+    return context.sessions.update(request, response, (current) => Visitor({ name: given }));
 };
 
 // The pages. `html` templates are parsed when the program is checked, so
