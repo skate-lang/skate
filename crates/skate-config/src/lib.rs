@@ -107,6 +107,47 @@ pub struct FileGrants {
     pub write: Vec<FileEntry>,
 }
 
+impl FileGrants {
+    /// What `path`, as a program writes it, may be opened for, read off
+    /// the list without the disk: `Some(true)` for writing, `Some(false)`
+    /// for reading only, `None` for not at all. Relative entries and a
+    /// relative path both start at `directory`; an entry covers its file,
+    /// or what's in its folder, by whole components. `None` for a path
+    /// with a `..` part, which is never opened.
+    pub fn allows(&self, directory: &Path, path: &str) -> Option<bool> {
+        use std::path::Component;
+        let clean = |text: &str| -> Option<PathBuf> {
+            let joined = directory.join(text);
+            if joined.components().any(|c| c == Component::ParentDir) {
+                return None;
+            }
+            Some(
+                joined
+                    .components()
+                    .filter(|c| *c != Component::CurDir)
+                    .collect(),
+            )
+        };
+        let asked = clean(path)?;
+        let covers = |entry: &FileEntry| {
+            clean(&entry.path).is_some_and(|at| {
+                if entry.folder {
+                    asked != at && asked.starts_with(&at)
+                } else {
+                    asked == at
+                }
+            })
+        };
+        if self.write.iter().any(covers) {
+            Some(true)
+        } else if self.read.iter().any(covers) {
+            Some(false)
+        } else {
+            None
+        }
+    }
+}
+
 /// One `[files]` entry: one file, or a folder and everything in it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FileEntry {

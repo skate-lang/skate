@@ -415,6 +415,72 @@ export constant chosen = (hook: string): HttpClient => HttpClient.configure(hook
     assert!(text.contains("2 errors"), "{text}");
 }
 
+/// A database's literal file is read against every profile's `[files]`:
+/// one listed for all of them passes, one inside a listed folder
+/// passes, a near miss of that folder (`uploads2/`) doesn't, one only
+/// development lists names the profile that doesn't, and one nothing
+/// lists is refused under any, with a fix that adds it but isn't applied
+/// by `--write`. In memory needs no entry, and a file worked out at run
+/// time isn't the checker's to read.
+#[test]
+fn a_databases_file_is_checked_against_every_profiles_list() {
+    let config = "[project]\nskate = '0.1'\nsource = 'src'\n\n[files]\nwrite = ['guestbook.sqlite', 'uploads/']\nread = ['reports.sqlite']\n\n[profiles.development.files]\nwrite = ['scratch.sqlite']\n";
+    let source = "import @skate.sql [Database];
+
+export constant guestbook = Database.configure('sqlite:guestbook.sqlite') ?? panic('guestbook');
+export constant upload = Database.configure('sqlite:./uploads/a/cache.sqlite') ?? panic('upload');
+export constant reports = Database.configure('sqlite:reports.sqlite') ?? panic('reports');
+export constant memory = Database.configure('sqlite::memory:') ?? panic('memory');
+export constant scratch = Database.configure('sqlite:scratch.sqlite') ?? panic('scratch');
+export constant near = Database.configure('sqlite:uploads2/cache.sqlite') ?? panic('near');
+export constant chosen = (url: string): Database => Database.configure(url) ?? panic('chosen');
+";
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join("skate.toml"), config).unwrap();
+    std::fs::create_dir(dir.path().join("src")).unwrap();
+    std::fs::write(dir.path().join("src/index.sk8"), source).unwrap();
+    let output = check(&["--no-lint".as_ref(), dir.path().as_os_str()]);
+    let text = stderr(&output);
+    assert_eq!(output.status.code(), Some(1), "{text}");
+    assert!(
+        text.contains("error[E0719]: `scratch.sqlite` isn't in `skate.toml`'s `[files] write` for the `production` profile"),
+        "{text}"
+    );
+    assert!(
+        text.contains("error[E0719]: `uploads2/cache.sqlite` isn't in `skate.toml`'s `[files] write` for any profile"),
+        "{text}"
+    );
+    assert!(
+        text.contains("add `'uploads2/cache.sqlite'` to `[files] write`"),
+        "{text}"
+    );
+    assert!(text.contains("2 errors"), "{text}");
+    // `--write` leaves the grant to a person.
+    let written = check(&["--write".as_ref(), dir.path().as_os_str()]);
+    assert_eq!(written.status.code(), Some(1), "{}", stderr(&written));
+    assert_eq!(
+        std::fs::read_to_string(dir.path().join("skate.toml")).unwrap(),
+        config
+    );
+}
+
+/// With no `[files]` at all, the fix adds the section.
+#[test]
+fn a_databases_file_with_no_files_section_is_refused_with_the_section_to_add() {
+    let dir = project(
+        "",
+        "import @skate.sql [Database];\n\nexport constant db = Database.configure('sqlite:guestbook.sqlite') ?? panic('db');\n",
+    );
+    let output = check(&["--no-lint".as_ref(), dir.path().as_os_str()]);
+    let text = stderr(&output);
+    assert!(
+        text.contains("error[E0719]: `guestbook.sqlite` isn't in `skate.toml`'s `[files] write` for any profile"),
+        "{text}"
+    );
+    assert!(text.contains("+ [files]"), "{text}");
+    assert!(text.contains("+ write = ['guestbook.sqlite']"), "{text}");
+}
+
 /// A `Duration` parameter is read by the same two forms as
 /// `Duration.parse`: `14d` and ISO 8601's `P14D` fit, and `1.5h` (a
 /// fraction) is refused when the program is checked. The witness is

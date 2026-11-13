@@ -116,6 +116,10 @@ fn in_project(sources: &Sources, project: &skate_semantics::Project) -> Result<V
         diagnostics.extend(skate_semantics::destinations::check(
             &analysis, &settings, file, &text,
         ));
+        // Every database written with its file, against `[files]`.
+        diagnostics.extend(skate_semantics::file_grants::check(
+            &analysis, &settings, file, &text,
+        ));
     }
     Ok(Validated {
         files,

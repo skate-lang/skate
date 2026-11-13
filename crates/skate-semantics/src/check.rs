@@ -4767,6 +4767,20 @@ impl Checker<'_> {
                 }
             }
         }
+        if name == "Database.configure"
+            && self.program.info(callee_def.file).is_std
+            && !self.program.info(file).is_std
+            && let Some(literal) = args.first()
+            && literal.kind() == LITERAL
+            && !literal.text().to_string().contains('\\')
+            && let Some(text) = string_value(literal.text().to_string().trim())
+        {
+            self.analysis.database_urls.push(crate::ClientDestination {
+                text,
+                file,
+                range: trimmed_range(literal),
+            });
+        }
         if name == "HttpClient.configure"
             && self.program.info(callee_def.file).is_std
             && !self.program.info(file).is_std

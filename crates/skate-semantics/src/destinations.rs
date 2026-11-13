@@ -59,7 +59,7 @@ pub fn check(analysis: &Analysis, config: &Config, file: FileId, text: &str) -> 
         )
         .primary(at, "the program may not send here")
         .note("`skate.toml` lists every service the program may reach, so a request can't go anywhere its code doesn't name. A client for a destination that isn't listed is refused when the program loads.");
-        found.push(match addition(text, &shown) {
+        found.push(match addition(text, "network", "destinations", &shown) {
             Some((range, written)) => diagnostic.suggest(
                 format!("add `'{shown}'` to `[network] destinations`"),
                 [Edit::replace(
@@ -89,23 +89,34 @@ fn destination_text(scheme: &str, host: &str, port: u16) -> String {
     }
 }
 
-/// Where the top-level list gains `destination`, and what's written
-/// there: after its last entry, or a new `[network]` section at the end.
-/// `None` when the file has a `[network]` section written in a way this
+/// Where the top-level `[section] key` list gains `entry`, and what's
+/// written there: after its last entry, or the key (or the section) where
+/// there's none. `None` when the file writes the section in a way this
 /// doesn't follow (a list over several lines, say), for the help to say
 /// in words.
-fn addition(text: &str, destination: &str) -> Option<(std::ops::Range<usize>, String)> {
+pub(crate) fn addition(
+    text: &str,
+    section: &str,
+    key: &str,
+    destination: &str,
+) -> Option<(std::ops::Range<usize>, String)> {
     let mut offset = 0;
     let mut in_http = false;
     let mut has_http = false;
+    // Where the section's heading line ends, for a key it doesn't have.
+    let mut heading_end = None;
+    let heading = format!("[{section}]");
     for line in text.split_inclusive('\n') {
         let trimmed = line.trim();
         if trimmed.starts_with('[') {
-            in_http = trimmed == "[network]";
+            in_http = trimmed == heading;
             has_http |= in_http;
+            if in_http {
+                heading_end = Some(offset + line.len());
+            }
         } else if in_http
             && let Some(value) = trimmed
-                .strip_prefix("destinations")
+                .strip_prefix(key)
                 .and_then(|rest| rest.trim_start().strip_prefix('='))
         {
             let value = value.trim();
@@ -124,7 +135,9 @@ fn addition(text: &str, destination: &str) -> Option<(std::ops::Range<usize>, St
         offset += line.len();
     }
     if has_http {
-        return None;
+        let at = heading_end?;
+        let newline = if text[..at].ends_with('\n') { "" } else { "\n" };
+        return Some((at..at, format!("{newline}{key} = ['{destination}']\n")));
     }
     let lead = if text.is_empty() || text.ends_with('\n') {
         "\n"
@@ -133,6 +146,6 @@ fn addition(text: &str, destination: &str) -> Option<(std::ops::Range<usize>, St
     };
     Some((
         text.len()..text.len(),
-        format!("{lead}[network]\ndestinations = ['{destination}']\n"),
+        format!("{lead}[{section}]\n{key} = ['{destination}']\n"),
     ))
 }

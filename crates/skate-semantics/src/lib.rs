@@ -26,6 +26,7 @@ pub mod docs;
 pub mod docs_json;
 pub mod embed;
 pub mod examples;
+pub mod file_grants;
 mod forms;
 mod hooks;
 pub mod ir;
@@ -131,6 +132,9 @@ pub struct Analysis {
     /// destination is a literal: what `skate check` reads `[network]
     /// destinations` against.
     pub client_destinations: Vec<ClientDestination>,
+    /// Each `Database.configure` in the program's own code whose URL is
+    /// a literal: what `skate check` reads `[files]` against.
+    pub database_urls: Vec<ClientDestination>,
     /// Where each local value is declared, by file and name range: not
     /// parameters, local types or top-level names, which are definitions.
     /// What the lint for names nothing reads looks through.
