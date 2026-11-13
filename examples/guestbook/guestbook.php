@@ -54,10 +54,18 @@ function layout(string $title, string $content): void
     ?>
 <!DOCTYPE html>
 <html lang="en">
-<head><meta charset="utf-8"><title><?= e($title) ?></title><link rel="stylesheet" href="/site.css"></head>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title><?= e($title) ?></title>
+<link rel="icon" href="/favicon.svg">
+<link rel="stylesheet" href="/bootstrap.min.css">
+</head>
 <body>
-    <h1><?= e($title) ?></h1>
+<main class="container py-4">
+    <h1 class="mb-4"><?= e($title) ?></h1>
     <?= $content ?>
+</main>
 </body>
 </html>
     <?php
@@ -87,17 +95,17 @@ function home(): void
     session_write_close();
     ob_start();
     ?>
-<?php if ($visitor !== null): ?><p>Welcome back, <?= e($visitor) ?>!</p><?php endif ?>
-    <form method="post" action="/entries">
-        <label>Your name <input name="name" value="<?= e($visitor ?? '') ?>"></label>
-        <label>Title <input name="title" required></label>
-        <label>Message <textarea name="body" required></textarea></label>
-        <button type="submit">Sign</button>
+<?php if ($visitor !== null): ?><p class="lead">Welcome back, <?= e($visitor) ?>!</p><?php endif ?>
+    <form method="post" action="/entries" class="vstack gap-3 mb-4">
+        <label class="form-label">Your name <input class="form-control" name="name" value="<?= e($visitor ?? '') ?>"></label>
+        <label class="form-label">Title <input class="form-control" name="title" required></label>
+        <label class="form-label">Message <textarea class="form-control" name="body" required></textarea></label>
+        <button class="btn btn-primary align-self-start" type="submit">Sign</button>
     </form>
     <?php if ($entries === []): ?>
     <p>Nobody has signed yet.</p>
     <?php else: ?>
-    <ul><?php foreach ($entries as $entry): ?><li><a href="/entries/<?= $entry['id'] ?>"><?= e($entry['title']) ?></a></li><?php endforeach ?></ul>
+    <ul class="list-group"><?php foreach ($entries as $entry): ?><li class="list-group-item"><a href="/entries/<?= $entry['id'] ?>"><?= e($entry['title']) ?></a></li><?php endforeach ?></ul>
     <?php endif ?>
     <?php
     layout('Guestbook', ob_get_clean());
@@ -109,7 +117,7 @@ function entry(int $id): void
     $find->execute([$id]);
     $entry = $find->fetch() ?: throw new HttpError(404, "no entry $id");
     layout($entry['title'], '<p>' . e($entry['body']) . '</p>
-    <p><a href="/">Back to the guestbook</a></p>');
+    <a class="btn btn-outline-secondary" href="/">Back to the guestbook</a>');
 }
 
 // The body, read as a form or as JSON, with every issue at once.
@@ -212,26 +220,29 @@ function refuse(HttpError $error): void
     echo json_encode($problem, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
 }
 
-// The stylesheet, with an ETag from its contents: a browser that already
-// has this version is answered 304 with no body.
-function stylesheet(): void
+// A file the pages use, with an ETag from its contents: a browser that
+// already has this version is answered 304 with no body.
+function asset(string $file, string $type): void
 {
-    $css = file_get_contents(__DIR__ . '/assets/site.css');
-    $tag = '"' . substr(hash('sha256', $css), 0, 32) . '"';
+    $contents = file_get_contents(__DIR__ . "/assets/$file");
+    $tag = '"' . substr(hash('sha256', $contents), 0, 32) . '"';
     header("ETag: $tag");
     header('Cache-Control: no-cache');
-    header('X-Content-Type-Options: nosniff');
     $held = array_map(fn ($t) => preg_replace('#^W/#', '', trim($t)), explode(',', $_SERVER['HTTP_IF_NONE_MATCH'] ?? ''));
     if (in_array($tag, $held, true) || in_array('*', $held, true)) {
         http_response_code(304);
         return;
     }
-    header('Content-Type: text/css; charset=utf-8');
-    echo $css;
+    header("Content-Type: $type");
+    echo $contents;
 }
 
 $path = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
 $method = $_SERVER['REQUEST_METHOD'];
+$read = $method === 'GET' || $method === 'HEAD';
+
+// Every response says not to guess its type from its contents.
+header('X-Content-Type-Options: nosniff');
 
 try {
     match (true) {
@@ -239,8 +250,9 @@ try {
         (bool) preg_match('#^/entries/(0|[1-9][0-9]*)$#', $path, $id) && $method === 'GET' => entry((int) $id[1]),
         $path === '/entries' && $method === 'POST' => sign(),
         $path === '/entries' => notAllowed('POST'),
-        $path === '/site.css' && ($method === 'GET' || $method === 'HEAD') => stylesheet(),
-        $path === '/site.css' => notAllowed('GET, HEAD'),
+        $path === '/bootstrap.min.css' && $read => asset('bootstrap/bootstrap.min.css', 'text/css; charset=utf-8'),
+        $path === '/favicon.svg' && $read => asset('favicon.svg', 'image/svg+xml'),
+        $path === '/bootstrap.min.css', $path === '/favicon.svg' => notAllowed('GET, HEAD'),
         default => throw new HttpError(404, "no page at $path"),
     };
 } catch (HttpError $error) {
