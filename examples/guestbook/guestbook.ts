@@ -75,10 +75,18 @@ function escapeHtml(text: string): string {
 function layout(title: string, content: string): string {
   return `<!DOCTYPE html>
 <html lang="en">
-<head><meta charset="utf-8"><title>${escapeHtml(title)}</title><link rel="stylesheet" href="/site.css"></head>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${escapeHtml(title)}</title>
+<link rel="icon" href="/favicon.svg">
+<link rel="stylesheet" href="/bootstrap.min.css">
+</head>
 <body>
-    <h1>${escapeHtml(title)}</h1>
+<main class="container py-4">
+    <h1 class="mb-4">${escapeHtml(title)}</h1>
     ${content}
+</main>
 </body>
 </html>`;
 }
@@ -87,17 +95,17 @@ function homePage(entries: Entry[], visitor: string | undefined): string {
   const list =
     entries.length === 0
       ? "<p>Nobody has signed yet.</p>"
-      : `<ul>${entries
-          .map((e) => `<li><a href="/entries/${e.id}">${escapeHtml(e.title)}</a></li>`)
+      : `<ul class="list-group">${entries
+          .map((e) => `<li class="list-group-item"><a href="/entries/${e.id}">${escapeHtml(e.title)}</a></li>`)
           .join("")}</ul>`;
   return layout(
     "Guestbook",
-    `${visitor === undefined ? "" : `<p>Welcome back, ${escapeHtml(visitor)}!</p>`}
-    <form method="post" action="/entries">
-        <label>Your name <input name="name" value="${escapeHtml(visitor ?? "")}"></label>
-        <label>Title <input name="title" required></label>
-        <label>Message <textarea name="body" required></textarea></label>
-        <button type="submit">Sign</button>
+    `${visitor === undefined ? "" : `<p class="lead">Welcome back, ${escapeHtml(visitor)}!</p>`}
+    <form method="post" action="/entries" class="vstack gap-3 mb-4">
+        <label class="form-label">Your name <input class="form-control" name="name" value="${escapeHtml(visitor ?? "")}"></label>
+        <label class="form-label">Title <input class="form-control" name="title" required></label>
+        <label class="form-label">Message <textarea class="form-control" name="body" required></textarea></label>
+        <button class="btn btn-primary align-self-start" type="submit">Sign</button>
     </form>
     ${list}`,
   );
@@ -105,10 +113,16 @@ function homePage(entries: Entry[], visitor: string | undefined): string {
 
 function entryPage(entry: Entry): string {
   return layout(entry.title, `<p>${escapeHtml(entry.body)}</p>
-    <p><a href="/">Back to the guestbook</a></p>`);
+    <a class="btn btn-outline-secondary" href="/">Back to the guestbook</a>`);
 }
 
 const app = express();
+
+// Every response says not to guess its type from its contents.
+app.use((_req: Request, res: Response, next: NextFunction) => {
+  res.set("X-Content-Type-Options", "nosniff");
+  next();
+});
 
 // Parses JSON and urlencoded bodies; JSON that isn't valid becomes a
 // SyntaxError with status 400.
@@ -129,11 +143,17 @@ app.get("/", (req: Request, res: Response) => {
   res.type("html").send(homePage(listEntries.all() as unknown as Entry[], req.session.name));
 });
 
-// The stylesheet. `sendFile` sends it with an ETag and answers 304 to a
-// browser that already has it.
-app.get("/site.css", (req: Request, res: Response) => {
-  res.sendFile(path.join(import.meta.dirname, "assets", "site.css"));
-});
+// Bootstrap's stylesheet and the icon. `sendFile` sends each with an
+// ETag and answers 304 to a browser that already has it; `no-cache`
+// makes the browser ask each time, rather than Express's `max-age=0`.
+const sendAsset = (file: string) => (_req: Request, res: Response) => {
+  res.sendFile(path.join(import.meta.dirname, "assets", file), {
+    cacheControl: false,
+    headers: { "Cache-Control": "no-cache" },
+  });
+};
+app.get("/bootstrap.min.css", sendAsset("bootstrap/bootstrap.min.css"));
+app.get("/favicon.svg", sendAsset("favicon.svg"));
 
 // Express 5's patterns have no constraints, so the id is checked here.
 app.get("/entries/:id", (req: Request, res: Response, next: NextFunction) => {
