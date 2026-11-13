@@ -1,6 +1,6 @@
 // feature: opaque types: a type of its own, whose representation only its own file can see
 // describes: "Types"
-// expect: { compared: 'true/false', encoded: '{"id":1,"createdAt":1700000000000}', label: 'hi/2', ordered: 'true/false/true', roundTrip: '1700000000000' }
+// expect: { compared: 'true/false', encoded: '{"id":1,"createdAt":1700000000000}', label: 'hi/2/2/', ordered: 'true/false/true', roundTrip: '1700000000000' }
 
 import @skate.json [Json];
 import @skate.typing [opaque];
@@ -27,12 +27,12 @@ export constant @compare = (left: Timestamp, right: Timestamp): Ordering =>
 
 type Order = { id: integer, createdAt: Timestamp };
 
-// An opaque type over a record. `.` on a `Label` never looks through
-// to the record, so a member named like one of its fields is refused
-// (E0215, `rejects/member_named_like_field`): `self.text` inside
-// `property text` would be the property calling itself. The fields get
-// names of their own, and the members read them by giving `self` the
-// type it holds.
+// An opaque type over a record. In this file, `.` reaches the fields
+// of the record a `Label` holds (`self.storedText`); in any other file
+// nothing looks through (`rejects/read_elsewhere`). So a member can't
+// be named like one of those fields (E0215,
+// `rejects/member_named_like_field`): `self.text` has to mean one
+// thing.
 type LabelData = { storedText: string, characters: integer };
 
 export type Label = opaque(LabelData);
@@ -40,19 +40,16 @@ export type Label = opaque(LabelData);
 export constant Label.create = (text: string): Label =>
     Label({ storedText: text, characters: text.length });
 
-export property text = (self: Label): string => {
-    constant held: LabelData = self;
-    return held.storedText;
-};
+export property text = (self: Label): string => self.storedText;
 
-export constant size = (self: Label): integer => {
-    constant held: LabelData = self;
-    return held.characters;
-};
+export constant size = (self: Label): integer => self.characters;
+
+// `?.` reaches a held field too: `null` when there's no label.
+constant sizeOrNull = (maybe: Label | null): integer | null => maybe?.characters;
 
 constant label = (): string => {
     constant made = Label.create('hi');
-    return `{made.text}/{made.size()}`;
+    return `{made.text}/{made.size()}/{sizeOrNull(made)}/{sizeOrNull(null)}`;
 };
 
 // There is no wrapper at runtime: a `Timestamp` *is* the number it

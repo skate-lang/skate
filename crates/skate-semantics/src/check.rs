@@ -3584,6 +3584,32 @@ impl Checker<'_> {
             let never = types.never;
             return self.make(node, ExprKind::Unreachable, never);
         }
+        // In the file that declares an opaque type, `.` reaches the
+        // fields of what it holds (`self.storedPath`). A member can't
+        // share a field's name there (E0215), so the field is the only
+        // thing the name can mean. Anywhere else, nothing looks through.
+        let mut value = value;
+        if let Some(representation) = self.opaque_view(base_ty)
+            && self
+                .sig
+                .types
+                .fields(representation)
+                .is_some_and(|fields| fields.iter().any(|f| f.name == name))
+        {
+            let ty = if nullable {
+                self.sig.types.nullable(representation)
+            } else {
+                representation
+            };
+            let span = value.span;
+            value = Expr {
+                kind: ExprKind::Coerce(Box::new(value)),
+                ty,
+                span,
+            };
+            base_ty = representation;
+        }
+        let types = &mut self.sig.types;
         let fields = types.fields(base_ty);
         let index = fields
             .as_ref()

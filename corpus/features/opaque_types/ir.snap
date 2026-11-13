@@ -19,18 +19,23 @@ fn index.Label.create(text%0: string): Label {
 }
 
 fn index.Label.text(self%0: Label): string {
-    let held%1: LabelData = coerce(self%0 to LabelData)
-    return held%1.storedText#0
+    return coerce(self%0 to LabelData).storedText#0
 }
 
 fn index.Label.size(self%0: Label): integer {
-    let held%1: LabelData = coerce(self%0 to LabelData)
-    return held%1.characters#1
+    return coerce(self%0 to LabelData).characters#1
+}
+
+fn index.sizeOrNull(maybe%0: Label | null): integer | null {
+    return {
+        let value%1: LabelData | null = coerce(maybe%0 to LabelData | null)
+        if(test(value%1 is null), coerce(null to integer | null), coerce(downcast(value%1 to LabelData).characters#1 to integer | null))
+    }
 }
 
 fn index.label(): string {
     let made%0: Label = call index.Label.create("hi")
-    return add(add(call index.Label.text(made%0), "/"), to_text(call index.Label.size(made%0)))
+    return add(add(add(add(add(add(call index.Label.text(made%0), "/"), to_text(call index.Label.size(made%0))), "/"), to_text(call index.sizeOrNull(coerce(made%0 to Label | null)))), "/"), to_text(call index.sizeOrNull(coerce(null to Label | null))))
 }
 
 fn index.roundTrip(): string {

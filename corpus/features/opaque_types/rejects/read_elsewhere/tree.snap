@@ -1,0 +1,102 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: only the file that declares an opaque type can read the fields of what it holds
+---
+SOURCE_FILE
+  COMMENT "// feature: only the file that declares an opaque type can read the fields of what it holds"
+  WHITESPACE "\n"
+  COMMENT "// describes: \"Types\""
+  WHITESPACE "\n"
+  COMMENT "// expect: error E0325"
+  WHITESPACE "\n\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        IDENT "label"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "Label"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// `storedText` is a field of the record a `Label` holds, which only"
+    WHITESPACE "\n"
+    COMMENT "// `label.sk8` can see; here a `Label` has only its members (`text`)."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "peek"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      FIELD_EXPR
+        CALL_EXPR
+          FIELD_EXPR
+            NAME_REF
+              IDENT "Label"
+            DOT "."
+            NAME_REF
+              IDENT "create"
+          ARG_LIST
+            L_PAREN "("
+            LITERAL
+              STRING "'hi'"
+            R_PAREN ")"
+        DOT "."
+        NAME_REF
+          IDENT "storedText"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "main"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      CALL_EXPR
+        NAME_REF
+          IDENT "peek"
+        ARG_LIST
+          L_PAREN "("
+          R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n"

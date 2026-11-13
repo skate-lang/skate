@@ -1,0 +1,11 @@
+// feature: only the file that declares an opaque type can read the fields of what it holds
+// describes: "Types"
+// expect: error E0325
+
+import label [Label];
+
+// `storedText` is a field of the record a `Label` holds, which only
+// `label.sk8` can see; here a `Label` has only its members (`text`).
+constant peek = (): string => Label.create('hi').storedText;
+
+export constant main = (): string => peek();

@@ -7,7 +7,7 @@ SOURCE_FILE
   WHITESPACE "\n"
   COMMENT "// describes: \"Types\""
   WHITESPACE "\n"
-  COMMENT "// expect: { compared: 'true/false', encoded: '{\"id\":1,\"createdAt\":1700000000000}', label: 'hi/2', ordered: 'true/false/true', roundTrip: '1700000000000' }"
+  COMMENT "// expect: { compared: 'true/false', encoded: '{\"id\":1,\"createdAt\":1700000000000}', label: 'hi/2/2/', ordered: 'true/false/true', roundTrip: '1700000000000' }"
   WHITESPACE "\n\n"
   IMPORT_DECL
     IMPORT_KW "import"
@@ -285,17 +285,17 @@ SOURCE_FILE
     SEMICOLON ";"
   WHITESPACE "\n\n"
   TYPE_DECL
-    COMMENT "// An opaque type over a record. `.` on a `Label` never looks through"
+    COMMENT "// An opaque type over a record. In this file, `.` reaches the fields"
     WHITESPACE "\n"
-    COMMENT "// to the record, so a member named like one of its fields is refused"
+    COMMENT "// of the record a `Label` holds (`self.storedText`); in any other file"
     WHITESPACE "\n"
-    COMMENT "// (E0215, `rejects/member_named_like_field`): `self.text` inside"
+    COMMENT "// nothing looks through (`rejects/read_elsewhere`). So a member can't"
     WHITESPACE "\n"
-    COMMENT "// `property text` would be the property calling itself. The fields get"
+    COMMENT "// be named like one of those fields (E0215,"
     WHITESPACE "\n"
-    COMMENT "// names of their own, and the members read them by giving `self` the"
+    COMMENT "// `rejects/member_named_like_field`): `self.text` has to mean one"
     WHITESPACE "\n"
-    COMMENT "// type it holds."
+    COMMENT "// thing."
     WHITESPACE "\n"
     TYPE_KW "type"
     WHITESPACE " "
@@ -456,41 +456,12 @@ SOURCE_FILE
       WHITESPACE " "
       FAT_ARROW "=>"
       WHITESPACE " "
-      BLOCK_EXPR
-        L_CURLY "{"
-        WHITESPACE "\n    "
-        BINDING_DECL
-          CONSTANT_KW "constant"
-          WHITESPACE " "
-          IDENT_PAT
-            NAME
-              IDENT "held"
-          TYPE_ANNOTATION
-            COLON ":"
-            WHITESPACE " "
-            PATH_TYPE
-              NAME_REF
-                IDENT "LabelData"
-          WHITESPACE " "
-          EQ "="
-          WHITESPACE " "
-          NAME_REF
-            IDENT "self"
-          SEMICOLON ";"
-        WHITESPACE "\n    "
-        EXPR_STMT
-          RETURN_EXPR
-            RETURN_KW "return"
-            WHITESPACE " "
-            FIELD_EXPR
-              NAME_REF
-                IDENT "held"
-              DOT "."
-              NAME_REF
-                IDENT "storedText"
-          SEMICOLON ";"
-        WHITESPACE "\n"
-        R_CURLY "}"
+      FIELD_EXPR
+        NAME_REF
+          IDENT "self"
+        DOT "."
+        NAME_REF
+          IDENT "storedText"
     SEMICOLON ";"
   WHITESPACE "\n\n"
   BINDING_DECL
@@ -527,41 +498,68 @@ SOURCE_FILE
       WHITESPACE " "
       FAT_ARROW "=>"
       WHITESPACE " "
-      BLOCK_EXPR
-        L_CURLY "{"
-        WHITESPACE "\n    "
-        BINDING_DECL
-          CONSTANT_KW "constant"
-          WHITESPACE " "
+      FIELD_EXPR
+        NAME_REF
+          IDENT "self"
+        DOT "."
+        NAME_REF
+          IDENT "characters"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// `?.` reaches a held field too: `null` when there's no label."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "sizeOrNull"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
           IDENT_PAT
             NAME
-              IDENT "held"
+              IDENT "maybe"
           TYPE_ANNOTATION
             COLON ":"
             WHITESPACE " "
-            PATH_TYPE
-              NAME_REF
-                IDENT "LabelData"
+            UNION_TYPE
+              PATH_TYPE
+                NAME_REF
+                  IDENT "Label"
+              WHITESPACE " "
+              PIPE "|"
+              WHITESPACE " "
+              LITERAL_TYPE
+                LITERAL
+                  NULL_KW "null"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        UNION_TYPE
+          PATH_TYPE
+            NAME_REF
+              IDENT "integer"
           WHITESPACE " "
-          EQ "="
+          PIPE "|"
           WHITESPACE " "
-          NAME_REF
-            IDENT "self"
-          SEMICOLON ";"
-        WHITESPACE "\n    "
-        EXPR_STMT
-          RETURN_EXPR
-            RETURN_KW "return"
-            WHITESPACE " "
-            FIELD_EXPR
-              NAME_REF
-                IDENT "held"
-              DOT "."
-              NAME_REF
-                IDENT "characters"
-          SEMICOLON ";"
-        WHITESPACE "\n"
-        R_CURLY "}"
+          LITERAL_TYPE
+            LITERAL
+              NULL_KW "null"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      FIELD_EXPR
+        NAME_REF
+          IDENT "maybe"
+        QUESTION_DOT "?."
+        NAME_REF
+          IDENT "characters"
     SEMICOLON ";"
   WHITESPACE "\n\n"
   BINDING_DECL
@@ -640,6 +638,32 @@ SOURCE_FILE
                       IDENT "size"
                   ARG_LIST
                     L_PAREN "("
+                    R_PAREN ")"
+                HOLE_END "}"
+              TEMPLATE_FRAGMENT
+                TEMPLATE_TEXT "/"
+              TEMPLATE_HOLE
+                HOLE_START "{"
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "sizeOrNull"
+                  ARG_LIST
+                    L_PAREN "("
+                    NAME_REF
+                      IDENT "made"
+                    R_PAREN ")"
+                HOLE_END "}"
+              TEMPLATE_FRAGMENT
+                TEMPLATE_TEXT "/"
+              TEMPLATE_HOLE
+                HOLE_START "{"
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "sizeOrNull"
+                  ARG_LIST
+                    L_PAREN "("
+                    LITERAL
+                      NULL_KW "null"
                     R_PAREN ")"
                 HOLE_END "}"
               TEMPLATE_END "`"

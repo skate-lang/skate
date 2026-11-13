@@ -340,6 +340,29 @@ impl Checker<'_> {
             }
         }
         let type_name = self.sig.types.display(receiver);
+        // A field of what an opaque type holds, from another file: say
+        // why it can't be seen rather than that it isn't there.
+        if !fields_only
+            && !known.iter().any(|k| k == name)
+            && let TypeKind::Named(decl, _) = *self.sig.types.kind(receiver)
+            && let Some(representation) = self.sig.types.decl(decl).opaque
+            && self
+                .sig
+                .types
+                .fields(representation)
+                .is_some_and(|fields| fields.iter().any(|f| f.name == name))
+        {
+            self.analysis
+                .diagnostics
+                .push(errors::opaque_field_elsewhere(
+                    file,
+                    name_range(name_node),
+                    &type_name,
+                    name,
+                    &known,
+                ));
+            return;
+        }
         // `failed.status` on an `Error`: the member is on a type that
         // extends it, which the value has to be checked for first.
         if !fields_only

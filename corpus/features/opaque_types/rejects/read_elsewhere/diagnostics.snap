@@ -1,0 +1,13 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: only the file that declares an opaque type can read the fields of what it holds
+---
+error[E0325]: `storedText` is a field of what a `Label` holds, and only `Label`'s own file can read it
+  ╭▸ src/index.sk8:9:50
+  │
+9 │ constant peek = (): string => Label.create('hi').storedText;
+  │                                                  ━━━━━━━━━━ not a member of `Label` here
+  │
+  ├ note: `Label` is an opaque type: outside its own file it has only its members, so code elsewhere never depends on what it holds.
+  ├ note: What `Label` has: `text`.
+  ╰ help: use `text` if it gives what you need, or give `Label` a member that reads `storedText`, in `Label`'s own file

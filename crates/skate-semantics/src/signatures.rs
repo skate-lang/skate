@@ -1545,12 +1545,9 @@ fn opaque_member_names(signatures: &Signatures, analysis: &mut Analysis) {
             "self function"
         };
         let stored = format!("stored{}", crate::collect::capitalised(&member));
-        // Inside the file, a value is read as what it holds by giving it
-        // that type; `.` alone never looks through.
+        // Inside the file, `.` reaches the held record's fields.
         let read = match &held_name {
-            Some(held) => format!(
-                "; to read the field here, give `self` the type it holds first: `constant held: {held} = self;`, then `held.{stored}`"
-            ),
+            Some(_) => format!("; the {what} then reads it as `self.{stored}`"),
             None => String::new(),
         };
         analysis.diagnostics.push(
@@ -1564,7 +1561,7 @@ fn opaque_member_names(signatures: &Signatures, analysis: &mut Analysis) {
                 format!("`{type_name}` holds {holds}, which has a field `{member}`"),
             )
             .note(format!(
-                "`self.{member}` on a `{type_name}` always means this {what}, never the field it holds, so a body that reads `self.{member}` for the field would call itself until the program ran out of room. One name for both is that trap, so the field needs another."
+                "In this file, `.` on a `{type_name}` reaches the fields it holds as well as its members, so `self.{member}` would have two meanings here, and the field's would be hidden everywhere else. One name for both is a trap, so the field needs another."
             ))
             .help(format!(
                 "rename the field in {holds}, such as `{stored}`: the {what} keeps the name `{member}`, so code outside this file doesn't change{read}"

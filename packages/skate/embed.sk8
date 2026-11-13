@@ -9,8 +9,9 @@
 
 import @skate.typing [opaque];
 
-// What an embedded file holds. The fields aren't named like the
-// properties below: a property named like a field is refused (E0215).
+// What an embedded file holds. In this file, `.` reaches these fields
+// (`self.storedPath`), so they aren't named like the properties below:
+// a property named like a field is refused (E0215).
 type EmbeddedFileData = { storedPath: string, storedContents: bytes, storedHash: bytes };
 
 // A file that is part of the program. Only `embedFile` makes one.
@@ -26,15 +27,11 @@ export type EmbeddedFile = opaque(EmbeddedFileData);
 export constant embedFile = (path: string): EmbeddedFile => native;
 
 // The path as written in `embedFile`: `'assets/site.css'`.
-export property path = (self: EmbeddedFile): string => data(self).storedPath;
+export property path = (self: EmbeddedFile): string => self.storedPath;
 
 // The file's bytes, exactly as they were on disk.
-export property contents = (self: EmbeddedFile): bytes => data(self).storedContents;
+export property contents = (self: EmbeddedFile): bytes => self.storedContents;
 
 // The SHA-256 of `contents`, 32 bytes, worked out when the program was
 // compiled: `stylesheet.hash.toHex()`.
-export property hash = (self: EmbeddedFile): bytes => data(self).storedHash;
-
-// What the file holds: in this file an `EmbeddedFile` is read as the
-// record it holds by giving it that type, since `.` never looks through.
-constant data = (file: EmbeddedFile): EmbeddedFileData => file;
+export property hash = (self: EmbeddedFile): bytes => self.storedHash;

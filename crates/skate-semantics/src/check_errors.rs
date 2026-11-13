@@ -3181,6 +3181,44 @@ pub(crate) fn opaque_construction(file: FileId, at: Range<usize>, type_name: &st
     ))
 }
 
+/// E0325: a field of what an opaque type holds, read outside the file
+/// that declares the type, where nothing looks through it.
+pub(crate) fn opaque_field_elsewhere(
+    file: FileId,
+    at: Range<usize>,
+    type_name: &str,
+    name: &str,
+    known: &[String],
+) -> Diagnostic {
+    let diagnostic = Diagnostic::error(
+        "E0325",
+        format!("`{name}` is a field of what a `{type_name}` holds, and only `{type_name}`'s own file can read it"),
+    )
+    .primary(span(file, at), format!("not a member of `{type_name}` here"))
+    .note(format!(
+        "`{type_name}` is an opaque type: outside its own file it has only its members, so code elsewhere never depends on what it holds."
+    ));
+    let diagnostic = match known {
+        [] => diagnostic,
+        _ => diagnostic.note(format!(
+            "What `{type_name}` has: {}.",
+            known
+                .iter()
+                .map(|k| format!("`{k}`"))
+                .collect::<Vec<_>>()
+                .join(", ")
+        )),
+    };
+    match known {
+        [only] => diagnostic.help(format!(
+            "use `{only}` if it gives what you need, or give `{type_name}` a member that reads `{name}`, in `{type_name}`'s own file"
+        )),
+        _ => diagnostic.help(format!(
+            "use one of `{type_name}`'s members, or give `{type_name}` a member that reads `{name}`, in `{type_name}`'s own file"
+        )),
+    }
+}
+
 /// A field of a type given to `Environment.decode`.
 pub(crate) struct FieldOf {
     pub settings: String,
