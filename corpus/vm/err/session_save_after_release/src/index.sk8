@@ -1,0 +1,20 @@
+// `release` gives the session's lock back without saving; saving it
+// afterwards would write without the lock, so it stops the run. A new
+// session (no cookie yet) holds a lock of its own, so this is refused
+// for it too.
+
+import @skate.http [Request];
+import @skate.session [DatabaseStore, Sessions];
+import @skate.sql [Database];
+import @skate.test [createResponse];
+
+type Visitor = { name: string };
+
+export constant main = (): string => {
+    constant db = Database.configure('sqlite::memory:') ?? panic('settings');
+    constant sessions = Sessions.create(Visitor, DatabaseStore.open(db) ?? panic('store'));
+    constant session = sessions.lock(Request.create('GET', '/')) ?? panic('lock');
+    session.release();
+    session.save(createResponse(), Visitor({ name: 'Ada' })) ?? panic('save');
+    return 'saved after release';
+};

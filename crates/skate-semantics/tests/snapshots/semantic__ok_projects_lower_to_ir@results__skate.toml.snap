@@ -25,7 +25,7 @@ fn index.Invalid.message(self%0: Invalid): string {
 fn index.find(id%0: integer): Result<User, NotFound> {
     if less(id%0, 0: integer) {
         {
-            return failure(NotFound { id%0 }) @s1274
+            return failure(NotFound { id%0 }) @s1307
             null
         }
     }
@@ -35,7 +35,7 @@ fn index.find(id%0: integer): Result<User, NotFound> {
 fn index.check(user%0: User): Result<User, Invalid> {
     if equal(user%0.name#1, "") {
         {
-            return failure(Invalid { "name" }) @s1287
+            return failure(Invalid { "name" }) @s1320
             null
         }
     }
@@ -46,14 +46,14 @@ fn index.load(id%0: integer): Result<User, NotFound | Invalid> {
     let user%2: User = {
         let result%1: Result<User, NotFound> = call index.find(id%0)
         if is_failure(result%1) {
-            return propagate(result%1) @s1294
+            return propagate(result%1) @s1327
         }
         unwrap_ok(result%1)
     }
     let checked%4: User = {
         let result%3: Result<User, Invalid> = call index.check(user%2)
         if is_failure(result%3) {
-            return propagate(result%3) @s1298
+            return propagate(result%3) @s1331
         }
         unwrap_ok(result%3)
     }
@@ -125,7 +125,7 @@ fn index.panicking(id%0: integer): User {
 }
 
 fn index.simple(): Result<integer, SimpleError> {
-    return failure(SimpleError { "nope" }) @s1355
+    return failure(SimpleError { "nope" }) @s1388
 }
 
 fn index.fallback#1(error%0: NotFound): User {
@@ -133,14 +133,14 @@ fn index.fallback#1(error%0: NotFound): User {
 }
 
 fn index.translated#1(error%0: NotFound): Result<never, Invalid> {
-    return failure(Invalid { "id" }) @s1321
+    return failure(Invalid { "id" }) @s1354
 }
 
 fn index.settings(): User {
     return {
         let result%0: Result<User, NotFound> = call index.find(1: integer)
         if is_failure(result%0) {
-            return propagate(result%0) @s1361
+            return propagate(result%0) @s1394
         }
         unwrap_ok(result%0)
     }

@@ -1,0 +1,69 @@
+// feature: a locked session is saved, removed or released once; `release` gives the lock back without writing, so another request can change the session during a slow task, and locking again reads that change
+// describes: "Cookies, locks and sessions"
+// expect: { held: 'true true false', released: 'Grace', reread: 'first saw none, second saw from another request', stored: 'job: done, note: from another request' }
+
+import @skate.http [Headers, Request, Response];
+import @skate.session [DatabaseStore, Sessions];
+import @skate.sql [Database];
+import @skate.test [createResponse];
+
+type Visitor = { name: string, job: string, note: string };
+
+// A request carrying the cookie a response set.
+constant carrying = (response: Response): Request => {
+    constant line = response.headers.get('set-cookie') ?? '';
+    return Request.create('GET', '/', headers = Headers({ cookie: (line.split(';'))[0] ?? '' }));
+};
+
+export constant main = (): { held: string, released: string, reread: string, stored: string } => {
+    constant db = Database.configure('sqlite::memory:') ?? panic('settings');
+    constant sessions = Sessions.create(Visitor, DatabaseStore.open(db) ?? panic('store'));
+
+    // A new session holds a lock of its own until it's saved.
+    constant fresh = sessions.lock(Request.create('GET', '/')) ?? panic('lock');
+    constant heldNew = fresh.lock.held;
+    constant made = fresh.save(
+        createResponse(),
+        Visitor({ name: 'Ada', job: 'none', note: 'none' }),
+    ) ??
+        panic('save');
+    constant request = carrying(made);
+
+    // A slow task in one request: save a change (which gives the lock
+    // back), do the work, then lock again and save the result.
+    constant first = sessions.lock(request) ?? panic('lock');
+    constant before = first.data ?? panic('data');
+    constant started = first.save(made, Visitor({ ...before, job: 'running' })) ?? panic('save');
+
+    // Meanwhile another request changes the session: the lock is free.
+    constant other = sessions.lock(request) ?? panic('lock');
+    constant seen = other.data ?? panic('data');
+    other.save(createResponse(), Visitor({ ...seen, note: 'from another request' })) ??
+        panic('save');
+
+    // Locking again waits for other requests and reads the session fresh,
+    // so the second save keeps the other request's change.
+    constant second = sessions.lock(request) ?? panic('lock');
+    constant now = second.data ?? panic('data');
+    second.save(started, Visitor({ ...now, job: 'done' })) ?? panic('save');
+    constant stored = (sessions.read(request) ?? panic('read')) ?? panic('session');
+
+    // `release` gives the lock back without writing, and releasing twice
+    // does nothing more. The next `lock` then takes it at once; if it
+    // were still held, taking it again would stop the run.
+    constant looked = sessions.lock(request) ?? panic('lock');
+    constant heldLocked = looked.lock.held;
+    looked.release();
+    looked.release();
+    constant heldReleased = looked.lock.held;
+    constant renaming = sessions.lock(request) ?? panic('lock');
+    constant renamed = renaming.data ?? panic('data');
+    renaming.save(createResponse(), Visitor({ ...renamed, name: 'Grace' })) ?? panic('save');
+
+    return {
+        held: `{heldNew} {heldLocked} {heldReleased}`,
+        reread: `first saw {before.note}, second saw {now.note}`,
+        stored: `job: {stored.job}, note: {stored.note}`,
+        released: ((sessions.read(request) ?? panic('read')) ?? panic('session')).name,
+    };
+};

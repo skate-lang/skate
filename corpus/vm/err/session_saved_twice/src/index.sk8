@@ -1,0 +1,28 @@
+// Saving gives the session's lock back, so saving the same session
+// again would write without it, over whatever another request saved in
+// between: it stops the run, saying to lock the session again.
+
+import @skate.http [Headers, Request];
+import @skate.session [DatabaseStore, Sessions];
+import @skate.sql [Database];
+import @skate.test [createResponse];
+
+type Visitor = { name: string };
+
+export constant main = (): string => {
+    constant db = Database.configure('sqlite::memory:') ?? panic('settings');
+    constant sessions = Sessions.create(Visitor, DatabaseStore.open(db) ?? panic('store'));
+    constant made = (sessions.lock(Request.create('GET', '/')) ??
+        panic('lock')).save(createResponse(), Visitor({ name: 'Ada' })) ??
+        panic('save');
+    constant line = made.headers.get('set-cookie') ?? '';
+    constant request = Request.create(
+        'GET',
+        '/',
+        headers = Headers({ cookie: (line.split(';'))[0] ?? '' }),
+    );
+    constant session = sessions.lock(request) ?? panic('lock');
+    session.save(createResponse(), Visitor({ name: 'Grace' })) ?? panic('save');
+    session.save(createResponse(), Visitor({ name: 'Eve' })) ?? panic('save');
+    return 'saved twice';
+};

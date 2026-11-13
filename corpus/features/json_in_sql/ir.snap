@@ -6,14 +6,14 @@ fn index.run(): Result<{ notJson: string, number: string, same: boolean, stored:
     let db%1: Database = {
         let result%0: Result<Database, ConfigurationError> = call @skate.sql.Database.configure("sqlite::memory:")
         if is_failure(result%0) {
-            return propagate(result%0) @s1269
+            return propagate(result%0) @s1302
         }
         unwrap_ok(result%0)
     }
     {
         let result%2: Result<Executed, DatabaseError> = call @skate.sql.Database.execute(db%1, sql("CREATE TABLE documents (id INTEGER PRIMARY KEY, body TEXT)"))
         if is_failure(result%2) {
-            return propagate(result%2) @s1274
+            return propagate(result%2) @s1307
         }
         unwrap_ok(result%2)
     }
@@ -26,28 +26,28 @@ fn index.run(): Result<{ notJson: string, number: string, same: boolean, stored:
             call @skate.json.Json.decode(arg0%3, arg1%4, arg2%5, arg3%6)
         }
         if is_failure(result%7) {
-            return propagate(result%7) @s1281
+            return propagate(result%7) @s1314
         }
         unwrap_ok(result%7)
     }
     {
         let result%9: Result<Executed, DatabaseError> = call @skate.sql.Database.execute(db%1, sql("INSERT INTO documents (id, body) VALUES (1, ", bind document%8, ")"))
         if is_failure(result%9) {
-            return propagate(result%9) @s1287
+            return propagate(result%9) @s1320
         }
         unwrap_ok(result%9)
     }
     let stored%11: string = {
         let result%10: Result<string, DecodeError | ConnectError | QueryError | RowCountError> = call @skate.sql.Database.one(db%1, type string, sql("SELECT typeof(body) || ' ' || body FROM documents WHERE id = 1"))
         if is_failure(result%10) {
-            return propagate(result%10) @s1293
+            return propagate(result%10) @s1326
         }
         unwrap_ok(result%10)
     }
     let read%13: Document = {
         let result%12: Result<Document, DecodeError | ConnectError | QueryError | RowCountError> = call @skate.sql.Database.one(db%1, type Document, sql("SELECT id, body FROM documents WHERE id = 1"))
         if is_failure(result%12) {
-            return propagate(result%12) @s1299
+            return propagate(result%12) @s1332
         }
         unwrap_ok(result%12)
     }
@@ -61,26 +61,26 @@ fn index.run(): Result<{ notJson: string, number: string, same: boolean, stored:
                 call @skate.json.Json.decode(arg0%14, arg1%15, arg2%16, arg3%17)
             }
             if is_failure(result%18) {
-                return propagate(result%18) @s1307
+                return propagate(result%18) @s1340
             }
             unwrap_ok(result%18)
         }, ")"))
         if is_failure(result%19) {
-            return propagate(result%19) @s1311
+            return propagate(result%19) @s1344
         }
         unwrap_ok(result%19)
     }
     let number%21: string = {
         let result%20: Result<string, DecodeError | ConnectError | QueryError | RowCountError> = call @skate.sql.Database.one(db%1, type string, sql("SELECT typeof(body) || ' ' || body FROM documents WHERE id = 2"))
         if is_failure(result%20) {
-            return propagate(result%20) @s1317
+            return propagate(result%20) @s1350
         }
         unwrap_ok(result%20)
     }
     {
         let result%22: Result<Executed, DatabaseError> = call @skate.sql.Database.execute(db%1, sql("INSERT INTO documents (id, body) VALUES (3, '{a: 1}')"))
         if is_failure(result%22) {
-            return propagate(result%22) @s1322
+            return propagate(result%22) @s1355
         }
         unwrap_ok(result%22)
     }

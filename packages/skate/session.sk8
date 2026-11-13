@@ -17,7 +17,9 @@
 // - `sessions.lock(request)` waits until no other request is changing
 //   this session, then reads it; `session.save(response, data)` stores
 //   the change and lets the next one in. The call is the declaration
-//   that a handler writes.
+//   that a handler writes. `session.release()` lets the next one in
+//   without a change, before a long task; to change the session after
+//   that, `lock` it again, which reads it fresh.
 
 import @skate.crypto [hash];
 import @skate.errors [DecodeError];
@@ -132,12 +134,13 @@ type SessionId = opaque(string);
 constant textOf = (id: SessionId): string => id;
 
 // A session a request has locked: its data (`null` for none yet), and
-// what saving it needs. Save or remove it once; the lock is given back
-// then, or when the request ends.
+// what saving it needs. Save, remove or release it once; the lock is
+// given back then, or when the request ends. A new session (no cookie
+// yet) holds a lock of its own too, so it can't be saved twice either.
 export type Session<$Data> = {
     data: $Data | null,
     id: SessionId | null,
-    lock: Lock | null,
+    lock: Lock,
     sessions: Sessions<$Data>,
 };
 
@@ -237,8 +240,16 @@ export constant lock = (
     request: Request<$Params>,
 ): Result<Session<$Data>, Error> => {
     constant id = request.cookies[self.cookieName()];
-    // No cookie: nothing to contend for, and nothing to read.
-    return ok(Session({ data: null, id: null, lock: null, sessions: self })) if (id == null);
+    // No cookie: nothing to contend for, and nothing to read. The lock is
+    // on a key no other request has, so it's free at once; it's what
+    // says, later, whether this session was already saved.
+    if (id == null) {
+        constant fresh = try Lock.acquire(
+            `session/new/{bytes.random(16).toHex()}`,
+            Duration.fromSeconds(0),
+        ).catch((error) => failure(SessionBusy({})));
+        return ok(Session({ data: null, id: null, lock: fresh, sessions: self }));
+    }
     constant held = try Lock.acquire(`session/{keyOf(id)}`, self.lockWait).catch((error) =>
         failure(SessionBusy({})));
     // Read once the lock is held, so this sees the last writer's save.
@@ -258,6 +269,7 @@ export constant save = (
     data: $Data,
     renew: boolean = false,
 ): Result<Response, Error> => {
+    self.mustHold('save');
     constant sessions = self.sessions;
     constant at = Timestamp.now();
     constant old = self.id;
@@ -270,7 +282,7 @@ export constant save = (
         }
         constant stored = Stored({ created, seen: at, data: Json.from(data) });
         try sessions.write(keyOf(textOf(old)), stored);
-        self.lock?.release();
+        self.lock.release();
         return ok(response);
     }
     // A new session, or a renewed one: a new identifier and a new start.
@@ -281,7 +293,7 @@ export constant save = (
     if (old != null) {
         try sessions.store.remove(keyOf(textOf(old)));
     }
-    self.lock?.release();
+    self.lock.release();
     return ok(
         noStore(
             response.setCookie(
@@ -297,13 +309,33 @@ export constant save = (
 // Ends the session: removes it, gives the lock back, and tells the
 // browser to forget the cookie (at sign-out).
 export constant remove = (self: Session<$Data>, response: Response): Result<Response, Error> => {
+    self.mustHold('remove');
     constant sessions = self.sessions;
     constant old = self.id;
     if (old != null) {
         try sessions.store.remove(keyOf(textOf(old)));
     }
-    self.lock?.release();
+    self.lock.release();
     return ok(noStore(response.removeCookie(sessions.cookieName(), secure = sessions.secure)));
+};
+
+// Gives the lock back without saving, so other requests can change the
+// session while this one goes on with something slow. The data this
+// session read may then be out of date: to change the session later,
+// `lock` it again, which waits and reads it fresh. Does nothing if the
+// lock was already given back.
+export constant release = (self: Session<$Data>): void => self.lock.release();
+
+// Saving or removing writes over what's stored, which is only safe
+// while this session's lock keeps other requests out. Once it's given
+// back (by `save`, `remove` or `release`, or because the request ran
+// past its deadline), another request may have changed the session.
+constant mustHold = (self: Session<$Data>, verb: string): void => {
+    if (self.lock.held == false) {
+        panic(
+            `can't {verb} this session: its lock was already given back (by \`save\`, \`remove\` or \`release\`), so another request may have changed it since. Call \`lock(request)\` on your sessions again, which waits for other requests and reads the session fresh, and {verb} that`,
+        );
+    }
 };
 
 // `stored`, written under `key`, if it's within the size limit.
