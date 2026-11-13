@@ -9,6 +9,7 @@
 //! Codes: `L0001…` for warnings, `N0001…` for notices.
 
 mod purity;
+mod recursion;
 mod suppress;
 mod templates;
 mod unused;
@@ -50,6 +51,7 @@ pub fn lint(program: &Program, analysis: &Analysis) -> Vec<Diagnostic> {
         found.extend(templates::dollar_before_hole(*file, root));
     }
     found.extend(unused::top_level(program, analysis));
+    found.extend(recursion::unconditional(program, analysis));
     found.extend(
         purity::unused_results(program, analysis)
             .into_iter()

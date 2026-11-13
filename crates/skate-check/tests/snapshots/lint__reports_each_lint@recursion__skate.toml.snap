@@ -1,0 +1,47 @@
+---
+source: crates/skate-check/tests/lint.rs
+expression: "format!(\"exit {code}\\n{report}\")"
+input_file: corpus/lint/recursion/skate.toml
+---
+exit 1
+warning[L0014]: the property `path` calls itself on every path, so it can never return
+   ╭▸ src/index.sk8:16:48
+   │
+16 │ export property path = (self: File): string => self.path;
+   │                 ──── the property `path`       ━━━━━━━━━ calls itself here
+   │
+   ├ note: No way through `path` gives a value or leaves without first calling `path` again, so a call to it nests until the program runs out of room and stops.
+   ╰ help: `self.path` here is the property itself: to read what it holds, name the field, such as `self.storedPath`
+
+warning[L0014]: the function `total` calls itself on every path, so it can never return
+   ╭▸ src/index.sk8:18:56
+   │
+18 │ export constant total = (items: integer[]): integer => total(items) + 1;
+   │                 ───── the function `total`             ━━━━━━━━━━━━ calls itself here
+   │
+   ├ note: No way through `total` gives a value or leaves without first calling `total` again, so a call to it nests until the program runs out of room and stops.
+   ╰ help: before the call, add a case that returns without calling `total`, such as one for the smallest input; or, if the call was meant to reach something else, call that instead
+
+warning[L0014]: the self function `again` calls itself on every path, so it can never return
+   ╭▸ src/index.sk8:22:53
+   │
+22 │ export constant again = (self: Counter): integer => self.again();
+   │                 ───── the self function `again`     ━━━━━━━━━━━━ calls itself here
+   │
+   ├ note: No way through `again` gives a value or leaves without first calling `again` again, so a call to it nests until the program runs out of room and stops.
+   ╰ help: before the call, add a case that returns without calling `again`, such as one for the smallest input; or, if the call was meant to reach something else, call that instead
+
+warning[L0014]: the function `both` calls itself on every path, so it can never return
+   ╭▸ src/index.sk8:26:16
+   │
+24 │ export constant both = (n: integer): integer => {
+   │                 ──── the function `both`
+25 │     if (n > 0) {
+26 │         return both(n - 1);
+   │                ━━━━━━━━━━━ calls itself here
+   │
+   ├ note: No way through `both` gives a value or leaves without first calling `both` again, so a call to it nests until the program runs out of room and stops.
+   ╰ help: before the call, add a case that returns without calling `both`, such as one for the smallest input; or, if the call was meant to reach something else, call that instead
+
+For more detail on why, run `skate explain L0014`.
+checked 1 file: 4 warnings

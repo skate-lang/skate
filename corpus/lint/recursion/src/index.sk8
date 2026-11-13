@@ -1,0 +1,76 @@
+// L0014: a function that calls itself on every path, so it can never
+// return. The first group is warned about; everything after
+// `// Silent` has some path that returns without the call, and is left
+// alone however wrong that path may look.
+
+import @skate.typing [opaque];
+
+type FileData = { storedPath: string };
+
+export type File = opaque(FileData);
+
+export constant File.create = (path: string): File => File({ storedPath: path });
+
+// Meant to read the field: in this file `self.storedPath` would, but
+// `self.path` is the property itself.
+export property path = (self: File): string => self.path;
+
+export constant total = (items: integer[]): integer => total(items) + 1;
+
+type Counter = { count: integer };
+
+export constant again = (self: Counter): integer => self.again();
+
+export constant both = (n: integer): integer => {
+    if (n > 0) {
+        return both(n - 1);
+    } else {
+        return both(n + 1);
+    }
+};
+
+// Silent
+
+// A loop's body may not run at all.
+export constant spin = (n: integer, items: integer[]): integer => {
+    for (constant item in items) {
+        return spin(n + item, items);
+    }
+    return 0;
+};
+
+export constant countdown = (n: integer): integer => (n <= 0) ? 0 : countdown(n - 1);
+
+export constant early = (n: integer): integer => {
+    return 0 if (n == 0);
+    return early(n - 1);
+};
+
+export constant oneBranch = (n: integer): integer => {
+    if (n > 0) {
+        return oneBranch(n - 1);
+    } else {
+        return 0;
+    }
+};
+
+export constant matched = (shape: 'circle' | 'square'): integer => match (shape) {
+    'circle' => matched('square'),
+    'square' => 4,
+};
+
+// The lambda's body runs only when something calls it.
+export constant later = (n: integer): () => integer => () => later(n)();
+
+// `??`'s right side runs only when the left gives nothing.
+export constant fallback = (value: integer | null): integer => value ?? fallback(1);
+
+// `try` may leave with the failure before the call.
+export constant retried = (attempt: Result<integer, Error>): Result<integer, Error> => {
+    constant value = try attempt;
+    return retried(ok(value));
+};
+
+// A wanted loop that never returns, said so with a reason.
+// allow L0014: a deliberate example of a suppressed warning
+export constant forever = (n: integer): integer => forever(n);
