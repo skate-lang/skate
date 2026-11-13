@@ -1479,9 +1479,9 @@ impl<'c> Vm<'c> {
                 self.std_record(
                     "EmbeddedFileData",
                     &[
-                        ("path", Value::str(file.path.clone())),
-                        ("contents", Value::bytes(file.contents.clone())),
-                        ("hash", Value::bytes(file.hash.to_vec())),
+                        ("storedPath", Value::str(file.path.clone())),
+                        ("storedContents", Value::bytes(file.contents.clone())),
+                        ("storedHash", Value::bytes(file.hash.to_vec())),
                     ],
                 )
             }

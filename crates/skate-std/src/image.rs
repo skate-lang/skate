@@ -72,19 +72,20 @@ fn pixels_value(vm: &Vm<'_>, pixels: Pixels) -> Value {
     vm.std_record(
         "ImagePixels",
         &[
-            ("width", Value::Int(i64::from(pixels.width))),
-            ("height", Value::Int(i64::from(pixels.height))),
-            ("hasAlpha", Value::Bool(pixels.has_alpha)),
+            ("storedWidth", Value::Int(i64::from(pixels.width))),
+            ("storedHeight", Value::Int(i64::from(pixels.height))),
+            ("storedHasAlpha", Value::Bool(pixels.has_alpha)),
             ("pixels", Value::bytes(pixels.rgba)),
         ],
     )
 }
 
 fn read_pixels(vm: &Vm<'_>, image: &Value) -> Result<Pixels, Trap> {
-    let width = u32::try_from(vm.field(image, "width").as_int()).map_err(|_| wrong("a width"))?;
+    let width =
+        u32::try_from(vm.field(image, "storedWidth").as_int()).map_err(|_| wrong("a width"))?;
     let height =
-        u32::try_from(vm.field(image, "height").as_int()).map_err(|_| wrong("a height"))?;
-    let has_alpha = matches!(vm.field(image, "hasAlpha"), Value::Bool(true));
+        u32::try_from(vm.field(image, "storedHeight").as_int()).map_err(|_| wrong("a height"))?;
+    let has_alpha = matches!(vm.field(image, "storedHasAlpha"), Value::Bool(true));
     let Value::Bytes(rgba) = vm.field(image, "pixels") else {
         return Err(wrong("an image without pixels"));
     };
@@ -226,15 +227,15 @@ fn format_name(format: ImageFormat) -> String {
 }
 
 fn width(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
-    Ok(vm.field(vm.arg(args, 0), "width"))
+    Ok(vm.field(vm.arg(args, 0), "storedWidth"))
 }
 
 fn height(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
-    Ok(vm.field(vm.arg(args, 0), "height"))
+    Ok(vm.field(vm.arg(args, 0), "storedHeight"))
 }
 
 fn has_alpha(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
-    Ok(vm.field(vm.arg(args, 0), "hasAlpha"))
+    Ok(vm.field(vm.arg(args, 0), "storedHasAlpha"))
 }
 
 /// The box a picture is fitted to: the region of the source used, and
