@@ -1,0 +1,25 @@
+// feature: a member of an opaque type can't share a name with a field of what it holds
+// describes: "Types"
+// expect: error E0215
+
+import @skate.typing [opaque];
+
+type LabelData = { text: string, size: integer };
+
+export type Label = opaque(LabelData);
+
+export constant Label.create = (text: string): Label => Label({ text, size: text.length });
+
+// `self.text` on a `Label` means this property, never the field: the
+// body reads itself, and before this was refused it checked clean and
+// recursed until the program ran out of room.
+export property text = (self: Label): string => self.text;
+
+// A `self` function counts too, even one that reads the field the
+// right way.
+export constant size = (self: Label): integer => {
+    constant held: LabelData = self;
+    return held.size;
+};
+
+export constant main = (): string => Label.create('hi').text;

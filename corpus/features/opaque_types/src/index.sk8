@@ -1,6 +1,6 @@
 // feature: opaque types: a type of its own, whose representation only its own file can see
 // describes: "Types"
-// expect: { compared: 'true/false', encoded: '{"id":1,"createdAt":1700000000000}', ordered: 'true/false/true', roundTrip: '1700000000000' }
+// expect: { compared: 'true/false', encoded: '{"id":1,"createdAt":1700000000000}', label: 'hi/2', ordered: 'true/false/true', roundTrip: '1700000000000' }
 
 import @skate.json [Json];
 import @skate.typing [opaque];
@@ -26,6 +26,34 @@ export constant @compare = (left: Timestamp, right: Timestamp): Ordering =>
     left.toEpochMillis().compare(right.toEpochMillis());
 
 type Order = { id: integer, createdAt: Timestamp };
+
+// An opaque type over a record. `.` on a `Label` never looks through
+// to the record, so a member named like one of its fields is refused
+// (E0215, `rejects/member_named_like_field`): `self.text` inside
+// `property text` would be the property calling itself. The fields get
+// names of their own, and the members read them by giving `self` the
+// type it holds.
+type LabelData = { storedText: string, characters: integer };
+
+export type Label = opaque(LabelData);
+
+export constant Label.create = (text: string): Label =>
+    Label({ storedText: text, characters: text.length });
+
+export property text = (self: Label): string => {
+    constant held: LabelData = self;
+    return held.storedText;
+};
+
+export constant size = (self: Label): integer => {
+    constant held: LabelData = self;
+    return held.characters;
+};
+
+constant label = (): string => {
+    constant made = Label.create('hi');
+    return `{made.text}/{made.size()}`;
+};
 
 // There is no wrapper at runtime: a `Timestamp` *is* the number it
 // holds, so going in and back out is the identity.
@@ -59,4 +87,11 @@ export constant main = (): {
     compared: string,
     ordered: string,
     encoded: string,
-} => ({ roundTrip: roundTrip(), compared: compared(), ordered: ordered(), encoded: encoded() });
+    label: string,
+} => ({
+    roundTrip: roundTrip(),
+    compared: compared(),
+    ordered: ordered(),
+    encoded: encoded(),
+    label: label(),
+});

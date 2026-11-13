@@ -1474,7 +1474,103 @@ pub(crate) fn collect(
             signatures.functions.insert(def, signature);
         }
     }
+    opaque_member_names(&signatures, analysis);
     signatures
+}
+
+/// E0215 for an opaque type: a property or `self` function declared in
+/// the type's own file with the name of a field of what it holds. In
+/// that file the type can be read as its representation, so `self.path`
+/// inside `property path` would mean the property, which would call
+/// itself forever. `forms::member_names` can't see this one: an opaque
+/// type's declaration has no record body, and whether its body is
+/// `opaque(…)` at all is a matter of what `opaque` resolves to.
+fn opaque_member_names(signatures: &Signatures, analysis: &mut Analysis) {
+    let types = &signatures.types;
+    let mut found = Vec::new();
+    for (def, signature) in &signatures.functions {
+        let def = analysis.def(*def);
+        let DefKind::SelfFunction { property, .. } = def.kind else {
+            continue;
+        };
+        let TypeKind::Function(function) = types.kind(signature.ty) else {
+            continue;
+        };
+        let Some(receiver) = function.params.first() else {
+            continue;
+        };
+        let TypeKind::Named(decl, _) = *types.kind(receiver.ty) else {
+            continue;
+        };
+        let opaque = types.decl(decl);
+        let Some(representation) = opaque.opaque else {
+            continue;
+        };
+        // Elsewhere the type is only itself, and `self.path` can only
+        // mean the member.
+        if opaque.file != def.file {
+            continue;
+        }
+        let (holds, held_name, fields) = match types.kind(representation) {
+            TypeKind::Named(held, _) => {
+                let held = types.decl(*held);
+                (
+                    format!("`{}`", held.name),
+                    Some(held.name.clone()),
+                    &held.fields,
+                )
+            }
+            TypeKind::Record(fields) => ("a record".to_string(), None, fields),
+            _ => continue,
+        };
+        if !fields.iter().any(|f| !f.is_hook() && f.name == def.name) {
+            continue;
+        }
+        found.push((
+            def.file,
+            def.name_range.clone(),
+            def.name.clone(),
+            property,
+            opaque.name.clone(),
+            (opaque.file, opaque.name_range.clone()),
+            holds,
+            held_name,
+        ));
+    }
+    found.sort_by_key(|a| (a.0, a.1.start));
+    for (file, at, member, property, type_name, (type_file, type_at), holds, held_name) in found {
+        let what = if property {
+            "property"
+        } else {
+            "self function"
+        };
+        let stored = format!("stored{}", crate::collect::capitalised(&member));
+        // Inside the file, a value is read as what it holds by giving it
+        // that type; `.` alone never looks through.
+        let read = match &held_name {
+            Some(held) => format!(
+                "; to read the field here, give `self` the type it holds first: `constant held: {held} = self;`, then `held.{stored}`"
+            ),
+            None => String::new(),
+        };
+        analysis.diagnostics.push(
+            Diagnostic::error(
+                "E0215",
+                format!("`{type_name}` holds a field named `{member}`, so this {what} can't be named `{member}` too"),
+            )
+            .primary(span(file, at), format!("a {what} with the same name as the field"))
+            .secondary(
+                span(type_file, type_at),
+                format!("`{type_name}` holds {holds}, which has a field `{member}`"),
+            )
+            .note(format!(
+                "`self.{member}` on a `{type_name}` always means this {what}, never the field it holds, so a body that reads `self.{member}` for the field would call itself until the program ran out of room. One name for both is that trap, so the field needs another."
+            ))
+            .help(format!(
+                "rename the field in {holds}, such as `{stored}`: the {what} keeps the name `{member}`, so code outside this file doesn't change{read}"
+            )),
+        );
+    }
 }
 
 /// The record type a getter entry is in, and its `self` type.

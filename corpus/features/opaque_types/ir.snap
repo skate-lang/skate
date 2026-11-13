@@ -14,6 +14,25 @@ fn index.@compare(left%0: Timestamp, right%1: Timestamp): 'less' | 'equal' | 'gr
     return call @skate.number.integer.compare(call index.Timestamp.toEpochMillis(left%0), call index.Timestamp.toEpochMillis(right%1))
 }
 
+fn index.Label.create(text%0: string): Label {
+    return LabelData { text%0, call @skate.string.string.length(text%0) }
+}
+
+fn index.Label.text(self%0: Label): string {
+    let held%1: LabelData = coerce(self%0 to LabelData)
+    return held%1.storedText#0
+}
+
+fn index.Label.size(self%0: Label): integer {
+    let held%1: LabelData = coerce(self%0 to LabelData)
+    return held%1.characters#1
+}
+
+fn index.label(): string {
+    let made%0: Label = call index.Label.create("hi")
+    return add(add(call index.Label.text(made%0), "/"), to_text(call index.Label.size(made%0)))
+}
+
 fn index.roundTrip(): string {
     return to_text(call index.Timestamp.toEpochMillis(call index.Timestamp.fromEpochMillis(1700000000000: integer)))
 }
@@ -35,6 +54,6 @@ fn index.ordered(): string {
     return add(add(add(add(to_text(equal(call index.@compare(a%0, b%1), "less")), "/"), to_text(equal(call index.@compare(a%0, b%1), "greater"))), "/"), to_text(not_equal(call index.@compare(a%0, a%0), "greater")))
 }
 
-fn index.main(): { compared: string, encoded: string, ordered: string, roundTrip: string } {
-    return record { call index.compared(), call index.encoded(), call index.ordered(), call index.roundTrip() }
+fn index.main(): { compared: string, encoded: string, label: string, ordered: string, roundTrip: string } {
+    return record { call index.compared(), call index.encoded(), call index.label(), call index.ordered(), call index.roundTrip() }
 }

@@ -1,0 +1,27 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a member of an opaque type can't share a name with a field of what it holds"
+---
+error[E0215]: `Label` holds a field named `text`, so this property can't be named `text` too
+   ╭▸ src/index.sk8:16:17
+   │
+ 9 │ export type Label = opaque(LabelData);
+   │             ───── `Label` holds `LabelData`, which has a field `text`
+   ‡
+16 │ export property text = (self: Label): string => self.text;
+   │                 ━━━━ a property with the same name as the field
+   │
+   ├ note: `self.text` on a `Label` always means this property, never the field it holds, so a body that reads `self.text` for the field would call itself until the program ran out of room. One name for both is that trap, so the field needs another.
+   ╰ help: rename the field in `LabelData`, such as `storedText`: the property keeps the name `text`, so code outside this file doesn't change; to read the field here, give `self` the type it holds first: `constant held: LabelData = self;`, then `held.storedText`
+
+error[E0215]: `Label` holds a field named `size`, so this self function can't be named `size` too
+   ╭▸ src/index.sk8:20:17
+   │
+ 9 │ export type Label = opaque(LabelData);
+   │             ───── `Label` holds `LabelData`, which has a field `size`
+   ‡
+20 │ export constant size = (self: Label): integer => {
+   │                 ━━━━ a self function with the same name as the field
+   │
+   ├ note: `self.size` on a `Label` always means this self function, never the field it holds, so a body that reads `self.size` for the field would call itself until the program ran out of room. One name for both is that trap, so the field needs another.
+   ╰ help: rename the field in `LabelData`, such as `storedSize`: the self function keeps the name `size`, so code outside this file doesn't change; to read the field here, give `self` the type it holds first: `constant held: LabelData = self;`, then `held.storedSize`
