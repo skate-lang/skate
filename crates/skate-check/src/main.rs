@@ -190,6 +190,8 @@ fn run(args: &Args, output: &Output) -> Result<u8, String> {
 /// passed.
 fn check_compiled(path: &std::path::Path, output: &Output) -> bool {
     let name = path.display();
+    // Whether the problems were printed already, as diagnostics.
+    let mut reported = false;
     let checked = std::fs::read(path)
         .map_err(|error| format!("couldn't read {name}: {error}"))
         .and_then(|bytes| {
@@ -210,11 +212,30 @@ fn check_compiled(path: &std::path::Path, output: &Output) -> bool {
             let read = skate_config::read_text(&config.text);
             if !read.diagnostics.is_empty() {
                 skate_cli::report(&read.diagnostics, &read.files, output);
+                reported = true;
                 return Err(format!("{name}: the `skate.toml` built into it has errors"));
             }
             Ok(compiled)
         });
     match checked {
+        Ok(compiled) if output.format == Format::Json => {
+            // The same document as any run, with what the file is beside
+            // the (here empty) diagnostics.
+            let summary = compiled.describe();
+            let file = name.to_string();
+            let skate_toml = compiled.config.as_ref().map_or("", |c| c.text.as_str());
+            let program = skate_diagnostics::BuiltProgram {
+                file: &file,
+                summary: &summary,
+                skate_toml,
+            };
+            let files = skate_diagnostics::Files::new();
+            println!(
+                "{}",
+                skate_diagnostics::render_json_program(&[], &files, &program)
+            );
+            true
+        }
         Ok(compiled) => {
             if output.format == Format::Human && !output.quiet {
                 // Until the typed verifier: the bytecode's structure is
@@ -233,6 +254,11 @@ fn check_compiled(path: &std::path::Path, output: &Output) -> bool {
             true
         }
         Err(message) => {
+            // A tool reading the JSON still gets a document; a file that
+            // can't be read has no diagnostics, and no `program`.
+            if output.format == Format::Json && !reported {
+                skate_cli::report(&[], &skate_diagnostics::Files::new(), output);
+            }
             eprintln!("error: {message}");
             false
         }

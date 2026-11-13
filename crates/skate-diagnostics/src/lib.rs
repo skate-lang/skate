@@ -31,7 +31,7 @@ mod json;
 mod source;
 
 pub use human::render_human;
-pub use json::{SCHEMA_VERSION, render_json};
+pub use json::{BuiltProgram, SCHEMA_VERSION, render_json, render_json_program};
 pub use source::{FileId, Files, Position, SourceFile, Span};
 
 /// How serious a diagnostic is.

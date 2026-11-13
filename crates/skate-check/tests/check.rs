@@ -246,6 +246,46 @@ fn a_compiled_file_is_checked_as_serve_would() {
     );
 }
 
+/// With `--format json`, a `.sk8r` gets the same document as any run,
+/// its diagnostics empty and a `program` object beside them saying what
+/// the file is; one that can't be read still gets a document, with no
+/// `program`, and fails.
+#[test]
+fn a_compiled_file_is_described_as_json() {
+    let dir = tempfile::tempdir().unwrap();
+    let project =
+        skate_semantics::Project::from_config(&corpus("semantic/ok/app").join("skate.toml"))
+            .unwrap();
+    let file = dir.path().join("app.sk8r");
+    std::fs::write(&file, skate_program::compile(&project).unwrap().to_bytes()).unwrap();
+    let json = std::ffi::OsStr::new("--format=json");
+    let output = check(&[file.as_os_str(), json]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    let document: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(document["schemaVersion"], 1);
+    assert_eq!(document["diagnostics"], serde_json::json!([]));
+    assert_eq!(document["program"]["file"], file.display().to_string());
+    assert_eq!(
+        document["program"]["summary"],
+        format!(
+            "bytecode from Skate {}, serves `main`, 2 files, 14 functions",
+            env!("CARGO_PKG_VERSION")
+        )
+    );
+    assert_eq!(
+        document["program"]["skateToml"],
+        std::fs::read_to_string(corpus("semantic/ok/app").join("skate.toml")).unwrap()
+    );
+    assert_eq!(stderr(&output), "", "JSON goes to standard output only");
+
+    std::fs::write(&file, b"<html>").unwrap();
+    let output = check(&[file.as_os_str(), json]);
+    assert_eq!(output.status.code(), Some(1));
+    let document: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(document["diagnostics"], serde_json::json!([]));
+    assert!(document.get("program").is_none(), "{document}");
+}
+
 /// With no path, `skate check` checks the project it's run in, as
 /// `skate test` and `skate serve` do.
 #[test]

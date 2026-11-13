@@ -49,6 +49,21 @@
 //! A reader that doesn't know a value should treat it as `needsReview`
 //! rather than `mechanical`: new values will only ever be added here,
 //! and the safe reading of an unknown one is "don't apply it".
+//!
+//! `skate check app.sk8r` adds a `program` object beside the
+//! diagnostics, saying what the built file is:
+//!
+//! ```json
+//! "program": {
+//!   "file": "app.sk8r",
+//!   "summary": "bytecode from Skate 0.1.0, serves `main`, 1 file, 3 functions",
+//!   "skateToml": "[project]\nskate = '0.1'\n"
+//! }
+//! ```
+//!
+//! `summary` is the line the human form prints, and `skateToml` the
+//! settings built into the file, as written. Other runs have no
+//! `program`; more fields may be added to it.
 
 use serde::Serialize;
 
@@ -59,12 +74,42 @@ pub const SCHEMA_VERSION: u32 = 1;
 
 /// Renders diagnostics as one pretty-printed JSON document.
 pub fn render_json(diagnostics: &[Diagnostic], files: &Files) -> String {
+    render_document(diagnostics, files, None)
+}
+
+/// What a built program is, for [`render_json_program`].
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BuiltProgram<'a> {
+    /// The file, as it was named.
+    pub file: &'a str,
+    /// The line the human form prints about it.
+    pub summary: &'a str,
+    /// The `skate.toml` built into it, as written.
+    pub skate_toml: &'a str,
+}
+
+/// [`render_json`] with a `program` object beside the diagnostics.
+pub fn render_json_program(
+    diagnostics: &[Diagnostic],
+    files: &Files,
+    program: &BuiltProgram,
+) -> String {
+    render_document(diagnostics, files, Some(program))
+}
+
+fn render_document(
+    diagnostics: &[Diagnostic],
+    files: &Files,
+    program: Option<&BuiltProgram>,
+) -> String {
     let document = Document {
         schema_version: SCHEMA_VERSION,
         diagnostics: diagnostics
             .iter()
             .map(|diagnostic| JsonDiagnostic::new(diagnostic, files))
             .collect(),
+        program,
     };
     serde_json::to_string_pretty(&document).expect("diagnostics always serialize")
 }
@@ -74,6 +119,8 @@ pub fn render_json(diagnostics: &[Diagnostic], files: &Files) -> String {
 struct Document<'a> {
     schema_version: u32,
     diagnostics: Vec<JsonDiagnostic<'a>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    program: Option<&'a BuiltProgram<'a>>,
 }
 
 #[derive(Serialize)]
