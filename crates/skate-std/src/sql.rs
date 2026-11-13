@@ -316,7 +316,7 @@ fn checkout(resource: &Resource) -> Result<Open, String> {
             OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_CREATE
         };
     let connection =
-        Connection::open_with_flags(&path, flags).map_err(|e| connect_reason(&path, e))?;
+        files::open_database(&resolved, flags).map_err(|e| connect_reason(&path, e))?;
     guard(&connection);
     // Opening is lazy in SQLite: read the schema so a bad file fails here.
     connection

@@ -7,6 +7,9 @@
 //! anything; with none given, nothing may be opened. A relative path
 //! starts at the profile's working directory, never the process's.
 
+// The one file allowed what `clippy.toml` refuses everywhere else.
+#![allow(clippy::disallowed_methods)]
+
 use std::cell::RefCell;
 use std::path::{Component, Path, PathBuf};
 use std::sync::RwLock;
@@ -176,6 +179,21 @@ pub fn path(text: &str, wanted: Access) -> Result<(PathBuf, Access), Refused> {
     Ok((resolved, access))
 }
 
+/// Opens the SQLite database at `path`, which [`path`] returned: the one
+/// place a database file is opened.
+pub(crate) fn open_database(
+    path: &Path,
+    flags: rusqlite::OpenFlags,
+) -> rusqlite::Result<rusqlite::Connection> {
+    rusqlite::Connection::open_with_flags(path, flags)
+}
+
+/// The bytes of the file at `path`, which [`check`] or [`path`] allowed:
+/// the one place a file the program named is read.
+pub(crate) fn read(path: &Path) -> std::io::Result<Vec<u8>> {
+    std::fs::read(path)
+}
+
 /// The refusal for a path no entry allows.
 fn not_listed(files: &Files, text: &str, wanted: Access) -> Refused {
     let key = wanted.key();
@@ -304,6 +322,23 @@ mod tests {
         match result {
             Ok((_, access)) => format!("{access:?}"),
             Err(Refused(why)) => why,
+        }
+    }
+
+    /// Clippy refuses every other way to open a file in this crate; with
+    /// the list gone, a native could open one directly and still build.
+    #[test]
+    fn opening_a_file_elsewhere_in_this_crate_is_refused() {
+        let rules = include_str!("../clippy.toml");
+        for path in [
+            "std::fs::read",
+            "std::fs::write",
+            "std::fs::File::open",
+            "std::fs::OpenOptions::open",
+            "rusqlite::Connection::open_with_flags",
+            "std::os::unix::net::UnixStream::connect",
+        ] {
+            assert!(rules.contains(&format!("path = \"{path}\"")), "{path}");
         }
     }
 

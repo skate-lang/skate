@@ -272,7 +272,7 @@ fn tls_config(root: Option<&str>) -> Result<rustls::ClientConfig, String> {
         .map_err(|e| e.to_string())?;
     let config = match root {
         Some(path) => {
-            let pem = std::fs::read(path)
+            let pem = crate::files::read(std::path::Path::new(path))
                 .map_err(|e| format!("`sslrootcert` `{path}` can't be read: {e}"))?;
             let mut roots = rustls::RootCertStore::empty();
             for cert in rustls::pki_types::pem::PemObject::pem_slice_iter(&pem) {
