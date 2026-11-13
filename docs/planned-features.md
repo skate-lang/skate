@@ -135,6 +135,11 @@ language as currently designed; this file lists what comes after it.
 
 ## Possible
 
+- **A `*` in file allowlist entries.** Only in the last part of a path
+  (`'/var/images/*.png'`), never crossing a `/` or matching a leading
+  `.`, with capitals compared as everywhere else. A folder grant covers
+  nearly every case, and a pattern limits names, not contents.
+
 - **Fingerprinted static file names.** A content hash in a static file's
   URL (`bootstrap.min.3f2a9c.css`) lets browsers cache it for a year
   without asking again. An `ETag` already makes caching correct, at the
