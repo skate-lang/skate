@@ -38,6 +38,10 @@ pub fn classify(symbol: &str) -> &'static [&'static str] {
         // Opening a database: its URL decides whether it's a file or a
         // server, often only at run time, so both.
         "@skate.sql.Database.configure" => &["network", "files"],
+        // Making an HTTP client: it's bound to a destination it will
+        // reach. Sending through one the app made needs nothing, as for
+        // a `Database`.
+        "@skate.http.HttpClient.configure" => &["network"],
         "@skate.process.Environment.all"
         | "@skate.process.Environment.decode"
         | "@skate.process.ProfileParameters.all"
@@ -240,5 +244,13 @@ mod tests {
         assert!(classify("@skate.compression.compress").is_empty());
         assert!(classify("@skate.compression.decompress").is_empty());
         assert_eq!(classify("@skate.crypto.hash"), ["crypto"]);
+    }
+
+    /// Making a client reaches the network; using one that was handed in
+    /// doesn't, as opening a database does and querying one doesn't.
+    #[test]
+    fn making_an_http_client_needs_network() {
+        assert_eq!(classify("@skate.http.HttpClient.configure"), ["network"]);
+        assert!(classify("@skate.http.HttpClient.send").is_empty());
     }
 }

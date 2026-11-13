@@ -145,6 +145,10 @@ fn stderr(output: &Output) -> String {
 const PURE: &str = "export constant double = (n: integer): integer => n * 2;\n";
 /// Opens a database of its own: network and files.
 const OPENS_DATABASE: &str = "import @skate.sql [Database];\nexport constant open = (url: string): integer => {\n    Database.configure(url) ?? return 0;\n    return 1;\n};\n";
+/// Makes its own HTTP client: `network`.
+const MAKES_CLIENT: &str = "import @skate.http [HttpClient];\nexport constant make = (): integer => {\n    HttpClient.configure('https://api.example.com') ?? return 0;\n    return 1;\n};\n";
+/// Uses a client it's given: nothing.
+const USES_CLIENT: &str = "import @skate.http [HttpClient, Request];\nexport constant ping = (client: HttpClient): boolean => {\n    client.send(Request.create('GET', '/status')) ?? return false;\n    return true;\n};\n";
 /// Uses a database it's given: nothing.
 const USES_DATABASE: &str = "import @skate.sql [sql, Database];\nexport constant count = (db: Database): integer => {\n    db.execute(sql`SELECT 1`) ?? return 0;\n    return 1;\n};\n";
 
@@ -224,6 +228,44 @@ fn capabilities_are_inferred_and_must_be_granted() {
     assert!(output.status.success(), "{}", stderr(&output));
     assert!(
         stderr(&output).contains("@acme.report 1.0.0  pure"),
+        "{}",
+        stderr(&output)
+    );
+}
+
+/// Making an HTTP client reaches the network, as opening a database
+/// does: a package that makes its own is refused without `network`. Using
+/// a client the app made and handed in needs nothing, like a `Database`.
+#[test]
+fn a_package_making_an_http_client_needs_network() {
+    let world = World::new();
+    let makes = world.publish(
+        "@acme.billing",
+        "1.0.0",
+        OLD,
+        &[("index.sk8", MAKES_CLIENT)],
+        "capabilities = ['network']\n",
+    );
+    let output = world.run(&["add", "@acme.billing", &makes, "1.0.0"]);
+    assert!(!output.status.success(), "{}", stderr(&output));
+    let message = stderr(&output);
+    assert!(
+        message.contains("needs capabilities it isn't allowed: network"),
+        "{message}"
+    );
+    assert!(message.contains("HttpClient.configure"), "{message}");
+
+    let uses = world.publish(
+        "@acme.notify",
+        "1.0.0",
+        OLD,
+        &[("index.sk8", USES_CLIENT)],
+        "",
+    );
+    let output = world.run(&["add", "@acme.notify", &uses, "1.0.0"]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    assert!(
+        stderr(&output).contains("@acme.notify 1.0.0  pure"),
         "{}",
         stderr(&output)
     );
