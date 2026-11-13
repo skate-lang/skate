@@ -1,0 +1,354 @@
+//! What a built program is and what it may do, as `skate check app.sk8r`
+//! reports it: read from the `.sk8r` and the `skate.toml` built into it,
+//! so a deployer can see what they're running before they run it.
+//!
+//! The same facts go out as JSON (the `program` object beside a run's
+//! diagnostics) and as text. Only what the file records is reported:
+//! what the code can do, the databases and the environment variables it
+//! reads aren't recorded in a `.sk8r` yet **(later)**.
+
+use serde::Serialize;
+use skate_config::{Config, Destination, FileEntry, Profile, show_duration, show_size};
+
+use crate::compiled::{Compiled, VERSION};
+
+/// The report on one built program.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Inspection {
+    /// The Skate that built it, the only one that runs it.
+    pub built_by: String,
+    /// The file it starts from, and whether it serves `main`.
+    pub runs: Runs,
+    /// The files every profile may open (`[files]`); each profile lists
+    /// its own as well.
+    pub files: Files,
+    /// Where every profile may connect (`[network] destinations`).
+    pub destinations: Vec<String>,
+    pub packages: Vec<Package>,
+    pub embedded: Vec<Embedded>,
+    pub profiles: Vec<ProfileReport>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Runs {
+    pub entrypoint: Option<String>,
+    pub serves_main: bool,
+}
+
+#[derive(Debug, Default, Serialize)]
+pub struct Files {
+    pub read: Vec<String>,
+    pub write: Vec<String>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct Package {
+    pub name: String,
+    pub version: String,
+    pub capabilities: Vec<String>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct Embedded {
+    pub path: String,
+    pub bytes: usize,
+    /// SHA-256, in hex.
+    pub sha256: String,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProfileReport {
+    pub name: String,
+    /// `skate serve` runs it when no `--profile` is given.
+    pub default: bool,
+    pub address: String,
+    /// As written, or `None` for the folder holding the `.sk8r`.
+    pub working_directory: Option<String>,
+    pub time_limit: String,
+    pub memory_limit: String,
+    pub body_limit: String,
+    pub log_level: String,
+    pub logs_every_request: bool,
+    /// What this profile may open, its own entries and every profile's.
+    pub files: Files,
+    /// Where this profile may connect, its own and every profile's.
+    pub destinations: Vec<String>,
+}
+
+/// The report on `compiled`, whose `skate.toml` is `config`.
+pub fn inspect(compiled: &Compiled, config: &Config) -> Inspection {
+    let files = |profile: Option<&Profile>| Files {
+        read: profile.map_or_else(Vec::new, |p| entries(&p.files.read)),
+        write: profile.map_or_else(Vec::new, |p| entries(&p.files.write)),
+    };
+    // What every profile has is what the profile with nothing of its own
+    // has: the top-level lists. A declared profile may add, never remove,
+    // so the common part is what every profile's list starts with.
+    let common_files = Files {
+        read: common(config, |p| entries(&p.files.read)),
+        write: common(config, |p| entries(&p.files.write)),
+    };
+    let destinations = common(config, |p| texts(&p.destinations));
+    Inspection {
+        built_by: VERSION.to_string(),
+        runs: Runs {
+            entrypoint: compiled.entrypoint.as_ref().and_then(|module| {
+                compiled
+                    .files
+                    .iter()
+                    .find(|(m, _)| m == module)
+                    .map(|(_, name)| name.clone())
+            }),
+            serves_main: compiled.web_main.is_ok(),
+        },
+        files: common_files,
+        destinations,
+        packages: compiled
+            .packages
+            .iter()
+            .map(|p| Package {
+                name: p.name.clone(),
+                version: p.version.clone(),
+                capabilities: p.capabilities.clone(),
+            })
+            .collect(),
+        embedded: compiled
+            .code
+            .embedded
+            .iter()
+            .map(|f| Embedded {
+                path: f.path.clone(),
+                bytes: f.contents.len(),
+                sha256: f.hash.iter().map(|b| format!("{b:02x}")).collect(),
+            })
+            .collect(),
+        // The one `skate serve` runs without `--profile` first.
+        profiles: config
+            .profiles
+            .iter()
+            .filter(|p| p.name == skate_config::DEFAULT_PROFILE)
+            .chain(
+                config
+                    .profiles
+                    .iter()
+                    .filter(|p| p.name != skate_config::DEFAULT_PROFILE),
+            )
+            .map(|p| ProfileReport {
+                name: p.name.clone(),
+                default: p.name == skate_config::DEFAULT_PROFILE,
+                address: p.server.address.to_string(),
+                working_directory: p.working_directory.clone(),
+                time_limit: show_duration(p.limits.time),
+                memory_limit: show_size(p.limits.memory),
+                body_limit: show_size(p.limits.body),
+                log_level: p.log.minimum_level.name().to_string(),
+                logs_every_request: p.log.requests,
+                files: files(Some(p)),
+                destinations: texts(&p.destinations),
+            })
+            .collect(),
+    }
+}
+
+fn entries(list: &[FileEntry]) -> Vec<String> {
+    list.iter().map(FileEntry::text).collect()
+}
+
+fn texts(list: &[Destination]) -> Vec<String> {
+    list.iter().map(Destination::text).collect()
+}
+
+/// The entries every profile's list has.
+fn common(config: &Config, list: impl Fn(&Profile) -> Vec<String>) -> Vec<String> {
+    let mut profiles = config.profiles.iter();
+    let Some(first) = profiles.next() else {
+        return Vec::new();
+    };
+    let mut shared = list(first);
+    for profile in profiles {
+        let own = list(profile);
+        shared.retain(|entry| own.contains(entry));
+    }
+    shared
+}
+
+impl Inspection {
+    /// The report as JSON, for the `program` object.
+    pub fn json(&self) -> serde_json::Value {
+        serde_json::to_value(self).expect("a report encodes")
+    }
+
+    /// The report as `skate check` prints it, `name` being the file as
+    /// it was named.
+    pub fn human(&self, name: &str) -> String {
+        let mut out = String::new();
+        let mut line = |label: &str, text: &str| {
+            out.push_str(&format!("{label:<14} {text}\n"));
+        };
+        line(
+            "Built by",
+            &format!(
+                "Skate {}. A `.sk8r` runs only on the Skate that built it.",
+                self.built_by
+            ),
+        );
+        let runs = match (&self.runs.entrypoint, self.runs.serves_main) {
+            (Some(file), true) => format!("{file}, answering requests with `main`"),
+            (Some(file), false) => format!("{file}, which has no web `main`"),
+            (None, _) => "no entrypoint".to_string(),
+        };
+        line("Runs", &runs);
+        out.push('\n');
+        files_block(&mut out, "Files", &self.files);
+        out.push_str(&format!(
+            "{:<14} {}\n",
+            "Connects to",
+            if self.destinations.is_empty() {
+                "nowhere: it has no `[network] destinations`".to_string()
+            } else {
+                self.destinations.join("\n               ")
+            }
+        ));
+        out.push('\n');
+        out.push_str(&format!(
+            "{:<14} {}\n",
+            "Packages",
+            if self.packages.is_empty() {
+                "none".to_string()
+            } else {
+                self.packages
+                    .iter()
+                    .map(|p| {
+                        let can = if p.capabilities.is_empty() {
+                            "pure".to_string()
+                        } else {
+                            p.capabilities.join(", ")
+                        };
+                        format!("{} {} ({can})", p.name, p.version)
+                    })
+                    .collect::<Vec<_>>()
+                    .join("\n               ")
+            }
+        ));
+        out.push_str(&format!(
+            "{:<14} {}\n",
+            "Embedded",
+            if self.embedded.is_empty() {
+                "nothing".to_string()
+            } else {
+                self.embedded
+                    .iter()
+                    .map(|f| {
+                        format!(
+                            "{}   {}   sha256 {}…",
+                            f.path,
+                            skate_semantics::embed::size(f.bytes as u64),
+                            &f.sha256[..16]
+                        )
+                    })
+                    .collect::<Vec<_>>()
+                    .join("\n               ")
+            }
+        ));
+        out.push('\n');
+        for (i, profile) in self.profiles.iter().enumerate() {
+            let label = if i == 0 { "Profiles" } else { "" };
+            let default = if profile.default {
+                " (the default)"
+            } else {
+                ""
+            };
+            out.push_str(&format!("{label:<14} {}{default}\n", profile.name));
+            let row = |out: &mut String, what: &str, text: &str| {
+                out.push_str(&format!("                 {what:<19} {text}\n"));
+            };
+            row(&mut out, "listens on", &profile.address);
+            row(
+                &mut out,
+                "working directory",
+                &profile
+                    .working_directory
+                    .clone()
+                    .unwrap_or_else(|| format!("the folder holding {name}")),
+            );
+            row(
+                &mut out,
+                "limits",
+                &format!(
+                    "{}, {} memory, {} body",
+                    profile.time_limit, profile.memory_limit, profile.body_limit
+                ),
+            );
+            let every = if profile.logs_every_request {
+                ", every request"
+            } else {
+                ""
+            };
+            row(
+                &mut out,
+                "log",
+                &format!("{} and up{every}", profile.log_level),
+            );
+            let own_read: Vec<&String> = profile
+                .files
+                .read
+                .iter()
+                .filter(|e| !self.files.read.contains(e))
+                .collect();
+            let own_write: Vec<&String> = profile
+                .files
+                .write
+                .iter()
+                .filter(|e| !self.files.write.contains(e))
+                .collect();
+            if !own_read.is_empty() {
+                row(&mut out, "also reads", &join(&own_read));
+            }
+            if !own_write.is_empty() {
+                row(&mut out, "also writes", &join(&own_write));
+            }
+            let own_destinations: Vec<&String> = profile
+                .destinations
+                .iter()
+                .filter(|d| !self.destinations.contains(d))
+                .collect();
+            if !own_destinations.is_empty() {
+                row(&mut out, "also connects to", &join(&own_destinations));
+            }
+        }
+        out
+    }
+}
+
+fn join(list: &[&String]) -> String {
+    list.iter()
+        .map(|s| s.as_str())
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+fn files_block(out: &mut String, label: &str, files: &Files) {
+    let list = |entries: &[String]| {
+        if entries.is_empty() {
+            "nothing".to_string()
+        } else {
+            entries.join("\n                       ")
+        }
+    };
+    out.push_str(&format!("{label:<14} read    {}\n", list(&files.read)));
+    out.push_str(&format!("{:<14} write   {}\n", "", list(&files.write)));
+    if files
+        .read
+        .iter()
+        .chain(&files.write)
+        .any(|e| !e.starts_with('/'))
+    {
+        out.push_str(&format!(
+            "{:<14} Relative paths start at the working directory.\n",
+            ""
+        ));
+    }
+}

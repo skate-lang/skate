@@ -16,7 +16,7 @@ const MAGIC: &[u8; 4] = b"SK8R";
 
 /// The Skate version that wrote a file, for the message when another
 /// can't read it.
-const VERSION: &str = env!("CARGO_PKG_VERSION");
+pub(crate) const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 /// A compiled program, without the source it came from.
 #[derive(Debug, Clone, Serialize, Deserialize)]

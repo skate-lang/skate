@@ -215,16 +215,20 @@ fn a_compiled_file_is_checked_as_serve_would() {
     assert_eq!(
         stderr(&output),
         format!(
-            "{}: bytecode from Skate {}, serves `main`, 2 files, 14 functions: no problems found (structure only: types aren't checked yet)\nthe `skate.toml` built into {}, which it runs under:\n",
+            "{}: bytecode from Skate {}, serves `main`, 2 files, 14 functions: no problems found (structure only: types aren't checked yet)\n",
             file.display(),
             env!("CARGO_PKG_VERSION"),
-            file.display()
         )
     );
-    // The settings it carries, word for word, on standard output.
-    assert_eq!(
-        String::from_utf8(output.stdout).unwrap(),
-        std::fs::read_to_string(corpus("semantic/ok/app").join("skate.toml")).unwrap()
+    // The report, then the settings it carries, word for word, on
+    // standard output.
+    let shown = String::from_utf8(output.stdout).unwrap();
+    let settings = std::fs::read_to_string(corpus("semantic/ok/app").join("skate.toml")).unwrap();
+    assert!(
+        shown.ends_with(&format!(
+            "\nThe `skate.toml` built into app.sk8r, which it runs under:\n\n{settings}"
+        )),
+        "{shown}"
     );
 
     bytes[4] ^= 0xff;
@@ -284,6 +288,83 @@ fn a_compiled_file_is_described_as_json() {
     let document: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
     assert_eq!(document["diagnostics"], serde_json::json!([]));
     assert!(document.get("program").is_none(), "{document}");
+}
+
+/// What a built program may do, from the `skate.toml` built into it: the
+/// files every profile may open, where it may connect, and each profile
+/// with what it adds, the default first. Both forms, written out by
+/// hand; development's scratch folder is development's alone, so it's
+/// in that profile's lines and not in the shared list.
+#[test]
+fn a_compiled_file_reports_what_it_may_open_and_reach() {
+    let dir = project(
+        "[files]\nread = ['templates/']\nwrite = ['guestbook.sqlite']\n\n[network]\ndestinations = ['https://api.stripe.com']\n\n[profiles.development.files]\nwrite = ['scratch/']\n\n[profiles.development.network]\ndestinations = ['http://localhost:4010']\n",
+        "import @skate.http [Request, Response];\n\nexport constant main = (request: Request, response: Response): Response => response.setText('hi');\n",
+    );
+    let built = Command::new(env!("CARGO_BIN_EXE_skate-check"))
+        .arg(dir.path())
+        .output()
+        .unwrap();
+    assert!(built.status.success(), "{}", stderr(&built));
+    let project = skate_semantics::Project::from_config(&dir.path().join("skate.toml")).unwrap();
+    let file = dir.path().join("app.sk8r");
+    std::fs::write(&file, skate_program::compile(&project).unwrap().to_bytes()).unwrap();
+
+    let output = check(&[file.as_os_str()]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    let text = String::from_utf8(output.stdout).unwrap();
+    let report = text.split("\nThe `skate.toml`").next().unwrap();
+    assert_eq!(
+        report,
+        format!(
+            "
+Built by       Skate {version}. A `.sk8r` runs only on the Skate that built it.
+Runs           src/index.sk8, answering requests with `main`
+
+Files          read    templates/
+               write   guestbook.sqlite
+               Relative paths start at the working directory.
+Connects to    https://api.stripe.com
+
+Packages       none
+Embedded       nothing
+
+Profiles       production (the default)
+                 listens on          127.0.0.1:8080
+                 working directory   the folder holding app.sk8r
+                 limits              30s, 128MB memory, 8MB body
+                 log                 info and up
+               development
+                 listens on          127.0.0.1:8080
+                 working directory   the folder holding app.sk8r
+                 limits              30s, 128MB memory, 8MB body
+                 log                 debug and up, every request
+                 also writes         scratch/
+                 also connects to    http://localhost:4010
+",
+            version = env!("CARGO_PKG_VERSION")
+        )
+    );
+
+    let output = check(&[file.as_os_str(), "--format=json".as_ref()]);
+    let document: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    let program = &document["program"];
+    assert_eq!(
+        program["files"],
+        serde_json::json!({ "read": ["templates/"], "write": ["guestbook.sqlite"] })
+    );
+    assert_eq!(
+        program["destinations"],
+        serde_json::json!(["https://api.stripe.com"])
+    );
+    assert_eq!(program["runs"]["servesMain"], true);
+    assert_eq!(program["profiles"][0]["name"], "production");
+    assert_eq!(program["profiles"][0]["default"], true);
+    assert_eq!(
+        program["profiles"][1]["files"]["write"],
+        serde_json::json!(["guestbook.sqlite", "scratch/"])
+    );
+    assert_eq!(program["profiles"][1]["timeLimit"], "30s");
 }
 
 /// With no path, `skate check` checks the project it's run in, as

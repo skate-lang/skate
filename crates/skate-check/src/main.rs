@@ -215,10 +215,11 @@ fn check_compiled(path: &std::path::Path, output: &Output) -> bool {
                 reported = true;
                 return Err(format!("{name}: the `skate.toml` built into it has errors"));
             }
-            Ok(compiled)
+            let inspection = skate_program::inspect::inspect(&compiled, &read.config);
+            Ok((compiled, inspection))
         });
     match checked {
-        Ok(compiled) if output.format == Format::Json => {
+        Ok((compiled, inspection)) if output.format == Format::Json => {
             // The same document as any run, with what the file is beside
             // the (here empty) diagnostics.
             let summary = compiled.describe();
@@ -228,6 +229,7 @@ fn check_compiled(path: &std::path::Path, output: &Output) -> bool {
                 file: &file,
                 summary: &summary,
                 skate_toml,
+                report: inspection.json(),
             };
             let files = skate_diagnostics::Files::new();
             println!(
@@ -236,7 +238,7 @@ fn check_compiled(path: &std::path::Path, output: &Output) -> bool {
             );
             true
         }
-        Ok(compiled) => {
+        Ok((compiled, inspection)) => {
             if output.format == Format::Human && !output.quiet {
                 // Until the typed verifier: the bytecode's structure is
                 // checked, not the types of the values flowing through it.
@@ -244,10 +246,18 @@ fn check_compiled(path: &std::path::Path, output: &Output) -> bool {
                     "{name}: {}: no problems found (structure only: types aren't checked yet)",
                     compiled.describe()
                 );
-                // What a server will run it under, since no file beside
-                // it is read: printed as it was built, to read or keep.
+                // What it is and may do, then the settings a server will
+                // run it under, as they were built, to read or keep: the
+                // report is what was asked for, so it's standard output.
+                let shown = path
+                    .file_name()
+                    .map_or_else(|| name.to_string(), |n| n.to_string_lossy().into_owned());
+                println!();
+                print!("{}", inspection.human(&shown));
                 if let Some(config) = &compiled.config {
-                    eprintln!("the `skate.toml` built into {name}, which it runs under:");
+                    println!();
+                    println!("The `skate.toml` built into {shown}, which it runs under:");
+                    println!();
                     print!("{}", config.text);
                 }
             }

@@ -367,7 +367,7 @@ fn write(path: &Path, emit: Emit, built: &[u8], output: &Output) -> Result<(), S
     if output.format == Format::Human && !output.quiet {
         let hint = match emit {
             Emit::Bytecode => format!(
-                ": serve it with `skate serve {0}`, or read it with `skate build {0} --emit listing`",
+                ": serve it with `skate serve {0}`; `skate check {0}` says what it may open and reach",
                 path.display()
             ),
             _ => String::new(),

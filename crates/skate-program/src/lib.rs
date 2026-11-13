@@ -6,6 +6,7 @@
 //! tests all go through here.
 
 pub mod compiled;
+pub mod inspect;
 pub mod json;
 pub mod testing;
 

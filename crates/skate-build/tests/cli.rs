@@ -66,7 +66,7 @@ fn builds_the_current_project_beside_its_settings() {
     assert!(output.status.success(), "{}", stderr(&output));
     assert_eq!(
         stderr(&output),
-        "wrote app.sk8r: serve it with `skate serve app.sk8r`, or read it with `skate build app.sk8r --emit listing`\n"
+        "wrote app.sk8r: serve it with `skate serve app.sk8r`; `skate check app.sk8r` says what it may open and reach\n"
     );
     let bytes = std::fs::read(app.join("app.sk8r")).unwrap();
     assert!(bytes.starts_with(b"SK8R"));
@@ -121,7 +121,7 @@ fn every_form_writes_a_file() {
     let output = build(&app, &["-o", "elsewhere.bin"]);
     assert_eq!(
         stderr(&output),
-        "wrote elsewhere.bin: serve it with `skate serve elsewhere.bin`, or read it with `skate build elsewhere.bin --emit listing`\n"
+        "wrote elsewhere.bin: serve it with `skate serve elsewhere.bin`; `skate check elsewhere.bin` says what it may open and reach\n"
     );
     assert!(app.join("elsewhere.bin").is_file() && !app.join("app.sk8r").exists());
 }

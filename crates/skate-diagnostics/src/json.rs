@@ -87,6 +87,12 @@ pub struct BuiltProgram<'a> {
     pub summary: &'a str,
     /// The `skate.toml` built into it, as written.
     pub skate_toml: &'a str,
+    /// What it is and may do, beside those: `builtBy`, `runs`, `files`,
+    /// `destinations`, `packages`, `embedded` and `profiles`, each as
+    /// `skate check app.sk8r` prints them. An object, its keys merged
+    /// into this one's.
+    #[serde(flatten)]
+    pub report: serde_json::Value,
 }
 
 /// [`render_json`] with a `program` object beside the diagnostics.
