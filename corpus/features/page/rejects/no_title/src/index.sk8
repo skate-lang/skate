@@ -1,0 +1,9 @@
+// feature: a page given its body but no title is refused where a finished page is needed, naming `title`, rather than sent with an empty one
+// describes: "A whole page"
+// expect: error E0604
+
+import @skate.html [Html, html, page];
+
+constant site = page().addStylesheet('/site.css');
+
+export constant main = (): Html => site.fill({ body: html`<p>Hello</p>` }).finish();

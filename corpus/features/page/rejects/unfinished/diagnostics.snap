@@ -1,0 +1,15 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a page whose head was never closed with `finish` can't be returned as a finished page, and the error names `head`"
+---
+error[E0604]: this template still has placeholders to fill
+  ╭▸ src/index.sk8:9:36
+  │
+9 │ export constant main = (): Html => site.fill({ title: 'Home', body: html`<p>Hello</p>` });
+  │                                    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ `{$head}` not filled yet
+  │
+  ╰ note: A template with open placeholders is unfinished: text that isn't whole, a page that can't be sent, or a query that can't run. `fill` gives each placeholder a value.
+help: close the page's head with `finish`
+  ╭╴
+9 │ export constant main = (): Html => site.fill({ title: 'Home', body: html`<p>Hello</p>` }).finish();
+  ╰╴                                                                                         +++++++++

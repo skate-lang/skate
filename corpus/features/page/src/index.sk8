@@ -1,0 +1,44 @@
+// feature: `page()` makes a whole document waiting for its title, body and head; additions keep the head open, before and after a route fills the title and body, in the order they were made, until `finish` closes it
+// describes: "A whole page"
+// expect: { blocked: ['<!DOCTYPE html>', '<html lang="en">', '<head>', '<meta charset="utf-8">', '<meta name="viewport" content="width=device-width, initial-scale=1">', '<title>Links</title>', '<link rel="stylesheet" href="about:invalid#blocked">', '</head>', '<body>', '<p>none</p>', '</body>', '</html>'], plain: ['<!DOCTYPE html>', '<html lang="fr">', '<head>', '<meta charset="utf-8">', '<meta name="viewport" content="width=device-width, initial-scale=1">', '<title>Bonjour</title>', '</head>', '<body>', '<p>Salut</p>', '</body>', '</html>'], site: ['<!DOCTYPE html>', '<html lang="en">', '<head>', '<meta charset="utf-8">', '<meta name="viewport" content="width=device-width, initial-scale=1">', '<title>Tom &amp; &#34;Jerry&#34; &lt;3</title>', '<link rel="icon" href="/icon.svg">', '<link rel="stylesheet" href="/base.css">', '<link rel="stylesheet" href="/theme.css">', '<script src="/app.js" defer></script>', '<link rel="stylesheet" href="/entry.css">', '<link rel="preload" href="/font.woff2" as="font">', '</head>', '<body>', '<h1>Tom &amp; &#34;Jerry&#34; &lt;3</h1>', '</body>', '</html>'] }
+
+import @skate.html [Html, html, page];
+
+// The parts every page of a site shares, made once. Two stylesheets, so
+// the case can tell "in the order added" from "in some order".
+constant site = page(favicon = '/icon.svg')
+    .addStylesheet('/base.css')
+    .addStylesheet('/theme.css')
+    .addScript('/app.js');
+
+// What a route does: fill in its own title and body, add what only it
+// needs to the head, and finish. The title is text, so it's escaped.
+constant entryPage = (title: string): Html =>
+    site
+        .fill({ title, body: html`<h1>{title}</h1>` })
+        .addStylesheet('/entry.css')
+        .addToHead(html`<link rel="preload" href="/font.woff2" as="font">`)
+        .finish();
+
+// No favicon, another language, nothing added: the smallest page.
+constant plain = (): Html =>
+    page(language = 'fr').fill({ title: 'Bonjour', body: html`<p>Salut</p>` }).finish();
+
+// A stylesheet's URL goes through the URL check, as any `href` does.
+constant blocked = (): Html =>
+    page()
+        .addStylesheet('javascript:alert(1)')
+        .fill({ title: 'Links', body: html`<p>none</p>` })
+        .finish();
+
+// Each page split into its lines, so the result can be compared line by
+// line.
+export constant main = (): {
+    site: string[],
+    plain: string[],
+    blocked: string[],
+} => ({
+    site: `{entryPage('Tom & "Jerry" <3')}`.split('\n'),
+    plain: `{plain()}`.split('\n'),
+    blocked: `{blocked()}`.split('\n'),
+});

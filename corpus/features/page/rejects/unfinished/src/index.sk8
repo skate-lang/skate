@@ -1,0 +1,9 @@
+// feature: a page whose head was never closed with `finish` can't be returned as a finished page, and the error names `head`
+// describes: "A whole page"
+// expect: error E0604
+
+import @skate.html [Html, html, page];
+
+constant site = page().addStylesheet('/site.css');
+
+export constant main = (): Html => site.fill({ title: 'Home', body: html`<p>Hello</p>` });

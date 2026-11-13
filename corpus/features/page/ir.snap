@@ -1,0 +1,70 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`page()` makes a whole document waiting for its title, body and head; additions keep the head open, before and after a route fills the title and body, in the order they were made, until `finish` closes it"
+---
+global g12 site: Html<{ body: Html, head: Html, title: string }> = index.site
+
+dispatch r0 HttpError.message: UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, InvalidJsonBody => @skate.json.InvalidJson.message, SessionBusy => @skate.session.SessionBusy.message
+dispatch r1 HttpError.status: UnsupportedMediaType => @skate.http.UnsupportedMediaType.status, InvalidForm => @skate.http.InvalidForm.status, InvalidBody => @skate.http.InvalidBody.status, InvalidQuery => @skate.http.InvalidQuery.status, BadRequest => @skate.http.BadRequest.status, Forbidden => @skate.http.Forbidden.status, NotFound => @skate.http.NotFound.status, Conflict => @skate.http.Conflict.status, MethodNotAllowed => @skate.http.MethodNotAllowed.status, InvalidJsonBody => @skate.http.InvalidJsonBody.status, SessionBusy => @skate.session.SessionBusy.status
+dispatch r2 Error.message: DecompressError => @skate.compression.DecompressError.message, InvalidPasswordHash => @skate.crypto.InvalidPasswordHash.message, InvalidKey => @skate.crypto.InvalidKey.message, InvalidCiphertext => @skate.crypto.InvalidCiphertext.message, InvalidSignature => @skate.crypto.InvalidSignature.message, SimpleError => @skate.errors.SimpleError.message, OutOfRange => @skate.errors.OutOfRange.message, MissingKey => @skate.errors.MissingKey.message, IndexOutOfRange => @skate.errors.IndexOutOfRange.message, InvalidUtf8 => @skate.errors.InvalidUtf8.message, InvalidHex => @skate.errors.InvalidHex.message, InvalidBase64 => @skate.errors.InvalidBase64.message, InvalidBase32 => @skate.errors.InvalidBase32.message, InvalidNumber => @skate.errors.InvalidNumber.message, ConfigurationError => @skate.errors.ConfigurationError.message, ConnectError => @skate.errors.ConnectError.message, DecodeError => @skate.errors.DecodeError.message, InvalidDuration => @skate.errors.InvalidDuration.message, InvalidTimestamp => @skate.errors.InvalidTimestamp.message, InvalidUrl => @skate.http.InvalidUrl.message, UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, InvalidJsonBody => @skate.json.InvalidJson.message, InvalidJson => @skate.json.InvalidJson.message, TransferError => @skate.http.TransferError.message, StatusError => @skate.http.StatusError.message, InvalidImage => @skate.image.InvalidImage.message, LockBusy => @skate.lock.LockBusy.message, SessionBusy => @skate.session.SessionBusy.message, SessionTooLarge => @skate.session.SessionTooLarge.message, QueryError => @skate.sql.QueryError.message, RowCountError => @skate.sql.RowCountError.message
+dispatch r3 SessionStore.load: DatabaseStore => @skate.session.DatabaseStore.load
+dispatch r4 SessionStore.extend: DatabaseStore => @skate.session.DatabaseStore.extend
+dispatch r5 SessionStore.removeExpired: DatabaseStore => @skate.session.DatabaseStore.removeExpired
+dispatch r6 SessionStore.remove: DatabaseStore => @skate.session.DatabaseStore.remove
+dispatch r7 SessionStore.save: DatabaseStore => @skate.session.DatabaseStore.save
+
+fn index.entryPage(title%0: string): Html {
+    return call @skate.html.Html.finish(call @skate.html.Html.addToHead~2(call @skate.html.Html.addStylesheet~2({
+        let values%1: { body: Html, title: string } = record { add(add("<h1>", escape(title%0 @text)), "</h1>"), title%0 }
+        render(g12, body: markup values%1.body#0, title: values%1.title#1)
+    }, "/entry.css"), "<link rel=\"preload\" href=\"/font.woff2\" as=\"font\">"))
+}
+
+fn index.plain(): Html {
+    return call @skate.html.Html.finish({
+        let values%2: { body: Html, title: string } = record { "<p>Salut</p>", "Bonjour" }
+        render({
+            let arg0%0: string = "fr"
+            let arg1%1: string | null = call @skate.html.page#default.favicon(arg0%0)
+            call @skate.html.page(arg0%0, arg1%1)
+        }, body: markup values%2.body#0, title: values%2.title#1)
+    })
+}
+
+fn index.blocked(): Html {
+    return call @skate.html.Html.finish({
+        let values%2: { body: Html, title: string } = record { "<p>none</p>", "Links" }
+        render(call @skate.html.Html.addStylesheet({
+            let arg0%0: string = call @skate.html.page#default.language()
+            let arg1%1: string | null = call @skate.html.page#default.favicon(arg0%0)
+            call @skate.html.page(arg0%0, arg1%1)
+        }, "javascript:alert(1)"), body: markup values%2.body#0, title: values%2.title#1)
+    })
+}
+
+fn index.main(): { blocked: string[], plain: string[], site: string[] } {
+    return record { {
+        let arg0%6: string = to_text(call index.blocked())
+        let arg1%7: string = "\n"
+        let arg2%8: integer | null = call @skate.string.split#default.limit(arg0%6, arg1%7)
+        call @skate.string.string.split(arg0%6, arg1%7, arg2%8)
+    }, {
+        let arg0%3: string = to_text(call index.plain())
+        let arg1%4: string = "\n"
+        let arg2%5: integer | null = call @skate.string.split#default.limit(arg0%3, arg1%4)
+        call @skate.string.string.split(arg0%3, arg1%4, arg2%5)
+    }, {
+        let arg0%0: string = to_text(call index.entryPage("Tom & \"Jerry\" <3"))
+        let arg1%1: string = "\n"
+        let arg2%2: integer | null = call @skate.string.split#default.limit(arg0%0, arg1%1)
+        call @skate.string.string.split(arg0%0, arg1%1, arg2%2)
+    } }
+}
+
+fn index.site(): Html<{ body: Html, head: Html, title: string }> {
+    return call @skate.html.Html.addScript(call @skate.html.Html.addStylesheet(call @skate.html.Html.addStylesheet({
+        let arg0%0: string = call @skate.html.page#default.language()
+        let arg1%1: string | null = coerce("/icon.svg" to string | null)
+        call @skate.html.page(arg0%0, arg1%1)
+    }, "/base.css"), "/theme.css"), "/app.js")
+}

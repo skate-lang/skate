@@ -3,3 +3,107 @@
 export type Html<$Params> = native;
 
 export constant html = native;
+
+/// A whole HTML document, waiting for its `title`, its `body` and anything
+/// more its `head` needs. Build the parts every page shares once, as a
+/// top-level constant, and fill in the rest in each route:
+///
+/// ```sk8
+/// constant site = page(favicon = '/icon.svg').addStylesheet('/site.css');
+/// constant home = site.fill({ title: 'Home', body: html`<p>Hello</p>` }).finish();
+/// ```
+///
+/// The page sets the document's language, its character set (UTF-8) and
+/// the viewport phones need; it adds no heading of its own.
+export constant page = (
+    language: string = 'en',
+    favicon: string | null = null,
+): Html<{ title: string, body: Html, head: Html }> => html`<!DOCTYPE html>
+<html lang="{language}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{$title}</title>{(favicon is string) ? html`
+<link rel="icon" href="{favicon}">` : html``}{$head}
+</head>
+<body>
+{$body}
+</body>
+</html>`;
+
+// Each addition fills `head` with its tag and a new `{$head}`, so the
+// head stays open for the next one until `finish` closes it. They are
+// declared for a page as `page` makes it and for one a route has given
+// its `title` and `body`, so they work before and after that `fill`.
+
+/// Adds a stylesheet to the page's head, after any added before it.
+export constant addStylesheet = (
+    self: Html<{ title: string, body: Html, head: Html }>,
+    url: string,
+): Html<{ title: string, body: Html, head: Html }> => self.fill({
+    head: html`
+<link rel="stylesheet" href="{url}">{$head}`,
+});
+
+/// Adds a stylesheet to the page's head, after any added before it.
+export constant addStylesheet = (self: Html<{ head: Html }>, url: string): Html<{ head: Html }> => self.fill({
+    head: html`
+<link rel="stylesheet" href="{url}">{$head}`,
+});
+
+/// Adds a script to the page's head. It loads while the page is read and
+/// runs once it has been (`defer`), in the order the scripts were added.
+export constant addScript = (
+    self: Html<{ title: string, body: Html, head: Html }>,
+    url: string,
+): Html<{ title: string, body: Html, head: Html }> => self.fill({
+    head: html`
+<script src="{url}" defer></script>{$head}`,
+});
+
+/// Adds a script to the page's head. It loads while the page is read and
+/// runs once it has been (`defer`), in the order the scripts were added.
+export constant addScript = (self: Html<{ head: Html }>, url: string): Html<{ head: Html }> => self.fill({
+    head: html`
+<script src="{url}" defer></script>{$head}`,
+});
+
+/// Adds any other markup to the page's head: an Open Graph tag, a preload.
+export constant addToHead = (
+    self: Html<{ title: string, body: Html, head: Html }>,
+    markup: Html,
+): Html<{ title: string, body: Html, head: Html }> => self.fill({
+    head: html`
+{markup}{$head}`,
+});
+
+/// Adds any other markup to the page's head: an Open Graph tag, a preload.
+export constant addToHead = (self: Html<{ head: Html }>, markup: Html): Html<{ head: Html }> => self.fill({
+    head: html`
+{markup}{$head}`,
+});
+
+/// Closes the page's head, so once its `title` and `body` are filled in
+/// the page is finished and can be sent.
+export constant finish = (self: Html<{ head: Html }>): Html => self.fill({ head: html`` });
+
+// `finish` is declared for each shape a page can have while its head is
+// open, so a page closed before its `title` or `body` is given is refused
+// where a finished page is needed, naming what's missing (E0604), instead
+// of having no `finish` at all.
+
+/// Closes the page's head, so once its `title` and `body` are filled in
+/// the page is finished and can be sent.
+export constant finish = (self: Html<{ title: string, head: Html }>): Html<{ title: string }> =>
+    self.fill({ head: html`` });
+
+/// Closes the page's head, so once its `title` and `body` are filled in
+/// the page is finished and can be sent.
+export constant finish = (self: Html<{ body: Html, head: Html }>): Html<{ body: Html }> =>
+    self.fill({ head: html`` });
+
+/// Closes the page's head, so once its `title` and `body` are filled in
+/// the page is finished and can be sent.
+export constant finish = (
+    self: Html<{ title: string, body: Html, head: Html }>,
+): Html<{ title: string, body: Html }> => self.fill({ head: html`` });

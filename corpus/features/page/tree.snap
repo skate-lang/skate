@@ -1,0 +1,553 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`page()` makes a whole document waiting for its title, body and head; additions keep the head open, before and after a route fills the title and body, in the order they were made, until `finish` closes it"
+---
+SOURCE_FILE
+  COMMENT "// feature: `page()` makes a whole document waiting for its title, body and head; additions keep the head open, before and after a route fills the title and body, in the order they were made, until `finish` closes it"
+  WHITESPACE "\n"
+  COMMENT "// describes: \"A whole page\""
+  WHITESPACE "\n"
+  COMMENT "// expect: { blocked: ['<!DOCTYPE html>', '<html lang=\"en\">', '<head>', '<meta charset=\"utf-8\">', '<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">', '<title>Links</title>', '<link rel=\"stylesheet\" href=\"about:invalid#blocked\">', '</head>', '<body>', '<p>none</p>', '</body>', '</html>'], plain: ['<!DOCTYPE html>', '<html lang=\"fr\">', '<head>', '<meta charset=\"utf-8\">', '<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">', '<title>Bonjour</title>', '</head>', '<body>', '<p>Salut</p>', '</body>', '</html>'], site: ['<!DOCTYPE html>', '<html lang=\"en\">', '<head>', '<meta charset=\"utf-8\">', '<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">', '<title>Tom &amp; &#34;Jerry&#34; &lt;3</title>', '<link rel=\"icon\" href=\"/icon.svg\">', '<link rel=\"stylesheet\" href=\"/base.css\">', '<link rel=\"stylesheet\" href=\"/theme.css\">', '<script src=\"/app.js\" defer></script>', '<link rel=\"stylesheet\" href=\"/entry.css\">', '<link rel=\"preload\" href=\"/font.woff2\" as=\"font\">', '</head>', '<body>', '<h1>Tom &amp; &#34;Jerry&#34; &lt;3</h1>', '</body>', '</html>'] }"
+  WHITESPACE "\n\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "html"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "Html"
+      COMMA ","
+      WHITESPACE " "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "html"
+      COMMA ","
+      WHITESPACE " "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "page"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// The parts every page of a site shares, made once. Two stylesheets, so"
+    WHITESPACE "\n"
+    COMMENT "// the case can tell \"in the order added\" from \"in some order\"."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "site"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    CALL_EXPR
+      FIELD_EXPR
+        CALL_EXPR
+          FIELD_EXPR
+            CALL_EXPR
+              FIELD_EXPR
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "page"
+                  ARG_LIST
+                    L_PAREN "("
+                    NAMED_ARG
+                      NAME_REF
+                        IDENT "favicon"
+                      WHITESPACE " "
+                      EQ "="
+                      WHITESPACE " "
+                      LITERAL
+                        STRING "'/icon.svg'"
+                    R_PAREN ")"
+                WHITESPACE "\n    "
+                DOT "."
+                NAME_REF
+                  IDENT "addStylesheet"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'/base.css'"
+                R_PAREN ")"
+            WHITESPACE "\n    "
+            DOT "."
+            NAME_REF
+              IDENT "addStylesheet"
+          ARG_LIST
+            L_PAREN "("
+            LITERAL
+              STRING "'/theme.css'"
+            R_PAREN ")"
+        WHITESPACE "\n    "
+        DOT "."
+        NAME_REF
+          IDENT "addScript"
+      ARG_LIST
+        L_PAREN "("
+        LITERAL
+          STRING "'/app.js'"
+        R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// What a route does: fill in its own title and body, add what only it"
+    WHITESPACE "\n"
+    COMMENT "// needs to the head, and finish. The title is text, so it's escaped."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "entryPage"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "title"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "string"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "Html"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE "\n    "
+      CALL_EXPR
+        FIELD_EXPR
+          CALL_EXPR
+            FIELD_EXPR
+              CALL_EXPR
+                FIELD_EXPR
+                  CALL_EXPR
+                    FIELD_EXPR
+                      NAME_REF
+                        IDENT "site"
+                      WHITESPACE "\n        "
+                      DOT "."
+                      NAME_REF
+                        IDENT "fill"
+                    ARG_LIST
+                      L_PAREN "("
+                      OBJECT_EXPR
+                        L_CURLY "{"
+                        WHITESPACE " "
+                        OBJECT_FIELD
+                          NAME_REF
+                            IDENT "title"
+                        COMMA ","
+                        WHITESPACE " "
+                        OBJECT_FIELD
+                          NAME_REF
+                            IDENT "body"
+                          COLON ":"
+                          WHITESPACE " "
+                          TEMPLATE_LITERAL
+                            NAME_REF
+                              IDENT "html"
+                            TEMPLATE_START "`"
+                            TEMPLATE_FRAGMENT
+                              TEMPLATE_TEXT "<h1>"
+                            TEMPLATE_HOLE
+                              HOLE_START "{"
+                              NAME_REF
+                                IDENT "title"
+                              HOLE_END "}"
+                            TEMPLATE_FRAGMENT
+                              TEMPLATE_TEXT "</h1>"
+                            TEMPLATE_END "`"
+                        WHITESPACE " "
+                        R_CURLY "}"
+                      R_PAREN ")"
+                  WHITESPACE "\n        "
+                  DOT "."
+                  NAME_REF
+                    IDENT "addStylesheet"
+                ARG_LIST
+                  L_PAREN "("
+                  LITERAL
+                    STRING "'/entry.css'"
+                  R_PAREN ")"
+              WHITESPACE "\n        "
+              DOT "."
+              NAME_REF
+                IDENT "addToHead"
+            ARG_LIST
+              L_PAREN "("
+              TEMPLATE_LITERAL
+                NAME_REF
+                  IDENT "html"
+                TEMPLATE_START "`"
+                TEMPLATE_FRAGMENT
+                  TEMPLATE_TEXT "<link rel=\"preload\" href=\"/font.woff2\" as=\"font\">"
+                TEMPLATE_END "`"
+              R_PAREN ")"
+          WHITESPACE "\n        "
+          DOT "."
+          NAME_REF
+            IDENT "finish"
+        ARG_LIST
+          L_PAREN "("
+          R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// No favicon, another language, nothing added: the smallest page."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "plain"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "Html"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE "\n    "
+      CALL_EXPR
+        FIELD_EXPR
+          CALL_EXPR
+            FIELD_EXPR
+              CALL_EXPR
+                NAME_REF
+                  IDENT "page"
+                ARG_LIST
+                  L_PAREN "("
+                  NAMED_ARG
+                    NAME_REF
+                      IDENT "language"
+                    WHITESPACE " "
+                    EQ "="
+                    WHITESPACE " "
+                    LITERAL
+                      STRING "'fr'"
+                  R_PAREN ")"
+              DOT "."
+              NAME_REF
+                IDENT "fill"
+            ARG_LIST
+              L_PAREN "("
+              OBJECT_EXPR
+                L_CURLY "{"
+                WHITESPACE " "
+                OBJECT_FIELD
+                  NAME_REF
+                    IDENT "title"
+                  COLON ":"
+                  WHITESPACE " "
+                  LITERAL
+                    STRING "'Bonjour'"
+                COMMA ","
+                WHITESPACE " "
+                OBJECT_FIELD
+                  NAME_REF
+                    IDENT "body"
+                  COLON ":"
+                  WHITESPACE " "
+                  TEMPLATE_LITERAL
+                    NAME_REF
+                      IDENT "html"
+                    TEMPLATE_START "`"
+                    TEMPLATE_FRAGMENT
+                      TEMPLATE_TEXT "<p>Salut</p>"
+                    TEMPLATE_END "`"
+                WHITESPACE " "
+                R_CURLY "}"
+              R_PAREN ")"
+          DOT "."
+          NAME_REF
+            IDENT "finish"
+        ARG_LIST
+          L_PAREN "("
+          R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// A stylesheet's URL goes through the URL check, as any `href` does."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "blocked"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "Html"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE "\n    "
+      CALL_EXPR
+        FIELD_EXPR
+          CALL_EXPR
+            FIELD_EXPR
+              CALL_EXPR
+                FIELD_EXPR
+                  CALL_EXPR
+                    NAME_REF
+                      IDENT "page"
+                    ARG_LIST
+                      L_PAREN "("
+                      R_PAREN ")"
+                  WHITESPACE "\n        "
+                  DOT "."
+                  NAME_REF
+                    IDENT "addStylesheet"
+                ARG_LIST
+                  L_PAREN "("
+                  LITERAL
+                    STRING "'javascript:alert(1)'"
+                  R_PAREN ")"
+              WHITESPACE "\n        "
+              DOT "."
+              NAME_REF
+                IDENT "fill"
+            ARG_LIST
+              L_PAREN "("
+              OBJECT_EXPR
+                L_CURLY "{"
+                WHITESPACE " "
+                OBJECT_FIELD
+                  NAME_REF
+                    IDENT "title"
+                  COLON ":"
+                  WHITESPACE " "
+                  LITERAL
+                    STRING "'Links'"
+                COMMA ","
+                WHITESPACE " "
+                OBJECT_FIELD
+                  NAME_REF
+                    IDENT "body"
+                  COLON ":"
+                  WHITESPACE " "
+                  TEMPLATE_LITERAL
+                    NAME_REF
+                      IDENT "html"
+                    TEMPLATE_START "`"
+                    TEMPLATE_FRAGMENT
+                      TEMPLATE_TEXT "<p>none</p>"
+                    TEMPLATE_END "`"
+                WHITESPACE " "
+                R_CURLY "}"
+              R_PAREN ")"
+          WHITESPACE "\n        "
+          DOT "."
+          NAME_REF
+            IDENT "finish"
+        ARG_LIST
+          L_PAREN "("
+          R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// Each page split into its lines, so the result can be compared line by"
+    WHITESPACE "\n"
+    COMMENT "// line."
+    WHITESPACE "\n"
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "main"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        RECORD_TYPE
+          L_CURLY "{"
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "site"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              ARRAY_TYPE
+                PATH_TYPE
+                  NAME_REF
+                    IDENT "string"
+                L_BRACK "["
+                R_BRACK "]"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "plain"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              ARRAY_TYPE
+                PATH_TYPE
+                  NAME_REF
+                    IDENT "string"
+                L_BRACK "["
+                R_BRACK "]"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "blocked"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              ARRAY_TYPE
+                PATH_TYPE
+                  NAME_REF
+                    IDENT "string"
+                L_BRACK "["
+                R_BRACK "]"
+          COMMA ","
+          WHITESPACE "\n"
+          R_CURLY "}"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      PAREN_EXPR
+        L_PAREN "("
+        OBJECT_EXPR
+          L_CURLY "{"
+          WHITESPACE "\n    "
+          OBJECT_FIELD
+            NAME_REF
+              IDENT "site"
+            COLON ":"
+            WHITESPACE " "
+            CALL_EXPR
+              FIELD_EXPR
+                TEMPLATE_LITERAL
+                  TEMPLATE_START "`"
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    CALL_EXPR
+                      NAME_REF
+                        IDENT "entryPage"
+                      ARG_LIST
+                        L_PAREN "("
+                        LITERAL
+                          STRING "'Tom & \"Jerry\" <3'"
+                        R_PAREN ")"
+                    HOLE_END "}"
+                  TEMPLATE_END "`"
+                DOT "."
+                NAME_REF
+                  IDENT "split"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'\\n'"
+                R_PAREN ")"
+          COMMA ","
+          WHITESPACE "\n    "
+          OBJECT_FIELD
+            NAME_REF
+              IDENT "plain"
+            COLON ":"
+            WHITESPACE " "
+            CALL_EXPR
+              FIELD_EXPR
+                TEMPLATE_LITERAL
+                  TEMPLATE_START "`"
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    CALL_EXPR
+                      NAME_REF
+                        IDENT "plain"
+                      ARG_LIST
+                        L_PAREN "("
+                        R_PAREN ")"
+                    HOLE_END "}"
+                  TEMPLATE_END "`"
+                DOT "."
+                NAME_REF
+                  IDENT "split"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'\\n'"
+                R_PAREN ")"
+          COMMA ","
+          WHITESPACE "\n    "
+          OBJECT_FIELD
+            NAME_REF
+              IDENT "blocked"
+            COLON ":"
+            WHITESPACE " "
+            CALL_EXPR
+              FIELD_EXPR
+                TEMPLATE_LITERAL
+                  TEMPLATE_START "`"
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    CALL_EXPR
+                      NAME_REF
+                        IDENT "blocked"
+                      ARG_LIST
+                        L_PAREN "("
+                        R_PAREN ")"
+                    HOLE_END "}"
+                  TEMPLATE_END "`"
+                DOT "."
+                NAME_REF
+                  IDENT "split"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'\\n'"
+                R_PAREN ")"
+          COMMA ","
+          WHITESPACE "\n"
+          R_CURLY "}"
+        R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n"
