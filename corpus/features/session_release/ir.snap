@@ -28,21 +28,21 @@ fn index.main(): { held: string, released: string, reread: string, stored: strin
         let result%0: Result<Database, ConfigurationError> = call @skate.sql.Database.configure("sqlite::memory:")
         if(is_failure(result%0), panic("settings", cause: result%0), unwrap_ok(result%0))
     }
-    let sessions%10: Sessions<Visitor> = {
-        let arg0%3: Visitor = type Visitor
-        let arg1%4: SessionStore = coerce({
-            let result%2: Result<DatabaseStore, DatabaseError> = call @skate.session.DatabaseStore.open(db%1)
-            if(is_failure(result%2), panic("store", cause: result%2), unwrap_ok(result%2))
-        } to SessionStore)
-        let arg2%5: Duration = call @skate.session.Sessions.create#default.lifetime(arg0%3, arg1%4)
-        let arg3%6: Duration | null = call @skate.session.Sessions.create#default.idle(arg0%3, arg1%4, arg2%5)
-        let arg4%7: string = call @skate.session.Sessions.create#default.cookie(arg0%3, arg1%4, arg2%5, arg3%6)
-        let arg5%8: boolean = call @skate.session.Sessions.create#default.secure(arg0%3, arg1%4, arg2%5, arg3%6, arg4%7)
-        let arg6%9: Duration = call @skate.session.Sessions.create#default.lockWait(arg0%3, arg1%4, arg2%5, arg3%6, arg4%7, arg5%8)
-        call @skate.session.Sessions.create(arg0%3, arg1%4, arg2%5, arg3%6, arg4%7, arg5%8, arg6%9)
+    let sessions%10: SessionStore<Visitor> = {
+        let result%9: Result<SessionStore<Visitor>, Error> = {
+            let arg0%2: Visitor = type Visitor
+            let arg1%3: SessionBackend | Database | null = coerce(db%1 to SessionBackend | Database | null)
+            let arg2%4: Duration = call @skate.session.SessionStore.open#default.lifetime(arg0%2, arg1%3)
+            let arg3%5: Duration | null = call @skate.session.SessionStore.open#default.idle(arg0%2, arg1%3, arg2%4)
+            let arg4%6: string = call @skate.session.SessionStore.open#default.cookie(arg0%2, arg1%3, arg2%4, arg3%5)
+            let arg5%7: boolean | null = call @skate.session.SessionStore.open#default.secure(arg0%2, arg1%3, arg2%4, arg3%5, arg4%6)
+            let arg6%8: Duration = call @skate.session.SessionStore.open#default.lockWait(arg0%2, arg1%3, arg2%4, arg3%5, arg4%6, arg5%7)
+            call @skate.session.SessionStore.open(arg0%2, arg1%3, arg2%4, arg3%5, arg4%6, arg5%7, arg6%8)
+        }
+        if(is_failure(result%9), panic("open", cause: result%9), unwrap_ok(result%9))
     }
     let fresh%18: Session<Visitor> = {
-        let result%17: Result<Session<Visitor>, Error> = call @skate.session.Sessions.lock(sessions%10, {
+        let result%17: Result<Session<Visitor>, Error> = call @skate.session.SessionStore.lock(sessions%10, {
             let arg0%11: Method = coerce("GET" to Method)
             let arg1%12: string = "/"
             let arg2%13: Query = call @skate.http.Request.create#default.query(arg0%11, arg1%12)
@@ -53,7 +53,7 @@ fn index.main(): { held: string, released: string, reread: string, stored: strin
         }, type Visitor)
         if(is_failure(result%17), panic("lock", cause: result%17), unwrap_ok(result%17))
     }
-    let heldNew%19: boolean = call @skate.lock.Lock.held(fresh%18.lock#2)
+    let heldNew%19: boolean = call @skate.session.Session.held(fresh%18)
     let made%25: Response = {
         let result%24: Result<Response, Error> = {
             let arg0%20: Session<Visitor> = fresh%18
@@ -66,7 +66,7 @@ fn index.main(): { held: string, released: string, reread: string, stored: strin
     }
     let request%26: Request = call index.carrying(made%25)
     let first%28: Session<Visitor> = {
-        let result%27: Result<Session<Visitor>, Error> = call @skate.session.Sessions.lock(sessions%10, request%26, type Visitor)
+        let result%27: Result<Session<Visitor>, Error> = call @skate.session.SessionStore.lock(sessions%10, request%26, type Visitor)
         if(is_failure(result%27), panic("lock", cause: result%27), unwrap_ok(result%27))
     }
     let before%29: Visitor = or_else(first%28.data#0, panic("data"))
@@ -85,7 +85,7 @@ fn index.main(): { held: string, released: string, reread: string, stored: strin
         if(is_failure(result%36), panic("save", cause: result%36), unwrap_ok(result%36))
     }
     let other%39: Session<Visitor> = {
-        let result%38: Result<Session<Visitor>, Error> = call @skate.session.Sessions.lock(sessions%10, request%26, type Visitor)
+        let result%38: Result<Session<Visitor>, Error> = call @skate.session.SessionStore.lock(sessions%10, request%26, type Visitor)
         if(is_failure(result%38), panic("lock", cause: result%38), unwrap_ok(result%38))
     }
     let seen%40: Visitor = or_else(other%39.data#0, panic("data"))
@@ -104,7 +104,7 @@ fn index.main(): { held: string, released: string, reread: string, stored: strin
         if(is_failure(result%47), panic("save", cause: result%47), unwrap_ok(result%47))
     }
     let second%49: Session<Visitor> = {
-        let result%48: Result<Session<Visitor>, Error> = call @skate.session.Sessions.lock(sessions%10, request%26, type Visitor)
+        let result%48: Result<Session<Visitor>, Error> = call @skate.session.SessionStore.lock(sessions%10, request%26, type Visitor)
         if(is_failure(result%48), panic("lock", cause: result%48), unwrap_ok(result%48))
     }
     let now%50: Visitor = or_else(second%49.data#0, panic("data"))
@@ -124,23 +124,23 @@ fn index.main(): { held: string, released: string, reread: string, stored: strin
     }
     let stored%62: Visitor = or_else({
         let result%61: Result<Visitor | null, Error> = {
-            let arg0%58: Sessions<Visitor> = sessions%10
+            let arg0%58: SessionStore<Visitor> = sessions%10
             let arg1%59: Request = request%26
             let arg2%60: boolean = call @skate.session.read#default.waitForWriter(arg0%58, arg1%59)
-            call @skate.session.Sessions.read(arg0%58, arg1%59, arg2%60, type Visitor)
+            call @skate.session.SessionStore.read(arg0%58, arg1%59, arg2%60, type Visitor)
         }
         if(is_failure(result%61), panic("read", cause: result%61), unwrap_ok(result%61))
     }, panic("session"))
     let looked%64: Session<Visitor> = {
-        let result%63: Result<Session<Visitor>, Error> = call @skate.session.Sessions.lock(sessions%10, request%26, type Visitor)
+        let result%63: Result<Session<Visitor>, Error> = call @skate.session.SessionStore.lock(sessions%10, request%26, type Visitor)
         if(is_failure(result%63), panic("lock", cause: result%63), unwrap_ok(result%63))
     }
-    let heldLocked%65: boolean = call @skate.lock.Lock.held(looked%64.lock#2)
+    let heldLocked%65: boolean = call @skate.session.Session.held(looked%64)
     call @skate.session.Session.release(looked%64)
     call @skate.session.Session.release(looked%64)
-    let heldReleased%66: boolean = call @skate.lock.Lock.held(looked%64.lock#2)
+    let heldReleased%66: boolean = call @skate.session.Session.held(looked%64)
     let renaming%68: Session<Visitor> = {
-        let result%67: Result<Session<Visitor>, Error> = call @skate.session.Sessions.lock(sessions%10, request%26, type Visitor)
+        let result%67: Result<Session<Visitor>, Error> = call @skate.session.SessionStore.lock(sessions%10, request%26, type Visitor)
         if(is_failure(result%67), panic("lock", cause: result%67), unwrap_ok(result%67))
     }
     let renamed%69: Visitor = or_else(renaming%68.data#0, panic("data"))
@@ -160,10 +160,10 @@ fn index.main(): { held: string, released: string, reread: string, stored: strin
     }
     return record { add(add(add(add(to_text(heldNew%19), " "), to_text(heldLocked%65)), " "), to_text(heldReleased%66)), or_else({
         let result%80: Result<Visitor | null, Error> = {
-            let arg0%77: Sessions<Visitor> = sessions%10
+            let arg0%77: SessionStore<Visitor> = sessions%10
             let arg1%78: Request = request%26
             let arg2%79: boolean = call @skate.session.read#default.waitForWriter(arg0%77, arg1%78)
-            call @skate.session.Sessions.read(arg0%77, arg1%78, arg2%79, type Visitor)
+            call @skate.session.SessionStore.read(arg0%77, arg1%78, arg2%79, type Visitor)
         }
         if(is_failure(result%80), panic("read", cause: result%80), unwrap_ok(result%80))
     }, panic("session")).name#0, add(add(add("first saw ", before%29.note#2), ", second saw "), now%50.note#2), add(add(add("job: ", stored%62.job#1), ", note: "), stored%62.note#2) }

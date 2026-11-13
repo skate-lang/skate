@@ -3,7 +3,7 @@
 // expect: { held: 'true true false', released: 'Grace', reread: 'first saw none, second saw from another request', stored: 'job: done, note: from another request' }
 
 import @skate.http [Headers, Request, Response];
-import @skate.session [DatabaseStore, Sessions];
+import @skate.session [SessionStore];
 import @skate.sql [Database];
 import @skate.test [createResponse];
 
@@ -17,11 +17,11 @@ constant carrying = (response: Response): Request => {
 
 export constant main = (): { held: string, released: string, reread: string, stored: string } => {
     constant db = Database.configure('sqlite::memory:') ?? panic('settings');
-    constant sessions = Sessions.create(Visitor, DatabaseStore.open(db) ?? panic('store'));
+    constant sessions = SessionStore.open(Visitor, db) ?? panic('open');
 
     // A new session holds a lock of its own until it's saved.
     constant fresh = sessions.lock(Request.create('GET', '/')) ?? panic('lock');
-    constant heldNew = fresh.lock.held;
+    constant heldNew = fresh.held;
     constant made = fresh.save(
         createResponse(),
         Visitor({ name: 'Ada', job: 'none', note: 'none' }),
@@ -52,10 +52,10 @@ export constant main = (): { held: string, released: string, reread: string, sto
     // does nothing more. The next `lock` then takes it at once; if it
     // were still held, taking it again would stop the run.
     constant looked = sessions.lock(request) ?? panic('lock');
-    constant heldLocked = looked.lock.held;
+    constant heldLocked = looked.held;
     looked.release();
     looked.release();
-    constant heldReleased = looked.lock.held;
+    constant heldReleased = looked.held;
     constant renaming = sessions.lock(request) ?? panic('lock');
     constant renamed = renaming.data ?? panic('data');
     renaming.save(createResponse(), Visitor({ ...renamed, name: 'Grace' })) ?? panic('save');

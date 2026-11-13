@@ -1,25 +1,26 @@
 // Sessions: what a site remembers about a visitor between requests,
 // kept on the server under a random identifier the visitor's browser
-// holds in a cookie. `import @skate.session [Sessions, DatabaseStore];`
+// holds in a cookie. `import @skate.session [SessionStore];`
 //
 // This file is plain Skate, with no `native` in it: everything it does
 // uses functions any program can call (`request.cookies`, `setCookie`,
 // `Lock`, `bytes.random`, `hash`, `Json`, `Database`), so a scheme of
 // your own, such as signed tokens, is built from the same parts.
 //
-// A session is opted into in code, and a project that never creates
-// `Sessions` has none:
+// A session is opted into in code, and a project that never opens a
+// `SessionStore` has none:
 //
-//     constant sessions = Sessions.create(Visitor, try DatabaseStore.open(sessionDb));
+//     constant sessions = try SessionStore.open(Visitor);
 //
 // - `sessions.read(request)` gives the visitor's data, or `null`. It never
 //   waits, so pages that only read run side by side.
-// - `sessions.lock(request)` waits until no other request is changing
-//   this session, then reads it; `session.save(response, data)` stores
-//   the change and lets the next one in. The call is the declaration
-//   that a handler writes. `session.release()` lets the next one in
-//   without a change, before a long task; to change the session after
-//   that, `lock` it again, which reads it fresh.
+// - `sessions.update(request, response, change)` waits until no other
+//   request is changing this session, reads it, stores what `change`
+//   makes of it and lets the next one in, all in one call.
+// - For a change around slow work, `sessions.lock(request)` holds the
+//   session until `session.save(response, data)`; `session.release()`
+//   lets the next one in without a change, and to change it after that,
+//   `lock` it again, which reads it fresh.
 
 import @skate.crypto [hash];
 import @skate.errors [DecodeError];
@@ -27,14 +28,16 @@ import @skate.http [HttpError, Request, Response, Status];
 import @skate.json [Json];
 import @skate.lock [Lock];
 import @skate.log [log];
+import @skate.process [profileName];
 import @skate.sql [sql, Database, DatabaseError];
 import @skate.timestamp [Duration, Timestamp];
 import @skate.typing [opaque];
 
-// Where sessions are kept. `key` is the hash of a session's identifier,
-// never the identifier itself, so a copy of the store opens no session.
-// `text` is the session as JSON; `expires` when it stops being one.
-export type SessionStore = {
+// Where sessions are kept, for a backend of your own. `key` is the hash
+// of a session's identifier, never the identifier itself, so a copy of
+// the backend opens no session. `text` is the session as JSON; `expires`
+// when it stops being one.
+export type SessionBackend = {
     load: (self: Self, key: string) => Result<string | null, Error>,
     save: (self: Self, key: string, text: string, expires: Timestamp) => Result<void, Error>,
     extend: (self: Self, key: string, expires: Timestamp) => Result<void, Error>,
@@ -42,15 +45,13 @@ export type SessionStore = {
     removeExpired: (self: Self, at: Timestamp) => Result<void, Error>,
 };
 
-// A store in a database table, `skate_sessions`. Give it a `Database`
+// A backend in a database table, `skate_sessions`. Give it a `Database`
 // of its own (a second `Database.configure`), so a handler that rolls
 // back its own transaction can't undo a session's save.
-export type DatabaseStore extends SessionStore = { db: Database };
+export type DatabaseBackend extends SessionBackend = { db: Database };
 
-// The store, with its table created if it isn't there yet. Call it at
-// the top level with `try`, so a database that can't be reached stops
-// the program loading.
-export constant DatabaseStore.open = (db: Database): Result<DatabaseStore, DatabaseError> => {
+// The backend, with its table created if it isn't there yet.
+export constant DatabaseBackend.open = (db: Database): Result<DatabaseBackend, DatabaseError> => {
     try db.execute(
         sql`CREATE TABLE IF NOT EXISTS skate_sessions (
             key TEXT PRIMARY KEY,
@@ -58,10 +59,10 @@ export constant DatabaseStore.open = (db: Database): Result<DatabaseStore, Datab
             expires INTEGER NOT NULL
         )`,
     );
-    return ok(DatabaseStore({ db }));
+    return ok(DatabaseBackend({ db }));
 };
 
-export constant load = (self: DatabaseStore, key: string): Result<string | null, Error> => {
+export constant load = (self: DatabaseBackend, key: string): Result<string | null, Error> => {
     constant row = try self.db.oneOrNull(
         type { data: string },
         sql`SELECT data FROM skate_sessions WHERE key = {key}`,
@@ -70,7 +71,7 @@ export constant load = (self: DatabaseStore, key: string): Result<string | null,
 };
 
 export constant save = (
-    self: DatabaseStore,
+    self: DatabaseBackend,
     key: string,
     text: string,
     expires: Timestamp,
@@ -83,7 +84,7 @@ export constant save = (
 };
 
 export constant extend = (
-    self: DatabaseStore,
+    self: DatabaseBackend,
     key: string,
     expires: Timestamp,
 ): Result<void, Error> => {
@@ -92,40 +93,60 @@ export constant extend = (
     );
 };
 
-export constant remove = (self: DatabaseStore, key: string): Result<void, Error> => {
+export constant remove = (self: DatabaseBackend, key: string): Result<void, Error> => {
     try self.db.execute(sql`DELETE FROM skate_sessions WHERE key = {key}`);
 };
 
-export constant removeExpired = (self: DatabaseStore, at: Timestamp): Result<void, Error> => {
+export constant removeExpired = (self: DatabaseBackend, at: Timestamp): Result<void, Error> => {
     try self.db.execute(sql`DELETE FROM skate_sessions WHERE expires <= {at.toMicroseconds()}`);
 };
 
-// The settings, fixed for the program: made once by `Sessions.create`.
-export type Sessions<$Data> = {
-    store: SessionStore,
-    lifetime: Duration,
-    idle: Duration | null,
-    cookie: string,
-    secure: boolean,
-    lockWait: Duration,
+// The settings, fixed for the program: made once by `SessionStore.open`.
+export type SessionStore<$Data> = {
+    private backend: SessionBackend,
+    private lifetime: Duration,
+    private idle: Duration | null,
+    private cookie: string,
+    private secure: boolean,
+    private lockWait: Duration,
 };
 
-// Sessions holding a `$Data` each, kept in `store`. A session lasts
-// `lifetime` from when it began, however busy (14 days by default), and
-// ends sooner after `idle` unused (a day; `null` for no limit). The
-// cookie is `__Host-session`: sent over HTTPS only, to this host only,
-// hidden from scripts. `secure = false` (for `http://localhost` in
-// development) drops `Secure` and the prefix. A request that wants to
-// change a session waits up to `lockWait` for another one to finish.
-export constant Sessions.create = (
+// Sessions holding a `$Data` each. `backend` is where they're kept: by
+// default the SQLite file `sessions.sqlite` in the working directory (it
+// must be in `skate.toml`'s `[files] write`), or a `Database` (another
+// file: `try Database.configure('sqlite:visitors.sqlite')`), or a
+// backend of your own. A session lasts `lifetime` from when it began, however busy (14
+// days by default), and ends sooner after `idle` unused (a day; `null`
+// for no limit). The cookie is `__Host-session`: sent over HTTPS only,
+// to this host only, hidden from scripts. `secure` is that, and is on
+// in every profile but `development`, which runs on `http://localhost`.
+// A request that wants to change a session waits up to `lockWait` for
+// another one to finish.
+export constant SessionStore.open = (
     $Data: type extends Data,
-    store: SessionStore,
+    backend: Database | SessionBackend | null = null,
     lifetime: Duration = Duration.fromDays(14),
     idle: Duration | null = Duration.fromDays(1),
     cookie: string = 'session',
-    secure: boolean = true,
+    secure: boolean | null = null,
     lockWait: Duration = Duration.fromSeconds(5),
-): Sessions<$Data> => Sessions({ store, lifetime, idle, cookie, secure, lockWait });
+): Result<SessionStore<$Data>, Error> => {
+    constant chosen: SessionBackend = match (backend) {
+        db: Database => try DatabaseBackend.open(db),
+        own: SessionBackend => own,
+        null => try DatabaseBackend.open(try Database.configure('sqlite:sessions.sqlite')),
+    };
+    return ok(
+        SessionStore({
+            backend: chosen,
+            lifetime,
+            idle,
+            cookie,
+            secure: secure ?? (profileName() != 'development'),
+            lockWait,
+        }),
+    );
+};
 
 // A session's identifier. It can't be printed, put in a template or
 // logged: the type has no `@toString`, and only this file sees the text.
@@ -139,9 +160,12 @@ constant textOf = (id: SessionId): string => id;
 // yet) holds a lock of its own too, so it can't be saved twice either.
 export type Session<$Data> = {
     data: $Data | null,
-    id: SessionId | null,
-    lock: Lock,
-    sessions: Sessions<$Data>,
+    private id: SessionId | null,
+    private lock: Lock,
+    private sessions: SessionStore<$Data>,
+    // Whether this session still keeps other requests out: `false` once
+    // `save`, `remove` or `release` gave the lock back.
+    getter held: boolean = (self) => self.lock.held,
 };
 
 // What is kept: when the session began, when it was last used, and the
@@ -166,14 +190,14 @@ export type SessionTooLarge extends Error = {
 constant limit = 65_536;
 
 // The cookie's name, with the prefix the browser enforces when secure.
-constant cookieName = (self: Sessions<$Data>): string =>
+constant cookieName = (self: SessionStore<$Data>): string =>
     (self.secure) ? `__Host-{self.cookie}` : self.cookie;
 
 // The store's key for an identifier: its SHA-512, in hex.
 constant keyOf = (id: string): string => hash(bytes(id), 'sha512').toHex();
 
 // When what is stored stops being a session: the sooner of the limits.
-constant expiry = (self: Sessions<$Data>, stored: Stored): Timestamp => {
+constant expiry = (self: SessionStore<$Data>, stored: Stored): Timestamp => {
     constant absolute = stored.created + self.lifetime;
     constant idle = self.idle;
     return absolute if (idle == null);
@@ -185,13 +209,13 @@ constant expiry = (self: Sessions<$Data>, stored: Stored): Timestamp => {
 // `$Data` after a change to the type (logged, naming the fields). The
 // type is passed explicitly, so `read` and `lock`, which write it as a
 // type argument here, are handed it by their callers.
-constant open = (
-    self: Sessions<$Data>,
+constant find = (
+    self: SessionStore<$Data>,
     $Data: type extends Data,
     id: string | null,
 ): Result<$Data | null, Error> => {
     return ok(null) if (id == null);
-    constant text = try self.store.load(keyOf(id));
+    constant text = try self.backend.load(keyOf(id));
     return ok(null) if (text == null);
     constant stored = Json.decode(Stored, text) ?? return ok(null);
     constant at = Timestamp.now();
@@ -200,7 +224,7 @@ constant open = (
     // on every request.
     constant idle = self.idle;
     if (idle != null && at - stored.seen >= Duration.fromSeconds(idle.toSeconds().quotient(10))) {
-        try self.store.extend(keyOf(id), self.expiry(Stored({ ...stored, seen: at })));
+        try self.write(keyOf(id), Stored({ ...stored, seen: at }));
     }
     constant data = stored.data.as($Data);
     if (data == null) {
@@ -221,22 +245,28 @@ constant open = (
 // for one (up to `lockWait`, then `SessionBusy`), for the page right
 // after a change that must show it.
 export constant read = (
-    self: Sessions<$Data extends Data>,
+    self: SessionStore<$Data extends Data>,
     request: Request<$Params>,
     waitForWriter: boolean = false,
 ): Result<$Data | null, Error> => {
     constant id = request.cookies[self.cookieName()];
-    return self.open($Data, id) if (waitForWriter == false || id == null);
+    return self.find($Data, id) if (waitForWriter == false || id == null);
     constant held = try Lock.acquire(`session/{keyOf(id)}`, self.lockWait).catch((error) =>
         failure(SessionBusy({})));
     defer held.release();
-    return self.open($Data, id);
+    return self.find($Data, id);
 };
 
 // Waits until no other request is changing the session, then reads it.
 // The lock is held until `save` or `remove`, or the request's end.
 export constant lock = (
-    self: Sessions<$Data extends Data>,
+    self: SessionStore<$Data extends Data>,
+    request: Request<$Params>,
+): Result<Session<$Data>, Error> => self.lockAs($Data, request);
+
+constant lockAs = (
+    self: SessionStore<$Data>,
+    $Data: type extends Data,
     request: Request<$Params>,
 ): Result<Session<$Data>, Error> => {
     constant id = request.cookies[self.cookieName()];
@@ -253,10 +283,24 @@ export constant lock = (
     constant held = try Lock.acquire(`session/{keyOf(id)}`, self.lockWait).catch((error) =>
         failure(SessionBusy({})));
     // Read once the lock is held, so this sees the last writer's save.
-    constant data = try self.open($Data, id);
+    constant data = try self.find($Data, id);
     return ok(
         Session({ data, id: (data == null) ? null : SessionId(id), lock: held, sessions: self }),
     );
+};
+
+// Changes the session in one call: waits until no other request is
+// changing it, reads it, stores what `change` makes of its data (`null`
+// when there's none yet), and lets the next request in. The response
+// comes back with the cookie when the session is new.
+export constant update = (
+    self: SessionStore<$Data extends Data>,
+    request: Request<$Params>,
+    response: Response,
+    change: (current: $Data | null) => $Data,
+): Result<Response, Error> => {
+    constant session = try self.lockAs($Data, request);
+    return session.save(response, change(session.data));
 };
 
 // Stores `data` and gives the lock back. A new session, or one renewed
@@ -275,7 +319,7 @@ export constant save = (
     constant old = self.id;
     if (old != null && renew == false) {
         // The same session: keep when it began, and send no cookie.
-        constant kept = try sessions.store.load(keyOf(textOf(old)));
+        constant kept = try sessions.backend.load(keyOf(textOf(old)));
         mutable created = at;
         if (kept != null && Json.decode(Stored, kept) is before: Stored) {
             created = before.created;
@@ -288,10 +332,10 @@ export constant save = (
     // A new session, or a renewed one: a new identifier and a new start.
     constant id = bytes.random(32).toBase64(urlSafe = true);
     constant stored = Stored({ created: at, seen: at, data: Json.from(data) });
-    try sessions.store.removeExpired(at);
+    try sessions.backend.removeExpired(at);
     try sessions.write(keyOf(id), stored);
     if (old != null) {
-        try sessions.store.remove(keyOf(textOf(old)));
+        try sessions.backend.remove(keyOf(textOf(old)));
     }
     self.lock.release();
     return ok(
@@ -313,7 +357,7 @@ export constant remove = (self: Session<$Data>, response: Response): Result<Resp
     constant sessions = self.sessions;
     constant old = self.id;
     if (old != null) {
-        try sessions.store.remove(keyOf(textOf(old)));
+        try sessions.backend.remove(keyOf(textOf(old)));
     }
     self.lock.release();
     return ok(noStore(response.removeCookie(sessions.cookieName(), secure = sessions.secure)));
@@ -333,16 +377,16 @@ export constant release = (self: Session<$Data>): void => self.lock.release();
 constant mustHold = (self: Session<$Data>, verb: string): void => {
     if (self.lock.held == false) {
         panic(
-            `can't {verb} this session: its lock was already given back (by \`save\`, \`remove\` or \`release\`), so another request may have changed it since. Call \`lock(request)\` on your sessions again, which waits for other requests and reads the session fresh, and {verb} that`,
+            `can't {verb} this session: its lock was already given back (by \`save\`, \`remove\` or \`release\`), so another request may have changed it since. Call \`lock(request)\` on your \`SessionStore\` again, which waits for other requests and reads the session fresh, and {verb} that`,
         );
     }
 };
 
 // `stored`, written under `key`, if it's within the size limit.
-constant write = (self: Sessions<$Data>, key: string, stored: Stored): Result<void, Error> => {
+constant write = (self: SessionStore<$Data>, key: string, stored: Stored): Result<void, Error> => {
     constant text = Json.encode(stored);
     fail SessionTooLarge({ size: text.byteLength }) if (text.byteLength > limit);
-    try self.store.save(key, text, self.expiry(stored));
+    try self.backend.save(key, text, self.expiry(stored));
 };
 
 // A response that sets or expires the session cookie mustn't be cached

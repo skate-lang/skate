@@ -1,0 +1,1212 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`update` locks, reads, changes and saves a session in one call, passing `null` for a new one; the idle limit counts from the session's last use, so a read keeps it alive and only a session left unread ends"
+---
+SOURCE_FILE
+  COMMENT "// feature: `update` locks, reads, changes and saves a session in one call, passing `null` for a new one; the idle limit counts from the session's last use, so a read keeps it alive and only a session left unread ends"
+  WHITESPACE "\n"
+  COMMENT "// describes: \"Cookies, locks and sessions\""
+  WHITESPACE "\n"
+  COMMENT "// expect: { idle: 'used: Ada Ada, unused: none', updated: 'was none, then Grace' }"
+  WHITESPACE "\n\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "http"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "Headers"
+      COMMA ","
+      WHITESPACE " "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "Request"
+      COMMA ","
+      WHITESPACE " "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "Response"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "session"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "SessionStore"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "sql"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "Database"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "test"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "createResponse"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "timestamp"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "Duration"
+      COMMA ","
+      WHITESPACE " "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "Timestamp"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  TYPE_DECL
+    TYPE_KW "type"
+    WHITESPACE " "
+    NAME
+      IDENT "Visitor"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    RECORD_TYPE
+      L_CURLY "{"
+      WHITESPACE " "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "name"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          PATH_TYPE
+            NAME_REF
+              IDENT "string"
+      WHITESPACE " "
+      R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// A request carrying the cookie a response set."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "carrying"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "response"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Response"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "Request"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "line"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          BIN_EXPR
+            CALL_EXPR
+              FIELD_EXPR
+                FIELD_EXPR
+                  NAME_REF
+                    IDENT "response"
+                  DOT "."
+                  NAME_REF
+                    IDENT "headers"
+                DOT "."
+                NAME_REF
+                  IDENT "get"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'set-cookie'"
+                R_PAREN ")"
+            WHITESPACE " "
+            QUESTION2 "??"
+            WHITESPACE " "
+            LITERAL
+              STRING "''"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            CALL_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "Request"
+                DOT "."
+                NAME_REF
+                  IDENT "create"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'GET'"
+                COMMA ","
+                WHITESPACE " "
+                LITERAL
+                  STRING "'/'"
+                COMMA ","
+                WHITESPACE " "
+                NAMED_ARG
+                  NAME_REF
+                    IDENT "headers"
+                  WHITESPACE " "
+                  EQ "="
+                  WHITESPACE " "
+                  CALL_EXPR
+                    NAME_REF
+                      IDENT "Headers"
+                    ARG_LIST
+                      L_PAREN "("
+                      OBJECT_EXPR
+                        L_CURLY "{"
+                        WHITESPACE " "
+                        OBJECT_FIELD
+                          NAME_REF
+                            IDENT "cookie"
+                          COLON ":"
+                          WHITESPACE " "
+                          BIN_EXPR
+                            INDEX_EXPR
+                              PAREN_EXPR
+                                L_PAREN "("
+                                CALL_EXPR
+                                  FIELD_EXPR
+                                    NAME_REF
+                                      IDENT "line"
+                                    DOT "."
+                                    NAME_REF
+                                      IDENT "split"
+                                  ARG_LIST
+                                    L_PAREN "("
+                                    LITERAL
+                                      STRING "';'"
+                                    R_PAREN ")"
+                                R_PAREN ")"
+                              L_BRACK "["
+                              LITERAL
+                                INT_NUMBER "0"
+                              R_BRACK "]"
+                            WHITESPACE " "
+                            QUESTION2 "??"
+                            WHITESPACE " "
+                            LITERAL
+                              STRING "''"
+                        WHITESPACE " "
+                        R_CURLY "}"
+                      R_PAREN ")"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "nameOf"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "visitor"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            UNION_TYPE
+              PATH_TYPE
+                NAME_REF
+                  IDENT "Visitor"
+              WHITESPACE " "
+              PIPE "|"
+              WHITESPACE " "
+              LITERAL_TYPE
+                LITERAL
+                  NULL_KW "null"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BIN_EXPR
+        FIELD_EXPR
+          NAME_REF
+            IDENT "visitor"
+          QUESTION_DOT "?."
+          NAME_REF
+            IDENT "name"
+        WHITESPACE " "
+        QUESTION2 "??"
+        WHITESPACE " "
+        LITERAL
+          STRING "'none'"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// Lets `span` pass."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "wait"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "span"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Duration"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "void"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "until"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          BIN_EXPR
+            CALL_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "Timestamp"
+                DOT "."
+                NAME_REF
+                  IDENT "now"
+              ARG_LIST
+                L_PAREN "("
+                R_PAREN ")"
+            WHITESPACE " "
+            PLUS "+"
+            WHITESPACE " "
+            NAME_REF
+              IDENT "span"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        WHILE_STMT
+          WHILE_KW "while"
+          WHITESPACE " "
+          CONDITION
+            L_PAREN "("
+            BIN_EXPR
+              CALL_EXPR
+                FIELD_EXPR
+                  NAME_REF
+                    IDENT "Timestamp"
+                  DOT "."
+                  NAME_REF
+                    IDENT "now"
+                ARG_LIST
+                  L_PAREN "("
+                  R_PAREN ")"
+              WHITESPACE " "
+              LT "<"
+              WHITESPACE " "
+              NAME_REF
+                IDENT "until"
+            R_PAREN ")"
+          WHITESPACE " "
+          BLOCK_EXPR
+            L_CURLY "{"
+            R_CURLY "}"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "main"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        RECORD_TYPE
+          L_CURLY "{"
+          WHITESPACE " "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "idle"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE " "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "updated"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          WHITESPACE " "
+          R_CURLY "}"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "db"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          BIN_EXPR
+            CALL_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "Database"
+                DOT "."
+                NAME_REF
+                  IDENT "configure"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'sqlite::memory:'"
+                R_PAREN ")"
+            WHITESPACE " "
+            QUESTION2 "??"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "panic"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'settings'"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "sessions"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          BIN_EXPR
+            CALL_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "SessionStore"
+                DOT "."
+                NAME_REF
+                  IDENT "open"
+              ARG_LIST
+                L_PAREN "("
+                NAME_REF
+                  IDENT "Visitor"
+                COMMA ","
+                WHITESPACE " "
+                NAME_REF
+                  IDENT "db"
+                R_PAREN ")"
+            WHITESPACE " "
+            QUESTION2 "??"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "panic"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'open'"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n\n    "
+        BINDING_DECL
+          COMMENT "// `update` hands the change what's there (`null` at first) and saves"
+          WHITESPACE "\n    "
+          COMMENT "// what it returns, under the cookie it set the first time."
+          WHITESPACE "\n    "
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "made"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          BIN_EXPR
+            CALL_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "sessions"
+                DOT "."
+                NAME_REF
+                  IDENT "update"
+              ARG_LIST
+                L_PAREN "("
+                WHITESPACE "\n        "
+                CALL_EXPR
+                  FIELD_EXPR
+                    NAME_REF
+                      IDENT "Request"
+                    DOT "."
+                    NAME_REF
+                      IDENT "create"
+                  ARG_LIST
+                    L_PAREN "("
+                    LITERAL
+                      STRING "'GET'"
+                    COMMA ","
+                    WHITESPACE " "
+                    LITERAL
+                      STRING "'/'"
+                    R_PAREN ")"
+                COMMA ","
+                WHITESPACE "\n        "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "createResponse"
+                  ARG_LIST
+                    L_PAREN "("
+                    R_PAREN ")"
+                COMMA ","
+                WHITESPACE "\n        "
+                LAMBDA_EXPR
+                  PARAM_LIST
+                    L_PAREN "("
+                    PARAM
+                      IDENT_PAT
+                        NAME
+                          IDENT "current"
+                    R_PAREN ")"
+                  WHITESPACE " "
+                  FAT_ARROW "=>"
+                  WHITESPACE " "
+                  CALL_EXPR
+                    NAME_REF
+                      IDENT "Visitor"
+                    ARG_LIST
+                      L_PAREN "("
+                      OBJECT_EXPR
+                        L_CURLY "{"
+                        WHITESPACE " "
+                        OBJECT_FIELD
+                          NAME_REF
+                            IDENT "name"
+                          COLON ":"
+                          WHITESPACE " "
+                          TEMPLATE_LITERAL
+                            TEMPLATE_START "`"
+                            TEMPLATE_FRAGMENT
+                              TEMPLATE_TEXT "was "
+                            TEMPLATE_HOLE
+                              HOLE_START "{"
+                              CALL_EXPR
+                                NAME_REF
+                                  IDENT "nameOf"
+                                ARG_LIST
+                                  L_PAREN "("
+                                  NAME_REF
+                                    IDENT "current"
+                                  R_PAREN ")"
+                              HOLE_END "}"
+                            TEMPLATE_END "`"
+                        WHITESPACE " "
+                        R_CURLY "}"
+                      R_PAREN ")"
+                COMMA ","
+                WHITESPACE "\n    "
+                R_PAREN ")"
+            WHITESPACE " "
+            QUESTION2 "??"
+            WHITESPACE "\n        "
+            CALL_EXPR
+              NAME_REF
+                IDENT "panic"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'update'"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          BIN_EXPR
+            CALL_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "sessions"
+                DOT "."
+                NAME_REF
+                  IDENT "update"
+              ARG_LIST
+                L_PAREN "("
+                WHITESPACE "\n        "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "carrying"
+                  ARG_LIST
+                    L_PAREN "("
+                    NAME_REF
+                      IDENT "made"
+                    R_PAREN ")"
+                COMMA ","
+                WHITESPACE "\n        "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "createResponse"
+                  ARG_LIST
+                    L_PAREN "("
+                    R_PAREN ")"
+                COMMA ","
+                WHITESPACE "\n        "
+                LAMBDA_EXPR
+                  PARAM_LIST
+                    L_PAREN "("
+                    PARAM
+                      IDENT_PAT
+                        NAME
+                          IDENT "current"
+                    R_PAREN ")"
+                  WHITESPACE " "
+                  FAT_ARROW "=>"
+                  WHITESPACE " "
+                  CALL_EXPR
+                    NAME_REF
+                      IDENT "Visitor"
+                    ARG_LIST
+                      L_PAREN "("
+                      OBJECT_EXPR
+                        L_CURLY "{"
+                        WHITESPACE " "
+                        OBJECT_FIELD
+                          NAME_REF
+                            IDENT "name"
+                          COLON ":"
+                          WHITESPACE " "
+                          TEMPLATE_LITERAL
+                            TEMPLATE_START "`"
+                            TEMPLATE_HOLE
+                              HOLE_START "{"
+                              CALL_EXPR
+                                NAME_REF
+                                  IDENT "nameOf"
+                                ARG_LIST
+                                  L_PAREN "("
+                                  NAME_REF
+                                    IDENT "current"
+                                  R_PAREN ")"
+                              HOLE_END "}"
+                            TEMPLATE_FRAGMENT
+                              TEMPLATE_TEXT ", then Grace"
+                            TEMPLATE_END "`"
+                        WHITESPACE " "
+                        R_CURLY "}"
+                      R_PAREN ")"
+                COMMA ","
+                WHITESPACE "\n    "
+                R_PAREN ")"
+            WHITESPACE " "
+            QUESTION2 "??"
+            WHITESPACE "\n        "
+            CALL_EXPR
+              NAME_REF
+                IDENT "panic"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'update'"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "after"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "nameOf"
+            ARG_LIST
+              L_PAREN "("
+              BIN_EXPR
+                CALL_EXPR
+                  FIELD_EXPR
+                    NAME_REF
+                      IDENT "sessions"
+                    DOT "."
+                    NAME_REF
+                      IDENT "read"
+                  ARG_LIST
+                    L_PAREN "("
+                    CALL_EXPR
+                      NAME_REF
+                        IDENT "carrying"
+                      ARG_LIST
+                        L_PAREN "("
+                        NAME_REF
+                          IDENT "made"
+                        R_PAREN ")"
+                    R_PAREN ")"
+                WHITESPACE " "
+                QUESTION2 "??"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "panic"
+                  ARG_LIST
+                    L_PAREN "("
+                    LITERAL
+                      STRING "'read'"
+                    R_PAREN ")"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n\n    "
+        BINDING_DECL
+          COMMENT "// Idle for 600 ms at most. Read at 400 ms, and again at 800 ms: past"
+          WHITESPACE "\n    "
+          COMMENT "// 600 ms since the save, but not since the last read, so it's there."
+          WHITESPACE "\n    "
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "brief"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          BIN_EXPR
+            CALL_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "SessionStore"
+                DOT "."
+                NAME_REF
+                  IDENT "open"
+              ARG_LIST
+                L_PAREN "("
+                NAME_REF
+                  IDENT "Visitor"
+                COMMA ","
+                WHITESPACE " "
+                NAME_REF
+                  IDENT "db"
+                COMMA ","
+                WHITESPACE " "
+                NAMED_ARG
+                  NAME_REF
+                    IDENT "idle"
+                  WHITESPACE " "
+                  EQ "="
+                  WHITESPACE " "
+                  CALL_EXPR
+                    FIELD_EXPR
+                      NAME_REF
+                        IDENT "Duration"
+                      DOT "."
+                      NAME_REF
+                        IDENT "fromMilliseconds"
+                    ARG_LIST
+                      L_PAREN "("
+                      LITERAL
+                        INT_NUMBER "600"
+                      R_PAREN ")"
+                R_PAREN ")"
+            WHITESPACE " "
+            QUESTION2 "??"
+            WHITESPACE "\n        "
+            CALL_EXPR
+              NAME_REF
+                IDENT "panic"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'open'"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "kept"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          BIN_EXPR
+            CALL_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "brief"
+                DOT "."
+                NAME_REF
+                  IDENT "update"
+              ARG_LIST
+                L_PAREN "("
+                WHITESPACE "\n        "
+                CALL_EXPR
+                  FIELD_EXPR
+                    NAME_REF
+                      IDENT "Request"
+                    DOT "."
+                    NAME_REF
+                      IDENT "create"
+                  ARG_LIST
+                    L_PAREN "("
+                    LITERAL
+                      STRING "'GET'"
+                    COMMA ","
+                    WHITESPACE " "
+                    LITERAL
+                      STRING "'/'"
+                    R_PAREN ")"
+                COMMA ","
+                WHITESPACE "\n        "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "createResponse"
+                  ARG_LIST
+                    L_PAREN "("
+                    R_PAREN ")"
+                COMMA ","
+                WHITESPACE "\n        "
+                LAMBDA_EXPR
+                  PARAM_LIST
+                    L_PAREN "("
+                    PARAM
+                      IDENT_PAT
+                        NAME
+                          IDENT "current"
+                    R_PAREN ")"
+                  WHITESPACE " "
+                  FAT_ARROW "=>"
+                  WHITESPACE " "
+                  CALL_EXPR
+                    NAME_REF
+                      IDENT "Visitor"
+                    ARG_LIST
+                      L_PAREN "("
+                      OBJECT_EXPR
+                        L_CURLY "{"
+                        WHITESPACE " "
+                        OBJECT_FIELD
+                          NAME_REF
+                            IDENT "name"
+                          COLON ":"
+                          WHITESPACE " "
+                          LITERAL
+                            STRING "'Ada'"
+                        WHITESPACE " "
+                        R_CURLY "}"
+                      R_PAREN ")"
+                COMMA ","
+                WHITESPACE "\n    "
+                R_PAREN ")"
+            WHITESPACE " "
+            QUESTION2 "??"
+            WHITESPACE "\n        "
+            CALL_EXPR
+              NAME_REF
+                IDENT "panic"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'update'"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          CALL_EXPR
+            NAME_REF
+              IDENT "wait"
+            ARG_LIST
+              L_PAREN "("
+              CALL_EXPR
+                FIELD_EXPR
+                  NAME_REF
+                    IDENT "Duration"
+                  DOT "."
+                  NAME_REF
+                    IDENT "fromMilliseconds"
+                ARG_LIST
+                  L_PAREN "("
+                  LITERAL
+                    INT_NUMBER "400"
+                  R_PAREN ")"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "first"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "nameOf"
+            ARG_LIST
+              L_PAREN "("
+              BIN_EXPR
+                CALL_EXPR
+                  FIELD_EXPR
+                    NAME_REF
+                      IDENT "brief"
+                    DOT "."
+                    NAME_REF
+                      IDENT "read"
+                  ARG_LIST
+                    L_PAREN "("
+                    CALL_EXPR
+                      NAME_REF
+                        IDENT "carrying"
+                      ARG_LIST
+                        L_PAREN "("
+                        NAME_REF
+                          IDENT "kept"
+                        R_PAREN ")"
+                    R_PAREN ")"
+                WHITESPACE " "
+                QUESTION2 "??"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "panic"
+                  ARG_LIST
+                    L_PAREN "("
+                    LITERAL
+                      STRING "'read'"
+                    R_PAREN ")"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          CALL_EXPR
+            NAME_REF
+              IDENT "wait"
+            ARG_LIST
+              L_PAREN "("
+              CALL_EXPR
+                FIELD_EXPR
+                  NAME_REF
+                    IDENT "Duration"
+                  DOT "."
+                  NAME_REF
+                    IDENT "fromMilliseconds"
+                ARG_LIST
+                  L_PAREN "("
+                  LITERAL
+                    INT_NUMBER "400"
+                  R_PAREN ")"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "second"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "nameOf"
+            ARG_LIST
+              L_PAREN "("
+              BIN_EXPR
+                CALL_EXPR
+                  FIELD_EXPR
+                    NAME_REF
+                      IDENT "brief"
+                    DOT "."
+                    NAME_REF
+                      IDENT "read"
+                  ARG_LIST
+                    L_PAREN "("
+                    CALL_EXPR
+                      NAME_REF
+                        IDENT "carrying"
+                      ARG_LIST
+                        L_PAREN "("
+                        NAME_REF
+                          IDENT "kept"
+                        R_PAREN ")"
+                    R_PAREN ")"
+                WHITESPACE " "
+                QUESTION2 "??"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "panic"
+                  ARG_LIST
+                    L_PAREN "("
+                    LITERAL
+                      STRING "'read'"
+                    R_PAREN ")"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          COMMENT "// Then left unread for longer than 600 ms: gone."
+          WHITESPACE "\n    "
+          CALL_EXPR
+            NAME_REF
+              IDENT "wait"
+            ARG_LIST
+              L_PAREN "("
+              CALL_EXPR
+                FIELD_EXPR
+                  NAME_REF
+                    IDENT "Duration"
+                  DOT "."
+                  NAME_REF
+                    IDENT "fromMilliseconds"
+                ARG_LIST
+                  L_PAREN "("
+                  LITERAL
+                    INT_NUMBER "700"
+                  R_PAREN ")"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "third"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "nameOf"
+            ARG_LIST
+              L_PAREN "("
+              BIN_EXPR
+                CALL_EXPR
+                  FIELD_EXPR
+                    NAME_REF
+                      IDENT "brief"
+                    DOT "."
+                    NAME_REF
+                      IDENT "read"
+                  ARG_LIST
+                    L_PAREN "("
+                    CALL_EXPR
+                      NAME_REF
+                        IDENT "carrying"
+                      ARG_LIST
+                        L_PAREN "("
+                        NAME_REF
+                          IDENT "kept"
+                        R_PAREN ")"
+                    R_PAREN ")"
+                WHITESPACE " "
+                QUESTION2 "??"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "panic"
+                  ARG_LIST
+                    L_PAREN "("
+                    LITERAL
+                      STRING "'read'"
+                    R_PAREN ")"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            OBJECT_EXPR
+              L_CURLY "{"
+              WHITESPACE " "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "idle"
+                COLON ":"
+                WHITESPACE " "
+                TEMPLATE_LITERAL
+                  TEMPLATE_START "`"
+                  TEMPLATE_FRAGMENT
+                    TEMPLATE_TEXT "used: "
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    NAME_REF
+                      IDENT "first"
+                    HOLE_END "}"
+                  TEMPLATE_FRAGMENT
+                    TEMPLATE_TEXT " "
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    NAME_REF
+                      IDENT "second"
+                    HOLE_END "}"
+                  TEMPLATE_FRAGMENT
+                    TEMPLATE_TEXT ", unused: "
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    NAME_REF
+                      IDENT "third"
+                    HOLE_END "}"
+                  TEMPLATE_END "`"
+              COMMA ","
+              WHITESPACE " "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "updated"
+                COLON ":"
+                WHITESPACE " "
+                NAME_REF
+                  IDENT "after"
+              WHITESPACE " "
+              R_CURLY "}"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n"

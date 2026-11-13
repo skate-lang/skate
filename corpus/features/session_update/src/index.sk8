@@ -1,0 +1,66 @@
+// feature: `update` locks, reads, changes and saves a session in one call, passing `null` for a new one; the idle limit counts from the session's last use, so a read keeps it alive and only a session left unread ends
+// describes: "Cookies, locks and sessions"
+// expect: { idle: 'used: Ada Ada, unused: none', updated: 'was none, then Grace' }
+
+import @skate.http [Headers, Request, Response];
+import @skate.session [SessionStore];
+import @skate.sql [Database];
+import @skate.test [createResponse];
+import @skate.timestamp [Duration, Timestamp];
+
+type Visitor = { name: string };
+
+// A request carrying the cookie a response set.
+constant carrying = (response: Response): Request => {
+    constant line = response.headers.get('set-cookie') ?? '';
+    return Request.create('GET', '/', headers = Headers({ cookie: (line.split(';'))[0] ?? '' }));
+};
+
+constant nameOf = (visitor: Visitor | null): string => visitor?.name ?? 'none';
+
+// Lets `span` pass.
+constant wait = (span: Duration): void => {
+    constant until = Timestamp.now() + span;
+    while (Timestamp.now() < until) {}
+};
+
+export constant main = (): { idle: string, updated: string } => {
+    constant db = Database.configure('sqlite::memory:') ?? panic('settings');
+    constant sessions = SessionStore.open(Visitor, db) ?? panic('open');
+
+    // `update` hands the change what's there (`null` at first) and saves
+    // what it returns, under the cookie it set the first time.
+    constant made = sessions.update(
+        Request.create('GET', '/'),
+        createResponse(),
+        (current) => Visitor({ name: `was {nameOf(current)}` }),
+    ) ??
+        panic('update');
+    sessions.update(
+        carrying(made),
+        createResponse(),
+        (current) => Visitor({ name: `{nameOf(current)}, then Grace` }),
+    ) ??
+        panic('update');
+    constant after = nameOf(sessions.read(carrying(made)) ?? panic('read'));
+
+    // Idle for 600 ms at most. Read at 400 ms, and again at 800 ms: past
+    // 600 ms since the save, but not since the last read, so it's there.
+    constant brief = SessionStore.open(Visitor, db, idle = Duration.fromMilliseconds(600)) ??
+        panic('open');
+    constant kept = brief.update(
+        Request.create('GET', '/'),
+        createResponse(),
+        (current) => Visitor({ name: 'Ada' }),
+    ) ??
+        panic('update');
+    wait(Duration.fromMilliseconds(400));
+    constant first = nameOf(brief.read(carrying(kept)) ?? panic('read'));
+    wait(Duration.fromMilliseconds(400));
+    constant second = nameOf(brief.read(carrying(kept)) ?? panic('read'));
+    // Then left unread for longer than 600 ms: gone.
+    wait(Duration.fromMilliseconds(700));
+    constant third = nameOf(brief.read(carrying(kept)) ?? panic('read'));
+
+    return { idle: `used: {first} {second}, unused: {third}`, updated: after };
+};

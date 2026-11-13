@@ -546,14 +546,12 @@ export constant main = (request: Request, response: Response): Response =>
 - **`@skate.session`** keeps a typed value per visitor on the server, under a random identifier in a cookie. It is plain Skate with no natives (a test checks), so a scheme of one's own is built from the same parts, and it is opted into in code:
 
 ```sk8
-import @skate.session [DatabaseStore, Sessions];
+import @skate.session [SessionStore];
 
 type Visitor = { name: string };
 
-constant sessions = Sessions.create(
-    Visitor,
-    try DatabaseStore.open(try Database.configure('sqlite:sessions.sqlite')),
-);
+// Kept in `sessions.sqlite`, which `[files] write` must list.
+constant sessions = try SessionStore.open(Visitor);
 
 // A page that reads: never waits, `null` when there's no session.
 constant greet = (request: Request, response: Response): Result<Response, Error> => {
@@ -561,18 +559,24 @@ constant greet = (request: Request, response: Response): Result<Response, Error>
     return ok(response.setText(`Hello, {visitor?.name ?? 'stranger'}`));
 };
 
-// A handler that writes: `lock` is the declaration.
+// A handler that writes, in one call.
+constant remember = (request: Request, response: Response, name: string): Result<Response, Error> =>
+    sessions.update(request, response, (current) => Visitor({ name }));
+
+// At sign-in, with `lock` and `save`, which `update` is made of.
 constant signIn = (request: Request, response: Response, name: string): Result<Response, Error> => {
     constant session = try sessions.lock(request);
     return session.save(response, Visitor({ name }), renew = true);
 };
 ```
 
+- **`SessionStore.open($Data, backend = null, …)`** keeps sessions in `sessions.sqlite` in the working directory by default; `backend` may instead be a `Database` (another file: `try Database.configure('sqlite:visitors.sqlite')`, or Postgres) or a `SessionBackend` of your own. It creates its table, so it returns a `Result` and is meant for the top level with `try`.
+- **`sessions.update(request, response, change)`** waits for the session's lock, reads it, stores what `change` makes of its data (`null` when there's none yet), and lets the next request in: the usual way to write. `lock`, `save` and `release`, below, are for changes around slow work.
 - `sessions.read(request, waitForWriter = false)` gives the visitor's data or `null`. By default it reads what's stored and never waits; `waitForWriter = true` waits for a write in flight to finish first (the page after "add to cart") and can fail with `SessionBusy` (429). `sessions.lock(request)` takes the session's lock (`lockWait`, 5 s) and gives a `Session` whose `data` is the value or `null`; `session.save(response, data, renew = false)` stores it, and `session.remove(response)` ends it and expires the cookie. The lock is let go at the run's end. **A `Session` is saved, removed or released once:** each gives the lock back, and saving or removing a session whose lock is gone stops the run, since another request may have changed the session since; `lock` it again, which waits and reads it fresh. **`session.release()`** gives the lock back without writing, before something slow, so other requests can change the session meanwhile (releasing twice does nothing more). A request can lock, save, work, then lock and save again: the second `lock` sees what other requests saved in between. A new session (no cookie yet) holds a lock of its own, so it can't be saved twice either. **`renew = true` at sign-in** moves the session to a new identifier and removes the old one, so an identifier planted before sign-in is worthless.
-- The identifier is 32 random bytes, base64url. **The store keeps only its SHA-512**, so a copy of the store opens no session, and an identifier the store never issued reads as no session; saving then issues a new one rather than adopting it. A session ends `lifetime` (14 days) after it began, however active, and `idle` (1 day) after its last use; either may be `null`. Use is recorded at most every tenth of `idle`, so pages that only read don't write.
-- The cookie is `__Host-session; Path=/; Secure; HttpOnly; SameSite=Lax`, set only when a session is created or renewed, and those responses get `cache-control: no-store`. `secure = false` is for plain HTTP on localhost: no `Secure`, and the name without `__Host-`, which needs it.
+- The identifier is 32 random bytes, base64url. **The store keeps only its SHA-512**, so a copy of the store opens no session, and an identifier the store never issued reads as no session; saving then issues a new one rather than adopting it. A session ends `lifetime` (14 days) after it began, however active, and `idle` (1 day) after its last use, a read included; either may be `null`. Use is recorded at most every tenth of `idle`, so pages that only read rarely write.
+- The cookie is `__Host-session; Path=/; Secure; HttpOnly; SameSite=Lax`, set only when a session is created or renewed, and those responses get `cache-control: no-store`. **`secure` follows the profile:** on in every profile but `development`, which runs on plain HTTP on localhost, where the cookie has no `Secure` and no `__Host-` prefix, which needs it. `secure = true` or `false` says so whatever the profile. `profileName()` in `@skate.process` names the profile the program runs under.
 - **Data that no longer fits `$Data`** (the type changed since it was saved) reads as no session, with a warning naming the paths that didn't fit; the row is kept. Saved data over 64 KB fails with `SessionTooLarge`.
-- `DatabaseStore.open(db)` creates its table (`skate_sessions`) and is meant for the top level with `try`; a database of its own is best, so sessions don't contend with the app's writes. Any `SessionStore` (`load`, `save`, `extend`, `remove`, `removeExpired`) will do. Expired sessions are removed whenever one is created. In tests, `DatabaseStore.open(Database.configure('sqlite::memory:') ?? panic(…))` is empty per test; there is no in-memory store, since one would lose every session on deploy and split them across workers.
+- The table is `skate_sessions`; a database of its own is best, so sessions don't contend with the app's writes. `DatabaseBackend.open(db)` is the built-in backend, and any `SessionBackend` (`load`, `save`, `extend`, `remove`, `removeExpired`) will do. Expired sessions are removed whenever one is created. In tests, `SessionStore.open(Visitor, Database.configure('sqlite::memory:') ?? panic(…))` is empty per test; there is no in-memory store, since one would lose every session on deploy and split them across workers.
 - A form another site posts can't ride the session cookie: `SameSite=Lax` keeps it off, and the cross-origin check refuses the request anyway (*Cross-origin requests*, below). **(later):** encryption at rest, a cookie store, and ending every session of a user are not provided: the last is the app's, with a `userId` column in a store of its own.
 - **A JWT** (HS256) is `hmac` over two `Json.from(…)` parts in base64url, checked with `equalInConstantTime`: a few dozen lines of Skate, in the conformance corpus as `jwt`.
 
