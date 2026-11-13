@@ -23,28 +23,36 @@ DATABASE = Path(__file__).parent / "guestbook.sqlite"
 
 LAYOUT = """<!DOCTYPE html>
 <html lang="en">
-<head><meta charset="utf-8"><title>{{ title }}</title><link rel="stylesheet" href="/site.css"></head>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ title }}</title>
+<link rel="icon" href="/favicon.svg">
+<link rel="stylesheet" href="/bootstrap.min.css">
+</head>
 <body>
-    <h1>{{ title }}</h1>
+<main class="container py-4">
+    <h1 class="mb-4">{{ title }}</h1>
     {{ content | safe }}
+</main>
 </body>
 </html>"""
 
-HOME = """{% if visitor %}<p>Welcome back, {{ visitor }}!</p>{% endif %}
-    <form method="post" action="/entries">
-        <label>Your name <input name="name" value="{{ visitor or '' }}"></label>
-        <label>Title <input name="title" required></label>
-        <label>Message <textarea name="body" required></textarea></label>
-        <button type="submit">Sign</button>
+HOME = """{% if visitor %}<p class="lead">Welcome back, {{ visitor }}!</p>{% endif %}
+    <form method="post" action="/entries" class="vstack gap-3 mb-4">
+        <label class="form-label">Your name <input class="form-control" name="name" value="{{ visitor or '' }}"></label>
+        <label class="form-label">Title <input class="form-control" name="title" required></label>
+        <label class="form-label">Message <textarea class="form-control" name="body" required></textarea></label>
+        <button class="btn btn-primary align-self-start" type="submit">Sign</button>
     </form>
     {% if entries %}
-    <ul>{% for entry in entries %}<li><a href="{{ url_for('entry', entry_id=entry.id) }}">{{ entry.title }}</a></li>{% endfor %}</ul>
+    <ul class="list-group">{% for entry in entries %}<li class="list-group-item"><a href="{{ url_for('entry', entry_id=entry.id) }}">{{ entry.title }}</a></li>{% endfor %}</ul>
     {% else %}
     <p>Nobody has signed yet.</p>
     {% endif %}"""
 
 ENTRY = """<p>{{ entry.body }}</p>
-    <p><a href="/">Back to the guestbook</a></p>"""
+    <a class="btn btn-outline-secondary" href="/">Back to the guestbook</a>"""
 
 app = Flask(__name__)
 # Signs the session cookie. Flask's cookie is sent over plain HTTP too
@@ -112,11 +120,29 @@ def home():
     return render("Guestbook", HOME, entries=entries, visitor=session.get("name"))
 
 
-# The stylesheet. Flask sends it with an ETag and answers 304 to a
-# browser that already has it.
-@app.get("/site.css")
+# Bootstrap's stylesheet and the icon. Flask sends each with an ETag and
+# answers 304 to a browser that already has it.
+ASSETS = Path(__file__).parent / "assets"
+
+
+@app.get("/bootstrap.min.css")
 def stylesheet():
-    return send_from_directory(Path(__file__).parent / "assets", "site.css", mimetype="text/css")
+    return send_from_directory(ASSETS / "bootstrap", "bootstrap.min.css", mimetype="text/css")
+
+
+@app.get("/favicon.svg")
+def icon():
+    response = send_from_directory(ASSETS, "favicon.svg")
+    # Werkzeug would add a charset; an SVG declares its own.
+    response.headers["Content-Type"] = "image/svg+xml"
+    return response
+
+
+# Every response says not to guess its type from its contents.
+@app.after_request
+def no_sniffing(response):
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    return response
 
 
 @app.get("/entries/<int:entry_id>")
