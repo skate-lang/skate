@@ -1,0 +1,25 @@
+// feature: a relative `sslrootcert` in a Postgres URL is read from the project's working directory, not from wherever the process was started
+// describes: "Special types"
+// expect: { found: 'configured', missing: true }
+
+import @skate.errors [ConfigurationError];
+import @skate.sql [Database];
+
+// What configuring said: `configured`, or why it couldn't.
+constant outcome = (url: string): string => match (Database.configure(url)) {
+    Database => 'configured',
+    error: ConfigurationError => error.message,
+};
+
+export constant main = (): { found: string, missing: boolean } => {
+    // `certs/ca.pem` is in this project and nowhere else: read from the
+    // process's directory (the test runner's), it wouldn't be found.
+    constant found = outcome('postgres://ann@db.example.com/app?sslrootcert=certs/ca.pem');
+    // A file that isn't there is named by where it was looked for: in
+    // the project's folder.
+    constant missing = outcome('postgres://ann@db.example.com/app?sslrootcert=certs/missing.pem');
+    return {
+        found,
+        missing: missing.contains('/postgres_root_certificate/certs/missing.pem` can\'t be read'),
+    };
+};

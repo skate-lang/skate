@@ -90,6 +90,9 @@ fn location(resource: &Resource) -> &str {
 fn configure(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let url = vm.arg(args, 0).as_str().to_string();
     if crate::postgres::is_postgres(&url) {
+        // A relative `sslrootcert` is found in the working directory, as
+        // a relative SQLite path is below.
+        let url = crate::postgres::resolve(&url, vm.directory());
         if let Some(description) = crate::postgres::check(&url) {
             let error = vm.std_record("ConfigurationError", &[("reason", Value::str(description))]);
             return Ok(Value::failure(error, Vec::new()));
