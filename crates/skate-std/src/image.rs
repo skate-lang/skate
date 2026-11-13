@@ -26,9 +26,6 @@ use crate::Natives;
 
 pub(crate) const NATIVES: Natives = &[
     ("@skate.image.Image.parse", parse),
-    ("@skate.image.Image.width", width),
-    ("@skate.image.Image.height", height),
-    ("@skate.image.Image.hasAlpha", has_alpha),
     ("@skate.image.Image.resize", resize),
     ("@skate.image.Image.toJpeg", to_jpeg),
     ("@skate.image.Image.toPng", to_png),
@@ -224,18 +221,6 @@ fn decode(
 
 fn format_name(format: ImageFormat) -> String {
     format!("{format:?}").to_uppercase()
-}
-
-fn width(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
-    Ok(vm.field(vm.arg(args, 0), "storedWidth"))
-}
-
-fn height(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
-    Ok(vm.field(vm.arg(args, 0), "storedHeight"))
-}
-
-fn has_alpha(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
-    Ok(vm.field(vm.arg(args, 0), "storedHasAlpha"))
 }
 
 /// The box a picture is fitted to: the region of the source used, and

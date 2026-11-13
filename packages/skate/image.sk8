@@ -42,12 +42,12 @@ export constant Image.parse = (
     maxPixels: integer = 25_000_000,
 ): Result<Image, InvalidImage> => native;
 
-export property width = (self: Image): integer => native;
-export property height = (self: Image): integer => native;
+export property width = (self: Image): integer => self.storedWidth;
+export property height = (self: Image): integer => self.storedHeight;
 
 // Whether any pixel is at all see-through. JPEG can't keep that, so
 // this is what chooses between `toPng` and `toJpeg`.
-export property hasAlpha = (self: Image): boolean => native;
+export property hasAlpha = (self: Image): boolean => self.storedHasAlpha;
 
 // How a picture is fitted to a box: `'cover'` fills the box and crops
 // what overflows, from the centre; `'inside'` keeps the whole picture,
