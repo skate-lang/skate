@@ -41,6 +41,9 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+use rayon::prelude::*;
 
 /// A kind of type, with something of that kind to operate on.
 struct Value {
@@ -527,7 +530,7 @@ fn waivers() -> BTreeMap<String, String> {
 /// whether or not any native would accept it -- which is the only route
 /// for a handle or a function, since the checker refuses those where
 /// plain data is wanted.
-fn descriptor(directory: &Path, decls: &str, ty: &str, expr: &str) -> Result<String, String> {
+fn descriptor(decls: &str, ty: &str, expr: &str) -> Result<String, String> {
     let text = merge_imports(
         decls,
         &format!("type SweepWrapper = {{ value: {ty} }};\n"),
@@ -539,6 +542,8 @@ fn descriptor(directory: &Path, decls: &str, ty: &str, expr: &str) -> Result<Str
              export constant main = (): string => used(SweepWrapper({{ value: {expr} }}));\n"
         ),
     );
+    let cell = Cell::new();
+    let directory = cell.path();
     let source = directory.join("src/index.sk8");
     std::fs::write(&source, &text).expect("write the cell");
     let config = directory.join("skate.toml");
@@ -641,11 +646,13 @@ fn show(desc: &skate_bytecode::TypeDesc, code: &skate_bytecode::Code) -> String 
 }
 
 /// Checks a cell, and runs it if it checks.
-fn outcome(directory: &Path, text: &str) -> Outcome {
+fn outcome(text: &str) -> Outcome {
     let parsed = skate_syntax::parse(text);
     if !parsed.errors().is_empty() {
         return Outcome::Unparseable(parsed.errors()[0].message.clone());
     }
+    let cell = Cell::new();
+    let directory = cell.path();
     let source = directory.join("src/index.sk8");
     std::fs::write(&source, text).expect("write the cell");
     let config = directory.join("skate.toml");
@@ -670,6 +677,51 @@ fn outcome(directory: &Path, text: &str) -> Outcome {
     match skate_conformance::run_project(&config) {
         Ok(answer) => Outcome::Ran(answer.trim().to_string()),
         Err(trap) => Outcome::Trapped(trap),
+    }
+}
+
+/// A cell's text: the operation's template filled in with the row's
+/// type and expression.
+fn fill(value: &Value, template: &str) -> String {
+    // A name for the type, declared only when the template needs one: an
+    // alias nothing uses would be an unused declaration, which is its own
+    // diagnostic.
+    let alias = if template.contains("{name}") {
+        format!("type SweepTarget = {};\n", value.ty)
+    } else {
+        String::new()
+    };
+    let body = template
+        .replace("{ty}", value.ty)
+        .replace("{expr}", value.expr)
+        .replace("{name}", "SweepTarget");
+    merge_imports(value.decls, &alias, &body)
+}
+
+/// A project directory of its own for one cell, removed when it's
+/// dropped. The cells run in parallel, so they can't share one.
+struct Cell(PathBuf);
+
+impl Cell {
+    fn new() -> Cell {
+        static NEXT: AtomicUsize = AtomicUsize::new(0);
+        let n = NEXT.fetch_add(1, Ordering::Relaxed);
+        let directory =
+            std::env::temp_dir().join(format!("skate-sweep-{}-{n}", std::process::id()));
+        std::fs::create_dir_all(directory.join("src")).expect("a working directory");
+        std::fs::write(directory.join("skate.toml"), "[project]\nskate = '0.1'\n")
+            .expect("a project file");
+        Cell(directory)
+    }
+
+    fn path(&self) -> &Path {
+        &self.0
+    }
+}
+
+impl Drop for Cell {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
     }
 }
 
@@ -773,11 +825,6 @@ fn every_guarded_operation_meets_every_kind_of_type() {
     );
 
     // ---- the cross product ----
-    let directory = std::env::temp_dir().join(format!("skate-sweep-{}", std::process::id()));
-    std::fs::create_dir_all(directory.join("src")).expect("a working directory");
-    std::fs::write(directory.join("skate.toml"), "[project]\nskate = '0.1'\n")
-        .expect("a project file");
-
     let mut failures: Vec<String> = Vec::new();
 
     let mut cells = 0usize;
@@ -801,17 +848,22 @@ fn every_guarded_operation_meets_every_kind_of_type() {
     // Five of 24 rows were testing nothing, and the coverage table
     // reported all 24 covered.
     let mut rendered: Vec<(&str, String)> = Vec::new();
-    for value in VALUES {
-        let text = merge_imports(
-            value.decls,
-            "",
-            &format!(
-                "constant used = (value: {0}): {0} => value;\n\n\
+    let rows: Vec<Outcome> = VALUES
+        .par_iter()
+        .map(|value| {
+            outcome(&merge_imports(
+                value.decls,
+                "",
+                &format!(
+                    "constant used = (value: {0}): {0} => value;\n\n\
                  export constant main = (): {0} => used({1});\n",
-                value.ty, value.expr
-            ),
-        );
-        match outcome(&directory, &text) {
+                    value.ty, value.expr
+                ),
+            ))
+        })
+        .collect();
+    for (value, row) in VALUES.iter().zip(rows) {
+        match row {
             Outcome::Ran(answer) => {
                 rendered.push((value.ty, answer));
             }
@@ -840,8 +892,12 @@ fn every_guarded_operation_meets_every_kind_of_type() {
     // Free, like the other oracles here: no descriptor is written down,
     // only that different types get different ones.
     let mut descriptors: Vec<(&str, String)> = Vec::new();
-    for value in VALUES {
-        match descriptor(&directory, value.decls, value.ty, value.expr) {
+    let described: Vec<Result<String, String>> = VALUES
+        .par_iter()
+        .map(|value| descriptor(value.decls, value.ty, value.expr))
+        .collect();
+    for (value, described) in VALUES.iter().zip(described) {
+        match described {
             Ok(desc) => descriptors.push((value.ty, desc)),
             // A type that can't be a field has no descriptor to compare.
             // The row check above already proved the type itself sound,
@@ -876,26 +932,28 @@ fn every_guarded_operation_meets_every_kind_of_type() {
     }
 
     // ---- the cross product ----
+    //
+    // The cells are checked and run on every core first, then judged in
+    // order below, so the failures read the same from run to run.
+    let pairs: Vec<(&Operation, &Value)> = OPERATIONS
+        .iter()
+        .flat_map(|operation| VALUES.iter().map(move |value| (operation, value)))
+        .collect();
+    let mut results = pairs
+        .par_iter()
+        .map(|(operation, value)| {
+            let direct = outcome(&fill(value, operation.body));
+            let generic = (!operation.through_generic.is_empty())
+                .then(|| outcome(&fill(value, operation.through_generic)));
+            (direct, generic)
+        })
+        .collect::<Vec<_>>()
+        .into_iter();
     for operation in OPERATIONS {
         for value in VALUES {
-            let fill = |template: &str| {
-                // A name for the type, declared only when the template
-                // needs one: an alias nothing uses would be an unused
-                // declaration, which is its own diagnostic.
-                let alias = if template.contains("{name}") {
-                    format!("type SweepTarget = {};\n", value.ty)
-                } else {
-                    String::new()
-                };
-                let body = template
-                    .replace("{ty}", value.ty)
-                    .replace("{expr}", value.expr)
-                    .replace("{name}", "SweepTarget");
-                merge_imports(value.decls, &alias, &body)
-            };
+            let (direct, generic) = results.next().expect("one result per cell");
             let what = format!("{} on `{}`", operation.name, value.ty);
             cells += 1;
-            let direct = outcome(&directory, &fill(operation.body));
             match &direct {
                 Outcome::Unparseable(why) => failures.push(format!(
                     "{what}: the sweep generated something that doesn't parse ({why}). \
@@ -927,11 +985,10 @@ fn every_guarded_operation_meets_every_kind_of_type() {
             }
 
             // ---- the laundering oracle ----
-            if operation.through_generic.is_empty() {
+            let Some(generic) = generic else {
                 continue;
-            }
+            };
             cells += 1;
-            let generic = outcome(&directory, &fill(operation.through_generic));
             match &generic {
                 Outcome::Unparseable(why) => failures.push(format!(
                     "{what}, through a generic function: the sweep generated something that \
@@ -967,8 +1024,6 @@ fn every_guarded_operation_meets_every_kind_of_type() {
             }
         }
     }
-    let _ = std::fs::remove_dir_all(&directory);
-
     println!(
         "{cells} cells over {} operations x {} kinds of value; {refusals} refused, \
          {} ran, {} broke the invariant",
