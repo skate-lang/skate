@@ -1,9 +1,9 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "a page whose head was never closed with `finish` can't be returned as a finished page, and the error names `head`"
+description: "a page returned without `finish` can't be sent, and the error names what's still open and suggests `finish`"
 ---
 SOURCE_FILE
-  COMMENT "// feature: a page whose head was never closed with `finish` can't be returned as a finished page, and the error names `head`"
+  COMMENT "// feature: a page returned without `finish` can't be sent, and the error names what's still open and suggests `finish`"
   WHITESPACE "\n"
   COMMENT "// describes: \"A whole page\""
   WHITESPACE "\n"
@@ -28,12 +28,7 @@ SOURCE_FILE
       WHITESPACE " "
       IMPORT_ITEM
         NAME_REF
-          IDENT "html"
-      COMMA ","
-      WHITESPACE " "
-      IMPORT_ITEM
-        NAME_REF
-          IDENT "page"
+          IDENT "Page"
       R_BRACK "]"
     SEMICOLON ";"
   WHITESPACE "\n\n"
@@ -42,15 +37,19 @@ SOURCE_FILE
     WHITESPACE " "
     IDENT_PAT
       NAME
-        IDENT "site"
+        IDENT "page"
     WHITESPACE " "
     EQ "="
     WHITESPACE " "
     CALL_EXPR
       FIELD_EXPR
         CALL_EXPR
-          NAME_REF
-            IDENT "page"
+          FIELD_EXPR
+            NAME_REF
+              IDENT "Page"
+            DOT "."
+            NAME_REF
+              IDENT "create"
           ARG_LIST
             L_PAREN "("
             R_PAREN ")"
@@ -88,41 +87,7 @@ SOURCE_FILE
       WHITESPACE " "
       FAT_ARROW "=>"
       WHITESPACE " "
-      CALL_EXPR
-        FIELD_EXPR
-          NAME_REF
-            IDENT "site"
-          DOT "."
-          NAME_REF
-            IDENT "fill"
-        ARG_LIST
-          L_PAREN "("
-          OBJECT_EXPR
-            L_CURLY "{"
-            WHITESPACE " "
-            OBJECT_FIELD
-              NAME_REF
-                IDENT "title"
-              COLON ":"
-              WHITESPACE " "
-              LITERAL
-                STRING "'Home'"
-            COMMA ","
-            WHITESPACE " "
-            OBJECT_FIELD
-              NAME_REF
-                IDENT "body"
-              COLON ":"
-              WHITESPACE " "
-              TEMPLATE_LITERAL
-                NAME_REF
-                  IDENT "html"
-                TEMPLATE_START "`"
-                TEMPLATE_FRAGMENT
-                  TEMPLATE_TEXT "<p>Hello</p>"
-                TEMPLATE_END "`"
-            WHITESPACE " "
-            R_CURLY "}"
-          R_PAREN ")"
+      NAME_REF
+        IDENT "page"
     SEMICOLON ";"
   WHITESPACE "\n"

@@ -99,6 +99,11 @@ describe('the guestbook page', () => {
         assertEqual(page.headers.get('content-type'), 'text/html; charset=utf-8');
         assert(readText(page).contains('Nobody has signed yet.'));
     });
+    it('describes itself to search engines', () => {
+        constant text = readText(get(createDatabase(), '/'));
+        constant description = 'A guestbook: read what visitors wrote, and sign it.';
+        assert(text.contains(`<meta name="description" content="{description}">`));
+    });
     // `logged()` is what the code under test logged, oldest first, at
     // every level: production would drop this `'debug'` entry, but a
     // test sees it.

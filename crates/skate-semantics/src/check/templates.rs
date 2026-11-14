@@ -341,9 +341,10 @@ impl Checker<'_> {
         let names: Vec<String> = open.into_iter().map(|f| f.name).collect();
         let at = trimmed_range(node);
         let fill = fill_record(node).map(|record| record_insertion(&record, &names));
-        // A page from `page()` whose only open placeholder is its head is
-        // finished by `finish`, not by filling `head` by hand.
-        let finish = names == ["head"] && self.find_self_function(found, "finish").is_some();
+        // A page from `Page.create` is finished by `finish`, not by
+        // filling `head` by hand.
+        let finish =
+            names.iter().any(|n| n == "head") && self.find_self_function(found, "finish").is_some();
         self.analysis
             .diagnostics
             .push(errors::unrendered(file, at, &names, fill, finish));

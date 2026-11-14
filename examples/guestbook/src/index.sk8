@@ -20,7 +20,7 @@
 import @skate.embed [embedFile];
 import @skate.errors [Validator];
 import @skate.http [NotFound, Request, Response, Route, Routes, Status];
-import @skate.html [html, Html, page];
+import @skate.html [html, Html, Page];
 import @skate.log [log, Log];
 import @skate.session [SessionStore];
 import @skate.sql [sql, Database, DatabaseError];
@@ -269,16 +269,18 @@ constant renderEntryPage = (entry: Entry): Html =>
     );
 
 // What every page shares, made once when the program loads: the whole
-// document around a page (`page` from `@skate.html`), with Bootstrap and
-// the icon. Each page fills in its own title and body; `finish` closes
-// the head, which stays open for more until then.
-constant site = page(favicon = '/favicon.svg').addStylesheet('/bootstrap.min.css');
+// document around a page (`Page.create` from `@skate.html`), with
+// Bootstrap, the icon and the description search engines show. Each
+// page finishes it with its own title and body; until `finish`, the
+// head stays open for more.
+constant page = Page.create(favicon = '/favicon.svg')
+    .addStylesheet('/bootstrap.min.css')
+    .addDescription('A guestbook: read what visitors wrote, and sign it.');
 
-constant renderPage = (title: string, content: Html): Html =>
-    site.fill({
-        title,
-        body: html`<main class="container py-4">
+constant renderPage = (title: string, content: Html): Html => page.finish({
+    title,
+    body: html`<main class="container py-4">
     <h1 class="mb-4">{title}</h1>
     {content}
 </main>`,
-    }).finish();
+});

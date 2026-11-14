@@ -1,9 +1,9 @@
-// feature: a page given its body but no title is refused where a finished page is needed, naming `title`, rather than sent with an empty one
+// feature: `finish` given a body but no title is refused, naming `title`, rather than sending a page with an empty one
 // describes: "A whole page"
-// expect: error E0604
+// expect: error E0305
 
-import @skate.html [Html, html, page];
+import @skate.html [Html, html, Page];
 
-constant site = page().addStylesheet('/site.css');
+constant page = Page.create().addStylesheet('/site.css');
 
-export constant main = (): Html => site.fill({ body: html`<p>Hello</p>` }).finish();
+export constant main = (): Html => page.finish({ body: html`<p>Hello</p>` });

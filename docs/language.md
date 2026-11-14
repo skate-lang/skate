@@ -449,25 +449,23 @@ constant answered = route.handle(context).catch((error) => ok(response.answer(er
 ### A whole page
 
 ```sk8
-import @skate.html [page];
+import @skate.html [Page];
 
 // Once, for the whole site:
-constant site = page(favicon = '/icon.svg')
+constant page = Page.create(favicon = '/icon.svg')
     .addStylesheet('/css/site.css')
-    .addScript('/js/app.js');
+    .addScript('/js/app.js')
+    .addDescription('Recipes from our kitchen');
 
 // In a route:
-constant entryPage = (title: string): Html =>
-    site
-        .fill({ title, body: html`<h1>{title}</h1>` })
-        .addStylesheet('/css/entry.css')
-        .finish();
+constant entryPage = (title: string): Html => page
+    .addStylesheet('/css/entry.css')
+    .finish({ title, body: html`<h1>{title}</h1>` });
 ```
 
-- **`page(language = 'en', favicon = null)`** is an `html` template of a whole document, `Html<{ title: string, body: Html, head: Html }>`: the doctype, `<html lang>`, UTF-8, the viewport phones need, `<title>`, the favicon's `<link rel="icon">` when one is given, and the open `{$head}` and `{$body}`. It adds no heading of its own. It's written in Skate in `@skate.html`, as any function returning `Html` could be.
-- **`addStylesheet(url)`, `addScript(url)` (loaded with `defer`) and `addToHead(markup)`** each fill `head` with their tag and a new `{$head}`, so the head stays open and tags come out in the order they were added. They work on the page as `page()` makes it and after a route has filled in its `title` and `body`, so the shared part is built once as a top-level constant and each route adds its own. URLs go through the same check as any `href`.
-- **`finish()` closes the head.** A page sent with something still open is refused where a finished one is needed (E0604), naming what's left: `title`, `body`, or `head`, whose fix is `.finish()`.
-- **A description isn't offered yet** **(later)**: a hole in `<meta content>` is an error (above), since some `<meta>` tags direct the browser. A fixed one can go in with `addToHead`.
+- **`Page`** is `Html<{ title: string, body: Html, head: Html }>`, an `html` template of a whole document waiting for its title, its body and anything more its head needs. **`Page.create(language = 'en', favicon = null)`** makes one: the doctype, `<html lang>`, UTF-8, the viewport phones need, `<title>`, the favicon's `<link rel="icon">` when one is given, and the open `{$head}` and `{$body}`. It adds no heading of its own. It's written in Skate in `@skate.html`, as any function returning `Html` could be.
+- **`addStylesheet(url)`, `addScript(url)` (loaded with `defer`), `addDescription(text)` (`<meta name="description" content="…">`, the text escaped) and `addToHead(markup)`** each fill `head` with their tag and a new `{$head}`, and give back a `Page`, so the head stays open and tags come out in the order they were added. The shared part is built once as a top-level constant and each route adds its own. URLs go through the same check as any `href`.
+- **`finish({ title, body })`** gives the page its title and body and closes the head, giving back a finished `Html`. Leaving out `title` or `body` is an error at the call that names it (E0305), and a page sent without `finish` is refused where a finished one is needed (E0604), naming what's open, with `.finish({ … })` as the fix.
 
 ## 12. Web runtime model
 

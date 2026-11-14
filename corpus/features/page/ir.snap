@@ -1,8 +1,8 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "`page()` makes a whole document waiting for its title, body and head; additions keep the head open, before and after a route fills the title and body, in the order they were made, until `finish` closes it"
+description: "`Page.create` makes a whole document; additions keep its head open, in the order they were made, and `finish` gives it its title and body and closes the head"
 ---
-global g12 site: Html<{ body: Html, head: Html, title: string }> = index.site
+global g12 page: Html<{ body: Html, head: Html, title: string }> = index.page
 
 dispatch r0 HttpError.message: UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, InvalidJsonBody => @skate.json.InvalidJson.message, SessionBusy => @skate.session.SessionBusy.message
 dispatch r1 HttpError.status: UnsupportedMediaType => @skate.http.UnsupportedMediaType.status, InvalidForm => @skate.http.InvalidForm.status, InvalidBody => @skate.http.InvalidBody.status, InvalidQuery => @skate.http.InvalidQuery.status, BadRequest => @skate.http.BadRequest.status, Forbidden => @skate.http.Forbidden.status, NotFound => @skate.http.NotFound.status, Conflict => @skate.http.Conflict.status, MethodNotAllowed => @skate.http.MethodNotAllowed.status, InvalidJsonBody => @skate.http.InvalidJsonBody.status, SessionBusy => @skate.session.SessionBusy.status
@@ -13,32 +13,23 @@ dispatch r5 SessionBackend.remove: DatabaseBackend => @skate.session.DatabaseBac
 dispatch r6 SessionBackend.save: DatabaseBackend => @skate.session.DatabaseBackend.save
 
 fn index.entryPage(title%0: string): Html {
-    return call @skate.html.Html.finish(call @skate.html.Html.addToHead~2(call @skate.html.Html.addStylesheet~2({
-        let values%1: { body: Html, title: string } = record { add(add("<h1>", escape(title%0 @text)), "</h1>"), title%0 }
-        render(g12, body: markup values%1.body#0, title: values%1.title#1)
-    }, "/entry.css"), "<link rel=\"preload\" href=\"/font.woff2\" as=\"font\">"))
+    return call @skate.html.Page.finish(call @skate.html.Page.addToHead(call @skate.html.Page.addDescription(call @skate.html.Page.addStylesheet(g12, "/entry.css"), "A <b>cat</b> & a \"mouse\", who's who \0"), "<link rel=\"preload\" href=\"/font.woff2\" as=\"font\">"), record { add(add("<h1>", escape(title%0 @text)), "</h1>"), title%0 })
 }
 
 fn index.plain(): Html {
-    return call @skate.html.Html.finish({
-        let values%2: { body: Html, title: string } = record { "<p>Salut</p>", "Bonjour" }
-        render({
-            let arg0%0: string = "fr"
-            let arg1%1: string | null = call @skate.html.page#default.favicon(arg0%0)
-            call @skate.html.page(arg0%0, arg1%1)
-        }, body: markup values%2.body#0, title: values%2.title#1)
-    })
+    return call @skate.html.Page.finish({
+        let arg0%0: string = "fr"
+        let arg1%1: string | null = call @skate.html.Page.create#default.favicon(arg0%0)
+        call @skate.html.Page.create(arg0%0, arg1%1)
+    }, record { "<p>Salut</p>", "Bonjour" })
 }
 
 fn index.blocked(): Html {
-    return call @skate.html.Html.finish({
-        let values%2: { body: Html, title: string } = record { "<p>none</p>", "Links" }
-        render(call @skate.html.Html.addStylesheet({
-            let arg0%0: string = call @skate.html.page#default.language()
-            let arg1%1: string | null = call @skate.html.page#default.favicon(arg0%0)
-            call @skate.html.page(arg0%0, arg1%1)
-        }, "javascript:alert(1)"), body: markup values%2.body#0, title: values%2.title#1)
-    })
+    return call @skate.html.Page.finish(call @skate.html.Page.addStylesheet({
+        let arg0%0: string = call @skate.html.Page.create#default.language()
+        let arg1%1: string | null = call @skate.html.Page.create#default.favicon(arg0%0)
+        call @skate.html.Page.create(arg0%0, arg1%1)
+    }, "javascript:alert(1)"), record { "<p>none</p>", "Links" })
 }
 
 fn index.main(): { blocked: string[], plain: string[], site: string[] } {
@@ -60,10 +51,10 @@ fn index.main(): { blocked: string[], plain: string[], site: string[] } {
     } }
 }
 
-fn index.site(): Html<{ body: Html, head: Html, title: string }> {
-    return call @skate.html.Html.addScript(call @skate.html.Html.addStylesheet(call @skate.html.Html.addStylesheet({
-        let arg0%0: string = call @skate.html.page#default.language()
+fn index.page(): Html<{ body: Html, head: Html, title: string }> {
+    return call @skate.html.Page.addScript(call @skate.html.Page.addStylesheet(call @skate.html.Page.addStylesheet({
+        let arg0%0: string = call @skate.html.Page.create#default.language()
         let arg1%1: string | null = coerce("/icon.svg" to string | null)
-        call @skate.html.page(arg0%0, arg1%1)
+        call @skate.html.Page.create(arg0%0, arg1%1)
     }, "/base.css"), "/theme.css"), "/app.js")
 }
