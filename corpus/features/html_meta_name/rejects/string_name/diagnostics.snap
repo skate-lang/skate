@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a hole in a `<meta name>` typed `string` is refused, since it could be any name"
+---
+error[E0642]: this `<meta>` tag's `name` could be any text, so a hole can't give it
+  ╭▸ src/index.sk8:8:22
+  │
+8 │     html`<meta name="{name}" content="{content}">`;
+  │                      ━━━━━━ this could be any name
+  │
+  ├ note: Some `<meta>` names make a browser or a search engine act on the tag (`robots` can hide the page from search), so a hole here must be limited to `'description'`, `'author'` or `'keywords'`, whose `content` is only shown.
+  ╰ help: give the value a type that lists only those names, such as `AllowedMetaName` from `@skate.html`, or write the name in the template

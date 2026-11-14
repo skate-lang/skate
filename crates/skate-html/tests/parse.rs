@@ -4,20 +4,52 @@
 use skate_html::{HtmlError, Item, Loc, Segment, parse};
 use std::fmt::Write;
 
-/// Splits `{}` holes out of a template written as one string.
-fn segments(template: &str) -> Vec<Segment<'_>> {
-    let mut out = Vec::new();
-    for (i, text) in template.split("{}").enumerate() {
-        if i > 0 {
-            out.push(Segment::Hole);
+/// A hole's place in a template written as one string, and the strings
+/// its type says it can be (none for any value).
+type Written = (std::ops::Range<usize>, Vec<String>);
+
+/// Where the holes are in a template written as one string: `{}` is a
+/// hole, and `{=a|b}` a hole whose type says it is `'a'` or `'b'`.
+fn holes(template: &str) -> Vec<Written> {
+    let mut out: Vec<Written> = Vec::new();
+    let mut from = 0;
+    while let Some(at) = template[from..].find('{').map(|at| from + at) {
+        let rest = &template[at..];
+        from = at + 1;
+        if rest.starts_with("{}") {
+            out.push((at..at + 2, Vec::new()));
+            from = at + 2;
+        } else if let Some(listed) = rest.strip_prefix("{=")
+            && let Some(end) = listed.find('}')
+        {
+            let strings = listed[..end].split('|').map(str::to_string).collect();
+            out.push((at..at + 3 + end, strings));
+            from = at + 3 + end;
         }
-        out.push(Segment::Text(text));
     }
     out
 }
 
+/// Splits a template's holes out (see [`holes`]).
+fn segments<'a>(template: &'a str, holes: &'a [Written]) -> Vec<Segment<'a>> {
+    let mut out = Vec::new();
+    let mut from = 0;
+    for (range, strings) in holes {
+        out.push(Segment::Text(&template[from..range.start]));
+        out.push(if strings.is_empty() {
+            Segment::Hole
+        } else {
+            Segment::OneOf(strings)
+        });
+        from = range.end;
+    }
+    out.push(Segment::Text(&template[from..]));
+    out
+}
+
 fn show(template: &str) -> String {
-    let segments = segments(template);
+    let holes = holes(template);
+    let segments = segments(template, &holes);
     let parsed = parse(&segments);
     let mut out = String::new();
     for item in &parsed.items {
@@ -54,7 +86,7 @@ fn show(template: &str) -> String {
 fn place(segments: &[Segment<'_>], loc: &Loc) -> String {
     match segments[loc.segment] {
         Segment::Text(text) => format!("{:?}", &text[loc.range.clone()]),
-        Segment::Hole => format!("hole {}", loc.segment),
+        Segment::Hole | Segment::OneOf(_) => format!("hole {}", loc.segment),
     }
 }
 
@@ -126,6 +158,11 @@ fn accepted() {
         "<meta name=\"description\" content=\"{}\">",
         "<meta content=\"By {}\" name=\"Author\">",
         "<meta name=\"keywords\" content=\"{}, {}\">",
+        // A `<meta name>` hole whose type allows only names from the safe
+        // list, in any case, and then a `content` hole too.
+        "<meta name=\"{=description|author|keywords}\" content=\"{}\">",
+        "<meta content=\"{}\" name=\"{=Keywords}\">",
+        "<meta name=\"{=author}\" content=\"Ada\">",
     ];
     let mut out = String::new();
     for case in cases {
@@ -197,6 +234,14 @@ fn rejected() {
         "<meta content=\"{}\">",
         "<meta name=\"{}\" content=\"{}\">",
         "<meta name=\"description\" http-equiv=\"refresh\" content=\"{}\">",
+        // A `<meta name>` hole whose type allows a name off the safe
+        // list, is part of the value, or brings `http-equiv`.
+        "<meta name=\"{=description|robots}\" content=\"{}\">",
+        "<meta name=\"{=robots|description|referrer|viewport}\">",
+        "<meta name=\"x-{=author}\" content=\"{}\">",
+        "<meta name=\"{=description}\" http-equiv=\"refresh\" content=\"{}\">",
+        // Elsewhere it's any hole.
+        "<script type=\"{=module}\"></script>",
         // E0643
         "<a href=\"java{}\">x</a>",
         "<a href=\" {}\">x</a>",

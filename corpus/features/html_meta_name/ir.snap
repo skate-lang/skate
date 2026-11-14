@@ -1,0 +1,19 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a hole may fill a `<meta name>` when its type is a string literal, or a union of them, that is only `description`, `author` or `keywords`, and then a hole may fill that tag's `content`"
+---
+fn index.meta(name%0: AllowedMetaName, content%1: string): Html {
+    return add(add(add("<meta", escape(to_text(name%0) @attribute whole " name")), escape(content%1 @attribute whole " content")), ">")
+}
+
+fn index.author(name%0: 'Author', content%1: string): Html {
+    return add(add(add("<meta", escape(content%1 @attribute whole " content")), escape(to_text(name%0) @attribute whole " name")), ">")
+}
+
+fn index.fixed(name%0: 'description' | 'keywords'): Html {
+    return add(add("<meta", escape(to_text(name%0) @attribute whole " name")), " content=\"fixed\">")
+}
+
+fn index.main(): { author: string, description: string, fixed: string, keywords: string } {
+    return record { to_text(call index.author("Author", "Ada & Charles")), to_text(call index.meta(coerce("description" to AllowedMetaName), "<b>Tom</b> & \"Jerry\", who's who")), to_text(call index.fixed(coerce("keywords" to 'description' | 'keywords'))), to_text(call index.meta(coerce("keywords" to AllowedMetaName), "cats, mice")) }
+}

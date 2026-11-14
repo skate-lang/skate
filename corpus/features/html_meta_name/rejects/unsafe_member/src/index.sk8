@@ -1,0 +1,10 @@
+// feature: a hole in a `<meta name>` whose type allows a name other than `description`, `author` or `keywords` is refused, naming it
+// describes: "Templates and embedded languages"
+// expect: error E0642
+
+import @skate.html [Html, html];
+
+constant meta = (name: 'description' | 'robots', content: string): Html =>
+    html`<meta name="{name}" content="{content}">`;
+
+export constant main = (): Html => meta('robots', 'noindex');

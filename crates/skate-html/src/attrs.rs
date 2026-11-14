@@ -11,6 +11,9 @@ pub(crate) enum AttrKind {
     /// text from [`SAFE_META_NAMES`], otherwise refused. Decided once
     /// the whole tag has been read, since `name` may come after it.
     MetaContent,
+    /// `<meta name>`: a hole is allowed when it can only be one of
+    /// [`SAFE_META_NAMES`], otherwise refused.
+    MetaName,
     /// No hole allowed: why, as the error to report.
     Refused(Refusal),
 }
@@ -78,10 +81,8 @@ pub(crate) fn classify(element: &str, attribute: &str) -> AttrKind {
         "srcdoc" => Some(Refusal::Srcdoc),
         "http-equiv" | "charset" | "accept-charset" => Some(Refusal::Decoding),
         "content" if element == "meta" => return AttrKind::MetaContent,
-        _ if LOADING_ELEMENTS.contains(&element)
-            && (INTERPRETER_ATTRIBUTES.contains(&attribute)
-                || (element == "meta" && attribute == "name")) =>
-        {
+        "name" if element == "meta" => return AttrKind::MetaName,
+        _ if LOADING_ELEMENTS.contains(&element) && INTERPRETER_ATTRIBUTES.contains(&attribute) => {
             Some(Refusal::Interpreter)
         }
         _ => None,
@@ -121,10 +122,7 @@ mod tests {
             classify("script", "type"),
             AttrKind::Refused(Refusal::Interpreter)
         );
-        assert_eq!(
-            classify("meta", "name"),
-            AttrKind::Refused(Refusal::Interpreter)
-        );
+        assert_eq!(classify("meta", "name"), AttrKind::MetaName);
         assert_eq!(classify("meta", "content"), AttrKind::MetaContent);
         assert_eq!(
             classify("link", "content"),

@@ -1,0 +1,30 @@
+// feature: a hole may fill a `<meta name>` when its type is a string literal, or a union of them, that is only `description`, `author` or `keywords`, and then a hole may fill that tag's `content`
+// describes: "Templates and embedded languages"
+// expect: { author: '<meta content="Ada &amp; Charles" name="Author">', description: '<meta name="description" content="&lt;b&gt;Tom&lt;/b&gt; &amp; &#34;Jerry&#34;, who&#39;s who">', fixed: '<meta name="keywords" content="fixed">', keywords: '<meta name="keywords" content="cats, mice">' }
+
+import @skate.html [AllowedMetaName, Html, html];
+
+// A union of all three names; `content` is escaped as any attribute
+// value, so every character that changes is in the witness.
+constant meta = (name: AllowedMetaName, content: string): Html =>
+    html`<meta name="{name}" content="{content}">`;
+
+// One string literal type, in any case, with `name` after `content`.
+constant author = (name: 'Author', content: string): Html =>
+    html`<meta content="{content}" name="{name}">`;
+
+// Two of the names, with fixed `content`.
+constant fixed = (name: 'description' | 'keywords'): Html =>
+    html`<meta name="{name}" content="fixed">`;
+
+export constant main = (): {
+    author: string,
+    description: string,
+    fixed: string,
+    keywords: string,
+} => ({
+    author: `{author('Author', 'Ada & Charles')}`,
+    description: `{meta('description', '<b>Tom</b> & "Jerry", who\'s who')}`,
+    fixed: `{fixed('keywords')}`,
+    keywords: `{meta('keywords', 'cats, mice')}`,
+});

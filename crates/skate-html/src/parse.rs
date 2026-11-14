@@ -25,9 +25,16 @@ pub fn parse(segments: &[Segment<'_>]) -> Parsed {
                         .map(|(at, c)| Unit::Char { c, segment, at }),
                 )
             }
-            Segment::Hole => units.push(Unit::Hole(segment)),
+            Segment::Hole | Segment::OneOf(_) => units.push(Unit::Hole(segment)),
         }
     }
+    let one_of = segments
+        .iter()
+        .map(|part| match part {
+            Segment::OneOf(strings) => Some(strings.to_vec()),
+            _ => None,
+        })
+        .collect();
     let end = segments
         .iter()
         .enumerate()
@@ -37,7 +44,7 @@ pub fn parse(segments: &[Segment<'_>]) -> Parsed {
                 segment,
                 range: text.len()..text.len(),
             }),
-            Segment::Hole => None,
+            Segment::Hole | Segment::OneOf(_) => None,
         })
         .unwrap_or(Loc {
             segment: 0,
@@ -54,6 +61,8 @@ pub fn parse(segments: &[Segment<'_>]) -> Parsed {
         cut_short: false,
         literals: Vec::new(),
         meta_content: Vec::new(),
+        name_hole: None,
+        one_of,
     };
     parser.run();
     parser.flush();
@@ -105,6 +114,11 @@ struct Parser {
     /// The start tag being read: the holes in a `<meta content>`, which
     /// wait for the whole tag to say whether they're allowed.
     meta_content: Vec<usize>,
+    /// The start tag being read: whether a hole in its `<meta name>`
+    /// was allowed, if it has one.
+    name_hole: Option<bool>,
+    /// By segment: the strings a hole can only be, when its type says.
+    one_of: Vec<Option<Vec<String>>>,
 }
 
 impl Parser {
@@ -341,6 +355,7 @@ impl Parser {
         self.chunk.push_str(&written);
         self.literals.clear();
         self.meta_content.clear();
+        self.name_hole = None;
 
         let mut seen: Vec<(String, Loc)> = Vec::new();
         let self_closing = loop {
@@ -678,6 +693,7 @@ impl Parser {
             }
             AttrKind::Url => self.url_contexts(&parts, written),
             AttrKind::Plain => Some(parts.iter().map(|_| Context::Attribute).collect::<Vec<_>>()),
+            AttrKind::MetaName => self.meta_name(&parts, written),
             AttrKind::MetaContent => {
                 self.meta_content
                     .extend(parts.iter().filter_map(|part| match part {
@@ -786,9 +802,79 @@ impl Parser {
         }
     }
 
+    /// Each part's context in a `<meta name>`; `None` after refusing a
+    /// hole. A hole is allowed only as the whole value, and only when its
+    /// type says it can be nothing but one of [`SAFE_META_NAMES`].
+    fn meta_name(&mut self, parts: &[ValuePart], written: &str) -> Option<Vec<Context>> {
+        let holes: Vec<usize> = parts
+            .iter()
+            .filter_map(|part| match part {
+                ValuePart::Hole(segment) => Some(*segment),
+                ValuePart::Literal(_) => None,
+            })
+            .collect();
+        if holes.is_empty() {
+            return Some(parts.iter().map(|_| Context::Attribute).collect());
+        }
+        self.name_hole = Some(false);
+        let strings = match parts {
+            [ValuePart::Hole(segment)] => self.one_of[*segment].clone(),
+            _ => None,
+        };
+        let Some(strings) = strings else {
+            let help = if matches!(parts, [ValuePart::Hole(_)]) {
+                "give the value a type that lists only those names, such as `AllowedMetaName` from `@skate.html`, or write the name in the template"
+            } else {
+                "make the hole the whole of `name`'s value, with a type that lists only those names (such as `AllowedMetaName` from `@skate.html`), or write the name in the template"
+            };
+            for segment in holes {
+                let e = self.error(
+                    "E0642",
+                    format!(
+                        "this `<meta>` tag's `{written}` could be any text, so a hole can't give it"
+                    ),
+                    hole_loc(segment),
+                    "this could be any name",
+                );
+                self.note(e, "Some `<meta>` names make a browser or a search engine act on the tag (`robots` can hide the page from search), so a hole here must be limited to `'description'`, `'author'` or `'keywords'`, whose `content` is only shown.");
+                self.help(e, help);
+            }
+            return None;
+        };
+        let refused: Vec<String> = strings
+            .iter()
+            .filter(|value| !is_safe_meta_name(value))
+            .map(|value| format!("`'{value}'`"))
+            .collect();
+        let joined = |word: &str| match refused.as_slice() {
+            [rest @ .., last] if !rest.is_empty() => format!("{} {word} {last}", rest.join(", ")),
+            _ => refused.join(""),
+        };
+        if refused.is_empty() {
+            self.name_hole = Some(true);
+            return Some(vec![Context::Attribute]);
+        }
+        let (listed, removed) = (joined("or"), joined("and"));
+        let e = self.error(
+            "E0642",
+            format!(
+                "this `<meta>` tag's `{written}` could be {listed}, which a hole can't give it"
+            ),
+            hole_loc(holes[0]),
+            "its type allows a name a browser or a search engine may act on",
+        );
+        self.note(e, "A hole may give `<meta name>` only `'description'`, `'author'` or `'keywords'`, whose `content` is only shown; other names can make a browser or a search engine act on the tag.");
+        self.help(
+            e,
+            &format!("remove {removed} from the value's type, or write that tag in the template with its name"),
+        );
+        None
+    }
+
     /// Refuses the holes in a `<meta content>` unless the tag's `name` is
-    /// fixed text from [`SAFE_META_NAMES`] and it has no `http-equiv`,
-    /// which would make the browser act on the content.
+    /// fixed text from [`SAFE_META_NAMES`], or a hole that can only be
+    /// one of them, and it has no `http-equiv`, which would make the
+    /// browser act on the content.
     fn check_meta_content(&mut self, seen: &[(String, Loc)]) {
         if self.meta_content.is_empty() {
             return;
@@ -798,13 +884,10 @@ impl Parser {
             .iter()
             .find(|(name, _)| name == "name")
             .map(|(_, value)| value.clone());
-        let safe = named.as_ref().is_some_and(|value| {
-            SAFE_META_NAMES
-                .iter()
-                .any(|safe| value.eq_ignore_ascii_case(safe))
-        });
+        let safe = named.as_deref().is_some_and(is_safe_meta_name) || self.name_hole == Some(true);
         let http_equiv = seen.iter().any(|(name, _)| name == "http-equiv");
-        if safe && !http_equiv {
+        // A refused `name` hole has its own error, whose fix allows these.
+        if !http_equiv && (safe || self.name_hole == Some(false)) {
             return;
         }
         let why = if http_equiv {
@@ -812,7 +895,7 @@ impl Parser {
         } else {
             match &named {
                 Some(value) => format!("`<meta name=\"{value}\">` can tell a browser or a search engine how to treat the page, so its `content` is fixed text."),
-                None => "Without a fixed `name`, `content` could tell a browser or a search engine how to treat the page, so it is fixed text.".to_string(),
+                None =>"Without a fixed `name`, `content` could tell a browser or a search engine how to treat the page, so it is fixed text.".to_string(),
             }
         };
         for segment in std::mem::take(&mut self.meta_content) {
@@ -823,7 +906,7 @@ impl Parser {
                 "this attribute is fixed text here",
             );
             self.note(e, &why);
-            self.note(e, "A hole may fill `content` only when `name` is `description`, `author` or `keywords`, written in the template.");
+            self.note(e, "A hole may fill `content` only when `name` is `description`, `author` or `keywords`, written in the template or from a hole whose type lists only those names.");
             self.help(
                 e,
                 "write the value in the template; for text people read, use `<meta name=\"description\" content=\"{text}\">`",
@@ -1263,6 +1346,13 @@ impl Parser {
             }
         }
     }
+}
+
+/// Whether a `<meta name>` is one whose `content` is only shown.
+fn is_safe_meta_name(value: &str) -> bool {
+    SAFE_META_NAMES
+        .iter()
+        .any(|safe| value.eq_ignore_ascii_case(safe))
 }
 
 fn hole_loc(segment: usize) -> Loc {

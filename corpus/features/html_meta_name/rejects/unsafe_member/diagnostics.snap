@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a hole in a `<meta name>` whose type allows a name other than `description`, `author` or `keywords` is refused, naming it"
+---
+error[E0642]: this `<meta>` tag's `name` could be `'robots'`, which a hole can't give it
+  ╭▸ src/index.sk8:8:22
+  │
+8 │     html`<meta name="{name}" content="{content}">`;
+  │                      ━━━━━━ its type allows a name a browser or a search engine may act on
+  │
+  ├ note: A hole may give `<meta name>` only `'description'`, `'author'` or `'keywords'`, whose `content` is only shown; other names can make a browser or a search engine act on the tag.
+  ╰ help: remove `'robots'` from the value's type, or write that tag in the template with its name

@@ -27,10 +27,29 @@ impl Checker<'_> {
 
     pub(super) fn html_template(&mut self, node: &SyntaxNode) -> Expr {
         let sources = sources(node);
-        let segments: Vec<Segment<'_>> = sources
+        // Each hole's value comes first: its type can decide whether a
+        // place allows it (a `<meta name>` that can only be a safe name).
+        let mut values: Vec<Option<(SyntaxNode, Expr)>> = sources
             .iter()
             .map(|source| match source {
-                Source::Text { text, .. } => Segment::Text(text),
+                Source::Hole(hole) => {
+                    let value = hole.children().find(|c| is_expr(c.kind()))?;
+                    let expr = self.infer(&value);
+                    Some((value, expr))
+                }
+                _ => None,
+            })
+            .collect();
+        let strings: Vec<Option<Vec<String>>> = values
+            .iter()
+            .map(|value| self.string_literals(value.as_ref()?.1.ty))
+            .collect();
+        let segments: Vec<Segment<'_>> = sources
+            .iter()
+            .zip(&strings)
+            .map(|(source, strings)| match (source, strings) {
+                (Source::Text { text, .. }, _) => Segment::Text(text),
+                (_, Some(strings)) => Segment::OneOf(strings),
                 _ => Segment::Hole,
             })
             .collect();
@@ -39,14 +58,6 @@ impl Checker<'_> {
             for error in &parsed.errors {
                 let diagnostic = self.html_error(&sources, error);
                 self.analysis.diagnostics.push(diagnostic);
-            }
-            // The holes' own mistakes are still worth reporting.
-            for source in &sources {
-                if let Source::Hole(hole) = source
-                    && let Some(value) = hole.children().find(|c| is_expr(c.kind()))
-                {
-                    let _ = self.infer(&value);
-                }
             }
             return self.error_expr(node);
         }
@@ -63,8 +74,11 @@ impl Checker<'_> {
                 Item::Hole(hole) => hole,
             };
             match &sources[hole.segment] {
-                Source::Hole(child) => match self.html_hole(child, &hole, &mut params) {
-                    Some(part) => parts.push(part),
+                Source::Hole(_) => match values[hole.segment].take() {
+                    Some((value, expr)) => match self.html_hole(&value, expr, &hole, &mut params) {
+                        Some(part) => parts.push(part),
+                        None => failed = true,
+                    },
                     None => failed = true,
                 },
                 Source::Placeholder(child, name) => {
@@ -90,15 +104,30 @@ impl Checker<'_> {
         self.make(node, ExprKind::Template(parts), ty)
     }
 
+    /// The strings a value of this type can only be, when it is a string
+    /// literal type or a union of them.
+    fn string_literals(&self, ty: TypeId) -> Option<Vec<String>> {
+        let strings: Vec<String> = self
+            .sig
+            .types
+            .members(ty)
+            .iter()
+            .map(|&member| match self.sig.types.kind(member) {
+                TypeKind::Literal(Lit::String(text)) => Some(text.clone()),
+                _ => None,
+            })
+            .collect::<Option<_>>()?;
+        (!strings.is_empty()).then_some(strings)
+    }
+
     /// A hole's value, checked for its place and lowered.
     fn html_hole(
         &mut self,
-        child: &SyntaxNode,
+        node: &SyntaxNode,
+        value: Expr,
         hole: &skate_html::Hole,
         params: &mut Placeholders,
     ) -> Option<TemplatePart> {
-        let node = child.children().find(|c| is_expr(c.kind()))?;
-        let value = self.infer(&node);
         if self.sig.types.involves_error(value.ty) {
             return None;
         }
@@ -106,19 +135,19 @@ impl Checker<'_> {
         match self.as_markup(value) {
             Ok((markup, open)) if in_text => {
                 for field in self.sig.types.fields(open).unwrap_or_default() {
-                    if !self.merge_placeholder(params, &field.name, field.ty, &node) {
+                    if !self.merge_placeholder(params, &field.name, field.ty, node) {
                         return None;
                     }
                 }
                 Some(TemplatePart::Value(markup))
             }
             Ok(_) => {
-                self.markup_misplaced(&node, hole);
+                self.markup_misplaced(node, hole);
                 None
             }
             Err(value) => {
                 let slot = hole.slot();
-                let text = self.html_text(value, &node, slot.whole.is_some())?;
+                let text = self.html_text(value, node, slot.whole.is_some())?;
                 let string = self.sig.types.string;
                 let span = text.span;
                 Some(TemplatePart::Value(Expr {
