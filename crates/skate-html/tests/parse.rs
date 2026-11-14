@@ -121,6 +121,11 @@ fn accepted() {
         "<p>{}{}</p>{}",
         "<my-element some.attr=\"1\"></my-element>",
         "<p\n  class=\"a\"\n  id=\"{}\"\n>text</p >",
+        // A `<meta content>` hole, with a `name` from the safe list
+        // written before or after it, in any case.
+        "<meta name=\"description\" content=\"{}\">",
+        "<meta content=\"By {}\" name=\"Author\">",
+        "<meta name=\"keywords\" content=\"{}, {}\">",
     ];
     let mut out = String::new();
     for case in cases {
@@ -188,6 +193,10 @@ fn rejected() {
         "<meta http-equiv=\"{}\">",
         "<script type=\"{}\"></script>",
         "<meta name=\"{}\" content=\"x\">",
+        "<meta name=\"robots\" content=\"{}\">",
+        "<meta content=\"{}\">",
+        "<meta name=\"{}\" content=\"{}\">",
+        "<meta name=\"description\" http-equiv=\"refresh\" content=\"{}\">",
         // E0643
         "<a href=\"java{}\">x</a>",
         "<a href=\" {}\">x</a>",

@@ -2,7 +2,7 @@
 //! over a template's segments, classifying each hole by the state it
 //! arrives in.
 
-use crate::attrs::{AttrKind, Refusal, classify};
+use crate::attrs::{AttrKind, Refusal, SAFE_META_NAMES, classify};
 use crate::{
     Context, Fix, Hole, HtmlError, Item, Loc, Parsed, Segment, VOID_ELEMENTS, WholeAttribute,
 };
@@ -52,6 +52,8 @@ pub fn parse(segments: &[Segment<'_>]) -> Parsed {
         errors: Vec::new(),
         end,
         cut_short: false,
+        literals: Vec::new(),
+        meta_content: Vec::new(),
     };
     parser.run();
     parser.flush();
@@ -97,6 +99,12 @@ struct Parser {
     /// Set once an error says the template ended too soon, which
     /// explains everything left open.
     cut_short: bool,
+    /// The start tag being read: each attribute written as fixed text,
+    /// by its lowercase name, with its value.
+    literals: Vec<(String, String)>,
+    /// The start tag being read: the holes in a `<meta content>`, which
+    /// wait for the whole tag to say whether they're allowed.
+    meta_content: Vec<usize>,
 }
 
 impl Parser {
@@ -331,6 +339,8 @@ impl Parser {
         let foreign = parent_foreign || name == "svg" || name == "math";
         self.chunk.push('<');
         self.chunk.push_str(&written);
+        self.literals.clear();
+        self.meta_content.clear();
 
         let mut seen: Vec<(String, Loc)> = Vec::new();
         let self_closing = loop {
@@ -389,6 +399,7 @@ impl Parser {
                 Some(Unit::Char { .. }) => self.attribute(&name, space, &mut seen),
             }
         };
+        self.check_meta_content(&seen);
 
         let void = VOID_ELEMENTS.contains(&name.as_str());
         if let Some(space_start) = self_closing {
@@ -550,6 +561,9 @@ impl Parser {
                 self.chunk.push_str(&written);
                 self.chunk.push_str(&between);
                 self.chunk.push_str(&value);
+                if self.hole_at(0).is_none() {
+                    self.literals.push((name.clone(), value.clone()));
+                }
                 if let Some(segment) = self.hole_at(0) {
                     let e = self.error(
                         "E0632",
@@ -664,7 +678,20 @@ impl Parser {
             }
             AttrKind::Url => self.url_contexts(&parts, written),
             AttrKind::Plain => Some(parts.iter().map(|_| Context::Attribute).collect::<Vec<_>>()),
+            AttrKind::MetaContent => {
+                self.meta_content
+                    .extend(parts.iter().filter_map(|part| match part {
+                        ValuePart::Hole(segment) => Some(*segment),
+                        ValuePart::Literal(_) => None,
+                    }));
+                Some(parts.iter().map(|_| Context::Attribute).collect::<Vec<_>>())
+            }
         };
+        match parts.as_slice() {
+            [] => self.literals.push((name.to_string(), String::new())),
+            [ValuePart::Literal(text)] => self.literals.push((name.to_string(), text.clone())),
+            _ => {}
+        }
         let whole = matches!(parts.as_slice(), [ValuePart::Hole(_)]);
         if let (true, Some(contexts), [ValuePart::Hole(segment)]) =
             (whole, &contexts, parts.as_slice())
@@ -756,6 +783,51 @@ impl Parser {
             self.help(e, &format!("join the parts in one hole, which is then checked as a whole: `{attribute}=\"{{a + b}}\"`"));
         } else {
             self.help(e, &format!("put the whole URL in one hole, `{attribute}=\"{{url}}\"`, or start with a fixed part: `{attribute}=\"/{{path}}\"`"));
+        }
+    }
+
+    /// Refuses the holes in a `<meta content>` unless the tag's `name` is
+    /// fixed text from [`SAFE_META_NAMES`] and it has no `http-equiv`,
+    /// which would make the browser act on the content.
+    fn check_meta_content(&mut self, seen: &[(String, Loc)]) {
+        if self.meta_content.is_empty() {
+            return;
+        }
+        let named = self
+            .literals
+            .iter()
+            .find(|(name, _)| name == "name")
+            .map(|(_, value)| value.clone());
+        let safe = named.as_ref().is_some_and(|value| {
+            SAFE_META_NAMES
+                .iter()
+                .any(|safe| value.eq_ignore_ascii_case(safe))
+        });
+        let http_equiv = seen.iter().any(|(name, _)| name == "http-equiv");
+        if safe && !http_equiv {
+            return;
+        }
+        let why = if http_equiv {
+            "With `http-equiv`, `content` tells the browser what to do with the page (refresh it, go elsewhere), so it is fixed text.".to_string()
+        } else {
+            match &named {
+                Some(value) => format!("`<meta name=\"{value}\">` can tell a browser or a search engine how to treat the page, so its `content` is fixed text."),
+                None => "Without a fixed `name`, `content` could tell a browser or a search engine how to treat the page, so it is fixed text.".to_string(),
+            }
+        };
+        for segment in std::mem::take(&mut self.meta_content) {
+            let e = self.error(
+                "E0642",
+                "a hole can't be in this `<meta>` tag's `content`".into(),
+                hole_loc(segment),
+                "this attribute is fixed text here",
+            );
+            self.note(e, &why);
+            self.note(e, "A hole may fill `content` only when `name` is `description`, `author` or `keywords`, written in the template.");
+            self.help(
+                e,
+                "write the value in the template; for text people read, use `<meta name=\"description\" content=\"{text}\">`",
+            );
         }
     }
 

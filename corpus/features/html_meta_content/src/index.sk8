@@ -1,0 +1,25 @@
+// feature: a hole may fill a `<meta content>` whose `name` is `description`, `author` or `keywords`, written in the template, and is escaped as any attribute value
+// describes: "Templates and embedded languages"
+// expect: { author: '<meta name="author" content="Ada &amp; Charles">', description: '<meta name="description" content="&lt;b&gt;Tom&lt;/b&gt; &amp; &#34;Jerry&#34;, who&#39;s who �">', keywords: '<meta content="cats, mice" name="KEYWORDS">' }
+
+import @skate.html [Html, html];
+
+// Every character escaping changes is in the witness: `<`, `>`, `&`,
+// both quotes and NUL, which becomes U+FFFD.
+constant description = (text: string): Html => html`<meta name="description" content="{text}">`;
+
+constant author = (name: string): Html => html`<meta name="author" content="{name}">`;
+
+// `name` may come after `content`, in any case.
+constant keywords = (first: string, second: string): Html =>
+    html`<meta content="{first}, {second}" name="KEYWORDS">`;
+
+export constant main = (): {
+    author: string,
+    description: string,
+    keywords: string,
+} => ({
+    author: `{author('Ada & Charles')}`,
+    description: `{description('<b>Tom</b> & "Jerry", who\'s who \u{0}')}`,
+    keywords: `{keywords('cats', 'mice')}`,
+});

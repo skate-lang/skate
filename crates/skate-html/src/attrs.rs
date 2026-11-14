@@ -7,6 +7,10 @@ pub(crate) enum AttrKind {
     Plain,
     /// Scheme-checked, or percent-encoded as a URL part.
     Url,
+    /// `<meta content>`: escaped as text when the tag's `name` is fixed
+    /// text from [`SAFE_META_NAMES`], otherwise refused. Decided once
+    /// the whole tag has been read, since `name` may come after it.
+    MetaContent,
     /// No hole allowed: why, as the error to report.
     Refused(Refusal),
 }
@@ -36,6 +40,10 @@ const LOADING_ELEMENTS: [&str; 8] = [
 const INTERPRETER_ATTRIBUTES: [&str; 7] = [
     "type", "language", "rel", "as", "sandbox", "content", "allow",
 ];
+
+/// The `<meta name>`s whose `content` is text for people to read, so a
+/// hole may fill it.
+pub(crate) const SAFE_META_NAMES: [&str; 3] = ["description", "author", "keywords"];
 
 /// URL attributes by name (after `data-` and any namespace prefix).
 const URL_ATTRIBUTES: [&str; 19] = [
@@ -69,6 +77,7 @@ pub(crate) fn classify(element: &str, attribute: &str) -> AttrKind {
         "srcset" | "ping" => Some(Refusal::UrlList),
         "srcdoc" => Some(Refusal::Srcdoc),
         "http-equiv" | "charset" | "accept-charset" => Some(Refusal::Decoding),
+        "content" if element == "meta" => return AttrKind::MetaContent,
         _ if LOADING_ELEMENTS.contains(&element)
             && (INTERPRETER_ATTRIBUTES.contains(&attribute)
                 || (element == "meta" && attribute == "name")) =>
@@ -114,6 +123,11 @@ mod tests {
         );
         assert_eq!(
             classify("meta", "name"),
+            AttrKind::Refused(Refusal::Interpreter)
+        );
+        assert_eq!(classify("meta", "content"), AttrKind::MetaContent);
+        assert_eq!(
+            classify("link", "content"),
             AttrKind::Refused(Refusal::Interpreter)
         );
         assert_eq!(

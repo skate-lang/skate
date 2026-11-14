@@ -259,6 +259,46 @@ error[E0642]: a hole can't be in the `name` attribute of `<meta>`
   at hole 1: this attribute is fixed text
   note: On `<meta>`, `name` chooses how content is loaded or run, so it is fixed text.
   help: write the value in the template, or choose between whole templates
+=== <meta name="robots" content="{}">
+markup "<meta name=\"robots\""
+hole 1 Attribute in <meta> content whole " content=\"" " content" "\""
+markup ">"
+error[E0642]: a hole can't be in this `<meta>` tag's `content`
+  at hole 1: this attribute is fixed text here
+  note: `<meta name="robots">` can tell a browser or a search engine how to treat the page, so its `content` is fixed text.
+  note: A hole may fill `content` only when `name` is `description`, `author` or `keywords`, written in the template.
+  help: write the value in the template; for text people read, use `<meta name="description" content="{text}">`
+=== <meta content="{}">
+markup "<meta"
+hole 1 Attribute in <meta> content whole " content=\"" " content" "\""
+markup ">"
+error[E0642]: a hole can't be in this `<meta>` tag's `content`
+  at hole 1: this attribute is fixed text here
+  note: Without a fixed `name`, `content` could tell a browser or a search engine how to treat the page, so it is fixed text.
+  note: A hole may fill `content` only when `name` is `description`, `author` or `keywords`, written in the template.
+  help: write the value in the template; for text people read, use `<meta name="description" content="{text}">`
+=== <meta name="{}" content="{}">
+markup "<meta name=\"\""
+hole 3 Attribute in <meta> content whole " content=\"" " content" "\""
+markup ">"
+error[E0642]: a hole can't be in the `name` attribute of `<meta>`
+  at hole 1: this attribute is fixed text
+  note: On `<meta>`, `name` chooses how content is loaded or run, so it is fixed text.
+  help: write the value in the template, or choose between whole templates
+error[E0642]: a hole can't be in this `<meta>` tag's `content`
+  at hole 3: this attribute is fixed text here
+  note: Without a fixed `name`, `content` could tell a browser or a search engine how to treat the page, so it is fixed text.
+  note: A hole may fill `content` only when `name` is `description`, `author` or `keywords`, written in the template.
+  help: write the value in the template; for text people read, use `<meta name="description" content="{text}">`
+=== <meta name="description" http-equiv="refresh" content="{}">
+markup "<meta name=\"description\" http-equiv=\"refresh\""
+hole 1 Attribute in <meta> content whole " content=\"" " content" "\""
+markup ">"
+error[E0642]: a hole can't be in this `<meta>` tag's `content`
+  at hole 1: this attribute is fixed text here
+  note: With `http-equiv`, `content` tells the browser what to do with the page (refresh it, go elsewhere), so it is fixed text.
+  note: A hole may fill `content` only when `name` is `description`, `author` or `keywords`, written in the template.
+  help: write the value in the template; for text people read, use `<meta name="description" content="{text}">`
 === <a href="java{}">x</a>
 markup "<a href=\"java\">x</a>"
 error[E0643]: a hole in a URL where it could change the scheme: `href="java{…}"`

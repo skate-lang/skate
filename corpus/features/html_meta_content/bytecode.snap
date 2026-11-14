@@ -1,0 +1,51 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a hole may fill a `<meta content>` whose `name` is `description`, `author` or `keywords`, written in the template, and is escaped as any attribute value"
+---
+fn index.description (src/index.sk8) params=1 captures=0 frame=6
+    ; r0=text
+    0  LoadConst r3, "<meta name=\"description\"" ; 9:48
+    1  Escape r4, r0, Attribute whole "content" ; 9:88
+    2  ConcatStr r2, r3, r4                 ; 9:48
+    3  LoadConst r5, ">"
+    4  ConcatStr r1, r2, r5
+    5  Return r1
+
+fn index.author (src/index.sk8) params=1 captures=0 frame=6
+    ; r0=name
+    0  LoadConst r3, "<meta name=\"author\"" ; 11:43
+    1  Escape r4, r0, Attribute whole "content" ; 11:78
+    2  ConcatStr r2, r3, r4                 ; 11:43
+    3  LoadConst r5, ">"
+    4  ConcatStr r1, r2, r5
+    5  Return r1
+
+fn index.keywords (src/index.sk8) params=2 captures=0 frame=11
+    ; r0=first r1=second
+    0  LoadConst r6, "<meta content=\""     ; 15:5
+    1  Escape r7, r0, Attribute             ; 15:26
+    2  ConcatStr r5, r6, r7                 ; 15:5
+    3  LoadConst r8, ", "
+    4  ConcatStr r4, r5, r8
+    5  Escape r9, r1, Attribute             ; 15:35
+    6  ConcatStr r3, r4, r9                 ; 15:5
+    7  LoadConst r10, "\" name=\"KEYWORDS\">"
+    8  ConcatStr r2, r3, r10
+    9  Return r2
+
+fn index.main (src/index.sk8) params=0 captures=0 frame=11
+    0  LoadConst r5, "Ada & Charles"        ; 22:22
+    1  Call r5, index.author                ; 22:15
+    2  Move r4, r5
+    3  ToText r1, r4, s64                   ; 22:13
+    4  LoadConst r7, "<b>Tom</b> & \"Jerry\", who's who \0" ; 23:32
+    5  Call r7, index.description           ; 23:20
+    6  Move r6, r7
+    7  ToText r2, r6, s64                   ; 23:18
+    8  LoadConst r9, "cats"                 ; 24:26
+    9  LoadConst r10, "mice"                ; 24:34
+   10  Call r9, index.keywords              ; 24:17
+   11  Move r8, r9
+   12  ToText r3, r8, s64                   ; 24:15
+   13  MakeRecord r0, { author: string, description: string, keywords: string }, r1 ; 21:7
+   14  Return r0
