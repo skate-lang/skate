@@ -1,6 +1,7 @@
 //! Analyses each project in `corpus/semantic`: projects in `ok/` must have
 //! no errors; projects in `err/` have their diagnostics snapshotted.
 
+use rayon::prelude::*;
 use skate_diagnostics::{Level, render_human};
 use skate_semantics::{Program, Project, analyze};
 
@@ -169,31 +170,41 @@ fn a_project_without_errors_lowers_every_function() {
     // A project with errors is skipped, so count the rest: if every one
     // were skipped (an error in the standard library would do it), the
     // test would pass having checked nothing.
+    //
+    // Each project is checked on its own core; the first failure in
+    // order is the one reported, so it reads the same from run to run.
+    let results: Vec<Option<Result<(), String>>> = configs
+        .par_iter()
+        .map(|config| {
+            let project = Project::from_config(config).ok()?;
+            let program = Program::load(&project).ok()?;
+            let analysis = analyze(&program);
+            if analysis.diagnostics.iter().any(|d| d.level == Level::Error) {
+                return None;
+            }
+            let poisoned: Vec<&str> = analysis
+                .module
+                .functions
+                .iter()
+                .filter(|f| f.poisoned && !program.info(f.file).is_std)
+                .map(|f| f.name.as_str())
+                .collect();
+            Some(if poisoned.is_empty() {
+                Ok(())
+            } else {
+                Err(format!(
+                    "{} passes `skate check` but the VM would refuse {poisoned:?}",
+                    config.display()
+                ))
+            })
+        })
+        .collect();
     let mut checked = 0;
-    for config in configs {
-        let Ok(project) = Project::from_config(&config) else {
-            continue;
-        };
-        let Ok(program) = Program::load(&project) else {
-            continue;
-        };
-        let analysis = analyze(&program);
-        if analysis.diagnostics.iter().any(|d| d.level == Level::Error) {
-            continue;
-        }
+    for result in results.into_iter().flatten() {
         checked += 1;
-        let poisoned: Vec<&str> = analysis
-            .module
-            .functions
-            .iter()
-            .filter(|f| f.poisoned && !program.info(f.file).is_std)
-            .map(|f| f.name.as_str())
-            .collect();
-        assert!(
-            poisoned.is_empty(),
-            "{} passes `skate check` but the VM would refuse {poisoned:?}",
-            config.display()
-        );
+        if let Err(why) = result {
+            panic!("{why}");
+        }
     }
     assert!(
         checked > 20,
