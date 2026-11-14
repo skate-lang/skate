@@ -447,11 +447,12 @@ pub(crate) fn number_mismatch(
         ))
 }
 
-/// E0305: an object literal without some of its type's fields.
+/// E0305: an object literal without some of its type's fields. `subject`
+/// is the type's name, or the function given a record of no named type.
 pub(crate) fn missing_fields(
     file: FileId,
     at: Range<usize>,
-    type_name: &str,
+    subject: &str,
     missing: &[(String, String)],
     insert_at: usize,
     leading_comma: bool,
@@ -478,11 +479,11 @@ pub(crate) fn missing_fields(
     } else {
         insertion = format!(" {insertion} ");
     }
-    Diagnostic::error("E0305", format!("`{type_name}` needs the {what}"))
+    Diagnostic::error("E0305", format!("`{subject}` needs the {what}"))
         .primary(span(file, at), format!("the {what} {verb} missing"))
         .note("Every field of a record is written out, even one that can be `null`: a missing field is more often a mistake than a choice.")
         .suggest(
-            "add the missing fields",
+            format!("add the {what}"),
             [Edit::insert(span(file, insert_at..insert_at), insertion)],
             Applicability::NeedsReview,
         )

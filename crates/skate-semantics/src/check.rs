@@ -4137,10 +4137,17 @@ impl Checker<'_> {
                 Some(last) => (trimmed_range(&last).end, true),
                 None => (range.start + 1, false),
             };
+            // A record type written in a signature has no name of its
+            // own, so the function the literal is given to is named
+            // instead: `page.finish` needs `title`.
+            let subject = match (self.sig.types.kind(target), argument_of(node)) {
+                (TypeKind::Record(_), Some(callee)) => callee,
+                _ => type_name.clone(),
+            };
             self.analysis.diagnostics.push(errors::missing_fields(
                 file,
                 range,
-                &type_name,
+                &subject,
                 &missing,
                 insert_at,
                 leading_comma,
@@ -6155,6 +6162,20 @@ fn short_text(node: &SyntaxNode) -> String {
     } else {
         String::from("value")
     }
+}
+
+/// The function `node` is an argument to, as it's written
+/// (`page.finish`), when it's short enough to name in a headline.
+fn argument_of(node: &SyntaxNode) -> Option<String> {
+    let list = node.parent().filter(|p| p.kind() == ARG_LIST)?;
+    let call = list.parent().filter(|p| p.kind() == CALL_EXPR)?;
+    let text = call
+        .children()
+        .find(|c| is_expr(c.kind()))?
+        .text()
+        .to_string();
+    let text = text.trim();
+    (text.chars().count() <= 40 && !text.contains(char::is_whitespace)).then(|| text.to_string())
 }
 
 /// The callee of `call` as it's written (`items.map`), for a fix that
