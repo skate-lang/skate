@@ -40,6 +40,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 
+use rayon::prelude::*;
+
 use skate_diagnostics::{Applicability, Diagnostic, FileId, Level, PLACEHOLDER};
 
 /// What a placeholder is filled with before the result is parsed.
@@ -159,6 +161,14 @@ fn apply(text: &str, edits: &[(usize, usize, String)]) -> Result<String, String>
     Ok(out)
 }
 
+/// What one project's suggestions turned up.
+#[derive(Default)]
+struct Found {
+    failures: Vec<String>,
+    reached: BTreeSet<String>,
+    advisory: BTreeMap<String, usize>,
+}
+
 #[test]
 fn every_suggested_fix_can_be_applied() {
     let waived = waived();
@@ -169,142 +179,163 @@ fn every_suggested_fix_can_be_applied() {
     // visible rather than silently excused.
     let mut advisory: BTreeMap<String, usize> = BTreeMap::new();
 
-    for config in projects() {
-        let Ok(project) = Project::from_config(&config) else {
-            continue;
-        };
-        let Ok(program) = Program::load(&project) else {
-            continue;
-        };
-        let analysis = analyze(&program);
-        let own: BTreeSet<FileId> = program
-            .infos
-            .iter()
-            .filter(|info| !info.is_std)
-            .map(|info| info.id)
-            .collect();
-        let paths: BTreeMap<FileId, PathBuf> = own
-            .iter()
-            .map(|&id| (id, project.root.join(&program.files.get(id).name)))
-            .collect();
-        // What each file's parse errors are to begin with. An error
-        // corpus is full of files that don't parse on purpose, so only
-        // an error the fix *adds* is the fix's fault.
-        let baseline: BTreeMap<FileId, usize> = own
-            .iter()
-            .map(|&id| {
-                (
-                    id,
-                    skate_syntax::parse(&program.files.get(id).text)
-                        .errors()
-                        .len(),
-                )
-            })
-            .collect();
-        let before = problems(&program, &analysis, &own);
-        let counted = counts(&before, &own);
-        let where_ = config
-            .strip_prefix(skate_conformance::root())
-            .unwrap_or(&config)
-            .display()
-            .to_string();
+    // Each project is checked, fixed and checked again on its own core,
+    // then the findings are gathered in order, so they read the same
+    // from run to run.
+    let per_project: Vec<Found> = projects()
+        .into_par_iter()
+        .map(|config| {
+            let mut found = Found::default();
+            let Found {
+                failures,
+                reached,
+                advisory,
+            } = &mut found;
+            let Ok(project) = Project::from_config(&config) else {
+                return found;
+            };
+            let Ok(program) = Program::load(&project) else {
+                return found;
+            };
+            let analysis = analyze(&program);
+            let own: BTreeSet<FileId> = program
+                .infos
+                .iter()
+                .filter(|info| !info.is_std)
+                .map(|info| info.id)
+                .collect();
+            let paths: BTreeMap<FileId, PathBuf> = own
+                .iter()
+                .map(|&id| (id, project.root.join(&program.files.get(id).name)))
+                .collect();
+            // What each file's parse errors are to begin with. An error
+            // corpus is full of files that don't parse on purpose, so only
+            // an error the fix *adds* is the fix's fault.
+            let baseline: BTreeMap<FileId, usize> = own
+                .iter()
+                .map(|&id| {
+                    (
+                        id,
+                        skate_syntax::parse(&program.files.get(id).text)
+                            .errors()
+                            .len(),
+                    )
+                })
+                .collect();
+            let before = problems(&program, &analysis, &own);
+            let counted = counts(&before, &own);
+            let where_ = config
+                .strip_prefix(skate_conformance::root())
+                .unwrap_or(&config)
+                .display()
+                .to_string();
 
-        for diagnostic in &before {
-            for help in diagnostic.help.iter().filter(|help| !help.edits.is_empty()) {
-                let code = &diagnostic.code;
-                // A suggestion against the standard library can't be
-                // applied: nobody edits std to fix their own program.
-                if help.edits.iter().any(|edit| !own.contains(&edit.span.file)) {
-                    continue;
-                }
-                reached.insert(code.clone());
-                if help.applicability == Applicability::HasPlaceholders {
-                    *advisory.entry(code.clone()).or_insert(0usize) += 1;
-                }
-                let at = diagnostic
-                    .primary_span()
-                    .map(|span| format!("{}+{}", program.files.get(span.file).name, span.start))
-                    .unwrap_or_else(|| "nowhere".to_string());
-                let what = format!("{code} ({}) in {where_} at {at}", help.message);
+            for diagnostic in &before {
+                for help in diagnostic.help.iter().filter(|help| !help.edits.is_empty()) {
+                    let code = &diagnostic.code;
+                    // A suggestion against the standard library can't be
+                    // applied: nobody edits std to fix their own program.
+                    if help.edits.iter().any(|edit| !own.contains(&edit.span.file)) {
+                        continue;
+                    }
+                    reached.insert(code.clone());
+                    if help.applicability == Applicability::HasPlaceholders {
+                        *advisory.entry(code.clone()).or_insert(0usize) += 1;
+                    }
+                    let at = diagnostic
+                        .primary_span()
+                        .map(|span| format!("{}+{}", program.files.get(span.file).name, span.start))
+                        .unwrap_or_else(|| "nowhere".to_string());
+                    let what = format!("{code} ({}) in {where_} at {at}", help.message);
 
-                // Group the edits by the file each one names: one
-                // suggestion may touch more than one.
-                let mut by_file: BTreeMap<FileId, Vec<(usize, usize, String)>> = BTreeMap::new();
-                for edit in &help.edits {
-                    by_file.entry(edit.span.file).or_default().push((
-                        edit.span.start,
-                        edit.span.end,
-                        edit.replacement.replace(PLACEHOLDER, FILLER),
-                    ));
-                }
+                    // Group the edits by the file each one names: one
+                    // suggestion may touch more than one.
+                    let mut by_file: BTreeMap<FileId, Vec<(usize, usize, String)>> =
+                        BTreeMap::new();
+                    for edit in &help.edits {
+                        by_file.entry(edit.span.file).or_default().push((
+                            edit.span.start,
+                            edit.span.end,
+                            edit.replacement.replace(PLACEHOLDER, FILLER),
+                        ));
+                    }
 
-                let mut overlays = std::collections::HashMap::new();
-                let mut broke = false;
-                for (id, edits) in &by_file {
-                    let text = &program.files.get(*id).text;
-                    match apply(text, edits) {
-                        Err(why) => {
-                            failures.push(format!("{what}\n    can't be applied: {why}"));
-                            broke = true;
-                        }
-                        Ok(fixed) => {
-                            let parsed = skate_syntax::parse(&fixed);
-                            let errors = parsed.errors();
-                            let was = baseline[id];
-                            if errors.len() > was {
-                                // The added error is the last one: the
-                                // earlier ones were already there.
-                                let first = &errors[was.min(errors.len() - 1)];
-                                let line = fixed[..first.range.start.min(fixed.len())]
-                                    .lines()
-                                    .count()
-                                    .max(1);
-                                let text = fixed.lines().nth(line - 1).unwrap_or("").trim();
-                                failures.push(format!(
-                                    "{what}\n    applying it adds a parse error \
-                                     ({was} before, {} after): {} [{}] at line {line}: {text}",
-                                    errors.len(),
-                                    first.message,
-                                    first.code
-                                ));
+                    let mut overlays = std::collections::HashMap::new();
+                    let mut broke = false;
+                    for (id, edits) in &by_file {
+                        let text = &program.files.get(*id).text;
+                        match apply(text, edits) {
+                            Err(why) => {
+                                failures.push(format!("{what}\n    can't be applied: {why}"));
                                 broke = true;
                             }
-                            let path = paths[id]
-                                .canonicalize()
-                                .unwrap_or_else(|_| paths[id].clone());
-                            overlays.insert(path, fixed);
+                            Ok(fixed) => {
+                                let parsed = skate_syntax::parse(&fixed);
+                                let errors = parsed.errors();
+                                let was = baseline[id];
+                                if errors.len() > was {
+                                    // The added error is the last one: the
+                                    // earlier ones were already there.
+                                    let first = &errors[was.min(errors.len() - 1)];
+                                    let line = fixed[..first.range.start.min(fixed.len())]
+                                        .lines()
+                                        .count()
+                                        .max(1);
+                                    let text = fixed.lines().nth(line - 1).unwrap_or("").trim();
+                                    failures.push(format!(
+                                        "{what}\n    applying it adds a parse error \
+                                     ({was} before, {} after): {} [{}] at line {line}: {text}",
+                                        errors.len(),
+                                        first.message,
+                                        first.code
+                                    ));
+                                    broke = true;
+                                }
+                                let path = paths[id]
+                                    .canonicalize()
+                                    .unwrap_or_else(|_| paths[id].clone());
+                                overlays.insert(path, fixed);
+                            }
                         }
                     }
-                }
-                if broke || waived.contains_key(code) {
-                    continue;
-                }
+                    if broke || waived.contains_key(code) {
+                        continue;
+                    }
 
-                // The diagnostic it answers should be gone.
-                let Ok(fixed_program) = Program::load_with_overlays(&project, &overlays) else {
-                    failures.push(format!("{what}\n    the project no longer loads"));
-                    continue;
-                };
-                let fixed_analysis = analyze(&fixed_program);
-                let fixed_own: BTreeSet<FileId> = fixed_program
-                    .infos
-                    .iter()
-                    .filter(|info| !info.is_std)
-                    .map(|info| info.id)
-                    .collect();
-                let after = counts(
-                    &problems(&fixed_program, &fixed_analysis, &fixed_own),
-                    &fixed_own,
-                );
-                let was = counted.get(code).copied().unwrap_or(0);
-                let now = after.get(code).copied().unwrap_or(0);
-                if now >= was {
-                    failures.push(format!(
-                        "{what}\n    applying it leaves {code} reported {now} time(s), \
+                    // The diagnostic it answers should be gone.
+                    let Ok(fixed_program) = Program::load_with_overlays(&project, &overlays) else {
+                        failures.push(format!("{what}\n    the project no longer loads"));
+                        continue;
+                    };
+                    let fixed_analysis = analyze(&fixed_program);
+                    let fixed_own: BTreeSet<FileId> = fixed_program
+                        .infos
+                        .iter()
+                        .filter(|info| !info.is_std)
+                        .map(|info| info.id)
+                        .collect();
+                    let after = counts(
+                        &problems(&fixed_program, &fixed_analysis, &fixed_own),
+                        &fixed_own,
+                    );
+                    let was = counted.get(code).copied().unwrap_or(0);
+                    let now = after.get(code).copied().unwrap_or(0);
+                    if now >= was {
+                        failures.push(format!(
+                            "{what}\n    applying it leaves {code} reported {now} time(s), \
                          against {was} before -- the fix doesn't answer its own diagnostic"
-                    ));
+                        ));
+                    }
                 }
             }
+            found
+        })
+        .collect();
+    for found in per_project {
+        failures.extend(found.failures);
+        reached.extend(found.reached);
+        for (code, n) in found.advisory {
+            *advisory.entry(code).or_insert(0) += n;
         }
     }
 
