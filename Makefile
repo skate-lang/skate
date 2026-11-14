@@ -56,8 +56,7 @@ test:
 # looks exactly like a correct one, so read what this produced before
 # committing it.
 bless:
-	INSTA_UPDATE=always cargo test --workspace --all-targets
-	find corpus crates -name '*.snap.new' -delete
+	tools/bless.sh
 
 # Clippy in its own target directory, so it doesn't fight `cargo test`
 # over the same fingerprints.
