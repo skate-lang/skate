@@ -39,6 +39,10 @@ RETIRED = [
     (r"\bResponse\.(html|json|text|status|redirect|notFound)\(", "response.<name>(…), a self function on the response held"),
     (r"\boutput\.send\(", "returning the response"),
     (r"\bTestContext\b", "a test builds what it needs"),
+    # Renamed 2026-11-13: the page template is made by `Page.create` and
+    # finished by `finish({ title, body })`, which fills both.
+    (r"(?<![\w.])page\((?:\)|language|favicon)", "Page.create(…)"),
+    (r"\.finish\(\)", "finish({ title, body })"),
     # The `std.` import era, superseded 2026-10-28 by *Package imports
     # and the standard library*. The package list is spelled out rather
     # than `std\.\w+` because other languages' standard libraries are
