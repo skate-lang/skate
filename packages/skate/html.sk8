@@ -51,11 +51,12 @@ export constant addScript = (self: Page, url: string): Page => self.fill({
 <script src="{url}" defer></script>{$head}`,
 });
 
-/// Adds the page's description, which search engines may show under its
-/// title: `<meta name="description" content="…">`.
-export constant addDescription = (self: Page, text: string): Page => self.fill({
+/// Adds a `<meta name="…" content="…">` tag to the page's head: its
+/// description, which search engines may show under its title, its
+/// author or its keywords. `content` is escaped.
+export constant addMeta = (self: Page, name: AllowedMetaName, content: string): Page => self.fill({
     head: html`
-<meta name="description" content="{text}">{$head}`,
+<meta name="{name}" content="{content}">{$head}`,
 });
 
 /// Adds any other markup to the page's head: an Open Graph tag, a preload.

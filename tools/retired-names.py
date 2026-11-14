@@ -43,6 +43,9 @@ RETIRED = [
     # finished by `finish({ title, body })`, which fills both.
     (r"(?<![\w.])page\((?:\)|language|favicon)", "Page.create(…)"),
     (r"\.finish\(\)", "finish({ title, body })"),
+    # Replaced 2026-11-14 by `addMeta(name, content)`, whose `name` is
+    # an `AllowedMetaName`.
+    (r"\baddDescription\b", "addMeta('description', text)"),
     # The `std.` import era, superseded 2026-10-28 by *Package imports
     # and the standard library*. The package list is spelled out rather
     # than `std\.\w+` because other languages' standard libraries are

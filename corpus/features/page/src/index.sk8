@@ -1,6 +1,6 @@
 // feature: `Page.create` makes a whole document; additions keep its head open, in the order they were made, and `finish` gives it its title and body and closes the head
 // describes: "A whole page"
-// expect: { blocked: ['<!DOCTYPE html>', '<html lang="en">', '<head>', '<meta charset="utf-8">', '<meta name="viewport" content="width=device-width, initial-scale=1">', '<title>Links</title>', '<link rel="stylesheet" href="about:invalid#blocked">', '</head>', '<body>', '<p>none</p>', '</body>', '</html>'], plain: ['<!DOCTYPE html>', '<html lang="fr">', '<head>', '<meta charset="utf-8">', '<meta name="viewport" content="width=device-width, initial-scale=1">', '<title>Bonjour</title>', '</head>', '<body>', '<p>Salut</p>', '</body>', '</html>'], site: ['<!DOCTYPE html>', '<html lang="en">', '<head>', '<meta charset="utf-8">', '<meta name="viewport" content="width=device-width, initial-scale=1">', '<title>Tom &amp; &#34;Jerry&#34; &lt;3</title>', '<link rel="icon" href="/icon.svg">', '<link rel="stylesheet" href="/base.css">', '<link rel="stylesheet" href="/theme.css">', '<script src="/app.js" defer></script>', '<link rel="stylesheet" href="/entry.css">', '<meta name="description" content="A &lt;b&gt;cat&lt;/b&gt; &amp; a &#34;mouse&#34;, who&#39;s who �">', '<link rel="preload" href="/font.woff2" as="font">', '</head>', '<body>', '<h1>Tom &amp; &#34;Jerry&#34; &lt;3</h1>', '</body>', '</html>'] }
+// expect: { blocked: ['<!DOCTYPE html>', '<html lang="en">', '<head>', '<meta charset="utf-8">', '<meta name="viewport" content="width=device-width, initial-scale=1">', '<title>Links</title>', '<link rel="stylesheet" href="about:invalid#blocked">', '</head>', '<body>', '<p>none</p>', '</body>', '</html>'], plain: ['<!DOCTYPE html>', '<html lang="fr">', '<head>', '<meta charset="utf-8">', '<meta name="viewport" content="width=device-width, initial-scale=1">', '<title>Bonjour</title>', '</head>', '<body>', '<p>Salut</p>', '</body>', '</html>'], site: ['<!DOCTYPE html>', '<html lang="en">', '<head>', '<meta charset="utf-8">', '<meta name="viewport" content="width=device-width, initial-scale=1">', '<title>Tom &amp; &#34;Jerry&#34; &lt;3</title>', '<link rel="icon" href="/icon.svg">', '<link rel="stylesheet" href="/base.css">', '<link rel="stylesheet" href="/theme.css">', '<script src="/app.js" defer></script>', '<link rel="stylesheet" href="/entry.css">', '<meta name="description" content="A &lt;b&gt;cat&lt;/b&gt; &amp; a &#34;mouse&#34;, who&#39;s who �">', '<meta name="author" content="Ada">', '<link rel="preload" href="/font.woff2" as="font">', '</head>', '<body>', '<h1>Tom &amp; &#34;Jerry&#34; &lt;3</h1>', '</body>', '</html>'] }
 
 import @skate.html [Html, html, Page];
 
@@ -13,10 +13,12 @@ constant page = Page.create(favicon = '/icon.svg')
 
 // What a route does: add what only it needs to the head, and finish it
 // with its own title and body. The title is text, so it's escaped, and
-// so is the description, which holds every character escaping changes.
+// so is the description, which holds every character escaping changes;
+// a second meta tells "the name given" from "always `description`".
 constant entryPage = (title: string): Html => page
     .addStylesheet('/entry.css')
-    .addDescription('A <b>cat</b> & a "mouse", who\'s who \u{0}')
+    .addMeta('description', 'A <b>cat</b> & a "mouse", who\'s who \u{0}')
+    .addMeta('author', 'Ada')
     .addToHead(html`<link rel="preload" href="/font.woff2" as="font">`)
     .finish({ title, body: html`<h1>{title}</h1>` });
 

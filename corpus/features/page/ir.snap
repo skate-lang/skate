@@ -13,7 +13,7 @@ dispatch r5 SessionBackend.remove: DatabaseBackend => @skate.session.DatabaseBac
 dispatch r6 SessionBackend.save: DatabaseBackend => @skate.session.DatabaseBackend.save
 
 fn index.entryPage(title%0: string): Html {
-    return call @skate.html.Page.finish(call @skate.html.Page.addToHead(call @skate.html.Page.addDescription(call @skate.html.Page.addStylesheet(g12, "/entry.css"), "A <b>cat</b> & a \"mouse\", who's who \0"), "<link rel=\"preload\" href=\"/font.woff2\" as=\"font\">"), record { add(add("<h1>", escape(title%0 @text)), "</h1>"), title%0 })
+    return call @skate.html.Page.finish(call @skate.html.Page.addToHead(call @skate.html.Page.addMeta(call @skate.html.Page.addMeta(call @skate.html.Page.addStylesheet(g12, "/entry.css"), coerce("description" to AllowedMetaName), "A <b>cat</b> & a \"mouse\", who's who \0"), coerce("author" to AllowedMetaName), "Ada"), "<link rel=\"preload\" href=\"/font.woff2\" as=\"font\">"), record { add(add("<h1>", escape(title%0 @text)), "</h1>"), title%0 })
 }
 
 fn index.plain(): Html {
