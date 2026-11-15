@@ -156,7 +156,9 @@ app.get("/bootstrap.min.css", sendAsset("bootstrap/bootstrap.min.css"));
 app.get("/favicon.svg", sendAsset("favicon.svg"));
 
 // Express 5's patterns have no constraints, so the id is checked here.
-app.get("/entries/:id", (req: Request, res: Response, next: NextFunction) => {
+// `Request<{ id: string }>` names the route's one parameter: a bare
+// `Request` types every parameter as a string or a list of them.
+app.get("/entries/:id", (req: Request<{ id: string }>, res: Response, next: NextFunction) => {
   if (!/^(0|[1-9][0-9]*)$/.test(req.params.id)) return next();
   const entry = findEntry.get(Number(req.params.id)) as Entry | undefined;
   if (entry === undefined) throw new HttpError(404, `no entry ${req.params.id}`);
