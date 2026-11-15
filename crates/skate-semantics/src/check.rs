@@ -2245,6 +2245,7 @@ impl Checker<'_> {
                 origin: at.map(|at| (file, at, format!("the return type is `{shown}`"))),
                 verb: "return",
                 next: None,
+                called: None,
             },
             Some(Origin::Argument {
                 function,
@@ -2253,6 +2254,7 @@ impl Checker<'_> {
                 next,
             }) => errors::Expectation {
                 next: next.map(|next| self.sig.types.display(next)),
+                called: Some(function.clone()),
                 change: declared
                     .as_ref()
                     .map(|_| format!("the type of `{function}`'s parameter `{param}`")),
@@ -2270,6 +2272,7 @@ impl Checker<'_> {
                 verb: "make this",
                 change: Some(String::from("the annotation")),
                 next: None,
+                called: None,
             },
             None => errors::Expectation::default(),
         }

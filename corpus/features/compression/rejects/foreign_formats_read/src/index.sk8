@@ -1,0 +1,12 @@
+// feature: a format from another library passed to `decompress` names data already in it, so no other format is offered: the note says Skate can't read it and the help says to write the data with `compress(data, 'gzip')` or `'zstd'`, while `compress` with the same format still gets its fix
+// describes: "Compression"
+// expect: error E0304
+
+import @skate.compression [compress, decompress];
+
+constant quick = (packed: bytes): Result<bytes, Error> => decompress(packed, 'lz4');
+constant deflated = (packed: bytes): Result<bytes, Error> => decompress(packed, 'deflate');
+constant brotli = (packed: bytes): Result<bytes, Error> => decompress(packed, 'brotli');
+constant written = (body: bytes): bytes => compress(body, 'lz4');
+
+export constant main = (): string => 'never called';

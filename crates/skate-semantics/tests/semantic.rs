@@ -454,6 +454,64 @@ fn the_fix_for_lz4_keeps_it_fast() {
     );
 }
 
+/// A format passed to `decompress` names data already in it, which no
+/// other format reads, so it gets no fix: only where the data is
+/// written can the format change. `compress` with the same format, in
+/// the same file, still gets its fix, so the assertion can fail.
+#[test]
+fn decompress_offers_no_format_in_place_of_a_foreign_one() {
+    let config = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../corpus/features/compression/rejects/foreign_formats_read/skate.toml");
+    let (program, analysis) = analyse(&config);
+    let on_line = |line: &str| {
+        analysis
+            .diagnostics
+            .iter()
+            .find(|d| {
+                let at = d.primary_span().unwrap();
+                let text = &program.files.get(at.file).text;
+                text[..at.start]
+                    .rsplit('\n')
+                    .next()
+                    .unwrap()
+                    .starts_with(line)
+            })
+            .unwrap_or_else(|| panic!("a diagnostic on `{line}`"))
+    };
+    for (line, note) in [
+        (
+            "constant quick",
+            "Skate can't read lz4 or snappy data, and neither `'gzip'` nor `'zstd'` reads it.",
+        ),
+        (
+            "constant deflated",
+            "Skate doesn't read raw deflate yet. `'gzip'` is deflate with a header and a checksum, so it can't read deflate without them.",
+        ),
+        (
+            "constant brotli",
+            "Skate doesn't read brotli yet, and neither `'gzip'` nor `'zstd'` reads brotli data.",
+        ),
+    ] {
+        let diagnostic = on_line(line);
+        assert_eq!(diagnostic.notes.last().map(String::as_str), Some(note));
+        let [help] = &diagnostic.help[..] else {
+            panic!("one help on `{line}`: {:?}", diagnostic.help);
+        };
+        assert_eq!(
+            help.message,
+            "where you choose how the data is stored, write it with `compress(data, 'gzip')` or `'zstd'` instead"
+        );
+        assert!(
+            help.edits.is_empty(),
+            "no fix on `{line}`: {:?}",
+            help.edits
+        );
+    }
+    let written = on_line("constant written");
+    assert_eq!(written.help[0].message, "write `'zstd', 'fastest'`");
+    assert_eq!(written.help[0].edits.len(), 1);
+}
+
 #[test]
 fn go_to_definition_and_references() {
     let config = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))

@@ -160,10 +160,35 @@ pub struct ForeignLiteral {
     pub then: Option<(&'static str, &'static str)>,
 }
 
-pub fn foreign_literal(expected: &str, written: &str) -> Option<ForeignLiteral> {
+/// `called` is the function the literal is passed to. A format passed
+/// to `decompress` names data that's already in it, so another format
+/// can't stand in: only where the data is written can it change.
+pub fn foreign_literal(
+    expected: &str,
+    written: &str,
+    called: Option<&str>,
+) -> Option<ForeignLiteral> {
     let mut help = "";
     let mut then = None;
+    let reading = called == Some("decompress");
     let (note, replacement) = match (expected, written) {
+        ("CompressionFormat", "deflate" | "br" | "brotli" | "lz4" | "snappy") if reading => {
+            help = "where you choose how the data is stored, write it with `compress(data, 'gzip')` or `'zstd'` instead";
+            (
+                match written {
+                    "deflate" => {
+                        "Skate doesn't read raw deflate yet. `'gzip'` is deflate with a header and a checksum, so it can't read deflate without them."
+                    }
+                    "br" | "brotli" => {
+                        "Skate doesn't read brotli yet, and neither `'gzip'` nor `'zstd'` reads brotli data."
+                    }
+                    _ => {
+                        "Skate can't read lz4 or snappy data, and neither `'gzip'` nor `'zstd'` reads it."
+                    }
+                },
+                None,
+            )
+        }
         ("CompressionFormat", "deflate") => (
             "Skate doesn't write raw deflate. `'gzip'` is deflate with a header and a checksum, and every client that accepts `deflate` accepts it.",
             Some("'gzip'"),

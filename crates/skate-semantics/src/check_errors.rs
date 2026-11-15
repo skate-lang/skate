@@ -38,6 +38,10 @@ pub(crate) struct Expectation {
     /// The type of the parameter after an argument's, when the call
     /// leaves it out: a fix may fill it in.
     pub next: Option<String>,
+    /// The function the value is an argument to, by name: `decompress`
+    /// reads a format where `compress` writes one, so a foreign one gets
+    /// a different note.
+    pub called: Option<String>,
 }
 
 impl Default for Expectation {
@@ -47,6 +51,7 @@ impl Default for Expectation {
             verb: "make this",
             change: None,
             next: None,
+            called: None,
         }
     }
 }
@@ -245,7 +250,9 @@ pub(crate) fn mismatch(
             let diagnostic =
                 diagnostic.note(format!("`{expected}` is one of {listed}, and nothing else."));
             // Not a misspelling but another library's value.
-            if let Some(foreign) = crate::builtins::foreign_literal(expected, written) {
+            if let Some(foreign) =
+                crate::builtins::foreign_literal(expected, written, expectation.called.as_deref())
+            {
                 return foreign_literal(diagnostic, foreign, expectation, file, at);
             }
             let near = cases.iter().find(|case| {
@@ -270,7 +277,7 @@ pub(crate) fn mismatch(
                 .join(", ");
             let diagnostic =
                 diagnostic.note(format!("`{expected}` is one of {listed}, and nothing else."));
-            match crate::builtins::foreign_literal(expected, &text) {
+            match crate::builtins::foreign_literal(expected, &text, expectation.called.as_deref()) {
                 Some(foreign) => foreign_literal(diagnostic, foreign, expectation, file, at),
                 None => diagnostic.help(format!("write one of {listed}")),
             }

@@ -1,0 +1,47 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a format from another library passed to `decompress` names data already in it, so no other format is offered: the note says Skate can't read it and the help says to write the data with `compress(data, 'gzip')` or `'zstd'`, while `compress` with the same format still gets its fix"
+---
+error[E0304]: expected `CompressionFormat`, found `'lz4'`
+  ╭▸ src/index.sk8:7:78
+  │
+7 │ constant quick = (packed: bytes): Result<bytes, Error> => decompress(packed, 'lz4');
+  │                                                                              ━━━━━ `'lz4'` isn't one of `CompressionFormat`'s values
+  │
+  ├ note: `CompressionFormat` is one of `'gzip'`, `'zstd'`, and nothing else.
+  ├ note: Skate can't read lz4 or snappy data, and neither `'gzip'` nor `'zstd'` reads it.
+  ╰ help: where you choose how the data is stored, write it with `compress(data, 'gzip')` or `'zstd'` instead
+
+error[E0304]: expected `CompressionFormat`, found `'deflate'`
+  ╭▸ src/index.sk8:8:81
+  │
+8 │ constant deflated = (packed: bytes): Result<bytes, Error> => decompress(packed, 'deflate');
+  │                                                                                 ━━━━━━━━━ `'deflate'` isn't one of `CompressionFormat`'s values
+  │
+  ├ note: `CompressionFormat` is one of `'gzip'`, `'zstd'`, and nothing else.
+  ├ note: Skate doesn't read raw deflate yet. `'gzip'` is deflate with a header and a checksum, so it can't read deflate without them.
+  ╰ help: where you choose how the data is stored, write it with `compress(data, 'gzip')` or `'zstd'` instead
+
+error[E0304]: expected `CompressionFormat`, found `'brotli'`
+  ╭▸ src/index.sk8:9:79
+  │
+9 │ constant brotli = (packed: bytes): Result<bytes, Error> => decompress(packed, 'brotli');
+  │                                                                               ━━━━━━━━ `'brotli'` isn't one of `CompressionFormat`'s values
+  │
+  ├ note: `CompressionFormat` is one of `'gzip'`, `'zstd'`, and nothing else.
+  ├ note: Skate doesn't read brotli yet, and neither `'gzip'` nor `'zstd'` reads brotli data.
+  ╰ help: where you choose how the data is stored, write it with `compress(data, 'gzip')` or `'zstd'` instead
+
+error[E0304]: expected `CompressionFormat`, found `'lz4'`
+   ╭▸ src/index.sk8:10:59
+   │
+10 │ constant written = (body: bytes): bytes => compress(body, 'lz4');
+   │                                                           ━━━━━ `'lz4'` isn't one of `CompressionFormat`'s values
+   │
+   ├ note: `CompressionFormat` is one of `'gzip'`, `'zstd'`, and nothing else.
+   ╰ note: Skate has no lz4 or snappy. `'zstd'` with the level `'fastest'` is nearly as fast and much smaller.
+help: write `'zstd', 'fastest'`
+   ╭╴
+10 - constant written = (body: bytes): bytes => compress(body, 'lz4');
+10 + constant written = (body: bytes): bytes => compress(body, 'zstd', 'fastest');
+   ╰╴
