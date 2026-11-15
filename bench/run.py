@@ -264,7 +264,8 @@ class TypeScriptStack(Stack):
             env={
                 "PORT": str(self.port),
                 "WORKERS": str(ctx.workers),
-                "BENCH_DB": str(ctx.db),
+                "BENCH_DB": str(ctx.db or ""),
+                "BENCH_FILES": str(ctx.files or ""),
                 "NODE_ENV": "production",
             },
             log=ctx.log,
@@ -362,12 +363,19 @@ class SkateStack(Stack):
         data = run_dir / "data.sqlite"
         if data.is_symlink() or data.exists():
             data.unlink()
-        data.symlink_to(ctx.db)
+        if ctx.db:
+            data.symlink_to(ctx.db)
+        # `embedFile` reads from the folder holding skate.toml and refuses
+        # a link, so the scenario's files are copied there.
+        if ctx.files:
+            shutil.copytree(ctx.files, run_dir, dirs_exist_ok=True)
         (run_dir / "skate.toml").write_text(
             "[project]\n"
             "skate = '0.1'\n"
             f"source = '{ctx.app_dir / 'src'}'\n"
-            "\n[profiles.production.server]\n"
+            # The program may open only the files listed, and only reads.
+            + ("\n[files]\nread = ['data.sqlite']\n" if ctx.db else "")
+            + "\n[profiles.production.server]\n"
             f"address = '127.0.0.1:{self.port}'\n"
             f"workers = {ctx.workers}\n"
         )
@@ -408,7 +416,10 @@ def all_scenarios():
 
 
 def ensure_database(scenario, name):
-    """Create the scenario's database unless it exists and is up to date."""
+    """Create the scenario's database unless it exists and is up to date,
+    or return None for a scenario that has none."""
+    if not hasattr(scenario, "create_database"):
+        return None
     db = WORK_DIR / name / "data.sqlite"
     source = SCENARIOS_DIR / name / "scenario.py"
     if not db.exists() or db.stat().st_mtime < source.stat().st_mtime:
@@ -416,6 +427,19 @@ def ensure_database(scenario, name):
         print(f"  creating the database for `{name}`")
         scenario.create_database(str(db))
     return db
+
+
+def ensure_files(scenario, name):
+    """Write the files the scenario's apps serve, if it has any, into a
+    fresh directory, and return it (or None)."""
+    if not hasattr(scenario, "create_files"):
+        return None
+    files = WORK_DIR / name / "files"
+    if files.exists():
+        shutil.rmtree(files)
+    files.mkdir(parents=True)
+    scenario.create_files(str(files))
+    return files
 
 
 # --- Checking the response ------------------------------------------------
@@ -438,9 +462,14 @@ def normalise(page):
     return page.strip()
 
 
-def fetch(url, timeout=5):
-    with urllib.request.urlopen(url, timeout=timeout) as response:
-        return response.status, response.headers.get("Content-Type", ""), response.read()
+def fetch(url, timeout=5, headers=None):
+    request = urllib.request.Request(url, headers=headers or {})
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            return response.status, response.headers.get("Content-Type", ""), response.read()
+    except urllib.error.HTTPError as err:
+        # A 304 (or any other status) is an answer to check, not a failure.
+        return err.code, err.headers.get("Content-Type", ""), err.read()
 
 
 def wait_until_ready(url, timeout=30):
@@ -461,12 +490,22 @@ def wait_until_ready(url, timeout=30):
     raise BenchError(f"the server didn't answer {url} within {timeout} s (last error: {last})")
 
 
-def check_response(url, expected):
-    status, content_type, body = fetch(url)
-    if status != 200:
-        raise BenchError(f"expected status 200, got {status}")
-    if "text/html" not in content_type or "utf-8" not in content_type.lower():
-        raise BenchError(f"expected Content-Type text/html; charset=utf-8, got `{content_type}`")
+def check_response(url, expected, scenario):
+    """Check the stack's answer against the scenario's: its STATUS
+    (default 200), CONTENT_TYPE (default text/html, always with utf-8;
+    None for no body) and page. A page given as bytes must match exactly;
+    one given as text is compared after normalise."""
+    wanted_status = getattr(scenario, "STATUS", 200)
+    wanted_type = getattr(scenario, "CONTENT_TYPE", "text/html")
+    status, content_type, body = fetch(url, headers=getattr(scenario, "REQUEST_HEADERS", None))
+    if status != wanted_status:
+        raise BenchError(f"expected status {wanted_status}, got {status}")
+    if wanted_type and (wanted_type not in content_type or "utf-8" not in content_type.lower()):
+        raise BenchError(f"expected Content-Type {wanted_type}; charset=utf-8, got `{content_type}`")
+    if isinstance(expected, bytes):
+        if body != expected:
+            raise BenchError(f"the body differs from the expected one ({len(body)} bytes, expected {len(expected)})")
+        return len(body)
     actual = normalise(body.decode("utf-8"))
     wanted = normalise(expected)
     if actual == wanted:
@@ -515,8 +554,10 @@ class MemorySampler(threading.Thread):
         }
 
 
-def run_oha(url, *, concurrency, duration=None, requests=None):
+def run_oha(url, *, concurrency, duration=None, requests=None, headers=None):
     args = ["oha", "--no-tui", "--output-format", "json", "-c", str(concurrency)]
+    for name, value in (headers or {}).items():
+        args += ["-H", f"{name}: {value}"]
     if requests:
         args += ["-n", str(requests)]
     else:
@@ -561,10 +602,13 @@ def summarise_oha(raw):
 
 
 class Context:
-    def __init__(self, scenario_name, stack, db, workers):
-        self.app_dir = SCENARIOS_DIR / scenario_name / stack.name
+    def __init__(self, scenario, scenario_name, stack, db, files, workers):
+        # A scenario can serve another's apps (APP), with other requests.
+        app = getattr(scenario, "APP", scenario_name)
+        self.app_dir = SCENARIOS_DIR / app / stack.name
         self.work = WORK_DIR / scenario_name
         self.db = db
+        self.files = files
         self.workers = workers
         self.log = self.work / f"{stack.name}.log"
 
@@ -583,8 +627,9 @@ def log_tail(path, lines=15):
     return "\n".join("    | " + line for line in text[-lines:])
 
 
-def run_stack(scenario, scenario_name, stack, db, expected, opts):
-    ctx = Context(scenario_name, stack, db, opts.workers)
+def run_stack(scenario, scenario_name, stack, db, files, expected, opts):
+    ctx = Context(scenario, scenario_name, stack, db, files, opts.workers)
+    headers = getattr(scenario, "REQUEST_HEADERS", None)
     url = f"http://127.0.0.1:{stack.port}{scenario.PATH}"
     result = {"stack": stack.name, "url": url, "workers": opts.workers}
     reason = stack.unavailable(ctx.app_dir)
@@ -601,18 +646,19 @@ def run_stack(scenario, scenario_name, stack, db, expected, opts):
         ctx.log.write_text("")
         stack.start(ctx)
         wait_until_ready(url)
-        size = check_response(url, expected)
+        size = check_response(url, expected, scenario)
         print(f"    response check passed ({size} bytes)")
         result["response_bytes"] = size
         if opts.warmup:
             print(f"    warming up for {opts.warmup}")
-            run_oha(url, concurrency=opts.concurrency, duration=opts.warmup)
+            run_oha(url, concurrency=opts.concurrency, duration=opts.warmup, headers=headers)
         load = f"{opts.requests} requests" if opts.requests else opts.duration
         print(f"    load: {load} at concurrency {opts.concurrency}")
         sampler = MemorySampler(p.pid for p in _running)
         sampler.start()
         try:
-            raw = run_oha(url, concurrency=opts.concurrency, duration=opts.duration, requests=opts.requests)
+            raw = run_oha(url, concurrency=opts.concurrency, duration=opts.duration, requests=opts.requests,
+                          headers=headers)
         finally:
             sampler.stop()
         result.update(status="ok", **summarise_oha(raw), memory=sampler.summary(), oha=raw)
@@ -722,9 +768,10 @@ def main():
             scenario = load_scenario(name)
             print(f"scenario `{name}`")
             db = ensure_database(scenario, name)
-            expected = scenario.expected_page(str(db))
+            files = ensure_files(scenario, name)
+            expected = scenario.expected_page(str(db) if db else None)
             for stack_name in stacks:
-                run = run_stack(scenario, name, STACKS[stack_name], db, expected, opts)
+                run = run_stack(scenario, name, STACKS[stack_name], db, files, expected, opts)
                 runs.append({"scenario": name, **run})
     except KeyboardInterrupt:
         print("\ninterrupted; stopping the servers")
