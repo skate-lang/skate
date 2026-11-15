@@ -182,6 +182,20 @@ fn a_project_without_errors_lowers_every_function() {
             if analysis.diagnostics.iter().any(|d| d.level == Level::Error) {
                 return None;
             }
+            // A syntax error is reported by the parser, and the gap it
+            // leaves is the report, as `analyze` treats it.
+            let unparsed = program
+                .infos
+                .iter()
+                .filter(|info| !info.is_std)
+                .any(|info| {
+                    !skate_syntax::parse(&program.files.get(info.id).text)
+                        .errors()
+                        .is_empty()
+                });
+            if unparsed {
+                return None;
+            }
             let poisoned: Vec<&str> = analysis
                 .module
                 .functions
@@ -412,6 +426,44 @@ fn the_class_offered_for_a_hole_in_css_compiles() {
             render_human(&problems, &program.files, false)
         );
     }
+}
+
+/// CSS written with a bare `{` is one error, the parser's, leading with
+/// `\{`: it was also a hole in `<style>` (E0636) and an unknown name
+/// `margin` (E0206), and those came first. The checker and the resolver
+/// leave a hole that didn't parse alone, in any template. (The case
+/// that runs it end to end is `corpus/features/html_templates/rejects/
+/// unescaped_brace`, which can only say E0154 is among its errors.)
+#[test]
+fn a_bare_brace_in_css_is_one_error() {
+    let text = "import @skate.html [Html, html];\n\n\
+        export constant page = (): Html => html`<style>body { margin: 0 }</style>`;\n\n\
+        export constant card = (): string => `.card { color: red; }`;\n\n\
+        export constant data = (): Html => html`<script>go({ \"a\": 1 });</script>`;\n";
+    let syntax: Vec<(&str, String)> = skate_syntax::parse(text)
+        .errors()
+        .iter()
+        .map(|error| (error.code, error.message.clone()))
+        .collect();
+    let literal = (
+        "E0154",
+        "a literal `{` in a template is written `\\{`".to_string(),
+    );
+    assert_eq!(syntax, [literal.clone(), literal.clone(), literal]);
+    let mut program = Program::new();
+    program.add_file("index", "src/index.sk8", text.to_string());
+    let analysis = analyze(&program);
+    let problems: Vec<_> = analysis
+        .diagnostics
+        .iter()
+        .filter(|d| d.level != Level::Notice)
+        .cloned()
+        .collect();
+    assert!(
+        problems.is_empty(),
+        "{}",
+        render_human(&problems, &program.files, false)
+    );
 }
 
 /// A string literal that isn't one of a parameter's few values is named

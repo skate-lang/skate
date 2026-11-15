@@ -92,7 +92,7 @@ impl Checker<'_> {
                     parts.push(TemplatePart::Placeholder(name, None));
                 }
                 TEMPLATE_HOLE => {
-                    let Some(value) = child.children().find(|c| is_expr(c.kind())) else {
+                    let Some(value) = hole_value(&child) else {
                         continue;
                     };
                     let lowered = self.infer(&value);
@@ -940,6 +940,17 @@ pub(super) enum Source {
     },
     Hole(SyntaxNode),
     Placeholder(SyntaxNode, String),
+}
+
+/// A hole's expression, or `None` when what's in it isn't one: the parser
+/// reported it (E0154, with `\{` as the fix when it was meant as text),
+/// and checking the pieces would only add errors about names in what is
+/// likely CSS or JSON.
+pub(super) fn hole_value(hole: &SyntaxNode) -> Option<SyntaxNode> {
+    if hole.children().any(|c| c.kind() == ERROR) {
+        return None;
+    }
+    hole.children().find(|c| is_expr(c.kind()))
 }
 
 /// A labelled template's parts, with an empty text between two holes and

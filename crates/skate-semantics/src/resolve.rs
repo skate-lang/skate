@@ -744,6 +744,10 @@ impl Resolver<'_> {
     fn walk(&mut self, node: &SyntaxNode) {
         match node.kind() {
             NAME_REF => self.name_ref(node, false),
+            // A hole that isn't one expression was reported by the parser,
+            // with `\{` as the fix: its words are likely CSS or JSON, not
+            // names (the checker skips it too).
+            TEMPLATE_HOLE if node.children().any(|c| c.kind() == ERROR) => {}
             ASSIGN_STMT => self.assignment(node),
             LAMBDA_EXPR => self.lambda(node),
             BLOCK_EXPR => {

@@ -13,7 +13,7 @@
 //! `[0-9]` (and `\D` its complement), so a pattern can't accept digits
 //! `integer.parse` then refuses. A digit in any script is `\p{Nd}`.
 
-use super::templates::{Source, place, sources};
+use super::templates::{Source, hole_value, place, sources};
 use super::*;
 use crate::ir::TemplatePart;
 use regex_syntax::ast::{self, Ast};
@@ -128,7 +128,7 @@ impl Checker<'_> {
                     failed = true;
                 }
                 Source::Hole(child) => {
-                    let Some(value_node) = child.children().find(|c| is_expr(c.kind())) else {
+                    let Some(value_node) = hole_value(child) else {
                         failed = true;
                         continue;
                     };

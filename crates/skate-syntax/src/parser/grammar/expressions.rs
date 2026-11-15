@@ -1570,7 +1570,22 @@ fn template_hole(p: &mut Parser<'_>) {
     if !p.at(HOLE_END) {
         // Skip the rest of the hole. Tokens the lexer flagged were already
         // reported; otherwise report once.
-        if closed && had_expr && !p.at(ERROR) && !p.at_any(&[TEMPLATE_END, EOF]) {
+        // A `:` or `;` after the expression is CSS, JSON or JavaScript
+        // meant as text (`{ margin: 0 }`), never Skate, so the error
+        // leads with how to write a literal `{`.
+        if closed && had_expr && p.at_any(&[COLON, SEMICOLON]) {
+            let found = p.current_range();
+            let error = SyntaxError::new(
+                "E0154",
+                "a literal `{` in a template is written `\\{`",
+                hole_start..hole_start + 1,
+                "this `{` starts a hole",
+            )
+            .secondary(found, "this isn't Skate code")
+            .note("In a template, `{` always starts a hole holding one Skate expression, and what's here reads as CSS, JSON or JavaScript instead. A `}` is literal as it is.")
+            .fix("write `\\{`", hole_start..hole_start, "\\", false);
+            p.error(error);
+        } else if closed && had_expr && !p.at(ERROR) && !p.at_any(&[TEMPLATE_END, EOF]) {
             let error = SyntaxError::new(
                 "E0154",
                 format!("expected `}}` to close the hole, found {}", p.describe_current()),

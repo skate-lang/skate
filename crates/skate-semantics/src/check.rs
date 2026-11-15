@@ -3552,7 +3552,7 @@ impl Checker<'_> {
         // Another name as a label: the resolver reported it; the holes'
         // expressions are still checked.
         for hole in node.children().filter(|c| c.kind() == TEMPLATE_HOLE) {
-            if let Some(value) = hole.children().find(|c| is_expr(c.kind())) {
+            if let Some(value) = templates::hole_value(&hole) {
                 let _ = self.infer(&value);
             }
         }

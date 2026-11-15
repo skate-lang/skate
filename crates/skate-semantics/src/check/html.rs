@@ -6,7 +6,7 @@
 //! markup; anything else is shown as text and escaped for its place
 //! (`Escape`). The parser's errors are mapped back into the file.
 
-use super::templates::{Language, Placeholders, Source, place, sources};
+use super::templates::{Language, Placeholders, Source, hole_value, place, sources};
 use super::*;
 use crate::ir::{TemplatePart, Test};
 use skate_diagnostics::{Applicability, Diagnostic, Edit};
@@ -33,7 +33,7 @@ impl Checker<'_> {
             .iter()
             .map(|source| match source {
                 Source::Hole(hole) => {
-                    let value = hole.children().find(|c| is_expr(c.kind()))?;
+                    let value = hole_value(hole)?;
                     let expr = self.infer(&value);
                     Some((value, expr))
                 }
@@ -55,7 +55,17 @@ impl Checker<'_> {
             .collect();
         let parsed = skate_html::parse(&segments);
         if !parsed.errors.is_empty() {
-            for error in &parsed.errors {
+            // A hole that isn't one expression has its own error, whose
+            // fix (`\{`) is usually what was meant: `<style>p { … }`
+            // isn't a hole in CSS, so it isn't reported as one.
+            let unparsed = |segment: usize| {
+                matches!(sources[segment], Source::Hole(_)) && values[segment].is_none()
+            };
+            for error in parsed
+                .errors
+                .iter()
+                .filter(|e| !unparsed(e.primary.segment))
+            {
                 let diagnostic = self.html_error(&sources, error);
                 self.analysis.diagnostics.push(diagnostic);
             }

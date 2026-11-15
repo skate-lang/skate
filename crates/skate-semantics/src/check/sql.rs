@@ -7,7 +7,7 @@
 //! SQL text except through those last two, which can't change what the
 //! query does.
 
-use super::templates::{Language, Placeholders, Source, place, sources};
+use super::templates::{Language, Placeholders, Source, hole_value, place, sources};
 use super::*;
 use crate::ir::SqlPart;
 use crate::sql::{Item, Place, Segment, SqlError, tokenize};
@@ -60,7 +60,7 @@ impl Checker<'_> {
             }
             for source in &sources {
                 if let Source::Hole(hole) = source
-                    && let Some(value) = hole.children().find(|c| is_expr(c.kind()))
+                    && let Some(value) = hole_value(hole)
                 {
                     let _ = self.infer(&value);
                 }
@@ -106,7 +106,7 @@ impl Checker<'_> {
         place: Place,
         params: &mut Placeholders,
     ) -> Option<SqlPart> {
-        let node = child.children().find(|c| is_expr(c.kind()))?;
+        let node = hole_value(child)?;
         let value = self.infer(&node);
         if self.sig.types.involves_error(value.ty) {
             return None;
