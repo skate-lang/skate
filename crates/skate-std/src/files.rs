@@ -237,7 +237,7 @@ pub(crate) fn read(text: &str) -> Result<Vec<u8>, String> {
         .custom_flags(libc::O_NOFOLLOW)
         .open(&resolved)
         .and_then(|mut file| file.read_to_end(&mut bytes))
-        .map_err(|e| format!("`{text}` can't be read: {e}"))?;
+        .map_err(|e| format!("`{}` can't be read: {e}", resolved.display()))?;
     Ok(bytes)
 }
 

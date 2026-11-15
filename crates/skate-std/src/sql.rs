@@ -161,8 +161,7 @@ fn configure(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
             return Ok(Value::failure(error, Vec::new()));
         }
         // A relative `sslrootcert` is found in the working directory, as
-        // a relative SQLite path is below.
-        let url = crate::postgres::resolve(&url, vm.directory());
+        // a relative SQLite path is below: the gate reads it from there.
         if let Some(description) = crate::postgres::check(&url) {
             let error = vm.std_record("ConfigurationError", &[("reason", Value::str(description))]);
             return Ok(Value::failure(error, Vec::new()));

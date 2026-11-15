@@ -66,47 +66,6 @@ pub(crate) fn is_postgres(url: &str) -> bool {
 
 /// What `Database.configure` checks without connecting: a reason to
 /// refuse, or `None`.
-/// `url` with a relative `sslrootcert` made absolute under `directory`,
-/// the run's working directory, as a relative SQLite path is: the file
-/// a deployment names is found the same way wherever the server was
-/// started, never in the process's current directory.
-pub(crate) fn resolve(url: &str, directory: Option<&std::path::Path>) -> String {
-    let (Some(directory), Some((base, query))) = (directory, url.split_once('?')) else {
-        return url.to_string();
-    };
-    let pairs: Vec<String> = query
-        .split('&')
-        .map(|pair| match pair.split_once('=') {
-            Some(("sslrootcert", value)) if !value.is_empty() => {
-                let path = decode_component(value);
-                if std::path::Path::new(&path).is_relative() {
-                    let joined = directory.join(&path).display().to_string();
-                    format!("sslrootcert={}", encode_component(&joined))
-                } else {
-                    pair.to_string()
-                }
-            }
-            _ => pair.to_string(),
-        })
-        .collect();
-    format!("{base}?{}", pairs.join("&"))
-}
-
-/// `text` percent-encoded for a URL's query, keeping what a path needs
-/// as it is (letters, digits, `-._~/`), so `decode_component` reads it
-/// back unchanged.
-fn encode_component(text: &str) -> String {
-    let mut out = String::new();
-    for byte in text.bytes() {
-        if byte.is_ascii_alphanumeric() || b"-._~/".contains(&byte) {
-            out.push(char::from(byte));
-        } else {
-            out.push_str(&format!("%{byte:02X}"));
-        }
-    }
-    out
-}
-
 pub(crate) fn check(url: &str) -> Option<String> {
     parse(url).err()
 }
@@ -1240,39 +1199,13 @@ mod tests {
         assert!(check("postgresql://u@localhost/app?host=%2Ftmp").is_none());
     }
 
-    /// A relative `sslrootcert` joins the working directory; an absolute
-    /// one, an empty one and a URL with no directory to join are left
-    /// alone, and the other keys keep their order.
     #[test]
-    fn a_relative_root_certificate_is_found_in_the_working_directory() {
-        let dir = std::path::Path::new("/srv/my app");
-        assert_eq!(
-            resolve(
-                "postgres://u@db/app?sslmode=require&sslrootcert=ca.pem&port=5433",
-                Some(dir)
-            ),
-            "postgres://u@db/app?sslmode=require&sslrootcert=/srv/my%20app/ca.pem&port=5433"
-        );
-        assert_eq!(
-            resolve("postgres://u@db/app?sslrootcert=certs%2Fca.pem", Some(dir)),
-            "postgres://u@db/app?sslrootcert=/srv/my%20app/certs/ca.pem"
-        );
-        assert_eq!(
-            resolve("postgres://u@db/app?sslrootcert=%2Fetc%2Fca.pem", Some(dir)),
-            "postgres://u@db/app?sslrootcert=%2Fetc%2Fca.pem"
-        );
-        assert_eq!(
-            resolve("postgres://u@db/app?sslrootcert=", Some(dir)),
-            "postgres://u@db/app?sslrootcert="
-        );
-        assert_eq!(
-            resolve("postgres://u@db/app?sslrootcert=ca.pem", None),
-            "postgres://u@db/app?sslrootcert=ca.pem"
-        );
+    fn a_url_component_is_decoded() {
         assert_eq!(
             decode_component("/srv/my%20app/ca.pem"),
             "/srv/my app/ca.pem"
         );
+        assert_eq!(decode_component("100%"), "100%");
     }
 
     /// A temporary working directory with `[files]` granted in it, set
@@ -1353,7 +1286,7 @@ mod tests {
         let url = |folder: &str| {
             format!(
                 "postgres://u@{}/app",
-                encode_component(&pg.join(folder).display().to_string()).replace('/', "%2F")
+                pg.join(folder).display().to_string().replace('/', "%2F")
             )
         };
         let deadline = || Some(Instant::now() + Duration::from_secs(5));
