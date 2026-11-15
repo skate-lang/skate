@@ -19,10 +19,11 @@ pub(crate) const NATIVES: Natives = &[
     ("@skate.bytes.bytes.random", random),
 ];
 
-/// The bytes a `bytes` argument holds.
-fn data(vm: &Vm<'_>, args: Args) -> Result<Vec<u8>, Trap> {
+/// The bytes a `bytes` argument holds, borrowed: a large one (an
+/// embedded file) isn't copied to be measured or encoded.
+fn data<'v>(vm: &'v Vm<'_>, args: Args) -> Result<&'v [u8], Trap> {
     match vm.arg(args, 0) {
-        Value::Bytes(data) => Ok(data.to_vec()),
+        Value::Bytes(data) => Ok(data),
         _ => Err(panic("a `bytes` function was given something else")),
     }
 }
@@ -409,7 +410,7 @@ pub(crate) fn encode_base32(data: &[u8]) -> String {
 
 /// `data.toBase32()`.
 fn to_base32(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
-    Ok(Value::str(encode_base32(&data(vm, args)?)))
+    Ok(Value::str(encode_base32(data(vm, args)?)))
 }
 
 /// `bytes.random(length)`: from the cryptographic library's generator,

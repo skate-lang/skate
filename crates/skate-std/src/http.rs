@@ -2,8 +2,11 @@
 //! `main` returns. `@skate.test`'s `request` and `response` are here too:
 //! a test builds them the way the server does.
 
+use std::rc::Rc;
+
+use bytes::Bytes;
 use indexmap::IndexMap;
-use skate_vm::{Args, Json, Key, Trap, Value, Vm};
+use skate_vm::{Args, Blob, Json, Key, Shared, Trap, Value, Vm};
 
 use crate::{Natives, panic, wrong};
 
@@ -233,22 +236,39 @@ fn query_into(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
 pub struct Sent {
     pub status: u16,
     pub headers: Vec<(String, String)>,
-    pub body: Vec<u8>,
+    pub body: Bytes,
 }
 
 /// The `Response` a handler returned, read out for the runtime. A
 /// status outside 100..=599 can only come from a native that checked
 /// it, so it is clamped rather than refused here.
-pub fn sent(vm: &Vm<'_>, response: &Value) -> Sent {
-    let status = u16::try_from(vm.field(response, "status").as_int()).unwrap_or(500);
-    let body = match vm.field(response, "body") {
-        Value::Bytes(body) => body.to_vec(),
-        _ => Vec::new(),
+pub fn sent(vm: &Vm<'_>, mut response: Value) -> Sent {
+    let status = u16::try_from(vm.field(&response, "status").as_int()).unwrap_or(500);
+    let headers = headers_of(vm, &response);
+    let body = match vm.take_field(&mut response, "body") {
+        Value::Bytes(body) => sent_body(body),
+        _ => Bytes::new(),
     };
     Sent {
         status: status.clamp(100, 599),
-        headers: headers_of(vm, response),
+        headers,
         body,
+    }
+}
+
+/// A body for the runtime, copied only when it must be: a constant's
+/// bytes are shared with it, and bytes only the response holds are
+/// moved. Bytes the program still holds elsewhere are copied.
+fn sent_body(body: Shared<Blob>) -> Bytes {
+    match Rc::try_unwrap(body) {
+        Ok(unique) => match unique.into_inner() {
+            Blob::Own(data) => Bytes::from(data),
+            Blob::Frozen(data) => Bytes::from_owner(data),
+        },
+        Err(shared) => match &**shared {
+            Blob::Own(data) => Bytes::copy_from_slice(data),
+            Blob::Frozen(data) => Bytes::from_owner(data.clone()),
+        },
     }
 }
 
@@ -710,7 +730,7 @@ fn derived(
     args: Args,
     status: i64,
     content_type: Option<&str>,
-    body: Vec<u8>,
+    body: Value,
 ) -> Result<Value, Trap> {
     check_status(status)?;
     let response = vm.arg(args, 0).clone();
@@ -723,19 +743,23 @@ fn derived(
     }
     let headers = fields(pairs, Fields::Headers);
     let response = vm.with_field(&response, "headers", headers);
-    let response = vm.with_field(&response, "body", Value::bytes(body));
+    let response = vm.with_field(&response, "body", body);
     Ok(vm.with_field(&response, "status", Value::Int(status)))
 }
 
 fn response_html(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
-    let body = vm.arg(args, 1).as_str().to_string();
+    // A page only this call holds becomes the body as it is, uncopied.
+    let body = match vm.take_arg(args, 1) {
+        Value::Str(page) => skate_vm::unshare(page),
+        _ => String::new(),
+    };
     let status = vm.field(vm.arg(args, 0), "status").as_int();
     derived(
         vm,
         args,
         status,
         Some("text/html; charset=utf-8"),
-        body.into_bytes(),
+        Value::bytes(body.into_bytes()),
     )
 }
 
@@ -831,12 +855,15 @@ fn flatten_form(value: &Value, name: &str, out: &mut Vec<(String, String)>) {
 /// `response.setBody(data, contentType)`: binary content with the type
 /// given, status kept, as the other body helpers do.
 fn response_body(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
-    let Value::Bytes(body) = vm.arg(args, 1).clone() else {
+    // The bytes themselves, shared rather than copied: a large file's
+    // body costs nothing to set.
+    let body = vm.arg(args, 1).clone();
+    if !matches!(body, Value::Bytes(_)) {
         return Err(wrong("`setBody` without bytes"));
-    };
+    }
     let content_type = vm.arg(args, 2).as_str().to_string();
     let status = vm.field(vm.arg(args, 0), "status").as_int();
-    derived(vm, args, status, Some(&content_type), body.to_vec())
+    derived(vm, args, status, Some(&content_type), body)
 }
 
 /// `response.setStatus(code)`: the status alone, body and headers kept.

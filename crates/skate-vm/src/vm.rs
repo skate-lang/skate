@@ -720,6 +720,27 @@ impl<'c> Vm<'c> {
             .unwrap_or_default()
     }
 
+    /// A field moved out of a record nothing else holds, so a unique
+    /// value in it stays unique; a shared record's field is cloned, as
+    /// [`Vm::field`] does.
+    pub fn take_field(&self, record: &mut Value, name: &str) -> Value {
+        let Value::Record(shared) = record else {
+            return Value::Null;
+        };
+        let layout = &self.code.layouts[usize::from(shared.tag)];
+        let Some(at) = layout
+            .fields
+            .iter()
+            .position(|f| self.code.fields[usize::from(f.0)] == name)
+        else {
+            return Value::Null;
+        };
+        match Rc::get_mut(shared) {
+            Some(unique) => std::mem::take(&mut unique.edit().fields[at]),
+            None => shared.fields[at].clone(),
+        }
+    }
+
     /// A value as Skate would write it.
     pub fn render(&self, value: &Value) -> String {
         crate::render::render(self.code, value)

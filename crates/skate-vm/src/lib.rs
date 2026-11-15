@@ -18,7 +18,7 @@ pub use frozen::FrozenValue;
 pub use render::{redact_url, render, text};
 pub use trap::{FailureReport, Location, Trap, TrapKind};
 pub use value::{
-    Closure, Dec, Failure, Handle, Iter, IterSource, Json, Key, Piece, Query, Record, Resource,
-    Shared, SqlPiece, Value, equal, unshare,
+    Blob, Closure, Dec, Failure, Handle, Iter, IterSource, Json, Key, Piece, Query, Record,
+    Resource, Shared, SqlPiece, Value, equal, unshare,
 };
 pub use vm::{Args, BlockedUrl, Limits, Logged, Logging, NativeFn, NativeTable, RefusedBody, Vm};

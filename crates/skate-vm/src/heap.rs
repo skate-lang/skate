@@ -22,7 +22,9 @@ use std::rc::Rc;
 
 use indexmap::{IndexMap, IndexSet};
 
-use crate::value::{Closure, Failure, Json, Key, Piece, Query, Record, SqlPiece, Template, Value};
+use crate::value::{
+    Blob, Closure, Failure, Json, Key, Piece, Query, Record, SqlPiece, Template, Value,
+};
 
 thread_local! {
     static USED: Cell<usize> = const { Cell::new(0) };
@@ -67,9 +69,13 @@ impl Footprint for String {
     }
 }
 
-impl Footprint for Vec<u8> {
+impl Footprint for Blob {
     fn buffers(&self) -> usize {
-        self.capacity()
+        match self {
+            Blob::Own(data) => data.capacity(),
+            // The loaded program's, not the run's: see `Blob`.
+            Blob::Frozen(_) => 0,
+        }
     }
 }
 

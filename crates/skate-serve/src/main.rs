@@ -443,7 +443,7 @@ impl Handler for Program {
         let problem = match result {
             Err(trap) => Problem::Stopped(trap),
             Ok(value) => {
-                let answer = skate_std::http::sent(run.vm(), &value);
+                let answer = skate_std::http::sent(run.vm(), value);
                 let status = answer.status;
                 reply.send(Response {
                     status,

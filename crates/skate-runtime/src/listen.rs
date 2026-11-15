@@ -402,12 +402,10 @@ fn reply(response: Response) -> hyper::Response<Full<Bytes>> {
     for (name, value) in &response.headers {
         builder = builder.header(name, value);
     }
-    builder
-        .body(Full::new(Bytes::from(response.body)))
-        .unwrap_or_else(|_| {
-            let mut fallback =
-                hyper::Response::new(Full::new(Bytes::from_static(b"Internal Server Error\n")));
-            *fallback.status_mut() = hyper::StatusCode::INTERNAL_SERVER_ERROR;
-            fallback
-        })
+    builder.body(Full::new(response.body)).unwrap_or_else(|_| {
+        let mut fallback =
+            hyper::Response::new(Full::new(Bytes::from_static(b"Internal Server Error\n")));
+        *fallback.status_mut() = hyper::StatusCode::INTERNAL_SERVER_ERROR;
+        fallback
+    })
 }

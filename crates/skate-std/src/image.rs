@@ -117,7 +117,7 @@ fn parse(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
         )));
     }
     vm.check_limits()?;
-    let reader = match ImageReader::new(Cursor::new(data.as_slice())).with_guessed_format() {
+    let reader = match ImageReader::new(Cursor::new(&data[..])).with_guessed_format() {
         Ok(reader) => reader,
         Err(error) => return Ok(invalid(vm, "damaged", error.to_string())),
     };

@@ -310,11 +310,11 @@ fn send(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
         REQUESTED.with(|r| r.borrow_mut().push(as_sent.clone()));
         let seed = crate::http::seed(vm);
         let reply = vm.call_value(&handler, vec![as_sent, seed])?;
-        let sent = crate::http::sent(vm, &reply);
+        let sent = crate::http::sent(vm, reply);
         Outcome::Reply {
             status: sent.status,
             headers: sent.headers,
-            body: sent.body,
+            body: sent.body.into(),
         }
     } else if IN_TEST.with(std::cell::Cell::get) {
         return Err(panic(format!(

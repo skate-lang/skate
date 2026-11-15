@@ -11,6 +11,7 @@
 use std::cell::RefCell;
 use std::hash::{Hash, Hasher};
 use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::{IndexMap, IndexSet};
 use rust_decimal::Decimal;
@@ -34,7 +35,7 @@ pub enum Value {
     Decimal(Dec),
     Str(Shared<String>),
     /// `bytes`: an immutable, compact sequence of `u8`, beside `Str`.
-    Bytes(Shared<Vec<u8>>),
+    Bytes(Shared<Blob>),
     Array(Shared<Vec<Value>>),
     Record(Shared<Record>),
     Map(Shared<IndexMap<Key, Value>>),
@@ -68,6 +69,36 @@ pub enum Value {
     /// A `Secret<$Value>`: the value it holds, kept apart so that every
     /// rendering shows `[redacted]` and no codec writes it out.
     Secret(Shared<Hidden>),
+}
+
+/// What a `bytes` value holds: bytes made by this run, or a top-level
+/// constant's, shared with every session that reads it rather than
+/// copied into each (a large embedded file is read on every request).
+/// `bytes` has no operation that changes one in place, so the shared
+/// buffer is never written; a new value is made instead.
+#[derive(Debug, Clone)]
+pub enum Blob {
+    Own(Vec<u8>),
+    /// A frozen constant's buffer. It isn't counted against a run's
+    /// memory: it's the loaded program's, there once whatever reads it.
+    Frozen(Arc<[u8]>),
+}
+
+impl Default for Blob {
+    fn default() -> Blob {
+        Blob::Own(Vec::new())
+    }
+}
+
+impl std::ops::Deref for Blob {
+    type Target = [u8];
+
+    fn deref(&self) -> &[u8] {
+        match self {
+            Blob::Own(data) => data,
+            Blob::Frozen(data) => data,
+        }
+    }
 }
 
 /// What a `Secret` holds. Its `Debug` hides it, so no trap message or
@@ -633,7 +664,7 @@ pub fn equal(a: &Value, b: &Value) -> bool {
         (Value::Float(x), Value::Float(y)) => x == y,
         (Value::Decimal(x), Value::Decimal(y)) => x.decimal() == y.decimal(),
         (Value::Str(x), Value::Str(y)) => x.as_str() == y.as_str(),
-        (Value::Bytes(x), Value::Bytes(y)) => x.as_slice() == y.as_slice(),
+        (Value::Bytes(x), Value::Bytes(y)) => x[..] == y[..],
         (Value::Array(x), Value::Array(y)) => {
             Rc::ptr_eq(x, y)
                 || (x.len() == y.len() && x.iter().zip(y.iter()).all(|(a, b)| equal(a, b)))
@@ -710,7 +741,7 @@ impl Value {
     }
 
     pub fn bytes(data: Vec<u8>) -> Value {
-        Value::Bytes(shared(data))
+        Value::Bytes(shared(Blob::Own(data)))
     }
 
     /// A new handle holding `state`.

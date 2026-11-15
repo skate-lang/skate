@@ -4,12 +4,14 @@
 //! it.
 
 use std::rc::Rc;
+use std::sync::Arc;
 
 use indexmap::{IndexMap, IndexSet};
 use skate_bytecode::TypeDesc;
 
+use crate::heap::Counted;
 use crate::trap::{Trap, TrapKind};
-use crate::value::{Dec, Json, Key, Query, Resource, SqlPiece, Template, Value};
+use crate::value::{Blob, Dec, Json, Key, Query, Resource, SqlPiece, Template, Value};
 
 #[derive(Debug, Clone)]
 pub enum FrozenValue {
@@ -19,7 +21,8 @@ pub enum FrozenValue {
     Float(f64),
     Decimal(Dec),
     Str(String),
-    Bytes(Vec<u8>),
+    /// Shared by every session that thaws it, not copied: see `Blob`.
+    Bytes(Arc<[u8]>),
     Array(Vec<FrozenValue>),
     Record {
         tag: u16,
@@ -64,7 +67,10 @@ impl FrozenValue {
             Value::Float(f) => FrozenValue::Float(*f),
             Value::Decimal(d) => FrozenValue::Decimal(*d),
             Value::Str(s) => FrozenValue::Str(s.to_string()),
-            Value::Bytes(data) => FrozenValue::Bytes(data.to_vec()),
+            Value::Bytes(data) => FrozenValue::Bytes(match &***data {
+                Blob::Frozen(shared) => shared.clone(),
+                Blob::Own(own) => Arc::from(own.as_slice()),
+            }),
             Value::Array(items) => FrozenValue::Array(all(&mut items.iter())?),
             Value::Record(record) => FrozenValue::Record {
                 tag: record.tag,
@@ -132,7 +138,9 @@ impl FrozenValue {
             FrozenValue::Float(f) => Value::Float(*f),
             FrozenValue::Decimal(d) => Value::Decimal(*d),
             FrozenValue::Str(s) => Value::str(s.clone()),
-            FrozenValue::Bytes(data) => Value::bytes(data.clone()),
+            FrozenValue::Bytes(data) => {
+                Value::Bytes(Rc::new(Counted::new(Blob::Frozen(data.clone()))))
+            }
             FrozenValue::Array(items) => Value::array(all(items)),
             FrozenValue::Record { tag, fields } => Value::record(*tag, all(fields)),
             FrozenValue::Map(entries) => Value::map(

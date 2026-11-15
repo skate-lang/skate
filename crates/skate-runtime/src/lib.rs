@@ -53,7 +53,8 @@ impl Request {
 pub struct Response {
     pub status: u16,
     pub headers: Vec<(String, String)>,
-    pub body: Vec<u8>,
+    /// Shared, not copied, where it can be: a program's embedded file.
+    pub body: bytes::Bytes,
 }
 
 impl Response {
@@ -67,7 +68,7 @@ impl Response {
                 ("content-type".to_string(), content_type.to_string()),
                 ("x-content-type-options".to_string(), "nosniff".to_string()),
             ],
-            body,
+            body: body.into(),
         }
     }
 
