@@ -85,13 +85,13 @@ describe('connecting', () => {
     it('reports a bad path from connect', () => {
         assertEqual(
             said(connected(missing)),
-            'couldn\'t connect to sqlite:/no/such/directory/app.db: unable to open database file',
+            'couldn\'t connect to sqlite:/no/such/directory/app.db: its folder `/no/such/directory` doesn\'t exist: create it, since SQLite makes the file but not the folder it goes in',
         );
     });
     it('reports the same ConnectError from the first query', () => {
         assertEqual(
             said(counted(missing)),
-            'couldn\'t connect to sqlite:/no/such/directory/app.db: unable to open database file',
+            'couldn\'t connect to sqlite:/no/such/directory/app.db: its folder `/no/such/directory` doesn\'t exist: create it, since SQLite makes the file but not the folder it goes in',
         );
     });
     it('finds a relative path from the project, not the working directory', () => {
@@ -99,6 +99,26 @@ describe('connecting', () => {
             panic('settings');
         constant message = said(connected(relative));
         assert(message.contains('corpus/test/database/no-such-directory/app.db: '));
+    });
+    it('says what to do with a file that isn\'t a database', () => {
+        // `text.db` holds a line of text. Listed for writing, it can be
+        // moved aside for an empty one; listed for reading only, it
+        // can't, since a read-only file is never created.
+        constant written = Database.configure('sqlite:text.db') ?? panic('settings');
+        constant message = said(connected(written));
+        assert(message.startsWith('couldn\'t connect to sqlite:/'));
+        assert(
+            message.endsWith(
+                'corpus/test/database/text.db: the file isn\'t a SQLite database: point the URL at the database you meant, or move this file aside and the first query makes a new, empty one',
+            ),
+        );
+        constant read = Database.configure('sqlite:text-read-only.db') ?? panic('settings');
+        constant readMessage = said(connected(read));
+        assert(
+            readMessage.endsWith(
+                'corpus/test/database/text-read-only.db: the file isn\'t a SQLite database: point the URL at the database you meant',
+            ),
+        );
     });
     it('connects to memory', () => {
         constant db = memory();

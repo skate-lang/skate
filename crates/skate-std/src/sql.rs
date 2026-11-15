@@ -315,13 +315,14 @@ fn checkout(resource: &Resource) -> Result<Open, String> {
         } else {
             OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_CREATE
         };
-    let connection =
-        files::open_database(&resolved, flags).map_err(|e| connect_reason(&path, e))?;
+    let writable = read_only.is_none();
+    let connection = files::open_database(&resolved, flags)
+        .map_err(|e| connect_reason(&resolved, writable, e))?;
     guard(&connection);
     // Opening is lazy in SQLite: read the schema so a bad file fails here.
     connection
         .query_row("SELECT count(*) FROM sqlite_master", [], |_| Ok(()))
-        .map_err(|e| connect_reason(&path, e))?;
+        .map_err(|e| connect_reason(&resolved, writable, e))?;
     Ok(Open {
         connection,
         path: Some(pooled),
@@ -362,11 +363,35 @@ fn guard(connection: &Connection) {
 }
 
 /// Why connecting failed, without the path SQLite adds (the error
-/// names the target already).
-fn connect_reason(path: &str, error: rusqlite::Error) -> String {
+/// names the target already). SQLite's words for the two commonest
+/// causes say nothing of what to do, so those are said here: a folder
+/// that isn't there ("unable to open database file") and a file that
+/// holds something else ("file is not a database").
+fn connect_reason(resolved: &std::path::Path, writable: bool, error: rusqlite::Error) -> String {
+    use rusqlite::ErrorCode;
+    match error.sqlite_error_code() {
+        Some(ErrorCode::CannotOpen) => {
+            if let Some(folder) = resolved.parent()
+                && !files::is_folder(folder)
+            {
+                return format!(
+                    "its folder `{}` doesn't exist: create it, since SQLite makes the file but not the folder it goes in",
+                    folder.display()
+                );
+            }
+        }
+        Some(ErrorCode::NotADatabase) if writable => {
+            return "the file isn't a SQLite database: point the URL at the database you meant, or move this file aside and the first query makes a new, empty one".to_string();
+        }
+        Some(ErrorCode::NotADatabase) => {
+            return "the file isn't a SQLite database: point the URL at the database you meant"
+                .to_string();
+        }
+        _ => {}
+    }
     let reason = error.to_string();
     reason
-        .strip_suffix(&format!(": {path}"))
+        .strip_suffix(&format!(": {}", resolved.display()))
         .map_or(reason.clone(), str::to_string)
 }
 

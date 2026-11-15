@@ -188,6 +188,12 @@ pub(crate) fn open_database(
     rusqlite::Connection::open_with_flags(path, flags)
 }
 
+/// Whether `path` is a folder, for saying why a database couldn't be
+/// opened: it looks at the folder, never inside it.
+pub(crate) fn is_folder(path: &Path) -> bool {
+    path.is_dir()
+}
+
 /// The bytes of the file at `path`, which [`check`] or [`path`] allowed:
 /// the one place a file the program named is read.
 pub(crate) fn read(path: &Path) -> std::io::Result<Vec<u8>> {
