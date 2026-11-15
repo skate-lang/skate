@@ -410,27 +410,27 @@ impl Checker<'_> {
         } else if decl.kind() == RECORD_TYPE_SETTER {
             self.check_setter_lambda(id, def, &decl, &lambda);
         } else if let Some(list) = lambda.children().find(|c| c.kind() == PARAM_LIST) {
-            for param in list.children().filter(|c| c.kind() == PARAM) {
-                if !param.children().any(|c| c.kind() == TYPE_ANNOTATION) {
-                    let at = trimmed_range(&param);
-                    let param_name = param.text().to_string();
-                    self.analysis.diagnostics.push(errors::needs_annotation(
-                        file,
-                        at.clone(),
-                        &def.name,
-                        Some(param_name.trim()),
-                        at.end,
-                    ));
-                }
-            }
-            if !lambda.children().any(|c| c.kind() == RET_TYPE) {
-                let end = trimmed_range(&list).end;
+            // One error for the function, however much it leaves out:
+            // each missing type is the same mistake, and one fix.
+            let params: Vec<(String, Range<usize>)> = list
+                .children()
+                .filter(|c| c.kind() == PARAM)
+                .filter(|param| !param.children().any(|c| c.kind() == TYPE_ANNOTATION))
+                .map(|param| {
+                    (
+                        param.text().to_string().trim().to_string(),
+                        trimmed_range(&param),
+                    )
+                })
+                .collect();
+            let ret = !lambda.children().any(|c| c.kind() == RET_TYPE);
+            if !params.is_empty() || ret {
                 self.analysis.diagnostics.push(errors::needs_annotation(
                     file,
-                    trimmed_range(&list),
                     &def.name,
-                    None,
-                    end,
+                    &params,
+                    trimmed_range(&list),
+                    ret,
                 ));
             }
         }
@@ -4940,6 +4940,10 @@ impl Checker<'_> {
         let vars = self.sig.functions[&def].vars.clone();
         let mut bound: HashMap<TypeParamId, TypeId> = HashMap::new();
         let mut values: Vec<Option<Expr>> = vec![None; slots.len()];
+        // An argument whose own type has an error in it, before it was
+        // fitted to its parameter: a function whose missing annotations
+        // were reported can't fix a variable, and isn't why.
+        let mut erroneous_argument = false;
         let mut mutating = None;
         let receiver_ty = receiver.as_ref().map(|(value, _, _)| value.ty);
         if let Some((value, receiver_node, place)) = receiver {
@@ -5008,6 +5012,7 @@ impl Checker<'_> {
                         self.infer(arg)
                     };
                     let actual = self.sig.types.widen(value.ty);
+                    erroneous_argument |= self.sig.types.involves_error(actual);
                     self.bind(wanted, actual, &mut bound);
                     let wanted = self.sig.types.substitute(param_ty, &bound);
                     self.expecting(wanted, origin, |c| c.coerce(value, wanted, arg))
@@ -5076,10 +5081,11 @@ impl Checker<'_> {
             // An argument that couldn't be checked (an unknown name,
             // already reported) is why nothing fixed the variable.
             let file_now = self.file();
-            let argument_failed = values
-                .iter()
-                .flatten()
-                .any(|value| self.sig.types.involves_error(value.ty))
+            let argument_failed = erroneous_argument
+                || values
+                    .iter()
+                    .flatten()
+                    .any(|value| self.sig.types.involves_error(value.ty))
                 || slots.iter().flatten().any(|slot| {
                     slot.kind() == NAME_REF
                         && self

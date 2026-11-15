@@ -390,62 +390,86 @@ error[E0312]: this returns nothing, so it can't be used as a value
    ├ note: A function returning `void` is called for what it does; there's no value to keep or pass on.
    ╰ help: call it as a statement of its own
 
-error[E0318]: `unannotated` needs a return type
+error[E0318]: `unannotated` needs a type for its parameter `a`, and a return type
    ╭▸ src/index.sk8:91:24
    │
 91 │ constant unannotated = (a) => a;
-   │                        ━━━ needs a return type
+   │                        ━━━ needs types
    │
    ╰ note: Top-level functions are fully annotated, so each one can be checked and read on its own, and a change inside one never changes the types other files see.
-help: add a return type (fill in each `…`)
+help: add the types (fill in each `…`)
    ╭╴
-91 │ constant unannotated = (a): … => a;
-   ╰╴                          +++
+91 │ constant unannotated = (a: …): … => a;
+   ╰╴                         +++ +++
 
-error[E0318]: `unannotated`'s parameter `a` needs a type
-   ╭▸ src/index.sk8:91:25
+error[E0318]: `oneParameter`'s parameter `b` needs a type
+   ╭▸ src/index.sk8:93:38
    │
-91 │ constant unannotated = (a) => a;
-   │                         ━ needs a type
+93 │ constant oneParameter = (a: integer, b): integer => a;
+   │                                      ━ needs a type
    │
    ╰ note: Top-level functions are fully annotated, so each one can be checked and read on its own, and a change inside one never changes the types other files see.
 help: add a type (fill in each `…`)
    ╭╴
-91 │ constant unannotated = (a: …) => a;
-   ╰╴                         +++
+93 │ constant oneParameter = (a: integer, b: …): integer => a;
+   ╰╴                                      +++
+
+error[E0318]: `twoParameters` needs types for its parameters `a` and `b`
+   ╭▸ src/index.sk8:94:26
+   │
+94 │ constant twoParameters = (a, b): integer => 0;
+   │                          ━━━━━━ needs types
+   │
+   ╰ note: Top-level functions are fully annotated, so each one can be checked and read on its own, and a change inside one never changes the types other files see.
+help: add the types (fill in each `…`)
+   ╭╴
+94 │ constant twoParameters = (a: …, b: …): integer => 0;
+   ╰╴                           +++   +++
+
+error[E0318]: `noReturnType` needs a return type
+   ╭▸ src/index.sk8:95:25
+   │
+95 │ constant noReturnType = (a: integer) => a;
+   │                         ━━━━━━━━━━━━ needs a return type
+   │
+   ╰ note: Top-level functions are fully annotated, so each one can be checked and read on its own, and a change inside one never changes the types other files see.
+help: add a return type (fill in each `…`)
+   ╭╴
+95 │ constant noReturnType = (a: integer): … => a;
+   ╰╴                                    +++
 
 error[E0304]: expected `string`, found `null`
-   ╭▸ src/index.sk8:98:62
-   │
-98 │ constant maybe = (ready: boolean): string => (ready) ? 'a' : null;
-   │                                    ┬─────                    ━━━━ this is `null`
-   │                                    │
-   │                                    the return type is `string`
-   │
-   ╰ help: return a `string` here
+    ╭▸ src/index.sk8:102:62
+    │
+102 │ constant maybe = (ready: boolean): string => (ready) ? 'a' : null;
+    │                                    ┬─────                    ━━━━ this is `null`
+    │                                    │
+    │                                    the return type is `string`
+    │
+    ╰ help: return a `string` here
 help: or let the function return `null`: `: string | null`
-   ╭╴
-98 │ constant maybe = (ready: boolean): string | null => (ready) ? 'a' : null;
-   ╰╴                                          ++++++
+    ╭╴
+102 │ constant maybe = (ready: boolean): string | null => (ready) ? 'a' : null;
+    ╰╴                                          ++++++
 
 error[E0304]: expected `string`, found `string | null`
-   ╭▸ src/index.sk8:99:45
-   │
-99 │ constant nickname = (user: User): string => user.nickname;
-   │                                   ┬─────    ━━━━━━━━━━━━━ this is `string | null`
-   │                                   │
-   │                                   the return type is `string`
-   │
-   ╰ help: handle `null` first: `user.nickname ?? …`, or test it and name the value: `if (user.nickname is nickname: string) { … }`
+    ╭▸ src/index.sk8:103:45
+    │
+103 │ constant nickname = (user: User): string => user.nickname;
+    │                                   ┬─────    ━━━━━━━━━━━━━ this is `string | null`
+    │                                   │
+    │                                   the return type is `string`
+    │
+    ╰ help: handle `null` first: `user.nickname ?? …`, or test it and name the value: `if (user.nickname is nickname: string) { … }`
 help: or let the function return `null`: `: string | null`
-   ╭╴
-99 │ constant nickname = (user: User): string | null => user.nickname;
-   ╰╴                                         ++++++
+    ╭╴
+103 │ constant nickname = (user: User): string | null => user.nickname;
+    ╰╴                                         ++++++
 
 error[E0304]: expected `integer`, found `Result<integer, NotFound>`
-    ╭▸ src/index.sk8:100:37
+    ╭▸ src/index.sk8:104:37
     │
-100 │ constant unwrapped = (): integer => find(1);
+104 │ constant unwrapped = (): integer => find(1);
     │                          ┬──────    ━━━━━━━ this is `Result<integer, NotFound>`
     │                          │
     │                          the return type is `integer`
@@ -454,9 +478,9 @@ error[E0304]: expected `integer`, found `Result<integer, NotFound>`
     ╰ help: take the value with `try find(1)`, or decide what a failure does: `find(1) ?? return …`
 
 error[E0304]: expected `'open' | 'closed'`, found `string`
-    ╭▸ src/index.sk8:101:56
+    ╭▸ src/index.sk8:105:56
     │
-101 │ constant status = (text: string): 'open' | 'closed' => text;
+105 │ constant status = (text: string): 'open' | 'closed' => text;
     │                                   ┬────────────────    ━━━━ this is `string`
     │                                   │
     │                                   the return type is `'open' | 'closed'`
@@ -464,9 +488,9 @@ error[E0304]: expected `'open' | 'closed'`, found `string`
     ╰ help: `string` can be any text; check it with `match (text) { 'open' => …, 'closed' => …, else => … }`
 
 error[E0304]: expected `integer`, found `string`
-    ╭▸ src/index.sk8:102:47
+    ╭▸ src/index.sk8:106:47
     │
-102 │ constant counted = (text: string): integer => text;
+106 │ constant counted = (text: string): integer => text;
     │                                    ┬──────    ━━━━ this is `string`
     │                                    │
     │                                    the return type is `integer`
@@ -475,54 +499,54 @@ error[E0304]: expected `integer`, found `string`
     ╰ help: convert it: `integer.parse(text)`, which returns a `Result`, since the text may not be a number
 
 error[E0304]: expected `(n: integer) => integer`, found `(a: integer, b: integer) => integer`
-    ╭▸ src/index.sk8:104:26
+    ╭▸ src/index.sk8:108:26
     │
-103 │ constant apply = (step: (n: integer) => integer): integer => step(1);
+107 │ constant apply = (step: (n: integer) => integer): integer => step(1);
     │                   ───────────────────────────── `apply` takes `step: (n: integer) => integer` here
-104 │ constant applied = apply((a: integer, b: integer): integer => a + b);
+108 │ constant applied = apply((a: integer, b: integer): integer => a + b);
     │                          ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ this is `(a: integer, b: integer) => integer`
     │
     ├ note: It takes 2 parameters where 1 is expected.
     ╰ help: pass a value of `(n: integer) => integer` here, or change the type of `apply`'s parameter `step` to `(a: integer, b: integer) => integer`
 
 error[E0304]: expected `string`, found `integer`
-    ╭▸ src/index.sk8:106:26
+    ╭▸ src/index.sk8:110:26
     │
-105 │ constant shout = (word: string): string => word;
+109 │ constant shout = (word: string): string => word;
     │                   ──────────── `shout` takes `word: string` here
-106 │ constant shouted = shout(3);
+110 │ constant shouted = shout(3);
     │                          ━ this is `integer`
     │
     ├ note: Skate never converts values implicitly: a value is used where its type fits.
     ╰ help: write it as text: `'3'`
 
 error[E0303]: `Page` takes 1 type argument, but 2 were given
-    ╭▸ src/index.sk8:109:25
+    ╭▸ src/index.sk8:113:25
     │
-109 │ constant paged = (page: Page<string, integer>): void => {};
+113 │ constant paged = (page: Page<string, integer>): void => {};
     │                         ━━━━━━━━━━━━━━━━━━━━━ wrong number of type arguments
     │
     ├ note: `Page` takes `<$Item>`.
     ╰ help: write `Page<string>`
 
 error[E0311]: `<` can't be used with `integer` and `decimal`
-    ╭▸ src/index.sk8:110:57
+    ╭▸ src/index.sk8:114:57
     │
-110 │ constant ordered = (a: integer, b: decimal): boolean => a < b;
+114 │ constant ordered = (a: integer, b: decimal): boolean => a < b;
     │                                                         ━━━━━ `integer` < `decimal`
     │
     ├ note: Ordering compares two numbers of the same type, or two strings.
     ╰ help: convert one side explicitly, such as `integer(…)` or `decimal(…)`
 
 error[E0311]: `+` can't be used with `string` and `integer`
-    ╭▸ src/index.sk8:111:49
+    ╭▸ src/index.sk8:115:49
     │
-111 │ constant labelled = (count: integer): string => `n` + count;
+115 │ constant labelled = (count: integer): string => `n` + count;
     │                                                 ━━━━━━━━━━━ `string` + `integer`
     │
     ╰ note: `+` joins two strings; other values go into a template.
 help: write a template: `` `n{count}` ``
     ╭╴
-111 - constant labelled = (count: integer): string => `n` + count;
-111 + constant labelled = (count: integer): string => `n{count}`;
+115 - constant labelled = (count: integer): string => `n` + count;
+115 + constant labelled = (count: integer): string => `n{count}`;
     ╰╴

@@ -255,7 +255,10 @@ fn err_projects_report_their_mistakes() {
 /// fix says what to write. `main` only uses the route table, so it can't
 /// be compiled either, but that's the handler's error: it used to get an
 /// E0800 as well, calling the mistake a bug in the compiler and asking
-/// for the program to be reported.
+/// for the program to be reported. A handler declared on its own leaves
+/// out four annotations, which are one mistake and one error: it used to
+/// be four E0318s, and an E0405 where the table took it, about a `$Params`
+/// the reader never wrote.
 #[test]
 fn a_handler_without_types_is_one_mistake() {
     let config = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -284,13 +287,9 @@ fn a_handler_without_types_is_one_mistake() {
         errors,
         [
             ("E0405", "`request` needs a type in this call to `add`"),
-            ("E0318", "`handleAbout` needs a return type"),
-            ("E0318", "`handleAbout`'s parameter `context` needs a type"),
-            ("E0318", "`handleAbout`'s parameter `request` needs a type"),
-            ("E0318", "`handleAbout`'s parameter `response` needs a type"),
             (
-                "E0405",
-                "can't tell what `$Params` is in this call to `add`"
+                "E0318",
+                "`handleAbout` needs types for its parameters `context`, `request` and `response`, and a return type"
             ),
             ("E0405", "`value` needs a type in this call to `apply`"),
         ]
@@ -321,10 +320,44 @@ fn a_handler_without_types_is_one_mistake() {
         fixed.contains("(context, request: Request, response) => ok("),
         "{fixed}"
     );
+    // Every gap in the one fix, the return type after the list.
+    let (message, fixed) = fix((
+        "E0318",
+        "`handleAbout` needs types for its parameters `context`, `request` and `response`, and a return type",
+    ));
+    assert_eq!(message, "add the types");
+    assert!(
+        fixed.contains("constant handleAbout = (context: …, request: …, response: …): … => ok("),
+        "{fixed}"
+    );
     // With no default to offer, there's no one annotation to write.
     let (message, fixed) = fix(("E0405", "`value` needs a type in this call to `apply`"));
     assert_eq!(message, "annotate `value` with the type it takes");
     assert_eq!(&fixed, text);
+}
+
+/// A top-level function's missing types are one E0318 for the function,
+/// naming it and every parameter left out.
+#[test]
+fn missing_annotations_are_one_error_per_function() {
+    let config = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../corpus/semantic/err/types/skate.toml");
+    let (_, analysis) = analyse(&config);
+    let messages: Vec<&str> = analysis
+        .diagnostics
+        .iter()
+        .filter(|d| d.code == "E0318")
+        .map(|d| d.message.as_str())
+        .collect();
+    assert_eq!(
+        messages,
+        [
+            "`unannotated` needs a type for its parameter `a`, and a return type",
+            "`oneParameter`'s parameter `b` needs a type",
+            "`twoParameters` needs types for its parameters `a` and `b`",
+            "`noReturnType` needs a return type",
+        ]
+    );
 }
 
 /// A string literal that isn't one of a parameter's few values is named

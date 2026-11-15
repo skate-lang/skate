@@ -1039,30 +1039,52 @@ pub(crate) fn never_null(file: FileId, at: Range<usize>, found: &str) -> Diagnos
         .help("remove `??` and the fallback")
 }
 
-/// E0318: a top-level function missing an annotation: a parameter's
-/// type when `param` is given, or else the return type.
+/// E0318: a top-level function missing annotations, once for all of
+/// them: the parameters without a type (name and range), and whether
+/// the return type is missing too, after the parameter `list`. One
+/// mistake is reported once: four errors for `(context, request,
+/// response)` read as four problems.
 pub(crate) fn needs_annotation(
     file: FileId,
-    at: Range<usize>,
     function: &str,
-    param: Option<&str>,
-    insert: usize,
+    params: &[(String, Range<usize>)],
+    list: Range<usize>,
+    ret: bool,
 ) -> Diagnostic {
-    let (message, what) = match param {
-        Some(param) => (
-            format!("`{function}`'s parameter `{param}` needs a type"),
-            "a type",
+    let names: Vec<String> = params.iter().map(|(name, _)| name.clone()).collect();
+    let message = match (names.as_slice(), ret) {
+        ([name], false) => format!("`{function}`'s parameter `{name}` needs a type"),
+        ([], _) => format!("`{function}` needs a return type"),
+        ([name], true) => {
+            format!("`{function}` needs a type for its parameter `{name}`, and a return type")
+        }
+        (_, false) => format!(
+            "`{function}` needs types for its parameters {}",
+            listed(&names)
         ),
-        None => (format!("`{function}` needs a return type"), "a return type"),
+        (_, true) => format!(
+            "`{function}` needs types for its parameters {}, and a return type",
+            listed(&names)
+        ),
+    };
+    let mut edits: Vec<Edit> = params
+        .iter()
+        .map(|(_, at)| Edit::insert(span(file, at.end..at.end), ": …"))
+        .collect();
+    if ret {
+        edits.push(Edit::insert(span(file, list.end..list.end), ": …"));
+    }
+    // A label on each gap crowds one line; the message names them and
+    // the fix shows where each goes.
+    let (at, label, what) = match (params, ret) {
+        ([(_, at)], false) => (at.clone(), "needs a type", "a type"),
+        ([], _) => (list, "needs a return type", "a return type"),
+        _ => (list, "needs types", "the types"),
     };
     Diagnostic::error("E0318", message)
-        .primary(span(file, at), format!("needs {what}"))
+        .primary(span(file, at), label)
         .note("Top-level functions are fully annotated, so each one can be checked and read on its own, and a change inside one never changes the types other files see.")
-        .suggest(
-            format!("add {what}"),
-            [Edit::insert(span(file, insert..insert), ": …")],
-            Applicability::NeedsReview,
-        )
+        .suggest(format!("add {what}"), edits, Applicability::NeedsReview)
 }
 
 /// A function as an arity error describes it.
