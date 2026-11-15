@@ -164,13 +164,14 @@ pub fn development_destinations(
 /// project's directory: what such a run may open.
 pub fn development_files(project: &Project) -> Result<skate_std::Files, String> {
     let config = skate_config::read(&project.root.join(skate_config::FILE_NAME))?.config;
-    let profile = config.profile("development");
-    let grants = profile.map(|p| p.files.clone()).unwrap_or_default();
-    let directory = profile.map_or_else(
-        || project.root.clone(),
-        |p| p.working_directory(&project.root),
-    );
-    Ok(skate_std::Files::new(&grants, &directory))
+    Ok(match config.profile("development") {
+        Some(profile) => skate_std::Files::of_profile(
+            &config,
+            profile,
+            &profile.working_directory(&project.root),
+        ),
+        None => skate_std::Files::new(&Default::default(), &project.root),
+    })
 }
 
 /// The `development` profile's `[http] trustedOrigins`: the other sites

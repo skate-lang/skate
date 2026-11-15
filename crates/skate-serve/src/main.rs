@@ -214,7 +214,10 @@ fn main() -> ExitCode {
     );
     skate_std::set_destinations(profile.destinations.clone(), false);
     skate_std::set_trusted_origins(&profile.trusted_origins, false);
-    skate_std::set_files(skate_std::Files::new(&profile.files, &directory), false);
+    skate_std::set_files(
+        skate_std::Files::of_profile(config, &profile, &directory),
+        false,
+    );
     skate_std::set_profile(&profile.name, false);
     let built = matches!(found.source, Source::Built(_));
     let loaded = match found.source {

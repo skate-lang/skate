@@ -39,6 +39,11 @@ pub struct Files {
     entries: Vec<Granted>,
     /// Whether the file has a `[files]` section at all, for the message.
     any: bool,
+    /// The profile these are, when the host said: a refusal names it.
+    profile: Option<String>,
+    /// The other profiles' entries, for a refusal to say a path is
+    /// listed for one of them but not for this one.
+    elsewhere: Vec<Granted>,
 }
 
 #[derive(Debug, Clone)]
@@ -78,7 +83,29 @@ impl Files {
             directory: directory.to_path_buf(),
             any: !entries.is_empty(),
             entries,
+            profile: None,
+            elsewhere: Vec::new(),
         }
+    }
+
+    /// The grants of `profile`, one of `config`'s, as [`Files::new`]
+    /// gives them, knowing the other profiles' too: a path one of them
+    /// lists and this one doesn't is refused naming this profile, so the
+    /// fix goes in the right list. Their entries start at `directory`
+    /// too, as `skate check` reads them (E0719).
+    pub fn of_profile(
+        config: &skate_config::Config,
+        profile: &skate_config::Profile,
+        directory: &Path,
+    ) -> Files {
+        let mut files = Files::new(&profile.files, directory);
+        files.profile = Some(profile.name.clone());
+        for other in config.profiles.iter().filter(|p| p.name != profile.name) {
+            files
+                .elsewhere
+                .extend(Files::new(&other.files, directory).entries);
+        }
+        files
     }
 
     /// The working directory relative paths start at.
@@ -212,6 +239,18 @@ fn not_listed(files: &Files, text: &str, wanted: Access) -> Refused {
     } else {
         text.trim_start_matches("./").to_string()
     };
+    let asked = clean(&files.directory.join(text));
+    let other = files
+        .elsewhere
+        .iter()
+        .find(|entry| covers(&entry.lexical, entry.folder, &asked));
+    if let (Some(profile), Some(other)) = (&files.profile, other) {
+        let other_key = other.access.key();
+        return Refused(format!(
+            "`{text}` isn't in `skate.toml`'s `[files] {key}` for the `{profile}` profile, so the program may not {open} it there: add `'{}'` to `[files] {other_key}`, or to `[profiles.{profile}.files] {other_key}`",
+            other.text
+        ));
+    }
     Refused(if files.any {
         format!(
             "`{text}` isn't in `skate.toml`'s `[files] {key}`, so the program may not {open} it: add `'{listed}'` there"
@@ -386,6 +425,40 @@ mod tests {
             says(check("guestbook.sqlite", Access::Write)),
             "`guestbook.sqlite` isn't in `skate.toml`'s `[files] write`, so the program may not open it: add a `[files]` section with `write = ['guestbook.sqlite']`"
         );
+    }
+
+    /// A path another profile lists and this one doesn't is refused
+    /// naming this profile, with both places its entry could go; one no
+    /// profile lists gets the plain message, and one this profile lists
+    /// is allowed.
+    #[test]
+    fn a_path_listed_for_another_profile_names_this_one() {
+        let dir = tempfile::tempdir().expect("a folder");
+        let read = skate_config::read_text(
+            "[project]\nskate = '0.1'\n\n[files]\nwrite = ['guestbook.sqlite']\n\n[profiles.development.files]\nwrite = ['scratch/']\n",
+        );
+        assert!(read.diagnostics.is_empty(), "{:?}", read.diagnostics);
+        let profile = |name: &str| read.config.profile(name).expect("a profile").clone();
+        let production = profile("production");
+        set_files(
+            Files::of_profile(&read.config, &production, dir.path()),
+            true,
+        );
+        assert_eq!(
+            says(check("scratch/import.sqlite", Access::Write)),
+            "`scratch/import.sqlite` isn't in `skate.toml`'s `[files] write` for the `production` profile, so the program may not open it there: add `'scratch/'` to `[files] write`, or to `[profiles.production.files] write`"
+        );
+        assert_eq!(
+            says(check("other.sqlite", Access::Write)),
+            "`other.sqlite` isn't in `skate.toml`'s `[files] write`, so the program may not open it: add `'other.sqlite'` there"
+        );
+        assert_eq!(says(check("guestbook.sqlite", Access::Write)), "Write");
+        let development = profile("development");
+        set_files(
+            Files::of_profile(&read.config, &development, dir.path()),
+            true,
+        );
+        assert_eq!(says(check("scratch/import.sqlite", Access::Write)), "Write");
     }
 
     /// Rule 2: `..` is refused, not interpreted, even where it would land
