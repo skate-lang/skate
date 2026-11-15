@@ -1510,3 +1510,92 @@ fn refuses_to_start_a_project_for_a_later_skate() {
     );
     assert!(!stderr.contains("E0304"), "{stderr}");
 }
+
+/// Keeps a visitor in a session store made at the top level, in the
+/// default `sessions.sqlite`; `/count` reads that file beside the store,
+/// to count the sessions it saved.
+const SESSIONS: &str = "import @skate.http [Request, Response];
+import @skate.session [SessionStore];
+import @skate.sql [sql, Database];
+
+type Visitor = { name: string };
+
+constant sessions = try SessionStore.create(Visitor);
+constant file = try Database.configure('sqlite:sessions.sqlite');
+
+export constant main = (request: Request, response: Response): Response => {
+    if (request.url.path == '/count') {
+        constant count = file.one(integer, sql`SELECT count(*) FROM skate_sessions`) ??
+            panic('the count failed');
+        return response.setJson(count);
+    }
+    return sessions.update(request, response.setJson('saved'), (current) =>
+        Visitor({ name: 'Ada' })) ?? panic('the session store failed');
+};
+";
+
+/// Making a session store does no I/O, so loading the program creates
+/// no `sessions.sqlite`; the first requests to save a session create it
+/// and its table. Eight first visits at once on four workers all find
+/// the table missing, and each one's session is saved: none fails, and
+/// none is lost, while they race to create it.
+#[test]
+fn a_session_store_makes_its_file_at_the_first_request_not_at_load() {
+    let dir = tempfile::tempdir().unwrap();
+    project(
+        dir.path(),
+        "[files]\nwrite = ['sessions.sqlite']\n\n[profiles.production.server]\naddress = '127.0.0.1:0'\nworkers = 4\n",
+        SESSIONS,
+    );
+    let file = dir.path().join("sessions.sqlite");
+    let server = Arc::new(start(dir.path()));
+    assert!(
+        !file.exists(),
+        "loading the program made {}",
+        file.display()
+    );
+    let visits: Vec<_> = (0..8)
+        .map(|_| {
+            let server = Arc::clone(&server);
+            std::thread::spawn(move || server.get("/"))
+        })
+        .collect();
+    for visit in visits {
+        assert_eq!(visit.join().unwrap(), (200, "\"saved\"".to_string()));
+    }
+    assert!(file.is_file());
+    assert_eq!(server.get("/count"), (200, "8".to_string()));
+    Arc::into_inner(server).unwrap().stop();
+}
+
+/// A session file that isn't a database no longer stops the program
+/// loading: the first request that saves a session fails, saying what's
+/// wrong with the file and what to do about it.
+#[test]
+fn a_session_file_that_cant_be_opened_fails_the_first_request_that_uses_it() {
+    let dir = tempfile::tempdir().unwrap();
+    project(
+        dir.path(),
+        "[files]\nwrite = ['sessions.sqlite']\n\n[profiles.development.server]\naddress = '127.0.0.1:0'\n",
+        SESSIONS,
+    );
+    std::fs::write(dir.path().join("sessions.sqlite"), "notes, not sessions\n").unwrap();
+    let server = start_with(dir.path(), &["--profile", "development"]);
+    let (status, body) = server.get("/");
+    assert_eq!(status, 500, "{body}");
+    let json: serde_json::Value = serde_json::from_str(&body).unwrap();
+    assert_eq!(json["problem"]["message"], "the session store failed");
+    let failure = json["problem"]["failure"]["message"].as_str().unwrap();
+    assert!(
+        failure.starts_with("couldn't connect to sqlite:/")
+            && failure.ends_with(
+                "/sessions.sqlite: the file isn't a SQLite database: point the URL at the database you meant, or move this file aside and the first query makes a new, empty one"
+            ),
+        "{failure}"
+    );
+    server.stop();
+    assert_eq!(
+        std::fs::read_to_string(dir.path().join("sessions.sqlite")).unwrap(),
+        "notes, not sessions\n"
+    );
+}
