@@ -1,0 +1,11 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a `string` that isn't a literal is refused where `addMeta` takes an `AllowedMetaName`, since it could hold any text, and is called `string`, not by a value"
+---
+error[E0304]: expected `AllowedMetaName`, found `string`
+  ╭▸ src/index.sk8:7:68
+  │
+7 │ constant described = (name: string): Page => Page.create().addMeta(name, 'A guestbook');
+  │                                                                    ━━━━ this is `string`
+  │
+  ╰ help: `string` can be any text; check it with `match (name) { 'description' => …, 'author' => …, 'keywords' => …, else => … }`

@@ -2397,7 +2397,13 @@ impl Checker<'_> {
                     .map(|m| types.display(m))
                     .collect();
                 if !cases.is_empty() && cases.len() == types.members(expected).len() {
-                    return errors::Shape::Literals { text, cases };
+                    let literal = node.kind() == LITERAL
+                        && first_token(node).is_some_and(|t| t.kind() == STRING);
+                    return errors::Shape::Literals {
+                        text,
+                        cases,
+                        literal,
+                    };
                 }
                 match types.kind(expected) {
                     TypeKind::Int(_) => errors::Shape::ToNumber {

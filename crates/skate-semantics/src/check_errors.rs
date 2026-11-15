@@ -106,10 +106,12 @@ pub(crate) enum Shape {
     Result {
         text: String,
     },
-    /// A `string` where some literals are expected.
+    /// A `string` where some literals are expected; `literal` when it's
+    /// written as one (`'robots'`), which is then what it's called.
     Literals {
         text: String,
         cases: Vec<String>,
+        literal: bool,
     },
     /// A number literal where only string literals are expected, as a
     /// compression level written the way other libraries take it.
@@ -152,9 +154,23 @@ pub(crate) fn mismatch(
     expectation: &Expectation,
     shape: Shape,
 ) -> Diagnostic {
-    let mut diagnostic =
-        Diagnostic::error("E0304", format!("expected `{expected}`, found `{found}`"))
-            .primary(span(file, at.clone()), format!("this is `{found}`"));
+    // A literal is named as written: "found `string`" for `'robots'`
+    // reads as though any text would fail, when it's this value that
+    // isn't one of the few allowed.
+    let mut diagnostic = match &shape {
+        Shape::Literals {
+            text,
+            literal: true,
+            ..
+        } if text.chars().count() <= 40 => {
+            Diagnostic::error("E0304", format!("expected `{expected}`, found `{text}`")).primary(
+                span(file, at.clone()),
+                format!("`{text}` isn't one of `{expected}`'s values"),
+            )
+        }
+        _ => Diagnostic::error("E0304", format!("expected `{expected}`, found `{found}`"))
+            .primary(span(file, at.clone()), format!("this is `{found}`")),
+    };
     if let Some((origin_file, origin, label)) = &expectation.origin {
         diagnostic = diagnostic.secondary(span(*origin_file, origin.clone()), label.clone());
     }
@@ -210,8 +226,11 @@ pub(crate) fn mismatch(
             )),
         // A literal that isn't one of the values: a misspelling, almost
         // always, so the values and the nearest of them are the fix.
-        Shape::Literals { text, cases }
-            if text.len() >= 2 && text.starts_with('\'') && text.ends_with('\'') =>
+        Shape::Literals {
+            text,
+            cases,
+            literal: true,
+        } if text.len() >= 2 && text.starts_with('\'') && text.ends_with('\'') =>
         {
             let written = &text[1..text.len() - 1];
             let listed = cases
@@ -252,7 +271,7 @@ pub(crate) fn mismatch(
                 None => diagnostic.help(format!("write one of {listed}")),
             }
         }
-        Shape::Literals { text, cases } => {
+        Shape::Literals { text, cases, .. } => {
             let arms: Vec<String> = cases.iter().map(|c| format!("{c} => …")).collect();
             diagnostic.help(format!(
                 "`{found}` can be any text; check it with `match ({text}) {{ {}, else => … }}`",

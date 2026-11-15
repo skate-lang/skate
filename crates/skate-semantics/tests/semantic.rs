@@ -327,6 +327,44 @@ fn a_handler_without_types_is_one_mistake() {
     assert_eq!(&fixed, text);
 }
 
+/// A string literal that isn't one of a parameter's few values is named
+/// as written, not as `string`: "found `string`" reads as though no text
+/// would do, when it's `'robots'` that isn't allowed. A value that isn't
+/// a literal is still called by its type, so the two can't be confused.
+#[test]
+fn a_literal_outside_a_union_is_named_as_written() {
+    let config = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../corpus/features/page/rejects/other_meta_name/skate.toml");
+    let (_, analysis) = analyse(&config);
+    let [diagnostic] = &analysis.diagnostics[..] else {
+        panic!("one diagnostic: {:?}", analysis.diagnostics);
+    };
+    assert_eq!(
+        diagnostic.message,
+        "expected `AllowedMetaName`, found `'robots'`"
+    );
+    assert_eq!(
+        diagnostic.labels[0].message,
+        "`'robots'` isn't one of `AllowedMetaName`'s values"
+    );
+    assert_eq!(
+        diagnostic.help[0].message,
+        "write one of `'description'`, `'author'`, `'keywords'`"
+    );
+
+    let config = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../corpus/features/page/rejects/meta_name_from_text/skate.toml");
+    let (_, analysis) = analyse(&config);
+    let [diagnostic] = &analysis.diagnostics[..] else {
+        panic!("one diagnostic: {:?}", analysis.diagnostics);
+    };
+    assert_eq!(
+        diagnostic.message,
+        "expected `AllowedMetaName`, found `string`"
+    );
+    assert_eq!(diagnostic.labels[0].message, "this is `string`");
+}
+
 #[test]
 fn go_to_definition_and_references() {
     let config = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))

@@ -1,0 +1,9 @@
+// feature: a `string` that isn't a literal is refused where `addMeta` takes an `AllowedMetaName`, since it could hold any text, and is called `string`, not by a value
+// describes: "A whole page"
+// expect: error E0304
+
+import @skate.html [Html, html, Page];
+
+constant described = (name: string): Page => Page.create().addMeta(name, 'A guestbook');
+
+export constant main = (): Html => described('description').finish({ title: 'Home', body: html`` });
