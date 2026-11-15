@@ -251,6 +251,82 @@ fn err_projects_report_their_mistakes() {
     });
 }
 
+/// A handler left without types is reported where it is, once, and the
+/// fix says what to write. `main` only uses the route table, so it can't
+/// be compiled either, but that's the handler's error: it used to get an
+/// E0800 as well, calling the mistake a bug in the compiler and asking
+/// for the program to be reported.
+#[test]
+fn a_handler_without_types_is_one_mistake() {
+    let config = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../corpus/semantic/err/handler_types/skate.toml");
+    let (program, analysis) = analyse(&config);
+    let poisoned: Vec<&str> = analysis
+        .module
+        .functions
+        .iter()
+        .filter(|f| f.poisoned && !program.info(f.file).is_std)
+        .map(|f| f.name.as_str())
+        .collect();
+    for uses_a_table in ["main", "serveAbout"] {
+        assert!(
+            poisoned.contains(&uses_a_table),
+            "`{uses_a_table}` has to be uncompilable, or no E0800 proves nothing: {poisoned:?}"
+        );
+    }
+    let errors: Vec<(&str, &str)> = analysis
+        .diagnostics
+        .iter()
+        .filter(|d| d.level == Level::Error)
+        .map(|d| (d.code.as_str(), d.message.as_str()))
+        .collect();
+    assert_eq!(
+        errors,
+        [
+            ("E0405", "`request` needs a type in this call to `add`"),
+            ("E0318", "`handleAbout` needs a return type"),
+            ("E0318", "`handleAbout`'s parameter `context` needs a type"),
+            ("E0318", "`handleAbout`'s parameter `request` needs a type"),
+            ("E0318", "`handleAbout`'s parameter `response` needs a type"),
+            (
+                "E0405",
+                "can't tell what `$Params` is in this call to `add`"
+            ),
+            ("E0405", "`value` needs a type in this call to `apply`"),
+        ]
+    );
+
+    let text = &program
+        .files
+        .get(analysis.diagnostics[0].primary_span().unwrap().file)
+        .text;
+    let fix = |code_and_message: (&str, &str)| {
+        let diagnostic = analysis
+            .diagnostics
+            .iter()
+            .find(|d| (d.code.as_str(), d.message.as_str()) == code_and_message)
+            .unwrap();
+        let help = &diagnostic.help[0];
+        let mut fixed = text.clone();
+        for edit in help.edits.iter().rev() {
+            fixed.replace_range(edit.span.start..edit.span.end, &edit.replacement);
+        }
+        (help.message.clone(), fixed)
+    };
+    // The handler's own names, and the annotation that fixes it: a
+    // `Request` with no parameters, as the route `/` has none.
+    let (message, fixed) = fix(("E0405", "`request` needs a type in this call to `add`"));
+    assert_eq!(message, "annotate it: `request: Request`");
+    assert!(
+        fixed.contains("(context, request: Request, response) => ok("),
+        "{fixed}"
+    );
+    // With no default to offer, there's no one annotation to write.
+    let (message, fixed) = fix(("E0405", "`value` needs a type in this call to `apply`"));
+    assert_eq!(message, "annotate `value` with the type it takes");
+    assert_eq!(&fixed, text);
+}
+
 #[test]
 fn go_to_definition_and_references() {
     let config = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))

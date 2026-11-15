@@ -446,6 +446,28 @@ fn report_unlowered(
                 .iter()
                 .any(|&(f, at)| f == file && range.contains(&at))
     };
+    // Or by what it uses: a top-level value whose own declaration has an
+    // error (a route table with a handler the checker couldn't type) has
+    // no type to use, so `main` reading it is poisoned by that error, not
+    // by a gap in the compiler. Worked out only for a function nothing
+    // else explains, which a program without errors never has.
+    let mut uses: Option<HashMap<DefId, Vec<DefId>>> = None;
+    let reaches_error = |def: DefId, uses: &mut Option<HashMap<DefId, Vec<DefId>>>| {
+        let uses = uses.get_or_insert_with(|| uses_by_def(analysis));
+        let mut seen = std::collections::HashSet::new();
+        let mut stack = uses.get(&def).cloned().unwrap_or_default();
+        while let Some(next) = stack.pop() {
+            if !seen.insert(next) {
+                continue;
+            }
+            let used = analysis.def(next);
+            if explained(used.file, &used.range) {
+                return true;
+            }
+            stack.extend(uses.get(&next).cloned().unwrap_or_default());
+        }
+        false
+    };
     let unlowered: Vec<(FileId, Range<usize>, String)> = analysis
         .module
         .functions
@@ -459,9 +481,9 @@ fn report_unlowered(
                 .any(|(file, parse)| *file == f.file && !parse.errors().is_empty())
         })
         .filter_map(|f| match f.def {
-            Some(def) => {
-                let def = analysis.def(def);
-                (!explained(def.file, &def.range))
+            Some(id) => {
+                let def = analysis.def(id);
+                (!explained(def.file, &def.range) && !reaches_error(id, &mut uses))
                     .then(|| (def.file, def.name_range.clone(), f.name.clone()))
             }
             // A lambda poisons the function around it, so this is one
@@ -476,6 +498,33 @@ fn report_unlowered(
             .diagnostics
             .push(check_errors::unsupported_unknown(file, range, &name));
     }
+}
+
+/// The top-level definitions each one names in its declaration.
+fn uses_by_def(analysis: &Analysis) -> HashMap<DefId, Vec<DefId>> {
+    let mut by_file: HashMap<FileId, Vec<(Range<usize>, DefId)>> = HashMap::new();
+    for (index, def) in analysis.defs.iter().enumerate() {
+        let id = DefId(u32::try_from(index).expect("fewer than 2^32 definitions"));
+        by_file
+            .entry(def.file)
+            .or_default()
+            .push((def.range.clone(), id));
+    }
+    let mut uses: HashMap<DefId, Vec<DefId>> = HashMap::new();
+    for (&(file, at), (_, target)) in &analysis.resolutions {
+        let Resolution::Def(target) = target else {
+            continue;
+        };
+        let user = by_file
+            .get(&file)
+            .and_then(|defs| defs.iter().find(|(range, _)| range.contains(&at)));
+        if let Some(&(_, user)) = user
+            && user != *target
+        {
+            uses.entry(user).or_default().push(*target);
+        }
+    }
+    uses
 }
 
 /// The files whose functions may have been poisoned by an error outside

@@ -1,0 +1,38 @@
+// Handlers whose types are left out. Each mistake is reported once,
+// where it is, and `main`, which only uses the route tables, is not
+// blamed for it: it used to get an E0800 calling the mistake a bug in
+// the compiler. `semantic.rs`'s `a_handler_without_types_is_one_mistake`
+// pins the codes and the fix.
+
+import @skate.http [Request, Response, Routes];
+
+type Context = { name: string };
+
+// A handler written in the table: `add` works out the route's
+// parameters from `request`'s type, so it's the one parameter the
+// lambda must annotate. The fix is `request: Request`.
+constant pages = Routes.create(Context).add(
+    'GET',
+    '/',
+    (context, request, response) => ok(response.setText(context.name)),
+);
+
+// A handler declared on its own is a top-level function, whose
+// parameters and result are always written out (E0318).
+constant handleAbout = (context, request, response) => ok(response.setText('about'));
+
+constant about = Routes.create(Context).add('GET', '/about', handleAbout);
+
+export constant main = (request: Request, response: Response): Response =>
+    pages.dispatch({ name: 'home' }, request, response).catch((error) =>
+        ok(response.answer(error, 'text')));
+
+export constant serveAbout = (request: Request, response: Response): Response =>
+    about.dispatch({ name: 'about' }, request, response).catch((error) =>
+        ok(response.answer(error, 'text')));
+
+// A type variable nothing gives a default: the lambda has to say, and
+// no one type is the answer.
+constant apply = (handle: (value: $Input) => integer): integer => 0;
+
+constant run = (): integer => apply((value) => 1);
