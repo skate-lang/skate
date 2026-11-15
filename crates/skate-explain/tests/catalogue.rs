@@ -190,6 +190,46 @@ fn project_folder(files: &[(String, String)]) -> std::path::PathBuf {
     root
 }
 
+/// The diagnostic codes a project made of these files (`skate.toml`
+/// among them) produces when `skate serve` loads it under `production`:
+/// its settings, its code, and what its constants take.
+fn load_codes(example: &str) -> Vec<String> {
+    let mut files: Vec<(String, String)> = Vec::new();
+    for line in example.lines() {
+        if let Some(path) = line.strip_prefix("// file: ") {
+            files.push((path.to_string(), String::new()));
+        } else if let Some((_, text)) = files.last_mut() {
+            text.push_str(line);
+            text.push('\n');
+        }
+    }
+    let root = project_folder(&files);
+    for (path, text) in files.iter().filter(|(path, _)| path.ends_with(".sk8")) {
+        let at = root.join(path);
+        std::fs::create_dir_all(at.parent().unwrap()).unwrap();
+        std::fs::write(at, text).unwrap();
+    }
+    let read = skate_config::read(&root.join("skate.toml")).unwrap();
+    let mut codes: Vec<String> = read.diagnostics.iter().map(|d| d.code.clone()).collect();
+    let profile = read.config.profile("production").unwrap();
+    let project = skate_semantics::Project::from_config(&root.join("skate.toml")).unwrap();
+    match skate_program::load_with(
+        &project,
+        skate_std::natives(),
+        skate_vm::Limits::default(),
+        &profile.parameters,
+        skate_program::Tests::LeaveOut,
+    ) {
+        Ok(loaded) => codes.extend(loaded.check_shared(profile).err().map(|d| d.code)),
+        Err(skate_program::LoadError::Diagnostics { diagnostics, .. }) => {
+            codes.extend(diagnostics.into_iter().map(|d| d.code));
+        }
+        Err(error) => panic!("{error}"),
+    }
+    let _ = std::fs::remove_dir_all(&root);
+    codes
+}
+
 /// The diagnostic codes `skate.toml` with this text produces.
 fn config_codes(example: &str) -> Vec<String> {
     let file = skate_diagnostics::Files::new().add("skate.toml", example);
@@ -314,8 +354,13 @@ fn wrong_examples_produce_their_code_and_right_examples_nothing() {
             &code[..],
             "E0708" | "E0709" | "E0711" | "E0714" | "E0715" | "E0716" | "E0719"
         );
+        // Found only when the server loads the program, from what its
+        // constants hold.
+        let loaded = *code == "E0720";
         let codes_for = |example: &str, semantic: bool| {
-            if parameters {
+            if loaded {
+                load_codes(example)
+            } else if parameters {
                 parameter_codes(example)
             } else if config {
                 config_codes(example)

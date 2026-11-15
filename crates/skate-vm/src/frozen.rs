@@ -70,34 +70,37 @@ impl FrozenGlobals {
     /// worked out from the frozen values without thawing any.
     pub fn sizes(&self) -> SharedSizes {
         let mut seen = HashSet::new();
-        let mut bytes = 0;
-        let constants = self
+        let (constants, bytes) = self
             .values
             .iter()
             .map(|value| {
-                value.thawed_size(&mut |data| {
+                let mut bytes = 0;
+                let copy = value.thawed_size(&mut |data| {
                     // A buffer two constants hold is there once.
                     if seen.insert(Arc::as_ptr(data).cast::<u8>() as usize) {
                         bytes += data.len();
                     }
-                })
+                });
+                (copy, bytes)
             })
-            .collect();
+            .unzip();
         SharedSizes { constants, bytes }
     }
 }
 
 /// The memory a loaded program's top-level constants take, as the
-/// memory limit counts it (see [`heap`]).
+/// memory limit counts it (see [`heap`]), each in the order of the
+/// code's globals.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SharedSizes {
-    /// Bytes of each constant's thawed copy, in the order of the code's
-    /// globals: what each worker thread keeps of its own.
+    /// Bytes of each constant's thawed copy: what each worker thread
+    /// keeps of its own.
     pub constants: Vec<usize>,
-    /// Bytes of the `bytes` buffers the constants hold (an embedded
+    /// Bytes of the `bytes` buffers each constant holds (an embedded
     /// file's), which every thread shares: there once whatever the
-    /// number of threads, and in none of `constants`.
-    pub bytes: usize,
+    /// number of threads, and in none of `constants`. A buffer two
+    /// constants hold counts in the first.
+    pub bytes: Vec<usize>,
 }
 
 impl std::ops::Deref for FrozenGlobals {
@@ -509,7 +512,7 @@ mod tests {
             FrozenValue::freeze(&Value::bytes(vec![2; 300])).unwrap(),
         ]);
         let sizes = globals.sizes();
-        assert_eq!(sizes.bytes, 5300);
+        assert_eq!(sizes.bytes, [5000, 0, 300]);
         assert!(sizes.constants.iter().all(|&size| size < 300), "{sizes:?}");
         assert_eq!(sizes.constants[1], counted(&globals[1]));
     }

@@ -43,6 +43,11 @@ pub fn used() -> usize {
     USED.with(Cell::get).wrapping_sub(RESIDENT.with(Cell::get))
 }
 
+/// Bytes of this thread's resident values.
+pub fn kept() -> usize {
+    RESIDENT.with(Cell::get)
+}
+
 /// Makes values the thread keeps for every run (a loaded program's
 /// top-level constants): what `make` counts is resident, not used.
 pub fn resident<T>(make: impl FnOnce() -> T) -> T {

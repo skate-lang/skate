@@ -8,6 +8,7 @@
 pub mod compiled;
 pub mod inspect;
 pub mod json;
+pub mod shared;
 pub mod testing;
 
 pub use compiled::{Compiled, CompiledConfig, CompiledPackage, ReadError};
