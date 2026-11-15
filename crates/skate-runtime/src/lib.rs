@@ -1,11 +1,12 @@
 //! The web runtime: serves HTTP and runs each request on a worker thread.
 //!
-//! Two I/O threads (tokio and hyper) own every socket: they parse
-//! requests, read each body in full, handle keep-alive and slow clients,
-//! and write responses. A pool of OS threads owns the work: each takes a
-//! fully read request from one bounded queue and gives it to the
-//! [`Handler`] (which runs it on a VM). Nothing of a request's values
-//! crosses threads but the request and the response themselves.
+//! The I/O threads (tokio and hyper; half as many as the workers, and
+//! at least two) own every socket: they parse requests, read each body
+//! in full, handle keep-alive and slow clients, and write responses. A
+//! pool of OS threads owns the work: each takes a fully read request
+//! from one bounded queue and gives it to the [`Handler`] (which runs it
+//! on a VM). Nothing of a request's values crosses threads but the
+//! request and the response themselves.
 //!
 //! When the queue is full a request gets 503 at once; one that waited
 //! longer than the queue's `wait` gets 503 without running; one whose

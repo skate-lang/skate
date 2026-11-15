@@ -62,6 +62,14 @@ impl std::fmt::Display for ServeError {
     }
 }
 
+/// The I/O threads for a pool of up to `workers`: half as many, and at
+/// least two. Writing a large body can keep two busy while the workers
+/// wait for them (a 150 KB file with 8 workers was served 7% faster with
+/// 4); as many as the workers took cores the workers needed.
+fn io_threads(workers: usize) -> usize {
+    (workers / 2).max(2)
+}
+
 enum Listener {
     Tcp(TcpListener),
     Unix(UnixListener, PathBuf),
@@ -78,7 +86,7 @@ pub fn serve(
     ready: impl FnOnce(&Bound),
 ) -> Result<(), ServeError> {
     let runtime = tokio::runtime::Builder::new_multi_thread()
-        .worker_threads(2)
+        .worker_threads(io_threads(settings.server.workers.maximum()))
         .thread_name("skate-io")
         .enable_all()
         .build()
@@ -408,4 +416,15 @@ fn reply(response: Response) -> hyper::Response<Full<Bytes>> {
         *fallback.status_mut() = hyper::StatusCode::INTERNAL_SERVER_ERROR;
         fallback
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::io_threads;
+
+    #[test]
+    fn io_threads_are_half_the_workers_and_at_least_two() {
+        let counts: Vec<usize> = [1, 2, 4, 5, 8, 9, 16].map(io_threads).to_vec();
+        assert_eq!(counts, [2, 2, 2, 2, 4, 4, 8]);
+    }
 }
