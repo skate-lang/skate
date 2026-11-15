@@ -732,6 +732,18 @@ fn working_directory_is_optional_and_resolved_from_the_default() {
         development(&config).working_directory(base),
         PathBuf::from("/srv/guestbook/data")
     );
+    // A bare `skate.toml`'s folder is the empty path: the current
+    // directory, never a working directory with no name.
+    let here = std::env::current_dir().expect("a current directory");
+    assert_eq!(production(&empty).working_directory(Path::new("")), here);
+    assert_eq!(
+        development(&config).working_directory(Path::new("")),
+        here.join("data")
+    );
+    assert_eq!(
+        production(&empty).usable_working_directory(Path::new("")),
+        Ok(here)
+    );
     // A declared profile isn't told it left it out.
     let (_, problems) = check(&format!(
         "[profiles.qa]\nworkingDirectory = 'qa'\n{DECLARED_QA_SECTIONS}"

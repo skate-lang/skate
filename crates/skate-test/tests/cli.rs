@@ -61,6 +61,33 @@ fn the_examples_pass() {
     }
 }
 
+/// Run from inside a project, a bare `skate.toml` (or no argument at
+/// all) is that project: its folder is the empty path, which once made
+/// a working directory with no name ("the working directory  doesn't
+/// exist") and an `embedFile` find nothing, where `.` and the full path
+/// worked. The guestbook embeds files and opens a database.
+#[test]
+fn a_bare_skate_toml_is_the_project_in_the_current_directory() {
+    let project = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/guestbook");
+    for args in [&["skate.toml"][..], &[], &["."]] {
+        let output = Command::new(env!("CARGO_BIN_EXE_skate-test"))
+            .args(args)
+            .current_dir(&project)
+            .env_remove("CI")
+            .output()
+            .expect("skate-test runs");
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert_eq!(
+            output.status.code(),
+            Some(0),
+            "`skate test {}`:\n{stdout}{stderr}",
+            args.join(" ")
+        );
+        assert!(stdout.contains("passed, 0 failed"), "{stdout}");
+    }
+}
+
 /// The `[files]` cases pass, and the statements refused there made no
 /// file: a refusal that came only after SQLite had created the file
 /// would pass the messages and fail this. The read-only database keeps

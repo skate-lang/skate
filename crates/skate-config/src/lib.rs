@@ -411,8 +411,15 @@ impl Profile {
     /// `workingDirectory` if it's set (relative to `default`, unless it's
     /// absolute), otherwise `default`, the folder holding `skate.toml` or
     /// the `.sk8r`. Never the process's current directory: `default` is
-    /// made absolute from it only when it's relative itself.
+    /// made absolute from it only when it's relative itself. An empty
+    /// `default` is the folder of a bare `skate.toml`: the current
+    /// directory, as `.` would be.
     pub fn working_directory(&self, default: &Path) -> PathBuf {
+        let default = if default.as_os_str().is_empty() {
+            Path::new(".")
+        } else {
+            default
+        };
         let default = std::path::absolute(default).unwrap_or_else(|_| default.to_path_buf());
         match &self.working_directory {
             Some(written) => default.join(written),

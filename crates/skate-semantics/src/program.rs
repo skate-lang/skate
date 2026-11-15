@@ -363,10 +363,12 @@ impl Project {
     /// `skate check --write` reads the file as it stands in memory.
     pub fn from_settings(config: &Path, read: &skate_config::Config) -> Result<Project, String> {
         let settings = &read.project;
-        let root = config
-            .parent()
-            .expect("config has a directory")
-            .to_path_buf();
+        // A bare `skate.toml`'s parent is the empty path, which names
+        // no folder: it's the current one, as `skate serve` reads it.
+        let root = match config.parent() {
+            Some(folder) if !folder.as_os_str().is_empty() => folder.to_path_buf(),
+            _ => PathBuf::from("."),
+        };
         let source_root = root.join(&settings.source);
         let entrypoint = source_root.join(&settings.entrypoint);
         let packages = skate_lock::installed(&root, read)?
