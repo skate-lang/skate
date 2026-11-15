@@ -35,6 +35,9 @@ pub(crate) struct Expectation {
     pub verb: &'static str,
     /// What else could change: "the return type".
     pub change: Option<String>,
+    /// The type of the parameter after an argument's, when the call
+    /// leaves it out: a fix may fill it in.
+    pub next: Option<String>,
 }
 
 impl Default for Expectation {
@@ -43,6 +46,7 @@ impl Default for Expectation {
             origin: None,
             verb: "make this",
             change: None,
+            next: None,
         }
     }
 }
@@ -242,7 +246,7 @@ pub(crate) fn mismatch(
                 diagnostic.note(format!("`{expected}` is one of {listed}, and nothing else."));
             // Not a misspelling but another library's value.
             if let Some(foreign) = crate::builtins::foreign_literal(expected, written) {
-                return foreign_literal(diagnostic, foreign, file, at);
+                return foreign_literal(diagnostic, foreign, expectation, file, at);
             }
             let near = cases.iter().find(|case| {
                 let value = case.trim_matches('\'');
@@ -267,7 +271,7 @@ pub(crate) fn mismatch(
             let diagnostic =
                 diagnostic.note(format!("`{expected}` is one of {listed}, and nothing else."));
             match crate::builtins::foreign_literal(expected, &text) {
-                Some(foreign) => foreign_literal(diagnostic, foreign, file, at),
+                Some(foreign) => foreign_literal(diagnostic, foreign, expectation, file, at),
                 None => diagnostic.help(format!("write one of {listed}")),
             }
         }
@@ -435,11 +439,19 @@ pub(crate) fn mismatch(
 fn foreign_literal(
     diagnostic: Diagnostic,
     foreign: crate::builtins::ForeignLiteral,
+    expectation: &Expectation,
     file: FileId,
     at: Range<usize>,
 ) -> Diagnostic {
     let diagnostic = diagnostic.note(foreign.note);
-    match foreign.replacement {
+    // `'zstd', 'fastest'` for `'lz4'`, when the call has no level.
+    let replacement = foreign.replacement.map(|replacement| match foreign.then {
+        Some((next, value)) if expectation.next.as_deref() == Some(next) => {
+            format!("{replacement}, {value}")
+        }
+        _ => replacement.to_string(),
+    });
+    match replacement {
         Some(replacement) => diagnostic.suggest(
             format!("write `{replacement}`"),
             [Edit::replace(span(file, at), replacement)],

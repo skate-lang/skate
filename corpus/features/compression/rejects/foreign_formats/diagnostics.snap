@@ -1,6 +1,6 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "a format from another library gets a note on what Skate writes instead: gzip for deflate, zstd for brotli and lz4, and nothing for zlib, which no other format reads"
+description: "a format from another library gets a note on what Skate writes instead: gzip for deflate, zstd for brotli, zstd at `'fastest'` for lz4 (keeping a level that's written), and nothing for zlib, which no other format reads"
 ---
 error[E0304]: expected `CompressionFormat`, found `'deflate'`
   ╭▸ src/index.sk8:7:60
@@ -38,16 +38,30 @@ error[E0304]: expected `CompressionFormat`, found `'lz4'`
   │
   ├ note: `CompressionFormat` is one of `'gzip'`, `'zstd'`, and nothing else.
   ╰ note: Skate has no lz4 or snappy. `'zstd'` with the level `'fastest'` is nearly as fast and much smaller.
-help: write `'zstd'`
+help: write `'zstd', 'fastest'`
   ╭╴
 9 - constant quick = (body: bytes): bytes => compress(body, 'lz4');
-9 + constant quick = (body: bytes): bytes => compress(body, 'zstd');
+9 + constant quick = (body: bytes): bytes => compress(body, 'zstd', 'fastest');
   ╰╴
 
-error[E0304]: expected `CompressionFormat`, found `'zlib'`
-   ╭▸ src/index.sk8:10:56
+error[E0304]: expected `CompressionFormat`, found `'lz4'`
+   ╭▸ src/index.sk8:10:57
    │
-10 │ constant zlib = (body: bytes): bytes => compress(body, 'zlib');
+10 │ constant small = (body: bytes): bytes => compress(body, 'lz4', 'smallest');
+   │                                                         ━━━━━ `'lz4'` isn't one of `CompressionFormat`'s values
+   │
+   ├ note: `CompressionFormat` is one of `'gzip'`, `'zstd'`, and nothing else.
+   ╰ note: Skate has no lz4 or snappy. `'zstd'` with the level `'fastest'` is nearly as fast and much smaller.
+help: write `'zstd'`
+   ╭╴
+10 - constant small = (body: bytes): bytes => compress(body, 'lz4', 'smallest');
+10 + constant small = (body: bytes): bytes => compress(body, 'zstd', 'smallest');
+   ╰╴
+
+error[E0304]: expected `CompressionFormat`, found `'zlib'`
+   ╭▸ src/index.sk8:11:56
+   │
+11 │ constant zlib = (body: bytes): bytes => compress(body, 'zlib');
    │                                                        ━━━━━━ `'zlib'` isn't one of `CompressionFormat`'s values
    │
    ├ note: `CompressionFormat` is one of `'gzip'`, `'zstd'`, and nothing else.

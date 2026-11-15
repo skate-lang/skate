@@ -1,9 +1,9 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "a format from another library gets a note on what Skate writes instead: gzip for deflate, zstd for brotli and lz4, and nothing for zlib, which no other format reads"
+description: "a format from another library gets a note on what Skate writes instead: gzip for deflate, zstd for brotli, zstd at `'fastest'` for lz4 (keeping a level that's written), and nothing for zlib, which no other format reads"
 ---
 SOURCE_FILE
-  COMMENT "// feature: a format from another library gets a note on what Skate writes instead: gzip for deflate, zstd for brotli and lz4, and nothing for zlib, which no other format reads"
+  COMMENT "// feature: a format from another library gets a note on what Skate writes instead: gzip for deflate, zstd for brotli, zstd at `'fastest'` for lz4 (keeping a level that's written), and nothing for zlib, which no other format reads"
   WHITESPACE "\n"
   COMMENT "// describes: \"Compression\""
   WHITESPACE "\n"
@@ -162,6 +162,56 @@ SOURCE_FILE
           WHITESPACE " "
           LITERAL
             STRING "'lz4'"
+          R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "small"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "body"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "bytes"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "bytes"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      CALL_EXPR
+        NAME_REF
+          IDENT "compress"
+        ARG_LIST
+          L_PAREN "("
+          NAME_REF
+            IDENT "body"
+          COMMA ","
+          WHITESPACE " "
+          LITERAL
+            STRING "'lz4'"
+          COMMA ","
+          WHITESPACE " "
+          LITERAL
+            STRING "'smallest'"
           R_PAREN ")"
     SEMICOLON ";"
   WHITESPACE "\n"

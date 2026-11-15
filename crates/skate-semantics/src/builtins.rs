@@ -153,10 +153,16 @@ pub struct ForeignLiteral {
     pub replacement: Option<&'static str>,
     /// What to do instead, when there's no value to write.
     pub help: &'static str,
+    /// The value of the next parameter, by its type's name, that keeps
+    /// what the foreign value meant: lz4 is chosen for speed, so
+    /// `'zstd'` alone would compress at `'balanced'`. Added only when
+    /// the call leaves that parameter out; one written stays.
+    pub then: Option<(&'static str, &'static str)>,
 }
 
 pub fn foreign_literal(expected: &str, written: &str) -> Option<ForeignLiteral> {
     let mut help = "";
+    let mut then = None;
     let (note, replacement) = match (expected, written) {
         ("CompressionFormat", "deflate") => (
             "Skate doesn't write raw deflate. `'gzip'` is deflate with a header and a checksum, and every client that accepts `deflate` accepts it.",
@@ -166,10 +172,13 @@ pub fn foreign_literal(expected: &str, written: &str) -> Option<ForeignLiteral> 
             "Skate doesn't write brotli yet. Browsers that accept it also accept gzip, and most accept zstd.",
             Some("'zstd'"),
         ),
-        ("CompressionFormat", "lz4" | "snappy") => (
-            "Skate has no lz4 or snappy. `'zstd'` with the level `'fastest'` is nearly as fast and much smaller.",
-            Some("'zstd'"),
-        ),
+        ("CompressionFormat", "lz4" | "snappy") => {
+            then = Some(("CompressionLevel", "'fastest'"));
+            (
+                "Skate has no lz4 or snappy. `'zstd'` with the level `'fastest'` is nearly as fast and much smaller.",
+                Some("'zstd'"),
+            )
+        }
         ("CompressionFormat", "zlib") => {
             help = "where you choose how the data is stored, write it with `'gzip'` or `'zstd'` instead";
             (
@@ -191,6 +200,7 @@ pub fn foreign_literal(expected: &str, written: &str) -> Option<ForeignLiteral> 
         note,
         replacement,
         help,
+        then,
     })
 }
 

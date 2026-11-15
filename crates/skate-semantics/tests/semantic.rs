@@ -365,6 +365,62 @@ fn a_literal_outside_a_union_is_named_as_written() {
     assert_eq!(diagnostic.labels[0].message, "this is `string`");
 }
 
+/// lz4 is chosen for speed, so its fix keeps that: `'zstd'` alone would
+/// compress at the default `'balanced'`. A level the call already
+/// writes is the user's choice, and stays.
+#[test]
+fn the_fix_for_lz4_keeps_it_fast() {
+    let config = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../corpus/features/compression/rejects/foreign_formats/skate.toml");
+    let (program, analysis) = analyse(&config);
+    let fixed_line = |line: &str| {
+        let diagnostic = analysis
+            .diagnostics
+            .iter()
+            .find(|d| {
+                let at = d.primary_span().unwrap();
+                let text = &program.files.get(at.file).text;
+                text[..at.start]
+                    .rsplit('\n')
+                    .next()
+                    .unwrap()
+                    .starts_with(line)
+            })
+            .unwrap_or_else(|| panic!("a diagnostic on `{line}`"));
+        let text = &program
+            .files
+            .get(diagnostic.primary_span().unwrap().file)
+            .text;
+        let help = &diagnostic.help[0];
+        let mut fixed = text.clone();
+        for edit in help.edits.iter().rev() {
+            fixed.replace_range(edit.span.start..edit.span.end, &edit.replacement);
+        }
+        let fixed = fixed
+            .lines()
+            .find(|l| l.starts_with(line))
+            .unwrap()
+            .to_string();
+        (help.message.clone(), fixed)
+    };
+    assert_eq!(
+        fixed_line("constant quick"),
+        (
+            "write `'zstd', 'fastest'`".to_string(),
+            "constant quick = (body: bytes): bytes => compress(body, 'zstd', 'fastest');"
+                .to_string()
+        )
+    );
+    assert_eq!(
+        fixed_line("constant small"),
+        (
+            "write `'zstd'`".to_string(),
+            "constant small = (body: bytes): bytes => compress(body, 'zstd', 'smallest');"
+                .to_string()
+        )
+    );
+}
+
 #[test]
 fn go_to_definition_and_references() {
     let config = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))

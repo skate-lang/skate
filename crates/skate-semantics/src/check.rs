@@ -111,6 +111,9 @@ enum Origin {
         function: String,
         param: String,
         declared: Option<(FileId, Range<usize>)>,
+        /// The next parameter's type, when this argument is written in
+        /// its place and that one is left out: a fix can add it after.
+        next: Option<TypeId>,
     },
     /// A binding's type annotation, written at this range.
     Annotation(Range<usize>),
@@ -2241,12 +2244,15 @@ impl Checker<'_> {
                 change: at.as_ref().map(|_| String::from("the return type")),
                 origin: at.map(|at| (file, at, format!("the return type is `{shown}`"))),
                 verb: "return",
+                next: None,
             },
             Some(Origin::Argument {
                 function,
                 param,
                 declared,
+                next,
             }) => errors::Expectation {
+                next: next.map(|next| self.sig.types.display(next)),
                 change: declared
                     .as_ref()
                     .map(|_| format!("the type of `{function}`'s parameter `{param}`")),
@@ -2263,6 +2269,7 @@ impl Checker<'_> {
                 origin: Some((file, at, format!("declared as `{shown}` here"))),
                 verb: "make this",
                 change: Some(String::from("the annotation")),
+                next: None,
             },
             None => errors::Expectation::default(),
         }
@@ -4972,10 +4979,14 @@ impl Checker<'_> {
                     return self.error_expr(node);
                 }
                 let wanted = self.sig.types.substitute(param_ty, &bound);
+                let next = (arg.parent().is_some_and(|p| p.kind() != NAMED_ARG)
+                    && given_at.get(i + 1).is_some_and(Option::is_none))
+                .then(|| self.sig.types.substitute(function.params[i + 1].ty, &bound));
                 let origin = Origin::Argument {
                     function: name.clone(),
                     param: function.params[i].name.clone(),
                     declared: self.param_range(&callee_def, i),
+                    next,
                 };
                 let value = if vars.is_empty() || !self.mentions_vars(wanted, &vars) {
                     self.expecting(wanted, origin, |c| c.check(arg, wanted))
