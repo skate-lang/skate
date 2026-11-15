@@ -365,6 +365,7 @@ class SkateStack(Stack):
         data.symlink_to(ctx.db)
         (run_dir / "skate.toml").write_text(
             "[project]\n"
+            "skate = '0.1'\n"
             f"source = '{ctx.app_dir / 'src'}'\n"
             "\n[profiles.production.server]\n"
             f"address = '127.0.0.1:{self.port}'\n"
