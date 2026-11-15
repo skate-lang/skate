@@ -214,6 +214,7 @@ fn main() -> ExitCode {
     skate_std::set_trusted_origins(&profile.trusted_origins, false);
     skate_std::set_files(skate_std::Files::new(&profile.files, &directory), false);
     skate_std::set_profile(&profile.name, false);
+    let built = matches!(found.source, Source::Built(_));
     let loaded = match found.source {
         Source::Built(compiled) => skate_program::load_compiled(
             *compiled,
@@ -270,6 +271,26 @@ fn main() -> ExitCode {
             return ExitCode::from(exit::FAILURE);
         }
     };
+    // What the workers will keep between requests, once, before any
+    // request can be the one that finds there isn't room.
+    match loaded.check_shared(&profile) {
+        Ok(shared) => log.line(Level::Info, &shared.summary(profile.limits.shared)),
+        Err(refusal) => {
+            let mut refusal = *refusal;
+            if built {
+                refusal = refusal.help(format!(
+                    "the `skate.toml` these settings come from is built into {}: change the project's and build it again with `skate build`",
+                    args.project.display()
+                ));
+            }
+            skate_cli::report(&[refusal], &read.files, &output);
+            log.line(
+                Level::Error,
+                "not starting: the top-level constants would take more memory than `[limits] shared` allows",
+            );
+            return ExitCode::from(exit::FAILURE);
+        }
+    }
     let handler = Program {
         main,
         loaded: Arc::new(loaded),

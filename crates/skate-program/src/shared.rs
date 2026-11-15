@@ -164,12 +164,18 @@ impl SharedMemory {
                 show(takes)
             ));
         }
+        let bytes = match self.bytes {
+            0 => String::new(),
+            bytes => format!(
+                "; `bytes` (such as an embedded file's) are one copy for all of them, {}",
+                show(bytes)
+            ),
+        };
         diagnostic = diagnostic.note(format!(
-            "Each worker keeps its own copy of the top-level constants between requests, {}, so {} take {}; `bytes` (such as an embedded file's) are one copy for all of them, {}. The largest:{largest}",
+            "Each worker keeps its own copy of the top-level constants between requests, {}, so {} take {}{bytes}. The largest:{largest}",
             show(self.per_worker),
             count(self.workers, "worker"),
-            show(self.per_worker.saturating_mul(self.workers as u64)),
-            show(self.bytes),
+            show_up(self.per_worker.saturating_mul(self.workers as u64)),
         ));
         diagnostic = diagnostic.help(format!(
             "raise the limit in `skate.toml`:\n    [profiles.{profile}.limits]\n    shared = '{}MB'",

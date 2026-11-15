@@ -823,7 +823,7 @@ fn a_declared_profile_missing_settings_is_refused() {
         INDEX,
     );
     assert!(
-        stderr.contains("error[E0705]: profile `qa` doesn't set 9 settings"),
+        stderr.contains("error[E0705]: profile `qa` doesn't set 10 settings"),
         "{stderr}"
     );
 }
@@ -1597,5 +1597,83 @@ fn a_session_file_that_cant_be_opened_fails_the_first_request_that_uses_it() {
     assert_eq!(
         std::fs::read_to_string(dir.path().join("sessions.sqlite")).unwrap(),
         "notes, not sessions\n"
+    );
+}
+
+/// A constant of text about 300 KB long (300,000 characters, and 40
+/// bytes for the value around them), and a `main` that serves it.
+const BANNER: &str = "import @skate.http [Request, Response];
+
+constant banner = ''.padEnd(300_000, '=');
+
+export constant main = (request: Request, response: Response): Response =>
+    response.setText(banner);
+";
+
+/// The startup log says what the workers will keep between requests,
+/// against `[limits] shared`: each worker's copy of the text, three
+/// times, and no bytes.
+#[test]
+fn the_startup_log_says_what_the_constants_take() {
+    let dir = tempfile::tempdir().unwrap();
+    project(
+        dir.path(),
+        "[profiles.production.server]\naddress = '127.0.0.1:0'\nworkers = 3\n",
+        BANNER,
+    );
+    let server = start(dir.path());
+    let log = server.stop();
+    let line = lines(&log)
+        .into_iter()
+        .find(|line| line.message.starts_with("shared memory: "))
+        .unwrap_or_else(|| panic!("{log}"));
+    assert_eq!(line.level, "info");
+    assert_eq!(
+        line.message,
+        "shared memory: 293KB per worker × 3 workers + 0B of bytes kept once = 880KB of 256MB"
+    );
+}
+
+/// Four copies of the text are over a 1MB `[limits] shared`: the server
+/// refuses to start, saying what they'd take and what to change.
+#[test]
+fn refuses_to_start_when_the_constants_take_more_than_shared() {
+    let config = "[profiles.production.server]\naddress = '127.0.0.1:0'\nworkers = 4\n\n[profiles.production.limits]\nshared = '1MB'\n";
+    let stderr = refused(config, BANNER);
+    assert!(
+        stderr.contains("error[E0720]: the top-level constants would take 1.2MB across 4 workers, more than `[limits] shared` allows (1MB)"),
+        "{stderr}"
+    );
+    assert!(stderr.contains("`banner` in src/index.sk8"), "{stderr}");
+    assert!(stderr.contains("shared = '2MB'"), "{stderr}");
+    assert!(stderr.contains("workers = 3"), "{stderr}");
+    assert!(!stderr.contains("listening on"), "{stderr}");
+
+    // Three fit.
+    let dir = tempfile::tempdir().unwrap();
+    project(
+        dir.path(),
+        &config.replace("workers = 4", "workers = 3"),
+        BANNER,
+    );
+    start(dir.path()).stop();
+
+    // A built program's settings are built in: the fix says so.
+    let dir = tempfile::tempdir().unwrap();
+    project(dir.path(), config, BANNER);
+    let file = build(dir.path());
+    let output = Command::new(env!("CARGO_BIN_EXE_skate-serve"))
+        .arg(&file)
+        .output()
+        .unwrap();
+    let stderr = String::from_utf8(output.stderr).unwrap();
+    assert_eq!(output.status.code(), Some(1), "{stderr}");
+    assert!(stderr.contains("error[E0720]"), "{stderr}");
+    assert!(
+        stderr.contains(&format!(
+            "is built into {}: change the project's and build it again with `skate build`",
+            file.display()
+        )),
+        "{stderr}"
     );
 }
