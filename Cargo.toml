@@ -21,8 +21,12 @@ debug = "line-tables-only"
 split-debuginfo = "packed"
 
 # The tests build dependencies too, and their debuginfo is never read.
+# Optimised, because the tests spend much of their time inside them
+# (SQLite, codecs, parsers): the warm suite went from 201s to about
+# 100s, rebuilt once, and dependencies rarely rebuild.
 [profile.dev.package."*"]
 debug = false
+opt-level = 2
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
