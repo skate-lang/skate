@@ -603,6 +603,9 @@ pub struct LimitSettings {
     pub time: Duration,
     /// Bytes.
     pub memory: u64,
+    /// Bytes: what the top-level constants may take across every
+    /// worker, checked once as the server starts.
+    pub shared: u64,
     /// Bytes.
     pub body: u64,
 }
@@ -1700,6 +1703,7 @@ impl Reader {
             limits: LimitSettings {
                 time: duration("limits.time"),
                 memory: size("limits.memory"),
+                shared: size("limits.shared"),
                 body: size("limits.body"),
             },
             parameters: self.parameters.get(&name).cloned().unwrap_or_default(),

@@ -332,12 +332,12 @@ Embedded       nothing
 Profiles       production (the default)
                  listens on          127.0.0.1:8080
                  working directory   the folder holding app.sk8r
-                 limits              30s, 128MB memory, 8MB body
+                 limits              30s, 128MB memory, 256MB shared, 8MB body
                  log                 info and up
                development
                  listens on          127.0.0.1:8080
                  working directory   the folder holding app.sk8r
-                 limits              30s, 128MB memory, 8MB body
+                 limits              30s, 128MB memory, 256MB shared, 8MB body
                  log                 debug and up, every request
                  also writes         scratch/
                  also connects to    http://localhost:4010
@@ -365,6 +365,7 @@ Profiles       production (the default)
         serde_json::json!(["guestbook.sqlite", "scratch/"])
     );
     assert_eq!(program["profiles"][1]["timeLimit"], "30s");
+    assert_eq!(program["profiles"][1]["sharedLimit"], "256MB");
 }
 
 /// With no path, `skate check` checks the project it's run in, as
@@ -436,7 +437,7 @@ export constant parameters = try ProfileParameters.decode(Parameters, ProfilePar
 /// mistake, so each code must come from its own profile.
 #[test]
 fn every_profiles_parameters_are_checked_against_the_type() {
-    let runtime = "[profiles.qa.server]\naddress = '127.0.0.1:8080'\nworkers = 2\nqueue = { capacity = 256, wait = '10s' }\nshutdown_timeout = '30s'\n[profiles.qa.limits]\ntime = '30s'\nmemory = '128MB'\nbody = '8MB'\n[profiles.qa.log]\nminimum_level = 'info'\nrequests = false\n";
+    let runtime = "[profiles.qa.server]\naddress = '127.0.0.1:8080'\nworkers = 2\nqueue = { capacity = 256, wait = '10s' }\nshutdown_timeout = '30s'\n[profiles.qa.limits]\ntime = '30s'\nmemory = '128MB'\nshared = '256MB'\nbody = '8MB'\n[profiles.qa.log]\nminimum_level = 'info'\nrequests = false\n";
     let config = format!(
         "[profiles.development.parameters]\npayments = 'sandbox'\npage_size = '20'\n\n[profiles.production.parameters]\npayments = 'live'\n\n[profiles.qa.parameters]\npayments = 'sandbox'\npage_size = 5\nbaner = 'QA'\n\n{runtime}"
     );

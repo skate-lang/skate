@@ -81,6 +81,44 @@ error[E0703]: ` MB` isn't a unit of size
 
 
 === [profiles.production.limits]
+shared = 256
+error[E0702]: `shared` is a size in quotes, such as `'128MB'`
+  ╭▸ skate.toml:2:10
+  │
+2 │ shared = 256
+  │          ━━━ this is a whole number
+  │
+  ├ note: Durations and sizes are text with a unit (`'30s'`, `'128MB'`), so the unit is always written.
+  ╰ help: `skate explain config` shows every setting with its default
+
+
+=== [profiles.production.limits]
+shared = '1TB'
+error[E0703]: `TB` isn't a unit of size
+  ╭▸ skate.toml:2:10
+  │
+2 │ shared = '1TB'
+  │          ━━━━━ the value of `shared`
+  │
+  ╰ help: write a whole number and a unit (`B`, `KB`, `MB` or `GB`), such as `'128MB'`
+
+
+=== [profiles.production.limits]
+shard = '256MB'
+error[E0701]: `[profiles.production.limits]` has no setting `shard`
+  ╭▸ skate.toml:2:1
+  │
+2 │ shard = '256MB'
+  │ ━━━━━ unknown setting
+  │
+  ╰ note: The settings in `[profiles.production.limits]` are `time`, `memory`, `shared`, `body`.
+help: did you mean `shared`?
+  ╭╴
+2 │ shared = '256MB'
+  ╰╴    +
+
+
+=== [profiles.production.limits]
 time = '30sec'
 error[E0703]: `30sec` isn't a duration: `sec` isn't a unit; a duration is written `14d`, `36h`, `1h30m` or `250ms` (units `d`, `h`, `m`, `s`, `ms`, largest first), or in ISO 8601 as `P14D`, `PT36H`, `PT1H30M` or `PT0.25S` (days, hours, minutes and seconds only)
   ╭▸ skate.toml:2:8
@@ -195,11 +233,11 @@ error[E0702]: `requests` is `true` or `false`
 
 === [profiles.prodution.server]
 workers = 2
-error[E0705]: profile `prodution` doesn't set 9 settings
+error[E0705]: profile `prodution` doesn't set 10 settings
   ╭▸ skate.toml:1:11
   │
 1 │ [profiles.prodution.server]
-  │           ━━━━━━━━━ 9 settings missing
+  │           ━━━━━━━━━ 10 settings missing
   │
   ├ note: A profile you declare sets every setting itself, so each one is a decision you made; only `development` and `production` have defaults.
   ╰ help: set each of these in `[profiles.prodution]`; the values shown are production's defaults:
@@ -209,6 +247,7 @@ error[E0705]: profile `prodution` doesn't set 9 settings
               server.shutdown_timeout = '30s'
               limits.time = '30s'
               limits.memory = '128MB'
+              limits.shared = '256MB'
               limits.body = '8MB'
               log.minimum_level = 'info'
               log.requests = false

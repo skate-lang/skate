@@ -107,8 +107,9 @@ skate = '0.1'
 # before stopping anyway.
 # shutdown_timeout = '30s'
 
-# What one request may use. A request over a limit is stopped with an
-# error (500), or for the body refused (413).
+# What the program may use. A request over its time or memory is stopped
+# with an error (500), or for the body refused (413); a server whose
+# constants would take more than `shared` doesn't start.
 [profiles.production.limits]
 
 # Wall-clock time for running the request.
@@ -116,6 +117,12 @@ skate = '0.1'
 
 # Memory for the request's Skate values (not the whole process's).
 # memory = '128MB'
+
+# Memory for the top-level constants, which every request shares instead
+# of counting them under `memory`: each worker keeps its own copy, and
+# `bytes` (such as an embedded file's) are kept once for all of them.
+# Checked as the server starts, which refuses to if they'd take more.
+# shared = '256MB'
 
 # The largest request body accepted.
 # body = '8MB'

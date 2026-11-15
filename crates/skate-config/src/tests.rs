@@ -221,6 +221,7 @@ fn an_empty_file_has_every_default() {
     assert_eq!(production.server.shutdown_timeout, Duration::from_secs(30));
     assert_eq!(production.limits.time, Duration::from_secs(30));
     assert_eq!(production.limits.memory, 128 << 20);
+    assert_eq!(production.limits.shared, 256 << 20);
     assert_eq!(production.limits.body, 8 << 20);
     assert_eq!(
         production.log,
@@ -252,7 +253,7 @@ fn development_differs_from_production_only_in_its_log() {
 #[test]
 fn settings_are_read() {
     let (config, problems) = check(
-        "[project]\nsource = 'app'\n\n[profiles.production.server]\naddress = 'unix:/run/app.sock'\nworkers = { minimum = 2, maximum = 16 }\nqueue = { wait = '500ms' }\n\n[profiles.production.limits]\ntime = '2m'\nmemory = '1GB'\nbody = '512KB'\n\n[profiles.production.log]\nminimum_level = 'warning'\nrequests = true\n",
+        "[project]\nsource = 'app'\n\n[profiles.production.server]\naddress = 'unix:/run/app.sock'\nworkers = { minimum = 2, maximum = 16 }\nqueue = { wait = '500ms' }\n\n[profiles.production.limits]\ntime = '2m'\nmemory = '1GB'\nshared = '3GB'\nbody = '512KB'\n\n[profiles.production.log]\nminimum_level = 'warning'\nrequests = true\n",
     );
     assert_eq!(problems, "");
     assert_eq!(config.project.source, "app");
@@ -272,6 +273,7 @@ fn settings_are_read() {
     assert_eq!(production.server.queue.wait, Duration::from_millis(500));
     assert_eq!(production.limits.time, Duration::from_secs(120));
     assert_eq!(production.limits.memory, 1 << 30);
+    assert_eq!(production.limits.shared, 3 << 30);
     assert_eq!(production.limits.body, 512 << 10);
     assert_eq!(
         production.log,
@@ -287,6 +289,7 @@ fn settings_are_read() {
         Address::Tcp("127.0.0.1:8080".into())
     );
     assert_eq!(development.limits.time, Duration::from_secs(30));
+    assert_eq!(development.limits.shared, 256 << 20);
     assert_eq!(development.log.minimum_level, Level::Debug);
     // Dotted keys under the profile's own heading read the same.
     let (config, problems) = check(
@@ -306,7 +309,7 @@ fn settings_are_read() {
 }
 
 /// Every setting a declared profile must write, in TOML.
-const QA: &str = "[profiles.qa.server]\naddress = '127.0.0.1:9000'\nworkers = 2\nqueue = { capacity = 16, wait = '5s' }\nshutdown_timeout = '10s'\n\n[profiles.qa.limits]\ntime = '10s'\nmemory = '64MB'\nbody = '1MB'\n\n[profiles.qa.log]\nminimum_level = 'debug'\nrequests = true\n";
+const QA: &str = "[profiles.qa.server]\naddress = '127.0.0.1:9000'\nworkers = 2\nqueue = { capacity = 16, wait = '5s' }\nshutdown_timeout = '10s'\n\n[profiles.qa.limits]\ntime = '10s'\nmemory = '64MB'\nshared = '96MB'\nbody = '1MB'\n\n[profiles.qa.log]\nminimum_level = 'debug'\nrequests = true\n";
 
 #[test]
 fn a_declared_profile_that_sets_everything_is_read() {
@@ -325,6 +328,7 @@ fn a_declared_profile_that_sets_everything_is_read() {
     );
     assert_eq!(qa.server.shutdown_timeout, Duration::from_secs(10));
     assert_eq!(qa.limits.memory, 64 << 20);
+    assert_eq!(qa.limits.shared, 96 << 20);
     assert_eq!(
         qa.log,
         LogSettings {
@@ -341,7 +345,7 @@ fn a_declared_profile_that_sets_everything_is_read() {
 fn a_declared_profile_must_set_every_setting() {
     let (_, problems) = check("[profiles.qa.server]\nworkers = 2\n");
     assert!(
-        problems.contains("error[E0705]: profile `qa` doesn't set 9 settings"),
+        problems.contains("error[E0705]: profile `qa` doesn't set 10 settings"),
         "{problems}"
     );
     for line in [
@@ -351,6 +355,7 @@ fn a_declared_profile_must_set_every_setting() {
         "server.shutdown_timeout = '30s'",
         "limits.time = '30s'",
         "limits.memory = '128MB'",
+        "limits.shared = '256MB'",
         "limits.body = '8MB'",
         "log.minimum_level = 'info'",
         "log.requests = false",
@@ -385,6 +390,9 @@ fn mistakes() {
         "[profiles.production.server]\nqueue = { capacty = 10 }\n",
         "[profiles.production.limits]\ntime = 30\n",
         "[profiles.production.limits]\nmemory = '128 MB'\n",
+        "[profiles.production.limits]\nshared = 256\n",
+        "[profiles.production.limits]\nshared = '1TB'\n",
+        "[profiles.production.limits]\nshard = '256MB'\n",
         "[profiles.production.limits]\ntime = '30sec'\n",
         "[profiles.production.limits]\nbody = '0B'\n",
         "[profiles.production.server]\naddress = 'localhost'\n",
@@ -568,7 +576,7 @@ fn destinations_are_listed_once_and_added_to_by_a_profile() {
     assert_eq!(problems, "");
     assert!(production(&empty).destinations.is_empty());
     let (config, problems) = check(
-        "[network]\ndestinations = ['https://api.stripe.com', 'HTTPS://*.AmazonAWS.com', 'https://api.example.com:8443']\n\n[profiles.development.network]\ndestinations = ['http://localhost:4010']\n\n[profiles.qa.server]\naddress = '127.0.0.1:9000'\nworkers = 2\nqueue = { capacity = 8, wait = '5s' }\nshutdown_timeout = '5s'\n[profiles.qa.limits]\ntime = '5s'\nmemory = '64MB'\nbody = '1MB'\n[profiles.qa.log]\nminimum_level = 'info'\nrequests = false\n",
+        "[network]\ndestinations = ['https://api.stripe.com', 'HTTPS://*.AmazonAWS.com', 'https://api.example.com:8443']\n\n[profiles.development.network]\ndestinations = ['http://localhost:4010']\n\n[profiles.qa.server]\naddress = '127.0.0.1:9000'\nworkers = 2\nqueue = { capacity = 8, wait = '5s' }\nshutdown_timeout = '5s'\n[profiles.qa.limits]\ntime = '5s'\nmemory = '64MB'\nshared = '96MB'\nbody = '1MB'\n[profiles.qa.log]\nminimum_level = 'info'\nrequests = false\n",
     );
     assert_eq!(problems, "");
     assert_eq!(
@@ -733,7 +741,7 @@ fn working_directory_is_optional_and_resolved_from_the_default() {
 
 /// Every setting of a declared profile but `workingDirectory`, so a test
 /// of that one isn't also told what it left out.
-const DECLARED_QA_SECTIONS: &str = "\n[profiles.qa.server]\naddress = '127.0.0.1:9000'\nworkers = 2\nqueue = { capacity = 8, wait = '1s' }\nshutdown_timeout = '1s'\n\n[profiles.qa.limits]\ntime = '1s'\nmemory = '8MB'\nbody = '1MB'\n\n[profiles.qa.log]\nminimum_level = 'info'\nrequests = false\n";
+const DECLARED_QA_SECTIONS: &str = "\n[profiles.qa.server]\naddress = '127.0.0.1:9000'\nworkers = 2\nqueue = { capacity = 8, wait = '1s' }\nshutdown_timeout = '1s'\n\n[profiles.qa.limits]\ntime = '1s'\nmemory = '8MB'\nshared = '64MB'\nbody = '1MB'\n\n[profiles.qa.log]\nminimum_level = 'info'\nrequests = false\n";
 
 /// A `workingDirectory` that can't be one is refused with what to write:
 /// empty, `~` (never expanded) or not text.

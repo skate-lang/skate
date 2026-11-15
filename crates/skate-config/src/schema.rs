@@ -226,7 +226,7 @@ pub(crate) const PROFILE_SECTIONS: &[Section] = &[
     },
     Section {
         name: "limits",
-        doc: "What one request may use. A request over a limit is stopped with an\nerror (500), or for the body refused (413).",
+        doc: "What the program may use. A request over its time or memory is stopped\nwith an error (500), or for the body refused (413); a server whose\nconstants would take more than `shared` doesn't start.",
         settings: &[
             Setting {
                 name: "time",
@@ -241,6 +241,13 @@ pub(crate) const PROFILE_SECTIONS: &[Section] = &[
                 default: Some("'128MB'"),
                 development: None,
                 doc: "Memory for the request's Skate values (not the whole process's).",
+            },
+            Setting {
+                name: "shared",
+                kind: Kind::Size,
+                default: Some("'256MB'"),
+                development: None,
+                doc: "Memory for the top-level constants, which every request shares instead\nof counting them under `memory`: each worker keeps its own copy, and\n`bytes` (such as an embedded file's) are kept once for all of them.\nChecked as the server starts, which refuses to if they'd take more.",
             },
             Setting {
                 name: "body",

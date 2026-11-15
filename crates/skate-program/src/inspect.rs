@@ -69,6 +69,7 @@ pub struct ProfileReport {
     pub working_directory: Option<String>,
     pub time_limit: String,
     pub memory_limit: String,
+    pub shared_limit: String,
     pub body_limit: String,
     pub log_level: String,
     pub logs_every_request: bool,
@@ -143,6 +144,7 @@ pub fn inspect(compiled: &Compiled, config: &Config) -> Inspection {
                 working_directory: p.working_directory.clone(),
                 time_limit: show_duration(p.limits.time),
                 memory_limit: show_size(p.limits.memory),
+                shared_limit: show_size(p.limits.shared),
                 body_limit: show_size(p.limits.body),
                 log_level: p.log.minimum_level.name().to_string(),
                 logs_every_request: p.log.requests,
@@ -278,8 +280,11 @@ impl Inspection {
                 &mut out,
                 "limits",
                 &format!(
-                    "{}, {} memory, {} body",
-                    profile.time_limit, profile.memory_limit, profile.body_limit
+                    "{}, {} memory, {} shared, {} body",
+                    profile.time_limit,
+                    profile.memory_limit,
+                    profile.shared_limit,
+                    profile.body_limit
                 ),
             );
             let every = if profile.logs_every_request {
