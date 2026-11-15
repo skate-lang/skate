@@ -183,78 +183,162 @@ pub enum FrozenSqlPiece {
     Invalid(String),
 }
 
+/// One step of a walk over a value with an explicit stack, rather than
+/// recursion, so a long list (each record holding the rest) can't
+/// overflow the stack: a value's parts are each made first, in order,
+/// and then the value from the last `parts` of them.
+enum Step<'a, V> {
+    Visit(&'a V),
+    Build { value: &'a V, parts: usize },
+}
+
+/// Walks `value` with [`Step`]s: `parts` pushes a value's parts, in
+/// order, and `build` makes a value from what its parts made.
+fn walk<'a, V, Out, E>(
+    value: &'a V,
+    parts: impl Fn(&'a V, &mut Vec<&'a V>),
+    mut build: impl FnMut(&'a V, Vec<Out>) -> Result<Out, E>,
+) -> Result<Out, E> {
+    let mut steps = vec![Step::Visit(value)];
+    let mut found = Vec::new();
+    let mut made: Vec<Out> = Vec::new();
+    while let Some(step) = steps.pop() {
+        match step {
+            Step::Visit(value) => {
+                parts(value, &mut found);
+                steps.push(Step::Build {
+                    value,
+                    parts: found.len(),
+                });
+                // Last first, so the first part is made first.
+                steps.extend(found.drain(..).rev().map(Step::Visit));
+            }
+            Step::Build { value, parts } => {
+                let of = made.split_off(made.len() - parts);
+                made.push(build(value, of)?);
+            }
+        }
+    }
+    Ok(made
+        .pop()
+        .expect("the walk makes the value it started from"))
+}
+
+/// The one part a value with one part made.
+fn only<T>(parts: Vec<T>) -> T {
+    parts.into_iter().next().expect("one part")
+}
+
 impl FrozenValue {
     pub fn freeze(value: &Value) -> Result<FrozenValue, Trap> {
-        let all = |items: &mut dyn Iterator<Item = &Value>| -> Result<Vec<FrozenValue>, Trap> {
-            items.map(FrozenValue::freeze).collect()
-        };
-        Ok(match value {
-            Value::Null => FrozenValue::Null,
-            Value::Bool(b) => FrozenValue::Bool(*b),
-            Value::Int(i) => FrozenValue::Int(*i),
-            Value::Float(f) => FrozenValue::Float(*f),
-            Value::Decimal(d) => FrozenValue::Decimal(*d),
-            Value::Str(s) => FrozenValue::Str(s.to_string()),
-            Value::Bytes(data) => FrozenValue::Bytes(match &***data {
-                Blob::Frozen(shared) => shared.clone(),
-                Blob::Own(own) => Arc::from(own.as_slice()),
-            }),
-            Value::Array(items) => FrozenValue::Array(all(&mut items.iter())?),
-            Value::Record(record) => FrozenValue::Record {
-                tag: record.tag,
-                fields: all(&mut record.fields.iter())?,
+        walk(
+            value,
+            |value, parts| match value {
+                Value::Array(items) => parts.extend(items.iter()),
+                Value::Record(record) => parts.extend(record.fields.iter()),
+                Value::Map(map) => parts.extend(map.iter().flat_map(|(k, v)| [&k.0, v])),
+                Value::Set(set) => parts.extend(set.iter().map(|k| &k.0)),
+                Value::Closure(closure) => parts.extend(closure.captures.iter()),
+                Value::Failure(failure) => parts.push(&failure.error),
+                Value::Ok(inner) => parts.push(inner),
+                Value::Secret(inner) => parts.push(&inner.0),
+                Value::Sql(query) => parts.extend(query.pieces.iter().filter_map(|p| match p {
+                    SqlPiece::Bind(value, _) => Some(value),
+                    _ => None,
+                })),
+                Value::Json(json) => match &***json {
+                    Json::Array(items) => parts.extend(items.iter()),
+                    Json::Object(members) => parts.extend(members.values()),
+                    _ => {}
+                },
+                _ => {}
             },
-            Value::Map(map) => FrozenValue::Map(
-                map.iter()
-                    .map(|(k, v)| Ok((FrozenValue::freeze(&k.0)?, FrozenValue::freeze(v)?)))
-                    .collect::<Result<_, Trap>>()?,
-            ),
-            Value::Set(set) => FrozenValue::Set(all(&mut set.iter().map(|k| &k.0))?),
-            Value::Closure(closure) => FrozenValue::Closure {
-                function: closure.function,
-                captures: all(&mut closure.captures.iter())?,
+            |value, parts| {
+                Ok(match value {
+                    Value::Null => FrozenValue::Null,
+                    Value::Bool(b) => FrozenValue::Bool(*b),
+                    Value::Int(i) => FrozenValue::Int(*i),
+                    Value::Float(f) => FrozenValue::Float(*f),
+                    Value::Decimal(d) => FrozenValue::Decimal(*d),
+                    Value::Str(s) => FrozenValue::Str(s.to_string()),
+                    Value::Bytes(data) => FrozenValue::Bytes(match &***data {
+                        Blob::Frozen(shared) => shared.clone(),
+                        Blob::Own(own) => Arc::from(own.as_slice()),
+                    }),
+                    Value::Array(_) => FrozenValue::Array(parts),
+                    Value::Record(record) => FrozenValue::Record {
+                        tag: record.tag,
+                        fields: parts,
+                    },
+                    Value::Map(map) => {
+                        let mut entries = Vec::with_capacity(map.len());
+                        let mut parts = parts.into_iter();
+                        while let (Some(k), Some(v)) = (parts.next(), parts.next()) {
+                            entries.push((k, v));
+                        }
+                        FrozenValue::Map(entries)
+                    }
+                    Value::Set(_) => FrozenValue::Set(parts),
+                    Value::Closure(closure) => FrozenValue::Closure {
+                        function: closure.function,
+                        captures: parts,
+                    },
+                    Value::Failure(failure) => FrozenValue::Failure {
+                        error: Box::new(only(parts)),
+                        trace: failure.trace.clone(),
+                    },
+                    Value::Ok(_) => FrozenValue::Ok(Box::new(only(parts))),
+                    Value::Secret(_) => FrozenValue::Secret(Box::new(only(parts))),
+                    Value::Type(ty) => FrozenValue::Type((**ty).clone()),
+                    Value::Template(template) => FrozenValue::Template((***template).clone()),
+                    Value::Sql(query) => {
+                        let mut binds = parts.into_iter();
+                        FrozenValue::Sql(
+                            query
+                                .pieces
+                                .iter()
+                                .map(|piece| match piece {
+                                    SqlPiece::Text(text) => FrozenSqlPiece::Text(text.clone()),
+                                    SqlPiece::Bind(_, ty) => FrozenSqlPiece::Bind(
+                                        binds.next().expect("a bound value"),
+                                        ty.clone(),
+                                    ),
+                                    SqlPiece::Placeholder(name) => {
+                                        FrozenSqlPiece::Placeholder(name.clone())
+                                    }
+                                    SqlPiece::Invalid(message) => {
+                                        FrozenSqlPiece::Invalid(message.clone())
+                                    }
+                                })
+                                .collect(),
+                        )
+                    }
+                    Value::Iterator(_) => {
+                        return Err(Trap::new(
+                            TrapKind::CantFreeze,
+                            "a top-level constant can't hold an iterator: it would be used up by the first request that read it",
+                        ));
+                    }
+                    Value::Resource(resource) => FrozenValue::Resource((**resource).clone()),
+                    Value::Json(json) => FrozenValue::Json(Box::new(match &***json {
+                        Json::Null => Json::Null,
+                        Json::Bool(b) => Json::Bool(*b),
+                        Json::Number(text) => Json::Number(text.clone()),
+                        Json::String(text) => Json::String(text.clone()),
+                        Json::Array(_) => Json::Array(parts),
+                        Json::Object(members) => {
+                            Json::Object(members.keys().cloned().zip(parts).collect())
+                        }
+                    })),
+                    Value::Handle(_) => {
+                        return Err(Trap::new(
+                            TrapKind::CantFreeze,
+                            "a top-level constant can't hold a request's handle, such as an `Output`",
+                        ));
+                    }
+                })
             },
-            Value::Failure(failure) => FrozenValue::Failure {
-                error: Box::new(FrozenValue::freeze(&failure.error)?),
-                trace: failure.trace.clone(),
-            },
-            Value::Ok(inner) => FrozenValue::Ok(Box::new(FrozenValue::freeze(inner)?)),
-            Value::Secret(inner) => FrozenValue::Secret(Box::new(FrozenValue::freeze(&inner.0)?)),
-            Value::Type(ty) => FrozenValue::Type((**ty).clone()),
-            Value::Template(template) => FrozenValue::Template((***template).clone()),
-            Value::Sql(query) => FrozenValue::Sql(
-                query
-                    .pieces
-                    .iter()
-                    .map(|piece| {
-                        Ok(match piece {
-                            SqlPiece::Text(text) => FrozenSqlPiece::Text(text.clone()),
-                            SqlPiece::Bind(value, ty) => {
-                                FrozenSqlPiece::Bind(FrozenValue::freeze(value)?, ty.clone())
-                            }
-                            SqlPiece::Placeholder(name) => {
-                                FrozenSqlPiece::Placeholder(name.clone())
-                            }
-                            SqlPiece::Invalid(message) => FrozenSqlPiece::Invalid(message.clone()),
-                        })
-                    })
-                    .collect::<Result<_, Trap>>()?,
-            ),
-            Value::Iterator(_) => {
-                return Err(Trap::new(
-                    TrapKind::CantFreeze,
-                    "a top-level constant can't hold an iterator: it would be used up by the first request that read it",
-                ));
-            }
-            Value::Resource(resource) => FrozenValue::Resource((**resource).clone()),
-            Value::Json(json) => FrozenValue::Json(Box::new(json.map(FrozenValue::freeze)?)),
-            Value::Handle(_) => {
-                return Err(Trap::new(
-                    TrapKind::CantFreeze,
-                    "a top-level constant can't hold a request's handle, such as an `Output`",
-                ));
-            }
-        })
+        )
     }
 
     /// Bytes [`FrozenValue::thaw`]'s value counts (see [`heap`]),
@@ -363,62 +447,180 @@ impl FrozenValue {
     }
 
     pub fn thaw(&self) -> Value {
-        let all = |items: &[FrozenValue]| items.iter().map(FrozenValue::thaw).collect::<Vec<_>>();
+        let thawed: Result<Value, std::convert::Infallible> = walk(
+            self,
+            |frozen, parts| match frozen {
+                FrozenValue::Array(items)
+                | FrozenValue::Record { fields: items, .. }
+                | FrozenValue::Set(items)
+                | FrozenValue::Closure {
+                    captures: items, ..
+                } => parts.extend(items.iter()),
+                FrozenValue::Map(entries) => parts.extend(entries.iter().flat_map(|(k, v)| [k, v])),
+                FrozenValue::Failure { error: inner, .. }
+                | FrozenValue::Ok(inner)
+                | FrozenValue::Secret(inner) => parts.push(inner),
+                FrozenValue::Sql(pieces) => parts.extend(pieces.iter().filter_map(|p| match p {
+                    FrozenSqlPiece::Bind(value, _) => Some(value),
+                    _ => None,
+                })),
+                FrozenValue::Json(json) => match &**json {
+                    Json::Array(items) => parts.extend(items.iter()),
+                    Json::Object(members) => parts.extend(members.values()),
+                    _ => {}
+                },
+                _ => {}
+            },
+            |frozen, parts| {
+                Ok(match frozen {
+                    FrozenValue::Null => Value::Null,
+                    FrozenValue::Bool(b) => Value::Bool(*b),
+                    FrozenValue::Int(i) => Value::Int(*i),
+                    FrozenValue::Float(f) => Value::Float(*f),
+                    FrozenValue::Decimal(d) => Value::Decimal(*d),
+                    FrozenValue::Str(s) => Value::str(s.clone()),
+                    FrozenValue::Bytes(data) => {
+                        Value::Bytes(Rc::new(Counted::new(Blob::Frozen(data.clone()))))
+                    }
+                    FrozenValue::Array(_) => Value::array(parts),
+                    FrozenValue::Record { tag, .. } => Value::record(*tag, parts),
+                    FrozenValue::Map(entries) => {
+                        let mut map = IndexMap::with_capacity(entries.len());
+                        let mut parts = parts.into_iter();
+                        while let (Some(k), Some(v)) = (parts.next(), parts.next()) {
+                            map.insert(Key(k), v);
+                        }
+                        Value::map(map)
+                    }
+                    FrozenValue::Set(items) => {
+                        let mut set = IndexSet::with_capacity(items.len());
+                        set.extend(parts.into_iter().map(Key));
+                        Value::set(set)
+                    }
+                    FrozenValue::Closure { function, .. } => Value::closure(*function, parts),
+                    FrozenValue::Failure { trace, .. } => {
+                        Value::failure(only(parts), trace.clone())
+                    }
+                    FrozenValue::Ok(_) => Value::ok(only(parts)),
+                    FrozenValue::Secret(_) => Value::secret(only(parts)),
+                    FrozenValue::Type(ty) => Value::Type(Rc::new(ty.clone())),
+                    FrozenValue::Template(template) => Value::template(template.clone()),
+                    FrozenValue::Resource(resource) => Value::Resource(Rc::new(resource.clone())),
+                    // Built here rather than by `Json::map`, which can't
+                    // know its length ahead and so over-allocates: a
+                    // constant's copy takes exactly what `thawed_size`
+                    // says.
+                    FrozenValue::Json(json) => Value::json(match &**json {
+                        Json::Null => Json::Null,
+                        Json::Bool(b) => Json::Bool(*b),
+                        Json::Number(text) => Json::Number(text.clone()),
+                        Json::String(text) => Json::String(text.clone()),
+                        Json::Array(_) => Json::Array(parts),
+                        Json::Object(members) => {
+                            Json::Object(members.keys().cloned().zip(parts).collect())
+                        }
+                    }),
+                    FrozenValue::Sql(pieces) => {
+                        let mut binds = parts.into_iter();
+                        Value::sql(Query {
+                            pieces: pieces
+                                .iter()
+                                .map(|piece| match piece {
+                                    FrozenSqlPiece::Text(text) => SqlPiece::Text(text.clone()),
+                                    FrozenSqlPiece::Bind(_, ty) => SqlPiece::Bind(
+                                        binds.next().expect("a bound value"),
+                                        ty.clone(),
+                                    ),
+                                    FrozenSqlPiece::Placeholder(name) => {
+                                        SqlPiece::Placeholder(name.clone())
+                                    }
+                                    FrozenSqlPiece::Invalid(message) => {
+                                        SqlPiece::Invalid(message.clone())
+                                    }
+                                })
+                                .collect(),
+                        })
+                    }
+                })
+            },
+        );
+        match thawed {
+            Ok(value) => value,
+            Err(never) => match never {},
+        }
+    }
+}
+
+/// Dropped without recursing, so a long list can't overflow the stack:
+/// a value's parts that hold parts of their own are moved out onto a
+/// list first, and dropped from there, one level deep each.
+impl Drop for FrozenValue {
+    fn drop(&mut self) {
+        let mut pending = Vec::new();
+        self.take_parts(&mut pending);
+        while let Some(mut value) = pending.pop() {
+            value.take_parts(&mut pending);
+        }
+    }
+}
+
+impl FrozenValue {
+    /// Whether this holds other values.
+    fn has_parts(&self) -> bool {
         match self {
-            FrozenValue::Null => Value::Null,
-            FrozenValue::Bool(b) => Value::Bool(*b),
-            FrozenValue::Int(i) => Value::Int(*i),
-            FrozenValue::Float(f) => Value::Float(*f),
-            FrozenValue::Decimal(d) => Value::Decimal(*d),
-            FrozenValue::Str(s) => Value::str(s.clone()),
-            FrozenValue::Bytes(data) => {
-                Value::Bytes(Rc::new(Counted::new(Blob::Frozen(data.clone()))))
+            FrozenValue::Array(items)
+            | FrozenValue::Record { fields: items, .. }
+            | FrozenValue::Set(items)
+            | FrozenValue::Closure {
+                captures: items, ..
+            } => !items.is_empty(),
+            FrozenValue::Map(entries) => !entries.is_empty(),
+            FrozenValue::Failure { .. } | FrozenValue::Ok(_) | FrozenValue::Secret(_) => true,
+            FrozenValue::Sql(pieces) => {
+                pieces.iter().any(|p| matches!(p, FrozenSqlPiece::Bind(..)))
             }
-            FrozenValue::Array(items) => Value::array(all(items)),
-            FrozenValue::Record { tag, fields } => Value::record(*tag, all(fields)),
-            FrozenValue::Map(entries) => Value::map(
-                entries
-                    .iter()
-                    .map(|(k, v)| (Key(k.thaw()), v.thaw()))
-                    .collect::<IndexMap<_, _>>(),
-            ),
-            FrozenValue::Set(items) => {
-                Value::set(items.iter().map(|k| Key(k.thaw())).collect::<IndexSet<_>>())
+            FrozenValue::Json(json) => match &**json {
+                Json::Array(items) => !items.is_empty(),
+                Json::Object(members) => !members.is_empty(),
+                _ => false,
+            },
+            _ => false,
+        }
+    }
+
+    /// Moves the parts that hold parts of their own onto `into`, leaving
+    /// `Null` in their place; a part holding none drops with this value.
+    fn take_parts(&mut self, into: &mut Vec<FrozenValue>) {
+        let mut take = |part: &mut FrozenValue| {
+            if part.has_parts() {
+                into.push(std::mem::replace(part, FrozenValue::Null));
             }
-            FrozenValue::Closure { function, captures } => Value::closure(*function, all(captures)),
-            FrozenValue::Failure { error, trace } => Value::failure(error.thaw(), trace.clone()),
-            FrozenValue::Ok(inner) => Value::ok(inner.thaw()),
-            FrozenValue::Secret(inner) => Value::secret(inner.thaw()),
-            FrozenValue::Type(ty) => Value::Type(Rc::new(ty.clone())),
-            FrozenValue::Template(template) => Value::template(template.clone()),
-            FrozenValue::Resource(resource) => Value::Resource(Rc::new(resource.clone())),
-            // Built here rather than by `Json::map`, which can't know
-            // its length ahead and so over-allocates: a constant's copy
-            // takes exactly what `thawed_size` says.
-            FrozenValue::Json(json) => Value::json(match &**json {
-                Json::Null => Json::Null,
-                Json::Bool(b) => Json::Bool(*b),
-                Json::Number(text) => Json::Number(text.clone()),
-                Json::String(text) => Json::String(text.clone()),
-                Json::Array(items) => Json::Array(all(items)),
-                Json::Object(members) => Json::Object(
-                    members
-                        .iter()
-                        .map(|(name, v)| (name.clone(), v.thaw()))
-                        .collect(),
-                ),
+        };
+        match self {
+            FrozenValue::Array(items)
+            | FrozenValue::Record { fields: items, .. }
+            | FrozenValue::Set(items)
+            | FrozenValue::Closure {
+                captures: items, ..
+            } => items.iter_mut().for_each(take),
+            FrozenValue::Map(entries) => entries.iter_mut().for_each(|(k, v)| {
+                take(k);
+                take(v);
             }),
-            FrozenValue::Sql(pieces) => Value::sql(Query {
-                pieces: pieces
-                    .iter()
-                    .map(|piece| match piece {
-                        FrozenSqlPiece::Text(text) => SqlPiece::Text(text.clone()),
-                        FrozenSqlPiece::Bind(value, ty) => SqlPiece::Bind(value.thaw(), ty.clone()),
-                        FrozenSqlPiece::Placeholder(name) => SqlPiece::Placeholder(name.clone()),
-                        FrozenSqlPiece::Invalid(message) => SqlPiece::Invalid(message.clone()),
-                    })
-                    .collect(),
+            FrozenValue::Failure { error: inner, .. }
+            | FrozenValue::Ok(inner)
+            | FrozenValue::Secret(inner) => take(inner),
+            FrozenValue::Sql(pieces) => pieces.iter_mut().for_each(|p| {
+                if let FrozenSqlPiece::Bind(value, _) = p {
+                    take(value);
+                }
             }),
+            FrozenValue::Json(json) => match &mut **json {
+                Json::Array(items) => items.iter_mut().for_each(take),
+                Json::Object(members) => members.values_mut().for_each(take),
+                _ => {}
+            },
+            _ => {}
         }
     }
 }
@@ -528,7 +730,74 @@ mod tests {
         }
         let one = heap::payload::<Record>(2 * std::mem::size_of::<Value>());
         assert_eq!(list.thawed_size(&mut |_| {}), 1_000_000 * one);
-        // Dropping a frozen list this long recurses: leak it instead.
-        std::mem::forget(list);
+    }
+
+    /// A top-level list a million long (each record holding the rest) is
+    /// frozen, dropped and thawed without recursing: each one overflowed
+    /// the stack. The thawed list holds every number in order, ending in
+    /// `null`, so a walk that dropped or reordered a part shows.
+    #[test]
+    fn a_long_list_freezes_thaws_and_drops_without_deep_recursion() {
+        const LONG: i64 = 1_000_000;
+        let mut list = Value::Null;
+        for i in 0..LONG {
+            list = Value::record(0, vec![Value::Int(i), list]);
+        }
+        let frozen = FrozenValue::freeze(&list).expect("frozen");
+        drop(list);
+        let mut at = &frozen;
+        let mut expected = LONG;
+        while let FrozenValue::Record { fields, .. } = at {
+            expected -= 1;
+            assert!(
+                matches!(fields[0], FrozenValue::Int(i) if i == expected),
+                "{:?} frozen where {expected} was expected",
+                fields[0]
+            );
+            at = &fields[1];
+        }
+        assert_eq!(expected, 0, "{} entries missing when frozen", expected);
+        let thawed = frozen.thaw();
+        drop(frozen);
+        let mut at = &thawed;
+        let mut expected = LONG;
+        while let Value::Record(record) = at {
+            expected -= 1;
+            assert!(
+                matches!(record.fields[0], Value::Int(i) if i == expected),
+                "{:?} where {expected} was expected",
+                record.fields[0]
+            );
+            at = &record.fields[1];
+        }
+        assert_eq!(expected, 0, "{} entries missing", expected);
+        assert!(matches!(at, Value::Null), "{at:?}");
+    }
+
+    /// Every kind thaws to what was frozen, nested and alone: freezing
+    /// and thawing visit each part, in order. (Compared frozen, since a
+    /// thawed `bytes` shares its buffer where the original owned it.)
+    #[test]
+    fn every_kind_thaws_to_what_was_frozen() {
+        let mut kinds = every_kind();
+        kinds.push(Value::array(every_kind()));
+        kinds.push(Value::map(
+            [
+                (Key(text(1)), Value::array(vec![text(2), Value::Int(3)])),
+                (Key(Value::Int(4)), Value::ok(text(5))),
+            ]
+            .into_iter()
+            .collect(),
+        ));
+        for value in kinds {
+            let frozen = FrozenValue::freeze(&value).expect("frozen");
+            let again = FrozenValue::freeze(&frozen.thaw()).expect("frozen again");
+            assert_eq!(format!("{again:?}"), format!("{frozen:?}"));
+            assert_eq!(format!("{frozen:?}"), format!("{:?}", frozen.clone()));
+        }
+        // A witness that the comparison can fail: another order.
+        let one = FrozenValue::freeze(&Value::array(vec![text(1), text(2)])).expect("frozen");
+        let other = FrozenValue::freeze(&Value::array(vec![text(2), text(1)])).expect("frozen");
+        assert_ne!(format!("{one:?}"), format!("{other:?}"));
     }
 }
