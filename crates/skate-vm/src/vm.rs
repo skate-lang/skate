@@ -66,6 +66,13 @@ impl NativeTable {
     pub fn get(&self, name: &str) -> Option<NativeFn> {
         self.by_name.get(name).copied()
     }
+
+    /// Each native `code` calls, by its index there, or `None` where
+    /// this table has none (calling it traps). Done once per program, so
+    /// a session doesn't look every name up again.
+    pub fn resolve(&self, code: &Code) -> Vec<Option<NativeFn>> {
+        code.natives.iter().map(|name| self.get(name)).collect()
+    }
 }
 
 /// What a run may use: how deep calls may go, how long it may take and
@@ -130,7 +137,8 @@ struct Frame {
 
 pub struct Vm<'c> {
     code: &'c Code,
-    natives: Vec<Option<NativeFn>>,
+    /// `code.natives` resolved by [`NativeTable::resolve`].
+    natives: &'c [Option<NativeFn>],
     regs: Vec<Value>,
     frames: Vec<Frame>,
     /// The constant pool, made into values on first use.
@@ -208,16 +216,18 @@ pub struct BlockedUrl {
 
 impl<'c> Vm<'c> {
     /// A VM for loading: top-level constants are computed when read.
-    pub fn loading(code: &'c Code, natives: &NativeTable, limits: Limits) -> Vm<'c> {
+    /// `natives` is `code`'s, resolved by [`NativeTable::resolve`].
+    pub fn loading(code: &'c Code, natives: &'c [Option<NativeFn>], limits: Limits) -> Vm<'c> {
         let globals = code.globals.iter().map(|_| Slot::NotComputed).collect();
         Vm::new(code, natives, globals, limits)
     }
 
     /// A VM over a loaded program: top-level constants are the frozen
-    /// values, made into values on first use.
+    /// values, made into values on first use. `natives` is `code`'s,
+    /// resolved by [`NativeTable::resolve`] once for every session.
     pub fn session(
         code: &'c Code,
-        natives: &NativeTable,
+        natives: &'c [Option<NativeFn>],
         globals: &'c [FrozenValue],
         limits: Limits,
     ) -> Vm<'c> {
@@ -227,13 +237,13 @@ impl<'c> Vm<'c> {
 
     fn new(
         code: &'c Code,
-        natives: &NativeTable,
+        natives: &'c [Option<NativeFn>],
         globals: Vec<Slot<'c>>,
         limits: Limits,
     ) -> Vm<'c> {
         Vm {
             code,
-            natives: code.natives.iter().map(|name| natives.get(name)).collect(),
+            natives,
             regs: Vec::new(),
             frames: Vec::new(),
             constants: vec![None; code.constants.len()],

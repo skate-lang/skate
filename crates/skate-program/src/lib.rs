@@ -19,7 +19,7 @@ use skate_config::{Parameter, ParameterKind, Parameters};
 use skate_diagnostics::{Diagnostic, Files, Level};
 use skate_semantics::types::TypeKind;
 use skate_semantics::{Program, Project};
-use skate_vm::{FrozenValue, Json, Limits, NativeTable, Trap, TrapKind, Value, Vm};
+use skate_vm::{FrozenValue, Json, Limits, NativeFn, NativeTable, Trap, TrapKind, Value, Vm};
 
 /// A program ready to run.
 pub struct Loaded {
@@ -33,7 +33,9 @@ pub struct Loaded {
     pub code: Code,
     /// The top-level constants, computed and frozen.
     pub globals: Vec<FrozenValue>,
-    pub natives: NativeTable,
+    /// Each native `code` calls, resolved once in the runtime's table:
+    /// every session shares them.
+    pub natives: Vec<Option<NativeFn>>,
     /// The project's directory, for relative paths in settings.
     pub directory: PathBuf,
     /// The entrypoint's `main` as a server calls it, or why it can't be.
@@ -389,6 +391,7 @@ pub fn load_compiled(
     } = compiled;
     validate(&code, &natives)?;
     let parameters = parameters_json(parameters);
+    let natives = natives.resolve(&code);
     let mut loading = Vm::loading(&code, &natives, limits);
     loading.set_directory(directory.clone());
     loading.set_parameters(&parameters);
