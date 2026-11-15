@@ -1,0 +1,40 @@
+// feature: a `<meta>` tag takes holes as any element does, escaped as attribute values, whatever its `name` or `property`; only `content` with `http-equiv` is fixed
+// describes: "Templates and embedded languages"
+// expect: { csrf: '<meta name="csrf-token" content="a+b/c=">', named: '<meta name="robots" content="noindex, nofollow">', openGraph: '<meta property="og:title" content="Tom &amp; &#34;Jerry&#34; &lt;3 �">', refresh: '<meta http-equiv="refresh" content="300">', themeColor: '<meta name="theme-color" content="#0a0b0c">', twitter: '<meta content="it&#39;s &gt; here" name="twitter:title">' }
+
+import @skate.html [Html, html];
+
+// The tags pages most often fill from data. Every character escaping
+// changes is in a witness: `&`, both quotes, `<`, `>` and NUL, which
+// becomes U+FFFD; a token and a colour aren't URLs, so they're as
+// written.
+constant openGraph = (title: string): Html => html`<meta property="og:title" content="{title}">`;
+
+constant twitter = (title: string): Html => html`<meta content="{title}" name="twitter:title">`;
+
+constant csrf = (token: string): Html => html`<meta name="csrf-token" content="{token}">`;
+
+constant themeColor = (colour: string): Html => html`<meta name="theme-color" content="{colour}">`;
+
+// The name may be a hole of any text too.
+constant named = (name: string, content: string): Html =>
+    html`<meta name="{name}" content="{content}">`;
+
+// With `http-equiv`, `content` is written in the template.
+constant refresh = (): Html => html`<meta http-equiv="refresh" content="300">`;
+
+export constant main = (): {
+    csrf: Html,
+    named: Html,
+    openGraph: Html,
+    refresh: Html,
+    themeColor: Html,
+    twitter: Html,
+} => ({
+    csrf: csrf('a+b/c='),
+    named: named('robots', 'noindex, nofollow'),
+    openGraph: openGraph('Tom & "Jerry" <3 \u{0}'),
+    refresh: refresh(),
+    themeColor: themeColor('#0a0b0c'),
+    twitter: twitter('it\'s > here'),
+});

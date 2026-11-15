@@ -27,8 +27,8 @@ impl Checker<'_> {
 
     pub(super) fn html_template(&mut self, node: &SyntaxNode) -> Expr {
         let sources = sources(node);
-        // Each hole's value comes first: its type can decide whether a
-        // place allows it (a `<meta name>` that can only be a safe name).
+        // Each hole's value is checked whatever the HTML around it, so its
+        // own mistakes are reported alongside the template's.
         let mut values: Vec<Option<(SyntaxNode, Expr)>> = sources
             .iter()
             .map(|source| match source {
@@ -40,16 +40,10 @@ impl Checker<'_> {
                 _ => None,
             })
             .collect();
-        let strings: Vec<Option<Vec<String>>> = values
-            .iter()
-            .map(|value| self.string_literals(value.as_ref()?.1.ty))
-            .collect();
         let segments: Vec<Segment<'_>> = sources
             .iter()
-            .zip(&strings)
-            .map(|(source, strings)| match (source, strings) {
-                (Source::Text { text, .. }, _) => Segment::Text(text),
-                (_, Some(strings)) => Segment::OneOf(strings),
+            .map(|source| match source {
+                Source::Text { text, .. } => Segment::Text(text),
                 _ => Segment::Hole,
             })
             .collect();
@@ -112,22 +106,6 @@ impl Checker<'_> {
             return self.joined(node, parts, span, ty);
         }
         self.make(node, ExprKind::Template(parts), ty)
-    }
-
-    /// The strings a value of this type can only be, when it is a string
-    /// literal type or a union of them.
-    fn string_literals(&self, ty: TypeId) -> Option<Vec<String>> {
-        let strings: Vec<String> = self
-            .sig
-            .types
-            .members(ty)
-            .iter()
-            .map(|&member| match self.sig.types.kind(member) {
-                TypeKind::Literal(Lit::String(text)) => Some(text.clone()),
-                _ => None,
-            })
-            .collect::<Option<_>>()?;
-        (!strings.is_empty()).then_some(strings)
     }
 
     /// A hole's value, checked for its place and lowered.

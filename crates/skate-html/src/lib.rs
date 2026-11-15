@@ -28,10 +28,6 @@ use std::ops::Range;
 pub enum Segment<'a> {
     Text(&'a str),
     Hole,
-    /// A hole whose value is always one of these strings, as its type
-    /// promises (a string literal type, or a union of them). Only a
-    /// `<meta name>` makes use of it; anywhere else it's any hole.
-    OneOf(&'a [String]),
 }
 
 /// A place in a template: a byte range in a text segment, or (with an

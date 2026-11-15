@@ -7,13 +7,10 @@ pub(crate) enum AttrKind {
     Plain,
     /// Scheme-checked, or percent-encoded as a URL part.
     Url,
-    /// `<meta content>`: escaped as text when the tag's `name` is fixed
-    /// text from [`SAFE_META_NAMES`], otherwise refused. Decided once
-    /// the whole tag has been read, since `name` may come after it.
+    /// `<meta content>`: escaped as text, unless the tag has
+    /// `http-equiv`. Decided once the whole tag has been read, since
+    /// `http-equiv` may come after it.
     MetaContent,
-    /// `<meta name>`: a hole is allowed when it can only be one of
-    /// [`SAFE_META_NAMES`], otherwise refused.
-    MetaName,
     /// No hole allowed: why, as the error to report.
     Refused(Refusal),
 }
@@ -40,13 +37,7 @@ const LOADING_ELEMENTS: [&str; 8] = [
     "script", "style", "link", "base", "meta", "object", "embed", "iframe",
 ];
 
-const INTERPRETER_ATTRIBUTES: [&str; 7] = [
-    "type", "language", "rel", "as", "sandbox", "content", "allow",
-];
-
-/// The `<meta name>`s whose `content` is text for people to read, so a
-/// hole may fill it.
-pub(crate) const SAFE_META_NAMES: [&str; 3] = ["description", "author", "keywords"];
+const INTERPRETER_ATTRIBUTES: [&str; 6] = ["type", "language", "rel", "as", "sandbox", "allow"];
 
 /// The attributes whose value is one URL the browser loads, follows or
 /// submits to, from the HTML standard's index of attributes, with SVG's
@@ -75,7 +66,6 @@ pub(crate) fn classify(element: &str, attribute: &str) -> AttrKind {
         "srcdoc" => Some(Refusal::Srcdoc),
         "http-equiv" | "charset" | "accept-charset" => Some(Refusal::Decoding),
         "content" if element == "meta" => return AttrKind::MetaContent,
-        "name" if element == "meta" => return AttrKind::MetaName,
         _ if LOADING_ELEMENTS.contains(&element) && INTERPRETER_ATTRIBUTES.contains(&attribute) => {
             Some(Refusal::Interpreter)
         }
@@ -123,10 +113,11 @@ mod tests {
             classify("script", "type"),
             AttrKind::Refused(Refusal::Interpreter)
         );
-        assert_eq!(classify("meta", "name"), AttrKind::MetaName);
+        assert_eq!(classify("meta", "name"), AttrKind::Plain);
+        assert_eq!(classify("meta", "property"), AttrKind::Plain);
         assert_eq!(classify("meta", "content"), AttrKind::MetaContent);
         assert_eq!(
-            classify("link", "content"),
+            classify("link", "rel"),
             AttrKind::Refused(Refusal::Interpreter)
         );
         assert_eq!(

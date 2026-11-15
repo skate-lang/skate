@@ -1,9 +1,9 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "a hole in a `<meta content>` whose `name` isn't `description`, `author` or `keywords` is refused, since the browser or a search engine may act on it"
+description: "a hole in a `<meta>` tag's `content` is refused when the tag has `http-equiv`, which makes the browser act on it, even with `http-equiv` after it"
 ---
 SOURCE_FILE
-  COMMENT "// feature: a hole in a `<meta content>` whose `name` isn't `description`, `author` or `keywords` is refused, since the browser or a search engine may act on it"
+  COMMENT "// feature: a hole in a `<meta>` tag's `content` is refused when the tag has `http-equiv`, which makes the browser act on it, even with `http-equiv` after it"
   WHITESPACE "\n"
   COMMENT "// describes: \"Templates and embedded languages\""
   WHITESPACE "\n"
@@ -37,7 +37,7 @@ SOURCE_FILE
     WHITESPACE " "
     IDENT_PAT
       NAME
-        IDENT "robots"
+        IDENT "redirect"
     WHITESPACE " "
     EQ "="
     WHITESPACE " "
@@ -47,7 +47,7 @@ SOURCE_FILE
         PARAM
           IDENT_PAT
             NAME
-              IDENT "rules"
+              IDENT "next"
           TYPE_ANNOTATION
             COLON ":"
             WHITESPACE " "
@@ -63,20 +63,20 @@ SOURCE_FILE
             IDENT "Html"
       WHITESPACE " "
       FAT_ARROW "=>"
-      WHITESPACE " "
+      WHITESPACE "\n    "
       TEMPLATE_LITERAL
         NAME_REF
           IDENT "html"
         TEMPLATE_START "`"
         TEMPLATE_FRAGMENT
-          TEMPLATE_TEXT "<meta name=\"robots\" content=\""
+          TEMPLATE_TEXT "<meta content=\"0; url="
         TEMPLATE_HOLE
           HOLE_START "{"
           NAME_REF
-            IDENT "rules"
+            IDENT "next"
           HOLE_END "}"
         TEMPLATE_FRAGMENT
-          TEMPLATE_TEXT "\">"
+          TEMPLATE_TEXT "\" http-equiv=\"refresh\">"
         TEMPLATE_END "`"
     SEMICOLON ";"
   WHITESPACE "\n\n"
@@ -106,11 +106,11 @@ SOURCE_FILE
       WHITESPACE " "
       CALL_EXPR
         NAME_REF
-          IDENT "robots"
+          IDENT "redirect"
         ARG_LIST
           L_PAREN "("
           LITERAL
-            STRING "'noindex'"
+            STRING "'/home'"
           R_PAREN ")"
     SEMICOLON ";"
   WHITESPACE "\n"

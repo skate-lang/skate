@@ -1,0 +1,10 @@
+// feature: a hole in a `<meta>` tag's `content` is refused when the tag has `http-equiv`, which makes the browser act on it, even with `http-equiv` after it
+// describes: "Templates and embedded languages"
+// expect: error E0642
+
+import @skate.html [Html, html];
+
+constant redirect = (next: string): Html =>
+    html`<meta content="0; url={next}" http-equiv="refresh">`;
+
+export constant main = (): Html => redirect('/home');
