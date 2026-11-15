@@ -56,3 +56,36 @@ fn every_std_native_is_implemented() {
         .collect();
     assert!(missing.is_empty(), "natives without a body: {missing:#?}");
 }
+
+/// Every native has had someone decide what it reaches: it either needs
+/// a capability (`classify`) or is listed as needing none, never both,
+/// and the list names no native that's gone. Package capabilities are
+/// inferred from the natives a package reaches, so an unclassified one
+/// would make a package that uses it look pure.
+#[test]
+fn every_std_native_is_classified() {
+    use skate_semantics::capabilities::{NEEDS_NONE, classify};
+    let program = skate_semantics::Program::new();
+    let analysis = skate_semantics::analyze(&program);
+    let code = skate_compile::compile(&program, &analysis, &skate_compile::Options::default());
+    let unclassified: Vec<&String> = code
+        .natives
+        .iter()
+        .filter(|name| classify(name).is_empty() && !NEEDS_NONE.contains(&name.as_str()))
+        .collect();
+    assert!(
+        unclassified.is_empty(),
+        "natives nobody has classified: add each to `classify` or to `NEEDS_NONE` in \
+         `skate-semantics/src/capabilities.rs`: {unclassified:#?}"
+    );
+    let both: Vec<&&str> = NEEDS_NONE
+        .iter()
+        .filter(|name| !classify(name).is_empty())
+        .collect();
+    assert!(both.is_empty(), "classified twice: {both:#?}");
+    let gone: Vec<&&str> = NEEDS_NONE
+        .iter()
+        .filter(|name| !code.natives.iter().any(|n| n == *name))
+        .collect();
+    assert!(gone.is_empty(), "listed but not a native: {gone:#?}");
+}

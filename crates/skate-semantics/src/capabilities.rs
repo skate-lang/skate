@@ -32,7 +32,8 @@ pub struct Use {
 
 /// The capabilities a standard-library function needs. Only the ones
 /// that reach out of the program are listed; everything else, a value's
-/// own operations included, needs none.
+/// own operations included, needs none, and every such native is in
+/// [`NEEDS_NONE`].
 pub fn classify(symbol: &str) -> &'static [&'static str] {
     match symbol {
         // Opening a database: its URL decides whether it's a file or a
@@ -52,6 +53,232 @@ pub fn classify(symbol: &str) -> &'static [&'static str] {
         _ => &[],
     }
 }
+
+/// Every standard-library native that needs no capability, each one
+/// decided. With the natives [`classify`] gives one, this is every
+/// native: `every_std_native_is_classified` in `skate-program` fails
+/// for a native in neither, so a new one can't be added without
+/// someone deciding what it reaches.
+pub const NEEDS_NONE: &[&str] = &[
+    // @skate.array
+    "@skate.array.$Item[].every",
+    "@skate.array.$Item[].filter",
+    "@skate.array.$Item[].find",
+    "@skate.array.$Item[].findIndex",
+    "@skate.array.$Item[].has",
+    "@skate.array.$Item[].indexOf",
+    "@skate.array.$Item[].insert",
+    "@skate.array.$Item[].lastIndexOf",
+    "@skate.array.$Item[].length",
+    "@skate.array.$Item[].map",
+    "@skate.array.$Item[].pop",
+    "@skate.array.$Item[].push",
+    "@skate.array.$Item[].reduce",
+    "@skate.array.$Item[].remove",
+    "@skate.array.$Item[].shift",
+    "@skate.array.$Item[].slice",
+    "@skate.array.$Item[].some",
+    "@skate.array.$Item[].sort",
+    "@skate.array.$Item[].tryMap",
+    "@skate.array.string[].join",
+    // @skate.bytes
+    "@skate.bytes.bytes.fromBase32",
+    "@skate.bytes.bytes.fromBase64",
+    "@skate.bytes.bytes.fromHex",
+    "@skate.bytes.bytes.length",
+    "@skate.bytes.bytes.slice",
+    "@skate.bytes.bytes.toBase32",
+    "@skate.bytes.bytes.toBase64",
+    "@skate.bytes.bytes.toHex",
+    // @skate.compression
+    "@skate.compression.compress",
+    "@skate.compression.decompress",
+    // @skate.embed: read when the program is compiled, not from the
+    // host while it runs.
+    "@skate.embed.embedFile",
+    // @skate.errors
+    "@skate.errors.ConfigurationError.message",
+    "@skate.errors.ConnectError.message",
+    "@skate.errors.DecodeError.message",
+    "@skate.errors.IndexOutOfRange.message",
+    "@skate.errors.InvalidNumber.message",
+    "@skate.errors.InvalidTimestamp.message",
+    "@skate.errors.InvalidUtf8.message",
+    "@skate.errors.MissingKey.message",
+    "@skate.errors.OutOfRange.message",
+    "@skate.errors.SimpleError.message",
+    "@skate.errors.Validator.check",
+    // @skate.http
+    "@skate.http.@toString",
+    "@skate.http.$M extends Message.addHeader",
+    "@skate.http.$M extends Message.removeHeader",
+    "@skate.http.$M extends Message.setForm",
+    "@skate.http.$M extends Message.setHeader",
+    "@skate.http.$M extends Message.setJson",
+    "@skate.http.$M extends Message.setText",
+    "@skate.http.fileContentType",
+    "@skate.http.Headers.all",
+    "@skate.http.Headers.from",
+    "@skate.http.Headers.get",
+    "@skate.http.Headers.has",
+    "@skate.http.Headers.keys",
+    // Sending through a client the app made.
+    "@skate.http.HttpClient.send",
+    "@skate.http.InvalidForm.message",
+    "@skate.http.Message.bodyFormat",
+    "@skate.http.Query.all",
+    "@skate.http.Query.decode",
+    "@skate.http.Query.from",
+    "@skate.http.Query.get",
+    "@skate.http.Query.has",
+    "@skate.http.Query.keys",
+    "@skate.http.reasonPhrase",
+    "@skate.http.Request.create",
+    "@skate.http.Request.decodeForm",
+    "@skate.http.Request.decodeJson",
+    "@skate.http.Response.decodeJson",
+    "@skate.http.Response.redirect",
+    "@skate.http.Response.setBody",
+    "@skate.http.Response.setHtml",
+    "@skate.http.Response.setStatus",
+    "@skate.http.Route.create",
+    "@skate.http.Route.fill",
+    "@skate.http.Route.match",
+    "@skate.http.routeRequest",
+    "@skate.http.Routes.add",
+    // The profile's `[http] trustedOrigins`, which `checkOrigin` reads:
+    // public settings, not secrets, and nothing outside the program.
+    "@skate.http.trustedOrigins",
+    "@skate.http.UnsupportedMediaType.message",
+    "@skate.http.Url.decodeComponent",
+    "@skate.http.Url.destination",
+    "@skate.http.Url.encodeComponent",
+    "@skate.http.Url.parse",
+    // @skate.image
+    "@skate.image.Image.parse",
+    "@skate.image.Image.resize",
+    "@skate.image.Image.toJpeg",
+    "@skate.image.Image.toPng",
+    // @skate.iterator
+    "@skate.iterator.Iterator.toArray",
+    // @skate.json
+    "@skate.json.InvalidJson.message",
+    "@skate.json.Json.as",
+    "@skate.json.Json.at",
+    "@skate.json.Json.decode",
+    "@skate.json.Json.encode",
+    "@skate.json.Json.from",
+    "@skate.json.Json.get",
+    "@skate.json.Json.isNull",
+    "@skate.json.Json.keys",
+    // @skate.lock: a lock among the runs of this one process. It holds
+    // no data, so it carries nothing from one run to another, and it
+    // reaches nothing outside the program. Holding one can make other
+    // runs wait, but denial of service needs no capability.
+    "@skate.lock.Lock.acquire",
+    "@skate.lock.Lock.held",
+    "@skate.lock.Lock.release",
+    // @skate.map
+    "@skate.map.Map.has",
+    "@skate.map.Map.keys",
+    "@skate.map.Map.length",
+    "@skate.map.Map.remove",
+    "@skate.map.Map.set",
+    "@skate.map.Map.values",
+    // @skate.number
+    "@skate.number.decimal.compare",
+    "@skate.number.decimal.parse",
+    "@skate.number.decimal.round",
+    "@skate.number.decimal.toFixed",
+    "@skate.number.float.compare",
+    "@skate.number.float.toFixed",
+    "@skate.number.integer.compare",
+    "@skate.number.integer.parse",
+    "@skate.number.integer.quotient",
+    // @skate.process
+    // The profile's name: not a secret, as the environment and the
+    // profile's parameters may be.
+    "@skate.process.profileName",
+    // @skate.regex
+    "@skate.regex.escapeText",
+    "@skate.regex.literal",
+    "@skate.regex.Regex.allMatches",
+    "@skate.regex.Regex.firstMatch",
+    "@skate.regex.Regex.matches",
+    "@skate.regex.Regex.replace",
+    "@skate.regex.Regex.source",
+    "@skate.regex.Regex.split",
+    "@skate.regex.Regex.wholeMatch",
+    // @skate.secret
+    "@skate.secret.Secret.of",
+    "@skate.secret.Secret.reveal",
+    // @skate.set
+    "@skate.set.Set.add",
+    "@skate.set.Set.difference",
+    "@skate.set.Set.has",
+    "@skate.set.Set.intersection",
+    "@skate.set.Set.length",
+    "@skate.set.Set.remove",
+    "@skate.set.Set.union",
+    "@skate.set.Set.values",
+    // @skate.sql: using a database the app configured.
+    "@skate.sql.Database.all",
+    "@skate.sql.Database.beginTransaction",
+    "@skate.sql.Database.commit",
+    "@skate.sql.Database.connect",
+    "@skate.sql.Database.connected",
+    "@skate.sql.Database.disconnect",
+    "@skate.sql.Database.execute",
+    "@skate.sql.Database.one",
+    "@skate.sql.Database.oneOrNull",
+    "@skate.sql.Database.preview",
+    "@skate.sql.Database.rollback",
+    "@skate.sql.QueryError.message",
+    "@skate.sql.RowCountError.message",
+    // @skate.string
+    "@skate.string.string.byteLength",
+    "@skate.string.string.compare",
+    "@skate.string.string.contains",
+    "@skate.string.string.endsWith",
+    "@skate.string.string.indexOf",
+    "@skate.string.string.lastIndexOf",
+    "@skate.string.string.length",
+    "@skate.string.string.padEnd",
+    "@skate.string.string.padStart",
+    "@skate.string.string.replace",
+    "@skate.string.string.split",
+    "@skate.string.string.startsWith",
+    "@skate.string.string.toLowerCase",
+    "@skate.string.string.toUpperCase",
+    "@skate.string.string.trim",
+    // @skate.test: the test runner's, observing the program from inside.
+    "@skate.test.assert",
+    "@skate.test.assertEqual",
+    "@skate.test.createResponse",
+    "@skate.test.describe",
+    "@skate.test.intercept",
+    "@skate.test.it",
+    "@skate.test.logged",
+    "@skate.test.requested",
+    // @skate.timestamp
+    "@skate.timestamp.@compare",
+    "@skate.timestamp.@toString",
+    "@skate.timestamp.Duration.parse",
+    "@skate.timestamp.Duration.toIso",
+    "@skate.timestamp.Timestamp.fromMicroseconds",
+    "@skate.timestamp.Timestamp.fromMilliseconds",
+    "@skate.timestamp.Timestamp.fromSeconds",
+    // There is no `clock` capability.
+    "@skate.timestamp.Timestamp.now",
+    "@skate.timestamp.Timestamp.parse",
+    "@skate.timestamp.Timestamp.toIso",
+    "@skate.timestamp.Timestamp.toMicroseconds",
+    "@skate.timestamp.Timestamp.toMilliseconds",
+    "@skate.timestamp.Timestamp.toSeconds",
+    // The language's own.
+    "bytes_from_text",
+    "map_from_record",
+];
 
 /// The key [`capabilities`] uses for the project's own files.
 pub const PROJECT: &str = "";
