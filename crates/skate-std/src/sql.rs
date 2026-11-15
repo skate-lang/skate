@@ -283,16 +283,20 @@ fn checkout(resource: &Resource) -> Result<Open, String> {
         .find(|(id, _)| *id == resource.id)
         .map(|(_, written)| written.clone())
         .ok_or("the database was configured without its path")?;
-    // Checked again against the disk: a symbolic link out of the grant,
-    // or capitals that differ from the file's, are refused here.
-    let (resolved, access) = files::path(&written, Access::Write).map_err(|r| r.0)?;
-    let path = resolved.display().to_string();
+    // Checked against the grants on every checkout, which needs no disk:
+    // the pool is keyed by the path as listed and what it may be opened
+    // for, so a path the grants refuse never reaches a pooled connection.
+    let (asked, access) = files::check(&written, Access::Write).map_err(|r| r.0)?;
     let read_only = (access == Access::Read).then(|| {
         format!(
             "`{written}` is listed under `[files] read` in `skate.toml`, so it was opened for reading only: move it to `[files] write` if the program should change it"
         )
     });
-    let pooled = format!("{}{path}", if read_only.is_some() { "r:" } else { "w:" });
+    let pooled = format!(
+        "{}{}",
+        if read_only.is_some() { "r:" } else { "w:" },
+        asked.display()
+    );
     {
         let mut pool = POOL.lock().unwrap_or_else(|e| e.into_inner());
         if let Some(at) = pool.iter().position(|(p, _)| *p == pooled) {
@@ -304,6 +308,11 @@ fn checkout(resource: &Resource) -> Result<Open, String> {
             });
         }
     }
+    // Checked again against the disk when a connection is opened: a
+    // symbolic link out of the grant, or capitals that differ from the
+    // file's, are refused here. An open connection holds its file, so a
+    // link swapped in later can't redirect one taken from the pool.
+    let (resolved, _) = files::path(&written, Access::Write).map_err(|r| r.0)?;
     // `NOFOLLOW` refuses a symbolic link in any part of the path, so one
     // swapped in after the check fails the open rather than redirecting
     // it; the path is already free of links. A file listed only for
@@ -1193,4 +1202,102 @@ fn row_count_error_message(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     Ok(Value::str(format!(
         "expected {expected} row; the query returned {actual} {rows}"
     )))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use skate_config::{FileEntry, FileGrants};
+
+    /// A temporary working directory where `write` is granted, set for
+    /// this thread.
+    fn granted(write: &[&str]) -> tempfile::TempDir {
+        let dir = tempfile::tempdir().expect("a folder");
+        grant(dir.path(), write);
+        dir
+    }
+
+    fn grant(dir: &std::path::Path, write: &[&str]) {
+        let entry = |text: &&str| FileEntry {
+            path: text.trim_end_matches('/').to_string(),
+            folder: text.ends_with('/'),
+            at: 0..0,
+        };
+        let grants = FileGrants {
+            read: Vec::new(),
+            write: write.iter().map(entry).collect(),
+        };
+        files::set_files(files::Files::new(&grants, dir), true);
+    }
+
+    /// A database resource for `written`, recorded as `configure` records
+    /// one but without its check: the checkout must refuse on its own.
+    fn database(written: &str) -> Resource {
+        let id = NEXT.fetch_add(1, Ordering::Relaxed);
+        WRITTEN
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .push((id, written.to_string()));
+        Resource {
+            id,
+            kind: "Database".to_string(),
+            settings: format!("sqlite:{written}"),
+            ty: None,
+        }
+    }
+
+    fn refusal(resource: &Resource) -> String {
+        match checkout(resource) {
+            Ok(_) => "opened".to_string(),
+            Err(why) => why,
+        }
+    }
+
+    /// The grants are checked on every checkout, not only on an open: a
+    /// path that isn't listed is refused on the first request and on
+    /// one after a listed database's connection was pooled.
+    #[test]
+    fn a_path_not_listed_is_refused_with_a_connection_pooled() {
+        let _dir = granted(&["allowed.sqlite"]);
+        let allowed = database("allowed.sqlite");
+        let denied = database("denied.sqlite");
+        let not_listed = "`denied.sqlite` isn't in `skate.toml`'s `[files] write`, so the program may not open it: add `'denied.sqlite'` there";
+        assert_eq!(refusal(&denied), not_listed);
+        give_back(checkout(&allowed).expect("the listed database opens"));
+        give_back(checkout(&allowed).expect("and comes back from the pool"));
+        assert_eq!(refusal(&denied), not_listed);
+    }
+
+    /// A pooled connection isn't handed out once the grants no longer
+    /// list its file, though the pool still holds one for that path.
+    #[test]
+    fn a_pooled_connection_is_refused_once_its_grant_is_gone() {
+        let dir = granted(&["kept.sqlite"]);
+        let kept = database("kept.sqlite");
+        give_back(checkout(&kept).expect("the listed database opens"));
+        assert_eq!(refusal(&kept), "opened");
+        grant(dir.path(), &[]);
+        assert!(
+            refusal(&kept).starts_with("`kept.sqlite` isn't in `skate.toml`'s `[files] write`"),
+            "{}",
+            refusal(&kept)
+        );
+    }
+
+    /// The disk is still checked when a connection is opened: a link out
+    /// of the grant is refused, and nothing is made where it leads.
+    #[test]
+    fn a_link_out_of_the_grant_is_refused_at_open() {
+        let dir = granted(&["data/"]);
+        let outside = tempfile::tempdir().expect("another folder");
+        std::fs::create_dir(dir.path().join("data")).expect("data/");
+        std::os::unix::fs::symlink(outside.path(), dir.path().join("data/out")).expect("a link");
+        let linked = database("data/out/a.sqlite");
+        assert!(
+            refusal(&linked).contains("but a symbolic link leads out of it"),
+            "{}",
+            refusal(&linked)
+        );
+        assert!(!outside.path().join("a.sqlite").exists());
+    }
 }
