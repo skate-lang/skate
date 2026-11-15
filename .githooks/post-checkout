@@ -1,0 +1,25 @@
+#!/bin/sh
+# Seeds a new worktree's build directory from the main checkout's, so
+# its first build compiles only what the branch changed instead of the
+# whole workspace and its dependencies.
+#
+# Git runs this after `git worktree add` with an all-zero previous HEAD;
+# every other checkout passes a real one and is left alone. On APFS
+# `cp -c` clones the files: it takes seconds and no disk space until a
+# build rewrites one. Elsewhere it's skipped, since a real copy of
+# tens of gigabytes would cost more than the build it saves.
+
+[ "$1" = 0000000000000000000000000000000000000000 ] || exit 0
+
+main=$(cd "$(git rev-parse --git-common-dir)/.." && pwd)
+here=$(pwd)
+[ "$main" != "$here" ] || exit 0
+[ -d "$main/target" ] && [ ! -e "$here/target" ] || exit 0
+[ "$(uname)" = Darwin ] || exit 0
+
+if cp -c -R "$main/target" "$here/target" 2>/dev/null; then
+    printf 'post-checkout: cloned the build directory from %s\n' "$main" >&2
+else
+    rm -rf "$here/target"
+fi
+exit 0
