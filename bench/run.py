@@ -570,13 +570,15 @@ def run_oha(url, *, concurrency, duration=None, requests=None, headers=None):
     return json.loads(result.stdout)
 
 
-def summarise_oha(raw):
+def summarise_oha(raw, status=200):
+    """oha's results, counting any response but the expected status as an
+    error."""
     ms = lambda seconds: None if seconds is None else round(seconds * 1000, 3)  # noqa: E731
     latency = raw.get("latencyPercentiles", {})
     first_byte = raw.get("firstBytePercentiles", {})
     statuses = {int(k): v for k, v in raw.get("statusCodeDistribution", {}).items()}
     errors = sum(raw.get("errorDistribution", {}).values())
-    not_ok = sum(v for k, v in statuses.items() if not 200 <= k < 300)
+    not_ok = sum(v for k, v in statuses.items() if k != status)
     return {
         "requests": sum(statuses.values()) + errors,
         "requests_per_second": round(raw["summary"]["requestsPerSec"], 1),
@@ -661,7 +663,8 @@ def run_stack(scenario, scenario_name, stack, db, files, expected, opts):
                           headers=headers)
         finally:
             sampler.stop()
-        result.update(status="ok", **summarise_oha(raw), memory=sampler.summary(), oha=raw)
+        result.update(status="ok", **summarise_oha(raw, getattr(scenario, "STATUS", 200)),
+                      memory=sampler.summary(), oha=raw)
         print(
             f"    {result['requests_per_second']} req/s, p50 {result['latency_ms']['p50']} ms, "
             f"p99 {result['latency_ms']['p99']} ms, {result['errors']} errors, "

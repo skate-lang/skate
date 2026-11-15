@@ -75,7 +75,8 @@ Measured:
   to the first byte of the response (TTFB) and to the last byte. The table
   shows TTFB p50 only; the JSON has the rest.
 - **Throughput** in requests per second.
-- **Errors**: failed requests plus non-2xx responses.
+- **Errors**: failed requests plus responses with any status but the
+  scenario's (200, or its `STATUS`).
 - **Memory**: peak and average RSS, summed over every process of the
   stack, in MiB.
 
@@ -115,6 +116,18 @@ request, each app queries all the rows, maps them to its natural typed
 row (a readonly class, an interface, a dataclass), renders a complete HTML
 page with a table, escaping every value, and returns it (about 30 KB).
 
+### `stylesheet` and `stylesheet-revalidated`
+
+A generated 150 KB CSS file (committed, in the Skate app), served at `/site.css` from memory with an
+`ETag` of its contents and `Cache-Control: no-cache`. Skate embeds it in
+the program (`embedFile` and `routes.addFile`); the TypeScript app reads
+it once at start. `stylesheet` asks for it as a browser does the first
+time (`200`, the whole file); `stylesheet-revalidated` sends its tag in
+`If-None-Match`, as a browser does on every later visit, and is answered
+`304` with no body. Only Skate and TypeScript have these apps: PHP and
+Python would hand the file to nginx or a static-file middleware, which
+measures something else.
+
 ### Response check
 
 `scenario.py` renders the expected page from the database. Before
@@ -135,6 +148,23 @@ Create `scenarios/<name>/` with:
   request to), `typescript/server.ts`, `python/app.py` (a WSGI `app`).
   Every app reads the database path from `BENCH_DB`; the TypeScript app
   also reads `PORT` and `WORKERS`.
+
+A scenario can also set, all optional:
+
+- `create_files(directory)` instead of (or as well as) `create_database`:
+  writes the files its apps serve. The runner writes them into a fresh
+  `bench/.work/<name>/files/`, copies them next to the Skate stack's
+  `skate.toml` (where `embedFile` reads from) and gives the TypeScript
+  app the directory in `BENCH_FILES`;
+- `REQUEST_HEADERS`, a dict sent with every request (the check's and
+  oha's);
+- `STATUS` (default 200) and `CONTENT_TYPE` (default `text/html`, always
+  with `charset=utf-8`; `None` for a response without a body), which the
+  check expects;
+- `APP`, another scenario's name, to serve its apps with this
+  scenario's requests.
+
+`expected_page` may return bytes, compared exactly, instead of text.
 
 A stack whose directory is missing is skipped. The runner finds the new
 scenario by itself.

@@ -1,0 +1,14 @@
+// The stylesheet scenario: one embedded file, served by `addFile` with
+// its `ETag`, or `304` to a request that already holds it.
+
+import @skate.embed [embedFile];
+import @skate.http [Request, Response, Routes];
+
+type Context = {};
+
+// From the folder that holds the `skate.toml` being served: the runner
+// writes the file there.
+constant pages = Routes.create(Context).addFile('/site.css', embedFile('assets/site.css'));
+
+export constant main = (request: Request, response: Response): Response =>
+    pages.dispatch({}, request, response).catch((error) => ok(response.answer(error)));
