@@ -57,6 +57,12 @@ pub struct Program {
     /// Each package's own folder, by name: where its files' `embedFile`
     /// paths start from.
     pub package_roots: Vec<(String, PathBuf)>,
+    /// Whether to collect the standard library's doc comments too (its
+    /// items are always collected, for links to resolve against). Off
+    /// by default: checking a program never reads them, and collecting
+    /// them cost about a sixth of every check. A tool that renders the
+    /// standard library's documentation turns it on.
+    pub std_docs: bool,
 }
 
 impl Default for Program {
@@ -76,6 +82,7 @@ impl Program {
             dependencies: Vec::new(),
             root: None,
             package_roots: Vec::new(),
+            std_docs: false,
         };
         for (module, text) in STD_FILES {
             let display = format!("<{module}>");

@@ -373,7 +373,14 @@ pub(crate) fn collect(
     for (file, parse) in parsed {
         let module = program.info(*file).module.clone();
         let root = parse.syntax_node();
-        let comments = doc_comments(&root);
+        // The standard library's items are always collected, since a
+        // project's doc links resolve against them; their comments only
+        // when asked for, since checking a program never reads them.
+        let comments = if program.info(*file).is_std && !program.std_docs {
+            Vec::new()
+        } else {
+            doc_comments(&root)
+        };
         let mut by_node: HashMap<(u32, usize), &DocComment> = HashMap::new();
         let mut file_doc = None;
         for comment in &comments {
@@ -896,6 +903,39 @@ mod tests {
             .iter()
             .find(|file| file.module == module)
             .expect("the file")
+    }
+
+    /// The standard library's doc comments are collected only when asked
+    /// for: a check never reads them. Its items are there either way,
+    /// since a project's links resolve against them, and the project's
+    /// own comments are always collected.
+    #[test]
+    fn the_standard_library_is_documented_only_when_asked() {
+        let mut program = Program::new();
+        program.add_file(
+            "lib.money",
+            "src/lib/money.sk8",
+            "/// An amount.\nexport type Money = { cents: integer };\n".to_string(),
+        );
+        let without = crate::analyze(&program);
+        let own = without
+            .docs
+            .item("lib.money.Money")
+            .expect("the project's item");
+        assert!(own.doc.is_some());
+        let std = without
+            .docs
+            .item("@skate.html.AllowedMetaName")
+            .expect("the std item");
+        assert!(std.doc.is_none());
+
+        program.std_docs = true;
+        let with = crate::analyze(&program);
+        let std = with
+            .docs
+            .item("@skate.html.AllowedMetaName")
+            .expect("the std item");
+        assert!(std.doc.is_some());
     }
 
     /// Every kind of item, its id, whether other files see it, and its
