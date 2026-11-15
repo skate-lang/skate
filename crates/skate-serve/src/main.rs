@@ -25,7 +25,9 @@ static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
 /// Loads every file the entrypoint reaches, computes the top-level
 /// values, and serves HTTP on the profile's address in `skate.toml` (by
 /// default 127.0.0.1:8080). The profile is `production` unless
-/// `--profile` names another. It refuses to start when the project has errors.
+/// `--profile` names another. It refuses to start when the project has
+/// errors, or when its top-level values would take more memory across
+/// the workers than the profile's `[limits] shared` allows.
 /// Stop it with Ctrl-C or SIGTERM: running requests finish first.
 #[derive(Parser)]
 #[command(

@@ -2,8 +2,10 @@
 //! top-level constants, is worked out from the frozen constants once at
 //! load, before serving. Each worker keeps its own copy of a constant,
 //! so copies count once per worker; the `bytes` they hold are one buffer
-//! for every worker, so they count once. (The server refusing to start,
-//! and its startup line, are `skate-serve`'s `tests/cli.rs`.)
+//! for every worker, so they count once. (`docs/language.md` §12,
+//! "Workers". The server refusing to start, and its startup line, are
+//! `skate-serve`'s `tests/cli.rs`; the setting itself, `skate-config`'s
+//! tests.)
 
 use skate_config::Workers;
 use skate_program::Loaded;
