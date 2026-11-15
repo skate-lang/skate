@@ -307,7 +307,7 @@ fn report(
         // code that still checks differently, and only its notes say how.
         if let Some((from, to)) = moved {
             eprintln!(
-                "moved the project from Skate {from} to Skate {to} in {}: read the release notes for Skate {to} before running it, since code that still checks may behave differently",
+                "moved the project from Skate {from} to Skate {to} in {}: read Skate {to}'s entry in CHANGELOG.md before running it, since code that still checks may behave differently",
                 skate_config::FILE_NAME
             );
             // The refusal that said what the move needs by hand was fixed,

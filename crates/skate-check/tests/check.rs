@@ -741,7 +741,7 @@ fn write_moves_a_project_from_an_older_minor_and_checks_its_code() {
     );
     // Said by name, not only counted among the fixes.
     assert!(
-        shown.contains("moved the project from Skate 0.1 to Skate 0.2 in skate.toml: read the release notes for Skate 0.2"),
+        shown.contains("moved the project from Skate 0.1 to Skate 0.2 in skate.toml: read Skate 0.2's entry in CHANGELOG.md"),
         "{shown}"
     );
     // The refusal is fixed and not shown again, so the line under it
