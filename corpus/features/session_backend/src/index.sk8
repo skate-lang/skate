@@ -1,0 +1,80 @@
+// feature: a `SessionBackend` of your own provides `load`, `save`, `remove` and `removeExpired`, and `SessionStore.create` keeps sessions in it: what it's handed is the hash of the identifier, never the identifier
+// describes: "Cookies, locks and sessions"
+// expect: { keyLength: 128, read: 'Ada', removed: 0, stored: 1 }
+
+import @skate.http [Headers, Request, Response];
+import @skate.session [SessionBackend, SessionStore];
+import @skate.sql [sql, Database];
+import @skate.test [createResponse];
+import @skate.timestamp [Timestamp];
+
+type Visitor = { name: string };
+
+// Sessions in a table of the app's own, `visits`.
+type VisitsBackend extends SessionBackend = { db: Database };
+
+constant load = (self: VisitsBackend, key: string): Result<string | null, Error> => {
+    constant row = try self.db.oneOrNull(
+        type { data: string },
+        sql`SELECT data FROM visits WHERE key = {key}`,
+    );
+    return ok(row?.data);
+};
+
+constant save = (
+    self: VisitsBackend,
+    key: string,
+    text: string,
+    expires: Timestamp,
+): Result<void, Error> => {
+    try self.db.execute(
+        sql`INSERT INTO visits (key, data, expires)
+            VALUES ({key}, {text}, {expires.toMicroseconds()})
+            ON CONFLICT (key) DO UPDATE SET data = excluded.data, expires = excluded.expires`,
+    );
+};
+
+constant remove = (self: VisitsBackend, key: string): Result<void, Error> => {
+    try self.db.execute(sql`DELETE FROM visits WHERE key = {key}`);
+};
+
+constant removeExpired = (self: VisitsBackend, at: Timestamp): Result<void, Error> => {
+    try self.db.execute(sql`DELETE FROM visits WHERE expires <= {at.toMicroseconds()}`);
+};
+
+// A request carrying the cookie a response set.
+constant carrying = (response: Response): Request => {
+    constant line = response.headers.get('set-cookie') ?? '';
+    return Request.create('GET', '/', headers = Headers({ cookie: (line.split(';'))[0] ?? '' }));
+};
+
+constant count = (db: Database): integer =>
+    db.one(integer, sql`SELECT COUNT(*) FROM visits`) ?? panic('count');
+
+export constant main = (): {
+    keyLength: integer,
+    read: string,
+    removed: integer,
+    stored: integer,
+} => {
+    constant db = Database.configure('sqlite::memory:') ?? panic('settings');
+    db.execute(
+        sql`CREATE TABLE visits (key TEXT PRIMARY KEY, data TEXT NOT NULL, expires BIGINT NOT NULL)`,
+    ) ??
+        panic('table');
+    constant sessions = SessionStore.create(Visitor, VisitsBackend({ db }), secure = true) ??
+        panic('create');
+
+    constant first = sessions.lock(Request.create('GET', '/')) ?? panic('lock');
+    constant saved = first.save(createResponse(), Visitor({ name: 'Ada' })) ?? panic('save');
+    constant again = carrying(saved);
+    constant read = sessions.read(again) ?? panic('read');
+    constant stored = count(db);
+    // The SHA-512 of the identifier, in hex.
+    constant key = db.one(string, sql`SELECT key FROM visits`) ?? panic('key');
+
+    constant ending = sessions.lock(again) ?? panic('lock');
+    ending.remove(createResponse()) ?? panic('remove');
+
+    return { read: read?.name ?? 'none', stored, keyLength: key.length, removed: count(db) };
+};

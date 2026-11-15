@@ -40,7 +40,6 @@ import @skate.typing [opaque];
 export type SessionBackend = {
     load: (self: Self, key: string) => Result<string | null, Error>,
     save: (self: Self, key: string, text: string, expires: Timestamp) => Result<void, Error>,
-    extend: (self: Self, key: string, expires: Timestamp) => Result<void, Error>,
     remove: (self: Self, key: string) => Result<void, Error>,
     removeExpired: (self: Self, at: Timestamp) => Result<void, Error>,
 };
@@ -72,17 +71,6 @@ export constant save = (
             sql`INSERT INTO skate_sessions (key, data, expires)
                 VALUES ({key}, {text}, {expires.toMicroseconds()})
                 ON CONFLICT (key) DO UPDATE SET data = excluded.data, expires = excluded.expires`,
-        ));
-};
-
-export constant extend = (
-    self: DatabaseBackend,
-    key: string,
-    expires: Timestamp,
-): Result<void, Error> => {
-    try self.withTable(() =>
-        self.db.execute(
-            sql`UPDATE skate_sessions SET expires = {expires.toMicroseconds()} WHERE key = {key}`,
         ));
 };
 
