@@ -150,6 +150,12 @@ fn accepted() {
         "<div style=\"{color: red}\"></div>",
         "<svg viewBox=\"0 0 1 1\"><linearGradient id=\"g\"/><use xlink:href=\"{}\"/><path d=\"M0\" /></svg>",
         "<math><mi>x</mi><mspace /></math>",
+        // SVG's `<title>` and `<desc>` hold text; under `<foreignObject>`
+        // (and MathML's `<mtext>`) it's HTML again, where `<script>` is
+        // raw text.
+        "<svg><title>{}</title><desc>{}</desc></svg>",
+        "<svg><foreignObject><script>if (a < b) x('</div>');</script><p>{}</p></foreignObject></svg>",
+        "<math><mtext><style>p > a { color: red; }</style></mtext><mtext><mglyph /></mtext></math>",
         "<p>{}{}</p>{}",
         "<my-element some.attr=\"1\"></my-element>",
         "<p\n  class=\"a\"\n  id=\"{}\"\n>text</p >",
@@ -224,6 +230,15 @@ fn rejected() {
         // E0635, E0636
         "<script>let x = {};</script>",
         "<style>p { color: {}; }</style>",
+        // In SVG and MathML too, where their text is decoded, at any
+        // depth; and in HTML's raw text under `<foreignObject>`.
+        "<svg><script>var a = \"{}\";</script></svg>",
+        "<svg><style>.a { fill: {} }</style></svg>",
+        "<svg><script><tspan>{}</tspan></script></svg>",
+        "<math><mtext><svg><style>{}</style></svg></mtext></math>",
+        "<svg><foreignObject><script>go({})</script></foreignObject></svg>",
+        // E0624 under `<foreignObject>`, which is HTML again.
+        "<svg><foreignObject><div /></foreignObject></svg>",
         // E0637, E0638
         "<button onclick=\"go({})\">x</button>",
         "<p style=\"color: {}\"></p>",

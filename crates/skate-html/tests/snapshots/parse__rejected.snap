@@ -199,6 +199,48 @@ error[E0636]: a hole can't be inside `<style>`
   also "style": `<style>` opened here
   note: Escaping can't make data safe inside CSS, so holes aren't allowed in `<style>` yet.
   help: choose a class instead, `class="{isActive ? 'active' : ''}"`, and put the rule in the stylesheet
+=== <svg><script>var a = "{}";</script></svg>
+markup "<svg><script>var a = \"\";</script></svg>"
+error[E0635]: a hole can't be inside `<script>`
+  at hole 1: inside JavaScript
+  also "script": `<script>` opened here
+  note: Escaping can't make data safe inside JavaScript, so holes aren't allowed in `<script>` yet.
+  help: put the value in a `data-*` attribute on an element and read it from the script: `<div data-user-id="{user.id}"></div>` and `element.dataset.userId`
+=== <svg><style>.a { fill: {} }</style></svg>
+markup "<svg><style>.a { fill:  }</style></svg>"
+error[E0636]: a hole can't be inside `<style>`
+  at hole 1: inside CSS
+  also "style": `<style>` opened here
+  note: Escaping can't make data safe inside CSS, so holes aren't allowed in `<style>` yet.
+  help: choose a class instead, `class="{isActive ? 'active' : ''}"`, and put the rule in the stylesheet
+=== <svg><script><tspan>{}</tspan></script></svg>
+markup "<svg><script><tspan></tspan></script></svg>"
+error[E0635]: a hole can't be inside `<script>`
+  at hole 1: inside JavaScript
+  also "script": `<script>` opened here
+  note: Escaping can't make data safe inside JavaScript, so holes aren't allowed in `<script>` yet.
+  help: put the value in a `data-*` attribute on an element and read it from the script: `<div data-user-id="{user.id}"></div>` and `element.dataset.userId`
+=== <math><mtext><svg><style>{}</style></svg></mtext></math>
+markup "<math><mtext><svg><style></style></svg></mtext></math>"
+error[E0636]: a hole can't be inside `<style>`
+  at hole 1: inside CSS
+  also "style": `<style>` opened here
+  note: Escaping can't make data safe inside CSS, so holes aren't allowed in `<style>` yet.
+  help: choose a class instead, `class="{isActive ? 'active' : ''}"`, and put the rule in the stylesheet
+=== <svg><foreignObject><script>go({})</script></foreignObject></svg>
+markup "<svg><foreignObject><script>go()</script></foreignObject></svg>"
+error[E0635]: a hole can't be inside `<script>`
+  at hole 1: inside JavaScript
+  also "script": `<script>` opened here
+  note: Escaping can't make data safe inside JavaScript, so holes aren't allowed in `<script>` yet.
+  help: put the value in a `data-*` attribute on an element and read it from the script: `<div data-user-id="{user.id}"></div>` and `element.dataset.userId`
+=== <svg><foreignObject><div /></foreignObject></svg>
+markup "<svg><foreignObject><div /></foreignObject></svg>"
+error[E0624]: `<div />` can't close itself
+  at "/>": only void and SVG/MathML elements may self-close
+  note: In HTML the `/` in `<div />` is ignored and the element stays open, so the browser's result would differ from what the template looks like.
+  fix: write `<div></div>`
+    0@24..27 -> "></div>"
 === <button onclick="go({})">x</button>
 markup "<button onclick=\"go()\">x</button>"
 error[E0637]: a hole can't be in an `onclick` attribute

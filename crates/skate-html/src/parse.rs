@@ -15,6 +15,20 @@ const OBSOLETE_VOID: [&str; 10] = [
     "param",
 ];
 
+/// The SVG and MathML elements whose children are HTML again (the
+/// spec's integration points), so a `<script>` in one is HTML's. In
+/// MathML's, `<mglyph>` and `<malignmark>` stay MathML.
+const INTEGRATION_POINTS: [&str; 8] = [
+    "foreignobject",
+    "desc",
+    "title",
+    "mi",
+    "mo",
+    "mn",
+    "ms",
+    "mtext",
+];
+
 /// Parses a template's HTML.
 pub fn parse(segments: &[Segment<'_>]) -> Parsed {
     let mut units = Vec::new();
@@ -128,6 +142,20 @@ impl Parser {
             match unit {
                 Unit::Hole(segment) => {
                     self.pos += 1;
+                    // In SVG and MathML, `<script>` and `<style>` hold
+                    // ordinary text, which the browser decodes before
+                    // running it, so escaping can't make data safe there
+                    // either. (In HTML they're raw text, read apart.)
+                    let code = self
+                        .open
+                        .iter()
+                        .rev()
+                        .find(|o| o.foreign && matches!(o.name.as_str(), "script" | "style"))
+                        .map(|o| (o.name.clone(), o.loc.clone()));
+                    if let Some((name, open)) = code {
+                        self.code_hole(&name, segment, Some(open));
+                        continue;
+                    }
                     let element = self.open.last().map(|o| o.name.clone()).unwrap_or_default();
                     self.hole(segment, Context::Text, element, None, None);
                 }
@@ -350,7 +378,11 @@ impl Parser {
         }
         let name = written.to_ascii_lowercase();
         let uppercase = self.name_case(&written, &name, name_loc.clone(), true);
-        let parent_foreign = self.open.last().is_some_and(|o| o.foreign);
+        let parent_foreign = self.open.last().is_some_and(|o| {
+            o.foreign
+                && (!INTEGRATION_POINTS.contains(&o.name.as_str())
+                    || matches!(name.as_str(), "mglyph" | "malignmark"))
+        });
         let foreign = parent_foreign || name == "svg" || name == "math";
         self.chunk.push('<');
         self.chunk.push_str(&written);
@@ -1090,33 +1122,43 @@ impl Parser {
                         continue;
                     }
                     let open = self.open.last().map(|o| o.loc.clone());
-                    let (code, what, help) = if name == "script" {
-                        (
-                            "E0635",
-                            "JavaScript",
-                            "put the value in a `data-*` attribute on an element and read it from the script: `<div data-user-id=\"{user.id}\"></div>` and `element.dataset.userId`",
-                        )
-                    } else {
-                        (
-                            "E0636",
-                            "CSS",
-                            "choose a class instead, `class=\"{isActive ? 'active' : ''}\"`, and put the rule in the stylesheet",
-                        )
-                    };
-                    let e = self.error(
-                        code,
-                        format!("a hole can't be inside `<{name}>`"),
-                        hole_loc(segment),
-                        &format!("inside {what}"),
-                    );
-                    if let Some(open) = open {
-                        self.secondary(e, open, &format!("`<{name}>` opened here"));
-                    }
-                    self.note(e, &format!("Escaping can't make data safe inside {what}, so holes aren't allowed in `<{name}>` yet."));
-                    self.help(e, help);
+                    self.code_hole(name, segment, open);
                 }
             }
         }
+    }
+
+    /// Refuses a hole inside `<script>` or `<style>`, opened at `open`.
+    fn code_hole(&mut self, name: &str, segment: usize, open: Option<Loc>) {
+        let (code, what, help) = if name == "script" {
+            (
+                "E0635",
+                "JavaScript",
+                "put the value in a `data-*` attribute on an element and read it from the script: `<div data-user-id=\"{user.id}\"></div>` and `element.dataset.userId`",
+            )
+        } else {
+            (
+                "E0636",
+                "CSS",
+                "choose a class instead, `class=\"{isActive ? 'active' : ''}\"`, and put the rule in the stylesheet",
+            )
+        };
+        let e = self.error(
+            code,
+            format!("a hole can't be inside `<{name}>`"),
+            hole_loc(segment),
+            &format!("inside {what}"),
+        );
+        if let Some(open) = open {
+            self.secondary(e, open, &format!("`<{name}>` opened here"));
+        }
+        self.note(
+            e,
+            &format!(
+                "Escaping can't make data safe inside {what}, so holes aren't allowed in `<{name}>` yet."
+            ),
+        );
+        self.help(e, help);
     }
 
     /// At `</`: whether `name` follows, then a space, `/` or `>`.

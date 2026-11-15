@@ -165,6 +165,25 @@ fn text_next_to_scripts_and_comments_stays_text() {
     }
 }
 
+/// Why a hole in SVG's `<script>` is refused like one in HTML's: there
+/// the browser reads markup and entities in it, so escaping is undone,
+/// while under `<foreignObject>` it's HTML's raw text again, as the
+/// parser takes it.
+#[test]
+fn scripts_in_svg_are_read_as_the_browser_reads_them() {
+    let (_document, names, found) = shape("<svg><script>&#34;<tspan>x</tspan></script></svg>");
+    assert_eq!(names, ["html", "svg", "script", "tspan"]);
+    let NodeData::Text { contents } = &found[2].children.borrow()[0].data else {
+        panic!("text first in <script>");
+    };
+    assert_eq!(&**contents.borrow(), "\"");
+
+    let template = "<svg><foreignObject><script>a<b>&#34;</script><p>{}</p></foreignObject></svg>";
+    let (_document, names, found) = shape(&render(template, "x"));
+    assert_eq!(names, ["html", "svg", "foreignObject", "script", "p"]);
+    assert_eq!(text(&found[3]), "a<b>&#34;");
+}
+
 #[test]
 fn attribute_holes_stay_in_their_attribute() {
     for (template, before, after) in [

@@ -1,0 +1,14 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a hole in a `<script>` inside SVG is refused as in HTML, since the browser decodes entities in SVG's script text, undoing the escaping"
+---
+error[E0635]: a hole can't be inside `<script>`
+  ╭▸ src/index.sk8:7:74
+  │
+7 │ constant chart = (label: string): Html => html`<svg><script>var label = "{label}";</script></svg>`;
+  │                                                      ┬─────              ━━━━━━━ inside JavaScript
+  │                                                      │
+  │                                                      `<script>` opened here
+  │
+  ├ note: Escaping can't make data safe inside JavaScript, so holes aren't allowed in `<script>` yet.
+  ╰ help: put the value in a `data-*` attribute on an element and read it from the script: `<div data-user-id="{user.id}"></div>` and `element.dataset.userId`
