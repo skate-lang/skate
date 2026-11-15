@@ -15,7 +15,7 @@ mod trap;
 mod value;
 mod vm;
 
-pub use frozen::{FrozenGlobals, FrozenValue};
+pub use frozen::{FrozenGlobals, FrozenValue, SharedSizes};
 pub use render::{redact_url, render, text};
 pub use trap::{FailureReport, Location, Trap, TrapKind};
 pub use value::{

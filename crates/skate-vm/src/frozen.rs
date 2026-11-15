@@ -6,6 +6,7 @@
 //! changing it copies it, and a request never sees another's changes.
 
 use std::cell::RefCell;
+use std::collections::HashSet;
 use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -15,7 +16,10 @@ use skate_bytecode::TypeDesc;
 
 use crate::heap::{self, Counted};
 use crate::trap::{Trap, TrapKind};
-use crate::value::{Blob, Dec, Json, Key, Query, Resource, SqlPiece, Template, Value};
+use crate::value::{
+    Blob, Closure, Dec, Failure, Hidden, Json, Key, Piece, Query, Record, Resource, SqlPiece,
+    Template, Value,
+};
 
 /// A loaded program's top-level constants, frozen, in the order of the
 /// code's globals.
@@ -59,6 +63,41 @@ impl FrozenGlobals {
             heap::release(old);
         }
     }
+}
+
+impl FrozenGlobals {
+    /// What the constants take once a worker thread has thawed them all,
+    /// worked out from the frozen values without thawing any.
+    pub fn sizes(&self) -> SharedSizes {
+        let mut seen = HashSet::new();
+        let mut bytes = 0;
+        let constants = self
+            .values
+            .iter()
+            .map(|value| {
+                value.thawed_size(&mut |data| {
+                    // A buffer two constants hold is there once.
+                    if seen.insert(Arc::as_ptr(data).cast::<u8>() as usize) {
+                        bytes += data.len();
+                    }
+                })
+            })
+            .collect();
+        SharedSizes { constants, bytes }
+    }
+}
+
+/// The memory a loaded program's top-level constants take, as the
+/// memory limit counts it (see [`heap`]).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SharedSizes {
+    /// Bytes of each constant's thawed copy, in the order of the code's
+    /// globals: what each worker thread keeps of its own.
+    pub constants: Vec<usize>,
+    /// Bytes of the `bytes` buffers the constants hold (an embedded
+    /// file's), which every thread shares: there once whatever the
+    /// number of threads, and in none of `constants`.
+    pub bytes: usize,
 }
 
 impl std::ops::Deref for FrozenGlobals {
@@ -215,6 +254,111 @@ impl FrozenValue {
         })
     }
 
+    /// Bytes [`FrozenValue::thaw`]'s value counts (see [`heap`]),
+    /// worked out without making it: a payload's size, its `Rc`'s counts
+    /// and its buffers, each exactly as long as the frozen one, as
+    /// thawing makes them. A `bytes` buffer is shared, not copied, so it
+    /// counts nothing here; each one met is handed to `buffer`.
+    pub fn thawed_size(&self, buffer: &mut dyn FnMut(&Arc<[u8]>)) -> usize {
+        use heap::{INDEXED, payload};
+        use std::mem::size_of;
+        const VALUE: usize = size_of::<Value>();
+        // A worklist rather than recursion, so a long list can't
+        // overflow the stack.
+        let mut pending = vec![self];
+        let mut total = 0;
+        while let Some(value) = pending.pop() {
+            total += match value {
+                FrozenValue::Null
+                | FrozenValue::Bool(_)
+                | FrozenValue::Int(_)
+                | FrozenValue::Float(_)
+                | FrozenValue::Decimal(_)
+                // Not counted: see `Value`.
+                | FrozenValue::Type(_)
+                | FrozenValue::Resource(_) => 0,
+                FrozenValue::Str(text) => payload::<String>(text.len()),
+                FrozenValue::Bytes(data) => {
+                    buffer(data);
+                    payload::<Blob>(0)
+                }
+                FrozenValue::Array(items) => {
+                    pending.extend(items);
+                    payload::<Vec<Value>>(items.len() * VALUE)
+                }
+                FrozenValue::Record { fields, .. } => {
+                    pending.extend(fields);
+                    payload::<Record>(fields.len() * VALUE)
+                }
+                FrozenValue::Map(entries) => {
+                    pending.extend(entries.iter().flat_map(|(k, v)| [k, v]));
+                    payload::<IndexMap<Key, Value>>(
+                        entries.len() * (size_of::<(Key, Value)>() + INDEXED),
+                    )
+                }
+                FrozenValue::Set(items) => {
+                    pending.extend(items);
+                    payload::<IndexSet<Key>>(items.len() * (size_of::<Key>() + INDEXED))
+                }
+                FrozenValue::Closure { captures, .. } => {
+                    pending.extend(captures);
+                    payload::<Closure>(captures.len() * VALUE)
+                }
+                FrozenValue::Failure { error, trace } => {
+                    pending.push(error);
+                    payload::<Failure>(trace.len() * size_of::<u32>())
+                }
+                FrozenValue::Ok(inner) => {
+                    pending.push(inner);
+                    payload::<Value>(0)
+                }
+                FrozenValue::Secret(inner) => {
+                    pending.push(inner);
+                    payload::<Hidden>(0)
+                }
+                FrozenValue::Template(template) => payload::<Template>(
+                    template.pieces.len() * size_of::<Piece>()
+                        + template
+                            .pieces
+                            .iter()
+                            .map(|piece| match piece {
+                                Piece::Text(text) | Piece::Placeholder(text, _) => text.len(),
+                            })
+                            .sum::<usize>(),
+                ),
+                FrozenValue::Sql(pieces) => payload::<Query>(
+                    pieces.len() * size_of::<SqlPiece>()
+                        + pieces
+                            .iter()
+                            .map(|piece| match piece {
+                                FrozenSqlPiece::Text(text)
+                                | FrozenSqlPiece::Placeholder(text)
+                                | FrozenSqlPiece::Invalid(text) => text.len(),
+                                FrozenSqlPiece::Bind(value, _) => {
+                                    pending.push(value);
+                                    0
+                                }
+                            })
+                            .sum::<usize>(),
+                ),
+                FrozenValue::Json(json) => payload::<Json>(match &**json {
+                    Json::Null | Json::Bool(_) => 0,
+                    Json::Number(text) | Json::String(text) => text.len(),
+                    Json::Array(items) => {
+                        pending.extend(items);
+                        items.len() * VALUE
+                    }
+                    Json::Object(members) => {
+                        pending.extend(members.values());
+                        members.len() * (size_of::<(String, Value)>() + INDEXED)
+                            + members.keys().map(String::len).sum::<usize>()
+                    }
+                }),
+            };
+        }
+        total
+    }
+
     pub fn thaw(&self) -> Value {
         let all = |items: &[FrozenValue]| items.iter().map(FrozenValue::thaw).collect::<Vec<_>>();
         match self {
@@ -245,10 +389,22 @@ impl FrozenValue {
             FrozenValue::Type(ty) => Value::Type(Rc::new(ty.clone())),
             FrozenValue::Template(template) => Value::template(template.clone()),
             FrozenValue::Resource(resource) => Value::Resource(Rc::new(resource.clone())),
-            FrozenValue::Json(json) => Value::json(
-                json.map(|v| Ok::<_, std::convert::Infallible>(v.thaw()))
-                    .unwrap_or_else(|never| match never {}),
-            ),
+            // Built here rather than by `Json::map`, which can't know
+            // its length ahead and so over-allocates: a constant's copy
+            // takes exactly what `thawed_size` says.
+            FrozenValue::Json(json) => Value::json(match &**json {
+                Json::Null => Json::Null,
+                Json::Bool(b) => Json::Bool(*b),
+                Json::Number(text) => Json::Number(text.clone()),
+                Json::String(text) => Json::String(text.clone()),
+                Json::Array(items) => Json::Array(all(items)),
+                Json::Object(members) => Json::Object(
+                    members
+                        .iter()
+                        .map(|(name, v)| (name.clone(), v.thaw()))
+                        .collect(),
+                ),
+            }),
             FrozenValue::Sql(pieces) => Value::sql(Query {
                 pieces: pieces
                     .iter()
@@ -261,5 +417,115 @@ impl FrozenValue {
                     .collect(),
             }),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use skate_bytecode::SlotId;
+
+    /// What thawing `frozen` adds to this thread's count.
+    fn counted(frozen: &FrozenValue) -> usize {
+        let before = heap::used();
+        let value = frozen.thaw();
+        let added = heap::used() - before;
+        drop(value);
+        added
+    }
+
+    fn text(n: usize) -> Value {
+        Value::str("x".repeat(n))
+    }
+
+    /// Every kind of payload, and maps and sets of the lengths where a
+    /// hash table's capacity steps (none, one, under and over eight).
+    fn every_kind() -> Vec<Value> {
+        let mut kinds = vec![
+            text(0),
+            text(37),
+            Value::bytes(vec![7; 1000]),
+            Value::array((0..13).map(text).collect()),
+            Value::record(3, vec![Value::Int(1), text(5), Value::Null]),
+            Value::closure(2, vec![text(3), Value::Float(1.5)]),
+            Value::failure(text(9), vec![1, 2, 3]),
+            Value::ok(Value::failure(Value::Null, Vec::new())),
+            Value::secret(text(12)),
+            Value::template(Template {
+                pieces: vec![
+                    Piece::Text("<p>".into()),
+                    Piece::Placeholder("name".into(), SlotId(0)),
+                ],
+            }),
+            Value::sql(Query {
+                pieces: vec![
+                    SqlPiece::Text("SELECT * FROM t WHERE id = ".into()),
+                    SqlPiece::Bind(text(4), TypeDesc::String),
+                    SqlPiece::Placeholder("limit".into()),
+                    SqlPiece::Invalid("why".into()),
+                ],
+            }),
+            Value::json(Json::Number("1.25".into())),
+            Value::json(Json::Array(vec![
+                Value::json(Json::String("a".into())),
+                Value::json(Json::Null),
+            ])),
+            Value::json(Json::Object(
+                (0..9)
+                    .map(|i| (format!("key{i}"), Value::json(Json::Bool(i % 2 == 0))))
+                    .collect(),
+            )),
+        ];
+        for n in [0, 1, 3, 4, 7, 8, 9, 15, 16, 100] {
+            kinds.push(Value::map(
+                (0..n)
+                    .map(|i| (Key(Value::Int(i as i64)), text(i)))
+                    .collect(),
+            ));
+            kinds.push(Value::set((0..n).map(|i| Key(text(i))).collect()));
+        }
+        kinds
+    }
+
+    #[test]
+    fn a_constant_s_size_is_what_thawing_it_counts() {
+        for value in every_kind() {
+            let frozen = FrozenValue::freeze(&value).unwrap();
+            let size = frozen.thawed_size(&mut |_| {});
+            assert_eq!(size, counted(&frozen), "{value:?}");
+        }
+        // And all of them nested in one.
+        let all = FrozenValue::freeze(&Value::array(every_kind())).unwrap();
+        assert_eq!(all.thawed_size(&mut |_| {}), counted(&all));
+    }
+
+    #[test]
+    fn a_shared_buffer_is_counted_once_and_in_no_constant() {
+        let frozen = FrozenValue::freeze(&Value::bytes(vec![1; 5000])).unwrap();
+        // Two constants holding the same buffer, and one with its own.
+        let globals = FrozenGlobals::new(vec![
+            frozen.clone(),
+            FrozenValue::Array(vec![frozen.clone(), frozen]),
+            FrozenValue::freeze(&Value::bytes(vec![2; 300])).unwrap(),
+        ]);
+        let sizes = globals.sizes();
+        assert_eq!(sizes.bytes, 5300);
+        assert!(sizes.constants.iter().all(|&size| size < 300), "{sizes:?}");
+        assert_eq!(sizes.constants[1], counted(&globals[1]));
+    }
+
+    #[test]
+    fn a_long_list_is_measured_without_deep_recursion() {
+        let mut list = FrozenValue::Null;
+        for i in 0..1_000_000 {
+            list = FrozenValue::Record {
+                tag: 0,
+                fields: vec![FrozenValue::Int(i), list],
+            };
+        }
+        let one = heap::payload::<Record>(2 * std::mem::size_of::<Value>());
+        assert_eq!(list.thawed_size(&mut |_| {}), 1_000_000 * one);
+        // Dropping a frozen list this long recurses: leak it instead.
+        std::mem::forget(list);
     }
 }

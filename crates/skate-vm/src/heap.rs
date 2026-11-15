@@ -84,9 +84,14 @@ pub trait Footprint {
     where
         Self: Sized,
     {
-        // The strong and weak counts of the `Rc`.
-        size_of::<Self>() + 2 * size_of::<usize>() + self.buffers()
+        payload::<Self>(self.buffers())
     }
+}
+
+/// What a `T` payload counts with `buffers` bytes of buffers: itself,
+/// the strong and weak counts of the `Rc` around it, and the buffers.
+pub(crate) fn payload<T>(buffers: usize) -> usize {
+    size_of::<T>() + 2 * size_of::<usize>() + buffers
 }
 
 impl Footprint for String {
@@ -148,7 +153,7 @@ impl Footprint for Failure {
 }
 
 /// An entry and its slot in the hash index.
-const INDEXED: usize = 2 * size_of::<usize>();
+pub(crate) const INDEXED: usize = 2 * size_of::<usize>();
 
 impl Footprint for IndexMap<Key, Value> {
     fn buffers(&self) -> usize {
