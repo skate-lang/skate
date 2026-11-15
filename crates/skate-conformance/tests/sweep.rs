@@ -709,7 +709,7 @@ impl Cell {
         let directory =
             std::env::temp_dir().join(format!("skate-sweep-{}-{n}", std::process::id()));
         std::fs::create_dir_all(directory.join("src")).expect("a working directory");
-        std::fs::write(directory.join("skate.toml"), "[project]\nskate = '0.1'\n")
+        std::fs::write(directory.join("skate.toml"), "[project]\nskate = '0.2'\n")
             .expect("a project file");
         Cell(directory)
     }

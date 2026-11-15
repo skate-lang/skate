@@ -25,9 +25,9 @@ fn with_version(config: &str) -> String {
     match config.find("[project]\n") {
         Some(at) => {
             let after = at + "[project]\n".len();
-            format!("{}skate = '0.1'\n{}", &config[..after], &config[after..])
+            format!("{}skate = '0.2'\n{}", &config[..after], &config[after..])
         }
-        None => format!("[project]\nskate = '0.1'\n\n{config}"),
+        None => format!("[project]\nskate = '0.2'\n\n{config}"),
     }
 }
 
@@ -1505,7 +1505,7 @@ fn refuses_to_start_a_project_for_a_later_skate() {
     );
     assert!(
         stderr
-            .contains("error[E0717]: this project needs Skate 0.9 or later, and this is Skate 0.1"),
+            .contains("error[E0717]: this project needs Skate 0.9 or later, and this is Skate 0.2"),
         "{stderr}"
     );
     assert!(!stderr.contains("E0304"), "{stderr}");

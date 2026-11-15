@@ -185,7 +185,7 @@ fn a_failed_comparison_redacts_secrets() {
 #[test]
 fn a_project_with_errors_stops_before_running() {
     let dir = tempfile::tempdir().expect("a directory");
-    std::fs::write(dir.path().join("skate.toml"), "[project]\nskate = '0.1'\n").unwrap();
+    std::fs::write(dir.path().join("skate.toml"), "[project]\nskate = '0.2'\n").unwrap();
     std::fs::create_dir(dir.path().join("src")).unwrap();
     std::fs::write(
         dir.path().join("src/index.test.sk8"),
@@ -201,7 +201,7 @@ fn a_mistake_in_the_settings_stops_before_running() {
     let dir = tempfile::tempdir().expect("a directory");
     std::fs::write(
         dir.path().join("skate.toml"),
-        "[project]\nskate = '0.1'\nsorce = 'src'\n",
+        "[project]\nskate = '0.2'\nsorce = 'src'\n",
     )
     .unwrap();
     std::fs::create_dir(dir.path().join("src")).unwrap();
@@ -226,7 +226,7 @@ fn parameters_project(expected: &str) -> tempfile::TempDir {
     let dir = tempfile::tempdir().expect("a directory");
     std::fs::write(
         dir.path().join("skate.toml"),
-        "[project]\nskate = '0.1'\n\n[profiles.development.parameters]\npayments = 'sandbox'\n\n[profiles.production.parameters]\npayments = 'live'\n",
+        "[project]\nskate = '0.2'\n\n[profiles.development.parameters]\npayments = 'sandbox'\n\n[profiles.production.parameters]\npayments = 'live'\n",
     )
     .unwrap();
     std::fs::create_dir(dir.path().join("src")).unwrap();
@@ -301,7 +301,7 @@ fn a_project_for_a_later_skate_runs_no_tests() {
     assert_eq!(output.status.code(), Some(1));
     assert!(
         stderr
-            .contains("error[E0717]: this project needs Skate 0.9 or later, and this is Skate 0.1"),
+            .contains("error[E0717]: this project needs Skate 0.9 or later, and this is Skate 0.2"),
         "{stderr}"
     );
     assert!(!stderr.contains("E0304"), "{stderr}");

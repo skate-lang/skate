@@ -60,7 +60,7 @@ fn a_lock_round_trips() {
                 capabilities: vec![],
                 dependencies: vec!["@acme.tax".into()],
                 api: "sha512:22".into(),
-                skate: "0.1".into(),
+                skate: "0.2".into(),
             },
         ],
     };

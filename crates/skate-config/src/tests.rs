@@ -192,7 +192,7 @@ fn a_newer_skate_before_one_refuses_another_minor_and_the_fix_moves_it() {
 fn this_skate_is_the_workspace_version() {
     let full = env!("CARGO_PKG_VERSION");
     assert_eq!(toolchain().to_string(), skate_version_text(full));
-    assert_eq!(toolchain(), SkateVersion { major: 0, minor: 1 });
+    assert_eq!(toolchain(), SkateVersion { major: 0, minor: 2 });
 }
 
 fn production(config: &Config) -> &Profile {

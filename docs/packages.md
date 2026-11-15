@@ -17,7 +17,7 @@ version = 1
 [[package]]
 name = '@acme.billing'
 version = '1.4.0'
-skate = '0.1'
+skate = '0.2'
 git = 'https://example.com/acme/billing.git'
 commit = '0123456789abcdef0123456789abcdef01234567'
 hash = 'sha512:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08…'

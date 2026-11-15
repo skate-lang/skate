@@ -52,7 +52,7 @@ fn run(call: &Call<'_>, limits: Limits) -> String {
     };
     std::fs::write(
         project.path().join("skate.toml"),
-        format!("[project]\nskate = '0.1'\n\n[network]\ndestinations = [{listed}]\n"),
+        format!("[project]\nskate = '0.2'\n\n[network]\ndestinations = [{listed}]\n"),
     )
     .expect("skate.toml");
     std::fs::create_dir(project.path().join("src")).expect("src");

@@ -414,9 +414,9 @@ fn project(config: &str, index: &str) -> tempfile::TempDir {
         match config.find("[project]\n") {
             Some(at) => {
                 let after = at + "[project]\n".len();
-                format!("{}skate = '0.1'\n{}", &config[..after], &config[after..])
+                format!("{}skate = '0.2'\n{}", &config[..after], &config[after..])
             }
-            None => format!("[project]\nskate = '0.1'\n\n{config}"),
+            None => format!("[project]\nskate = '0.2'\n\n{config}"),
         }
     };
     std::fs::write(dir.path().join("skate.toml"), config).unwrap();
@@ -506,7 +506,7 @@ export constant chosen = (hook: string): HttpClient => HttpClient.configure(hook
 /// time isn't the checker's to read.
 #[test]
 fn a_databases_file_is_checked_against_every_profiles_list() {
-    let config = "[project]\nskate = '0.1'\nsource = 'src'\n\n[files]\nwrite = ['guestbook.sqlite', 'uploads/']\nread = ['reports.sqlite']\n\n[profiles.development.files]\nwrite = ['scratch.sqlite']\n";
+    let config = "[project]\nskate = '0.2'\nsource = 'src'\n\n[files]\nwrite = ['guestbook.sqlite', 'uploads/']\nread = ['reports.sqlite']\n\n[profiles.development.files]\nwrite = ['scratch.sqlite']\n";
     let source = "import @skate.sql [Database];
 
 export constant guestbook = Database.configure('sqlite:guestbook.sqlite') ?? panic('guestbook');
@@ -686,7 +686,7 @@ fn a_project_for_a_later_skate_is_refused_before_its_code() {
     assert!(!output.status.success());
     assert!(
         shown
-            .contains("error[E0717]: this project needs Skate 0.9 or later, and this is Skate 0.1"),
+            .contains("error[E0717]: this project needs Skate 0.9 or later, and this is Skate 0.2"),
         "{shown}"
     );
     assert!(shown.contains("skate.toml:2:9"), "{shown}");
@@ -708,7 +708,7 @@ fn a_project_for_a_later_skate_is_refused_before_its_code() {
 #[test]
 fn write_moves_a_project_from_an_older_minor_and_checks_its_code() {
     let dir = project(
-        "[project]\nskate = '0.0'\nsource = 'src'\n",
+        "[project]\nskate = '0.1'\nsource = 'src'\n",
         "export constant main = (): integer => 1;\n",
     );
     let output = check(&[dir.path().as_os_str()]);
@@ -716,7 +716,7 @@ fn write_moves_a_project_from_an_older_minor_and_checks_its_code() {
     assert!(!output.status.success());
     assert!(
         shown
-            .contains("error[E0717]: this project is written for Skate 0.0, and this is Skate 0.1"),
+            .contains("error[E0717]: this project is written for Skate 0.1, and this is Skate 0.2"),
         "{shown}"
     );
     let output = check(&[dir.path().as_os_str(), std::ffi::OsStr::new("--write")]);
@@ -724,7 +724,7 @@ fn write_moves_a_project_from_an_older_minor_and_checks_its_code() {
     assert!(output.status.success(), "{shown}");
     assert_eq!(
         std::fs::read_to_string(dir.path().join("skate.toml")).unwrap(),
-        "[project]\nskate = '0.1'\nsource = 'src'\n"
+        "[project]\nskate = '0.2'\nsource = 'src'\n"
     );
     assert!(
         shown.contains("checked 1 file: no problems found"),
@@ -732,7 +732,7 @@ fn write_moves_a_project_from_an_older_minor_and_checks_its_code() {
     );
     // Said by name, not only counted among the fixes.
     assert!(
-        shown.contains("moved the project from Skate 0.0 to Skate 0.1 in skate.toml: read the release notes for Skate 0.1"),
+        shown.contains("moved the project from Skate 0.1 to Skate 0.2 in skate.toml: read the release notes for Skate 0.2"),
         "{shown}"
     );
 }
@@ -762,7 +762,7 @@ fn write_names_this_skate_in_a_file_without_one() {
     assert!(output.status.success(), "{shown}");
     assert_eq!(
         std::fs::read_to_string(dir.path().join("skate.toml")).unwrap(),
-        "[project]\nskate = '0.1'\nsource = 'src'\n"
+        "[project]\nskate = '0.2'\nsource = 'src'\n"
     );
     // Naming a version for the first time moves the project nowhere.
     assert!(!shown.contains("moved the project"), "{shown}");

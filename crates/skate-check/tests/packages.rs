@@ -16,7 +16,7 @@ fn setup(home: &Path, project: &Path, index: &str) -> String {
     std::fs::create_dir_all(package.join("src")).unwrap();
     std::fs::write(
         package.join("skate.toml"),
-        "[project]\nskate = '0.1'\n\n[package]\nname = '@acme.billing'\nversion = '1.4.0'\nexports = ['index']\n",
+        "[project]\nskate = '0.2'\n\n[package]\nname = '@acme.billing'\nversion = '1.4.0'\nexports = ['index']\n",
     )
     .unwrap();
     std::fs::write(
@@ -27,7 +27,7 @@ fn setup(home: &Path, project: &Path, index: &str) -> String {
     std::fs::create_dir_all(project.join("src")).unwrap();
     std::fs::write(
         project.join("skate.toml"),
-        "[project]\nskate = '0.1'\n\n[dependencies]\n'@acme.billing' = { git = 'https://example.com/acme/billing.git', version = '1.4.0' }\n",
+        "[project]\nskate = '0.2'\n\n[dependencies]\n'@acme.billing' = { git = 'https://example.com/acme/billing.git', version = '1.4.0' }\n",
     )
     .unwrap();
     std::fs::write(project.join("src/index.sk8"), index).unwrap();
@@ -47,7 +47,7 @@ fn lock(project: &Path, hash: &str) {
             capabilities: vec![],
             dependencies: vec![],
             api: String::new(),
-            skate: "0.1".into(),
+            skate: "0.2".into(),
         }],
     }
     .write(project)
@@ -129,13 +129,13 @@ fn a_package_written_for_another_skate_is_refused() {
     let package = home.path().join("packages/acme.billing").join(COMMIT);
     let manifest = package.join("skate.toml");
     let text = std::fs::read_to_string(&manifest).unwrap();
-    std::fs::write(&manifest, text.replace("skate = '0.1'", "skate = '0.9'")).unwrap();
+    std::fs::write(&manifest, text.replace("skate = '0.2'", "skate = '0.9'")).unwrap();
     lock(project.path(), &skate_lock::tree_hash(&package).unwrap());
     let output = check(home.path(), project.path());
     assert!(!output.status.success());
     assert!(
         stderr(&output).contains(
-            "`@acme.billing` 1.4.0 is written for Skate 0.9, and this is Skate 0.1: use a version of the package written for Skate 0.1"
+            "`@acme.billing` 1.4.0 is written for Skate 0.9, and this is Skate 0.2: use a version of the package written for Skate 0.2"
         ),
         "{}",
         stderr(&output)

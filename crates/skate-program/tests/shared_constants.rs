@@ -66,7 +66,7 @@ export constant read = (): string => rows.map((row) => `{row.id}:{row.tags.join(
 
 fn load(source: &str) -> (tempfile::TempDir, Loaded) {
     let dir = tempfile::tempdir().unwrap();
-    std::fs::write(dir.path().join("skate.toml"), "[project]\nskate = '0.1'\n").unwrap();
+    std::fs::write(dir.path().join("skate.toml"), "[project]\nskate = '0.2'\n").unwrap();
     std::fs::create_dir(dir.path().join("src")).unwrap();
     std::fs::write(dir.path().join("src/index.sk8"), source).unwrap();
     let project = Project::from_config(&dir.path().join("skate.toml")).unwrap();

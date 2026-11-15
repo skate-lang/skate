@@ -25,7 +25,7 @@ impl World {
         std::fs::create_dir_all(&repos).unwrap();
         std::fs::write(
             project.join("skate.toml"),
-            "[project]\nskate = '0.1'\nsource = 'src'\n",
+            "[project]\nskate = '0.2'\nsource = 'src'\n",
         )
         .unwrap();
         std::fs::write(
@@ -65,7 +65,7 @@ impl World {
         std::fs::write(
             repo.join("skate.toml"),
             format!(
-                "[project]\nskate = '0.1'\n\n[package]\nname = '{name}'\nversion = '{version}'\nexports = ['index']\n{extra}"
+                "[project]\nskate = '0.2'\n\n[package]\nname = '{name}'\nversion = '{version}'\nexports = ['index']\n{extra}"
             ),
         )
         .unwrap();
