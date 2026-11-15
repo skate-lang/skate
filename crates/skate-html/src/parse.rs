@@ -1042,7 +1042,7 @@ impl Parser {
                     e,
                     "A `style` attribute is CSS; escaping can't make data safe there.",
                 );
-                self.help(e, "choose a class instead, `class=\"{isActive ? 'active' : ''}\"`, and put the rule in the stylesheet");
+                self.help(e, "choose a class instead, `class=\"{(isActive) ? 'active' : ''}\"`, and put the rule in the stylesheet");
             }
             Refusal::UrlList => {
                 let e = self.error(
@@ -1143,7 +1143,7 @@ impl Parser {
             (
                 "E0636",
                 "CSS",
-                "choose a class instead, `class=\"{isActive ? 'active' : ''}\"`, and put the rule in the stylesheet",
+                "choose a class instead, `class=\"{(isActive) ? 'active' : ''}\"`, and put the rule in the stylesheet",
             )
         };
         let e = self.error(

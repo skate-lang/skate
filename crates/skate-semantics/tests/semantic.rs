@@ -360,6 +360,60 @@ fn missing_annotations_are_one_error_per_function() {
     );
 }
 
+/// The class a hole in CSS should become, as its help writes it, checks
+/// clean once it's put in a template: the help once said
+/// `{isActive ? 'active' : ''}`, which is E0112. The help is read from
+/// the diagnostic, so rewording it can't leave this behind. (The HTML
+/// template cases are in `corpus/features/html_templates`; this needs
+/// the help's text, which a corpus case doesn't assert.)
+#[test]
+fn the_class_offered_for_a_hole_in_css_compiles() {
+    let analyse_text = |text: &str| {
+        let mut program = Program::new();
+        program.add_file("index", "src/index.sk8", text.to_string());
+        let analysis = analyze(&program);
+        let problems: Vec<_> = analysis
+            .diagnostics
+            .into_iter()
+            .filter(|d| d.level != Level::Notice)
+            .collect();
+        (program, problems)
+    };
+    for (code, template) in [
+        ("E0636", "<style>p \\{ color: {colour}; }</style>"),
+        ("E0638", "<p style=\"color: {colour}\"></p>"),
+    ] {
+        let (_, problems) = analyse_text(&format!(
+            "import @skate.html [Html, html];\n\nexport constant theme = (colour: string): Html => html`{template}`;\n"
+        ));
+        let [diagnostic] = &problems[..] else {
+            panic!("one diagnostic for {template}: {problems:?}");
+        };
+        assert_eq!(diagnostic.code, code);
+        let help = &diagnostic.help[0].message;
+        let offered = help
+            .split('`')
+            .nth(1)
+            .unwrap_or_else(|| panic!("code in {help:?}"));
+        assert!(offered.starts_with("class="), "{help}");
+        let fixed = format!(
+            "import @skate.html [Html, html];\n\nexport constant item = (isActive: boolean): Html => html`<p {offered}>x</p>`;\n"
+        );
+        let syntax: Vec<String> = skate_syntax::parse(&fixed)
+            .errors()
+            .iter()
+            .map(|error| format!("{}: {}", error.code, error.message))
+            .collect();
+        assert!(syntax.is_empty(), "{fixed}\n{syntax:?}");
+        let (program, problems) = analyse_text(&fixed);
+        assert!(
+            problems.is_empty(),
+            "{fixed}\n{}",
+            render_human(&problems, &program.files, false)
+        );
+    }
+}
+
 /// A string literal that isn't one of a parameter's few values is named
 /// as written, not as `string`: "found `string`" reads as though no text
 /// would do, when it's `'robots'` that isn't allowed. A value that isn't
