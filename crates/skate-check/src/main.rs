@@ -310,6 +310,11 @@ fn report(
                 "moved the project from Skate {from} to Skate {to} in {}: read the release notes for Skate {to} before running it, since code that still checks may behave differently",
                 skate_config::FILE_NAME
             );
+            // The refusal that said what the move needs by hand was fixed,
+            // so it isn't shown: say it here instead.
+            for change in skate_config::changes(from, to) {
+                eprintln!("{} Now {}.", change.what, change.fix);
+            }
         }
         let mut line = summary(validated.ids.len(), errors, warnings, notices);
         if validated.refused {

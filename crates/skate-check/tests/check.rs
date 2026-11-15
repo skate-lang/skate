@@ -719,6 +719,15 @@ fn write_moves_a_project_from_an_older_minor_and_checks_its_code() {
             .contains("error[E0717]: this project is written for Skate 0.1, and this is Skate 0.2"),
         "{shown}"
     );
+    // What 0.2 changed, and the hand-made part of the move.
+    assert!(
+        shown.contains("note: Skate 0.2 lets a program open only the files `skate.toml` lists under `[files]`, and none when it has no `[files]` section."),
+        "{shown}"
+    );
+    assert!(
+        shown.contains("help: after moving it, list each file the program opens under `[files]`, such as `write = ['guestbook.sqlite']`"),
+        "{shown}"
+    );
     let output = check(&[dir.path().as_os_str(), std::ffi::OsStr::new("--write")]);
     let shown = stderr(&output);
     assert!(output.status.success(), "{shown}");
@@ -733,6 +742,13 @@ fn write_moves_a_project_from_an_older_minor_and_checks_its_code() {
     // Said by name, not only counted among the fixes.
     assert!(
         shown.contains("moved the project from Skate 0.1 to Skate 0.2 in skate.toml: read the release notes for Skate 0.2"),
+        "{shown}"
+    );
+    // The refusal is fixed and not shown again, so the line under it
+    // carries what the move still needs by hand.
+    assert!(
+        shown.lines().any(|line| line
+            == "Skate 0.2 lets a program open only the files `skate.toml` lists under `[files]`, and none when it has no `[files]` section. Now list each file the program opens under `[files]`, such as `write = ['guestbook.sqlite']`: `skate check` names each database file written in the code (E0719), and a path the program builds while it runs is refused when it's opened."),
         "{shown}"
     );
 }

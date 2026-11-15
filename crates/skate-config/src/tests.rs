@@ -188,6 +188,72 @@ fn a_newer_skate_before_one_refuses_another_minor_and_the_fix_moves_it() {
     assert_eq!(fixed, "[project]\nskate = '2.0'\n");
 }
 
+/// A 0.1 project read by 0.2 is told what 0.2 changed and what to do
+/// about it, not only that the version moved: `[files]` turned strict.
+#[test]
+fn moving_a_project_from_0_1_says_it_needs_a_files_section() {
+    let text = "[project]\nskate = '0.1'\n";
+    let mut files = Files::new();
+    let file = files.add(FILE_NAME, text);
+    let (_, diagnostics) = parse_as(text, file, SkateVersion { major: 0, minor: 2 });
+    assert_eq!(diagnostics.len(), 1);
+    let refusal = &diagnostics[0];
+    assert_eq!(
+        refusal.message,
+        "this project is written for Skate 0.1, and this is Skate 0.2"
+    );
+    assert_eq!(
+        refusal.notes,
+        [
+            "Before 1.0, each minor version of Skate may change the language, so a project runs only on the minor version it names.",
+            "Skate 0.2 lets a program open only the files `skate.toml` lists under `[files]`, and none when it has no `[files]` section.",
+        ]
+    );
+    let helps: Vec<(&str, bool)> = refusal
+        .help
+        .iter()
+        .map(|h| {
+            (
+                h.message.as_str(),
+                h.applicability == Applicability::Mechanical,
+            )
+        })
+        .collect();
+    assert_eq!(
+        helps,
+        [
+            (
+                "after moving it, list each file the program opens under `[files]`, such as `write = ['guestbook.sqlite']`: `skate check` names each database file written in the code (E0719), and a path the program builds while it runs is refused when it's opened",
+                false,
+            ),
+            (
+                "move the project to Skate 0.2: `skate = '0.2'`; `skate check` then reports any code that has to change",
+                true,
+            ),
+        ]
+    );
+    // The `[files]` advice is advice: only the version moves.
+    assert_eq!(read_as(text, "0.2").1, "[project]\nskate = '0.2'\n");
+    // Only the changes a move passes: 0.2's are behind a 0.2 project.
+    assert_eq!(
+        changes(
+            SkateVersion { major: 0, minor: 1 },
+            SkateVersion { major: 0, minor: 2 }
+        )
+        .map(|c| c.version.to_string())
+        .collect::<Vec<_>>(),
+        ["0.2"]
+    );
+    assert_eq!(
+        changes(
+            SkateVersion { major: 0, minor: 2 },
+            SkateVersion { major: 0, minor: 3 }
+        )
+        .count(),
+        0
+    );
+}
+
 #[test]
 fn this_skate_is_the_workspace_version() {
     let full = env!("CARGO_PKG_VERSION");

@@ -521,6 +521,33 @@ fn skate_version_text(full: &str) -> String {
     full.split('.').take(2).collect::<Vec<_>>().join(".")
 }
 
+/// A change a project moving to `version` has to make by hand, since
+/// moving `skate` alone doesn't make it and `skate check` can't always
+/// find where it's needed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Change {
+    pub version: SkateVersion,
+    /// What the version changed, as a sentence.
+    pub what: &'static str,
+    /// What to do about it.
+    pub fix: &'static str,
+}
+
+/// Every such change, oldest first.
+const CHANGES: [Change; 1] = [Change {
+    version: SkateVersion { major: 0, minor: 2 },
+    what: "Skate 0.2 lets a program open only the files `skate.toml` lists under `[files]`, and none when it has no `[files]` section.",
+    fix: "list each file the program opens under `[files]`, such as `write = ['guestbook.sqlite']`: `skate check` names each database file written in the code (E0719), and a path the program builds while it runs is refused when it's opened",
+}];
+
+/// The changes a project moving from `from` to `to` has to make, oldest
+/// first: those of every version after `from`, up to and including `to`.
+pub fn changes(from: SkateVersion, to: SkateVersion) -> impl Iterator<Item = Change> {
+    CHANGES
+        .into_iter()
+        .filter(move |change| from < change.version && change.version <= to)
+}
+
 /// The codes that mean this Skate can't run the project at all: it names
 /// another version (E0717) or none (E0718). Every command stops on them
 /// before reading any code.
@@ -1626,13 +1653,20 @@ impl Reader {
             } else {
                 "A new major version of Skate may change the language, so a project runs only on the major version it names."
             };
-            Diagnostic::error(
+            // What moving makes the project do by hand is said here, where
+            // the move is offered, as well as by `--write` once it's made.
+            let mut diagnostic = Diagnostic::error(
                 "E0717",
                 format!("this project is written for Skate {wanted}, and this is Skate {running}"),
             )
             .primary(self.span(at.clone()), format!("written for Skate {wanted}"))
-            .note(why)
-            .suggest(
+            .note(why);
+            for change in changes(wanted, running) {
+                diagnostic = diagnostic
+                    .note(change.what)
+                    .help(format!("after moving it, {}", change.fix));
+            }
+            diagnostic.suggest(
                 format!("move the project to Skate {running}: `skate = '{running}'`; `skate check` then reports any code that has to change"),
                 [Edit::replace(self.span(at), format!("'{running}'"))],
                 Applicability::Mechanical,
