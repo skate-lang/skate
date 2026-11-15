@@ -107,11 +107,13 @@ constant withTable = (
     constant first = query();
     if (first is failed: QueryError) {
         if (isMissingTable(failed)) {
+            // `expires` is in microseconds, which outgrow Postgres's
+            // 32-bit `INTEGER`; SQLite's integers are 64-bit either way.
             constant created = self.db.execute(
                 sql`CREATE TABLE IF NOT EXISTS skate_sessions (
                     key TEXT PRIMARY KEY,
                     data TEXT NOT NULL,
-                    expires INTEGER NOT NULL
+                    expires BIGINT NOT NULL
                 )`,
             );
             if (created is refused: DatabaseError) {

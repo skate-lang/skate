@@ -1,10 +1,14 @@
 import @skate.sql [sql, Database, DatabaseError, QueryError, RowCountError];
 import @skate.errors [ConnectError, DecodeError];
-import @skate.test [describe, it, assert, assertEqual];
+import @skate.test [createResponse, describe, it, assert, assertEqual];
+import @skate.http [Headers, Request];
 import @skate.json [Json];
+import @skate.session [SessionStore];
 import index [openDatabase];
 
 type Failure = DatabaseError | DecodeError | RowCountError;
+
+type Visitor = { name: string };
 
 constant said = (result: Result<string[], Failure>): string[] =>
     result.catch((error) =>
@@ -223,5 +227,27 @@ describe('errors', () => {
 describe('transactions', () => {
     it('reports a commit a failed query has already undone', () => {
         assertEqual(said(aborted(openDatabase())), ['true', 'true', '0']);
+    });
+});
+
+// Whether `skate_sessions` exists, asked of the catalogue so the
+// question can't create it.
+constant hasSessionTable = (db: Database): Result<string[], Failure> => {
+    constant there = try db.one(boolean, sql`SELECT to_regclass('skate_sessions') IS NOT NULL`);
+    return ok([`{there}`]);
+};
+
+describe('sessions', () => {
+    it('makes the table at the first save, not when the store is made', () => {
+        constant db = openDatabase();
+        db.execute(sql`DROP TABLE IF EXISTS skate_sessions`) ?? panic('drop');
+        constant sessions = SessionStore.create(Visitor, db, secure = true) ?? panic('create');
+        assertEqual(said(hasSessionTable(db)), ['false']);
+        constant first = sessions.lock(Request.create('GET', '/')) ?? panic('lock');
+        constant saved = first.save(createResponse(), Visitor({ name: 'Ada' })) ?? panic('save');
+        assertEqual(said(hasSessionTable(db)), ['true']);
+        constant cookie = ((saved.headers.get('set-cookie') ?? '').split(';'))[0] ?? '';
+        constant again = Request.create('GET', '/', headers = Headers({ cookie }));
+        assertEqual((sessions.read(again) ?? panic('read'))?.name, 'Ada');
     });
 });
