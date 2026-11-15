@@ -29,6 +29,19 @@ do for you.
 - **A package that reads `profileName()` needs the `environment`
   capability**, and so does one that makes a `SessionStore`, which reads
   it. Apps are unaffected.
+- **Some `html` template holes are refused that were accepted**, because
+  escaping didn't make them safe: a hole after a fixed `javascript:` in
+  any attribute, or after a scheme other than `http:`, `https:`,
+  `mailto:` and `tel:` in a URL attribute (E0649); a hole after another
+  hole and a `:`, as in `href="{a}:{b}"` (E0643); and a hole in a
+  `<script>` or `<style>` inside SVG or MathML (E0635, E0636). Pass the
+  value through a `data-*` attribute, or join a URL's parts in one hole.
+- **`data-*` attributes are text, not URLs.** A hole in `data-url` or
+  `data-src` is no longer scheme-checked or percent-encoded, so a script
+  that puts one in `location` or an `src` must check it itself. Only
+  the HTML standard's URL attributes are URLs: `href` and `src`
+  anywhere, `action` on `<form>`, `formaction`, `cite`, `poster`, `data`
+  on `<object>` and `xlink:href`.
 
 ### Moved for you by `skate check --write`
 
@@ -42,3 +55,9 @@ do for you.
   rather than copied. Reading a constant is never charged to a request's
   `[limits] memory`.
 - The server uses `max(2, workers / 2)` I/O threads instead of two.
+- A `<meta>` tag takes holes in `name`, `property` and `content` like
+  any other attribute, so `og:title`, `twitter:title`, `csrf-token` and
+  `theme-color` can be filled from data; only `content` beside
+  `http-equiv` stays fixed (E0642).
+- A bare `{` in CSS or JSON in a template is one error, saying to write
+  `\{`, instead of three.
