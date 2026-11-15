@@ -11,6 +11,11 @@
 //! A worker thread runs one request at a time, so the count is per run
 //! once the run's starting count is subtracted.
 //!
+//! The thread's own copies of a loaded program's top-level constants
+//! ([`resident`]) are counted apart: they're the program's, made once
+//! per thread and shared by every run on it, so no run is charged for
+//! them. A copy a run makes of one, to change it, is the run's.
+//!
 //! Dropping is iterative: a payload hands the containers only it holds
 //! to a worklist instead of dropping them inside its own `drop`, so a
 //! long linked list can't overflow the Rust stack when it goes.
@@ -28,11 +33,32 @@ use crate::value::{
 
 thread_local! {
     static USED: Cell<usize> = const { Cell::new(0) };
+    /// The part of `USED` that is the thread's resident values.
+    static RESIDENT: Cell<usize> = const { Cell::new(0) };
 }
 
-/// Bytes of Skate values alive on this thread.
+/// Bytes of Skate values alive on this thread, leaving out the
+/// resident ones.
 pub fn used() -> usize {
-    USED.with(Cell::get)
+    USED.with(Cell::get).wrapping_sub(RESIDENT.with(Cell::get))
+}
+
+/// Makes values the thread keeps for every run (a loaded program's
+/// top-level constants): what `make` counts is resident, not used.
+pub fn resident<T>(make: impl FnOnce() -> T) -> T {
+    let before = USED.with(Cell::get);
+    let made = make();
+    let added = USED.with(Cell::get).wrapping_sub(before);
+    RESIDENT.with(|resident| resident.set(resident.get().wrapping_add(added)));
+    made
+}
+
+/// Drops values [`resident`] made, taking them off the resident count.
+pub fn release<T>(values: T) {
+    let before = USED.with(Cell::get);
+    drop(values);
+    let freed = before.wrapping_sub(USED.with(Cell::get));
+    RESIDENT.with(|resident| resident.set(resident.get().wrapping_sub(freed)));
 }
 
 fn charge(bytes: usize) {

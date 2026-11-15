@@ -17,7 +17,7 @@ use rust_decimal::prelude::ToPrimitive;
 use skate_bytecode::{CmpOp, Code, Constant, Kind, Op, Reg, SlotId, TypeDesc, Width};
 use skate_html::Fill;
 
-use crate::frozen::FrozenValue;
+use crate::frozen::{self, FrozenGlobals, FrozenValue};
 use crate::heap;
 use crate::trap::{FailureReport, Location, Trap, TrapKind};
 use crate::value::{
@@ -144,6 +144,9 @@ pub struct Vm<'c> {
     /// The constant pool, made into values on first use.
     constants: Vec<Option<Value>>,
     globals: Vec<Slot<'c>>,
+    /// Whose frozen constants `globals` holds, for the thread's thawed
+    /// copies: see [`FrozenGlobals`]. 0 while loading.
+    program: u64,
     /// Constants being computed while loading, outermost first.
     computing: Vec<u32>,
     native_depth: u32,
@@ -223,16 +226,20 @@ impl<'c> Vm<'c> {
     }
 
     /// A VM over a loaded program: top-level constants are the frozen
-    /// values, made into values on first use. `natives` is `code`'s,
-    /// resolved by [`NativeTable::resolve`] once for every session.
+    /// values, made into values on the thread's first use and shared by
+    /// its later sessions. `natives` is `code`'s, resolved by
+    /// [`NativeTable::resolve`] once for every session.
     pub fn session(
         code: &'c Code,
         natives: &'c [Option<NativeFn>],
-        globals: &'c [FrozenValue],
+        globals: &'c FrozenGlobals,
         limits: Limits,
     ) -> Vm<'c> {
-        let globals = globals.iter().map(Slot::Frozen).collect();
-        Vm::new(code, natives, globals, limits)
+        globals.enter();
+        let slots = globals.iter().map(Slot::Frozen).collect();
+        let mut vm = Vm::new(code, natives, slots, limits);
+        vm.program = globals.program();
+        vm
     }
 
     fn new(
@@ -248,6 +255,7 @@ impl<'c> Vm<'c> {
             frames: Vec::new(),
             constants: vec![None; code.constants.len()],
             globals,
+            program: 0,
             computing: Vec::new(),
             native_depth: 0,
             limits,
@@ -1544,7 +1552,7 @@ impl<'c> Vm<'c> {
         match &self.globals[g as usize] {
             Slot::Done(value) => Ok(Some(value.clone())),
             Slot::Frozen(frozen) => {
-                let value = frozen.thaw();
+                let value = frozen::thawed(self.program, g, frozen);
                 self.globals[g as usize] = Slot::Done(value.clone());
                 Ok(Some(value))
             }

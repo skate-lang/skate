@@ -4,7 +4,8 @@
 //! Values are reference-counted trees with copy-on-write; top-level
 //! constants are computed once when a program loads ([`Vm::loading`]),
 //! frozen into [`FrozenValue`]s that every worker shares, and made into
-//! values again by each session that reads them ([`Vm::session`]).
+//! values again by each thread the first time a session on it reads
+//! them ([`Vm::session`]), for every later session there to share.
 
 mod builtins;
 mod frozen;
@@ -14,7 +15,7 @@ mod trap;
 mod value;
 mod vm;
 
-pub use frozen::FrozenValue;
+pub use frozen::{FrozenGlobals, FrozenValue};
 pub use render::{redact_url, render, text};
 pub use trap::{FailureReport, Location, Trap, TrapKind};
 pub use value::{

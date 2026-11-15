@@ -1,17 +1,103 @@
 //! Top-level constants after loading: a deep copy with no reference
 //! counts, so one loaded program can be shared by every worker thread.
-//! A session turns a constant back into a `Value` the first time it reads
-//! it.
+//! Each thread turns a constant back into a `Value` the first time a
+//! session on it reads it, and keeps that value for every later session
+//! of the program: a session shares it as it shares any value, so
+//! changing it copies it, and a request never sees another's changes.
 
+use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use indexmap::{IndexMap, IndexSet};
 use skate_bytecode::TypeDesc;
 
-use crate::heap::Counted;
+use crate::heap::{self, Counted};
 use crate::trap::{Trap, TrapKind};
 use crate::value::{Blob, Dec, Json, Key, Query, Resource, SqlPiece, Template, Value};
+
+/// A loaded program's top-level constants, frozen, in the order of the
+/// code's globals.
+#[derive(Debug)]
+pub struct FrozenGlobals {
+    /// Tells this program's constants from another's in a thread's
+    /// [`THAWED`] (a later program may be loaded at the same address).
+    program: u64,
+    values: Vec<FrozenValue>,
+}
+
+impl FrozenGlobals {
+    pub fn new(values: Vec<FrozenValue>) -> FrozenGlobals {
+        static NEXT: AtomicU64 = AtomicU64::new(1);
+        FrozenGlobals {
+            program: NEXT.fetch_add(1, Ordering::Relaxed),
+            values,
+        }
+    }
+
+    pub(crate) fn program(&self) -> u64 {
+        self.program
+    }
+
+    /// Makes this program's constants the ones this thread keeps,
+    /// dropping another program's: called as a session starts, before
+    /// its run counts memory.
+    pub(crate) fn enter(&self) {
+        let old = THAWED.with(|thawed| {
+            let mut thawed = thawed.borrow_mut();
+            if thawed.program == self.program {
+                return None;
+            }
+            let fresh = Thawed {
+                program: self.program,
+                values: vec![None; self.values.len()],
+            };
+            Some(std::mem::replace(&mut *thawed, fresh))
+        });
+        if let Some(old) = old {
+            heap::release(old);
+        }
+    }
+}
+
+impl std::ops::Deref for FrozenGlobals {
+    type Target = [FrozenValue];
+
+    fn deref(&self) -> &[FrozenValue] {
+        &self.values
+    }
+}
+
+/// One program's top-level constants as values, each made the first
+/// time a session on this thread reads it.
+struct Thawed {
+    program: u64,
+    values: Vec<Option<Value>>,
+}
+
+thread_local! {
+    static THAWED: RefCell<Thawed> = const {
+        RefCell::new(Thawed { program: 0, values: Vec::new() })
+    };
+}
+
+/// Top-level constant `g` of `program`, frozen as `frozen`, as this
+/// thread's value, made on the first read. It's resident (see
+/// [`heap::resident`]), so no run is charged for it. A session whose
+/// program isn't the one the thread keeps (another's session started
+/// since) gets a copy of its own, charged to it.
+pub(crate) fn thawed(program: u64, g: u32, frozen: &FrozenValue) -> Value {
+    THAWED.with(|thawed| {
+        let mut thawed = thawed.borrow_mut();
+        if thawed.program != program {
+            return frozen.thaw();
+        }
+        thawed.values[g as usize]
+            .get_or_insert_with(|| heap::resident(|| frozen.thaw()))
+            .clone()
+    })
+}
 
 #[derive(Debug, Clone)]
 pub enum FrozenValue {
