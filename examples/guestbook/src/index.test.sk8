@@ -25,7 +25,7 @@ constant createDatabase = (): Database =>
 // database as the entries.
 constant contextOf = (
     db: Database,
-): Context => ({ db, log, sessions: SessionStore.open(Visitor, db) ?? panic('the session table') });
+): Context => ({ db, log, sessions: SessionStore.create(Visitor, db) ?? panic('settings') });
 
 // `Request.create(method, url)` builds the request the server would,
 // taking the URL apart into a path and a query, and `createResponse()`

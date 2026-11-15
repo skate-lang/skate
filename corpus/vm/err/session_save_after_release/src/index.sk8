@@ -12,7 +12,7 @@ type Visitor = { name: string };
 
 export constant main = (): string => {
     constant db = Database.configure('sqlite::memory:') ?? panic('settings');
-    constant sessions = SessionStore.open(Visitor, db) ?? panic('open');
+    constant sessions = SessionStore.create(Visitor, db) ?? panic('create');
     constant session = sessions.lock(Request.create('GET', '/')) ?? panic('lock');
     session.release();
     session.save(createResponse(), Visitor({ name: 'Ada' })) ?? panic('save');

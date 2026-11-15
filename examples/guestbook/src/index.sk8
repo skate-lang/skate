@@ -47,11 +47,12 @@ type NewEntry = { title: string, body: string, name: string | null };
 export type Visitor = { name: string };
 
 // Sessions are opted into in code, kept in `sessions.sqlite` (listed in
-// `skate.toml`'s `[files]`); `try` stops the program loading if it can't
-// be opened. The cookie is secure in production and plain in
+// `skate.toml`'s `[files]`), which the first request to use a session
+// opens; `try` stops the program loading if the settings are wrong. The
+// cookie is secure in production and plain in
 // development, which `skate serve --profile development` speaks on
 // localhost.
-constant sessions = try SessionStore.open(Visitor);
+constant sessions = try SessionStore.create(Visitor);
 
 // What every handler is given: the database, the log and the sessions. Passing them
 // in, rather than having handlers reach for top-level constants, puts

@@ -17,7 +17,7 @@ constant carrying = (response: Response): Request => {
 
 export constant main = (): { held: string, released: string, reread: string, stored: string } => {
     constant db = Database.configure('sqlite::memory:') ?? panic('settings');
-    constant sessions = SessionStore.open(Visitor, db) ?? panic('open');
+    constant sessions = SessionStore.create(Visitor, db) ?? panic('create');
 
     // A new session holds a lock of its own until it's saved.
     constant fresh = sessions.lock(Request.create('GET', '/')) ?? panic('lock');

@@ -31,8 +31,8 @@ export constant main = (): {
     unissued: string,
 } => {
     constant db = Database.configure('sqlite::memory:') ?? panic('settings');
-    constant store = DatabaseBackend.open(db) ?? panic('store');
-    constant sessions = SessionStore.open(Visitor, store, secure = true) ?? panic('open');
+    constant store = DatabaseBackend({ db });
+    constant sessions = SessionStore.create(Visitor, store, secure = true) ?? panic('create');
 
     // A first visit: no cookie, so no session, until one is saved.
     constant first = sessions.lock(Request.create('GET', '/')) ?? panic('lock');
@@ -70,30 +70,30 @@ export constant main = (): {
 
     // Expiry: a lifetime of zero ends a session however recently used; an
     // idle limit of zero ends it however young; with neither, it lasts.
-    constant absolute = SessionStore.open(
+    constant absolute = SessionStore.create(
         Visitor,
         store,
         lifetime = Duration.fromSeconds(0),
         idle = null,
         secure = true,
     ) ??
-        panic('open');
-    constant idle = SessionStore.open(
+        panic('create');
+    constant idle = SessionStore.create(
         Visitor,
         store,
         idle = Duration.fromSeconds(0),
         secure = true,
     ) ??
-        panic('open');
-    constant lasting = SessionStore.open(Visitor, store, idle = null, secure = true) ??
-        panic('open');
+        panic('create');
+    constant lasting = SessionStore.create(Visitor, store, idle = null, secure = true) ??
+        panic('create');
     constant kept = (lasting.lock(Request.create('GET', '/')) ??
         panic('lock')).save(createResponse(), Visitor({ name: 'Ada' })) ??
         panic('save');
 
     // The same store read as another type: the data doesn't fit, so it's
     // no session (and a warning is logged).
-    constant older = SessionStore.open(Older, store, secure = true) ?? panic('open');
+    constant older = SessionStore.create(Older, store, secure = true) ?? panic('create');
 
     // Over 64 KB of data is refused.
     constant big = (sessions.lock(Request.create('GET', '/')) ??
@@ -101,7 +101,7 @@ export constant main = (): {
 
     // Left to the profile, `secure` is off in `development` (plain HTTP on
     // localhost), which the corpus runs under: no prefix.
-    constant plainHttp = SessionStore.open(Visitor, store) ?? panic('open');
+    constant plainHttp = SessionStore.create(Visitor, store) ?? panic('create');
     constant insecure = (plainHttp.lock(Request.create('GET', '/')) ??
         panic('lock')).save(createResponse(), Visitor({ name: 'Ada' })) ??
         panic('save');

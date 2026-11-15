@@ -26,7 +26,7 @@ constant wait = (span: Duration): void => {
 
 export constant main = (): { idle: string, updated: string } => {
     constant db = Database.configure('sqlite::memory:') ?? panic('settings');
-    constant sessions = SessionStore.open(Visitor, db) ?? panic('open');
+    constant sessions = SessionStore.create(Visitor, db) ?? panic('create');
 
     // `update` hands the change what's there (`null` at first) and saves
     // what it returns, under the cookie it set the first time.
@@ -46,8 +46,8 @@ export constant main = (): { idle: string, updated: string } => {
 
     // Idle for 600 ms at most. Read at 400 ms, and again at 800 ms: past
     // 600 ms since the save, but not since the last read, so it's there.
-    constant brief = SessionStore.open(Visitor, db, idle = Duration.fromMilliseconds(600)) ??
-        panic('open');
+    constant brief = SessionStore.create(Visitor, db, idle = Duration.fromMilliseconds(600)) ??
+        panic('create');
     constant kept = brief.update(
         Request.create('GET', '/'),
         createResponse(),

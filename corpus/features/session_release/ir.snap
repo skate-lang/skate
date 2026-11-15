@@ -32,14 +32,14 @@ fn index.main(): { held: string, released: string, reread: string, stored: strin
         let result%9: Result<SessionStore<Visitor>, Error> = {
             let arg0%2: Visitor = type Visitor
             let arg1%3: SessionBackend | Database | null = coerce(db%1 to SessionBackend | Database | null)
-            let arg2%4: Duration = call @skate.session.SessionStore.open#default.lifetime(arg0%2, arg1%3)
-            let arg3%5: Duration | null = call @skate.session.SessionStore.open#default.idle(arg0%2, arg1%3, arg2%4)
-            let arg4%6: string = call @skate.session.SessionStore.open#default.cookie(arg0%2, arg1%3, arg2%4, arg3%5)
-            let arg5%7: boolean | null = call @skate.session.SessionStore.open#default.secure(arg0%2, arg1%3, arg2%4, arg3%5, arg4%6)
-            let arg6%8: Duration = call @skate.session.SessionStore.open#default.lockWait(arg0%2, arg1%3, arg2%4, arg3%5, arg4%6, arg5%7)
-            call @skate.session.SessionStore.open(arg0%2, arg1%3, arg2%4, arg3%5, arg4%6, arg5%7, arg6%8)
+            let arg2%4: Duration = call @skate.session.SessionStore.create#default.lifetime(arg0%2, arg1%3)
+            let arg3%5: Duration | null = call @skate.session.SessionStore.create#default.idle(arg0%2, arg1%3, arg2%4)
+            let arg4%6: string = call @skate.session.SessionStore.create#default.cookie(arg0%2, arg1%3, arg2%4, arg3%5)
+            let arg5%7: boolean | null = call @skate.session.SessionStore.create#default.secure(arg0%2, arg1%3, arg2%4, arg3%5, arg4%6)
+            let arg6%8: Duration = call @skate.session.SessionStore.create#default.lockWait(arg0%2, arg1%3, arg2%4, arg3%5, arg4%6, arg5%7)
+            call @skate.session.SessionStore.create(arg0%2, arg1%3, arg2%4, arg3%5, arg4%6, arg5%7, arg6%8)
         }
-        if(is_failure(result%9), panic("open", cause: result%9), unwrap_ok(result%9))
+        if(is_failure(result%9), panic("create", cause: result%9), unwrap_ok(result%9))
     }
     let fresh%18: Session<Visitor> = {
         let result%17: Result<Session<Visitor>, Error> = call @skate.session.SessionStore.lock(sessions%10, {

@@ -49,14 +49,14 @@ fn index.main(): { idle: string, updated: string } {
         let result%9: Result<SessionStore<Visitor>, Error> = {
             let arg0%2: Visitor = type Visitor
             let arg1%3: SessionBackend | Database | null = coerce(db%1 to SessionBackend | Database | null)
-            let arg2%4: Duration = call @skate.session.SessionStore.open#default.lifetime(arg0%2, arg1%3)
-            let arg3%5: Duration | null = call @skate.session.SessionStore.open#default.idle(arg0%2, arg1%3, arg2%4)
-            let arg4%6: string = call @skate.session.SessionStore.open#default.cookie(arg0%2, arg1%3, arg2%4, arg3%5)
-            let arg5%7: boolean | null = call @skate.session.SessionStore.open#default.secure(arg0%2, arg1%3, arg2%4, arg3%5, arg4%6)
-            let arg6%8: Duration = call @skate.session.SessionStore.open#default.lockWait(arg0%2, arg1%3, arg2%4, arg3%5, arg4%6, arg5%7)
-            call @skate.session.SessionStore.open(arg0%2, arg1%3, arg2%4, arg3%5, arg4%6, arg5%7, arg6%8)
+            let arg2%4: Duration = call @skate.session.SessionStore.create#default.lifetime(arg0%2, arg1%3)
+            let arg3%5: Duration | null = call @skate.session.SessionStore.create#default.idle(arg0%2, arg1%3, arg2%4)
+            let arg4%6: string = call @skate.session.SessionStore.create#default.cookie(arg0%2, arg1%3, arg2%4, arg3%5)
+            let arg5%7: boolean | null = call @skate.session.SessionStore.create#default.secure(arg0%2, arg1%3, arg2%4, arg3%5, arg4%6)
+            let arg6%8: Duration = call @skate.session.SessionStore.create#default.lockWait(arg0%2, arg1%3, arg2%4, arg3%5, arg4%6, arg5%7)
+            call @skate.session.SessionStore.create(arg0%2, arg1%3, arg2%4, arg3%5, arg4%6, arg5%7, arg6%8)
         }
-        if(is_failure(result%9), panic("open", cause: result%9), unwrap_ok(result%9))
+        if(is_failure(result%9), panic("create", cause: result%9), unwrap_ok(result%9))
     }
     let made%18: Response = {
         let result%17: Result<Response, Error> = call @skate.session.SessionStore.update(sessions%10, {
@@ -87,14 +87,14 @@ fn index.main(): { idle: string, updated: string } {
         let result%32: Result<SessionStore<Visitor>, Error> = {
             let arg0%25: Visitor = type Visitor
             let arg1%26: SessionBackend | Database | null = coerce(db%1 to SessionBackend | Database | null)
-            let arg2%27: Duration = call @skate.session.SessionStore.open#default.lifetime(arg0%25, arg1%26)
+            let arg2%27: Duration = call @skate.session.SessionStore.create#default.lifetime(arg0%25, arg1%26)
             let arg3%28: Duration | null = coerce(call @skate.timestamp.Duration.fromMilliseconds(600: integer) to Duration | null)
-            let arg4%29: string = call @skate.session.SessionStore.open#default.cookie(arg0%25, arg1%26, arg2%27, arg3%28)
-            let arg5%30: boolean | null = call @skate.session.SessionStore.open#default.secure(arg0%25, arg1%26, arg2%27, arg3%28, arg4%29)
-            let arg6%31: Duration = call @skate.session.SessionStore.open#default.lockWait(arg0%25, arg1%26, arg2%27, arg3%28, arg4%29, arg5%30)
-            call @skate.session.SessionStore.open(arg0%25, arg1%26, arg2%27, arg3%28, arg4%29, arg5%30, arg6%31)
+            let arg4%29: string = call @skate.session.SessionStore.create#default.cookie(arg0%25, arg1%26, arg2%27, arg3%28)
+            let arg5%30: boolean | null = call @skate.session.SessionStore.create#default.secure(arg0%25, arg1%26, arg2%27, arg3%28, arg4%29)
+            let arg6%31: Duration = call @skate.session.SessionStore.create#default.lockWait(arg0%25, arg1%26, arg2%27, arg3%28, arg4%29, arg5%30)
+            call @skate.session.SessionStore.create(arg0%25, arg1%26, arg2%27, arg3%28, arg4%29, arg5%30, arg6%31)
         }
-        if(is_failure(result%32), panic("open", cause: result%32), unwrap_ok(result%32))
+        if(is_failure(result%32), panic("create", cause: result%32), unwrap_ok(result%32))
     }
     let kept%41: Response = {
         let result%40: Result<Response, Error> = call @skate.session.SessionStore.update(brief%33, {

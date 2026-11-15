@@ -7,10 +7,10 @@
 // `Lock`, `bytes.random`, `hash`, `Json`, `Database`), so a scheme of
 // your own, such as signed tokens, is built from the same parts.
 //
-// A session is opted into in code, and a project that never opens a
+// A session is opted into in code, and a project that never creates a
 // `SessionStore` has none:
 //
-//     constant sessions = try SessionStore.open(Visitor);
+//     constant sessions = try SessionStore.create(Visitor);
 //
 // - `sessions.read(request)` gives the visitor's data, or `null`. It never
 //   waits, so pages that only read run side by side.
@@ -29,7 +29,7 @@ import @skate.json [Json];
 import @skate.lock [Lock];
 import @skate.log [log];
 import @skate.process [profileName];
-import @skate.sql [sql, Database, DatabaseError];
+import @skate.sql [sql, Database, DatabaseError, QueryError];
 import @skate.timestamp [Duration, Timestamp];
 import @skate.typing [opaque];
 
@@ -45,28 +45,19 @@ export type SessionBackend = {
     removeExpired: (self: Self, at: Timestamp) => Result<void, Error>,
 };
 
-// A backend in a database table, `skate_sessions`. Give it a `Database`
-// of its own (a second `Database.configure`), so a handler that rolls
-// back its own transaction can't undo a session's save.
+// A backend in a database table, `skate_sessions`: `DatabaseBackend({ db })`.
+// Give it a `Database` of its own (a second `Database.configure`), so a
+// handler that rolls back its own transaction can't undo a session's
+// save. Making one does no I/O: the table is created by the first query
+// that finds it missing, so loading a program touches no file.
 export type DatabaseBackend extends SessionBackend = { db: Database };
 
-// The backend, with its table created if it isn't there yet.
-export constant DatabaseBackend.open = (db: Database): Result<DatabaseBackend, DatabaseError> => {
-    try db.execute(
-        sql`CREATE TABLE IF NOT EXISTS skate_sessions (
-            key TEXT PRIMARY KEY,
-            data TEXT NOT NULL,
-            expires INTEGER NOT NULL
-        )`,
-    );
-    return ok(DatabaseBackend({ db }));
-};
-
 export constant load = (self: DatabaseBackend, key: string): Result<string | null, Error> => {
-    constant row = try self.db.oneOrNull(
-        type { data: string },
-        sql`SELECT data FROM skate_sessions WHERE key = {key}`,
-    );
+    constant row = try self.withTable(() =>
+        self.db.oneOrNull(
+            type { data: string },
+            sql`SELECT data FROM skate_sessions WHERE key = {key}`,
+        ));
     return ok(row?.data);
 };
 
@@ -76,11 +67,12 @@ export constant save = (
     text: string,
     expires: Timestamp,
 ): Result<void, Error> => {
-    try self.db.execute(
-        sql`INSERT INTO skate_sessions (key, data, expires)
-            VALUES ({key}, {text}, {expires.toMicroseconds()})
-            ON CONFLICT (key) DO UPDATE SET data = excluded.data, expires = excluded.expires`,
-    );
+    try self.withTable(() =>
+        self.db.execute(
+            sql`INSERT INTO skate_sessions (key, data, expires)
+                VALUES ({key}, {text}, {expires.toMicroseconds()})
+                ON CONFLICT (key) DO UPDATE SET data = excluded.data, expires = excluded.expires`,
+        ));
 };
 
 export constant extend = (
@@ -88,20 +80,57 @@ export constant extend = (
     key: string,
     expires: Timestamp,
 ): Result<void, Error> => {
-    try self.db.execute(
-        sql`UPDATE skate_sessions SET expires = {expires.toMicroseconds()} WHERE key = {key}`,
-    );
+    try self.withTable(() =>
+        self.db.execute(
+            sql`UPDATE skate_sessions SET expires = {expires.toMicroseconds()} WHERE key = {key}`,
+        ));
 };
 
 export constant remove = (self: DatabaseBackend, key: string): Result<void, Error> => {
-    try self.db.execute(sql`DELETE FROM skate_sessions WHERE key = {key}`);
+    try self.withTable(() => self.db.execute(sql`DELETE FROM skate_sessions WHERE key = {key}`));
 };
 
 export constant removeExpired = (self: DatabaseBackend, at: Timestamp): Result<void, Error> => {
-    try self.db.execute(sql`DELETE FROM skate_sessions WHERE expires <= {at.toMicroseconds()}`);
+    try self.withTable(() =>
+        self.db.execute(sql`DELETE FROM skate_sessions WHERE expires <= {at.toMicroseconds()}`));
 };
 
-// The settings, fixed for the program: made once by `SessionStore.open`.
+// Runs `query`, and if the table isn't there yet, creates it and runs
+// `query` again. Every query is safe to run twice. Two first requests
+// at once may both create it: `IF NOT EXISTS` makes the second do
+// nothing, and where the database refuses it anyway (Postgres can, for
+// two at the same moment) the table is there by then, so the query runs.
+constant withTable = (
+    self: DatabaseBackend,
+    query: () => Result<$Value, Error>,
+): Result<$Value, Error> => {
+    constant first = query();
+    if (first is failed: QueryError) {
+        if (isMissingTable(failed)) {
+            constant created = self.db.execute(
+                sql`CREATE TABLE IF NOT EXISTS skate_sessions (
+                    key TEXT PRIMARY KEY,
+                    data TEXT NOT NULL,
+                    expires INTEGER NOT NULL
+                )`,
+            );
+            if (created is refused: DatabaseError) {
+                // Still missing, and why: the reason the table couldn't
+                // be made, not that it isn't there.
+                return query().catch((error) => failure(refused));
+            }
+            return query();
+        }
+    }
+    return first;
+};
+
+// The table isn't there: SQLite's message, or Postgres's
+// `undefined_table`.
+constant isMissingTable = (error: QueryError): boolean =>
+    error.code == '42P01' || error.reason == 'no such table: skate_sessions';
+
+// The settings, fixed for the program: made once by `SessionStore.create`.
 export type SessionStore<$Data> = {
     private backend: SessionBackend,
     private lifetime: Duration,
@@ -115,14 +144,18 @@ export type SessionStore<$Data> = {
 // default the SQLite file `sessions.sqlite` in the working directory (it
 // must be in `skate.toml`'s `[files] write`), or a `Database` (another
 // file: `try Database.configure('sqlite:visitors.sqlite')`), or a
-// backend of your own. A session lasts `lifetime` from when it began, however busy (14
-// days by default), and ends sooner after `idle` unused (a day; `null`
-// for no limit). The cookie is `__Host-session`: sent over HTTPS only,
+// backend of your own. Making the store does no I/O: the file is opened,
+// and its table made, by the first request that reads or saves a
+// session, so a file that can't be opened fails that request; what can
+// fail here is a setting, such as a file `skate.toml` doesn't list. A
+// session lasts `lifetime` from when it began, however busy (14 days by
+// default), and ends sooner after `idle` unused (a day; `null` for no
+// limit). The cookie is `__Host-session`: sent over HTTPS only,
 // to this host only, hidden from scripts. `secure` is that, and is on
 // in every profile but `development`, which runs on `http://localhost`.
 // A request that wants to change a session waits up to `lockWait` for
 // another one to finish.
-export constant SessionStore.open = (
+export constant SessionStore.create = (
     $Data: type extends Data,
     backend: Database | SessionBackend | null = null,
     lifetime: Duration = Duration.fromDays(14),
@@ -132,9 +165,9 @@ export constant SessionStore.open = (
     lockWait: Duration = Duration.fromSeconds(5),
 ): Result<SessionStore<$Data>, Error> => {
     constant chosen: SessionBackend = match (backend) {
-        db: Database => try DatabaseBackend.open(db),
+        db: Database => DatabaseBackend({ db }),
         own: SessionBackend => own,
-        null => try DatabaseBackend.open(try Database.configure('sqlite:sessions.sqlite')),
+        null => DatabaseBackend({ db: try Database.configure('sqlite:sessions.sqlite') }),
     };
     return ok(
         SessionStore({
