@@ -221,10 +221,45 @@ pub(crate) fn is_folder(path: &Path) -> bool {
     path.is_dir()
 }
 
-/// The bytes of the file at `path`, which [`check`] or [`path`] allowed:
-/// the one place a file the program named is read.
-pub(crate) fn read(path: &Path) -> std::io::Result<Vec<u8>> {
-    std::fs::read(path)
+/// The bytes of the file `text` names, which [`check`] allowed for
+/// reading: the one place a file the program named is read. Checked
+/// again against the disk as [`path`] checks it, then opened with
+/// `O_NOFOLLOW` on the path it found, which has no link in it, so a link
+/// swapped in at the last part after the check fails the read rather
+/// than redirecting it.
+pub(crate) fn read(text: &str) -> Result<Vec<u8>, String> {
+    use std::io::Read;
+    use std::os::unix::fs::OpenOptionsExt;
+    let (resolved, _) = path(text, Access::Read).map_err(|r| r.0)?;
+    let mut bytes = Vec::new();
+    std::fs::OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_NOFOLLOW)
+        .open(&resolved)
+        .and_then(|mut file| file.read_to_end(&mut bytes))
+        .map_err(|e| format!("`{text}` can't be read: {e}"))?;
+    Ok(bytes)
+}
+
+/// The Unix socket `text` names, which [`check`] allowed for writing
+/// (connecting to a socket needs write permission on it), checked again
+/// against the disk as [`path`] checks a file: the path to connect to,
+/// with no link in it, or why not. A link that stays inside the grant is
+/// followed, so the socket can only be reached by its own name: one
+/// whose link leads to another name is refused.
+///
+/// Connecting follows links and has no `O_NOFOLLOW`, so a link swapped
+/// in between the check and the connection isn't caught here; only
+/// another process with write access to the folder could swap one in.
+pub(crate) fn socket(text: &str) -> Result<PathBuf, String> {
+    let (resolved, _) = path(text, Access::Write).map_err(|r| r.0)?;
+    if resolved.file_name() != Path::new(text).file_name() {
+        return Err(format!(
+            "the socket `{text}` is a symbolic link to `{}`, which isn't a socket's name the server uses: connect to the socket's own folder instead",
+            resolved.display()
+        ));
+    }
+    Ok(resolved)
 }
 
 /// The refusal for a path no entry allows.

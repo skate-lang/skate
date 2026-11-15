@@ -272,8 +272,7 @@ fn tls_config(root: Option<&str>) -> Result<rustls::ClientConfig, String> {
         .map_err(|e| e.to_string())?;
     let config = match root {
         Some(path) => {
-            let pem = crate::files::read(std::path::Path::new(path))
-                .map_err(|e| format!("`sslrootcert` `{path}` can't be read: {e}"))?;
+            let pem = crate::files::read(path).map_err(|e| format!("`sslrootcert`'s file {e}"))?;
             let mut roots = rustls::RootCertStore::empty();
             for cert in rustls::pki_types::pem::PemObject::pem_slice_iter(&pem) {
                 let cert: rustls::pki_types::CertificateDer =
@@ -434,15 +433,23 @@ fn open(url: &str, deadline: Option<Instant>) -> Result<Pg, String> {
     };
     let mut configs = Vec::new();
     for (i, host) in config.get_hosts().iter().enumerate() {
+        let port = config
+            .get_ports()
+            .get(i)
+            .or(config.get_ports().first())
+            .copied()
+            .unwrap_or(5432);
         match host {
-            Host::Unix(_) => configs.push(config.clone()),
+            Host::Unix(folder) => {
+                // Checked against the disk as a SQLite file is when it's
+                // opened, and connected to by the path that check found,
+                // so a link out of the grant leads nowhere.
+                let socket = folder.join(format!(".s.PGSQL.{port}"));
+                let resolved = crate::files::socket(&socket.display().to_string())?;
+                let folder = resolved.parent().unwrap_or(&resolved);
+                configs.push(on_socket(&config, folder, port));
+            }
             Host::Tcp(name) => {
-                let port = config
-                    .get_ports()
-                    .get(i)
-                    .or(config.get_ports().first())
-                    .copied()
-                    .unwrap_or(5432);
                 let addresses: Vec<_> = (name.trim_matches(['[', ']']), port)
                     .to_socket_addrs()
                     .map_err(|e| format!("`{name}` can't be found: {e}"))?
@@ -512,6 +519,35 @@ fn open(url: &str, deadline: Option<Instant>) -> Result<Pg, String> {
         .cloned()
         .unwrap_or_else(|| "no address to connect to".to_string());
     Err(best)
+}
+
+/// `config` for the one socket in `folder`: what a URL can set (its keys
+/// and its user, password and database) and what [`parse`] adds, with
+/// that folder as the only host.
+fn on_socket(config: &Config, folder: &std::path::Path, port: u16) -> Config {
+    let mut one = Config::new();
+    one.host_path(folder)
+        .port(port)
+        .ssl_mode(config.get_ssl_mode());
+    if let Some(user) = config.get_user() {
+        one.user(user);
+    }
+    if let Some(password) = config.get_password() {
+        one.password(password);
+    }
+    if let Some(name) = config.get_dbname() {
+        one.dbname(name);
+    }
+    if let Some(options) = config.get_options() {
+        one.options(options);
+    }
+    if let Some(name) = config.get_application_name() {
+        one.application_name(name);
+    }
+    if let Some(within) = config.get_connect_timeout() {
+        one.connect_timeout(*within);
+    }
+    one
 }
 
 /// An error and its causes, one line.
@@ -1236,6 +1272,111 @@ mod tests {
         assert_eq!(
             decode_component("/srv/my%20app/ca.pem"),
             "/srv/my app/ca.pem"
+        );
+    }
+
+    /// A temporary working directory with `[files]` granted in it, set
+    /// for this thread.
+    fn granted(read: &[&str], write: &[&str]) -> tempfile::TempDir {
+        use skate_config::{FileEntry, FileGrants};
+        let entry = |text: &&str| FileEntry {
+            path: text.trim_end_matches('/').to_string(),
+            folder: text.ends_with('/'),
+            at: 0..0,
+        };
+        let dir = tempfile::tempdir().expect("a folder");
+        let grants = FileGrants {
+            read: read.iter().map(entry).collect(),
+            write: write.iter().map(entry).collect(),
+        };
+        crate::files::set_files(crate::files::Files::new(&grants, dir.path()), true);
+        dir
+    }
+
+    /// `sslrootcert` is checked against the disk when it's read, as a
+    /// SQLite file is when it's opened: a link that stays inside the
+    /// grant is followed, and one that leads out of it is refused.
+    #[test]
+    #[allow(clippy::disallowed_methods)] // the test's own files
+    fn a_root_certificate_through_a_link_out_of_its_grant_is_refused() {
+        let dir = granted(&["certs/"], &[]);
+        let outside = tempfile::tempdir().expect("another folder");
+        let certs = dir.path().join("certs");
+        std::fs::create_dir(&certs).expect("certs/");
+        std::fs::write(certs.join("ca.pem"), "").expect("a certificate");
+        std::fs::write(outside.path().join("ca.pem"), "").expect("another");
+        std::os::unix::fs::symlink(certs.join("ca.pem"), certs.join("within.pem")).expect("a link");
+        std::os::unix::fs::symlink(outside.path().join("ca.pem"), certs.join("out.pem"))
+            .expect("a link");
+        let read = |name: &str| tls_config(Some(&certs.join(name).display().to_string()));
+        assert!(read("ca.pem").is_ok());
+        assert!(read("within.pem").is_ok());
+        let Err(refused) = read("out.pem") else {
+            panic!("a link out of the grant was read")
+        };
+        assert!(
+            refused.contains("but a symbolic link leads out of it"),
+            "{refused}"
+        );
+    }
+
+    /// A socket listening at `path`, counting the connections it gets
+    /// (each closed at once, so the client fails fast).
+    fn listening(path: &std::path::Path) -> Arc<std::sync::atomic::AtomicUsize> {
+        let listener = std::os::unix::net::UnixListener::bind(path).expect("a socket");
+        let count = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let counted = count.clone();
+        std::thread::spawn(move || {
+            for stream in listener.incoming() {
+                drop(stream);
+                counted.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            }
+        });
+        count
+    }
+
+    /// A Unix socket is checked against the disk before connecting: a
+    /// link that stays inside the grant is followed (as `/tmp` is on
+    /// macOS), and one that leads out of it is refused without
+    /// connecting to what it leads to.
+    #[test]
+    fn a_socket_through_a_link_out_of_its_grant_is_refused() {
+        let dir = granted(&[], &["pg/"]);
+        let outside = tempfile::tempdir().expect("another folder");
+        let pg = dir.path().join("pg");
+        std::fs::create_dir(&pg).expect("pg/");
+        std::fs::create_dir(pg.join("real")).expect("pg/real/");
+        let inside = listening(&pg.join("real/.s.PGSQL.5432"));
+        let elsewhere = listening(&outside.path().join(".s.PGSQL.5432"));
+        std::os::unix::fs::symlink(pg.join("real"), pg.join("within")).expect("a link");
+        std::os::unix::fs::symlink(outside.path(), pg.join("out")).expect("a link");
+        let url = |folder: &str| {
+            format!(
+                "postgres://u@{}/app",
+                encode_component(&pg.join(folder).display().to_string()).replace('/', "%2F")
+            )
+        };
+        let deadline = || Some(Instant::now() + Duration::from_secs(5));
+        let Err(refused) = open(&url("out"), deadline()) else {
+            panic!("connected through a link out of the grant")
+        };
+        assert!(
+            refused.contains("but a symbolic link leads out of it"),
+            "{refused}"
+        );
+        assert!(open(&url("within"), deadline()).is_err(), "no server there");
+        let seen = |count: &std::sync::atomic::AtomicUsize| {
+            let until = Instant::now() + Duration::from_secs(5);
+            while count.load(std::sync::atomic::Ordering::SeqCst) == 0 && Instant::now() < until {
+                std::thread::yield_now();
+            }
+            count.load(std::sync::atomic::Ordering::SeqCst)
+        };
+        assert_eq!(seen(&inside), 1, "the link inside the grant is followed");
+        assert_eq!(
+            elsewhere.load(std::sync::atomic::Ordering::SeqCst),
+            0,
+            "nothing reached the socket outside"
         );
     }
 }
